@@ -36,4 +36,26 @@ until a section is listed here, its claims are unplanned, not unbacked.
 | Ancestry accuracy on real users' genomes, admixed genomes, unsampled populations | 4.4; 5.4 | none | not measured | none |
 | Annotation correctness and score predictive validity | 4 (stated as not tested) | none | not measured | none |
 
-Sections 1, 2, 3 and 5 are not entered yet.
+### Sections 1 to 3 and 5 (entered 2026-11-30)
+
+Feature descriptions are backed by the code at the commit named; a later change to that code moves the claim.
+
+| Claim | Where | Evaluation | State | Baseline |
+|---|---|---|---|---|
+| The genome is not uploaded; annotation and scoring run locally | Abstract; 1.2; 5.2 | Architecture (code); no traffic audit | done by design; no network audit | none |
+| The public demonstration uses public genomes only, uploads disabled | Box 1; 2.3; 5.6 | Live session check (2026-11-29) | not true today (desk #83) | none |
+| Default quality filters: PASS and ".", DP ≥ 10, QUAL ≥ 20; unstated metrics judged by FILTER | 2.1 step 2 | `modules.yaml` and `test_quality_filters.py` (main, 2026-11-30) | done | none |
+| Indels match only when written the same way; a differently written indel is missed | 2.1 step 3 | Engine join rule (`hf_logic.py`) | done (described, not counted) | none |
+| Each run recomputes an installed or locally compiled module's hashes and digest and warns on a mismatch; remote modules not checked | 2.2 | `test_module_files_check.py`, main 5bf1fbf (RM7) | done | the code before 5bf1fbf |
+| Table 1 counts (variants, genes, papers per module), as of 2026-10-10 | Table 1; Table S4 | Registry manifests at that date | done; Longevity Map moves with PR #37 | none |
+| Longevity Map: 50 new entries, 876 edited records; 1,022 genotype rows, 975 positive, 47 negative; 12 categories | 3.1 | Module files | done for the published version; re-read at PR #37's merge | none |
+| FOXO3 rs2802292 worked example (G/T, weight 0.475, five studies) | 3.1; Figure 4; Supp. S13 | Stored report, S13 | done | none |
+| 3,202 1000 Genomes individuals scored per model; five superpopulations; normal fit | 3.2 | just-prs reference-distribution release | done | Generation I simulated 10,000 genotypes |
+| 2,282 scores with a curated direction (2026-09-27), AI-annotated, pending expert review | 3.2 | just-prs curation release | done; not expert-reviewed | none |
+| Quality labels and the 0-100 quality score | 3.2; Supp. S15 | Rules only | not validated against measured performance | none |
+| Figure 5: 101 LDL models, 94 Moderate | 3.2, Figure 5 | Screenshot of 2026-10-26 | done | none |
+| MCP interfaces call one scoring implementation; interfaces not compared; explanations not assessed | 3.2.1 | Section 4.2 for the implementation | interfaces and explanations not measured | none |
+| Registry held 24 modules from five accounts on 2026-10-26 | 3.4 | Registry listing at that date | done | none |
+| Provenance display improves understanding | 5.3 | none; usability study needed (stated) | not measured | none |
+| WES and array VCFs supported (arrays experimental); non-GRCh38 refused in the web interface | 5.4 | `test_reference_build_refusal.py` (desk #59) | done for the refusal; WES and array not benchmarked | none |
+| ROGEN cohort of about 5,000, being sequenced, not used here | 5.5 | Project statement | not a result | none |

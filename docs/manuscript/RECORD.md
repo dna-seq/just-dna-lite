@@ -35,3 +35,11 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
 - **The Ensembl dataset is `just-dna-seq/ensembl_variations_split`** (enricher's `SNAPSHOT_REPO_IDS["ensembl"]`,
   read 2026-11-29; Anton asked in #just-dna-lite > general chat). Paper 1 cited `ensembl_variations`; the Data
   availability list and reference 2026b now name the split dataset (run changes 0097-0098).
+
+## 2026-11-30
+
+- **Each annotation run checks a local module's files against its manifest** (main 5bf1fbf, 2026-11-26, lead, RM7;
+  found while entering the claim plan). `hf_modules.check_module_files` recomputes the file hashes and the digest
+  (`verify_manifest`; a Catalog install must also say the registry compiled it), tri-state; a mismatch is a warning
+  at the top of the module's report section, results still shown; a module read in place from a remote source is
+  "not checked". Paper 1 2.2 said the digest was recorded but not recomputed; rewritten (run change 0099).

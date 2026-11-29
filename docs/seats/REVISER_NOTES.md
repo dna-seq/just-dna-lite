@@ -177,3 +177,9 @@ was shown to that session and will not be shown again: its first work is repeate
   Later the same day RM5 landed (6815a4c): step 4 and 2.3 describe the Ensembl columns again (changes 0095-0096).
   Open claims: Ensembl join on a whole genome (tested on chr21 only); Ensembl-on runtime and memory predate the
   groups (benchmark a3), so S2 and the 3 benchmark sentence describe the old join.
+- **2026-11-30.** Claim plan entered for all of Paper 1 (Abstract, 1-5). Found and fixed: 2.2 said module digests
+  were not recomputed, but RM7 (5bf1fbf, 11-26) checks them each run (change 0099). Also 6815a4c (RM5) and the
+  Ensembl dataset citation (ensembl_variations_split, changes 0095-0098). Record's last entry: 2026-11-30 (RM7).
+  Open claims: Ensembl on a whole genome; Ensembl-on runtime and memory (predate the groups); demo uploads (#83);
+  quality labels not validated; ancestry on real genomes; WES and arrays not benchmarked; no network audit of
+  "local".
