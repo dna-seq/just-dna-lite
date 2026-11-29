@@ -169,3 +169,8 @@ was shown to that session and will not be shown again: its first work is repeate
   Lead's answer: RM5 not started, no date; go on with the default. Applied (changes 0092-0094): step 4 says the join
   adds rsIDs, the consequence, ClinVar and frequency tables planned; the interface paragraph names only the rsIDs;
   SNV now defined at its next use (3.2). Lead will say when the join lands and which columns it adds.
+- **2026-11-29, priming c6e38e5: the reviser is also the paper's writer.** Started `docs/manuscript/RECORD.md`
+  (from today; earlier results stay in the round folders and git) and `docs/manuscript/CLAIMS.md` (four claims that
+  moved today). Read as its adversary: no concern for the person. Open: enter the rest of Paper 1 v0.7's claims
+  section by section (unattended, once the weekly quota has room; at 85 % now). Record's last entry: 2026-11-29
+  (f5140aa, 857d0b7, demo). Open claims: Ensembl groups (RM5, not measured, no baseline).
