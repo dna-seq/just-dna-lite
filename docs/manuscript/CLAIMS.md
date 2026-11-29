@@ -16,3 +16,24 @@ until a section is listed here, its claims are unplanned, not unbacked.
 | Runtime and memory with Ensembl annotation on | 3 (benchmark); Supp. S2 | Benchmark a3, run before the groups were joined | done for the old join; not measured with the groups | Generation I with dbSNP |
 | Restoration fills a module's hom-ref rows only at sites the caller did not emit | Supp. S12 | `test_filtered_out_sites.py` (f5140aa), fails on the old code | done | the code before f5140aa |
 | Uploads of private genomes are disabled on the public demonstration | 2.3 | Live session check of the deployment | done: not true today (desk #83) | none |
+
+### Abstract and Section 4 (entered 2026-11-30)
+
+| Claim | Where | Evaluation | State | Baseline |
+|---|---|---|---|---|
+| The ten default modules annotate a whole genome in about a minute on one workstation | Abstract; 4.1 | `benchmarks/a3/` (`runs.csv`, `tables.md`): full runs, medians 33.2, 65.1, 38.4 s on three genomes | done | Generation I (OakVar 2.13.1) |
+| Generation II is 128- to 181-fold faster than Generation I with Ensembl off | 4.1, Table 2 | `benchmarks/a3/`, 10 vs 3 full runs per genome, two genomes | done | OakVar 2.13.1, same VCF and kind of report, not the same computation |
+| About 34-fold with a whole-genome reference database (Ensembl on vs dbSNP only) | 4.1, Table 2 | `benchmarks/a3/`, two runs each | done for the join before 6815a4c; not measured with the Ensembl groups | OakVar dbSNP annotator |
+| Peak memory at most 4,525 MB (Ensembl off), 5,750 MB (Ensembl on) | 4.1; Supp. S10 | `benchmarks/a3/` | done; Ensembl-on figure predates the groups | Generation I at most 4,611 MB |
+| Results hold on a 63 GiB SSD workstation only; laptops and rotational disks not measured | 4.1 | none | not measured | none |
+| just-prs DuckDB and Polars engines agree to 5.68 × 10⁻¹⁴ on 100 scores | 4.2, Table 3 | just-prs 0.10.2 rerun (just-prs repository `docs/benchmarks.md`) | done | each other |
+| just-prs agrees with PLINK2: r = 0.99999996, max abs. difference 0.049, 75 of 100 within 10⁻³ | 4.2, Table 3 | same rerun, PLINK2 given the fixed input | done | PLINK2 |
+| Median 0.082 s per score (DuckDB) | 4.2; Supp. S3 | same rerun | done | PLINK2 timings in S3 |
+| Coverage about half (median 53% just-prs, 51% PLINK2), restoration off | 4.2 | same rerun | done | PLINK2 (not quite the same measure) |
+| 6,910 of 6,991 scoring files "as specified", 76 approximated, 5 cannot be scored | 4.3, Table S5 | just-prs 0.10.1 audit, PGS Catalog release of 2026-09-17 | done | none |
+| 6,117 of 6,977 scores pass the reference-distribution audit; 860 withheld; 778 EFO traits | 4.3 | reference-distribution release of 2026-09-02 | done | none |
+| Ancestry leave-one-out: 99.65% (2,566 of 2,575) assigned own superpopulation | 4.4 | leave-one-out on the reference panel | done, likely optimistic | none; no separate test set |
+| Ancestry accuracy on real users' genomes, admixed genomes, unsampled populations | 4.4; 5.4 | none | not measured | none |
+| Annotation correctness and score predictive validity | 4 (stated as not tested) | none | not measured | none |
+
+Sections 1, 2, 3 and 5 are not entered yet.
