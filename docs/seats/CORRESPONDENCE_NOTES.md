@@ -98,7 +98,8 @@ Each claim checked against `main` today. Nothing posted.
   default nothing posted. If approved: `gh pr comment 38 --body-file` with the quoted text from the review.
 - **Format 0.9.0 bump**: both registries report registry 0.35.0, format 0.9.0 (2026-11-29). Rebased onto main
   f461f8e: `bump/just-dna-format-0.9` e1fe6f6 (format/compiler/enricher >=0.9.0, registry >=0.35.0). Format tests
-  112 passed, 4 skipped; registry tests 48 passed. Handed to the lead to merge (#just-dna-lite > inbox).
+  112 passed, 4 skipped; registry tests 48 passed. The lead merged it as 857d0b7
+  (CLAUDE.md updated; RM5 now on pulling and joining the Ensembl groups). Worktree and branch removed.
 - **Issue 39** (cmd-localhorst, outside, 2026-11-28): a call rejected by the quality filter can be restored as
   hom-ref, because `user_vcf_normalized` drops it and `build_restoration_context` reads the normalized parquet
   (also `restorable_sites` in the phenotype caller). Confirmed by reading main a6e9150. Fix proposed to the
