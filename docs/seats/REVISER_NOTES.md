@@ -160,3 +160,9 @@ was shown to that session and will not be shown again: its first work is repeate
   Same day: the lead's f5140aa fixed it (filtered-out positions kept beside the parquet and counted as emitted,
   RefCall included; restoration off when that record is missing). Read in restoration.py: S12 stands as written,
   no edit. The default above is void.
+- **2026-11-29.** Format 0.9 merged (857d0b7). Found while checking it: Section 2 step 4 and the interface
+  paragraph say the Ensembl join adds clinical-significance flags, variant class and listing sources; the cached
+  lane parquet (chr21) has chrom, start, ref, alt, id, row_idx only, so today it adds the rsID alone (CLAUDE.md
+  says the same; joining the groups is the lead's RM5). Asked the lead when RM5 lands (#just-dna-lite > paper).
+  Default: lands before the next release, text stays; else both passages say the join adds rsIDs, groups planned.
+  Demo re-checked: uploads still on (#83 holds). PR #37 still open at e023a0f.
