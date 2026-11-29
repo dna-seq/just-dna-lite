@@ -7,7 +7,7 @@ before that day is carried as backlog. The lead seat keeps it (`docs/seats/LEAD.
 
 ## RM4 — longevity-loci's re-curated longevity module, in the app and in the paper
 
-**State:** waits until 2026-11-30: the maintainer's merge of pull request 37, reviewed by the lead on 2026-11-19 at bcd2f7b, and again on 2026-11-22 at ffcfdfe (the literature sweep's 8 loci: 172 loci, 513 rows, 697 studies; spec valid, routing tests 9 pass, recompiled to content signature 997b3356 as claimed); re-checked on 2026-11-26 at e023a0f (re-enriched resolution metadata, polygon rehearsal recorded in the runbook; spec valid, 171 variants, 697 studies, routing tests 9 pass on the branch's own code), checks green, mergeable, not merged · **Owner:** lead
+**State:** waits until 2026-12-03: the maintainer's merge of pull request 37 (still open at e023a0f on 2026-11-30), reviewed by the lead on 2026-11-19 at bcd2f7b, and again on 2026-11-22 at ffcfdfe (the literature sweep's 8 loci: 172 loci, 513 rows, 697 studies; spec valid, routing tests 9 pass, recompiled to content signature 997b3356 as claimed); re-checked on 2026-11-26 at e023a0f (re-enriched resolution metadata, polygon rehearsal recorded in the runbook; spec valid, 171 variants, 697 studies, routing tests 9 pass on the branch's own code), checks green, mergeable, not merged · **Owner:** lead
 
 The repository `dna-seq/longevity-loci` re-curated the longevity module; its lead is building a deck
 comparing it with the Generation I port this repository publishes as Longevity Map (asked by the
@@ -38,7 +38,7 @@ or a close; nothing is posted without the maintainer's word on that text.
 
 ## RM8 — A weights-led module's haplotype pairs are never called
 
-**State:** waits until 2026-11-30: pull request 37 merged, so the spec is on the trunk (not merged on 2026-11-25) · **Owner:** lead
+**State:** waits until 2026-12-03: pull request 37 merged, so the spec is on the trunk (not merged on 2026-11-30) · **Owner:** lead
 
 Longevity Map 2.0.0 is led by `variants` and also carries `haplotypes` and `diplotypes`, so that APOE
 is read once, as its ε pair. The engine sends a module to the phenotype caller only when it is
