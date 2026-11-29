@@ -49,14 +49,24 @@ def get_default_duckdb_threads() -> int:
     return threads
 
 
+#: The split Ensembl release's column groups pulled and joined by default (enricher RM437): the
+#: manifest's default groups whose licence is Ensembl's own ("no restrictions"). Left out: `cadd`
+#: (non-commercial only, so the enricher skips it under an unstated use), and the opt-in
+#: `frequency_populations` and `transcripts`.
+ENSEMBL_DEFAULT_GROUPS: tuple[str, ...] = ("consequence", "clinical", "predictors", "frequency")
+
+
 class EnsemblAnnotationsConfig(Config):
     """Configuration for the Ensembl annotations asset.
 
     The snapshot is just-dna-enricher's ``ensembl`` lane (``download.ensure_snapshot``), so its
     repository is the enricher's (``locations.SNAPSHOT_REPO_IDS["ensembl"]``), not ours to pick.
-    ``cache_dir`` overrides the lane directory for a one-off run.
+    ``cache_dir`` overrides the lane directory for a one-off run. ``groups`` names the column groups
+    pulled beside the core; the enricher gates each by its licence under ``declared_use``.
     """
     cache_dir: Optional[str] = None
+    groups: list[str] = list(ENSEMBL_DEFAULT_GROUPS)
+    declared_use: str = "unstated"
 
 
 class DuckDBConfig(Config):
@@ -100,6 +110,7 @@ class AnnotationConfig(Config, SampleInfo):
     with_formats: Optional[bool] = None  # Whether to extract FORMAT fields. If None, auto-detected in read_vcf_file.
     format_fields: Optional[list[str]] = None  # Specific FORMAT fields to extract
     duckdb_config: Optional[DuckDBConfig] = None  # Optional DuckDB tuning
+    ensembl_groups: list[str] = list(ENSEMBL_DEFAULT_GROUPS)  # column groups joined where pulled
 
 
 class HfModuleAnnotationConfig(Config, SampleInfo):

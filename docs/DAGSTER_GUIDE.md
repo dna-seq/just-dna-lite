@@ -352,7 +352,7 @@ network. The asset records the repo and the snapshot's release (`ensembl_release
 --only ensembl` follows a newer published one.
 
 *   **Default Location**: `$JUST_DNA_ENSEMBL_CACHE`, else `$JUST_DNA_PIPELINES_CACHE_DIR/ensembl_variations/`, else the platform cache dir.
-*   **Layout**: the core, one row per ALT, in `data/homo_sapiens-chr*.parquet` (`chrom, start, ref, alt, id, row_idx`), beside `manifest.json` and `pull-record.json`. The snapshot's `groups/` sidecars (consequence, ClinVar, frequencies, predictors) are not pulled (upstream S150, RM437), so the Ensembl join adds rsIDs only.
+*   **Layout**: the core, one row per ALT, in `data/homo_sapiens-chr*.parquet` (`chrom, start, ref, alt, id, row_idx`), beside `manifest.json` and `pull-record.json`. Its column groups under `groups/<name>/` (consequence, ClinVar, predictors, frequencies; enricher RM437) are pulled by `ensembl_annotations` (`EnsemblAnnotationsConfig.groups`) and joined onto the core's matched rows on `(chrom, row_idx)` by both annotation engines; a group not pulled at the core's release is left out, with the reason in the run's metadata (`ensembl_groups_missing`).
 *   **DuckDB catalog**: A single `ensembl_variations` VIEW is created over the core parquet files.
 
 ---

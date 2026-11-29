@@ -20,7 +20,54 @@ from just_dna_pipelines.annotation.chromosomes import (
     get_input_chrom_style_and_values,
 )
 from just_dna_pipelines.annotation.configs import AnnotationConfig
+from just_dna_enricher.locations import EnsemblGroupReleaseError, ensembl_group_dir
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_ensembl_parquet_dir
+
+#: The column a split Ensembl group joins the core on, with `chrom` (enricher RM437). Within one release only.
+ENSEMBL_ROW_KEY = "row_idx"
+
+
+def ensembl_group_dirs(ensembl_cache: Path, groups: list[str]) -> tuple[dict[str, Path], dict[str, str]]:
+    """The directory of each named group attested at the core's release, and why each other one is not.
+
+    `locations.ensembl_group_dir` is the one reader of the layout and holds the check that the group was
+    pulled at the core's release (its `row_idx` would otherwise point at other variants). A group not
+    pulled, half pulled or from another release is left out with the enricher's sentence as the reason.
+    """
+    ready: dict[str, Path] = {}
+    missing: dict[str, str] = {}
+    for group in groups:
+        try:
+            ready[group] = ensembl_group_dir(ensembl_cache, group)
+        except EnsemblGroupReleaseError as error:
+            missing[group] = str(error)
+    return ready, missing
+
+
+def _chrom_of_parquet(path: Path) -> str:
+    """`homo_sapiens-chr1.parquet` -> `1`: the chromosome part after the last hyphen, `chr` stripped."""
+    return path.stem.lower().rsplit("-", 1)[-1].replace("chr", "")
+
+
+def join_ensembl_groups(
+    annotated_lf: pl.LazyFrame,
+    group_dirs: dict[str, Path],
+    chroms: set[str],
+) -> pl.LazyFrame:
+    """Left-join each group's columns onto rows already joined to the core, on `(chrom, row_idx)`.
+
+    The core join comes first, so each group is joined to the sample's matched rows, not to the whole
+    release. A group holds at most one row per core row (`per_transcript` false for every group joined
+    here), and a core row a group says nothing about keeps nulls. Only the files of the sample's
+    chromosomes are scanned. A group column whose name the sample already uses gets `_ensembl`.
+    """
+    for group_dir in group_dirs.values():
+        files = sorted(p for p in group_dir.glob("*.parquet") if _chrom_of_parquet(p) in chroms)
+        if not files:
+            continue
+        group_lf = pl.scan_parquet(files)
+        annotated_lf = annotated_lf.join(group_lf, on=["chrom", ENSEMBL_ROW_KEY], how="left", suffix="_ensembl")
+    return annotated_lf
 
 
 def annotate_vcf_with_ensembl(
@@ -91,11 +138,7 @@ def annotate_vcf_with_ensembl(
         
         relevant_parquet_files = []
         for p in parquet_dir.glob("*.parquet"):
-            stem_lower = p.stem.lower()
-            # Filenames are like homo_sapiens-chr1.parquet — extract the chrom part
-            # after the last hyphen (e.g. "chr1") then strip "chr" to get bare number
-            chrom_part = stem_lower.rsplit("-", 1)[-1].replace("chr", "")
-            if chrom_part in input_chroms_normalized:
+            if _chrom_of_parquet(p) in input_chroms_normalized:
                 relevant_parquet_files.append(p)
         
         if not relevant_parquet_files:
@@ -137,13 +180,19 @@ def annotate_vcf_with_ensembl(
         if "id" in ensembl_lf.collect_schema().names():
             ensembl_lf = ensembl_lf.rename({"id": "rsid"})
 
-        # Left join
+        # Left join on the core, then each column group on the core's row (enricher RM437)
         annotated_lf = input_lf.join(
             ensembl_lf,
             on=join_columns,
             how="left",
             suffix="_ensembl"
         )
+        group_dirs, groups_missing = ensembl_group_dirs(ensembl_cache, config.ensembl_groups)
+        for group, reason in groups_missing.items():
+            logger.warning(f"Ensembl group '{group}' not joined: {reason}")
+        annotated_lf = join_ensembl_groups(annotated_lf, group_dirs, input_chroms_normalized)
+        if ENSEMBL_ROW_KEY in annotated_lf.collect_schema().names():
+            annotated_lf = annotated_lf.drop(ENSEMBL_ROW_KEY)
 
         # Reorder columns
         columns = annotated_lf.collect_schema().names()
@@ -176,7 +225,12 @@ def annotate_vcf_with_ensembl(
         "file_size_mb": MetadataValue.float(round(file_size_mb, 2)),
         "num_columns": MetadataValue.int(num_columns),
         "compression": MetadataValue.text(config.compression),
+        "ensembl_groups_joined": MetadataValue.text(", ".join(group_dirs) or "none"),
     }
+    if groups_missing:
+        metadata_dict["ensembl_groups_missing"] = MetadataValue.md(
+            "\n".join(f"- **{group}**: {reason}" for group, reason in groups_missing.items())
+        )
     
     # Add resource metrics if available
     if "report" in tracker:
@@ -199,6 +253,7 @@ def annotate_vcf_with_duckdb(
     user_name: str,
     sample_name: Optional[str] = None,
     normalized_parquet: Optional[Path] = None,
+    ensembl_cache: Optional[Path] = None,
 ) -> tuple[Path, dict]:
     """
     Annotate VCF using DuckDB with memory-efficient streaming.
@@ -219,6 +274,8 @@ def annotate_vcf_with_duckdb(
         normalized_parquet: Pre-normalized parquet from user_vcf_normalized asset.
             When provided, reads from parquet (already chr-stripped, quality-filtered)
             instead of re-parsing the raw VCF.
+        ensembl_cache: The Ensembl lane directory whose column groups are joined; by default the
+            directory holding the DuckDB catalog, where `ensembl_duckdb` writes it.
         
     Returns:
         Tuple of (output_path, metadata_dict)
@@ -326,6 +383,32 @@ def annotate_vcf_with_duckdb(
         
         # Build join query - DuckDB will stream this
         join_conditions = " AND ".join([f"v.{col} = e.{col}" for col in join_columns])
+        core_columns = [row[0] for row in con.execute(f"DESCRIBE {view_name}").fetchall()]
+        core_excluded = [*join_columns, *([ENSEMBL_ROW_KEY] if ENSEMBL_ROW_KEY in core_columns else [])]
+
+        # Each column group joins the core's row on (chrom, row_idx), read straight from its attested
+        # files for the sample's chromosomes (enricher RM437); the catalog's view stays the core's.
+        # The DuckDB catalog lives in the lane's directory (`ensembl_duckdb`), hence its parent.
+        input_chroms_normalized = {c.lower().replace("chr", "") for c in input_chrom_values}
+        group_dirs, groups_missing = (
+            ensembl_group_dirs(ensembl_cache or duckdb_path.parent, config.ensembl_groups)
+            if ENSEMBL_ROW_KEY in core_columns else ({}, {"all": f"the core view has no {ENSEMBL_ROW_KEY}"})
+        )
+        for group, reason in groups_missing.items():
+            logger.warning(f"Ensembl group '{group}' not joined: {reason}")
+        group_selects: list[str] = []
+        group_joins: list[str] = []
+        for index, group_dir in enumerate(group_dirs.values()):
+            files = sorted(str(f) for f in group_dir.glob("*.parquet") if _chrom_of_parquet(f) in input_chroms_normalized)
+            if not files:
+                continue
+            alias = f"g{index}"
+            file_list = ", ".join(f"'{f}'" for f in files)
+            group_selects.append(f",\n                    {alias}.* EXCLUDE (chrom, {ENSEMBL_ROW_KEY})")
+            group_joins.append(
+                f"\n                LEFT JOIN read_parquet([{file_list}]) {alias}"
+                f" ON {alias}.chrom = e.chrom AND {alias}.{ENSEMBL_ROW_KEY} = e.{ENSEMBL_ROW_KEY}"
+            )
         
         logger.info(f"Executing streaming DuckDB join on {view_name}...")
         
@@ -333,10 +416,10 @@ def annotate_vcf_with_duckdb(
             COPY (
                 SELECT 
                     v.*,
-                    e.* EXCLUDE ({', '.join(join_columns)})
+                    e.* EXCLUDE ({', '.join(core_excluded)}){''.join(group_selects)}
                 FROM read_parquet('{vcf_parquet_for_duckdb}') v
                 LEFT JOIN {view_name} e
-                    ON {join_conditions}
+                    ON {join_conditions}{''.join(group_joins)}
             ) TO '{final_output_path}' 
             (FORMAT PARQUET, COMPRESSION '{config.compression.upper()}')
         """
@@ -371,7 +454,12 @@ def annotate_vcf_with_duckdb(
         "num_columns": MetadataValue.int(num_columns),
         "compression": MetadataValue.text(config.compression),
         "engine": MetadataValue.text("duckdb_streaming"),
+        "ensembl_groups_joined": MetadataValue.text(", ".join(group_dirs) or "none"),
     }
+    if groups_missing:
+        metadata_dict["ensembl_groups_missing"] = MetadataValue.md(
+            "\n".join(f"- **{group}**: {reason}" for group, reason in groups_missing.items())
+        )
     
     # Add resource metrics if available
     if "report" in tracker:

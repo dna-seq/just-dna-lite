@@ -26,20 +26,6 @@ and publishing surface go into PR." longevity-loci's lead opens that pull reques
 under `data/modules/longevitymap_v2/`, a release runbook, the `modules.yaml` description, its
 supplements under `docs/longevitymap_v2/`); the lead reviews it, the maintainer merges and publishes.
 
-## RM5 — The Ensembl join adds rsIDs only
-
-**State:** unattended: the format 0.9 floors landed on 2026-11-29 (both registries serve format 0.9.0); next, pull the groups and join them · **Owner:** lead
-
-Enricher 0.9.0 pulls the groups (`--groups`, upstream RM437). The three format libs are on
-`>=0.9.0` and the registry client on `>=0.35.0` since 2026-11-29, when both registries reported
-format 0.9.0.
-
-Since the enricher's split snapshot replaced our downloader, the Ensembl step carries `chrom, start,
-ref, alt, id` and no consequence, ClinVar or frequency columns (`CLAUDE.md`, "Build traps"). The
-handoff of 2026-11-03 in `plans/handoffs/` designed a richer split layout from the new Ensembl
-variation VCF; upstream took that direction, so nothing is built here until its release. Then: pull
-the groups, join them, and only then call the step's output annotation.
-
 ## RM6 — The open issues, sorted into plan or answered
 
 **State:** unattended: the rest of the open issues; #7, #10 and #11 answered and closed and #17 answered on 2026-11-20 (desk #68), #19 and #20 planned as RM10 · **Owner:** correspondence

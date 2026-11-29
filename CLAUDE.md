@@ -277,9 +277,15 @@ does not call it.
   `verify-ensembl`). It wrote `just-dna-seq/ensembl_variations` into the directory the enricher's lane owns;
   after the enricher pulled the split repo, that leaves a cache it reads as mixing releases and resolves
   nothing (INTEGRATION_0_8 § 1.29). `ensembl_annotations`, `ensure_resolver_db` and `ensembl-setup` all
-  call `ensure_snapshot`. The split core carries `chrom, start, ref, alt, id, row_idx`, one row per ALT;
-  its `groups/` sidecars (consequence, ClinVar, frequencies) are not pulled yet (upstream **S150** → **RM437**,
-  shipped in enricher 0.9 as `--groups`; joining them is our RM5), so the Ensembl join adds rsIDs only. Do not describe its output as annotation until that lands.
+  call `ensure_snapshot`. The split core carries `chrom, start, ref, alt, id, row_idx`, one row per ALT.
+  Its column groups (enricher 0.9, RM437) are pulled by `ensembl_annotations`
+  (`configs.ENSEMBL_DEFAULT_GROUPS`: `consequence`, `clinical`, `predictors`, `frequency`, all Ensembl-licensed;
+  `cadd` is non-commercial and left out, `declared_use` stays `unstated`) and joined by both engines on
+  `(chrom, row_idx)` after the core join (`logic.join_ensembl_groups` and the DuckDB query, which reads the group
+  files directly; the catalog's view stays the core's). Reach a group through `logic.ensembl_group_dirs`
+  (`locations.ensembl_group_dir`, which refuses a group from another release); a group not ready is left out with
+  its reason in the run's metadata, never joined by path. Both Ensembl jobs run the DuckDB engine. Tests:
+  `just-dna-pipelines/tests/test_ensembl_groups.py`.
 - `draft_gene_panel` aborts on ClinVar's malformed 9-digit PMIDs; `v1_port/clinvar_panel.py` passes
   `max_citations=0` and drafts its own filtered `studies.csv`. Its genotype fill and study rows key
   each variant the way the drafted `variants.csv` does (rsID or coordinate), read back from the draft,

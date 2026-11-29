@@ -42,7 +42,7 @@ from just_dna_pipelines.annotation.resources import (
     get_user_output_dir,
     ensure_vcf_in_user_input_dir,
 )
-from just_dna_pipelines.annotation.logic import annotate_vcf_with_ensembl
+from just_dna_pipelines.annotation.logic import annotate_vcf_with_ensembl, ensembl_group_dirs
 from just_dna_pipelines.annotation.restoration import FILTERED_OUT_SITES_NAME
 
 #: The Ensembl snapshot's repository, as just-dna-enricher pulls it (its `ensembl` lane).
@@ -427,7 +427,9 @@ def user_vcf_normalized(
 )
 def ensembl_annotations(context: AssetExecutionContext, config: EnsemblAnnotationsConfig) -> Output[Path]:
     """
-    Provision the Ensembl snapshot through just-dna-enricher (``download.ensure_snapshot``).
+    Provision the Ensembl snapshot through just-dna-enricher (``download.ensure_snapshot``), with
+    the column groups ``config.groups`` names (consequence, ClinVar, predictors, frequencies by
+    default), each gated by its licence under ``config.declared_use``.
 
     The enricher owns this directory since format 0.8: it pulls ``ENSEMBL_REPO_ID``, writes a pull
     record before the first download, keeps a file only where the snapshot's ``manifest.json``
@@ -441,7 +443,7 @@ def ensembl_annotations(context: AssetExecutionContext, config: EnsemblAnnotatio
     logger.info(f"Ensembl cache directory: {cache_dir}")
 
     with resource_tracker("Provision Ensembl Reference", context=context) as tracker:
-        ensure_snapshot(cache_dir)
+        ensure_snapshot(cache_dir, groups=config.groups, declared_use=config.declared_use)
 
     parquet_files = list((cache_dir / "data").glob("*.parquet"))
     total_size = sum(p.stat().st_size for p in parquet_files) / (1024 ** 3)
@@ -452,7 +454,15 @@ def ensembl_annotations(context: AssetExecutionContext, config: EnsemblAnnotatio
         "total_size_gb": MetadataValue.float(round(total_size, 2)),
         "repo_id": MetadataValue.text(ENSEMBL_REPO_ID),
         "release": MetadataValue.text(ensembl_release_label(cache_dir) or "not stated"),
+        "groups_requested": MetadataValue.text(", ".join(config.groups) or "none"),
     }
+    group_dirs, groups_missing = ensembl_group_dirs(cache_dir, config.groups)
+    metadata_dict["groups_ready"] = MetadataValue.text(", ".join(group_dirs) or "none")
+    if groups_missing:
+        metadata_dict["groups_missing"] = MetadataValue.md(
+            "\n".join(f"- **{group}**: {reason}" for group, reason in groups_missing.items())
+        )
+        logger.warning(f"Ensembl groups not ready: {groups_missing}")
     if "report" in tracker:
         report = tracker["report"]
         metadata_dict.update({
