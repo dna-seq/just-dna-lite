@@ -24,3 +24,11 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
 - **The public demonstration still accepts uploads**: a session of its web socket hydrates with
   `is_immutable_mode` false and `allow_zenodo_import` true (checked 2026-11-29, as on 11-22 and 11-24).
   Paper: the sentence that uploads are disabled there is not true today; desk #83 holds the choice.
+- **The optional Ensembl join adds consequence, ClinVar, predictor and frequency columns** (main 6815a4c, lead,
+  RM5, same day). By default it pulls and joins the split release's `consequence`, `clinical`, `predictors` and
+  `frequency` groups (`configs.ENSEMBL_DEFAULT_GROUPS`, about 14 GB beside the core per `docs/CLEAN_SETUP.md`):
+  variant class, most severe consequence, impact, gene, transcript, HGVS, SIFT/PolyPhen; ClinVar significance,
+  PubMed ids, phenotypes; REVEL, SpliceAI, AlphaMissense, ClinPred, MaveDB; gnomAD and 1000 Genomes frequencies
+  (lead's message). CADD is left out (non-commercial licence). Tested on the real cache's chr21 against the group
+  files (`tests/test_ensembl_groups.py`), not on a whole genome. Paper: step 4 and 2.3 describe the added columns
+  again (run changes 0095-0096). The benchmark's "Ensembl annotation on" timings and memory predate the groups.

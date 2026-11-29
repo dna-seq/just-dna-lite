@@ -12,7 +12,7 @@ until a section is listed here, its claims are unplanned, not unbacked.
 
 | Claim | Where | Evaluation | State | Baseline |
 |---|---|---|---|---|
-| The optional Ensembl annotation adds the rsID of variants the database lists at the same position and alleles | 2, step 4; 2.3 | Schema of the cached Ensembl lane (chr21), main 857d0b7 | done | none needed |
-| Consequence, ClinVar and allele-frequency fields from Ensembl | 2, step 4 (as planned) | RM5, not started | not measured | none |
+| The optional Ensembl annotation adds rsID, variant class, consequence with gene and transcript, ClinVar significance, predictor scores and population allele frequencies | 2, step 4; 2.3 | `test_ensembl_groups.py` on the real chr21 cache (6815a4c) | done on chr21; whole genome not measured | none needed |
+| Runtime and memory with Ensembl annotation on | 3 (benchmark); Supp. S2 | Benchmark a3, run before the groups were joined | done for the old join; not measured with the groups | Generation I with dbSNP |
 | Restoration fills a module's hom-ref rows only at sites the caller did not emit | Supp. S12 | `test_filtered_out_sites.py` (f5140aa), fails on the old code | done | the code before f5140aa |
 | Uploads of private genomes are disabled on the public demonstration | 2.3 | Live session check of the deployment | done: not true today (desk #83) | none |

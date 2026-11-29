@@ -174,3 +174,6 @@ was shown to that session and will not be shown again: its first work is repeate
   moved today). Read as its adversary: no concern for the person. Open: enter the rest of Paper 1 v0.7's claims
   section by section (unattended, once the weekly quota has room; at 85 % now). Record's last entry: 2026-11-29
   (f5140aa, 857d0b7, demo). Open claims: Ensembl groups (RM5, not measured, no baseline).
+  Later the same day RM5 landed (6815a4c): step 4 and 2.3 describe the Ensembl columns again (changes 0095-0096).
+  Open claims: Ensembl join on a whole genome (tested on chr21 only); Ensembl-on runtime and memory predate the
+  groups (benchmark a3), so S2 and the 3 benchmark sentence describe the old join.
