@@ -96,8 +96,9 @@ Each claim checked against `main` today. Nothing posted.
   session's safety check refused running an outside branch, and the repo has no `docs/TRUST.md`; its CI waits
   for a maintainer's approval. Merge told to the lead (#just-dna-lite > inbox). Merge and public reply: `blocked: desk #99` (#98 withdrawn: merging is the maintainer's, not the lead's),
   default nothing posted. If approved: `gh pr comment 38 --body-file` with the quoted text from the review.
-- **Format 0.9.0 bump**: `bump/just-dna-format-0.9` (1fc8fbe), held until a registry reports format 0.9
-  (both at 0.8.10 on 2026-11-28). Recheck daily.
+- **Format 0.9.0 bump**: both registries report registry 0.35.0, format 0.9.0 (2026-11-29). Rebased onto main
+  f461f8e: `bump/just-dna-format-0.9` e1fe6f6 (format/compiler/enricher >=0.9.0, registry >=0.35.0). Format tests
+  112 passed, 4 skipped; registry tests 48 passed. Handed to the lead to merge (#just-dna-lite > inbox).
 - **Issue 39** (cmd-localhorst, outside, 2026-11-28): a call rejected by the quality filter can be restored as
   hom-ref, because `user_vcf_normalized` drops it and `build_restoration_context` reads the normalized parquet
   (also `restorable_sites` in the phenotype caller). Confirmed by reading main a6e9150. Fix proposed to the
