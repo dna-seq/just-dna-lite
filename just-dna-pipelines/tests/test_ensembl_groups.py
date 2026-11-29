@@ -20,10 +20,12 @@ load_env()
 from just_dna_pipelines.annotation.configs import ENSEMBL_DEFAULT_GROUPS, AnnotationConfig
 from just_dna_pipelines.annotation.logic import (
     ENSEMBL_ROW_KEY,
+    SAMPLE_ROW,
     annotate_vcf_with_duckdb,
     annotate_vcf_with_ensembl,
     ensembl_group_dirs,
     join_ensembl_groups,
+    merge_matches_per_sample_row,
 )
 from just_dna_pipelines.annotation.duckdb_assets import build_duckdb_from_parquet
 from just_dna_pipelines.annotation.resources import get_default_ensembl_cache_dir
@@ -115,9 +117,14 @@ def _run(engine: str, sample_path: Path, out: Path) -> tuple[Path, dict]:
 @pytest.mark.skipif(not READY, reason=f"no Ensembl group pulled at the core's release in {CACHE}: {MISSING}")
 @pytest.mark.parametrize("engine", ["polars", "duckdb"])
 def test_the_real_join_adds_each_ready_group_and_agrees_with_the_group_file(tmp_path: Path, engine: str) -> None:
-    """chr21's first core rows, written as a normalized parquet, through the real asset logic
+    """chr22's first core rows, written as a normalized parquet, through the real asset logic
     (`user_annotated_vcf` is the Polars engine; both Ensembl jobs run the DuckDB one)."""
-    core = pl.scan_parquet(CACHE / "data" / "homo_sapiens-chr21.parquet").head(20_000).collect()
+    chrom_rows = pl.scan_parquet(CACHE / "data" / "homo_sapiens-chr22.parquet")
+    with_two_ids = (  # alleles the release lists under more than one dbSNP id, one row of each
+        chrom_rows.filter(pl.len().over("start", "ref", "alt") > 1)
+        .unique(["start", "ref", "alt"], keep="first", maintain_order=True).head(500)
+    )
+    core = pl.concat([chrom_rows.head(20_000), with_two_ids]).collect()
     sample_path = tmp_path / "user_vcf_normalized.parquet"
     core.select("chrom", "start", "ref", "alt").with_columns(
         pl.lit(None, dtype=pl.String).alias("id"),
@@ -125,21 +132,55 @@ def test_the_real_join_adds_each_ready_group_and_agrees_with_the_group_file(tmp_
     out_path, metadata = _run(engine, sample_path, tmp_path / "out.parquet")
     out = pl.read_parquet(out_path)
 
-    assert ENSEMBL_ROW_KEY not in out.columns
+    assert ENSEMBL_ROW_KEY not in out.columns and SAMPLE_ROW not in out.columns
     assert metadata["ensembl_groups_joined"].value == ", ".join(READY)
-    # One output row per sample row whose core row_idx is unique: the groups add columns, not rows.
+    # One output row per sample row (issue 40), in the sample's order.
     assert out.height == core.height
-    rows = set(core[ENSEMBL_ROW_KEY].to_list())
+    assert out.select("start", "ref", "alt").equals(core.select("start", "ref", "alt"))
+
+    # Ground truth, computed here: every chr22 core row with the sample's alleles, each group's
+    # columns on it by row_idx, then merged per allele (texts: sorted distinct joined by ";";
+    # numbers: max), the rule both engines apply when an allele carries several dbSNP ids.
+    key = ["start", "ref", "alt"]
+    matched = pl.scan_parquet(CACHE / "data" / "homo_sapiens-chr22.parquet").join(
+        core.lazy().select(key).unique(), on=key, how="semi").collect()
+    assert matched.group_by(key).len()["len"].max() > 1, "the slice should hold an allele with two ids"
     for group, group_dir in READY.items():
-        truth = (
-            pl.scan_parquet(group_dir / "homo_sapiens-chr21.parquet")
-            .filter(pl.col(ENSEMBL_ROW_KEY).is_in(rows)).collect()
-        )
-        value_columns = [c for c in truth.columns if c not in ("chrom", ENSEMBL_ROW_KEY)]
+        truth = pl.scan_parquet(group_dir / "homo_sapiens-chr22.parquet").drop("chrom").collect()
+        value_columns = [c for c in truth.columns if c != ENSEMBL_ROW_KEY]
         assert set(value_columns) <= set(out.columns), group
-        assert truth[ENSEMBL_ROW_KEY].n_unique() == truth.height, f"{group}: one row per core row"
-        expected = core.select("start", "ref", "alt", ENSEMBL_ROW_KEY).join(
-            truth, on=ENSEMBL_ROW_KEY, how="left").drop(ENSEMBL_ROW_KEY, "chrom")
-        got = out.select("start", "ref", "alt", *value_columns)
-        key = ["start", "ref", "alt"]
-        assert got.sort(key).equals(expected.select(got.columns).sort(key)), group
+        joined = matched.select(*key, ENSEMBL_ROW_KEY).join(truth, on=ENSEMBL_ROW_KEY, how="left")
+        merged = joined.group_by(key).agg([
+            (pl.when(pl.col(c).is_not_null().any()).then(pl.col(c).drop_nulls().unique().sort().str.join(";"))
+             if joined.schema[c] == pl.String else pl.col(c).max()).alias(c)
+            for c in value_columns
+        ])
+        expected = core.select(key).join(merged, on=key, how="left", maintain_order="left")
+        got = out.select(*key, *value_columns)
+        assert got.equals(expected.select(got.columns)), group
+
+
+def test_one_row_per_sample_row_with_every_id_and_value_kept() -> None:
+    """Issue 40: an allele with two dbSNP ids came out as two rows. A site the sample lists twice
+    stays two rows: the merge is by sample row, never by site."""
+    joined = pl.DataFrame({
+        SAMPLE_ROW: [0, 0, 1, 2, 2],
+        "chrom": ["12", "12", "1", "1", "1"], "start": [121630066, 121630066, 5, 7, 7],
+        "genotype": ["C/C", "C/C", "A/G", "T/T", "T/T"],
+        "id": ["rs6486789", "rs2136879841", None, "rs9", "rs9"],
+        "phenotypes": ["trait A", None, None, "x", "x"],
+        "af_gnomad_genomes": [0.25, 0.5, None, 0.1, 0.1],
+    }, schema_overrides={SAMPLE_ROW: pl.UInt32})
+    sample_columns = [SAMPLE_ROW, "chrom", "start", "genotype"]
+
+    out = merge_matches_per_sample_row(joined.lazy(), sample_columns).collect()
+
+    assert out.height == joined[SAMPLE_ROW].n_unique()
+    assert out["id"].to_list() == ["rs2136879841;rs6486789", None, "rs9"]
+    assert out["phenotypes"].to_list() == ["trait A", None, "x"]
+    assert out["af_gnomad_genomes"].to_list() == [0.5, None, 0.1]
+    assert out.columns == [c for c in joined.columns if c != SAMPLE_ROW]
+
+    twice = pl.DataFrame({SAMPLE_ROW: [0, 1], "chrom": ["1", "1"], "start": [5, 5], "id": ["rs1", "rs1"]},
+                         schema_overrides={SAMPLE_ROW: pl.UInt32})
+    assert merge_matches_per_sample_row(twice.lazy(), [SAMPLE_ROW, "chrom", "start"]).collect().height == 2

@@ -82,11 +82,3 @@ finding is about rendering:
 `weighting` is free text and is never parsed (`CLAUDE.md`, Report); the fix needs a structured
 signal for "more than one scale" first, which may be the format's (upstream suggestion) rather
 than ours. Restored rows leaving the net weight, the path and the "None" are ours alone.
-
-## RM13 — One Ensembl output row per sample variant (GitHub issue 40)
-
-**State:** building · **Owner:** lead
-
-The Ensembl join writes one row per dbSNP id an allele carries in the release, so 818 sites of
-Anton's public genome came out more than once (issue 40). Collapse to one row per sample variant
-with the ids joined by `;`, and say which row's column groups are kept.

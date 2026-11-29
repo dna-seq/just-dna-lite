@@ -284,7 +284,10 @@ does not call it.
   `(chrom, row_idx)` after the core join (`logic.join_ensembl_groups` and the DuckDB query, which reads the group
   files directly; the catalog's view stays the core's). Reach a group through `logic.ensembl_group_dirs`
   (`locations.ensembl_group_dir`, which refuses a group from another release); a group not ready is left out with
-  its reason in the run's metadata, never joined by path. Both Ensembl jobs run the DuckDB engine. Tests:
+  its reason in the run's metadata, never joined by path. Both Ensembl jobs run the DuckDB engine. The output
+  has one row per sample row (issue 40): an allele the release lists under several dbSNP ids is merged per
+  column (texts distinct, sorted, joined with `;`; numbers by max; `logic.merge_matches_per_sample_row` and the
+  DuckDB `_merge_expr`), keyed by a sample-row number so a VCF that repeats a site keeps both rows. Tests:
   `just-dna-pipelines/tests/test_ensembl_groups.py`.
 - `draft_gene_panel` aborts on ClinVar's malformed 9-digit PMIDs; `v1_port/clinvar_panel.py` passes
   `max_citations=0` and drafts its own filtered `studies.csv`. Its genotype fill and study rows key
