@@ -43,3 +43,18 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   (`verify_manifest`; a Catalog install must also say the registry compiled it), tri-state; a mismatch is a warning
   at the top of the module's report section, results still shown; a module read in place from a remote source is
   "not checked". Paper 1 2.2 said the digest was recorded but not recomputed; rewritten (run change 0099).
+- **Both public genomes annotated end to end on the cluster with the Ensembl groups** (lead, Slurm 6677349 and
+  6677350; fixes eb6acf7, e76a811, 8dc7ac6, 57e39a1 on main). All ten modules plus the Ensembl join, none skipped
+  or failed, about 5 minutes each in 64 GB jobs (cluster nodes, not the benchmark workstation, so not comparable
+  with Table 2). Variants annotated: Anton 2,492, Livia 2,484, about half inferred as homozygous reference. Open:
+  the Ensembl output has about 1,000 more rows than the sample (sites with several Ensembl entries). Before
+  57e39a1 the GIAB mask never loaded behind the proxy, so restoration fell back to its weaker rule. Paper: the
+  Ensembl join now runs on a whole genome (claim plan updated); the duplicated rows bear on "for each variant".
+- **The reports of 2026-11-30 match what Paper 1 says of them** (read by the reviser): "not a diagnosis" in each
+  result, the interpretation notice (clinical decisions need a qualified healthcare professional and validated
+  testing, 5.3), the four assistant buttons (ChatGPT, Claude, Perplexity, Grok, 5.2), inferred rows labelled.
+  The re-testing advice of 5.3 is in the web interface (`webui/pages/annotate.py`), not in the report.
+- **coronary 2.1.0 run on both genomes** (just-dna-curation's module seat): the 2.0.1 module with its first five
+  rows re-curated from full text (verbatim quotes, ancestry, sample sizes; APOB rs515135 direction reversed);
+  Anton 331 variants annotated, Livia 334. Not published (not on polygon or prod). Paper: not used while
+  unpublished; Table 1 is dated 2026-10-10.
