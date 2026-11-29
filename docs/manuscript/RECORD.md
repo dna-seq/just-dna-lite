@@ -32,3 +32,6 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   (lead's message). CADD is left out (non-commercial licence). Tested on the real cache's chr21 against the group
   files (`tests/test_ensembl_groups.py`), not on a whole genome. Paper: step 4 and 2.3 describe the added columns
   again (run changes 0095-0096). The benchmark's "Ensembl annotation on" timings and memory predate the groups.
+- **The Ensembl dataset is `just-dna-seq/ensembl_variations_split`** (enricher's `SNAPSHOT_REPO_IDS["ensembl"]`,
+  read 2026-11-29; Anton asked in #just-dna-lite > general chat). Paper 1 cited `ensembl_variations`; the Data
+  availability list and reference 2026b now name the split dataset (run changes 0097-0098).

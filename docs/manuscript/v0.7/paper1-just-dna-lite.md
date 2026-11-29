@@ -499,8 +499,8 @@ This work was supported by the Ministry of Investments and European Projects, th
 **Source code:** Just-DNA-Lite (AGPL-3.0), https://github.com/dna-seq/just-dna-lite; just-prs (MIT), https://github.com/dna-seq/just-prs. Table S8 lists the repositories of both generations. Just-DNA-Lite runs on Linux, macOS and Windows. It is installed from its repository with uv (`uv sync`, then `uv run start`), or built and run as a container with Podman or Docker Compose; the optional Ensembl annotation downloads about 14 GB of reference data.
 <!-- @/rev J15 -->
 
-<!-- @rev P6 rounds=1 by=claude:2026-10-19 -->
-Annotation modules and reference datasets are published to the just-dna-seq organization on HuggingFace (annotators, ensembl_variations, clinvar, pgs-catalog, prs-percentiles), which is the default source for module auto-discovery. Other fsspec-compatible sources are also supported.
+<!-- @rev P6 rounds=2 by=claude:2026-10-19,claude:2026-11-29 -->
+Annotation modules and reference datasets are published to the just-dna-seq organization on HuggingFace (annotators, ensembl_variations_split, clinvar, pgs-catalog, prs-percentiles), which is the default source for module auto-discovery. Other fsspec-compatible sources are also supported.
 <!-- @/rev P6 -->
 
 ## **Data Availability**
@@ -570,12 +570,12 @@ Dagster Labs (2026). Dagster: an orchestration platform for data assets. https:/
 Dyer, S. C., et al. (2025). Ensembl 2025. *Nucleic Acids Research*, 53(D1), D948–D957. https://doi.org/10.1093/nar/gkae1071
 
 <!-- @/rev V21 -->
-<!-- @rev JA3 rounds=1 by=claude:2026-10-27 -->
+<!-- @rev JA3 rounds=2 by=claude:2026-10-27,claude:2026-11-29 -->
 [dataset] Google (2020). DeepVariant 1.0.0 whole-genome case study: HG002 output VCF. https://storage.googleapis.com/deepvariant/case-study-outputs/1.0.0/WGS/output/HG002.output.vcf.gz.
 
 [dataset] just-dna-seq (2026a). annotators: Genomic Variant Annotators. HuggingFace. https://huggingface.co/datasets/just-dna-seq/annotators.
 
-[dataset] just-dna-seq (2026b). ensembl_variations: Ensembl Variations (Parquet). HuggingFace. https://huggingface.co/datasets/just-dna-seq/ensembl_variations.
+[dataset] just-dna-seq (2026b). ensembl_variations_split: Ensembl variation (split parquet). HuggingFace. https://huggingface.co/datasets/just-dna-seq/ensembl_variations_split.
 
 [dataset] just-dna-seq (2026c). pgs-catalog: PGS Catalog scoring files and metadata (Parquet). HuggingFace. https://huggingface.co/datasets/just-dna-seq/pgs-catalog.
 
