@@ -166,3 +166,6 @@ was shown to that session and will not be shown again: its first work is repeate
   says the same; joining the groups is the lead's RM5). Asked the lead when RM5 lands (#just-dna-lite > paper).
   Default: lands before the next release, text stays; else both passages say the join adds rsIDs, groups planned.
   Demo re-checked: uploads still on (#83 holds). PR #37 still open at e023a0f.
+  Lead's answer: RM5 not started, no date; go on with the default. Applied (changes 0092-0094): step 4 says the join
+  adds rsIDs, the consequence, ClinVar and frequency tables planned; the interface paragraph names only the rsIDs;
+  SNV now defined at its next use (3.2). Lead will say when the join lands and which columns it adds.
