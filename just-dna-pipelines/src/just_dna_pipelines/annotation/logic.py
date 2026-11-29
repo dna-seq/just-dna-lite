@@ -61,12 +61,16 @@ def join_ensembl_groups(
     here), and a core row a group says nothing about keeps nulls. Only the files of the sample's
     chromosomes are scanned. A group column whose name the sample already uses gets `_ensembl`.
     """
+    keys = ["chrom", ENSEMBL_ROW_KEY]
+    matched_keys = annotated_lf.select(keys).drop_nulls().unique()
     for group_dir in group_dirs.values():
         files = sorted(p for p in group_dir.glob("*.parquet") if _chrom_of_parquet(p) in chroms)
         if not files:
             continue
-        group_lf = pl.scan_parquet(files)
-        annotated_lf = annotated_lf.join(group_lf, on=["chrom", ENSEMBL_ROW_KEY], how="left", suffix="_ensembl")
+        # Cut the group to the matched rows first (semi join, hashed on the matched keys), so the
+        # left join never hashes a whole chromosome's group (see the DuckDB engine's step 2).
+        group_lf = pl.scan_parquet(files).join(matched_keys, on=keys, how="semi")
+        annotated_lf = annotated_lf.join(group_lf, on=keys, how="left", suffix="_ensembl")
     return annotated_lf
 
 
@@ -396,35 +400,58 @@ def annotate_vcf_with_duckdb(
         )
         for group, reason in groups_missing.items():
             logger.warning(f"Ensembl group '{group}' not joined: {reason}")
-        group_selects: list[str] = []
-        group_joins: list[str] = []
-        for index, group_dir in enumerate(group_dirs.values()):
+        group_files: dict[str, list[str]] = {}
+        for group, group_dir in group_dirs.items():
             files = sorted(str(f) for f in group_dir.glob("*.parquet") if _chrom_of_parquet(f) in input_chroms_normalized)
-            if not files:
-                continue
-            alias = f"g{index}"
-            file_list = ", ".join(f"'{f}'" for f in files)
-            group_selects.append(f",\n                    {alias}.* EXCLUDE (chrom, {ENSEMBL_ROW_KEY})")
-            group_joins.append(
-                f"\n                LEFT JOIN read_parquet([{file_list}]) {alias}"
-                f" ON {alias}.chrom = e.chrom AND {alias}.{ENSEMBL_ROW_KEY} = e.{ENSEMBL_ROW_KEY}"
-            )
-        
+            if files:
+                group_files[group] = files
+        compression = config.compression.upper()
+
         logger.info(f"Executing streaming DuckDB join on {view_name}...")
-        
-        query = f"""
+        # Step 1, the core: one row per sample row, with the core's row_idx kept for the groups.
+        core_target = final_output_path.with_name(final_output_path.stem + ".core.tmp.parquet") if group_files else final_output_path
+        core_keep = [c for c in core_excluded if c != ENSEMBL_ROW_KEY] if group_files else core_excluded
+        con.execute(f"""
             COPY (
                 SELECT 
                     v.*,
-                    e.* EXCLUDE ({', '.join(core_excluded)}){''.join(group_selects)}
+                    e.* EXCLUDE ({', '.join(core_keep)})
                 FROM read_parquet('{vcf_parquet_for_duckdb}') v
                 LEFT JOIN {view_name} e
-                    ON {join_conditions}{''.join(group_joins)}
-            ) TO '{final_output_path}' 
-            (FORMAT PARQUET, COMPRESSION '{config.compression.upper()}')
-        """
-        
-        con.execute(query)
+                    ON {join_conditions}
+            ) TO '{core_target}' 
+            (FORMAT PARQUET, COMPRESSION '{compression}')
+        """)
+
+        # Step 2, the groups: each group is first cut to the rows the sample matched (a semi join,
+        # whose hash table is the matched keys), then left-joined. Joined to the core in one query,
+        # DuckDB hashed whole group files and spilled ~96 GB on a whole genome (Slurm 6677247).
+        if group_files:
+            selects: list[str] = []
+            joins: list[str] = []
+            ctes = [
+                f"m AS (SELECT * FROM read_parquet('{core_target}'))",
+                f"k AS (SELECT DISTINCT chrom, {ENSEMBL_ROW_KEY} FROM m WHERE {ENSEMBL_ROW_KEY} IS NOT NULL)",
+            ]
+            for index, files in enumerate(group_files.values()):
+                alias = f"g{index}"
+                file_list = ", ".join(f"'{f}'" for f in files)
+                ctes.append(
+                    f"{alias} AS (SELECT * FROM read_parquet([{file_list}]) SEMI JOIN k USING (chrom, {ENSEMBL_ROW_KEY}))"
+                )
+                selects.append(f", {alias}.* EXCLUDE (chrom, {ENSEMBL_ROW_KEY})")
+                joins.append(
+                    f" LEFT JOIN {alias} ON {alias}.chrom = m.chrom AND {alias}.{ENSEMBL_ROW_KEY} = m.{ENSEMBL_ROW_KEY}"
+                )
+            con.execute(f"""
+                COPY (
+                    WITH {', '.join(ctes)}
+                    SELECT m.* EXCLUDE ({ENSEMBL_ROW_KEY}){''.join(selects)}
+                    FROM m{''.join(joins)}
+                ) TO '{final_output_path}'
+                (FORMAT PARQUET, COMPRESSION '{compression}')
+            """)
+            core_target.unlink()
         con.close()
         
         if temp_vcf_parquet is not None and temp_vcf_parquet.exists():
