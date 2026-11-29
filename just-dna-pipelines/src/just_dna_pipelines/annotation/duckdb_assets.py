@@ -20,7 +20,7 @@ from dagster import (
 )
 
 from just_dna_pipelines.runtime import resource_tracker
-from just_dna_pipelines.annotation.configs import AnnotationConfig, DuckDBConfig
+from just_dna_pipelines.annotation.configs import AnnotationConfig, DuckDBConfig, duckdb_temp_dir
 from just_dna_pipelines.annotation.resources import (
     get_default_ensembl_cache_dir,
     get_ensembl_parquet_dir,
@@ -43,7 +43,7 @@ def configure_duckdb_for_memory_efficiency(con, config: Optional[DuckDBConfig] =
     if config:
         memory_limit = config.get_memory_limit()
         threads = config.get_threads()
-        temp_dir = config.temp_directory
+        temp_dir = duckdb_temp_dir(config.temp_directory)
         preserve_order = config.preserve_insertion_order
         enable_cache = config.enable_object_cache
     else:
@@ -51,7 +51,7 @@ def configure_duckdb_for_memory_efficiency(con, config: Optional[DuckDBConfig] =
         from just_dna_pipelines.annotation.configs import get_default_duckdb_memory_limit, get_default_duckdb_threads
         memory_limit = get_default_duckdb_memory_limit()
         threads = get_default_duckdb_threads()
-        temp_dir = "/tmp/duckdb_temp"
+        temp_dir = duckdb_temp_dir()
         preserve_order = False
         enable_cache = True
     

@@ -3,6 +3,7 @@ Dagster configuration classes for annotation pipelines.
 """
 
 import os
+import tempfile
 from pathlib import Path
 from typing import Optional
 
@@ -54,6 +55,18 @@ def usable_memory_bytes() -> int:
 def usable_cpu_count() -> int:
     """CPUs this process may run on (`sched_getaffinity`: a 4-core job on a 64-core node is 4)."""
     return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (psutil.cpu_count(logical=True) or 4)
+
+
+def duckdb_temp_dir(configured: Optional[str] = None) -> str:
+    """The folder DuckDB spills to: the configured one, else a new one under the system temp folder.
+
+    One fixed `/tmp/duckdb_temp` was shared by every run: two annotations on one node removed each
+    other's spill files mid-join ("Corrupt temporary file", "Cannot open file ...tmp"; Slurm 6677030
+    and 6677031, 2026-11-29). A folder per connection keeps them apart, and `TMPDIR` moves it.
+    """
+    if configured:
+        return configured
+    return tempfile.mkdtemp(prefix="duckdb_spill_")
 
 
 def get_default_duckdb_memory_limit() -> str:
@@ -117,7 +130,7 @@ class DuckDBConfig(Config):
     """
     memory_limit: Optional[str] = None  # Auto-detect if None (75% of RAM, min 8GB)
     threads: Optional[int] = None  # Auto-detect if None (75% of CPUs, min 2)
-    temp_directory: str = "/tmp/duckdb_temp"  # Where to spill to disk
+    temp_directory: Optional[str] = None  # Where to spill to disk; None: a fresh folder per connection (`duckdb_temp_dir`)
     preserve_insertion_order: bool = False  # Allow reordering for efficiency
     enable_object_cache: bool = True  # Cache parsed Parquet metadata
     
