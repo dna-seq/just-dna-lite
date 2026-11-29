@@ -65,13 +65,13 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   The report sorts with a total order (`report_logic._display_tiebreak`): rows tied on |weight| once
   listed in a different order on every run (rs429358 / rs7412 swapped between two runs on one sample). Our polars now
   matches the compiler workspace's, so `compilation.toolchain` no longer differs on that axis.
-- Format libs: `just-dna-format/compiler/enricher>=0.8.10` (the 0.8 line, cut 2026-11-05; upstream
-  `docs/INTEGRATION_0_8.md` is the adoption guide). After an upgrade, read upstream's "After upgrading" steps
+- Format libs: `just-dna-format/compiler/enricher>=0.9.0` (taken 2026-11-29, once both registries served
+  format 0.9; the 0.8 line's adoption guide is upstream `docs/INTEGRATION_0_8.md`). After an upgrade, read upstream's "After upgrading" steps
   **before** the next cache pull: 0.8.8 asks to check each lane's `pull-record.json` for a missing
   `release_sha256` first (on 2026-11-18 only `ensembl_variations` lacked it, and that lane publishes no
-  `release.json`, so nothing was mislabelled). `just-dna-registry>=0.33.1` **moves with the format
+  `release.json`, so nothing was mislabelled). `just-dna-registry>=0.35.0` **moves with the format
   pin**: `contract_compatible` treats a `0.x` format minor as breaking on either side, so a mismatched
-  pair refuses to publish with no obvious cause; both registries serve format 0.8.4. Registry client
+  pair refuses to publish with no obvious cause; both registries serve format 0.9.0 (2026-11-29). Registry client
   changes since 0.27 are additive. Check a server with `curl -s $REGISTRY_URL/api/v1/version`.
 - **Upgrading reflex does not upgrade `reflex-components-*`.** Upgrade them explicitly, then compare
   `uv pip list | grep reflex` with the release notes:
@@ -278,8 +278,8 @@ does not call it.
   after the enricher pulled the split repo, that leaves a cache it reads as mixing releases and resolves
   nothing (INTEGRATION_0_8 § 1.29). `ensembl_annotations`, `ensure_resolver_db` and `ensembl-setup` all
   call `ensure_snapshot`. The split core carries `chrom, start, ref, alt, id, row_idx`, one row per ALT;
-  its `groups/` sidecars (consequence, ClinVar, frequencies) are not pulled (upstream **S150** → **RM437**, 0.9), so
-  the Ensembl join adds rsIDs only. Do not describe its output as annotation until that lands.
+  its `groups/` sidecars (consequence, ClinVar, frequencies) are not pulled yet (upstream **S150** → **RM437**,
+  shipped in enricher 0.9 as `--groups`; joining them is our RM5), so the Ensembl join adds rsIDs only. Do not describe its output as annotation until that lands.
 - `draft_gene_panel` aborts on ClinVar's malformed 9-digit PMIDs; `v1_port/clinvar_panel.py` passes
   `max_citations=0` and drafts its own filtered `studies.csv`. Its genotype fill and study rows key
   each variant the way the drafted `variants.csv` does (rsID or coordinate), read back from the draft,
