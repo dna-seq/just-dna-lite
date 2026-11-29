@@ -28,6 +28,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     ModuleOutputMapping,
     ModuleTable,
     discover_hf_modules,
+    is_local_module_url,
     local_module_dir,
     module_kind,
     scan_module_table,
@@ -2080,11 +2081,14 @@ def _shareable_source(url: str) -> str:
 
     A report is downloaded and passed on; a filesystem path names the machine's folders and means
     nothing to anyone else (RM12: a coronary 2.1.0 report printed `data/interim/registered_modules`).
-    A URL with no scheme, or a `file://` one, is local; `local_module_path` alone misses a relative path.
+    Local means an absolute path or `file://` URL (`is_local_module_url`), or a relative path that
+    exists here. A scheme-less `org/repo` is the HuggingFace shorthand discovery records for a published
+    module, and is shown as it is: taking every scheme-less URL for local labelled all ten published
+    modules "not published" (fd8cf62, caught by the Codex reading of both public reports).
     """
     if not url:
         return ""
-    if "://" not in url or url.startswith("file://"):
+    if is_local_module_url(url) or ("://" not in url and Path(url).exists()):
         return LOCAL_MODULE_SOURCE
     return url
 

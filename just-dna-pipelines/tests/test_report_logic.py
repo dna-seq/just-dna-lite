@@ -1333,7 +1333,7 @@ def test_inferred_rows_are_listed_but_left_out_of_net_weight_and_counts(tmp_path
     ("url", "shown"),
     [
         ("/home/someone/data/interim/registered_modules/coronary_rc", report_logic.LOCAL_MODULE_SOURCE),
-        ("data/interim/registered_modules/coronary_rc", report_logic.LOCAL_MODULE_SOURCE),
+        ("just-dna-seq/annotators", "just-dna-seq/annotators"),  # the HF shorthand of a published module
         ("file:///tmp/mod", report_logic.LOCAL_MODULE_SOURCE),
         ("C:/Users/someone/mods/x", report_logic.LOCAL_MODULE_SOURCE),
         ("hf://datasets/just-dna-seq/annotators/coronary", "hf://datasets/just-dna-seq/annotators/coronary"),
@@ -1344,6 +1344,12 @@ def test_inferred_rows_are_listed_but_left_out_of_net_weight_and_counts(tmp_path
 def test_a_report_never_prints_a_local_module_path(url: str, shown: str) -> None:
     """RM12: Technical details printed `data/interim/registered_modules`; a report is passed on."""
     assert report_logic._shareable_source(url) == shown
+
+
+def test_a_relative_local_module_path_is_not_printed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "data/interim/registered_modules/coronary_rc").mkdir(parents=True)
+    monkeypatch.chdir(tmp_path)
+    assert report_logic._shareable_source("data/interim/registered_modules/coronary_rc") == report_logic.LOCAL_MODULE_SOURCE
 
 
 def test_a_null_study_field_renders_empty_not_none(tmp_path: Path) -> None:
