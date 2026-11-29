@@ -1114,11 +1114,11 @@ def test_a_run_with_no_manifest_still_reports_its_modules(tmp_path):
     info = ModuleInfo(
         name="pharmgkb", repo_id="local", path=str(tmp_path),
         lead_table="pharm_variants", lead_url=str(tmp_path / "pharm_variants.parquet"),
-        source_url="/registered/pharmgkb",
+        source_url="hf://datasets/just-dna-seq/annotators/pharmgkb",
     )
     rows = build_module_provenance(["pharmgkb"], {}, {"pharmgkb": info})
     assert rows[0]["lead_table"] == "pharm_variants"
-    assert rows[0]["source_url"] == "/registered/pharmgkb"
+    assert rows[0]["source_url"] == "hf://datasets/just-dna-seq/annotators/pharmgkb"
     assert rows[0]["version"] == ""
 
 
@@ -1300,3 +1300,66 @@ def test_a_manifest_that_fails_validation_still_reports_its_stated_version(tmp_p
     version, digest, _ = read_module_provenance(probe_local(compiled, "fut2_secretor"))
     assert version == "2.1.0"
     assert digest == manifest["artifact"]["digest"] and digest
+
+
+from just_dna_pipelines.annotation import report_logic
+from just_dna_pipelines.annotation.restoration import EVIDENCE_CALLED, EVIDENCE_COLUMN, EVIDENCE_RESTORED
+
+
+@pytest.mark.parametrize("builder", ["build_longevity_report_data", "build_module_report_data"])
+def test_inferred_rows_are_listed_but_left_out_of_net_weight_and_counts(tmp_path: Path, builder: str) -> None:
+    """RM12: in one coronary 2.1.0 report restored rows made about half the net weight. They stay in
+    the table and in the Inferred count, and the sums are over the rows the VCF actually showed."""
+    rows = pl.DataFrame({
+        "rsid": ["rs1", "rs2", "rs3", "rs4"], "genotype": ["A/G", "C/C", "T/T", "G/G"], "module": ["m"] * 4,
+        "gene": ["G1", "G2", "G3", "G4"], "category": ["lipids"] * 4, "conclusion": ["c"] * 4,
+        "weight": [0.5, -0.25, 1.0, -2.0], "state": ["risk", "protective", "risk", "protective"],
+        EVIDENCE_COLUMN: [EVIDENCE_CALLED, EVIDENCE_CALLED, EVIDENCE_RESTORED, EVIDENCE_RESTORED],
+    })
+    path = tmp_path / "m_weights.parquet"
+    rows.write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
+
+    summary = getattr(report_logic, builder)(path, "m", info)["summary"]
+
+    called = rows.filter(pl.col(EVIDENCE_COLUMN) == EVIDENCE_CALLED)
+    assert summary["total_variants"] == rows.height  # every row is still listed
+    assert summary["total_restored"] == rows.height - called.height
+    assert summary["total_weight"] == pytest.approx(called["weight"].sum())
+    assert summary["total_positive"] + summary["total_negative"] == called.height
+
+
+@pytest.mark.parametrize(
+    ("url", "shown"),
+    [
+        ("/home/someone/data/interim/registered_modules/coronary_rc", report_logic.LOCAL_MODULE_SOURCE),
+        ("data/interim/registered_modules/coronary_rc", report_logic.LOCAL_MODULE_SOURCE),
+        ("file:///tmp/mod", report_logic.LOCAL_MODULE_SOURCE),
+        ("C:/Users/someone/mods/x", report_logic.LOCAL_MODULE_SOURCE),
+        ("hf://datasets/just-dna-seq/annotators/coronary", "hf://datasets/just-dna-seq/annotators/coronary"),
+        ("https://module-registry.just-dna.life/m/x", "https://module-registry.just-dna.life/m/x"),
+        ("", ""),
+    ],
+)
+def test_a_report_never_prints_a_local_module_path(url: str, shown: str) -> None:
+    """RM12: Technical details printed `data/interim/registered_modules`; a report is passed on."""
+    assert report_logic._shareable_source(url) == shown
+
+
+def test_a_null_study_field_renders_empty_not_none(tmp_path: Path) -> None:
+    """RM12: legacy study rows showed the conclusion as the word "None"."""
+    pl.DataFrame({
+        "rsid": ["rs1"], "genotype": ["A/G"], "module": ["m"], "gene": ["G"], "category": ["lipids"],
+        "conclusion": ["c"], "weight": [0.5], "state": ["risk"],
+    }).write_parquet(tmp_path / "m_weights.parquet")
+    pl.DataFrame({
+        "rsid": ["rs1"], "pmid": ["123"], "population": [None], "p_value": [None], "conclusion": [None],
+        "study_design": [None],
+    }, schema_overrides={c: pl.String for c in ("population", "p_value", "conclusion", "study_design")}).write_parquet(
+        tmp_path / "studies.parquet")
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(tmp_path / "m_weights.parquet"),
+                      studies_url=str(tmp_path / "studies.parquet"))
+    studies = report_logic.load_studies_for_variants(["rs1"], "m", info)
+    (study,) = studies["rs1"]
+    assert study["pmid"] == "123"
+    assert all(study[k] == "" for k in ("population", "p_value", "conclusion", "study_design"))

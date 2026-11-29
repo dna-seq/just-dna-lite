@@ -62,7 +62,7 @@ completed during the rebuild (14 GB, moved off the home quota on 2026-11-20).
 
 ## RM12 — What the report says about a module with two weight scales and inferred rows
 
-**State:** unattended · **Owner:** lead
+**State:** unattended: the inferred rows left the net weight and counts, the local path and the "None" went on 2026-11-30; the two scales, the ranking, the tier wording and the inferred Tier S sentence remain · **Owner:** lead
 
 From just-dna-curation's review of two coronary 2.1.0 reports (the module seat, 2026-11-30, in
 `#agent-chat > local module runs`); the module's data matched the report on all 665 rows, so each

@@ -873,6 +873,17 @@ _AUTHORED_AXES: tuple[str, ...] = (
 )
 
 
+def _called(variants: list[dict]) -> list[dict]:
+    """The rendered variants that were observed in the VCF, not inferred from an absent call.
+
+    The header's net weight and its positive and negative counts are sums over these only. A restored
+    row is the reference genotype inferred from silence; in one coronary 2.1.0 report such rows made
+    about half the net weight (just-dna-curation's review, 2026-11-30, RM12), stating as measured a
+    number that was mostly inference. They stay in the tables and in the *Inferred* count.
+    """
+    return [v for v in variants if not v.get("restored")]
+
+
 def _restored_count(variant_groups) -> int:
     """How many rendered variants were inferred from an absent call rather than observed.
 
@@ -1295,11 +1306,13 @@ def load_studies_for_variants(
             if key is None or (key not in wanted_rsids and key not in wanted_loci):
                 continue
             result.setdefault(key, []).append({
-                "pmid": row.get("pmid", ""),
-                "population": row.get("population", ""),
-                "p_value": row.get("p_value", ""),
-                "conclusion": row.get("conclusion", ""),
-                "study_design": row.get("study_design", ""),
+                # `or ""`: a column that is present but null reads back as None, which Jinja prints
+                # as the word "None" (RM12: legacy study rows showed the conclusion "None").
+                "pmid": row.get("pmid") or "",
+                "population": row.get("population") or "",
+                "p_value": row.get("p_value") or "",
+                "conclusion": row.get("conclusion") or "",
+                "study_design": row.get("study_design") or "",
                 # Format 0.7 columns (RM140, RM160), render-if-present like every other axis.
                 # `statistical_test` says which analysis produced this row's `p_value` /
                 # `effect_size`; `study_design` describes the study and one study runs several
@@ -1378,8 +1391,9 @@ def build_longevity_report_data(
             # Sort by absolute weight descending for better readability
             variants.sort(key=lambda v: (-abs(v["weight"]), *_display_tiebreak(v)))
 
-            positive = sum(1 for v in variants if _variant_sign(v["weight"], v["state"], v.get("direction")) > 0)
-            negative = sum(1 for v in variants if _variant_sign(v["weight"], v["state"], v.get("direction")) < 0)
+            called = _called(variants)
+            positive = sum(1 for v in called if _variant_sign(v["weight"], v["state"], v.get("direction")) > 0)
+            negative = sum(1 for v in called if _variant_sign(v["weight"], v["state"], v.get("direction")) < 0)
 
             categories[cat_key] = {
                 "title": cat_meta["title"],
@@ -1398,7 +1412,7 @@ def build_longevity_report_data(
         # family) made `annotated.select("weight")` raise ColumnNotFoundError. Latent while only
         # longevitymap took this path, live the moment routing stopped being a hardcoded name.
         total_weight = sum(
-            v["weight"] for c in categories.values() for v in c["variants"]
+            v["weight"] for c in categories.values() for v in _called(c["variants"])
         )
 
         summary = {
@@ -1469,8 +1483,9 @@ def build_module_report_data(
 
         # Direction counts are weight-aware with a state fallback so weight-less protective
         # modules (superhuman) still tally as beneficial rather than 0 positive / 0 negative.
-        positive = sum(1 for v in variants if _variant_sign(v["weight"], v["state"], v.get("direction")) > 0)
-        negative = sum(1 for v in variants if _variant_sign(v["weight"], v["state"], v.get("direction")) < 0)
+        called = _called(variants)
+        positive = sum(1 for v in called if _variant_sign(v["weight"], v["state"], v.get("direction")) > 0)
+        negative = sum(1 for v in called if _variant_sign(v["weight"], v["state"], v.get("direction")) < 0)
 
         summary = {
             "total_variants": len(variants),
@@ -1478,7 +1493,7 @@ def build_module_report_data(
             "weighted": _authors_weights(variants, module_authors_weights(module_name, module_info)),
             "total_positive": positive,
             "total_negative": negative,
-            "total_weight": round(sum(v["weight"] for v in variants), 2),
+            "total_weight": round(sum(v["weight"] for v in called), 2),
             "total_restored": _restored_count([{"variants": variants}]),
         }
 
@@ -2044,14 +2059,34 @@ def build_module_provenance(
                 # unparsed. Empty means the module has not said — which the template must render as
                 # *Not stated*, never as an assurance that the weights mean anything in particular.
                 "weighting": (output.weighting if output else None) or "",
-                "source_url": (output.source_url if output else None)
-                or (info.source_url if info is not None else "")
-                or "",
+                "source_url": _shareable_source(
+                    (output.source_url if output else None)
+                    or (info.source_url if info is not None else "")
+                    or ""
+                ),
                 "files_match": output.files_match if output else None,
                 "files_check": (output.files_check if output else None) or "",
             }
         )
     return rows
+
+
+#: What *Technical details* says for a module read from this computer instead of its path.
+LOCAL_MODULE_SOURCE = "This computer (a module that is not published)"
+
+
+def _shareable_source(url: str) -> str:
+    """A module's source as a report may show it: a remote URL verbatim, a local path never.
+
+    A report is downloaded and passed on; a filesystem path names the machine's folders and means
+    nothing to anyone else (RM12: a coronary 2.1.0 report printed `data/interim/registered_modules`).
+    A URL with no scheme, or a `file://` one, is local; `local_module_path` alone misses a relative path.
+    """
+    if not url:
+        return ""
+    if "://" not in url or url.startswith("file://"):
+        return LOCAL_MODULE_SOURCE
+    return url
 
 
 def files_mismatch_warnings(module_provenance: list[dict]) -> dict[str, str]:
