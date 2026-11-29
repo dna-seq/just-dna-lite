@@ -679,6 +679,9 @@ my_job = define_asset_job(name="my_job", selection=..., hooks={resource_summary_
   `INFO=.` unless `pb.set_source_metadata(df, format="vcf", header={"info_fields": {...}})` registers each
   field first (`number`, `type`, `description`), and it needs all 8 core columns with `start`/`end` as
   `UInt32` (fill `end = start + 1`, `qual = None`, `filter = "."`).
+- **fsspec over HTTP passes `client_kwargs={"trust_env": True}`**: aiohttp otherwise ignores
+  `http_proxy`/`https_proxy`, and behind a proxy every read fails as `FileNotFoundError` (the GIAB mask on the
+  cluster, 2026-11-30). Tests: `just-dna-pipelines/tests/test_http_proxy.py`.
 - **Never `huggingface_hub.snapshot_download`** (duplicates into the HF blob store). Use
   `HfFileSystem(token=get_token())` and `fs.get(remote, local)` file by file.
 

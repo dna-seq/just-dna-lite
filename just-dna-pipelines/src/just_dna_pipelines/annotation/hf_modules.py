@@ -137,7 +137,7 @@ def _get_fsspec_filesystem(protocol: str, url: str) -> "AbstractFileSystem":
     """Create an fsspec filesystem for the given protocol."""
     import fsspec
     if protocol in ("http", "https"):
-        return fsspec.filesystem("http")
+        return fsspec.filesystem("http", client_kwargs={"trust_env": True})
     if protocol == "github":
         # github://org/repo -> extract org and repo
         path_part = url.split("://", 1)[1] if "://" in url else url

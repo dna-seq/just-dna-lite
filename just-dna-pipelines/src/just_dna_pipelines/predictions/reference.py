@@ -93,7 +93,7 @@ def download_reference_fasta(
     timeout = aiohttp.ClientTimeout(total=None, sock_read=SOCKET_READ_TIMEOUT_S)
     with start_action(action_type="reference_fasta_download", url=url, dest=str(destination)):
         try:
-            with fsspec.open(url, "rb", block_size=0, client_kwargs={"timeout": timeout}) as raw, gzip.open(
+            with fsspec.open(url, "rb", block_size=0, client_kwargs={"timeout": timeout, "trust_env": True}) as raw, gzip.open(
                 raw, "rb"
             ) as source, partial.open("wb") as target:
                 written = 0
