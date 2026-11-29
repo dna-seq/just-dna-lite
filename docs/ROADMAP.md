@@ -82,3 +82,34 @@ finding is about rendering:
 `weighting` is free text and is never parsed (`CLAUDE.md`, Report); the fix needs a structured
 signal for "more than one scale" first, which may be the format's (upstream suggestion) rather
 than ours. Restored rows leaving the net weight, the path and the "None" are ours alone.
+
+## RM14 — The report as its owner reads it
+
+**State:** unattended · **Owner:** lead
+
+On 2026-11-30 the two public genomes' reports were read as their owners would, by Codex and by
+Claude separately (the maintainer's ask; brief and both readings kept outside git in
+`data/interim/report_review/`). Where the two readings agree, in order of what matters to the reader:
+
+1. No opening summary: the few called, well-evidenced results (a clotting variant, ClinVar carrier
+   findings) sit deep in the file, after thousands of trait rows. Wanted: a first screen with those
+   results in plain sentences and the status of every panel; medical sections before trait sections.
+2. Inferred rows read as findings: about 1,400 per report, half of them in definite second-person
+   wording, and they lead tables (Drug Response 10 of its first 10). Wanted: called rows first,
+   inferred rows folded and worded conditionally. Builds on RM12.
+3. ClinVar rows are raw database text: one copy of a recessive variant is not explained as carrier
+   status, and a common low-star "susceptibility" entry reads as a disease variant.
+4. Drug Response headline numbers ("Guideline-level", "Drugs affected") count annotation rows, mostly
+   inferred; it opens on a drug irrelevant to the reader; genes not assessed are not named.
+5. Net weight: remove it wherever a module's scale is mixed or unstated (both readings; RM12 left
+   out the inferred rows only). Positive and Negative need denominators.
+6. An empty panel reads as an all-clear: say how many sites it checked and what it cannot see.
+7. Codes in the visible layer (`Flags ['tier:C']`, `MONDO_…`, mixed Priority scales, het/hom), and
+   the same inferred-genotype paragraph repeated on every inferred row.
+8. One site shown as several unrelated findings across modules (PCSK9, APOE's two positions never
+   combined into one result: RM8).
+9. Tables too long to use: search or filter by gene, drug, called or inferred, evidence.
+
+Module content, for the curators rather than this repository: MTHFR C677T presented as clot risk,
+conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman
+claims stated as facts, and (one reading) coronary study rows citing another row's PMID.
