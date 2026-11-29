@@ -2,7 +2,10 @@
 Dagster configuration classes for annotation pipelines.
 """
 
+import os
+from pathlib import Path
 from typing import Optional
+
 import psutil
 
 from dagster import Config
@@ -12,25 +15,61 @@ from just_dna_pipelines.module_config import DEFAULT_REPOS
 from just_dna_pipelines.annotation.hf_modules import DISCOVERED_MODULES, MODULE_INFOS, validate_modules
 
 
+def cgroup_memory_limit_bytes(cgroup_root: Path = Path("/sys/fs/cgroup"), proc_cgroup: Path = Path("/proc/self/cgroup")) -> Optional[int]:
+    """The tightest cgroup v2 `memory.max` over this process's cgroup and its parents, or None if unlimited.
+
+    A Slurm job, a container or a systemd unit caps memory there while `psutil.virtual_memory()`
+    still reports the whole machine: sized from the machine, DuckDB took 128 GB inside a 64 GB job
+    and the kernel killed it (2026-11-29).
+    """
+    if not proc_cgroup.is_file():
+        return None
+    relative = next(
+        (line.split("::", 1)[1].strip() for line in proc_cgroup.read_text().splitlines() if line.startswith("0::")),
+        None,
+    )
+    if relative is None:
+        return None
+    limits: list[int] = []
+    current = cgroup_root / relative.lstrip("/")
+    while True:
+        limit_file = current / "memory.max"
+        if limit_file.is_file():
+            value = limit_file.read_text().strip()
+            if value.isdigit():
+                limits.append(int(value))
+        if current == cgroup_root or cgroup_root not in current.parents:
+            break
+        current = current.parent
+    return min(limits) if limits else None
+
+
+def usable_memory_bytes() -> int:
+    """The machine's memory, or the cgroup's limit where that is lower."""
+    total = psutil.virtual_memory().total
+    limit = cgroup_memory_limit_bytes()
+    return min(total, limit) if limit is not None else total
+
+
+def usable_cpu_count() -> int:
+    """CPUs this process may run on (`sched_getaffinity`: a 4-core job on a 64-core node is 4)."""
+    return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (psutil.cpu_count(logical=True) or 4)
+
+
 def get_default_duckdb_memory_limit() -> str:
     """
-    Calculate a sensible DuckDB memory limit based on available system memory.
+    Calculate a sensible DuckDB memory limit based on the memory this process may use.
     
     Strategy:
-    - Use 75% of available RAM for DuckDB (leave 25% for OS/other processes)
-    - Minimum: 8GB (genomic data needs substantial memory)
+    - Use 75% of usable RAM (the machine's, or the cgroup's limit where lower) for DuckDB
     - Maximum: 128GB (reasonable upper bound)
+    - No 8GB floor any more: a floor above a job's cap is what got the job killed
     
     Returns:
         Memory limit string like "32GB"
     """
-    available_gb = psutil.virtual_memory().total / (1024**3)
-    
-    # Use 75% of available RAM
-    duckdb_gb = int(available_gb * 0.75)
-    
-    # Enforce bounds
-    duckdb_gb = max(8, min(duckdb_gb, 128))
+    usable_gb = usable_memory_bytes() / (1024**3)
+    duckdb_gb = max(1, min(int(usable_gb * 0.75), 128))
     
     return f"{duckdb_gb}GB"
 
@@ -44,7 +83,7 @@ def get_default_duckdb_threads() -> int:
     - Minimum: 2
     - Maximum: 16 (diminishing returns beyond this)
     """
-    cpu_count = psutil.cpu_count(logical=True) or 4
+    cpu_count = usable_cpu_count()
     threads = max(2, min(int(cpu_count * 0.75), 16))
     return threads
 
