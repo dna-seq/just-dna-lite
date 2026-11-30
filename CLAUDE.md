@@ -519,7 +519,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   direction** (`module_is_directional`: some row of its lead table, not just the rows this person
   matched, has an effective direction of `protective` or `risk`). A trait module (personality, taste)
   signs its weights by "more of the trait" and marks directions `unknown`/`neutral`; it renders plain
-  weights and one sentence saying so (`apply_directionality`). **Net weight** shows only when some row
+  weights and one sentence saying so (`apply_directionality`), and its rows lose the placeholder
+  `direction` (`neutral`/`unknown`) in the detail and the AI prompt; `contested` stays. **Net weight** shows only when some row
   of the module authors a non-zero weight (`module_authors_weights`): a tier-ranked module with no
   weights (Longevity Map 2.0.0, `weighting.scale: none`) otherwise read as "Net weight 0.0". It also needs
   `manifest.weighting` present (`read_module_provenance`): a sum in unstated units is not shown (RM14). It sums

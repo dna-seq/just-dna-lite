@@ -1165,6 +1165,11 @@ def apply_directionality(variants: list[dict], module_directional: Optional[bool
     ``module_directional`` from :func:`module_is_directional` when the module could be read, else the
     rows at hand. Otherwise its weights keep their numbers and lose their colour, and the template
     drops the Positive / Negative / Net weight boxes.
+
+    Such a module's rows also lose their ``direction`` (``neutral`` or ``unknown`` on every row, often
+    derived from the legacy ``state``), which the detail panel and the AI prompt showed as "Direction:
+    Neutral" while the row's prose said which way the trait moves (just-dna-curation's review of
+    sleep_rhythm_quirks 1.0.0, 2026-11-30). ``contested`` stays: it is a finding, not a placeholder.
     """
     directional = module_directional if module_directional is not None else any(
         v["direction"] in _EVALUATIVE_DIRECTIONS for v in variants
@@ -1172,6 +1177,9 @@ def apply_directionality(variants: list[dict], module_directional: Optional[bool
     if not directional:
         for v in variants:
             v["weight_color"] = "transparent"
+            if v["direction"] and v["direction"] != "contested":
+                v["direction"] = ""
+                v["ai_explain_links"] = _build_variant_ai_links(v)
     return directional
 
 

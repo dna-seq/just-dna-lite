@@ -432,6 +432,25 @@ def test_a_module_is_evaluative_only_when_a_row_has_a_direction(directions, expe
         assert any(c != "transparent" for c in signed_colours), "the fixture must carry colours to strip"
 
 
+@pytest.mark.parametrize(("directions", "kept"), [
+    (["unknown", "neutral", "contested"], ["", "", "contested"]),
+    (["risk", "neutral", "contested"], ["risk", "neutral", "contested"]),
+], ids=["trait-module", "evaluative-module"])
+def test_a_trait_module_shows_no_placeholder_direction(directions: list[str], kept: list[str]) -> None:
+    """just-dna-curation's review of sleep_rhythm_quirks 1.0.0 (2026-11-30): the detail panel and the
+    AI prompt said "Direction: Neutral" on rows whose prose said which way the trait moves. A trait
+    module's direction is a placeholder on every row; `contested` is a finding and stays."""
+    variants = [_build_variant(_trait_row(f"rs{i}", w, d), {})
+                for i, (w, d) in enumerate(zip([0.4, -0.3, 0.2], directions))]
+    apply_directionality(variants)
+    assert [v["direction"] for v in variants] == kept
+    for v in variants:
+        prompts = {urllib.parse.unquote(link["url"]) for link in v["ai_explain_links"]}
+        assert prompts and all(("Direction:" in p) is bool(v["direction"]) for p in prompts)
+    html = _render(other_modules=[_module_data(variants)])
+    assert ("<th>Direction</th><td>Neutral</td>" in html) is ("neutral" in kept)
+
+
 def test_a_trait_module_renders_no_positive_or_negative_boxes() -> None:
     trait = _module_data([_build_variant(_trait_row("rs1", 0.4, "unknown"), {}),
                           _build_variant(_trait_row("rs2", -0.3, "neutral"), {})])
