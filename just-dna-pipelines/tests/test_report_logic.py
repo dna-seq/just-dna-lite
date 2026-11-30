@@ -1369,3 +1369,19 @@ def test_a_null_study_field_renders_empty_not_none(tmp_path: Path) -> None:
     (study,) = studies["rs1"]
     assert study["pmid"] == "123"
     assert all(study[k] == "" for k in ("population", "p_value", "conclusion", "study_design"))
+
+
+@pytest.mark.parametrize(("weighting", "shown"), [(None, False), ("log odds per allele", True)], ids=["unstated", "stated"])
+@pytest.mark.parametrize("builder", ["build_longevity_report_data", "build_module_report_data"])
+def test_net_weight_shows_only_when_the_module_states_its_scale(
+    tmp_path: Path, builder: str, weighting: str | None, shown: bool
+) -> None:
+    """RM14: a sum of weights whose unit the module never states (Longevity Map's) was the first big
+    number of its report; both independent readings of the public genomes' reports asked it gone."""
+    path = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1"], "genotype": ["A/G"], "module": ["m"], "gene": ["G"], "category": ["lipids"],
+        "conclusion": ["c"], "weight": [0.5], "state": ["risk"],
+    }).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path), manifest_weighting=weighting)
+    assert getattr(report_logic, builder)(path, "m", info)["summary"]["weighted"] is shown

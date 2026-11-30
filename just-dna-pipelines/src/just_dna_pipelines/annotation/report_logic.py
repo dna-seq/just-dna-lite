@@ -31,6 +31,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     is_local_module_url,
     local_module_dir,
     module_kind,
+    read_module_provenance,
     scan_module_table,
 )
 from just_dna_pipelines.annotation.phenotype_caller import load_phenotype_definition
@@ -1074,11 +1075,20 @@ def module_authors_weights(module_name: str, module_info: Optional[ModuleInfo]) 
     return lf.filter(pl.col("weight").is_not_null() & (pl.col("weight") != 0)).limit(1).collect().height > 0
 
 
-def _authors_weights(variants: list[dict], module_weighted: Optional[bool]) -> bool:
-    """`module_authors_weights` when the module could be read, else the rows at hand."""
-    if module_weighted is not None:
-        return module_weighted
-    return any(v.get("weight") for v in variants)
+def _authors_weights(variants: list[dict], module_weighted: Optional[bool], module_info: Optional[ModuleInfo] = None) -> bool:
+    """Whether the header shows *Net weight*: the module authors weights and states their scale.
+
+    Authors weights: `module_authors_weights` when the module could be read, else the rows at hand.
+    States the scale: `manifest.weighting` is present (`read_module_provenance`). Absent means
+    unstated, never comparable (CLAUDE.md, "manifest.weighting"); a sum of unstated units was the
+    first big number of Longevity Map's report, and both independent readings of the public genomes'
+    reports asked for it to go (RM14). A mixed-scale module is not told apart here: the weighting is
+    free text and never parsed.
+    """
+    authored = module_weighted if module_weighted is not None else any(v.get("weight") for v in variants)
+    if not authored or module_info is None:
+        return authored
+    return read_module_provenance(module_info)[2] is not None
 
 
 def apply_directionality(variants: list[dict], module_directional: Optional[bool] = None) -> bool:
@@ -1422,7 +1432,8 @@ def build_longevity_report_data(
                 [v for c in categories.values() for v in c["variants"]], module_is_directional(module_name, module_info)
             ),
             "weighted": _authors_weights(
-                [v for c in categories.values() for v in c["variants"]], module_authors_weights(module_name, module_info)
+                [v for c in categories.values() for v in c["variants"]], module_authors_weights(module_name, module_info),
+                module_info,
             ),
             "total_positive": total_positive,
             "total_negative": total_negative,
@@ -1491,7 +1502,7 @@ def build_module_report_data(
         summary = {
             "total_variants": len(variants),
             "directional": apply_directionality(variants, module_is_directional(module_name, module_info)),
-            "weighted": _authors_weights(variants, module_authors_weights(module_name, module_info)),
+            "weighted": _authors_weights(variants, module_authors_weights(module_name, module_info), module_info),
             "total_positive": positive,
             "total_negative": negative,
             "total_weight": round(sum(v["weight"] for v in called), 2),
