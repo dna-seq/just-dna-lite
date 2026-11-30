@@ -1532,3 +1532,22 @@ def test_the_alt_alleles_are_named_as_the_records_and_the_studied_allele_reaches
     assert ("Effect allele (the allele the study counted): T" in prompt) is (effect_allele is not None)
     html = _render(other_modules=[_module_data([variant])])
     assert ">Known alt alleles</th>" in html and "Module alt alleles" not in html
+
+
+@pytest.mark.parametrize("phenotype", ["Two C: slightly more napping", None, ""], ids=["stated", "null", "empty"])
+def test_the_module_result_for_a_genotype_is_a_column_and_reaches_the_prompt(phenotype: str | None) -> None:
+    """RM14: the module's per-genotype headline (`annotations.phenotype`) never reached the report; a
+    reader saw only the long conclusion behind a click. Shown only when some row states one."""
+    variant = _build_variant({"rsid": "rs1", "gene": "G", "genotype": ["C", "C"], "module": "m", "weight": 0.1,
+                              "state": "risk", "phenotype": phenotype}, {})
+    stated = bool(phenotype)
+    assert variant["phenotype"] == (phenotype or "")
+    prompt = report_logic._build_variant_ai_prompt(variant)
+    assert (f"Module's result for this genotype: {phenotype}" in prompt) is stated
+    html = _render(other_modules=[_module_data([variant])])
+    assert ("<th>Result</th>" in html) is stated
+    if stated:
+        assert f"<td>{phenotype}</td>" in html
+    header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
+    detail = re.search(r'<tr class="variant-detail"[^>]*><td colspan="(\d+)"', html).group(1)
+    assert int(detail) == header.count("<th")

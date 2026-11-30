@@ -951,6 +951,7 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
         ("Alternate alleles known at this position (from the module's variant record; not all were studied)",
          variant.get("alt")),
         ("Zygosity", variant.get("zygosity")),
+        ("Module's result for this genotype", variant.get("phenotype")),
         ("Direction", variant.get("direction")),
         ("Module weight", variant.get("weight") if variant.get("weight_shown", True) else None),
         ("Module conclusion", variant.get("conclusion")),
@@ -1240,6 +1241,9 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         # template renders this and never the raw column.
         "direction": _effective_direction(direction, state, weight),
         "conclusion": row.get("conclusion", "") or "",
+        # The module's one-line result for this genotype (`annotations.phenotype`, e.g. "Two C: slightly
+        # more napping"): the report voice's first layer, shown in the table's Result column (RM14).
+        "phenotype": (row.get("phenotype") or "").strip() if isinstance(row.get("phenotype"), str) else "",
         "clinvar": row.get("clinvar", False),
         "clin_sig": clin_sig,
         "clin_sig_label": _clin_sig_label(clin_sig),

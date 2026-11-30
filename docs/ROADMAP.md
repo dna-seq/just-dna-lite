@@ -130,7 +130,10 @@ PMID once, names module weights only when the rows show them, and a weightless m
 Weight column (8 columns, detail row spanning 8), and a trait module's rows show no placeholder
 direction ("Neutral") in the detail or the prompt; `contested` stays. The alt column is "Known alt
 alleles" (every ALT of the variant record, not the allele studied), and the prompt names the effect
-allele where the module states it.
+allele where the module states it. The per-genotype `phenotype` headline is a Result column (shown when
+some row states one) and goes into the prompt: all 364 sleep_rhythm_quirks rows on Anton's genome carry
+one. Its heterozygous headlines ("One T, one C: in between") name no trait, which is the curators' to
+word; trait grouping still has nothing to group by (`annotations.category` is empty).
 
 Module content, for the curators rather than this repository: MTHFR C677T presented as clot risk,
 conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman

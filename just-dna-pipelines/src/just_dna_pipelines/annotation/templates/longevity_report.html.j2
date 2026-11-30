@@ -704,14 +704,15 @@ window.addEventListener("scroll", function() {
       have it.
     * The initial `preview-overflow` class and the JS `TABLE_PREVIEW_ROWS` must agree; both read
       `preview_row_limit`, which comes from `report_logic.TABLE_PREVIEW_ROWS`.
-    * `colspan` on the detail cell must equal the number of <th> in the header: 9, or 8 when the
-      table has no Weight column (`show_weight`: some row shows a weight; RM14).
+    * `colspan` on the detail cell must equal the number of <th> in the header: 8, plus one for the
+      Weight column (`show_weight`: some row shows a weight) and one for the Result column
+      (`show_result`: some row carries the module's `phenotype`; RM14).
 
   Every detail row is guarded by `{% if %}`: a column our modules leave empty renders nothing at
   all rather than an empty row, and a module that starts populating one renders it with no
   further work.
 #}
-{% macro variant_rows(variants, tbody_id, gene_href_base, show_weight) %}
+{% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result) %}
 <tbody id="{{ tbody_id }}">
     {% for v in variants %}
     {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
@@ -730,6 +731,7 @@ window.addEventListener("scroll", function() {
         <td>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</td>
         <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}{% endif %}</td>
         <td>{{ v.genotype_str }}{% if v.restored %} <span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% endif %}</td>
+        {% if show_result %}<td>{{ v.phenotype }}</td>{% endif %}
         <td>{{ v.ref }}</td>
         <td>{{ v.alt }}</td>
         <td>{{ v.zygosity }}</td>
@@ -751,7 +753,7 @@ window.addEventListener("scroll", function() {
             {% endif %}
         </td>
     </tr>
-    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="{{ 9 if show_weight else 8 }}">
+    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="{{ 8 + (1 if show_weight else 0) + (1 if show_result else 0) }}">
         <table class="ui detail-table">
         <tbody>
             {% if v.restored %}
@@ -855,6 +857,7 @@ window.addEventListener("scroll", function() {
 {# A module that authors no weights gets no Weight column at all: an empty column on every row read as
    missing data (RM14). `weight_shown` is set by `report_logic.apply_weight_visibility`. #}
 {% set show_weight = variants | rejectattr("weight_shown", "sameas", false) | list | length > 0 %}
+{% set show_result = variants | selectattr("phenotype") | list | length > 0 %}
 <div class="table-shell">
     <div class="table-scroll">
         <table class="ui variants">
@@ -864,6 +867,7 @@ window.addEventListener("scroll", function() {
                     <th>RSID</th>
                     <th>Gene</th>
                     <th>Your genotype</th>
+                    {% if show_result %}<th>Result</th>{% endif %}
                     <th>Ref allele</th>
                     <th title="Every alternate allele the variant record lists at this position. The study may have compared only one of them; see Effect allele in the details.">Known alt alleles</th>
                     <th>Zygosity</th>
@@ -871,7 +875,7 @@ window.addEventListener("scroll", function() {
                     <th>AI explain</th>
                 </tr>
             </thead>
-            {{ variant_rows(variants, tbody_id, gene_href_base, show_weight) }}
+            {{ variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result) }}
         </table>
     </div>
     {{ table_controls(tbody_id, variants | length) }}
