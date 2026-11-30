@@ -945,7 +945,11 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
             if variant.get("restored") and variant.get("genotype_str") else variant.get("genotype_str")
         )),
         ("Reference allele", variant.get("ref")),
-        ("Module alternate alleles", variant.get("alt")),
+        # Every ALT the variant record lists at the position, not the allele the study compared
+        # (sleep_rhythm_quirks: "A/C/T" beside a conclusion about T against G; RM14). The study's
+        # own allele follows as "Effect allele" where the module states it.
+        ("Alternate alleles known at this position (from the module's variant record; not all were studied)",
+         variant.get("alt")),
         ("Zygosity", variant.get("zygosity")),
         ("Direction", variant.get("direction")),
         ("Module weight", variant.get("weight") if variant.get("weight_shown", True) else None),
@@ -957,6 +961,7 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
         ("Population", variant.get("population")),
         ("Effect size", variant.get("effect_size")),
         ("Effect measure", variant.get("effect_measure")),
+        ("Effect allele (the allele the study counted)", variant.get("effect_allele")),
         ("p-value", variant.get("p_value")),
     )
     facts = [f"- {label}: {value}" for label, value in fields if value not in (None, "")]

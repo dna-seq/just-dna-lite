@@ -1515,3 +1515,20 @@ def test_the_ai_prompt_marks_an_inferred_genotype_lists_a_paper_once_and_names_w
                              "state": "risk"}, {})
     prompt = report_logic._build_variant_ai_prompt(called)
     assert "My genotype: A/G\n" in prompt and "module weight is not an absolute clinical risk" in prompt
+
+
+@pytest.mark.parametrize("effect_allele", ["T", None], ids=["stated", "unstated"])
+def test_the_alt_alleles_are_named_as_the_records_and_the_studied_allele_reaches_the_prompt(
+    effect_allele: str | None,
+) -> None:
+    """just-dna-curation's review of sleep_rhythm_quirks 1.0.0 (2026-11-30): "Module alternate alleles:
+    A/C/T" beside a conclusion about T against G. The column holds every ALT of the variant record,
+    and the allele the study counted never reached the prompt."""
+    variant = _build_variant({"rsid": "rs1", "gene": "NADK", "genotype": ["G", "T"], "module": "m", "weight": 0.1,
+                              "state": "risk", "ref": "G", "alts": ["A", "C", "T"], "effect_allele": effect_allele}, {})
+    prompt = report_logic._build_variant_ai_prompt(variant)
+    assert "Module alternate alleles" not in prompt
+    assert "Alternate alleles known at this position (from the module's variant record; not all were studied): A/C/T" in prompt
+    assert ("Effect allele (the allele the study counted): T" in prompt) is (effect_allele is not None)
+    html = _render(other_modules=[_module_data([variant])])
+    assert ">Known alt alleles</th>" in html and "Module alt alleles" not in html
