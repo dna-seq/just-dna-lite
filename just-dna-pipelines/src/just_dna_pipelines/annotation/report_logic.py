@@ -907,7 +907,7 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
         ("Module alternate alleles", variant.get("alt")),
         ("Zygosity", variant.get("zygosity")),
         ("Direction", variant.get("direction")),
-        ("Module weight", variant.get("weight")),
+        ("Module weight", variant.get("weight") if variant.get("weight_shown", True) else None),
         ("Module conclusion", variant.get("conclusion")),
         ("ClinVar interpretation", variant.get("clin_sig_label")),
         ("Drug", variant.get("drug")),
@@ -1091,6 +1091,23 @@ def _authors_weights(variants: list[dict], module_weighted: Optional[bool], modu
     return read_module_provenance(module_info)[2] is not None
 
 
+def apply_weight_visibility(variants: list[dict], module_weighted: Optional[bool]) -> bool:
+    """Whether rows show their weight; blanks it, and drops it from the AI prompts, when they do not.
+
+    A module that authors no weights (Big Five 3.0.0, Longevity Map 2.0.0: `weighting.scale: none`)
+    reaches the view model with every weight 0.0, and a "0.0" cell reads as "no effect"; the AI
+    prompt was told "Module weight: 0.0" too (just-dna-curation's review of Big Five 3.0.0,
+    2026-11-30). ``module_weighted`` from :func:`module_authors_weights`, else the rows at hand.
+    """
+    weighted = module_weighted if module_weighted is not None else any(v.get("weight") for v in variants)
+    if not weighted:
+        for v in variants:
+            v["weight_shown"] = False
+            v["weight_color"] = "transparent"
+            v["ai_explain_links"] = _build_variant_ai_links(v)
+    return weighted
+
+
 def apply_directionality(variants: list[dict], module_directional: Optional[bool] = None) -> bool:
     """Whether a module's results have a good/bad direction; strips the colouring when they do not.
 
@@ -1158,6 +1175,7 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "alt": _alt_str(row.get("alts")),
         "zygosity": _zygosity(genotype),
         "weight": weight,
+        "weight_shown": True,
         "weight_color": _variant_color(weight, state, direction),
         "state": row.get("state", "") or "",
         # The 0.3 axis, derived when the column is empty. Format 1.0 removes `state`, so the
@@ -1426,15 +1444,13 @@ def build_longevity_report_data(
             v["weight"] for c in categories.values() for v in _called(c["variants"])
         )
 
+        all_variants = [v for c in categories.values() for v in c["variants"]]
+        module_weighted = module_authors_weights(module_name, module_info)
+        apply_weight_visibility(all_variants, module_weighted)
         summary = {
             "total_variants": total_variants,
-            "directional": apply_directionality(
-                [v for c in categories.values() for v in c["variants"]], module_is_directional(module_name, module_info)
-            ),
-            "weighted": _authors_weights(
-                [v for c in categories.values() for v in c["variants"]], module_authors_weights(module_name, module_info),
-                module_info,
-            ),
+            "directional": apply_directionality(all_variants, module_is_directional(module_name, module_info)),
+            "weighted": _authors_weights(all_variants, module_weighted, module_info),
             "total_positive": total_positive,
             "total_negative": total_negative,
             "total_weight": round(total_weight, 2) if total_weight else 0.0,
@@ -1499,10 +1515,12 @@ def build_module_report_data(
         positive = sum(1 for v in called if _variant_sign(v["weight"], v["state"], v.get("direction")) > 0)
         negative = sum(1 for v in called if _variant_sign(v["weight"], v["state"], v.get("direction")) < 0)
 
+        module_weighted = module_authors_weights(module_name, module_info)
+        apply_weight_visibility(variants, module_weighted)
         summary = {
             "total_variants": len(variants),
             "directional": apply_directionality(variants, module_is_directional(module_name, module_info)),
-            "weighted": _authors_weights(variants, module_authors_weights(module_name, module_info), module_info),
+            "weighted": _authors_weights(variants, module_weighted, module_info),
             "total_positive": positive,
             "total_negative": negative,
             "total_weight": round(sum(v["weight"] for v in called), 2),

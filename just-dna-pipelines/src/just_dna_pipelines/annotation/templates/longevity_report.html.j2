@@ -732,7 +732,7 @@ window.addEventListener("scroll", function() {
         <td>{{ v.ref }}</td>
         <td>{{ v.alt }}</td>
         <td>{{ v.zygosity }}</td>
-        <td class="weight-cell" style="background-color:{{ v.weight_color }}">{{ v.weight }}</td>
+        <td class="weight-cell" style="background-color:{{ v.weight_color }}">{% if v.weight_shown is not defined or v.weight_shown %}{{ v.weight }}{% endif %}</td>
         <td class="ai-explain-column">
             {% if v.ai_explain_links %}
             <div class="ai-explain-links">

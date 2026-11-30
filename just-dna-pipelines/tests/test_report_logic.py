@@ -1385,3 +1385,25 @@ def test_net_weight_shows_only_when_the_module_states_its_scale(
     }).write_parquet(path)
     info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path), manifest_weighting=weighting)
     assert getattr(report_logic, builder)(path, "m", info)["summary"]["weighted"] is shown
+
+
+@pytest.mark.parametrize(("weight", "shown"), [(None, False), (0.5, True)], ids=["weightless", "weighted"])
+@pytest.mark.parametrize("builder", ["build_longevity_report_data", "build_module_report_data"])
+def test_a_weightless_module_shows_no_row_weight(tmp_path: Path, builder: str, weight: float | None, shown: bool) -> None:
+    """just-dna-curation's review of Big Five 3.0.0 (2026-11-30): a module that authors no weights
+    showed "0.0" on every row, read as "no effect", and told the AI prompt "Module weight: 0.0"."""
+    path = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1"], "genotype": ["A/G"], "module": ["m"], "gene": ["G"], "category": ["lipids"],
+        "conclusion": ["c"], "weight": [weight], "state": ["risk"],
+    }, schema_overrides={"weight": pl.Float64}).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path),
+                      manifest_weighting="log odds per allele" if shown else None)
+    data = getattr(report_logic, builder)(path, "m", info)
+    variants = data["variants"] if "variants" in data else [v for c in data["categories"].values() for v in c["variants"]]
+    (variant,) = variants
+    prompts = [urllib.parse.unquote(link["url"]) for link in variant["ai_explain_links"]]
+    assert prompts and all(("Module weight:" in p) is shown for p in prompts)
+    html = _render(other_modules=[{**_module_data([variant]), "summary": {**_module_data([variant])["summary"], "weighted": shown}}])
+    cell = re.search(r'<td class="weight-cell"[^>]*>(.*?)</td>', html, re.S).group(1)
+    assert (cell.strip() == "") is not shown
