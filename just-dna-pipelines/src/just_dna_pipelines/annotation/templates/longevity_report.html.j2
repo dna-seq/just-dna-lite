@@ -957,6 +957,7 @@ window.addEventListener("scroll", function() {
             <div class="stat-box stat-inferred"><div class="number">{{ longevity.summary.total_restored }}</div><div class="label">Inferred</div></div>
             {% endif %}
         </div>
+        {% set coverage_module = "longevitymap" %}{% include "coverage_note.html.j2" %}
         {{ meta_findings_block(longevity.meta_findings or []) }}
 
         {% for cat_key, cat in longevity.categories.items() %}
@@ -1008,12 +1009,14 @@ window.addEventListener("scroll", function() {
             <div class="stat-box stat-inferred"><div class="number">{{ mod.summary.total_restored }}</div><div class="label">Inferred</div></div>
             {% endif %}
         </div>
+        {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {{ meta_findings_block(mod.meta_findings or []) }}
         {{ variant_table(mod.variants, mod.module_name ~ "TBody", none) }}
         {% elif mod.meta_findings %}
         {{ meta_findings_block(mod.meta_findings) }}
         {% else %}
         <p class="no-results">No annotated variants were found for this module.</p>
+        {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% endif %}
     </section>
     {% endfor %}
@@ -1034,6 +1037,7 @@ window.addEventListener("scroll", function() {
             <div class="stat-box"><div class="number">{{ mod.summary.total_drugs }}</div><div class="label">Drugs affected</div></div>
             <div class="stat-box stat-negative"><div class="number">{{ mod.summary.guideline_count }}</div><div class="label">Guideline-level</div></div>
         </div>
+        {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
 
         {% for d in mod.drugs %}
         <article class="module-panel" id="drug-{{ mod.module_name }}-{{ loop.index }}">
@@ -1052,6 +1056,7 @@ window.addEventListener("scroll", function() {
         {% endfor %}
         {% else %}
         <p class="no-results">No annotated variants were found for this module.</p>
+        {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% endif %}
     </section>
     {% endfor %}

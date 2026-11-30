@@ -594,3 +594,97 @@ def restored_rows(
         )
         .lazy()
     ), stats
+
+
+#: Why a module position has no row in a run's output, in the order `site_coverage` tests them.
+#: Each key is one rule of the engine or of restoration; `report_logic.COVERAGE_REASON_TEXT` words it.
+COVERAGE_REASONS: tuple[str, ...] = (
+    "other_genotype",
+    "quality_filtered",
+    "restoration_off",
+    "no_reference_row",
+    "ambiguous_position",
+    "hard_region",
+    "requires_callable",
+    "no_nearby_call",
+    "unexplained",
+)
+
+
+def _sites(lf: pl.LazyFrame) -> pl.LazyFrame:
+    return lf.select("chrom", "start").unique()
+
+
+def site_coverage(
+    lead_lf: pl.LazyFrame,
+    output_lf: pl.LazyFrame,
+    context: Optional[RestorationContext],
+) -> Optional[dict[str, int]]:
+    """How many of a module's positions this run read, and why each other one has no row.
+
+    A module position has no row in the output for one of the reasons in ``COVERAGE_REASONS``, each
+    a rule the engine or restoration applies on purpose. Without this count the report was silent
+    about them, so a module that read 1,519 of its 1,569 positions looked as if it had read all of
+    them, and an empty panel read as an all-clear (RM14; just-dna-curation's review of Big Five
+    3.0.0 counted 50 such positions on one genome, every one withheld by a rule below).
+
+    ``lead_lf`` is the module's lead table with its genotypes normalized, as the engine joins it;
+    ``output_lf`` is the written output. Counts are of distinct ``(chrom, start)``, never rows: a
+    position carries one row per authored genotype. Returns ``None`` for a lead table without
+    coordinates (an rsid join has no positions to count).
+    """
+    names = set(lead_lf.collect_schema().names())
+    if not {"chrom", "start"}.issubset(names):
+        return None
+    placed = lead_lf.filter(pl.col("chrom").is_not_null() & pl.col("start").is_not_null())
+    sites = _sites(placed).collect()
+    if not sites.height:
+        return None
+    out_names = set(output_lf.collect_schema().names())
+    matched = output_lf.filter(pl.col("module").is_not_null()) if "module" in out_names else output_lf
+    read = _sites(matched).collect()
+    remaining = sites.join(read, on=["chrom", "start"], how="anti")
+    coverage = {"sites": sites.height, "read": sites.height - remaining.height}
+    counts = dict.fromkeys(COVERAGE_REASONS, 0)
+
+    def take(reason: str, hit: pl.DataFrame) -> None:
+        nonlocal remaining
+        counts[reason] = hit.height
+        remaining = remaining.join(hit, on=["chrom", "start"], how="anti")
+
+    if context is None:
+        counts["unexplained"] = remaining.height
+        return {**coverage, **counts}
+
+    take("other_genotype", remaining.join(context.called_sites, on=["chrom", "start"], how="semi"))
+    if context.filtered_out_sites is not None and context.filtered_out_sites.height:
+        take("quality_filtered", remaining.join(
+            context.filtered_out_sites.select("chrom", "start"), on=["chrom", "start"], how="semi"))
+    if not context.enabled:
+        take("restoration_off", remaining)
+        return {**coverage, **counts}
+
+    at_remaining = placed.join(remaining.lazy(), on=["chrom", "start"], how="semi")
+    if not {"ref", "genotype"}.issubset(names):
+        take("no_reference_row", remaining)
+        return {**coverage, **counts}
+    authored_hom_ref = _sites(at_remaining.filter(
+        pl.col("ref").is_not_null()
+        & (pl.col("genotype").list.len() > 0)
+        & pl.col("genotype").list.eval(pl.element() == pl.element().first()).list.all()
+        & (pl.col("genotype").list.first() == pl.col("ref"))
+    )).collect()
+    take("no_reference_row", remaining.join(authored_hom_ref, on=["chrom", "start"], how="anti"))
+
+    candidates = hom_ref_rows(at_remaining)
+    candidate_rows = candidates if candidates is not None else at_remaining.head(0)
+    take("ambiguous_position", remaining.join(_sites(candidate_rows).collect(), on=["chrom", "start"], how="anti"))
+
+    gated = _sites(_callability_gate(candidate_rows, context)).collect()
+    take("hard_region" if context.hard_regions is not None else "requires_callable",
+         remaining.join(gated, on=["chrom", "start"], how="anti"))
+
+    reached = _sites(_with_flanking_distance(remaining.lazy(), context.called_sites, context.max_flank_bp)).collect()
+    take("no_nearby_call", remaining.join(reached, on=["chrom", "start"], how="anti"))
+    counts["unexplained"] = remaining.height
+    return {**coverage, **counts}

@@ -103,7 +103,9 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
    inferred; it opens on a drug irrelevant to the reader; genes not assessed are not named.
 5. Net weight: remove it wherever a module's scale is mixed or unstated (both readings; RM12 left
    out the inferred rows only). Positive and Negative need denominators.
-6. An empty panel reads as an all-clear: say how many sites it checked and what it cannot see.
+6. An empty panel reads as an all-clear: say how many sites it checked and what it cannot see. Done
+   for variant modules (each section counts the positions read and why not the rest); phenotype
+   modules and ClinVar panels' gene-level coverage are open.
 7. Codes in the visible layer (`Flags ['tier:C']`, `MONDO_…`, mixed Priority scales, het/hom), and
    the same inferred-genotype paragraph repeated on every inferred row. Flags and EFO lists now read as text
    ("evidence tier B (module's scale)" for `['tier:B']`), and an inferred row says one sentence

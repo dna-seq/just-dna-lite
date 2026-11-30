@@ -43,6 +43,7 @@ from just_dna_pipelines.annotation.restoration import (
     RestorationContext,
     build_restoration_context,
     restored_rows,
+    site_coverage,
 )
 
 
@@ -893,8 +894,13 @@ def annotate_vcf_with_all_modules(
                 source_url=info.source_url or info.lead_url or None,
                 files_match=files_match,
                 files_check=files_check or None,
+                coverage=site_coverage(
+                    _normalize_lead_genotype(scan_module_table(module_name, ModuleTable.LEAD, module_info=info)),
+                    pl.scan_parquet(weights_path),
+                    restoration,
+                ),
             )
-            
+
             total_annotated += num_weights
             module_outputs.append(module_output)
 

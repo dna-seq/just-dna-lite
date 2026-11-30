@@ -1093,6 +1093,10 @@ class ModuleOutputMapping(BaseModel):
     # `files_check` carries the reason for False or None. A manifest written before RM7 reads None.
     files_match: Optional[bool] = None
     files_check: Optional[str] = None
+    # How many of the module's positions this run read, and why each other one has no row
+    # (`restoration.site_coverage`: "sites", "read", then one count per `COVERAGE_REASONS` key).
+    # None for a module without coordinates, a phenotype module, or a manifest written before it.
+    coverage: Optional[dict[str, int]] = None
     # A phenotype module (haplotypes + a combiner) is annotated by the diplotype caller, not the
     # weights engine, and writes `{module}_phenotypes.parquet` instead of a weights parquet. Default
     # "variant" keeps every manifest written before this valid, and its variant counts untouched.

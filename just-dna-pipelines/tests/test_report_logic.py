@@ -1451,3 +1451,24 @@ def test_an_inferred_row_says_one_sentence_and_links_the_explanation(tmp_path: P
     assert html.count('id="inferred"') == 1
     assert html.count("cannot tell the two apart") == 1
     assert "120 bp away" in html and "4500 bp away" in html
+
+
+@pytest.mark.parametrize("with_rows", [True, False], ids=["results", "empty-panel"])
+def test_a_module_section_says_how_many_positions_it_read_and_why_not_the_rest(with_rows: bool) -> None:
+    """RM14 item 6: Big Five read 1,519 of its 1,569 positions on one genome and the report never said
+    so; an empty panel read as an all-clear."""
+    coverage = {"sites": 1569, "read": 1519, "other_genotype": 2, "quality_filtered": 8, "hard_region": 30,
+                "no_nearby_call": 10, "restoration_off": 0, "unexplained": 0}
+    notes = report_logic.module_coverage_notes([{"name": "synthetic", "coverage": coverage},
+                                                {"name": "rsid_only", "coverage": None}])
+    assert set(notes) == {"synthetic"}
+    assert [r["count"] for r in notes["synthetic"]["reasons"]] == [2, 8, 30, 10]
+    variants = [_build_variant({"rsid": "rs1", "gene": "G", "genotype": ["A", "T"], "module": "m", "weight": 0.5,
+                                "state": "risk", "direction": "risk"}, {})] if with_rows else []
+    html = _render(other_modules=[_module_data(variants)], coverage_notes=notes)
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+    assert "This module looks at 1,569 positions in the genome; 1,519 are in this report and 50 are not." in text
+    assert "Why 50 positions are not in the report" in text
+    for reason in notes["synthetic"]["reasons"]:
+        assert f"{reason['count']:,}: {reason['text']}." in text
+    assert ("No annotated variants were found for this module." in text) is not with_rows

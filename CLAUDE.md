@@ -464,6 +464,14 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   in all four section kinds) and in the table, results still shown; leaving the module out instead is
   `skipped[...]; continue` beside the check in `annotate_vcf_with_all_modules`. Tests:
   `just-dna-pipelines/tests/test_module_files_check.py`.
+- **Each variant section says how many of the module's positions this run read, and why not the rest**
+  (`coverage_note.html.j2`, RM14 item 6). The engine counts distinct `(chrom, start)` with
+  `restoration.site_coverage` and keeps it on `ModuleOutputMapping.coverage`; each position not read falls
+  to the first of `COVERAGE_REASONS` (a call with another genotype, a quality-filtered call, restoration off,
+  no authored hom-ref row, an expansion member, the mask or `requires_callable`, no call within the flank),
+  else `unexplained`; `report_logic.COVERAGE_REASON_TEXT` words them. A module without coordinates has
+  none. On Anton's genome Big Five 3.0.0 reads 1,519 of 1,569 (2, 8, 30, 10, 0 unexplained). Tests:
+  `just-dna-pipelines/tests/test_site_coverage.py`.
 - Source credits list terms only for `layer == "annotation"`; permission booleans are tri-state.
 - Variant tables are one macro (`variant_rows` / `variant_table`). JS constraints: the detail row is the
   immediate next sibling; preview rows carry `data-preview-row` (the detail row must not);

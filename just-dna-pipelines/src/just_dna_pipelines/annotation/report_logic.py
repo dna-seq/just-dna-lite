@@ -2130,6 +2130,7 @@ def build_module_provenance(
                 ),
                 "files_match": output.files_match if output else None,
                 "files_check": (output.files_check if output else None) or "",
+                "coverage": output.coverage if output else None,
             }
         )
     return rows
@@ -2154,6 +2155,45 @@ def _shareable_source(url: str) -> str:
     if is_local_module_url(url) or ("://" not in url and Path(url).exists()):
         return LOCAL_MODULE_SOURCE
     return url
+
+
+#: Why a module position has no row, for a reader (keys: `restoration.COVERAGE_REASONS`).
+COVERAGE_REASON_TEXT: dict[str, str] = {
+    "other_genotype": "your file has a call there, but not one of the genotypes the module describes",
+    "quality_filtered": "your file has a call there that did not pass the quality filter, so it was not used",
+    "restoration_off": "nothing was called there, and in this file a missing call cannot be read as the reference genotype",
+    "no_reference_row": "nothing was called there, and the module describes no result for the reference genotype",
+    "ambiguous_position": "nothing was called there, and the module places that variant at more than one position",
+    "hard_region": "nothing was called there, and the stretch is hard to sequence (repeated or hard to map), so a missing call says nothing",
+    "requires_callable": "nothing was called there, and the module asks for proof the place was read before assuming the reference genotype",
+    "no_nearby_call": "nothing was called there or nearby, so the stretch may not have been read",
+    "unexplained": "for a reason this report could not tell",
+}
+
+
+def module_coverage_notes(module_provenance: list[dict]) -> dict[str, dict]:
+    """Module name to what its section says about positions not read (RM14, item 6).
+
+    Only a module with coordinates has a count (`site_coverage`); one that read every position says
+    nothing beyond the count. Reasons with no position are left out, the rest keep the engine's order.
+    """
+    notes: dict[str, dict] = {}
+    for row in module_provenance:
+        coverage = row.get("coverage")
+        if not coverage or not coverage.get("sites"):
+            continue
+        reasons = [
+            {"count": coverage[key], "text": text}
+            for key, text in COVERAGE_REASON_TEXT.items()
+            if coverage.get(key)
+        ]
+        notes[row["name"]] = {
+            "sites": coverage["sites"],
+            "read": coverage.get("read", 0),
+            "not_read": coverage["sites"] - coverage.get("read", 0),
+            "reasons": reasons,
+        }
+    return notes
 
 
 def files_mismatch_warnings(module_provenance: list[dict]) -> dict[str, str]:
@@ -2293,6 +2333,7 @@ def generate_longevity_report(
             credits=credits,
             module_provenance=module_provenance,
             files_mismatch=files_mismatch_warnings(module_provenance),
+            coverage_notes=module_coverage_notes(module_provenance),
             module_exclusions=module_exclusions,
             module_display_names=MODULE_DISPLAY_NAMES,
             umami_script_tag=umami_script_tag(),
