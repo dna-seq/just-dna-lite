@@ -476,7 +476,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
 - Variant tables are one macro (`variant_rows` / `variant_table`). JS constraints: the detail row is the
   immediate next sibling; preview rows carry `data-preview-row` (the detail row must not);
   `preview_row_limit` comes from `report_logic.TABLE_PREVIEW_ROWS`; detail `colspan` equals the header
-  `<th>` count (9).
+  `<th>` count (9, or 8 for a module with no weights: `show_weight` drops the Weight column).
 - Title and filename derive from the module: single-module runs use its `report_title` and a slug
   (`report_title_for_modules` / `report_filename_stem`), multi-module runs `Genomic Annotation Report` /
   `report`. **Glob reports as `*.html` and pick by mtime.**

@@ -704,13 +704,14 @@ window.addEventListener("scroll", function() {
       have it.
     * The initial `preview-overflow` class and the JS `TABLE_PREVIEW_ROWS` must agree; both read
       `preview_row_limit`, which comes from `report_logic.TABLE_PREVIEW_ROWS`.
-    * `colspan` on the detail cell must equal the number of <th> in the header (9).
+    * `colspan` on the detail cell must equal the number of <th> in the header: 9, or 8 when the
+      table has no Weight column (`show_weight`: some row shows a weight; RM14).
 
   Every detail row is guarded by `{% if %}`: a column our modules leave empty renders nothing at
   all rather than an empty row, and a module that starts populating one renders it with no
   further work.
 #}
-{% macro variant_rows(variants, tbody_id, gene_href_base) %}
+{% macro variant_rows(variants, tbody_id, gene_href_base, show_weight) %}
 <tbody id="{{ tbody_id }}">
     {% for v in variants %}
     {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
@@ -732,7 +733,7 @@ window.addEventListener("scroll", function() {
         <td>{{ v.ref }}</td>
         <td>{{ v.alt }}</td>
         <td>{{ v.zygosity }}</td>
-        <td class="weight-cell" style="background-color:{{ v.weight_color }}">{% if v.weight_shown is not defined or v.weight_shown %}{{ v.weight }}{% endif %}</td>
+        {% if show_weight %}<td class="weight-cell" style="background-color:{{ v.weight_color }}">{% if v.weight_shown is not defined or v.weight_shown %}{{ v.weight }}{% endif %}</td>{% endif %}
         <td class="ai-explain-column">
             {% if v.ai_explain_links %}
             <div class="ai-explain-links">
@@ -750,7 +751,7 @@ window.addEventListener("scroll", function() {
             {% endif %}
         </td>
     </tr>
-    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="9">
+    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="{{ 9 if show_weight else 8 }}">
         <table class="ui detail-table">
         <tbody>
             {% if v.restored %}
@@ -851,6 +852,9 @@ window.addEventListener("scroll", function() {
 {% endmacro %}
 
 {% macro variant_table(variants, tbody_id, gene_href_base) %}
+{# A module that authors no weights gets no Weight column at all: an empty column on every row read as
+   missing data (RM14). `weight_shown` is set by `report_logic.apply_weight_visibility`. #}
+{% set show_weight = variants | rejectattr("weight_shown", "sameas", false) | list | length > 0 %}
 <div class="table-shell">
     <div class="table-scroll">
         <table class="ui variants">
@@ -863,11 +867,11 @@ window.addEventListener("scroll", function() {
                     <th>Ref allele</th>
                     <th>Module alt alleles</th>
                     <th>Zygosity</th>
-                    <th>Weight</th>
+                    {% if show_weight %}<th>Weight</th>{% endif %}
                     <th>AI explain</th>
                 </tr>
             </thead>
-            {{ variant_rows(variants, tbody_id, gene_href_base) }}
+            {{ variant_rows(variants, tbody_id, gene_href_base, show_weight) }}
         </table>
     </div>
     {{ table_controls(tbody_id, variants | length) }}

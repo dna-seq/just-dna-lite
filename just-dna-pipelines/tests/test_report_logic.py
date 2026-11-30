@@ -1405,8 +1405,14 @@ def test_a_weightless_module_shows_no_row_weight(tmp_path: Path, builder: str, w
     prompts = [urllib.parse.unquote(link["url"]) for link in variant["ai_explain_links"]]
     assert prompts and all(("Module weight:" in p) is shown for p in prompts)
     html = _render(other_modules=[{**_module_data([variant]), "summary": {**_module_data([variant])["summary"], "weighted": shown}}])
-    cell = re.search(r'<td class="weight-cell"[^>]*>(.*?)</td>', html, re.S).group(1)
-    assert (cell.strip() == "") is not shown
+    # A weightless module has no Weight column at all (RM14: an empty column on every row read as
+    # missing data), and its detail row spans the header's remaining 8 cells.
+    cell = re.search(r'<td class="weight-cell"[^>]*>(.*?)</td>', html, re.S)
+    assert (cell is not None and cell.group(1).strip() != "") is shown
+    assert ("<th>Weight</th>" in html) is shown
+    header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
+    detail = re.search(r'<tr class="variant-detail"[^>]*><td colspan="(\d+)"', html).group(1)
+    assert int(detail) == header.count("<th")
 
 
 @pytest.mark.parametrize(("axis", "value", "shown"), [

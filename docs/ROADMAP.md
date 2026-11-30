@@ -125,11 +125,11 @@ quality filter dropped), so the engine is right and the report should say so, wi
 module and in the AI prompt, is fixed.
 
 Its review of sleep_rhythm_quirks 1.0.0 (seven traits, no weights) adds: a multi-trait module needs the
-trait as a label or a grouping (about 140 rows have no EFO term at all); an empty Weight column still
-shows for a weightless module (the 9-column table and its JS fix the column count); the detail and
+trait as a label or a grouping (about 140 rows have no EFO term at all); the detail and
 prompt give the `state` ("Neutral") where the direction is only in the prose; "Module alternate alleles"
 shows the record's alts, not the tested allele. Fixed: the prompt marks an inferred genotype, lists a
-PMID once, and names module weights only when the rows show them.
+PMID once, names module weights only when the rows show them, and a weightless module's table has no
+Weight column (8 columns, detail row spanning 8).
 
 Module content, for the curators rather than this repository: MTHFR C677T presented as clot risk,
 conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman
