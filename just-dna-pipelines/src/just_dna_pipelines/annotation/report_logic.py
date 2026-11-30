@@ -875,6 +875,41 @@ _AUTHORED_AXES: tuple[str, ...] = (
 )
 
 
+# The format's reserved flags (`just_dna_format.spec.RESERVED_FLAGS`) in words; `flags` is an open
+# list, so any other tag is shown as written, apart from the two prefixes the curated modules use.
+_FLAG_WORDS: dict[str, str] = {
+    "conditional": "depends on another variant or condition",
+    "phased": "depends on which copy of the chromosome carries each allele",
+    "pleiotropic": "affects more than one trait",
+}
+_FLAG_PREFIX_WORDS: dict[str, str] = {
+    "tier:": "evidence tier {} (module's scale)",
+    "also_in:": "also in module {}",
+}
+
+
+def _flag_text(tag: str) -> str:
+    if tag in _FLAG_WORDS:
+        return _FLAG_WORDS[tag]
+    for prefix, words in _FLAG_PREFIX_WORDS.items():
+        if tag.startswith(prefix) and len(tag) > len(prefix):
+            return words.format(tag[len(prefix):])
+    return tag
+
+
+def _axis_text(axis: str, value: object) -> object:
+    """An authored axis as display text: a list-valued one (`flags`, `trait_efo_id`) rendered as
+    Python's list repr, `['tier:B', 'also_in:coronary']`, on about 1,700 rows of one report (RM14)."""
+    if value is None:
+        return ""
+    if isinstance(value, (list, tuple)):
+        items = [str(v) for v in value if v not in (None, "")]
+        if axis == "flags":
+            return "; ".join(_flag_text(t) for t in items)
+        return ", ".join(items)
+    return value
+
+
 def _called(variants: list[dict]) -> list[dict]:
     """The rendered variants that were observed in the VCF, not inferred from an absent call.
 
@@ -1235,8 +1270,7 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "pmid": row.get("pmid", "") or "",
     }
     for axis in _AUTHORED_AXES:
-        value = row.get(axis)
-        variant[axis] = "" if value is None else value
+        variant[axis] = _axis_text(axis, row.get(axis))
     # The meta-table's per-row facts (format 0.8, `meta_resolved.parquet`), absent on every module
     # without a `meta.csv`. `tradeoff` is true or null, never false: null renders nothing.
     for target in _META_RESOLVED_COLUMNS.values():

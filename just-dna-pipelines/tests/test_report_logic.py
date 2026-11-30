@@ -1407,3 +1407,28 @@ def test_a_weightless_module_shows_no_row_weight(tmp_path: Path, builder: str, w
     html = _render(other_modules=[{**_module_data([variant]), "summary": {**_module_data([variant])["summary"], "weighted": shown}}])
     cell = re.search(r'<td class="weight-cell"[^>]*>(.*?)</td>', html, re.S).group(1)
     assert (cell.strip() == "") is not shown
+
+
+@pytest.mark.parametrize(("axis", "value", "shown"), [
+    ("flags", ["tier:B", "also_in:coronary"], "evidence tier B (module's scale); also in module coronary"),
+    ("flags", ["pleiotropic", "phased", "conditional"],
+     "affects more than one trait; depends on which copy of the chromosome carries each allele; "
+     "depends on another variant or condition"),
+    ("flags", ["tier:", "analysis:EUR-like"], "tier:; analysis:EUR-like"),
+    ("flags", [], ""),
+    ("trait_efo_id", ["EFO_0004784", "EFO_0007660"], "EFO_0004784, EFO_0007660"),
+    ("flags", None, ""),
+    ("priority", 3, 3),
+], ids=["prefixes", "reserved", "unknown-kept", "empty", "efo-list", "null", "scalar"])
+def test_a_list_valued_axis_renders_as_text_not_a_python_list(tmp_path: Path, axis: str, value: object, shown: object) -> None:
+    """RM14: `Flags ['tier:B']` (Python's list repr) on about 1,700 rows of one public genome's report."""
+    path = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1"], "genotype": ["A/G"], "module": ["m"], "gene": ["G"], "category": ["lipids"],
+        "conclusion": ["c"], "weight": [0.5], "state": ["risk"], axis: [value],
+    }, schema_overrides={"flags": pl.List(pl.String), "trait_efo_id": pl.List(pl.String), "priority": pl.Int64}).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
+    (variant,) = report_logic.build_module_report_data(path, "m", info)["variants"]
+    assert variant[axis] == shown
+    html = _render(other_modules=[_module_data([variant])])
+    assert "[&#39;" not in html and "['" not in html

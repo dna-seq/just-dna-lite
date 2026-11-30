@@ -105,7 +105,8 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
    out the inferred rows only). Positive and Negative need denominators.
 6. An empty panel reads as an all-clear: say how many sites it checked and what it cannot see.
 7. Codes in the visible layer (`Flags ['tier:C']`, `MONDO_…`, mixed Priority scales, het/hom), and
-   the same inferred-genotype paragraph repeated on every inferred row.
+   the same inferred-genotype paragraph repeated on every inferred row. Flags and EFO lists now read as text
+   ("evidence tier B (module's scale)" for `['tier:B']`); the rest is open.
 8. One site shown as several unrelated findings across modules (PCSK9, APOE's two positions never
    combined into one result: RM8).
 9. Tables too long to use: search or filter by gene, drug, called or inferred, evidence.
