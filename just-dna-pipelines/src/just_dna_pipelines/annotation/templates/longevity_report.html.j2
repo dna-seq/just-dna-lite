@@ -754,12 +754,11 @@ window.addEventListener("scroll", function() {
         <table class="ui detail-table">
         <tbody>
             {% if v.restored %}
+            {# One sentence per row; the explanation is once, under How to read this report (RM14:
+               the full paragraph stood on about 1,400 rows of each public genome's report). #}
             <tr><th>Genotype source</th><td><span class="restored-badge">inferred</span>
-                No variant was called at this position. In a callset that only records differences
-                from the reference genome, that normally means the reference genotype — but it can
-                also mean the position was not covered well enough to call, and this file cannot tell
-                the two apart. The nearest called variant is {{ v.restored_flank_bp }} bp away.
-                Treat this as weaker than a directly sequenced result.</td></tr>
+                No variant was called here, so the reference genotype is assumed; the nearest
+                called variant is {{ v.restored_flank_bp }} bp away. <a href="#inferred">What inferred means</a></td></tr>
             {% endif %}
             {{ variant_detail_row("Conclusion", v.conclusion) }}
             {{ variant_detail_row("Method", v.method) }}
@@ -1073,6 +1072,13 @@ window.addEventListener("scroll", function() {
             Tables show {{ preview_row_limit }} rows at first. <strong>Open all</strong> shows the full
             table and <strong>Close</strong> returns to the first {{ preview_row_limit }}. The
             <strong>+</strong> beside a variant opens its evidence.
+        </p>
+        <p id="inferred">
+            A genotype marked <span class="restored-badge">inferred</span> was not read in your file. Your
+            file lists only the places where your DNA differs from the reference genome, so a place it
+            does not list usually carries the reference letters, and the report assumes so when another
+            variant was read nearby. It can also mean the place was not read well enough to call, and
+            the file cannot tell the two apart, so an inferred result is weaker than one that was read.
         </p>
         {% endif %}
         <p>

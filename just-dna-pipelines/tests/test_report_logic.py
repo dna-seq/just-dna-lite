@@ -1303,7 +1303,7 @@ def test_a_manifest_that_fails_validation_still_reports_its_stated_version(tmp_p
 
 
 from just_dna_pipelines.annotation import report_logic
-from just_dna_pipelines.annotation.restoration import EVIDENCE_CALLED, EVIDENCE_COLUMN, EVIDENCE_RESTORED
+from just_dna_pipelines.annotation.restoration import EVIDENCE_CALLED, EVIDENCE_COLUMN, EVIDENCE_RESTORED, FLANK_COLUMN
 
 
 @pytest.mark.parametrize("builder", ["build_longevity_report_data", "build_module_report_data"])
@@ -1432,3 +1432,22 @@ def test_a_list_valued_axis_renders_as_text_not_a_python_list(tmp_path: Path, ax
     assert variant[axis] == shown
     html = _render(other_modules=[_module_data([variant])])
     assert "[&#39;" not in html and "['" not in html
+
+
+def test_an_inferred_row_says_one_sentence_and_links_the_explanation(tmp_path: Path) -> None:
+    """RM14: the full inferred-genotype paragraph stood on every inferred row, about 1,400 per public
+    genome's report. Each row now says it in one sentence and links the one explanation."""
+    path = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1", "rs2", "rs3"], "genotype": ["A/A", "C/C", "A/G"], "module": ["m"] * 3, "gene": ["G"] * 3,
+        "category": ["lipids"] * 3, "conclusion": ["c"] * 3, "weight": [0.5, 0.2, 0.1], "state": ["risk"] * 3,
+        EVIDENCE_COLUMN: [EVIDENCE_RESTORED, EVIDENCE_RESTORED, EVIDENCE_CALLED], FLANK_COLUMN: [120, 4500, None],
+    }).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
+    variants = report_logic.build_module_report_data(path, "m", info)["variants"]
+    html = _render(other_modules=[_module_data(variants)])
+    restored = sum(1 for v in variants if v["restored"])
+    assert html.count('href="#inferred"') == restored == 2
+    assert html.count('id="inferred"') == 1
+    assert html.count("cannot tell the two apart") == 1
+    assert "120 bp away" in html and "4500 bp away" in html
