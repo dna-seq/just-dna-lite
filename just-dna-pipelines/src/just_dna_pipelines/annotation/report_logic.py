@@ -414,6 +414,34 @@ def _evidence_rank(level: str | None) -> int:
     return len(_EVIDENCE_ORDER) - _EVIDENCE_ORDER.index(normalized)
 
 
+def _flag_tier(flags: object) -> str:
+    """The module's evidence tier from a row's `tier:X` flag, or "" when it states none."""
+    items = flags if isinstance(flags, (list, tuple)) else ([flags] if isinstance(flags, str) else [])
+    for tag in items:
+        if isinstance(tag, str) and tag.startswith("tier:") and tag[len("tier:"):].strip():
+            return tag[len("tier:"):].strip()
+    return ""
+
+
+def _tier_rank(tier: str) -> tuple[int, str]:
+    """Sort key for a module's own evidence tier, strongest first (RM14).
+
+    Every curated module that flags tiers defines them in its README as S (where used), then A, B, C,
+    each weaker than the one before (big_five, coronary, lipidmetabolism, sleep_rhythm_quirks,
+    thrombophilia, vo2max). So a single letter sorts S first, then alphabetically; any other tier text
+    after the letters, by its text; a row with no tier last. It orders rows within a module only and is
+    never compared across modules, whose scales are their own.
+    """
+    if not tier:
+        return (3, "")
+    upper = tier.upper()
+    if upper == "S":
+        return (0, "")
+    if len(upper) == 1 and upper.isalpha():
+        return (1, upper)
+    return (2, tier)
+
+
 def _genotype_alleles(genotype: list[str] | str | None) -> list[str]:
     """Alleles of a genotype, from either representation, in the order they were written.
 
@@ -1241,6 +1269,7 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         # template renders this and never the raw column.
         "direction": _effective_direction(direction, state, weight),
         "conclusion": row.get("conclusion", "") or "",
+        "tier": _flag_tier(row.get("flags")),
         # The module's one-line result for this genotype (`annotations.phenotype`, e.g. "Two C: slightly
         # more napping"): the report voice's first layer, shown in the table's Result column (RM14).
         "phenotype": (row.get("phenotype") or "").strip() if isinstance(row.get("phenotype"), str) else "",
@@ -1565,9 +1594,11 @@ def build_module_report_data(
 
         # A pharmacogenomics module carries no weights, so ordering by |weight| would leave it in
         # scan order. Evidence level is its ranking axis: 1A is a prescribing guideline, 2B the
-        # weakest tier we admit.
+        # weakest tier we admit. A module's own `tier:` flag comes next, so a weightless module
+        # (Big Five, sleep_rhythm_quirks) lists its best-supported rows first instead of by rsid.
         variants.sort(
-            key=lambda v: (-abs(v["weight"]), -_evidence_rank(v["evidence_level"]), *_display_tiebreak(v))
+            key=lambda v: (-abs(v["weight"]), -_evidence_rank(v["evidence_level"]), _tier_rank(v["tier"]),
+                           *_display_tiebreak(v))
         )
 
         # Direction counts are weight-aware with a state fallback so weight-less protective

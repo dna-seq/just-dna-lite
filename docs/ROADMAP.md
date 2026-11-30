@@ -133,7 +133,10 @@ alleles" (every ALT of the variant record, not the allele studied), and the prom
 allele where the module states it. The per-genotype `phenotype` headline is a Result column (shown when
 some row states one) and goes into the prompt: all 364 sleep_rhythm_quirks rows on Anton's genome carry
 one. Its heterozygous headlines ("One T, one C: in between") name no trait, which is the curators' to
-word; trait grouping still has nothing to group by (`annotations.category` is empty).
+word; trait grouping waits for a build with `annotations.category` filled with the trait (the curation
+seat took it to its curator on 2026-12-01 and will say when a build carries it). A module section now
+orders rows by weight, evidence level, then the module's own `tier:` flag (S, A, B, C, then none), so a
+weightless module lists its best-supported rows first, not by rsid.
 
 Module content, for the curators rather than this repository: MTHFR C677T presented as clot risk,
 conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman

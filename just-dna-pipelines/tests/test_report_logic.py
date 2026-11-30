@@ -1551,3 +1551,31 @@ def test_the_module_result_for_a_genotype_is_a_column_and_reaches_the_prompt(phe
     header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
     detail = re.search(r'<tr class="variant-detail"[^>]*><td colspan="(\d+)"', html).group(1)
     assert int(detail) == header.count("<th")
+
+
+def test_a_weightless_module_lists_its_strongest_tier_first(tmp_path: Path) -> None:
+    """just-dna-curation's review of Big Five 3.0.0 (2026-11-30): rows ordered by rsid, not by the
+    module's evidence tier. The rsids here run against the tiers, so an rsid order fails."""
+    rows = [("rs1", ["tier:C"]), ("rs2", ["also_in:x", "tier:B"]), ("rs3", []), ("rs4", ["tier:A"]),
+            ("rs5", ["tier:S"]), ("rs6", ["tier:A", "pleiotropic"])]
+    path = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": [r for r, _ in rows], "genotype": ["A/G"] * len(rows), "module": ["m"] * len(rows),
+        "gene": ["G"] * len(rows), "conclusion": ["c"] * len(rows), "weight": [None] * len(rows),
+        "state": ["neutral"] * len(rows), "flags": [f for _, f in rows],
+    }, schema_overrides={"weight": pl.Float64, "flags": pl.List(pl.String)}).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
+    variants = report_logic.build_module_report_data(path, "m", info)["variants"]
+    assert [v["rsid"] for v in variants] == ["rs5", "rs4", "rs6", "rs2", "rs1", "rs3"]
+    assert [v["tier"] for v in variants] == ["S", "A", "A", "B", "C", ""]
+
+
+def test_weight_still_orders_before_tier(tmp_path: Path) -> None:
+    path = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1", "rs2"], "genotype": ["A/G"] * 2, "module": ["m"] * 2, "gene": ["G"] * 2,
+        "conclusion": ["c"] * 2, "weight": [0.1, 0.9], "state": ["risk"] * 2,
+        "flags": [["tier:A"], ["tier:C"]],
+    }, schema_overrides={"flags": pl.List(pl.String)}).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
+    assert [v["rsid"] for v in report_logic.build_module_report_data(path, "m", info)["variants"]] == ["rs2", "rs1"]
