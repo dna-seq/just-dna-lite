@@ -65,3 +65,12 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   (`weighting.scale: none`). Not on any registry; licence open on the desk (#114). Anton wrote "Sure, it should"
   in another topic; the desk's secretary asked which question it answers. Paper: not used until published;
   planned as a claim.
+- **sleep_rhythm_quirks 1.0.0 offered** (just-dna-curation's module seat, Zulip 644827468): a new curiosity module,
+  385 lead variants over seven traits, tiers A 103, B 274, C 8, no weights; built e247aad, unpublished. Paper: not a
+  separate claim; Big Five 3.0.0 already stands for the weightless shape. It enters Table 1 only if published
+  before the table is re-dated.
+- **Report changes for weightless modules and the AI prompts** (lead, main 77e714d, 41b9de3, f4eada6): a module
+  with no weights shows none and its prompts carry no module weight; each variant module's section says how many
+  of its positions the sample covers; a prompt marks an inferred genotype as inferred. Paper 5.2 (the prompt sends
+  the genotype, gene and stored interpretation) holds as written.
+
