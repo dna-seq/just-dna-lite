@@ -513,7 +513,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   signs its weights by "more of the trait" and marks directions `unknown`/`neutral`; it renders plain
   weights and one sentence saying so (`apply_directionality`). **Net weight** shows only when some row
   of the module authors a non-zero weight (`module_authors_weights`): a tier-ranked module with no
-  weights (Longevity Map 2.0.0, `weighting.scale: none`) otherwise read as "Net weight 0.0". Its
+  weights (Longevity Map 2.0.0, `weighting.scale: none`) otherwise read as "Net weight 0.0". It also needs
+  `manifest.weighting` present (`read_module_provenance`): a sum in unstated units is not shown (RM14). It sums
+  called rows only, never `restored_hom_ref` ones, and so do Positive / Negative (RM12). Its
   Positive / Negative counts stay, since they fall back to direction. `weighting` is free text and is
   never parsed for this.
 - **Phenotype modules share one *Combined results* section after the per-position modules**, with one
