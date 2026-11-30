@@ -59,3 +59,4 @@ Feature descriptions are backed by the code at the commit named; a later change 
 | Provenance display improves understanding | 5.3 | none; usability study needed (stated) | not measured | none |
 | WES and array VCFs supported (arrays experimental); non-GRCh38 refused in the web interface | 5.4 | `test_reference_build_refusal.py` (desk #59) | done for the refusal; WES and array not benchmarked | none |
 | ROGEN cohort of about 5,000, being sequenced, not used here | 5.5 | Project statement | not a result | none |
+| Big Five Personality 3.0.0 as an example of a module re-curated from primary evidence, and of a weightless module (direction and tier only) | 3.1 or 3.4 (planned) | Module files and its on-machine review (just-dna-curation); registry publication | not started: unpublished, licence open (desk #114) | version 2.1.2 |

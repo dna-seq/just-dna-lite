@@ -58,3 +58,10 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   rows re-curated from full text (verbatim quotes, ancestry, sample sizes; APOB rs515135 direction reversed);
   Anton 331 variants annotated, Livia 334. Not published (not on polygon or prod). Paper: not used while
   unpublished; Table 1 is dated 2026-10-10.
+- **Big Five Personality 3.0.0 offered for the paper** (just-dna-curation's module seat, Zulip 644655997, 2026-11-30):
+  a rework of 2.1.2 (330 GWAS Catalog variants, mostly neuroticism, weights from z-normalised betas of mixed units)
+  into 1,569 variants on all five traits, tiered A/B/C (434 replicated and 815 novel leads of Schwaba et al. 2026,
+  296 old variants re-read against their GWAS tables), each row with a verbatim table quote, and no weights
+  (`weighting.scale: none`). Not on any registry; licence open on the desk (#114). Anton wrote "Sure, it should"
+  in another topic; the desk's secretary asked which question it answers. Paper: not used until published;
+  planned as a claim.
