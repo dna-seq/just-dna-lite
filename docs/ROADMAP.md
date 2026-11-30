@@ -115,8 +115,11 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
 just-dna-curation's review of Big Five Personality 3.0.0 (a weightless module, on both genomes, 2026-11-30)
 adds, beyond items 2, 5 and 7: the per-genotype `phenotype` headline is shown nowhere, so its hedges are
 lost; the trait shows as an EFO id and the tier as a raw list; module variants with no output row (50 and
-37 of 1,569, about 30 of them multi-allelic) are dropped with no note and no denominator; rows ordered by
-rsid rather than tier; 22 MB of HTML per person. Its first finding, "0.0" on every row of a weightless
+37 of 1,569) get no note and no denominator; rows ordered by rsid rather than tier; 22 MB of HTML per
+person. The 50 on Anton's genome were checked: each is withheld by a rule (2 carry an allele the module
+does not author, 30 lie in the GIAB hard-region mask, 10 have no call within 10 kb, 8 had a call the
+quality filter dropped), so the engine is right and the report should say so, with counts per reason
+(item 6). Its first finding, "0.0" on every row of a weightless
 module and in the AI prompt, is fixed.
 
 Module content, for the curators rather than this repository: MTHFR C677T presented as clot risk,
