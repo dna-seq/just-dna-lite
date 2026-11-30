@@ -937,7 +937,13 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
     fields = (
         ("RSID", variant.get("rsid")),
         ("Gene", variant.get("gene")),
-        ("My genotype", variant.get("genotype_str")),
+        # An inferred genotype is an assumption, and the prompt says so: a bare "My genotype: A/A"
+        # reached the assistant as an observation (just-dna-curation's review, RM14 item 2).
+        ("My genotype", (
+            f"{variant.get('genotype_str')} (inferred: no variant was called at this position, so the "
+            "reference genotype is assumed; it was not read)"
+            if variant.get("restored") and variant.get("genotype_str") else variant.get("genotype_str")
+        )),
         ("Reference allele", variant.get("ref")),
         ("Module alternate alleles", variant.get("alt")),
         ("Zygosity", variant.get("zygosity")),
@@ -957,11 +963,12 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
     rsid = str(variant.get("rsid", ""))
     studies = variant.get("studies")
     if isinstance(studies, list):
-        pmids = [
+        # Once each, in first-seen order: one paper often backs several study rows of one variant.
+        pmids = list(dict.fromkeys(
             str(study.get("pmid"))
             for study in studies
             if isinstance(study, dict) and study.get("pmid")
-        ]
+        ))
         if pmids:
             facts.append(f"- Supporting PubMed IDs: {', '.join(pmids)}")
 
@@ -971,8 +978,11 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
                 "Explain this genomic annotation in plain, cautious language for research and "
                 "informational use. Explain what the genotype may mean, but do not diagnose or "
                 "recommend treatment. Distinguish association from causation, discuss uncertainty "
-                "and population relevance, and explain that a module weight is not an absolute "
-                "clinical risk."
+                "and population relevance"
+                + (
+                    ", and explain that a module weight is not an absolute clinical risk."
+                    if variant.get("weight_shown", True) else "."
+                )
             ),
             "",
             "Annotation:",

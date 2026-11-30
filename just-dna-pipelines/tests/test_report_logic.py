@@ -1472,3 +1472,21 @@ def test_a_module_section_says_how_many_positions_it_read_and_why_not_the_rest(w
     for reason in notes["synthetic"]["reasons"]:
         assert f"{reason['count']:,}: {reason['text']}." in text
     assert ("No annotated variants were found for this module." in text) is not with_rows
+
+
+def test_the_ai_prompt_marks_an_inferred_genotype_lists_a_paper_once_and_names_weights_only_when_shown() -> None:
+    """just-dna-curation's review of sleep_rhythm_quirks 1.0.0 (2026-11-30): an inferred A/A reached the
+    assistant as "My genotype: A/A", one PMID repeated per study row, and a weightless module's prompt
+    still spoke of a module weight."""
+    variant = _build_variant({"rsid": "rs1", "gene": "G", "genotype": ["A", "A"], "module": "m", "weight": None,
+                              "state": "neutral", "genotype_evidence": "restored_hom_ref", "restored_flank_bp": 40},
+                             {"rs1": [{"pmid": "30804566"}, {"pmid": "30804566"}, {"pmid": "123"}]})
+    report_logic.apply_weight_visibility([variant], False)
+    prompt = report_logic._build_variant_ai_prompt(variant)
+    assert "My genotype: A/A (inferred:" in prompt
+    assert "Supporting PubMed IDs: 30804566, 123" in prompt
+    assert "module weight" not in prompt.lower()
+    called = _build_variant({"rsid": "rs2", "gene": "G", "genotype": ["A", "G"], "module": "m", "weight": 0.5,
+                             "state": "risk"}, {})
+    prompt = report_logic._build_variant_ai_prompt(called)
+    assert "My genotype: A/G\n" in prompt and "module weight is not an absolute clinical risk" in prompt
