@@ -473,6 +473,16 @@ table.ui tbody tr.variant-summary:hover { background: var(--soft-blue); }
 .ai-explain-link.perplexity { background: #21808d; }
 .ai-explain-link.grok { background: #1d1d1f; }
 
+.tier-badge {
+    display: inline-block;
+    margin-left: 0.3rem;
+    padding: 0.05rem 0.4rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 0.72rem;
+    white-space: nowrap;
+}
 .restored-badge {
     display: inline-block;
     padding: 0.05rem 0.4rem;
@@ -729,7 +739,7 @@ window.addEventListener("scroll", function() {
                 onclick="toggleVariantDetails(event, this)"
             >+</button>
         </td>
-        <td>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</td>
+        <td>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}{% if v.tier %}<span class="tier-badge" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">tier {{ v.tier }}</span>{% endif %}</td>
         <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}{% endif %}</td>
         <td>{{ v.genotype_str }}{% if v.restored %} <span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% endif %}</td>
         {% if show_result %}<td>{{ v.phenotype }}</td>{% endif %}

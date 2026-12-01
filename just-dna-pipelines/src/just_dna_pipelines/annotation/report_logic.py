@@ -1615,9 +1615,11 @@ def build_module_report_data(
         # scan order. Evidence level is its ranking axis: 1A is a prescribing guideline, 2B the
         # weakest tier we admit. A module's own `tier:` flag comes next, so a weightless module
         # (Big Five, sleep_rhythm_quirks) lists its best-supported rows first instead of by rsid.
+        # Read rows come before inferred ones: an inferred hom-ref row with a risk state stood 8th in
+        # coronary 2.2.0 on Anton's genome ("1.9x risk"), above sequenced results (RM14).
         variants.sort(
-            key=lambda v: (-abs(v["weight"]), -_evidence_rank(v["evidence_level"]), _tier_rank(v["tier"]),
-                           *_display_tiebreak(v))
+            key=lambda v: (bool(v.get("restored")), -abs(v["weight"]), -_evidence_rank(v["evidence_level"]),
+                           _tier_rank(v["tier"]), *_display_tiebreak(v))
         )
 
         # Direction counts are weight-aware with a state fallback so weight-less protective

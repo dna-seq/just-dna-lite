@@ -1628,3 +1628,22 @@ def test_the_module_builder_groups_by_the_annotations_category(tmp_path: Path) -
         ("Insomnia", ["rs2"]), ("Napping", ["rs1", "rs3"])]
     html = _render(other_modules=[{**data, "display_name": "M"}])
     assert '<h3 class="module-group" id="module-m-group1">Insomnia · 1 variant</h3>' in html
+
+
+def test_read_rows_come_before_inferred_ones_and_show_their_tier(tmp_path: Path) -> None:
+    """just-dna-curation's review of coronary 2.2.0 (2026-12-01): an inferred hom-ref row with a risk
+    state ("1.9x risk") stood 8th, above sequenced results, and a row's tier showed only when expanded."""
+    path = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1", "rs2", "rs3"], "genotype": ["A/A", "A/G", "A/G"], "module": ["m"] * 3, "gene": ["G"] * 3,
+        "conclusion": ["c"] * 3, "weight": [-1.9, 0.2, -0.1], "state": ["risk", "protective", "risk"],
+        "flags": [["tier:C"], ["tier:A"], []],
+        "genotype_evidence": ["restored_hom_ref", "called", "called"], "restored_flank_bp": [300, None, None],
+    }, schema_overrides={"flags": pl.List(pl.String), "restored_flank_bp": pl.Int64}).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path),
+                      manifest_weighting="log odds")
+    data = report_logic.build_module_report_data(path, "m", info)
+    assert [v["rsid"] for v in data["variants"]] == ["rs2", "rs3", "rs1"]
+    html = _render(other_modules=[{**data, "display_name": "M"}])
+    badges = re.findall(r'<span class="tier-badge"[^>]*>tier (\w+)</span>', html)
+    assert badges == ["A", "C"]
