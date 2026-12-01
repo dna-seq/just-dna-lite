@@ -140,6 +140,8 @@ def _scan_optional_module_table(
                 module_name, table, "module metadata has no clin_sig_concordance table"
             )
             return None
+        if table == ModuleTable.CLINICAL_ASSERTIONS and module_info.clinical_assertions_url is None:
+            return None  # no assertion pass in the build: every module published so far
         if table == ModuleTable.META and module_info.meta_url is None:
             return None  # no meta.csv: every module published before 0.8, not worth a warning
         if table == ModuleTable.META_RESOLVED and module_info.meta_resolved_url is None:
@@ -702,6 +704,94 @@ def _join_concordance(
     )
 
 
+_ASSERTIONS_COLUMN = "clinvar_assertions"
+_ROW_INDEX = "__row"
+
+
+def _join_clinical_assertions(
+    weights_lf: pl.LazyFrame, assertions_lf: pl.LazyFrame, module_name: str
+) -> pl.LazyFrame:
+    """Attach ClinVar's records for each allele the sample carries at a row's position (format 0.6, RM25).
+
+    ``clinical_assertions.parquet`` holds one row per (allele, ClinVar record): the call, the review
+    status in ClinVar's words and its 0-4 star rating. It is joined on the position and allele
+    (``chrom``, ``start``, ``ref``, an allele of the sample's genotype), never on ``variant_key``: the
+    table keys by a coordinate id while a module compiled from rsIDs keys its rows by the rsID, so a key
+    join would find nothing on exactly the published ClinVar modules. Every record for a carried allele
+    comes across as a list; ``_best_assertion`` keeps the best-reviewed one making the row's own call,
+    since showing another record's stars beside it would vouch for a call that record does not make.
+
+    Skipped, rows left without stars, when the lead table lacks the coordinates or a list genotype.
+    """
+    schema = weights_lf.collect_schema()
+    if not {"chrom", "start", "ref"} <= set(schema.names()) or schema.get("genotype") != pl.List(pl.String):
+        log_message(
+            message_type="info",
+            action="clinical_assertions_join_skipped",
+            module=module_name,
+            reason="lead table carries no chrom/start/ref + list genotype to join on",
+        )
+        return weights_lf
+    records = assertions_lf.select(
+        pl.col("chrom").cast(pl.String),
+        pl.col("start").cast(pl.Int64),
+        pl.col("ref").cast(pl.String),
+        pl.col("alt").cast(pl.String),
+        pl.struct(
+            pl.col("clin_sig").cast(pl.String),
+            pl.col("review_stars").cast(pl.Int64),
+            pl.col("review_status").cast(pl.String),
+            pl.col("condition").cast(pl.String),
+        ).alias("record"),
+    ).filter(pl.col("record").struct.field("review_stars").is_not_null())
+    indexed = weights_lf.with_row_index(_ROW_INDEX)
+    carried = (
+        indexed.select(
+            _ROW_INDEX,
+            pl.col("chrom").cast(pl.String),
+            pl.col("start").cast(pl.Int64),
+            pl.col("ref").cast(pl.String),
+            pl.col("genotype").alias("alt"),
+        )
+        .explode("alt", empty_as_null=False)
+        .unique()
+        .join(records, on=["chrom", "start", "ref", "alt"], how="inner")
+        .group_by(_ROW_INDEX)
+        .agg(pl.col("record").alias(_ASSERTIONS_COLUMN))
+    )
+    return indexed.join(carried, on=_ROW_INDEX, how="left", maintain_order="left").drop(_ROW_INDEX)
+
+
+#: ClinVar's review statuses in words, by star rating (ClinVar's own ladder).
+_REVIEW_STARS_TEXT: dict[int, str] = {
+    0: "no assertion criteria",
+    1: "one submitter",
+    2: "several submitters, no conflicts",
+    3: "reviewed by an expert panel",
+    4: "a practice guideline",
+}
+
+
+def _best_assertion(records: object, clin_sig: str) -> Optional[dict]:
+    """The best-reviewed ClinVar record that makes the row's call, as the report shows it, else None.
+
+    Ties on stars keep the first in (condition) order, so the choice is the same on every run."""
+    if not clin_sig or not isinstance(records, list):
+        return None
+    matching = [r for r in records if isinstance(r, dict) and r.get("clin_sig") == clin_sig
+                and r.get("review_stars") is not None]
+    if not matching:
+        return None
+    best = sorted(matching, key=lambda r: (-int(r["review_stars"]), r.get("condition") or ""))[0]
+    stars = int(best["review_stars"])
+    return {
+        "stars": stars,
+        "stars_text": _REVIEW_STARS_TEXT.get(stars, ""),
+        "review_status": (best.get("review_status") or "").replace("_", " "),
+        "records": len(matching),
+    }
+
+
 #: What `meta_resolved.parquet` (format 0.8) contributes to a matched `variants` row.
 _META_RESOLVED_COLUMNS: dict[str, str] = {
     "tier": "meta_tier",
@@ -899,6 +989,11 @@ def load_annotated_weights(
         )
         if concordance_lf is not None:
             enriched = _join_concordance(enriched, concordance_lf, module_name)
+        assertions_lf = _scan_optional_module_table(
+            module_name, ModuleTable.CLINICAL_ASSERTIONS, module_info=module_info
+        )
+        if assertions_lf is not None:
+            enriched = _join_clinical_assertions(enriched, assertions_lf, module_name)
         meta_resolved_lf = _scan_optional_module_table(
             module_name, ModuleTable.META_RESOLVED, module_info=module_info
         )
@@ -1316,6 +1411,9 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         # split crosses the pathogenic/benign line. Nothing resolves the split.
         "clin_sig_contested": row.get(_CONCORDANCE_COLUMN) == "discordant",
         "clin_sig_opposed": bool(row.get(_OPPOSED_COLUMN)) if row.get(_OPPOSED_COLUMN) is not None else None,
+        # ClinVar's review behind this call, from the module's `clinical_assertions` table (RM14): a
+        # one-star single submission and an expert panel's call otherwise read alike. None renders nothing.
+        "clinvar_review": _best_assertion(row.get(_ASSERTIONS_COLUMN), clin_sig),
         # Keyed by rsID where the row has one, else by coordinate — a coordinate-authored variant's
         # citations are keyed the same way in `studies.parquet`. See `_study_key`.
         "studies": studies_by_rsid.get(
@@ -2391,8 +2489,14 @@ def build_opening_summary(
                     "gene": v["gene"], "rsid": v["rsid"], "genotype_str": v["genotype_str"],
                     "clin_sig_label": v["clin_sig_label"], "one_copy": v["one_copy_pathogenic"],
                     "zygosity": v["zygosity"], "conditions": _conditions(v), "modules": [],
+                    "review": None,
                 })
                 entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
+                # The best-reviewed record any module carries for it (modules built without the
+                # assertion pass have none).
+                review = v.get("clinvar_review")
+                if review and (entry["review"] is None or review["stars"] > entry["review"]["stars"]):
+                    entry["review"] = review
             elif v["tier"] == "S" and v["direction"] in ("risk", "protective"):
                 entry = strong.setdefault(key, {
                     "gene": v["gene"], "rsid": v["rsid"], "genotype_str": v["genotype_str"],

@@ -67,6 +67,11 @@ class ModuleInfo(BaseModel):
     # `discordant` row beside its ClinVar tier. Attested like the other side parquets; `None` when
     # the module carries no concordance record, which is every module published before 0.7.
     concordance_url: Optional[str] = None
+    # `clinical_assertions.parquet` (format 0.6, RM25): per allele and ClinVar record, the call, the
+    # review status in ClinVar's words and its star rating. The report shows the stars beside a ClinVar
+    # finding (RM14: a one-star single submission read the same as an expert panel's). `None` for a
+    # module built without the enricher's assertion pass, which is every module published so far.
+    clinical_assertions_url: Optional[str] = None
     # Compound-phenotype tables (format 0.7): a phenotype like APOE ε-status or an HFE compound-het
     # finding is a function of several sites read together, not a per-position match. `haplotypes`
     # defines the variants of each named allele; `diplotypes` enumerates allele-pair → phenotype;
@@ -349,6 +354,7 @@ def _probe_module_at_path(
     studies_path = f"{base_path}/studies.parquet"
     sources_path = f"{base_path}/sources.parquet"
     concordance_path = f"{base_path}/clin_sig_concordance.parquet"
+    clinical_assertions_path = f"{base_path}/clinical_assertions.parquet"
     haplotypes_path = f"{base_path}/haplotypes.parquet"
     diplotypes_path = f"{base_path}/diplotypes.parquet"
     allele_function_path = f"{base_path}/allele_function.parquet"
@@ -390,6 +396,11 @@ def _probe_module_at_path(
         sources_url=_build_url(protocol, sources_path) if _has("sources.parquet") else None,
         concordance_url=(
             _build_url(protocol, concordance_path) if _has("clin_sig_concordance.parquet") else None
+        ),
+        clinical_assertions_url=(
+            _build_url(protocol, clinical_assertions_path)
+            if _has("clinical_assertions.parquet")
+            else None
         ),
         # Compound-phenotype tables, attested the same way — all in ARTIFACT_PARQUETS since 0.7.
         haplotypes_url=_build_url(protocol, haplotypes_path) if _has("haplotypes.parquet") else None,
@@ -691,6 +702,7 @@ class ModuleTable(str, Enum):
     WEIGHTS = "weights"
     SOURCES = "sources"
     CONCORDANCE = "clin_sig_concordance"
+    CLINICAL_ASSERTIONS = "clinical_assertions"
     # Compound-phenotype tables (format 0.7); read by the phenotype caller, not the weights engine.
     HAPLOTYPES = "haplotypes"
     DIPLOTYPES = "diplotypes"
@@ -789,6 +801,10 @@ def get_module_table_url(module_name: str, table: str | ModuleTable, module_info
         if not info.concordance_url:
             raise ValueError(f"Module {module_name} does not have a clin_sig_concordance table")
         return info.concordance_url
+    elif table_name == "clinical_assertions":
+        if not info.clinical_assertions_url:
+            raise ValueError(f"Module {module_name} does not have a clinical_assertions table")
+        return info.clinical_assertions_url
     elif table_name == "haplotypes":
         if not info.haplotypes_url:
             raise ValueError(f"Module {module_name} does not have a haplotypes table")

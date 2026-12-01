@@ -111,9 +111,13 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
    status, and a common low-star "susceptibility" entry reads as a disease variant. One copy done
    (2026-12-01): a read heterozygous (likely) pathogenic row says what one copy means if the condition is
    recessive or dominant and who can tell which (the format carries no mode of inheritance), and its
-   prompt asks the assistant to say which; all four such rows on the two genomes get it. Review stars and
-   "susceptibility" are open: both live only in the conclusion's prose, which the report does not parse,
-   so they need a column in the ClinVar panels (`v1_port/clinvar_panel.py`, this repository's builder).
+   prompt asks the assistant to say which; all four such rows on the two genomes get it. Review stars done
+   in code (2026-12-01): the ClinVar builder runs the enricher's assertion pass (`clinical_assertions`,
+   format 0.6) and the report shows the best-reviewed record making the row's own call, in the details and
+   *At a glance* (a local `pathogenic` rebuild: 355,798 records; ABCA4, OCA2 and CLCN1 get two stars). It
+   reaches readers only once the three ClinVar modules are rebuilt and republished (the maintainer's call).
+   The rebuild also drops IL10 rs1800896: ClinVar 2026-11-15 calls it an uncertain risk allele with no
+   assertion criteria, so the published `pathogenic` module, built from an older release, is stale there.
 4. Drug Response headline numbers ("Guideline-level", "Drugs affected") count annotation rows, mostly
    inferred; it opens on a drug irrelevant to the reader; genes not assessed are not named. Counts and
    order done (2026-12-01): positions read and inferred apart, drugs with a read result, those with a

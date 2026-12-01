@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 from just_dna_compiler.compiler import compile_module, validate_spec
+from just_dna_enricher.assertions import enrich_clinical_assertions
 from just_dna_enricher.enrich import enrich
 from just_dna_enricher.locations import resolve_clinvar_reference
 from pydantic import BaseModel, Field
@@ -42,6 +43,7 @@ class ClinVarModuleResult(BaseModel):
     valid: bool = False
     resolved_rows: int = 0
     unresolved_rows: int = 0
+    assertion_rows: int = 0
     compiled: bool = False
     digest: Optional[str] = None
     errors: list[str] = Field(default_factory=list)
@@ -162,6 +164,12 @@ def _finish(
             result.warnings.append(
                 f"{len(enrichment.unresolved)} variant(s) unresolved against the ClinVar snapshot"
             )
+        # ClinVar's review status and stars per allele (`clinical_assertions.csv`, format 0.6), from
+        # the same snapshot, so the report can say a one-star single submission is one (RM14).
+        assertions = enrich_clinical_assertions(
+            build.output_dir, offline=True, clinvar_cache=reference, download=False
+        )
+        result.assertion_rows = len(assertions.rows)
 
     if do_compile:
         if console:

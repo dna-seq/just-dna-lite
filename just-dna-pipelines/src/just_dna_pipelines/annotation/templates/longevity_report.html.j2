@@ -191,6 +191,7 @@ table.trait-table th { color: var(--muted); font-size: 0.74rem; font-weight: 700
 .trait-members { margin-top: 0.4rem; }
 h3.module-group { margin: 1.8rem 0 0.5rem; color: #102a43; font-size: 1.15rem; }
 h3.summary-heading { margin: 1.4rem 0 0.4rem; color: #102a43; font-size: 1.05rem; }
+.review-stars { color: #b7791f; letter-spacing: 1px; white-space: nowrap; }
 .summary-list { margin: 0 0 0.6rem 1.2rem; padding: 0; line-height: 1.5; }
 .summary-list li { margin-bottom: 0.5rem; }
 .summary-where { color: var(--muted); font-size: 0.9em; }
@@ -724,6 +725,9 @@ window.addEventListener("scroll", function() {
 </div>
 {% endmacro %}
 
+{# ClinVar's review behind a call (RM14): the four-star ladder, drawn and said in words. #}
+{% macro clinvar_stars(review) %}<span class="review-stars" title="{{ review.stars }} of 4 ClinVar review stars" aria-label="{{ review.stars }} of 4 ClinVar review stars">{% for i in range(4) %}{% if i < review.stars %}&#9733;{% else %}&#9734;{% endif %}{% endfor %}</span> {{ review.stars_text }}{% endmacro %}
+
 {% macro variant_detail_row(label, value) %}
 {% if value %}<tr><th>{{ label }}</th><td>{{ value }}</td></tr>{% endif %}
 {% endmacro %}
@@ -855,6 +859,9 @@ window.addEventListener("scroll", function() {
             <tr><th>ClinVar</th><td>{{ v.clin_sig_label }}</td></tr>
             {% elif v.clinvar %}
             <tr><th>ClinVar</th><td>Yes</td></tr>
+            {% endif %}
+            {% if v.clinvar_review %}
+            <tr><th>ClinVar review</th><td>{{ clinvar_stars(v.clinvar_review) }}{% if v.clinvar_review.review_status %} (ClinVar: {{ v.clinvar_review.review_status }}){% endif %}{% if v.clinvar_review.stars == 1 %}. One lab's call, not yet confirmed by another.{% endif %}</td></tr>
             {% endif %}
             {% if v.one_copy_pathogenic %}
             <tr><th>One copy</th><td>You carry one copy of this variant. If the condition needs two copies
@@ -1075,6 +1082,7 @@ window.addEventListener("scroll", function() {
                 <strong>{{ f.gene or f.rsid }}</strong> ({{ f.rsid }}, {{ f.genotype_str }}):
                 {% if f.zygosity == "hom" %}two copies{% else %}one copy{% endif %} of a variant ClinVar lists as
                 {{ f.clin_sig_label | lower }}{% if f.conditions %}, for {{ f.conditions[:3] | join("; ") }}{% if f.conditions | length > 3 %} and {{ f.conditions | length - 3 }} more{% endif %}{% endif %}.
+                {% if f.review %}ClinVar's review: {{ clinvar_stars(f.review) }}{% if f.review.stars == 1 %}, one lab's call not yet confirmed by another{% endif %}.{% endif %}
                 {% if f.one_copy %}If the condition is recessive, one copy usually means you are a carrier without the condition; if it is dominant, one copy can be enough. A genetic counsellor or doctor can tell which applies.{% endif %}
                 <span class="summary-where">In {% for m in f.modules %}<a href="#{{ m.anchor }}">{{ m.display_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</span>
             </li>

@@ -1941,3 +1941,54 @@ def test_the_table_search_shows_every_match_and_clearing_it_restores_the_preview
 def test_a_short_table_has_no_search_box() -> None:
     variants = [_build_variant({"rsid": "rs1", "gene": "G", "genotype": ["A", "T"], "module": "m"}, {})]
     assert 'class="table-search"' not in _render(other_modules=[_module_data(variants)])
+
+
+def _assertion(start: int, alt: str, clin_sig: str, stars: int | None, condition: str = "c") -> dict:
+    return {"chrom": "1", "start": start, "ref": "G", "alt": alt, "clin_sig": clin_sig, "review_stars": stars,
+            "review_status": "criteria_provided,_single_submitter", "condition": condition}
+
+
+def test_clinvar_review_stars_come_from_the_record_making_the_rows_own_call() -> None:
+    """RM14: a one-star single submission (Livia's IL10 entry) read the same as an expert panel's call.
+    Records are joined on position and carried allele, never on `variant_key` (published ClinVar modules
+    key rows by rsID, the assertion table by coordinate id); only records making the row's own call count."""
+    weights = pl.DataFrame({
+        "chrom": ["1", "1", "1"], "start": [100, 200, 300], "ref": ["G", "G", "G"],
+        "genotype": [["A", "G"], ["G", "G"], ["A", "G"]], "rsid": ["rs1", "rs2", "rs3"],
+        "variant_key": ["rs1", "rs2", "rs3"],
+    }, schema_overrides={"start": pl.UInt32}).lazy()
+    assertions = pl.DataFrame([
+        _assertion(100, "A", "pathogenic", 1, "b"), _assertion(100, "A", "pathogenic", 3, "a"),
+        _assertion(100, "A", "benign", 4),          # carried allele, another call: never shown
+        _assertion(100, "T", "pathogenic", 4),      # an allele the sample does not carry
+        _assertion(200, "A", "pathogenic", 2),      # hom-ref sample: nothing carried
+        _assertion(300, "A", "pathogenic", None),   # a not_found row has no stars
+    ]).lazy()
+    joined = report_logic._join_clinical_assertions(weights, assertions, "m").collect()
+    assert joined.height == 3 and joined["rsid"].to_list() == ["rs1", "rs2", "rs3"]
+    reviews = {r["rsid"]: report_logic._best_assertion(r[report_logic._ASSERTIONS_COLUMN], "pathogenic")
+               for r in joined.to_dicts()}
+    assert reviews["rs1"]["stars"] == 3 and reviews["rs1"]["records"] == 2
+    assert reviews["rs1"]["review_status"] == "criteria provided, single submitter"
+    assert reviews["rs2"] is None and reviews["rs3"] is None
+    assert report_logic._best_assertion(joined.to_dicts()[0][report_logic._ASSERTIONS_COLUMN], "") is None
+
+    one_star = {"stars": 1, "stars_text": "one submitter", "review_status": "criteria provided, single submitter", "records": 1}
+    row = {"rsid": "rs1", "gene": "IL10", "genotype": ["A", "G"], "module": "m", "clin_sig": "pathogenic",
+           report_logic._ASSERTIONS_COLUMN: [{**_assertion(100, "A", "pathogenic", 1)}]}
+    variant = _build_variant(row, {})
+    assert variant["clinvar_review"] == one_star
+    data = _module_data([variant])
+    other = {**_module_data([]), "module_name": "other"}
+    html = _render(other_modules=[data, other],
+                   opening_summary=report_logic.build_opening_summary(None, [data, other], [], [], {}, {}))
+    assert html.count('aria-label="1 of 4 ClinVar review stars"') == 2  # the details and At a glance
+    assert "&#9733;&#9734;&#9734;&#9734;" in html and "not yet confirmed by another" in html
+    assert "<th>ClinVar review</th>" not in _render(other_modules=[_module_data([_build_variant(
+        {k: v for k, v in row.items() if k != report_logic._ASSERTIONS_COLUMN}, {})])])
+
+
+def test_a_lead_table_without_coordinates_gets_no_clinvar_review() -> None:
+    weights = pl.DataFrame({"rsid": ["rs1"], "genotype": [["A", "G"]]}).lazy()
+    joined = report_logic._join_clinical_assertions(weights, pl.DataFrame([_assertion(1, "A", "pathogenic", 2)]).lazy(), "m")
+    assert report_logic._ASSERTIONS_COLUMN not in joined.collect_schema().names()

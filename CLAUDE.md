@@ -478,6 +478,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   drugs with a read 1A/1B result, called phenotype results, then each section's read and inferred counts. One
   variant in several modules is named once. Sections order clinical (a row with `clin_sig`), then directional,
   then trait (`medical_sections_first`). Tests: `tests/test_report_logic.py`.
+- **A ClinVar finding shows ClinVar's review stars** from the module's `clinical_assertions.parquet`
+  (`ModuleInfo.clinical_assertions_url`; the ClinVar builder runs `enrich_clinical_assertions` after `enrich`
+  and clears the old table first, since the pass merges). `_join_clinical_assertions` joins on
+  `(chrom, start, ref)` and an allele of the sample's genotype, never `variant_key` (published ClinVar modules
+  key rows by rsID, the table by coordinate id); `_best_assertion` keeps the best-reviewed record making the
+  row's own effective `clin_sig`, never another call's. No table, no stars. Tests: `tests/test_report_logic.py`.
 - **A module section orders rows by weight, evidence level, then the module's `tier:` flag** (S, A, B, C,
   then none; `_tier_rank`, within one module only), shows each genotype's `phenotype` as a Result column,
   and, when its annotations state two or more `category` values, one table per category
