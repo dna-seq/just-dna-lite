@@ -1679,3 +1679,26 @@ def test_drug_response_counts_read_positions_and_lists_read_drugs_first(tmp_path
     html = _render(pgx_modules=[{**data, "display_name": "PGx"}])
     assert "1 of the 3 drugs below have inferred results only" in html
     assert '<div class="number">2</div><div class="label">Inferred positions</div>' in html
+
+
+@pytest.mark.parametrize(("clin_sig", "genotype", "evidence", "said"), [
+    ("pathogenic", ["C", "T"], "called", True),
+    ("likely_pathogenic", ["C", "T"], "called", True),
+    ("pathogenic", ["T", "T"], "called", False),
+    ("pathogenic", ["C", "T"], "restored_hom_ref", False),
+    ("risk_factor", ["C", "T"], "called", False),
+    ("uncertain_significance", ["C", "T"], "called", False),
+], ids=["p-het", "lp-het", "p-hom", "p-inferred", "risk-factor", "vus"])
+def test_one_read_copy_of_a_pathogenic_variant_explains_carrier_status(
+    clin_sig: str, genotype: list[str], evidence: str, said: bool,
+) -> None:
+    """RM14 item 3: one copy of a recessive variant (ABCA4 retinopathy, OCA2 albinism on a public genome)
+    rendered as raw ClinVar text, read as a disease finding. The format carries no mode of inheritance,
+    so the row says what one copy means either way and who can tell which applies."""
+    variant = _build_variant({"rsid": "rs61751374", "gene": "ABCA4", "genotype": genotype, "module": "pathogenic",
+                              "weight": None, "state": "risk", "clin_sig": clin_sig, "genotype_evidence": evidence,
+                              "restored_flank_bp": 50 if evidence != "called" else None}, {})
+    html = _render(other_modules=[_module_data([variant])])
+    assert ("<tr><th>One copy</th>" in html) is said
+    prompt = report_logic._build_variant_ai_prompt(variant)
+    assert ("I carry one copy of this variant." in prompt) is said

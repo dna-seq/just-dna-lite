@@ -554,6 +554,7 @@ def _zygosity(genotype: list[str] | str | None) -> str:
 
 
 _ANNOTATION_FIELDS: tuple[str, ...] = ("gene", "category", "phenotype")
+_PATHOGENIC_CLIN_SIG = frozenset({"pathogenic", "likely_pathogenic"})
 _GENOTYPE_KEY = "_genotype_join_key"
 
 
@@ -1036,6 +1037,12 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
                     if variant.get("weight_shown", True) else "."
                 )
             ),
+            *(
+                ("", "I carry one copy of this variant. Say whether the condition is usually inherited "
+                 "recessively, where one copy usually means carrier status, or dominantly, where one copy "
+                 "can be enough, and what that means for me and for children.")
+                if variant.get("one_copy_pathogenic") else ()
+            ),
             "",
             "Annotation:",
             *facts,
@@ -1295,6 +1302,13 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "clinvar": row.get("clinvar", False),
         "clin_sig": clin_sig,
         "clin_sig_label": _clin_sig_label(clin_sig),
+        # One read copy of a (likely) pathogenic variant: carrier status when the condition is recessive,
+        # possibly enough when it is dominant. The format carries no mode of inheritance, so the report
+        # says both and names who decides (RM14 item 3; raw ClinVar text read as a disease finding).
+        "one_copy_pathogenic": (
+            clin_sig in _PATHOGENIC_CLIN_SIG and _zygosity(genotype) == "het"
+            and row.get(EVIDENCE_COLUMN) != EVIDENCE_RESTORED
+        ),
         # Format 0.7 (RM130): whether the clinical authorities consulted agree with each other about
         # this subject. Only `discordant` is a badge; `concordant`/`single`/`none`/`unchecked` and a
         # module with no concordance table all render nothing — an authority that could not be

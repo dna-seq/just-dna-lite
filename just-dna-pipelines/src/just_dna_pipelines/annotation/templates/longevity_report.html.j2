@@ -783,6 +783,13 @@ window.addEventListener("scroll", function() {
             {% elif v.clinvar %}
             <tr><th>ClinVar</th><td>Yes</td></tr>
             {% endif %}
+            {% if v.one_copy_pathogenic %}
+            <tr><th>One copy</th><td>You carry one copy of this variant. If the condition needs two copies
+                (recessive), one copy usually makes you a carrier: you are not expected to have it, and a
+                child would have it only if each parent passed on a copy. If one copy is enough
+                (dominant), it can matter for you. This report does not know which applies here; a doctor
+                or genetic counsellor can say.</td></tr>
+            {% endif %}
             {# Format 0.7 `clin_sig_concordance`: the authorities consulted disagree with each other
                about this call. Rendered only for `discordant`; nothing resolves the split. #}
             {% if v.clin_sig_contested %}

@@ -98,7 +98,12 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
    wording, and they lead tables (Drug Response 10 of its first 10). Wanted: called rows first,
    inferred rows folded and worded conditionally. Builds on RM12.
 3. ClinVar rows are raw database text: one copy of a recessive variant is not explained as carrier
-   status, and a common low-star "susceptibility" entry reads as a disease variant.
+   status, and a common low-star "susceptibility" entry reads as a disease variant. One copy done
+   (2026-12-01): a read heterozygous (likely) pathogenic row says what one copy means if the condition is
+   recessive or dominant and who can tell which (the format carries no mode of inheritance), and its
+   prompt asks the assistant to say which; all four such rows on the two genomes get it. Review stars and
+   "susceptibility" are open: both live only in the conclusion's prose, which the report does not parse,
+   so they need a column in the ClinVar panels (`v1_port/clinvar_panel.py`, this repository's builder).
 4. Drug Response headline numbers ("Guideline-level", "Drugs affected") count annotation rows, mostly
    inferred; it opens on a drug irrelevant to the reader; genes not assessed are not named. Counts and
    order done (2026-12-01): positions read and inferred apart, drugs with a read result, those with a
