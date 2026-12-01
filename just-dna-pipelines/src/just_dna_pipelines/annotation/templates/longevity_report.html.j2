@@ -681,6 +681,21 @@ function filterTableRows(input, tbodyId) {
     }
 }
 
+/* Each row's question is written once, on its `.ai-explain-links` container (`data-q`, already URL-encoded),
+   and each assistant link carries only its base URL ending in `?q=`. The question joins the link as it is
+   pressed, focused (keyboard) or right-clicked (copy link), before the browser reads the href. */
+function completeAssistantLink(event) {
+    const link = event.target.closest ? event.target.closest("a.ai-explain-link") : null;
+    if (!link) return;
+    const container = link.closest(".ai-explain-links");
+    const q = container ? container.getAttribute("data-q") : null;
+    const href = link.getAttribute("href") || "";
+    if (q && href.endsWith("?q=")) link.setAttribute("href", href + q);
+}
+["mousedown", "touchstart", "focusin", "contextmenu", "click"].forEach(function(type) {
+    document.addEventListener(type, completeAssistantLink, true);
+});
+
 window.addEventListener("scroll", function() {
     const button = document.getElementById("toTop");
     if (button) button.style.display = window.scrollY > 300 ? "block" : "none";
@@ -821,11 +836,11 @@ window.addEventListener("scroll", function() {
         {% if show_weight %}<td class="weight-cell" style="background-color:{{ v.weight_color }}">{% if v.weight_shown is not defined or v.weight_shown %}{{ v.weight }}{% endif %}</td>{% endif %}
         <td class="ai-explain-column">
             {% if v.ai_explain_links %}
-            <div class="ai-explain-links">
+            <div class="ai-explain-links" data-q="{{ v.ai_explain_links[0].q }}">
                 {% for link in v.ai_explain_links %}
                 <a
                     class="ai-explain-link {{ link.provider }}"
-                    href="{{ link.url }}"
+                    href="{{ link.base }}"
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="{{ link.label }}"

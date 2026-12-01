@@ -1161,6 +1161,10 @@ def _build_variant_ai_links(variant: dict[str, object]) -> list[dict[str, str]]:
             "provider": provider.lower(),
             "label": f"Ask {provider} to explain {variant['rsid']}. {_AI_PRIVACY_NOTE.format(provider=provider)}",
             "url": f"{base_url}{encoded_prompt}",
+            # The page writes the question once per row (`data-q`) and each link only its base URL;
+            # a script joins them when the link is used (RM14: four copies were 69% of a 41 MB report).
+            "base": base_url,
+            "q": encoded_prompt,
         }
         for provider, base_url in AI_EXPLAIN_ASSISTANTS
     ]
@@ -1228,6 +1232,10 @@ def _build_phenotype_ai_links(module_title: str, gene: dict) -> list[dict[str, s
             "provider": provider.lower(),
             "label": f"Ask {provider} to explain: {topic}. {_AI_PRIVACY_NOTE.format(provider=provider)}",
             "url": f"{base_url}{encoded_prompt}",
+            # The page writes the question once per row (`data-q`) and each link only its base URL;
+            # a script joins them when the link is used (RM14: four copies were 69% of a 41 MB report).
+            "base": base_url,
+            "q": encoded_prompt,
         }
         for provider, base_url in AI_EXPLAIN_ASSISTANTS
     ]

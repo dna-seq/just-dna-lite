@@ -252,9 +252,9 @@
     {% if gene.ai_explain_links %}
     <div class="trait-ai">
         <span class="trait-ai-label">Ask an assistant</span>
-        <span class="ai-explain-links">
+        <span class="ai-explain-links" data-q="{{ gene.ai_explain_links[0].q }}">
             {% for link in gene.ai_explain_links %}
-            <a class="ai-explain-link {{ link.provider }}" href="{{ link.url }}" target="_blank" rel="noopener noreferrer"
+            <a class="ai-explain-link {{ link.provider }}" href="{{ link.base }}" target="_blank" rel="noopener noreferrer"
                aria-label="{{ link.label }}" title="{{ link.label }}">{{ ai_assistant_icon(link.provider) }}</a>
             {% endfor %}
         </span>

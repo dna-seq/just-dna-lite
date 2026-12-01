@@ -619,13 +619,16 @@ def test_a_rendered_report_has_the_hooks_the_local_model_button_needs() -> None:
         for i in (1, 2)
     ]
     html = _render(other_modules=[_module_data(variants)])
-    assert html.count('<div class="ai-explain-links">') == len(variants)
+    assert html.count('<div class="ai-explain-links" data-q="') == len(variants)
     for i in (1, 2):
         start = html.index(f"Ask ChatGPT to explain rs{i}.")
-        container = html[html.rindex('<div class="ai-explain-links">', 0, start):html.index("</div>", start)]
+        container = html[html.rindex('<div class="ai-explain-links"', 0, start):html.index("</div>", start)]
+        # The question once, on the container; each link only its base URL, which the page completes on use
+        # (RM14: four copies per row were 69% of a 41 MB report).
+        assert f"RSID%3A%20rs{i}" in re.search(r'data-q="([^"]+)"', container).group(1)
         hrefs = re.findall(r'<a\s+class="ai-explain-link [a-z]+"\s+href="([^"]+)"', container)
-        assert len(hrefs) == len(AI_EXPLAIN_ASSISTANTS)
-        assert all(f"RSID%3A%20rs{i}" in href for href in hrefs)
+        assert hrefs == [base for _, base in AI_EXPLAIN_ASSISTANTS]
+    assert 'var stored = container.getAttribute("data-q");' in snippet
     # The generator never writes the button: only the backend adds it, while serving.
     assert "JUST_DNA_LOCAL_LLM" not in html and "local-llm-panel" not in html
 
@@ -1895,6 +1898,7 @@ const status = { innerHTML: "" };
 const toggle = { hidden: false, getAttribute: () => "false" };
 global.window = { addEventListener: () => {}, scrollY: 0 };
 global.document = {
+    addEventListener: () => {},
     getElementById: id => id === "t" ? { children: rows } : id === "tStatus" ? status : null,
     querySelector: () => toggle,
 };
@@ -1992,3 +1996,41 @@ def test_a_lead_table_without_coordinates_gets_no_clinvar_review() -> None:
     weights = pl.DataFrame({"rsid": ["rs1"], "genotype": [["A", "G"]]}).lazy()
     joined = report_logic._join_clinical_assertions(weights, pl.DataFrame([_assertion(1, "A", "pathogenic", 2)]).lazy(), "m")
     assert report_logic._ASSERTIONS_COLUMN not in joined.collect_schema().names()
+
+
+_LINK_DOM_JS = r"""
+const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const listeners = [];
+global.window = { addEventListener: () => {}, scrollY: 0 };
+global.document = { addEventListener: (type, fn) => listeners.push([type, fn]), getElementById: () => null };
+eval(input.script);
+const container = { getAttribute: a => a === "data-q" ? input.q : null };
+const out = [];
+input.events.forEach(function(type) {
+    const attrs = { href: input.base };
+    const link = { getAttribute: a => attrs[a], setAttribute: (a, v) => { attrs[a] = v; },
+                   closest: sel => sel === ".ai-explain-links" ? container : null };
+    const target = { closest: sel => sel === "a.ai-explain-link" ? link : null };
+    listeners.filter(l => l[0] === type).forEach(l => { l[1]({ target: target }); l[1]({ target: target }); });
+    out.push(attrs.href);
+});
+console.log(JSON.stringify({ out: out, types: listeners.map(l => l[0]) }));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run the report's script")
+def test_an_assistant_link_gets_its_rows_question_when_used() -> None:
+    """The page carries each row's question once (`data-q`); a link pressed, focused or right-clicked gets
+    exactly `base + question`, once however often the event fires, so the assistant receives what the four
+    full URLs used to carry."""
+    variant = _build_variant({"rsid": "rs1", "gene": "APOE", "genotype": ["C", "T"], "weight": 0.1}, {})
+    html = _render(other_modules=[_module_data([variant])])
+    script = next(s for s in re.findall(r"<script>(.*?)</script>", html, re.S) if "completeAssistantLink" in s)
+    link = variant["ai_explain_links"][0]
+    events = ["mousedown", "touchstart", "focusin", "contextmenu", "click"]
+    payload = json.dumps({"script": script, "q": link["q"], "base": link["base"], "events": events})
+    run = subprocess.run(["node", "-e", _LINK_DOM_JS], input=payload, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr[-2000:]
+    result = json.loads(run.stdout)
+    assert result["out"] == [link["url"]] * len(events)
+    assert link["url"] == link["base"] + link["q"]

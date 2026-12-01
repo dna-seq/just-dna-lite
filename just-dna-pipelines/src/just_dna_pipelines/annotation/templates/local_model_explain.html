@@ -98,6 +98,11 @@
 
     // The question is the one every assistant link carries; their base URLs all end in `?q=`.
     function promptFor(container) {
+        // Reports from RM14 on write the question once, on the container; older ones in each link.
+        var stored = container.getAttribute("data-q");
+        if (stored) {
+            try { return decodeURIComponent(stored); } catch (err) { /* fall back to the links */ }
+        }
         var links = container.querySelectorAll("a.ai-explain-link[href]");
         for (var i = 0; i < links.length; i++) {
             var question = null;

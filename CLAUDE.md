@@ -500,7 +500,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   (`report_title_for_modules` / `report_filename_stem`), multi-module runs `Genomic Annotation Report` /
   `report`. **Glob reports as `*.html` and pick by mtime.**
 - Each rsID row has four AI prompt links (`_build_variant_ai_links`); clicking sends that genotype to a
-  third party, never automatically. They are ~half the file size. Keep icons as one `<symbol>` set with
+  third party, never automatically. The question is written once per row, URL-encoded, as `data-q` on
+  the `.ai-explain-links` container; each link's `href` is only its assistant's base URL, and
+  `completeAssistantLink` appends the question on mousedown, touch, focus, right-click or click (four full
+  copies were 69% of a 41 MB report; RM14 item 10). The link dicts still carry the full `url`. Keep icons as one `<symbol>` set with
   `<use>`. Phenotype results get the same four (`_build_phenotype_ai_links`); the privacy note lives in
   each button's tooltip and `aria-label`, and in full under *How to read this report*.
 - **The fifth button, "Local model", is added while the backend serves a report, never by the
@@ -508,9 +511,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   base URL) and `templates/local_model_explain.html` before `</head>` when `LOCAL_LLM_BASE_URL` is set
   and the app is not in immutable mode (`webui.local_llm.inject_local_model_button`), so reports written
   earlier gain it and `/api/download-report/...` stays byte-identical (a downloaded copy has no backend).
-  The button reads its question from a sibling link's `q` parameter, so every `AI_EXPLAIN_ASSISTANTS`
-  base URL must end in `?q=` (`test_every_assistant_link_carries_the_whole_question_in_q`); do not add
-  a per-row copy of the prompt. It POSTs to `/api/explain-local`, which streams plain text from the
+  The button reads the container's `data-q`, else (reports written before it) a sibling link's `q`
+  parameter, so every `AI_EXPLAIN_ASSISTANTS` base URL must end in `?q=`
+  (`test_every_assistant_link_carries_the_whole_question_in_q`); keep one copy of the prompt per row. It POSTs to `/api/explain-local`, which streams plain text from the
   configured OpenAI-compatible endpoint (`openai.AsyncOpenAI`, `LOCAL_LLM_MODEL` or else the first id
   under `/models`, `LOCAL_LLM_API_KEY` optional). The endpoint comes from config only, never the request.
   Refusals: 403 in immutable mode, 503 unconfigured, 413 over `MAX_PROMPT_CHARS`; a failure to start is a
