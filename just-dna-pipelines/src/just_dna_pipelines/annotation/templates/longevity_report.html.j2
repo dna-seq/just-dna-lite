@@ -404,6 +404,15 @@ table.ui tbody tr:nth-child(4n + 3).variant-summary,
 table.ui > tbody > tr:nth-child(even):not(.variant-detail) { background: #fafcfe; }
 table.ui tbody tr.variant-summary:hover { background: var(--soft-blue); }
 .preview-overflow { display: none !important; }
+.search-miss { display: none !important; }
+.table-search {
+    flex: 1 1 12rem;
+    max-width: 20rem;
+    padding: 4px 8px;
+    border: 1px solid #9fb3c8;
+    border-radius: 4px;
+    font: inherit;
+}
 .detail-column { width: 58px; text-align: center !important; }
 .detail-toggle {
     width: 26px;
@@ -575,6 +584,7 @@ table.ui tbody tr.variant-summary:hover { background: var(--soft-blue); }
     .stat-box { break-inside: avoid; box-shadow: none; }
     .preview-overflow { display: table-row !important; }
     .table-toggle,
+    .table-search,
     #toTop,
     .detail-column { display: none !important; }
     .table-scroll { overflow: visible; }
@@ -624,12 +634,49 @@ function toggleTableRows(button, tbodyId) {
 
     button.setAttribute("aria-expanded", openAll ? "true" : "false");
     button.textContent = openAll ? "Close" : "Open all";
+    setTableStatus(tbodyId, rows.length, openAll);
+}
+
+function setTableStatus(tbodyId, total, openAll) {
+    const status = document.getElementById(tbodyId + "Status");
+    if (!status) return;
+    status.innerHTML = openAll
+        ? "Showing all <strong>" + total + "</strong> rows"
+        : "Showing first <strong>" + Math.min(TABLE_PREVIEW_ROWS, total)
+            + "</strong> of " + total + " rows";
+}
+
+/* A non-empty query shows every matching row, preview limit aside, and hides the toggle; clearing it
+   puts back whatever the toggle last showed. A row matches on its own text or its detail row's. */
+function filterTableRows(input, tbodyId) {
+    const tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+    const query = input.value.trim().toLowerCase();
+    const rows = directPreviewRows(tbody);
+    const toggle = document.querySelector('.table-toggle[aria-controls="' + tbodyId + '"]');
+    const openAll = toggle ? toggle.getAttribute("aria-expanded") === "true" : true;
+    if (toggle) toggle.hidden = query !== "";
+    let matched = 0;
+    rows.forEach(function(row, index) {
+        let text = row.textContent;
+        const detail = row.nextElementSibling;
+        if (detail && detail.classList.contains("variant-detail")) text += " " + detail.textContent;
+        const hit = query === "" || text.toLowerCase().indexOf(query) !== -1;
+        if (hit) matched += 1;
+        row.classList.toggle("search-miss", !hit);
+        row.classList.toggle("preview-overflow", query === "" && !openAll && index >= TABLE_PREVIEW_ROWS);
+        if (!hit) {
+            const detailButton = row.querySelector(".detail-toggle");
+            if (detailButton) setVariantDetails(detailButton, false);
+        }
+    });
+    if (query === "") {
+        setTableStatus(tbodyId, rows.length, openAll);
+        return;
+    }
     const status = document.getElementById(tbodyId + "Status");
     if (status) {
-        status.innerHTML = openAll
-            ? "Showing all <strong>" + rows.length + "</strong> rows"
-            : "Showing first <strong>" + Math.min(TABLE_PREVIEW_ROWS, rows.length)
-                + "</strong> of " + rows.length + " rows";
+        status.innerHTML = "<strong>" + matched + "</strong> of " + rows.length + " rows match";
     }
 }
 
@@ -644,8 +691,20 @@ window.addEventListener("scroll", function() {
 </head>
 
 <body>
-{% macro table_controls(tbody_id, row_count) %}
+{% macro table_controls(tbody_id, row_count, searchable=false) %}
 <div class="table-toolbar">
+    {# RM14 item 9: a module table runs to about 1,000 rows (Lipid metabolism on a public genome).
+       The search reads each row and its details, so a gene, rsID, result word or drug finds it. #}
+    {% if searchable and row_count > preview_row_limit %}
+    <input
+        type="search"
+        class="table-search"
+        placeholder="Search gene, rsID, result..."
+        aria-label="Search this table"
+        aria-controls="{{ tbody_id }}"
+        oninput="filterTableRows(this, '{{ tbody_id }}')"
+    >
+    {% endif %}
     <span class="table-status" id="{{ tbody_id }}Status">
         {% if row_count > preview_row_limit %}
         Showing first <strong>{{ preview_row_limit }}</strong> of {{ row_count }} rows
@@ -929,7 +988,7 @@ window.addEventListener("scroll", function() {
             {{ variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result) }}
         </table>
     </div>
-    {{ table_controls(tbody_id, variants | length) }}
+    {{ table_controls(tbody_id, variants | length, true) }}
 </div>
 {% endmacro %}
 

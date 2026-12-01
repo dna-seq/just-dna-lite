@@ -134,7 +134,10 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
    MONDO or EFO id is labelled *Trait ontology term (EFO or MONDO)*, still in the details fold.
 8. One site shown as several unrelated findings across modules (PCSK9, APOE's two positions never
    combined into one result: RM8).
-9. Tables too long to use: search or filter by gene, drug, called or inferred, evidence.
+9. Tables too long to use: search or filter by gene, drug, called or inferred, evidence. Search done:
+   every variant table over the preview limit has a box that matches a row's text or its details
+   (gene, rsID, result, drug, conclusion) and shows every match; called and inferred are already
+   apart (item 2). A filter by evidence level is open.
 
 just-dna-curation's review of Big Five Personality 3.0.0 (a weightless module, on both genomes, 2026-11-30)
 adds, beyond items 2, 5 and 7: the per-genotype `phenotype` headline is shown nowhere, so its hedges are

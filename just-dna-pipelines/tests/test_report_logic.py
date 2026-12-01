@@ -1869,3 +1869,75 @@ def test_the_variant_table_says_same_or_different_copies_not_het_or_hom() -> Non
     assert '<td><span title="heterozygous">different</span></td>' in cells
     assert "<td>het</td>" not in html and "<td>hom</td>" not in html
     assert ">Your two copies</th>" in html
+
+
+import shutil
+import subprocess
+
+# A DOM just large enough for the report's table script: rows with text, a class list, a detail
+# sibling, and a status span. The script under test is the one the rendered report ships.
+_FAKE_DOM_JS = r"""
+function classList() { const s = new Set(); return {
+    add: c => s.add(c), remove: c => s.delete(c), contains: c => s.has(c),
+    toggle: (c, on) => { if (on === undefined) on = !s.has(c); on ? s.add(c) : s.delete(c); return on; } }; }
+const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const rows = [];
+input.rows.forEach(function(r, i) {
+    const row = { textContent: r.text, classList: classList(), hasAttribute: a => a === "data-preview-row",
+                  querySelector: () => null };
+    if (i >= input.limit) row.classList.add("preview-overflow");
+    const detail = { textContent: r.detail, classList: classList(), hasAttribute: () => false };
+    detail.classList.add("variant-detail");
+    row.nextElementSibling = detail;
+    rows.push(row, detail);
+});
+const status = { innerHTML: "" };
+const toggle = { hidden: false, getAttribute: () => "false" };
+global.window = { addEventListener: () => {}, scrollY: 0 };
+global.document = {
+    getElementById: id => id === "t" ? { children: rows } : id === "tStatus" ? status : null,
+    querySelector: () => toggle,
+};
+eval(input.script);
+const out = [];
+input.queries.forEach(function(q) {
+    filterTableRows({ value: q }, "t");
+    const summary = rows.filter(r => r.hasAttribute("data-preview-row"));
+    out.push({ shown: summary.map((r, i) => !r.classList.contains("search-miss") && !r.classList.contains("preview-overflow")),
+               status: status.innerHTML, toggle_hidden: toggle.hidden });
+});
+console.log(JSON.stringify(out));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run the report's script")
+def test_the_table_search_shows_every_match_and_clearing_it_restores_the_preview() -> None:
+    """RM14 item 9: tables of up to ~1,000 rows had no search. A query matches a row's own text or its
+    details (a drug or conclusion lives only there), lifts the preview limit, and hides the toggle;
+    an empty query puts the preview back."""
+    limit = report_logic.TABLE_PREVIEW_ROWS
+    n = limit + 5
+    variants = [_build_variant({"rsid": f"rs{i}", "gene": "APOE" if i in (1, n - 1) else "LPA",
+                                "genotype": ["A", "T"], "module": "m"}, {}) for i in range(n)]
+    html = _render(other_modules=[_module_data(variants)])
+    assert html.count('class="table-search"') == 1
+    script = next(s for s in re.findall(r"<script>(.*?)</script>", html, re.S) if "filterTableRows" in s)
+    rows = [{"text": f"rs{i} {'APOE' if i in (1, n - 1) else 'LPA'}", "detail": "warfarin" if i == 3 else ""}
+            for i in range(n)]
+    payload = json.dumps({"script": script, "rows": rows, "limit": limit,
+                          "queries": ["apoe", "Warfarin", "nothing-like-this", ""]})
+    run = subprocess.run(["node", "-e", _FAKE_DOM_JS], input=payload, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr[-2000:]
+    result = json.loads(run.stdout)
+    apoe, drug, none_, cleared = result
+    assert [i for i, s in enumerate(apoe["shown"]) if s] == [1, n - 1]  # past the preview limit too
+    assert apoe["status"] == f"<strong>2</strong> of {n} rows match" and apoe["toggle_hidden"]
+    assert [i for i, s in enumerate(drug["shown"]) if s] == [3]
+    assert not any(none_["shown"]) and none_["status"].startswith("<strong>0</strong>")
+    assert cleared["shown"] == [i < limit for i in range(n)] and not cleared["toggle_hidden"]
+    assert cleared["status"] == f"Showing first <strong>{limit}</strong> of {n} rows"
+
+
+def test_a_short_table_has_no_search_box() -> None:
+    variants = [_build_variant({"rsid": "rs1", "gene": "G", "genotype": ["A", "T"], "module": "m"}, {})]
+    assert 'class="table-search"' not in _render(other_modules=[_module_data(variants)])
