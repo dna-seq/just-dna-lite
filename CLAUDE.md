@@ -483,7 +483,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   and, when its annotations state two or more `category` values, one table per category
   (`group_by_category`, rows with none last as *Other*). Tests: `tests/test_report_logic.py`.
 - Source credits list terms only for `layer == "annotation"`; permission booleans are tri-state.
-- Variant tables are one macro (`variant_rows` / `variant_table`). JS constraints: the detail row is the
+- Variant tables are one macro (`variant_rows` / `variant_table`). `variant_table` puts read rows in the table and `restored` rows in a `details.inferred-fold` under it (tbody id + `Inferred`), both through `variant_table_shell` with the column choice made over all rows (RM14 item 2). JS constraints: the detail row is the
   immediate next sibling; preview rows carry `data-preview-row` (the detail row must not);
   `preview_row_limit` comes from `report_logic.TABLE_PREVIEW_ROWS`; detail `colspan` equals the header
   `<th>` count (8, plus the Weight column when `show_weight` and the Result column, the module's

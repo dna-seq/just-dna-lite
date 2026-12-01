@@ -1810,3 +1810,33 @@ def test_medical_sections_come_before_trait_sections() -> None:
     clinvar = {"module_name": "pathogenic", "summary": {"directional": True}, "variants": [{"clin_sig": "pathogenic"}]}
     order = report_logic.medical_sections_first([trait, first, second, clinvar])
     assert [m["module_name"] for m in order] == ["pathogenic", "coronary", "vo2max", "bigfive"]
+
+
+@pytest.mark.parametrize("evidences", [["called", "restored_hom_ref"], ["restored_hom_ref"], ["called"]],
+                         ids=["both", "inferred-only", "read-only"])
+def test_inferred_rows_are_folded_under_the_read_table(evidences: list[str]) -> None:
+    """RM14 item 2: about 1,400 inferred rows per public-genome report sat in the tables beside read ones
+    and led some of them. Read rows stay in the table; inferred ones go in a fold under it, with the
+    same columns."""
+    variants = [
+        _build_variant({"rsid": f"rs{i}", "gene": "G", "genotype": ["A", "T"] if e == "called" else ["A", "A"],
+                        "module": "m", "weight": 0.5, "state": "risk", "phenotype": "Result text",
+                        "genotype_evidence": e, "restored_flank_bp": 50 if e != "called" else None}, {})
+        for i, e in enumerate(evidences)
+    ]
+    html = _render(other_modules=[_module_data(variants)])
+    fold = html.split('<details class="inferred-fold">')
+    has_read, has_inferred = "called" in evidences, "restored_hom_ref" in evidences
+    assert (len(fold) == 2) is has_inferred
+    assert ('id="syntheticTBody"' in html) is has_read
+    assert ("Nothing here was read from your file" in html) is (not has_read)
+    if has_inferred:
+        folded = fold[1].split("</details>")[0]
+        inferred_rsid = f"rs{evidences.index('restored_hom_ref')}"
+        assert 'id="syntheticTBodyInferred"' in folded and inferred_rsid in folded
+        assert "1 inferred result:" in folded
+    if has_read:
+        table = html.split('id="syntheticTBody"')[1].split("</tbody>")[0]
+        assert f"rs{evidences.index('called')}" in table and "Inferred" not in table
+    # Both tables keep one column set: every detail row spans the same width.
+    assert len(set(re.findall(r'colspan="(\d+)"', html))) == 1

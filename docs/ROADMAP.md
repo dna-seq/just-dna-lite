@@ -103,7 +103,7 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
    wording, and they lead tables (Drug Response 10 of its first 10). Wanted: called rows first,
    inferred rows folded and worded conditionally. Builds on RM12. Done (2026-12-01): read rows sort first
    in module and drug sections; an inferred row's conclusion is headed "Conclusion, if the assumed
-   genotype is right" and its Result reads "If assumed: ...". Folding remains. A case for it: Livia's
+   genotype is right" and its Result reads "If assumed: ...". Folded (2026-12-01): every variant table shows read rows, with inferred ones in a fold under it, same columns (Anton's genome: 1,391 rows in 76 folds; Livia's: 1,412 in 70). A case for it: Livia's
    rs1333049 (chr9:22125504 G>C, position and ref right) is assumed G/G with no record at all in her VCF,
    inside a 9p21 stretch called heterozygous at about 30x throughout; a missed call cannot be told from a
    true G/G without coverage data or a linkage reference, neither of which the engine holds.

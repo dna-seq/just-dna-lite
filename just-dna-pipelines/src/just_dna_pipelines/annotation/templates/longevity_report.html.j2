@@ -479,6 +479,8 @@ table.ui tbody tr.variant-summary:hover { background: var(--soft-blue); }
 .ai-explain-link.grok { background: #1d1d1f; }
 
 .restored-note { color: var(--muted); font-style: italic; }
+.inferred-fold { margin: 0.6rem 0 1rem; }
+.inferred-fold > summary { cursor: pointer; color: var(--muted); padding: 0.4rem 0; }
 .tier-badge {
     display: inline-block;
     margin-left: 0.3rem;
@@ -882,9 +884,28 @@ window.addEventListener("scroll", function() {
 
 {% macro variant_table(variants, tbody_id, gene_href_base) %}
 {# A module that authors no weights gets no Weight column at all: an empty column on every row read as
-   missing data (RM14). `weight_shown` is set by `report_logic.apply_weight_visibility`. #}
+   missing data (RM14). `weight_shown` is set by `report_logic.apply_weight_visibility`. Both column
+   choices are made over every row, so the read table and the inferred fold have the same columns. #}
 {% set show_weight = variants | rejectattr("weight_shown", "sameas", false) | list | length > 0 %}
 {% set show_result = variants | selectattr("phenotype") | list | length > 0 %}
+{# Read rows in the table, inferred rows folded under it (RM14 item 2): about 1,400 inferred rows per
+   public-genome report, half in definite second-person wording, led the tables as if they were findings. #}
+{% set read = variants | rejectattr("restored") | list %}
+{% set inferred = variants | selectattr("restored") | list %}
+{% if read %}
+{{ variant_table_shell(read, tbody_id, gene_href_base, show_weight, show_result) }}
+{% else %}
+<p class="empty-message">Nothing here was read from your file: every result below is inferred.</p>
+{% endif %}
+{% if inferred %}
+<details class="inferred-fold">
+    <summary>{{ inferred | length }} inferred result{% if inferred | length != 1 %}s{% endif %}: your file lists nothing at {% if inferred | length == 1 %}this position{% else %}these positions{% endif %}, so the usual genotype is assumed</summary>
+    {{ variant_table_shell(inferred, tbody_id ~ "Inferred", gene_href_base, show_weight, show_result) }}
+</details>
+{% endif %}
+{% endmacro %}
+
+{% macro variant_table_shell(variants, tbody_id, gene_href_base, show_weight, show_result) %}
 <div class="table-shell">
     <div class="table-scroll">
         <table class="ui variants">
