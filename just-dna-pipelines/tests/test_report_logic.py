@@ -1719,3 +1719,94 @@ def test_an_inferred_rows_conclusion_and_result_hold_only_if_the_assumption_does
     assert ("<th>Conclusion, if the assumed genotype is right</th>" in html) is inferred
     assert ("<th>Conclusion</th>" in html) is not inferred
     assert ('<span class="restored-note">If assumed: </span>Two G: lower risk' in html) is inferred
+
+
+# --- The opening summary (RM14 item 1) -----------------------------------------------------------
+
+def _summary_row(rsid: str, gene: str, genotype: list[str], evidence: str = "called", **extra) -> dict:
+    return {"rsid": rsid, "gene": gene, "genotype": genotype, "module": "m", "weight": extra.pop("weight", 0.0),
+            "state": extra.pop("state", "risk"), "genotype_evidence": evidence,
+            "restored_flank_bp": 50 if evidence != "called" else None, **extra}
+
+
+def _summary_module(name: str, rows: list[dict]) -> dict:
+    data = _module_data([_build_variant(r, {}) for r in rows])
+    data["module_name"] = name
+    data["display_name"] = name.capitalize()
+    return data
+
+
+def _pgx_module(rows: list[dict]) -> dict:
+    variants = [_build_variant(r, {}) for r in rows]
+    drugs: dict[str, dict] = {}
+    for v in variants:
+        drugs.setdefault(v["drug"], {"drug": v["drug"], "variants": [], "genes": [v["gene"]]})["variants"].append(v)
+    return {"module_name": "pharmgkb", "display_name": "Drug response", "drugs": list(drugs.values()),
+            "summary": {"positions_read": sum(not v["restored"] for v in variants),
+                        "positions_inferred": sum(v["restored"] for v in variants)}}
+
+
+def test_the_opening_summary_names_only_read_results_in_the_top_tier_or_pathogenic() -> None:
+    """Both readings of the public genomes' reports (2026-11-30): the clotting variant and the ClinVar
+    carrier findings sat after thousands of trait rows. The first screen names them, and never an
+    inferred row, a lower tier or a row with no direction."""
+    clinical = _summary_module("pathogenic", [
+        _summary_row("rs61751374", "ABCA4", ["A", "G"], clin_sig="pathogenic",
+                     phenotype="autosomal recessive ABCA4-related retinopathy|not provided|Retinitis pigmentosa"),
+        _summary_row("rs1", "HOMP", ["T", "T"], clin_sig="likely_pathogenic"),
+        _summary_row("rs2", "INFP", ["G", "G"], "restored_hom_ref", clin_sig="pathogenic"),
+        _summary_row("rs3", "VUS", ["A", "G"], clin_sig="uncertain_significance"),
+    ])
+    thrombo = _summary_module("thrombophilia", [
+        _summary_row("rs6025", "F5", ["C", "T"], weight=-1.5, flags=["tier:S"],
+                     conclusion="CT carriers have 3.5-4.4x risk of thrombosis. Oral contraceptives add to it."),
+        _summary_row("rs4", "TIERA", ["C", "T"], weight=-1.5, flags=["tier:A"]),
+        _summary_row("rs5", "INFS", ["C", "C"], "restored_hom_ref", weight=-1.5, flags=["tier:S"]),
+        _summary_row("rs6", "NEUS", ["C", "T"], weight=0.0, state="neutral", direction="neutral", flags=["tier:S"]),
+    ])
+    # The same read variant in a second module is named once, with both modules.
+    other = _summary_module("cardio", [_summary_row("rs61751374", "ABCA4", ["A", "G"], clin_sig="pathogenic")])
+    pgx = _pgx_module([
+        _summary_row("rs4244285", "CYP2C19", ["A", "G"], drug="clopidogrel", evidence_level="1A"),
+        _summary_row("rs7", "VKORC1", ["C", "C"], "restored_hom_ref", drug="warfarin", evidence_level="1A"),
+        _summary_row("rs8", "SLCO1B1", ["C", "T"], drug="simvastatin", evidence_level="2A"),
+    ])
+    s = report_logic.build_opening_summary(None, [clinical, thrombo, other], [pgx], [], {}, {})
+
+    assert [(f["gene"], f["one_copy"]) for f in s["clinvar"]] == [("ABCA4", True), ("HOMP", False)]
+    abca4 = s["clinvar"][0]
+    assert abca4["conditions"] == ["autosomal recessive ABCA4-related retinopathy", "Retinitis pigmentosa"]
+    assert [m["name"] for m in abca4["modules"]] == ["pathogenic", "cardio"]
+    assert [(f["gene"], f["sentence"]) for f in s["strong"]] == [("F5", "CT carriers have 3.5-4.4x risk of thrombosis.")]
+    assert [(d["drug"], d["evidence"]) for d in s["drugs"]] == [("clopidogrel", "1A")]
+    panels = {p["display_name"]: (p["read"], p["inferred"]) for p in s["panels"]}
+    assert panels == {"Pathogenic": (3, 1), "Thrombophilia": (3, 1), "Cardio": (1, 0), "Drug response": (2, 1)}
+
+    html = _render(other_modules=[clinical, thrombo, other], opening_summary=s)
+    assert html.index('id="summary"') < html.index('id="module-pathogenic"')
+    assert "one copy of a variant ClinVar lists as\n                pathogenic, for autosomal recessive" in html
+    assert "you are a carrier without the condition" in html
+    assert "INFP" not in html.split('id="module-pathogenic"')[0]
+
+
+def test_an_opening_summary_with_no_finding_says_so_and_still_lists_every_section() -> None:
+    trait = _summary_module("bigfive", [_summary_row("rs1", "G", ["A", "T"], weight=0.2, state="significant",
+                                                     direction="unknown", flags=["tier:S"])])
+    neutral = _summary_module("vo2max", [_summary_row("rs2", "H", ["A", "T"], "restored_hom_ref", weight=0.2,
+                                                      state="protective", flags=["tier:S"])])
+    s = report_logic.build_opening_summary(None, [trait, neutral], [], [], {"vo2max": {"sites": 9, "read": 4}}, {})
+    assert not (s["clinvar"] or s["strong"] or s["drugs"] or s["phenotype_calls"])
+    html = _render(other_modules=[trait, neutral], opening_summary=s)
+    assert "No module found a result read from your file" in html
+    assert "<td>4 of 9</td>" in html and "<td>not counted</td>" in html
+    uncounted = report_logic.build_opening_summary(None, [trait, neutral], [], [], {}, {})
+    assert "Module positions read" not in _render(other_modules=[trait, neutral], opening_summary=uncounted)
+
+
+def test_medical_sections_come_before_trait_sections() -> None:
+    trait = {"module_name": "bigfive", "summary": {"directional": False}, "variants": [{"clin_sig": ""}]}
+    first = {"module_name": "coronary", "summary": {"directional": True}, "variants": []}
+    second = {"module_name": "vo2max", "summary": {"directional": True}, "variants": [{"clin_sig": ""}]}
+    clinvar = {"module_name": "pathogenic", "summary": {"directional": True}, "variants": [{"clin_sig": "pathogenic"}]}
+    order = report_logic.medical_sections_first([trait, first, second, clinvar])
+    assert [m["module_name"] for m in order] == ["pathogenic", "coronary", "vo2max", "bigfive"]

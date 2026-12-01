@@ -190,6 +190,11 @@ table.trait-table th { color: var(--muted); font-size: 0.74rem; font-weight: 700
 }
 .trait-members { margin-top: 0.4rem; }
 h3.module-group { margin: 1.8rem 0 0.5rem; color: #102a43; font-size: 1.15rem; }
+h3.summary-heading { margin: 1.4rem 0 0.4rem; color: #102a43; font-size: 1.05rem; }
+.summary-list { margin: 0 0 0.6rem 1.2rem; padding: 0; line-height: 1.5; }
+.summary-list li { margin-bottom: 0.5rem; }
+.summary-where { color: var(--muted); font-size: 0.9em; }
+.summary-drugs { line-height: 1.6; }
 /* One module per section: a rule between sections so two modules never read as one. */
 .report-section + .report-section { padding-top: 2.6rem; border-top: 1px solid var(--line); }
 details.appendix { margin-top: 1rem; }
@@ -932,6 +937,9 @@ window.addEventListener("scroll", function() {
     <nav class="contents" aria-label="Report contents">
         <p class="contents-title">Report contents</p>
         <ul>
+            {% if opening_summary %}
+            <li><a href="#summary">At a glance</a></li>
+            {% endif %}
             {% if longevity %}
             <li><a href="#variants">Longevity variants</a></li>
             {% endif %}
@@ -960,6 +968,91 @@ window.addEventListener("scroll", function() {
             {% endif %}
         </ul>
     </nav>
+    {% endif %}
+
+    {% if multi_section and opening_summary %}
+    {# The first screen (RM14 item 1): only results read from the file, never inferred ones, then every
+       section's status, so a section with nothing to show still reads as one that ran. #}
+    {% set s = opening_summary %}
+    {% set counted = s.panels | selectattr("sites") | list | length > 0 %}
+    <section class="report-section" id="summary">
+        <p class="section-kicker">Summary</p>
+        <h2>At a glance</h2>
+        {% if s.clinvar or s.strong or s.drugs or s.phenotype_calls %}
+        <p class="section-intro">
+            These are the results read directly from your file that the modules rate best supported. Each
+            links to its section, where its evidence and its limits are given. Results inferred from a
+            missing entry are not listed here.
+        </p>
+        {% if s.clinvar %}
+        <h3 class="summary-heading">Variants ClinVar lists as disease-causing</h3>
+        <ul class="summary-list">
+            {% for f in s.clinvar %}
+            <li>
+                <strong>{{ f.gene or f.rsid }}</strong> ({{ f.rsid }}, {{ f.genotype_str }}):
+                {% if f.zygosity == "hom" %}two copies{% else %}one copy{% endif %} of a variant ClinVar lists as
+                {{ f.clin_sig_label | lower }}{% if f.conditions %}, for {{ f.conditions[:3] | join("; ") }}{% if f.conditions | length > 3 %} and {{ f.conditions | length - 3 }} more{% endif %}{% endif %}.
+                {% if f.one_copy %}If the condition is recessive, one copy usually means you are a carrier without the condition; if it is dominant, one copy can be enough. A genetic counsellor or doctor can tell which applies.{% endif %}
+                <span class="summary-where">In {% for m in f.modules %}<a href="#{{ m.anchor }}">{{ m.display_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if s.strong %}
+        <h3 class="summary-heading">Results in a module's top evidence tier</h3>
+        <ul class="summary-list">
+            {% for f in s.strong %}
+            <li>
+                <strong>{{ f.gene or f.rsid }}</strong> ({{ f.rsid }}, {{ f.genotype_str }}, {% if f.direction == "risk" %}raises risk{% else %}protective{% endif %}):
+                {{ f.sentence }}
+                <span class="summary-where">In {% for m in f.modules %}<a href="#{{ m.anchor }}">{{ m.display_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if s.phenotype_calls %}
+        <h3 class="summary-heading">Combined results</h3>
+        <ul class="summary-list">
+            {% for f in s.phenotype_calls %}
+            <li>
+                <strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.assumed %} (some positions assumed, not read){% endif %}.
+                <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if s.drugs %}
+        <h3 class="summary-heading">Drugs with a prescribing guideline for a genotype read in your file</h3>
+        <p class="summary-drugs">
+            {% for d in s.drugs %}<a href="#{{ d.anchor }}">{{ d.drug }}</a>{% if d.genes %} ({{ d.genes | join(", ") }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.
+            A guideline (ClinPGx level 1A or 1B) exists for these drug and gene pairs; whether it changes anything
+            for you depends on the genotype, and any change to a medicine is your prescriber's decision.
+        </p>
+        {% endif %}
+        {% else %}
+        <p class="section-intro">
+            No module found a result read from your file that it rates in its top evidence tier, no variant
+            ClinVar lists as disease-causing, and no drug with a prescribing guideline. The sections below
+            list everything that was matched.
+        </p>
+        {% endif %}
+        <h3 class="summary-heading">What each section read</h3>
+        <div class="table-shell"><div class="table-scroll">
+        <table class="ui summary-panels">
+            <thead><tr><th>Section</th><th>Read from your file</th><th>Inferred</th>{% if counted %}<th>Module positions read</th>{% endif %}</tr></thead>
+            <tbody>
+                {% for p in s.panels %}
+                <tr>
+                    <td><a href="#{{ p.anchor }}">{{ p.display_name }}</a></td>
+                    <td>{{ p.read }} {% if p.unit == "positions" %}position{% else %}result{% endif %}{% if p.read != 1 %}s{% endif %}</td>
+                    <td>{% if p.inferred is none %}&ndash;{% else %}{{ p.inferred }}{% endif %}</td>
+                    {% if counted %}<td>{% if p.sites %}{{ p.sites_read }} of {{ p.sites }}{% else %}not counted{% endif %}</td>{% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div></div>
+    </section>
     {% endif %}
 
 

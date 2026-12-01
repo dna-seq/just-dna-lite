@@ -472,6 +472,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   else `unexplained`; `report_logic.COVERAGE_REASON_TEXT` words them. A module without coordinates has
   none. On Anton's genome Big Five 3.0.0 reads 1,519 of 1,569 (2, 8, 30, 10, 0 unexplained). Tests:
   `just-dna-pipelines/tests/test_site_coverage.py`.
+- **A multi-section report opens on *At a glance*** (`build_opening_summary`, RM14 item 1): read rows only, never
+  inferred ones, that ClinVar lists as (likely) pathogenic (conditions from the row's `phenotype`, one copy
+  explained), rows in a module's `tier:S` with a risk or protective direction (the conclusion's first sentence),
+  drugs with a read 1A/1B result, called phenotype results, then each section's read and inferred counts. One
+  variant in several modules is named once. Sections order clinical (a row with `clin_sig`), then directional,
+  then trait (`medical_sections_first`). Tests: `tests/test_report_logic.py`.
 - **A module section orders rows by weight, evidence level, then the module's `tier:` flag** (S, A, B, C,
   then none; `_tier_rank`, within one module only), shows each genotype's `phenotype` as a Result column,
   and, when its annotations state two or more `category` values, one table per category

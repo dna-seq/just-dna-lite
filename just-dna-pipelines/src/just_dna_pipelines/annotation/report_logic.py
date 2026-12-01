@@ -2313,6 +2313,143 @@ def files_mismatch_warnings(module_provenance: list[dict]) -> dict[str, str]:
     return {row["name"]: row["files_check"] for row in module_provenance if row["files_match"] is False}
 
 
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
+_GUIDELINE_LEVELS = frozenset({"1A", "1B"})
+
+
+def _first_sentence(text: str) -> str:
+    """The first sentence of a module's conclusion: the report voice's result layer."""
+    return _SENTENCE_END.split(text.strip(), maxsplit=1)[0] if text and text.strip() else ""
+
+
+def _conditions(variant: dict) -> list[str]:
+    """A ClinVar row's condition names, which its panel writes as the row's `phenotype`, `|`-separated."""
+    names = [part.strip() for part in (variant.get("phenotype") or "").split("|")]
+    return [name for name in names if name and name.lower() not in ("not provided", "not specified")]
+
+
+def medical_sections_first(modules: list[dict]) -> list[dict]:
+    """Clinical sections first, then those with a direction (risk or protective), then trait sections.
+
+    RM14 item 1. A section whose matched rows carry a ClinVar significance comes first.
+    A module that marks no row protective or risky describes traits (personality, sleep), and its
+    thousands of rows stood between the reader and the clinical panels. Stable: each group keeps the
+    run's order.
+    """
+    def rank(m: dict) -> int:
+        if any(v.get("clin_sig") for v in m.get("variants") or []):
+            return 0
+        return 1 if m["summary"]["directional"] else 2
+
+    return sorted(modules, key=rank)
+
+
+def build_opening_summary(
+    longevity: Optional[dict],
+    other_modules: list[dict],
+    pgx_modules: list[dict],
+    phenotype_modules: list[dict],
+    coverage_notes: dict[str, dict],
+    module_display_names: dict[str, str],
+) -> dict:
+    """The report's first screen (RM14 item 1): the few read, well-evidenced results, then every panel.
+
+    Both readings of the public genomes' reports (2026-11-30) found the results that matter (a clotting
+    variant, ClinVar carrier findings) deep in the file after thousands of trait rows. Only rows read
+    from the VCF are named here, never inferred ones:
+
+    * ``clinvar``: a (likely) pathogenic row, with its conditions and whether it is one copy;
+    * ``strong``: a row in its module's top evidence tier (``tier:S``) whose effect has a direction;
+    * ``drugs``: a drug with a read result at a 1A/1B guideline level;
+    * ``phenotype_calls``: a gene-level result the phenotype caller called;
+    * ``panels``: every module section, with its rows read and inferred and the positions it checked,
+      so a panel with nothing to report is visibly a panel that ran.
+
+    A variant seen by several modules is named once, with each module listed.
+    """
+    sections: list[tuple[str, str, str, list[dict]]] = []
+    if longevity:
+        variants = [v for c in longevity["categories"].values() for v in c["variants"]]
+        sections.append((
+            longevity["module_name"],
+            module_display_names.get(longevity["module_name"], "Longevity Variants"),
+            "variants",
+            variants,
+        ))
+    for mod in other_modules:
+        sections.append((mod["module_name"], mod["display_name"], f"module-{mod['module_name']}", mod["variants"]))
+
+    clinvar: dict[tuple[str, str], dict] = {}
+    strong: dict[tuple[str, str], dict] = {}
+    panels: list[dict] = []
+    for name, display, anchor, variants in sections:
+        read = _called(variants)
+        for v in read:
+            key = (v["rsid"] or v["gene"], v["genotype_str"])
+            if v["clin_sig"] in _PATHOGENIC_CLIN_SIG:
+                entry = clinvar.setdefault(key, {
+                    "gene": v["gene"], "rsid": v["rsid"], "genotype_str": v["genotype_str"],
+                    "clin_sig_label": v["clin_sig_label"], "one_copy": v["one_copy_pathogenic"],
+                    "zygosity": v["zygosity"], "conditions": _conditions(v), "modules": [],
+                })
+                entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
+            elif v["tier"] == "S" and v["direction"] in ("risk", "protective"):
+                entry = strong.setdefault(key, {
+                    "gene": v["gene"], "rsid": v["rsid"], "genotype_str": v["genotype_str"],
+                    "direction": v["direction"],
+                    # The conclusion's first sentence is the result in words; a module's `phenotype` may be
+                    # only the trait's name ("Lipoprotein(a) level"), so it is the fallback.
+                    "sentence": _first_sentence(v["conclusion"]) or v["phenotype"],
+                    "modules": [],
+                })
+                entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
+        note = coverage_notes.get(name) or {}
+        panels.append({
+            "display_name": display, "anchor": anchor,
+            "read": len(read), "inferred": len(variants) - len(read),
+            "sites": note.get("sites"), "sites_read": note.get("read"),
+            "unit": "results",
+        })
+
+    drugs: list[dict] = []
+    for mod in pgx_modules:
+        anchor = f"module-{mod['module_name']}"
+        for d in mod["drugs"]:
+            levels = {(v["evidence_level"] or "").upper() for v in _called(d["variants"])}
+            if levels & _GUIDELINE_LEVELS:
+                drugs.append({"drug": d["drug"], "genes": d["genes"], "evidence": min(levels & _GUIDELINE_LEVELS),
+                              "display_name": mod["display_name"], "anchor": anchor})
+        note = coverage_notes.get(mod["module_name"]) or {}
+        panels.append({
+            "display_name": mod["display_name"], "anchor": anchor,
+            "read": mod["summary"]["positions_read"], "inferred": mod["summary"]["positions_inferred"],
+            "sites": note.get("sites"), "sites_read": note.get("read"),
+            "unit": "positions",
+        })
+
+    for mod in phenotype_modules:
+        panels.append({
+            "display_name": mod["display_name"], "anchor": f"module-{mod['module_name']}",
+            "read": sum(1 for g in mod["genes"] if g["status"] == "called"), "inferred": None,
+            "sites": None, "sites_read": None, "unit": "results",
+        })
+
+    phenotype_calls = [
+        {"gene": g["gene"], "headline": g["phenotype"], "display_name": mod["display_name"],
+         "anchor": f"module-{mod['module_name']}",
+         "assumed": any(s.get("evidence") == EVIDENCE_RESTORED for s in g["sites"])}
+        for mod in phenotype_modules for g in mod["genes"] if g["status"] == "called" and g["phenotype"]
+    ]
+
+    return {
+        "clinvar": list(clinvar.values()),
+        "strong": list(strong.values()),
+        "drugs": sorted(drugs, key=lambda d: (d["evidence"], d["drug"])),
+        "phenotype_calls": phenotype_calls,
+        "panels": panels,
+    }
+
+
 def generate_longevity_report(
     modules_dir: Path,
     output_path: Path,
@@ -2411,6 +2548,8 @@ def generate_longevity_report(
                 mod_data["display_name"] = display_name
                 other_modules_data.append(mod_data)
 
+        other_modules_data = medical_sections_first(other_modules_data)
+
         # Phenotype modules are named in the provenance table too, so a saved report ties a phenotype
         # call to the module bytes behind it exactly as a variant module.
         credits = build_report_credits(available_modules, module_infos)
@@ -2428,6 +2567,12 @@ def generate_longevity_report(
             report_title = phenotype_modules[0]["display_name"]
             report_description = phenotype_modules[0]["description"] or report_description
 
+        coverage_notes = module_coverage_notes(module_provenance)
+        opening_summary = build_opening_summary(
+            longevity_data, other_modules_data, pgx_modules_data, phenotype_modules, coverage_notes,
+            MODULE_DISPLAY_NAMES,
+        )
+
         html = template.render(
             report_title=report_title,
             report_description=report_description,
@@ -2441,7 +2586,8 @@ def generate_longevity_report(
             credits=credits,
             module_provenance=module_provenance,
             files_mismatch=files_mismatch_warnings(module_provenance),
-            coverage_notes=module_coverage_notes(module_provenance),
+            coverage_notes=coverage_notes,
+            opening_summary=opening_summary,
             module_exclusions=module_exclusions,
             module_display_names=MODULE_DISPLAY_NAMES,
             umami_script_tag=umami_script_tag(),

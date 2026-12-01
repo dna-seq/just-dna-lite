@@ -94,6 +94,11 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
 1. No opening summary: the few called, well-evidenced results (a clotting variant, ClinVar carrier
    findings) sit deep in the file, after thousands of trait rows. Wanted: a first screen with those
    results in plain sentences and the status of every panel; medical sections before trait sections.
+   Done (2026-12-01): *At a glance* names read ClinVar (likely) pathogenic rows, read `tier:S` rows with a
+   direction, drugs with a read 1A/1B result and called phenotype results, then every section's read and
+   inferred counts; sections run ClinVar, then directional, then trait. Anton's genome: CLCN1, APOE rs7412,
+   13 drugs; Livia's: OCA2, IL10, ABCA4, F5, ABO, LPA twice, 8 drugs. IL10's 1-star "susceptibility" entry is
+   listed there too, which makes item 3's star column the next ClinVar fix.
 2. Inferred rows read as findings: about 1,400 per report, half of them in definite second-person
    wording, and they lead tables (Drug Response 10 of its first 10). Wanted: called rows first,
    inferred rows folded and worded conditionally. Builds on RM12. Done (2026-12-01): read rows sort first
