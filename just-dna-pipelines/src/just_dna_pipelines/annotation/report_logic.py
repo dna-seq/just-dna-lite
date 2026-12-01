@@ -2562,6 +2562,18 @@ def build_opening_summary(
     }
 
 
+_LINE_INDENT = re.compile(r"\n[ \t]+")
+_BLANK_LINES = re.compile(r"\n{2,}")
+
+
+def strip_indentation(html: str) -> str:
+    """The rendered report without the template's indentation and blank lines (RM14 item 10: a third of
+    a 25 MB report). A line break stays wherever whitespace was, so every whitespace-separated token is
+    unchanged. Safe because the report has no `<pre>`, `<textarea>` or multi-line JS string literal; a
+    template that adds one must render it outside this."""
+    return _BLANK_LINES.sub("\n", _LINE_INDENT.sub("\n", html))
+
+
 def generate_longevity_report(
     modules_dir: Path,
     output_path: Path,
@@ -2706,6 +2718,6 @@ def generate_longevity_report(
         )
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(html, encoding="utf-8")
+        output_path.write_text(strip_indentation(html), encoding="utf-8")
 
         return output_path

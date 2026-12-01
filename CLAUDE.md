@@ -503,7 +503,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   third party, never automatically. The question is written once per row, URL-encoded, as `data-q` on
   the `.ai-explain-links` container; each link's `href` is only its assistant's base URL, and
   `completeAssistantLink` appends the question on mousedown, touch, focus, right-click or click (four full
-  copies were 69% of a 41 MB report; RM14 item 10). The link dicts still carry the full `url`. Keep icons as one `<symbol>` set with
+  copies were 69% of a 41 MB report; RM14 item 10). The link dicts still carry the full `url`.
+  `generate_longevity_report` writes the page through `strip_indentation` (a line break stays wherever
+  whitespace was); never add a `<pre>`, `<textarea>` or multi-line JS string to the report without moving it
+  outside that strip. Keep icons as one `<symbol>` set with
   `<use>`. Phenotype results get the same four (`_build_phenotype_ai_links`); the privacy note lives in
   each button's tooltip and `aria-label`, and in full under *How to read this report*.
 - **The fifth button, "Local model", is added while the backend serves a report, never by the

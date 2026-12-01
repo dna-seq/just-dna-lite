@@ -146,7 +146,8 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
    its own URL-encoded copy of the row's question. Done (2026-12-01): the question is written once per row
    (`data-q` on the links' container), each link carries only its base URL and the page completes it as it
    is pressed, focused or right-clicked; the local-model button reads `data-q` first. Both public reports
-   went from 41.4 to 24.7 MB. The fixed preamble every question repeats is the next cut.
+   went from 41.4 to 24.7 MB, then to 18.9 MB once the written report drops the template's indentation
+   and blank lines (`strip_indentation`). The fixed preamble every question repeats (about 2 MB) is left.
 
 just-dna-curation's review of Big Five Personality 3.0.0 (a weightless module, on both genomes, 2026-11-30)
 adds, beyond items 2, 5 and 7: the per-genotype `phenotype` headline is shown nowhere, so its hedges are

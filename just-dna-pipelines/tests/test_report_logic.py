@@ -2034,3 +2034,17 @@ def test_an_assistant_link_gets_its_rows_question_when_used() -> None:
     result = json.loads(run.stdout)
     assert result["out"] == [link["url"]] * len(events)
     assert link["url"] == link["base"] + link["q"]
+
+
+def test_stripping_indentation_keeps_every_token_and_the_scripts_working() -> None:
+    """RM14 item 10: the template's indentation and blank lines were a third of a 25 MB report. Stripping
+    them must leave every whitespace-separated token as it was, and must not reach a whitespace-sensitive
+    element (none exists in the report; a new one would need rendering outside the strip)."""
+    variants = [_build_variant({"rsid": f"rs{i}", "gene": "APOE", "genotype": ["C", "T"], "module": "m",
+                                "weight": 0.1, "conclusion": "Line one.\n    Line two."}, {}) for i in range(15)]
+    html = _render(other_modules=[_module_data(variants)])
+    stripped = report_logic.strip_indentation(html)
+    assert len(stripped) < len(html)
+    assert re.sub(r"\s+", " ", stripped) == re.sub(r"\s+", " ", html)
+    assert not re.search(r"\n[ \t]", stripped) and "\n\n" not in stripped
+    assert not re.search(r"<(pre|textarea)\b", html)
