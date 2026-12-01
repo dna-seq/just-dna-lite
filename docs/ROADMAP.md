@@ -115,7 +115,7 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
    in code (2026-12-01): the ClinVar builder runs the enricher's assertion pass (`clinical_assertions`,
    format 0.6) and the report shows the best-reviewed record making the row's own call, in the details and
    *At a glance* (a local `pathogenic` rebuild: 355,798 records; ABCA4, OCA2 and CLCN1 get two stars). It
-   reaches readers only once the three ClinVar modules are rebuilt and republished (the maintainer's call).
+   reaches readers only once the three ClinVar modules are rebuilt and republished (blocked: desk #127).
    The rebuild also drops IL10 rs1800896: ClinVar 2026-11-15 calls it an uncertain risk allele with no
    assertion criteria, so the published `pathogenic` module, built from an older release, is stale there.
 4. Drug Response headline numbers ("Guideline-level", "Drugs affected") count annotation rows, mostly
