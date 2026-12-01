@@ -1702,3 +1702,20 @@ def test_one_read_copy_of_a_pathogenic_variant_explains_carrier_status(
     assert ("<tr><th>One copy</th>" in html) is said
     prompt = report_logic._build_variant_ai_prompt(variant)
     assert ("I carry one copy of this variant." in prompt) is said
+
+
+@pytest.mark.parametrize("evidence", ["called", "restored_hom_ref"])
+def test_an_inferred_rows_conclusion_and_result_hold_only_if_the_assumption_does(evidence: str) -> None:
+    """just-dna-curation's review of coronary 2.3.1 (2026-12-01): Livia's rs1333049 was assumed G/G
+    inside a 9p21 stretch her VCF calls heterozygous throughout, and its row said "lower-risk version"
+    as a finding. An inferred row's conclusion and result are the module's text for the assumed
+    genotype, so they say they hold only if it is right."""
+    inferred = evidence == "restored_hom_ref"
+    variant = _build_variant({"rsid": "rs1333049", "gene": "CDKN2B-AS1", "genotype": ["G", "G"], "module": "m",
+                              "weight": 0.1, "state": "protective", "conclusion": "You carry the lower-risk version.",
+                              "phenotype": "Two G: lower risk", "genotype_evidence": evidence,
+                              "restored_flank_bp": 156 if inferred else None}, {})
+    html = _render(other_modules=[_module_data([variant])])
+    assert ("<th>Conclusion, if the assumed genotype is right</th>" in html) is inferred
+    assert ("<th>Conclusion</th>" in html) is not inferred
+    assert ('<span class="restored-note">If assumed: </span>Two G: lower risk' in html) is inferred
