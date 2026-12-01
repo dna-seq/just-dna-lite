@@ -1688,24 +1688,38 @@ def build_pharmacogenomics_report_data(
             )
             bucket["variants"].append(variant)
 
+        # Read rows first, in every drug and across drugs: Drug Response opened on 10 inferred rows of
+        # 10 on a public genome, and its headline numbers counted annotation rows, mostly inferred
+        # (RM14 item 4). A drug whose every row is inferred follows every drug with a read result.
         for bucket in drugs.values():
             bucket["variants"].sort(
-                key=lambda v: (-_evidence_rank(v["evidence_level"]), *_display_tiebreak(v))
+                key=lambda v: (bool(v.get("restored")), -_evidence_rank(v["evidence_level"]), *_display_tiebreak(v))
             )
-            bucket["best_evidence"] = bucket["variants"][0]["evidence_level"]
+            read = _called(bucket["variants"])
+            bucket["best_evidence"] = (read or bucket["variants"])[0]["evidence_level"]
             bucket["genes"] = sorted({v["gene"] for v in bucket["variants"] if v["gene"]})
             bucket["total_count"] = len(bucket["variants"])
+            bucket["read_count"] = len(read)
 
         ordered = sorted(
             drugs.values(),
-            key=lambda b: (-_evidence_rank(b["best_evidence"]), -b["total_count"], b["drug"]),
+            key=lambda b: (b["read_count"] == 0, -_evidence_rank(b["best_evidence"]), -b["total_count"], b["drug"]),
         )
 
+        def _position(v: dict) -> tuple[str, str, str]:
+            return (v["rsid"], v["gene"], v["genotype_str"])
+
+        read_positions = {_position(v) for v in _called(variants)}
         summary = {
             "total_variants": len(variants),
+            # Positions, not annotation rows: one position carries a row per drug it is annotated for.
+            "positions_read": len(read_positions),
+            "positions_inferred": len({_position(v) for v in variants if v.get("restored")} - read_positions),
             "total_drugs": len(ordered),
-            "guideline_count": sum(
-                1 for v in variants if (v["evidence_level"] or "").upper() in ("1A", "1B")
+            "drugs_read": sum(1 for b in ordered if b["read_count"]),
+            "guideline_drugs": sum(
+                1 for b in ordered
+                if any((v["evidence_level"] or "").upper() in ("1A", "1B") for v in _called(b["variants"]))
             ),
         }
 

@@ -1060,10 +1060,17 @@ window.addEventListener("scroll", function() {
             levels 3 and 4 are preliminary or single-report evidence.
         </p>
         <div class="summary-card">
-            <div class="stat-box"><div class="number">{{ mod.summary.total_variants }}</div><div class="label">Variants matched</div></div>
-            <div class="stat-box"><div class="number">{{ mod.summary.total_drugs }}</div><div class="label">Drugs affected</div></div>
-            <div class="stat-box stat-negative"><div class="number">{{ mod.summary.guideline_count }}</div><div class="label">Guideline-level</div></div>
+            {# Counted from read positions only; inferred ones apart (RM14 item 4). #}
+            <div class="stat-box"><div class="number">{{ mod.summary.positions_read }}</div><div class="label">Positions read</div></div>
+            <div class="stat-box"><div class="number">{{ mod.summary.drugs_read }}</div><div class="label">Drugs with a read result</div></div>
+            <div class="stat-box"><div class="number">{{ mod.summary.guideline_drugs }}</div><div class="label">Of them with a guideline (1A/1B)</div></div>
+            {% if mod.summary.positions_inferred %}
+            <div class="stat-box stat-inferred"><div class="number">{{ mod.summary.positions_inferred }}</div><div class="label">Inferred positions</div></div>
+            {% endif %}
         </div>
+        {% if mod.summary.drugs_read < mod.summary.total_drugs %}
+        <p class="section-intro">{{ mod.summary.total_drugs - mod.summary.drugs_read }} of the {{ mod.summary.total_drugs }} drugs below have inferred results only: no variant was called at their positions, so the reference genotype is assumed. They are listed after the drugs with a read result. <a href="#inferred">What inferred means</a></p>
+        {% endif %}
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
 
         {% for d in mod.drugs %}

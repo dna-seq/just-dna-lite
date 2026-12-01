@@ -100,7 +100,10 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
 3. ClinVar rows are raw database text: one copy of a recessive variant is not explained as carrier
    status, and a common low-star "susceptibility" entry reads as a disease variant.
 4. Drug Response headline numbers ("Guideline-level", "Drugs affected") count annotation rows, mostly
-   inferred; it opens on a drug irrelevant to the reader; genes not assessed are not named.
+   inferred; it opens on a drug irrelevant to the reader; genes not assessed are not named. Counts and
+   order done (2026-12-01): positions read and inferred apart, drugs with a read result, those with a
+   1A/1B guideline, read rows and drugs first (Anton: 17 positions read, 125 inferred, 19 of 58 drugs
+   with a read result, 13 with a guideline; it counted 482 rows). Genes not assessed remain.
 5. Net weight: remove it wherever a module's scale is mixed or unstated (both readings; RM12 left
    out the inferred rows only). Positive and Negative need denominators.
 6. An empty panel reads as an all-clear: say how many sites it checked and what it cannot see. Done

@@ -1647,3 +1647,35 @@ def test_read_rows_come_before_inferred_ones_and_show_their_tier(tmp_path: Path)
     html = _render(other_modules=[{**data, "display_name": "M"}])
     badges = re.findall(r'<span class="tier-badge"[^>]*>tier (\w+)</span>', html)
     assert badges == ["A", "C"]
+
+
+def test_drug_response_counts_read_positions_and_lists_read_drugs_first(tmp_path: Path) -> None:
+    """RM14 item 4: Drug Response opened on 10 inferred rows of 10 on a public genome, and its
+    "Variants matched", "Drugs affected" and "Guideline-level" counted annotation rows, mostly inferred.
+    Here warfarin's only result is inferred at 1A; clopidogrel's read result is 2A on one position
+    annotated for two drugs."""
+    rows = [  # rsid, genotype, gene, drug, level, evidence
+        ("rs1", "A/A", "VKORC1", "warfarin", "1A", "restored_hom_ref"),
+        ("rs2", "A/G", "CYP2C19", "clopidogrel", "2A", "called"),
+        ("rs2", "A/G", "CYP2C19", "citalopram", "1A", "called"),
+        ("rs3", "C/C", "CYP2C19", "clopidogrel", "1B", "restored_hom_ref"),
+    ]
+    path = tmp_path / "pgx_weights.parquet"
+    pl.DataFrame({
+        "rsid": [r[0] for r in rows], "genotype": [r[1] for r in rows], "gene": [r[2] for r in rows],
+        "drug": [r[3] for r in rows], "evidence_level": [r[4] for r in rows], "module": ["pgx"] * 4,
+        "genotype_evidence": [r[5] for r in rows], "restored_flank_bp": [100, None, None, 200],
+    }, schema_overrides={"restored_flank_bp": pl.Int64}).write_parquet(path)
+    info = ModuleInfo(name="pgx", repo_id="local", path=str(tmp_path), lead_table="pharm_variants",
+                      lead_url=str(path))
+    data = build_pharmacogenomics_report_data(path, "pgx", info)
+    assert [d["drug"] for d in data["drugs"]] == ["citalopram", "clopidogrel", "warfarin"]
+    summary = data["summary"]
+    assert (summary["positions_read"], summary["positions_inferred"]) == (1, 2)
+    assert (summary["total_drugs"], summary["drugs_read"], summary["guideline_drugs"]) == (3, 2, 1)
+    clopidogrel = data["drugs"][1]
+    assert [v["rsid"] for v in clopidogrel["variants"]] == ["rs2", "rs3"]
+    assert clopidogrel["best_evidence"] == "2A"
+    html = _render(pgx_modules=[{**data, "display_name": "PGx"}])
+    assert "1 of the 3 drugs below have inferred results only" in html
+    assert '<div class="number">2</div><div class="label">Inferred positions</div>' in html
