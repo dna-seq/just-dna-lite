@@ -189,6 +189,7 @@ table.trait-table th { color: var(--muted); font-size: 0.74rem; font-weight: 700
     font-weight: 500;
 }
 .trait-members { margin-top: 0.4rem; }
+h3.module-group { margin: 1.8rem 0 0.5rem; color: #102a43; font-size: 1.15rem; }
 /* One module per section: a rule between sections so two modules never read as one. */
 .report-section + .report-section { padding-top: 2.6rem; border-top: 1px solid var(--line); }
 details.appendix { margin-top: 1rem; }
@@ -1019,7 +1020,15 @@ window.addEventListener("scroll", function() {
         </div>
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {{ meta_findings_block(mod.meta_findings or []) }}
+        {% if mod.groups %}
+        {# A multi-trait module, one table per trait (`annotations.category`; RM14). #}
+        {% for g in mod.groups %}
+        <h3 class="module-group" id="module-{{ mod.module_name }}-group{{ loop.index }}">{{ g.title }} · {{ g.variants | length }} variant{% if g.variants | length != 1 %}s{% endif %}</h3>
+        {{ variant_table(g.variants, mod.module_name ~ "Group" ~ loop.index ~ "TBody", none) }}
+        {% endfor %}
+        {% else %}
         {{ variant_table(mod.variants, mod.module_name ~ "TBody", none) }}
+        {% endif %}
         {% elif mod.meta_findings %}
         {{ meta_findings_block(mod.meta_findings) }}
         {% else %}

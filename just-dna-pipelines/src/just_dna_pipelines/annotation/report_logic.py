@@ -442,6 +442,24 @@ def _tier_rank(tier: str) -> tuple[int, str]:
     return (2, tier)
 
 
+def group_by_category(variants: list[dict]) -> Optional[list[dict]]:
+    """A multi-trait module's rows, one group per `annotations.category`, or None for one table.
+
+    sleep_rhythm_quirks 1.0.2 names the trait in `category` (Napping, Insomnia, Handedness, ...), and
+    one table of 364 rows mixing seven traits read as one list (RM14). Grouped only when two or more
+    categories are stated. Groups keep the rows' order and come in the order of their first (strongest)
+    row; rows with no category go last as "Other".
+    """
+    named = list(dict.fromkeys(v["category"] for v in variants if v.get("category")))
+    if len(named) < 2:
+        return None
+    groups = [{"title": name, "variants": [v for v in variants if v.get("category") == name]} for name in named]
+    rest = [v for v in variants if not v.get("category")]
+    if rest:
+        groups.append({"title": "Other", "variants": rest})
+    return groups
+
+
 def _genotype_alleles(genotype: list[str] | str | None) -> list[str]:
     """Alleles of a genotype, from either representation, in the order they were written.
 
@@ -1270,6 +1288,7 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "direction": _effective_direction(direction, state, weight),
         "conclusion": row.get("conclusion", "") or "",
         "tier": _flag_tier(row.get("flags")),
+        "category": (row.get("category") or "").strip() if isinstance(row.get("category"), str) else "",
         # The module's one-line result for this genotype (`annotations.phenotype`, e.g. "Two C: slightly
         # more napping"): the report voice's first layer, shown in the table's Result column (RM14).
         "phenotype": (row.get("phenotype") or "").strip() if isinstance(row.get("phenotype"), str) else "",
@@ -1624,6 +1643,7 @@ def build_module_report_data(
             "summary": summary,
             "module_name": module_name,
             "meta_findings": meta_findings,
+            "groups": group_by_category(variants),
         }
 
 

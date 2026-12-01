@@ -1579,3 +1579,52 @@ def test_weight_still_orders_before_tier(tmp_path: Path) -> None:
     }, schema_overrides={"flags": pl.List(pl.String)}).write_parquet(path)
     info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
     assert [v["rsid"] for v in report_logic.build_module_report_data(path, "m", info)["variants"]] == ["rs2", "rs1"]
+
+
+@pytest.mark.parametrize(("categories", "expected"), [
+    (["Napping", "Insomnia", "Napping", "", "Handedness"],
+     [("Napping", [0, 2]), ("Insomnia", [1]), ("Handedness", [4]), ("Other", [3])]),
+    (["Napping", "Napping", ""], None),
+    (["", None, ""], None),
+], ids=["three-traits", "one-trait", "none"])
+def test_a_multi_trait_module_groups_its_rows_by_category(categories: list[str | None], expected) -> None:
+    """RM14: sleep_rhythm_quirks put seven traits in one table of 364 rows. 1.0.2 names the trait in
+    `annotations.category`; two or more categories make one table each, in the rows' order."""
+    variants = [_build_variant({"rsid": f"rs{i}", "gene": "G", "genotype": ["A", "G"], "module": "m",
+                                "weight": None, "state": "neutral", "category": c}, {})
+                for i, c in enumerate(categories)]
+    groups = report_logic.group_by_category(variants)
+    if expected is None:
+        assert groups is None
+        return
+    assert [(g["title"], [variants.index(v) for v in g["variants"]]) for g in groups] == expected
+    assert sum(len(g["variants"]) for g in groups) == len(variants)
+    html = _render(other_modules=[{**_module_data(variants), "groups": groups}])
+    headings = re.findall(r'<h3 class="module-group"[^>]*>(.*?) · (\d+) variants?</h3>', html)
+    assert [(t, int(n)) for t, n in headings] == [(t, len(i)) for t, i in expected]
+    tbodies = re.findall(r'<tbody id="(syntheticGroup\d+TBody)">', html)
+    assert len(tbodies) == len(set(tbodies)) == len(expected)
+
+
+def test_the_module_builder_groups_by_the_annotations_category(tmp_path: Path) -> None:
+    weights = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1", "rs2", "rs3"], "genotype": ["A/G"] * 3, "module": ["m"] * 3, "gene": ["G"] * 3,
+        "conclusion": ["c"] * 3, "weight": [None] * 3, "state": ["neutral"] * 3,
+        "flags": [["tier:B"], ["tier:A"], ["tier:C"]],
+    }, schema_overrides={"weight": pl.Float64, "flags": pl.List(pl.String)}).write_parquet(weights)
+    annotations = tmp_path / "annotations.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1", "rs2", "rs3"], "variant_key": ["rs1", "rs2", "rs3"], "genotype": ["A/G"] * 3,
+        "module": ["m"] * 3, "gene": ["G"] * 3, "conclusion": ["c"] * 3, "negatives": [""] * 3,
+        "phenotype": ["A/G: napping in between", "A/G: insomnia in between", "A/G: napping in between"],
+        "category": ["Napping", "Insomnia", "Napping"],
+    }).write_parquet(annotations)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(weights),
+                      annotations_url=str(annotations))
+    data = report_logic.build_module_report_data(weights, "m", info)
+    assert [v["rsid"] for v in data["variants"]] == ["rs2", "rs1", "rs3"]
+    assert [(g["title"], [v["rsid"] for v in g["variants"]]) for g in data.get("groups") or []] == [
+        ("Insomnia", ["rs2"]), ("Napping", ["rs1", "rs3"])]
+    html = _render(other_modules=[{**data, "display_name": "M"}])
+    assert '<h3 class="module-group" id="module-m-group1">Insomnia · 1 variant</h3>' in html

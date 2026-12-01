@@ -133,8 +133,10 @@ alleles" (every ALT of the variant record, not the allele studied), and the prom
 allele where the module states it. The per-genotype `phenotype` headline is a Result column (shown when
 some row states one) and goes into the prompt: all 364 sleep_rhythm_quirks rows on Anton's genome carry
 one. Its heterozygous headlines ("One T, one C: in between") name no trait, which is the curators' to
-word; trait grouping waits for a build with `annotations.category` filled with the trait (the curation
-seat took it to its curator on 2026-12-01 and will say when a build carries it). A module section now
+word, and 1.0.2 does ("C/G: napping in between"). A module section with two or more
+`annotations.category` values shows one table per category (`group_by_category`): 1.0.2 on Anton's genome
+gives seven, Napping 105, Walking pace 71, Beat synchronization 69, Insomnia 52, Handedness 39, Restless
+legs 24, Reaction time variability 4. A module section now
 orders rows by weight, evidence level, then the module's own `tier:` flag (S, A, B, C, then none), so a
 weightless module lists its best-supported rows first, not by rsid.
 
