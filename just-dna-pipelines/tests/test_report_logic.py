@@ -852,7 +852,7 @@ def test_an_empty_axis_emits_no_row_rather_than_an_empty_one():
            "weight": 0.5, "state": "risk"}
     variant = _build_variant(row, {})
     html = _render(other_modules=[_module_data([variant])])
-    for label in ("Effect size", "Effect measure", "Trait (EFO)", "Possible downsides"):
+    for label in ("Effect size", "Effect measure", "Trait ontology term (EFO or MONDO)", "Possible downsides"):
         assert label not in html, f"{label} rendered a row for an absent value"
 
 
@@ -1855,3 +1855,17 @@ def test_positive_and_negative_are_said_out_of_the_read_rows() -> None:
     html = _render(other_modules=[data])
     assert '<div class="number">2</div><div class="label">Read from your file</div>' in html
     assert '<div class="label">Positive, of 2 read</div>' in html and '<div class="label">Negative, of 2 read</div>' in html
+
+
+def test_the_variant_table_says_same_or_different_copies_not_het_or_hom() -> None:
+    """RM14: the table showed the codes "het" and "hom" in the result layer. The cell now says whether
+    the two copies are the same or different; the term stays in its tooltip for professionals."""
+    variants = [_build_variant({"rsid": "rs1", "gene": "G", "genotype": ["A", "A"], "module": "m"}, {}),
+                _build_variant({"rsid": "rs2", "gene": "G", "genotype": ["A", "T"], "module": "m"}, {}),
+                _build_variant({"rsid": "rs3", "gene": "G", "genotype": ["A"], "module": "m"}, {})]
+    html = _render(other_modules=[_module_data(variants)])
+    cells = re.findall(r'<td>(?:<span title="[a-z]+">[a-z]+</span>)?</td>|<td>(?:het|hom)</td>', html)
+    assert '<td><span title="homozygous">same</span></td>' in cells
+    assert '<td><span title="heterozygous">different</span></td>' in cells
+    assert "<td>het</td>" not in html and "<td>hom</td>" not in html
+    assert ">Your two copies</th>" in html

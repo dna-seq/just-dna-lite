@@ -128,7 +128,10 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
 7. Codes in the visible layer (`Flags ['tier:C']`, `MONDO_…`, mixed Priority scales, het/hom), and
    the same inferred-genotype paragraph repeated on every inferred row. Flags and EFO lists now read as text
    ("evidence tier B (module's scale)" for `['tier:B']`), and an inferred row says one sentence
-   linking the one explanation under *How to read this report*; the other codes are open.
+   linking the one explanation under *How to read this report*. Done for the rest too: the table's
+   het/hom column reads *Your two copies: same / different* (the term in the tooltip), Priority is named
+   as the module's own scale (the format gives it no meaning; Longevity Map writes 0.14), and the
+   MONDO or EFO id is labelled *Trait ontology term (EFO or MONDO)*, still in the details fold.
 8. One site shown as several unrelated findings across modules (PCSK9, APOE's two positions never
    combined into one result: RM8).
 9. Tables too long to use: search or filter by gene, drug, called or inferred, evidence.
