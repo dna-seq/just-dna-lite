@@ -1091,10 +1091,12 @@ window.addEventListener("scroll", function() {
         </p>
 
         <div class="summary-card">
-            <div class="stat-box"><div class="number">{{ longevity.summary.total_variants }}</div><div class="label">Total variants</div></div>
+            {# Positive and Negative count read rows only, so they are said out of those (RM14 item 5). #}
+            {% set read_count = longevity.summary.total_variants - (longevity.summary.total_restored or 0) %}
+            <div class="stat-box"><div class="number">{{ read_count }}</div><div class="label">Read from your file</div></div>
             {% if longevity.summary.directional %}
-            <div class="stat-box stat-positive"><div class="number">{{ longevity.summary.total_positive }}</div><div class="label">Positive</div></div>
-            <div class="stat-box stat-negative"><div class="number">{{ longevity.summary.total_negative }}</div><div class="label">Negative</div></div>
+            <div class="stat-box stat-positive"><div class="number">{{ longevity.summary.total_positive }}</div><div class="label">Positive, of {{ read_count }} read</div></div>
+            <div class="stat-box stat-negative"><div class="number">{{ longevity.summary.total_negative }}</div><div class="label">Negative, of {{ read_count }} read</div></div>
             {% if longevity.summary.weighted %}<div class="stat-box stat-weight"><div class="number">{{ longevity.summary.total_weight }}</div><div class="label">Net weight{% if longevity.summary.total_restored %}, read positions only{% endif %}</div></div>{% endif %}
             {% endif %}
             {% if longevity.summary.total_restored %}
@@ -1143,10 +1145,12 @@ window.addEventListener("scroll", function() {
         </p>
         {% if not mod.summary.directional %}<p class="section-intro">These results describe traits rather than good or bad outcomes: the module marks none of them as protective or risky, so they are not counted as positive or negative and their weights are not coloured.</p>{% endif %}
         <div class="summary-card">
-            <div class="stat-box"><div class="number">{{ mod.summary.total_variants }}</div><div class="label">Total variants</div></div>
+            {# Positive and Negative count read rows only, so they are said out of those (RM14 item 5). #}
+            {% set read_count = mod.summary.total_variants - (mod.summary.total_restored or 0) %}
+            <div class="stat-box"><div class="number">{{ read_count }}</div><div class="label">Read from your file</div></div>
             {% if mod.summary.directional %}
-            <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Positive</div></div>
-            <div class="stat-box stat-negative"><div class="number">{{ mod.summary.total_negative }}</div><div class="label">Negative</div></div>
+            <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Positive, of {{ read_count }} read</div></div>
+            <div class="stat-box stat-negative"><div class="number">{{ mod.summary.total_negative }}</div><div class="label">Negative, of {{ read_count }} read</div></div>
             {% if mod.summary.weighted %}<div class="stat-box stat-weight"><div class="number">{{ mod.summary.total_weight }}</div><div class="label">Net weight{% if mod.summary.total_restored %}, read positions only{% endif %}</div></div>{% endif %}
             {% endif %}
             {% if mod.summary.total_restored %}

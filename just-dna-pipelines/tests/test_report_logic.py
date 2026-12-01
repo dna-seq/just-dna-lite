@@ -455,11 +455,11 @@ def test_a_trait_module_renders_no_positive_or_negative_boxes() -> None:
     trait = _module_data([_build_variant(_trait_row("rs1", 0.4, "unknown"), {}),
                           _build_variant(_trait_row("rs2", -0.3, "neutral"), {})])
     html = _render(other_modules=[trait])
-    assert '<div class="label">Positive</div>' not in html and '<div class="label">Net weight</div>' not in html
+    assert '<div class="label">Positive, of' not in html and '<div class="label">Net weight</div>' not in html
     assert "not counted as positive or negative" in html
     risky = _module_data([_build_variant(_trait_row("rs1", 0.4, "risk"), {})])
     html = _render(other_modules=[risky])
-    assert '<div class="label">Positive</div>' in html and "not counted as positive or negative" not in html
+    assert '<div class="label">Positive, of' in html and "not counted as positive or negative" not in html
 
 
 def test_report_identity_uses_the_curated_single_module_name():
@@ -1302,7 +1302,7 @@ def test_a_directional_module_without_weights_renders_no_net_weight() -> None:
     unweighted = _module_data([_build_variant(_trait_row("rs1", 0.0, "protective"), {}),
                                _build_variant(_trait_row("rs2", 0.0, "risk"), {})])
     html = _render(other_modules=[unweighted])
-    assert '<div class="label">Positive</div>' in html and '<div class="label">Negative</div>' in html
+    assert '<div class="label">Positive, of' in html and '<div class="label">Negative, of' in html
     assert '<div class="label">Net weight</div>' not in html
     weighted = _module_data([_build_variant(_trait_row("rs1", 0.4, "risk"), {})])
     assert '<div class="label">Net weight</div>' in _render(other_modules=[weighted])
@@ -1840,3 +1840,18 @@ def test_inferred_rows_are_folded_under_the_read_table(evidences: list[str]) -> 
         assert f"rs{evidences.index('called')}" in table and "Inferred" not in table
     # Both tables keep one column set: every detail row spans the same width.
     assert len(set(re.findall(r'colspan="(\d+)"', html))) == 1
+
+
+
+def test_positive_and_negative_are_said_out_of_the_read_rows() -> None:
+    """RM14 item 5: Positive and Negative counted read rows beside a total that included inferred ones,
+    so neither number had a denominator the reader could see."""
+    variants = [_build_variant(_trait_row("rs1", 0.4, "protective"), {}),
+                _build_variant(_trait_row("rs2", -0.4, "risk"), {}),
+                _build_variant({**_trait_row("rs3", 0.4, "protective"), "genotype": ["A", "A"],
+                                "genotype_evidence": "restored_hom_ref", "restored_flank_bp": 50}, {})]
+    data = _module_data(variants)
+    data["summary"].update(total_positive=1, total_negative=1, total_restored=1)
+    html = _render(other_modules=[data])
+    assert '<div class="number">2</div><div class="label">Read from your file</div>' in html
+    assert '<div class="label">Positive, of 2 read</div>' in html and '<div class="label">Negative, of 2 read</div>' in html

@@ -120,7 +120,8 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
    1A/1B guideline, read rows and drugs first (Anton: 17 positions read, 125 inferred, 19 of 58 drugs
    with a read result, 13 with a guideline; it counted 482 rows). Genes not assessed remain.
 5. Net weight: remove it wherever a module's scale is mixed or unstated (both readings; RM12 left
-   out the inferred rows only). Positive and Negative need denominators.
+   out the inferred rows only). Positive and Negative need denominators: done (2026-12-01), each module's
+   header counts the rows read from the file and says Positive and Negative out of them.
 6. An empty panel reads as an all-clear: say how many sites it checked and what it cannot see. Done
    for variant modules (each section counts the positions read and why not the rest); phenotype
    modules and ClinVar panels' gene-level coverage are open.

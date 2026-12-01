@@ -536,7 +536,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   weights (Longevity Map 2.0.0, `weighting.scale: none`) otherwise read as "Net weight 0.0". It also needs
   `manifest.weighting` present (`read_module_provenance`): a sum in unstated units is not shown (RM14). It sums
   called rows only, never `restored_hom_ref` ones, and so do Positive / Negative (RM12). Its
-  Positive / Negative counts stay, since they fall back to direction. `weighting` is free text and is
+  Positive / Negative counts stay, since they fall back to direction, and read *of N read* beside a *Read from
+  your file* box (total minus inferred). `weighting` is free text and is
   never parsed for this. A module that authors no weights also shows no per-row weight and leaves
   `Module weight` out of the AI prompts (`apply_weight_visibility`, `weight_shown`): a "0.0" cell read as "no effect".
 - **Phenotype modules share one *Combined results* section after the per-position modules**, with one
