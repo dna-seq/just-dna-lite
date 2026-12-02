@@ -86,4 +86,7 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   before inferred ones, strongest tier first, ClinVar review stars, an opening summary, a search box on long tables,
   the report file from 41 MB to 19 MB (c37d298, 6aa3408). The paper describes none of these; nothing to change.
 - Pull request 37 still open at e023a0f; desk questions unanswered.
+- **Figure 1b: new screenshot or caption note** filed on the desk (#129, S4). Its default is applied meanwhile: the
+  caption adds that since December 2026 the report counts associations and summed weight over read genotypes only
+  (run change 0101); a new capture is taken up before submission.
 
