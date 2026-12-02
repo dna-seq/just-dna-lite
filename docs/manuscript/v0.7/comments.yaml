@@ -3810,7 +3810,9 @@ items:
     account, version, variant count and downloads (here from the accounts `eric-mods`, `just-dna-seq` and `ksuha-dna`).
     (**b**) The Longevity Variants section of an HTML report for Anton Kulaga''s public genome. It opens with counts
     of matched variants, of positive and negative associations and of inferred genotypes, and the summed module
-    weight; the counts of matched variants and of associations, and the summed weight, include the inferred genotypes.
+    weight; the counts of matched variants and of associations, and the summed weight, include the inferred genotypes
+    (since December 2026 the report counts associations and the summed weight over genotypes read from the file only;
+    Supplementary S12).
     Each table row gives the genotype, the module''s alleles, zygosity, weight and buttons that open a prepared
     question in an external AI assistant; the first row is an inferred homozygous-reference genotype (Section 2.1).
     The FOXO3 rs2802292 row is open to the module''s conclusion, curation method, direction and priority, and to
