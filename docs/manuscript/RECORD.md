@@ -74,3 +74,16 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   of its positions the sample covers; a prompt marks an inferred genotype as inferred. Paper 5.2 (the prompt sends
   the genotype, gene and stored interpretation) holds as written.
 
+## 2026-12-02
+
+- **The report counts inferred rows apart** (lead, main fd8cf62 2026-11-30, 27b0005 and c183119 2026-12-01, RM12 and
+  RM14): the summed weight leaves out inferred (restored) rows, positive and negative are counted out of the rows
+  read, and inferred rows fold under each variant table; the count of matched variants still includes them. Paper:
+  Supplementary S12 said the totals, positive and negative counts and summed weight include them; rewritten
+  (run change 0100). Open: Figure 1b's caption describes the screenshot of 2026-10-26, whose counts and summed
+  weight include inferred rows; true of that capture, no longer of the report. A new capture is the maintainer's call.
+- **Other report changes since 2026-11-30** (lead, RM14): one table per trait in a multi-trait module, read rows
+  before inferred ones, strongest tier first, ClinVar review stars, an opening summary, a search box on long tables,
+  the report file from 41 MB to 19 MB (c37d298, 6aa3408). The paper describes none of these; nothing to change.
+- Pull request 37 still open at e023a0f; desk questions unanswered.
+
