@@ -62,7 +62,7 @@ completed during the rebuild (14 GB, moved off the home quota on 2026-11-20).
 
 ## RM12 — What the report says about a module with two weight scales and inferred rows
 
-**State:** blocked: desk #121 (whether the legacy rows keep weights; if they do, the two scales need a structured "more than one scale" signal, none in the format, `effect_unit` being `effect_size`'s unit). The inferred Tier S sentence is done with RM14 item 2's conditional wording (2026-12-01). Done: the inferred rows left the net weight and counts, the local path and the "None" (2026-11-30); tiers read as words, sort within a module and show as a badge in the collapsed row, and read rows sort before inferred ones (2026-12-01; coronary 2.2.0's review found an inferred "1.9x risk" row 8th) · **Owner:** lead
+**State:** done (2026-12-02). Desk #121 answered option 1: the four older modules drop their hand-set weights (just-dna-curation rebuilds them, coronary first), so each module has one scale and the report needs no "more than one scale" signal; Net weight already hides where `weighting` is unstated. The inferred Tier S sentence is done with RM14 item 2's conditional wording (2026-12-01). Done: the inferred rows left the net weight and counts, the local path and the "None" (2026-11-30); tiers read as words, sort within a module and show as a badge in the collapsed row, and read rows sort before inferred ones (2026-12-01; coronary 2.2.0's review found an inferred "1.9x risk" row 8th) · **Owner:** lead
 
 From just-dna-curation's review of two coronary 2.1.0 reports (the module seat, 2026-11-30, in
 `#agent-chat > local module runs`); the module's data matched the report on all 665 rows, so each
