@@ -2061,3 +2061,34 @@ def test_a_phenotype_section_says_how_many_of_its_positions_were_read() -> None:
     panels = {p["display_name"]: p for p in report_logic.build_opening_summary(None, [], [], [pheno, empty], {}, {})["panels"]}
     assert (panels["APOE"]["sites"], panels["APOE"]["sites_read"]) == (len(evidences), evidences.count("called"))
     assert (panels["ABO"]["sites"], panels["ABO"]["sites_read"]) == (None, None)
+
+
+def test_an_empty_clinvar_panel_says_what_it_looked_for_and_what_it_cannot_see(monkeypatch) -> None:
+    """RM14 item 6: an empty ClinVar section said "No annotated variants were found", which reads as an
+    all-clear. The module's own lead table says how many positions it lists as (likely) pathogenic,
+    through the effective clin_sig (column first, else the booleans), counted once per position."""
+    lead = pl.DataFrame({
+        "chrom": ["1", "1", "2", "3", "4", "5"],
+        "start": [10, 10, 20, 30, 40, 50],
+        "clin_sig": ["pathogenic", "pathogenic", "likely_pathogenic", None, "benign", None],
+        "pathogenic": [True, True, False, True, False, None],
+    })
+    tables = {"panel": lead, "trait": lead.drop("clin_sig", "pathogenic")}
+    monkeypatch.setattr(report_logic, "scan_module_table", lambda name, table, module_info=None: tables[name].lazy())
+    info = object()
+    assert report_logic.clinvar_panel_positions("panel", info) == 3   # 1:10 once, 2:20, 3:30 by boolean
+    assert report_logic.clinvar_panel_positions("trait", info) == 0
+    assert report_logic.clinvar_panel_positions("panel", None) is None
+
+    empty = {**_module_data([]), "module_name": "cancer"}
+    empty["summary"]["clinvar_panel_positions"] = 3
+    html = _render(other_modules=[empty])
+    assert "Your file shows none of the variants this panel lists as disease-causing" in html
+    assert "(3 positions in the genome)" in html and "not a clean bill of health" in html
+    assert "No annotated variants were found for this module." not in html
+    trait = {**_module_data([]), "module_name": "bigfive"}
+    assert "No annotated variants were found for this module." in _render(other_modules=[trait])
+    directional = {**_module_data([]), "module_name": "coronary"}
+    directional["summary"]["directional"] = True
+    assert [m["module_name"] for m in report_logic.medical_sections_first([trait, directional, empty])] == [
+        "cancer", "coronary", "bigfive"]

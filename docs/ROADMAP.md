@@ -107,7 +107,12 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
    for variant modules (each section counts the positions read and why not the rest); phenotype
    modules done too (2026-12-02: *What each section read* counts the positions their results combine,
    read against all). ClinVar panels are variant modules and get the same position count from any run
-   that records coverage; the public genomes' runs predate it. Per-gene coverage of a panel is open.
+   that records coverage; the public genomes' runs predate it. An empty ClinVar panel no longer reads
+   "No annotated variants were found": it says it found none of the disease-causing variants it lists
+   (Livia's Cancer 56,202 positions, Cardiac 48,758), that this is reassuring but not a clean bill of
+   health (a variant-only file cannot show a position was read; larger deletions, duplications and
+   repeat changes are often missed) and who to ask; it sorts with the clinical sections. Per-gene
+   coverage is open, and needs coverage data a variant-only file does not carry.
 7. Codes in the visible layer (`Flags ['tier:C']`, `MONDO_…`, mixed Priority scales, het/hom), and
    the same inferred-genotype paragraph repeated on every inferred row. Flags and EFO lists now read as text
    ("evidence tier B (module's scale)" for `['tier:B']`), and an inferred row says one sentence

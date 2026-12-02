@@ -1255,6 +1255,18 @@ window.addEventListener("scroll", function() {
         {% endif %}
         {% elif mod.meta_findings %}
         {{ meta_findings_block(mod.meta_findings) }}
+        {% elif mod.summary.clinvar_panel_positions %}
+        {# RM14 item 6: "No annotated variants" read as an all-clear. Say what was looked for, what
+           finding none means, and what this kind of file cannot see. #}
+        {% set n = mod.summary.clinvar_panel_positions %}
+        <p class="no-results">Your file shows none of the variants this panel lists as disease-causing
+            ({{ "{:,}".format(n) }} position{% if n != 1 %}s{% endif %} in the genome).</p>
+        <p class="section-intro">That is reassuring, but it is not a clean bill of health. A file that lists
+            only where your DNA differs from the reference cannot show whether a position was read at all,
+            and sequencing of this kind often misses larger deletions, duplications and repeat changes,
+            which cause some of these conditions. If these conditions run in your family, a doctor or
+            genetic counsellor can say whether a clinical test is worth doing, whatever this section shows.</p>
+        {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% else %}
         <p class="no-results">No annotated variants were found for this module.</p>
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}

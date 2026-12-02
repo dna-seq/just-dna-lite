@@ -1267,6 +1267,38 @@ def module_is_directional(module_name: str, module_info: Optional[ModuleInfo]) -
     )
 
 
+_CLIN_SIG_INPUTS: tuple[str, ...] = ("clin_sig", "pathogenic", "benign", "clinvar")
+
+
+def clinvar_panel_positions(module_name: str, module_info: Optional[ModuleInfo]) -> Optional[int]:
+    """How many distinct positions a module's lead table lists as (likely) pathogenic; None if unreadable.
+
+    A module property, like `module_is_directional`: 0 for a module that is not a ClinVar panel. An
+    empty ClinVar section said only "No annotated variants were found", which reads as an all-clear;
+    with this it says how many disease-causing variants it looked for and what a file of this kind
+    cannot show (RM14 item 6). The effective `clin_sig` is settled per distinct input combination.
+    """
+    if module_info is None:
+        return None
+    lf = scan_module_table(module_name, ModuleTable.LEAD, module_info=module_info)
+    names = lf.collect_schema().names()
+    inputs = [c for c in _CLIN_SIG_INPUTS if c in names]
+    if not inputs or not {"chrom", "start"} <= set(names):
+        return 0
+    combos = lf.select(inputs).unique().collect()
+    pathogenic = combos.filter(pl.Series([
+        _effective_clin_sig(*(row.get(c) for c in _CLIN_SIG_INPUTS)) in _PATHOGENIC_CLIN_SIG
+        for row in combos.iter_rows(named=True)
+    ], dtype=pl.Boolean))
+    if not pathogenic.height:
+        return 0
+    return (
+        lf.join(pathogenic.lazy(), on=inputs, how="semi", nulls_equal=True)
+        .filter(pl.col("chrom").is_not_null() & pl.col("start").is_not_null())
+        .select("chrom", "start").unique().collect().height
+    )
+
+
 def module_authors_weights(module_name: str, module_info: Optional[ModuleInfo]) -> Optional[bool]:
     """Whether any row of a module's lead table authors a non-zero weight; None when it cannot be read.
 
@@ -1759,6 +1791,8 @@ def build_module_report_data(
             "total_negative": negative,
             "total_weight": round(sum(v["weight"] for v in called), 2),
             "total_restored": _restored_count([{"variants": variants}]),
+            # Only an empty section needs it, and reading the lead table costs a scan.
+            "clinvar_panel_positions": None if variants else clinvar_panel_positions(module_name, module_info),
         }
 
         return {
@@ -2438,13 +2472,14 @@ def _conditions(variant: dict) -> list[str]:
 def medical_sections_first(modules: list[dict]) -> list[dict]:
     """Clinical sections first, then those with a direction (risk or protective), then trait sections.
 
-    RM14 item 1. A section whose matched rows carry a ClinVar significance comes first.
+    RM14 item 1. A section whose matched rows carry a ClinVar significance comes first, and so does an
+    empty ClinVar panel (`clinvar_panel_positions`), whose "none found" is itself a clinical statement.
     A module that marks no row protective or risky describes traits (personality, sleep), and its
     thousands of rows stood between the reader and the clinical panels. Stable: each group keeps the
     run's order.
     """
     def rank(m: dict) -> int:
-        if any(v.get("clin_sig") for v in m.get("variants") or []):
+        if any(v.get("clin_sig") for v in m.get("variants") or []) or m["summary"].get("clinvar_panel_positions"):
             return 0
         return 1 if m["summary"]["directional"] else 2
 
