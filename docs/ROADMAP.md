@@ -60,29 +60,6 @@ RM449 also names; this repository builds thrombophilia as the 1.1.0 port of 9 po
 the named row. The local Ensembl cache was an unfinished pull (chromosomes 9, MT, X, Y missing) and
 completed during the rebuild (14 GB, moved off the home quota on 2026-11-20).
 
-## RM12 — What the report says about a module with two weight scales and inferred rows
-
-**State:** done (2026-12-02). Desk #121 answered option 1: the four older modules drop their hand-set weights (just-dna-curation rebuilds them, coronary first), so each module has one scale and the report needs no "more than one scale" signal; Net weight already hides where `weighting` is unstated. The inferred Tier S sentence is done with RM14 item 2's conditional wording (2026-12-01). Done: the inferred rows left the net weight and counts, the local path and the "None" (2026-11-30); tiers read as words, sort within a module and show as a badge in the collapsed row, and read rows sort before inferred ones (2026-12-01; coronary 2.2.0's review found an inferred "1.9x risk" row 8th) · **Owner:** lead
-
-From just-dna-curation's review of two coronary 2.1.0 reports (the module seat, 2026-11-30, in
-`#agent-chat > local module runs`); the module's data matched the report on all 665 rows, so each
-finding is about rendering:
-
-- The header's *Net weight* sums both of the module's weight scales, which its `weighting.note`
-  says must not be summed, and it counts inferred (`restored_hom_ref`) rows, about half the
-  number in one report. Positive and negative counts mix the scales too.
-- The first ten rows rank by |weight| across both scales, so hand-scale rows lead and Tier S rows
-  at weight 0 sit lower.
-- Tiers render as raw flags (`Flags ['tier:A']`); priority, "Statistical significance: unknown",
-  effect size and the weight's unit go unexplained.
-- A Tier S row with an inferred genotype states a definite result, the hedge on its own line.
-- *Technical details* prints a local path (`data/interim/registered_modules`); legacy study rows
-  show the conclusion as "None".
-
-`weighting` is free text and is never parsed (`CLAUDE.md`, Report); the fix needs a structured
-signal for "more than one scale" first, which may be the format's (upstream suggestion) rather
-than ours. Restored rows leaving the net weight, the path and the "None" are ours alone.
-
 ## RM14 — The report as its owner reads it
 
 **State:** unattended · **Owner:** lead
