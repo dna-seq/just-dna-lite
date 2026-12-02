@@ -62,7 +62,7 @@ completed during the rebuild (14 GB, moved off the home quota on 2026-11-20).
 
 ## RM14 — The report as its owner reads it
 
-**State:** unattended · **Owner:** lead
+**State:** waits until 2026-12-03 (item 8 is RM8, re-checked against PR 37 then; item 3's stars reach readers after desk #127; item 6's per-gene coverage needs callability data a variant-only file lacks) · **Owner:** lead
 
 On 2026-11-30 the two public genomes' reports were read as their owners would, by Codex and by
 Claude separately (the maintainer's ask; brief and both readings kept outside git in
