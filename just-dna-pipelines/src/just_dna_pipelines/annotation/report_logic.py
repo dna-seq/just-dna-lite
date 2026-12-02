@@ -36,6 +36,7 @@ from just_dna_pipelines.annotation.hf_modules import (
 )
 from just_dna_pipelines.annotation.phenotype_caller import load_phenotype_definition
 from just_dna_pipelines.annotation.restoration import (
+    EVIDENCE_CALLED,
     EVIDENCE_COLUMN,
     EVIDENCE_RESTORED,
     FLANK_COLUMN,
@@ -2540,10 +2541,15 @@ def build_opening_summary(
         })
 
     for mod in phenotype_modules:
+        # Its positions are the ones its results combine (`phenotype_members`), each read, assumed or
+        # missing (RM14 item 6): an empty panel otherwise read as "nothing found" with no denominator.
+        members = mod.get("members") or []
         panels.append({
             "display_name": mod["display_name"], "anchor": f"module-{mod['module_name']}",
             "read": sum(1 for g in mod["genes"] if g["status"] == "called"), "inferred": None,
-            "sites": None, "sites_read": None, "unit": "results",
+            "sites": len(members) or None,
+            "sites_read": sum(1 for m in members if m.get("evidence") == EVIDENCE_CALLED) if members else None,
+            "unit": "results",
         })
 
     phenotype_calls = [

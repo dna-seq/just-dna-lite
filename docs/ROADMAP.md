@@ -128,7 +128,9 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
    header counts the rows read from the file and says Positive and Negative out of them.
 6. An empty panel reads as an all-clear: say how many sites it checked and what it cannot see. Done
    for variant modules (each section counts the positions read and why not the rest); phenotype
-   modules and ClinVar panels' gene-level coverage are open.
+   modules done too (2026-12-02: *What each section read* counts the positions their results combine,
+   read against all). ClinVar panels are variant modules and get the same position count from any run
+   that records coverage; the public genomes' runs predate it. Per-gene coverage of a panel is open.
 7. Codes in the visible layer (`Flags ['tier:C']`, `MONDO_…`, mixed Priority scales, het/hom), and
    the same inferred-genotype paragraph repeated on every inferred row. Flags and EFO lists now read as text
    ("evidence tier B (module's scale)" for `['tier:B']`), and an inferred row says one sentence

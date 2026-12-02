@@ -2048,3 +2048,16 @@ def test_stripping_indentation_keeps_every_token_and_the_scripts_working() -> No
     assert re.sub(r"\s+", " ", stripped) == re.sub(r"\s+", " ", html)
     assert not re.search(r"\n[ \t]", stripped) and "\n\n" not in stripped
     assert not re.search(r"<(pre|textarea)\b", html)
+
+
+def test_a_phenotype_section_says_how_many_of_its_positions_were_read() -> None:
+    """RM14 item 6: a phenotype module's row in *What each section read* said "not counted", so a module
+    whose positions were mostly missing read like one that found nothing. It counts the positions its
+    results combine (`members`), read from the file against all."""
+    evidences = ["called", "called", "restored_hom_ref", "no_call"]
+    pheno = {"module_name": "apoe", "display_name": "APOE", "genes": [{"gene": "APOE", "status": "called", "phenotype": "e3/e3", "sites": []}],
+             "members": [{"gene": "APOE", "evidence": e} for e in evidences]}
+    empty = {**pheno, "module_name": "abo", "display_name": "ABO", "members": []}
+    panels = {p["display_name"]: p for p in report_logic.build_opening_summary(None, [], [], [pheno, empty], {}, {})["panels"]}
+    assert (panels["APOE"]["sites"], panels["APOE"]["sites_read"]) == (len(evidences), evidences.count("called"))
+    assert (panels["ABO"]["sites"], panels["ABO"]["sites_read"]) == (None, None)
