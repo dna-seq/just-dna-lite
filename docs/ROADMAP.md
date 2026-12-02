@@ -125,7 +125,8 @@ Claude separately (the maintainer's ask; brief and both readings kept outside gi
 9. Tables too long to use: search or filter by gene, drug, called or inferred, evidence. Search done:
    every variant table over the preview limit has a box that matches a row's text or its details
    (gene, rsID, result, drug, conclusion) and shows every match; called and inferred are already
-   apart (item 2). A filter by evidence level is open.
+   apart (item 2). Evidence level needs no filter of its own: the search reads the details, so "1A"
+   finds the guideline-level rows.
 10. File size: 41 MB of HTML per public genome, 69% of it the four AI-assistant links per row, each carrying
    its own URL-encoded copy of the row's question. Done (2026-12-01): the question is written once per row
    (`data-q` on the links' container), each link carries only its base URL and the page completes it as it
