@@ -104,3 +104,11 @@ Each claim checked against `main` today. Nothing posted.
   hom-ref, because `user_vcf_normalized` drops it and `build_restoration_context` reads the normalized parquet
   (also `restorable_sites` in the phenotype caller). Confirmed by reading main a6e9150. Fix proposed to the
   lead (#just-dna-lite > inbox). Fixed by the lead in f5140aa. Reply: `blocked: desk #102` (#101 withdrawn), default nothing posted.
+
+### 2026-12-06
+
+- **Pull request 28** was closed by winternewt on 2026-12-05 with a thank-you naming the commits on main that took
+  its Windows work (af57fe1, 9e4f1ab, f584314). Nothing left to post. Issue 9 (installers) stays open: whether the
+  Windows support on main closes it is the maintainer's word; not asked yet.
+- Daily: desk 77, 99 and 102 unanswered; format/compiler/enricher 0.9.0 and registry 0.35.0 equal the lock;
+  dagster-dg-cli 1.13.32 still `typer<0.26` against our `typer>=0.27.1`; polars-bio 0.38.0 still `polars<2.2`.
