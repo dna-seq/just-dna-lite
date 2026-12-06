@@ -112,3 +112,7 @@ Each claim checked against `main` today. Nothing posted.
   Windows support on main closes it is the maintainer's word; not asked yet.
 - Daily: desk 77, 99 and 102 unanswered; format/compiler/enricher 0.9.0 and registry 0.35.0 equal the lock;
   dagster-dg-cli 1.13.32 still `typer<0.26` against our `typer>=0.27.1`; polars-bio 0.38.0 still `polars<2.2`.
+- **Format 0.10.0** (format, compiler, enricher) published 2026-12-06 16:47 UTC. Both registries still serve format
+  0.9.0 (registry 0.35.0, whose client floors format >=0.9.0). A 0.x minor is a contract break, so the bump waits
+  for both registries to serve format 0.10 (and the registry release that goes with it); state `waits until`
+  both registries report format 0.10. Then: read upstream's 0.10 adoption notes, `bump/just-dna-format-0.10`.
