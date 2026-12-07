@@ -90,3 +90,10 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   caption adds that since December 2026 the report counts associations and summed weight over read genotypes only
   (run change 0101); a new capture is taken up before submission.
 
+## 2026-12-07
+
+- **Format, compiler and enricher 0.10 and registry 0.36 taken** (main d5e1c1e and f13a743, correspondence seat and
+  lead). Paper 1 names just-dna-format and the registry client without a version, so nothing to change.
+- **The phenotype caller reads pipe-delimited multi-allelic ALT strings** (main 1a34ab7, pull request 38). The
+  paper describes no phenotype-calling detail at that level; nothing to change.
+
