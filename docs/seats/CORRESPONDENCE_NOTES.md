@@ -116,3 +116,10 @@ Each claim checked against `main` today. Nothing posted.
   0.9.0 (registry 0.35.0, whose client floors format >=0.9.0). A 0.x minor is a contract break, so the bump waits
   for both registries to serve format 0.10 (and the registry release that goes with it); state `waits until`
   both registries report format 0.10. Then: read upstream's 0.10 adoption notes, `bump/just-dna-format-0.10`.
+
+### 2026-12-07
+
+- **Format 0.10.0 bump**: both registries report registry 0.36.0, format 0.10.0 (2026-12-07). `bump/just-dna-format-0.10`
+  d5e1c1e on origin/main 1a34ab7 (format/compiler/enricher >=0.10.0, registry >=0.36.0). Format tests 127 passed,
+  4 skipped; registry tests 67 passed. Handed to the lead (#just-dna-lite > inbox).
+- **Pull request 38** merged by winternewt 2026-12-06 with his own thank-you; desk 99 withdrawn (moot).
