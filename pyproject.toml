@@ -20,7 +20,7 @@ dependencies = [
   # import is unchanged.
   # Never point a dependency at a directory outside this repo. Verify what is deployed:
   #   curl -s $REGISTRY_URL/api/v1/version
-  "just-dna-registry>=0.35.0",
+  "just-dna-registry>=0.36.0",
 ]
 
 [tool.uv.sources]
