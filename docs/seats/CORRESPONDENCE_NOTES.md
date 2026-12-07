@@ -123,3 +123,4 @@ Each claim checked against `main` today. Nothing posted.
   d5e1c1e on origin/main 1a34ab7 (format/compiler/enricher >=0.10.0, registry >=0.36.0). Format tests 127 passed,
   4 skipped; registry tests 67 passed. Handed to the lead (#just-dna-lite > inbox).
 - **Pull request 38** merged by winternewt 2026-12-06 with his own thank-you; desk 99 withdrawn (moot).
+- The lead landed it as f13a743 (CLAUDE.md pins now 0.10 / 0.36). Worktree and branch removed.
