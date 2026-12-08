@@ -1042,9 +1042,15 @@ def _flag_text(tag: str) -> str:
 
 def _axis_text(axis: str, value: object) -> object:
     """An authored axis as display text: a list-valued one (`flags`, `trait_efo_id`) rendered as
-    Python's list repr, `['tier:B', 'also_in:coronary']`, on about 1,700 rows of one report (RM14)."""
+    Python's list repr, `['tier:B', 'also_in:coronary']`, on about 1,700 rows of one report (RM14).
+
+    `stat_significance` is the format's closed vocabulary (`just_dna_format.vocab.VALID_SIGNIFICANCE`),
+    whose `unknown` means the author did not state it: shown, it printed "Statistical significance:
+    unknown" on 18 rows of Longevity Map 2.1.0, so it renders nothing, as a placeholder direction does."""
     if value is None:
         return ""
+    if axis == "stat_significance" and isinstance(value, str):
+        return {"unknown": "", "not_significant": "not significant"}.get(value, value)
     if isinstance(value, (list, tuple)):
         items = [str(v) for v in value if v not in (None, "")]
         if axis == "flags":

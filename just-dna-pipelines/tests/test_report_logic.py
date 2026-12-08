@@ -1447,7 +1447,11 @@ def test_a_weightless_module_shows_no_row_weight(tmp_path: Path, builder: str, w
     ("trait_efo_id", ["EFO_0004784", "EFO_0007660"], "EFO_0004784, EFO_0007660"),
     ("flags", None, ""),
     ("priority", 3, 3),
-], ids=["prefixes", "reserved", "unknown-kept", "empty", "efo-list", "null", "scalar"])
+    ("stat_significance", "unknown", ""),
+    ("stat_significance", "not_significant", "not significant"),
+    ("stat_significance", "suggestive", "suggestive"),
+], ids=["prefixes", "reserved", "unknown-kept", "empty", "efo-list", "null", "scalar",
+        "significance-unstated", "significance-words", "significance-kept"])
 def test_a_list_valued_axis_renders_as_text_not_a_python_list(tmp_path: Path, axis: str, value: object, shown: object) -> None:
     """RM14: `Flags ['tier:B']` (Python's list repr) on about 1,700 rows of one public genome's report."""
     path = tmp_path / "m_weights.parquet"

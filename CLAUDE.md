@@ -435,7 +435,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   poly-effect module on `rsid` alone multiplied rows up to ×2.85. `tests/test_module_roundtrip.py` checks
   `_genotype_key_expr` reproduces every key the compiler wrote.
 - **Render if present, never a fixed field list.** `_AUTHORED_AXES` flows into the view model, each with
-  an `{% if %}` row. `test_a_populated_0_5_axis_reaches_the_html` guards it.
+  an `{% if %}` row. `test_a_populated_0_5_axis_reaches_the_html` guards it. `stat_significance`
+  `unknown` (the vocabulary's "not stated") renders nothing (`_axis_text`).
 - **The meta-table (format 0.8, `meta.parquet` + `meta_resolved.parquet`, via `ModuleInfo.meta_url` /
   `meta_resolved_url`).** `apply_meta_combinations` shows a `replaces` row's finding when **every**
   member matches the sample (member count from `parse_members(members)`, never from `matches`, which
