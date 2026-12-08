@@ -37,8 +37,9 @@ sweep's rows, the study notes worded for a reader; the same signature from longe
 polygon's compile). Against the earlier build (997b3356, longevity-loci 9d87300) two columns differ and no row was
 added or removed: `stat_significance` reads `unknown` on 54 variant rows (18 rsIDs) where the cell was empty, which
 is what the registry's upgrade would have written there itself, and format 0.10's `effect_direction` is stated on 13
-studies that give an allele and a direction but no effect size. In the report those 18 variants now show
-"Statistical significance: unknown" where they showed no such line; nothing reads `effect_direction` yet. Warnings: about 20 lines on indel VRS ids that cannot be verified without the reference
+studies that give an allele and a direction but no effect size. The report prints nothing for
+`unknown`, the format's word for not stated (main, 953411b), so those 18 variants read as before; nothing reads
+`effect_direction` yet. Warnings: about 20 lines on indel VRS ids that cannot be verified without the reference
 sequence, and `module_not_closed` (see "Before publishing").
 
 ## 2. Read it in the app (local, safe)
