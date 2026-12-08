@@ -128,3 +128,4 @@ Each claim checked against `main` today. Nothing posted.
   registry tests 67 passed; handed to the lead. Desk 102 and 77 copied to `#just-dna-lite > human decisions`
   (Anton's rule of 2026-12-07).
 - The lead landed registry 0.36.2 as a1bf8a1 (2026-12-08). Worktree and branch removed.
+- unattended, after the pin reaches v0.1.351 (now v0.1.247): record each of the maintainer's decisions on this seat's questions in `docs/DECISIONS.md`, the lead's file, through the lead (base rule D267, secretary 2026-12-08); then run the kit's `rules/DECISIONS_BACKFILL.md` over this seat's past sessions as night work, one week a night, oldest first.
