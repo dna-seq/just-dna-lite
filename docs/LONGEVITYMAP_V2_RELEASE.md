@@ -1,9 +1,14 @@
-# Releasing Longevity Map 2.0.0
+# Releasing Longevity Map 2.1.0
 
-Longevity Map 2.0.0 supersedes the Generation I port (1.2.0). The authored spec is
+Longevity Map 2.1.0 (the re-curation, v2) supersedes the Generation I port (1.2.0). The authored spec is
 `data/modules/longevitymap_v2/`; what it is and what it found: `docs/longevitymap_v2/recuration/README.md`. It was
 curated in [dna-seq/longevity-loci](https://github.com/dna-seq/longevity-loci) and rehearsed on the polygon as
-`test-longevity-loci/longevitymap@2.0.0`.
+`test-longevity-loci/longevitymap@2.1.0`.
+
+**The version is 2.1.0** (since 2026-12-08). 2.0.0 was the number of every build rehearsed up to 2026-11-30 and was
+never published to prod. Two changes of the export made a new minor version of it (below, step 1), and that one is
+what the polygon holds and what this directory carries. Prod's first v2 is therefore 2.1.0 and the catalog will hold
+no 2.0.0; the number was kept as rehearsed, so that what is published is the build that was tested under its own name.
 
 **Publishing is the maintainer's call and the maintainer's hands** (`CLAUDE.md`, "Building and releasing modules").
 Nothing below has been run against prod or the HuggingFace collection. Steps 1 and 2 are safe to repeat; steps 4
@@ -14,8 +19,8 @@ and 5 write in public.
 - **1.2.0 is not rebuilt or republished.** `uv run pipelines v1-port port --all` still builds `longevitymap` from
   the Generation I SQLite into `data/interim/v1_port/` (the port code, `data/modules/just_longevitymap/` and
   `data/longevity_map.tsv` stay, as the audit in `docs/longevitymap_v2/audit/` reads them), but that build is not
-  published again: from 2.0.0 on, the `longevitymap` name is published from the spec above.
-- **On the registry**, `just-dna-seq/longevitymap@1.2.0` stays installable by its version; 2.0.0 is added after it.
+  published again: from 2.1.0 on, the `longevitymap` name is published from the spec above.
+- **On the registry**, `just-dna-seq/longevitymap@1.2.0` stays installable by its version; 2.1.0 is added after it.
 - **On the HuggingFace collection**, `data/longevitymap/` holds one module, so step 5 replaces 1.2.0's files there;
   1.2.0 remains in the dataset's git history. If 1.2.0 should stay discoverable by default as well, publish it under
   its own folder name first (open point for the maintainer; not done here).
@@ -26,9 +31,14 @@ and 5 write in public.
 uv run pipelines module compile data/modules/longevitymap_v2 -o data/interim/release/longevitymap --strict
 ```
 
-Expected (just-dna-compiler 0.8.5 and 0.8.9 alike): success; 513 weights rows, 697 studies, 6 haplotypes, 12 diplotypes, 3 sources; content signature
-`sha256:997b3356f554793d149cc9c2f128dd8115741f96255605891826f7d658b1c024` (longevity-loci 9d87300: 172 loci with the literature
-sweep's rows, the study notes worded for a reader; the same signature from longevity-loci's own build). Warnings: about 20 lines on indel VRS ids that cannot be verified without the reference
+Expected (just-dna-compiler 0.10.0): success; 513 weights rows, 697 studies, 6 haplotypes, 12 diplotypes, 3 sources; content signature
+`sha256:f39fa349b193a3c9ce5292ae7d14835508392ae8c2c5319df6dcafb6d3b21770` (longevity-loci bbd614c: 172 loci with the literature
+sweep's rows, the study notes worded for a reader; the same signature from longevity-loci's own build and from the
+polygon's compile). Against the earlier build (997b3356, longevity-loci 9d87300) two columns differ and no row was
+added or removed: `stat_significance` reads `unknown` on 54 variant rows (18 rsIDs) where the cell was empty, which
+is what the registry's upgrade would have written there itself, and format 0.10's `effect_direction` is stated on 13
+studies that give an allele and a direction but no effect size. In the report those 18 variants now show
+"Statistical significance: unknown" where they showed no such line; nothing reads `effect_direction` yet. Warnings: about 20 lines on indel VRS ids that cannot be verified without the reference
 sequence, and `module_not_closed` (see "Before publishing").
 
 ## 2. Read it in the app (local, safe)
@@ -60,7 +70,7 @@ scientific reviewer, read the rendered report first. Known points for them and f
   results), but the phenotype caller runs only on phenotype-led modules, and this one is weights-led: on the demo genome
   the report showed no APOE result (its two sites are not variant rows). Owner: this repository's engine (call a
   weights-led module's diplotypes too), or the module ships APOE as a separate phenotype module. Until one is done,
-  2.0.0 shows less about APOE than 1.2.0, which scored rs429358 and rs7412 as rows.
+  2.1.0 shows less about APOE than 1.2.0, which scored rs429358 and rs7412 as rows.
 - **Not closed.** The module carries no `close_module` stamp; closing marks authoring finished and is done once the
   text is final. Title and weighting are the v2 requirements' recommended defaults (`provenance.json`), not yet
   confirmed by the maintainer.
@@ -69,12 +79,13 @@ scientific reviewer, read the rendered report first. Known points for them and f
 
 A token that owns `just-dna-seq` is needed (`REGISTRY_TOKEN` and `REGISTRY_TOKEN_SANDBOX` do not). The rehearsal is
 the same command against the polygon (`--url` of the `polygon` store, a test namespace and its token); it was run as
-`test-longevity-loci/longevitymap@2.0.0`, last on 2026-11-25 with this build: the registry reports content signature
-997b3356, the same as the local compile. (An earlier 2.0.1 there, from 2026-11-17, is not this build.)
+`test-longevity-loci/longevitymap@2.1.0` on 2026-12-07 with this build: the registry reports content signature
+f39fa349, the same as the local compile. (The 2.0.0 rehearsed there until then, and a 2.0.1 the registry's upgrade
+made from it, are deleted there and are not this build.)
 
 ```bash
-uv run pipelines registry publish just-dna-seq longevitymap 2.0.0 data/modules/longevitymap_v2 \
-  --changelog "2.0.0: re-curated from the evidence (172 loci, tiers A-D, no summed weights); supersedes the 1.2.0 port of HAGR's LongevityMap"
+uv run pipelines registry publish just-dna-seq longevitymap 2.1.0 data/modules/longevitymap_v2 \
+  --changelog "2.1.0: re-curated from the evidence (172 loci, tiers A-D, no summed weights); supersedes the 1.2.0 port of HAGR's LongevityMap"
 ```
 
 Every file in the spec directory travels, `quote_sources.csv` (the quotes the studies rest on) included.
@@ -83,17 +94,17 @@ Every file in the spec directory travels, `quote_sources.csv` (the quotes the st
 
 In the same change, the display text: `module_metadata.longevitymap` in both `modules.yaml` files (the root and
 `just-dna-pipelines/src/just_dna_pipelines/modules.yaml`) overrides the module's own title and description, and still
-says "from LongevityMap database". Once 2.0.0 is the default it should read, for example, "Longevity-associated variants,
-re-curated from the evidence and graded by tier (2.0.0; 1.2.0 is the frozen port of HAGR's LongevityMap)". It is not
+says "from LongevityMap database". Once 2.1.0 is the default it should read, for example, "Longevity-associated variants,
+re-curated from the evidence and graded by tier (2.1.0; 1.2.0 is the frozen port of HAGR's LongevityMap)". It is not
 changed by this pull request, because before the publish it would describe a module users cannot get yet.
 
 Which title a user sees: `module_metadata` wins over the module's own `module_spec.yaml`, so the catalog and report
 show "Longevity Map" / "Longevity Variants" from `modules.yaml`, not the spec's "Longevity genetics", until that block
 is changed. Decide which name ships and make the two agree.
 
-The HuggingFace publisher uploads and never deletes. Files of 1.2.0 that 2.0.0 does not carry (its `logo.png`, if
+The HuggingFace publisher uploads and never deletes. Files of 1.2.0 that 2.1.0 does not carry (its `logo.png`, if
 present) stay in `data/longevitymap/`; discovery reads what the new `manifest.json` attests, so a leftover file is
-not read as part of 2.0.0, but delete it by hand if the folder should hold 2.0.0 alone.
+not read as part of 2.1.0, but delete it by hand if the folder should hold 2.1.0 alone.
 
 
 ```bash
@@ -102,9 +113,9 @@ uv run pipelines v1-port publish longevitymap --out data/interim/release
 ```
 
 **This is the step that supersedes 1.2.0 for everyone.** It replaces 1.2.0 in place under the same name, so default
-discovery hands every user 2.0.0 from then on; that is the intended effect of this release, and it is a decision,
+discovery hands every user 2.1.0 from then on; that is the intended effect of this release, and it is a decision,
 not a side effect.
 
 The dry run (2026-11-19) lists weights, annotations, studies, haplotypes, diplotypes, sources and manifest for
 `just-dna-seq/annotators` at `data/longevitymap/`. After it, CI's annotate step (`.github/workflows/nix.yml`) and
-`scripts/regression_snapshot.py compare` see 2.0.0 instead of 1.2.0; update their expectations in the same change.
+`scripts/regression_snapshot.py compare` see 2.1.0 instead of 1.2.0; update their expectations in the same change.

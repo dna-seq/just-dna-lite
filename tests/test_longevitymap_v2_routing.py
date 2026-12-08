@@ -1,4 +1,4 @@
-"""Longevity Map 2.0.0 keeps the name `longevitymap` but not Generation I's pathway categories.
+"""Longevity Map 2.1.0 keeps the name `longevitymap` but not Generation I's pathway categories.
 
 The report's longevity section files rows under `LONGEVITY_CATEGORIES` only, so the re-curated module,
 whose `category` is the system a locus acts through, must take the generic module section instead.

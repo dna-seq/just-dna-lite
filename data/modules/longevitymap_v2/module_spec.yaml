@@ -1,5 +1,5 @@
 schema_version: '1.0'
-# longevitymap 2.0.0, the re-curation (docs/longevitymap_v2/longevitymap_v2_requirements.md, §6 and §9).
+# longevitymap 2.1.0, the re-curation (docs/longevitymap_v2/longevitymap_v2_requirements.md, §6 and §9).
 # Title (D3), weighting (D1) and the defaults (§6.2) are the requirements' recommended defaults, not yet the
 # person's decisions (§11); docs/seats/MODULE_NOTES.md tracks which are settled.
 module:
@@ -10,7 +10,7 @@ module:
   icon_set: fomantic
   color: '#21ba45'
   name: longevitymap
-  version: 2.0.0
+  version: 2.1.0
 defaults:
   curator: just-dna-seq
   method: literature-curated, evidence-tiered
