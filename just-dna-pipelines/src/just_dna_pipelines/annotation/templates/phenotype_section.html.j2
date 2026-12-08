@@ -252,9 +252,9 @@
     {% if gene.ai_explain_links %}
     <div class="trait-ai">
         <span class="trait-ai-label">Ask an assistant</span>
-        <span class="ai-explain-links">
+        <span class="ai-explain-links" data-q="{{ gene.ai_explain_links[0].q }}">
             {% for link in gene.ai_explain_links %}
-            <a class="ai-explain-link {{ link.provider }}" href="{{ link.url }}" target="_blank" rel="noopener noreferrer"
+            <a class="ai-explain-link {{ link.provider }}" href="{{ link.base }}" target="_blank" rel="noopener noreferrer"
                aria-label="{{ link.label }}" title="{{ link.label }}">{{ ai_assistant_icon(link.provider) }}</a>
             {% endfor %}
         </span>
@@ -313,6 +313,7 @@
         <h3>{{ mod.display_name }}</h3>
         {% if mod.description %}<p class="section-intro">{{ mod.description }}</p>{% endif %}
         {% endif %}
+        {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
 
         {% if mod.genes|length > 1 %}
         <div class="trait-glance">

@@ -106,9 +106,10 @@ Files land at `{JUST_DNA_PIPELINES_CACHE_DIR}/ensembl_variations/data/`, beside 
 by size and SHA256, refetches a truncated one, and re-pulls a cache that came from the older
 `just-dna-seq/ensembl_variations` repo. An interrupted download resumes where it stopped.
 
-The split snapshot's core holds only alleles and rsIDs. Consequences, ClinVar, frequencies and
-predictor scores sit in its `groups/` files, which nothing downloads yet, so the Ensembl step currently
-adds rsIDs and little else.
+The split snapshot's core holds only alleles and rsIDs. Consequences, ClinVar significance, allele
+frequencies and predictor scores sit in its `groups/` files, about 14 GB more, which the Ensembl step
+pulls beside the core and joins. To pull them ahead of a run:
+`uv run pipelines enrich cache pull --only ensembl --groups consequence --groups clinical --groups predictors --groups frequency`.
 
 ## Environment Variables
 

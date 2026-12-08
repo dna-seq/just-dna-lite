@@ -169,6 +169,25 @@ Or use a small script that calls `job_def.execute_in_process()` with the correct
 - `annotate_and_report_job`: Full pipeline — normalize + HF annotate + report
 - `annotate_all_job`: Full pipeline — normalize + HF annotate + Ensembl DuckDB + report
 
+### 5. Genome prediction models (user_variant_effect_predictions)
+
+`predict_variant_effects_job` selects `grch38_reference_fasta` and `user_variant_effect_predictions`
+(`just_dna_pipelines/predictions/`). The first is the Ensembl GRCh38 FASTA in the cache: fetched and
+indexed the first time (about 900 MB download, 3.1 GB on disk), only checked afterwards. The second reads the existing `user_vcf_normalized.parquet` through the
+IO manager and scores a sample's variants with a sequence model (today one entry, KronGenome F, ONNX
+on ONNX Runtime). Run config names only the prediction asset (`predictions.run_config.prediction_run_config`).
+It needs a normalized sample; the default variant set also needs a finished annotation run.
+
+**Output:**
+```
+data/output/users/{user}/{sample}/krongenome_variant_effects.parquet   # one row per variant and allele
+data/output/users/{user}/{sample}/krongenome_variant_effects.json      # what the run did
+data/output/users/{user}/{sample}/reports/krongenome_variant_effects_{timestamp}.html
+```
+
+**CLI:** `uv run pipelines predict run --user U --sample S [--region chrom:start-end] [--max-variants N]`,
+plus `predict models`, `predict fetch-model` and `predict fetch-reference`.
+
 ### How the Web UI executes jobs (compute children, not in-process)
 
 The Web UI **never** calls `job_def.execute_in_process()` in its own process. Every run is
@@ -333,7 +352,7 @@ network. The asset records the repo and the snapshot's release (`ensembl_release
 --only ensembl` follows a newer published one.
 
 *   **Default Location**: `$JUST_DNA_ENSEMBL_CACHE`, else `$JUST_DNA_PIPELINES_CACHE_DIR/ensembl_variations/`, else the platform cache dir.
-*   **Layout**: the core, one row per ALT, in `data/homo_sapiens-chr*.parquet` (`chrom, start, ref, alt, id, row_idx`), beside `manifest.json` and `pull-record.json`. The snapshot's `groups/` sidecars (consequence, ClinVar, frequencies, predictors) are not pulled (upstream S150, RM437), so the Ensembl join adds rsIDs only.
+*   **Layout**: the core, one row per ALT, in `data/homo_sapiens-chr*.parquet` (`chrom, start, ref, alt, id, row_idx`), beside `manifest.json` and `pull-record.json`. Its column groups under `groups/<name>/` (consequence, ClinVar, predictors, frequencies; enricher RM437) are pulled by `ensembl_annotations` (`EnsemblAnnotationsConfig.groups`) and joined onto the core's matched rows on `(chrom, row_idx)` by both annotation engines; a group not pulled at the core's release is left out, with the reason in the run's metadata (`ensembl_groups_missing`).
 *   **DuckDB catalog**: A single `ensembl_variations` VIEW is created over the core parquet files.
 
 ---
@@ -404,6 +423,8 @@ Modules are discovered via the registry in `registry.py`. A module typically pro
 *   `JUST_DNA_PIPELINES_CACHE_DIR`: base directory for reference caches.
 *   `JUST_DNA_PIPELINES_OUTPUT_DIR`: base directory for user outputs.
 *   `JUST_DNA_PIPELINES_INPUT_DIR`: base directory for user inputs.
+*   `JUST_DNA_REFERENCE_FASTA`: an uncompressed GRCh38 FASTA for the prediction models (optional; see
+    `predictions/reference.py` for where else it is looked for).
 *   `HF_TOKEN`: Hugging Face token (needed for private datasets).
 
 ---

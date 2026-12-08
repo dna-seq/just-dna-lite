@@ -2,7 +2,11 @@
 Dagster configuration classes for annotation pipelines.
 """
 
+import os
+import tempfile
+from pathlib import Path
 from typing import Optional
+
 import psutil
 
 from dagster import Config
@@ -12,25 +16,73 @@ from just_dna_pipelines.module_config import DEFAULT_REPOS
 from just_dna_pipelines.annotation.hf_modules import DISCOVERED_MODULES, MODULE_INFOS, validate_modules
 
 
+def cgroup_memory_limit_bytes(cgroup_root: Path = Path("/sys/fs/cgroup"), proc_cgroup: Path = Path("/proc/self/cgroup")) -> Optional[int]:
+    """The tightest cgroup v2 `memory.max` over this process's cgroup and its parents, or None if unlimited.
+
+    A Slurm job, a container or a systemd unit caps memory there while `psutil.virtual_memory()`
+    still reports the whole machine: sized from the machine, DuckDB took 128 GB inside a 64 GB job
+    and the kernel killed it (2026-11-29).
+    """
+    if not proc_cgroup.is_file():
+        return None
+    relative = next(
+        (line.split("::", 1)[1].strip() for line in proc_cgroup.read_text().splitlines() if line.startswith("0::")),
+        None,
+    )
+    if relative is None:
+        return None
+    limits: list[int] = []
+    current = cgroup_root / relative.lstrip("/")
+    while True:
+        limit_file = current / "memory.max"
+        if limit_file.is_file():
+            value = limit_file.read_text().strip()
+            if value.isdigit():
+                limits.append(int(value))
+        if current == cgroup_root or cgroup_root not in current.parents:
+            break
+        current = current.parent
+    return min(limits) if limits else None
+
+
+def usable_memory_bytes() -> int:
+    """The machine's memory, or the cgroup's limit where that is lower."""
+    total = psutil.virtual_memory().total
+    limit = cgroup_memory_limit_bytes()
+    return min(total, limit) if limit is not None else total
+
+
+def usable_cpu_count() -> int:
+    """CPUs this process may run on (`sched_getaffinity`: a 4-core job on a 64-core node is 4)."""
+    return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (psutil.cpu_count(logical=True) or 4)
+
+
+def duckdb_temp_dir(configured: Optional[str] = None) -> str:
+    """The folder DuckDB spills to: the configured one, else a new one under the system temp folder.
+
+    One fixed `/tmp/duckdb_temp` was shared by every run: two annotations on one node removed each
+    other's spill files mid-join ("Corrupt temporary file", "Cannot open file ...tmp"; Slurm 6677030
+    and 6677031, 2026-11-29). A folder per connection keeps them apart, and `TMPDIR` moves it.
+    """
+    if configured:
+        return configured
+    return tempfile.mkdtemp(prefix="duckdb_spill_")
+
+
 def get_default_duckdb_memory_limit() -> str:
     """
-    Calculate a sensible DuckDB memory limit based on available system memory.
+    Calculate a sensible DuckDB memory limit based on the memory this process may use.
     
     Strategy:
-    - Use 75% of available RAM for DuckDB (leave 25% for OS/other processes)
-    - Minimum: 8GB (genomic data needs substantial memory)
+    - Use 75% of usable RAM (the machine's, or the cgroup's limit where lower) for DuckDB
     - Maximum: 128GB (reasonable upper bound)
+    - No 8GB floor any more: a floor above a job's cap is what got the job killed
     
     Returns:
         Memory limit string like "32GB"
     """
-    available_gb = psutil.virtual_memory().total / (1024**3)
-    
-    # Use 75% of available RAM
-    duckdb_gb = int(available_gb * 0.75)
-    
-    # Enforce bounds
-    duckdb_gb = max(8, min(duckdb_gb, 128))
+    usable_gb = usable_memory_bytes() / (1024**3)
+    duckdb_gb = max(1, min(int(usable_gb * 0.75), 128))
     
     return f"{duckdb_gb}GB"
 
@@ -44,9 +96,16 @@ def get_default_duckdb_threads() -> int:
     - Minimum: 2
     - Maximum: 16 (diminishing returns beyond this)
     """
-    cpu_count = psutil.cpu_count(logical=True) or 4
+    cpu_count = usable_cpu_count()
     threads = max(2, min(int(cpu_count * 0.75), 16))
     return threads
+
+
+#: The split Ensembl release's column groups pulled and joined by default (enricher RM437): the
+#: manifest's default groups whose licence is Ensembl's own ("no restrictions"). Left out: `cadd`
+#: (non-commercial only, so the enricher skips it under an unstated use), and the opt-in
+#: `frequency_populations` and `transcripts`.
+ENSEMBL_DEFAULT_GROUPS: tuple[str, ...] = ("consequence", "clinical", "predictors", "frequency")
 
 
 class EnsemblAnnotationsConfig(Config):
@@ -54,9 +113,12 @@ class EnsemblAnnotationsConfig(Config):
 
     The snapshot is just-dna-enricher's ``ensembl`` lane (``download.ensure_snapshot``), so its
     repository is the enricher's (``locations.SNAPSHOT_REPO_IDS["ensembl"]``), not ours to pick.
-    ``cache_dir`` overrides the lane directory for a one-off run.
+    ``cache_dir`` overrides the lane directory for a one-off run. ``groups`` names the column groups
+    pulled beside the core; the enricher gates each by its licence under ``declared_use``.
     """
     cache_dir: Optional[str] = None
+    groups: list[str] = list(ENSEMBL_DEFAULT_GROUPS)
+    declared_use: str = "unstated"
 
 
 class DuckDBConfig(Config):
@@ -68,7 +130,7 @@ class DuckDBConfig(Config):
     """
     memory_limit: Optional[str] = None  # Auto-detect if None (75% of RAM, min 8GB)
     threads: Optional[int] = None  # Auto-detect if None (75% of CPUs, min 2)
-    temp_directory: str = "/tmp/duckdb_temp"  # Where to spill to disk
+    temp_directory: Optional[str] = None  # Where to spill to disk; None: a fresh folder per connection (`duckdb_temp_dir`)
     preserve_insertion_order: bool = False  # Allow reordering for efficiency
     enable_object_cache: bool = True  # Cache parsed Parquet metadata
     
@@ -100,6 +162,7 @@ class AnnotationConfig(Config, SampleInfo):
     with_formats: Optional[bool] = None  # Whether to extract FORMAT fields. If None, auto-detected in read_vcf_file.
     format_fields: Optional[list[str]] = None  # Specific FORMAT fields to extract
     duckdb_config: Optional[DuckDBConfig] = None  # Optional DuckDB tuning
+    ensembl_groups: list[str] = list(ENSEMBL_DEFAULT_GROUPS)  # column groups joined where pulled
 
 
 class HfModuleAnnotationConfig(Config, SampleInfo):

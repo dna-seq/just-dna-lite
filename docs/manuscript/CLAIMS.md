@@ -1,0 +1,62 @@
+# Claim plan
+
+Each claim the paper makes or means to make, the evaluation that backs it, that evaluation's state (done,
+running, not measured) and its comparison or baseline, or the lack of one. A claim with no evaluation is marked
+so and never written into a master as if backed; a new claim enters here before it enters a master. Kept by the
+reviser seat (`docs/seats/REVISER.md`); it spans rounds. Entries name the paper and section.
+
+Started 2026-11-29 with the claims that moved that day. The rest of Paper 1 v0.7 is entered section by section;
+until a section is listed here, its claims are unplanned, not unbacked.
+
+## Paper 1 (Just-DNA-Lite)
+
+| Claim | Where | Evaluation | State | Baseline |
+|---|---|---|---|---|
+| The optional Ensembl annotation adds rsID, variant class, consequence with gene and transcript, ClinVar significance, predictor scores and population allele frequencies | 2, step 4; 2.3 | `test_ensembl_groups.py` on the real chr21 cache (6815a4c); whole-genome runs on both public genomes (lead, 2026-11-30) | done; about 1,000 extra rows from sites with several Ensembl entries, open | none needed |
+| Runtime and memory with Ensembl annotation on | 3 (benchmark); Supp. S2 | Benchmark a3, run before the groups were joined | done for the old join; not measured with the groups | Generation I with dbSNP |
+| Restoration fills a module's hom-ref rows only at sites the caller did not emit | Supp. S12 | `test_filtered_out_sites.py` (f5140aa), fails on the old code | done | the code before f5140aa |
+| Uploads of private genomes are disabled on the public demonstration | 2.3 | Live session check of the deployment | done: not true today (desk #83) | none |
+
+### Abstract and Section 4 (entered 2026-11-30)
+
+| Claim | Where | Evaluation | State | Baseline |
+|---|---|---|---|---|
+| The ten default modules annotate a whole genome in about a minute on one workstation | Abstract; 4.1 | `benchmarks/a3/` (`runs.csv`, `tables.md`): full runs, medians 33.2, 65.1, 38.4 s on three genomes | done | Generation I (OakVar 2.13.1) |
+| Generation II is 128- to 181-fold faster than Generation I with Ensembl off | 4.1, Table 2 | `benchmarks/a3/`, 10 vs 3 full runs per genome, two genomes | done | OakVar 2.13.1, same VCF and kind of report, not the same computation |
+| About 34-fold with a whole-genome reference database (Ensembl on vs dbSNP only) | 4.1, Table 2 | `benchmarks/a3/`, two runs each | done for the join before 6815a4c; not measured with the Ensembl groups | OakVar dbSNP annotator |
+| Peak memory at most 4,525 MB (Ensembl off), 5,750 MB (Ensembl on) | 4.1; Supp. S10 | `benchmarks/a3/` | done; Ensembl-on figure predates the groups | Generation I at most 4,611 MB |
+| Results hold on a 63 GiB SSD workstation only; laptops and rotational disks not measured | 4.1 | none | not measured | none |
+| just-prs DuckDB and Polars engines agree to 5.68 × 10⁻¹⁴ on 100 scores | 4.2, Table 3 | just-prs 0.10.2 rerun (just-prs repository `docs/benchmarks.md`) | done | each other |
+| just-prs agrees with PLINK2: r = 0.99999996, max abs. difference 0.049, 75 of 100 within 10⁻³ | 4.2, Table 3 | same rerun, PLINK2 given the fixed input | done | PLINK2 |
+| Median 0.082 s per score (DuckDB) | 4.2; Supp. S3 | same rerun | done | PLINK2 timings in S3 |
+| Coverage about half (median 53% just-prs, 51% PLINK2), restoration off | 4.2 | same rerun | done | PLINK2 (not quite the same measure) |
+| 6,910 of 6,991 scoring files "as specified", 76 approximated, 5 cannot be scored | 4.3, Table S5 | just-prs 0.10.1 audit, PGS Catalog release of 2026-09-17 | done | none |
+| 6,117 of 6,977 scores pass the reference-distribution audit; 860 withheld; 778 EFO traits | 4.3 | reference-distribution release of 2026-09-02 | done | none |
+| Ancestry leave-one-out: 99.65% (2,566 of 2,575) assigned own superpopulation | 4.4 | leave-one-out on the reference panel | done, likely optimistic | none; no separate test set |
+| Ancestry accuracy on real users' genomes, admixed genomes, unsampled populations | 4.4; 5.4 | none | not measured | none |
+| Annotation correctness and score predictive validity | 4 (stated as not tested) | none | not measured | none |
+
+### Sections 1 to 3 and 5 (entered 2026-11-30)
+
+Feature descriptions are backed by the code at the commit named; a later change to that code moves the claim.
+
+| Claim | Where | Evaluation | State | Baseline |
+|---|---|---|---|---|
+| The genome is not uploaded; annotation and scoring run locally | Abstract; 1.2; 5.2 | Architecture (code); no traffic audit | done by design; no network audit | none |
+| The public demonstration uses public genomes only, uploads disabled | Box 1; 2.3; 5.6 | Live session check (2026-11-29) | not true today (desk #83) | none |
+| Default quality filters: PASS and ".", DP ≥ 10, QUAL ≥ 20; unstated metrics judged by FILTER | 2.1 step 2 | `modules.yaml` and `test_quality_filters.py` (main, 2026-11-30) | done | none |
+| Indels match only when written the same way; a differently written indel is missed | 2.1 step 3 | Engine join rule (`hf_logic.py`) | done (described, not counted) | none |
+| Each run recomputes an installed or locally compiled module's hashes and digest and warns on a mismatch; remote modules not checked | 2.2 | `test_module_files_check.py`, main 5bf1fbf (RM7) | done | the code before 5bf1fbf |
+| Table 1 counts (variants, genes, papers per module), as of 2026-10-10 | Table 1; Table S4 | Registry manifests at that date | done; Longevity Map moves with PR #37 | none |
+| Longevity Map: 50 new entries, 876 edited records; 1,022 genotype rows, 975 positive, 47 negative; 12 categories | 3.1 | Module files | done for the published version; re-read at PR #37's merge | none |
+| FOXO3 rs2802292 worked example (G/T, weight 0.475, five studies) | 3.1; Figure 4; Supp. S13 | Stored report, S13 | done | none |
+| 3,202 1000 Genomes individuals scored per model; five superpopulations; normal fit | 3.2 | just-prs reference-distribution release | done | Generation I simulated 10,000 genotypes |
+| 2,282 scores with a curated direction (2026-09-27), AI-annotated, pending expert review | 3.2 | just-prs curation release | done; not expert-reviewed | none |
+| Quality labels and the 0-100 quality score | 3.2; Supp. S15 | Rules only | not validated against measured performance | none |
+| Figure 5: 101 LDL models, 94 Moderate | 3.2, Figure 5 | Screenshot of 2026-10-26 | done | none |
+| MCP interfaces call one scoring implementation; interfaces not compared; explanations not assessed | 3.2.1 | Section 4.2 for the implementation | interfaces and explanations not measured | none |
+| Registry held 24 modules from five accounts on 2026-10-26 | 3.4 | Registry listing at that date | done | none |
+| Provenance display improves understanding | 5.3 | none; usability study needed (stated) | not measured | none |
+| WES and array VCFs supported (arrays experimental); non-GRCh38 refused in the web interface | 5.4 | `test_reference_build_refusal.py` (desk #59) | done for the refusal; WES and array not benchmarked | none |
+| ROGEN cohort of about 5,000, being sequenced, not used here | 5.5 | Project statement | not a result | none |
+| Big Five Personality 3.0.0 as an example of a module re-curated from primary evidence, and of a weightless module (direction and tier only) | 3.1 or 3.4 (planned) | Module files and its on-machine review (just-dna-curation); registry publication | not started: unpublished, licence open (desk #114) | version 2.1.2 |

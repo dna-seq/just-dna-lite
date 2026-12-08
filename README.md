@@ -67,7 +67,9 @@ Close the terminal and open a new one afterwards, or the shell will not see `uv`
 uv python install 3.13
 ```
 
-**Node.js 22.22 or newer** is what `uv run start` uses for the web interface. Check with `node --version`. If it is missing or older, install the current LTS from [nodejs.org](https://nodejs.org) (on Windows: `winget install OpenJS.NodeJS.LTS`) and open a new terminal. If you cannot upgrade Node, `uv run serve` runs the app without that development server.
+**Node.js 22.22 or newer** is what `uv run start` uses for the web interface when Node is installed. Check with `node --version`. With no Node at all, Reflex uses its own Bun instead and `uv run start` works as is. If an older Node is installed, install the current LTS from [nodejs.org](https://nodejs.org) (on Windows: `winget install OpenJS.NodeJS.LTS`) and open a new terminal. If you cannot upgrade Node, `uv run serve` runs the app without that development server.
+
+On Linux, `uv run start` also checks that your user has free inotify instances, the file watchers hot reload uses (`fs.inotify.max_user_instances`, often 128). A busy desktop can use them up, and the start then fails with "Too many open files (os error 24)". The check prints how many are in use, which programs hold them and the `sysctl` command that raises the limit.
 
 **A work laptop that blocks `start.exe`.** Some managed Windows machines refuse the small helper `uv` writes. Run the same command through Python:
 
@@ -119,7 +121,7 @@ There is no prebuilt image to pull yet. Compose builds it from this repository.
 <details>
 <summary><strong>Chip files from consumer tests, and the command line</strong></summary>
 
-23andMe, AncestryDNA, and MyHeritage read a few hundred thousand chosen positions. The app can take those files, and the report will be much thinner than one from a whole genome. Whole-genome and whole-exome files on the GRCh38 reference are the path this was built for. Older GRCh37 files can be lifted. A T2T reference is still planned.
+23andMe, AncestryDNA, and MyHeritage read a few hundred thousand chosen positions. The app reads VCF files only, so a raw chip download from one of those services is not accepted yet; support for chip files is planned. Whole-genome and whole-exome VCF files on the GRCh38 reference are the path this was built for. Older GRCh37 files are not converted: the app has no liftover, and a GRCh37 file is read as if it were GRCh38, which gives wrong or empty results. GRCh37 and T2T support are planned.
 
 ```bash
 uv run pipelines list-modules

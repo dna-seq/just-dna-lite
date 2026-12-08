@@ -70,7 +70,7 @@ def ensure_hard_regions() -> Path:
         return target
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(target.name + ".part")
-    with fsspec.open(HARD_REGIONS_URL, "rb") as remote, partial.open("wb") as local:
+    with fsspec.open(HARD_REGIONS_URL, "rb", client_kwargs={"trust_env": True}) as remote, partial.open("wb") as local:
         for block in iter(lambda: remote.read(1 << 20), b""):
             local.write(block)
     actual = _md5(partial)

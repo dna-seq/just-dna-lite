@@ -21,6 +21,19 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   `CREATE_NEW_PROCESS_GROUP` on Windows); `just_dna_lite.process` sends SIGINT then SIGKILL (POSIX) or
   `CTRL_BREAK_EVENT` then `TerminateProcess` (Windows). Startup reaps stale Reflex processes holding
   port 3000. A second `uv run start` is last-writer-wins. See `tests/test_process_shutdown.py`.
+- **Preflight before anything spawns** (`start_all`, and `webui.run` unless `JUST_DNA_INOTIFY_CHECKED` says the
+  launcher already did): an outdated Node (`frontend_runtime`) and, on Linux, too few free inotify instances
+  (`just_dna_lite.inotify`: refuse below 4 free, warn below 32, naming the holders and the `sysctl` fix).
+  Out of instances the stack died in watchfiles with "Too many open files (os error 24)".
+  Tests: `tests/test_node_preflight.py`, `tests/test_inotify_preflight.py`.
+- **The launchers hold Dagster's shared SQLite files open** (`just_dna_lite.dagster_sqlite.DagsterDatabaseKeepalive`
+  in `start`, `dagster` and `serve`: one idle read-only connection each to `history/runs.db` and
+  `schedules/schedules.db`). Dagster connects per query (`NullPool`); when the last connection closes, SQLite
+  deletes `-wal`/`-shm` and the next one rebuilds them under an exclusive lock, so daemons, webserver, web UI
+  and workers kept failing with "database is locked", each logged with a full stack. Run and schedule storage
+  use SQLite's 5 s timeout (only the event log gets Dagster's 30 s). Measured: 5 of 36 reads locked without
+  it, 0 of 199 with it. The held connection has no transaction, so writers and checkpoints are never blocked.
+  Tests: `tests/test_dagster_sqlite_keepalive.py`.
 - Port cleanup (`_kill_port_owner`, `uv run kill-ports`) goes through `process.find_port_listeners`,
   **listeners only** (a bare `lsof -ti :port` also matches a browser connected to 3000).
   `JUST_DNA_START_KILL_PORTS` stays off by default: 8000/8001 may belong to unrelated tools.
@@ -52,13 +65,13 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   The report sorts with a total order (`report_logic._display_tiebreak`): rows tied on |weight| once
   listed in a different order on every run (rs429358 / rs7412 swapped between two runs on one sample). Our polars now
   matches the compiler workspace's, so `compilation.toolchain` no longer differs on that axis.
-- Format libs: `just-dna-format/compiler/enricher>=0.8.9` (the 0.8 line, cut 2026-11-05; upstream
-  `docs/INTEGRATION_0_8.md` is the adoption guide). After an upgrade, read upstream's "After upgrading" steps
+- Format libs: `just-dna-format/compiler/enricher>=0.10.0` (taken 2026-12-07, once both registries served
+  format 0.10; upstream `INTEGRATION_0_10` asks only that the floors rise together; the 0.8 line's adoption guide is upstream `docs/INTEGRATION_0_8.md`). After an upgrade, read upstream's "After upgrading" steps
   **before** the next cache pull: 0.8.8 asks to check each lane's `pull-record.json` for a missing
   `release_sha256` first (on 2026-11-18 only `ensembl_variations` lacked it, and that lane publishes no
-  `release.json`, so nothing was mislabelled). `just-dna-registry>=0.33.1` **moves with the format
+  `release.json`, so nothing was mislabelled). `just-dna-registry>=0.36.0` **moves with the format
   pin**: `contract_compatible` treats a `0.x` format minor as breaking on either side, so a mismatched
-  pair refuses to publish with no obvious cause; both registries serve format 0.8.4. Registry client
+  pair refuses to publish with no obvious cause; both registries serve format 0.10.0 (2026-12-07). Registry client
   changes since 0.27 are additive. Check a server with `curl -s $REGISTRY_URL/api/v1/version`.
 - **Upgrading reflex does not upgrade `reflex-components-*`.** Upgrade them explicitly, then compare
   `uv pip list | grep reflex` with the release notes:
@@ -264,9 +277,18 @@ does not call it.
   `verify-ensembl`). It wrote `just-dna-seq/ensembl_variations` into the directory the enricher's lane owns;
   after the enricher pulled the split repo, that leaves a cache it reads as mixing releases and resolves
   nothing (INTEGRATION_0_8 § 1.29). `ensembl_annotations`, `ensure_resolver_db` and `ensembl-setup` all
-  call `ensure_snapshot`. The split core carries `chrom, start, ref, alt, id, row_idx`, one row per ALT;
-  its `groups/` sidecars (consequence, ClinVar, frequencies) are not pulled (upstream **S150** → **RM437**, 0.9), so
-  the Ensembl join adds rsIDs only. Do not describe its output as annotation until that lands.
+  call `ensure_snapshot`. The split core carries `chrom, start, ref, alt, id, row_idx`, one row per ALT.
+  Its column groups (enricher 0.9, RM437) are pulled by `ensembl_annotations`
+  (`configs.ENSEMBL_DEFAULT_GROUPS`: `consequence`, `clinical`, `predictors`, `frequency`, all Ensembl-licensed;
+  `cadd` is non-commercial and left out, `declared_use` stays `unstated`) and joined by both engines on
+  `(chrom, row_idx)` after the core join (`logic.join_ensembl_groups` and the DuckDB query, which reads the group
+  files directly; the catalog's view stays the core's). Reach a group through `logic.ensembl_group_dirs`
+  (`locations.ensembl_group_dir`, which refuses a group from another release); a group not ready is left out with
+  its reason in the run's metadata, never joined by path. Both Ensembl jobs run the DuckDB engine. The output
+  has one row per sample row (issue 40): an allele the release lists under several dbSNP ids is merged per
+  column (texts distinct, sorted, joined with `;`; numbers by max; `logic.merge_matches_per_sample_row` and the
+  DuckDB `_merge_expr`), keyed by a sample-row number so a VCF that repeats a site keeps both rows. Tests:
+  `just-dna-pipelines/tests/test_ensembl_groups.py`.
 - `draft_gene_panel` aborts on ClinVar's malformed 9-digit PMIDs; `v1_port/clinvar_panel.py` passes
   `max_citations=0` and drafts its own filtered `studies.csv`. Its genotype fill and study rows key
   each variant the way the drafted `variants.csv` does (rsID or coordinate), read back from the draft,
@@ -348,7 +370,10 @@ was lost in the report, not here.
   `annotate_vcf_with_module_weights` returns `(path, num_matched, restoration_stats)`.
 - **Sort immediately before `sink_parquet`.** The streaming left join emits a non-deterministic
   multiset; the sort is a barrier that fixes it without `collect()`. Never remove it or turn it into a
-  `collect()`. `restoration._with_flanking_distance` sorts its `join_asof` inputs for the same reason.
+  `collect()`. Its keys must reach each lead family's row identity, or ties stay unordered: pharmgkb's
+  rows for one call differing only by `drug` came out in a new order every run until `drug`,
+  `phenotype_category` and `annotation_id` (the format's `PharmVariantRow` key) joined them. A new lead
+  family on this path needs its key columns added there. `restoration._with_flanking_distance` sorts its `join_asof` inputs for the same reason.
   After touching the engine, report or restoration, run `scripts/regression_snapshot.py`
   (`snapshot` / `compare`; baseline in `data/interim/regression_baseline/`).
 - `AnnotationManifest` records `output_dir`, per-module `lead_table`, `skipped_modules` and
@@ -381,7 +406,13 @@ person. **No on/off flag**: `RestorationContext.enabled` measures the callset. G
 - **Whole-genome**, per `detect_callset_scope`: `MIN_WGS_SITES` (1M) and `MIN_WGS_BREADTH` (0.75, share
   of span within one flank of a call; WGS measures ~0.95, a clustered callset ~0.21). Do not replace
   breadth with a gap percentile; clustered calls fool it.
-- The site was **not emitted** by the caller.
+- The site was **not emitted** by the caller, **counting records the quality filter dropped**: a rejected `0/1`
+  is not evidence of `0/0` (GitHub issue 39). `user_vcf_normalized` writes their `(chrom, start)` to
+  `restoration.FILTERED_OUT_SITES_NAME` beside the parquet (always, empty when nothing was dropped); the engine
+  passes it to `build_restoration_context`, and a normalized parquet without it turns restoration **off**, with
+  the reason logged. Only passing calls count as coverage for the flank and the scope. `RefCall` records are
+  dropped records too, so a low-confidence reference call is never upgraded to a restored one. Tests:
+  `just-dna-pipelines/tests/test_filtered_out_sites.py`.
 - A called variant within `restoration_max_flank_bp` (default 10 kb), recorded on `restored_flank_bp`.
   Not a callability proof, so restored rows render with an `inferred` badge. Never merge the two
   categories.
@@ -423,20 +454,90 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   verbatim. Otherwise a silent skip reads as "nothing found".
 - **Modules in this report** renders `version` / `digest` / `source_url` / `weighting` from
   `read_module_provenance`. All tri-state: `None` renders *Not stated*. Version falls back to the spec
-  (`module_config.spec_version`). **The digest is the module's claim, not verified**: nothing calls
-  `verify_manifest` yet. If you wire it, `require_marketplace=True` rejects every local compile.
+  (`module_config.spec_version`). The digest is the module's claim; **whether the files match it is
+  `hf_modules.check_module_files`** (RM7), run per module by the engine and kept on
+  `ModuleOutputMapping.files_match` / `files_check`: `verify_manifest` with
+  `require_marketplace=True` for a Catalog install (`module_source == "catalog"`), `False` for a local
+  compile (`True` would reject every one). Tri-state: a module read in place from HuggingFace or another
+  remote source, or one with no readable manifest, is *Files not checked*, never "fine". A mismatch is
+  desk #92's default: a warning at the top of the module's section (`files_mismatch.html.j2`, included
+  in all four section kinds) and in the table, results still shown; leaving the module out instead is
+  `skipped[...]; continue` beside the check in `annotate_vcf_with_all_modules`. Tests:
+  `just-dna-pipelines/tests/test_module_files_check.py`.
+- **Each variant section says how many of the module's positions this run read, and why not the rest**
+  (`coverage_note.html.j2`, RM14 item 6). The engine counts distinct `(chrom, start)` with
+  `restoration.site_coverage` and keeps it on `ModuleOutputMapping.coverage`; each position not read falls
+  to the first of `COVERAGE_REASONS` (a call with another genotype, a quality-filtered call, restoration off,
+  no authored hom-ref row, an expansion member, the mask or `requires_callable`, no call within the flank),
+  else `unexplained`; `report_logic.COVERAGE_REASON_TEXT` words them. A module without coordinates has
+  none. On Anton's genome Big Five 3.0.0 reads 1,519 of 1,569 (2, 8, 30, 10, 0 unexplained). Tests:
+  `just-dna-pipelines/tests/test_site_coverage.py`.
+- **A multi-section report opens on *At a glance*** (`build_opening_summary`, RM14 item 1): read rows only, never
+  inferred ones, that ClinVar lists as (likely) pathogenic (conditions from the row's `phenotype`, one copy
+  explained), rows in a module's `tier:S` with a risk or protective direction (the conclusion's first sentence),
+  drugs with a read 1A/1B result, called phenotype results, then each section's read and inferred counts. One
+  variant in several modules is named once. Sections order clinical (a row with `clin_sig`), then directional,
+  then trait (`medical_sections_first`). Tests: `tests/test_report_logic.py`.
+- **An empty ClinVar panel says what it looked for** (`clinvar_panel_positions`: distinct positions its lead
+  table lists as (likely) pathogenic through the effective `clin_sig`; 0 for other modules, read only for an
+  empty section) and what a variant-only file cannot see, instead of "No annotated variants were found"; it
+  ranks with the clinical sections (`medical_sections_first`). Tests: `tests/test_report_logic.py`.
+- **A ClinVar finding shows ClinVar's review stars** from the module's `clinical_assertions.parquet`
+  (`ModuleInfo.clinical_assertions_url`; the ClinVar builder runs `enrich_clinical_assertions` after `enrich`
+  and clears the old table first, since the pass merges). `_join_clinical_assertions` joins on
+  `(chrom, start, ref)` and an allele of the sample's genotype, never `variant_key` (published ClinVar modules
+  key rows by rsID, the table by coordinate id); `_best_assertion` keeps the best-reviewed record making the
+  row's own effective `clin_sig`, never another call's. No table, no stars. Tests: `tests/test_report_logic.py`.
+- **A module section orders rows by weight, evidence level, then the module's `tier:` flag** (S, A, B, C,
+  then none; `_tier_rank`, within one module only), shows each genotype's `phenotype` as a Result column,
+  and, when its annotations state two or more `category` values, one table per category
+  (`group_by_category`, rows with none last as *Other*). Tests: `tests/test_report_logic.py`.
 - Source credits list terms only for `layer == "annotation"`; permission booleans are tri-state.
-- Variant tables are one macro (`variant_rows` / `variant_table`). JS constraints: the detail row is the
+- Variant tables are one macro (`variant_rows` / `variant_table`). `variant_table` puts read rows in the table and `restored` rows in a `details.inferred-fold` under it (tbody id + `Inferred`), both through `variant_table_shell` with the column choice made over all rows (RM14 item 2). A table over the preview limit gets a search box (`table_controls(..., searchable=true)`, JS
+  `filterTableRows`: a row matches on its own text or its detail row's; a query lifts the preview limit and hides
+  the toggle, clearing it restores the toggle's state; tested in node against a fake DOM, skipped without node). JS constraints: the detail row is the
   immediate next sibling; preview rows carry `data-preview-row` (the detail row must not);
   `preview_row_limit` comes from `report_logic.TABLE_PREVIEW_ROWS`; detail `colspan` equals the header
-  `<th>` count (9).
+  `<th>` count (8, plus the Weight column when `show_weight` and the Result column, the module's
+  per-genotype `phenotype`, when `show_result`).
 - Title and filename derive from the module: single-module runs use its `report_title` and a slug
   (`report_title_for_modules` / `report_filename_stem`), multi-module runs `Genomic Annotation Report` /
   `report`. **Glob reports as `*.html` and pick by mtime.**
 - Each rsID row has four AI prompt links (`_build_variant_ai_links`); clicking sends that genotype to a
-  third party, never automatically. They are ~half the file size. Keep icons as one `<symbol>` set with
+  third party, never automatically. The question is written once per row, URL-encoded, as `data-q` on
+  the `.ai-explain-links` container; each link's `href` is only its assistant's base URL, and
+  `completeAssistantLink` appends the question on mousedown, touch, focus, right-click or click (four full
+  copies were 69% of a 41 MB report; RM14 item 10). The link dicts still carry the full `url`.
+  `generate_longevity_report` writes the page through `strip_indentation` (a line break stays wherever
+  whitespace was); never add a `<pre>`, `<textarea>` or multi-line JS string to the report without moving it
+  outside that strip. Keep icons as one `<symbol>` set with
   `<use>`. Phenotype results get the same four (`_build_phenotype_ai_links`); the privacy note lives in
   each button's tooltip and `aria-label`, and in full under *How to read this report*.
+- **The fifth button, "Local model", is added while the backend serves a report, never by the
+  generator.** `GET /api/report/...` inserts `window.JUST_DNA_LOCAL_LLM` (endpoint path, model,
+  base URL) and `templates/local_model_explain.html` before `</head>` when `LOCAL_LLM_BASE_URL` is set
+  and the app is not in immutable mode (`webui.local_llm.inject_local_model_button`), so reports written
+  earlier gain it and `/api/download-report/...` stays byte-identical (a downloaded copy has no backend).
+  The button reads the container's `data-q`, else (reports written before it) a sibling link's `q`
+  parameter, so every `AI_EXPLAIN_ASSISTANTS` base URL must end in `?q=`
+  (`test_every_assistant_link_carries_the_whole_question_in_q`); keep one copy of the prompt per row. It POSTs to `/api/explain-local`, which streams plain text from the
+  configured OpenAI-compatible endpoint (`openai.AsyncOpenAI`, `LOCAL_LLM_MODEL` or else the first id
+  under `/models`, `LOCAL_LLM_API_KEY` optional). The endpoint comes from config only, never the request.
+  Refusals: 403 in immutable mode, 503 unconfigured, 413 over `MAX_PROMPT_CHARS`; a failure to start is a
+  502 whose text names the endpoint, a failure halfway ends the text with the reason. The answer shows
+  in one fixed panel as `textContent`, never in the table (the detail-row sibling rule). Prompts are
+  never logged, only their length. Settings: the Reports tab's *Local model* form (`LocalModelState`,
+  hidden in immutable mode) saves through `set_env_var`; its Test connection is a background event
+  (`local_llm.check_connection`). Tests: `tests/test_local_model_explain.py` (a real fake upstream
+  under uvicorn).
+- **Results in the web UI use the same local model through `webui.local_explain.LocalModelExplainMixin`**: a
+  state mixes it in and overrides `_local_explain_request` (subject + prompt); the answer streams into
+  state (`stream_explanation`, pushed every 0.25 s) and `webui.components.local_explain.local_explain_panel`
+  shows it as plain text, never Markdown/HTML. `PRSState` asks prs-ui's own prompt for the selected (or
+  first) score or trait: the copy-only entry of the row's `ai_ask` payload, the uncut one
+  (`_prs_local_explain_request`). Same rules as the report button: config only, nothing in immutable mode,
+  `MAX_PROMPT_CHARS`, a token drops a stale answer, a genome switch clears it. Tests:
+  `tests/test_prs_local_explain.py`; the fake OpenAI server is `tests/fake_openai.py`.
 - **Phenotype modules render in `phenotype_section.html.j2`**, each as its own subsection so two of them
   never read as one. A result is an open block (plain headline, the
   module's conclusion, a **More details** fold with the fitting pairs, activity score, phase, how each
@@ -447,11 +548,16 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   direction** (`module_is_directional`: some row of its lead table, not just the rows this person
   matched, has an effective direction of `protective` or `risk`). A trait module (personality, taste)
   signs its weights by "more of the trait" and marks directions `unknown`/`neutral`; it renders plain
-  weights and one sentence saying so (`apply_directionality`). **Net weight** shows only when some row
+  weights and one sentence saying so (`apply_directionality`), and its rows lose the placeholder
+  `direction` (`neutral`/`unknown`) in the detail and the AI prompt; `contested` stays. **Net weight** shows only when some row
   of the module authors a non-zero weight (`module_authors_weights`): a tier-ranked module with no
-  weights (Longevity Map 2.0.0, `weighting.scale: none`) otherwise read as "Net weight 0.0". Its
-  Positive / Negative counts stay, since they fall back to direction. `weighting` is free text and is
-  never parsed for this.
+  weights (Longevity Map 2.0.0, `weighting.scale: none`) otherwise read as "Net weight 0.0". It also needs
+  `manifest.weighting` present (`read_module_provenance`): a sum in unstated units is not shown (RM14). It sums
+  called rows only, never `restored_hom_ref` ones, and so do Positive / Negative (RM12). Its
+  Positive / Negative counts stay, since they fall back to direction, and read *of N read* beside a *Read from
+  your file* box (total minus inferred). `weighting` is free text and is
+  never parsed for this. A module that authors no weights also shows no per-row weight and leaves
+  `Module weight` out of the AI prompts (`apply_weight_visibility`, `weight_shown`): a "0.0" cell read as "no effect".
 - **Phenotype modules share one *Combined results* section after the per-position modules**, with one
   introduction; each module is a subsection that ends with a table of every position it reads
   (`phenotype_members`: gene, rsID, what the file showed, how it was read, which versions it marks).
@@ -525,7 +631,9 @@ The Catalog talks to one server at a time, chosen in the store selector.
   ClinVar counters count genotype rows. Word them only through `state._catalog_counts` (gene count
   where `variant_count` is 0, a numberless ClinVar label). Upstream: just-dna-compiler S72, S123/RM300,
   S125. Tests: `tests/test_registry_catalog_ui.py`.
-- Tests (network-free): `tests/test_registry_stores.py`, `tests/test_registry_error_messages.py`.
+- Tests (network-free): `tests/test_registry_stores.py`, `tests/test_registry_error_messages.py`. Behind an
+  HTTP proxy three of the error-message tests fail (the proxy answers where DNS should fail): run them with
+  `http_proxy`/`https_proxy` and their uppercase twins unset.
 
 ## Immutable (public demo) mode
 
@@ -569,7 +677,7 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   `normalized_parquet_is_current` reuses a parquet only when it equals the code's (none recorded reads as
   1). Bump it whenever the same VCF and filters would now be written differently: the quality-filter hash
   alone cannot see a code change, so a fix to normalization otherwise never reaches parquets already on
-  disk. Version 2 is the split multi-allelic genotype. Test:
+  disk. Version 2 is the split multi-allelic genotype; 3 adds the record of filtered-out sites. Test:
   `test_a_parquet_from_older_normalization_code_is_normalized_again`.
 
 ## Dagster pipeline
@@ -578,7 +686,8 @@ Architecture and troubleshooting: [docs/DAGSTER_GUIDE.md](docs/DAGSTER_GUIDE.md)
 [docs/CLEAN_SETUP.md](docs/CLEAN_SETUP.md).
 
 Jobs: `normalize_vcf_job` (auto on upload), `annotate_and_report_job` (default: normalize → HF modules
-→ report), `annotate_all_job` (adds Ensembl DuckDB), `annotate_ensembl_only_job`. Ensembl assets
+→ report), `annotate_all_job` (adds Ensembl DuckDB), `annotate_ensembl_only_job`,
+`predict_variant_effects_job` (prediction models, see "Predictions"). Ensembl assets
 (`user_annotated_vcf`, `user_annotated_vcf_duckdb`) **must** depend on `user_vcf_normalized` and take
 `normalized_parquet=`; never re-read the raw VCF.
 
@@ -615,6 +724,9 @@ my_job = define_asset_job(name="my_job", selection=..., hooks={resource_summary_
   `INFO=.` unless `pb.set_source_metadata(df, format="vcf", header={"info_fields": {...}})` registers each
   field first (`number`, `type`, `description`), and it needs all 8 core columns with `start`/`end` as
   `UInt32` (fill `end = start + 1`, `qual = None`, `filter = "."`).
+- **fsspec over HTTP passes `client_kwargs={"trust_env": True}`**: aiohttp otherwise ignores
+  `http_proxy`/`https_proxy`, and behind a proxy every read fails as `FileNotFoundError` (the GIAB mask on the
+  cluster, 2026-11-30). Tests: `just-dna-pipelines/tests/test_http_proxy.py`.
 - **Never `huggingface_hub.snapshot_download`** (duplicates into the HF blob store). Use
   `HfFileSystem(token=get_token())` and `fs.get(remote, local)` file by file.
 
@@ -633,13 +745,15 @@ my_job = define_asset_job(name="my_job", selection=..., hooks={resource_summary_
 
 ### Running jobs from the web UI
 
-1. Create the run, then try `instance.submit_run(run_id, workspace=None)` (`_try_submit_to_daemon`
-   returns `(ok, error)`; keep logic out of the `except`).
+1. Create the run, then try the daemon, both in a compute worker: `await run_in_compute(create_webui_run, …)`
+   then `submit_or_discard_run(run_id)` (`webui.dagster_runs`), which returns `(ok, error)` and deletes the
+   placeholder run when the daemon refuses.
 2. On failure (usually "External pipeline origin must be set"), run the job in a **spawned child** via
    `webui.compute.jobs` (`submit_job` / `await_job`, see `execute_job_with_run_discovery`). Never run
    `execute_in_process` in the ASGI process or its threads.
-3. Track in-flight runs in `UploadState._active_inproc_runs` so shutdown can cancel them; startup
-   cancels orphaned `NOT_STARTED` runs. Manual cleanup: `uv run pipelines cleanup-runs [--status STARTED]
+3. Track in-flight runs in `UploadState._active_inproc_runs` so shutdown can cancel them; server start
+   deletes orphaned `NOT_STARTED` runs once, in a compute worker (`app._delete_orphaned_runs`; it used to run
+   on every page load, where it could delete a run another tab had just created). Manual cleanup: `uv run pipelines cleanup-runs [--status STARTED]
    [--dry-run]`. Fallback runs cannot be re-executed from the Dagster UI.
    **Event-log size is bounded by `uv run pipelines prune-dagster-history`, not by `cleanup-runs`.**
    `report_runless_asset_event` writes rows with an empty `run_id`, so `delete_run` never reaches them
@@ -702,6 +816,18 @@ during hot reload is harmless. After PRS/Compare changes, restart: hot reload ca
 - **Anything over ~1 s is `@rx.event(background=True)`** with brief `async with self:` blocks and the
   work in a pure function off the state lock; snapshot the inputs into locals in the first block. A
   `yield` generator holds the lock for its whole run and freezes the UI. `@rx.background` does not exist.
+  **`background=True` releases the state lock, not the event loop:** a blocking call written between its
+  awaits still freezes every client. `compute_selected_prs` was background yet held the loop 9.4 s on
+  just-prs downloads, because steps added after the per-score executor ran inline; its setup now goes
+  through `_prepare_prs_compute` in the executor and its checkpoint through the compute pool. **No
+  Dagster call runs in the ASGI process**: reads are `webui.dagster_reads` (page load, sample state,
+  output staleness, run polls and logs, which job an analysis needs), writes `webui.dagster_runs`
+  (register a sample, create a run, submit or discard it) and `webui.prs_checkpoint.*_in_worker`, all
+  through `await run_in_compute(...)` with plain values in and out. A non-background handler may await
+  it too: the loop is free while only its own session waits. A sync handler that needs Dagster returns
+  an event that does (`refresh_output_files`, `save_metadata_to_dagster(False)`). Tests:
+  `tests/test_dagster_off_loop.py`, `tests/test_dagster_runs_off_loop.py` (a loop ticker must not stall
+  0.2 s while the worker runs).
 - **Upload / select-file handlers return `list[EventSpec]`, never `yield` them.** Reflex 0.9 marks the
   generator's `EventFuture` done when it exhausts, and a yielded EventSpec re-dispatched after that
   raises `Cannot add a child to an EventFuture that is already done`. Same rule as `poll_run_status`.
@@ -728,7 +854,9 @@ during hot reload is harmless. After PRS/Compare changes, restart: hot reload ca
   sees `http://` while the browser sends `https://`. Read `config.frontend_url`, never `deploy_url`.
   `@rx.event` returns an `EventHandler`: stack other decorators *below* it. A `set[T]` state var is a
   `SetVar` (call `.to_array()` to index it). In dev, a handler blocking the loop over 0.2 s is named in a
-  warning; treat it as the "anything over ~1 s is background" rule firing early. `rx.foreach` warns on an
+  warning; treat it as the "anything over ~1 s is background" rule firing early. That warning is one line
+  (handler and our `file:line`): `webui.log_filters` cuts the stack Reflex appends, since a warning never
+  prints a traceback (`tests/test_log_filters.py` runs the real monitor). `rx.foreach` warns on an
   index-keyed item with `on_mount`/hooks: give it `key=`.
 - Fomantic: segments, buttons, labels, dividers, messages and `top attached tabular menu` +
   `bottom attached segment` tabs (state-toggled `active item`, content via `rx.match`) work. `ui grid`,
@@ -747,15 +875,60 @@ during hot reload is harmless. After PRS/Compare changes, restart: hot reload ca
   `webui/deployment_urls.py` builds the browser URL (`PUBLIC_BACKEND_URL` overrides `API_URL`);
   `backend_api_url` never returns `""`.
 
+## Predictions (`just_dna_pipelines.predictions`)
+
+Genome prediction models score a sample's variants and write a **separate** report (never merged into the
+annotation report). `predictions/models.py` is the list of models, one `PredictionModel` entry each
+(HF repo pinned to a commit, files, window, licence); a second model is a second entry. Today: KronGenome F
+(`just-dna-seq/KronGenome-F-1Mb`, CC BY-NC 4.0, Anton Kulaga, intermediate checkpoint at step 96,000).
+
+- **How**: `predict_variant_effects_job` → `user_variant_effect_predictions` reads `user_vcf_normalized`,
+  takes the variants the latest annotation run matched (called rows only, never `restored_hom_ref`), or every
+  variant in a region of at most 1 Mb, capped (`DEFAULT_MAX_VARIANTS` = 5), and runs the ONNX graph on
+  ONNX Runtime (CUDA when the install offers it, else CPU; the provider is recorded). Each SNV is two calls of
+  one row: reference and alternate windows of a **fixed 131,072 bases**, variant at index 65,536. Scores:
+  splice delta (max |Δp| of 4 splice channels within ±50 bp), DNase delta and top NTv3 tracks (log1p of the
+  128-bp mean, alt minus ref; NTv3 restricted to human-sample tracks, the rest are other species).
+- **SNV only.** Indels, mitochondrial sites (the graph fixes nuclear context), alleles the sample does not
+  carry, a REF that differs from the FASTA, a window off the contig and rows past the cap stay in the output
+  as `not_assessed` with a reason.
+- **Files**: model files in `<JUST_DNA_PIPELINES_CACHE_DIR>/models/<repo>/<revision>/` (`HfFileSystem.get`
+  file by file; `uv run pipelines predict fetch-model`), plus the session's optimized graph beside it
+  (`model.optimized.ort<version>-<provider>.onnx`: building the session took ~6 minutes on a busy CPU, the
+  saved graph loads in ~12 s). Outputs: `<sample>/krongenome_variant_effects.parquet` and `.json`, and
+  `<sample>/reports/krongenome_variant_effects_<timestamp>.html`, which the Reports tab lists.
+- **Reference FASTA is the `grch38_reference_fasta` asset** (unpartitioned, cache, in
+  `predict_variant_effects_job`'s selection, so a run on a fresh machine fetches it before scoring). It uses
+  `$JUST_DNA_REFERENCE_FASTA`, else `<cache>/reference/grch38/Homo_sapiens.GRCh38.dna.primary_assembly.fa`,
+  which `reference.ensure_reference_fasta` fills from Ensembl's `.fa.gz`, uncompressed and indexed with pyfaidx
+  (`pipelines predict fetch-reference` does the same). **Never read just-prs's reference-FASTA lane**: it is
+  just-prs's precompute cache, filled only by a downloader needing pysam from its `reference` extra, so no
+  normal install has it; looking there is what failed on a fresh machine. Read with pyfaidx (polars-bio's
+  `scan_fasta` yields whole contigs, no indexed windows); contigs meet through `normalize_chrom`. The parquet's polars-bio `start` is the 1-based VCF POS (tested against GRCh38).
+- **Cost**: on the 16-core desktop at nice 19 one row took 34 s quiet and 48 s under load (a batch of two:
+  63 s / 86 s, but 5.7 GB peak against 3.3 GB, hence one row per call). About 1.5 minutes per SNV keeps the
+  default cap near ten minutes. Tests: `just-dna-pipelines/tests/test_predictions.py` (the real-model test is
+  `slow` and skips without the cached model).
+- **Web UI**: the right-panel **Predictions** tab (`webui/pages/predictions.py`, `webui/predictions_state.py`):
+  model cards from the registry, variant set (analysis matches or a region), cap, Run. The run goes through
+  Start Analysis's path (`create_webui_run` and `submit_or_discard_run` in a worker, then `execute_job_with_run_discovery`) and `UploadState`'s
+  run list, so `selected_file_is_running` blocks a second run on the file either way. Non-GRCh38 samples are
+  refused (`selected_build_unsupported`); in immutable mode the Run control is hidden (a run holds a CPU for
+  many minutes). Its reports are linked in the tab and listed in the Reports tab.
+- Research model, not a clinical tool: the report says so, and that its scores are predictions.
+
 ## PRS (`just-prs>=0.11.0`, `prs-ui>=0.4.0`)
 
 `PRSState(PRSComputeStateMixin, LazyFrameGridMixin, rx.State)` is independent of `UploadState` (own grid
 mixin; a substate would clash in the MRO) and defines `genome_build`, `cache_dir`, `status_message`
 itself. Genome build: `GRCh38`/`T2T-CHM13v2.0` → `GRCh38`; `GRCh37`/`hg19` → `GRCh37`. Only GRCh38 is
 fully supported. The **library** scores a GRCh37 sample against the PGS Catalog's **harmonized** scoring
-files for that build; the VCF itself is never lifted over. **The web UI does not reach that path yet**:
-it sets `genome_build = "GRCh38"` on every file load, so GRCh37 samples are scored, annotated and
-ancestry-called as GRCh38 with no warning (`docs/INVESTIGATE_GRCH37_UI.md`). `just_prs.liftover` is
+files for that build; the VCF itself is never lifted over. **The web UI does not reach that path**: it
+analyses human samples on GRCh38 only. A sample whose reference genome (from the VCF header, else the
+upload form) is anything else is stored but refused, with the reason on the page and in a toast:
+`state.unsupported_build_reason` gates Start Analysis, both run handlers and the PRS set-up (desk #59,
+2026-11-19; before it, such a sample was scored and annotated as GRCh38 with no warning,
+`docs/INVESTIGATE_GRCH37_UI.md`). Tests: `tests/test_reference_build_refusal.py`. `just_prs.liftover` is
 not a VCF liftover and cannot be reused for annotation.
 
 - **Genotypes**: `initialize_prs_for_file(parquet_path, genome_build)` calls
@@ -768,7 +941,8 @@ not a VCF liftover and cannot be reused for annotation.
   `prs_results`, the chart spec and `prs_results_source_file`; compute snapshots `prs_compute_token` and
   discards stale writes. After updating `prs_results`, rebuild `prs_results_rows` / `_columns` /
   `_column_groups`. Switching the file also clears the comparison.
-- **The PRS checkpoint is a file, the Dagster event is its index** (#35). `checkpoint_prs_results`
+- **The PRS checkpoint is a file, the Dagster event is its index** (#35). `webui.prs_checkpoint` holds it
+  (no Reflex import, so a compute worker loads it); `checkpoint_prs_results`
   writes `prs_results.json` beside the sample (temp name + `os.replace`) and reports a runless
   `prs_results` materialization carrying only `path` and small fields; `restore_prs_checkpoint` reads
   the newest one, gated on `format_version` (`_prs_results_version`: the prs-ui **and** just-prs
@@ -779,6 +953,10 @@ not a VCF liftover and cannot be reused for annotation.
 - **Annotations and reports are per sample** (`data/output/users/{user}/{sample}/`). `select_file`
   clears `output_files` / `report_files` at once; the background loader publishes only when
   `outputs_loaded_for_file == selected_file`, and tab badges and empty states read those gated lists.
+  Both lists sort through `webui.list_sorting.sort_files` by the session's `output_files_sort` /
+  `report_files_sort` (first option = the old order); every order ends on the name. The PRS grid's
+  "Computed" column is ours, added after prs-ui builds the grid (`PRSState._build_prs_results_grid`) from
+  each row's `computed_at`; rows from older checkpoints show it empty. Tests: `tests/test_list_sorting.py`.
 - The right-panel workspace is keyed on `UploadState.selected_file`: remount the whole sample tree, never
   keep per-genome widgets.
 - Use the prs-ui workbench (`prs_workbench_mode_panel`, `trait_selector`, `prs_scores_selector`), with
@@ -849,6 +1027,8 @@ not a VCF liftover and cannot be reused for annotation.
 - `uv run manuscript build PATH [--out DIR] [--no-pdf] [--template T]`: clean twin → pandoc LaTeX →
   tectonic PDF in `build/` beside PATH (gitignored). `MANUSCRIPT_TECTONIC` overrides the binary,
   `TECTONIC_CACHE_DIR` keeps the TeX bundle off `~/.cache`. A failed render deletes the old PDF.
+  Review copies carry page and line numbers in both outputs (PDF lines only without `--template`), and
+  the PDF sets a figure from the SVG beside its PNG (cairosvg, else the PNG): `docs/manuscript/README.md`.
 - The same build writes `build/<stem>.docx`, the copy uploaded to Google Drive (also with `--no-pdf`).
   `filters/docx_tables.lua` sizes table columns from their content, and `finish_docx_layout` writes the
   widths in twips, because Google Docs reads the column grid. A table too wide for portrait gets its

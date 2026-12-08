@@ -499,6 +499,9 @@ def build_clinvar_module(
         "variants.csv", "studies.csv", "resolution.csv",
         "weights.parquet", "annotations.parquet", "studies.parquet", "manifest.json",
         "v1_port.log",
+        # The assertion pass merges into an existing table and never clobbers it, so a rebuild that
+        # kept the old one would carry the previous release's review stars forward.
+        "clinical_assertions.csv", "clinical_assertions.parquet",
     ):
         (out_dir / stale).unlink(missing_ok=True)
     # The licence sidecar is cleared through `layout`, not by name, because "the file to delete" now

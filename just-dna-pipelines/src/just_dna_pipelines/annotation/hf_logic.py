@@ -30,6 +30,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     get_module_info,
     module_kind,
     read_module_provenance,
+    check_module_files,
     ModuleInfo,
 )
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
@@ -38,9 +39,11 @@ from just_dna_pipelines.annotation.phenotype_caller import call_phenotype_module
 from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_CALLED,
     EVIDENCE_COLUMN,
+    FILTERED_OUT_SITES_NAME,
     RestorationContext,
     build_restoration_context,
     restored_rows,
+    site_coverage,
 )
 
 
@@ -534,8 +537,15 @@ def annotate_vcf_with_module_weights(
         # into memory the way `collect()` would (the point of streaming for a large module). `genotype`
         # is a List, so it is stringified into a throwaway key for the sort; every other key is used
         # only where the column is present (the rsid- and position-join paths carry different columns).
+        # The keys must reach the lead family's row identity or ties stay unordered: a `pharm_variants`
+        # row is one `(variant_key, drug, genotype, phenotype_category, annotation_id)` (the format's
+        # `PharmVariantRow` key), and without the last three, pharmgkb's rows for one call differing
+        # only by drug came out in a different order on every run.
         sort_keys = ["chrom", "start", "_genotype_sort_key"]
-        for optional in ("variant_key", "weight", "conclusion", "priority", EVIDENCE_COLUMN):
+        for optional in (
+            "variant_key", "weight", "conclusion", "priority", EVIDENCE_COLUMN,
+            "drug", "phenotype_category", "annotation_id",
+        ):
             if optional in annotated_lf.collect_schema().names():
                 sort_keys.append(optional)
         annotated_lf = (
@@ -703,9 +713,22 @@ def annotate_vcf_with_all_modules(
     logger.info(f"Annotating with modules: {selected_names}")
     
     with resource_tracker("Annotate VCF with HF Modules") as tracker:
+        # What the quality filter dropped: emitted by the caller, so never restored (GitHub issue 39).
+        # A VCF prepared here is not quality-filtered, so it drops nothing.
+        filtered_out_lf: Optional[pl.LazyFrame] = None
+        filtered_out_unknown = ""
         if normalized_parquet_path is not None and normalized_parquet_path.exists():
             logger.info(f"Using pre-normalized parquet: {normalized_parquet_path}")
             vcf_lf = pl.scan_parquet(str(normalized_parquet_path))
+            filtered_out_path = normalized_parquet_path.with_name(FILTERED_OUT_SITES_NAME)
+            if filtered_out_path.exists():
+                filtered_out_lf = _normalize_vcf_contigs(pl.scan_parquet(str(filtered_out_path)))
+            else:
+                filtered_out_unknown = (
+                    f"no {FILTERED_OUT_SITES_NAME} beside the normalized parquet, so the sites the "
+                    "quality filter dropped are unknown and an absent site cannot be told from a "
+                    "rejected call; normalize the sample again"
+                )
         else:
             logger.info(f"Preparing VCF from scratch: {vcf_path}")
             vcf_lf = prepare_vcf_for_module_annotation(
@@ -722,12 +745,15 @@ def annotate_vcf_with_all_modules(
         # Sample-side inputs for reference-genotype restoration, computed once for all modules: the
         # callset's own (chrom, start) set is a 4.3M-row frame on a WGS genome and every module
         # would otherwise rebuild it.
-        restoration = build_restoration_context(vcf_lf, config.restoration_max_flank_bp)
+        restoration = build_restoration_context(
+            vcf_lf, config.restoration_max_flank_bp, filtered_out_lf, filtered_out_unknown
+        )
         logger.info(
             f"Reference-genotype restoration: "
             f"{'ON' if restoration.enabled else 'OFF'} — callset is "
             f"{restoration.mode.value} / {restoration.scope.value}; {restoration.scope_reason}"
             + (f" (flank <= {config.restoration_max_flank_bp:,} bp)" if restoration.enabled else "")
+            + (f"; {restoration.filtered_out_unknown}" if restoration.filtered_out_unknown else "")
         )
         if restoration.enabled:
             logger.info(f"Restoration hard-region mask: {restoration.hard_regions_reason}")
@@ -746,6 +772,15 @@ def annotate_vcf_with_all_modules(
         for module_name in selected_names:
             logger.info(f"Processing module: {module_name}")
             info = module_infos[module_name]
+
+            # Do the module's files match its own manifest (RM7)? Desk #92's default: a mismatch is
+            # a warning on the module in the report, and the run goes on. Leaving the module out
+            # instead is `skipped[module_name] = ...; continue` here.
+            files_match, files_check = check_module_files(info)
+            if files_match is False:
+                logger.warning(
+                    f"  {module_name}: files do not match the module's manifest: {files_check}"
+                )
 
             # A compound-phenotype module (haplotypes + a combiner) is a different kind of
             # annotation: the diplotype caller reads a gene's sites together, where the weights
@@ -791,6 +826,8 @@ def annotate_vcf_with_all_modules(
                         digest=module_digest,
                         weighting=module_weighting,
                         source_url=info.source_url or info.lead_url or None,
+                        files_match=files_match,
+                        files_check=files_check or None,
                     )
                 )
                 logger.info(
@@ -855,8 +892,15 @@ def annotate_vcf_with_all_modules(
                 digest=module_digest,
                 weighting=module_weighting,
                 source_url=info.source_url or info.lead_url or None,
+                files_match=files_match,
+                files_check=files_check or None,
+                coverage=site_coverage(
+                    _normalize_lead_genotype(scan_module_table(module_name, ModuleTable.LEAD, module_info=info)),
+                    pl.scan_parquet(weights_path),
+                    restoration,
+                ),
             )
-            
+
             total_annotated += num_weights
             module_outputs.append(module_output)
 

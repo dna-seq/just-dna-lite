@@ -113,6 +113,12 @@ MIN_WGS_SITES: int = 1_000_000
 #: it weights a gap by its length instead of counting it once.
 MIN_WGS_BREADTH: float = 0.75
 
+#: Written by ``user_vcf_normalized`` beside ``user_vcf_normalized.parquet``: the ``(chrom, start)`` of
+#: every record the quality filter dropped, so restoration can tell "the caller rejected its call here"
+#: from "the caller emitted nothing here" (GitHub issue 39). Always written, empty when nothing was
+#: dropped; a normalized parquet without it predates the record.
+FILTERED_OUT_SITES_NAME = "user_vcf_filtered_out_sites.parquet"
+
 #: Scaffolds, alt contigs and decoys carry a handful of calls each and would skew the gap
 #: distribution, so density is measured on the primary assembly only.
 _PRIMARY_CONTIG = r"^(?:\d+|X|Y|MT)$"
@@ -136,6 +142,14 @@ class RestorationContext:
     # a callset that cannot restore anyway, or when it could not be provisioned (the reason says).
     hard_regions: Optional[pl.DataFrame] = None
     hard_regions_reason: str = ""
+    # Positions the caller emitted that our quality filter then dropped (`user_vcf_normalized` keeps
+    # them in FILTERED_OUT_SITES_NAME beside the parquet). They are absent from ``called_sites`` but
+    # were seen: a rejected `0/1` is not evidence of `0/0`, so they are never restored (GitHub issue
+    # 39). They do not count as coverage for the flank or the scope; only passing calls do.
+    filtered_out_sites: Optional[pl.DataFrame] = None
+    # Non-empty when the parquet was filtered but no record of what the filter dropped exists (one
+    # normalized before that record was kept). Restoration is then off, with this as the reason.
+    filtered_out_unknown: str = ""
 
     @property
     def enabled(self) -> bool:
@@ -152,7 +166,18 @@ class RestorationContext:
         only be a guess at what these two already measure, and a wrong one would either fabricate
         rows on an exome or withhold real results on a genome.
         """
-        return self.mode == GenotypeInputMode.VARIANT_ONLY and self.scope == CallsetScope.WGS
+        return (
+            self.mode == GenotypeInputMode.VARIANT_ONLY
+            and self.scope == CallsetScope.WGS
+            and not self.filtered_out_unknown
+        )
+
+    @property
+    def emitted_sites(self) -> pl.DataFrame:
+        """Every position the caller emitted a record at: the passing calls plus the filtered-out."""
+        if self.filtered_out_sites is None or not self.filtered_out_sites.height:
+            return self.called_sites
+        return pl.concat([self.called_sites, self.filtered_out_sites.select("chrom", "start")]).unique()
 
 
 def _coverage_breadth(primary: pl.DataFrame, max_flank_bp: int) -> float:
@@ -248,7 +273,10 @@ def infer_genotype_input_mode(vcf_lf: pl.LazyFrame) -> GenotypeInputMode:
 
 
 def build_restoration_context(
-    vcf_lf: pl.LazyFrame, max_flank_bp: int
+    vcf_lf: pl.LazyFrame,
+    max_flank_bp: int,
+    filtered_out_sites: Optional[pl.LazyFrame] = None,
+    filtered_out_unknown: str = "",
 ) -> RestorationContext:
     """Collect the sample-side inputs restoration needs, once per run.
 
@@ -256,6 +284,10 @@ def build_restoration_context(
     test — on a WGS genome that is a 4.3M-row frame and a normal run has twelve modules. The
     hard-region mask is loaded only for a callset that can restore at all, so an exome or a test
     frame never touches the network for it.
+
+    ``filtered_out_sites`` are the ``(chrom, start)`` the quality filter dropped, which restoration
+    must treat as emitted; ``filtered_out_unknown`` says why they cannot be known, and turns
+    restoration off (see :class:`RestorationContext`).
     """
     mode = infer_genotype_input_mode(vcf_lf)
     called_sites = (
@@ -267,7 +299,13 @@ def build_restoration_context(
     scope, reason = detect_callset_scope(called_sites, max_flank_bp)
     hard_regions: Optional[pl.DataFrame] = None
     hard_regions_reason = "not loaded: this callset does not support restoration"
-    if mode == GenotypeInputMode.VARIANT_ONLY and scope == CallsetScope.WGS:
+    filtered_out: Optional[pl.DataFrame] = None
+    if filtered_out_sites is not None:
+        filtered_out = filtered_out_sites.select(
+            pl.col("chrom").cast(called_sites.schema["chrom"]),
+            pl.col("start").cast(called_sites.schema["start"]),
+        ).unique().collect()
+    if mode == GenotypeInputMode.VARIANT_ONLY and scope == CallsetScope.WGS and not filtered_out_unknown:
         hard_regions, hard_regions_reason = load_hard_regions()
     return RestorationContext(
         called_sites=called_sites,
@@ -277,6 +315,8 @@ def build_restoration_context(
         max_flank_bp=max_flank_bp,
         hard_regions=hard_regions,
         hard_regions_reason=hard_regions_reason,
+        filtered_out_sites=filtered_out,
+        filtered_out_unknown=filtered_out_unknown,
     )
 
 
@@ -472,6 +512,8 @@ def restorable_sites(
     if not context.enabled:
         return sites_lf.head(0)
     absent = _absent_sites(sites_lf, called_sites)
+    if context.filtered_out_sites is not None and context.filtered_out_sites.height:
+        absent = _absent_sites(absent, context.filtered_out_sites.select("chrom", "start"))
     absent = _callability_gate(absent, context)
     return _with_flanking_distance(absent, called_sites, context.max_flank_bp)
 
@@ -504,7 +546,7 @@ def restored_rows(
     if not stats["hom_ref_rows"]:
         return None, stats
 
-    absent = _absent_sites(candidates, context.called_sites)
+    absent = _absent_sites(candidates, context.emitted_sites)
     stats["absent"] = absent.select(pl.len()).collect().item()
     if not stats["absent"]:
         return None, stats
@@ -552,3 +594,97 @@ def restored_rows(
         )
         .lazy()
     ), stats
+
+
+#: Why a module position has no row in a run's output, in the order `site_coverage` tests them.
+#: Each key is one rule of the engine or of restoration; `report_logic.COVERAGE_REASON_TEXT` words it.
+COVERAGE_REASONS: tuple[str, ...] = (
+    "other_genotype",
+    "quality_filtered",
+    "restoration_off",
+    "no_reference_row",
+    "ambiguous_position",
+    "hard_region",
+    "requires_callable",
+    "no_nearby_call",
+    "unexplained",
+)
+
+
+def _sites(lf: pl.LazyFrame) -> pl.LazyFrame:
+    return lf.select("chrom", "start").unique()
+
+
+def site_coverage(
+    lead_lf: pl.LazyFrame,
+    output_lf: pl.LazyFrame,
+    context: Optional[RestorationContext],
+) -> Optional[dict[str, int]]:
+    """How many of a module's positions this run read, and why each other one has no row.
+
+    A module position has no row in the output for one of the reasons in ``COVERAGE_REASONS``, each
+    a rule the engine or restoration applies on purpose. Without this count the report was silent
+    about them, so a module that read 1,519 of its 1,569 positions looked as if it had read all of
+    them, and an empty panel read as an all-clear (RM14; just-dna-curation's review of Big Five
+    3.0.0 counted 50 such positions on one genome, every one withheld by a rule below).
+
+    ``lead_lf`` is the module's lead table with its genotypes normalized, as the engine joins it;
+    ``output_lf`` is the written output. Counts are of distinct ``(chrom, start)``, never rows: a
+    position carries one row per authored genotype. Returns ``None`` for a lead table without
+    coordinates (an rsid join has no positions to count).
+    """
+    names = set(lead_lf.collect_schema().names())
+    if not {"chrom", "start"}.issubset(names):
+        return None
+    placed = lead_lf.filter(pl.col("chrom").is_not_null() & pl.col("start").is_not_null())
+    sites = _sites(placed).collect()
+    if not sites.height:
+        return None
+    out_names = set(output_lf.collect_schema().names())
+    matched = output_lf.filter(pl.col("module").is_not_null()) if "module" in out_names else output_lf
+    read = _sites(matched).collect()
+    remaining = sites.join(read, on=["chrom", "start"], how="anti")
+    coverage = {"sites": sites.height, "read": sites.height - remaining.height}
+    counts = dict.fromkeys(COVERAGE_REASONS, 0)
+
+    def take(reason: str, hit: pl.DataFrame) -> None:
+        nonlocal remaining
+        counts[reason] = hit.height
+        remaining = remaining.join(hit, on=["chrom", "start"], how="anti")
+
+    if context is None:
+        counts["unexplained"] = remaining.height
+        return {**coverage, **counts}
+
+    take("other_genotype", remaining.join(context.called_sites, on=["chrom", "start"], how="semi"))
+    if context.filtered_out_sites is not None and context.filtered_out_sites.height:
+        take("quality_filtered", remaining.join(
+            context.filtered_out_sites.select("chrom", "start"), on=["chrom", "start"], how="semi"))
+    if not context.enabled:
+        take("restoration_off", remaining)
+        return {**coverage, **counts}
+
+    at_remaining = placed.join(remaining.lazy(), on=["chrom", "start"], how="semi")
+    if not {"ref", "genotype"}.issubset(names):
+        take("no_reference_row", remaining)
+        return {**coverage, **counts}
+    authored_hom_ref = _sites(at_remaining.filter(
+        pl.col("ref").is_not_null()
+        & (pl.col("genotype").list.len() > 0)
+        & pl.col("genotype").list.eval(pl.element() == pl.element().first()).list.all()
+        & (pl.col("genotype").list.first() == pl.col("ref"))
+    )).collect()
+    take("no_reference_row", remaining.join(authored_hom_ref, on=["chrom", "start"], how="anti"))
+
+    candidates = hom_ref_rows(at_remaining)
+    candidate_rows = candidates if candidates is not None else at_remaining.head(0)
+    take("ambiguous_position", remaining.join(_sites(candidate_rows).collect(), on=["chrom", "start"], how="anti"))
+
+    gated = _sites(_callability_gate(candidate_rows, context)).collect()
+    take("hard_region" if context.hard_regions is not None else "requires_callable",
+         remaining.join(gated, on=["chrom", "start"], how="anti"))
+
+    reached = _sites(_with_flanking_distance(remaining.lazy(), context.called_sites, context.max_flank_bp)).collect()
+    take("no_nearby_call", remaining.join(reached, on=["chrom", "start"], how="anti"))
+    counts["unexplained"] = remaining.height
+    return {**coverage, **counts}

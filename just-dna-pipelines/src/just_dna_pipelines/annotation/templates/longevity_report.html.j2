@@ -189,6 +189,13 @@ table.trait-table th { color: var(--muted); font-size: 0.74rem; font-weight: 700
     font-weight: 500;
 }
 .trait-members { margin-top: 0.4rem; }
+h3.module-group { margin: 1.8rem 0 0.5rem; color: #102a43; font-size: 1.15rem; }
+h3.summary-heading { margin: 1.4rem 0 0.4rem; color: #102a43; font-size: 1.05rem; }
+.review-stars { color: #b7791f; letter-spacing: 1px; white-space: nowrap; }
+.summary-list { margin: 0 0 0.6rem 1.2rem; padding: 0; line-height: 1.5; }
+.summary-list li { margin-bottom: 0.5rem; }
+.summary-where { color: var(--muted); font-size: 0.9em; }
+.summary-drugs { line-height: 1.6; }
 /* One module per section: a rule between sections so two modules never read as one. */
 .report-section + .report-section { padding-top: 2.6rem; border-top: 1px solid var(--line); }
 details.appendix { margin-top: 1rem; }
@@ -398,6 +405,15 @@ table.ui tbody tr:nth-child(4n + 3).variant-summary,
 table.ui > tbody > tr:nth-child(even):not(.variant-detail) { background: #fafcfe; }
 table.ui tbody tr.variant-summary:hover { background: var(--soft-blue); }
 .preview-overflow { display: none !important; }
+.search-miss { display: none !important; }
+.table-search {
+    flex: 1 1 12rem;
+    max-width: 20rem;
+    padding: 4px 8px;
+    border: 1px solid #9fb3c8;
+    border-radius: 4px;
+    font: inherit;
+}
 .detail-column { width: 58px; text-align: center !important; }
 .detail-toggle {
     width: 26px;
@@ -472,6 +488,19 @@ table.ui tbody tr.variant-summary:hover { background: var(--soft-blue); }
 .ai-explain-link.perplexity { background: #21808d; }
 .ai-explain-link.grok { background: #1d1d1f; }
 
+.restored-note { color: var(--muted); font-style: italic; }
+.inferred-fold { margin: 0.6rem 0 1rem; }
+.inferred-fold > summary { cursor: pointer; color: var(--muted); padding: 0.4rem 0; }
+.tier-badge {
+    display: inline-block;
+    margin-left: 0.3rem;
+    padding: 0.05rem 0.4rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 0.72rem;
+    white-space: nowrap;
+}
 .restored-badge {
     display: inline-block;
     padding: 0.05rem 0.4rem;
@@ -507,6 +536,9 @@ table.ui tbody tr.variant-summary:hover { background: var(--soft-blue); }
     white-space: nowrap;
 }
 .exclusion-badge.failed { border: 1px solid #a02c2c; background: rgba(219, 40, 40, 0.12); color: #912d2b; }
+.files-mismatch { border: 1px solid #a02c2c; background: rgba(219, 40, 40, 0.08); border-radius: 6px; padding: 0.6rem 0.9rem; margin: 0.6rem 0 1rem; }
+.files-mismatch p { margin: 0.2rem 0; }
+.files-mismatch-label { color: #912d2b; }
 .exclusion-badge.skipped { border: 1px solid var(--line-strong); background: var(--paper); color: var(--muted); }
 
 #toTop {
@@ -553,6 +585,7 @@ table.ui tbody tr.variant-summary:hover { background: var(--soft-blue); }
     .stat-box { break-inside: avoid; box-shadow: none; }
     .preview-overflow { display: table-row !important; }
     .table-toggle,
+    .table-search,
     #toTop,
     .detail-column { display: none !important; }
     .table-scroll { overflow: visible; }
@@ -602,14 +635,66 @@ function toggleTableRows(button, tbodyId) {
 
     button.setAttribute("aria-expanded", openAll ? "true" : "false");
     button.textContent = openAll ? "Close" : "Open all";
+    setTableStatus(tbodyId, rows.length, openAll);
+}
+
+function setTableStatus(tbodyId, total, openAll) {
+    const status = document.getElementById(tbodyId + "Status");
+    if (!status) return;
+    status.innerHTML = openAll
+        ? "Showing all <strong>" + total + "</strong> rows"
+        : "Showing first <strong>" + Math.min(TABLE_PREVIEW_ROWS, total)
+            + "</strong> of " + total + " rows";
+}
+
+/* A non-empty query shows every matching row, preview limit aside, and hides the toggle; clearing it
+   puts back whatever the toggle last showed. A row matches on its own text or its detail row's. */
+function filterTableRows(input, tbodyId) {
+    const tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+    const query = input.value.trim().toLowerCase();
+    const rows = directPreviewRows(tbody);
+    const toggle = document.querySelector('.table-toggle[aria-controls="' + tbodyId + '"]');
+    const openAll = toggle ? toggle.getAttribute("aria-expanded") === "true" : true;
+    if (toggle) toggle.hidden = query !== "";
+    let matched = 0;
+    rows.forEach(function(row, index) {
+        let text = row.textContent;
+        const detail = row.nextElementSibling;
+        if (detail && detail.classList.contains("variant-detail")) text += " " + detail.textContent;
+        const hit = query === "" || text.toLowerCase().indexOf(query) !== -1;
+        if (hit) matched += 1;
+        row.classList.toggle("search-miss", !hit);
+        row.classList.toggle("preview-overflow", query === "" && !openAll && index >= TABLE_PREVIEW_ROWS);
+        if (!hit) {
+            const detailButton = row.querySelector(".detail-toggle");
+            if (detailButton) setVariantDetails(detailButton, false);
+        }
+    });
+    if (query === "") {
+        setTableStatus(tbodyId, rows.length, openAll);
+        return;
+    }
     const status = document.getElementById(tbodyId + "Status");
     if (status) {
-        status.innerHTML = openAll
-            ? "Showing all <strong>" + rows.length + "</strong> rows"
-            : "Showing first <strong>" + Math.min(TABLE_PREVIEW_ROWS, rows.length)
-                + "</strong> of " + rows.length + " rows";
+        status.innerHTML = "<strong>" + matched + "</strong> of " + rows.length + " rows match";
     }
 }
+
+/* Each row's question is written once, on its `.ai-explain-links` container (`data-q`, already URL-encoded),
+   and each assistant link carries only its base URL ending in `?q=`. The question joins the link as it is
+   pressed, focused (keyboard) or right-clicked (copy link), before the browser reads the href. */
+function completeAssistantLink(event) {
+    const link = event.target.closest ? event.target.closest("a.ai-explain-link") : null;
+    if (!link) return;
+    const container = link.closest(".ai-explain-links");
+    const q = container ? container.getAttribute("data-q") : null;
+    const href = link.getAttribute("href") || "";
+    if (q && href.endsWith("?q=")) link.setAttribute("href", href + q);
+}
+["mousedown", "touchstart", "focusin", "contextmenu", "click"].forEach(function(type) {
+    document.addEventListener(type, completeAssistantLink, true);
+});
 
 window.addEventListener("scroll", function() {
     const button = document.getElementById("toTop");
@@ -622,8 +707,20 @@ window.addEventListener("scroll", function() {
 </head>
 
 <body>
-{% macro table_controls(tbody_id, row_count) %}
+{% macro table_controls(tbody_id, row_count, searchable=false) %}
 <div class="table-toolbar">
+    {# RM14 item 9: a module table runs to about 1,000 rows (Lipid metabolism on a public genome).
+       The search reads each row and its details, so a gene, rsID, result word or drug finds it. #}
+    {% if searchable and row_count > preview_row_limit %}
+    <input
+        type="search"
+        class="table-search"
+        placeholder="Search gene, rsID, result..."
+        aria-label="Search this table"
+        aria-controls="{{ tbody_id }}"
+        oninput="filterTableRows(this, '{{ tbody_id }}')"
+    >
+    {% endif %}
     <span class="table-status" id="{{ tbody_id }}Status">
         {% if row_count > preview_row_limit %}
         Showing first <strong>{{ preview_row_limit }}</strong> of {{ row_count }} rows
@@ -642,6 +739,9 @@ window.addEventListener("scroll", function() {
     {% endif %}
 </div>
 {% endmacro %}
+
+{# ClinVar's review behind a call (RM14): the four-star ladder, drawn and said in words. #}
+{% macro clinvar_stars(review) %}<span class="review-stars" title="{{ review.stars }} of 4 ClinVar review stars" aria-label="{{ review.stars }} of 4 ClinVar review stars">{% for i in range(4) %}{% if i < review.stars %}&#9733;{% else %}&#9734;{% endif %}{% endfor %}</span> {{ review.stars_text }}{% endmacro %}
 
 {% macro variant_detail_row(label, value) %}
 {% if value %}<tr><th>{{ label }}</th><td>{{ value }}</td></tr>{% endif %}
@@ -663,7 +763,7 @@ window.addEventListener("scroll", function() {
             {{ variant_detail_row("Direction", f.direction) }}
             {{ variant_detail_row("Evidence tier (module's scale)", f.tier) }}
             {{ variant_detail_row("Age of action", f.age_of_action) }}
-            {{ variant_detail_row("Trait (EFO)", f.trait_efo_id) }}
+            {{ variant_detail_row("Trait ontology term (EFO or MONDO)", f.trait_efo_id) }}
             {% if f.pmid and f.pmid.isdigit() %}<tr><th>Citation</th><td><a href="https://pubmed.ncbi.nlm.nih.gov/{{ f.pmid }}/">PMID {{ f.pmid }}</a></td></tr>{% endif %}
             {{ variant_detail_row("DOI", f.doi) }}
             {% if f.withheld %}<tr><th>Not stated</th><td>The module's rules disagree about {{ f.withheld | join(", ") }} here, so it is left out.</td></tr>{% endif %}
@@ -701,13 +801,15 @@ window.addEventListener("scroll", function() {
       have it.
     * The initial `preview-overflow` class and the JS `TABLE_PREVIEW_ROWS` must agree; both read
       `preview_row_limit`, which comes from `report_logic.TABLE_PREVIEW_ROWS`.
-    * `colspan` on the detail cell must equal the number of <th> in the header (9).
+    * `colspan` on the detail cell must equal the number of <th> in the header: 8, plus one for the
+      Weight column (`show_weight`: some row shows a weight) and one for the Result column
+      (`show_result`: some row carries the module's `phenotype`; RM14).
 
   Every detail row is guarded by `{% if %}`: a column our modules leave empty renders nothing at
   all rather than an empty row, and a module that starts populating one renders it with no
   further work.
 #}
-{% macro variant_rows(variants, tbody_id, gene_href_base) %}
+{% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result) %}
 <tbody id="{{ tbody_id }}">
     {% for v in variants %}
     {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
@@ -723,20 +825,22 @@ window.addEventListener("scroll", function() {
                 onclick="toggleVariantDetails(event, this)"
             >+</button>
         </td>
-        <td>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</td>
+        <td>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}{% if v.tier %}<span class="tier-badge" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">tier {{ v.tier }}</span>{% endif %}</td>
         <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}{% endif %}</td>
         <td>{{ v.genotype_str }}{% if v.restored %} <span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% endif %}</td>
+        {% if show_result %}<td>{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
         <td>{{ v.ref }}</td>
         <td>{{ v.alt }}</td>
-        <td>{{ v.zygosity }}</td>
-        <td class="weight-cell" style="background-color:{{ v.weight_color }}">{{ v.weight }}</td>
+        {# Plain words in the table, the term in the tooltip (RM14: "het"/"hom" was a code in the result layer). #}
+        <td>{% if v.zygosity == "hom" %}<span title="homozygous">same</span>{% elif v.zygosity == "het" %}<span title="heterozygous">different</span>{% endif %}</td>
+        {% if show_weight %}<td class="weight-cell" style="background-color:{{ v.weight_color }}">{% if v.weight_shown is not defined or v.weight_shown %}{{ v.weight }}{% endif %}</td>{% endif %}
         <td class="ai-explain-column">
             {% if v.ai_explain_links %}
-            <div class="ai-explain-links">
+            <div class="ai-explain-links" data-q="{{ v.ai_explain_links[0].q }}">
                 {% for link in v.ai_explain_links %}
                 <a
                     class="ai-explain-link {{ link.provider }}"
-                    href="{{ link.url }}"
+                    href="{{ link.base }}"
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="{{ link.label }}"
@@ -747,25 +851,39 @@ window.addEventListener("scroll", function() {
             {% endif %}
         </td>
     </tr>
-    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="9">
+    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="{{ 8 + (1 if show_weight else 0) + (1 if show_result else 0) }}">
         <table class="ui detail-table">
         <tbody>
             {% if v.restored %}
+            {# One sentence per row; the explanation is once, under How to read this report (RM14:
+               the full paragraph stood on about 1,400 rows of each public genome's report). #}
             <tr><th>Genotype source</th><td><span class="restored-badge">inferred</span>
-                No variant was called at this position. In a callset that only records differences
-                from the reference genome, that normally means the reference genotype — but it can
-                also mean the position was not covered well enough to call, and this file cannot tell
-                the two apart. The nearest called variant is {{ v.restored_flank_bp }} bp away.
-                Treat this as weaker than a directly sequenced result.</td></tr>
+                No variant was called here, so the reference genotype is assumed; the nearest
+                called variant is {{ v.restored_flank_bp }} bp away. <a href="#inferred">What inferred means</a></td></tr>
             {% endif %}
-            {{ variant_detail_row("Conclusion", v.conclusion) }}
+            {# An inferred row's conclusion is the module's text for the reference genotype; it holds only
+               if that assumption does (Livia's rs1333049 was assumed G/G inside a 9p21 stretch called
+               heterozygous throughout; RM14 item 2). #}
+            {{ variant_detail_row("Conclusion, if the assumed genotype is right" if v.restored else "Conclusion", v.conclusion) }}
             {{ variant_detail_row("Method", v.method) }}
             {{ variant_detail_row("Direction", v.direction | capitalize) }}
-            {{ variant_detail_row("Priority", v.priority) }}
+            {# The format gives `priority` no meaning (free text; Longevity Map writes numbers like 0.14),
+               so it is named as the module's own scale, like the tier badge (RM14). #}
+            {{ variant_detail_row("Priority, on the module's own scale", v.priority) }}
             {% if v.clin_sig_label %}
             <tr><th>ClinVar</th><td>{{ v.clin_sig_label }}</td></tr>
             {% elif v.clinvar %}
             <tr><th>ClinVar</th><td>Yes</td></tr>
+            {% endif %}
+            {% if v.clinvar_review %}
+            <tr><th>ClinVar review</th><td>{{ clinvar_stars(v.clinvar_review) }}{% if v.clinvar_review.review_status %} (ClinVar: {{ v.clinvar_review.review_status }}){% endif %}{% if v.clinvar_review.stars == 1 %}. One lab's call, not yet confirmed by another.{% endif %}</td></tr>
+            {% endif %}
+            {% if v.one_copy_pathogenic %}
+            <tr><th>One copy</th><td>You carry one copy of this variant. If the condition needs two copies
+                (recessive), one copy usually makes you a carrier: you are not expected to have it, and a
+                child would have it only if each parent passed on a copy. If one copy is enough
+                (dominant), it can matter for you. This report does not know which applies here; a doctor
+                or genetic counsellor can say.</td></tr>
             {% endif %}
             {# Format 0.7 `clin_sig_concordance`: the authorities consulted disagree with each other
                about this call. Rendered only for `discordant`; nothing resolves the split. #}
@@ -786,7 +904,7 @@ window.addEventListener("scroll", function() {
             {{ variant_detail_row("Effect allele", v.effect_allele) }}
             {{ variant_detail_row("Statistical significance", v.stat_significance) }}
             {{ variant_detail_row("Possible downsides", v.negatives) }}
-            {{ variant_detail_row("Trait (EFO)", v.trait_efo_id) }}
+            {{ variant_detail_row("Trait ontology term (EFO or MONDO)", v.trait_efo_id) }}
             {{ variant_detail_row("Flags", v.flags) }}
             {{ variant_detail_row("Evidence tier (module's scale)", v.meta_tier) }}
             {{ variant_detail_row("Age of action", v.meta_age_of_action) }}
@@ -849,6 +967,29 @@ window.addEventListener("scroll", function() {
 {% endmacro %}
 
 {% macro variant_table(variants, tbody_id, gene_href_base) %}
+{# A module that authors no weights gets no Weight column at all: an empty column on every row read as
+   missing data (RM14). `weight_shown` is set by `report_logic.apply_weight_visibility`. Both column
+   choices are made over every row, so the read table and the inferred fold have the same columns. #}
+{% set show_weight = variants | rejectattr("weight_shown", "sameas", false) | list | length > 0 %}
+{% set show_result = variants | selectattr("phenotype") | list | length > 0 %}
+{# Read rows in the table, inferred rows folded under it (RM14 item 2): about 1,400 inferred rows per
+   public-genome report, half in definite second-person wording, led the tables as if they were findings. #}
+{% set read = variants | rejectattr("restored") | list %}
+{% set inferred = variants | selectattr("restored") | list %}
+{% if read %}
+{{ variant_table_shell(read, tbody_id, gene_href_base, show_weight, show_result) }}
+{% else %}
+<p class="empty-message">Nothing here was read from your file: every result below is inferred.</p>
+{% endif %}
+{% if inferred %}
+<details class="inferred-fold">
+    <summary>{{ inferred | length }} inferred result{% if inferred | length != 1 %}s{% endif %}: your file lists nothing at {% if inferred | length == 1 %}this position{% else %}these positions{% endif %}, so the usual genotype is assumed</summary>
+    {{ variant_table_shell(inferred, tbody_id ~ "Inferred", gene_href_base, show_weight, show_result) }}
+</details>
+{% endif %}
+{% endmacro %}
+
+{% macro variant_table_shell(variants, tbody_id, gene_href_base, show_weight, show_result) %}
 <div class="table-shell">
     <div class="table-scroll">
         <table class="ui variants">
@@ -858,17 +999,18 @@ window.addEventListener("scroll", function() {
                     <th>RSID</th>
                     <th>Gene</th>
                     <th>Your genotype</th>
+                    {% if show_result %}<th>Result</th>{% endif %}
                     <th>Ref allele</th>
-                    <th>Module alt alleles</th>
-                    <th>Zygosity</th>
-                    <th>Weight</th>
+                    <th title="Every alternate allele the variant record lists at this position. The study may have compared only one of them; see Effect allele in the details.">Known alt alleles</th>
+                    <th title="Zygosity: whether the two copies you carry at this position are the same letter (homozygous) or different (heterozygous).">Your two copies</th>
+                    {% if show_weight %}<th>Weight</th>{% endif %}
                     <th>AI explain</th>
                 </tr>
             </thead>
-            {{ variant_rows(variants, tbody_id, gene_href_base) }}
+            {{ variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result) }}
         </table>
     </div>
-    {{ table_controls(tbody_id, variants | length) }}
+    {{ table_controls(tbody_id, variants | length, true) }}
 </div>
 {% endmacro %}
 
@@ -900,6 +1042,9 @@ window.addEventListener("scroll", function() {
     <nav class="contents" aria-label="Report contents">
         <p class="contents-title">Report contents</p>
         <ul>
+            {% if opening_summary %}
+            <li><a href="#summary">At a glance</a></li>
+            {% endif %}
             {% if longevity %}
             <li><a href="#variants">Longevity variants</a></li>
             {% endif %}
@@ -930,12 +1075,99 @@ window.addEventListener("scroll", function() {
     </nav>
     {% endif %}
 
+    {% if multi_section and opening_summary %}
+    {# The first screen (RM14 item 1): only results read from the file, never inferred ones, then every
+       section's status, so a section with nothing to show still reads as one that ran. #}
+    {% set s = opening_summary %}
+    {% set counted = s.panels | selectattr("sites") | list | length > 0 %}
+    <section class="report-section" id="summary">
+        <p class="section-kicker">Summary</p>
+        <h2>At a glance</h2>
+        {% if s.clinvar or s.strong or s.drugs or s.phenotype_calls %}
+        <p class="section-intro">
+            These are the results read directly from your file that the modules rate best supported. Each
+            links to its section, where its evidence and its limits are given. Results inferred from a
+            missing entry are not listed here.
+        </p>
+        {% if s.clinvar %}
+        <h3 class="summary-heading">Variants ClinVar lists as disease-causing</h3>
+        <ul class="summary-list">
+            {% for f in s.clinvar %}
+            <li>
+                <strong>{{ f.gene or f.rsid }}</strong> ({{ f.rsid }}, {{ f.genotype_str }}):
+                {% if f.zygosity == "hom" %}two copies{% else %}one copy{% endif %} of a variant ClinVar lists as
+                {{ f.clin_sig_label | lower }}{% if f.conditions %}, for {{ f.conditions[:3] | join("; ") }}{% if f.conditions | length > 3 %} and {{ f.conditions | length - 3 }} more{% endif %}{% endif %}.
+                {% if f.review %}ClinVar's review: {{ clinvar_stars(f.review) }}{% if f.review.stars == 1 %}, one lab's call not yet confirmed by another{% endif %}.{% endif %}
+                {% if f.one_copy %}If the condition is recessive, one copy usually means you are a carrier without the condition; if it is dominant, one copy can be enough. A genetic counsellor or doctor can tell which applies.{% endif %}
+                <span class="summary-where">In {% for m in f.modules %}<a href="#{{ m.anchor }}">{{ m.display_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if s.strong %}
+        <h3 class="summary-heading">Results in a module's top evidence tier</h3>
+        <ul class="summary-list">
+            {% for f in s.strong %}
+            <li>
+                <strong>{{ f.gene or f.rsid }}</strong> ({{ f.rsid }}, {{ f.genotype_str }}, {% if f.direction == "risk" %}raises risk{% else %}protective{% endif %}):
+                {{ f.sentence }}
+                <span class="summary-where">In {% for m in f.modules %}<a href="#{{ m.anchor }}">{{ m.display_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if s.phenotype_calls %}
+        <h3 class="summary-heading">Combined results</h3>
+        <ul class="summary-list">
+            {% for f in s.phenotype_calls %}
+            <li>
+                <strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.assumed %} (some positions assumed, not read){% endif %}.
+                <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if s.drugs %}
+        <h3 class="summary-heading">Drugs with a prescribing guideline for a genotype read in your file</h3>
+        <p class="summary-drugs">
+            {% for d in s.drugs %}<a href="#{{ d.anchor }}">{{ d.drug }}</a>{% if d.genes %} ({{ d.genes | join(", ") }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.
+            A guideline (ClinPGx level 1A or 1B) exists for these drug and gene pairs; whether it changes anything
+            for you depends on the genotype, and any change to a medicine is your prescriber's decision.
+        </p>
+        {% endif %}
+        {% else %}
+        <p class="section-intro">
+            No module found a result read from your file that it rates in its top evidence tier, no variant
+            ClinVar lists as disease-causing, and no drug with a prescribing guideline. The sections below
+            list everything that was matched.
+        </p>
+        {% endif %}
+        <h3 class="summary-heading">What each section read</h3>
+        <div class="table-shell"><div class="table-scroll">
+        <table class="ui summary-panels">
+            <thead><tr><th>Section</th><th>Read from your file</th><th>Inferred</th>{% if counted %}<th>Module positions read</th>{% endif %}</tr></thead>
+            <tbody>
+                {% for p in s.panels %}
+                <tr>
+                    <td><a href="#{{ p.anchor }}">{{ p.display_name }}</a></td>
+                    <td>{{ p.read }} {% if p.unit == "positions" %}position{% else %}result{% endif %}{% if p.read != 1 %}s{% endif %}</td>
+                    <td>{% if p.inferred is none %}&ndash;{% else %}{{ p.inferred }}{% endif %}</td>
+                    {% if counted %}<td>{% if p.sites %}{{ p.sites_read }} of {{ p.sites }}{% else %}not counted{% endif %}</td>{% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div></div>
+    </section>
+    {% endif %}
+
 
 
     {% if longevity %}
     <section class="report-section" id="variants">
         <p class="section-kicker">Module results</p>
         <h2>{{ module_display_names.get("longevitymap", "Longevity Variants") }}</h2>
+        {% set files_module = "longevitymap" %}{% include "files_mismatch.html.j2" %}
         <p class="section-intro">
             Longevity is a complex phenotype influenced by genetics, environment, and lifestyle.
             These findings are matched to longevity-associated variants and grouped by biological
@@ -944,16 +1176,19 @@ window.addEventListener("scroll", function() {
         </p>
 
         <div class="summary-card">
-            <div class="stat-box"><div class="number">{{ longevity.summary.total_variants }}</div><div class="label">Total variants</div></div>
+            {# Positive and Negative count read rows only, so they are said out of those (RM14 item 5). #}
+            {% set read_count = longevity.summary.total_variants - (longevity.summary.total_restored or 0) %}
+            <div class="stat-box"><div class="number">{{ read_count }}</div><div class="label">Read from your file</div></div>
             {% if longevity.summary.directional %}
-            <div class="stat-box stat-positive"><div class="number">{{ longevity.summary.total_positive }}</div><div class="label">Positive</div></div>
-            <div class="stat-box stat-negative"><div class="number">{{ longevity.summary.total_negative }}</div><div class="label">Negative</div></div>
-            {% if longevity.summary.weighted %}<div class="stat-box stat-weight"><div class="number">{{ longevity.summary.total_weight }}</div><div class="label">Net weight</div></div>{% endif %}
+            <div class="stat-box stat-positive"><div class="number">{{ longevity.summary.total_positive }}</div><div class="label">Positive, of {{ read_count }} read</div></div>
+            <div class="stat-box stat-negative"><div class="number">{{ longevity.summary.total_negative }}</div><div class="label">Negative, of {{ read_count }} read</div></div>
+            {% if longevity.summary.weighted %}<div class="stat-box stat-weight"><div class="number">{{ longevity.summary.total_weight }}</div><div class="label">Net weight{% if longevity.summary.total_restored %}, read positions only{% endif %}</div></div>{% endif %}
             {% endif %}
             {% if longevity.summary.total_restored %}
             <div class="stat-box stat-inferred"><div class="number">{{ longevity.summary.total_restored }}</div><div class="label">Inferred</div></div>
             {% endif %}
         </div>
+        {% set coverage_module = "longevitymap" %}{% include "coverage_note.html.j2" %}
         {{ meta_findings_block(longevity.meta_findings or []) }}
 
         {% for cat_key, cat in longevity.categories.items() %}
@@ -986,6 +1221,7 @@ window.addEventListener("scroll", function() {
     <section class="report-section" id="module-{{ mod.module_name }}">
         <p class="section-kicker">Module results</p>
         <h2>{{ mod.display_name }}</h2>
+        {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
         {% if mod.variants %}
         <p class="section-intro">
             The <strong>{{ mod.display_name }}</strong> module matched {{ mod.summary.total_variants }}
@@ -994,22 +1230,46 @@ window.addEventListener("scroll", function() {
         </p>
         {% if not mod.summary.directional %}<p class="section-intro">These results describe traits rather than good or bad outcomes: the module marks none of them as protective or risky, so they are not counted as positive or negative and their weights are not coloured.</p>{% endif %}
         <div class="summary-card">
-            <div class="stat-box"><div class="number">{{ mod.summary.total_variants }}</div><div class="label">Total variants</div></div>
+            {# Positive and Negative count read rows only, so they are said out of those (RM14 item 5). #}
+            {% set read_count = mod.summary.total_variants - (mod.summary.total_restored or 0) %}
+            <div class="stat-box"><div class="number">{{ read_count }}</div><div class="label">Read from your file</div></div>
             {% if mod.summary.directional %}
-            <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Positive</div></div>
-            <div class="stat-box stat-negative"><div class="number">{{ mod.summary.total_negative }}</div><div class="label">Negative</div></div>
-            {% if mod.summary.weighted %}<div class="stat-box stat-weight"><div class="number">{{ mod.summary.total_weight }}</div><div class="label">Net weight</div></div>{% endif %}
+            <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Positive, of {{ read_count }} read</div></div>
+            <div class="stat-box stat-negative"><div class="number">{{ mod.summary.total_negative }}</div><div class="label">Negative, of {{ read_count }} read</div></div>
+            {% if mod.summary.weighted %}<div class="stat-box stat-weight"><div class="number">{{ mod.summary.total_weight }}</div><div class="label">Net weight{% if mod.summary.total_restored %}, read positions only{% endif %}</div></div>{% endif %}
             {% endif %}
             {% if mod.summary.total_restored %}
             <div class="stat-box stat-inferred"><div class="number">{{ mod.summary.total_restored }}</div><div class="label">Inferred</div></div>
             {% endif %}
         </div>
+        {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {{ meta_findings_block(mod.meta_findings or []) }}
+        {% if mod.groups %}
+        {# A multi-trait module, one table per trait (`annotations.category`; RM14). #}
+        {% for g in mod.groups %}
+        <h3 class="module-group" id="module-{{ mod.module_name }}-group{{ loop.index }}">{{ g.title }} · {{ g.variants | length }} variant{% if g.variants | length != 1 %}s{% endif %}</h3>
+        {{ variant_table(g.variants, mod.module_name ~ "Group" ~ loop.index ~ "TBody", none) }}
+        {% endfor %}
+        {% else %}
         {{ variant_table(mod.variants, mod.module_name ~ "TBody", none) }}
+        {% endif %}
         {% elif mod.meta_findings %}
         {{ meta_findings_block(mod.meta_findings) }}
+        {% elif mod.summary.clinvar_panel_positions %}
+        {# RM14 item 6: "No annotated variants" read as an all-clear. Say what was looked for, what
+           finding none means, and what this kind of file cannot see. #}
+        {% set n = mod.summary.clinvar_panel_positions %}
+        <p class="no-results">Your file shows none of the variants this panel lists as disease-causing
+            ({{ "{:,}".format(n) }} position{% if n != 1 %}s{% endif %} in the genome).</p>
+        <p class="section-intro">That is reassuring, but it is not a clean bill of health. A file that lists
+            only where your DNA differs from the reference cannot show whether a position was read at all,
+            and sequencing of this kind often misses larger deletions, duplications and repeat changes,
+            which cause some of these conditions. If these conditions run in your family, a doctor or
+            genetic counsellor can say whether a clinical test is worth doing, whatever this section shows.</p>
+        {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% else %}
         <p class="no-results">No annotated variants were found for this module.</p>
+        {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% endif %}
     </section>
     {% endfor %}
@@ -1018,6 +1278,7 @@ window.addEventListener("scroll", function() {
     <section class="report-section" id="module-{{ mod.module_name }}">
         <p class="section-kicker">Pharmacogenomics</p>
         <h2>{{ mod.display_name }}</h2>
+        {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
         {% if mod.drugs %}
         <p class="section-intro">
             Results are grouped by drug and ranked by ClinPGx evidence level. Level 1A indicates a
@@ -1025,10 +1286,18 @@ window.addEventListener("scroll", function() {
             levels 3 and 4 are preliminary or single-report evidence.
         </p>
         <div class="summary-card">
-            <div class="stat-box"><div class="number">{{ mod.summary.total_variants }}</div><div class="label">Variants matched</div></div>
-            <div class="stat-box"><div class="number">{{ mod.summary.total_drugs }}</div><div class="label">Drugs affected</div></div>
-            <div class="stat-box stat-negative"><div class="number">{{ mod.summary.guideline_count }}</div><div class="label">Guideline-level</div></div>
+            {# Counted from read positions only; inferred ones apart (RM14 item 4). #}
+            <div class="stat-box"><div class="number">{{ mod.summary.positions_read }}</div><div class="label">Positions read</div></div>
+            <div class="stat-box"><div class="number">{{ mod.summary.drugs_read }}</div><div class="label">Drugs with a read result</div></div>
+            <div class="stat-box"><div class="number">{{ mod.summary.guideline_drugs }}</div><div class="label">Of them with a guideline (1A/1B)</div></div>
+            {% if mod.summary.positions_inferred %}
+            <div class="stat-box stat-inferred"><div class="number">{{ mod.summary.positions_inferred }}</div><div class="label">Inferred positions</div></div>
+            {% endif %}
         </div>
+        {% if mod.summary.drugs_read < mod.summary.total_drugs %}
+        <p class="section-intro">{{ mod.summary.total_drugs - mod.summary.drugs_read }} of the {{ mod.summary.total_drugs }} drugs below have inferred results only: no variant was called at their positions, so the reference genotype is assumed. They are listed after the drugs with a read result. <a href="#inferred">What inferred means</a></p>
+        {% endif %}
+        {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
 
         {% for d in mod.drugs %}
         <article class="module-panel" id="drug-{{ mod.module_name }}-{{ loop.index }}">
@@ -1047,6 +1316,7 @@ window.addEventListener("scroll", function() {
         {% endfor %}
         {% else %}
         <p class="no-results">No annotated variants were found for this module.</p>
+        {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% endif %}
     </section>
     {% endfor %}
@@ -1068,12 +1338,21 @@ window.addEventListener("scroll", function() {
             table and <strong>Close</strong> returns to the first {{ preview_row_limit }}. The
             <strong>+</strong> beside a variant opens its evidence.
         </p>
+        <p id="inferred">
+            A genotype marked <span class="restored-badge">inferred</span> was not read in your file. Your
+            file lists only the places where your DNA differs from the reference genome, so a place it
+            does not list usually carries the reference letters, and the report assumes so when another
+            variant was read nearby. It can also mean the place was not read well enough to call, and
+            the file cannot tell the two apart, so an inferred result is weaker than one that was read.
+        </p>
         {% endif %}
         <p>
             The assistant buttons beside a result open ChatGPT, Claude, Perplexity or Grok with a
             question about that one result already written. The question contains your DNA letters at
             those positions, so it leaves this file and goes to the assistant you pick. Nothing is sent
-            until you click, and opening this report sends nothing anywhere.
+            until you click, and opening this report sends nothing anywhere. When you open the report
+            from the app and a local model is set up there, a fifth, purple button sends the same
+            question to that model instead, and its tooltip names the address it goes to.
         </p>
         <aside class="scientific-note">
             <strong>Interpretation notice</strong>
@@ -1148,7 +1427,9 @@ window.addEventListener("scroll", function() {
                             <tr data-preview-row{% if loop.index > preview_row_limit %} class="preview-overflow"{% endif %}>
                                 <td>{{ m.display_name }}<br><small>{{ m.name }}</small></td>
                                 <td>{% if m.version %}{{ m.version }}{% else %}<em>Not stated</em>{% endif %}</td>
-                                <td>{% if m.digest_short %}<code title="{{ m.digest }}">{{ m.digest_short }}</code>{% else %}<em>Not stated</em>{% endif %}</td>
+                                <td>{% if m.digest_short %}<code title="{{ m.digest }}">{{ m.digest_short }}</code>{% else %}<em>Not stated</em>{% endif %}
+                                    {#- RM7: the check is a separate answer from the claim above, never folded into it. #}
+                                    <br>{% if m.files_match is sameas true %}<small>Files match</small>{% elif m.files_match is sameas false %}<small class="files-mismatch-label" title="{{ m.files_check }}">Files do not match the module's fingerprint</small>{% else %}<small><em>Files not checked</em></small>{% endif %}</td>
                                 {# The module's own explanation, kept verbatim. An absent value must not
                                    imply that weights from different modules are comparable. #}
                                 <td class="cell-wrap">{% if m.weighting %}<small>{{ m.weighting }}</small>{% else %}<em>Not stated</em>{% endif %}</td>

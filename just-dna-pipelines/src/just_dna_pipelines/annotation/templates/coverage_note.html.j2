@@ -1,0 +1,19 @@
+{# RM14, item 6: how many of the module's positions this run read, and why the others have no row,
+   so a short table or an empty panel is not read as "nothing else to find". `coverage_module` names
+   the module; `coverage_notes` comes from `report_logic.module_coverage_notes`. #}
+{% set cov = (coverage_notes | default({})).get(coverage_module) %}
+{% if cov %}
+<p class="section-intro coverage-note">
+    This module looks at {{ "{:,}".format(cov.sites) }} position{% if cov.sites != 1 %}s{% endif %} in the genome{% if cov.not_read %};
+    {{ "{:,}".format(cov.read) }} {% if cov.read == 1 %}is{% else %}are{% endif %} in this report and {{ "{:,}".format(cov.not_read) }} {% if cov.not_read == 1 %}is{% else %}are{% endif %} not{% else %}, and all of them are in this report{% endif %}.
+    {% if cov.not_read %}A position that is not in the report is not a result about you.{% endif %}
+</p>
+{% if cov.reasons %}
+<details class="appendix coverage-reasons">
+    <summary>Why {{ "{:,}".format(cov.not_read) }} position{% if cov.not_read != 1 %}s are{% else %} is{% endif %} not in the report</summary>
+    <ul>
+        {% for r in cov.reasons %}<li>{{ "{:,}".format(r.count) }}: {{ r.text }}.</li>{% endfor %}
+    </ul>
+</details>
+{% endif %}
+{% endif %}

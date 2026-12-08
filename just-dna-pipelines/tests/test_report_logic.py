@@ -432,15 +432,34 @@ def test_a_module_is_evaluative_only_when_a_row_has_a_direction(directions, expe
         assert any(c != "transparent" for c in signed_colours), "the fixture must carry colours to strip"
 
 
+@pytest.mark.parametrize(("directions", "kept"), [
+    (["unknown", "neutral", "contested"], ["", "", "contested"]),
+    (["risk", "neutral", "contested"], ["risk", "neutral", "contested"]),
+], ids=["trait-module", "evaluative-module"])
+def test_a_trait_module_shows_no_placeholder_direction(directions: list[str], kept: list[str]) -> None:
+    """just-dna-curation's review of sleep_rhythm_quirks 1.0.0 (2026-11-30): the detail panel and the
+    AI prompt said "Direction: Neutral" on rows whose prose said which way the trait moves. A trait
+    module's direction is a placeholder on every row; `contested` is a finding and stays."""
+    variants = [_build_variant(_trait_row(f"rs{i}", w, d), {})
+                for i, (w, d) in enumerate(zip([0.4, -0.3, 0.2], directions))]
+    apply_directionality(variants)
+    assert [v["direction"] for v in variants] == kept
+    for v in variants:
+        prompts = {urllib.parse.unquote(link["url"]) for link in v["ai_explain_links"]}
+        assert prompts and all(("Direction:" in p) is bool(v["direction"]) for p in prompts)
+    html = _render(other_modules=[_module_data(variants)])
+    assert ("<th>Direction</th><td>Neutral</td>" in html) is ("neutral" in kept)
+
+
 def test_a_trait_module_renders_no_positive_or_negative_boxes() -> None:
     trait = _module_data([_build_variant(_trait_row("rs1", 0.4, "unknown"), {}),
                           _build_variant(_trait_row("rs2", -0.3, "neutral"), {})])
     html = _render(other_modules=[trait])
-    assert '<div class="label">Positive</div>' not in html and '<div class="label">Net weight</div>' not in html
+    assert '<div class="label">Positive, of' not in html and '<div class="label">Net weight</div>' not in html
     assert "not counted as positive or negative" in html
     risky = _module_data([_build_variant(_trait_row("rs1", 0.4, "risk"), {})])
     html = _render(other_modules=[risky])
-    assert '<div class="label">Positive</div>' in html and "not counted as positive or negative" not in html
+    assert '<div class="label">Positive, of' in html and "not counted as positive or negative" not in html
 
 
 def test_report_identity_uses_the_curated_single_module_name():
@@ -538,6 +557,80 @@ def test_ai_explain_cell_has_no_external_links_without_an_rsid():
     html = _render(other_modules=[_module_data([variant])])
     assert "<th>AI explain</th>" in html
     assert 'class="ai-explain-link ' not in html
+
+
+# ==================================================== the web UI's local-model button
+
+import re
+
+from just_dna_pipelines.annotation.report_logic import (
+    AI_EXPLAIN_ASSISTANTS,
+    LOCAL_MODEL_EXPLAIN_SNIPPET,
+    _build_phenotype_ai_links,
+    _build_phenotype_ai_prompt,
+    _build_variant_ai_prompt,
+)
+
+# Characters a naive encoder mangles: `+` reads back as a space, `&` and `#` end the parameter.
+_AWKWARD_CONCLUSION = "Carriers of A+B differ by 5% & more #1; see ?q=x"
+
+
+@pytest.mark.parametrize("provider,base_url", AI_EXPLAIN_ASSISTANTS)
+def test_every_assistant_link_carries_the_whole_question_in_q(provider: str, base_url: str) -> None:
+    """The local-model button sends the question it reads from a sibling link's `q` parameter.
+
+    The served report gets the button from webui.local_llm, and it keeps no copy of the question of
+    its own, so every base URL must end in `?q=` and the parameter must decode to the full prompt.
+    """
+    assert base_url.endswith("?q="), f"{provider}'s link would hide the question from the local-model button"
+    variant = _build_variant(
+        {"rsid": "rs429358", "gene": "APOE", "genotype": ["C", "T"], "weight": -0.8,
+         "conclusion": _AWKWARD_CONCLUSION},
+        {},
+    )
+    phenotype = {"gene": "ABO", "status": "called", "phenotype": "Blood group A+",
+                 "readings": [{"phenotype": "Blood group A+", "conclusions": [_AWKWARD_CONCLUSION]}],
+                 "sites": [{"rsid": "rs8176719", "chrom": "9", "start": 133257521, "ref": "T",
+                            "observed": ["T", "TC"], "evidence": "called"}]}
+    for links, prompt in (
+        (variant["ai_explain_links"], _build_variant_ai_prompt(variant)),
+        (_build_phenotype_ai_links("Blood groups", phenotype), _build_phenotype_ai_prompt("Blood groups", phenotype)),
+    ):
+        url = next(link["url"] for link in links if link["provider"] == provider.lower())
+        query = urllib.parse.urlsplit(url).query
+        # parse_qs decodes `+` as a space, exactly like the browser's URLSearchParams.
+        assert urllib.parse.parse_qs(query, keep_blank_values=True) == {"q": [prompt]}
+        assert _AWKWARD_CONCLUSION in prompt
+
+
+def test_a_rendered_report_has_the_hooks_the_local_model_button_needs() -> None:
+    """The snippet appends to every `.ai-explain-links` and reads `q` from an `a.ai-explain-link`."""
+    snippet = LOCAL_MODEL_EXPLAIN_SNIPPET.read_text(encoding="utf-8")
+    assert 'querySelectorAll(".ai-explain-links")' in snippet
+    assert 'querySelectorAll("a.ai-explain-link[href]")' in snippet
+    assert 'searchParams.get("q")' in snippet
+    # The answer is model output: it reaches the page as text, never as markup.
+    assert "innerHTML" not in snippet
+    # Served verbatim, never rendered by Jinja.
+    assert "{{" not in snippet and "{%" not in snippet
+
+    variants = [
+        _build_variant({"rsid": f"rs{i}", "gene": "APOE", "genotype": ["C", "T"], "weight": 0.1}, {})
+        for i in (1, 2)
+    ]
+    html = _render(other_modules=[_module_data(variants)])
+    assert html.count('<div class="ai-explain-links" data-q="') == len(variants)
+    for i in (1, 2):
+        start = html.index(f"Ask ChatGPT to explain rs{i}.")
+        container = html[html.rindex('<div class="ai-explain-links"', 0, start):html.index("</div>", start)]
+        # The question once, on the container; each link only its base URL, which the page completes on use
+        # (RM14: four copies per row were 69% of a 41 MB report).
+        assert f"RSID%3A%20rs{i}" in re.search(r'data-q="([^"]+)"', container).group(1)
+        hrefs = re.findall(r'<a\s+class="ai-explain-link [a-z]+"\s+href="([^"]+)"', container)
+        assert hrefs == [base for _, base in AI_EXPLAIN_ASSISTANTS]
+    assert 'var stored = container.getAttribute("data-q");' in snippet
+    # The generator never writes the button: only the backend adds it, while serving.
+    assert "JUST_DNA_LOCAL_LLM" not in html and "local-llm-panel" not in html
 
 
 def test_a_populated_0_5_axis_reaches_the_html():
@@ -762,7 +855,7 @@ def test_an_empty_axis_emits_no_row_rather_than_an_empty_one():
            "weight": 0.5, "state": "risk"}
     variant = _build_variant(row, {})
     html = _render(other_modules=[_module_data([variant])])
-    for label in ("Effect size", "Effect measure", "Trait (EFO)", "Possible downsides"):
+    for label in ("Effect size", "Effect measure", "Trait ontology term (EFO or MONDO)", "Possible downsides"):
         assert label not in html, f"{label} rendered a row for an absent value"
 
 
@@ -1043,11 +1136,11 @@ def test_a_run_with_no_manifest_still_reports_its_modules(tmp_path):
     info = ModuleInfo(
         name="pharmgkb", repo_id="local", path=str(tmp_path),
         lead_table="pharm_variants", lead_url=str(tmp_path / "pharm_variants.parquet"),
-        source_url="/registered/pharmgkb",
+        source_url="hf://datasets/just-dna-seq/annotators/pharmgkb",
     )
     rows = build_module_provenance(["pharmgkb"], {}, {"pharmgkb": info})
     assert rows[0]["lead_table"] == "pharm_variants"
-    assert rows[0]["source_url"] == "/registered/pharmgkb"
+    assert rows[0]["source_url"] == "hf://datasets/just-dna-seq/annotators/pharmgkb"
     assert rows[0]["version"] == ""
 
 
@@ -1212,7 +1305,7 @@ def test_a_directional_module_without_weights_renders_no_net_weight() -> None:
     unweighted = _module_data([_build_variant(_trait_row("rs1", 0.0, "protective"), {}),
                                _build_variant(_trait_row("rs2", 0.0, "risk"), {})])
     html = _render(other_modules=[unweighted])
-    assert '<div class="label">Positive</div>' in html and '<div class="label">Negative</div>' in html
+    assert '<div class="label">Positive, of' in html and '<div class="label">Negative, of' in html
     assert '<div class="label">Net weight</div>' not in html
     weighted = _module_data([_build_variant(_trait_row("rs1", 0.4, "risk"), {})])
     assert '<div class="label">Net weight</div>' in _render(other_modules=[weighted])
@@ -1229,3 +1322,773 @@ def test_a_manifest_that_fails_validation_still_reports_its_stated_version(tmp_p
     version, digest, _ = read_module_provenance(probe_local(compiled, "fut2_secretor"))
     assert version == "2.1.0"
     assert digest == manifest["artifact"]["digest"] and digest
+
+
+from just_dna_pipelines.annotation import report_logic
+from just_dna_pipelines.annotation.restoration import EVIDENCE_CALLED, EVIDENCE_COLUMN, EVIDENCE_RESTORED, FLANK_COLUMN
+
+
+@pytest.mark.parametrize("builder", ["build_longevity_report_data", "build_module_report_data"])
+def test_inferred_rows_are_listed_but_left_out_of_net_weight_and_counts(tmp_path: Path, builder: str) -> None:
+    """RM12: in one coronary 2.1.0 report restored rows made about half the net weight. They stay in
+    the table and in the Inferred count, and the sums are over the rows the VCF actually showed."""
+    rows = pl.DataFrame({
+        "rsid": ["rs1", "rs2", "rs3", "rs4"], "genotype": ["A/G", "C/C", "T/T", "G/G"], "module": ["m"] * 4,
+        "gene": ["G1", "G2", "G3", "G4"], "category": ["lipids"] * 4, "conclusion": ["c"] * 4,
+        "weight": [0.5, -0.25, 1.0, -2.0], "state": ["risk", "protective", "risk", "protective"],
+        EVIDENCE_COLUMN: [EVIDENCE_CALLED, EVIDENCE_CALLED, EVIDENCE_RESTORED, EVIDENCE_RESTORED],
+    })
+    path = tmp_path / "m_weights.parquet"
+    rows.write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
+
+    summary = getattr(report_logic, builder)(path, "m", info)["summary"]
+
+    called = rows.filter(pl.col(EVIDENCE_COLUMN) == EVIDENCE_CALLED)
+    assert summary["total_variants"] == rows.height  # every row is still listed
+    assert summary["total_restored"] == rows.height - called.height
+    assert summary["total_weight"] == pytest.approx(called["weight"].sum())
+    assert summary["total_positive"] + summary["total_negative"] == called.height
+
+
+@pytest.mark.parametrize(
+    ("url", "shown"),
+    [
+        ("/home/someone/data/interim/registered_modules/coronary_rc", report_logic.LOCAL_MODULE_SOURCE),
+        ("just-dna-seq/annotators", "just-dna-seq/annotators"),  # the HF shorthand of a published module
+        ("file:///tmp/mod", report_logic.LOCAL_MODULE_SOURCE),
+        ("C:/Users/someone/mods/x", report_logic.LOCAL_MODULE_SOURCE),
+        ("hf://datasets/just-dna-seq/annotators/coronary", "hf://datasets/just-dna-seq/annotators/coronary"),
+        ("https://module-registry.just-dna.life/m/x", "https://module-registry.just-dna.life/m/x"),
+        ("", ""),
+    ],
+)
+def test_a_report_never_prints_a_local_module_path(url: str, shown: str) -> None:
+    """RM12: Technical details printed `data/interim/registered_modules`; a report is passed on."""
+    assert report_logic._shareable_source(url) == shown
+
+
+def test_a_relative_local_module_path_is_not_printed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "data/interim/registered_modules/coronary_rc").mkdir(parents=True)
+    monkeypatch.chdir(tmp_path)
+    assert report_logic._shareable_source("data/interim/registered_modules/coronary_rc") == report_logic.LOCAL_MODULE_SOURCE
+
+
+def test_a_null_study_field_renders_empty_not_none(tmp_path: Path) -> None:
+    """RM12: legacy study rows showed the conclusion as the word "None"."""
+    pl.DataFrame({
+        "rsid": ["rs1"], "genotype": ["A/G"], "module": ["m"], "gene": ["G"], "category": ["lipids"],
+        "conclusion": ["c"], "weight": [0.5], "state": ["risk"],
+    }).write_parquet(tmp_path / "m_weights.parquet")
+    pl.DataFrame({
+        "rsid": ["rs1"], "pmid": ["123"], "population": [None], "p_value": [None], "conclusion": [None],
+        "study_design": [None],
+    }, schema_overrides={c: pl.String for c in ("population", "p_value", "conclusion", "study_design")}).write_parquet(
+        tmp_path / "studies.parquet")
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(tmp_path / "m_weights.parquet"),
+                      studies_url=str(tmp_path / "studies.parquet"))
+    studies = report_logic.load_studies_for_variants(["rs1"], "m", info)
+    (study,) = studies["rs1"]
+    assert study["pmid"] == "123"
+    assert all(study[k] == "" for k in ("population", "p_value", "conclusion", "study_design"))
+
+
+@pytest.mark.parametrize(("weighting", "shown"), [(None, False), ("log odds per allele", True)], ids=["unstated", "stated"])
+@pytest.mark.parametrize("builder", ["build_longevity_report_data", "build_module_report_data"])
+def test_net_weight_shows_only_when_the_module_states_its_scale(
+    tmp_path: Path, builder: str, weighting: str | None, shown: bool
+) -> None:
+    """RM14: a sum of weights whose unit the module never states (Longevity Map's) was the first big
+    number of its report; both independent readings of the public genomes' reports asked it gone."""
+    path = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1"], "genotype": ["A/G"], "module": ["m"], "gene": ["G"], "category": ["lipids"],
+        "conclusion": ["c"], "weight": [0.5], "state": ["risk"],
+    }).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path), manifest_weighting=weighting)
+    assert getattr(report_logic, builder)(path, "m", info)["summary"]["weighted"] is shown
+
+
+@pytest.mark.parametrize(("weight", "shown"), [(None, False), (0.5, True)], ids=["weightless", "weighted"])
+@pytest.mark.parametrize("builder", ["build_longevity_report_data", "build_module_report_data"])
+def test_a_weightless_module_shows_no_row_weight(tmp_path: Path, builder: str, weight: float | None, shown: bool) -> None:
+    """just-dna-curation's review of Big Five 3.0.0 (2026-11-30): a module that authors no weights
+    showed "0.0" on every row, read as "no effect", and told the AI prompt "Module weight: 0.0"."""
+    path = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1"], "genotype": ["A/G"], "module": ["m"], "gene": ["G"], "category": ["lipids"],
+        "conclusion": ["c"], "weight": [weight], "state": ["risk"],
+    }, schema_overrides={"weight": pl.Float64}).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path),
+                      manifest_weighting="log odds per allele" if shown else None)
+    data = getattr(report_logic, builder)(path, "m", info)
+    variants = data["variants"] if "variants" in data else [v for c in data["categories"].values() for v in c["variants"]]
+    (variant,) = variants
+    prompts = [urllib.parse.unquote(link["url"]) for link in variant["ai_explain_links"]]
+    assert prompts and all(("Module weight:" in p) is shown for p in prompts)
+    html = _render(other_modules=[{**_module_data([variant]), "summary": {**_module_data([variant])["summary"], "weighted": shown}}])
+    # A weightless module has no Weight column at all (RM14: an empty column on every row read as
+    # missing data), and its detail row spans the header's remaining 8 cells.
+    cell = re.search(r'<td class="weight-cell"[^>]*>(.*?)</td>', html, re.S)
+    assert (cell is not None and cell.group(1).strip() != "") is shown
+    assert ("<th>Weight</th>" in html) is shown
+    header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
+    detail = re.search(r'<tr class="variant-detail"[^>]*><td colspan="(\d+)"', html).group(1)
+    assert int(detail) == header.count("<th")
+
+
+@pytest.mark.parametrize(("axis", "value", "shown"), [
+    ("flags", ["tier:B", "also_in:coronary"], "evidence tier B (module's scale); also in module coronary"),
+    ("flags", ["pleiotropic", "phased", "conditional"],
+     "affects more than one trait; depends on which copy of the chromosome carries each allele; "
+     "depends on another variant or condition"),
+    ("flags", ["tier:", "analysis:EUR-like"], "tier:; analysis:EUR-like"),
+    ("flags", [], ""),
+    ("trait_efo_id", ["EFO_0004784", "EFO_0007660"], "EFO_0004784, EFO_0007660"),
+    ("flags", None, ""),
+    ("priority", 3, 3),
+], ids=["prefixes", "reserved", "unknown-kept", "empty", "efo-list", "null", "scalar"])
+def test_a_list_valued_axis_renders_as_text_not_a_python_list(tmp_path: Path, axis: str, value: object, shown: object) -> None:
+    """RM14: `Flags ['tier:B']` (Python's list repr) on about 1,700 rows of one public genome's report."""
+    path = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1"], "genotype": ["A/G"], "module": ["m"], "gene": ["G"], "category": ["lipids"],
+        "conclusion": ["c"], "weight": [0.5], "state": ["risk"], axis: [value],
+    }, schema_overrides={"flags": pl.List(pl.String), "trait_efo_id": pl.List(pl.String), "priority": pl.Int64}).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
+    (variant,) = report_logic.build_module_report_data(path, "m", info)["variants"]
+    assert variant[axis] == shown
+    html = _render(other_modules=[_module_data([variant])])
+    assert "[&#39;" not in html and "['" not in html
+
+
+def test_an_inferred_row_says_one_sentence_and_links_the_explanation(tmp_path: Path) -> None:
+    """RM14: the full inferred-genotype paragraph stood on every inferred row, about 1,400 per public
+    genome's report. Each row now says it in one sentence and links the one explanation."""
+    path = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1", "rs2", "rs3"], "genotype": ["A/A", "C/C", "A/G"], "module": ["m"] * 3, "gene": ["G"] * 3,
+        "category": ["lipids"] * 3, "conclusion": ["c"] * 3, "weight": [0.5, 0.2, 0.1], "state": ["risk"] * 3,
+        EVIDENCE_COLUMN: [EVIDENCE_RESTORED, EVIDENCE_RESTORED, EVIDENCE_CALLED], FLANK_COLUMN: [120, 4500, None],
+    }).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
+    variants = report_logic.build_module_report_data(path, "m", info)["variants"]
+    html = _render(other_modules=[_module_data(variants)])
+    restored = sum(1 for v in variants if v["restored"])
+    assert html.count('href="#inferred"') == restored == 2
+    assert html.count('id="inferred"') == 1
+    assert html.count("cannot tell the two apart") == 1
+    assert "120 bp away" in html and "4500 bp away" in html
+
+
+@pytest.mark.parametrize("with_rows", [True, False], ids=["results", "empty-panel"])
+def test_a_module_section_says_how_many_positions_it_read_and_why_not_the_rest(with_rows: bool) -> None:
+    """RM14 item 6: Big Five read 1,519 of its 1,569 positions on one genome and the report never said
+    so; an empty panel read as an all-clear."""
+    coverage = {"sites": 1569, "read": 1519, "other_genotype": 2, "quality_filtered": 8, "hard_region": 30,
+                "no_nearby_call": 10, "restoration_off": 0, "unexplained": 0}
+    notes = report_logic.module_coverage_notes([{"name": "synthetic", "coverage": coverage},
+                                                {"name": "rsid_only", "coverage": None}])
+    assert set(notes) == {"synthetic"}
+    assert [r["count"] for r in notes["synthetic"]["reasons"]] == [2, 8, 30, 10]
+    variants = [_build_variant({"rsid": "rs1", "gene": "G", "genotype": ["A", "T"], "module": "m", "weight": 0.5,
+                                "state": "risk", "direction": "risk"}, {})] if with_rows else []
+    html = _render(other_modules=[_module_data(variants)], coverage_notes=notes)
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+    assert "This module looks at 1,569 positions in the genome; 1,519 are in this report and 50 are not." in text
+    assert "Why 50 positions are not in the report" in text
+    for reason in notes["synthetic"]["reasons"]:
+        assert f"{reason['count']:,}: {reason['text']}." in text
+    assert ("No annotated variants were found for this module." in text) is not with_rows
+
+
+def test_the_ai_prompt_marks_an_inferred_genotype_lists_a_paper_once_and_names_weights_only_when_shown() -> None:
+    """just-dna-curation's review of sleep_rhythm_quirks 1.0.0 (2026-11-30): an inferred A/A reached the
+    assistant as "My genotype: A/A", one PMID repeated per study row, and a weightless module's prompt
+    still spoke of a module weight."""
+    variant = _build_variant({"rsid": "rs1", "gene": "G", "genotype": ["A", "A"], "module": "m", "weight": None,
+                              "state": "neutral", "genotype_evidence": "restored_hom_ref", "restored_flank_bp": 40},
+                             {"rs1": [{"pmid": "30804566"}, {"pmid": "30804566"}, {"pmid": "123"}]})
+    report_logic.apply_weight_visibility([variant], False)
+    prompt = report_logic._build_variant_ai_prompt(variant)
+    assert "My genotype: A/A (inferred:" in prompt
+    assert "Supporting PubMed IDs: 30804566, 123" in prompt
+    assert "module weight" not in prompt.lower()
+    called = _build_variant({"rsid": "rs2", "gene": "G", "genotype": ["A", "G"], "module": "m", "weight": 0.5,
+                             "state": "risk"}, {})
+    prompt = report_logic._build_variant_ai_prompt(called)
+    assert "My genotype: A/G\n" in prompt and "module weight is not an absolute clinical risk" in prompt
+
+
+@pytest.mark.parametrize("effect_allele", ["T", None], ids=["stated", "unstated"])
+def test_the_alt_alleles_are_named_as_the_records_and_the_studied_allele_reaches_the_prompt(
+    effect_allele: str | None,
+) -> None:
+    """just-dna-curation's review of sleep_rhythm_quirks 1.0.0 (2026-11-30): "Module alternate alleles:
+    A/C/T" beside a conclusion about T against G. The column holds every ALT of the variant record,
+    and the allele the study counted never reached the prompt."""
+    variant = _build_variant({"rsid": "rs1", "gene": "NADK", "genotype": ["G", "T"], "module": "m", "weight": 0.1,
+                              "state": "risk", "ref": "G", "alts": ["A", "C", "T"], "effect_allele": effect_allele}, {})
+    prompt = report_logic._build_variant_ai_prompt(variant)
+    assert "Module alternate alleles" not in prompt
+    assert "Alternate alleles known at this position (from the module's variant record; not all were studied): A/C/T" in prompt
+    assert ("Effect allele (the allele the study counted): T" in prompt) is (effect_allele is not None)
+    html = _render(other_modules=[_module_data([variant])])
+    assert ">Known alt alleles</th>" in html and "Module alt alleles" not in html
+
+
+@pytest.mark.parametrize("phenotype", ["Two C: slightly more napping", None, ""], ids=["stated", "null", "empty"])
+def test_the_module_result_for_a_genotype_is_a_column_and_reaches_the_prompt(phenotype: str | None) -> None:
+    """RM14: the module's per-genotype headline (`annotations.phenotype`) never reached the report; a
+    reader saw only the long conclusion behind a click. Shown only when some row states one."""
+    variant = _build_variant({"rsid": "rs1", "gene": "G", "genotype": ["C", "C"], "module": "m", "weight": 0.1,
+                              "state": "risk", "phenotype": phenotype}, {})
+    stated = bool(phenotype)
+    assert variant["phenotype"] == (phenotype or "")
+    prompt = report_logic._build_variant_ai_prompt(variant)
+    assert (f"Module's result for this genotype: {phenotype}" in prompt) is stated
+    html = _render(other_modules=[_module_data([variant])])
+    assert ("<th>Result</th>" in html) is stated
+    if stated:
+        assert f"<td>{phenotype}</td>" in html
+    header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
+    detail = re.search(r'<tr class="variant-detail"[^>]*><td colspan="(\d+)"', html).group(1)
+    assert int(detail) == header.count("<th")
+
+
+def test_a_weightless_module_lists_its_strongest_tier_first(tmp_path: Path) -> None:
+    """just-dna-curation's review of Big Five 3.0.0 (2026-11-30): rows ordered by rsid, not by the
+    module's evidence tier. The rsids here run against the tiers, so an rsid order fails."""
+    rows = [("rs1", ["tier:C"]), ("rs2", ["also_in:x", "tier:B"]), ("rs3", []), ("rs4", ["tier:A"]),
+            ("rs5", ["tier:S"]), ("rs6", ["tier:A", "pleiotropic"])]
+    path = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": [r for r, _ in rows], "genotype": ["A/G"] * len(rows), "module": ["m"] * len(rows),
+        "gene": ["G"] * len(rows), "conclusion": ["c"] * len(rows), "weight": [None] * len(rows),
+        "state": ["neutral"] * len(rows), "flags": [f for _, f in rows],
+    }, schema_overrides={"weight": pl.Float64, "flags": pl.List(pl.String)}).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
+    variants = report_logic.build_module_report_data(path, "m", info)["variants"]
+    assert [v["rsid"] for v in variants] == ["rs5", "rs4", "rs6", "rs2", "rs1", "rs3"]
+    assert [v["tier"] for v in variants] == ["S", "A", "A", "B", "C", ""]
+
+
+def test_weight_still_orders_before_tier(tmp_path: Path) -> None:
+    path = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1", "rs2"], "genotype": ["A/G"] * 2, "module": ["m"] * 2, "gene": ["G"] * 2,
+        "conclusion": ["c"] * 2, "weight": [0.1, 0.9], "state": ["risk"] * 2,
+        "flags": [["tier:A"], ["tier:C"]],
+    }, schema_overrides={"flags": pl.List(pl.String)}).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
+    assert [v["rsid"] for v in report_logic.build_module_report_data(path, "m", info)["variants"]] == ["rs2", "rs1"]
+
+
+@pytest.mark.parametrize(("categories", "expected"), [
+    (["Napping", "Insomnia", "Napping", "", "Handedness"],
+     [("Napping", [0, 2]), ("Insomnia", [1]), ("Handedness", [4]), ("Other", [3])]),
+    (["Napping", "Napping", ""], None),
+    (["", None, ""], None),
+], ids=["three-traits", "one-trait", "none"])
+def test_a_multi_trait_module_groups_its_rows_by_category(categories: list[str | None], expected) -> None:
+    """RM14: sleep_rhythm_quirks put seven traits in one table of 364 rows. 1.0.2 names the trait in
+    `annotations.category`; two or more categories make one table each, in the rows' order."""
+    variants = [_build_variant({"rsid": f"rs{i}", "gene": "G", "genotype": ["A", "G"], "module": "m",
+                                "weight": None, "state": "neutral", "category": c}, {})
+                for i, c in enumerate(categories)]
+    groups = report_logic.group_by_category(variants)
+    if expected is None:
+        assert groups is None
+        return
+    assert [(g["title"], [variants.index(v) for v in g["variants"]]) for g in groups] == expected
+    assert sum(len(g["variants"]) for g in groups) == len(variants)
+    html = _render(other_modules=[{**_module_data(variants), "groups": groups}])
+    headings = re.findall(r'<h3 class="module-group"[^>]*>(.*?) · (\d+) variants?</h3>', html)
+    assert [(t, int(n)) for t, n in headings] == [(t, len(i)) for t, i in expected]
+    tbodies = re.findall(r'<tbody id="(syntheticGroup\d+TBody)">', html)
+    assert len(tbodies) == len(set(tbodies)) == len(expected)
+
+
+def test_the_module_builder_groups_by_the_annotations_category(tmp_path: Path) -> None:
+    weights = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1", "rs2", "rs3"], "genotype": ["A/G"] * 3, "module": ["m"] * 3, "gene": ["G"] * 3,
+        "conclusion": ["c"] * 3, "weight": [None] * 3, "state": ["neutral"] * 3,
+        "flags": [["tier:B"], ["tier:A"], ["tier:C"]],
+    }, schema_overrides={"weight": pl.Float64, "flags": pl.List(pl.String)}).write_parquet(weights)
+    annotations = tmp_path / "annotations.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1", "rs2", "rs3"], "variant_key": ["rs1", "rs2", "rs3"], "genotype": ["A/G"] * 3,
+        "module": ["m"] * 3, "gene": ["G"] * 3, "conclusion": ["c"] * 3, "negatives": [""] * 3,
+        "phenotype": ["A/G: napping in between", "A/G: insomnia in between", "A/G: napping in between"],
+        "category": ["Napping", "Insomnia", "Napping"],
+    }).write_parquet(annotations)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(weights),
+                      annotations_url=str(annotations))
+    data = report_logic.build_module_report_data(weights, "m", info)
+    assert [v["rsid"] for v in data["variants"]] == ["rs2", "rs1", "rs3"]
+    assert [(g["title"], [v["rsid"] for v in g["variants"]]) for g in data.get("groups") or []] == [
+        ("Insomnia", ["rs2"]), ("Napping", ["rs1", "rs3"])]
+    html = _render(other_modules=[{**data, "display_name": "M"}])
+    assert '<h3 class="module-group" id="module-m-group1">Insomnia · 1 variant</h3>' in html
+
+
+def test_read_rows_come_before_inferred_ones_and_show_their_tier(tmp_path: Path) -> None:
+    """just-dna-curation's review of coronary 2.2.0 (2026-12-01): an inferred hom-ref row with a risk
+    state ("1.9x risk") stood 8th, above sequenced results, and a row's tier showed only when expanded."""
+    path = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "rsid": ["rs1", "rs2", "rs3"], "genotype": ["A/A", "A/G", "A/G"], "module": ["m"] * 3, "gene": ["G"] * 3,
+        "conclusion": ["c"] * 3, "weight": [-1.9, 0.2, -0.1], "state": ["risk", "protective", "risk"],
+        "flags": [["tier:C"], ["tier:A"], []],
+        "genotype_evidence": ["restored_hom_ref", "called", "called"], "restored_flank_bp": [300, None, None],
+    }, schema_overrides={"flags": pl.List(pl.String), "restored_flank_bp": pl.Int64}).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path),
+                      manifest_weighting="log odds")
+    data = report_logic.build_module_report_data(path, "m", info)
+    assert [v["rsid"] for v in data["variants"]] == ["rs2", "rs3", "rs1"]
+    html = _render(other_modules=[{**data, "display_name": "M"}])
+    badges = re.findall(r'<span class="tier-badge"[^>]*>tier (\w+)</span>', html)
+    assert badges == ["A", "C"]
+
+
+def test_drug_response_counts_read_positions_and_lists_read_drugs_first(tmp_path: Path) -> None:
+    """RM14 item 4: Drug Response opened on 10 inferred rows of 10 on a public genome, and its
+    "Variants matched", "Drugs affected" and "Guideline-level" counted annotation rows, mostly inferred.
+    Here warfarin's only result is inferred at 1A; clopidogrel's read result is 2A on one position
+    annotated for two drugs."""
+    rows = [  # rsid, genotype, gene, drug, level, evidence
+        ("rs1", "A/A", "VKORC1", "warfarin", "1A", "restored_hom_ref"),
+        ("rs2", "A/G", "CYP2C19", "clopidogrel", "2A", "called"),
+        ("rs2", "A/G", "CYP2C19", "citalopram", "1A", "called"),
+        ("rs3", "C/C", "CYP2C19", "clopidogrel", "1B", "restored_hom_ref"),
+    ]
+    path = tmp_path / "pgx_weights.parquet"
+    pl.DataFrame({
+        "rsid": [r[0] for r in rows], "genotype": [r[1] for r in rows], "gene": [r[2] for r in rows],
+        "drug": [r[3] for r in rows], "evidence_level": [r[4] for r in rows], "module": ["pgx"] * 4,
+        "genotype_evidence": [r[5] for r in rows], "restored_flank_bp": [100, None, None, 200],
+    }, schema_overrides={"restored_flank_bp": pl.Int64}).write_parquet(path)
+    info = ModuleInfo(name="pgx", repo_id="local", path=str(tmp_path), lead_table="pharm_variants",
+                      lead_url=str(path))
+    data = build_pharmacogenomics_report_data(path, "pgx", info)
+    assert [d["drug"] for d in data["drugs"]] == ["citalopram", "clopidogrel", "warfarin"]
+    summary = data["summary"]
+    assert (summary["positions_read"], summary["positions_inferred"]) == (1, 2)
+    assert (summary["total_drugs"], summary["drugs_read"], summary["guideline_drugs"]) == (3, 2, 1)
+    clopidogrel = data["drugs"][1]
+    assert [v["rsid"] for v in clopidogrel["variants"]] == ["rs2", "rs3"]
+    assert clopidogrel["best_evidence"] == "2A"
+    html = _render(pgx_modules=[{**data, "display_name": "PGx"}])
+    assert "1 of the 3 drugs below have inferred results only" in html
+    assert '<div class="number">2</div><div class="label">Inferred positions</div>' in html
+
+
+@pytest.mark.parametrize(("clin_sig", "genotype", "evidence", "said"), [
+    ("pathogenic", ["C", "T"], "called", True),
+    ("likely_pathogenic", ["C", "T"], "called", True),
+    ("pathogenic", ["T", "T"], "called", False),
+    ("pathogenic", ["C", "T"], "restored_hom_ref", False),
+    ("risk_factor", ["C", "T"], "called", False),
+    ("uncertain_significance", ["C", "T"], "called", False),
+], ids=["p-het", "lp-het", "p-hom", "p-inferred", "risk-factor", "vus"])
+def test_one_read_copy_of_a_pathogenic_variant_explains_carrier_status(
+    clin_sig: str, genotype: list[str], evidence: str, said: bool,
+) -> None:
+    """RM14 item 3: one copy of a recessive variant (ABCA4 retinopathy, OCA2 albinism on a public genome)
+    rendered as raw ClinVar text, read as a disease finding. The format carries no mode of inheritance,
+    so the row says what one copy means either way and who can tell which applies."""
+    variant = _build_variant({"rsid": "rs61751374", "gene": "ABCA4", "genotype": genotype, "module": "pathogenic",
+                              "weight": None, "state": "risk", "clin_sig": clin_sig, "genotype_evidence": evidence,
+                              "restored_flank_bp": 50 if evidence != "called" else None}, {})
+    html = _render(other_modules=[_module_data([variant])])
+    assert ("<tr><th>One copy</th>" in html) is said
+    prompt = report_logic._build_variant_ai_prompt(variant)
+    assert ("I carry one copy of this variant." in prompt) is said
+
+
+@pytest.mark.parametrize("evidence", ["called", "restored_hom_ref"])
+def test_an_inferred_rows_conclusion_and_result_hold_only_if_the_assumption_does(evidence: str) -> None:
+    """just-dna-curation's review of coronary 2.3.1 (2026-12-01): Livia's rs1333049 was assumed G/G
+    inside a 9p21 stretch her VCF calls heterozygous throughout, and its row said "lower-risk version"
+    as a finding. An inferred row's conclusion and result are the module's text for the assumed
+    genotype, so they say they hold only if it is right."""
+    inferred = evidence == "restored_hom_ref"
+    variant = _build_variant({"rsid": "rs1333049", "gene": "CDKN2B-AS1", "genotype": ["G", "G"], "module": "m",
+                              "weight": 0.1, "state": "protective", "conclusion": "You carry the lower-risk version.",
+                              "phenotype": "Two G: lower risk", "genotype_evidence": evidence,
+                              "restored_flank_bp": 156 if inferred else None}, {})
+    html = _render(other_modules=[_module_data([variant])])
+    assert ("<th>Conclusion, if the assumed genotype is right</th>" in html) is inferred
+    assert ("<th>Conclusion</th>" in html) is not inferred
+    assert ('<span class="restored-note">If assumed: </span>Two G: lower risk' in html) is inferred
+
+
+# --- The opening summary (RM14 item 1) -----------------------------------------------------------
+
+def _summary_row(rsid: str, gene: str, genotype: list[str], evidence: str = "called", **extra) -> dict:
+    return {"rsid": rsid, "gene": gene, "genotype": genotype, "module": "m", "weight": extra.pop("weight", 0.0),
+            "state": extra.pop("state", "risk"), "genotype_evidence": evidence,
+            "restored_flank_bp": 50 if evidence != "called" else None, **extra}
+
+
+def _summary_module(name: str, rows: list[dict]) -> dict:
+    data = _module_data([_build_variant(r, {}) for r in rows])
+    data["module_name"] = name
+    data["display_name"] = name.capitalize()
+    return data
+
+
+def _pgx_module(rows: list[dict]) -> dict:
+    variants = [_build_variant(r, {}) for r in rows]
+    drugs: dict[str, dict] = {}
+    for v in variants:
+        drugs.setdefault(v["drug"], {"drug": v["drug"], "variants": [], "genes": [v["gene"]]})["variants"].append(v)
+    return {"module_name": "pharmgkb", "display_name": "Drug response", "drugs": list(drugs.values()),
+            "summary": {"positions_read": sum(not v["restored"] for v in variants),
+                        "positions_inferred": sum(v["restored"] for v in variants)}}
+
+
+def test_the_opening_summary_names_only_read_results_in_the_top_tier_or_pathogenic() -> None:
+    """Both readings of the public genomes' reports (2026-11-30): the clotting variant and the ClinVar
+    carrier findings sat after thousands of trait rows. The first screen names them, and never an
+    inferred row, a lower tier or a row with no direction."""
+    clinical = _summary_module("pathogenic", [
+        _summary_row("rs61751374", "ABCA4", ["A", "G"], clin_sig="pathogenic",
+                     phenotype="autosomal recessive ABCA4-related retinopathy|not provided|Retinitis pigmentosa"),
+        _summary_row("rs1", "HOMP", ["T", "T"], clin_sig="likely_pathogenic"),
+        _summary_row("rs2", "INFP", ["G", "G"], "restored_hom_ref", clin_sig="pathogenic"),
+        _summary_row("rs3", "VUS", ["A", "G"], clin_sig="uncertain_significance"),
+    ])
+    thrombo = _summary_module("thrombophilia", [
+        _summary_row("rs6025", "F5", ["C", "T"], weight=-1.5, flags=["tier:S"],
+                     conclusion="CT carriers have 3.5-4.4x risk of thrombosis. Oral contraceptives add to it."),
+        _summary_row("rs4", "TIERA", ["C", "T"], weight=-1.5, flags=["tier:A"]),
+        _summary_row("rs5", "INFS", ["C", "C"], "restored_hom_ref", weight=-1.5, flags=["tier:S"]),
+        _summary_row("rs6", "NEUS", ["C", "T"], weight=0.0, state="neutral", direction="neutral", flags=["tier:S"]),
+    ])
+    # The same read variant in a second module is named once, with both modules.
+    other = _summary_module("cardio", [_summary_row("rs61751374", "ABCA4", ["A", "G"], clin_sig="pathogenic")])
+    pgx = _pgx_module([
+        _summary_row("rs4244285", "CYP2C19", ["A", "G"], drug="clopidogrel", evidence_level="1A"),
+        _summary_row("rs7", "VKORC1", ["C", "C"], "restored_hom_ref", drug="warfarin", evidence_level="1A"),
+        _summary_row("rs8", "SLCO1B1", ["C", "T"], drug="simvastatin", evidence_level="2A"),
+    ])
+    s = report_logic.build_opening_summary(None, [clinical, thrombo, other], [pgx], [], {}, {})
+
+    assert [(f["gene"], f["one_copy"]) for f in s["clinvar"]] == [("ABCA4", True), ("HOMP", False)]
+    abca4 = s["clinvar"][0]
+    assert abca4["conditions"] == ["autosomal recessive ABCA4-related retinopathy", "Retinitis pigmentosa"]
+    assert [m["name"] for m in abca4["modules"]] == ["pathogenic", "cardio"]
+    assert [(f["gene"], f["sentence"]) for f in s["strong"]] == [("F5", "CT carriers have 3.5-4.4x risk of thrombosis.")]
+    assert [(d["drug"], d["evidence"]) for d in s["drugs"]] == [("clopidogrel", "1A")]
+    panels = {p["display_name"]: (p["read"], p["inferred"]) for p in s["panels"]}
+    assert panels == {"Pathogenic": (3, 1), "Thrombophilia": (3, 1), "Cardio": (1, 0), "Drug response": (2, 1)}
+
+    html = _render(other_modules=[clinical, thrombo, other], opening_summary=s)
+    assert html.index('id="summary"') < html.index('id="module-pathogenic"')
+    assert "one copy of a variant ClinVar lists as\n                pathogenic, for autosomal recessive" in html
+    assert "you are a carrier without the condition" in html
+    assert "INFP" not in html.split('id="module-pathogenic"')[0]
+
+
+def test_an_opening_summary_with_no_finding_says_so_and_still_lists_every_section() -> None:
+    trait = _summary_module("bigfive", [_summary_row("rs1", "G", ["A", "T"], weight=0.2, state="significant",
+                                                     direction="unknown", flags=["tier:S"])])
+    neutral = _summary_module("vo2max", [_summary_row("rs2", "H", ["A", "T"], "restored_hom_ref", weight=0.2,
+                                                      state="protective", flags=["tier:S"])])
+    s = report_logic.build_opening_summary(None, [trait, neutral], [], [], {"vo2max": {"sites": 9, "read": 4}}, {})
+    assert not (s["clinvar"] or s["strong"] or s["drugs"] or s["phenotype_calls"])
+    html = _render(other_modules=[trait, neutral], opening_summary=s)
+    assert "No module found a result read from your file" in html
+    assert "<td>4 of 9</td>" in html and "<td>not counted</td>" in html
+    uncounted = report_logic.build_opening_summary(None, [trait, neutral], [], [], {}, {})
+    assert "Module positions read" not in _render(other_modules=[trait, neutral], opening_summary=uncounted)
+
+
+def test_medical_sections_come_before_trait_sections() -> None:
+    trait = {"module_name": "bigfive", "summary": {"directional": False}, "variants": [{"clin_sig": ""}]}
+    first = {"module_name": "coronary", "summary": {"directional": True}, "variants": []}
+    second = {"module_name": "vo2max", "summary": {"directional": True}, "variants": [{"clin_sig": ""}]}
+    clinvar = {"module_name": "pathogenic", "summary": {"directional": True}, "variants": [{"clin_sig": "pathogenic"}]}
+    order = report_logic.medical_sections_first([trait, first, second, clinvar])
+    assert [m["module_name"] for m in order] == ["pathogenic", "coronary", "vo2max", "bigfive"]
+
+
+@pytest.mark.parametrize("evidences", [["called", "restored_hom_ref"], ["restored_hom_ref"], ["called"]],
+                         ids=["both", "inferred-only", "read-only"])
+def test_inferred_rows_are_folded_under_the_read_table(evidences: list[str]) -> None:
+    """RM14 item 2: about 1,400 inferred rows per public-genome report sat in the tables beside read ones
+    and led some of them. Read rows stay in the table; inferred ones go in a fold under it, with the
+    same columns."""
+    variants = [
+        _build_variant({"rsid": f"rs{i}", "gene": "G", "genotype": ["A", "T"] if e == "called" else ["A", "A"],
+                        "module": "m", "weight": 0.5, "state": "risk", "phenotype": "Result text",
+                        "genotype_evidence": e, "restored_flank_bp": 50 if e != "called" else None}, {})
+        for i, e in enumerate(evidences)
+    ]
+    html = _render(other_modules=[_module_data(variants)])
+    fold = html.split('<details class="inferred-fold">')
+    has_read, has_inferred = "called" in evidences, "restored_hom_ref" in evidences
+    assert (len(fold) == 2) is has_inferred
+    assert ('id="syntheticTBody"' in html) is has_read
+    assert ("Nothing here was read from your file" in html) is (not has_read)
+    if has_inferred:
+        folded = fold[1].split("</details>")[0]
+        inferred_rsid = f"rs{evidences.index('restored_hom_ref')}"
+        assert 'id="syntheticTBodyInferred"' in folded and inferred_rsid in folded
+        assert "1 inferred result:" in folded
+    if has_read:
+        table = html.split('id="syntheticTBody"')[1].split("</tbody>")[0]
+        assert f"rs{evidences.index('called')}" in table and "Inferred" not in table
+    # Both tables keep one column set: every detail row spans the same width.
+    assert len(set(re.findall(r'colspan="(\d+)"', html))) == 1
+
+
+
+def test_positive_and_negative_are_said_out_of_the_read_rows() -> None:
+    """RM14 item 5: Positive and Negative counted read rows beside a total that included inferred ones,
+    so neither number had a denominator the reader could see."""
+    variants = [_build_variant(_trait_row("rs1", 0.4, "protective"), {}),
+                _build_variant(_trait_row("rs2", -0.4, "risk"), {}),
+                _build_variant({**_trait_row("rs3", 0.4, "protective"), "genotype": ["A", "A"],
+                                "genotype_evidence": "restored_hom_ref", "restored_flank_bp": 50}, {})]
+    data = _module_data(variants)
+    data["summary"].update(total_positive=1, total_negative=1, total_restored=1)
+    html = _render(other_modules=[data])
+    assert '<div class="number">2</div><div class="label">Read from your file</div>' in html
+    assert '<div class="label">Positive, of 2 read</div>' in html and '<div class="label">Negative, of 2 read</div>' in html
+
+
+def test_the_variant_table_says_same_or_different_copies_not_het_or_hom() -> None:
+    """RM14: the table showed the codes "het" and "hom" in the result layer. The cell now says whether
+    the two copies are the same or different; the term stays in its tooltip for professionals."""
+    variants = [_build_variant({"rsid": "rs1", "gene": "G", "genotype": ["A", "A"], "module": "m"}, {}),
+                _build_variant({"rsid": "rs2", "gene": "G", "genotype": ["A", "T"], "module": "m"}, {}),
+                _build_variant({"rsid": "rs3", "gene": "G", "genotype": ["A"], "module": "m"}, {})]
+    html = _render(other_modules=[_module_data(variants)])
+    cells = re.findall(r'<td>(?:<span title="[a-z]+">[a-z]+</span>)?</td>|<td>(?:het|hom)</td>', html)
+    assert '<td><span title="homozygous">same</span></td>' in cells
+    assert '<td><span title="heterozygous">different</span></td>' in cells
+    assert "<td>het</td>" not in html and "<td>hom</td>" not in html
+    assert ">Your two copies</th>" in html
+
+
+import shutil
+import subprocess
+
+# A DOM just large enough for the report's table script: rows with text, a class list, a detail
+# sibling, and a status span. The script under test is the one the rendered report ships.
+_FAKE_DOM_JS = r"""
+function classList() { const s = new Set(); return {
+    add: c => s.add(c), remove: c => s.delete(c), contains: c => s.has(c),
+    toggle: (c, on) => { if (on === undefined) on = !s.has(c); on ? s.add(c) : s.delete(c); return on; } }; }
+const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const rows = [];
+input.rows.forEach(function(r, i) {
+    const row = { textContent: r.text, classList: classList(), hasAttribute: a => a === "data-preview-row",
+                  querySelector: () => null };
+    if (i >= input.limit) row.classList.add("preview-overflow");
+    const detail = { textContent: r.detail, classList: classList(), hasAttribute: () => false };
+    detail.classList.add("variant-detail");
+    row.nextElementSibling = detail;
+    rows.push(row, detail);
+});
+const status = { innerHTML: "" };
+const toggle = { hidden: false, getAttribute: () => "false" };
+global.window = { addEventListener: () => {}, scrollY: 0 };
+global.document = {
+    addEventListener: () => {},
+    getElementById: id => id === "t" ? { children: rows } : id === "tStatus" ? status : null,
+    querySelector: () => toggle,
+};
+eval(input.script);
+const out = [];
+input.queries.forEach(function(q) {
+    filterTableRows({ value: q }, "t");
+    const summary = rows.filter(r => r.hasAttribute("data-preview-row"));
+    out.push({ shown: summary.map((r, i) => !r.classList.contains("search-miss") && !r.classList.contains("preview-overflow")),
+               status: status.innerHTML, toggle_hidden: toggle.hidden });
+});
+console.log(JSON.stringify(out));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run the report's script")
+def test_the_table_search_shows_every_match_and_clearing_it_restores_the_preview() -> None:
+    """RM14 item 9: tables of up to ~1,000 rows had no search. A query matches a row's own text or its
+    details (a drug or conclusion lives only there), lifts the preview limit, and hides the toggle;
+    an empty query puts the preview back."""
+    limit = report_logic.TABLE_PREVIEW_ROWS
+    n = limit + 5
+    variants = [_build_variant({"rsid": f"rs{i}", "gene": "APOE" if i in (1, n - 1) else "LPA",
+                                "genotype": ["A", "T"], "module": "m"}, {}) for i in range(n)]
+    html = _render(other_modules=[_module_data(variants)])
+    assert html.count('class="table-search"') == 1
+    script = next(s for s in re.findall(r"<script>(.*?)</script>", html, re.S) if "filterTableRows" in s)
+    rows = [{"text": f"rs{i} {'APOE' if i in (1, n - 1) else 'LPA'}", "detail": "warfarin" if i == 3 else ""}
+            for i in range(n)]
+    payload = json.dumps({"script": script, "rows": rows, "limit": limit,
+                          "queries": ["apoe", "Warfarin", "nothing-like-this", ""]})
+    run = subprocess.run(["node", "-e", _FAKE_DOM_JS], input=payload, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr[-2000:]
+    result = json.loads(run.stdout)
+    apoe, drug, none_, cleared = result
+    assert [i for i, s in enumerate(apoe["shown"]) if s] == [1, n - 1]  # past the preview limit too
+    assert apoe["status"] == f"<strong>2</strong> of {n} rows match" and apoe["toggle_hidden"]
+    assert [i for i, s in enumerate(drug["shown"]) if s] == [3]
+    assert not any(none_["shown"]) and none_["status"].startswith("<strong>0</strong>")
+    assert cleared["shown"] == [i < limit for i in range(n)] and not cleared["toggle_hidden"]
+    assert cleared["status"] == f"Showing first <strong>{limit}</strong> of {n} rows"
+
+
+def test_a_short_table_has_no_search_box() -> None:
+    variants = [_build_variant({"rsid": "rs1", "gene": "G", "genotype": ["A", "T"], "module": "m"}, {})]
+    assert 'class="table-search"' not in _render(other_modules=[_module_data(variants)])
+
+
+def _assertion(start: int, alt: str, clin_sig: str, stars: int | None, condition: str = "c") -> dict:
+    return {"chrom": "1", "start": start, "ref": "G", "alt": alt, "clin_sig": clin_sig, "review_stars": stars,
+            "review_status": "criteria_provided,_single_submitter", "condition": condition}
+
+
+def test_clinvar_review_stars_come_from_the_record_making_the_rows_own_call() -> None:
+    """RM14: a one-star single submission (Livia's IL10 entry) read the same as an expert panel's call.
+    Records are joined on position and carried allele, never on `variant_key` (published ClinVar modules
+    key rows by rsID, the assertion table by coordinate id); only records making the row's own call count."""
+    weights = pl.DataFrame({
+        "chrom": ["1", "1", "1"], "start": [100, 200, 300], "ref": ["G", "G", "G"],
+        "genotype": [["A", "G"], ["G", "G"], ["A", "G"]], "rsid": ["rs1", "rs2", "rs3"],
+        "variant_key": ["rs1", "rs2", "rs3"],
+    }, schema_overrides={"start": pl.UInt32}).lazy()
+    assertions = pl.DataFrame([
+        _assertion(100, "A", "pathogenic", 1, "b"), _assertion(100, "A", "pathogenic", 3, "a"),
+        _assertion(100, "A", "benign", 4),          # carried allele, another call: never shown
+        _assertion(100, "T", "pathogenic", 4),      # an allele the sample does not carry
+        _assertion(200, "A", "pathogenic", 2),      # hom-ref sample: nothing carried
+        _assertion(300, "A", "pathogenic", None),   # a not_found row has no stars
+    ]).lazy()
+    joined = report_logic._join_clinical_assertions(weights, assertions, "m").collect()
+    assert joined.height == 3 and joined["rsid"].to_list() == ["rs1", "rs2", "rs3"]
+    reviews = {r["rsid"]: report_logic._best_assertion(r[report_logic._ASSERTIONS_COLUMN], "pathogenic")
+               for r in joined.to_dicts()}
+    assert reviews["rs1"]["stars"] == 3 and reviews["rs1"]["records"] == 2
+    assert reviews["rs1"]["review_status"] == "criteria provided, single submitter"
+    assert reviews["rs2"] is None and reviews["rs3"] is None
+    assert report_logic._best_assertion(joined.to_dicts()[0][report_logic._ASSERTIONS_COLUMN], "") is None
+
+    one_star = {"stars": 1, "stars_text": "one submitter", "review_status": "criteria provided, single submitter", "records": 1}
+    row = {"rsid": "rs1", "gene": "IL10", "genotype": ["A", "G"], "module": "m", "clin_sig": "pathogenic",
+           report_logic._ASSERTIONS_COLUMN: [{**_assertion(100, "A", "pathogenic", 1)}]}
+    variant = _build_variant(row, {})
+    assert variant["clinvar_review"] == one_star
+    data = _module_data([variant])
+    other = {**_module_data([]), "module_name": "other"}
+    html = _render(other_modules=[data, other],
+                   opening_summary=report_logic.build_opening_summary(None, [data, other], [], [], {}, {}))
+    assert html.count('aria-label="1 of 4 ClinVar review stars"') == 2  # the details and At a glance
+    assert "&#9733;&#9734;&#9734;&#9734;" in html and "not yet confirmed by another" in html
+    assert "<th>ClinVar review</th>" not in _render(other_modules=[_module_data([_build_variant(
+        {k: v for k, v in row.items() if k != report_logic._ASSERTIONS_COLUMN}, {})])])
+
+
+def test_a_lead_table_without_coordinates_gets_no_clinvar_review() -> None:
+    weights = pl.DataFrame({"rsid": ["rs1"], "genotype": [["A", "G"]]}).lazy()
+    joined = report_logic._join_clinical_assertions(weights, pl.DataFrame([_assertion(1, "A", "pathogenic", 2)]).lazy(), "m")
+    assert report_logic._ASSERTIONS_COLUMN not in joined.collect_schema().names()
+
+
+_LINK_DOM_JS = r"""
+const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const listeners = [];
+global.window = { addEventListener: () => {}, scrollY: 0 };
+global.document = { addEventListener: (type, fn) => listeners.push([type, fn]), getElementById: () => null };
+eval(input.script);
+const container = { getAttribute: a => a === "data-q" ? input.q : null };
+const out = [];
+input.events.forEach(function(type) {
+    const attrs = { href: input.base };
+    const link = { getAttribute: a => attrs[a], setAttribute: (a, v) => { attrs[a] = v; },
+                   closest: sel => sel === ".ai-explain-links" ? container : null };
+    const target = { closest: sel => sel === "a.ai-explain-link" ? link : null };
+    listeners.filter(l => l[0] === type).forEach(l => { l[1]({ target: target }); l[1]({ target: target }); });
+    out.push(attrs.href);
+});
+console.log(JSON.stringify({ out: out, types: listeners.map(l => l[0]) }));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run the report's script")
+def test_an_assistant_link_gets_its_rows_question_when_used() -> None:
+    """The page carries each row's question once (`data-q`); a link pressed, focused or right-clicked gets
+    exactly `base + question`, once however often the event fires, so the assistant receives what the four
+    full URLs used to carry."""
+    variant = _build_variant({"rsid": "rs1", "gene": "APOE", "genotype": ["C", "T"], "weight": 0.1}, {})
+    html = _render(other_modules=[_module_data([variant])])
+    script = next(s for s in re.findall(r"<script>(.*?)</script>", html, re.S) if "completeAssistantLink" in s)
+    link = variant["ai_explain_links"][0]
+    events = ["mousedown", "touchstart", "focusin", "contextmenu", "click"]
+    payload = json.dumps({"script": script, "q": link["q"], "base": link["base"], "events": events})
+    run = subprocess.run(["node", "-e", _LINK_DOM_JS], input=payload, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr[-2000:]
+    result = json.loads(run.stdout)
+    assert result["out"] == [link["url"]] * len(events)
+    assert link["url"] == link["base"] + link["q"]
+
+
+def test_stripping_indentation_keeps_every_token_and_the_scripts_working() -> None:
+    """RM14 item 10: the template's indentation and blank lines were a third of a 25 MB report. Stripping
+    them must leave every whitespace-separated token as it was, and must not reach a whitespace-sensitive
+    element (none exists in the report; a new one would need rendering outside the strip)."""
+    variants = [_build_variant({"rsid": f"rs{i}", "gene": "APOE", "genotype": ["C", "T"], "module": "m",
+                                "weight": 0.1, "conclusion": "Line one.\n    Line two."}, {}) for i in range(15)]
+    html = _render(other_modules=[_module_data(variants)])
+    stripped = report_logic.strip_indentation(html)
+    assert len(stripped) < len(html)
+    assert re.sub(r"\s+", " ", stripped) == re.sub(r"\s+", " ", html)
+    assert not re.search(r"\n[ \t]", stripped) and "\n\n" not in stripped
+    assert not re.search(r"<(pre|textarea)\b", html)
+
+
+def test_a_phenotype_section_says_how_many_of_its_positions_were_read() -> None:
+    """RM14 item 6: a phenotype module's row in *What each section read* said "not counted", so a module
+    whose positions were mostly missing read like one that found nothing. It counts the positions its
+    results combine (`members`), read from the file against all."""
+    evidences = ["called", "called", "restored_hom_ref", "no_call"]
+    pheno = {"module_name": "apoe", "display_name": "APOE", "genes": [{"gene": "APOE", "status": "called", "phenotype": "e3/e3", "sites": []}],
+             "members": [{"gene": "APOE", "evidence": e} for e in evidences]}
+    empty = {**pheno, "module_name": "abo", "display_name": "ABO", "members": []}
+    panels = {p["display_name"]: p for p in report_logic.build_opening_summary(None, [], [], [pheno, empty], {}, {})["panels"]}
+    assert (panels["APOE"]["sites"], panels["APOE"]["sites_read"]) == (len(evidences), evidences.count("called"))
+    assert (panels["ABO"]["sites"], panels["ABO"]["sites_read"]) == (None, None)
+
+
+def test_an_empty_clinvar_panel_says_what_it_looked_for_and_what_it_cannot_see(monkeypatch) -> None:
+    """RM14 item 6: an empty ClinVar section said "No annotated variants were found", which reads as an
+    all-clear. The module's own lead table says how many positions it lists as (likely) pathogenic,
+    through the effective clin_sig (column first, else the booleans), counted once per position."""
+    lead = pl.DataFrame({
+        "chrom": ["1", "1", "2", "3", "4", "5"],
+        "start": [10, 10, 20, 30, 40, 50],
+        "clin_sig": ["pathogenic", "pathogenic", "likely_pathogenic", None, "benign", None],
+        "pathogenic": [True, True, False, True, False, None],
+    })
+    tables = {"panel": lead, "trait": lead.drop("clin_sig", "pathogenic")}
+    monkeypatch.setattr(report_logic, "scan_module_table", lambda name, table, module_info=None: tables[name].lazy())
+    info = object()
+    assert report_logic.clinvar_panel_positions("panel", info) == 3   # 1:10 once, 2:20, 3:30 by boolean
+    assert report_logic.clinvar_panel_positions("trait", info) == 0
+    assert report_logic.clinvar_panel_positions("panel", None) is None
+
+    empty = {**_module_data([]), "module_name": "cancer"}
+    empty["summary"]["clinvar_panel_positions"] = 3
+    html = _render(other_modules=[empty])
+    assert "Your file shows none of the variants this panel lists as disease-causing" in html
+    assert "(3 positions in the genome)" in html and "not a clean bill of health" in html
+    assert "No annotated variants were found for this module." not in html
+    trait = {**_module_data([]), "module_name": "bigfive"}
+    assert "No annotated variants were found for this module." in _render(other_modules=[trait])
+    directional = {**_module_data([]), "module_name": "coronary"}
+    directional["summary"]["directional"] = True
+    assert [m["module_name"] for m in report_logic.medical_sections_first([trait, directional, empty])] == [
+        "cancer", "coronary", "bigfive"]

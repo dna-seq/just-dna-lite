@@ -1,0 +1,116 @@
+"""Why a module position has no row in a run's output (`restoration.site_coverage`, RM14 item 6).
+
+Each position of the synthetic module below is built to fall to exactly one rule, so the expected
+count of every reason is one and the counts must add up to the positions not read.
+"""
+
+from __future__ import annotations
+
+import polars as pl
+import pytest
+from just_prs.prs import GenotypeInputMode
+
+from just_dna_pipelines.annotation.restoration import (
+    COVERAGE_REASONS,
+    CallsetScope,
+    RestorationContext,
+    site_coverage,
+)
+
+# position -> the reason it should be counted under ("read" for a position with a row)
+DESIGN: dict[int, str] = {
+    1000: "read",                # called, authored genotype
+    2000: "other_genotype",      # called, a genotype the module does not author
+    3000: "quality_filtered",    # emitted, dropped by the quality filter
+    4000: "no_reference_row",    # not called, module authors no hom-ref row
+    5000: "ambiguous_position",  # not called, hom-ref row on an expansion member
+    6000: "hard_region",         # not called, hom-ref row inside the mask
+    50000: "no_nearby_call",     # not called, hom-ref row 43 kb from the nearest call
+    7500: "read",                # not called, hom-ref row restored (nearest call 500 bp away)
+}
+CALLED = [1000, 2000, 7000]
+
+
+def _lead() -> pl.LazyFrame:
+    rows = [
+        (1000, ["A", "G"], 1), (1000, ["A", "A"], 1),
+        (2000, ["A", "G"], 1), (2000, ["A", "A"], 1),
+        (3000, ["A", "A"], 1),
+        (4000, ["A", "G"], 1), (4000, ["G", "G"], 1),
+        (5000, ["A", "A"], 2),
+        (6000, ["A", "A"], 1),
+        (50000, ["A", "A"], 1),
+        (7500, ["A", "A"], 1),
+    ]
+    return pl.DataFrame(
+        {
+            "chrom": ["1"] * len(rows),
+            "start": [r[0] for r in rows],
+            "ref": ["A"] * len(rows),
+            "genotype": [r[1] for r in rows],
+            "module": ["m"] * len(rows),
+            "locus_count": [r[2] for r in rows],
+        },
+        schema={"chrom": pl.String, "start": pl.UInt32, "ref": pl.String, "genotype": pl.List(pl.String),
+                "module": pl.String, "locus_count": pl.UInt32},
+    ).lazy()
+
+
+def _output() -> pl.LazyFrame:
+    """The written parquet: every called row (unmatched ones with a null module) plus the restored row."""
+    return pl.DataFrame(
+        {"chrom": ["1"] * 4, "start": [1000, 2000, 7000, 7500], "module": ["m", None, None, "m"]},
+        schema={"chrom": pl.String, "start": pl.UInt32, "module": pl.String},
+    ).lazy()
+
+
+def _sites(positions: list[int]) -> pl.DataFrame:
+    return pl.DataFrame({"chrom": ["1"] * len(positions), "start": positions},
+                        schema={"chrom": pl.String, "start": pl.UInt32})
+
+
+def _context(mode: GenotypeInputMode = GenotypeInputMode.VARIANT_ONLY) -> RestorationContext:
+    return RestorationContext(
+        called_sites=_sites(CALLED),
+        mode=mode,
+        scope=CallsetScope.WGS,
+        scope_reason="test",
+        max_flank_bp=10_000,
+        hard_regions=pl.DataFrame({"chrom": ["1"], "region_start": [5900], "region_end": [6100]}),
+        hard_regions_reason="test mask",
+        filtered_out_sites=_sites([3000]),
+    )
+
+
+def test_each_position_falls_to_its_one_rule() -> None:
+    coverage = site_coverage(_lead(), _output(), _context())
+    assert coverage is not None
+    assert coverage["sites"] == len(DESIGN)
+    assert coverage["read"] == sum(1 for r in DESIGN.values() if r == "read")
+    expected = {reason: sum(1 for r in DESIGN.values() if r == reason) for reason in COVERAGE_REASONS}
+    assert {k: coverage[k] for k in COVERAGE_REASONS} == expected
+    assert sum(coverage[k] for k in COVERAGE_REASONS) == coverage["sites"] - coverage["read"]
+
+
+def test_a_callset_that_cannot_restore_counts_every_absent_position_under_one_reason() -> None:
+    coverage = site_coverage(_lead(), _output(), _context(GenotypeInputMode.ALL_SITES))
+    absent = [p for p, r in DESIGN.items() if r not in ("read", "other_genotype", "quality_filtered")]
+    # 7500 was restored in `_output`, which an all-sites callset would not do; it still has a row.
+    assert coverage["restoration_off"] == len(absent)
+    assert coverage["other_genotype"] == coverage["quality_filtered"] == 1
+    assert coverage["unexplained"] == 0
+
+
+def test_without_a_context_the_rest_is_unexplained_not_dropped() -> None:
+    coverage = site_coverage(_lead(), _output(), None)
+    assert coverage["unexplained"] == coverage["sites"] - coverage["read"] == 6
+
+
+@pytest.mark.parametrize("drop", [["chrom"], ["start"]])
+def test_a_lead_table_without_coordinates_has_no_count(drop: list[str]) -> None:
+    assert site_coverage(_lead().drop(drop), _output(), _context()) is None
+
+
+def test_a_lead_table_with_null_coordinates_has_no_count() -> None:
+    lead = _lead().with_columns(pl.lit(None, dtype=pl.String).alias("chrom"))
+    assert site_coverage(lead, _output(), _context()) is None

@@ -28,12 +28,15 @@ from just_dna_pipelines.annotation.hf_modules import (
     ModuleOutputMapping,
     ModuleTable,
     discover_hf_modules,
+    is_local_module_url,
     local_module_dir,
     module_kind,
+    read_module_provenance,
     scan_module_table,
 )
 from just_dna_pipelines.annotation.phenotype_caller import load_phenotype_definition
 from just_dna_pipelines.annotation.restoration import (
+    EVIDENCE_CALLED,
     EVIDENCE_COLUMN,
     EVIDENCE_RESTORED,
     FLANK_COLUMN,
@@ -61,6 +64,11 @@ AI_EXPLAIN_ASSISTANTS: tuple[tuple[str, str], ...] = (
     ("Perplexity", "https://www.perplexity.ai/search?q="),
     ("Grok", "https://grok.com/?q="),
 )
+
+# The web UI's "Local model" button, inserted into a report only while the backend serves it
+# (webui.local_llm). It reads the question from a sibling link's `q` parameter, so every base URL
+# above must end in `?q=`; just-dna-pipelines/tests/test_report_logic.py holds that.
+LOCAL_MODEL_EXPLAIN_SNIPPET: Path = Path(__file__).parent / "templates" / "local_model_explain.html"
 
 
 def report_title_for_modules(module_names: list[str]) -> str:
@@ -133,6 +141,8 @@ def _scan_optional_module_table(
                 module_name, table, "module metadata has no clin_sig_concordance table"
             )
             return None
+        if table == ModuleTable.CLINICAL_ASSERTIONS and module_info.clinical_assertions_url is None:
+            return None  # no assertion pass in the build: every module published so far
         if table == ModuleTable.META and module_info.meta_url is None:
             return None  # no meta.csv: every module published before 0.8, not worth a warning
         if table == ModuleTable.META_RESOLVED and module_info.meta_resolved_url is None:
@@ -407,6 +417,52 @@ def _evidence_rank(level: str | None) -> int:
     return len(_EVIDENCE_ORDER) - _EVIDENCE_ORDER.index(normalized)
 
 
+def _flag_tier(flags: object) -> str:
+    """The module's evidence tier from a row's `tier:X` flag, or "" when it states none."""
+    items = flags if isinstance(flags, (list, tuple)) else ([flags] if isinstance(flags, str) else [])
+    for tag in items:
+        if isinstance(tag, str) and tag.startswith("tier:") and tag[len("tier:"):].strip():
+            return tag[len("tier:"):].strip()
+    return ""
+
+
+def _tier_rank(tier: str) -> tuple[int, str]:
+    """Sort key for a module's own evidence tier, strongest first (RM14).
+
+    Every curated module that flags tiers defines them in its README as S (where used), then A, B, C,
+    each weaker than the one before (big_five, coronary, lipidmetabolism, sleep_rhythm_quirks,
+    thrombophilia, vo2max). So a single letter sorts S first, then alphabetically; any other tier text
+    after the letters, by its text; a row with no tier last. It orders rows within a module only and is
+    never compared across modules, whose scales are their own.
+    """
+    if not tier:
+        return (3, "")
+    upper = tier.upper()
+    if upper == "S":
+        return (0, "")
+    if len(upper) == 1 and upper.isalpha():
+        return (1, upper)
+    return (2, tier)
+
+
+def group_by_category(variants: list[dict]) -> Optional[list[dict]]:
+    """A multi-trait module's rows, one group per `annotations.category`, or None for one table.
+
+    sleep_rhythm_quirks 1.0.2 names the trait in `category` (Napping, Insomnia, Handedness, ...), and
+    one table of 364 rows mixing seven traits read as one list (RM14). Grouped only when two or more
+    categories are stated. Groups keep the rows' order and come in the order of their first (strongest)
+    row; rows with no category go last as "Other".
+    """
+    named = list(dict.fromkeys(v["category"] for v in variants if v.get("category")))
+    if len(named) < 2:
+        return None
+    groups = [{"title": name, "variants": [v for v in variants if v.get("category") == name]} for name in named]
+    rest = [v for v in variants if not v.get("category")]
+    if rest:
+        groups.append({"title": "Other", "variants": rest})
+    return groups
+
+
 def _genotype_alleles(genotype: list[str] | str | None) -> list[str]:
     """Alleles of a genotype, from either representation, in the order they were written.
 
@@ -501,6 +557,7 @@ def _zygosity(genotype: list[str] | str | None) -> str:
 
 
 _ANNOTATION_FIELDS: tuple[str, ...] = ("gene", "category", "phenotype")
+_PATHOGENIC_CLIN_SIG = frozenset({"pathogenic", "likely_pathogenic"})
 _GENOTYPE_KEY = "_genotype_join_key"
 
 
@@ -646,6 +703,94 @@ def _join_concordance(
         .join(right, on=["variant_key", _GENOTYPE_KEY], how="left")
         .drop(_GENOTYPE_KEY)
     )
+
+
+_ASSERTIONS_COLUMN = "clinvar_assertions"
+_ROW_INDEX = "__row"
+
+
+def _join_clinical_assertions(
+    weights_lf: pl.LazyFrame, assertions_lf: pl.LazyFrame, module_name: str
+) -> pl.LazyFrame:
+    """Attach ClinVar's records for each allele the sample carries at a row's position (format 0.6, RM25).
+
+    ``clinical_assertions.parquet`` holds one row per (allele, ClinVar record): the call, the review
+    status in ClinVar's words and its 0-4 star rating. It is joined on the position and allele
+    (``chrom``, ``start``, ``ref``, an allele of the sample's genotype), never on ``variant_key``: the
+    table keys by a coordinate id while a module compiled from rsIDs keys its rows by the rsID, so a key
+    join would find nothing on exactly the published ClinVar modules. Every record for a carried allele
+    comes across as a list; ``_best_assertion`` keeps the best-reviewed one making the row's own call,
+    since showing another record's stars beside it would vouch for a call that record does not make.
+
+    Skipped, rows left without stars, when the lead table lacks the coordinates or a list genotype.
+    """
+    schema = weights_lf.collect_schema()
+    if not {"chrom", "start", "ref"} <= set(schema.names()) or schema.get("genotype") != pl.List(pl.String):
+        log_message(
+            message_type="info",
+            action="clinical_assertions_join_skipped",
+            module=module_name,
+            reason="lead table carries no chrom/start/ref + list genotype to join on",
+        )
+        return weights_lf
+    records = assertions_lf.select(
+        pl.col("chrom").cast(pl.String),
+        pl.col("start").cast(pl.Int64),
+        pl.col("ref").cast(pl.String),
+        pl.col("alt").cast(pl.String),
+        pl.struct(
+            pl.col("clin_sig").cast(pl.String),
+            pl.col("review_stars").cast(pl.Int64),
+            pl.col("review_status").cast(pl.String),
+            pl.col("condition").cast(pl.String),
+        ).alias("record"),
+    ).filter(pl.col("record").struct.field("review_stars").is_not_null())
+    indexed = weights_lf.with_row_index(_ROW_INDEX)
+    carried = (
+        indexed.select(
+            _ROW_INDEX,
+            pl.col("chrom").cast(pl.String),
+            pl.col("start").cast(pl.Int64),
+            pl.col("ref").cast(pl.String),
+            pl.col("genotype").alias("alt"),
+        )
+        .explode("alt", empty_as_null=False)
+        .unique()
+        .join(records, on=["chrom", "start", "ref", "alt"], how="inner")
+        .group_by(_ROW_INDEX)
+        .agg(pl.col("record").alias(_ASSERTIONS_COLUMN))
+    )
+    return indexed.join(carried, on=_ROW_INDEX, how="left", maintain_order="left").drop(_ROW_INDEX)
+
+
+#: ClinVar's review statuses in words, by star rating (ClinVar's own ladder).
+_REVIEW_STARS_TEXT: dict[int, str] = {
+    0: "no assertion criteria",
+    1: "one submitter",
+    2: "several submitters, no conflicts",
+    3: "reviewed by an expert panel",
+    4: "a practice guideline",
+}
+
+
+def _best_assertion(records: object, clin_sig: str) -> Optional[dict]:
+    """The best-reviewed ClinVar record that makes the row's call, as the report shows it, else None.
+
+    Ties on stars keep the first in (condition) order, so the choice is the same on every run."""
+    if not clin_sig or not isinstance(records, list):
+        return None
+    matching = [r for r in records if isinstance(r, dict) and r.get("clin_sig") == clin_sig
+                and r.get("review_stars") is not None]
+    if not matching:
+        return None
+    best = sorted(matching, key=lambda r: (-int(r["review_stars"]), r.get("condition") or ""))[0]
+    stars = int(best["review_stars"])
+    return {
+        "stars": stars,
+        "stars_text": _REVIEW_STARS_TEXT.get(stars, ""),
+        "review_status": (best.get("review_status") or "").replace("_", " "),
+        "records": len(matching),
+    }
 
 
 #: What `meta_resolved.parquet` (format 0.8) contributes to a matched `variants` row.
@@ -845,6 +990,11 @@ def load_annotated_weights(
         )
         if concordance_lf is not None:
             enriched = _join_concordance(enriched, concordance_lf, module_name)
+        assertions_lf = _scan_optional_module_table(
+            module_name, ModuleTable.CLINICAL_ASSERTIONS, module_info=module_info
+        )
+        if assertions_lf is not None:
+            enriched = _join_clinical_assertions(enriched, assertions_lf, module_name)
         meta_resolved_lf = _scan_optional_module_table(
             module_name, ModuleTable.META_RESOLVED, module_info=module_info
         )
@@ -868,6 +1018,52 @@ _AUTHORED_AXES: tuple[str, ...] = (
 )
 
 
+# The format's reserved flags (`just_dna_format.spec.RESERVED_FLAGS`) in words; `flags` is an open
+# list, so any other tag is shown as written, apart from the two prefixes the curated modules use.
+_FLAG_WORDS: dict[str, str] = {
+    "conditional": "depends on another variant or condition",
+    "phased": "depends on which copy of the chromosome carries each allele",
+    "pleiotropic": "affects more than one trait",
+}
+_FLAG_PREFIX_WORDS: dict[str, str] = {
+    "tier:": "evidence tier {} (module's scale)",
+    "also_in:": "also in module {}",
+}
+
+
+def _flag_text(tag: str) -> str:
+    if tag in _FLAG_WORDS:
+        return _FLAG_WORDS[tag]
+    for prefix, words in _FLAG_PREFIX_WORDS.items():
+        if tag.startswith(prefix) and len(tag) > len(prefix):
+            return words.format(tag[len(prefix):])
+    return tag
+
+
+def _axis_text(axis: str, value: object) -> object:
+    """An authored axis as display text: a list-valued one (`flags`, `trait_efo_id`) rendered as
+    Python's list repr, `['tier:B', 'also_in:coronary']`, on about 1,700 rows of one report (RM14)."""
+    if value is None:
+        return ""
+    if isinstance(value, (list, tuple)):
+        items = [str(v) for v in value if v not in (None, "")]
+        if axis == "flags":
+            return "; ".join(_flag_text(t) for t in items)
+        return ", ".join(items)
+    return value
+
+
+def _called(variants: list[dict]) -> list[dict]:
+    """The rendered variants that were observed in the VCF, not inferred from an absent call.
+
+    The header's net weight and its positive and negative counts are sums over these only. A restored
+    row is the reference genotype inferred from silence; in one coronary 2.1.0 report such rows made
+    about half the net weight (just-dna-curation's review, 2026-11-30, RM12), stating as measured a
+    number that was mostly inference. They stay in the tables and in the *Inferred* count.
+    """
+    return [v for v in variants if not v.get("restored")]
+
+
 def _restored_count(variant_groups) -> int:
     """How many rendered variants were inferred from an absent call rather than observed.
 
@@ -884,12 +1080,23 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
     fields = (
         ("RSID", variant.get("rsid")),
         ("Gene", variant.get("gene")),
-        ("My genotype", variant.get("genotype_str")),
+        # An inferred genotype is an assumption, and the prompt says so: a bare "My genotype: A/A"
+        # reached the assistant as an observation (just-dna-curation's review, RM14 item 2).
+        ("My genotype", (
+            f"{variant.get('genotype_str')} (inferred: no variant was called at this position, so the "
+            "reference genotype is assumed; it was not read)"
+            if variant.get("restored") and variant.get("genotype_str") else variant.get("genotype_str")
+        )),
         ("Reference allele", variant.get("ref")),
-        ("Module alternate alleles", variant.get("alt")),
+        # Every ALT the variant record lists at the position, not the allele the study compared
+        # (sleep_rhythm_quirks: "A/C/T" beside a conclusion about T against G; RM14). The study's
+        # own allele follows as "Effect allele" where the module states it.
+        ("Alternate alleles known at this position (from the module's variant record; not all were studied)",
+         variant.get("alt")),
         ("Zygosity", variant.get("zygosity")),
+        ("Module's result for this genotype", variant.get("phenotype")),
         ("Direction", variant.get("direction")),
-        ("Module weight", variant.get("weight")),
+        ("Module weight", variant.get("weight") if variant.get("weight_shown", True) else None),
         ("Module conclusion", variant.get("conclusion")),
         ("ClinVar interpretation", variant.get("clin_sig_label")),
         ("Drug", variant.get("drug")),
@@ -898,17 +1105,19 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
         ("Population", variant.get("population")),
         ("Effect size", variant.get("effect_size")),
         ("Effect measure", variant.get("effect_measure")),
+        ("Effect allele (the allele the study counted)", variant.get("effect_allele")),
         ("p-value", variant.get("p_value")),
     )
     facts = [f"- {label}: {value}" for label, value in fields if value not in (None, "")]
     rsid = str(variant.get("rsid", ""))
     studies = variant.get("studies")
     if isinstance(studies, list):
-        pmids = [
+        # Once each, in first-seen order: one paper often backs several study rows of one variant.
+        pmids = list(dict.fromkeys(
             str(study.get("pmid"))
             for study in studies
             if isinstance(study, dict) and study.get("pmid")
-        ]
+        ))
         if pmids:
             facts.append(f"- Supporting PubMed IDs: {', '.join(pmids)}")
 
@@ -918,8 +1127,17 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
                 "Explain this genomic annotation in plain, cautious language for research and "
                 "informational use. Explain what the genotype may mean, but do not diagnose or "
                 "recommend treatment. Distinguish association from causation, discuss uncertainty "
-                "and population relevance, and explain that a module weight is not an absolute "
-                "clinical risk."
+                "and population relevance"
+                + (
+                    ", and explain that a module weight is not an absolute clinical risk."
+                    if variant.get("weight_shown", True) else "."
+                )
+            ),
+            *(
+                ("", "I carry one copy of this variant. Say whether the condition is usually inherited "
+                 "recessively, where one copy usually means carrier status, or dominantly, where one copy "
+                 "can be enough, and what that means for me and for children.")
+                if variant.get("one_copy_pathogenic") else ()
             ),
             "",
             "Annotation:",
@@ -944,6 +1162,10 @@ def _build_variant_ai_links(variant: dict[str, object]) -> list[dict[str, str]]:
             "provider": provider.lower(),
             "label": f"Ask {provider} to explain {variant['rsid']}. {_AI_PRIVACY_NOTE.format(provider=provider)}",
             "url": f"{base_url}{encoded_prompt}",
+            # The page writes the question once per row (`data-q`) and each link only its base URL;
+            # a script joins them when the link is used (RM14: four copies were 69% of a 41 MB report).
+            "base": base_url,
+            "q": encoded_prompt,
         }
         for provider, base_url in AI_EXPLAIN_ASSISTANTS
     ]
@@ -1011,6 +1233,10 @@ def _build_phenotype_ai_links(module_title: str, gene: dict) -> list[dict[str, s
             "provider": provider.lower(),
             "label": f"Ask {provider} to explain: {topic}. {_AI_PRIVACY_NOTE.format(provider=provider)}",
             "url": f"{base_url}{encoded_prompt}",
+            # The page writes the question once per row (`data-q`) and each link only its base URL;
+            # a script joins them when the link is used (RM14: four copies were 69% of a 41 MB report).
+            "base": base_url,
+            "q": encoded_prompt,
         }
         for provider, base_url in AI_EXPLAIN_ASSISTANTS
     ]
@@ -1041,6 +1267,38 @@ def module_is_directional(module_name: str, module_info: Optional[ModuleInfo]) -
     )
 
 
+_CLIN_SIG_INPUTS: tuple[str, ...] = ("clin_sig", "pathogenic", "benign", "clinvar")
+
+
+def clinvar_panel_positions(module_name: str, module_info: Optional[ModuleInfo]) -> Optional[int]:
+    """How many distinct positions a module's lead table lists as (likely) pathogenic; None if unreadable.
+
+    A module property, like `module_is_directional`: 0 for a module that is not a ClinVar panel. An
+    empty ClinVar section said only "No annotated variants were found", which reads as an all-clear;
+    with this it says how many disease-causing variants it looked for and what a file of this kind
+    cannot show (RM14 item 6). The effective `clin_sig` is settled per distinct input combination.
+    """
+    if module_info is None:
+        return None
+    lf = scan_module_table(module_name, ModuleTable.LEAD, module_info=module_info)
+    names = lf.collect_schema().names()
+    inputs = [c for c in _CLIN_SIG_INPUTS if c in names]
+    if not inputs or not {"chrom", "start"} <= set(names):
+        return 0
+    combos = lf.select(inputs).unique().collect()
+    pathogenic = combos.filter(pl.Series([
+        _effective_clin_sig(*(row.get(c) for c in _CLIN_SIG_INPUTS)) in _PATHOGENIC_CLIN_SIG
+        for row in combos.iter_rows(named=True)
+    ], dtype=pl.Boolean))
+    if not pathogenic.height:
+        return 0
+    return (
+        lf.join(pathogenic.lazy(), on=inputs, how="semi", nulls_equal=True)
+        .filter(pl.col("chrom").is_not_null() & pl.col("start").is_not_null())
+        .select("chrom", "start").unique().collect().height
+    )
+
+
 def module_authors_weights(module_name: str, module_info: Optional[ModuleInfo]) -> Optional[bool]:
     """Whether any row of a module's lead table authors a non-zero weight; None when it cannot be read.
 
@@ -1057,11 +1315,37 @@ def module_authors_weights(module_name: str, module_info: Optional[ModuleInfo]) 
     return lf.filter(pl.col("weight").is_not_null() & (pl.col("weight") != 0)).limit(1).collect().height > 0
 
 
-def _authors_weights(variants: list[dict], module_weighted: Optional[bool]) -> bool:
-    """`module_authors_weights` when the module could be read, else the rows at hand."""
-    if module_weighted is not None:
-        return module_weighted
-    return any(v.get("weight") for v in variants)
+def _authors_weights(variants: list[dict], module_weighted: Optional[bool], module_info: Optional[ModuleInfo] = None) -> bool:
+    """Whether the header shows *Net weight*: the module authors weights and states their scale.
+
+    Authors weights: `module_authors_weights` when the module could be read, else the rows at hand.
+    States the scale: `manifest.weighting` is present (`read_module_provenance`). Absent means
+    unstated, never comparable (CLAUDE.md, "manifest.weighting"); a sum of unstated units was the
+    first big number of Longevity Map's report, and both independent readings of the public genomes'
+    reports asked for it to go (RM14). A mixed-scale module is not told apart here: the weighting is
+    free text and never parsed.
+    """
+    authored = module_weighted if module_weighted is not None else any(v.get("weight") for v in variants)
+    if not authored or module_info is None:
+        return authored
+    return read_module_provenance(module_info)[2] is not None
+
+
+def apply_weight_visibility(variants: list[dict], module_weighted: Optional[bool]) -> bool:
+    """Whether rows show their weight; blanks it, and drops it from the AI prompts, when they do not.
+
+    A module that authors no weights (Big Five 3.0.0, Longevity Map 2.0.0: `weighting.scale: none`)
+    reaches the view model with every weight 0.0, and a "0.0" cell reads as "no effect"; the AI
+    prompt was told "Module weight: 0.0" too (just-dna-curation's review of Big Five 3.0.0,
+    2026-11-30). ``module_weighted`` from :func:`module_authors_weights`, else the rows at hand.
+    """
+    weighted = module_weighted if module_weighted is not None else any(v.get("weight") for v in variants)
+    if not weighted:
+        for v in variants:
+            v["weight_shown"] = False
+            v["weight_color"] = "transparent"
+            v["ai_explain_links"] = _build_variant_ai_links(v)
+    return weighted
 
 
 def apply_directionality(variants: list[dict], module_directional: Optional[bool] = None) -> bool:
@@ -1076,6 +1360,11 @@ def apply_directionality(variants: list[dict], module_directional: Optional[bool
     ``module_directional`` from :func:`module_is_directional` when the module could be read, else the
     rows at hand. Otherwise its weights keep their numbers and lose their colour, and the template
     drops the Positive / Negative / Net weight boxes.
+
+    Such a module's rows also lose their ``direction`` (``neutral`` or ``unknown`` on every row, often
+    derived from the legacy ``state``), which the detail panel and the AI prompt showed as "Direction:
+    Neutral" while the row's prose said which way the trait moves (just-dna-curation's review of
+    sleep_rhythm_quirks 1.0.0, 2026-11-30). ``contested`` stays: it is a finding, not a placeholder.
     """
     directional = module_directional if module_directional is not None else any(
         v["direction"] in _EVALUATIVE_DIRECTIONS for v in variants
@@ -1083,6 +1372,9 @@ def apply_directionality(variants: list[dict], module_directional: Optional[bool
     if not directional:
         for v in variants:
             v["weight_color"] = "transparent"
+            if v["direction"] and v["direction"] != "contested":
+                v["direction"] = ""
+                v["ai_explain_links"] = _build_variant_ai_links(v)
     return directional
 
 
@@ -1131,15 +1423,28 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "alt": _alt_str(row.get("alts")),
         "zygosity": _zygosity(genotype),
         "weight": weight,
+        "weight_shown": True,
         "weight_color": _variant_color(weight, state, direction),
         "state": row.get("state", "") or "",
         # The 0.3 axis, derived when the column is empty. Format 1.0 removes `state`, so the
         # template renders this and never the raw column.
         "direction": _effective_direction(direction, state, weight),
         "conclusion": row.get("conclusion", "") or "",
+        "tier": _flag_tier(row.get("flags")),
+        "category": (row.get("category") or "").strip() if isinstance(row.get("category"), str) else "",
+        # The module's one-line result for this genotype (`annotations.phenotype`, e.g. "Two C: slightly
+        # more napping"): the report voice's first layer, shown in the table's Result column (RM14).
+        "phenotype": (row.get("phenotype") or "").strip() if isinstance(row.get("phenotype"), str) else "",
         "clinvar": row.get("clinvar", False),
         "clin_sig": clin_sig,
         "clin_sig_label": _clin_sig_label(clin_sig),
+        # One read copy of a (likely) pathogenic variant: carrier status when the condition is recessive,
+        # possibly enough when it is dominant. The format carries no mode of inheritance, so the report
+        # says both and names who decides (RM14 item 3; raw ClinVar text read as a disease finding).
+        "one_copy_pathogenic": (
+            clin_sig in _PATHOGENIC_CLIN_SIG and _zygosity(genotype) == "het"
+            and row.get(EVIDENCE_COLUMN) != EVIDENCE_RESTORED
+        ),
         # Format 0.7 (RM130): whether the clinical authorities consulted agree with each other about
         # this subject. Only `discordant` is a badge; `concordant`/`single`/`none`/`unchecked` and a
         # module with no concordance table all render nothing — an authority that could not be
@@ -1147,6 +1452,9 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         # split crosses the pathogenic/benign line. Nothing resolves the split.
         "clin_sig_contested": row.get(_CONCORDANCE_COLUMN) == "discordant",
         "clin_sig_opposed": bool(row.get(_OPPOSED_COLUMN)) if row.get(_OPPOSED_COLUMN) is not None else None,
+        # ClinVar's review behind this call, from the module's `clinical_assertions` table (RM14): a
+        # one-star single submission and an expert panel's call otherwise read alike. None renders nothing.
+        "clinvar_review": _best_assertion(row.get(_ASSERTIONS_COLUMN), clin_sig),
         # Keyed by rsID where the row has one, else by coordinate — a coordinate-authored variant's
         # citations are keyed the same way in `studies.parquet`. See `_study_key`.
         "studies": studies_by_rsid.get(
@@ -1190,8 +1498,7 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "pmid": row.get("pmid", "") or "",
     }
     for axis in _AUTHORED_AXES:
-        value = row.get(axis)
-        variant[axis] = "" if value is None else value
+        variant[axis] = _axis_text(axis, row.get(axis))
     # The meta-table's per-row facts (format 0.8, `meta_resolved.parquet`), absent on every module
     # without a `meta.csv`. `tradeoff` is true or null, never false: null renders nothing.
     for target in _META_RESOLVED_COLUMNS.values():
@@ -1290,11 +1597,13 @@ def load_studies_for_variants(
             if key is None or (key not in wanted_rsids and key not in wanted_loci):
                 continue
             result.setdefault(key, []).append({
-                "pmid": row.get("pmid", ""),
-                "population": row.get("population", ""),
-                "p_value": row.get("p_value", ""),
-                "conclusion": row.get("conclusion", ""),
-                "study_design": row.get("study_design", ""),
+                # `or ""`: a column that is present but null reads back as None, which Jinja prints
+                # as the word "None" (RM12: legacy study rows showed the conclusion "None").
+                "pmid": row.get("pmid") or "",
+                "population": row.get("population") or "",
+                "p_value": row.get("p_value") or "",
+                "conclusion": row.get("conclusion") or "",
+                "study_design": row.get("study_design") or "",
                 # Format 0.7 columns (RM140, RM160), render-if-present like every other axis.
                 # `statistical_test` says which analysis produced this row's `p_value` /
                 # `effect_size`; `study_design` describes the study and one study runs several
@@ -1400,8 +1709,9 @@ def build_longevity_report_data(
             # Sort by absolute weight descending for better readability
             variants.sort(key=lambda v: (-abs(v["weight"]), *_display_tiebreak(v)))
 
-            positive = sum(1 for v in variants if _variant_sign(v["weight"], v["state"], v.get("direction")) > 0)
-            negative = sum(1 for v in variants if _variant_sign(v["weight"], v["state"], v.get("direction")) < 0)
+            called = _called(variants)
+            positive = sum(1 for v in called if _variant_sign(v["weight"], v["state"], v.get("direction")) > 0)
+            negative = sum(1 for v in called if _variant_sign(v["weight"], v["state"], v.get("direction")) < 0)
 
             categories[cat_key] = {
                 "title": cat_meta["title"],
@@ -1420,17 +1730,16 @@ def build_longevity_report_data(
         # family) made `annotated.select("weight")` raise ColumnNotFoundError. Latent while only
         # longevitymap took this path, live the moment routing stopped being a hardcoded name.
         total_weight = sum(
-            v["weight"] for c in categories.values() for v in c["variants"]
+            v["weight"] for c in categories.values() for v in _called(c["variants"])
         )
 
+        all_variants = [v for c in categories.values() for v in c["variants"]]
+        module_weighted = module_authors_weights(module_name, module_info)
+        apply_weight_visibility(all_variants, module_weighted)
         summary = {
             "total_variants": total_variants,
-            "directional": apply_directionality(
-                [v for c in categories.values() for v in c["variants"]], module_is_directional(module_name, module_info)
-            ),
-            "weighted": _authors_weights(
-                [v for c in categories.values() for v in c["variants"]], module_authors_weights(module_name, module_info)
-            ),
+            "directional": apply_directionality(all_variants, module_is_directional(module_name, module_info)),
+            "weighted": _authors_weights(all_variants, module_weighted, module_info),
             "total_positive": total_positive,
             "total_negative": total_negative,
             "total_weight": round(total_weight, 2) if total_weight else 0.0,
@@ -1484,24 +1793,33 @@ def build_module_report_data(
 
         # A pharmacogenomics module carries no weights, so ordering by |weight| would leave it in
         # scan order. Evidence level is its ranking axis: 1A is a prescribing guideline, 2B the
-        # weakest tier we admit.
+        # weakest tier we admit. A module's own `tier:` flag comes next, so a weightless module
+        # (Big Five, sleep_rhythm_quirks) lists its best-supported rows first instead of by rsid.
+        # Read rows come before inferred ones: an inferred hom-ref row with a risk state stood 8th in
+        # coronary 2.2.0 on Anton's genome ("1.9x risk"), above sequenced results (RM14).
         variants.sort(
-            key=lambda v: (-abs(v["weight"]), -_evidence_rank(v["evidence_level"]), *_display_tiebreak(v))
+            key=lambda v: (bool(v.get("restored")), -abs(v["weight"]), -_evidence_rank(v["evidence_level"]),
+                           _tier_rank(v["tier"]), *_display_tiebreak(v))
         )
 
         # Direction counts are weight-aware with a state fallback so weight-less protective
         # modules (superhuman) still tally as beneficial rather than 0 positive / 0 negative.
-        positive = sum(1 for v in variants if _variant_sign(v["weight"], v["state"], v.get("direction")) > 0)
-        negative = sum(1 for v in variants if _variant_sign(v["weight"], v["state"], v.get("direction")) < 0)
+        called = _called(variants)
+        positive = sum(1 for v in called if _variant_sign(v["weight"], v["state"], v.get("direction")) > 0)
+        negative = sum(1 for v in called if _variant_sign(v["weight"], v["state"], v.get("direction")) < 0)
 
+        module_weighted = module_authors_weights(module_name, module_info)
+        apply_weight_visibility(variants, module_weighted)
         summary = {
             "total_variants": len(variants),
             "directional": apply_directionality(variants, module_is_directional(module_name, module_info)),
-            "weighted": _authors_weights(variants, module_authors_weights(module_name, module_info)),
+            "weighted": _authors_weights(variants, module_weighted, module_info),
             "total_positive": positive,
             "total_negative": negative,
-            "total_weight": round(sum(v["weight"] for v in variants), 2),
+            "total_weight": round(sum(v["weight"] for v in called), 2),
             "total_restored": _restored_count([{"variants": variants}]),
+            # Only an empty section needs it, and reading the lead table costs a scan.
+            "clinvar_panel_positions": None if variants else clinvar_panel_positions(module_name, module_info),
         }
 
         return {
@@ -1509,6 +1827,7 @@ def build_module_report_data(
             "summary": summary,
             "module_name": module_name,
             "meta_findings": meta_findings,
+            "groups": group_by_category(variants),
         }
 
 
@@ -1551,24 +1870,38 @@ def build_pharmacogenomics_report_data(
             )
             bucket["variants"].append(variant)
 
+        # Read rows first, in every drug and across drugs: Drug Response opened on 10 inferred rows of
+        # 10 on a public genome, and its headline numbers counted annotation rows, mostly inferred
+        # (RM14 item 4). A drug whose every row is inferred follows every drug with a read result.
         for bucket in drugs.values():
             bucket["variants"].sort(
-                key=lambda v: (-_evidence_rank(v["evidence_level"]), *_display_tiebreak(v))
+                key=lambda v: (bool(v.get("restored")), -_evidence_rank(v["evidence_level"]), *_display_tiebreak(v))
             )
-            bucket["best_evidence"] = bucket["variants"][0]["evidence_level"]
+            read = _called(bucket["variants"])
+            bucket["best_evidence"] = (read or bucket["variants"])[0]["evidence_level"]
             bucket["genes"] = sorted({v["gene"] for v in bucket["variants"] if v["gene"]})
             bucket["total_count"] = len(bucket["variants"])
+            bucket["read_count"] = len(read)
 
         ordered = sorted(
             drugs.values(),
-            key=lambda b: (-_evidence_rank(b["best_evidence"]), -b["total_count"], b["drug"]),
+            key=lambda b: (b["read_count"] == 0, -_evidence_rank(b["best_evidence"]), -b["total_count"], b["drug"]),
         )
 
+        def _position(v: dict) -> tuple[str, str, str]:
+            return (v["rsid"], v["gene"], v["genotype_str"])
+
+        read_positions = {_position(v) for v in _called(variants)}
         summary = {
             "total_variants": len(variants),
+            # Positions, not annotation rows: one position carries a row per drug it is annotated for.
+            "positions_read": len(read_positions),
+            "positions_inferred": len({_position(v) for v in variants if v.get("restored")} - read_positions),
             "total_drugs": len(ordered),
-            "guideline_count": sum(
-                1 for v in variants if (v["evidence_level"] or "").upper() in ("1A", "1B")
+            "drugs_read": sum(1 for b in ordered if b["read_count"]),
+            "guideline_drugs": sum(
+                1 for b in ordered
+                if any((v["evidence_level"] or "").upper() in ("1A", "1B") for v in _called(b["variants"]))
             ),
         }
 
@@ -2042,8 +2375,9 @@ def build_module_provenance(
     Every field is reported exactly as far as it was established. A module discovered on
     HuggingFace has no manifest fetched at all (``scan_module_table`` reads the parquet URL and
     nothing else), so its version and digest are genuinely unknown here, and the template says so
-    rather than implying an unversioned module. The digest is the module's own claim, never
-    verified against the files — see ``read_module_provenance``.
+    rather than implying an unversioned module. The digest is the module's own claim; whether the
+    files matched it is ``files_match`` (``check_module_files``, RM7): True, False, or None when the
+    run did not check (a remote module, or a manifest written before the check existed).
     """
     rows: list[dict] = []
     for name in module_names:
@@ -2065,12 +2399,247 @@ def build_module_provenance(
                 # unparsed. Empty means the module has not said — which the template must render as
                 # *Not stated*, never as an assurance that the weights mean anything in particular.
                 "weighting": (output.weighting if output else None) or "",
-                "source_url": (output.source_url if output else None)
-                or (info.source_url if info is not None else "")
-                or "",
+                "source_url": _shareable_source(
+                    (output.source_url if output else None)
+                    or (info.source_url if info is not None else "")
+                    or ""
+                ),
+                "files_match": output.files_match if output else None,
+                "files_check": (output.files_check if output else None) or "",
+                "coverage": output.coverage if output else None,
             }
         )
     return rows
+
+
+#: What *Technical details* says for a module read from this computer instead of its path.
+LOCAL_MODULE_SOURCE = "This computer (a module that is not published)"
+
+
+def _shareable_source(url: str) -> str:
+    """A module's source as a report may show it: a remote URL verbatim, a local path never.
+
+    A report is downloaded and passed on; a filesystem path names the machine's folders and means
+    nothing to anyone else (RM12: a coronary 2.1.0 report printed `data/interim/registered_modules`).
+    Local means an absolute path or `file://` URL (`is_local_module_url`), or a relative path that
+    exists here. A scheme-less `org/repo` is the HuggingFace shorthand discovery records for a published
+    module, and is shown as it is: taking every scheme-less URL for local labelled all ten published
+    modules "not published" (fd8cf62, caught by the Codex reading of both public reports).
+    """
+    if not url:
+        return ""
+    if is_local_module_url(url) or ("://" not in url and Path(url).exists()):
+        return LOCAL_MODULE_SOURCE
+    return url
+
+
+#: Why a module position has no row, for a reader (keys: `restoration.COVERAGE_REASONS`).
+COVERAGE_REASON_TEXT: dict[str, str] = {
+    "other_genotype": "your file has a call there, but not one of the genotypes the module describes",
+    "quality_filtered": "your file has a call there that did not pass the quality filter, so it was not used",
+    "restoration_off": "nothing was called there, and in this file a missing call cannot be read as the reference genotype",
+    "no_reference_row": "nothing was called there, and the module describes no result for the reference genotype",
+    "ambiguous_position": "nothing was called there, and the module places that variant at more than one position",
+    "hard_region": "nothing was called there, and the stretch is hard to sequence (repeated or hard to map), so a missing call says nothing",
+    "requires_callable": "nothing was called there, and the module asks for proof the place was read before assuming the reference genotype",
+    "no_nearby_call": "nothing was called there or nearby, so the stretch may not have been read",
+    "unexplained": "for a reason this report could not tell",
+}
+
+
+def module_coverage_notes(module_provenance: list[dict]) -> dict[str, dict]:
+    """Module name to what its section says about positions not read (RM14, item 6).
+
+    Only a module with coordinates has a count (`site_coverage`); one that read every position says
+    nothing beyond the count. Reasons with no position are left out, the rest keep the engine's order.
+    """
+    notes: dict[str, dict] = {}
+    for row in module_provenance:
+        coverage = row.get("coverage")
+        if not coverage or not coverage.get("sites"):
+            continue
+        reasons = [
+            {"count": coverage[key], "text": text}
+            for key, text in COVERAGE_REASON_TEXT.items()
+            if coverage.get(key)
+        ]
+        notes[row["name"]] = {
+            "sites": coverage["sites"],
+            "read": coverage.get("read", 0),
+            "not_read": coverage["sites"] - coverage.get("read", 0),
+            "reasons": reasons,
+        }
+    return notes
+
+
+def files_mismatch_warnings(module_provenance: list[dict]) -> dict[str, str]:
+    """Module name to the library's reason, for every module whose files did not match (RM7).
+
+    The template puts this at the top of the module's own section (desk #92's default: warn and go
+    on), so a reader meets it before the results it qualifies.
+    """
+    return {row["name"]: row["files_check"] for row in module_provenance if row["files_match"] is False}
+
+
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
+_GUIDELINE_LEVELS = frozenset({"1A", "1B"})
+
+
+def _first_sentence(text: str) -> str:
+    """The first sentence of a module's conclusion: the report voice's result layer."""
+    return _SENTENCE_END.split(text.strip(), maxsplit=1)[0] if text and text.strip() else ""
+
+
+def _conditions(variant: dict) -> list[str]:
+    """A ClinVar row's condition names, which its panel writes as the row's `phenotype`, `|`-separated."""
+    names = [part.strip() for part in (variant.get("phenotype") or "").split("|")]
+    return [name for name in names if name and name.lower() not in ("not provided", "not specified")]
+
+
+def medical_sections_first(modules: list[dict]) -> list[dict]:
+    """Clinical sections first, then those with a direction (risk or protective), then trait sections.
+
+    RM14 item 1. A section whose matched rows carry a ClinVar significance comes first, and so does an
+    empty ClinVar panel (`clinvar_panel_positions`), whose "none found" is itself a clinical statement.
+    A module that marks no row protective or risky describes traits (personality, sleep), and its
+    thousands of rows stood between the reader and the clinical panels. Stable: each group keeps the
+    run's order.
+    """
+    def rank(m: dict) -> int:
+        if any(v.get("clin_sig") for v in m.get("variants") or []) or m["summary"].get("clinvar_panel_positions"):
+            return 0
+        return 1 if m["summary"]["directional"] else 2
+
+    return sorted(modules, key=rank)
+
+
+def build_opening_summary(
+    longevity: Optional[dict],
+    other_modules: list[dict],
+    pgx_modules: list[dict],
+    phenotype_modules: list[dict],
+    coverage_notes: dict[str, dict],
+    module_display_names: dict[str, str],
+) -> dict:
+    """The report's first screen (RM14 item 1): the few read, well-evidenced results, then every panel.
+
+    Both readings of the public genomes' reports (2026-11-30) found the results that matter (a clotting
+    variant, ClinVar carrier findings) deep in the file after thousands of trait rows. Only rows read
+    from the VCF are named here, never inferred ones:
+
+    * ``clinvar``: a (likely) pathogenic row, with its conditions and whether it is one copy;
+    * ``strong``: a row in its module's top evidence tier (``tier:S``) whose effect has a direction;
+    * ``drugs``: a drug with a read result at a 1A/1B guideline level;
+    * ``phenotype_calls``: a gene-level result the phenotype caller called;
+    * ``panels``: every module section, with its rows read and inferred and the positions it checked,
+      so a panel with nothing to report is visibly a panel that ran.
+
+    A variant seen by several modules is named once, with each module listed.
+    """
+    sections: list[tuple[str, str, str, list[dict]]] = []
+    if longevity:
+        variants = [v for c in longevity["categories"].values() for v in c["variants"]]
+        sections.append((
+            longevity["module_name"],
+            module_display_names.get(longevity["module_name"], "Longevity Variants"),
+            "variants",
+            variants,
+        ))
+    for mod in other_modules:
+        sections.append((mod["module_name"], mod["display_name"], f"module-{mod['module_name']}", mod["variants"]))
+
+    clinvar: dict[tuple[str, str], dict] = {}
+    strong: dict[tuple[str, str], dict] = {}
+    panels: list[dict] = []
+    for name, display, anchor, variants in sections:
+        read = _called(variants)
+        for v in read:
+            key = (v["rsid"] or v["gene"], v["genotype_str"])
+            if v["clin_sig"] in _PATHOGENIC_CLIN_SIG:
+                entry = clinvar.setdefault(key, {
+                    "gene": v["gene"], "rsid": v["rsid"], "genotype_str": v["genotype_str"],
+                    "clin_sig_label": v["clin_sig_label"], "one_copy": v["one_copy_pathogenic"],
+                    "zygosity": v["zygosity"], "conditions": _conditions(v), "modules": [],
+                    "review": None,
+                })
+                entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
+                # The best-reviewed record any module carries for it (modules built without the
+                # assertion pass have none).
+                review = v.get("clinvar_review")
+                if review and (entry["review"] is None or review["stars"] > entry["review"]["stars"]):
+                    entry["review"] = review
+            elif v["tier"] == "S" and v["direction"] in ("risk", "protective"):
+                entry = strong.setdefault(key, {
+                    "gene": v["gene"], "rsid": v["rsid"], "genotype_str": v["genotype_str"],
+                    "direction": v["direction"],
+                    # The conclusion's first sentence is the result in words; a module's `phenotype` may be
+                    # only the trait's name ("Lipoprotein(a) level"), so it is the fallback.
+                    "sentence": _first_sentence(v["conclusion"]) or v["phenotype"],
+                    "modules": [],
+                })
+                entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
+        note = coverage_notes.get(name) or {}
+        panels.append({
+            "display_name": display, "anchor": anchor,
+            "read": len(read), "inferred": len(variants) - len(read),
+            "sites": note.get("sites"), "sites_read": note.get("read"),
+            "unit": "results",
+        })
+
+    drugs: list[dict] = []
+    for mod in pgx_modules:
+        anchor = f"module-{mod['module_name']}"
+        for d in mod["drugs"]:
+            levels = {(v["evidence_level"] or "").upper() for v in _called(d["variants"])}
+            if levels & _GUIDELINE_LEVELS:
+                drugs.append({"drug": d["drug"], "genes": d["genes"], "evidence": min(levels & _GUIDELINE_LEVELS),
+                              "display_name": mod["display_name"], "anchor": anchor})
+        note = coverage_notes.get(mod["module_name"]) or {}
+        panels.append({
+            "display_name": mod["display_name"], "anchor": anchor,
+            "read": mod["summary"]["positions_read"], "inferred": mod["summary"]["positions_inferred"],
+            "sites": note.get("sites"), "sites_read": note.get("read"),
+            "unit": "positions",
+        })
+
+    for mod in phenotype_modules:
+        # Its positions are the ones its results combine (`phenotype_members`), each read, assumed or
+        # missing (RM14 item 6): an empty panel otherwise read as "nothing found" with no denominator.
+        members = mod.get("members") or []
+        panels.append({
+            "display_name": mod["display_name"], "anchor": f"module-{mod['module_name']}",
+            "read": sum(1 for g in mod["genes"] if g["status"] == "called"), "inferred": None,
+            "sites": len(members) or None,
+            "sites_read": sum(1 for m in members if m.get("evidence") == EVIDENCE_CALLED) if members else None,
+            "unit": "results",
+        })
+
+    phenotype_calls = [
+        {"gene": g["gene"], "headline": g["phenotype"], "display_name": mod["display_name"],
+         "anchor": f"module-{mod['module_name']}",
+         "assumed": any(s.get("evidence") == EVIDENCE_RESTORED for s in g["sites"])}
+        for mod in phenotype_modules for g in mod["genes"] if g["status"] == "called" and g["phenotype"]
+    ]
+
+    return {
+        "clinvar": list(clinvar.values()),
+        "strong": list(strong.values()),
+        "drugs": sorted(drugs, key=lambda d: (d["evidence"], d["drug"])),
+        "phenotype_calls": phenotype_calls,
+        "panels": panels,
+    }
+
+
+_LINE_INDENT = re.compile(r"\n[ \t]+")
+_BLANK_LINES = re.compile(r"\n{2,}")
+
+
+def strip_indentation(html: str) -> str:
+    """The rendered report without the template's indentation and blank lines (RM14 item 10: a third of
+    a 25 MB report). A line break stays wherever whitespace was, so every whitespace-separated token is
+    unchanged. Safe because the report has no `<pre>`, `<textarea>` or multi-line JS string literal; a
+    template that adds one must render it outside this."""
+    return _BLANK_LINES.sub("\n", _LINE_INDENT.sub("\n", html))
 
 
 def generate_longevity_report(
@@ -2171,6 +2740,8 @@ def generate_longevity_report(
                 mod_data["display_name"] = display_name
                 other_modules_data.append(mod_data)
 
+        other_modules_data = medical_sections_first(other_modules_data)
+
         # Phenotype modules are named in the provenance table too, so a saved report ties a phenotype
         # call to the module bytes behind it exactly as a variant module.
         credits = build_report_credits(available_modules, module_infos)
@@ -2188,6 +2759,12 @@ def generate_longevity_report(
             report_title = phenotype_modules[0]["display_name"]
             report_description = phenotype_modules[0]["description"] or report_description
 
+        coverage_notes = module_coverage_notes(module_provenance)
+        opening_summary = build_opening_summary(
+            longevity_data, other_modules_data, pgx_modules_data, phenotype_modules, coverage_notes,
+            MODULE_DISPLAY_NAMES,
+        )
+
         html = template.render(
             report_title=report_title,
             report_description=report_description,
@@ -2200,12 +2777,15 @@ def generate_longevity_report(
             phenotype_modules=phenotype_modules,
             credits=credits,
             module_provenance=module_provenance,
+            files_mismatch=files_mismatch_warnings(module_provenance),
+            coverage_notes=coverage_notes,
+            opening_summary=opening_summary,
             module_exclusions=module_exclusions,
             module_display_names=MODULE_DISPLAY_NAMES,
             umami_script_tag=umami_script_tag(),
         )
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(html, encoding="utf-8")
+        output_path.write_text(strip_indentation(html), encoding="utf-8")
 
         return output_path
