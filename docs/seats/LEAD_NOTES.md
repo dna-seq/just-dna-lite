@@ -34,3 +34,7 @@ this file, and the kit's role.
 
 From 2026-11-19 the lead pushes `main` itself (D2). Pushed that day at 18a7619, nothing left ahead of
 origin.
+
+## Waiting on the kit pin
+
+- unattended, after the pin reaches v0.1.351 (now v0.1.243): record each of the person's decisions in `docs/DECISIONS.md` (base rule D267, secretary 2026-12-08), then run the kit's `rules/DECISIONS_BACKFILL.md` over this seat's past sessions as night work, one week a night, oldest first.
