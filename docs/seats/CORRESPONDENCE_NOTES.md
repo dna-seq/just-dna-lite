@@ -127,3 +127,4 @@ Each claim checked against `main` today. Nothing posted.
 - **Registry 0.36.2** (patches 0.36.1, 0.36.2 of 2026-12-07): lock-only `bump/just-dna-registry-0.36.2` 6b98bc6,
   registry tests 67 passed; handed to the lead. Desk 102 and 77 copied to `#just-dna-lite > human decisions`
   (Anton's rule of 2026-12-07).
+- The lead landed registry 0.36.2 as a1bf8a1 (2026-12-08). Worktree and branch removed.
