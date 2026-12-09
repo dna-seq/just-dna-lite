@@ -97,3 +97,10 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
 - **The phenotype caller reads pipe-delimited multi-allelic ALT strings** (main 1a34ab7, pull request 38). The
   paper describes no phenotype-calling detail at that level; nothing to change.
 
+## 2026-12-09
+
+- **Registry client 0.36.2 in the lock and a report change** (main 6b98bc6, a1bf8a1; 953411b, lead, 2026-12-08: an
+  unstated statistical significance prints nothing). The paper names neither; nothing to change.
+- Pull request 37 now carries Longevity Map 2.1.0 (head 999940b), still open; the lead asked for the merge in
+  `#just-dna-lite > human decisions`. Section 3.1's counts are re-read at its merge.
+
