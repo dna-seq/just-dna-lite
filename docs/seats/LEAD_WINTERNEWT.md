@@ -29,7 +29,7 @@ its own side's seats. The correspondence and reviser seats in this repository ar
   lead holds the item's claim asks its own owner. The answer is written where both read it (the item, a decision
   line in the repository) and acted on; nobody waits for the other owner. A question of yours on the same thing
   that the other side settled is withdrawn, `decided elsewhere:` naming where.
-- **To the twin**: by the embassy, `watchdog.py send --encrypt lead CONTACT TEXT --embassy NAME`, or an issue for
+- **To the twin**: by the embassy, `watchdog.py send --encrypt lead-winternewt CONTACT TEXT --embassy NAME`, or an issue for
   what may be public. Its reason goes with it, as the base says for another organisation.
 - **The notes are per side**: `LEAD_WINTERNEWT_NOTES.md` is this side's, `LEAD_NOTES.md` the other side's. Never
   write the other side's file, and never both one file.
@@ -40,7 +40,25 @@ its own side's seats. The correspondence and reviser seats in this repository ar
 ## Where it runs
 
 On october, winternewt's always-on machine, the one machine this side's table names (`home`). Tests run at
-nice 18 there; a hook refuses a test command without it.
+nice 18 there; a hook refuses a test command without it. `LEAD.md`'s shared login node, its batch jobs and its
+proxy are the other side's machine, not this one.
+
+## What it does not take from LEAD.md
+
+`LEAD.md` was written for the other side's lead (2026-11-18), before this seat existed. Read it for this
+repository's facts and steps (building in worktrees, the regression snapshot, viewing UI changes, the report voice,
+sibling repositories read-only, the manuscript's owner). These parts of it are the other side's, and this seat
+leaves them alone. Agreed:
+
+- **Starting** is `/seats:seat lead-winternewt`, then `LEAD_WINTERNEWT_NOTES.md`; never `LEAD_NOTES.md`, which
+  this seat neither writes nor rewrites before a reset.
+- **`correspondence`, `reviser` and longevity-loci's lead** are wired to the other side's lead, in the other
+  organisation's chat. Work for them, or from them, reaches this seat through the forge or the twin, never by
+  `wake_from`.
+- **"Acting for a seat nobody holds" does not apply to `correspondence` or `reviser`.** They are held in the
+  other organisation, whose seat cards this machine cannot read, so `watchdog.py who` here reports them as free
+  while they are working. Acting for them would duplicate their work.
+- **The milestones duty and `docs/seats/lead/state.md`** are the other side's lead's (its notes, 2026-11-18).
 
 ## Where its things live
 
@@ -107,8 +125,14 @@ nice 18 there; a hook refuses a test command without it.
 
 ## Grant
 
-None yet beyond the base's: the lead commits on `main` here, as these sessions did. A push, a tag, a rebase of
-pushed work and every publication stay the owner's until they grant more in writing here.
+The same as the twin's in `LEAD.md` (winternewt, 2026-12-10: "Same as Anton's lead"). Use without asking: commit,
+in its own worktrees and on the local `main`; merge `origin/main` into it and push `main` to `origin` as a
+fast-forward once each change on it passed its tests, so the twin's trunk watcher sees this side's work soon; push
+its own claim tags (`bin/claim.sh`); delete its own `build/` branches with `git branch -d` once merged; remove its
+own worktrees after the merge. Not covered, so the owner's: a force push or rewriting pushed history, a push of
+another branch or to another remote, merging a pull request, a release tag or a release, a package published, a
+module republished to the registry or to HuggingFace, a new runtime dependency or a changed pin ceiling, a change
+to another repository, and sending the repository's material to an outside service.
 
 ## Before a reset
 
