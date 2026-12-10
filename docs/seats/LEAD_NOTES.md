@@ -42,3 +42,4 @@ origin.
 ## Items
 
 - unattended: reflex 0.12.0 is on PyPI (2026-12-10, from the correspondence seat). Move the `reflex==0.11.0` pin in `webui/pyproject.toml` with the `reflex-components-*` packages, read the release notes, run the UI tests and the SSR export, and update CLAUDE.md's Reflex section. Built while the person is away.
+- waits until both registries serve format 0.11 (`curl -s $URL/api/v1/version`; 0.10.0 on both at 2026-12-10): just-dna-format/compiler/enricher 0.11.0 are on PyPI (2026-12-10). Raise the three floors together with the matching `just-dna-registry`, read upstream `docs/INTEGRATION_0_11.md` first (a 0.10 reader refuses 0.11 manifests; unsupported rsIDs now refuse under best_effort), then update CLAUDE.md's pin line. Earlier, a mismatched pair refuses to publish.
