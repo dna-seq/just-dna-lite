@@ -14,6 +14,11 @@ sessions work as `CLAUDE.md` says.
 | `lead` | `lead` | `docs/ROADMAP.md`, `docs/DECISIONS.md`, the code, its tests and their docs | [LEAD.md](LEAD.md) | [LEAD_NOTES.md](LEAD_NOTES.md) |
 | `correspondence` | `correspondence` (triage and liaison) | `docs/upstreams/`, the issues and outside pull requests, dependency bumps | [CORRESPONDENCE.md](CORRESPONDENCE.md) | [CORRESPONDENCE_NOTES.md](CORRESPONDENCE_NOTES.md) |
 | `reviser` | `reviser` | `docs/manuscript/`, the open round | [REVISER.md](REVISER.md) | [REVISER_NOTES.md](REVISER_NOTES.md) |
+| `lead-winternewt` | `lead` | shared with `lead` by claim: the plan, the decisions, the code | [LEAD_WINTERNEWT.md](LEAD_WINTERNEWT.md) | [LEAD_WINTERNEWT_NOTES.md](LEAD_WINTERNEWT_NOTES.md) |
 
-All three run on one always-on server. The lead pushes `main` (a fast-forward); the other two commit
-and the lead pushes what they committed.
+`lead`, `correspondence` and `reviser` run on one always-on server in Anton's organisation. The lead pushes
+`main` (a fast-forward); the other two commit and the lead pushes what they committed.
+
+`lead-winternewt` is the lead's twin in winternewt's organisation, on winternewt's machine october, its table an
+overlay from winternewt's desk. The two leads are equal; a work item is claimed on the forge before either builds
+it, and each keeps its own notes file ([LEAD_WINTERNEWT.md](LEAD_WINTERNEWT.md), "Two owners, two leads").
