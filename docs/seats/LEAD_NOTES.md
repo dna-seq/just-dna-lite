@@ -38,3 +38,7 @@ origin.
 ## Waiting on the kit pin
 
 - unattended, after the pin reaches v0.1.351 (now v0.1.243): record each of the person's decisions in `docs/DECISIONS.md` (base rule D267, secretary 2026-12-08), then run the kit's `rules/DECISIONS_BACKFILL.md` over this seat's past sessions as night work, one week a night, oldest first.
+
+## Items
+
+- unattended: reflex 0.12.0 is on PyPI (2026-12-10, from the correspondence seat). Move the `reflex==0.11.0` pin in `webui/pyproject.toml` with the `reflex-components-*` packages, read the release notes, run the UI tests and the SSR export, and update CLAUDE.md's Reflex section. Built while the person is away.
