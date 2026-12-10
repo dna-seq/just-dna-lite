@@ -104,3 +104,9 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
 - Pull request 37 now carries Longevity Map 2.1.0 (head 999940b), still open; the lead asked for the merge in
   `#just-dna-lite > human decisions`. Section 3.1's counts are re-read at its merge.
 
+## 2026-12-11
+
+- **Registry client 0.37.0 in the lock** (main 4d1269a, lead and correspondence seat). Format libraries 0.11.0 are on
+  PyPI but not taken (registry 0.37 still requires format below 0.11). The paper names no version of either;
+  nothing to change.
+
