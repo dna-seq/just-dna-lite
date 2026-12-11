@@ -24,13 +24,13 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 - **`.leak_words`**: missing, gate not installed. Asked in chat, then on the desk as #703 (2026-12-11, default:
   build RM15 unclaimed, claim once the list exists). Until then `claim.sh` refuses, so RM15 is unclaimed.
-- **Embassy to Anton's organisation: open.** Their desk secretary's key imported (embassy `genie`, contact
-  `desk-antonkulaga/secretary@longevity-genie.zulipchat.com`, fingerprint E7BB5D47...3FAC72). Intro for their
-  `just-dna-lite/lead` sent 2026-12-11 ~06:00Z (649135138): RM15 scope, what changes for them on landing, #41, ask
-  to say if they build on normalization/liftover/the build gate, and for their lead's key. genie could not open it
-  (our signing key not in their contacts); public key sent to our secretary for genie 2026-12-11 ~08:55Z
-  (649146833). Resend the intro once genie says the key is imported. Reply-by 2026-12-12; if
-  silent, nothing blocks: the forge claim decides. Send again: `watchdog.py send --encrypt lead-winternewt
+- **Embassy to Anton's organisation: open, answered.** Contact `desk-antonkulaga/secretary@longevity-genie.zulipchat.com`,
+  embassy `genie`; our public key went to genie through our secretary (649146833). Their lead's reply (649147469,
+  2026-12-11): RM15 is ours, they build nothing on normalization, liftover or the build gate; in flight on their side:
+  reflex 0.12.0 (landed 4288d34) and format/compiler/enricher 0.11 once both registries serve format 0.11; we take
+  neither. Their two RM15 checks, both verified 2026-12-11 on the branch: Livia's no-depth PASS calls all kept
+  (110 of 110 in the new parquet; 3 of them JDP-only), `test_quality_filters.py` green; NORMALIZATION_VERSION at 5
+  and `test_analysis_reuses_normalized.py` green (11 passed). Send: `watchdog.py send --encrypt lead-winternewt
   desk-antonkulaga/secretary@longevity-genie.zulipchat.com TEXT --embassy genie`.
 
 ## Items
