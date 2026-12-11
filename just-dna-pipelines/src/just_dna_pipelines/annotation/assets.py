@@ -26,11 +26,9 @@ from just_dna_pipelines.runtime import resource_tracker
 from just_dna_pipelines.module_config import (
     QualityFilters,
     _load_config,
-    build_quality_filter_expr,
     unstated_metric_counts,
 )
-from just_dna_pipelines.io import read_vcf_file, resolve_split_multiallelic_genotypes
-from just_dna_pipelines.annotation.chromosomes import rewrite_chromosome_column_strip_chr_prefix
+from just_dna_pipelines.annotation.normalization import normalize_vcf
 from just_dna_pipelines.annotation.configs import (
     EnsemblAnnotationsConfig,
     AnnotationConfig,
@@ -43,7 +41,6 @@ from just_dna_pipelines.annotation.resources import (
     ensure_vcf_in_user_input_dir,
 )
 from just_dna_pipelines.annotation.logic import annotate_vcf_with_ensembl, ensembl_group_dirs
-from just_dna_pipelines.annotation.restoration import FILTERED_OUT_SITES_NAME
 
 #: The Ensembl snapshot's repository, as just-dna-enricher pulls it (its `ensembl` lane).
 ENSEMBL_REPO_ID: str = SNAPSHOT_REPO_IDS["ensembl"]
@@ -287,93 +284,44 @@ def user_vcf_normalized(
     logger.info(f"Quality filters: {filters.model_dump()}")
 
     with resource_tracker("Normalize VCF to Parquet", context=context):
-        lf = read_vcf_file(
+        result = normalize_vcf(
             vcf_path,
+            filters,
+            get_user_output_dir() / partition_key,
+            run_tag=context.run.run_id,
+            compression=config.compression,
             info_fields=config.info_fields,
-            save_parquet=None,
-            with_formats=True,
             format_fields=config.format_fields,
         )
-
-        schema = lf.collect_schema()
-
-        if "id" in schema.names() and "rsid" not in schema.names():
-            lf = lf.rename({"id": "rsid"})
-
-        if "chrom" in schema.names():
-            lf = rewrite_chromosome_column_strip_chr_prefix(lf, chrom_col="chrom")
-
-        # --- Quality filtering ---
-        rows_before_filter: int | None = None
-        filter_expr = build_quality_filter_expr(filters, lf.collect_schema().names())
-        # `filter` keeps only rows where the expression is true, so a null verdict is a drop too.
-        filtered_out_lf = (
-            lf.filter(~filter_expr.fill_null(False)) if filter_expr is not None else lf.head(0)
-        ).select("chrom", "start").unique().sort(["chrom", "start"])
-
-        if filter_expr is not None:
-            # Materialize row count before filtering (reads parquet metadata only
-            # if lf comes from scan_parquet, otherwise a cheap count)
-            rows_before_filter = lf.select(pl.len()).collect().item()
-            lf = lf.filter(filter_expr)
-            logger.info(
-                f"Quality filter applied: {rows_before_filter} rows before filter"
-            )
-
-        # --- chrY informational warning for female-labeled samples ---
-        if config.sex and config.sex.strip().lower() == "female":
-            chrom_col = "chrom" if "chrom" in lf.collect_schema().names() else None
-            if chrom_col:
-                y_count = (
-                    lf.filter(pl.col(chrom_col).is_in(["Y", "chrY"]))
-                    .select(pl.len())
-                    .collect()
-                    .item()
-                )
-                if y_count > 0:
-                    logger.warning(
-                        f"WARNING: {y_count} chrY variants found in female-labeled "
-                        f"sample '{sample_name}'. These are likely sequencing noise "
-                        f"but are NOT removed. Quality filters may reduce this count."
-                    )
-
-        output_dir = get_user_output_dir() / partition_key
-        output_dir.mkdir(parents=True, exist_ok=True)
-        output_path = output_dir / "user_vcf_normalized.parquet"
-        # One temp file per run. Two runs can normalize the same sample at once (the web UI
-        # normalizes on select and every analysis job normalizes again); with a shared temp name
-        # one run deleted and rewrote the file the other was reading back, which failed as
-        # "parquet: File out of specification: The file must end with PAR1". The last replace wins.
-        temp_output_path = output_path.with_name(
-            f"{output_path.stem}.{context.run.run_id}.tmp{output_path.suffix}"
+    output_path = result.output_path
+    row_count = result.row_count
+    rows_before_filter = result.rows_before_filter
+    filtered_out_count = result.filtered_out_sites
+    if rows_before_filter is not None:
+        logger.info(f"Quality filter applied: {rows_before_filter} rows before filter")
+    if result.split_rows_resolved:
+        logger.info(
+            f"Split multi-allelic sites: {result.split_rows_resolved} row(s) at "
+            f"{result.split_groups_resolved} position(s) given their site genotype"
         )
-        lf.sink_parquet(str(temp_output_path), compression=config.compression)
-        # Resolved from the written parquet, not the VCF: finding the shared positions scans the frame
-        # twice, and a second VCF parse would cost more than this rewrite.
-        resolved_lf, split = resolve_split_multiallelic_genotypes(pl.scan_parquet(str(temp_output_path)))
-        if split.rows_resolved:
-            split_path = temp_output_path.with_name(
-                f"{output_path.stem}.{context.run.run_id}.split.tmp{output_path.suffix}"
-            )
-            resolved_lf.sink_parquet(str(split_path), compression=config.compression)
-            split_path.replace(temp_output_path)
-            logger.info(
-                f"Split multi-allelic sites: {split.rows_resolved} row(s) at {split.groups_resolved} "
-                f"position(s) given their site genotype"
-            )
-        if split.groups_skipped:
-            logger.info(f"Shared positions left as written, by reason: {split.groups_skipped}")
-        row_count = pl.scan_parquet(str(temp_output_path)).select(pl.len()).collect().item()
-        filtered_out_path = output_dir / FILTERED_OUT_SITES_NAME
-        filtered_out_temp = filtered_out_path.with_name(
-            f"{filtered_out_path.stem}.{context.run.run_id}.tmp{filtered_out_path.suffix}"
+    if result.split_groups_skipped:
+        logger.info(f"Shared positions left as written, by reason: {result.split_groups_skipped}")
+
+    # --- chrY informational warning for female-labeled samples ---
+    if config.sex and config.sex.strip().lower() == "female":
+        y_count = (
+            pl.scan_parquet(str(output_path))
+            .filter(pl.col("chrom").is_in(["Y", "chrY"]))
+            .select(pl.len())
+            .collect()
+            .item()
         )
-        filtered_out_lf.sink_parquet(str(filtered_out_temp), compression=config.compression)
-        filtered_out_count = pl.scan_parquet(str(filtered_out_temp)).select(pl.len()).collect().item()
-        # Replaced right before the parquet, so a sample that never had a record gets none until its
-        # parquet is complete; a missing record turns restoration off (hf_logic), never on.
-        filtered_out_temp.replace(filtered_out_path)
-        temp_output_path.replace(output_path)
+        if y_count > 0:
+            logger.warning(
+                f"WARNING: {y_count} chrY variants found in female-labeled "
+                f"sample '{sample_name}'. These are likely sequencing noise "
+                f"but are NOT removed. Quality filters may reduce this count."
+            )
 
     file_size_mb = output_path.stat().st_size / (1024 * 1024)
 
@@ -397,8 +345,8 @@ def user_vcf_normalized(
     metadata_dict["quality_filters_hash"] = MetadataValue.text(filters.config_hash())
     metadata_dict["normalization_version"] = MetadataValue.int(NORMALIZATION_VERSION)
     metadata_dict["filtered_out_sites"] = MetadataValue.int(filtered_out_count)
-    metadata_dict["split_multiallelic_rows_resolved"] = MetadataValue.int(split.rows_resolved)
-    metadata_dict["split_multiallelic_groups_skipped"] = MetadataValue.json(split.groups_skipped)
+    metadata_dict["split_multiallelic_rows_resolved"] = MetadataValue.int(result.split_rows_resolved)
+    metadata_dict["split_multiallelic_groups_skipped"] = MetadataValue.json(result.split_groups_skipped)
 
     # Records the caller passed that state no depth/QUAL survive by the threshold abstaining
     # (QualityFilters.unstated_metrics). Say how many, so the policy is visible rather than silent.
