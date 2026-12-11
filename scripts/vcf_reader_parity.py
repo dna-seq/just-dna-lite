@@ -14,6 +14,7 @@ import polars as pl
 import just_vcf
 from just_dna_pipelines.io import read_vcf_file, resolve_split_multiallelic_genotypes
 from just_dna_pipelines.annotation.chromosomes import rewrite_chromosome_column_strip_chr_prefix
+from just_dna_format.vrs import normalize_chrom
 from just_dna_pipelines.module_config import MODULES_CONFIG, QualityFilters, build_quality_filter_expr
 
 vcf = Path(sys.argv[1]); out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
@@ -63,8 +64,16 @@ new_df, new_before, _ = finish(new, "new")
 t_new = time.time() - t
 
 key = ["chrom", "start", "ref", "alt"]
-o = old_df.with_columns(pl.col("chrom").replace({"M": "MT"}), pl.col("alt").str.replace_all("<NON_REF>", "<*>", literal=True))
+
+def fold(df: pl.DataFrame) -> pl.DataFrame:
+    """Contig names through the format's normalize_chrom, as the annotation engine reads them."""
+    names = df["chrom"].unique().to_list()
+    return df.with_columns(pl.col("chrom").replace({c: normalize_chrom(c) for c in names if c is not None}))
+
+o = fold(old_df.with_columns(pl.col("alt").str.replace_all("<NON_REF>", "<*>", literal=True)))
+new_df = fold(new_df)
 j = o.join(new_df, on=key, how="full", suffix="_new", coalesce=True, nulls_equal=True)
+primary = [str(i) for i in range(1, 23)] + ["X", "Y", "MT"]
 only_old = j.filter(pl.col("GT_new").is_null() & pl.col("GT").is_not_null()).height
 only_new = j.filter(pl.col("GT").is_null() & pl.col("GT_new").is_not_null()).height
 both = j.filter(pl.col("GT").is_not_null() & pl.col("GT_new").is_not_null())
@@ -79,6 +88,8 @@ res = {
     "new": {"rows_raw": new_before, "kept": new_df.height, "split_flagged": flagged, "secs": round(t_new, 1),
             "blocks": loaded.blocks.select(pl.len()).collect().item()},
     "keys_only_old": only_old, "keys_only_new": only_new, "keys_both": both.height,
+    "primary_only_old": j.filter(pl.col("GT_new").is_null() & pl.col("GT").is_not_null() & pl.col("chrom").is_in(primary)).height,
+    "primary_only_new": j.filter(pl.col("GT").is_null() & pl.col("GT_new").is_not_null() & pl.col("chrom").is_in(primary)).height,
     "genotype_differs": geno_diff, "GT_differs": gt_diff, "rsid_differs": rsid_diff,
     "maxrss_gb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6, 2),
 }
