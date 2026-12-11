@@ -32,14 +32,15 @@ from just_dna_pipelines.annotation.annotation_runner import (
     build_run_config,
 )
 from just_dna_pipelines.annotation.definitions import defs
+from just_dna_pipelines.annotation.normalization import normalize_vcf
 from just_dna_pipelines.annotation.hf_logic import (
     annotate_vcf_with_module_weights,
-    prepare_vcf_for_module_annotation,
 )
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
 from just_dna_pipelines.annotation.phenotype_caller import call_phenotype_module, load_phenotype_definition
 from just_dna_pipelines.annotation.restoration import CallsetScope, RestorationContext, build_restoration_context
 from just_dna_pipelines.lite_mcp import catalog, jobs
+from just_dna_pipelines.module_config import QualityFilters
 from just_dna_pipelines.lite_mcp.server import mcp
 from just_dna_pipelines.lite_mcp.validation import SampleInput, validate_module_run
 
@@ -52,9 +53,7 @@ BASES = ("A", "C", "G", "T")
 
 @pytest.fixture(scope="module")
 def normalized(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    out = tmp_path_factory.mktemp("sample") / "user_vcf_normalized.parquet"
-    prepare_vcf_for_module_annotation(TRACKED_VCF).sink_parquet(out)
-    return out
+    return normalize_vcf(TRACKED_VCF, QualityFilters(), tmp_path_factory.mktemp("sample"), run_tag="test").output_path
 
 
 class Truth:

@@ -23,7 +23,7 @@ class GridSource:
     because polars-bio registers a Python-side IO source.
     """
 
-    reader: Literal["scan_file", "prepare_vcf"]
+    reader: Literal["scan_file"]
     path: str
 
 
@@ -37,13 +37,6 @@ class GridPage:
 
 def _open(source: GridSource):
     """Reopen *source* as a LazyFrame inside the worker."""
-    if source.reader == "prepare_vcf":
-        from pathlib import Path
-
-        from just_dna_pipelines.annotation.hf_logic import prepare_vcf_for_module_annotation
-
-        return prepare_vcf_for_module_annotation(Path(source.path))
-
     from reflex_mui_datagrid import scan_file
 
     lf, _descriptions = scan_file(source.path)

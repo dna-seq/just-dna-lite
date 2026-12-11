@@ -663,7 +663,10 @@ toggles Zenodo import.
 disables; absent section = no filtering) is applied in `user_vcf_normalized`. A non-partitioned
 `quality_filters_config` asset hashes it, so a change marks normalized partitions stale.
 
-- **Never bypass**: every annotation path reads the normalized parquet, never the raw VCF.
+- **Never bypass**: every annotation path reads the normalized parquet, never the raw VCF. The HF engine
+  (`annotate_vcf_with_all_modules`) and both Ensembl functions raise `FileNotFoundError` without it; the
+  op jobs (`annotate_vcf_job`, `annotate_vcf_duckdb_job`) pass the sample's; the web UI preview shows an
+  error instead of reading the VCF (RM15 removed `io.py` and every raw-VCF fallback).
 - `RefCall` reference blocks are dropped on purpose.
 - `build_quality_filter_expr()` matches column names case-insensitively and casts DP/QUAL to numeric.
 - **The caller's verdict first; thresholds judge only what a record states** (`unstated_metrics`,
@@ -737,8 +740,8 @@ my_job = define_asset_job(name="my_job", selection=..., hooks={resource_summary_
   attests each file against the manifest and refetches a truncated one; never put a second downloader in
   front of it (see "Our own Ensembl downloader is gone"). Readers glob `*.parquet`, never the bare
   directory.
-- **polars-bio**: `scan_vcf` (0.23+) has no `thread_num`; `just_dna_pipelines.io.read_vcf_file` maps it
-  to `concurrent_fetches`. Don't read PGEN with it (a hardcoded 512 MB `max_companion_bytes` cap refuses
+- **polars-bio**: VCFs are read through just-vcf (`normalization.normalize_vcf`); nothing here calls
+  `scan_vcf` itself, and no path reads a raw VCF past normalization. Don't read PGEN with it (a hardcoded 512 MB `max_companion_bytes` cap refuses
   the PGS Catalog `.pvar.zst`, polars-bio#453); just-prs stays on `pgenlib`. `pb.write_vcf` writes
   `INFO=.` unless `pb.set_source_metadata(df, format="vcf", header={"info_fields": {...}})` registers each
   field first (`number`, `type`, `description`), and it needs all 8 core columns with `start`/`end` as

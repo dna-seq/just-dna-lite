@@ -25,7 +25,6 @@ from dagster import MetadataValue
 from just_dna_pipelines.agents.module_creator import read_spec_meta
 from just_dna_pipelines.annotation.annotation_runner import REUSE_NORMALIZED_JOB
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
-from just_dna_pipelines.annotation.hf_logic import prepare_vcf_for_module_annotation
 from just_dna_pipelines.annotation.hf_modules import (
     DISCOVERED_MODULES,
     MODULE_INFOS,
@@ -119,7 +118,7 @@ from webui.local_llm import (
 # Display name → safe token (latin letters/digits/underscore); injection-safe, drives the handle.
 _DISPLAY_NAME_RE = re.compile(r"^[A-Za-z0-9_]{2,32}$")
 
-from reflex_mui_datagrid import LazyFrameGridMixin, extract_vcf_descriptions, scan_file
+from reflex_mui_datagrid import LazyFrameGridMixin, scan_file
 from webui.deployment_urls import resolve_dagster_web_public_url, resolve_public_backend_base_url
 from webui.registry_errors import describe_contract_mismatch, report_registry_failure
 
@@ -2130,7 +2129,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         return None
 
     def _load_vcf_into_grid(self) -> None:
-        """Load the normalized (or raw fallback) parquet into the LazyFrame grid.
+        """Load the normalized parquet into the LazyFrame grid.
 
         Assumes norm stats are already loaded.  Must be called while holding
         the state lock (inside ``async with self:``).
@@ -2155,25 +2154,14 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             except Exception:
                 pass
 
-        vcf_path = get_user_input_dir() / self.safe_user_id / self.selected_file
-        if not vcf_path.exists():
-            self._clear_vcf_preview()
-            self.vcf_preview_error = f"VCF file not found: {vcf_path.name}"
-            return
-
-        try:
-            lazy_vcf = prepare_vcf_for_module_annotation(vcf_path)
-            descriptions = extract_vcf_descriptions(lazy_vcf)
-            for _ in self.set_lazyframe(lazy_vcf, descriptions, chunk_size=300):
-                pass
-            self.register_grid_source("prepare_vcf", vcf_path)
-            _inject_rsid_link_renderer(self)
-            self.preview_source_label = f"{vcf_path.name} (raw VCF fallback)"
-        except Exception as e:
-            self._clear_vcf_preview()
-            self.vcf_preview_error = str(e)
-        finally:
-            self.vcf_preview_loading = False
+        # No raw-VCF fallback: the preview shows what annotation reads, and reading a VCF here would
+        # run polars-bio in the ASGI process. Normalization runs when the sample is selected.
+        self._clear_vcf_preview()
+        self.vcf_preview_error = (
+            "This sample has no normalized data yet. It is normalized when selected; "
+            "if that failed, the reason is shown above or in the Dagster UI."
+        )
+        self.vcf_preview_loading = False
 
     def switch_tab(self, tab_name: str):
         """Switch to a different tab in the right panel."""

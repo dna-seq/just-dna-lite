@@ -158,9 +158,6 @@ class AnnotationConfig(Config, SampleInfo):
     join_columns: Optional[list[str]] = None
     output_path: Optional[str] = None
     compression: str = "zstd"
-    info_fields: Optional[list[str]] = None
-    with_formats: Optional[bool] = None  # Whether to extract FORMAT fields. If None, auto-detected in read_vcf_file.
-    format_fields: Optional[list[str]] = None  # Specific FORMAT fields to extract
     duckdb_config: Optional[DuckDBConfig] = None  # Optional DuckDB tuning
     ensembl_groups: list[str] = list(ENSEMBL_DEFAULT_GROUPS)  # column groups joined where pulled
 
@@ -218,8 +215,6 @@ class HfModuleAnnotationConfig(Config, SampleInfo):
     restoration_max_flank_bp: int = 10_000
     
     # VCF parsing options
-    info_fields: Optional[list[str]] = None
-    format_fields: Optional[list[str]] = None  # Default: ["GT", "GQ", "DP", "AD", "VAF", "PL"]
     
     # User-provided metadata (optional, flexible)
     subject_id: Optional[str] = None  # Subject/patient identifier
@@ -273,15 +268,12 @@ class HfModuleAnnotationConfig(Config, SampleInfo):
 class NormalizeVcfConfig(Config, SampleInfo):
     """Configuration for VCF normalization asset.
 
-    Reads a raw VCF, strips 'chr' prefix from chromosomes (case-insensitive),
-    renames 'id' -> 'rsid', computes genotype, applies quality filters from
-    modules.yaml, and sinks to parquet.
+    Reads a VCF with just-vcf, applies quality filters from modules.yaml, and sinks the
+    frame `normalization.normalize_vcf` describes to parquet.
     """
     vcf_path: str
     user_name: Optional[str] = None
     compression: str = "zstd"
-    info_fields: Optional[list[str]] = None
-    format_fields: Optional[list[str]] = None
     sex: Optional[str] = None  # Biological sex for chrY warning (informational only, never filters)
 
 

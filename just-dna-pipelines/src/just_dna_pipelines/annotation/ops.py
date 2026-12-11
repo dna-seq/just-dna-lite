@@ -10,9 +10,11 @@ from pathlib import Path
 from dagster import op, Output, AssetMaterialization, AssetObservation
 
 from just_dna_pipelines.annotation.configs import AnnotationConfig
+from just_dna_pipelines.annotation.normalization import NORMALIZED_PARQUET_NAME
 from just_dna_pipelines.annotation.resources import (
     ensure_ensembl_cache_exists,
     ensure_vcf_in_user_input_dir,
+    get_user_output_dir,
 )
 from just_dna_pipelines.annotation.duckdb_assets import ensure_ensembl_duckdb_exists
 from just_dna_pipelines.annotation.assets import user_vcf_partitions, get_vcf_source_observation_data
@@ -51,6 +53,7 @@ def annotate_user_vcf_op(
     final_output_path, metadata_dict = annotate_vcf_with_ensembl(
         logger=logger,
         vcf_path=vcf_path,
+        normalized_parquet=get_user_output_dir() / partition_key / NORMALIZED_PARQUET_NAME,
         ensembl_cache=ensembl_cache,
         config=config,
         user_name=user_name,
@@ -126,6 +129,7 @@ def annotate_user_vcf_duckdb_op(
     final_output_path, metadata_dict = annotate_vcf_with_duckdb(
         logger=logger,
         vcf_path=vcf_path,
+        normalized_parquet=get_user_output_dir() / partition_key / NORMALIZED_PARQUET_NAME,
         duckdb_path=duckdb_path,
         config=config,
         user_name=user_name,

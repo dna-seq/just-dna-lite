@@ -5,6 +5,7 @@ These tests use real data from the just-dna-seq/annotators HuggingFace repositor
 and a real VCF from Zenodo.
 """
 
+import functools
 import tempfile
 from pathlib import Path
 
@@ -15,7 +16,8 @@ from huggingface_hub import hf_hub_download
 from just_dna_format.integrity import build_artifact
 from just_dna_format.manifest import Display, Identity, ModuleManifest, Weighting, write_manifest
 
-from just_dna_pipelines.module_config import find_lead_table, has_lead_table
+from just_dna_pipelines.annotation.normalization import normalize_vcf
+from just_dna_pipelines.module_config import QualityFilters, find_lead_table, has_lead_table
 from just_dna_pipelines.annotation.hf_modules import (
     _attested_files,
     _find_lead_table,
@@ -40,7 +42,6 @@ from just_dna_pipelines.annotation.resources import get_cache_dir
 from just_dna_pipelines.annotation.hf_logic import (
     UnsupportedLeadTable,
     annotate_vcf_with_module_weights,
-    prepare_vcf_for_module_annotation,
 )
 
 
@@ -49,6 +50,13 @@ from just_dna_pipelines.annotation.hf_logic import (
 # ============================================================================
 
 ZENODO_VCF_URL = "https://zenodo.org/api/records/18370498/files/antonkulaga.vcf/content"
+
+
+@functools.cache
+def _normalized_scan(vcf_path: Path) -> pl.LazyFrame:
+    """The VCF as annotation reads it, normalized once per session and unfiltered."""
+    out = Path(tempfile.mkdtemp(prefix="hf_modules_normalized_"))
+    return pl.scan_parquet(normalize_vcf(vcf_path, QualityFilters(), out, run_tag="test").output_path)
 
 
 @pytest.fixture(scope="session")
@@ -576,7 +584,7 @@ class TestVcfPreparation:
     @pytest.mark.integration
     def test_prepare_real_vcf(self, real_vcf_path: Path):
         """Prepare the real VCF and verify genotype computation."""
-        lf = prepare_vcf_for_module_annotation(real_vcf_path)
+        lf = _normalized_scan(real_vcf_path)
         
         # Check schema has required columns
         schema = lf.collect_schema()
@@ -592,7 +600,7 @@ class TestVcfPreparation:
     @pytest.mark.integration
     def test_genotype_computation(self, real_vcf_path: Path):
         """Verify genotypes are computed correctly."""
-        lf = prepare_vcf_for_module_annotation(real_vcf_path)
+        lf = _normalized_scan(real_vcf_path)
         
         # Get first 100 rows
         df = lf.head(100).collect()
@@ -606,7 +614,7 @@ class TestVcfPreparation:
     @pytest.mark.integration
     def test_chromosome_normalization(self, real_vcf_path: Path):
         """Verify chromosome names are normalized (no 'chr' prefix)."""
-        lf = prepare_vcf_for_module_annotation(real_vcf_path)
+        lf = _normalized_scan(real_vcf_path)
         
         # Check first 1000 rows
         df = lf.head(1000).collect()
@@ -624,7 +632,7 @@ class TestAnnotationWithRealData:
     def test_annotate_with_longevitymap(self, real_vcf_path: Path, tmp_path: Path):
         """Annotate real VCF with longevitymap module."""
         # Prepare VCF
-        vcf_lf = prepare_vcf_for_module_annotation(real_vcf_path)
+        vcf_lf = _normalized_scan(real_vcf_path)
         
         # Annotate with position-based join
         output_path = tmp_path / "longevitymap_weights.parquet"
@@ -653,7 +661,7 @@ class TestAnnotationWithRealData:
     @pytest.mark.slow
     def test_annotate_with_multiple_modules(self, real_vcf_path: Path, tmp_path: Path):
         """Annotate real VCF with multiple modules."""
-        vcf_lf = prepare_vcf_for_module_annotation(real_vcf_path)
+        vcf_lf = _normalized_scan(real_vcf_path)
         
         modules_to_test = ["longevitymap", "coronary"]
         

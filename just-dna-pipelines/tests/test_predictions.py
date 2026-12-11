@@ -19,7 +19,8 @@ import pytest
 from dagster import materialize, validate_run_config
 from just_dna_pipelines.annotation.definitions import defs
 from just_dna_pipelines.annotation.report_logic import report_environment
-from just_dna_pipelines.io import read_vcf_file
+from just_dna_pipelines.annotation.normalization import normalize_vcf
+from just_dna_pipelines.module_config import QualityFilters
 from just_dna_pipelines.annotation.io_managers import annotation_cache_io_manager
 from just_dna_pipelines.predictions import download, reference
 from just_dna_pipelines.predictions.assets import grch38_reference_fasta
@@ -188,13 +189,13 @@ def _real_fasta() -> Path | None:
 
 
 @pytest.mark.skipif(_real_fasta() is None, reason=f"no GRCh38 FASTA here (set {REFERENCE_FASTA_ENV})")
-def test_polars_bio_start_is_the_one_based_vcf_pos_against_grch38() -> None:
+def test_normalized_start_is_the_one_based_vcf_pos_against_grch38(tmp_path: Path) -> None:
     """The normalized parquet's ``start`` indexes the FASTA directly: every SNV's REF matches there.
 
     The same check one base to the left fails for most rows, so the test can tell the two apart.
     """
     snvs = (
-        read_vcf_file(SMALL_VCF, save_parquet=None, with_formats=True)
+        pl.scan_parquet(normalize_vcf(SMALL_VCF, QualityFilters(), tmp_path, run_tag="test").output_path)
         .filter((pl.col("ref").str.len_chars() == 1) & (pl.col("alt").str.len_chars() == 1))
         .select("chrom", "start", "ref")
         .collect()

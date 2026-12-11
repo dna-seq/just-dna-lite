@@ -234,9 +234,8 @@ class SafeGridMixin(rx.State, mixin=True):
         cloudpickle), and because a path survives worker recycling.
 
         Args:
-            reader: ``"scan_file"`` for parquet/CSV/VCF handled by
-                ``reflex_mui_datagrid.scan_file``, or ``"prepare_vcf"`` for the
-                pipelines' normalized-VCF reader.
+            reader: ``"scan_file"``, for parquet/CSV handled by
+                ``reflex_mui_datagrid.scan_file``.
             path: The file the worker should open.
         """
         self._grid_reader = reader
