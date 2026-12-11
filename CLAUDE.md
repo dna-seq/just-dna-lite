@@ -409,6 +409,9 @@ person. **No on/off flag**: `RestorationContext.enabled` measures the callset. G
   gVCF: just-vcf moves its reference blocks out of the calls, so the parquet no longer shows them) turns
   restoration off, as does a parquet without the record; `weak_reference`, `reference` and `unknown`
   leave it to the gates below.
+- **Not lifted**: a sample lifted from GRCh37 (`lifted_from` in the facet record) is refused whatever its
+  `absence_means` says. just-vcf marks a lifted facet `unknown`, which alone would allow restoration, but a row
+  the chain could not carry is absent from the lifted file without being a reference call.
 - **Whole-genome**, per `detect_callset_scope`: `MIN_WGS_SITES` (1M) and `MIN_WGS_BREADTH` (0.75, share
   of span within one flank of a call; WGS measures ~0.95, a clustered callset ~0.21). Do not replace
   breadth with a gap percentile; clustered calls fool it.
@@ -688,6 +691,14 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   Fields just-vcf drops (INFO/AC, AF, MQ, FORMAT/VAF, PL, the DRAGEN J* fields) are gone until its
   `keep_fields` ships (just-vcf RM310). Tests: `test_vcf_normalization.py`, each pinned behaviour shown
   failing on a plain swap.
+- **The build is decided in normalization, from just-vcf's facet** (`normalization.build_action`): GRCh38 is
+  read as written, GRCh37 is lifted (`resolve_ref`, then `just_vcf.liftover` through `LiftoverInputs`: the UCSC
+  chain under `<cache>/liftover/`, the reference store at just-vcf's `reference_dir()`), any other build raises
+  `UnsupportedBuildError` with its reason, and an unknown label is read as GRCh38. Without the lift's inputs a
+  GRCh37 file is refused, never read as GRCh38. A lifted row's REF is the target's (`source_ref` is null on it).
+  The lift path never runs `just_vcf.normalize`: it splits multi-allelic sites, the fault `rejoin_split`
+  undoes. The facet record keeps `lifted_from` and `liftover` (chain, rows in, lifted, left behind by reason).
+  Tests: `just-dna-pipelines/tests/test_liftover.py`, on a synthetic two-assembly store.
 - **A VCF split one row per ALT misreads multi-allelic sites**: `bcftools norm -m-` writes `1/2` as `1/0` +
   `0/1`, whose `0` is the other ALT. Normalization rejoins flagged rows into their site before filtering
   (`just_vcf.rejoin_split`), so a split file's parquet holds the unsplit file's sites; rows it cannot read
@@ -699,7 +710,7 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   1). Bump it whenever the same VCF and filters would now be written differently: the quality-filter hash
   alone cannot see a code change, so a fix to normalization otherwise never reaches parquets already on
   disk. Version 2 is the split multi-allelic genotype; 3 adds the record of filtered-out sites; 4 is
-  just-vcf's reading (RM15). Test:
+  just-vcf's reading (RM15); 5 lifts a GRCh37 file to GRCh38. Test:
   `test_a_parquet_from_older_normalization_code_is_normalized_again`.
 
 ## Dagster pipeline

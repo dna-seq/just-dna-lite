@@ -721,14 +721,23 @@ def absence_refusal(facet_path: Path) -> str:
     """Why restoration must stay off for the sample whose facet record is `facet_path`, or `""`.
 
     A missing record means the parquet was normalized before just-vcf read the file, and nothing says
-    what an absent position means there; restoration is off until the sample is normalized again.
+    what an absent position means there; restoration is off until the sample is normalized again. A
+    lifted sample (`lifted_from` in the record) is refused whatever its `absence_means` says.
     """
     if not facet_path.exists():
         return (
             f"no {VCF_FACET_NAME} beside the normalized parquet, so what an absent position means in "
             "this file is unknown; normalize the sample again"
         )
-    absence = json.loads(facet_path.read_text(encoding="utf-8")).get("absence_means")
+    record = json.loads(facet_path.read_text(encoding="utf-8"))
+    if record.get("lifted_from"):
+        # A lifted facet says `unknown`, which alone would allow restoration; but a row the chain could
+        # not carry is missing from the lifted file, and restoration would read its position as reference.
+        return (
+            f"the file was lifted from {record['lifted_from']}, and a position the lift could not carry "
+            "is absent from it without being a reference call"
+        )
+    absence = record.get("absence_means")
     if absence is None or absence in ABSENCE_ALLOWS_RESTORATION:
         return ""
     return (

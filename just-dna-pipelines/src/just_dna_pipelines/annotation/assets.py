@@ -28,7 +28,7 @@ from just_dna_pipelines.module_config import (
     _load_config,
     unstated_metric_counts,
 )
-from just_dna_pipelines.annotation.normalization import normalize_vcf
+from just_dna_pipelines.annotation.normalization import default_liftover_inputs, normalize_vcf
 from just_dna_pipelines.annotation.configs import (
     EnsemblAnnotationsConfig,
     AnnotationConfig,
@@ -219,8 +219,9 @@ def quality_filters_config(context: AssetExecutionContext) -> Output[dict]:
 # (FILTERED_OUT_SITES_NAME), so restoration never reads a rejected call as an absent site (GitHub issue
 # 39). 4: just-vcf reads the file (RM15): a split file's rows are rejoined into sites, `MT` names the
 # mitochondrion, `DP` is FORMAT/DP only, and just-vcf's facet is kept beside the parquet
-# (VCF_FACET_NAME). A materialization that records none is version 1.
-NORMALIZATION_VERSION = 4
+# (VCF_FACET_NAME). 5: a GRCh37 file is lifted to GRCh38 (RM15 liftover), any other non-GRCh38 build
+# refused. A materialization that records none is version 1.
+NORMALIZATION_VERSION = 5
 
 
 @asset(
@@ -290,6 +291,7 @@ def user_vcf_normalized(
             get_user_output_dir() / partition_key,
             run_tag=context.run.run_id,
             compression=config.compression,
+            liftover=default_liftover_inputs(),
         )
     output_path = result.output_path
     row_count = result.row_count
@@ -305,6 +307,11 @@ def user_vcf_normalized(
     for warning in result.warnings:
         logger.info(f"just-vcf: {warning}")
     logger.info(f"VCF facet: {result.facet}")
+    if result.lifted_from is not None:
+        logger.info(
+            f"Lifted from {result.lifted_from} to GRCh38: {result.rows_lifted} rows carried, "
+            f"left behind by reason: {result.unlifted_reasons}; restoration stays off for this sample"
+        )
 
     # --- chrY informational warning for female-labeled samples ---
     if config.sex and config.sex.strip().lower() == "female":
@@ -348,6 +355,10 @@ def user_vcf_normalized(
     metadata_dict["split_rows_left_as_written"] = MetadataValue.int(result.split_rows_left_as_written)
     metadata_dict["reference_blocks"] = MetadataValue.int(result.reference_blocks)
     metadata_dict["vcf_facet"] = MetadataValue.json(result.facet)
+    metadata_dict["lifted_from"] = MetadataValue.text(result.lifted_from or "")
+    if result.lifted_from is not None:
+        metadata_dict["rows_lifted"] = MetadataValue.int(result.rows_lifted or 0)
+        metadata_dict["unlifted_reasons"] = MetadataValue.json(result.unlifted_reasons)
     metadata_dict["just_vcf_warnings"] = MetadataValue.json(result.warnings)
 
     # Records the caller passed that state no depth/QUAL survive by the threshold abstaining
