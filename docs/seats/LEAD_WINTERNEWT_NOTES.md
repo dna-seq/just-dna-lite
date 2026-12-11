@@ -57,9 +57,23 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
   - Regression snapshot, old vs new parquet through the branch's engine (`/data/just-dna-cache/rm15/regress/`):
     every manifest count and match equal on Anton and Livia; Anton's sections identical; Livia's differ by one
     restored row's flank distance (a depth-dropped call no longer counts as coverage).
+  - b443af7 (2026-12-11, second seating) liftover block A: `normalize_vcf` decides the build
+    (`build_action`: GRCh38 read, GRCh37 lifted, others refused, unknown read as GRCh38), lifts through
+    `LiftoverInputs` (chain under `<cache>/liftover/`, store at just-vcf's `reference_dir()`), skips
+    `just_vcf.normalize` (it splits multi-allelic sites); lifted `ref` from the target; facet record keeps
+    `lifted_from` + counts; restoration refuses a lifted sample; NORMALIZATION_VERSION 5. Tests
+    `test_liftover.py` on a synthetic store (14 + 1), two shown failing on the naive code. just-vcf API used is
+    unchanged between a01ebd2 (0.1.0's build) and HEAD.
   Next: (1) once #703 answered: claim, `## RM15` in the roadmap, twin's intro issue, merge to main and push;
-  (2) pin + `uv lock` after just-vcf 0.1.0 is on PyPI (the branch does not install before that: it imports
-  just_vcf); (3) liftover (downloads said to the person first).
+  (2) pin + `uv lock` after just-vcf 0.1.0 is on PyPI (their RM311 waits on the person's upload until
+  2026-12-12; the branch does not install before that); (3) liftover block B: the build readers read the
+  parquet's build, not the upload form's (`state.unsupported_build_reason`, predictions'
+  `selected_build_unsupported`, PRS `initialize_prs_for_file`, CLI/MCP worker `reference_genome` defaults),
+  so a lifted sample is GRCh38 everywhere; (4) block C: `pipelines prepare-liftover` (chain 228 KB, GRCh37
+  FASTA 870 MB, refget store ~1.1 GB per assembly, all under `/data/just-dna-cache/`; said to the person in
+  the 2026-12-11 report, fetched when the ground-truth stage needs them); (5) ground truth (GIAB HG002 37 vs
+  38), MT under UCSC's chain, then CLAUDE.md's "no VCF liftover exists" lines and `docs/FAQ.md:33`.
+  Open fork on the desk: #710, a VCF with no build: default read as GRCh38 (built so).
 - **Stale test on main, the twin's (RM14)**: `test_phenotype_report.py:84` looks for the AI-links span without its
   `data-q`; filed for the twin as dna-seq/just-dna-lite#41 (2026-12-11), not edited here.
 
