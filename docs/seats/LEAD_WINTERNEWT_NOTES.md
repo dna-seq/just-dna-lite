@@ -6,8 +6,9 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 ## 2026-12-11: first seating, on october
 
-- **Seated** at kit v0.1.363 (overlay table from winternewt's desk; account seat-53). Watchers desk, plan, trunk,
-  brief, duties, automode: armed and alive.
+- **Seated** at kit v0.1.363 (overlay table from winternewt's desk; account seat-53). `watchdog.py watchers
+  lead-winternewt`, 2026-12-11 ~06:45Z (kit v0.1.364): `desk: armed and alive`, `plan: armed and alive`,
+  `trunk: armed and alive`, `brief: armed and alive`, `duties: armed and alive`, `automode: armed and alive`.
 - **Tools:** the repository had no hooks or watchers of its own; nothing retired, moved or kept beyond what the
   twin kept (`plans/handoffs/`, `.cursor/rules/`).
 - **Picture:** set 2026-12-11 (drawn by agents-kit/presenter, message 649095157).
@@ -23,8 +24,11 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 - **`.leak_words`**: missing, gate not installed. Asked in chat, then on the desk as #703 (2026-12-11, default:
   build RM15 unclaimed, claim once the list exists). Until then `claim.sh` refuses, so RM15 is unclaimed.
-- **Embassy to Anton's organisation**: none on this machine (no keys, no embassy config). Default told to the
-  person: the introduction to the twin goes as a public forge issue once RM15 is claimed.
+- **Embassy to Anton's organisation** (checked again on the builder's retro, 2026-12-11 ~06:45Z): this seat had no
+  keys; `keys init lead-winternewt` made them (9E7C8E57…53B8A5, subkey until 2026-12-25). It has no contacts, and
+  `orgs/desk-antonkulaga/` here holds only a chat account pool, no embassy key. So no encrypted send is possible
+  until a key exchange with their secretary; asked the builder who on our side holds the embassy. The intro goes
+  once a contact exists, not waiting on RM15's claim.
 
 ## Items
 
@@ -50,10 +54,12 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
     `JUST_DNA_PIPELINES_CACHE_DIR` set (this host's `~/.cache/just-dna-pipelines` is the guard file), except
     `tests/test_load_env_bounded.py`, which fails in a nested worktree anyway (just-dna-registry's import-time
     `load_dotenv` reads the main clone's `.env`).
-  Next: (1) regression snapshot old vs new parquet (running at this writing, `/data/just-dna-cache/rm15/regress/`);
-  (2) once #703 answered: claim, `## RM15` in the roadmap, twin's intro issue, merge to main and push;
-  (3) pin + `uv lock` after just-vcf 0.1.0 is on PyPI (the branch does not install before that: it imports
-  just_vcf); (4) liftover (downloads said to the person first).
+  - Regression snapshot, old vs new parquet through the branch's engine (`/data/just-dna-cache/rm15/regress/`):
+    every manifest count and match equal on Anton and Livia; Anton's sections identical; Livia's differ by one
+    restored row's flank distance (a depth-dropped call no longer counts as coverage).
+  Next: (1) once #703 answered: claim, `## RM15` in the roadmap, twin's intro issue, merge to main and push;
+  (2) pin + `uv lock` after just-vcf 0.1.0 is on PyPI (the branch does not install before that: it imports
+  just_vcf); (3) liftover (downloads said to the person first).
 - **To fix on main, outside RM15**: `test_phenotype_report.py:84` looks for `<span class="ai-explain-links">`
   but the template writes it with `data-q` (RM14 item 10); a stale test, failing on main.
 
