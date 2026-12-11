@@ -109,4 +109,9 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
 - **Registry client 0.37.0 in the lock** (main 4d1269a, lead and correspondence seat). Format libraries 0.11.0 are on
   PyPI but not taken (registry 0.37 still requires format below 0.11). The paper names no version of either;
   nothing to change.
+- **reflex 0.12.0 taken** (main 4288d34, lead) and **the phenotype report test reads the AI question from `data-q`**
+  (main 94ae34e, GitHub issue 41). The paper names no reflex version, and 5.2's assistant buttons are unchanged;
+  nothing to change.
+- A VCF liftover is being built on the other lead's branch (its notes, a876f0f: block C, Ensembl chain), not on main.
+  Paper: 5.4 (annotation GRCh38-only) and 5.6 (GRCh37 planned) hold until it lands; re-read them then.
 
