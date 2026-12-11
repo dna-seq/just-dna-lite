@@ -2440,7 +2440,7 @@ dev = [
 
 [[package]]
 name = "just-dna-registry"
-version = "0.36.2"
+version = "0.37.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
@@ -2448,9 +2448,9 @@ dependencies = [
     { name = "python-dotenv" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5d/d2/a6c16bd0ede32bd20ad457ade50a0fecb401f74f594c0cb6f9d556c5089d/just_dna_registry-0.36.2.tar.gz", hash = "sha256:c8a824ef27b95dcb43b6a89ae61666c18e65e16e48a73d6bc7a3e9121b8c64c8", size = 589904, upload-time = "2026-12-07T20:58:48.997Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/23/f0/08a00fad0367452c97845405994e67e897169946ba1e70193f9bde824730/just_dna_registry-0.37.0.tar.gz", hash = "sha256:43b47635b3bc569632fadd4b9b3c461906fbe4d4c877386bd2204649f7386e06", size = 599638, upload-time = "2026-12-10T17:34:31.57Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/60/24/161324a2392f0b455bd23c729b5c64af5270c0fb487c71ebf191e53071cf/just_dna_registry-0.36.2-py3-none-any.whl", hash = "sha256:c12b0b9f688de49790ff76d1ec8500fc33e6a2f93ebad1ab8947723b9331d050", size = 564224, upload-time = "2026-12-07T20:58:46.386Z" },
+    { url = "https://files.pythonhosted.org/packages/c7/c0/33612331fb1043d80b70f876fdb58e4d0b24364827b98867279ddf3f3421/just_dna_registry-0.37.0-py3-none-any.whl", hash = "sha256:0138619f00f17acd8eb26440283b1c135299760759be35b06026affdd1d50aac", size = 575790, upload-time = "2026-12-10T17:34:29.084Z" },
 ]
 
 [[package]]

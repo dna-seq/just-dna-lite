@@ -4,15 +4,104 @@ The state this side's lead, `lead-winternewt`, left for its next holder. State, 
 priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's role. The other side's lead keeps
 `LEAD_NOTES.md`; this seat never writes it.
 
-## 2026-12-10: seat drafted, not yet run
+## 2026-12-11: first seating, on october
 
-- **Why this name:** the other side's lead holds the seat name `lead` and its files (`LEAD.md`, `LEAD_NOTES.md`,
-  `lead/state.md`). The kit derives a seat's priming and notes from its name, so this side's twin is
-  `lead-winternewt` (the person's choice, 2026-12-10).
-- **Table:** an overlay from winternewt's desk, `seating/just-dna-lite/overlay/.blueprints.toml`, `home = "october"`.
-- **Trial week:** starts at the first punch-in. Log every collision with the twin here, dated, with what would have
-  caught it.
+- **Seated** at kit v0.1.363 (overlay table from winternewt's desk; account seat-53). `watchdog.py watchers
+  lead-winternewt`, 2026-12-11 ~06:45Z (kit v0.1.364): `desk: armed and alive`, `plan: armed and alive`,
+  `trunk: armed and alive`, `brief: armed and alive`, `duties: armed and alive`, `automode: armed and alive`.
+- **Tools:** the repository had no hooks or watchers of its own; nothing retired, moved or kept beyond what the
+  twin kept (`plans/handoffs/`, `.cursor/rules/`).
+- **Picture:** set 2026-12-11 (drawn by agents-kit/presenter, message 649095157).
+- **Hello** to the secretary posted in `#agent-chat>seating`.
+- **Kit issue filed:** #1122, a claim held by another organisation's seat never lapses here (twins-surface gap).
+- **Not taken, the twin's:** the duties watcher made this seat acting holder of `milestones` and `upstream-index`,
+  because it cannot see the other organisation's table. Both are the other side's (priming). Left undone. To file on
+  the kit at an idle turn: the duties watcher assigns acting duties a twin in another organisation holds.
+- **Plan watcher lines on RM4, RM8, RM9, RM14** (desk #134, #65 closed): those desk numbers are the other side's
+  desk and the items the twin lead's. Not acted on.
 
-## Collision log
+## Open, waiting on the person
+
+- **`.leak_words`**: missing, gate not installed. Asked in chat, then on the desk as #703 (2026-12-11, default:
+  build RM15 unclaimed, claim once the list exists). Until then `claim.sh` refuses, so RM15 is unclaimed.
+- **Embassy to Anton's organisation: open.** Their desk secretary's key imported (embassy `genie`, contact
+  `desk-antonkulaga/secretary@longevity-genie.zulipchat.com`, fingerprint E7BB5D47...3FAC72). Intro for their
+  `just-dna-lite/lead` sent 2026-12-11 ~06:00Z (649135138): RM15 scope, what changes for them on landing, #41, ask
+  to say if they build on normalization/liftover/the build gate, and for their lead's key. Reply-by 2026-12-12; if
+  silent, nothing blocks: the forge claim decides. Send again: `watchdog.py send --encrypt lead-winternewt
+  desk-antonkulaga/secretary@longevity-genie.zulipchat.com TEXT --embassy genie`.
+
+## Items
+
+- **RM15, building (unclaimed until #703, unanswered as of 2026-12-11 ~06:30Z)**: branch `build/RM15`, worktree
+  `.worktrees/rm15` (locked for this seat). Local commits only, nothing pushed. Brief: the first-seating handoff
+  (`.git/seats/handoffs/lead-winternewt/delivered/first.md`). On the branch:
+  - c8b927d `annotation/normalization.normalize_vcf`, the asset's work as a plain function.
+  - 125365d the swap: just-vcf load + rejoin_split, the frame, facet sidecar `user_vcf_facet.json`
+    (`restoration.absence_refusal`: `blocks` or a missing record turns restoration off), `<*>` read as
+    `<NON_REF>`, NORMALIZATION_VERSION 4. Six tests shown failing on a naive swap.
+  - 0c4ed34 depth: `min_depth` reads FORMAT/DP, never JDP; CLAUDE.md rule reversed (tell the person in one
+    line when RM15 lands).
+  - 3d6b6bc no raw-VCF path: `io.py` removed, the engine and both Ensembl functions require the parquet, the
+    ops pass it, the web UI preview shows an error instead of parsing (not yet seen in a running app: the
+    person's instance hot-reloads only on main). Full suites: 1254 passed, 5 failed, none from RM15 (in the
+    commit message).
+  - Parity on the three public genomes vs the frozen old reader (`/data/just-dna-cache/rm15/{old,new}/`):
+    antku_small and Anton equal on every row and every filtered-out site; Livia equal on 4,657,289, the
+    10,494 INFO/DP rows moved to filtered-out (the depth decision). Both facets `weak_reference`, WGS, so
+    restoration still runs. Time: Anton 119 s, Livia 79 s; peak 3-4 GB.
+  - just-vcf's deps ship Windows and macOS-arm wheels (gtars, polars-bio; refget pure Python).
+  - Run tests: `uv run --no-sync --no-cache --with-editable /data/sources/just-vcf pytest ...` at nice 18, with
+    `JUST_DNA_PIPELINES_CACHE_DIR` set (this host's `~/.cache/just-dna-pipelines` is the guard file), except
+    `tests/test_load_env_bounded.py`, which fails in a nested worktree anyway (just-dna-registry's import-time
+    `load_dotenv` reads the main clone's `.env`).
+  - Regression snapshot, old vs new parquet through the branch's engine (`/data/just-dna-cache/rm15/regress/`):
+    every manifest count and match equal on Anton and Livia; Anton's sections identical; Livia's differ by one
+    restored row's flank distance (a depth-dropped call no longer counts as coverage).
+  - b443af7 (2026-12-11, second seating) liftover block A: `normalize_vcf` decides the build
+    (`build_action`: GRCh38 read, GRCh37 lifted, others refused, unknown read as GRCh38), lifts through
+    `LiftoverInputs` (chain under `<cache>/liftover/`, store at just-vcf's `reference_dir()`), skips
+    `just_vcf.normalize` (it splits multi-allelic sites); lifted `ref` from the target; facet record keeps
+    `lifted_from` + counts; restoration refuses a lifted sample; NORMALIZATION_VERSION 5. Tests
+    `test_liftover.py` on a synthetic store (14 + 1), two shown failing on the naive code. just-vcf API used is
+    unchanged between a01ebd2 (0.1.0's build) and HEAD.
+  - 4b8fe55 (2026-12-11) liftover block B: `annotation/builds.py` (`build_refusal`, `read_parquet_build`,
+    `analysed_build`, `require_analysable`, `build_metadata`; constants moved there). Web UI
+    `UploadState.parquet_builds` (worker-read on page load and after normalization); engines gate on it. Full
+    suites 1284 passed, 2 pre-existing failures (#41's test, coronary clinical_assertions).
+  Block C facts found (2026-12-11): `predictions/reference.download_reference_fasta(dest, url)` takes any Ensembl
+  `.fa.gz` URL (GRCh37: `https://ftp.ensembl.org/pub/grch37/current/fasta/homo_sapiens/dna/Homo_sapiens.GRCh37.dna.primary_assembly.fa.gz`);
+  just-vcf `ReferenceStore.add_fasta` reads gzipped FASTA too and refuses a label its contig-1 length contradicts.
+  This host already has `/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna` (RefSeq
+  names) and `/data/just-dna-cache/liftover/GRCh37_to_GRCh38.chain.gz` (285 KB, likely Ensembl's chain, not UCSC's
+  hg19ToHg38). MT trap to settle in ground truth: UCSC hg19 `chrM` is NC_001807 (Yoruba), b37/Ensembl GRCh37 `MT` is
+  rCRS like GRCh38; lifting b37 MT through UCSC's chrM block would shift it. Decide chain (UCSC vs Ensembl) by the
+  GIAB HG002 37-vs-38 comparison, not by assumption.
+  Chain smoke test (2026-12-11 ~07:10Z, script in the session scratchpad, store read-only
+  `/data/just-dna-cache/reference/store`: just-vcf's dogfood store, Ensembl GRCh37 `fOP7cq…` and GRCh38 `oLfPx0…`,
+  never `add_fasta` into it): the cache's `GRCh37_to_GRCh38.chain.gz` is Ensembl's FTP file (285,250 bytes,
+  2014-07-25, every contig twice, `1`/`chr1`, `MT`/`chrM` 16569), accepted by just-vcf. b37 `MT` rows lift
+  unchanged through it; through UCSC's `hg19ToHg38` every `MT` row is `chain_contig_mismatch`. An hg19 `chrM` file
+  (16,571 stated) is `ref_unread` under both. Nuclear choice: GIAB HG002 v4.2.1 37 vs 38 under
+  `/data/just-dna-cache/rm15/giab/`. Decision rule, written before the run: wrong placements first, MT second, rows
+  lifted third; UCSC better nuclear but MT lost is a desk fork, never a stitched chain.
+  - d75481d (2026-12-11 ~08:00Z) liftover block C: `annotation/liftover.py` (`LIFT_CHAIN` Ensembl, pinned
+    SHA-256; `liftover_problems` the one readiness check; `prepare_liftover`, `fasta_source`), `pipelines
+    prepare-liftover [--check] [--fasta BUILD=PATH]`. GIAB result in `docs/LIFTOVER.md` (Ensembl: misplaced SNVs
+    43 vs UCSC 195, MT kept; UCSC lifts 2,048 more rows). Real run into `/data/just-dna-cache/rm15/e2e/store`:
+    chain fetched, 2.2 GB, 4 min, rerun no-op. README, FAQ, CLAUDE.md updated. GIAB inputs and outputs kept in
+    `/data/just-dna-cache/rm15/giab/` (lifted parquets per chain, `summary.json`).
+  Landing: B and C go to main together (without C, a GRCh37 file fails naming a command that does not exist).
+  Next: (1) once #703 answered: claim, `## RM15` in the roadmap, twin's intro issue, merge to main and push;
+  (2) pin + `uv lock` after just-vcf 0.1.0 is on PyPI (their RM311 waits on the person's upload until
+  2026-12-12; the branch does not install before that); (3) block B done (4b8fe55); (4) block C: `pipelines prepare-liftover` (chain 228 KB, GRCh37
+  FASTA 870 MB, refget store ~1.1 GB per assembly, all under `/data/just-dna-cache/`; said to the person in
+  the 2026-12-11 report, fetched when the ground-truth stage needs them); (5) ground truth (GIAB HG002 37 vs
+  38), MT under UCSC's chain, then CLAUDE.md's "no VCF liftover exists" lines and `docs/FAQ.md:33`.
+  Open fork on the desk: #710, a VCF with no build: default read as GRCh38 (built so).
+- **Stale test on main, the twin's (RM14)**: filed as dna-seq/just-dna-lite#41; the twin fixed it in 94ae34e
+  (2026-12-11). Merge main into `build/RM15` before landing so the suite runs on it.
+
+## Collision log (trial week from 2026-12-11)
 
 (none yet)
