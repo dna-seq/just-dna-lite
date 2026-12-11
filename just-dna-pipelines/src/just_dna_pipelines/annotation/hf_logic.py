@@ -29,6 +29,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     scan_module_table,
     get_module_info,
     module_kind,
+    has_pair_combiner,
     read_module_provenance,
     check_module_files,
     ModuleInfo,
@@ -900,6 +901,25 @@ def annotate_vcf_with_all_modules(
                     restoration,
                 ),
             )
+
+            # A weights-led module that also carries haplotypes and a combiner (Longevity Map 2.0.0
+            # reads APOE as its ε pair, not as two positions) gets its pairs called too (RM8). Its
+            # weights rows stand either way, so a failure here is recorded under its own name, never
+            # as the module's.
+            if has_pair_combiner(info):
+                pairs_path = output_dir / f"{module_name}_phenotypes.parquet"
+                try:
+                    pairs_path, n_pairs_called = call_phenotype_module(
+                        vcf_lf, module_name, info, restoration, pairs_path
+                    )
+                except Exception as exc:
+                    failed[f"{module_name} (haplotype pairs)"] = f"{type(exc).__name__}: {exc}"
+                    logger.error(f"  Failed to call the haplotype pairs of {module_name}: {exc}")
+                else:
+                    module_output.phenotypes_path = str(pairs_path)
+                    phenotype_calls[module_name] = _phenotype_status_counts(pairs_path)
+                    total_phenotypes_called += n_pairs_called
+                    logger.info(f"  {module_name}: {n_pairs_called} haplotype pair(s) called")
 
             total_annotated += num_weights
             module_outputs.append(module_output)

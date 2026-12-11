@@ -384,7 +384,14 @@ was lost in the report, not here.
 A module with `haplotypes` plus a combiner (`diplotypes`, or `allele_function` + `activity_phenotype`)
 is a phenotype module (`hf_modules.module_kind`). `annotate_vcf_with_all_modules` dispatches it to
 `phenotype_caller.call_phenotype_module` before the weights path, writing `{module}_phenotypes.parquet`
-and counting calls apart from variants (`manifest.phenotype_calls`). Both combiners are read; phase
+and counting calls apart from variants (`manifest.phenotype_calls`). A weights-led module that also carries
+haplotypes and a combiner (`hf_modules.has_pair_combiner`; Longevity Map 2.0.0 reads APOE as its ε pair)
+runs the weights path **and** the caller: kind stays `variant`, `phenotypes_path` is set, the report shows
+its pairs in *Combined results*, and a failed pair call is recorded as `failed["<module> (haplotype
+pairs)"]`, never as the module's (RM8). A pair may carry several result rows, one per trait: where no
+single label decides, the call is made when every consistent pair gives the same rows, headed
+`<gene> <a>/<b>`, and the report shows each row's text (`report_logic.called_conclusions`). Tests:
+`tests/test_longevitymap_v2_routing.py`. Both combiners are read; phase
 comes from `GT` `|` plus an equal non-null `PS` (already in the normalized parquet when the VCF has it,
 so do not add it to normalization); an indel site also matches its event respelled within 10 bp, and a
 non-unique window is `no_call`, never restored. Diploid only. Contract and pilots (ABO, FUT2, APOE,

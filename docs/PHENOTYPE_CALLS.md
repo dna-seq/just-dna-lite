@@ -23,7 +23,18 @@ The code lives in `just_dna_pipelines.annotation.phenotype_caller`; the report s
   `activity_phenotype` (the **score-and-bin** combiner).
 
 Routing is on the lead table, so a weights- or `pharm_variants`-led module — even a mixed one that also
-ships a `haplotypes` table — stays a `variant` module and is annotated exactly as before. A phenotype
+ships a `haplotypes` table — stays a `variant` module and its rows are annotated exactly as before. When
+such a module also carries a combiner (`has_pair_combiner`: `haplotypes` plus `diplotypes`, or
+`allele_function` plus `activity_phenotype`), the caller runs on it as well, after the weights path: its
+manifest entry keeps `kind: variant` and gains `phenotypes_path`, and its pairs show in the report's
+*Combined results* (RM8, 2026-12-11; Longevity Map 2.0.0 reads APOE as its ε pair). A failed pair call
+is recorded as `failed_modules["<module> (haplotype pairs)"]`, never as the module's.
+
+A module may give one pair several rows, one per trait (Longevity Map 2.0.0 gives each APOE pair an
+Alzheimer's row and a lifespan row). Those rows are findings of one answer, not alternatives. Where the
+label rule below makes no call, the gene is `called` when every consistent pair gives the same rows; the
+headline is `<gene> <a>/<b>` for one pair, and the report shows each row's text. A module whose pairs
+share one label across several rows (drug rows) is read by the label rule as before. A phenotype
 lead with no usable combiner is `unsupported`: neither the caller's job nor the weights engine's, and it
 stays a recorded skip.
 

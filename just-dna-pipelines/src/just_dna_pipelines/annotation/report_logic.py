@@ -2093,6 +2093,21 @@ def phenotype_readings(candidates: list[dict]) -> list[dict]:
     return list(readings.values())
 
 
+
+def called_conclusions(candidates: list[dict]) -> list[str]:
+    """What a called result says, each distinct text once, in the module's order.
+
+    Every candidate the file could confirm is part of the one answer: under the label rule they share
+    one label, and a pair with one row per trait (Longevity Map 2.0.0's APOE pairs, RM8) contributes
+    each trait's text. A candidate needing a structural call the file cannot make is left out.
+    """
+    texts: list[str] = []
+    for c in candidates:
+        if c.get("not_assessable") or not c.get("conclusion") or c["conclusion"] in texts:
+            continue
+        texts.append(c["conclusion"])
+    return texts
+
 _PHENOTYPE_STATUS_ORDER = {"called": 0, "ambiguous": 1, "no_match": 2, "not_assessable": 3}
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
 
@@ -2145,7 +2160,8 @@ def build_phenotype_report_data(
     """One entry per phenotype module in the run, each with its per-gene calls, for the template.
 
     Reads ``{module}_phenotypes.parquet`` for every module the manifest recorded as
-    ``kind == "phenotype"``. The parquet is the caller's contract (see phenotype_caller), so this is a
+    ``kind == "phenotype"``, and for a weights-led module whose pairs were called too
+    (``phenotypes_path`` set, RM8). The parquet is the caller's contract (see phenotype_caller), so this is a
     straight projection into template dicts — no interpretation. A module whose parquet is missing
     (an error the manifest already recorded under ``failed_modules``) is skipped here and surfaces in
     "Modules not read" instead.
@@ -2157,7 +2173,8 @@ def build_phenotype_report_data(
         return []
     entries: list[dict] = []
     for output in manifest.modules:
-        if output.kind != "phenotype":
+        # A weights-led module with haplotypes and a combiner also had its pairs called (RM8).
+        if output.kind != "phenotype" and output.phenotypes_path is None:
             continue
         parquet_path = modules_dir / f"{output.module}_phenotypes.parquet"
         if not parquet_path.exists():
@@ -2183,6 +2200,7 @@ def build_phenotype_report_data(
             for row in frame.iter_rows(named=True)
         ]
         for gene in genes:
+            gene["called_conclusions"] = called_conclusions(gene["candidates"]) if gene["status"] == "called" else []
             gene["shared_explanation"] = factor_shared_sentences(gene["readings"])
             gene["topic"] = phenotype_topic(gene["readings"], gene["gene"])
         # Firm results first, then partial ones, then what the file could not read: a reader should

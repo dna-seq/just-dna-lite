@@ -723,6 +723,24 @@ def _fits_structural(a: str, b: str, structural: list[StructuralEvidence]) -> bo
     return True
 
 
+def _rows_by_pair(candidates: list[Candidate]) -> dict[tuple[str, str], list[Candidate]]:
+    """Candidates grouped by their unordered pair, in the caller's order."""
+    grouped: dict[tuple[str, str], list[Candidate]] = {}
+    for c in candidates:
+        grouped.setdefault(tuple(sorted((c.haplotype_a, c.haplotype_b))), []).append(c)
+    return grouped
+
+
+def _pairs_carry_several_results(candidates: list[Candidate]) -> bool:
+    """Whether some pair has more than one result row (one per trait, RM8)."""
+    return any(len(rows) > 1 for rows in _rows_by_pair(candidates).values())
+
+
+def _pair_findings(rows: list[Candidate]) -> tuple[tuple[str, str, str], ...]:
+    """What one pair says, order-free: each row's label, direction and text."""
+    return tuple(sorted((c.phenotype or "", c.direction or "", c.conclusion or "") for c in rows))
+
+
 def call_gene(
     module: str,
     gene_def: GeneDefinition,
@@ -822,6 +840,21 @@ def call_gene(
         else:
             status = "ambiguous"
             phenotype = None
+        if status != "called" and _pairs_carry_several_results(assessable):
+            # A module may give one pair several result rows, one per trait (Longevity Map 2.0.0:
+            # each APOE pair carries an Alzheimer's row and a lifespan row; RM8). Those rows are
+            # findings of one answer, never alternatives: the call is made when every consistent pair
+            # gives the same rows. Only where the label rule above made no call, so a module whose
+            # pairs share one label across several rows (drug rows) is read as before.
+            by_pair = _rows_by_pair(assessable)
+            if len({_pair_findings(rows) for rows in by_pair.values()}) == 1:
+                status = "called"
+                if len(by_pair) == 1:
+                    a, b = next(iter(by_pair))
+                    phenotype = f"{gene_def.gene} {a}/{b}"
+                else:
+                    labels = sorted({c.phenotype for c in assessable if c.phenotype})
+                    phenotype = "; ".join(labels) if labels else f"{gene_def.gene} result"
 
     # phase_would_decide: the ambiguity is pure cis/trans when the consistent candidates agree on the
     # expected genotype at every no_call site (so no missing *call* is what splits them) — the only

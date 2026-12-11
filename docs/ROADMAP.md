@@ -7,7 +7,7 @@ before that day is carried as backlog. The lead seat keeps it (`docs/seats/LEAD.
 
 ## RM4 — longevity-loci's re-curated longevity module, in the app and in the paper
 
-**State:** after RM8: pull request 37 merged by the lead on 2026-12-11 (https://github.com/dna-seq/just-dna-lite/commit/66073329558ec502ce54d1c8a506d8b627657903, desk #149 and #134), so the 2.0.0 spec is on the trunk; publishing it waits on RM8, and the default module list, the registry and the paper stay the maintainer's · **Owner:** lead
+**State:** blocked: the maintainer's word on publishing (pull request 37 merged on 2026-12-11, https://github.com/dna-seq/just-dna-lite/commit/66073329558ec502ce54d1c8a506d8b627657903; its APOE pair is called since RM8 landed the same day); the default module list, the registry and the paper stay the maintainer's · **Owner:** lead
 
 The repository `dna-seq/longevity-loci` re-curated the longevity module; its lead is building a deck
 comparing it with the Generation I port this repository publishes as Longevity Map (asked by the
@@ -36,18 +36,6 @@ has landed (#7 and #11, the MCP server and the module-creator plugin; #10, the A
 reports). The correspondence seat reads them once and proposes, for each, a roadmap item, an answer
 or a close; nothing is posted without the maintainer's word on that text.
 
-## RM8 — A weights-led module's haplotype pairs are never called
-
-**State:** unattended: unblocked on 2026-12-11, pull request 37 merged · **Owner:** lead
-
-Longevity Map 2.0.0 is led by `variants` and also carries `haplotypes` and `diplotypes`, so that APOE
-is read once, as its ε pair. The engine sends a module to the phenotype caller only when it is
-phenotype-led, so on the public demo genome the 2.0.0 report shows no APOE result (found by
-longevity-loci's lead while checking pull request 37, 2026-11-19; not reproduced here yet). Reproduce
-it on the compiled spec in `data/modules/longevitymap_v2/` once the pull request is merged, then make
-the engine call the pairs of a module that has both, with the result in the report's combined
-section. It blocks publishing 2.0.0 (`docs/LONGEVITYMAP_V2_RELEASE.md`), not the merge.
-
 ## RM9 — Republish superhuman with the 0.8.9 compiler's indel fix
 
 **State:** blocked: desk #65 (if nobody answers, nothing is republished) · **Owner:** lead
@@ -62,7 +50,7 @@ completed during the rebuild (14 GB, moved off the home quota on 2026-11-20).
 
 ## RM14 — The report as its owner reads it
 
-**State:** unattended: item 8 is RM8 (unblocked 2026-12-11); item 3's stars reach readers with the ClinVar republish the maintainer approved on 2026-12-11 (desk #127; the build is under way, HuggingFace by the lead, the registry needs the `just-dna-seq` key, absent on this machine); item 6's per-gene coverage needs callability data a variant-only file lacks · **Owner:** lead
+**State:** unattended: item 3's stars reach readers with the ClinVar republish the maintainer approved on 2026-12-11 (desk #127; the build is under way, HuggingFace by the lead, the registry needs the `just-dna-seq` key, absent on this machine); item 6's per-gene coverage needs callability data a variant-only file lacks · **Owner:** lead
 
 On 2026-11-30 the two public genomes' reports were read as their owners would, by Codex and by
 Claude separately (the maintainer's ask; brief and both readings kept outside git in

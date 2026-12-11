@@ -67,11 +67,10 @@ scientific reviewer, read the rendered report first. Known points for them and f
   a report bug being fixed on main (review of 2026-11-19), not the module's.
 - **No licence is stated** in `module_spec.yaml`; the sources' terms are in `licensing.csv`. The maintainer names
   one, or it ships without and says so.
-- **APOE's ε-pair result is not called.** The module carries APOE as `haplotypes.csv` and `diplotypes.csv` (12 pair
-  results), but the phenotype caller runs only on phenotype-led modules, and this one is weights-led: on the demo genome
-  the report showed no APOE result (its two sites are not variant rows). Owner: this repository's engine (call a
-  weights-led module's diplotypes too), or the module ships APOE as a separate phenotype module. Until one is done,
-  2.1.0 shows less about APOE than 1.2.0, which scored rs429358 and rs7412 as rows.
+- **APOE's ε pair is called by the engine since 2026-12-11** (RM8): a weights-led module that also carries
+  `haplotypes.csv` and `diplotypes.csv` runs the phenotype caller too, and each pair's two rows (Alzheimer's
+  disease and lifespan) show as one result in the report's *Combined results* section, headed `APOE <a>/<b>`. Before
+  publishing, look at the rendered APOE result on the demo genome.
 - **Not closed.** The module carries no `close_module` stamp; closing marks authoring finished and is done once the
   text is final. Title and weighting are the v2 requirements' recommended defaults (`provenance.json`), not yet
   confirmed by the maintainer.

@@ -745,14 +745,24 @@ def module_kind(info: ModuleInfo) -> str:
     """
     if info.lead_table not in _PHENOTYPE_LEAD_TABLES:
         return "variant"
-    has_haplotypes = info.haplotypes_url is not None
+    if has_pair_combiner(info):
+        return "phenotype"
+    return "unsupported"
+
+
+def has_pair_combiner(info: ModuleInfo) -> bool:
+    """Whether the module carries what the diplotype caller needs, whatever its lead table.
+
+    A ``haplotypes`` table plus a combiner: ``diplotypes`` (enumerative), or both
+    ``allele_function`` and ``activity_phenotype`` (score and bin). A phenotype-led module with it is
+    a phenotype module (``module_kind``); a weights-led one with it (Longevity Map 2.0.0 reads APOE as
+    its ε pair) goes through the weights engine **and** the caller (RM8).
+    """
     has_enumerative = info.diplotypes_url is not None
     has_score_and_bin = (
         info.allele_function_url is not None and info.activity_phenotype_url is not None
     )
-    if has_haplotypes and (has_enumerative or has_score_and_bin):
-        return "phenotype"
-    return "unsupported"
+    return info.haplotypes_url is not None and (has_enumerative or has_score_and_bin)
 
 
 def get_module_info(module_name: str) -> ModuleInfo:
@@ -1116,6 +1126,8 @@ class ModuleOutputMapping(BaseModel):
     # A phenotype module (haplotypes + a combiner) is annotated by the diplotype caller, not the
     # weights engine, and writes `{module}_phenotypes.parquet` instead of a weights parquet. Default
     # "variant" keeps every manifest written before this valid, and its variant counts untouched.
+    # A "variant" module that also carries haplotypes and a combiner writes both parquets, and its
+    # `phenotypes_path` is set (`has_pair_combiner`, RM8).
     kind: Literal["variant", "phenotype"] = "variant"
     phenotypes_path: Optional[str] = None
 

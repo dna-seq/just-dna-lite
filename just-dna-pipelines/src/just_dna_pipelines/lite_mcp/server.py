@@ -371,7 +371,11 @@ class ModuleResult(BaseModel):
     rows_matched: Optional[int] = None
     rows_restored: Optional[int] = None
     phenotype_calls: Optional[list[PhenotypeCallSummary]] = Field(
-        None, description="A phenotype module's per-gene calls; None for a weights-led module"
+        None,
+        description=(
+            "A module's per-gene pair calls: a phenotype module's, or a weights-led module's that also "
+            "carries haplotypes and a combiner (beside its row counts); None when it has none"
+        ),
     )
     parquet: Optional[str] = None
 
@@ -401,6 +405,7 @@ def _module_result(record: JobRecord, run: jobs.SampleRun, module: str) -> Modul
     if outcome is not None and module in outcome.skipped_modules:
         return ModuleResult(module=module, status="skipped", reason=outcome.skipped_modules[module])
     phenotypes = _sample_phenotypes_path(record, run.sample_id or "", module)
+    calls: Optional[list[PhenotypeCallSummary]] = None
     if run.sample_id is not None and phenotypes.exists():
         calls = [
             PhenotypeCallSummary(
@@ -412,9 +417,11 @@ def _module_result(record: JobRecord, run: jobs.SampleRun, module: str) -> Modul
             )
             for row in pl.read_parquet(phenotypes).iter_rows(named=True)
         ]
-        return ModuleResult(module=module, status="annotated", phenotype_calls=calls, parquet=str(phenotypes))
     path = _sample_module_path(record, run.sample_id or "", module)
     if run.sample_id is None or not path.exists():
+        # A phenotype module writes only its pairs; a weights-led one with pairs writes both (RM8).
+        if calls is not None:
+            return ModuleResult(module=module, status="annotated", phenotype_calls=calls, parquet=str(phenotypes))
         return ModuleResult(module=module, status="no_output")
     lf = pl.scan_parquet(path)
     names = lf.collect_schema().names()
@@ -429,6 +436,7 @@ def _module_result(record: JobRecord, run: jobs.SampleRun, module: str) -> Modul
         rows_written=counts["written"],
         rows_matched=counts["matched"],
         rows_restored=counts["restored"],
+        phenotype_calls=calls,
         parquet=str(path),
     )
 
