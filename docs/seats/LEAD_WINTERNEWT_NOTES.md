@@ -60,8 +60,8 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
   Next: (1) once #703 answered: claim, `## RM15` in the roadmap, twin's intro issue, merge to main and push;
   (2) pin + `uv lock` after just-vcf 0.1.0 is on PyPI (the branch does not install before that: it imports
   just_vcf); (3) liftover (downloads said to the person first).
-- **To fix on main, outside RM15**: `test_phenotype_report.py:84` looks for `<span class="ai-explain-links">`
-  but the template writes it with `data-q` (RM14 item 10); a stale test, failing on main.
+- **Stale test on main, the twin's (RM14)**: `test_phenotype_report.py:84` looks for the AI-links span without its
+  `data-q`; filed for the twin as dna-seq/just-dna-lite#41 (2026-12-11), not edited here.
 
 ## Collision log (trial week from 2026-12-11)
 
