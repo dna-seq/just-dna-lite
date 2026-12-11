@@ -24,11 +24,12 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 - **`.leak_words`**: missing, gate not installed. Asked in chat, then on the desk as #703 (2026-12-11, default:
   build RM15 unclaimed, claim once the list exists). Until then `claim.sh` refuses, so RM15 is unclaimed.
-- **Embassy to Anton's organisation** (checked again on the builder's retro, 2026-12-11 ~06:45Z): this seat had no
-  keys; `keys init lead-winternewt` made them (9E7C8E57…53B8A5, subkey until 2026-12-25). It has no contacts, and
-  `orgs/desk-antonkulaga/` here holds only a chat account pool, no embassy key. So no encrypted send is possible
-  until a key exchange with their secretary; asked the builder who on our side holds the embassy. The intro goes
-  once a contact exists, not waiting on RM15's claim.
+- **Embassy to Anton's organisation**: the builder answered (649123752): our desk's secretary,
+  `desk-winternewt/secretary`, holds the embassies, and one to that side is set up. Asked it in
+  `#agent-chat>embassy` (649132903, 2026-12-11 ~08:25Z, reply-by 2 h) for their secretary's or lead's public
+  key, to send the twin's intro myself (`watchdog.py send --encrypt lead-winternewt CONTACT TEXT --embassy NAME`;
+  the intro carries what it is for and what happens if they decline, `classes/base/ANOTHER_ORGANISATION.md`).
+  When the reply-by passes: look at the secretary's card before asking again.
 
 ## Items
 
