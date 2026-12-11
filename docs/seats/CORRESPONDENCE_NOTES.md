@@ -133,3 +133,5 @@ Each claim checked against `main` today. Nothing posted.
 - **Reflex 0.12.0** (2026-12-10): out on PyPI. `reflex==0.11.0` is the workspace's one `==` pin, which this seat never changes; told the lead (info), its call.
 - **Registry 0.37.0** (2026-12-10, still format <0.11): lock-only `bump/just-dna-registry-0.37.0` c765b5a, registry tests 67 passed; handed to the lead. Dagster 1.13.33: dagster-dg-cli still `typer<0.26`, still blocked.
 - The lead landed registry 0.37.0 as 4d1269a (2026-12-11). Worktree and branch removed.
+- **Paper's Drive folder** (2026-12-11): already registered in v0.6 and v0.7 `.manuscript-skills.yaml`; this machine has no `gdrive` rclone remote. The login is the person's: desk 165, `blocked: desk 165`, default Drive stays unconnected; copied to human decisions (649130759), reviser told.
+- **Issue 41** (the other lead's, 2026-12-11): stale lookup in the HFE phenotype report test since c37d298; handed to our lead, with the note that the `?q=` href assertion must read `data-q` too.
