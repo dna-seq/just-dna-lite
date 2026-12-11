@@ -77,6 +77,20 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
   hg19ToHg38). MT trap to settle in ground truth: UCSC hg19 `chrM` is NC_001807 (Yoruba), b37/Ensembl GRCh37 `MT` is
   rCRS like GRCh38; lifting b37 MT through UCSC's chrM block would shift it. Decide chain (UCSC vs Ensembl) by the
   GIAB HG002 37-vs-38 comparison, not by assumption.
+  Chain smoke test (2026-12-11 ~07:10Z, script in the session scratchpad, store read-only
+  `/data/just-dna-cache/reference/store`: just-vcf's dogfood store, Ensembl GRCh37 `fOP7cq…` and GRCh38 `oLfPx0…`,
+  never `add_fasta` into it): the cache's `GRCh37_to_GRCh38.chain.gz` is Ensembl's FTP file (285,250 bytes,
+  2014-07-25, every contig twice, `1`/`chr1`, `MT`/`chrM` 16569), accepted by just-vcf. b37 `MT` rows lift
+  unchanged through it; through UCSC's `hg19ToHg38` every `MT` row is `chain_contig_mismatch`. An hg19 `chrM` file
+  (16,571 stated) is `ref_unread` under both. Nuclear choice: GIAB HG002 v4.2.1 37 vs 38 under
+  `/data/just-dna-cache/rm15/giab/`. Decision rule, written before the run: wrong placements first, MT second, rows
+  lifted third; UCSC better nuclear but MT lost is a desk fork, never a stitched chain.
+  - d75481d (2026-12-11 ~08:00Z) liftover block C: `annotation/liftover.py` (`LIFT_CHAIN` Ensembl, pinned
+    SHA-256; `liftover_problems` the one readiness check; `prepare_liftover`, `fasta_source`), `pipelines
+    prepare-liftover [--check] [--fasta BUILD=PATH]`. GIAB result in `docs/LIFTOVER.md` (Ensembl: misplaced SNVs
+    43 vs UCSC 195, MT kept; UCSC lifts 2,048 more rows). Real run into `/data/just-dna-cache/rm15/e2e/store`:
+    chain fetched, 2.2 GB, 4 min, rerun no-op. README, FAQ, CLAUDE.md updated. GIAB inputs and outputs kept in
+    `/data/just-dna-cache/rm15/giab/` (lifted parquets per chain, `summary.json`).
   Landing: B and C go to main together (without C, a GRCh37 file fails naming a command that does not exist).
   Next: (1) once #703 answered: claim, `## RM15` in the roadmap, twin's intro issue, merge to main and push;
   (2) pin + `uv lock` after just-vcf 0.1.0 is on PyPI (their RM311 waits on the person's upload until
@@ -85,8 +99,8 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
   the 2026-12-11 report, fetched when the ground-truth stage needs them); (5) ground truth (GIAB HG002 37 vs
   38), MT under UCSC's chain, then CLAUDE.md's "no VCF liftover exists" lines and `docs/FAQ.md:33`.
   Open fork on the desk: #710, a VCF with no build: default read as GRCh38 (built so).
-- **Stale test on main, the twin's (RM14)**: `test_phenotype_report.py:84` looks for the AI-links span without its
-  `data-q`; filed for the twin as dna-seq/just-dna-lite#41 (2026-12-11), not edited here.
+- **Stale test on main, the twin's (RM14)**: filed as dna-seq/just-dna-lite#41; the twin fixed it in 94ae34e
+  (2026-12-11). Merge main into `build/RM15` before landing so the suite runs on it.
 
 ## Collision log (trial week from 2026-12-11)
 
