@@ -6,6 +6,7 @@ expected positions and bases come from the construction, never from a run.
 """
 
 import json
+import logging
 import random
 from pathlib import Path
 
@@ -13,12 +14,20 @@ import just_vcf
 import polars as pl
 import pytest
 
+from just_dna_pipelines.annotation import hf_logic
 from just_dna_pipelines.annotation.assets import NORMALIZATION_VERSION
-from just_dna_pipelines.annotation.normalization import (
+from just_dna_pipelines.annotation.builds import (
+    HUMAN,
     LIFTABLE_BUILDS,
     TARGET_BUILD,
-    LiftoverInputs,
+    ParquetBuild,
     UnsupportedBuildError,
+    build_refusal,
+    read_parquet_build,
+)
+from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
+from just_dna_pipelines.annotation.normalization import (
+    LiftoverInputs,
     build_action,
     normalize_vcf,
 )
@@ -184,6 +193,32 @@ def test_the_facet_record_says_what_the_lift_did(lifted) -> None:
     assert lift["unlifted_reasons"] == {"no_chain_block": 1}
     assert lifted.lifted_from == "GRCh37"
     assert lifted.unlifted_reasons == lift["unlifted_reasons"]
+
+
+def test_the_build_readers_see_the_lifted_sample_as_grch38(lifted) -> None:
+    # What normalization wrote is what the web UI, the PRS set-up and the engines read (`builds`): a
+    # sample declared GRCh37 and lifted is analysed, on GRCh38.
+    parquet = read_parquet_build(lifted.output_path.parent)
+    assert parquet == ParquetBuild(assembly_label=TARGET_BUILD, lifted_from="GRCh37")
+    assert build_refusal(HUMAN, "GRCh37", parquet) == ""
+
+
+def test_the_engine_refuses_a_parquet_on_a_build_it_cannot_read(lifted, tmp_path: Path) -> None:
+    # The engine's own gate, before any module is read: a record on a build with no lift (written by
+    # normalization before it refused such files) stops the run with the verdict's reason.
+    sample = tmp_path / "t2t_sample"
+    sample.mkdir()
+    normalized = sample / lifted.output_path.name
+    normalized.write_bytes(lifted.output_path.read_bytes())
+    record = json.loads(lifted.facet_path.read_text())
+    record.update(assembly_label="T2T-CHM13v2.0", lifted_from=None)
+    (sample / lifted.facet_path.name).write_text(json.dumps(record))
+    config = HfModuleAnnotationConfig(modules=[], output_dir=str(tmp_path / "modules"), user_name="t")
+    with pytest.raises(UnsupportedBuildError, match="T2T-CHM13v2.0"):
+        hf_logic.annotate_vcf_with_all_modules(
+            logging.getLogger(__name__), vcf_path=normalized, config=config, user_name="t",
+            sample_name="t2t_sample", normalized_parquet_path=normalized,
+        )
 
 
 def test_filtered_out_sites_are_in_target_coordinates(lifted) -> None:

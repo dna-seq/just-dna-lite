@@ -17,6 +17,7 @@ from just_dna_pipelines.annotation.chromosomes import (
     rewrite_chromosome_column_to_chr_prefixed,
     get_input_chrom_style_and_values,
 )
+from just_dna_pipelines.annotation.builds import build_metadata, require_analysable
 from just_dna_pipelines.annotation.configs import AnnotationConfig
 from just_dna_enricher.locations import EnsemblGroupReleaseError, ensembl_group_dir
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_ensembl_parquet_dir
@@ -167,6 +168,7 @@ def annotate_vcf_with_ensembl(
                 "user_vcf_normalized parquet, never the raw VCF. Normalize the sample first "
                 "(normalize_vcf_job, or select it in the web UI)."
             )
+        parquet_build = require_analysable(config.species, config.reference_genome, normalized_parquet.parent)
         logger.info(f"Using normalized parquet: {normalized_parquet}")
         input_dataframe = pl.scan_parquet(normalized_parquet)
 
@@ -257,7 +259,7 @@ def annotate_vcf_with_ensembl(
         "sample_description": MetadataValue.text(config.sample_description or "No description provided"),
         "sequencing_type": MetadataValue.text(config.sequencing_type),
         "species": MetadataValue.text(config.species),
-        "reference_genome": MetadataValue.text(config.reference_genome),
+        **{k: MetadataValue.text(v) for k, v in build_metadata(config.reference_genome, parquet_build).items()},
         "source_vcf": MetadataValue.path(str(vcf_path.absolute())),
         "output_file": MetadataValue.path(str(final_output_path.absolute())),
         "file_size_mb": MetadataValue.float(round(file_size_mb, 2)),
@@ -340,6 +342,7 @@ def annotate_vcf_with_duckdb(
                 "user_vcf_normalized parquet, never the raw VCF. Normalize the sample first "
                 "(normalize_vcf_job, or select it in the web UI)."
             )
+        parquet_build = require_analysable(config.species, config.reference_genome, normalized_parquet.parent)
         logger.info(f"Using normalized parquet: {normalized_parquet}")
         input_lf = pl.scan_parquet(normalized_parquet)
         
@@ -516,7 +519,7 @@ def annotate_vcf_with_duckdb(
         "sample_description": MetadataValue.text(config.sample_description or "No description"),
         "sequencing_type": MetadataValue.text(config.sequencing_type),
         "species": MetadataValue.text(config.species),
-        "reference_genome": MetadataValue.text(config.reference_genome),
+        **{k: MetadataValue.text(v) for k, v in build_metadata(config.reference_genome, parquet_build).items()},
         "source_vcf": MetadataValue.path(str(vcf_path.absolute())),
         "output_file": MetadataValue.path(str(final_output_path.absolute())),
         "file_size_mb": MetadataValue.float(round(file_size_mb, 2)),

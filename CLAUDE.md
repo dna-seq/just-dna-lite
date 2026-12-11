@@ -698,7 +698,8 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   GRCh37 file is refused, never read as GRCh38. A lifted row's REF is the target's (`source_ref` is null on it).
   The lift path never runs `just_vcf.normalize`: it splits multi-allelic sites, the fault `rejoin_split`
   undoes. The facet record keeps `lifted_from` and `liftover` (chain, rows in, lifted, left behind by reason).
-  Tests: `just-dna-pipelines/tests/test_liftover.py`, on a synthetic two-assembly store.
+  Tests: `just-dna-pipelines/tests/test_liftover.py`, on a synthetic two-assembly store. What every reader then
+  takes for the sample's build is in "PRS" below (`annotation.builds`, the parquet's build over the declared one).
 - **A VCF split one row per ALT misreads multi-allelic sites**: `bcftools norm -m-` writes `1/2` as `1/0` +
   `0/1`, whose `0` is the other ALT. Normalization rejoins flagged rows into their site before filtering
   (`just_vcf.rejoin_split`), so a split file's parquet holds the unsplit file's sites; rows it cannot read
@@ -945,8 +946,8 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
 - **Web UI**: the right-panel **Predictions** tab (`webui/pages/predictions.py`, `webui/predictions_state.py`):
   model cards from the registry, variant set (analysis matches or a region), cap, Run. The run goes through
   Start Analysis's path (`create_webui_run` and `submit_or_discard_run` in a worker, then `execute_job_with_run_discovery`) and `UploadState`'s
-  run list, so `selected_file_is_running` blocks a second run on the file either way. Non-GRCh38 samples are
-  refused (`selected_build_unsupported`); in immutable mode the Run control is hidden (a run holds a CPU for
+  run list, so `selected_file_is_running` blocks a second run on the file either way. A sample whose parquet
+  is not on GRCh38 is refused (`selected_build_unsupported`, `builds.build_refusal`); in immutable mode the Run control is hidden (a run holds a CPU for
   many minutes). Its reports are linked in the tab and listed in the Reports tab.
 - Research model, not a clinical tool: the report says so, and that its scores are predictions.
 
@@ -956,13 +957,22 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
 mixin; a substate would clash in the MRO) and defines `genome_build`, `cache_dir`, `status_message`
 itself. Genome build: `GRCh38`/`T2T-CHM13v2.0` → `GRCh38`; `GRCh37`/`hg19` → `GRCh37`. Only GRCh38 is
 fully supported. The **library** scores a GRCh37 sample against the PGS Catalog's **harmonized** scoring
-files for that build; the VCF itself is never lifted over. **The web UI does not reach that path**: it
-analyses human samples on GRCh38 only. A sample whose reference genome (from the VCF header, else the
-upload form) is anything else is stored but refused, with the reason on the page and in a toast:
-`state.unsupported_build_reason` gates Start Analysis, both run handlers and the PRS set-up (desk #59,
-2026-11-19; before it, such a sample was scored and annotated as GRCh38 with no warning,
-`docs/INVESTIGATE_GRCH37_UI.md`). Tests: `tests/test_reference_build_refusal.py`. `just_prs.liftover` is
-not a VCF liftover and cannot be reused for annotation.
+files for that build. **The web UI does not reach that path**: it analyses human samples on GRCh38
+only, which since RM15 includes a GRCh37 file normalization lifted to GRCh38. The build a sample is
+analysed on is **its parquet's** (`annotation.builds`: `read_parquet_build` reads the facet record's
+`assembly_label` / `lifted_from`), and the declared build (VCF header, else the upload form) decides only
+before normalization or when just-vcf could not label the file. `builds.build_refusal` is the one verdict:
+the web UI keeps each file's record in `UploadState.parquet_builds` (read in a compute worker on page load
+and after each normalization, never written back as the declared build) and asks it for Start Analysis,
+both run handlers, the PRS set-up, the comparison peers (`analysed_build`) and the Predictions tab; every
+engine (`annotate_vcf_with_all_modules`, both Ensembl functions) calls `builds.require_analysable` before
+reading the parquet, so the CLI and the MCP worker refuse the same samples, and records the analysed build
+(plus `lifted_from`) as `reference_genome`. A declared GRCh37 file waits for normalization, named as the
+step; one just-vcf could not label stays refused (it was read as GRCh38, not lifted: desk #59's silent
+misread). Desk #59, 2026-11-19, `docs/INVESTIGATE_GRCH37_UI.md`. Tests:
+`tests/test_reference_build_refusal.py`. `initialize_prs_for_file` sets GRCh38: correct, since only a
+GRCh38 parquet passes the gate. `just_prs.liftover` is not a VCF liftover and cannot be reused for
+annotation.
 
 - **Genotypes**: `initialize_prs_for_file(parquet_path, genome_build)` calls
   `set_prs_genotypes_lf(pl.scan_parquet(path))`. Normalized parquets keep polars-bio `start`; just-prs wants `pos`. Always go through

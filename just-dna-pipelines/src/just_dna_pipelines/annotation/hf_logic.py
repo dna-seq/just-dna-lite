@@ -32,6 +32,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     check_module_files,
     ModuleInfo,
 )
+from just_dna_pipelines.annotation.builds import build_metadata, require_analysable
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.annotation.phenotype_caller import call_phenotype_module
@@ -653,6 +654,7 @@ def annotate_vcf_with_all_modules(
                 f"No normalized parquet for {vcf_path.name}: every annotation reads the quality-filtered "
                 "user_vcf_normalized parquet, never the raw VCF. Normalize the sample first."
             )
+        parquet_build = require_analysable(config.species, config.reference_genome, normalized_parquet_path.parent)
         logger.info(f"Using normalized parquet: {normalized_parquet_path}")
         vcf_lf = pl.scan_parquet(str(normalized_parquet_path))
         # What the quality filter dropped: emitted by the caller, so never restored (GitHub issue 39).
@@ -929,8 +931,8 @@ def annotate_vcf_with_all_modules(
     # Add sample/subject metadata from SampleInfo base class
     if config.species:
         metadata_dict["species"] = MetadataValue.text(config.species)
-    if config.reference_genome:
-        metadata_dict["reference_genome"] = MetadataValue.text(config.reference_genome)
+    for key, value in build_metadata(config.reference_genome, parquet_build).items():
+        metadata_dict[key] = MetadataValue.text(value)
     if config.sample_description:
         metadata_dict["sample_description"] = MetadataValue.text(config.sample_description)
     if config.sequencing_type:

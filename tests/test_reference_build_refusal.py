@@ -1,57 +1,168 @@
-"""A human genome on any reference but GRCh38 is refused, with the reason, never read as GRCh38.
+"""A human genome is analysed on the build its normalized parquet is on, and refused, with the reason, when
+that is not GRCh38.
 
-Before this, the web UI set every sample to GRCh38, so a GRCh37 or T2T file was scored and
-position-joined against GRCh38 coordinates with no warning (docs/INVESTIGATE_GRCH37_UI.md; desk #59).
-The builds come from the upload's own list (`REFERENCE_GENOMES`) and from the header detector's
-outputs, not restated here.
+Before desk #59 the web UI set every sample to GRCh38, so a GRCh37 or T2T file was scored and
+position-joined against GRCh38 coordinates with no warning (docs/INVESTIGATE_GRCH37_UI.md). Since RM15
+normalization lifts a GRCh37 file to GRCh38 and records it beside the parquet (`restoration.VCF_FACET_NAME`),
+so the verdict (`builds.build_refusal`) reads that record first and the declared build only where the
+record cannot say. The builds come from the upload's own list (`REFERENCE_GENOMES`) and from `builds`'
+constants, not restated here; records are written as JSON files, as normalization writes them.
 """
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
+from just_dna_pipelines.annotation.builds import (
+    HUMAN,
+    LIFTABLE_BUILDS,
+    TARGET_BUILD,
+    ParquetBuild,
+    UnsupportedBuildError,
+    analysed_build,
+    build_refusal,
+    read_parquet_build,
+    require_analysable,
+)
+from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
 from webui.pages.annotate import new_analysis_section
-from webui.state import REFERENCE_GENOMES, SUPPORTED_HUMAN_BUILD, unsupported_build_reason
+from webui.state import REFERENCE_GENOMES
 
-HUMAN = "Homo sapiens"
-OTHER_HUMAN_BUILDS = [b for b in REFERENCE_GENOMES[HUMAN] if b != SUPPORTED_HUMAN_BUILD]
-
-
-def test_the_supported_build_is_one_the_upload_offers() -> None:
-    assert SUPPORTED_HUMAN_BUILD in REFERENCE_GENOMES[HUMAN]
-    assert OTHER_HUMAN_BUILDS, "the upload offers at least one other human build"
+OTHER_HUMAN_BUILDS = [b for b in REFERENCE_GENOMES[HUMAN] if b != TARGET_BUILD]
+LIFTABLE = sorted(LIFTABLE_BUILDS)
+NOT_LIFTABLE = [b for b in OTHER_HUMAN_BUILDS if b not in LIFTABLE_BUILDS] + ["custom"]
 
 
-def test_grch38_is_analysed() -> None:
-    assert unsupported_build_reason(HUMAN, SUPPORTED_HUMAN_BUILD) == ""
+def _record(sample_dir: Path, **fields: str | None) -> Path:
+    sample_dir.mkdir(parents=True, exist_ok=True)
+    (sample_dir / VCF_FACET_NAME).write_text(
+        json.dumps({"callset_type": "wgs", "absence_means": "unknown", **fields}), encoding="utf-8"
+    )
+    return sample_dir
 
 
-@pytest.mark.parametrize("build", OTHER_HUMAN_BUILDS)
-def test_every_other_human_build_is_refused_and_named(build: str) -> None:
-    reason = unsupported_build_reason(HUMAN, build)
-    assert reason
-    assert build in reason
-    assert SUPPORTED_HUMAN_BUILD in reason
+def _lifted(source: str) -> ParquetBuild:
+    return ParquetBuild(assembly_label=TARGET_BUILD, lifted_from=source)
 
 
-@pytest.mark.parametrize("build", ["GRCh37", "GRCh38"])
-def test_each_build_the_header_detector_names_is_judged(build: str) -> None:
-    # just_prs.vcf.detect_genome_build returns "GRCh37", "GRCh38" or None.
-    assert bool(unsupported_build_reason(HUMAN, build)) is (build != SUPPORTED_HUMAN_BUILD)
+def test_the_upload_offers_the_target_a_liftable_and_a_refused_build() -> None:
+    assert TARGET_BUILD in REFERENCE_GENOMES[HUMAN]
+    assert set(LIFTABLE) <= set(REFERENCE_GENOMES[HUMAN])
+    assert [b for b in NOT_LIFTABLE if b in REFERENCE_GENOMES[HUMAN]], "the upload offers a build with no lift"
 
 
-@pytest.mark.parametrize("species, build", [(None, None), (HUMAN, None), (None, ""), (HUMAN, "")])
-def test_missing_metadata_reads_as_the_upload_default(species: str | None, build: str | None) -> None:
-    assert unsupported_build_reason(species, build) == ""
+# --- the record on disk --------------------------------------------------------------------------------
+
+
+def test_no_record_reads_as_none(tmp_path: Path) -> None:
+    assert read_parquet_build(tmp_path) is None
+
+
+@pytest.mark.parametrize("source", LIFTABLE)
+def test_a_lifted_record_reads_back(tmp_path: Path, source: str) -> None:
+    _record(tmp_path, assembly_label=TARGET_BUILD, lifted_from=source)
+    assert read_parquet_build(tmp_path) == _lifted(source)
+
+
+def test_a_record_with_no_label_reads_as_unknown(tmp_path: Path) -> None:
+    _record(tmp_path, assembly_label=None)
+    assert read_parquet_build(tmp_path) == ParquetBuild(assembly_label=None, lifted_from=None)
+
+
+# --- before normalization: the declared build decides ----------------------------------------------------
+
+
+@pytest.mark.parametrize("species, declared", [(None, None), (HUMAN, None), (None, ""), (HUMAN, ""), (HUMAN, TARGET_BUILD)])
+def test_a_target_or_missing_declaration_is_analysed(species: str | None, declared: str | None) -> None:
+    assert build_refusal(species, declared, None) == ""
+
+
+@pytest.mark.parametrize("declared", LIFTABLE)
+def test_a_liftable_build_waits_for_normalization_and_says_so(declared: str) -> None:
+    reason = build_refusal(HUMAN, declared, None)
+    assert declared in reason and TARGET_BUILD in reason
+    assert "prepared" in reason and "converted" in reason
+
+
+@pytest.mark.parametrize("declared", NOT_LIFTABLE)
+def test_a_build_with_no_lift_is_refused_and_named(declared: str) -> None:
+    reason = build_refusal(HUMAN, declared, None)
+    assert declared in reason and TARGET_BUILD in reason
+    assert "no conversion" in reason
 
 
 @pytest.mark.parametrize("species", [s for s in REFERENCE_GENOMES if s != HUMAN])
 def test_other_species_are_not_judged_by_the_human_rule(species: str) -> None:
-    assert unsupported_build_reason(species, REFERENCE_GENOMES[species][0]) == ""
+    assert build_refusal(species, REFERENCE_GENOMES[species][0], None) == ""
 
 
-def test_an_unknown_human_build_is_refused() -> None:
-    assert unsupported_build_reason(HUMAN, "custom")
+# --- after normalization: the parquet's build decides -----------------------------------------------------
+
+
+@pytest.mark.parametrize("declared", [None, TARGET_BUILD, *OTHER_HUMAN_BUILDS])
+def test_a_parquet_on_the_target_is_analysed_whatever_the_form_says(declared: str | None) -> None:
+    # Read as GRCh38 or lifted to it: just-vcf's label (from the contigs) outranks the form, including a
+    # form that says T2T for a file whose contigs are GRCh38's.
+    assert build_refusal(HUMAN, declared, ParquetBuild(assembly_label=TARGET_BUILD)) == ""
+    for source in LIFTABLE:
+        assert build_refusal(HUMAN, declared, _lifted(source)) == ""
+
+
+@pytest.mark.parametrize("source", LIFTABLE)
+def test_a_parquet_from_before_the_lift_names_normalization_as_the_step(source: str) -> None:
+    # Normalization version 4 (just-vcf, no lift) recorded a GRCh37 label without lifting.
+    reason = build_refusal(HUMAN, TARGET_BUILD, ParquetBuild(assembly_label=source))
+    assert source in reason and "prepared again" in reason
+
+
+@pytest.mark.parametrize("label", [b for b in NOT_LIFTABLE if b != "custom"])
+def test_a_parquet_on_a_build_with_no_lift_is_refused(label: str) -> None:
+    assert label in build_refusal(HUMAN, TARGET_BUILD, ParquetBuild(assembly_label=label))
+
+
+@pytest.mark.parametrize("declared", LIFTABLE)
+def test_a_declared_liftable_file_that_could_not_be_labelled_stays_refused(declared: str) -> None:
+    # Normalization reads an unlabelled file as GRCh38 and cannot lift it; analysing it would misread a
+    # GRCh37 file as GRCh38, the silent fault desk #59 closed.
+    reason = build_refusal(HUMAN, declared, ParquetBuild(assembly_label=None))
+    assert declared in reason and "does not say" in reason
+
+
+def test_an_unlabelled_parquet_declared_as_the_target_is_analysed() -> None:
+    assert build_refusal(HUMAN, TARGET_BUILD, ParquetBuild(assembly_label=None)) == ""
+    assert build_refusal(HUMAN, None, ParquetBuild(assembly_label=None)) == ""
+
+
+@pytest.mark.parametrize("declared", NOT_LIFTABLE)
+def test_an_unlabelled_parquet_declared_on_a_build_with_no_lift_is_refused(declared: str) -> None:
+    assert declared in build_refusal(HUMAN, declared, ParquetBuild(assembly_label=None))
+
+
+# --- the build a run analyses and records ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("source", LIFTABLE)
+def test_a_lifted_sample_is_analysed_on_the_target(source: str) -> None:
+    assert analysed_build(source, _lifted(source)) == TARGET_BUILD
+
+
+def test_without_a_label_the_declared_build_is_the_analysed_one() -> None:
+    assert analysed_build("T2T-CHM13v2.0", ParquetBuild(assembly_label=None)) == "T2T-CHM13v2.0"
+    assert analysed_build(None, None) == TARGET_BUILD
+
+
+def test_the_engines_gate_raises_with_the_same_reason(tmp_path: Path) -> None:
+    label = next(b for b in NOT_LIFTABLE if b != "custom")
+    _record(tmp_path, assembly_label=label)
+    with pytest.raises(UnsupportedBuildError) as raised:
+        require_analysable(HUMAN, TARGET_BUILD, tmp_path)
+    assert str(raised.value) == build_refusal(HUMAN, TARGET_BUILD, ParquetBuild(assembly_label=label))
+    source = LIFTABLE[0]
+    _record(tmp_path, assembly_label=TARGET_BUILD, lifted_from=source)
+    assert require_analysable(HUMAN, source, tmp_path) == _lifted(source)
 
 
 def test_the_new_analysis_section_with_the_refusal_banner_builds() -> None:

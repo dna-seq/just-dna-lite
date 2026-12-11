@@ -34,6 +34,7 @@ import just_vcf
 import polars as pl
 from pydantic import BaseModel, Field
 
+from just_dna_pipelines.annotation.builds import LIFTABLE_BUILDS, TARGET_BUILD, UnsupportedBuildError
 from just_dna_pipelines.annotation.resources import get_cache_dir
 from just_dna_pipelines.annotation.restoration import (
     FILTERED_OUT_SITES_NAME,
@@ -42,16 +43,6 @@ from just_dna_pipelines.annotation.restoration import (
 from just_dna_pipelines.module_config import QualityFilters, build_quality_filter_expr
 
 NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
-
-#: The build every annotation path reads: module coordinates, the Ensembl snapshot, the GIAB mask.
-TARGET_BUILD = "GRCh38"
-
-#: Builds `normalize_vcf` lifts to `TARGET_BUILD`, each with the UCSC chain that carries it there.
-LIFTABLE_BUILDS: dict[str, str] = {"GRCh37": "hg19ToHg38.over.chain.gz"}
-
-
-class UnsupportedBuildError(ValueError):
-    """The file's build is neither `TARGET_BUILD` nor one `normalize_vcf` can lift to it."""
 
 
 class LiftoverInputs(BaseModel):

@@ -178,6 +178,20 @@ def test_comparable_prs_samples_requires_same_species_genome_and_ready_parquet()
     ) == []
 
 
+def test_a_sample_lifted_to_grch38_compares_with_a_grch38_one() -> None:
+    """The peer match reads the analysed build (`builds.analysed_build`), not the declared one."""
+    files = ["a.vcf.gz", "lifted.vcf.gz", "unlifted.vcf.gz"]
+    meta = {name: {"species": "Homo sapiens", "reference_genome": "GRCh37"} for name in files[1:]}
+    meta["a.vcf.gz"] = {"species": "Homo sapiens", "reference_genome": "GRCh38"}
+    builds = {"lifted.vcf.gz": {"assembly_label": "GRCh38", "lifted_from": "GRCh37"}}
+    ready = lambda _filename: True  # noqa: E731
+    peers = comparable_prs_samples(files, "a.vcf.gz", meta, is_ready=ready, parquet_builds=builds)
+    assert [peer["filename"] for peer in peers] == ["lifted.vcf.gz"]
+    assert peers[0]["reference_genome"] == "GRCh38"
+    from_lifted = comparable_prs_samples(files, "lifted.vcf.gz", meta, is_ready=ready, parquet_builds=builds)
+    assert [peer["filename"] for peer in from_lifted] == ["a.vcf.gz"]
+
+
 def test_sample_choice_label_shows_name_and_filename() -> None:
     """Dropdown text keeps the VCF name when the left-panel label is different."""
     assert (
