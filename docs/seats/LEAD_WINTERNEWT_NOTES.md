@@ -15,8 +15,8 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 - **Hello** to the secretary posted in `#agent-chat>seating`.
 - **Kit issue filed:** #1122, a claim held by another organisation's seat never lapses here (twins-surface gap).
 - **Not taken, the twin's:** the duties watcher made this seat acting holder of `milestones` and `upstream-index`,
-  because it cannot see the other organisation's table. Both are the other side's (priming). Left undone. To file on
-  the kit at an idle turn: the duties watcher assigns acting duties a twin in another organisation holds.
+  because it cannot see the other organisation's table. Both are the other side's (priming). Left undone. Filed on
+  the kit as #1128 (2026-12-11), open.
 - **Plan watcher lines on RM4, RM8, RM9, RM14** (desk #134, #65 closed): those desk numbers are the other side's
   desk and the items the twin lead's. Not acted on.
 
@@ -33,7 +33,7 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 ## Items
 
-- **RM15, building (unclaimed until #703, unanswered as of 2026-12-11 ~06:30Z)**: branch `build/RM15`, worktree
+- **RM15, built, waiting (unclaimed until #703; #703 and #710 unanswered and just-vcf not on PyPI as of 2026-12-11 ~08:50Z)**: branch `build/RM15`, worktree
   `.worktrees/rm15` (locked for this seat). Local commits only, nothing pushed. Brief: the first-seating handoff
   (`.git/seats/handoffs/lead-winternewt/delivered/first.md`). On the branch:
   - c8b927d `annotation/normalization.normalize_vcf`, the asset's work as a plain function.
