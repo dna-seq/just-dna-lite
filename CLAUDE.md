@@ -692,13 +692,19 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   `keep_fields` ships (just-vcf RM310). Tests: `test_vcf_normalization.py`, each pinned behaviour shown
   failing on a plain swap.
 - **The build is decided in normalization, from just-vcf's facet** (`normalization.build_action`): GRCh38 is
-  read as written, GRCh37 is lifted (`resolve_ref`, then `just_vcf.liftover` through `LiftoverInputs`: the UCSC
-  chain under `<cache>/liftover/`, the reference store at just-vcf's `reference_dir()`), any other build raises
-  `UnsupportedBuildError` with its reason, and an unknown label is read as GRCh38. Without the lift's inputs a
-  GRCh37 file is refused, never read as GRCh38. A lifted row's REF is the target's (`source_ref` is null on it).
+  read as written, GRCh37 is lifted (`resolve_ref`, then `just_vcf.liftover` through `annotation.liftover`'s
+  `LiftoverInputs`: Ensembl's GRCh37 to GRCh38 chain under `<cache>/liftover/`, pinned by SHA-256, and the
+  reference store at just-vcf's `reference_dir()` with one GRCh37 and one GRCh38 collection), any other build
+  raises `UnsupportedBuildError` with its reason, and an unknown label is read as GRCh38. Without the lift's
+  inputs a GRCh37 file is refused, never read as GRCh38; **`uv run pipelines prepare-liftover`** puts them in
+  place (`liftover_problems` is the one readiness check, shared with normalization, so a second run does
+  nothing; `--fasta BUILD=PATH` takes a local FASTA; about 2.2 GB of store). **Not UCSC's `hg19ToHg38`**: it
+  maps hg19's 16,571-base `chrM`, so every rCRS `MT` row of a b37 file is left behind and the sample loses its
+  mtDNA; Ensembl's maps `MT` base for base (`docs/LIFTOVER.md`, with the GIAB HG002 comparison). A lifted row's REF is the target's (`source_ref` is null on it).
   The lift path never runs `just_vcf.normalize`: it splits multi-allelic sites, the fault `rejoin_split`
   undoes. The facet record keeps `lifted_from` and `liftover` (chain, rows in, lifted, left behind by reason).
-  Tests: `just-dna-pipelines/tests/test_liftover.py`, on a synthetic two-assembly store. What every reader then
+  Tests: `just-dna-pipelines/tests/test_liftover.py`, on a synthetic two-assembly store (`prepare_liftover`
+  against a local HTTP server), and `tests/test_prepare_liftover_cli.py`. What every reader then
   takes for the sample's build is in "PRS" below (`annotation.builds`, the parquet's build over the declared one).
 - **A VCF split one row per ALT misreads multi-allelic sites**: `bcftools norm -m-` writes `1/2` as `1/0` +
   `0/1`, whose `0` is the other ALT. Normalization rejoins flagged rows into their site before filtering
@@ -1043,9 +1049,10 @@ annotation.
 
 - User docs: images on top, caveats after Quick Start, short jargon-free intros; details go in `docs/`.
 - Natural prose: no em-dashes, filler transitions or marketing voice. Never invent documentation.
-- Don't overpromise: GRCh37, T2T, microarray/23andMe and ROGEN results are planned, not done. GRCh37
-  is "done, not done": PRS works through the Catalog's per-build harmonized scores, but annotation is
-  GRCh38-only because no VCF liftover exists. Never write "liftover support added". The tool
+- Don't overpromise: T2T, microarray/23andMe and ROGEN results are planned, not done. A GRCh37 VCF is lifted
+  to GRCh38 at normalization (RM15, `docs/LIFTOVER.md`) after `pipelines prepare-liftover`; say what it costs
+  (rows left behind, restoration off, indels not left-aligned), never "liftover support added" or "full GRCh37
+  support". The tool
   annotates an existing VCF by joining it against module databases; it does not call variants or draw
   gene-disease inferences (bioRxiv/medRxiv rejected the preprint on that point; it is on arXiv, framed
   as a methods/software paper).

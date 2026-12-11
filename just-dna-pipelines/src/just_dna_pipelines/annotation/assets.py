@@ -28,7 +28,8 @@ from just_dna_pipelines.module_config import (
     _load_config,
     unstated_metric_counts,
 )
-from just_dna_pipelines.annotation.normalization import default_liftover_inputs, normalize_vcf
+from just_dna_pipelines.annotation.liftover import default_liftover_inputs
+from just_dna_pipelines.annotation.normalization import normalize_vcf
 from just_dna_pipelines.annotation.configs import (
     EnsemblAnnotationsConfig,
     AnnotationConfig,

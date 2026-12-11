@@ -5,9 +5,15 @@ and the chain describing those edits, all under tmp_path, as just-vcf's own lift
 expected positions and bases come from the construction, never from a run.
 """
 
+import functools
+import gzip
+import hashlib
 import json
 import logging
 import random
+import threading
+from collections.abc import Iterator
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import just_vcf
@@ -18,7 +24,6 @@ from just_dna_pipelines.annotation import hf_logic
 from just_dna_pipelines.annotation.assets import NORMALIZATION_VERSION
 from just_dna_pipelines.annotation.builds import (
     HUMAN,
-    LIFTABLE_BUILDS,
     TARGET_BUILD,
     ParquetBuild,
     UnsupportedBuildError,
@@ -26,8 +31,15 @@ from just_dna_pipelines.annotation.builds import (
     read_parquet_build,
 )
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
-from just_dna_pipelines.annotation.normalization import (
+from just_dna_pipelines.annotation.liftover import (
+    ChainSource,
     LiftoverInputs,
+    download,
+    liftover_problems,
+    missing_store_builds,
+    prepare_liftover,
+)
+from just_dna_pipelines.annotation.normalization import (
     build_action,
     normalize_vcf,
 )
@@ -130,7 +142,7 @@ def inputs(tmp_path: Path) -> LiftoverInputs:
     store = just_vcf.ReferenceStore.open(store_dir)
     store.add_fasta(_write_fasta(tmp_path / "source.fa", SOURCE), assembly_label="GRCh37")
     store.add_fasta(_write_fasta(tmp_path / "target.fa", TARGET), assembly_label=TARGET_BUILD)
-    chain = tmp_path / LIFTABLE_BUILDS["GRCh37"].removesuffix(".gz")
+    chain = tmp_path / "synthetic.chain"
     chain.write_text(_chain_text())
     return LiftoverInputs(chain=chain, reference=store_dir)
 
@@ -266,3 +278,115 @@ def test_a_grch38_file_is_read_as_written_even_with_lift_inputs(tmp_path: Path, 
 def test_normalization_version_moved_with_the_lift() -> None:
     # A GRCh37 parquet written before the lift was read as GRCh38; it must be normalized again.
     assert NORMALIZATION_VERSION >= 5
+
+
+# `prepare_liftover` (`pipelines prepare-liftover`): fetches what `liftover_problems` lists and nothing else,
+# over HTTP from a server on this machine, never the network.
+
+
+@pytest.fixture
+def served(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[str, Path]]:
+    """A local HTTP server over `tmp_path / "served"`: the base URL, and the directory it serves."""
+    for name in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    root = tmp_path / "served"
+    root.mkdir()
+    handler = functools.partial(SimpleHTTPRequestHandler, directory=str(root))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_address[1]}", root
+    server.shutdown()
+    server.server_close()
+
+
+def _gzip(path: Path, text: str) -> Path:
+    path.write_bytes(gzip.compress(text.encode()))
+    return path
+
+
+def _serve_inputs(base: str, root: Path) -> tuple[ChainSource, str]:
+    chain = _gzip(root / "c.chain.gz", _chain_text())
+    _gzip(root / "source.fa.gz", "".join(f">{name}\n{seq}\n" for name, seq in SOURCE.items()))
+    source = ChainSource(file_name=chain.name, url=f"{base}/{chain.name}", sha256=hashlib.sha256(chain.read_bytes()).hexdigest())
+    return source, f"{base}/source.fa.gz"
+
+
+def test_readiness_names_what_is_missing_and_creates_nothing(tmp_path: Path) -> None:
+    inputs = LiftoverInputs(chain=tmp_path / "c.chain.gz", reference=tmp_path / "store")
+    problems = liftover_problems(inputs)
+    assert len(problems) == 2 and "c.chain.gz" in problems[0] and "GRCh37 or GRCh38" in problems[1]
+    assert not (tmp_path / "store").exists()
+
+
+def test_a_chain_that_is_not_the_pinned_file_is_refused(tmp_path: Path, inputs: LiftoverInputs) -> None:
+    vcf = _write_vcf(tmp_path / "sample.vcf", "GRCh37")
+    pinned = inputs.model_copy(update={"chain_sha256": "0" * 64})
+    with pytest.raises(UnsupportedBuildError, match="not the pinned file.*prepare-liftover"):
+        normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", liftover=pinned)
+
+
+def test_prepare_fetches_what_is_missing_and_the_lift_then_runs(tmp_path: Path, served) -> None:
+    base, root = served
+    source, fasta_url = _serve_inputs(base, root)
+    target_fasta = _write_fasta(tmp_path / "target.fa", TARGET)
+    fetched: list[Path] = []
+
+    def fasta_for(build: str) -> tuple[Path, bool]:
+        if build == TARGET_BUILD:
+            return target_fasta, False
+        fetched.append(download(fasta_url, tmp_path / "cache" / "source.fa.gz"))
+        return fetched[-1], True
+
+    inputs = LiftoverInputs(chain=tmp_path / "cache" / source.file_name, reference=tmp_path / "store", chain_sha256=source.sha256)
+    prepared = prepare_liftover(inputs, fasta_for, chain_source=source)
+    assert prepared.chain_fetched and prepared.builds_added == ["GRCh37", TARGET_BUILD]
+    assert liftover_problems(inputs) == []
+    # The fetched GRCh37 copy is gone once stored; the local GRCh38 file stays.
+    assert len(fetched) == 1 and not fetched[0].exists() and target_fasta.exists()
+
+    result = normalize_vcf(_write_vcf(tmp_path / "sample.vcf", "GRCh37"), FILTERS, tmp_path / "out", run_tag="t", liftover=inputs)
+    got = {r["rsid"]: (r["chrom"], r["start"]) for r in pl.read_parquet(result.output_path).iter_rows(named=True)}
+    assert got == {rid: _expected(pos) for rid, pos in (("rs_plus", 201), ("rs_multi", 271), ("rs_minus", 751))}
+
+    def never(build: str) -> tuple[Path, bool]:
+        raise AssertionError(f"a second run asked for {build}")
+
+    again = prepare_liftover(inputs, never, chain_source=source)
+    assert not again.chain_fetched and again.builds_added == []
+
+
+def test_a_half_built_store_gets_only_the_missing_assembly(tmp_path: Path) -> None:
+    store_dir = tmp_path / "store"
+    just_vcf.ReferenceStore.open(store_dir).add_fasta(_write_fasta(tmp_path / "target.fa", TARGET), assembly_label=TARGET_BUILD)
+    assert missing_store_builds(store_dir) == ["GRCh37"]
+    chain = tmp_path / "c.chain"
+    chain.write_text(_chain_text())
+    asked: list[str] = []
+
+    def fasta_for(build: str) -> tuple[Path, bool]:
+        asked.append(build)
+        return _write_fasta(tmp_path / "source.fa", SOURCE), False
+
+    prepared = prepare_liftover(LiftoverInputs(chain=chain, reference=store_dir), fasta_for)
+    assert asked == ["GRCh37"] and prepared.builds_added == ["GRCh37"] and not prepared.chain_fetched
+
+
+def test_a_present_chain_that_is_not_the_pinned_file_is_never_overwritten(tmp_path: Path) -> None:
+    chain = tmp_path / "c.chain"
+    chain.write_text(_chain_text())
+    before = chain.read_bytes()
+    inputs = LiftoverInputs(chain=chain, reference=tmp_path / "store", chain_sha256="0" * 64)
+    with pytest.raises(ValueError, match="not the pinned file"):
+        prepare_liftover(inputs, lambda build: (_ for _ in ()).throw(AssertionError(build)))
+    assert chain.read_bytes() == before
+
+
+def test_a_download_failing_its_checksum_leaves_no_file(tmp_path: Path, served) -> None:
+    base, root = served
+    source, _ = _serve_inputs(base, root)
+    destination = tmp_path / "cache" / source.file_name
+    with pytest.raises(ValueError, match="SHA-256"):
+        download(source.url, destination, sha256="0" * 64)
+    assert list(destination.parent.iterdir()) == []
+    assert download(source.url, destination, sha256=source.sha256).read_bytes() == (root / source.file_name).read_bytes()

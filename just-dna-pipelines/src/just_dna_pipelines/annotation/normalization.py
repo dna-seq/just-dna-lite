@@ -27,7 +27,6 @@ joined with `|` (a gVCF's `<NON_REF>` is `<*>`), `qual` Float64, `filter` joined
 only), `PS`, `AD`, and `genotype`, the called alleles sorted.
 """
 import json
-import os
 from pathlib import Path
 
 import just_vcf
@@ -35,7 +34,7 @@ import polars as pl
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.builds import LIFTABLE_BUILDS, TARGET_BUILD, UnsupportedBuildError
-from just_dna_pipelines.annotation.resources import get_cache_dir
+from just_dna_pipelines.annotation.liftover import LiftoverInputs, ensure_just_vcf_cache_dir, liftover_problems
 from just_dna_pipelines.annotation.restoration import (
     FILTERED_OUT_SITES_NAME,
     VCF_FACET_NAME,
@@ -44,23 +43,8 @@ from just_dna_pipelines.module_config import QualityFilters, build_quality_filte
 
 NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
 
-
-class LiftoverInputs(BaseModel):
-    """What a lift reads: the UCSC chain file, and the just-vcf reference store holding both assemblies."""
-
-    chain: Path
-    reference: Path
-
-
-def default_liftover_inputs() -> LiftoverInputs:
-    """Where `uv run pipelines prepare-liftover` puts the lift's inputs: the chain under
-    `<cache>/liftover/`, the store at just-vcf's `reference_dir()` (`<cache>/just-vcf/reference` unless
-    `JUST_VCF_REFERENCE_DIR` names another)."""
-    ensure_just_vcf_cache_dir()
-    return LiftoverInputs(
-        chain=get_cache_dir() / "liftover" / LIFTABLE_BUILDS["GRCh37"],
-        reference=just_vcf.reference_dir(),
-    )
+#: The command that puts the lift's inputs in place (`just_dna_lite.cli`).
+PREPARE_LIFTOVER_COMMAND = "uv run pipelines prepare-liftover"
 
 
 def build_action(assembly_label: str | None) -> str:
@@ -145,16 +129,6 @@ def _frame(calls: pl.LazyFrame) -> pl.LazyFrame:
         pl.col("ad").cast(pl.List(pl.Int32)).alias("AD"),
         pl.col("gt_alleles").list.drop_nulls().list.sort().alias("genotype"),
     )
-
-
-def ensure_just_vcf_cache_dir() -> Path:
-    """just-vcf's spill directory: `JUST_VCF_CACHE_DIR` when set, else `<cache>/just-vcf`, set for it."""
-    configured = os.environ.get("JUST_VCF_CACHE_DIR")
-    if configured:
-        return Path(configured)
-    path = get_cache_dir() / "just-vcf"
-    os.environ["JUST_VCF_CACHE_DIR"] = str(path)
-    return path
 
 
 def normalize_vcf(
@@ -253,13 +227,11 @@ def _lift(loaded: "just_vcf.Loaded", source_label: str, inputs: LiftoverInputs |
     REF is read from the source assembly first (`resolve_ref`), as the lift requires; a row whose REF
     disagrees with it is left behind (`source_ref_mismatch`), never lifted on the file's word.
     """
-    if inputs is None or not inputs.chain.exists() or not inputs.reference.exists():
-        missing = "no liftover inputs were given" if inputs is None else (
-            f"the chain ({inputs.chain}) or the reference store ({inputs.reference}) is missing"
-        )
+    problems = ["no liftover inputs were given"] if inputs is None else liftover_problems(inputs)
+    if problems:
         raise UnsupportedBuildError(
-            f"the file is on {source_label} and must be lifted to {TARGET_BUILD}, but {missing}; "
-            "run `uv run pipelines prepare-liftover` first"
+            f"the file is on {source_label} and must be lifted to {TARGET_BUILD}, but {'; '.join(problems)}; "
+            f"run `{PREPARE_LIFTOVER_COMMAND}` first"
         )
     store = just_vcf.ReferenceStore.open(inputs.reference)
     chain = just_vcf.read_chain(inputs.chain)

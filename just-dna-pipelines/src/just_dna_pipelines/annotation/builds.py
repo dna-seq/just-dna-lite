@@ -27,8 +27,11 @@ from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
 #: The build every annotation path reads.
 TARGET_BUILD = "GRCh38"
 
-#: Builds normalization lifts to `TARGET_BUILD`, each with the UCSC chain that carries it there.
-LIFTABLE_BUILDS: dict[str, str] = {"GRCh37": "hg19ToHg38.over.chain.gz"}
+#: The build normalization lifts to `TARGET_BUILD` (the chain and the reference store: `annotation.liftover`).
+LIFT_SOURCE_BUILD = "GRCh37"
+
+#: Builds normalization lifts to `TARGET_BUILD`.
+LIFTABLE_BUILDS: frozenset[str] = frozenset({LIFT_SOURCE_BUILD})
 
 HUMAN = "Homo sapiens"
 
