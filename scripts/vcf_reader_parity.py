@@ -3,19 +3,30 @@
 Counts only, never a row. Run with just-vcf layered in, since it is not a dependency yet:
 
     JUST_VCF_CACHE_DIR=/data/just-dna-cache/just-vcf nice -n 18 \
-        uv run --with-editable /data/sources/just-vcf python -I scripts/vcf_reader_parity.py VCF OUT_DIR
+        uv run --no-cache --with-editable /data/sources/just-vcf python -I scripts/vcf_reader_parity.py VCF OUT_DIR
 
-2026-12-11, at just-vcf 456841c: antku_small and Anton's genome equal on every row; Livia's equal on
-4,651,404 rows, the rest scaffold spelling and INFO/DP against FORMAT/DP (just-vcf S3).
+Contig names are folded on both sides through normalize_chrom before the join. 2026-12-11, at just-vcf
+456841c: antku_small and Anton's genome equal on every row; Livia's equal on 4,657,289 rows, 10,494 kept
+only by ours, each INFO/DP >= 10 with FORMAT/DP < 10 (just-vcf S3, S6).
 """
-import json, sys, time, resource
+import json
+import resource
+import sys
+import time
 from pathlib import Path
-import polars as pl
+
 import just_vcf
-from just_dna_pipelines.io import read_vcf_file, resolve_split_multiallelic_genotypes
-from just_dna_pipelines.annotation.chromosomes import rewrite_chromosome_column_strip_chr_prefix
+import polars as pl
 from just_dna_format.vrs import normalize_chrom
-from just_dna_pipelines.module_config import MODULES_CONFIG, QualityFilters, build_quality_filter_expr
+from just_dna_pipelines.annotation.chromosomes import (
+    rewrite_chromosome_column_strip_chr_prefix,
+)
+from just_dna_pipelines.io import read_vcf_file, resolve_split_multiallelic_genotypes
+from just_dna_pipelines.module_config import (
+    MODULES_CONFIG,
+    QualityFilters,
+    build_quality_filter_expr,
+)
 
 vcf = Path(sys.argv[1]); out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
 filters = MODULES_CONFIG.quality_filters or QualityFilters()
