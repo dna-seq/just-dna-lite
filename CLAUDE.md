@@ -667,7 +667,10 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
 - `RefCall` reference blocks are dropped on purpose.
 - `build_quality_filter_expr()` matches column names case-insensitively and casts DP/QUAL to numeric.
 - **The caller's verdict first; thresholds judge only what a record states** (`unstated_metrics`,
-  default `keep`). `min_depth` reads `DP`, else DRAGEN's `JDP`. A PASS record stating no depth or QUAL
+  default `keep`). `min_depth` reads FORMAT/`DP`, the sample's depth, never INFO/DP (site depth, which the
+  frame no longer holds) and never DRAGEN's `JDP`, which sums the reads of every copy of a duplicated gene
+  family (RM15, agreed with just-vcf, its S3; this reverses the earlier JDP fallback, and drops Livia's
+  10,494 calls with INFO/DP >= 10 but FORMAT/DP < 10). A PASS record stating no depth or QUAL
   is judged by FILTER alone: a VCF `.` is unknown, not zero. Before this, `DP >= 10` evaluated to null
   and dropped every call of DRAGEN's RH, GBA, CYP21A2 and CYP2D6 targeted callers (116 in Livia's VCF),
   at exactly the paralogous loci where they beat the small-variant caller. FILTER is never overridden

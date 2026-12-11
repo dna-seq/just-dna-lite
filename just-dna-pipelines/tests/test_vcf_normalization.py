@@ -34,6 +34,7 @@ HEADER = """##fileformat=VCFv{version}
 ##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
 ##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
 ##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Sample depth">
+##FORMAT=<ID=JDP,Number=1,Type=Integer,Description="DRAGEN joint depth">
 ##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">
 ##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allele depths">
 ##FORMAT=<ID=MIN_DP,Number=1,Type=Integer,Description="Minimum depth in a block">
@@ -133,6 +134,22 @@ def test_the_temp_files_are_gone_and_the_names_are_the_engines(tmp_path: Path) -
     result, _ = _normalize(tmp_path, "4.2", [r for r, _, _ in RECORDS])
     names = {p.name for p in result.output_path.parent.iterdir()}
     assert names == {NORMALIZED_PARQUET_NAME, FILTERED_OUT_SITES_NAME, VCF_FACET_NAME}
+
+
+def test_min_depth_reads_the_samples_depth_only(tmp_path: Path) -> None:
+    """`min_depth` judges FORMAT/DP: a site depth (INFO/DP) passing over a shallow sample call is not the
+    call's depth, and JDP, a gene family's summed reads, is none (just-vcf S3). A record stating only JDP
+    states no depth, so `unstated_metrics: keep` judges it by FILTER alone."""
+    records = [
+        "chr1\t100\t.\tA\tG\t50\tPASS\tDP=20\tGT:GQ:DP\t0/1:40:5",
+        "chr1\t200\t.\tC\tT\t50\tPASS\t.\tGT:GQ:JDP\t0/1:40:4",
+        "chr1\t300\t.\tG\tA\t50\tPASS\tDP=5\tGT:GQ:DP\t0/1:40:30",
+    ]
+    filters = QualityFilters(pass_filters=["PASS", "."], min_depth=10)
+    result, frame = _normalize(tmp_path, "4.2", records, filters)
+    assert frame["start"].to_list() == [200, 300]
+    assert "JDP" not in frame.columns
+    assert pl.read_parquet(result.filtered_out_path).rows() == [("1", 100)]
 
 
 def test_normalization_version_moved_with_the_reader() -> None:

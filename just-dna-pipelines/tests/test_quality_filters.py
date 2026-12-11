@@ -67,7 +67,9 @@ def test_filter_drops_all_when_empty_not_allowed() -> None:
 # RHCE c.307 (rs676785, chr1:25408711): the RH targeted caller emits a PASS gene-conversion call whose
 # FORMAT is only GT:GQ:PS, so it states no DP; the small-variant caller's call at the same position
 # carries DP=22 and is FILTER=TargetedConflict. DRAGEN's GBA/CYP21A2/CYP2D6 callers state JDP
-# instead of DP.
+# instead of DP. JDP is no depth here (RM15, agreed with just-vcf, its S3): it sums the reads of every
+# copy of a duplicated gene family, so a record stating only JDP states no depth of its own. The column
+# stays in the frame to pin that it is ignored when present.
 
 
 def _dragen_like_frame() -> pl.DataFrame:
@@ -100,18 +102,19 @@ def _kept(filters: QualityFilters, df: pl.DataFrame) -> set[str]:
 def test_keep_policy_judges_unstated_records_by_filter_alone() -> None:
     filters = QualityFilters(pass_filters=["PASS", "."], min_depth=10, min_qual=20.0)
     assert filters.unstated_metrics == "keep"
-    # Kept: the PASS call stating no depth, the JDP=30 call, the PASS call stating no QUAL.
-    # Dropped: the caller-filtered TargetedConflict (never resurrected), DP=5, JDP=4 (JDP is read
-    # when DP is absent, so the fallback enforces the threshold rather than bypassing it), QUAL=10.
-    assert _kept(filters, _dragen_like_frame()) == {"targeted_no_depth", "jdp_deep", "qual_unstated"}
+    # Kept: the PASS calls stating no depth (JDP is not one, however low), the PASS call stating no
+    # QUAL. Dropped: the caller-filtered TargetedConflict (never resurrected), DP=5, QUAL=10.
+    assert _kept(filters, _dragen_like_frame()) == {
+        "targeted_no_depth", "jdp_deep", "jdp_shallow", "qual_unstated",
+    }
 
 
 def test_drop_policy_treats_unstated_as_failing() -> None:
     filters = QualityFilters(
         pass_filters=["PASS", "."], min_depth=10, min_qual=20.0, unstated_metrics="drop"
     )
-    # JDP still counts as a stated depth under drop; only genuinely unstated records go.
-    assert _kept(filters, _dragen_like_frame()) == {"jdp_deep"}
+    # Every record that states no FORMAT/DP or no QUAL goes, JDP or not; the rest fail on what they state.
+    assert _kept(filters, _dragen_like_frame()) == set()
 
 
 def test_policy_only_differs_on_unstated_rows() -> None:
@@ -121,7 +124,7 @@ def test_policy_only_differs_on_unstated_rows() -> None:
     kept = _kept(QualityFilters(**base), df)
     dropped = _kept(QualityFilters(**base, unstated_metrics="drop"), df)
     unstated = set(
-        df.filter(pl.coalesce("DP", "JDP").is_null() | pl.col("qual").is_null())["label"].to_list()
+        df.filter(pl.col("DP").is_null() | pl.col("qual").is_null())["label"].to_list()
     )
     assert kept - dropped == unstated & kept
     assert dropped <= kept
@@ -138,12 +141,14 @@ def test_unstated_metric_counts_reports_what_abstention_kept() -> None:
     filters = QualityFilters(pass_filters=["PASS", "."], min_depth=10, min_qual=20.0)
     kept = df.filter(build_quality_filter_expr(filters, df.columns))
     # Derived from the kept rows, not counted by hand: every kept row that states no depth
-    # (neither DP nor JDP) or no QUAL survived only because the threshold abstained.
+    # (no DP; JDP is not one) or no QUAL survived only because the threshold abstained.
     assert unstated_metric_counts(filters, kept.lazy()) == {
-        "kept_depth_unstated": kept.select(pl.coalesce("DP", "JDP").is_null().sum()).item(),
+        "kept_depth_unstated": kept.select(pl.col("DP").is_null().sum()).item(),
         "kept_qual_unstated": kept.select(pl.col("qual").is_null().sum()).item(),
     }
-    assert set(kept.filter(pl.coalesce("DP", "JDP").is_null())["label"].to_list()) == {"targeted_no_depth"}
+    assert set(kept.filter(pl.col("DP").is_null())["label"].to_list()) == {
+        "targeted_no_depth", "jdp_deep", "jdp_shallow",
+    }
     assert unstated_metric_counts(
         QualityFilters(**{**filters.model_dump(), "unstated_metrics": "drop"}), kept.lazy()
     ) == {}
