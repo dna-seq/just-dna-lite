@@ -65,12 +65,22 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
     `lifted_from` + counts; restoration refuses a lifted sample; NORMALIZATION_VERSION 5. Tests
     `test_liftover.py` on a synthetic store (14 + 1), two shown failing on the naive code. just-vcf API used is
     unchanged between a01ebd2 (0.1.0's build) and HEAD.
+  - 4b8fe55 (2026-12-11) liftover block B: `annotation/builds.py` (`build_refusal`, `read_parquet_build`,
+    `analysed_build`, `require_analysable`, `build_metadata`; constants moved there). Web UI
+    `UploadState.parquet_builds` (worker-read on page load and after normalization); engines gate on it. Full
+    suites 1284 passed, 2 pre-existing failures (#41's test, coronary clinical_assertions).
+  Block C facts found (2026-12-11): `predictions/reference.download_reference_fasta(dest, url)` takes any Ensembl
+  `.fa.gz` URL (GRCh37: `https://ftp.ensembl.org/pub/grch37/current/fasta/homo_sapiens/dna/Homo_sapiens.GRCh37.dna.primary_assembly.fa.gz`);
+  just-vcf `ReferenceStore.add_fasta` reads gzipped FASTA too and refuses a label its contig-1 length contradicts.
+  This host already has `/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna` (RefSeq
+  names) and `/data/just-dna-cache/liftover/GRCh37_to_GRCh38.chain.gz` (285 KB, likely Ensembl's chain, not UCSC's
+  hg19ToHg38). MT trap to settle in ground truth: UCSC hg19 `chrM` is NC_001807 (Yoruba), b37/Ensembl GRCh37 `MT` is
+  rCRS like GRCh38; lifting b37 MT through UCSC's chrM block would shift it. Decide chain (UCSC vs Ensembl) by the
+  GIAB HG002 37-vs-38 comparison, not by assumption.
+  Landing: B and C go to main together (without C, a GRCh37 file fails naming a command that does not exist).
   Next: (1) once #703 answered: claim, `## RM15` in the roadmap, twin's intro issue, merge to main and push;
   (2) pin + `uv lock` after just-vcf 0.1.0 is on PyPI (their RM311 waits on the person's upload until
-  2026-12-12; the branch does not install before that); (3) liftover block B: the build readers read the
-  parquet's build, not the upload form's (`state.unsupported_build_reason`, predictions'
-  `selected_build_unsupported`, PRS `initialize_prs_for_file`, CLI/MCP worker `reference_genome` defaults),
-  so a lifted sample is GRCh38 everywhere; (4) block C: `pipelines prepare-liftover` (chain 228 KB, GRCh37
+  2026-12-12; the branch does not install before that); (3) block B done (4b8fe55); (4) block C: `pipelines prepare-liftover` (chain 228 KB, GRCh37
   FASTA 870 MB, refget store ~1.1 GB per assembly, all under `/data/just-dna-cache/`; said to the person in
   the 2026-12-11 report, fetched when the ground-truth stage needs them); (5) ground truth (GIAB HG002 37 vs
   38), MT under UCSC's chain, then CLAUDE.md's "no VCF liftover exists" lines and `docs/FAQ.md:33`.
