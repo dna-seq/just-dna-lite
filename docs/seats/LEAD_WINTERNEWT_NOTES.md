@@ -28,28 +28,34 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 ## Items
 
-- **RM15, building (unclaimed until #703, still unanswered 2026-12-11 ~03:30Z)**: branch `build/RM15`, worktree
+- **RM15, building (unclaimed until #703, unanswered as of 2026-12-11 ~06:30Z)**: branch `build/RM15`, worktree
   `.worktrees/rm15` (locked for this seat). Local commits only, nothing pushed. Brief: the first-seating handoff
-  (`.git/seats/handoffs/lead-winternewt/delivered/first.md`). Done on the branch:
-  - c8b927d `annotation/normalization.normalize_vcf`: the asset's work as a plain function.
+  (`.git/seats/handoffs/lead-winternewt/delivered/first.md`). On the branch:
+  - c8b927d `annotation/normalization.normalize_vcf`, the asset's work as a plain function.
   - 125365d the swap: just-vcf load + rejoin_split, the frame, facet sidecar `user_vcf_facet.json`
     (`restoration.absence_refusal`: `blocks` or a missing record turns restoration off), `<*>` read as
-    `<NON_REF>`, NORMALIZATION_VERSION 4, CLAUDE.md lines. Tests `test_vcf_normalization.py` +
-    rewritten `test_split_multiallelic.py`; six shown failing on a naive swap. 85 pass in the normalization
-    suites. JUST_VCF_CACHE_DIR goes to pytest's temp dir via both conftests.
-  - Run tests: `uv run --no-sync --no-cache --with-editable /data/sources/just-vcf pytest ...` at nice 18
-    (plain `uv run` rebuilds the workspace each call; `uv sync` without `--group dev` drops dev deps).
-  - Frozen old-reader outputs for parity: `/data/just-dna-cache/rm15/old/{antku_small,anton,livia}/`
-    (Livia 4,667,783 rows, Anton 4,257,537). just-vcf at ba78f07 (contains df79474).
-  Next, in order: (1) depth commit: `module_config.depth_expr` drops JDP, `test_quality_filters.py`, CLAUDE.md
-  "VCF quality filtering" lines, then tell the person in one line it reverses a recorded rule; (2) compare
-  new normalize_vcf on the three genomes against the frozen outputs (expect Livia minus the 10,494 INFO/DP
-  rows) and run `scripts/regression_snapshot.py compare`; (3) raw-VCF paths: `hf_logic.prepare_vcf_*`,
-  `logic.py`'s two `read_vcf_file` fallbacks, `hf_assets` fallback, `io.py:537` wrapper, `read_vcf_file` /
-  `resolve_split_multiallelic_genotypes` themselves, `NormalizeVcfConfig.info_fields/format_fields` and run-config
-  builders, tests `test_vcf_formats.py`, `test_predictions.py:197`, `test_phenotype_caller.py:328/350/373`;
-  (4) check just-vcf's deps have Windows and macOS-arm wheels; (5) pin + `uv lock` last, after just-vcf 0.1.0
-  is on PyPI. Liftover not started, nothing fetched.
+    `<NON_REF>`, NORMALIZATION_VERSION 4. Six tests shown failing on a naive swap.
+  - 0c4ed34 depth: `min_depth` reads FORMAT/DP, never JDP; CLAUDE.md rule reversed (tell the person in one
+    line when RM15 lands).
+  - 3d6b6bc no raw-VCF path: `io.py` removed, the engine and both Ensembl functions require the parquet, the
+    ops pass it, the web UI preview shows an error instead of parsing (not yet seen in a running app: the
+    person's instance hot-reloads only on main). Full suites: 1254 passed, 5 failed, none from RM15 (in the
+    commit message).
+  - Parity on the three public genomes vs the frozen old reader (`/data/just-dna-cache/rm15/{old,new}/`):
+    antku_small and Anton equal on every row and every filtered-out site; Livia equal on 4,657,289, the
+    10,494 INFO/DP rows moved to filtered-out (the depth decision). Both facets `weak_reference`, WGS, so
+    restoration still runs. Time: Anton 119 s, Livia 79 s; peak 3-4 GB.
+  - just-vcf's deps ship Windows and macOS-arm wheels (gtars, polars-bio; refget pure Python).
+  - Run tests: `uv run --no-sync --no-cache --with-editable /data/sources/just-vcf pytest ...` at nice 18, with
+    `JUST_DNA_PIPELINES_CACHE_DIR` set (this host's `~/.cache/just-dna-pipelines` is the guard file), except
+    `tests/test_load_env_bounded.py`, which fails in a nested worktree anyway (just-dna-registry's import-time
+    `load_dotenv` reads the main clone's `.env`).
+  Next: (1) regression snapshot old vs new parquet (running at this writing, `/data/just-dna-cache/rm15/regress/`);
+  (2) once #703 answered: claim, `## RM15` in the roadmap, twin's intro issue, merge to main and push;
+  (3) pin + `uv lock` after just-vcf 0.1.0 is on PyPI (the branch does not install before that: it imports
+  just_vcf); (4) liftover (downloads said to the person first).
+- **To fix on main, outside RM15**: `test_phenotype_report.py:84` looks for `<span class="ai-explain-links">`
+  but the template writes it with `data-q` (RM14 item 10); a stale test, failing on main.
 
 ## Collision log (trial week from 2026-12-11)
 
