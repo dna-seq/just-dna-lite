@@ -42,9 +42,9 @@ Build commands for all ten modules: **[MODULE_RELEASE_0_5.md](MODULE_RELEASE_0_5
 | `just_longevitymap` | longevitymap | `longevitymap.sqlite` | `v1-port port` | 1.1.0 | 1.2.0 | **full** — 528 rsids (4 unmatchable rows pruned, see below) |
 | `just_thrombophilia` | thrombophilia | `thrombophilia.sqlite` | `v1-port port` | 1.0.0 | 1.1.0 | **full** — 9 rsids |
 | `just_superhuman` | superhuman | `superhuman.sqlite` | `v1-port port` | 2.3.0 | 2.4.0 | **full** — v2 curated, 101 rsids / 37 genes, all PMID-grounded |
-| `just_cardio` | cardio | `genes.txt` | `v1-port clinvar` | 1.0.0 | **2.0.0** | **rebuilt on 0.5** — ClinVar snapshot route |
-| `just_cancer` | cancer | `genes.txt` | `v1-port clinvar` | 1.0.0 | **2.0.0** | **rebuilt on 0.5** |
-| `just_pathogenic` | pathogenic | (derived from ClinVar) | `v1-port clinvar` | 1.0.0 | **2.0.0** | **rebuilt on 0.5** — genome-wide flag |
+| `just_cardio` | cardio | `genes.txt` | `v1-port clinvar` | 1.0.0 | **2.1.0** | **rebuilt on 0.5** — ClinVar snapshot route; 2.1.0 (2026-12-11): ClinVar 2026-11-15 and review stars (`clinical_assertions`) |
+| `just_cancer` | cancer | `genes.txt` | `v1-port clinvar` | 1.0.0 | **2.1.0** | **rebuilt on 0.5**; 2.1.0 (2026-12-11): ClinVar 2026-11-15 and review stars (`clinical_assertions`) |
+| `just_pathogenic` | pathogenic | (derived from ClinVar) | `v1-port clinvar` | 1.0.0 | **2.1.0** | **rebuilt on 0.5** — genome-wide flag; 2.1.0 (2026-12-11): ClinVar 2026-11-15 and review stars (`clinical_assertions`) |
 | `just_drugs` | **pharmgkb** | `annotation_tab.tsv` | `v1-port pharmgkb` | — | 1.0.0 | **superseded** — ClinPGx clinical annotations, 1,482 rows / 219 annotations / 55 drugs |
 | `just_lnewco` | lnewco (APOE) | `metabolic_genotype.sqlite` | — | — | 🔵 | **optional / maybe superseded** — expressible now as a compound-phenotype module (`apoe_epsilon`); a bespoke port may not be wanted (item 5) |
 
