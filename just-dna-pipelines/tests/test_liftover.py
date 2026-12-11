@@ -31,10 +31,12 @@ from just_dna_pipelines.annotation.builds import (
     read_parquet_build,
 )
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
+from just_dna_pipelines.annotation import liftover
 from just_dna_pipelines.annotation.liftover import (
     ChainSource,
     LiftoverInputs,
     download,
+    fasta_source,
     liftover_problems,
     missing_store_builds,
     prepare_liftover,
@@ -312,11 +314,34 @@ def _serve_inputs(base: str, root: Path) -> tuple[ChainSource, str]:
     return source, f"{base}/source.fa.gz"
 
 
-def test_readiness_names_what_is_missing_and_creates_nothing(tmp_path: Path) -> None:
-    inputs = LiftoverInputs(chain=tmp_path / "c.chain.gz", reference=tmp_path / "store")
+@pytest.mark.parametrize("store_state", ["absent", "empty"])
+def test_readiness_names_what_is_missing_and_creates_nothing(tmp_path: Path, store_state: str) -> None:
+    # An empty directory is what just-vcf's default store location is before anything was added to it.
+    store = tmp_path / "store"
+    if store_state == "empty":
+        store.mkdir()
+    inputs = LiftoverInputs(chain=tmp_path / "c.chain.gz", reference=store)
     problems = liftover_problems(inputs)
     assert len(problems) == 2 and "c.chain.gz" in problems[0] and "GRCh37 or GRCh38" in problems[1]
-    assert not (tmp_path / "store").exists()
+    assert store.exists() == (store_state == "empty")
+
+
+def test_fasta_source_uses_local_files_else_fetches_grch37_and_keeps_grch38(
+    tmp_path: Path, served, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base, root = served
+    _, fasta_url = _serve_inputs(base, root)
+    grch38 = _write_fasta(tmp_path / "grch38.fa", TARGET)
+    local37 = _write_fasta(tmp_path / "local37.fa", SOURCE)
+    monkeypatch.setenv("JUST_DNA_PIPELINES_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("JUST_DNA_REFERENCE_FASTA", str(grch38))
+    monkeypatch.setattr(liftover, "GRCH37_FASTA_URL", fasta_url)
+
+    assert fasta_source({"GRCh37": local37})("GRCh37") == (local37, False)
+    fetched, temporary = fasta_source({})("GRCh37")
+    assert temporary and fetched.parent == tmp_path / "cache" / "liftover"
+    assert fetched.read_bytes() == (root / "source.fa.gz").read_bytes()
+    assert fasta_source({})(TARGET_BUILD) == (grch38, False)
 
 
 def test_a_chain_that_is_not_the_pinned_file_is_refused(tmp_path: Path, inputs: LiftoverInputs) -> None:
@@ -390,3 +415,12 @@ def test_a_download_failing_its_checksum_leaves_no_file(tmp_path: Path, served) 
         download(source.url, destination, sha256="0" * 64)
     assert list(destination.parent.iterdir()) == []
     assert download(source.url, destination, sha256=source.sha256).read_bytes() == (root / source.file_name).read_bytes()
+
+
+def test_an_empty_store_refuses_the_lift_naming_the_command(tmp_path: Path) -> None:
+    chain = tmp_path / "c.chain"
+    chain.write_text(_chain_text())
+    (tmp_path / "store").mkdir()
+    vcf = _write_vcf(tmp_path / "sample.vcf", "GRCh37")
+    with pytest.raises(UnsupportedBuildError, match="GRCh37 or GRCh38 collection.*prepare-liftover"):
+        normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", liftover=LiftoverInputs(chain=chain, reference=tmp_path / "store"))

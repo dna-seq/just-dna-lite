@@ -41,7 +41,8 @@ The store's GRCh37 is Ensembl's, whose mitochondrion is the rCRS (`MT`, 16,569 b
 GRCh38's. Ensembl's chain maps `MT` base for base. UCSC's maps hg19's `chrM`, a different sequence of 16,571
 bases, so just-vcf refuses its `MT` block (the sizes differ) and every mitochondrial row of a b37 file is
 left behind. A file that itself states hg19's 16,571-base `chrM` is left behind under either chain: its REF
-cannot be read from the store.
+cannot be read from the store. So is a `chrM` or `MT` whose length the file does not state, since nothing then
+says which mitochondrial sequence it is.
 
 On the nuclear genome the two were compared before choosing, with the order of what counts decided first:
 wrong placements, then the mitochondrion, then rows lifted.
@@ -62,11 +63,18 @@ filter. Measured 2026-12-11 with `scripts/liftover_ground_truth.py`.
 | hom-ref after a REF/ALT swap (a benchmark never lists one) | 11,074 | 10,529 |
 | mitochondrial rows (not in this benchmark) | kept | all left behind |
 
-Wrong placements are nearly even (2,475 against 2,381 of 3.86 million). Most indel rows in those counts are
-the same event spelled at another place, which the lift does not left-align. Among SNVs, where the spelling
-is unambiguous, Ensembl's chain misplaces a quarter as many. UCSC's lifts 2,048 more rows (0.05%): its chain
+Rows left behind, by just-vcf's reason (Ensembl / UCSC): no chain block 5,908 / 3,097; span runs off a block
+750 / 1,306; allele not a base sequence 516 / 516; source REF disagrees with GRCh37 53 / 53; target REF is none
+of the alleles 46 / 16; gap inside the change 41 / 80; UCSC only: target contig not in GRCh38's collection
+191, split across chains 6, gap too large 1.
+
+Rows that do not match the GRCh38 benchmark are nearly even (2,475 against 2,381 of 3.86 million), and most
+are indels. Only some of those indels have a GRCh38 benchmark call within 50 bases (376 of 1,905 through
+Ensembl's chain, 488 of 1,743 through UCSC's), so most are not explained by the lift spelling an event at
+another place; the two benchmarks were built separately for each build. Among SNVs, where the spelling is
+unambiguous, Ensembl's chain misplaces a quarter as many. UCSC's lifts 2,048 more rows (0.05%): its chain
 covers stretches of chromosomes 17, 10, 15 and 6 that Ensembl's has no block for. The mitochondrion decides.
 
 To repeat: download the three GIAB files named in the script's docstring, run `pipelines prepare-liftover`,
 then `uv run python scripts/liftover_ground_truth.py GIAB_DIR OUT_DIR STORE CHAIN_DIR` (CHAIN_DIR holding
-both chains). About 15 minutes on a desktop.
+both chains). A rerun over the same OUT_DIR reuses the normalized parquets and reproduces `summary.json`.
