@@ -42,7 +42,7 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
 
 ## Dependency pins
 
-- The **only** `==` pin in the workspace (including sibling repos) is `reflex==0.11.0` in
+- The **only** `==` pin in the workspace (including sibling repos) is `reflex==0.12.0` in
   `webui/pyproject.toml`. Everything else floats on `>=`. No `constraint-dependencies` exist.
 - **No overrides.** Enricher 0.8.1–0.8.4 floored `tenacity>=9.2.1` while every google-genai caps it
   below 9.2.0, so the 0.8 trio needed a temporary `override-dependencies`; 0.8.5 (RM436, our S149) accepts
@@ -859,6 +859,13 @@ during hot reload is harmless. After PRS/Compare changes, restart: hot reload ca
   (handler and our `file:line`): `webui.log_filters` cuts the stack Reflex appends, since a warning never
   prints a traceback (`tests/test_log_filters.py` runs the real monitor). `rx.foreach` warns on an
   index-keyed item with `on_mount`/hooks: give it `key=`.
+- **Reflex 0.12** (taken 2026-12-11): a background task gets the state itself, and writes outside
+  `async with self` raise `ImmutableStateError` (no `StateProxy`); two mixins declaring a var of one name
+  raise `MixinVarNameConflictError` at class creation (declare it on the combining state); form data comes
+  from each control's `name` only; Reflex uses `httpx2` (`local_llm` already does); the client token travels
+  in the Socket.IO auth payload, with an HttpOnly session cookie from `POST /_reflex/session`, so a reverse
+  proxy forwards all of `/_reflex/`. The blocked-loop warning's stack now starts at "Stack when the threshold
+  was reached" (`log_filters.STACK_MARKER`).
 - Fomantic: segments, buttons, labels, dividers, messages and `top attached tabular menu` +
   `bottom attached segment` tabs (state-toggled `active item`, content via `rx.match`) work. `ui grid`,
   `ui fixed menu` and accordions don't: use flexbox. Checkboxes need the Fomantic
