@@ -215,16 +215,18 @@ def quality_filters_config(context: AssetExecutionContext) -> Output[dict]:
 # What `user_vcf_normalized` derives from a VCF beyond the quality filters. Bump it whenever the same
 # VCF and the same filters would now be written differently, so `normalized_parquet_is_current` stops
 # reusing parquets written by the older code. 2: rows of a VCF split one per ALT carry their site's
-# genotype (resolve_split_multiallelic_genotypes). 3: the positions the quality filter dropped are kept
-# beside the parquet (FILTERED_OUT_SITES_NAME), so restoration never reads a rejected call as an absent
-# site (GitHub issue 39). A materialization that records none is version 1.
-NORMALIZATION_VERSION = 3
+# genotype. 3: the positions the quality filter dropped are kept beside the parquet
+# (FILTERED_OUT_SITES_NAME), so restoration never reads a rejected call as an absent site (GitHub issue
+# 39). 4: just-vcf reads the file (RM15): a split file's rows are rejoined into sites, `MT` names the
+# mitochondrion, `DP` is FORMAT/DP only, and just-vcf's facet is kept beside the parquet
+# (VCF_FACET_NAME). A materialization that records none is version 1.
+NORMALIZATION_VERSION = 4
 
 
 @asset(
-    description="Normalized VCF as parquet: chromosomes stripped of 'chr' prefix, "
-                "'id' renamed to 'rsid', genotype computed from GT+ref+alt, "
-                "quality-filtered per modules.yaml settings.",
+    description="Normalized VCF as parquet, read by just-vcf: canonical contig names, split "
+                "multi-allelic rows rejoined into sites, genotype from the call, quality-filtered "
+                "per modules.yaml settings.",
     compute_kind="polars",
     partitions_def=user_vcf_partitions,
     io_manager_key="user_asset_io_manager",
@@ -247,16 +249,14 @@ def user_vcf_normalized(
     """
     Read a raw VCF, normalise it, apply quality filters, and persist as parquet.
 
-    Normalization steps:
-    1. Strip 'chr' prefix from chromosome column (case-insensitive)
-    2. Rename 'id' column to 'rsid'
-    3. Compute genotype column from GT + ref + alt
-    4. Apply quality filters from modules.yaml (FILTER, min depth, min qual)
-    5. Keep the (chrom, start) of every record the filter dropped in `FILTERED_OUT_SITES_NAME` beside
+    The work is `normalization.normalize_vcf` (its docstring describes the frame written):
+    1. Read the file with just-vcf (`just_vcf.load`); rejoin rows of a VCF split one per ALT
+       (`bcftools norm -m-`) into their sites (`just_vcf.rejoin_split`): a split `1/2` reads `1/0` +
+       `0/1`, whose `0` is the other ALT, not REF
+    2. Apply quality filters from modules.yaml (FILTER, min depth from FORMAT/DP, min qual)
+    3. Keep the (chrom, start) of every record the filter dropped in `FILTERED_OUT_SITES_NAME` beside
        the parquet: the caller emitted them, so restoration must not read them as absent
-    6. Give rows of a VCF split one per ALT (`bcftools norm -m-`) their site's genotype: a split
-       `1/2` reads `1/0` + `0/1`, whose `0` is the other ALT, not REF
-       (`io.resolve_split_multiallelic_genotypes`)
+    4. Keep just-vcf's facet (build, callset type, what an absent position means) in `VCF_FACET_NAME`
 
     If sex="Female" is set, logs a warning when chrY variants are present
     (informational only — never removes chrY).
@@ -290,8 +290,6 @@ def user_vcf_normalized(
             get_user_output_dir() / partition_key,
             run_tag=context.run.run_id,
             compression=config.compression,
-            info_fields=config.info_fields,
-            format_fields=config.format_fields,
         )
     output_path = result.output_path
     row_count = result.row_count
@@ -299,13 +297,14 @@ def user_vcf_normalized(
     filtered_out_count = result.filtered_out_sites
     if rows_before_filter is not None:
         logger.info(f"Quality filter applied: {rows_before_filter} rows before filter")
-    if result.split_rows_resolved:
+    if result.split_rows_flagged:
         logger.info(
-            f"Split multi-allelic sites: {result.split_rows_resolved} row(s) at "
-            f"{result.split_groups_resolved} position(s) given their site genotype"
+            f"Split multi-allelic rows: {result.split_rows_flagged} flagged, rejoined into sites; "
+            f"{result.split_rows_left_as_written} left as written (just-vcf could not read them as one site)"
         )
-    if result.split_groups_skipped:
-        logger.info(f"Shared positions left as written, by reason: {result.split_groups_skipped}")
+    for warning in result.warnings:
+        logger.info(f"just-vcf: {warning}")
+    logger.info(f"VCF facet: {result.facet}")
 
     # --- chrY informational warning for female-labeled samples ---
     if config.sex and config.sex.strip().lower() == "female":
@@ -345,8 +344,11 @@ def user_vcf_normalized(
     metadata_dict["quality_filters_hash"] = MetadataValue.text(filters.config_hash())
     metadata_dict["normalization_version"] = MetadataValue.int(NORMALIZATION_VERSION)
     metadata_dict["filtered_out_sites"] = MetadataValue.int(filtered_out_count)
-    metadata_dict["split_multiallelic_rows_resolved"] = MetadataValue.int(result.split_rows_resolved)
-    metadata_dict["split_multiallelic_groups_skipped"] = MetadataValue.json(result.split_groups_skipped)
+    metadata_dict["split_rows_flagged"] = MetadataValue.int(result.split_rows_flagged)
+    metadata_dict["split_rows_left_as_written"] = MetadataValue.int(result.split_rows_left_as_written)
+    metadata_dict["reference_blocks"] = MetadataValue.int(result.reference_blocks)
+    metadata_dict["vcf_facet"] = MetadataValue.json(result.facet)
+    metadata_dict["just_vcf_warnings"] = MetadataValue.json(result.warnings)
 
     # Records the caller passed that state no depth/QUAL survive by the threshold abstaining
     # (QualityFilters.unstated_metrics). Say how many, so the policy is visible rather than silent.

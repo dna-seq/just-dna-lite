@@ -402,7 +402,13 @@ hom-ref sites, marking them `genotype_evidence = restored_hom_ref` (vs `called`)
 person. **No on/off flag**: `RestorationContext.enabled` measures the callset. Gates, all required:
 
 - **Variant-only**, per `infer_genotype_input_mode` run on the **normalized parquet** (our
-  `pass_filters` already drops `RefCall`, so a gVCF arrives variant-only).
+  `pass_filters` already drops `RefCall`; a gVCF's variant rows still carry `<*>`, just-vcf's spelling of
+  `<NON_REF>`, and read as all-sites).
+- **The file does not say an absent position is a no-call**: just-vcf's facet, kept beside the parquet as
+  `restoration.VCF_FACET_NAME` and read by `restoration.absence_refusal`. `absence_means == "blocks"` (a
+  gVCF: just-vcf moves its reference blocks out of the calls, so the parquet no longer shows them) turns
+  restoration off, as does a parquet without the record; `weak_reference`, `reference` and `unknown`
+  leave it to the gates below.
 - **Whole-genome**, per `detect_callset_scope`: `MIN_WGS_SITES` (1M) and `MIN_WGS_BREADTH` (0.75, share
   of span within one flank of a call; WGS measures ~0.95, a clustered callset ~0.21). Do not replace
   breadth with a gap percentile; clustered calls fool it.
@@ -668,17 +674,26 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   (`TargetedConflict` stays dropped). Normalization reports `kept_depth_unstated` /
   `kept_qual_unstated`; the field is in `config_hash`. Tests: `test_quality_filters.py`.
 - `sex="Female"` logs a warning for chrY variants but never removes them.
+- **just-vcf reads the VCF** (`annotation.normalization.normalize_vcf`, which the asset calls; RM15). It
+  spills each file under `JUST_VCF_CACHE_DIR` (`<cache>/just-vcf` when unset; tests point it at pytest's
+  temp dir in both conftests). The frame every consumer reads is in `normalize_vcf`'s module docstring:
+  `chrom` canonical (`MT`, never `M`), `alt` joined with `|` (a gVCF's `<NON_REF>` is `<*>`), `GT` as
+  written or rebuilt from the call (VCF 4.4+ withholds its text), `PS` from just-vcf's `phase_sets`.
+  Fields just-vcf drops (INFO/AC, AF, MQ, FORMAT/VAF, PL, the DRAGEN J* fields) are gone until its
+  `keep_fields` ships (just-vcf RM310). Tests: `test_vcf_normalization.py`, each pinned behaviour shown
+  failing on a plain swap.
 - **A VCF split one row per ALT misreads multi-allelic sites**: `bcftools norm -m-` writes `1/2` as `1/0` +
-  `0/1`, whose `0` is the other ALT. `user_vcf_normalized` rewrites `genotype` on such rows from the
-  site (`io.resolve_split_multiallelic_genotypes`, each row in its own trimmed REF frame, `*` where that
-  frame cannot spell an allele); GT stays as written, and the phenotype caller trusts `genotype` over a
-  disagreeing GT (unphased). Verified on a DeepVariant split file: 150,249 rows equal the unsplit file's.
-  Tests: `test_split_multiallelic.py`.
+  `0/1`, whose `0` is the other ALT. Normalization rejoins flagged rows into their site before filtering
+  (`just_vcf.rejoin_split`), so a split file's parquet holds the unsplit file's sites; rows it cannot read
+  as one site (two records of one REF and ALT, independent records sharing a slot, a no-call) stay as
+  written and are counted (`split_rows_left_as_written`). Tests: `test_split_multiallelic.py`, against the
+  same public genome written unsplit.
 - **`assets.NORMALIZATION_VERSION`** is recorded on every `user_vcf_normalized` materialization, and
   `normalized_parquet_is_current` reuses a parquet only when it equals the code's (none recorded reads as
   1). Bump it whenever the same VCF and filters would now be written differently: the quality-filter hash
   alone cannot see a code change, so a fix to normalization otherwise never reaches parquets already on
-  disk. Version 2 is the split multi-allelic genotype; 3 adds the record of filtered-out sites. Test:
+  disk. Version 2 is the split multi-allelic genotype; 3 adds the record of filtered-out sites; 4 is
+  just-vcf's reading (RM15). Test:
   `test_a_parquet_from_older_normalization_code_is_normalized_again`.
 
 ## Dagster pipeline

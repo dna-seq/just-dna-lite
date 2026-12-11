@@ -1,23 +1,51 @@
 """A VCF read, quality-filtered and written as the normalized parquet every annotation path reads.
 
 `normalize_vcf` is the whole of `user_vcf_normalized`'s work, without Dagster, so tests and scripts run
-the same code the asset runs. It writes two files into the output directory, each through a temp name
-replaced at the end: the normalized parquet, and `restoration.FILTERED_OUT_SITES_NAME`, the positions of
-the records the quality filter dropped (restoration must not read them as absent).
+the same code the asset runs. The file is read by just-vcf (`just_vcf.load`), which spills its rows under
+`JUST_VCF_CACHE_DIR` (set to `<cache>/just-vcf` here when unset). Three files are written into the output
+directory, each through a temp name replaced at the end:
+
+- the normalized parquet (`NORMALIZED_PARQUET_NAME`), in the frame every consumer reads (below);
+- `restoration.FILTERED_OUT_SITES_NAME`, the positions of the records the quality filter dropped
+  (restoration must not read them as absent);
+- `restoration.VCF_FACET_NAME`, what just-vcf says about the file (build, callset type, what an absent
+  position means, the fields it dropped), which the engine reads before restoring anything.
+
+The frame: `chrom` canonical (`MT` for the mitochondrion, `chr` gone from the primary contigs), `start`
+and `end` UInt32 and 1-based, `rsid` the IDs joined with `;`, `ref` as the file wrote it, `alt` the ALTs
+joined with `|` (a gVCF's `<NON_REF>` is `<*>`), `qual` Float64, `filter` joined with `;` (`""` for
+`.`), `GT` as the file wrote it (rebuilt from the call where VCF 4.4+ withholds it), `GQ`, `DP` (FORMAT
+only), `PS`, `AD`, and `genotype`, the called alleles sorted.
 """
+import json
+import os
 from pathlib import Path
 
+import just_vcf
 import polars as pl
 from pydantic import BaseModel, Field
 
-from just_dna_pipelines.annotation.chromosomes import (
-    rewrite_chromosome_column_strip_chr_prefix,
+from just_dna_pipelines.annotation.resources import get_cache_dir
+from just_dna_pipelines.annotation.restoration import (
+    FILTERED_OUT_SITES_NAME,
+    VCF_FACET_NAME,
 )
-from just_dna_pipelines.annotation.restoration import FILTERED_OUT_SITES_NAME
-from just_dna_pipelines.io import read_vcf_file, resolve_split_multiallelic_genotypes
 from just_dna_pipelines.module_config import QualityFilters, build_quality_filter_expr
 
 NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
+
+# The facet fields kept beside the parquet. `absence_means` gates restoration (hf_logic); the rest is
+# provenance for the run's metadata and the liftover that will read `assembly_label`.
+_FACET_FIELDS = (
+    "assembly_label",
+    "assembly_label_basis",
+    "callset_type",
+    "absence_means",
+    "caller",
+    "caller_version",
+    "vcf_version",
+    "dropped_fields",
+)
 
 
 class NormalizationResult(BaseModel):
@@ -25,12 +53,60 @@ class NormalizationResult(BaseModel):
 
     output_path: Path
     filtered_out_path: Path
+    facet_path: Path
     row_count: int
     rows_before_filter: int | None = None
     filtered_out_sites: int = 0
-    split_rows_resolved: int = 0
-    split_groups_resolved: int = 0
-    split_groups_skipped: dict[str, int] = Field(default_factory=dict)
+    split_rows_flagged: int = 0
+    split_rows_left_as_written: int = 0
+    reference_blocks: int = 0
+    facet: dict = Field(default_factory=dict)
+    warnings: list[str] = Field(default_factory=list)
+
+
+def _gt_text() -> pl.Expr:
+    """GT as the file wrote it, else rebuilt from the call (VCF 4.4+, and rows rejoined from a split).
+
+    The separator is the second slot's phase; a haploid call has none. A missing allele is `.`.
+    """
+    alleles = pl.col("gt").list.eval(pl.element().cast(pl.String).fill_null("."))
+    separator = (
+        pl.when(pl.col("phased").list.get(1, null_on_oob=True).fill_null(False))
+        .then(pl.lit("|"))
+        .otherwise(pl.lit("/"))
+    )
+    return pl.coalesce(pl.col("source_gt"), alleles.list.join(separator))
+
+
+def _frame(calls: pl.LazyFrame) -> pl.LazyFrame:
+    """just-vcf's `calls` in the frame every consumer of the normalized parquet reads."""
+    return calls.select(
+        pl.col("chrom"),
+        pl.col("pos").alias("start"),
+        pl.col("end_pos").alias("end"),
+        pl.col("ids").list.join(";").fill_null("").alias("rsid"),
+        pl.col("source_ref").alias("ref"),
+        pl.col("alts").list.join("|").alias("alt"),
+        pl.col("qual").cast(pl.Float64),
+        pl.col("filters").list.join(";").fill_null("").alias("filter"),
+        _gt_text().alias("GT"),
+        pl.col("gq").cast(pl.Int32).alias("GQ"),
+        pl.col("dp").cast(pl.Int32).alias("DP"),
+        # One phase set per record: the phased slots share it (VCF's PS is per sample, not per slot).
+        pl.col("phase_sets").list.drop_nulls().list.first().cast(pl.Int64, strict=False).alias("PS"),
+        pl.col("ad").cast(pl.List(pl.Int32)).alias("AD"),
+        pl.col("gt_alleles").list.drop_nulls().list.sort().alias("genotype"),
+    )
+
+
+def ensure_just_vcf_cache_dir() -> Path:
+    """just-vcf's spill directory: `JUST_VCF_CACHE_DIR` when set, else `<cache>/just-vcf`, set for it."""
+    configured = os.environ.get("JUST_VCF_CACHE_DIR")
+    if configured:
+        return Path(configured)
+    path = get_cache_dir() / "just-vcf"
+    os.environ["JUST_VCF_CACHE_DIR"] = str(path)
+    return path
 
 
 def normalize_vcf(
@@ -39,29 +115,31 @@ def normalize_vcf(
     output_dir: Path,
     run_tag: str,
     compression: str = "zstd",
-    info_fields: list[str] | None = None,
-    format_fields: list[str] | None = None,
 ) -> NormalizationResult:
     """Read `vcf_path`, filter it by `filters`, and write the normalized parquet into `output_dir`.
 
-    `run_tag` names the temp files (one set per run: two runs of one sample can overlap, and a shared
-    temp name made one read the other's half-written file). The last replace wins.
+    A file written one row per ALT (`bcftools norm -m-`) is rejoined into its sites first
+    (`just_vcf.rejoin_split`): in a split row a `0` can mean another ALT, so its genotype is read only
+    from the site. `run_tag` names the temp files (two runs of one sample can overlap, and a shared temp
+    name made one read the other's half-written file). The last replace wins.
     """
+    ensure_just_vcf_cache_dir()
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / NORMALIZED_PARQUET_NAME
-    lf = read_vcf_file(
-        vcf_path,
-        info_fields=info_fields,
-        save_parquet=None,
-        with_formats=True,
-        format_fields=format_fields,
-    )
-    names = lf.collect_schema().names()
-    if "id" in names and "rsid" not in names:
-        lf = lf.rename({"id": "rsid"})
-    if "chrom" in names:
-        lf = rewrite_chromosome_column_strip_chr_prefix(lf, chrom_col="chrom")
 
+    loaded = just_vcf.load(vcf_path)
+    flagged = loaded.calls.filter(pl.col("split_signal").is_not_null()).select(pl.len()).collect().item()
+    left_as_written = 0
+    if flagged:
+        loaded = just_vcf.rejoin_split(loaded)
+        left_as_written = (
+            loaded.calls.filter(pl.col("split_signal").is_not_null()).select(pl.len()).collect().item()
+        )
+    facet_row = loaded.facets.select(_FACET_FIELDS).collect().row(0, named=True)
+    facet = {k: (v if not isinstance(v, (list, tuple)) else list(v)) for k, v in facet_row.items()}
+    blocks = loaded.blocks.select(pl.len()).collect().item()
+
+    lf = _frame(loaded.calls)
     rows_before_filter: int | None = None
     filter_expr = build_quality_filter_expr(filters, lf.collect_schema().names())
     # `filter` keeps only rows where the expression is true, so a null verdict is a drop too.
@@ -74,13 +152,6 @@ def normalize_vcf(
 
     temp_output_path = output_path.with_name(f"{output_path.stem}.{run_tag}.tmp{output_path.suffix}")
     lf.sink_parquet(str(temp_output_path), compression=compression)
-    # Resolved from the written parquet, not the VCF: finding the shared positions scans the frame
-    # twice, and a second VCF parse would cost more than this rewrite.
-    resolved_lf, split = resolve_split_multiallelic_genotypes(pl.scan_parquet(str(temp_output_path)))
-    if split.rows_resolved:
-        split_path = temp_output_path.with_name(f"{output_path.stem}.{run_tag}.split.tmp{output_path.suffix}")
-        resolved_lf.sink_parquet(str(split_path), compression=compression)
-        split_path.replace(temp_output_path)
     row_count = pl.scan_parquet(str(temp_output_path)).select(pl.len()).collect().item()
 
     filtered_out_path = output_dir / FILTERED_OUT_SITES_NAME
@@ -89,18 +160,28 @@ def normalize_vcf(
     )
     filtered_out_lf.sink_parquet(str(filtered_out_temp), compression=compression)
     filtered_out_count = pl.scan_parquet(str(filtered_out_temp)).select(pl.len()).collect().item()
-    # Replaced right before the parquet, so a sample that never had a record gets none until its
-    # parquet is complete; a missing record turns restoration off (hf_logic), never on.
+
+    facet_path = output_dir / VCF_FACET_NAME
+    facet_temp = facet_path.with_name(f"{facet_path.stem}.{run_tag}.tmp{facet_path.suffix}")
+    facet_record = {**facet, "reference_blocks": blocks, "just_vcf_schema": loaded.schema_version}
+    facet_temp.write_text(json.dumps(facet_record, indent=1, default=str), encoding="utf-8")
+
+    # The sidecars are replaced right before the parquet, so a sample that never had them gets none
+    # until its parquet is complete; a missing sidecar turns restoration off (hf_logic), never on.
     filtered_out_temp.replace(filtered_out_path)
+    facet_temp.replace(facet_path)
     temp_output_path.replace(output_path)
 
     return NormalizationResult(
         output_path=output_path,
         filtered_out_path=filtered_out_path,
+        facet_path=facet_path,
         row_count=row_count,
         rows_before_filter=rows_before_filter,
         filtered_out_sites=filtered_out_count,
-        split_rows_resolved=split.rows_resolved,
-        split_groups_resolved=split.groups_resolved,
-        split_groups_skipped=split.groups_skipped,
+        split_rows_flagged=flagged,
+        split_rows_left_as_written=left_as_written,
+        reference_blocks=blocks,
+        facet=facet_record,
+        warnings=list(loaded.warnings),
     )

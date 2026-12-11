@@ -40,7 +40,9 @@ from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_CALLED,
     EVIDENCE_COLUMN,
     FILTERED_OUT_SITES_NAME,
+    VCF_FACET_NAME,
     RestorationContext,
+    absence_refusal,
     build_restoration_context,
     restored_rows,
     site_coverage,
@@ -717,6 +719,7 @@ def annotate_vcf_with_all_modules(
         # A VCF prepared here is not quality-filtered, so it drops nothing.
         filtered_out_lf: Optional[pl.LazyFrame] = None
         filtered_out_unknown = ""
+        absence_refused = ""
         if normalized_parquet_path is not None and normalized_parquet_path.exists():
             logger.info(f"Using pre-normalized parquet: {normalized_parquet_path}")
             vcf_lf = pl.scan_parquet(str(normalized_parquet_path))
@@ -729,6 +732,7 @@ def annotate_vcf_with_all_modules(
                     "quality filter dropped are unknown and an absent site cannot be told from a "
                     "rejected call; normalize the sample again"
                 )
+            absence_refused = absence_refusal(normalized_parquet_path.with_name(VCF_FACET_NAME))
         else:
             logger.info(f"Preparing VCF from scratch: {vcf_path}")
             vcf_lf = prepare_vcf_for_module_annotation(
@@ -746,7 +750,7 @@ def annotate_vcf_with_all_modules(
         # callset's own (chrom, start) set is a 4.3M-row frame on a WGS genome and every module
         # would otherwise rebuild it.
         restoration = build_restoration_context(
-            vcf_lf, config.restoration_max_flank_bp, filtered_out_lf, filtered_out_unknown
+            vcf_lf, config.restoration_max_flank_bp, filtered_out_lf, filtered_out_unknown, absence_refused
         )
         logger.info(
             f"Reference-genotype restoration: "
@@ -754,6 +758,7 @@ def annotate_vcf_with_all_modules(
             f"{restoration.mode.value} / {restoration.scope.value}; {restoration.scope_reason}"
             + (f" (flank <= {config.restoration_max_flank_bp:,} bp)" if restoration.enabled else "")
             + (f"; {restoration.filtered_out_unknown}" if restoration.filtered_out_unknown else "")
+            + (f"; {restoration.absence_refused}" if restoration.absence_refused else "")
         )
         if restoration.enabled:
             logger.info(f"Restoration hard-region mask: {restoration.hard_regions_reason}")
