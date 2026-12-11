@@ -27,7 +27,9 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 - **Embassy to Anton's organisation: open.** Their desk secretary's key imported (embassy `genie`, contact
   `desk-antonkulaga/secretary@longevity-genie.zulipchat.com`, fingerprint E7BB5D47...3FAC72). Intro for their
   `just-dna-lite/lead` sent 2026-12-11 ~06:00Z (649135138): RM15 scope, what changes for them on landing, #41, ask
-  to say if they build on normalization/liftover/the build gate, and for their lead's key. Reply-by 2026-12-12; if
+  to say if they build on normalization/liftover/the build gate, and for their lead's key. genie could not open it
+  (our signing key not in their contacts); public key sent to our secretary for genie 2026-12-11 ~08:55Z
+  (649146833). Resend the intro once genie says the key is imported. Reply-by 2026-12-12; if
   silent, nothing blocks: the forge claim decides. Send again: `watchdog.py send --encrypt lead-winternewt
   desk-antonkulaga/secretary@longevity-genie.zulipchat.com TEXT --embassy genie`.
 
