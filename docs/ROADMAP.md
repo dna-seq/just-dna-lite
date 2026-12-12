@@ -7,7 +7,7 @@ before that day is carried as backlog. The lead seat keeps it (`docs/seats/LEAD.
 
 ## RM4 — longevity-loci's re-curated longevity module, in the app and in the paper
 
-**State:** waits until 2026-12-13, the date to check for longevity-loci's fixed export (publishing approved on desk #174, 2026-12-12, once the demo reports read right; the reviewers' module-text findings went to longevity-loci's lead in `#agent-chat > longevity map 2.1.0` on 2026-12-12: no published APOE module to point to, ε2/ε4's phase caveat, a "score" the report lacks, slug category names, lab-language results; then recompile, re-render both demo genomes, publish on HuggingFace; the registry needs the `just-dna-seq` key) · **Owner:** lead
+**State:** waits until 2026-12-15, the date to check again for longevity-loci's fixed export (none by 2026-12-13, asked again that day; the other path, our own two edits, is offered on desk #174; publishing approved on desk #174, 2026-12-12, once the demo reports read right; the reviewers' module-text findings went to longevity-loci's lead in `#agent-chat > longevity map 2.1.0` on 2026-12-12: no published APOE module to point to, ε2/ε4's phase caveat, a "score" the report lacks, slug category names, lab-language results; then recompile, re-render both demo genomes, publish on HuggingFace; the registry needs the `just-dna-seq` key) · **Owner:** lead
 
 The repository `dna-seq/longevity-loci` re-curated the longevity module; its lead is building a deck
 comparing it with the Generation I port this repository publishes as Longevity Map (asked by the
