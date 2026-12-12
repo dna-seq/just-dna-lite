@@ -154,7 +154,7 @@ claims stated as facts, and (one reading) coronary study rows citing another row
 
 ## RM15 — just-vcf in place of the built-in VCF reader, with GRCh37 liftover and a build gate
 
-**State:** waits until just-vcf 0.1.0 is on PyPI (the owner's upload; checked every 10 minutes), then lands; the
+**State:** parked, until 2026-12-13 (waits for just-vcf 0.1.0 on PyPI, the owner's upload, checked every 10 minutes; then lands); the
 open fork, a VCF with no stated build, is desk #710 (default built: read as GRCh38) · **Owner:** lead-winternewt
 
 Built on the branch `build/RM15` (local until it lands; main merged in on 2026-12-12, both suites green). VCF
