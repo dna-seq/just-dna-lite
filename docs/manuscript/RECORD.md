@@ -129,6 +129,12 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   drafted then, from the published build; the counts above are re-read at that point. longevity-loci's draft section
   (`docs/longevitymap_v2/recuration/MANUSCRIPT_SECTION_DRAFT.md`) uses the 2.0.0 build's figures (164 loci, 489
   rows) and is a source to adapt, not to copy.
+- **ClinVar modules 2.1.0 republished** (main 83390d5, lead, desk 127): cardio, cancer and pathogenic rebuilt
+  from ClinVar of 2026-11-15, with ClinVar's review stars (`clinical_assertions`). Paper: Table 1 and Table S4
+  are dated 2026-10-10 and hold as dated; their ClinVar rows move when the tables are re-dated.
+- **A weights-led module's APOE pair is called** (main 91779ed, RM8; report 6b7d82c): Longevity Map 2.1.0 calls
+  Anton ε2/ε4 and Livia ε3/ε3 on the demo genomes (lead, desk 174). Desk 174 is closed without a publish: the
+  lead waits for longevity-loci's fixed export (next check 2026-12-13). Section 3.1 still waits for it.
 - **Human-decisions posts made editable** (Anton, 2026-12-11, relayed by the desk's secretary): the reviser's four
   open questions (desk 62, 76, 83, 129) reposted with `watchdog.py keep`, the 2026-12-08 copies marked superseded.
 
