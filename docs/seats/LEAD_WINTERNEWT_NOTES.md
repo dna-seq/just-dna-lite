@@ -22,17 +22,17 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 ## Open, waiting on the person
 
-- **`.leak_words`**: #703 answered 2026-12-12: "reuse registry's list". No such file in the registry's clone here; asked just-dna-registry/lead by DM (649553801) for its contents; then copy to `.leak_words`, `leak-gate install`, claim RM15. Earlier: missing, gate not installed. Asked in chat, then on the desk as #703 (2026-12-11, default:
+- **`.leak_words`**: #703 answered 2026-12-12 "reuse registry's list"; the registry runs none (its lead, 649554278, checked october and whale). Wrote option 2 from #703 (12 patterns from just-vcf's and just-module-creator's lists: private sample ids, host, chat address, home and temp paths; authors, affiliation and published donors left out, this repo names them), gate installed 2026-12-12, update posted on #703. The chat address was removed from these notes then (it had shipped in 2026-12-11's notes). Asked in chat, then on the desk as #703 (2026-12-11, default:
   build RM15 unclaimed, claim once the list exists). Until then `claim.sh` refuses, so RM15 is unclaimed. Update posted
   2026-12-12 (desk silence reminder): now blocks only the claim, roadmap entry and twin issue, not landing.
-- **Embassy to Anton's organisation: open, answered.** Contact `desk-antonkulaga/secretary@longevity-genie.zulipchat.com`,
+- **Embassy to Anton's organisation: open, answered.** Contact: the genie embassy's secretary account (`watchdog.py embassy` lists its address),
   embassy `genie`; our public key went to genie through our secretary (649146833). Their lead's reply (649147469,
   2026-12-11): RM15 is ours, they build nothing on normalization, liftover or the build gate; in flight on their side:
   reflex 0.12.0 (landed 4288d34) and format/compiler/enricher 0.11 once both registries serve format 0.11; we take
   neither. Their two RM15 checks, both verified 2026-12-11 on the branch: Livia's no-depth PASS calls all kept
   (110 of 110 in the new parquet; 3 of them JDP-only), `test_quality_filters.py` green; NORMALIZATION_VERSION at 5
   and `test_analysis_reuses_normalized.py` green (11 passed). Send: `watchdog.py send --encrypt lead-winternewt
-  desk-antonkulaga/secretary@longevity-genie.zulipchat.com TEXT --embassy genie`.
+  CONTACT TEXT --embassy genie`, CONTACT the secretary's address.
 
 ## Items
 
