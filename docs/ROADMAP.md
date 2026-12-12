@@ -151,3 +151,17 @@ weightless module lists its best-supported rows first, not by rsid.
 Module content, for the curators rather than this repository: MTHFR C677T presented as clot risk,
 conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman
 claims stated as facts, and (one reading) coronary study rows citing another row's PMID.
+
+## RM15 — just-vcf in place of the built-in VCF reader, with GRCh37 liftover and a build gate
+
+**State:** waits until just-vcf 0.1.0 is on PyPI (the owner's upload; checked every 10 minutes), then lands; the
+open fork, a VCF with no stated build, is desk #710 (default built: read as GRCh38) · **Owner:** lead-winternewt
+
+Built on the branch `build/RM15` (local until it lands; main merged in on 2026-12-12, both suites green). VCF
+normalization goes through just-vcf (load, split multi-allelic rejoin, the record of filtered-out sites, a facet
+record that turns restoration off when the file cannot vouch for absent calls); `min_depth` reads `FORMAT/DP` only;
+no annotation path reads the raw VCF any more. A GRCh37 file is lifted to GRCh38 through Ensembl's chain
+(`pipelines prepare-liftover`; the chain choice measured on GIAB HG002 in `docs/LIFTOVER.md`), other builds are
+refused before annotation, and restoration is off for a lifted sample. Parity on the three public genomes against
+the old reader is in the branch's commits. Anton's lead confirmed through the embassy (2026-12-11) that their side
+builds nothing on normalization, liftover or the build gate.
