@@ -36,7 +36,7 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 ## Items
 
-- **RM15, built, waiting (unclaimed until #703; #703 and #710 unanswered and just-vcf 0.1.0 not on PyPI as of 2026-12-12 ~04:15Z; a session watch polls PyPI every 10 min for 24 h, lost on reset)**: branch `build/RM15`, worktree
+- **RM15, built, claimed, waiting (#710 unanswered and just-vcf 0.1.0 not on PyPI as of 2026-12-12 ~04:15Z; a session watch polls PyPI every 10 min for 24 h, lost on reset)**: branch `build/RM15`, worktree
   `.worktrees/rm15` (locked for this seat). Local commits only, nothing pushed. Brief: the first-seating handoff
   (`.git/seats/handoffs/lead-winternewt/delivered/first.md`). On the branch:
   - c8b927d `annotation/normalization.normalize_vcf`, the asset's work as a plain function.
@@ -105,8 +105,8 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
     no pytest-xdist: run suites serially (pipelines 33 min, root 4 min). Suites on the merge (worktree HEAD,
     2026-12-12): pipelines 852 passed, 20 skipped, 0 failed (the coronary failure is gone with ClinVar 2.1.0); root
     488 passed, 1 failed (`test_agent_smoke`, no Gemini key in the worktree).
-  Blocks A, B, C built; nothing of RM15 pushed. Next: (1) once #703 answered: `bin/claim.sh RM15`, `## RM15` in
-  the roadmap, twin's intro issue; (2) after just-vcf 0.1.0 is on PyPI (their RM311, the person's upload,
+  Blocks A, B, C built; nothing of RM15 pushed. Next: (1) done 2026-12-12: `_RM15` claimed, `## RM15` in the roadmap (1a7eca2); the twin's
+  issue dropped, the roadmap entry and the embassy reply cover it; (2) after just-vcf 0.1.0 is on PyPI (their RM311, the person's upload,
   waits until 2026-12-12): pin `just-vcf>=0.1.0`, `uv lock`, full suites without `--with-editable`, then merge
   `build/RM15` into main and push; (3) after landing, see a GRCh37 sample normalized in the person's running
   web UI (never seen yet), and tell the person in one line that `min_depth` now reads FORMAT/DP only.
