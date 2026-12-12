@@ -306,7 +306,7 @@
     </p>
 
     {% for mod in phenotype_modules %}
-    <article class="trait-module" id="module-{{ mod.module_name }}">
+    <article class="trait-module" id="{{ mod.anchor or ("module-" ~ mod.module_name) }}">
         {% if multi_section %}
         <h3>{{ mod.display_name }}</h3>
         {% if mod.description %}<p class="section-intro">{{ mod.description }}</p>{% endif %}

@@ -189,6 +189,20 @@ def test_a_weights_led_module_with_pairs_gets_its_apoe_pair_called(compiled_v2, 
     )
     assert authored.height > 1, "the premise: the module gives this pair several rows"
     assert sorted(apoe["called_conclusions"]) == sorted(authored["conclusion"].to_list())
+    # The pair's own result (no trait named) leads; the trait rows follow it.
+    own = authored.filter(pl.col("phenotype").is_null())["conclusion"].to_list()
+    assert own and apoe["called_conclusions"][: len(own)] == own
+
+    # The positions table names, at each site, the versions whose letter there is not the reference,
+    # from the module's own haplotype table (it read "reference in every version" before).
+    marks = {m["rsid"]: sorted(m["marks"]) for m in report[0]["members"]}
+    for rsid, (_, _, ref) in sites.items():
+        marking = haps.filter((pl.col("rsid") == rsid) & (pl.col("allele") != ref))
+        assert marks[rsid] == sorted(f"{r['haplotype_name']} ({r['allele']})" for r in marking.iter_rows(named=True))
+        assert marks[rsid], rsid
+    # Its per-position section keeps `module-longevitymap`; the pairs get their own anchor.
+    assert report[0]["anchor"] != "module-longevitymap"
+    assert report[0]["panel_name"] != report[0]["display_name"]
 
 
 def test_a_module_without_a_combiner_writes_no_pairs(compiled_v2, tmp_path: Path, monkeypatch) -> None:

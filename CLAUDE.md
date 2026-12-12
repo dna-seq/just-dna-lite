@@ -390,7 +390,10 @@ runs the weights path **and** the caller: kind stays `variant`, `phenotypes_path
 its pairs in *Combined results*, and a failed pair call is recorded as `failed["<module> (haplotype
 pairs)"]`, never as the module's (RM8). A pair may carry several result rows, one per trait: where no
 single label decides, the call is made when every consistent pair gives the same rows, headed
-`<gene> <a>/<b>`, and the report shows each row's text (`report_logic.called_conclusions`). Tests:
+`<gene> <a>/<b>`, and the report shows each row's text (`report_logic.called_conclusions`), the row naming no
+trait first. Its rule tables are read too (`phenotype_rules` asks `has_pair_combiner`; without it the positions
+table said "reference in every version"), its pairs anchor at `module-<name>-pairs` beside the per-position
+section's `module-<name>`, and the provenance table names it once. Tests:
 `tests/test_longevitymap_v2_routing.py`. Both combiners are read; phase
 comes from `GT` `|` plus an equal non-null `PS` (already in the normalized parquet when the VCF has it,
 so do not add it to normalization); an indel site also matches its event respelled within 10 bp, and a

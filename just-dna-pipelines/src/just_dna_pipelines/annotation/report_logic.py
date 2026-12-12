@@ -28,6 +28,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     ModuleOutputMapping,
     ModuleTable,
     discover_hf_modules,
+    has_pair_combiner,
     is_local_module_url,
     local_module_dir,
     module_kind,
@@ -2099,10 +2100,12 @@ def called_conclusions(candidates: list[dict]) -> list[str]:
 
     Every candidate the file could confirm is part of the one answer: under the label rule they share
     one label, and a pair with one row per trait (Longevity Map 2.0.0's APOE pairs, RM8) contributes
-    each trait's text. A candidate needing a structural call the file cannot make is left out.
+    each trait's text. A candidate needing a structural call the file cannot make is left out. A row
+    naming no trait is the pair's own result and comes first, so a text that points to "the second
+    result" finds the trait row there; otherwise the module's order is kept.
     """
     texts: list[str] = []
-    for c in candidates:
+    for c in sorted(candidates, key=lambda c: bool(c.get("phenotype"))):
         if c.get("not_assessable") or not c.get("conclusion") or c["conclusion"] in texts:
             continue
         texts.append(c["conclusion"])
@@ -2214,9 +2217,14 @@ def build_phenotype_report_data(
             gene["rules"] = rules.get(gene["gene"], {"alleles": [], "pairs": [], "activity": [], "bins": []})
             gene["ai_explain_links"] = _build_phenotype_ai_links(display_name, gene)
             gene["phased_sites"] = sum(1 for s in gene["sites"] if s.get("phase_set") is not None)
+        # A module that also has a per-position section (RM8) keeps `module-<name>` for that section,
+        # so its pairs need their own anchor and their own name in the read counts.
+        with_variants = output.kind != "phenotype"
         entries.append(
             {
                 "module_name": output.module,
+                "anchor": f"module-{output.module}-pairs" if with_variants else f"module-{output.module}",
+                "panel_name": f"{display_name} (combined results)" if with_variants else display_name,
                 "display_name": display_name,
                 "description": description,
                 "how_it_works": readme_section(local_module_dir(info), "How this works"),
@@ -2338,7 +2346,9 @@ def phenotype_rules(module_name: str, info: Optional[ModuleInfo]) -> dict[str, d
     row's evidence, and it lives in the professional fold. Empty when the module is not a phenotype
     module.
     """
-    if info is None or module_kind(info) != "phenotype":
+    # A weights-led module that also carries pairs (RM8) has the same rule tables; without them its
+    # positions table read "reference in every version" at both APOE sites.
+    if info is None or (module_kind(info) != "phenotype" and not has_pair_combiner(info)):
         return {}
     definition = load_phenotype_definition(module_name, info)
     rules: dict[str, dict] = {}
@@ -2537,6 +2547,11 @@ def medical_sections_first(modules: list[dict]) -> list[dict]:
     return sorted(modules, key=rank)
 
 
+def _phenotype_anchor(mod: dict) -> str:
+    """A phenotype module's anchor: its own, else `module-<name>` (a module with no per-position section)."""
+    return mod.get("anchor") or f"module-{mod['module_name']}"
+
+
 def build_opening_summary(
     longevity: Optional[dict],
     other_modules: list[dict],
@@ -2631,7 +2646,7 @@ def build_opening_summary(
         # missing (RM14 item 6): an empty panel otherwise read as "nothing found" with no denominator.
         members = mod.get("members") or []
         panels.append({
-            "display_name": mod["display_name"], "anchor": f"module-{mod['module_name']}",
+            "display_name": mod.get("panel_name") or mod["display_name"], "anchor": _phenotype_anchor(mod),
             "read": sum(1 for g in mod["genes"] if g["status"] == "called"), "inferred": None,
             "sites": len(members) or None,
             "sites_read": sum(1 for m in members if m.get("evidence") == EVIDENCE_CALLED) if members else None,
@@ -2640,7 +2655,10 @@ def build_opening_summary(
 
     phenotype_calls = [
         {"gene": g["gene"], "headline": g["phenotype"], "display_name": mod["display_name"],
-         "anchor": f"module-{mod['module_name']}",
+         "anchor": _phenotype_anchor(mod),
+         # A label such as "APOE ε2/ε4" is a code to a lay reader; the result's first sentence says it.
+         "sentence": next((t for t in (_first_sentence(c) for c in g.get("called_conclusions") or [])
+                           if t and t != g["phenotype"]), ""),
          "assumed": any(s.get("evidence") == EVIDENCE_RESTORED for s in g["sites"])}
         for mod in phenotype_modules for g in mod["genes"] if g["status"] == "called" and g["phenotype"]
     ]
@@ -2770,7 +2788,8 @@ def generate_longevity_report(
         # call to the module bytes behind it exactly as a variant module.
         credits = build_report_credits(available_modules, module_infos)
         module_provenance = build_module_provenance(
-            available_modules + phenotype_names, module_outputs, module_infos
+            available_modules + [n for n in phenotype_names if n not in available_modules],
+            module_outputs, module_infos
         )
 
         template = report_environment().get_template("longevity_report.html.j2")
