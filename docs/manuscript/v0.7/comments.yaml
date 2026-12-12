@@ -1257,9 +1257,9 @@ items:
   status: open
   now: ''
   why: ''
-  next: Section 3.1 is redrafted once longevity-loci's pull request 37 merges (Longevity Map 2.0.0); its weighting
-    may change there, so the rule is written then, from the merged module, with a table of how each input moves
-    the weight as Livia suggests. Blocked on that merge, not on a decision.
+  next: Section 3.1 is redrafted from Longevity Map 2.1.0 once it is published (merged 2026-12-11 as 6607332;
+    publish approved on desk 174, held for fixes to the module's text). 2.1.0 authors no weights, so the answer is
+    the tier rule (A to D) and how a row's direction and tier are read, not a weighting formula.
   category: Methods and reproducibility
   severity: major
   stage: writing

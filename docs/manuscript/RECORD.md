@@ -115,3 +115,20 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
 - A VCF liftover is being built on the other lead's branch (its notes, a876f0f: block C, Ensembl chain), not on main.
   Paper: 5.4 (annotation GRCh38-only) and 5.6 (GRCh37 planned) hold until it lands; re-read them then.
 
+## 2026-12-12
+
+- **Longevity Map 2.1.0 merged to main, not yet published** (pull request 37, merge 6607332, 2026-12-11, lead, under
+  desk 149). Read from `data/modules/longevitymap_v2/` at 6607332: 513 genotype rows over 171 rsIDs, plus APOE as 6
+  haplotypes and 12 diplotypes; directions neutral 228, protective 121, risk 101, unknown 60, contested 3; tiers per
+  rsID A 14, B 75, C 44, D 38; 697 study rows citing 54 PMIDs; `weighting.scale: none` (no weights); 8 categories
+  (systems a locus acts through, not v1's 12). `docs/LONGEVITYMAP_V2_RELEASE.md` names 172 loci (longevity-loci
+  bbd614c). Anton approved publishing it in place of 1.2.0 (desk 174) once the lead has checked the demo reports; the
+  lead holds the publish for fixes to the module's own text in longevity-loci (blockers: a nonexistent "APOE module"
+  named in the diplotype conclusions, a missing phase caveat on ε2/ε4). Paper: 3.1, Table 1, Figure 4 and S13 (the
+  FOXO3 weight 0.475) describe the 1.2.0 port; all move when 2.1.0 is published. Section 3.1 and comment C70 are
+  drafted then, from the published build; the counts above are re-read at that point. longevity-loci's draft section
+  (`docs/longevitymap_v2/recuration/MANUSCRIPT_SECTION_DRAFT.md`) uses the 2.0.0 build's figures (164 loci, 489
+  rows) and is a source to adapt, not to copy.
+- **Human-decisions posts made editable** (Anton, 2026-12-11, relayed by the desk's secretary): the reviser's four
+  open questions (desk 62, 76, 83, 129) reposted with `watchdog.py keep`, the 2026-12-08 copies marked superseded.
+
