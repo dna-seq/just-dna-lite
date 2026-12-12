@@ -22,7 +22,7 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 ## Open, waiting on the person
 
-- **`.leak_words`**: missing, gate not installed. Asked in chat, then on the desk as #703 (2026-12-11, default:
+- **`.leak_words`**: #703 answered 2026-12-12: "reuse registry's list". No such file in the registry's clone here; asked just-dna-registry/lead by DM (649553801) for its contents; then copy to `.leak_words`, `leak-gate install`, claim RM15. Earlier: missing, gate not installed. Asked in chat, then on the desk as #703 (2026-12-11, default:
   build RM15 unclaimed, claim once the list exists). Until then `claim.sh` refuses, so RM15 is unclaimed. Update posted
   2026-12-12 (desk silence reminder): now blocks only the claim, roadmap entry and twin issue, not landing.
 - **Embassy to Anton's organisation: open, answered.** Contact `desk-antonkulaga/secretary@longevity-genie.zulipchat.com`,
