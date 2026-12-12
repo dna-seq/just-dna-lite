@@ -36,7 +36,7 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 ## Items
 
-- **RM15, built, claimed, waiting (#710 unanswered and just-vcf 0.1.0 not on PyPI as of 2026-12-12 ~04:15Z; a session watch polls PyPI every 10 min for 24 h, lost on reset)**: branch `build/RM15`, worktree
+- **RM15, built, claimed, waiting (#710 unanswered and just-vcf 0.1.0 not on PyPI as of 2026-12-12 ~12:50Z; a session watch, re-armed then, polls PyPI every 10 min for 24 h, lost on reset)**: branch `build/RM15`, worktree
   `.worktrees/rm15` (locked for this seat). Local commits only, nothing pushed. Brief: the first-seating handoff
   (`.git/seats/handoffs/lead-winternewt/delivered/first.md`). On the branch:
   - c8b927d `annotation/normalization.normalize_vcf`, the asset's work as a plain function.
