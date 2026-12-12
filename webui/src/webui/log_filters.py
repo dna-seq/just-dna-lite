@@ -15,7 +15,8 @@ import logging
 from reflex_base.event.processor import blocking
 
 # Where the monitor's message stops being one line: everything from here on is the stack.
-STACK_MARKER = "\nBlocking stack"
+# Reflex 0.12 words it "Stack when the threshold was reached"; 0.11 wrote "Blocking stack".
+STACK_MARKER = "\nStack when the threshold was reached"
 
 
 class WarningWithoutStack(logging.Filter):

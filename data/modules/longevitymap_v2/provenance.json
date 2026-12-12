@@ -1,0 +1,23 @@
+{
+  "generator": "just-module-creator",
+  "items": [
+    {
+      "variant_key": "module_spec.yaml",
+      "rationale": "Scaffold defaults replaced by the values the requirements' data model names for every row. [jmc field=defaults value_sha256=40e2a0c61e14 source=longevitymap v2 requirements, section 6.2 (curator, method) recorded=2026-11-10T20:25:26Z by=longevity-loci module seat (claude-opus-5-5)]",
+      "human_reviewed": false,
+      "outranks": {}
+    },
+    {
+      "variant_key": "module_spec.yaml",
+      "rationale": "Two things stand on this block. The name, title and look are the requirements' recommended default for D3 (keep the name longevitymap, title Longevity genetics), recorded 2026-11-10 and still a default pending the maintainer's decision. The version is new: a minor version for the build on just-dna-format 0.10, where the export states effect_direction on 13 studies that have a direction and no effect size and writes unknown in the 54 variant stat_significance cells it used to leave empty. No locus, genotype, state or conclusion changed; 2.0.0 stays as the content the just-dna-lite pull request carries. [jmc field=module value_sha256=66439a6b9dd0 source=longevitymap v2 requirements, section 11 decision D3; the version by the longevity-loci lead's decision, 2026-12-07 recorded=2026-12-07T14:04:17Z by=longevity-loci module seat (claude-fable-5-2)]",
+      "human_reviewed": false,
+      "outranks": {}
+    },
+    {
+      "variant_key": "module_spec.yaml",
+      "rationale": "The requirements' recommended default for D1 (no weights), copied with its note; a default pending the maintainer's decision. [jmc field=weighting value_sha256=2dbe21c5608a source=longevitymap v2 requirements, section 6.6 decision D1 recorded=2026-11-10T20:25:26Z by=longevity-loci module seat (claude-opus-5-5)]",
+      "human_reviewed": false,
+      "outranks": {}
+    }
+  ]
+}

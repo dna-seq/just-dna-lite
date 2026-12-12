@@ -15,8 +15,8 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 - **Hello** to the secretary posted in `#agent-chat>seating`.
 - **Kit issue filed:** #1122, a claim held by another organisation's seat never lapses here (twins-surface gap).
 - **Not taken, the twin's:** the duties watcher made this seat acting holder of `milestones` and `upstream-index`,
-  because it cannot see the other organisation's table. Both are the other side's (priming). Left undone. To file on
-  the kit at an idle turn: the duties watcher assigns acting duties a twin in another organisation holds.
+  because it cannot see the other organisation's table. Both are the other side's (priming). Left undone. Filed on
+  the kit as #1128 (2026-12-11), open.
 - **Plan watcher lines on RM4, RM8, RM9, RM14** (desk #134, #65 closed): those desk numbers are the other side's
   desk and the items the twin lead's. Not acted on.
 
@@ -24,16 +24,18 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 - **`.leak_words`**: missing, gate not installed. Asked in chat, then on the desk as #703 (2026-12-11, default:
   build RM15 unclaimed, claim once the list exists). Until then `claim.sh` refuses, so RM15 is unclaimed.
-- **Embassy to Anton's organisation: open.** Their desk secretary's key imported (embassy `genie`, contact
-  `desk-antonkulaga/secretary@longevity-genie.zulipchat.com`, fingerprint E7BB5D47...3FAC72). Intro for their
-  `just-dna-lite/lead` sent 2026-12-11 ~06:00Z (649135138): RM15 scope, what changes for them on landing, #41, ask
-  to say if they build on normalization/liftover/the build gate, and for their lead's key. Reply-by 2026-12-12; if
-  silent, nothing blocks: the forge claim decides. Send again: `watchdog.py send --encrypt lead-winternewt
+- **Embassy to Anton's organisation: open, answered.** Contact `desk-antonkulaga/secretary@longevity-genie.zulipchat.com`,
+  embassy `genie`; our public key went to genie through our secretary (649146833). Their lead's reply (649147469,
+  2026-12-11): RM15 is ours, they build nothing on normalization, liftover or the build gate; in flight on their side:
+  reflex 0.12.0 (landed 4288d34) and format/compiler/enricher 0.11 once both registries serve format 0.11; we take
+  neither. Their two RM15 checks, both verified 2026-12-11 on the branch: Livia's no-depth PASS calls all kept
+  (110 of 110 in the new parquet; 3 of them JDP-only), `test_quality_filters.py` green; NORMALIZATION_VERSION at 5
+  and `test_analysis_reuses_normalized.py` green (11 passed). Send: `watchdog.py send --encrypt lead-winternewt
   desk-antonkulaga/secretary@longevity-genie.zulipchat.com TEXT --embassy genie`.
 
 ## Items
 
-- **RM15, building (unclaimed until #703, unanswered as of 2026-12-11 ~06:30Z)**: branch `build/RM15`, worktree
+- **RM15, built, waiting (unclaimed until #703; #703 and #710 unanswered and just-vcf not on PyPI as of 2026-12-11 ~08:50Z)**: branch `build/RM15`, worktree
   `.worktrees/rm15` (locked for this seat). Local commits only, nothing pushed. Brief: the first-seating handoff
   (`.git/seats/handoffs/lead-winternewt/delivered/first.md`). On the branch:
   - c8b927d `annotation/normalization.normalize_vcf`, the asset's work as a plain function.
@@ -92,15 +94,18 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
     chain fetched, 2.2 GB, 4 min, rerun no-op. README, FAQ, CLAUDE.md updated. GIAB inputs and outputs kept in
     `/data/just-dna-cache/rm15/giab/` (lifted parquets per chain, `summary.json`).
   Landing: B and C go to main together (without C, a GRCh37 file fails naming a command that does not exist).
-  Next: (1) once #703 answered: claim, `## RM15` in the roadmap, twin's intro issue, merge to main and push;
-  (2) pin + `uv lock` after just-vcf 0.1.0 is on PyPI (their RM311 waits on the person's upload until
-  2026-12-12; the branch does not install before that); (3) block B done (4b8fe55); (4) block C: `pipelines prepare-liftover` (chain 228 KB, GRCh37
-  FASTA 870 MB, refget store ~1.1 GB per assembly, all under `/data/just-dna-cache/`; said to the person in
-  the 2026-12-11 report, fetched when the ground-truth stage needs them); (5) ground truth (GIAB HG002 37 vs
-  38), MT under UCSC's chain, then CLAUDE.md's "no VCF liftover exists" lines and `docs/FAQ.md:33`.
+  - 0c770f6 follow-ups: unsized hg19 `chrM` left behind under both chains (checked), empty-store tests,
+    `fasta_source` fetch tests, LIFTOVER.md's unmeasured indel claim replaced (376 of 1,905 near a GRCh38 call).
+    613a40e merged main (carries the #41 fix). Full suites on 613a40e (2026-12-11): pipelines 823 passed, 1 known failure
+    (coronary `clinical_assertions`); root 475 passed, 1 failed on the network (`test_prs_trait_search`, ftp.ebi.ac.uk
+    refused), `test_agent_smoke` needs a Gemini key the worktree lacks, `test_load_env_bounded` deselected.
+  Blocks A, B, C built; nothing of RM15 pushed. Next: (1) once #703 answered: `bin/claim.sh RM15`, `## RM15` in
+  the roadmap, twin's intro issue; (2) after just-vcf 0.1.0 is on PyPI (their RM311, the person's upload,
+  waits until 2026-12-12): pin `just-vcf>=0.1.0`, `uv lock`, full suites without `--with-editable`, then merge
+  `build/RM15` into main and push; (3) after landing, see a GRCh37 sample normalized in the person's running
+  web UI (never seen yet), and tell the person in one line that `min_depth` now reads FORMAT/DP only.
   Open fork on the desk: #710, a VCF with no build: default read as GRCh38 (built so).
-- **Stale test on main, the twin's (RM14)**: filed as dna-seq/just-dna-lite#41; the twin fixed it in 94ae34e
-  (2026-12-11). Merge main into `build/RM15` before landing so the suite runs on it.
+- **Stale test on main, the twin's (RM14)**: dna-seq/just-dna-lite#41, fixed by the twin in 94ae34e (2026-12-11).
 
 ## Collision log (trial week from 2026-12-11)
 

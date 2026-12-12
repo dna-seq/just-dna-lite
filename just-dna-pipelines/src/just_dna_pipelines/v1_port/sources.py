@@ -86,18 +86,18 @@ REGISTRY: dict[str, V1Module] = {
     # Gene panels: authored source is just a gene list; ClinVar supplies the pathogenic variants.
     # Require the local ClinVar VCF (see clinvar.py DEFAULT_CLINVAR_VCF); skip cleanly if absent.
     "cardio": V1Module(
-        name="cardio", version="2.0.0", repo="just_cardio", data_path="data/genes.txt",
+        name="cardio", version="2.1.0", repo="just_cardio", data_path="data/genes.txt",
         adapter="gene_panel", needs_ensembl=False,
     ),
     "cancer": V1Module(
-        name="cancer", version="2.0.0", repo="just_cancer", data_path="data/genes.txt",
+        name="cancer", version="2.1.0", repo="just_cancer", data_path="data/genes.txt",
         adapter="gene_panel", needs_ensembl=False,
     ),
     # pathogenic has no gene list (just_pathogenic ships no data) — it's a genome-wide ClinVar
     # pathogenicity flag. Empty data_path → runner skips the fetch and the adapter keeps every
     # pathogenic variant. This resolves the "no gene list" blocker by deriving it from ClinVar.
     "pathogenic": V1Module(
-        name="pathogenic", version="2.0.0", repo="just_pathogenic", data_path="",
+        name="pathogenic", version="2.1.0", repo="just_pathogenic", data_path="",
         adapter="gene_panel", needs_ensembl=False,
     ),
 }

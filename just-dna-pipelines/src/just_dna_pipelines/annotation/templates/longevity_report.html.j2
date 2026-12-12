@@ -1121,7 +1121,7 @@ window.addEventListener("scroll", function() {
         <ul class="summary-list">
             {% for f in s.phenotype_calls %}
             <li>
-                <strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.assumed %} (some positions assumed, not read){% endif %}.
+                <strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.assumed %} (some positions assumed, not read){% endif %}.{% if f.sentence %} {{ f.sentence }}{% endif %}
                 <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
             </li>
             {% endfor %}

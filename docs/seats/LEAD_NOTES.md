@@ -41,5 +41,10 @@ origin.
 
 ## Items
 
-- unattended: reflex 0.12.0 is on PyPI (2026-12-10, from the correspondence seat). Move the `reflex==0.11.0` pin in `webui/pyproject.toml` with the `reflex-components-*` packages, read the release notes, run the UI tests and the SSR export, and update CLAUDE.md's Reflex section. Built while the person is away.
+- reflex 0.12.0 landed (4288d34, 2026-12-11), tests and SSR export only: the live stack in a browser is not yet viewed on 0.12. Look at it the next time the stack runs here.
 - waits until both registries serve format 0.11 (`curl -s $URL/api/v1/version`; 0.10.0 on both at 2026-12-10): just-dna-format/compiler/enricher 0.11.0 are on PyPI (2026-12-10). Raise the three floors together with the matching `just-dna-registry`, read upstream `docs/INTEGRATION_0_11.md` first (a 0.10 reader refuses 0.11 manifests; unsupported rsIDs now refuse under best_effort), then update CLAUDE.md's pin line. Earlier, a mismatched pair refuses to publish.
+- 2026-12-11, Anton answered desk #149 (lead merges PRs; grant in LEAD.md, cb4e71b), #127 (ClinVar republish), #167 (Drive login), and #134 followed (PR 37 merged, 6607332). RM8 landed (91779ed).
+- ClinVar 2.1.0 on HuggingFace (83390d5, checked by reading back). Registry: blocked: desk #127's **Your move** (no registry key on this machine; archives in `data/interim/registry_archives/`); pathogenic is 35 MB packed against the 25 MiB limit (the stars table is 14 MB), so it waits on the limit raised or a stars-less upload.
+- Drive login (#167): Anton's move, steps given in the lead's session; tell the correspondence seat once `rclone lsd gdrive:` works.
+- Failing on main as well as with PR 37 (2026-12-11, login node busy), likely timeouts under load: `test_status_names_the_checkout_and_its_dagster_home`, `test_the_wrapperless_entry_modules_answer_help`, `test_wait_without_claiming_the_signals_sleeps_through_ctrl_c`; rerun on a quiet node before digging. unattended. (`test_all_table_types` fixed, 0c0b324.)
+- Longevity Map 2.1.0 publish: blocked: desk #174.

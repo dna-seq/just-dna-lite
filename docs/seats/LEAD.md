@@ -89,11 +89,14 @@ Use without asking: commit, in its own worktrees and on the local `main`; merge 
 it and push `main` to `origin` as a fast-forward, once each change on it passed its tests, so the
 trunk never sits ahead of origin for long (the maintainer, 2026-11-19, after 40 commits had waited
 unpushed: "why do not you push to origin, wtf?"); its own `build/` branches deleted with `git branch
--d` once merged; its own worktrees removed after the merge. Not covered, so the maintainer's: a force
-push or rewriting pushed history, a push of another branch or to another remote, merging a pull
-request, a tag or a release, a package published, a module republished to the registry or to
-HuggingFace, a new runtime dependency or a changed pin ceiling, a change to another repository, and
-sending the repository's material to an outside service.
+-d` once merged; its own worktrees removed after the merge; merging another author's pull request
+into `main` once its tests pass on the merged code (the maintainer, 2026-12-11, desk #149: "the lead
+can merge without my approval"). Not covered, so the maintainer's: a force push or rewriting pushed
+history, a push of another branch or to another remote, a tag or a release, a package published, a
+module republished to the registry or to HuggingFace (each republish needs the maintainer's word for
+it, as the three ClinVar modules got on 2026-12-11, desk #127), a new runtime dependency or a changed
+pin ceiling, a change to another repository, and sending the repository's material to an outside
+service.
 
 ## Never
 

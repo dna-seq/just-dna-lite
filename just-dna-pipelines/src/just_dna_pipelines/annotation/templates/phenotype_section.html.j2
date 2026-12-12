@@ -171,9 +171,7 @@
     </header>
 
     {% if gene.status == "called" %}
-        {% for r in gene.readings if r.phenotype == gene.phenotype and not r.needs_structural_call %}
-            {% for c in r.conclusions %}<p class="trait-text">{{ c }}</p>{% endfor %}
-        {% endfor %}
+        {% for c in gene.called_conclusions %}<p class="trait-text">{{ c }}</p>{% endfor %}
         {% for s in gene.structural_evidence if s.reading == "both_deleted" %}
         <p class="trait-text"><span class="ui mini blue label">inferred</span> Your file has no
             positions at all across the stretch of DNA this result depends on, while the positions on
@@ -308,7 +306,7 @@
     </p>
 
     {% for mod in phenotype_modules %}
-    <article class="trait-module" id="module-{{ mod.module_name }}">
+    <article class="trait-module" id="{{ mod.anchor or ("module-" ~ mod.module_name) }}">
         {% if multi_section %}
         <h3>{{ mod.display_name }}</h3>
         {% if mod.description %}<p class="section-intro">{{ mod.description }}</p>{% endif %}

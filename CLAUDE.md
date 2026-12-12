@@ -42,7 +42,7 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
 
 ## Dependency pins
 
-- The **only** `==` pin in the workspace (including sibling repos) is `reflex==0.11.0` in
+- The **only** `==` pin in the workspace (including sibling repos) is `reflex==0.12.0` in
   `webui/pyproject.toml`. Everything else floats on `>=`. No `constraint-dependencies` exist.
 - **No overrides.** Enricher 0.8.1–0.8.4 floored `tenacity>=9.2.1` while every google-genai caps it
   below 9.2.0, so the 0.8 trio needed a temporary `override-dependencies`; 0.8.5 (RM436, our S149) accepts
@@ -384,7 +384,17 @@ was lost in the report, not here.
 A module with `haplotypes` plus a combiner (`diplotypes`, or `allele_function` + `activity_phenotype`)
 is a phenotype module (`hf_modules.module_kind`). `annotate_vcf_with_all_modules` dispatches it to
 `phenotype_caller.call_phenotype_module` before the weights path, writing `{module}_phenotypes.parquet`
-and counting calls apart from variants (`manifest.phenotype_calls`). Both combiners are read; phase
+and counting calls apart from variants (`manifest.phenotype_calls`). A weights-led module that also carries
+haplotypes and a combiner (`hf_modules.has_pair_combiner`; Longevity Map 2.0.0 reads APOE as its ε pair)
+runs the weights path **and** the caller: kind stays `variant`, `phenotypes_path` is set, the report shows
+its pairs in *Combined results*, and a failed pair call is recorded as `failed["<module> (haplotype
+pairs)"]`, never as the module's (RM8). A pair may carry several result rows, one per trait: where no
+single label decides, the call is made when every consistent pair gives the same rows, headed
+`<gene> <a>/<b>`, and the report shows each row's text (`report_logic.called_conclusions`), the row naming no
+trait first. Its rule tables are read too (`phenotype_rules` asks `has_pair_combiner`; without it the positions
+table said "reference in every version"), its pairs anchor at `module-<name>-pairs` beside the per-position
+section's `module-<name>`, and the provenance table names it once. Tests:
+`tests/test_longevitymap_v2_routing.py`. Both combiners are read; phase
 comes from `GT` `|` plus an equal non-null `PS` (already in the normalized parquet when the VCF has it,
 so do not add it to normalization); an indel site also matches its event respelled within 10 bp, and a
 non-unique window is `no_call`, never restored. Diploid only. Contract and pilots (ABO, FUT2, APOE,
@@ -898,6 +908,13 @@ during hot reload is harmless. After PRS/Compare changes, restart: hot reload ca
   (handler and our `file:line`): `webui.log_filters` cuts the stack Reflex appends, since a warning never
   prints a traceback (`tests/test_log_filters.py` runs the real monitor). `rx.foreach` warns on an
   index-keyed item with `on_mount`/hooks: give it `key=`.
+- **Reflex 0.12** (taken 2026-12-11): a background task gets the state itself, and writes outside
+  `async with self` raise `ImmutableStateError` (no `StateProxy`); two mixins declaring a var of one name
+  raise `MixinVarNameConflictError` at class creation (declare it on the combining state); form data comes
+  from each control's `name` only; Reflex uses `httpx2` (`local_llm` already does); the client token travels
+  in the Socket.IO auth payload, with an HttpOnly session cookie from `POST /_reflex/session`, so a reverse
+  proxy forwards all of `/_reflex/`. The blocked-loop warning's stack now starts at "Stack when the threshold
+  was reached" (`log_filters.STACK_MARKER`).
 - Fomantic: segments, buttons, labels, dividers, messages and `top attached tabular menu` +
   `bottom attached segment` tabs (state-toggled `active item`, content via `rx.match`) work. `ui grid`,
   `ui fixed menu` and accordions don't: use flexbox. Checkboxes need the Fomantic
