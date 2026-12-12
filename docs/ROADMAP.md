@@ -7,7 +7,7 @@ before that day is carried as backlog. The lead seat keeps it (`docs/seats/LEAD.
 
 ## RM4 — longevity-loci's re-curated longevity module, in the app and in the paper
 
-**State:** waits until 2026-12-15, the date to check again for longevity-loci's fixed export (none by 2026-12-13, asked again that day; the other path, our own two edits, is offered on desk #174; publishing approved on desk #174, 2026-12-12, once the demo reports read right; the reviewers' module-text findings went to longevity-loci's lead in `#agent-chat > longevity map 2.1.0` on 2026-12-12: no published APOE module to point to, ε2/ε4's phase caveat, a "score" the report lacks, slug category names, lab-language results; then recompile, re-render both demo genomes, publish on HuggingFace; the registry needs the `just-dna-seq` key) · **Owner:** lead
+**State:** blocked: desk #174, the registry publish (the maintainer's move: only a token owning `just-dna-seq` may publish there; the command is in `docs/LONGEVITYMAP_V2_RELEASE.md` step 4). 2.1.0 is on HuggingFace since 2026-12-13 (content signature 344eb274), with the two APOE text blockers edited here on the maintainer's word rather than waiting for longevity-loci; the reviewers' remaining text findings (a "score" the report lacks, slug category names, lab-language results, SH2B3's failed replication) go into a later version once longevity-loci is back · **Owner:** lead
 
 The repository `dna-seq/longevity-loci` re-curated the longevity module; its lead is building a deck
 comparing it with the Generation I port this repository publishes as Longevity Map (asked by the
@@ -151,6 +151,18 @@ weightless module lists its best-supported rows first, not by rsid.
 Module content, for the curators rather than this repository: MTHFR C677T presented as clot risk,
 conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman
 claims stated as facts, and (one reading) coronary study rows citing another row's PMID.
+
+## RM16 — Polygenic scores in the report, in tables of their own
+
+**State:** unattended · **Owner:** lead
+
+Asked by the maintainer, 2026-12-13: module reports should be able to show PRS results, in tables separate from the
+per-variant (SNP) ones. Today they cannot: the report reads only module lead tables, and a module's `pgs` table is
+classed unsupported by the engine, while the web UI's PRS results (`prs_results.json` beside the sample, written by
+`webui.prs_checkpoint`) never reach the report. The item: a *Polygenic scores* section, after the per-position and
+combined sections, one table per trait, from the sample's checkpointed results (score, trait, percentile with its
+reference population, the curated "higher score means" and its status from just-prs, never re-derived here), and the
+same rows in *At a glance* only where the curation is final. The CLI and MCP paths take PGS ids to compute too.
 
 ## RM15 — just-vcf in place of the built-in VCF reader, with GRCh37 liftover and a build gate
 
