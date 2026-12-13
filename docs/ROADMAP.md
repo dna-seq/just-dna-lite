@@ -160,6 +160,10 @@ instead of |weight| (0 everywhere) and then rsID; the technical table hides "sca
 A called genotype the module has no line for (Big Five 3.0.1: a T/G call where the module writes A/A, A/T, T/T) is in
 the run's rows but missing from the HTML, so the counts fall short with nothing said: show it as "called, not covered by
 this module", never matched to a nearby genotype (just-dna-curation, 2026-12-13).
+Its reviewer's read of sleep_rhythm_quirks 1.0.2 (2 such rows per genome) adds: the coverage summary tells a called but
+uncovered genotype apart from a missing call; for scale none the technical column reads "How to read these associations"
+instead of "What its weights mean"; a module of several traits opens on a short trait index instead of a risk summary.
+Re-run sleep_rhythm_quirks on both genomes once these land.
 
 ## RM16 — Polygenic scores in the report, in tables of their own
 
