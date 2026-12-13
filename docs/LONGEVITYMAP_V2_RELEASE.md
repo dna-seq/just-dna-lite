@@ -32,7 +32,7 @@ uv run pipelines module compile data/modules/longevitymap_v2 -o data/interim/rel
 ```
 
 Expected (just-dna-compiler 0.10.0): success; 513 weights rows, 697 studies, 6 haplotypes, 12 diplotypes, 3 sources; content signature
-`sha256:f39fa349b193a3c9ce5292ae7d14835508392ae8c2c5319df6dcafb6d3b21770` (longevity-loci bbd614c: 172 loci with the literature
+`sha256:344eb27402465747dbd3beb6fe8c5d5aec56cb3bc89f73a8d2fbaf83f7ce9401` since 2026-12-13, when the APOE conclusions in `diplotypes.csv` were edited here on Anton's word (desk #174) without waiting for longevity-loci: the pointer to a separate APOE module, which is not published, is gone, and ε2/ε4 says the same unphased letters fit ε1/ε3. longevity-loci takes the same edits when it is back. Before that edit it was `sha256:f39fa349b193a3c9ce5292ae7d14835508392ae8c2c5319df6dcafb6d3b21770` (longevity-loci bbd614c: 172 loci with the literature
 sweep's rows, the study notes worded for a reader; the same signature from longevity-loci's own build and from the
 polygon's compile). Against the earlier build (997b3356, longevity-loci 9d87300) two columns differ and no row was
 added or removed: `stat_significance` reads `unknown` on 54 variant rows (18 rsIDs) where the cell was empty, which

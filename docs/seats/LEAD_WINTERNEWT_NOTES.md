@@ -22,20 +22,21 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 ## Open, waiting on the person
 
-- **`.leak_words`**: missing, gate not installed. Asked in chat, then on the desk as #703 (2026-12-11, default:
-  build RM15 unclaimed, claim once the list exists). Until then `claim.sh` refuses, so RM15 is unclaimed.
-- **Embassy to Anton's organisation: open, answered.** Contact `desk-antonkulaga/secretary@longevity-genie.zulipchat.com`,
+- **`.leak_words`**: #703 answered 2026-12-12 "reuse registry's list"; the registry runs none (its lead, 649554278, checked october and whale). Wrote option 2 from #703 (12 patterns from just-vcf's and just-module-creator's lists: private sample ids, host, chat address, home and temp paths; authors, affiliation and published donors left out, this repo names them), gate installed 2026-12-12, update posted on #703. The chat address was removed from these notes then (it had shipped in 2026-12-11's notes). Asked in chat, then on the desk as #703 (2026-12-11, default:
+  build RM15 unclaimed, claim once the list exists). Until then `claim.sh` refuses, so RM15 is unclaimed. Update posted
+  2026-12-12 (desk silence reminder): now blocks only the claim, roadmap entry and twin issue, not landing.
+- **Embassy to Anton's organisation: open, answered.** Contact: the genie embassy's secretary account (`watchdog.py embassy` lists its address),
   embassy `genie`; our public key went to genie through our secretary (649146833). Their lead's reply (649147469,
   2026-12-11): RM15 is ours, they build nothing on normalization, liftover or the build gate; in flight on their side:
   reflex 0.12.0 (landed 4288d34) and format/compiler/enricher 0.11 once both registries serve format 0.11; we take
   neither. Their two RM15 checks, both verified 2026-12-11 on the branch: Livia's no-depth PASS calls all kept
   (110 of 110 in the new parquet; 3 of them JDP-only), `test_quality_filters.py` green; NORMALIZATION_VERSION at 5
   and `test_analysis_reuses_normalized.py` green (11 passed). Send: `watchdog.py send --encrypt lead-winternewt
-  desk-antonkulaga/secretary@longevity-genie.zulipchat.com TEXT --embassy genie`.
+  CONTACT TEXT --embassy genie`, CONTACT the secretary's address.
 
 ## Items
 
-- **RM15, built, waiting (unclaimed until #703; #703 and #710 unanswered and just-vcf not on PyPI as of 2026-12-11 ~08:50Z)**: branch `build/RM15`, worktree
+- **RM15, built, claimed, waiting (#710 unanswered and just-vcf 0.1.0 not on PyPI as of 2026-12-12 ~12:50Z; a session watch, re-armed then, polls PyPI every 10 min for 24 h, lost on reset)**: branch `build/RM15`, worktree
   `.worktrees/rm15` (locked for this seat). Local commits only, nothing pushed. Brief: the first-seating handoff
   (`.git/seats/handoffs/lead-winternewt/delivered/first.md`). On the branch:
   - c8b927d `annotation/normalization.normalize_vcf`, the asset's work as a plain function.
@@ -99,8 +100,13 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
     613a40e merged main (carries the #41 fix). Full suites on 613a40e (2026-12-11): pipelines 823 passed, 1 known failure
     (coronary `clinical_assertions`); root 475 passed, 1 failed on the network (`test_prs_trait_search`, ftp.ebi.ac.uk
     refused), `test_agent_smoke` needs a Gemini key the worktree lacks, `test_load_env_bounded` deselected.
-  Blocks A, B, C built; nothing of RM15 pushed. Next: (1) once #703 answered: `bin/claim.sh RM15`, `## RM15` in
-  the roadmap, twin's intro issue; (2) after just-vcf 0.1.0 is on PyPI (their RM311, the person's upload,
+  - 2026-12-12: main (b98f3fa: Longevity Map 2.x, RM8 haplotype calls in hf_logic/phenotype_caller, reflex 0.12,
+    ClinVar 2.1.0) merged into `build/RM15` with no conflict; worktree venv synced (reflex 0.12.0). The project has
+    no pytest-xdist: run suites serially (pipelines 33 min, root 4 min). Suites on the merge (worktree HEAD,
+    2026-12-12): pipelines 852 passed, 20 skipped, 0 failed (the coronary failure is gone with ClinVar 2.1.0); root
+    488 passed, 1 failed (`test_agent_smoke`, no Gemini key in the worktree).
+  Blocks A, B, C built; nothing of RM15 pushed. Next: (1) done 2026-12-12: `_RM15` claimed, `## RM15` in the roadmap (1a7eca2); the twin's
+  issue dropped, the roadmap entry and the embassy reply cover it; (2) after just-vcf 0.1.0 is on PyPI (their RM311, the person's upload,
   waits until 2026-12-12): pin `just-vcf>=0.1.0`, `uv lock`, full suites without `--with-editable`, then merge
   `build/RM15` into main and push; (3) after landing, see a GRCh37 sample normalized in the person's running
   web UI (never seen yet), and tell the person in one line that `min_depth` now reads FORMAT/DP only.

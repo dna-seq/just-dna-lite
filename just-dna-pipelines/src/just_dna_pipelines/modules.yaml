@@ -83,7 +83,7 @@ sources:
 module_metadata:
   longevitymap:
     title: Longevity Map
-    description: Longevity-associated genetic variants from LongevityMap database
+    description: Longevity-associated variants, re-curated from the published evidence and graded by tier
     report_title: Longevity Variants
     icon: heart-pulse
     color: "#21ba45"

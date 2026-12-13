@@ -7,7 +7,7 @@ before that day is carried as backlog. The lead seat keeps it (`docs/seats/LEAD.
 
 ## RM4 — longevity-loci's re-curated longevity module, in the app and in the paper
 
-**State:** waits until 2026-12-13, the date to check for longevity-loci's fixed export (publishing approved on desk #174, 2026-12-12, once the demo reports read right; the reviewers' module-text findings went to longevity-loci's lead in `#agent-chat > longevity map 2.1.0` on 2026-12-12: no published APOE module to point to, ε2/ε4's phase caveat, a "score" the report lacks, slug category names, lab-language results; then recompile, re-render both demo genomes, publish on HuggingFace; the registry needs the `just-dna-seq` key) · **Owner:** lead
+**State:** blocked: desk #174, the registry publish (the maintainer's move: only a token owning `just-dna-seq` may publish there; the command is in `docs/LONGEVITYMAP_V2_RELEASE.md` step 4). 2.1.0 is on HuggingFace since 2026-12-13 (content signature 344eb274), with the two APOE text blockers edited here on the maintainer's word rather than waiting for longevity-loci; the reviewers' remaining text findings (a "score" the report lacks, slug category names, lab-language results, SH2B3's failed replication) go into a later version once longevity-loci is back · **Owner:** lead
 
 The repository `dna-seq/longevity-loci` re-curated the longevity module; its lead is building a deck
 comparing it with the Generation I port this repository publishes as Longevity Map (asked by the
@@ -151,3 +151,38 @@ weightless module lists its best-supported rows first, not by rsid.
 Module content, for the curators rather than this repository: MTHFR C677T presented as clot risk,
 conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman
 claims stated as facts, and (one reading) coronary study rows citing another row's PMID.
+
+Weightless modules (just-dna-curation's review of coronary 2.3.6, 2026-12-13, which drops every weight as Big Five
+and sleep_rhythm_quirks do): the "Positive / Negative, of N read" boxes read as a test result and invite the old net
+verdict, so for `weighting.scale: none` they take neutral words (higher-risk / lower-risk / no effect) or go, with one
+line that rows are not added up; rows order by tier, then risk and protective before neutral, then effect size,
+instead of |weight| (0 everywhere) and then rsID; the technical table hides "scale: none".
+A called genotype the module has no line for (Big Five 3.0.1: a T/G call where the module writes A/A, A/T, T/T) is in
+the run's rows but missing from the HTML, so the counts fall short with nothing said: show it as "called, not covered by
+this module", never matched to a nearby genotype (just-dna-curation, 2026-12-13).
+
+## RM16 — Polygenic scores in the report, in tables of their own
+
+**State:** unattended · **Owner:** lead
+
+Asked by the maintainer, 2026-12-13: module reports should be able to show PRS results, in tables separate from the
+per-variant (SNP) ones. Today they cannot: the report reads only module lead tables, and a module's `pgs` table is
+classed unsupported by the engine, while the web UI's PRS results (`prs_results.json` beside the sample, written by
+`webui.prs_checkpoint`) never reach the report. The item: a *Polygenic scores* section, after the per-position and
+combined sections, one table per trait, from the sample's checkpointed results (score, trait, percentile with its
+reference population, the curated "higher score means" and its status from just-prs, never re-derived here), and the
+same rows in *At a glance* only where the curation is final. The CLI and MCP paths take PGS ids to compute too.
+
+## RM15 — just-vcf in place of the built-in VCF reader, with GRCh37 liftover and a build gate
+
+**State:** parked, until 2026-12-14 (waits for just-vcf 0.1.0 on PyPI, still absent 2026-12-13 ~00:50Z, the owner's upload, checked every 10 minutes; then lands); the
+open fork, a VCF with no stated build, is desk #710 (default built: read as GRCh38) · **Owner:** lead-winternewt
+
+Built on the branch `build/RM15` (local until it lands; main merged in on 2026-12-12, both suites green). VCF
+normalization goes through just-vcf (load, split multi-allelic rejoin, the record of filtered-out sites, a facet
+record that turns restoration off when the file cannot vouch for absent calls); `min_depth` reads `FORMAT/DP` only;
+no annotation path reads the raw VCF any more. A GRCh37 file is lifted to GRCh38 through Ensembl's chain
+(`pipelines prepare-liftover`; the chain choice measured on GIAB HG002 in `docs/LIFTOVER.md`), other builds are
+refused before annotation, and restoration is off for a lifted sample. Parity on the three public genomes against
+the old reader is in the branch's commits. Anton's lead confirmed through the embassy (2026-12-11) that their side
+builds nothing on normalization, liftover or the build gate.
