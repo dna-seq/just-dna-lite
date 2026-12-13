@@ -105,6 +105,8 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
     no pytest-xdist: run suites serially (pipelines 33 min, root 4 min). Suites on the merge (worktree HEAD,
     2026-12-12): pipelines 852 passed, 20 skipped, 0 failed (the coronary failure is gone with ClinVar 2.1.0); root
     488 passed, 1 failed (`test_agent_smoke`, no Gemini key in the worktree).
+  - 2026-12-13: main (f359c8a lock upgrade, 6b37632) merged into `build/RM15` as 24933c3, no conflict, venv synced;
+    suites not rerun (they run once just-vcf is pinned). just-vcf 0.1.0 still 404 on PyPI at ~02:55Z.
   Blocks A, B, C built; nothing of RM15 pushed. Next: (1) done 2026-12-12: `_RM15` claimed, `## RM15` in the roadmap (1a7eca2); the twin's
   issue dropped, the roadmap entry and the embassy reply cover it; (2) after just-vcf 0.1.0 is on PyPI (their RM311, the person's upload,
   waits until 2026-12-12): pin `just-vcf>=0.1.0`, `uv lock`, full suites without `--with-editable`, then merge
