@@ -1160,6 +1160,15 @@ window.addEventListener("scroll", function() {
                     {% if counted %}<td>{% if p.sites %}{{ p.sites_read }} of {{ p.sites }}{% else %}not counted{% endif %}</td>{% endif %}
                 </tr>
                 {% endfor %}
+                {# RM16: the scores have no positions read or inferred; their count is what is said here. #}
+                {% if prs_traits %}{% set n_scores = prs_traits | sum(attribute="scores", start=[]) | length %}
+                <tr>
+                    <td><a href="#polygenic-scores">Polygenic scores</a></td>
+                    <td>{{ n_scores }} score{% if n_scores != 1 %}s{% endif %} for {{ prs_traits | length }} trait{% if prs_traits | length != 1 %}s{% endif %}</td>
+                    <td>&ndash;</td>
+                    {% if counted %}<td>not counted</td>{% endif %}
+                </tr>
+                {% endif %}
             </tbody>
         </table>
         </div></div>

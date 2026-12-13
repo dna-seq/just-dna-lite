@@ -2257,6 +2257,11 @@ def test_prs_scores_group_by_trait_and_show_only_curated_directions() -> None:
     # Beside a module section it is a section of its own in the contents.
     beside = _render(prs_traits=traits, other_modules=[_module_data([_trait_row("rs1", 0.0, "neutral")])])
     assert 'href="#polygenic-scores"' in beside
+    # The opening summary names the section with its score count (RM16).
+    summary = {"findings": [], "panels": []}
+    opened = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", _render(prs_traits=traits, opening_summary=summary,
+        other_modules=[_module_data([_trait_row("rs1", 0.0, "neutral")])])))
+    assert "Polygenic scores 4 scores for 3 traits" in opened
 
 
 def test_no_prs_section_without_scores() -> None:
