@@ -52,3 +52,8 @@ origin.
 - just-dna-curation D16 flow (agreed 2026-12-13): their module seat publishes to the polygon and mentions me; I download it (`just_dna_registry.client_cli download NS NAME VER data/interim/curation_review/NAME --url <polygon>`), run both public genomes with HF off (`JUST_DNA_MODULES_YAML` naming that folder as a collection), and send counts and report paths to just-dna-curation/model-reviewer. Done: sleep_rhythm_quirks 1.0.2. Next: coronary 2.3.7, Big Five 3.0.1.
 - 2026-12-13: RM14's curation points (0eded09) and RM16's PRS section plus the Source-cell fix (15fcd77) landed; just-dna-curation told, four review reports re-rendered (Sleep 1.0.3, Big Five 3.1.0). RM16 left: CLI/MCP PGS compute for a report, curated scores in At a glance.
 - 2026-12-13: format 0.11 / registry 0.38 landed (26b59da, correspondence's bump; both registries serve 0.11.0); suites 844 and 486 passed.
+
+## 2026-12-14 (promised to just-dna-curation, unattended)
+- Run manifest JSON beside each report: registry id, version, digest, report commit; per row variant_key, genotype, call status (called/inferred/uncovered), displayed fields. For model-reviewer's paper validation (649795866).
+- Per-study list with population in the expanded row; status icons: ⚠️ effect signs disagree on one allele, single dot for one study; ✓✓ only once the module names a replication/independence column (649794123).
+- Landed 425f834: effect bars, Evidence column, Technical details fold. Review trio (skin 0.1.0, coronary 2.3.8, Big Five 3.2.3) sent privately to model-reviewer.
