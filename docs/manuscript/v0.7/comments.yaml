@@ -294,7 +294,9 @@ items:
   where: 1.1 Background and Significance
   line: 45
   status: addressed
-  now: Interpretation is therefore lacking for researchers and consumers alike.
+  now: 'Consumers face the same barrier: in a survey of 1,137 customers recruited through social media, 89% had
+    downloaded their raw data and 94% of those had used at least one third-party interpretation tool (Nelson et
+    al., 2019; O''Daniel et al., 2025).'
   why: Livia's link between the researchers' and the consumers' sentences, in plainer words; Georg's C50 asks for
     the same.
   category: Story and structure
@@ -430,9 +432,8 @@ items:
   line: 55
   status: addressed
   now: At the other end, research-grade tools such as PLINK (Chang et al., 2015), ANNOVAR (Wang et al., 2010) and
-    VEP (McLaren et al., 2016), each still maintained and updated within the last two years (Table S7), are powerful,
-    but running them on one's own computer means working at the command line and, for the annotators, installing
-    their annotation data.
+    VEP (McLaren et al., 2016) are powerful, and each is still maintained and was updated within the last two years
+    (Table S7).
   why: The sentence now says the three tools are maintained, with their recent releases in Table S7 (VEP 116.3,
     2026-10-09; ANNOVAR, 2025-03-02; PLINK 2.0.0-a.7.11, 2026-10-01).
   category: References
@@ -519,8 +520,8 @@ items:
   where: 1.1 Background and Significance
   line: 60
   status: addressed
-  now: 'Specific loci have also been identified: genetic association studies have repeatedly linked loci such as
-    APOE and FOXO3 to longevity (Broer et al., 2015; Caruso et al., 2022).'
+  now: Genetic association studies have repeatedly linked loci such as APOE and FOXO3 to longevity (Broer et al.,
+    2015; Caruso et al., 2022).
   why: The heritability sentence and the loci sentence are now linked. Applied by the reviser.
   category: Writing and clarity
   severity: minor
@@ -548,10 +549,10 @@ items:
   where: 1.1 Background and Significance
   line: 64
   status: addressed
-  now: Such a platform has to be easy to use, transparent in its methods and extensible without code. It also has
-    to protect privacy. Genomic data are among the most sensitive personal information, and uploading them to third-party
-    servers carries risks that both individuals and regulations such as the General Data Protection Regulation (GDPR)
-    seek to avoid.
+  now: Such a platform has to be usable without programming expertise, transparent in its methods and extensible
+    without code. It also has to protect privacy. Genomic data are among the most sensitive personal information,
+    and uploading them to third-party servers carries risks that both individuals and regulations such as the General
+    Data Protection Regulation (GDPR) seek to avoid.
   why: The co-author's suggested edit, applied by the reviser on 2026-11-19 while the maintainer was away, open
     for his veto.
   category: Writing and clarity
@@ -1163,14 +1164,13 @@ items:
   comment: we should check deployment to make sure it is so
   where: 2.3 Web Interface and Self-Exploration
   line: 159
-  status: open
-  now: ''
-  why: ''
-  next: 'The sentence is still not true: checks of the public demonstration on 2026-11-22, 11-24 and 11-29 found
-    uploads enabled (RECORD.md, CLAIMS.md). Either the maintainer sets JUST_DNA_IMMUTABLE_MODE=true on the deployment
-    (docs/IMMUTABLE_MODE.md) and the check is repeated, or the paper says what is true either way: the demonstration
-    offers public genomes, and a private genome belongs on a local installation (proposed edits CA-C2 and CA-C3).'
-  decision: true
+  status: addressed
+  now: The public demonstration at https://lite.just-dna.life/ offers public genomes on which to try the platform;
+    a private genome belongs on a local installation and should not be uploaded there.
+  why: 'Checks of the demonstration on 2026-11-22, 11-24 and 11-29 found uploads enabled, so the paper no longer
+    says they are disabled: it says what is true either way (proposed edits CA-C2 and CA-C3). Whether the deployment
+    turns uploads off is the maintainer''s, and the site is checked again before release (desk 83).'
+  next: ''
   category: Claims and evidence
   severity: major
   stage: now
@@ -1193,9 +1193,8 @@ items:
   where: '3. Algorithm and Implementation: Annotation Modules and Polygenic Scoring'
   line: 188
   status: addressed
-  now: These modules are small because they are selections ported from Generation I, kept as worked examples of
-    the module format rather than catalogues of each trait's genetics; version 1 of Longevity Map is larger because
-    it starts from a dedicated database.
+  now: These modules are small because they are the selections ported from Generation I as worked examples (Section
+    3); version 1 of Longevity Map is larger because it starts from a dedicated database.
   why: 'Section 3.3 now says why: the hand-curated modules are selections ported from Generation I, kept as worked
     examples, while Longevity Map starts from a dedicated database.'
   category: Claims and evidence
@@ -1335,9 +1334,9 @@ items:
   where: 3.1 Longevity Variants Module (example)
   line: 211
   status: addressed
-  now: 'The row carries no weight. Its tier grades the evidence for the locus and is not a predicted change in lifespan:
-    the module''s own notes mark five of the six study rows as nominal and not genome-wide significant (the healthspan
-    row only one-sided; its two-sided p is 0.060), and the sixth is the multivariate analysis.'
+  now: 'The row carries no weight, and its tier is not a predicted change in lifespan: the module''s own notes mark
+    five of the six study rows as nominal and not genome-wide significant (the healthspan row only one-sided; its
+    two-sided p is 0.060), and the sixth is the multivariate analysis.'
   why: With Longevity Map 2.1.0 the row carries no weight, so the sentence on the weight is gone; the passage now
     says what the row's tier is (a grade of the evidence for the locus) and what it is not (a predicted change in
     lifespan).
@@ -1458,7 +1457,7 @@ items:
   now: 'A file-level audit reads each harmonized GRCh38 scoring file in full and classifies it by whether just-prs
     can place and match its rows: “as specified”, “approximated” (for example, when rows that cannot be placed or
     matched carry 10% or more of the file''s total absolute weight, the sum of the absolute weights of all its rows,
-    or dominant or recessive terms scored additively) or “cannot be scored” (Table S5).'
+    or when dominant or recessive terms are scored additively) or “cannot be scored” (Table S5).'
   why: 'The sentence names the whole: the file''s total absolute weight, the sum over all its rows. Applied by the
     reviser.'
   category: Writing and clarity
@@ -1574,13 +1573,12 @@ items:
   comment: any reference/justification forv the 4/7, 1%, etc???
   where: 3.2 Polygenic Risk Scores
   line: 230
-  status: open
-  now: ''
-  why: ''
-  next: 'Say what the rule is and that it is the authors'' own: a majority of the seven test genomes (the code''s
-    default, more than half), the outermost 1%, and a scale check that spares a score on which genomes sit in a
-    real tail (proposed edit CA-C4). No published source is cited in the code (just_prs/canary_audit.py), so none
-    is claimed. Testing other thresholds would be new work.'
+  status: addressed
+  now: 'These thresholds are our own choices and follow no published standard: four is a majority of the seven genomes,
+    and the scale check is meant to spare a score on which the genomes sit in a real tail of the distribution.'
+  why: No published source is cited in the code (just_prs/canary_audit.py), so the paper now says the thresholds
+    are the authors' own and why each was chosen (proposed edit CA-C4). Testing other thresholds would be new work.
+  next: ''
   category: Methods and reproducibility
   severity: major
   stage: writing
@@ -1605,13 +1603,14 @@ items:
     topic.
   where: 3.2 Polygenic Risk Scores
   line: 232
-  status: open
-  now: ''
-  why: ''
-  next: Say that the quality labels and the 0 to 100 ranking are rules of the authors' own design, not validated
-    against measured performance (proposed edit CA-C5; Figure 5's caption already says this of the ranking). The
-    code gives no source for the AUROC cut-offs of 0.7 and 0.6 (just_prs/quality.py), so cite a convention only
-    if the authors have one in mind.
+  status: addressed
+  now: The labels and the ranking are rules of our own design, applied to the Catalog's published metrics and to
+    coverage, and have not been validated against measured performance; they do not measure how reliable a score
+    is for the genome scored.
+  why: The code gives no source for the AUROC cut-offs (just_prs/quality.py), so the paper now says the labels and
+    the ranking are the authors' own rules and unvalidated (proposed edit CA-C5), and points to Supplementary S15
+    for the thresholds.
+  next: ''
   category: Methods and reproducibility
   severity: major
   stage: writing
@@ -1666,11 +1665,11 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 236
   status: addressed
-  now: just-prs instead scores the 3,202 individuals of the 1000 Genomes reference panel (Byrska-Bishop et al.,
-    2022) with each model, computing each individual's score as it computes the user's, summarizes the observed
-    scores as a mean and standard deviation for each of five superpopulations (African, AFR; admixed American, AMR;
-    East Asian, EAS; European, EUR; South Asian, SAS), and places a user's score on the corresponding normal distribution,
-    so the reference reflects real genotypes and their linkage structure rather than simulated ones.
+  now: '**A reference population.** just-prs scores the 3,202 individuals of the 1000 Genomes reference panel (Byrska-Bishop
+    et al., 2022) with each model, computing each individual''s score as it computes the user''s. It summarizes
+    the observed scores as a mean and standard deviation for each of five superpopulations (African, AFR; admixed
+    American, AMR; East Asian, EAS; European, EUR; South Asian, SAS) and places a user''s score on the corresponding
+    normal distribution. The reference therefore reflects real genotypes and their linkage structure.'
   why: '''Model'' is defined at the start of Section 3.2, and the reference sentence says each individual''s score
     is computed as the user''s is. Applied by the reviser.'
   category: Writing and clarity
@@ -1823,11 +1822,9 @@ items:
   status: addressed
   now: The summary cards give the median, over the 94 models rated High or Moderate quality, of the genome's percentile
     in each model's reference distribution (a percentile of the score, not of risk), the percentile of the model
-    the interface calls most reliable (the one ranked first by the numeric quality score of Section 3.2, a rule
-    combining reported discrimination, evaluation cohort size and coverage that has not been validated against measured
-    performance), the number of these models (94; the chart's title counts all 101), absolute risk (shown only when
-    such a model has risk data; none here) and the spread of their percentiles, as a standard deviation in percentile
-    points.
+    the interface calls most reliable (the one ranked first by the numeric quality score of Section 3.2), the number
+    of these models (94; the chart's title counts all 101), absolute risk (shown only when such a model has risk
+    data; none here) and the spread of their percentiles, as a standard deviation in percentile points.
   why: 'The caption says what the median is of: the genome''s percentile in each model''s reference distribution,
     a percentile of the score, not of risk. Applied by the reviser.'
   category: Figures and tables
@@ -1937,8 +1934,8 @@ items:
   line: 261
   status: addressed
   now: Both servers document their setup for Claude Code and Cursor, and just-prs-mcp also for Codex (docs/MCP_SERVER.md;
-    the just-prs README); other clients that speak MCP use the same protocol, and the clients were not compared,
-    and the just-module-creator plugin adds module-authoring skills for Claude Code and Codex (Section 3.4).
+    the just-prs README). Other clients that speak MCP use the same protocol; the clients were not compared. The
+    just-module-creator plugin adds module-authoring skills for Claude Code and Codex (Section 3.4).
   why: The sentence now names only the clients whose setup is documented (docs/MCP_SERVER.md, the just-prs README)
     and says other clients were not compared.
   category: Claims and evidence
@@ -2007,8 +2004,8 @@ items:
     high-coverage panel (Byrska-Bishop et al., 2022) after its related individuals were removed with a KING kinship
     list (Manichaikul et al., 2010), and downloaded as a fixed model. A principal component analysis of common,
     independent SNVs in the panel, selected with PLINK2 (Chang et al., 2015), defines the space; the user's genome
-    is projected into it with the method of FRAPOSA (Zhang et al., 2020) and takes the superpopulation most common
-    among its nearest reference individuals. The model reads the genome at a fixed set of SNV positions (sites);
+    is projected into it with the method of FRAPOSA (Zhang et al., 2020) and is assigned the superpopulation most
+    common among its nearest reference individuals. The model reads the genome at a fixed set of SNV positions (sites);
     sites that a variant-only VCF does not list are assumed to be homozygous reference, so for exome or array input,
     where most of them are not read, the call rests largely on assumed genotypes. When too few of the model's sites
     can be used, the ancestry is reported as unknown and the user chooses the reference. Supplementary S16 gives
@@ -2170,16 +2167,13 @@ items:
   where: 3.3 Additional Trait Annotation Modules
   line: 281
   status: addressed
-  now: 'The platform includes several additional modules curated by hand from the published literature: coronary
-    artery disease (SNPs selected on meta-study p-values and the number of studies across populations), lipid metabolism
-    (selected by the same criteria), VO2 max (published studies of the oxygen-uptake response to exercise training,
-    mostly candidate-gene and cohort studies) and Superhuman (rare protective alleles from the Church laboratory''s
-    Protective and Enhancing Alleles list, checked against the primary literature). These modules are small because
-    they are selections ported from Generation I, kept as worked examples of the module format rather than catalogues
-    of each trait''s genetics; version 1 of Longevity Map is larger because it starts from a dedicated database.
-    Table S4 gives each module''s curation and every source it cites. These modules work by joining the user''s
-    VCF against curated variant-trait databases and then adding annotation columns (weight, state, gene, conclusion)
-    to matching variants.'
+  now: They cover coronary artery disease (single-nucleotide polymorphisms, SNPs, selected on meta-study p-values
+    and the number of studies across populations), lipid metabolism (selected by the same criteria), VO2 max (published
+    studies of the oxygen-uptake response to exercise training, mostly candidate-gene and cohort studies) and Superhuman
+    (rare protective alleles from the Church laboratory's Protective and Enhancing Alleles list, checked against
+    the primary literature). These modules are small because they are the selections ported from Generation I as
+    worked examples (Section 3); version 1 of Longevity Map is larger because it starts from a dedicated database.
+    Table S4 gives each module's curation and every source it cites.
   why: The co-author's suggested edit, applied by the reviser on 2026-11-19 while the maintainer was away, open
     for his veto.
   category: Writing and clarity
@@ -2246,9 +2240,9 @@ items:
   now: Because modules are data and versioned, new modules and new versions of a module reach users through configured
     repositories or `just-dna-registry` without changes to the annotation engine or a new application release, while
     evidence review and scientific curation stay with module contributors. Rather than embedding its own assistant,
-    the platform exposes its operations to the AI assistants users already employ. Modules can be drafted in such
-    an assistant through the just-module-creator plugin (github.com/dna-seq/just-module-creator); the result is
-    the same kind of artifact, validated and compiled the same way. Its manifest can mark it as AI-generated through
+    the platform exposes its operations to the AI assistants users already use. Modules can be drafted in such an
+    assistant through the just-module-creator plugin (github.com/dna-seq/just-module-creator); the result is the
+    same kind of artifact, validated and compiled the same way. Its manifest can mark it as AI-generated through
     its authorship entries, which tag each contributor as human or AI. These entries are declared by whoever builds
     the module and are not verified, so an AI draft left unmarked reads as a human-curated module (Section 5.5).
     Through the platform's MCP server, the assistant can then install the draft, annotate a genome with it and inspect
@@ -2320,8 +2314,8 @@ items:
   where: 4. Benchmarking and Validation
   line: 296
   status: addressed
-  now: Agreement with PLINK2 shows that, on one genome and 100 scores, just-prs computes the additive weighted sum
-    over the variants both tools can place as an established tool does, and nothing more.
+  now: Agreement with PLINK2 shows only that, on one genome and 100 scores, just-prs computes the additive weighted
+    sum over the variants both tools can place as an established tool does.
   why: Yes, for the arithmetic only; Section 4 now says so. Applied by the reviser.
   category: Claims and evidence
   severity: major
@@ -2451,13 +2445,13 @@ items:
   where: 4.1 Annotation Speed
   line: 304
   status: addressed
-  now: 'Generation II annotated each genome with the ten modules of Table 1, in the versions the registry held on
-    10 October 2026 (listed in the benchmark record), with Ensembl annotation off, in three modes: *warm* runs reuse
-    the sample''s quality-filtered table, so the VCF is not read again; *full* runs start from a fresh instance
-    and read the VCF, as every OakVar run does, so they are the counterpart of an OakVar run (same VCF and same
-    kind of report, not the same computation); *cold* runs are full runs after the operating system''s page cache,
-    its in-memory copy of recently read files, has been dropped, so the VCF and the module files are read from disk
-    again.'
+  now: Generation II annotated each genome with the ten modules of Table 1, in the versions the registry held on
+    10 October 2026 (listed in the benchmark record), with Ensembl annotation off, in three modes. *Warm* runs reuse
+    the sample's quality-filtered table, so the VCF is not read again. *Full* runs start from a fresh instance and
+    read the VCF, as every OakVar run does, so they are the counterpart of an OakVar run (same VCF and same kind
+    of report, not the same computation). *Cold* runs are full runs after the operating system's page cache, its
+    in-memory copy of recently read files, has been dropped, so the VCF and the module files are read from disk
+    again.
   why: 'Taken in other words: ''for'' would have left the clause without a verb, so ''give'' is written out. The
     paragraph is now in Supplementary S10 (C100).'
   category: Writing and clarity
@@ -2538,10 +2532,10 @@ items:
   where: 4.1 Annotation Speed
   line: 304
   status: addressed
-  now: Peak memory with Ensembl annotation off was at most 4,525 MB for a Generation II run on any genome, against
-    at most 4,611 MB for Generation I, and at most 5,750 MB with Ensembl on. The benchmark ran on a workstation
-    with SSD storage and 63 GiB RAM (Table S6), so it does not directly establish performance on a laptop or on
-    rotational disks; Supplementary S10 gives memory by run mode and the stage times.
+  now: Peak memory of a Generation II run was at most 4,525 MB on any genome with Ensembl annotation off (at most
+    4,611 MB for Generation I) and at most 5,750 MB with Ensembl annotation on. The benchmark ran on a workstation
+    with SSD storage and 63 GiB RAM (Table S6); a laptop and rotational disks were not tested. Supplementary S10
+    gives memory by run mode and the stage times.
   why: Section 4.1 keeps the speed results, Table 2 and the run modes; the memory figures by run mode moved to Supplementary
     S10 and the machine's use during each series to S2. Applied by the reviser under the default, open for veto.
   category: Misplaced detail
@@ -2623,16 +2617,16 @@ items:
   where: 4.1 Annotation Speed
   line: 312
   status: addressed
-  now: 'Generation II annotated each genome with the ten modules of Table 1, in the versions the registry held on
-    10 October 2026 (listed in the benchmark record), with Ensembl annotation off, in three modes: *warm* runs reuse
-    the sample''s quality-filtered table, so the VCF is not read again; *full* runs start from a fresh instance
-    and read the VCF, as every OakVar run does, so they are the counterpart of an OakVar run (same VCF and same
-    kind of report, not the same computation); *cold* runs are full runs after the operating system''s page cache,
-    its in-memory copy of recently read files, has been dropped, so the VCF and the module files are read from disk
+  now: Generation II annotated each genome with the ten modules of Table 1, in the versions the registry held on
+    10 October 2026 (listed in the benchmark record), with Ensembl annotation off, in three modes. *Warm* runs reuse
+    the sample's quality-filtered table, so the VCF is not read again. *Full* runs start from a fresh instance and
+    read the VCF, as every OakVar run does, so they are the counterpart of an OakVar run (same VCF and same kind
+    of report, not the same computation). *Cold* runs are full runs after the operating system's page cache, its
+    in-memory copy of recently read files, has been dropped, so the VCF and the module files are read from disk
     again. Generation I was OakVar 2.13.1 (Oak Bioinformatics, 2026) with its modules and annotation databases installed
-    from the OakVar store, run on the published call set and on Livia Zaharia''s genome, and with its dbSNP annotator
-    alone against Generation II with Ensembl annotation on. Supplementary S2 gives the run order, how the machine
-    was used during each series and the Generation I setup.'
+    from the OakVar store. It ran on the published call set and on Livia Zaharia's genome; a further series on the
+    published call set, with its dbSNP annotator alone, was compared with Generation II with Ensembl annotation
+    on.
   why: The run modes stay in Section 4.1; which series ran with the machine idle or in light desktop use moved to
     Supplementary S2, which the paragraph points to. The one caveat a reader needs for the 128-fold figure (most
     Generation I runs on Livia Zaharia's genome were in light use) stays in the results paragraph and Table 2's
@@ -2661,13 +2655,13 @@ items:
   where: 4.1 Annotation Speed
   line: 312
   status: addressed
-  now: 'Generation II annotated each genome with the ten modules of Table 1, in the versions the registry held on
-    10 October 2026 (listed in the benchmark record), with Ensembl annotation off, in three modes: *warm* runs reuse
-    the sample''s quality-filtered table, so the VCF is not read again; *full* runs start from a fresh instance
-    and read the VCF, as every OakVar run does, so they are the counterpart of an OakVar run (same VCF and same
-    kind of report, not the same computation); *cold* runs are full runs after the operating system''s page cache,
-    its in-memory copy of recently read files, has been dropped, so the VCF and the module files are read from disk
-    again.'
+  now: Generation II annotated each genome with the ten modules of Table 1, in the versions the registry held on
+    10 October 2026 (listed in the benchmark record), with Ensembl annotation off, in three modes. *Warm* runs reuse
+    the sample's quality-filtered table, so the VCF is not read again. *Full* runs start from a fresh instance and
+    read the VCF, as every OakVar run does, so they are the counterpart of an OakVar run (same VCF and same kind
+    of report, not the same computation). *Cold* runs are full runs after the operating system's page cache, its
+    in-memory copy of recently read files, has been dropped, so the VCF and the module files are read from disk
+    again.
   why: The page cache is explained in a clause. Applied by the reviser.
   category: Writing and clarity
   severity: minor
@@ -2692,8 +2686,8 @@ items:
   where: 4.2 PRS Computation
   line: 339
   status: addressed
-  now: This section asks whether just-prs computes the same scores as the external tool PLINK2 (Chang et al., 2015),
-    which computes the same weighted sum, on one genome.
+  now: This section tests whether just-prs computes the same scores as the external tool PLINK2 (Chang et al., 2015),
+    which computes the same weighted sum, on one genome (Table 3).
   why: Section 4.2 now opens by saying what is compared and why, then the setup in two sentences, the results and
     Tables 3 and 4, with the matching and timing detail in Supplementary S3. Applied by the reviser under the default,
     open for veto.
@@ -2719,9 +2713,9 @@ items:
   where: 4.2 PRS Computation
   line: 342
   status: addressed
-  now: This section asks whether just-prs computes the same scores as the external tool PLINK2 (Chang et al., 2015),
-    which computes the same weighted sum, on one genome. Table 3 gives the answer; Supplementary S3 gives how variants
-    were matched, how the runs were timed and how long each tool took.
+  now: This section tests whether just-prs computes the same scores as the external tool PLINK2 (Chang et al., 2015),
+    which computes the same weighted sum, on one genome (Table 3). Supplementary S3 gives how variants were matched,
+    how the runs were timed and how long each tool took.
   why: 'Under the default of desk #71: Section 4.2 now asks only whether just-prs and PLINK2 give the same scores
     (Table 3, formerly Table 4); the PRS runtimes and the former Table 3 moved to Supplementary S3 as Table S3,
     and the Key feature ''Fast'' points there. Annotation speed (Section 4.1, Table 2) stays as the measured result
@@ -2748,7 +2742,7 @@ items:
   where: 4.2 PRS Computation
   line: 350
   status: addressed
-  now: 'Against PLINK2, Pearson *r* was 0.99999996 for DuckDB and Polars alike (Table 3); since *r* across scores
+  now: 'Against PLINK2, Pearson *r* was 0.99999996 for DuckDB and Polars alike (Table 3). Since *r* across scores
     of very different sizes is close to 1 almost by construction, the per-score figures say more: 75 of the 100
     scores agreed with PLINK2 to within 10⁻³, and the largest difference, 0.049, was on PGS000015, whose score is
     58.69, about 0.08% of it (just-prs repository, `docs/benchmarks.md`).'
@@ -2778,7 +2772,7 @@ items:
   where: 4.2 PRS Computation
   line: 350
   status: addressed
-  now: 'Against PLINK2, Pearson *r* was 0.99999996 for DuckDB and Polars alike (Table 3); since *r* across scores
+  now: 'Against PLINK2, Pearson *r* was 0.99999996 for DuckDB and Polars alike (Table 3). Since *r* across scores
     of very different sizes is close to 1 almost by construction, the per-score figures say more: 75 of the 100
     scores agreed with PLINK2 to within 10⁻³, and the largest difference, 0.049, was on PGS000015, whose score is
     58.69, about 0.08% of it (just-prs repository, `docs/benchmarks.md`).'
@@ -2859,12 +2853,10 @@ items:
   where: 4.3 PGS Catalog Coverage
   line: 394
   status: partly
-  now: 'In the reference-distribution release of 2 September 2026, 6,117 of 6,977 scores passed the audit of Section
-    3.2 and 860 were withheld. For 847 of the withheld scores, at least four of the seven test genomes fell in the
-    outermost 1% of the reference distribution (all seven, for 783) and the scale check failed: a real genome would
-    land far outside the reference distribution, so its percentile would mean nothing; the other 13 were withheld
-    because too few of their variants matched the reference panel (12) or their reference distribution had undefined
-    spread (1). The 6,117 scores that passed map to 778 traits of the Experimental Factor Ontology.'
+  now: 'For 847 of the withheld scores, at least four of the seven test genomes fell in the outermost 1% of the
+    reference distribution (all seven, for 783) and the scale check failed: a real genome would land far outside
+    the reference distribution, so its percentile would mean nothing. The other 13 were withheld because too few
+    of their variants matched the reference panel (12) or their reference distribution had undefined spread (1).'
   why: 'The opaque sentence now says what the failed check means: a real genome would land far outside the reference
     distribution, so its percentile would mean nothing.'
   next: 'The sentence itself is answered. Left for the authors: say who vouches for what. One form every venue accepts
@@ -2897,10 +2889,10 @@ items:
   where: 4.4 Ancestry Classification
   line: 400
   status: addressed
-  now: 'It is likely an optimistic estimate for real use, which was not tested: the test classified panel members
-    whose genotypes were all known, while a user''s genome is projected onto the panel''s components on its own
-    (with FRAPOSA), with every model position its VCF does not list assumed to carry the reference allele, so its
-    accuracy may be lower.'
+  now: It is likely an optimistic estimate for real use, which was not tested. The test classified panel members
+    whose genotypes were all known, while a user's genome is projected onto the panel's components on its own (with
+    FRAPOSA), with every model position its VCF does not list assumed to carry the reference allele, so its accuracy
+    may be lower.
   why: The untested route is explained in plain words. Testing it would be new work. Applied by the reviser.
   category: Writing and clarity
   severity: minor
@@ -3116,9 +3108,9 @@ items:
   where: 5.4 Limitations
   line: 439
   status: addressed
-  now: These benchmarks describe computational performance; agreement with PLINK2 shows that the scores are computed
-    as an established tool computes them, and they do not establish predictive accuracy or agreement in rankings
-    across individuals.
+  now: These benchmarks describe computational performance. Agreement with PLINK2 shows only that, on one genome,
+    just-prs computes the additive weighted sum over the variants both tools can place as an established tool does.
+    The benchmarks do not establish predictive accuracy or agreement in rankings across individuals.
   why: 'As C96: 5.4 says agreement with PLINK2 checks the arithmetic only. Applied by the reviser.'
   category: Claims and evidence
   severity: major
@@ -3445,8 +3437,8 @@ items:
   now: What the platform reports comes from modules, versioned tables of variant-trait associations that researchers
     write with no coding involved. Ready-made modules cover longevity, disease predisposition and drug response.
     Researchers publish new modules to just-dna-registry, an open registry that works like an app store, where users
-    browse, install and apply them without the need of a new software release. The just-module-creator plugin drafts
-    modules from the literature and public databases employing an AI assistant of the researcher's choice.
+    browse, install and apply them without a new software release. The just-module-creator plugin drafts modules
+    from the literature and public databases with an AI assistant of the researcher's choice.
   why: Accepted in the v0.7 Doc; carried into the master on 2026-11-19 (0eb68c5), signed as the co-authors' edit.
   category: Writing and clarity
   severity: minor
@@ -3639,13 +3631,11 @@ items:
   where: 1.2 Overview of Just-DNA-Lite
   line: 73
   status: addressed
-  now: Just-DNA-Lite is a local, open-source platform for annotating a personal genome and computing polygenic scores.
-    We developed it as a ground-up rewrite of Just-DNA-Seq (Kulaga et al., 2024), whose first generation (Generation
+  now: We developed it as a ground-up rewrite of Just-DNA-Seq (Kulaga et al., 2024), whose first generation (Generation
     I), built for longevity research, was a set of annotation and report modules for OakVar, a Python variant-analysis
     framework derived from OpenCRAVAT (Pagel et al., 2020). Just-DNA-Lite (Generation II) removes the OakVar dependency
-    entirely and uses a standalone annotation engine. It also replaces Python-based annotation plugins with declarative
-    modules discoverable from configured sources (Section 2.2). Supplementary S1 describes Generation I, and Figure
-    S1 gives a historical overview of its module domains.
+    and uses a standalone annotation engine. It also replaces Python-based annotation plugins with declarative modules
+    discoverable from configured sources (Section 2.2).
   category: Writing and clarity
   severity: minor
   stage: writing
@@ -3774,13 +3764,9 @@ items:
   where: 1.2 Overview of Just-DNA-Lite
   line: 84
   status: addressed
-  now: '- **Polygenic scores with the context to read them.** The PGS Catalog publishes polygenic score models as
-    scoring files; just-prs computes them for a genome and adds what a reader needs to judge each result. It infers
-    the genome''s ancestry, places each score as a percentile in the matching 1000 Genomes reference population,
-    reports how much of the score the genome covers, labels the result''s quality and groups all models for a trait
-    so that their agreement and disagreement are visible. The scoring files, cleaned metadata and audited reference
-    distributions, for 6,117 scores across 778 traits, are downloaded on first use, so users do not need to assemble
-    these (Sections 3.2 and 4.3).'
+  now: |-
+    - **Polygenic scores with the context to read them.** The PGS Catalog publishes polygenic score models as scoring files; just-prs computes them for a genome and adds what a reader needs to judge each result. It infers the genome's ancestry, places each score that has an audited reference distribution as a percentile in the matching 1000 Genomes reference population, reports how much of the score the genome covers, labels the result's quality and groups all models for a trait so that their agreement and disagreement are visible. The scoring files, cleaned metadata and audited reference distributions, for 6,117 scores across 778 traits, are downloaded on first use, so users do not need to assemble these (Sections 3.2 and 4.3).
+    - **An app store for annotation modules.** Modules are data: versioned tables of variant-trait associations with their sources, written as CSV and YAML without code.
   why: Accepted in the v0.7 Doc; carried into the master on 2026-11-19 (0eb68c5), signed as the co-authors' edit.
   category: Writing and clarity
   severity: minor
