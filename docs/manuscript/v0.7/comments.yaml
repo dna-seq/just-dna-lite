@@ -1254,12 +1254,13 @@ items:
   comment: details?
   where: 3.1 Longevity Variants Module (example)
   line: 202
-  status: open
-  now: ''
-  why: ''
-  next: Section 3.1 is redrafted from Longevity Map 2.1.0 once it is published (merged 2026-12-11 as 6607332;
-    publish approved on desk 174, held for fixes to the module's text). 2.1.0 authors no weights, so the answer is
-    the tier rule (A to D) and how a row's direction and tier are read, not a weighting formula.
+  status: addressed
+  now: 'Version 2.1.0 authors no weights and forms no summed score. Each locus is graded by the evidence for its lead
+    variant.'
+  why: Longevity Map 2.1.0, published 2026-12-13, replaced the weighted 1.2.0 port; Section 3.1 now gives its
+    tier rule (A to D, from the module's requirements) and its counts, read from the module files (run changes
+    0103-0104).
+  next: ''
   category: Methods and reproducibility
   severity: major
   stage: writing
@@ -1290,9 +1291,10 @@ items:
   where: 3.1 Longevity Variants Module (example)
   line: 206
   status: addressed
-  now: The SNP weight (*w*_SNP) summarizes the strength of statistical evidence for a variant-trait association
-    (number of independent significant studies, reported p-values, number of replicating populations).
-  why: The formula is set as a display equation on its own line, with each term defined after it.
+  now: 'Version 2.1.0 authors no weights and forms no summed score.'
+  why: The formula was first set as a display equation with each term defined after it; since Longevity Map 2.1.0
+    (published 2026-12-13) has no weights, Section 3.1 no longer has a formula, and its tier rule is given one tier
+    per sentence.
   category: Writing and clarity
   severity: minor
   stage: writing

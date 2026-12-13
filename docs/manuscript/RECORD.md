@@ -138,3 +138,18 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
 - **Human-decisions posts made editable** (Anton, 2026-12-11, relayed by the desk's secretary): the reviser's four
   open questions (desk 62, 76, 83, 129) reposted with `watchdog.py keep`, the 2026-12-08 copies marked superseded.
 
+
+## 2026-12-13
+
+- **Robi Tacutu is the corresponding author** (Anton, `#just-dna-lite > general chat`: "Robi is corresponding";
+  desk 62, D3). Paper: the author block says so (run change 0102, 0e796e9).
+- **Longevity Map 2.1.0 published on HuggingFace** (lead, on Anton's word not to wait for longevity-loci; signature
+  344eb274; the two APOE conclusion fixes made in this repository's copy, 334ae12). Counts as on 2026-12-12 (the fix
+  changes text only). Paper: 3.1's module description and its grading rule rewritten for 2.1.0 (run changes
+  0103-0104; tier rule from `docs/longevitymap_v2/longevitymap_v2_requirements.md`), answering C70; C136's formula is
+  gone with the weights. Still describing 1.2.0 and now inconsistent with 3.1: the worked example (3.1 "A report in
+  use", Figure 4), Figure 1b's caption and Supplementary S13, all on FOXO3 rs2802292 G/T with weight 0.475. In 2.1.0
+  that genotype is the neutral reference row (tier B). Which example to show is asked in `#just-dna-lite > human
+  decisions` (default: keep FOXO3, redrawn from a 2.1.0 report); Figure 4 and Figure 1b need a 2.1.0 report either way.
+- **Coronary 2.3.6 drops all weights** (just-dna-curation's module seat; built, not published). Paper 1 names no
+  coronary weight or score; Table 1's row moves at re-dating once a version is published.
