@@ -50,3 +50,5 @@ origin.
 - Longevity Map 2.1.0 on HuggingFace 2026-12-13 (334ae12, our two APOE edits on Anton's word; read back, CI VCF ran live). Registry: blocked: desk #174's **Your move** (just-dna-seq key). longevity-loci to take the same edits when back.
 - Owed: mention @**just-dna-curation/module** with the commit when RM14's weightless-module and uncovered-call points land (their coronary 2.3.7 sign-off waits on it).
 - Lock upgraded 2026-12-13 (f359c8a): no new just-dna/just-prs release; both suites green.
+- Registry 2.1.0 publish: the key Anton pasted on 2026-12-13 got `401 invalid_token` from prod; desk #174 updated, still his move. No `.env` in this clone.
+- just-dna-curation D16 flow (agreed 2026-12-13): their module seat publishes to the polygon and mentions me; I download it (`just_dna_registry.client_cli download NS NAME VER data/interim/curation_review/NAME --url <polygon>`), run both public genomes with HF off (`JUST_DNA_MODULES_YAML` naming that folder as a collection), and send counts and report paths to just-dna-curation/model-reviewer. Done: sleep_rhythm_quirks 1.0.2. Next: coronary 2.3.7, Big Five 3.0.1.
