@@ -50,7 +50,7 @@ completed during the rebuild (14 GB, moved off the home quota on 2026-11-20).
 
 ## RM14 — The report as its owner reads it
 
-**State:** blocked: desk #127, the registry half of the ClinVar republish (item 3's stars are on HuggingFace since 2026-12-12; the registry needs a valid `just-dna-seq` key); item 6's per-gene coverage needs callability data a variant-only file lacks; the curation reviews' points landed 2026-12-13 (0eded09, 15fcd77, 6427215) · **Owner:** lead
+**State:** blocked: desk #174, a valid `just-dna-seq` registry key (desk #127 answered yes to the ClinVar republish; its stars are on HuggingFace since 2026-12-11, while prod still serves cardio and cancer 2.0.2 and pathogenic 2.0.0 as of 2026-12-13, the Your move there being undone); item 6's per-gene coverage needs callability data a variant-only file lacks; the curation reviews' points landed 2026-12-13 (0eded09, 15fcd77, 6427215) · **Owner:** lead
 
 On 2026-11-30 the two public genomes' reports were read as their owners would, by Codex and by
 Claude separately (the maintainer's ask; brief and both readings kept outside git in
