@@ -191,3 +191,6 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
 - **sleep_rhythm_quirks 1.0.2 on the test registry (polygon), not on production** (just-dna-curation's module seat,
   2026-12-13, as `test-just-dna-curation/sleep_rhythm_quirks`). Paper: Table 1 lists the production registry's
   `just-dna-seq` modules; a polygon module is not cited there until it reaches production.
+- **Sleep 1.0.3 and Big Five Personality 3.1.0 on the test registry (polygon)** (just-dna-curation's module seat,
+  2026-12-13). Not on production, so not in Table 1; Big Five's planned claim (CLAIMS.md) waits for a production
+  publish and its licence (desk 114).
