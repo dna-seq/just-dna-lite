@@ -6,6 +6,7 @@ enriches them with annotations and studies data from HuggingFace,
 and renders HTML reports using Jinja2 templates.
 """
 
+import math
 import re
 import urllib.parse
 from pathlib import Path
@@ -19,6 +20,7 @@ from just_dna_format.derive import clin_sig_from_booleans, direction_from_state
 from just_dna_format.manifest import read_manifest
 from just_dna_format.meta import parse_members
 from just_dna_format.vocab import RSID_PATTERN
+from just_dna_format.vrs import normalize_chrom
 
 from just_dna_pipelines.annotation.analytics import umami_script_tag
 from just_dna_pipelines.annotation.hf_modules import (
@@ -179,10 +181,98 @@ def _annotated_rows(df: pl.DataFrame) -> pl.DataFrame:
     ``module`` name column (always set on a real match), falling back to
     ``conclusion``/``state`` and finally ``weight`` if those columns are absent.
     """
+    return df.filter(_annotated_marker(df))
+
+
+def _annotated_marker(df: pl.DataFrame) -> pl.Expr:
+    """True on a row that matched a module entry (see `_annotated_rows`)."""
     for marker in ("module", "conclusion", "state"):
         if marker in df.columns:
-            return df.filter(pl.col(marker).is_not_null())
-    return df.filter(pl.col("weight").is_not_null())
+            return pl.col(marker).is_not_null()
+    return pl.col("weight").is_not_null()
+
+
+def uncovered_calls(
+    enriched: pl.DataFrame, module_name: str, module_info: Optional[ModuleInfo]
+) -> list[dict]:
+    """Called genotypes at a module's positions that the module has no entry for (RM14).
+
+    The position join keeps a call whose genotype no authored row names (a `G/T` where the module
+    writes `C/C`, `C/G`, `G/G`; an insertion at a SNV's position). It matched nothing, so it carried
+    no text and the report left it out: the counts fell short of the run's with nothing said. It is
+    shown as called and not covered, with the genotypes the module does describe there, and is never
+    read as the nearest authored genotype. Inferred rows never land here: restoration writes only
+    authored genotypes.
+    """
+    if EVIDENCE_COLUMN not in enriched.columns or not {"chrom", "start"} <= set(enriched.columns):
+        return []
+    calls = enriched.filter(~_annotated_marker(enriched) & (pl.col(EVIDENCE_COLUMN) == EVIDENCE_CALLED))
+    if not calls.height:
+        return []
+    authored: dict[tuple[str, int], dict] = {}
+    if module_info is not None:
+        lead = scan_module_table(module_name, ModuleTable.LEAD, module_info=module_info)
+        names = lead.collect_schema().names()
+        if {"chrom", "start", "genotype"} <= set(names):
+            keys = {(normalize_chrom(str(c)), s) for c, s in calls.select("chrom", "start").iter_rows()}
+            # Narrowed by position before any contig is folded; the contig is compared after.
+            rows = (
+                lead.select("chrom", "start", *(c for c in ("rsid",) if c in names), "genotype")
+                .filter(pl.col("start").is_in(sorted({s for _, s in keys})) & pl.col("chrom").is_not_null())
+                .collect()
+            )
+            rows = rows.filter(pl.Series(
+                [(normalize_chrom(str(c)), s) in keys for c, s in rows.select("chrom", "start").iter_rows()],
+                dtype=pl.Boolean,
+            ))
+            for row in rows.iter_rows(named=True):
+                entry = authored.setdefault(
+                    (normalize_chrom(str(row["chrom"])), row["start"]), {"rsids": set(), "genotypes": set()}
+                )
+                if row.get("rsid"):
+                    entry["rsids"].add(row["rsid"])
+                if row["genotype"] is not None:
+                    entry["genotypes"].add(_genotype_text(row["genotype"]))
+    genes = _genes_by_rsid(module_name, module_info, {r for e in authored.values() for r in e["rsids"]})
+    out: list[dict] = []
+    for row in calls.sort("chrom", "start").iter_rows(named=True):
+        key = (normalize_chrom(str(row["chrom"])), row["start"])
+        entry = authored.get(key, {"rsids": set(), "genotypes": set()})
+        rsids = sorted(entry["rsids"])
+        out.append({
+            "chrom": key[0],
+            "start": row["start"],
+            "rsids": rsids,
+            "gene": ", ".join(sorted({genes[r] for r in rsids if genes.get(r)})),
+            "genotype": _genotype_text(row.get("genotype")),
+            "module_genotypes": sorted(entry["genotypes"]),
+        })
+    return out
+
+
+def _genotype_text(genotype: object) -> str:
+    """A genotype list (`["G", "T"]`) or string as the report writes it, `G/T`."""
+    if genotype is None:
+        return ""
+    if isinstance(genotype, str):
+        return genotype
+    return "/".join(str(a) for a in genotype)
+
+
+def _genes_by_rsid(module_name: str, module_info: Optional[ModuleInfo], rsids: set[str]) -> dict[str, str]:
+    """rsID to gene from the module's annotations table, for the rsIDs asked; empty when it has none."""
+    if not rsids:
+        return {}
+    annotations = _scan_optional_module_table(module_name, ModuleTable.ANNOTATIONS, module_info=module_info)
+    if annotations is None or not {"rsid", "gene"} <= set(annotations.collect_schema().names()):
+        return {}
+    rows = (
+        annotations.select("rsid", "gene")
+        .filter(pl.col("rsid").is_in(sorted(rsids)) & pl.col("gene").is_not_null())
+        .unique()
+        .collect()
+    )
+    return {r["rsid"]: r["gene"] for r in rows.iter_rows(named=True)}
 
 
 # Longevity pathway categories and their display metadata
@@ -1385,6 +1475,24 @@ def apply_directionality(variants: list[dict], module_directional: Optional[bool
     return directional
 
 
+_SIGNED_DIRECTIONS = frozenset({"risk", "protective"})
+_RATIO_MEASURES = frozenset({"or", "hr", "rr", "odds ratio", "hazard ratio", "risk ratio", "relative risk"})
+
+
+def _effect_magnitude(variant: dict) -> float:
+    """How far an authored effect is from none: |log| for a ratio, else |value|; 0 when unstated.
+
+    Only orders rows of one module within one tier; never shown, never compared across modules.
+    """
+    size = variant.get("effect_size")
+    if not isinstance(size, (int, float)) or size != size:
+        return 0.0
+    measure = str(variant.get("effect_measure") or "").strip().lower()
+    if measure in _RATIO_MEASURES:
+        return abs(math.log(size)) if size > 0 else 0.0
+    return abs(float(size))
+
+
 def _display_tiebreak(variant: dict) -> tuple[str, ...]:
     """A total order for rows the ranking key ties on (equal |weight|, equal evidence level).
 
@@ -1804,9 +1912,14 @@ def build_module_report_data(
         # (Big Five, sleep_rhythm_quirks) lists its best-supported rows first instead of by rsid.
         # Read rows come before inferred ones: an inferred hom-ref row with a risk state stood 8th in
         # coronary 2.2.0 on Anton's genome ("1.9x risk"), above sequenced results (RM14).
+        # With every weight 0 (`weighting.scale: none`) the order fell to evidence, tier, then rsID, so
+        # a moderate PCSK9 row stood 70th of 164 in coronary 2.3.6 behind neutral ones. Within a tier,
+        # rows with a risk or protective direction now come first, then the larger authored effect
+        # (just-dna-curation's review, RM14). A weighted module still orders by |weight| first.
         variants.sort(
             key=lambda v: (bool(v.get("restored")), -abs(v["weight"]), -_evidence_rank(v["evidence_level"]),
-                           _tier_rank(v["tier"]), *_display_tiebreak(v))
+                           _tier_rank(v["tier"]), v.get("direction") not in _SIGNED_DIRECTIONS,
+                           -_effect_magnitude(v), *_display_tiebreak(v))
         )
 
         # Direction counts are weight-aware with a state fallback so weight-less protective
@@ -1835,6 +1948,7 @@ def build_module_report_data(
             "module_name": module_name,
             "meta_findings": meta_findings,
             "groups": group_by_category(variants),
+            "uncovered": uncovered_calls(enriched_df, module_name, module_info),
         }
 
 

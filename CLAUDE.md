@@ -500,9 +500,16 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   key rows by rsID, the table by coordinate id); `_best_assertion` keeps the best-reviewed record making the
   row's own effective `clin_sig`, never another call's. No table, no stars. Tests: `tests/test_report_logic.py`.
 - **A module section orders rows by weight, evidence level, then the module's `tier:` flag** (S, A, B, C,
-  then none; `_tier_rank`, within one module only), shows each genotype's `phenotype` as a Result column,
-  and, when its annotations state two or more `category` values, one table per category
-  (`group_by_category`, rows with none last as *Other*). Tests: `tests/test_report_logic.py`.
+  then none; `_tier_rank`, within one module only), then risk or protective before neutral, then the larger
+  authored effect (`_effect_magnitude`: |log| of a ratio, else |value|; order only, never shown), shows each
+  genotype's `phenotype` as a Result column, and, when its annotations state two or more `category` values,
+  one table per category (`group_by_category`, rows with none last as *Other*), with an index of them when
+  there are three or more. A directional module without weights counts *Lower-risk / Higher-risk version*,
+  never *Positive / Negative*, and says the rows are not added up. Tests: `tests/test_report_logic.py`.
+- **A call at a module position whose genotype the module has no entry for is listed, not dropped**
+  (`report_logic.uncovered_calls`, `uncovered_calls.html.j2`): the position join keeps it with no module
+  columns, and the section shows it as *called, not covered by this module* beside the genotypes the lead
+  table does name there, never matched to the nearest one. Generic module sections only.
 - Source credits list terms only for `layer == "annotation"`; permission booleans are tri-state.
 - Variant tables are one macro (`variant_rows` / `variant_table`). `variant_table` puts read rows in the table and `restored` rows in a `details.inferred-fold` under it (tbody id + `Inferred`), both through `variant_table_shell` with the column choice made over all rows (RM14 item 2). A table over the preview limit gets a search box (`table_controls(..., searchable=true)`, JS
   `filterTableRows`: a row matches on its own text or its detail row's; a query lifts the preview limit and hides

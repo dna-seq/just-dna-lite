@@ -561,6 +561,7 @@ def test_ai_explain_cell_has_no_external_links_without_an_rsid():
 
 # ==================================================== the web UI's local-model button
 
+import math
 import re
 
 from just_dna_pipelines.annotation.report_logic import (
@@ -828,7 +829,7 @@ def test_a_declared_weighting_reaches_the_provenance_table():
         "weighting": "scale: log odds ratio · note: not comparable with other modules",
     }
     html = _render(module_provenance=[row])
-    assert "What its weights mean" in html
+    assert "How to read its results" in html
     assert "scale: log odds ratio" in html
     assert "not comparable with other modules" in html
 
@@ -845,7 +846,7 @@ def test_an_undeclared_weighting_renders_not_stated_rather_than_blank():
         "weighting": "",
     }
     html = _render(module_provenance=[row])
-    assert "What its weights mean" in html
+    assert "How to read its results" in html
     assert "Not stated" in html
 
 
@@ -1305,7 +1306,8 @@ def test_a_directional_module_without_weights_renders_no_net_weight() -> None:
     unweighted = _module_data([_build_variant(_trait_row("rs1", 0.0, "protective"), {}),
                                _build_variant(_trait_row("rs2", 0.0, "risk"), {})])
     html = _render(other_modules=[unweighted])
-    assert '<div class="label">Positive, of' in html and '<div class="label">Negative, of' in html
+    # Counted under neutral words: "Positive" read as a positive test (RM14).
+    assert '<div class="label">Lower-risk version, of' in html and '<div class="label">Higher-risk version, of' in html
     assert '<div class="label">Net weight</div>' not in html
     weighted = _module_data([_build_variant(_trait_row("rs1", 0.4, "risk"), {})])
     assert '<div class="label">Net weight</div>' in _render(other_modules=[weighted])
@@ -2096,3 +2098,109 @@ def test_an_empty_clinvar_panel_says_what_it_looked_for_and_what_it_cannot_see(m
     directional["summary"]["directional"] = True
     assert [m["module_name"] for m in report_logic.medical_sections_first([trait, directional, empty])] == [
         "cancer", "coronary", "bigfive"]
+
+
+# --- RM14: weightless modules and calls a module does not cover ------------------------------------
+
+def _uncovered_module(tmp_path: Path) -> tuple[Path, ModuleInfo]:
+    """A run's rows: one authored match, one inferred match, and one call at a module position whose
+    genotype the module has no entry for (the position join keeps it, with no module columns)."""
+    sample = tmp_path / "m_weights.parquet"
+    pl.DataFrame({
+        "chrom": ["1", "1", "1"], "start": [100, 150, 200], "rsid": ["rs1", "rs3", None],
+        "genotype": ["A/G", "C/C", "G/T"], "module": ["m", "m", None], "conclusion": ["c1", "c3", None],
+        "weight": [None, None, None], "state": ["risk", "neutral", None], "direction": ["risk", "neutral", None],
+        "genotype_evidence": ["called", "restored_hom_ref", "called"],
+    }, schema_overrides={"start": pl.UInt32, "weight": pl.Float64}).write_parquet(sample)
+    lead = tmp_path / "weights.parquet"
+    pl.DataFrame({
+        "chrom": ["chr1", "chr1", "chr1", "chr1"], "start": [100, 150, 200, 200],
+        "rsid": ["rs1", "rs3", "rs2", "rs2"],
+        "genotype": [["A", "G"], ["C", "C"], ["C", "C"], ["C", "G"]],
+    }, schema_overrides={"start": pl.UInt32}).write_parquet(lead)
+    annotations = tmp_path / "annotations.parquet"
+    pl.DataFrame({"rsid": ["rs1", "rs2", "rs3"], "gene": ["G1", "G2", "G3"]}).write_parquet(annotations)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(lead),
+                      annotations_url=str(annotations))
+    return sample, info
+
+
+def test_a_called_genotype_the_module_does_not_cover_is_listed_not_dropped(tmp_path: Path) -> None:
+    """just-dna-curation's review of Big Five 3.0.1 and sleep_rhythm_quirks 1.0.2: such a call was in
+    the run's rows and missing from the HTML, so the counts fell short with nothing said (RM14)."""
+    sample, info = _uncovered_module(tmp_path)
+    data = report_logic.build_module_report_data(sample, "m", info)
+    rows = pl.read_parquet(sample)
+    matched = rows.filter(pl.col("module").is_not_null()).height
+    # Every row of the run is accounted for: in the table, or in the list of uncovered calls.
+    assert len(data["variants"]) == matched
+    assert len(data["variants"]) + len(data["uncovered"]) == rows.height
+    (u,) = data["uncovered"]
+    # Its contig is folded to the run's spelling; the lead table's own genotypes there are named.
+    assert u == {"chrom": "1", "start": 200, "rsids": ["rs2"], "gene": "G2", "genotype": "G/T",
+                 "module_genotypes": ["C/C", "C/G"]}
+    html = _render(other_modules=[{**_module_data(data["variants"]), "uncovered": data["uncovered"]}])
+    assert "called, not covered by this module" in html
+    assert "1 genotype called in your file that this module does not cover" in html
+    # Never matched to a nearby authored genotype: the call is shown as written.
+    assert "<code>G/T</code>" in html
+
+
+def test_no_uncovered_list_without_coordinates(tmp_path: Path) -> None:
+    sample = tmp_path / "m_weights.parquet"
+    pl.DataFrame({"rsid": ["rs1"], "genotype": ["A/G"], "module": [None], "genotype_evidence": ["called"]},
+                 schema_overrides={"module": pl.String}).write_parquet(sample)
+    assert report_logic.uncovered_calls(pl.read_parquet(sample), "m", None) == []
+
+
+@pytest.mark.parametrize(("size", "measure", "expected"), [
+    (2.0, "OR", math.log(2.0)), (0.5, "OR", math.log(2.0)), (-0.3, "beta", 0.3), (None, "OR", 0.0),
+    (0.0, "OR", 0.0), (float("nan"), "beta", 0.0),
+])
+def test_effect_magnitude_puts_ratios_on_a_log_scale(size: float | None, measure: str, expected: float) -> None:
+    assert report_logic._effect_magnitude({"effect_size": size, "effect_measure": measure}) == pytest.approx(expected)
+
+
+def test_a_weightless_module_orders_by_tier_then_direction_then_effect(tmp_path: Path) -> None:
+    """Coronary 2.3.6 (every weight empty): within a tier the order fell to rsID, so a moderate PCSK9
+    row stood 70th of 164 behind neutral ones (just-dna-curation's review, RM14)."""
+    path = tmp_path / "m_weights.parquet"
+    rows = {  # rsid: (tier, direction, effect size as OR); named so rsID order is the wrong one
+        "rs1": ("tier:A", "neutral", 3.0),
+        "rs2": ("tier:A", "risk", 1.1),
+        "rs3": ("tier:A", "protective", 0.5),
+        "rs4": ("tier:B", "risk", 4.0),
+    }
+    pl.DataFrame({
+        "rsid": list(rows), "genotype": ["A/G"] * len(rows), "module": ["m"] * len(rows),
+        "conclusion": ["c"] * len(rows), "weight": [None] * len(rows),
+        "state": [d for _, d, _ in rows.values()], "direction": [d for _, d, _ in rows.values()],
+        "flags": [[t] for t, _, _ in rows.values()], "effect_size": [e for _, _, e in rows.values()],
+        "effect_measure": ["OR"] * len(rows),
+    }, schema_overrides={"weight": pl.Float64}).write_parquet(path)
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
+    order = [v["rsid"] for v in report_logic.build_module_report_data(path, "m", info)["variants"]]
+    # Tier first; within it, signed directions before neutral, the larger effect first.
+    assert order == ["rs3", "rs2", "rs1", "rs4"]
+
+
+def test_a_directional_weightless_module_counts_without_a_verdict() -> None:
+    variants = [_trait_row("rs1", 0.0, "risk")]
+    data = _module_data(variants)
+    data["summary"] = {**data["summary"], "directional": True, "weighted": False}
+    html = _render(other_modules=[data])
+    assert "Higher-risk version, of" in html and "Positive, of" not in html
+    assert "the rows are not added up" in html
+    weighted = {**data, "summary": {**data["summary"], "weighted": True}}
+    assert "Positive, of" in _render(other_modules=[weighted])
+
+
+@pytest.mark.parametrize(("traits", "indexed"), [(3, True), (2, False)])
+def test_a_module_of_several_traits_opens_on_an_index(traits: int, indexed: bool) -> None:
+    """sleep_rhythm_quirks' reviewer: seven traits read better from a short index than a risk summary (RM14)."""
+    groups = [{"title": f"Trait {i}", "variants": [_trait_row(f"rs{i}", 0.0, "neutral")]} for i in range(traits)]
+    data = {**_module_data([g["variants"][0] for g in groups]), "groups": groups}
+    html = _render(other_modules=[data])
+    assert ("Traits in this module:" in html) is indexed
+    if indexed:
+        assert all(f'href="#module-synthetic-group{i + 1}"' in html for i in range(traits))

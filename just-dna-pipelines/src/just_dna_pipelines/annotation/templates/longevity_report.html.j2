@@ -1234,16 +1234,29 @@ window.addEventListener("scroll", function() {
             {% set read_count = mod.summary.total_variants - (mod.summary.total_restored or 0) %}
             <div class="stat-box"><div class="number">{{ read_count }}</div><div class="label">Read from your file</div></div>
             {% if mod.summary.directional %}
+            {# Without weights there is no balance to strike: "Positive" read as a positive test and the
+               pair invited a net verdict (just-dna-curation's review of coronary 2.3.6, RM14). #}
+            {% if mod.summary.weighted %}
             <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Positive, of {{ read_count }} read</div></div>
             <div class="stat-box stat-negative"><div class="number">{{ mod.summary.total_negative }}</div><div class="label">Negative, of {{ read_count }} read</div></div>
+            {% else %}
+            <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Lower-risk version, of {{ read_count }} read</div></div>
+            <div class="stat-box stat-negative"><div class="number">{{ mod.summary.total_negative }}</div><div class="label">Higher-risk version, of {{ read_count }} read</div></div>
+            {% endif %}
             {% if mod.summary.weighted %}<div class="stat-box stat-weight"><div class="number">{{ mod.summary.total_weight }}</div><div class="label">Net weight{% if mod.summary.total_restored %}, read positions only{% endif %}</div></div>{% endif %}
             {% endif %}
             {% if mod.summary.total_restored %}
             <div class="stat-box stat-inferred"><div class="number">{{ mod.summary.total_restored }}</div><div class="label">Inferred</div></div>
             {% endif %}
         </div>
+        {% if mod.summary.directional and not mod.summary.weighted %}<p class="section-intro">Each row is its own association, with its own evidence. The counts above are not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {{ meta_findings_block(mod.meta_findings or []) }}
+        {% if mod.groups and mod.groups | length > 2 %}
+        {# A module of several traits opens on an index of them rather than a summary (RM14). #}
+        <nav class="trait-index" aria-label="Traits in {{ mod.display_name }}"><p class="section-intro">Traits in this module:
+            {% for g in mod.groups %}<a href="#module-{{ mod.module_name }}-group{{ loop.index }}">{{ g.title }}</a> ({{ g.variants | length }}){% if not loop.last %} · {% endif %}{% endfor %}</p></nav>
+        {% endif %}
         {% if mod.groups %}
         {# A multi-trait module, one table per trait (`annotations.category`; RM14). #}
         {% for g in mod.groups %}
@@ -1253,6 +1266,7 @@ window.addEventListener("scroll", function() {
         {% else %}
         {{ variant_table(mod.variants, mod.module_name ~ "TBody", none) }}
         {% endif %}
+        {% include "uncovered_calls.html.j2" %}
         {% elif mod.meta_findings %}
         {{ meta_findings_block(mod.meta_findings) }}
         {% elif mod.summary.clinvar_panel_positions %}
@@ -1421,7 +1435,7 @@ window.addEventListener("scroll", function() {
             <div class="table-shell">
                     <div class="table-scroll">
                     <table class="ui">
-                        <thead><tr><th>Module</th><th>Version</th><th>Build</th><th>What its weights mean</th><th>Source</th></tr></thead>
+                        <thead><tr><th>Module</th><th>Version</th><th>Build</th><th>How to read its results</th><th>Source</th></tr></thead>
                         <tbody id="moduleProvenanceTBody">
                             {% for m in module_provenance %}
                             <tr data-preview-row{% if loop.index > preview_row_limit %} class="preview-overflow"{% endif %}>

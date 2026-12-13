@@ -1,0 +1,28 @@
+{# RM14: calls at the module's positions whose genotype the module has no entry for
+   (`report_logic.uncovered_calls`). Left out, they made the section's counts fall short of the run's
+   with nothing said; shown, they are never matched to a nearby genotype. Expects `mod`. #}
+{% if mod.uncovered %}
+{% set n = mod.uncovered | length %}
+<details class="appendix uncovered-calls">
+    <summary>{{ n }} genotype{% if n != 1 %}s{% endif %} called in your file that this module does not cover</summary>
+    <p class="section-intro">Your file has a call at {% if n == 1 %}this position{% else %}these positions{% endif %}, but not one of the
+        genotypes the module describes there, so the module says nothing about {% if n == 1 %}it{% else %}them{% endif %}. This is
+        not a result about you, and the report does not read {% if n == 1 %}it{% else %}them{% endif %} as the nearest genotype the module does describe.</p>
+    <div class="table-shell"><div class="table-scroll">
+    <table class="ui">
+        <thead><tr><th>Gene</th><th>rsID</th><th>Position (GRCh38)</th><th>Your genotype</th><th>Genotypes the module describes</th></tr></thead>
+        <tbody>
+            {% for u in mod.uncovered %}
+            <tr>
+                <td>{{ u.gene or "–" }}</td>
+                <td>{% if u.rsids %}{% for r in u.rsids %}{% set url = r | dbsnp_url %}{% if url %}<a href="{{ url }}" target="_blank" rel="noopener">{{ r }}</a>{% else %}{{ r }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}–{% endif %}</td>
+                <td>{{ u.chrom }}:{{ "{:,}".format(u.start) }}</td>
+                <td><code>{{ u.genotype }}</code> <small>called, not covered by this module</small></td>
+                <td>{% if u.module_genotypes %}{{ u.module_genotypes | join(", ") }}{% else %}–{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div></div>
+</details>
+{% endif %}
