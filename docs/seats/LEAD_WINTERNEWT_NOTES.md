@@ -113,7 +113,7 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
   `build/RM15` into main and push; (3) after landing, see a GRCh37 sample normalized in the person's running
   web UI (never seen yet), and tell the person in one line that `min_depth` now reads FORMAT/DP only.
   Open fork on the desk: #710, a VCF with no build: default read as GRCh38 (built so).
-- **[#42](https://github.com/dna-seq/just-dna-lite/issues/42) demo worker leak, claimed `_I42` 2026-12-13, unattended**: october-mx/sysadmin (649675917) saw a spawn child on the public demo host reach 21.2 GB and be OOM-killed. Waiting on its `ps` line and deployed commit (asked, 649710367) to tell the Granian worker from a compute-pool worker; then a cap (Granian `workers_max_rss` through Reflex's Server call, or an RSS ceiling in `webui.compute.pool`). About an afternoon.
+- **[#42](https://github.com/dna-seq/just-dna-lite/issues/42) demo worker leak, claimed `_I42` 2026-12-13, unattended**: october-mx/sysadmin (649675917) saw a spawn child on the public demo host reach 21.2 GB and be OOM-killed. Settled 2026-12-13 (649710439): the Granian worker running the Reflex backend; diagnosis on the issue. Next: the demo redeployed from current main (the web account's, not ours: owner's move), then the sysadmin's RSS reading a day apart; a cap needs Reflex to pass `GRANIAN_WORKERS_MAX_RSS` (upstream request, not yet written).
 - **Stale test on main, the twin's (RM14)**: dna-seq/just-dna-lite#41, fixed by the twin in 94ae34e (2026-12-11).
 
 ## Collision log (trial week from 2026-12-11)
