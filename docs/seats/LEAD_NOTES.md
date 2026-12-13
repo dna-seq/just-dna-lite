@@ -47,4 +47,6 @@ origin.
 - ClinVar 2.1.0 on HuggingFace (83390d5, checked by reading back). Registry: blocked: desk #127's **Your move** (no registry key on this machine; archives in `data/interim/registry_archives/`); pathogenic is 35 MB packed against the 25 MiB limit (the stars table is 14 MB), so it waits on the limit raised or a stars-less upload.
 - Drive login (#167): Anton's move, steps given in the lead's session; tell the correspondence seat once `rclone lsd gdrive:` works.
 - Failing on main as well as with PR 37 (2026-12-11, login node busy), likely timeouts under load: `test_status_names_the_checkout_and_its_dagster_home`, `test_the_wrapperless_entry_modules_answer_help`, `test_wait_without_claiming_the_signals_sleeps_through_ctrl_c`; rerun on a quiet node before digging. unattended. (`test_all_table_types` fixed, 0c0b324.)
-- Longevity Map 2.1.0 publish: blocked: desk #174.
+- Longevity Map 2.1.0 on HuggingFace 2026-12-13 (334ae12, our two APOE edits on Anton's word; read back, CI VCF ran live). Registry: blocked: desk #174's **Your move** (just-dna-seq key). longevity-loci to take the same edits when back.
+- Owed: mention @**just-dna-curation/module** with the commit when RM14's weightless-module and uncovered-call points land (their coronary 2.3.7 sign-off waits on it).
+- Lock upgraded 2026-12-13 (f359c8a): no new just-dna/just-prs release; both suites green.
