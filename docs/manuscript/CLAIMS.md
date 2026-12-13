@@ -64,3 +64,19 @@ Feature descriptions are backed by the code at the commit named; a later change 
 | Longevity Map 2.1.0's manifest names an AI agent (claude-opus-5-5, kind ai, agent) as its only author | 3.1 | `data/modules/longevitymap_v2/module_spec.yaml` and the HuggingFace manifest's `authorship`, read 2026-12-13 | held, not in the master: a new claim, Anton's to decide (the manifest's declaration, not verified further) | version 1.2.x (method expert-curated) |
 | Longevity Map 2.1.0 reached HuggingFace on 2026-12-12 23:54 UTC | 3.1 | Commit 1679250c of `just-dna-seq/annotators` (HfApi commit list, read 2026-12-13) | done | none |
 | Big Five Personality 3.0.0 as an example of a module re-curated from primary evidence, and of a weightless module (direction and tier only) | 3.1 or 3.4 (planned) | Module files and its on-machine review (just-dna-curation); registry publication | not started: unpublished, licence open (desk #114) | version 2.1.2 |
+
+### Entered by the revise step of run 20261213T010025Z-ebdf6606 (2026-12-13)
+
+Wordings the run's review stages proposed and the revise step applied; each narrows or dates an existing claim, or states a fact read from a file in that run.
+
+| Claim | Where | Evaluation | State | Baseline |
+|---|---|---|---|---|
+| The public demonstration offers public genomes on which to try the platform; a private genome belongs on a local installation and should not be uploaded there (replaces "public genomes only, uploads disabled") | Box 1; 2.3 | Live session checks of 2026-11-22, 11-24 and 11-29 found uploads enabled (desk #83); the new wording holds either way | done; revert only if the deployment sets immutable mode and a repeated check confirms it | none |
+| The reference-distribution audit's thresholds (four of seven test genomes, outermost 1%, the scale check) are the authors' own choices, not a published standard; four is a majority of seven, and the scale check spares a score on which genomes sit in a real tail | 3.2 | just-prs `canary_audit.py` (majority default, the docstring's "real tail" reason; no source cited) | rule stated, not validated; other thresholds not tested | none |
+| The quality labels and the trait view's ranking are rules of the authors' own design, not validated against measured performance | 3.2 | Rules only (`just_prs/quality.py`); as the row "Quality labels and the 0-100 quality score" above | not validated | none |
+| Of the six study rows of rs2802292 in Longevity Map 2.1.0, the healthspan row is nominal only one-sided (two-sided p 0.060) | 3.1 | `data/modules/longevitymap_v2/studies.csv`, row PMID 30729179 (p_value 0.060; "one-sided p 0.03") | done | none |
+| just-prs-mcp documents its setup for Codex as well as Claude Code and Cursor | 3.2.1 | just-prs `README.md` ("**Codex:**" block under "Claude Code, Cursor, Codex, Antigravity") | done | none |
+| In a survey of 1,137 direct-to-consumer customers recruited through social media, 89% had downloaded their raw data and 94% of those had used at least one third-party tool | 1.1 | Nelson et al., 2019, abstract (read by the run's reference check, finding RF-7) | cited, a self-selected sample | none |
+| Generation I's configured workflow also ran a gene mapper and database annotators (28.7% and 17.1% of a run for annotators and mapper), so the 128- to 181-fold ratio compares unequal workloads | 1.2; 5.6; Supp. S2 | `benchmarks/a3/tables.md` (OakVar step times), Supp. S2 | done | OakVar 2.13.1 |
+| The PLINK2 agreement covers one genome, 100 scores, chromosomes 1 to 22, the counting of absent loci turned off, and the variants both tools can place | 3.2.1; 4 (opening) | Section 4.2 and Supp. S3 (just-prs 0.10.2 rerun) | done | PLINK2 |
+| The annotation benchmark ran on kernel 7.2.9-1-liquorix-amd64 with the performance governor and the registry's module versions of 10 October 2026 | Supp. Table S6 | `benchmarks/a3/env.json` (`machine.kernel`, `machine.governor`, `modules`) | done | none |

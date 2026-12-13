@@ -12,8 +12,8 @@
 **Figure S1.** Historical overview of Generation I module domains, including longevity-associated variants, drug response, cardiovascular traits, cancer and deleterious mutations. The lifespan axis illustrates the original organization of the modules; it does not represent predicted survival or measured effects on lifespan. Labels marked “in progress” describe the historical diagram, rather than the current module catalogue.
 <!-- @/rev T3 -->
 
-<!-- @rev B28 rounds=8 by=claude:2026-10-11,claude:2026-10-12,claude:2026-10-13,claude:2026-10-15,claude:2026-10-19,claude:2026-10-26,claude:2026-10-27,claude:2026-10-28 -->
-**S2. Generation I vs Generation II speed comparison.** <!-- @rev C146 rounds=1 by=claude:2026-11-20 -->Generation I ran three times on Anton Kulaga's published call set with the machine idle. Both systems were also timed on a second day with the desktop in light use (Generation I on Livia Zaharia's genome), and Generation I with its dbSNP annotator alone was timed against Generation II with Ensembl annotation on.<!-- @/rev C146 --> The individual 2026 Generation I runs (OakVar 2.13.1 on the workstation of Table S6) took 6,005.4, 6,068.5 and 5,889.3 s on Anton Kulaga's published call set on the first night; 10,627.7 and 8,337.6 s on Livia Zaharia's genome on the second day and 8,325.7 s two days later, repeating a third run that a system update had stopped after 1,277.8 s by restarting the Docker daemon; and, with dbSNP alone on the published call set, 7,041.5 s (the warm-up), 3,627.5 and 3,446.8 s. Their peak memory was 3,837 to 4,611 MB. In OakVar's own step times on the published call set (medians of the three runs), the postaggregator step, which runs the Generation I modules, took 38.9% of a run, the annotators 28.7% and the mapper 17.1%. The installed OakVar modules include dbSNP 156.0.1, ClinVar 2026.10.01, gnomAD 2.2.0 (data v2.1), SIFT 1.3.0, GENCODE 46.1.1 and the nine Generation I postaggregators, 0.1.0 to 0.1.2 (Table S2). The speedup reflects the architectural differences described in the main text; this comparison does not isolate their individual contributions. All of these values are generated into `docs/manuscript/benchmarks/a3/tables.md`.
+<!-- @rev B28 rounds=9 by=claude:2026-10-11,claude:2026-10-12,claude:2026-10-13,claude:2026-10-15,claude:2026-10-19,claude:2026-10-26,claude:2026-10-27,claude:2026-10-28,claude:2026-12-13 -->
+**S2. Generation I vs Generation II speed comparison.** <!-- @rev C146 rounds=1 by=claude:2026-11-20 -->Generation I ran three times on Anton Kulaga's published call set with the machine idle. Both systems were also timed on a second day with the desktop in light use (Generation I on Livia Zaharia's genome), and Generation I with its dbSNP annotator alone was timed against Generation II with Ensembl annotation on.<!-- @/rev C146 --> The individual 2026 Generation I runs (OakVar 2.13.1 on the workstation of Table S6) took 6,005.4, 6,068.5 and 5,889.3 s on Anton Kulaga's published call set on the first night; 10,627.7 and 8,337.6 s on Livia Zaharia's genome on the second day and 8,325.7 s two days later, repeating a third run that a system update had stopped after 1,277.8 s by restarting the Docker daemon; and, with dbSNP alone on the published call set, 7,041.5 s (the warm-up), 3,627.5 and 3,446.8 s. Their peak memory was 3,837 to 4,611 MB. In OakVar's own step times on the published call set (medians of the three runs), the postaggregator step, which runs the Generation I modules, took 38.9% of a run, the annotators 28.7% and the mapper 17.1%. The installed OakVar modules include dbSNP 156.0.1, ClinVar 2026.10.01, gnomAD 2.2.0 (data v2.1), SIFT 1.3.0, GENCODE 46.1.1 and the nine Generation I postaggregators, 0.1.0 to 0.1.2 (Table S2). The speedup reflects both the architectural differences described in the main text and the smaller workload of Generation II, which with Ensembl annotation off runs no gene mapper and no database annotators; this comparison does not isolate their individual contributions. All of these values are generated into `docs/manuscript/benchmarks/a3/tables.md`.
 <!-- @/rev B28 -->
 
 <!-- @rev J16 rounds=9 by=claude:2026-10-13,claude:2026-10-13,claude:2026-10-15,codex:2026-10-19,claude:2026-10-19,claude:2026-10-26,claude:2026-10-27,claude:2026-10-28,claude:2026-10-28 -->
@@ -84,7 +84,7 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 **S6. Benchmark hardware and inputs.** The workstation, software versions and input genomes of the annotation benchmark in Section 4.1, recorded at run time (Table S6).
 <!-- @/rev C24a -->
 
-<!-- @rev B23 rounds=6 by=claude:2026-10-11,claude:2026-10-12,claude:2026-10-17,codex:2026-10-19,claude:2026-10-19,claude:2026-10-28 -->
+<!-- @rev B23 rounds=7 by=claude:2026-10-11,claude:2026-10-12,claude:2026-10-17,codex:2026-10-19,claude:2026-10-19,claude:2026-10-28,claude:2026-12-13 -->
 **Table S6.** Benchmark hardware and inputs, recorded at run time (October 2026).
 
 | Parameter | Value |
@@ -92,8 +92,8 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 | CPU | AMD Ryzen 7 3800X (8 cores, 16 threads) |
 | RAM | 63 GiB |
 | Storage | SATA SSD, NTFS through the Linux ntfs3 driver (data, caches and outputs) |
-| OS | Linux 7.2 |
-| Generation II | Just-DNA-Lite 0.3.25 (commit bb4b294), Python 3.13.16, Polars 1.44.2, polars-bio 0.36.0, DuckDB 1.5.5 and Dagster 1.13.24; 10 modules (versions and digests as in Table S4) |
+| OS | Linux, kernel 7.2.9-1-liquorix-amd64 (CPU governor: performance) |
+| Generation II | Just-DNA-Lite 0.3.25 (commit bb4b294), Python 3.13.16, Polars 1.44.2, polars-bio 0.36.0, DuckDB 1.5.5 and Dagster 1.13.24; 10 modules in the registry versions of 10 October 2026 (versions and digests in the benchmark record, `docs/manuscript/benchmarks/a3/env.json`; Table S4 lists later versions) |
 | Generation I | OakVar 2.13.1 in Docker (Table S2) |
 | Input: Anton Kulaga, published call set | 6,079,744 records (4,616,002 SNVs), DeepVariant 1.1.0, GRCh38 |
 | Input: Livia Zaharia | 5,064,598 records (4,104,611 SNVs), DRAGEN 13.021.779.4.4.4, GRCh38 |
@@ -101,7 +101,7 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 <!-- @/rev B23 -->
 
 
-<!-- @rev C36b rounds=7 by=robi:2026-09-25,claude:2026-10-13,codex:2026-10-19,claude:2026-10-26,claude:2026-10-26,claude:2026-10-26,claude:2026-10-27 -->
+<!-- @rev C36b rounds=8 by=robi:2026-09-25,claude:2026-10-13,codex:2026-10-19,claude:2026-10-26,claude:2026-10-26,claude:2026-10-26,claude:2026-10-27,claude:2026-12-13 -->
 **S7. Comparison with other tools.** The features that Just-DNA-Lite and 23 tools for personal-genome annotation, polygenic scoring and AI-assisted interpretation document for themselves, read on 10 October 2026 from each project's own documentation, README or paper; the evidence for every cell, with links, is in the repository (`docs/manuscript/v0.4/c36-tool-comparison-draft.md`). The same file lists the tools considered and not tabulated, with the reason for each.
 
 **Table S7.** Documented features of Just-DNA-Lite and tools for personal-genome annotation, polygenic scoring and AI-assisted interpretation, as of 10 October 2026. Feature comparison only; no cell is a claim about accuracy, speed or usability.
@@ -269,7 +269,7 @@ Software without a paper (cite as software, accessed 10 October 2026):
 
 Costello, N. (2026). GeneChat MCP server [software]. https://github.com/natecostello/genechat-mcp.
 
-GeiserX (2026). Personal-Genome-Pipeline, version 0.8.2 [software]. https://github.com/GeiserX/Personal-Genome-Pipeline.
+GeiserX (2026). Personal-Genome-Pipeline, version 0.8.2 [software]; renamed OwnGenome in November 2026. https://github.com/GeiserX/OwnGenome.
 
 KarchinLab (2025). OpenCRAVAT MCP server [software]. https://github.com/KarchinLab/oc-mcp.
 
@@ -307,8 +307,8 @@ The comparison in Section 4.2 covers chromosomes 1 to 22. The just-prs project's
 
 **S10. Stage times and resources of the annotation runs.** Stage times, peak memory and CPU use of the full runs of Section 4.1.
 
-<!-- @rev C100 rounds=1 by=claude:2026-11-20 -->
-The benchmark used SSD storage and a workstation with 63 GiB RAM; it does not directly establish performance on a laptop or on rotational disks. Peak memory of a Just-DNA-Lite run with Ensembl off was 2,054 to 2,270 MB on that call set across warm, full and cold runs and at most 4,525 MB on any genome (a cold run of Livia Zaharia's genome), against at most 4,611 MB for Generation I. Table S10 gives the full runs, and the repository's generated tables (`docs/manuscript/benchmarks/a3/tables.md`) give the warm and cold runs. With Ensembl annotation on, peak memory was 5,568 to 5,750 MB over all four such runs: the two Table 2 runs, a run on the first night and the second day's warm-up.
+<!-- @rev C100 rounds=2 by=claude:2026-11-20,claude:2026-12-13 -->
+The benchmark used SSD storage and a workstation with 63 GiB RAM; it does not directly establish performance on a laptop or on rotational disks. Peak memory of a Just-DNA-Lite run with Ensembl off was 2,054 to 2,270 MB on Anton Kulaga's published call set across warm, full and cold runs and at most 4,525 MB on any genome (a cold run of Livia Zaharia's genome), against at most 4,611 MB for Generation I. Table S10 gives the full runs, and the repository's generated tables (`docs/manuscript/benchmarks/a3/tables.md`) give the warm and cold runs. With Ensembl annotation on, peak memory was 5,568 to 5,750 MB over all four such runs: the two Table 2 runs, a run on the first night and the second day's warm-up.
 <!-- @/rev C100 -->
 
 <!-- @rev C23 rounds=6 by=claude:2026-10-11,claude:2026-10-13,claude:2026-10-15,claude:2026-10-19,claude:2026-10-26,claude:2026-10-28 -->
