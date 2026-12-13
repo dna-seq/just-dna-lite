@@ -4,8 +4,8 @@ The master embeds these files; keep standalone copies for submission. Figure 4 i
 
 | Figure | File | Source | Status |
 |---|---|---|---|
-| 1 | figure-1-catalog-and-report.png | Captured at https://lite.just-dna.life/ on 2026-10-26 (see below) | (a) Module Catalog with Longevity Map selected; (b) Longevity Variants section of `report_20260927_120929.html` for Anton Kulaga's public genome, FOXO3 rs2802292 row expanded |
-| 2 | figure-2-worked-annotation.png and .svg | S13 report extract; author-supplied annotation report | Called FOXO3 genotype, recorded annotation and five study records |
+| 1 | figure-1-catalog-and-report.png | (a) captured at https://lite.just-dna.life/ on 2026-10-26; (b) captured on 2026-12-13 from a local report (see below) | (a) Module Catalog with Longevity Map 1.2.0 selected; (b) Longevity Variants section of `longevity_variants_20261213_005008.html` (Longevity Map 2.1.0) for Anton Kulaga's public genome, rs2802292 row expanded |
+| 4 | figure-2-worked-annotation.png and .svg | S13 report extract (Longevity Map 2.1.0 report of 2026-12-13) | Called genotype at rs2802292, recorded annotation (general ageing, Neutral, tier B) and six study rows |
 | 3 | figure-3-prs-ldl-trait-view.png | Captured at https://lite.just-dna.life/ on 2026-10-26 (see below) | PRS trait report for LDL cholesterol on Anton Kulaga's public genome |
 | S1 | figure-2-module-domains.jpg | images/longevity_risks.jpg | Historical Generation I overview, retained in Supplementary S1 |
 
@@ -22,10 +22,16 @@ other people's sample names and is not used again.
 - **Figure 1a**: `/registry` at a 1440 × 900 viewport; Details opened on Longevity Map, the card grid scrolled
   to the Lactose Tolerance row; cropped to the page header, the selected-module panel and the first card row.
   No module was installed.
-- **Figure 1b**: `/api/report/anonymous/antonkulaga/report_20260927_120929.html` at a 1200-pixel-wide
-  viewport, the FOXO3 rs2802292 row opened with its `+` control and the floating back-to-top button hidden.
-  Two clips (the section's summary cards; the table from its header to the end of the second linked study)
-  are stacked under the panel.
+- **Figure 1b** (retaken 2026-12-13): the stored report
+  `data/output/users/release-check/antonkulaga/reports/longevity_variants_20261213_005008.html` (SHA-256 in
+  `../supplementary/S13_worked_report_row.json`), opened as a local file in Playwright's headless Chromium
+  shell at a 1200-pixel-wide viewport and device scale factor 2, the rs2802292 row opened with its `+` control
+  and the floating back-to-top button hidden. Three clips (the section's kicker, title, intro and summary
+  cards; the heading and header of the general-ageing table; the open row down to the end of its first linked
+  study) are stacked under the old panel a and its "b" label, which were kept from the capture of 26 October.
+  The headless shell has no web fonts, so the text is set in the machine's fallback fonts. Until then panel b
+  showed `/api/report/anonymous/antonkulaga/report_20260927_120929.html` of the public demonstration
+  (Longevity Map 1.2.0), captured on 26 October 2026.
 - **Figure 5**: the Polygenic Risk Scores tab for Anton Kulaga's public genome, trait "low density lipoprotein
   cholesterol measurement" found with the trait search, selected with *Select Filtered* and computed with
   *Compute PRS for Selected Traits* (DuckDB engine, harmonized scores included, absent-locus recovery off);
