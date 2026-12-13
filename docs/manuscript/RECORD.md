@@ -200,4 +200,4 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   one result row for each of two traits (12 rows). The 172nd locus is APOE: its two rsIDs are not among the 171 of
   `variants.csv`. Paper: 3.1 corrected (change 0106); 4.1 now gives the warm-run median of each genome from Table 2
   (change 0105). The writer's improve run (20261213T010025Z-ebdf6606) handed the paper back at 14c28ae; its ledger
-  quotes were carried to the new text and C135, C77, C78 closed (9e4dbc0).
+  quotes were carried to the new text and C135, C77, C78 closed (b4dd01f).
