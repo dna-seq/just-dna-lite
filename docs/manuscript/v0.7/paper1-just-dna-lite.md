@@ -19,8 +19,8 @@
 4. SecvADN SRL
 <!-- @/rev AU2 -->
 
-<!-- @rev V7 rounds=1 by=claude:2026-10-19 -->
-† These authors contributed equally. \* Co-supervising authors.
+<!-- @rev V7 rounds=2 by=claude:2026-10-19,claude:2026-12-13 -->
+† These authors contributed equally. \* Co-supervising authors. Corresponding author: Robi Tacutu.
 <!-- @/rev V7 -->
 
 ---

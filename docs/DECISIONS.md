@@ -27,3 +27,10 @@ day, the maintainer: "why do not you push to origin, wtf?". The lead now pushes 
 a fast-forward once its changes pass their tests, its own and the other seats' commits on it. Still
 the maintainer's: force pushes, other branches, merging pull requests, tags and releases.
 
+
+## D3 — Robi Tacutu is Paper 1's corresponding author (2026-12-13)
+
+Georg Fuellen declined the role. Asked on the desk (https://github.com/longevity-genie/desk/issues/62), the
+maintainer answered in `#just-dna-lite > general chat`: "Robi is corresponding". Paper 1 v0.7's author block says so
+(run change 0102). Rejected: the maintainer as corresponding author, the reviser's recommendation, since he wrote the
+software and the text. Robi's own agreement is still to be confirmed before submission.
