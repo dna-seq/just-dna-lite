@@ -157,6 +157,9 @@ and sleep_rhythm_quirks do): the "Positive / Negative, of N read" boxes read as 
 verdict, so for `weighting.scale: none` they take neutral words (higher-risk / lower-risk / no effect) or go, with one
 line that rows are not added up; rows order by tier, then risk and protective before neutral, then effect size,
 instead of |weight| (0 everywhere) and then rsID; the technical table hides "scale: none".
+A called genotype the module has no line for (Big Five 3.0.1: a T/G call where the module writes A/A, A/T, T/T) is in
+the run's rows but missing from the HTML, so the counts fall short with nothing said: show it as "called, not covered by
+this module", never matched to a nearby genotype (just-dna-curation, 2026-12-13).
 
 ## RM16 — Polygenic scores in the report, in tables of their own
 
