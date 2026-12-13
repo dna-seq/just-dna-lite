@@ -154,15 +154,12 @@ claims stated as facts, and (one reading) coronary study rows citing another row
 
 ## RM16 — Polygenic scores in the report, in tables of their own
 
-**State:** unattended · **Owner:** lead
+**State:** unattended: the section landed on 2026-12-13 (each trait its own table, from the web UI's
+checkpoint); left: the CLI and MCP paths computing PGS ids for a report, and curated scores in *At a glance*
+· **Owner:** lead
 
 Asked by the maintainer, 2026-12-13: module reports should be able to show PRS results, in tables separate from the
-per-variant (SNP) ones. Today they cannot: the report reads only module lead tables, and a module's `pgs` table is
-classed unsupported by the engine, while the web UI's PRS results (`prs_results.json` beside the sample, written by
-`webui.prs_checkpoint`) never reach the report. The item: a *Polygenic scores* section, after the per-position and
-combined sections, one table per trait, from the sample's checkpointed results (score, trait, percentile with its
-reference population, the curated "higher score means" and its status from just-prs, never re-derived here), and the
-same rows in *At a glance* only where the curation is final. The CLI and MCP paths take PGS ids to compute too.
+per-variant (SNP) ones. A report shows the scores computed in the web UI's PRS tab before it was generated.
 
 ## RM15 — just-vcf in place of the built-in VCF reader, with GRCh37 liftover and a build gate
 

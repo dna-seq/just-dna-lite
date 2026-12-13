@@ -1036,7 +1036,7 @@ window.addEventListener("scroll", function() {
 
 <main class="report-main">
 
-    {% set result_sections = (phenotype_modules|length) + (1 if longevity else 0) + (other_modules|length) + (pgx_modules|length) %}
+    {% set result_sections = (phenotype_modules|length) + (1 if longevity else 0) + (other_modules|length) + (pgx_modules|length) + (1 if prs_traits else 0) %}
     {% set multi_section = result_sections > 1 %}
     {% if multi_section %}
     <nav class="contents" aria-label="Report contents">
@@ -1063,6 +1063,9 @@ window.addEventListener("scroll", function() {
                 </ul>
                 {% endif %}
             </li>
+            {% endif %}
+            {% if prs_traits %}
+            <li><a href="#polygenic-scores">Polygenic scores</a></li>
             {% endif %}
             <li><a href="#about">How to read this report</a></li>
             {% if module_exclusions %}
@@ -1336,6 +1339,8 @@ window.addEventListener("scroll", function() {
     {% endfor %}
 
     {% include "phenotype_section.html.j2" %}
+
+    {% include "prs_section.html.j2" %}
 
     <section class="report-section" id="about">
         <p class="section-kicker">About this report</p>

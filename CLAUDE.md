@@ -511,6 +511,15 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   columns, and the section shows it as *called, not covered by this module* beside the genotypes the lead
   table does name there, never matched to the nearest one. Generic module sections only.
 - Source credits list terms only for `layer == "annotation"`; permission booleans are tri-state.
+- **Polygenic scores have a section of their own** (`prs_section.html.j2`, RM16), after *Combined results*,
+  one table per trait, never mixed into the variant tables: `report_logic.load_prs_results` reads the web UI's
+  checkpoint beside the sample (`just_dna_pipelines.prs_files.PRS_CHECKPOINT_FILENAME`, the one name both sides
+  import; `report_logic` itself runs discovery on import, so the web UI never imports it for that), and
+  `build_prs_section` shows "what a higher score means" only for a `resolved` just-prs curation. A report holds
+  the scores computed before it was generated. Tests: `tests/test_report_logic.py`.
+- **The Source cell never says "not published" of a local copy**: one whose manifest carries a registry's
+  namespace and `published_at` names them (`_shareable_source`), any other reads *This computer (a local
+  installation)*.
 - Variant tables are one macro (`variant_rows` / `variant_table`). `variant_table` puts read rows in the table and `restored` rows in a `details.inferred-fold` under it (tbody id + `Inferred`), both through `variant_table_shell` with the column choice made over all rows (RM14 item 2). A table over the preview limit gets a search box (`table_controls(..., searchable=true)`, JS
   `filterTableRows`: a row matches on its own text or its detail row's; a query lifts the preview limit and hides
   the toggle, clearing it restores the toggle's state; tested in node against a fake DOM, skipped without node). JS constraints: the detail row is the
