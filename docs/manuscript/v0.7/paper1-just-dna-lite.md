@@ -370,14 +370,14 @@ Both just-prs engines and PLINK2 scored 100 PGS Catalog scores (listed in Supple
 The comparison was run twice. The first run, with just-prs 0.10.1, which matched genotypes by position alone, is in Supplementary S3 with its recorded protocol; the results below are from the second.
 <!-- @/rev A3b -->
 
-<!-- @rev A3h rounds=9 by=claude:2026-10-19,claude:2026-10-27,claude:2026-10-27,claude:2026-10-27,claude:2026-10-28,claude:2026-11-20,claude:2026-11-20,claude:2026-12-13,claude:2026-12-13 -->
+<!-- @rev A3h rounds=10 by=claude:2026-10-19,claude:2026-10-27,claude:2026-10-27,claude:2026-10-27,claude:2026-10-28,claude:2026-11-20,claude:2026-11-20,claude:2026-12-13,claude:2026-12-13,claude:2026-12-13 -->
 The just-prs project reran the same 100 scores on the same genome with just-prs 0.10.2, against the same PLINK2 build reading the PASS records, with PLINK2's score file built as for the fixed input of Supplementary S3 (identifiers for every candidate other allele, and the weights of identifiers that two scoring rows share after liftover summed); both tools read chromosomes 1 to 22 only.
 
 Against PLINK2, Pearson *r* was 0.99999996 for DuckDB and Polars alike (Table 3). Since *r* across scores of very different sizes is close to 1 almost by construction, the per-score figures say more: 75 of the 100 scores agreed with PLINK2 to within 10⁻³, and the largest difference, 0.049, was on PGS000015, whose score is 58.69, about 0.08% of it (just-prs repository, `docs/benchmarks.md`).
 
 Of the remaining absolute difference, 92% came from 30 scores at multi-allelic sites where the effect or other allele is the second or a later alternate allele, and 8% from 15 scores at SNVs where the sample carries a third allele beside the effect allele and just-prs counts the one effect-allele copy.
 
-just-prs scored a typical score in under a tenth of a second (median 0.082 s with DuckDB; Supplementary S3).
+Of these 100 scores, just-prs scored half in under a tenth of a second (median 0.082 s with DuckDB; Supplementary S3).
 <!-- @/rev A3h -->
 
 <!-- @rev C26 rounds=4 by=claude:2026-10-11,claude:2026-10-26,claude:2026-10-27,claude:2026-11-20 -->
@@ -402,14 +402,14 @@ Coverage, the share of a score's variants matched in the genome (Section 3.2), w
 The rerun covers chromosomes 1 to 22; Supplementary S9 reports a run of 195 scores with X, Y, the pseudoautosomal regions and the mitochondrial genome included.
 <!-- @/rev V2 -->
 
-<!-- @rev F6 rounds=5 by=claude:2026-10-28,claude:2026-10-28,claude:2026-11-20,claude:2026-12-13,claude:2026-12-13 -->
+<!-- @rev F6 rounds=6 by=claude:2026-10-28,claude:2026-10-28,claude:2026-11-20,claude:2026-12-13,claude:2026-12-13,claude:2026-12-13 -->
 ### **4.3 PGS Catalog Coverage**
 
 The file-level audit of Section 3.2, run with just-prs 0.10.1 against the PGS Catalog release of 17 September 2026, placed 6,910 of 6,991 scoring files in the “as specified” category, 76 in “approximated” and 5 in “cannot be scored” (Table S5; Figure S5 shows how the weight on unplaceable rows is distributed). These categories assess scoring-file compatibility: the first can include files with some weight on rows that cannot be placed or matched, and none of them establishes complete coverage in an individual genome or predictive validity.
 
 In the reference-distribution release of 2 September 2026, 6,117 of 6,977 scores passed the audit of Section 3.2 and 860 were withheld. The 6,117 scores that passed map to 778 traits of the Experimental Factor Ontology.
 
-For 847 of the withheld scores, at least four of the seven test genomes fell in the outermost 1% of the reference distribution (all seven, for 783) and the scale check failed: a real genome would land far outside the reference distribution, so its percentile would mean nothing. The other 13 were withheld because too few of their variants matched the reference panel (12) or their reference distribution had undefined spread (1).
+For 847 of the withheld scores, at least four of the seven test genomes fell in the outermost 1% of the reference distribution (all seven, for 783) and the scale check failed: on these scores the test genomes landed far outside the reference distribution, so a genome's percentile would likely mean nothing. The other 13 were withheld because too few of their variants matched the reference panel (12) or their reference distribution had undefined spread (1).
 <!-- @/rev F6 -->
 
 <!-- @rev F7 rounds=8 by=claude:2026-10-28,claude:2026-10-28,claude:2026-10-28,claude:2026-10-28,claude:2026-11-20,claude:2026-12-13,claude:2026-12-13,claude:2026-12-13 -->

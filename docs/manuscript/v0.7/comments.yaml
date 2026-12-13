@@ -2854,9 +2854,10 @@ items:
   line: 394
   status: partly
   now: 'For 847 of the withheld scores, at least four of the seven test genomes fell in the outermost 1% of the
-    reference distribution (all seven, for 783) and the scale check failed: a real genome would land far outside
-    the reference distribution, so its percentile would mean nothing. The other 13 were withheld because too few
-    of their variants matched the reference panel (12) or their reference distribution had undefined spread (1).'
+    reference distribution (all seven, for 783) and the scale check failed: on these scores the test genomes landed
+    far outside the reference distribution, so a genome''s percentile would likely mean nothing. The other 13 were
+    withheld because too few of their variants matched the reference panel (12) or their reference distribution
+    had undefined spread (1).'
   why: 'The opaque sentence now says what the failed check means: a real genome would land far outside the reference
     distribution, so its percentile would mean nothing.'
   next: 'The sentence itself is answered. Left for the authors: say who vouches for what. One form every venue accepts
