@@ -194,3 +194,10 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
 - **Sleep 1.0.3 and Big Five Personality 3.1.0 on the test registry (polygon)** (just-dna-curation's module seat,
   2026-12-13). Not on production, so not in Table 1; Big Five's planned claim (CLAIMS.md) waits for a production
   publish and its licence (desk 114).
+- **Correction: APOE in Longevity Map 2.1.0 is three haplotypes and six pairs** (reviser, read from
+  `data/modules/longevitymap_v2/haplotypes.csv` and `diplotypes.csv`). The 2026-12-12 entry's "6 haplotypes and 12
+  diplotypes" counted rows: ε2, ε3 and ε4 are defined at rs7412 and rs429358 (6 rows), and each of the six pairs has
+  one result row for each of two traits (12 rows). The 172nd locus is APOE: its two rsIDs are not among the 171 of
+  `variants.csv`. Paper: 3.1 corrected (change 0106); 4.1 now gives the warm-run median of each genome from Table 2
+  (change 0105). The writer's improve run (20261213T010025Z-ebdf6606) handed the paper back at 14c28ae; its ledger
+  quotes were carried to the new text and C135, C77, C78 closed (9e4dbc0).
