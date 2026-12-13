@@ -2204,3 +2204,68 @@ def test_a_module_of_several_traits_opens_on_an_index(traits: int, indexed: bool
     assert ("Traits in this module:" in html) is indexed
     if indexed:
         assert all(f'href="#module-synthetic-group{i + 1}"' in html for i in range(traits))
+
+
+# --- RM16: polygenic scores in tables of their own -------------------------------------------------
+
+def _prs_row(pgs_id: str, trait: str, status: str | None, means: str | None = None, **extra: object) -> dict:
+    return {"pgs_id": pgs_id, "trait": trait, "percentile": "73.4", "reference_panel_ancestry": "EUR",
+            "variants_matched": 900, "variants_total": 1000, "curation_status": status,
+            "higher_percentile_means": means, **extra}
+
+
+def test_prs_results_are_read_from_the_checkpoint_beside_the_sample(tmp_path: Path) -> None:
+    from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
+    assert report_logic.load_prs_results(tmp_path) == []  # none computed
+    rows = [_prs_row("PGS000001", "Height", "resolved", "taller")]
+    (tmp_path / PRS_CHECKPOINT_FILENAME).write_text(json.dumps(rows))
+    assert report_logic.load_prs_results(tmp_path) == rows
+    (tmp_path / PRS_CHECKPOINT_FILENAME).write_text(json.dumps({"rows": rows}))
+    assert report_logic.load_prs_results(tmp_path) == []  # not a list of rows: absent, never half-read
+
+
+def test_prs_scores_group_by_trait_and_show_only_curated_directions() -> None:
+    rows = [
+        _prs_row("PGS000002", "Type 2 diabetes", "in_review", "higher risk"),
+        _prs_row("PGS000003", "height", "resolved", "taller"),
+        _prs_row("PGS000001", "Type 2 diabetes", "resolved", "higher risk"),
+        _prs_row("PGS000004", "Coffee intake", None, None, percentile_reliable=False,
+                 percentile_caveat="few variants found"),
+        {"trait": "No id"},  # a row without a score id is not a score
+    ]
+    traits = report_logic.build_prs_section(rows)
+    assert [t["trait"] for t in traits] == ["Coffee intake", "height", "Type 2 diabetes"]
+    diabetes = {s["pgs_id"]: s for s in traits[2]["scores"]}
+    assert list(diabetes) == ["PGS000001", "PGS000002"]
+    # A direction reaches the reader only from a resolved curation; in review it is said so.
+    assert diabetes["PGS000001"]["curated"] and diabetes["PGS000001"]["higher_means"] == "higher risk"
+    assert not diabetes["PGS000002"]["curated"] and "curated" in diabetes["PGS000002"]["higher_means"]
+    assert diabetes["PGS000001"]["matched"] == "900 of 1,000"
+    html = _render(prs_traits=traits)
+    section = html[html.index('id="polygenic-scores"'):html.index('id="about"')]
+    assert 'href="https://www.pgscatalog.org/score/PGS000001/"' in section
+    assert "few variants found" in section
+    assert section.count('<table class="ui prs-scores">') == len(traits)
+    # Beside a module section it is a section of its own in the contents.
+    beside = _render(prs_traits=traits, other_modules=[_module_data([_trait_row("rs1", 0.0, "neutral")])])
+    assert 'href="#polygenic-scores"' in beside
+
+
+def test_no_prs_section_without_scores() -> None:
+    html = _render(prs_traits=[])
+    assert 'id="polygenic-scores"' not in html and 'href="#polygenic-scores"' not in html
+
+
+def test_a_local_copy_of_a_published_module_names_its_registry_identity(tmp_path: Path) -> None:
+    """just-dna-curation's reviewer: a polygon download read "a module that is not published"."""
+    published = ModuleInfo(name="sleep", repo_id="local", path=str(tmp_path),
+                           manifest_published_at="2026-12-13T06:50:20Z", manifest_namespace="test-ns")
+    text = report_logic._shareable_source(str(tmp_path), published, "1.0.3")
+    assert text == "This computer: a copy of test-ns/sleep 1.0.3, published to a module registry on 2026-12-13"
+    assert str(tmp_path) not in text
+    bare = ModuleInfo(name="sleep", repo_id="local", path=str(tmp_path))
+    # No registry identity: a local installation, with nothing said about publication.
+    assert report_logic._shareable_source(str(tmp_path), bare) == report_logic.LOCAL_MODULE_SOURCE
+    assert "publish" not in report_logic.LOCAL_MODULE_SOURCE
+    # A remote source is shown as it is, whatever the manifest says.
+    assert report_logic._shareable_source("hf://datasets/o/r", published, "1.0.3") == "hf://datasets/o/r"

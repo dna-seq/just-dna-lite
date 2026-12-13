@@ -6,6 +6,7 @@ enriches them with annotations and studies data from HuggingFace,
 and renders HTML reports using Jinja2 templates.
 """
 
+import json
 import math
 import re
 import urllib.parse
@@ -44,6 +45,7 @@ from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_RESTORED,
     FLANK_COLUMN,
 )
+from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.module_config import (
     MODULES_CONFIG,
     build_display_names_dict,
@@ -2550,7 +2552,9 @@ def build_module_provenance(
                 "source_url": _shareable_source(
                     (output.source_url if output else None)
                     or (info.source_url if info is not None else "")
-                    or ""
+                    or "",
+                    info,
+                    (output.version if output else None) or "",
                 ),
                 "files_match": output.files_match if output else None,
                 "files_check": (output.files_check if output else None) or "",
@@ -2560,11 +2564,13 @@ def build_module_provenance(
     return rows
 
 
-#: What *Technical details* says for a module read from this computer instead of its path.
-LOCAL_MODULE_SOURCE = "This computer (a module that is not published)"
+#: What *Technical details* says for a module read from this computer instead of its path. It says
+#: nothing of publication: a local copy of a published module read "not published" (just-dna-curation's
+#: reviewer, sleep_rhythm_quirks 1.0.3 from the polygon).
+LOCAL_MODULE_SOURCE = "This computer (a local installation)"
 
 
-def _shareable_source(url: str) -> str:
+def _shareable_source(url: str, info: Optional[ModuleInfo] = None, version: str = "") -> str:
     """A module's source as a report may show it: a remote URL verbatim, a local path never.
 
     A report is downloaded and passed on; a filesystem path names the machine's folders and means
@@ -2573,10 +2579,18 @@ def _shareable_source(url: str) -> str:
     exists here. A scheme-less `org/repo` is the HuggingFace shorthand discovery records for a published
     module, and is shown as it is: taking every scheme-less URL for local labelled all ten published
     modules "not published" (fd8cf62, caught by the Codex reading of both public reports).
+
+    A local copy whose manifest carries a registry's identity and publication time (a Catalog install,
+    or a download from a registry) names it: the module's own claim, which the *Build* column's
+    files check verifies against the files read.
     """
     if not url:
         return ""
     if is_local_module_url(url) or ("://" not in url and Path(url).exists()):
+        if info is not None and info.manifest_published_at and info.manifest_namespace:
+            ident = f"{info.manifest_namespace}/{info.name}" + (f" {version}" if version else "")
+            day = str(info.manifest_published_at)[:10]
+            return f"This computer: a copy of {ident}, published to a module registry on {day}"
         return LOCAL_MODULE_SOURCE
     return url
 
@@ -2798,6 +2812,67 @@ def strip_indentation(html: str) -> str:
     return _BLANK_LINES.sub("\n", _LINE_INDENT.sub("\n", html))
 
 
+_PRS_CURATION_TEXT: dict[str, str] = {
+    "in_review": "Being curated: read the percentile at face value",
+    "no_direction": "Not curated: read the percentile at face value",
+}
+
+
+def load_prs_results(sample_dir: Path) -> list[dict]:
+    """The sample's checkpointed PRS rows (`prs_results.json`), or [] when none were computed.
+
+    Written by the web UI's PRS tab; a report renders whatever was computed before it was generated.
+    A file that is not a list of rows is treated as absent and logged, never half-read.
+    """
+    path = sample_dir / PRS_CHECKPOINT_FILENAME
+    if not path.is_file():
+        return []
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        log_message(message_type="prs_checkpoint_unreadable", path=str(path))
+        return []
+    return rows
+
+
+def _count_text(matched: object, total: object) -> str:
+    if isinstance(matched, int) and isinstance(total, int) and total:
+        return f"{matched:,} of {total:,}"
+    return ""
+
+
+def build_prs_section(rows: list[dict]) -> list[dict]:
+    """PRS results grouped by trait, each trait its own table, apart from the per-variant tables (RM16).
+
+    What a higher score means is just-prs's curation, shown only when the score's curation is
+    resolved; otherwise the row says it is in review or not curated, never a direction worked out
+    here (CLAUDE.md, "Curated score directions come from just-prs").
+    """
+    by_trait: dict[str, list[dict]] = {}
+    for row in rows:
+        pgs_id = str(row.get("pgs_id") or "").strip()
+        if not pgs_id:
+            continue
+        trait = str(row.get("trait") or row.get("trait_reported") or "Other").strip() or "Other"
+        status = str(row.get("curation_status") or "")
+        means = str(row.get("higher_percentile_means") or "").strip()
+        by_trait.setdefault(trait, []).append({
+            "pgs_id": pgs_id,
+            "percentile": str(row.get("percentile") or "").strip(),
+            "panel": str(row.get("reference_panel_ancestry") or row.get("selected_ancestry") or "").strip(),
+            "reliable": row.get("percentile_reliable"),
+            "caveat": str(row.get("percentile_caveat") or "").strip(),
+            "matched": _count_text(row.get("variants_matched"), row.get("variants_total")),
+            "higher_means": means if status == "resolved" and means else _PRS_CURATION_TEXT.get(
+                status, "Not curated: read the percentile at face value"
+            ),
+            "curated": status == "resolved" and bool(means),
+        })
+    return [
+        {"trait": trait, "scores": sorted(scores, key=lambda s: s["pgs_id"])}
+        for trait, scores in sorted(by_trait.items(), key=lambda item: item[0].lower())
+    ]
+
+
 def generate_longevity_report(
     modules_dir: Path,
     output_path: Path,
@@ -2940,6 +3015,8 @@ def generate_longevity_report(
             module_exclusions=module_exclusions,
             module_display_names=MODULE_DISPLAY_NAMES,
             umami_script_tag=umami_script_tag(),
+            # The sample's directory holds `modules/` and the PRS checkpoint side by side.
+            prs_traits=build_prs_section(load_prs_results(modules_dir.parent)),
         )
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
