@@ -1501,8 +1501,12 @@ def test_a_module_section_says_how_many_positions_it_read_and_why_not_the_rest(w
                                 "state": "risk", "direction": "risk"}, {})] if with_rows else []
     html = _render(other_modules=[_module_data(variants)], coverage_notes=notes)
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
-    assert "This module looks at 1,569 positions in the genome; 1,519 are in this report and 50 are not." in text
-    assert "Why 50 positions are not in the report" in text
+    assert "This module looks at 1,569 variants in the DNA; 1,519 are in your report and 50 are not." in text
+    assert "Why 50 of this module's variants are not in your report" in text
+    # Plain words (the maintainer, 2026-12-13): none of the lab terms reach the reader in this box.
+    box = re.sub(r"<[^>]+>", " ", re.search(r'<p class="section-intro coverage-note">.*?</details>', html, re.S).group(0))
+    for term in ("call", "genotype", "quality filter", "map", "position"):
+        assert not re.search(rf"\b{term}", box), term
     for reason in notes["synthetic"]["reasons"]:
         assert f"{reason['count']:,}: {reason['text']}." in text
     assert ("No annotated variants were found for this module." in text) is not with_rows
@@ -1866,18 +1870,22 @@ def test_positive_and_negative_are_said_out_of_the_read_rows() -> None:
     assert '<div class="label">Positive, of 2 read</div>' in html and '<div class="label">Negative, of 2 read</div>' in html
 
 
-def test_the_variant_table_says_same_or_different_copies_not_het_or_hom() -> None:
-    """RM14: the table showed the codes "het" and "hom" in the result layer. The cell now says whether
-    the two copies are the same or different; the term stays in its tooltip for professionals."""
-    variants = [_build_variant({"rsid": "rs1", "gene": "G", "genotype": ["A", "A"], "module": "m"}, {}),
-                _build_variant({"rsid": "rs2", "gene": "G", "genotype": ["A", "T"], "module": "m"}, {}),
-                _build_variant({"rsid": "rs3", "gene": "G", "genotype": ["A"], "module": "m"}, {})]
+def test_the_variant_table_counts_copies_of_the_effect_allele() -> None:
+    """The maintainer (2026-12-13), of the "same" / "different" column: "Can we just give real values?"
+    The cell counts the copies carrying the study's effect allele; without one it shows a dash."""
+    variants = [_build_variant({"rsid": "rs1", "gene": "G", "genotype": ["A", "A"], "module": "m", "effect_allele": "A"}, {}),
+                _build_variant({"rsid": "rs2", "gene": "G", "genotype": ["A", "T"], "module": "m", "effect_allele": "T"}, {}),
+                _build_variant({"rsid": "rs3", "gene": "G", "genotype": ["C", "C"], "module": "m", "effect_allele": "T"}, {}),
+                _build_variant({"rsid": "rs4", "gene": "G", "genotype": ["A", "T"], "module": "m"}, {}),
+                _build_variant({"rsid": "rs5", "gene": "G", "genotype": ["A"], "module": "m", "effect_allele": "A"}, {})]
+    assert [v["effect_copies"] for v in variants] == [2, 1, 0, None, None]
     html = _render(other_modules=[_module_data(variants)])
-    cells = re.findall(r'<td>(?:<span title="[a-z]+">[a-z]+</span>)?</td>|<td>(?:het|hom)</td>', html)
-    assert '<td><span title="homozygous">same</span></td>' in cells
-    assert '<td><span title="heterozygous">different</span></td>' in cells
-    assert "<td>het</td>" not in html and "<td>hom</td>" not in html
-    assert ">Your two copies</th>" in html
+    assert "<td>2 of 2 <small>(A)</small></td>" in html and "<td>0 of 2 <small>(T)</small></td>" in html
+    assert ">same</span>" not in html and ">different</span>" not in html
+    assert ">Copies of the effect allele</th>" in html
+    # The effect allele stands out in the genotype cell (the maintainer: "a color (or bold)").
+    assert '<td>A/<strong class="effect-allele"' in html and ">T</strong>" in html
+    assert variants[3]["genotype_marks"] == []  # no effect allele named: the genotype as it is
 
 
 import shutil

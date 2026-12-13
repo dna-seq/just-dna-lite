@@ -505,7 +505,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   genotype's `phenotype` as a Result column, and, when its annotations state two or more `category` values,
   one table per category (`group_by_category`, rows with none last as *Other*), with an index of them when
   there are three or more. A directional module without weights counts *Lower-risk / Higher-risk version*,
-  never *Positive / Negative*, and says the rows are not added up. Tests: `tests/test_report_logic.py`.
+  never *Positive / Negative*, and says the rows are not added up. The copies column counts the study's effect
+  allele (`_effect_copies`, "1 of 2 (G)"), never "same" / "different", and the genotype cell bolds that allele
+  (`_genotype_marks`). The "why not in your report" box speaks plain words (`COVERAGE_REASON_TEXT`: no "call",
+  "genotype", "position", "quality filter", "map"). Tests: `tests/test_report_logic.py`.
 - **A call at a module position whose genotype the module has no entry for is listed, not dropped**
   (`report_logic.uncovered_calls`, `uncovered_calls.html.j2`): the position join keeps it with no module
   columns, and the section shows it as *called, not covered by this module* beside the genotypes the lead

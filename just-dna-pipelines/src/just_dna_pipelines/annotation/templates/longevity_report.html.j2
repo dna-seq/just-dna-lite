@@ -39,6 +39,7 @@ body {
 a { color: var(--blue-dark); text-decoration-thickness: 1px; text-underline-offset: 2px; }
 a:hover { color: var(--purple); }
 button { font: inherit; }
+.effect-allele { color: var(--purple); }
 code {
     padding: 0.12rem 0.32rem;
     border-radius: 4px;
@@ -827,12 +828,13 @@ window.addEventListener("scroll", function() {
         </td>
         <td>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}{% if v.tier %}<span class="tier-badge" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">tier {{ v.tier }}</span>{% endif %}</td>
         <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}{% endif %}</td>
-        <td>{{ v.genotype_str }}{% if v.restored %} <span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% endif %}</td>
+        <td>{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}{% if v.restored %} <span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% endif %}</td>
         {% if show_result %}<td>{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
         <td>{{ v.ref }}</td>
         <td>{{ v.alt }}</td>
-        {# Plain words in the table, the term in the tooltip (RM14: "het"/"hom" was a code in the result layer). #}
-        <td>{% if v.zygosity == "hom" %}<span title="homozygous">same</span>{% elif v.zygosity == "het" %}<span title="heterozygous">different</span>{% endif %}</td>
+        {# A real value, the copies of the allele the study measured (the maintainer, 2026-12-13: "your two
+           copies different/same is stupid. Can we just give real values?"). Unknown effect allele: a dash. #}
+        <td>{% if v.effect_copies is not none %}{{ v.effect_copies }} of 2 <small>({{ v.effect_allele }})</small>{% else %}–{% endif %}</td>
         {% if show_weight %}<td class="weight-cell" style="background-color:{{ v.weight_color }}">{% if v.weight_shown is not defined or v.weight_shown %}{{ v.weight }}{% endif %}</td>{% endif %}
         <td class="ai-explain-column">
             {% if v.ai_explain_links %}
@@ -1002,7 +1004,7 @@ window.addEventListener("scroll", function() {
                     {% if show_result %}<th>Result</th>{% endif %}
                     <th>Ref allele</th>
                     <th title="Every alternate allele the variant record lists at this position. The study may have compared only one of them; see Effect allele in the details.">Known alt alleles</th>
-                    <th title="Zygosity: whether the two copies you carry at this position are the same letter (homozygous) or different (heterozygous).">Your two copies</th>
+                    <th title="How many of your two copies carry the allele the study measured (its effect allele); a dash where the module does not name one.">Copies of the effect allele</th>
                     {% if show_weight %}<th>Weight</th>{% endif %}
                     <th>AI explain</th>
                 </tr>

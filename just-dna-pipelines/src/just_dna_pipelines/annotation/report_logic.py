@@ -649,6 +649,30 @@ def _zygosity(genotype: list[str] | str | None) -> str:
     return "hom" if alleles[0] == alleles[1] else "het"
 
 
+def _effect_copies(genotype: list[str] | str | None, effect_allele: object) -> Optional[int]:
+    """How many of the two copies carry the study's effect allele; None when either side is unknown.
+
+    The maintainer, of the table's "same" / "different" column (2026-12-13): "Can we just give real
+    values?" The count of the measured allele is the value a study's per-copy effect applies to.
+    """
+    allele = str(effect_allele or "").strip()
+    alleles = _genotype_alleles(genotype)
+    if not allele or len(alleles) != 2:
+        return None
+    return sum(1 for a in alleles if a == allele)
+
+
+def _genotype_marks(genotype: list[str] | str | None, effect_allele: object) -> list[dict]:
+    """The genotype as the table writes it (`_genotype_str`'s order and separator), allele by allele,
+    each flagged when it is the effect allele; [] when no effect allele is named."""
+    allele = str(effect_allele or "").strip()
+    text = _genotype_str(genotype)
+    if not allele or not text:
+        return []
+    sep = "|" if "|" in text else "/"
+    return [{"allele": a, "effect": a == allele, "sep": sep} for a in text.split(sep)]
+
+
 _ANNOTATION_FIELDS: tuple[str, ...] = ("gene", "category", "phenotype")
 _PATHOGENIC_CLIN_SIG = frozenset({"pathogenic", "likely_pathogenic"})
 _GENOTYPE_KEY = "_genotype_join_key"
@@ -1539,6 +1563,11 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "ref": row.get("ref", "") or "",
         "alt": _alt_str(row.get("alts")),
         "zygosity": _zygosity(genotype),
+        "effect_allele": (row.get("effect_allele") or "").strip(),
+        "effect_copies": _effect_copies(genotype, row.get("effect_allele")),
+        # Each allele of the genotype cell, marked where it is the study's effect allele (the
+        # maintainer, 2026-12-13: "for bases different we can also have a color (or bold)").
+        "genotype_marks": _genotype_marks(genotype, row.get("effect_allele")),
         "weight": weight,
         "weight_shown": True,
         "weight_color": _variant_color(weight, state, direction),
@@ -2597,14 +2626,17 @@ def _shareable_source(url: str, info: Optional[ModuleInfo] = None, version: str 
 
 #: Why a module position has no row, for a reader (keys: `restoration.COVERAGE_REASONS`).
 COVERAGE_REASON_TEXT: dict[str, str] = {
-    "other_genotype": "your file has a call there, but not one of the genotypes the module describes",
-    "quality_filtered": "your file has a call there that did not pass the quality filter, so it was not used",
-    "restoration_off": "nothing was called there, and in this file a missing call cannot be read as the reference genotype",
-    "no_reference_row": "nothing was called there, and the module describes no result for the reference genotype",
-    "ambiguous_position": "nothing was called there, and the module places that variant at more than one position",
-    "hard_region": "nothing was called there, and the stretch is hard to sequence (repeated or hard to map), so a missing call says nothing",
-    "requires_callable": "nothing was called there, and the module asks for proof the place was read before assuming the reference genotype",
-    "no_nearby_call": "nothing was called there or nearby, so the stretch may not have been read",
+    # Plain words for a reader with no genetics background (the maintainer, 2026-12-13, of the Big Five
+    # 3.1.0 report: "Will a normal non-bioinformatics user understand it?"; just-dna-curation's wording).
+    # No "call", "position", "quality filter" or "map".
+    "other_genotype": "your DNA has a version of this variant that the module has no information about",
+    "quality_filtered": "your DNA was read here, but not clearly enough to trust the result",
+    "restoration_off": "your test gave no result here, and with this kind of file no result cannot be taken to mean the common version",
+    "no_reference_row": "your test gave no result here, which usually means the common version, but the module says nothing about the common version",
+    "ambiguous_position": "your test gave no result here, and this variant sits in more than one place in the DNA, so nothing can be assumed",
+    "hard_region": "this part of the DNA is hard for any test to read (it repeats), so no result here means nothing",
+    "requires_callable": "your test gave no result here, and the module asks for proof this part was read before it assumes the common version",
+    "no_nearby_call": "your test did not read this part of the DNA, or not clearly",
     "unexplained": "for a reason this report could not tell",
 }
 
