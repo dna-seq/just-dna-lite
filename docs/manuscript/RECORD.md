@@ -188,3 +188,6 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
 - **The optional Ensembl annotation downloads about 28 GB, not 14** (`docs/CLEAN_SETUP.md`: core about 14.5 GB, the
   four default column groups about 14 GB more, since 6815a4c; the cluster's cache directory holds 26 GB). Paper:
   Code Availability said "about 14 GB"; it now gives both parts.
+- **sleep_rhythm_quirks 1.0.2 on the test registry (polygon), not on production** (just-dna-curation's module seat,
+  2026-12-13, as `test-just-dna-curation/sleep_rhythm_quirks`). Paper: Table 1 lists the production registry's
+  `just-dna-seq` modules; a polygon module is not cited there until it reaches production.
