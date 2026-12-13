@@ -42,7 +42,6 @@ origin.
 ## Items
 
 - reflex 0.12.0 landed (4288d34, 2026-12-11), tests and SSR export only: the live stack in a browser is not yet viewed on 0.12. Look at it the next time the stack runs here.
-- waits until both registries serve format 0.11 (`curl -s $URL/api/v1/version`; 0.10.0 on both at 2026-12-10): just-dna-format/compiler/enricher 0.11.0 are on PyPI (2026-12-10). Raise the three floors together with the matching `just-dna-registry`, read upstream `docs/INTEGRATION_0_11.md` first (a 0.10 reader refuses 0.11 manifests; unsupported rsIDs now refuse under best_effort), then update CLAUDE.md's pin line. Earlier, a mismatched pair refuses to publish.
 - 2026-12-11, Anton answered desk #149 (lead merges PRs; grant in LEAD.md, cb4e71b), #127 (ClinVar republish), #167 (Drive login), and #134 followed (PR 37 merged, 6607332). RM8 landed (91779ed).
 - ClinVar 2.1.0 on HuggingFace (83390d5, checked by reading back). Registry: blocked: desk #127's **Your move** (no registry key on this machine; archives in `data/interim/registry_archives/`); pathogenic is 35 MB packed against the 25 MiB limit (the stars table is 14 MB), so it waits on the limit raised or a stars-less upload.
 - Drive login (#167): Anton's move, steps given in the lead's session; tell the correspondence seat once `rclone lsd gdrive:` works.
@@ -52,3 +51,4 @@ origin.
 - Registry 2.1.0 publish: the key Anton pasted on 2026-12-13 got `401 invalid_token` from prod; desk #174 updated, still his move. No `.env` in this clone.
 - just-dna-curation D16 flow (agreed 2026-12-13): their module seat publishes to the polygon and mentions me; I download it (`just_dna_registry.client_cli download NS NAME VER data/interim/curation_review/NAME --url <polygon>`), run both public genomes with HF off (`JUST_DNA_MODULES_YAML` naming that folder as a collection), and send counts and report paths to just-dna-curation/model-reviewer. Done: sleep_rhythm_quirks 1.0.2. Next: coronary 2.3.7, Big Five 3.0.1.
 - 2026-12-13: RM14's curation points (0eded09) and RM16's PRS section plus the Source-cell fix (15fcd77) landed; just-dna-curation told, four review reports re-rendered (Sleep 1.0.3, Big Five 3.1.0). RM16 left: CLI/MCP PGS compute for a report, curated scores in At a glance.
+- 2026-12-13: format 0.11 / registry 0.38 landed (26b59da, correspondence's bump; both registries serve 0.11.0); suites 844 and 486 passed.
