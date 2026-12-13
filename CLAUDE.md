@@ -509,6 +509,18 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   allele (`_effect_copies`, "1 of 2 (G)"), never "same" / "different", and the genotype cell bolds that allele
   (`_genotype_marks`). The "why not in your report" box speaks plain words (`COVERAGE_REASON_TEXT`: no "call",
   "genotype", "position", "quality filter", "map"). Tests: `tests/test_report_logic.py`.
+- **Each row opens on an effect bar where the module states a size** (`report_logic.apply_effect_bars`, after
+  `apply_directionality`; the maintainer, 2026-12-14): copies of the effect allele × the per-copy effect (ln of
+  a ratio measure, a `beta` or `log(OR)` as written, read through the format's `EFFECT_MEASURE_NULLS`), divided
+  by the largest two-copy effect among the table's rows on the same scale (one trait; for a beta, one
+  `effect_unit`), centred on no effect. Colour is the row's effective direction, shading from grey to red
+  (risk) or green (protective) as the bar lengthens (`_bar_colour`), grey for a trait module, never the sign;
+  such a coloured bar replaces the row's word result, which moves to the expanded row. No bar without a countable effect allele, a usable size, or with a
+  `strand_unconfirmed` flag; one key per table says so. The Evidence column counts papers by distinct PMID,
+  analyses apart, and names the studies' structured `ancestry`, else *Population not specified* (never the
+  free-text `population`); agreement between studies is not computed. The expanded row opens on the conclusion,
+  and ref/alt alleles, effect numbers, significance, method, priority, ontology term and flags sit in a closed
+  *Technical details* fold. The *Inferred* count carries one plain sentence. Tests: `tests/test_report_logic.py`.
 - **A call at a module position whose genotype the module has no entry for is listed, not dropped**
   (`report_logic.uncovered_calls`, `uncovered_calls.html.j2`): the position join keeps it with no module
   columns, and the section shows it as *called, not covered by this module* beside the genotypes the lead
@@ -528,8 +540,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the toggle, clearing it restores the toggle's state; tested in node against a fake DOM, skipped without node). JS constraints: the detail row is the
   immediate next sibling; preview rows carry `data-preview-row` (the detail row must not);
   `preview_row_limit` comes from `report_logic.TABLE_PREVIEW_ROWS`; detail `colspan` equals the header
-  `<th>` count (8, plus the Weight column when `show_weight` and the Result column, the module's
-  per-genotype `phenotype`, when `show_result`).
+  `<th>` count (6, plus one each for the Effect bar `show_bar`, the Result column `show_result`, the Weight
+  column `show_weight` and the Evidence column `show_evidence`).
 - Title and filename derive from the module: single-module runs use its `report_title` and a slug
   (`report_title_for_modules` / `report_filename_stem`), multi-module runs `Genomic Annotation Report` /
   `report`. **Glob reports as `*.html` and pick by mtime.**

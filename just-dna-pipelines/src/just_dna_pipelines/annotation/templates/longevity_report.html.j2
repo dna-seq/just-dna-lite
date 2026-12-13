@@ -40,6 +40,17 @@ a { color: var(--blue-dark); text-decoration-thickness: 1px; text-underline-offs
 a:hover { color: var(--purple); }
 button { font: inherit; }
 .effect-allele { color: var(--purple); }
+.effect-bar-cell { display: flex; flex-direction: column; gap: 0.2rem; min-width: 9rem; }
+.effect-bar { position: relative; display: block; width: 8rem; height: 0.7rem; border-radius: 0.35rem; background: var(--line, #e5e7eb); overflow: hidden; }
+.effect-bar-centre { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--muted, #6b7280); }
+.effect-bar-fill { position: absolute; top: 0.1rem; bottom: 0.1rem; border-radius: 0.25rem; }
+.effect-bar-fill.tone-risk { background: #dc2626; }
+.effect-bar-fill.tone-protective { background: #16a34a; }
+.effect-bar-fill.tone-neutral { background: #6b7280; }
+.effect-bar-key { display: flex; gap: 0.75rem; align-items: flex-start; margin: 0.5rem 0; }
+.effect-bar-key .effect-bar { flex: none; margin-top: 0.3rem; }
+.effect-bar-key p { margin: 0; }
+.technical-fold summary { cursor: pointer; color: var(--muted, #6b7280); }
 code {
     padding: 0.12rem 0.32rem;
     border-radius: 4px;
@@ -802,15 +813,18 @@ window.addEventListener("scroll", function() {
       have it.
     * The initial `preview-overflow` class and the JS `TABLE_PREVIEW_ROWS` must agree; both read
       `preview_row_limit`, which comes from `report_logic.TABLE_PREVIEW_ROWS`.
-    * `colspan` on the detail cell must equal the number of <th> in the header: 8, plus one for the
-      Weight column (`show_weight`: some row shows a weight) and one for the Result column
-      (`show_result`: some row carries the module's `phenotype`; RM14).
+    * `colspan` on the detail cell must equal the number of <th> in the header: 6, plus one each for
+      the Effect bar (`show_bar`: some row has an `effect_bar`), the Result column (`show_result`: some
+      row carries the module's `phenotype`; RM14), the Weight column (`show_weight`: some row shows a
+      weight) and the Evidence column (`show_evidence`: some row has supporting studies).
 
   Every detail row is guarded by `{% if %}`: a column our modules leave empty renders nothing at
   all rather than an empty row, and a module that starts populating one renders it with no
   further work.
 #}
-{% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result) %}
+{% macro effect_bar(bar) %}{% if bar %}<div class="effect-bar-cell"><span class="effect-bar" role="img" aria-label="{{ bar.text }}" title="{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><small>{{ bar.text }}</small></div>{% else %}<small class="muted-note">no measured size</small>{% endif %}{% endmacro %}
+
+{% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence) %}
 <tbody id="{{ tbody_id }}">
     {% for v in variants %}
     {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
@@ -826,16 +840,21 @@ window.addEventListener("scroll", function() {
                 onclick="toggleVariantDetails(event, this)"
             >+</button>
         </td>
+        {% if show_bar %}<td class="effect-column">{{ effect_bar(v.effect_bar) }}</td>{% endif %}
         <td>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}{% if v.tier %}<span class="tier-badge" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">tier {{ v.tier }}</span>{% endif %}</td>
         <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}{% endif %}</td>
         <td>{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}{% if v.restored %} <span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% endif %}</td>
-        {% if show_result %}<td>{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
-        <td>{{ v.ref }}</td>
-        <td>{{ v.alt }}</td>
+        {# A risk or protective bar replaces the row's word grade (the maintainer, 2026-12-14: "show a color bar
+           instead of words"); the words move to the expanded row. #}
+        {% set grade_in_bar = v.effect_bar and v.effect_bar.tone != "neutral" %}
+        {% if show_result %}<td>{% if grade_in_bar %}<small class="muted-note">shown by the bar</small>{% else %}{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}{% endif %}</td>{% endif %}
         {# A real value, the copies of the allele the study measured (the maintainer, 2026-12-13: "your two
            copies different/same is stupid. Can we just give real values?"). Unknown effect allele: a dash. #}
         <td>{% if v.effect_copies is not none %}{{ v.effect_copies }} of 2 <small>({{ v.effect_allele }})</small>{% else %}–{% endif %}</td>
         {% if show_weight %}<td class="weight-cell" style="background-color:{{ v.weight_color }}">{% if v.weight_shown is not defined or v.weight_shown %}{{ v.weight }}{% endif %}</td>{% endif %}
+        {# Papers by distinct PubMed id, analyses apart, and the studies' structured ancestry (just-dna-curation,
+           2026-12-14). Agreement between studies is not shown: no module states it. #}
+        {% if show_evidence %}<td class="evidence-cell">{% if v.evidence_summary %}{% set e = v.evidence_summary %}{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small>{{ e.population }}</small>{% else %}–{% endif %}</td>{% endif %}
         <td class="ai-explain-column">
             {% if v.ai_explain_links %}
             <div class="ai-explain-links" data-q="{{ v.ai_explain_links[0].q }}">
@@ -853,9 +872,13 @@ window.addEventListener("scroll", function() {
             {% endif %}
         </td>
     </tr>
-    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="{{ 8 + (1 if show_weight else 0) + (1 if show_result else 0) }}">
+    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="{{ 6 + (1 if show_bar else 0) + (1 if show_result else 0) + (1 if show_weight else 0) + (1 if show_evidence else 0) }}">
         <table class="ui detail-table">
         <tbody>
+            {# The conclusion opens the expanded row (the maintainer, 2026-12-14); an inferred row's is the
+               module's text for the reference genotype and holds only if that assumption does (Livia's
+               rs1333049 was assumed G/G inside a 9p21 stretch called heterozygous throughout; RM14 item 2). #}
+            {{ variant_detail_row("Conclusion, if the assumed genotype is right" if v.restored else "Conclusion", v.conclusion) }}
             {% if v.restored %}
             {# One sentence per row; the explanation is once, under How to read this report (RM14:
                the full paragraph stood on about 1,400 rows of each public genome's report). #}
@@ -863,15 +886,9 @@ window.addEventListener("scroll", function() {
                 No variant was called here, so the reference genotype is assumed; the nearest
                 called variant is {{ v.restored_flank_bp }} bp away. <a href="#inferred">What inferred means</a></td></tr>
             {% endif %}
-            {# An inferred row's conclusion is the module's text for the reference genotype; it holds only
-               if that assumption does (Livia's rs1333049 was assumed G/G inside a 9p21 stretch called
-               heterozygous throughout; RM14 item 2). #}
-            {{ variant_detail_row("Conclusion, if the assumed genotype is right" if v.restored else "Conclusion", v.conclusion) }}
-            {{ variant_detail_row("Method", v.method) }}
+            {% if v.effect_bar and v.effect_bar.tone != "neutral" %}{{ variant_detail_row("Module's result", v.phenotype) }}{% endif %}
             {{ variant_detail_row("Direction", v.direction | capitalize) }}
-            {# The format gives `priority` no meaning (free text; Longevity Map writes numbers like 0.14),
-               so it is named as the module's own scale, like the tier badge (RM14). #}
-            {{ variant_detail_row("Priority, on the module's own scale", v.priority) }}
+            {% if v.effect_bar %}<tr><th>Effect for your genotype</th><td>{{ v.effect_bar.text }}</td></tr>{% endif %}
             {% if v.clin_sig_label %}
             <tr><th>ClinVar</th><td>{{ v.clin_sig_label }}</td></tr>
             {% elif v.clinvar %}
@@ -900,20 +917,10 @@ window.addEventListener("scroll", function() {
             {% if v.pmid %}
             <tr><th>Citation</th><td><a href="https://pubmed.ncbi.nlm.nih.gov/{{ v.pmid }}/">PMID {{ v.pmid }}</a></td></tr>
             {% endif %}
-            {{ variant_detail_row("Phenotype category", v.phenotype_category) }}
-            {{ variant_detail_row("Effect size", v.effect_size) }}
-            {{ variant_detail_row("Effect measure", v.effect_measure) }}
-            {{ variant_detail_row("Effect allele", v.effect_allele) }}
-            {{ variant_detail_row("Statistical significance", v.stat_significance) }}
             {{ variant_detail_row("Possible downsides", v.negatives) }}
-            {{ variant_detail_row("Trait ontology term (EFO or MONDO)", v.trait_efo_id) }}
-            {{ variant_detail_row("Flags", v.flags) }}
-            {{ variant_detail_row("Evidence tier (module's scale)", v.meta_tier) }}
             {{ variant_detail_row("Age of action", v.meta_age_of_action) }}
             {{ variant_detail_row("Age of action, confidence", v.meta_age_of_action_confidence) }}
             {% if v.meta_tradeoff %}<tr><th>Trade-off</th><td>The module links this variant to a lower risk for one trait and a higher risk for another.</td></tr>{% endif %}
-            {{ variant_detail_row("Population", v.population) }}
-            {{ variant_detail_row("p-value", v.p_value) }}
             {# One authored row that resolved onto several positions (format 0.6 `locus_count`). At
                most one position is the variant the module meant, but the artifact cannot identify
                which one. Pre-0.6 artifacts omit this field and an ordinary 0.6 row has a value of 1. #}
@@ -962,6 +969,30 @@ window.addEventListener("scroll", function() {
                 </div>
             </td></tr>
             {% endif %}
+            {# Database fields, closed (the maintainer, 2026-12-14, of the skin_looks report: the expanded
+               row opened on Method, Priority and ontology terms before what the result means). #}
+            <tr class="technical-fold-row"><th>Technical details</th><td><details class="technical-fold">
+                <summary>Alleles, effect size, statistics and database fields</summary>
+                <table class="ui detail-table"><tbody>
+                {{ variant_detail_row("Ref allele", v.ref) }}
+                {% if v.alt %}<tr><th title="Every alternate allele the variant record lists at this position; the study may have compared only one of them.">Known alt alleles</th><td>{{ v.alt }}</td></tr>{% endif %}
+                {{ variant_detail_row("Effect allele", v.effect_allele) }}
+                {{ variant_detail_row("Effect size", v.effect_size) }}
+                {{ variant_detail_row("Effect measure", v.effect_measure) }}
+                {{ variant_detail_row("Effect unit", v.effect_unit) }}
+                {{ variant_detail_row("Statistical significance", v.stat_significance) }}
+                {{ variant_detail_row("p-value", v.p_value) }}
+                {{ variant_detail_row("Population", v.population) }}
+                {{ variant_detail_row("Method", v.method) }}
+                {# The format gives `priority` no meaning (free text; Longevity Map writes numbers like 0.14),
+                   so it is named as the module's own scale, like the tier badge (RM14). #}
+                {{ variant_detail_row("Priority, on the module's own scale", v.priority) }}
+                {{ variant_detail_row("Phenotype category", v.phenotype_category) }}
+                {{ variant_detail_row("Trait ontology term (EFO or MONDO)", v.trait_efo_id) }}
+                {{ variant_detail_row("Flags", v.flags) }}
+                {{ variant_detail_row("Evidence tier (module's scale)", v.meta_tier) }}
+                </tbody></table>
+            </details></td></tr>
         </tbody></table>
     </td></tr>
     {% endfor %}
@@ -974,42 +1005,62 @@ window.addEventListener("scroll", function() {
    choices are made over every row, so the read table and the inferred fold have the same columns. #}
 {% set show_weight = variants | rejectattr("weight_shown", "sameas", false) | list | length > 0 %}
 {% set show_result = variants | selectattr("phenotype") | list | length > 0 %}
+{% set show_bar = variants | selectattr("effect_bar") | list | length > 0 %}
+{% set show_evidence = variants | selectattr("evidence_summary") | list | length > 0 %}
+{% if show_bar %}{{ effect_bar_key(variants) }}{% endif %}
 {# Read rows in the table, inferred rows folded under it (RM14 item 2): about 1,400 inferred rows per
    public-genome report, half in definite second-person wording, led the tables as if they were findings. #}
 {% set read = variants | rejectattr("restored") | list %}
 {% set inferred = variants | selectattr("restored") | list %}
 {% if read %}
-{{ variant_table_shell(read, tbody_id, gene_href_base, show_weight, show_result) }}
+{{ variant_table_shell(read, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence) }}
 {% else %}
 <p class="empty-message">Nothing here was read from your file: every result below is inferred.</p>
 {% endif %}
 {% if inferred %}
 <details class="inferred-fold">
     <summary>{{ inferred | length }} inferred result{% if inferred | length != 1 %}s{% endif %}: your file lists nothing at {% if inferred | length == 1 %}this position{% else %}these positions{% endif %}, so the usual genotype is assumed</summary>
-    {{ variant_table_shell(inferred, tbody_id ~ "Inferred", gene_href_base, show_weight, show_result) }}
+    {{ variant_table_shell(inferred, tbody_id ~ "Inferred", gene_href_base, show_weight, show_result, show_bar, show_evidence) }}
 </details>
 {% endif %}
 {% endmacro %}
 
-{% macro variant_table_shell(variants, tbody_id, gene_href_base, show_weight, show_result) %}
+{# One key per table with bars: what the centre, the length and the colours mean (the model reviewer,
+   2026-12-14: "a shared key explaining the adjusted ... scale"). #}
+{% macro effect_bar_key(variants) %}
+{% set toned = variants | selectattr("effect_bar") | map(attribute="effect_bar.tone") | unique | list %}
+<div class="effect-bar-key">
+    <span class="effect-bar" aria-hidden="true"><span class="effect-bar-centre"></span></span>
+    <p><strong>How to read the effect bars.</strong> The line in the middle is no effect. A bar shows what your
+    copies of the allele the study measured add up to: the study's effect for one copy, times the copies you
+    have. Its length is relative to the strongest effect two copies could have among the rows of this table that
+    share its measure and trait, so a full bar is the largest effect here, not a large effect in general.
+    {% if "risk" in toned or "protective" in toned %}Red bars are rows the module marks as raising risk, green
+    as lowering it, grey as neither; the longer the bar, the deeper its colour, and it stands in for the
+    row's word result, which is in the row's details.{% else %}This module does not call either end better, so every bar is grey.{% endif %}
+    A row the study gave no size for, or whose allele orientation is not confirmed, has no bar.</p>
+</div>
+{% endmacro %}
+
+{% macro variant_table_shell(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence) %}
 <div class="table-shell">
     <div class="table-scroll">
         <table class="ui variants">
             <thead>
                 <tr>
                     <th class="detail-column">Details</th>
+                    {% if show_bar %}<th title="The study's effect for your copies of its effect allele; see the key above the table.">Effect</th>{% endif %}
                     <th>RSID</th>
                     <th>Gene</th>
                     <th>Your genotype</th>
                     {% if show_result %}<th>Result</th>{% endif %}
-                    <th>Ref allele</th>
-                    <th title="Every alternate allele the variant record lists at this position. The study may have compared only one of them; see Effect allele in the details.">Known alt alleles</th>
                     <th title="How many of your two copies carry the allele the study measured (its effect allele); a dash where the module does not name one.">Copies of the effect allele</th>
                     {% if show_weight %}<th>Weight</th>{% endif %}
+                    {% if show_evidence %}<th title="Papers counted by PubMed id; one paper can report several analyses. Population is the studies' stated ancestry.">Evidence</th>{% endif %}
                     <th>AI explain</th>
                 </tr>
             </thead>
-            {{ variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result) }}
+            {{ variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence) }}
         </table>
     </div>
     {{ table_controls(tbody_id, variants | length, true) }}
@@ -1199,9 +1250,11 @@ window.addEventListener("scroll", function() {
             {% if longevity.summary.weighted %}<div class="stat-box stat-weight"><div class="number">{{ longevity.summary.total_weight }}</div><div class="label">Net weight{% if longevity.summary.total_restored %}, read positions only{% endif %}</div></div>{% endif %}
             {% endif %}
             {% if longevity.summary.total_restored %}
-            <div class="stat-box stat-inferred"><div class="number">{{ longevity.summary.total_restored }}</div><div class="label">Inferred</div></div>
+            <div class="stat-box stat-inferred"><div class="number">{{ longevity.summary.total_restored }}</div><div class="label">Inferred, not read</div></div>
             {% endif %}
         </div>
+        {# One plain sentence beside the count (the maintainer, 2026-12-14, of the skin_looks report). #}
+        {% if longevity.summary.total_restored %}<p class="section-intro">Inferred means your file has no entry at that position, so the report assumes you carry the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from your DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
         {% set coverage_module = "longevitymap" %}{% include "coverage_note.html.j2" %}
         {{ meta_findings_block(longevity.meta_findings or []) }}
 
@@ -1260,9 +1313,11 @@ window.addEventListener("scroll", function() {
             {% if mod.summary.weighted %}<div class="stat-box stat-weight"><div class="number">{{ mod.summary.total_weight }}</div><div class="label">Net weight{% if mod.summary.total_restored %}, read positions only{% endif %}</div></div>{% endif %}
             {% endif %}
             {% if mod.summary.total_restored %}
-            <div class="stat-box stat-inferred"><div class="number">{{ mod.summary.total_restored }}</div><div class="label">Inferred</div></div>
+            <div class="stat-box stat-inferred"><div class="number">{{ mod.summary.total_restored }}</div><div class="label">Inferred, not read</div></div>
             {% endif %}
         </div>
+        {# One plain sentence beside the count (the maintainer, 2026-12-14, of the skin_looks report). #}
+        {% if mod.summary.total_restored %}<p class="section-intro">Inferred means your file has no entry at that position, so the report assumes you carry the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from your DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
         {% if mod.summary.directional and not mod.summary.weighted %}<p class="section-intro">Each row is its own association, with its own evidence. The counts above are not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {{ meta_findings_block(mod.meta_findings or []) }}

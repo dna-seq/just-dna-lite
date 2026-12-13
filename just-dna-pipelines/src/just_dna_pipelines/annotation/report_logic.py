@@ -20,7 +20,7 @@ from just_dna_format.alleles import split_genotype
 from just_dna_format.derive import clin_sig_from_booleans, direction_from_state
 from just_dna_format.manifest import read_manifest
 from just_dna_format.meta import parse_members
-from just_dna_format.vocab import RSID_PATTERN
+from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RSID_PATTERN
 from just_dna_format.vrs import normalize_chrom
 
 from just_dna_pipelines.annotation.analytics import umami_script_tag
@@ -1519,6 +1519,138 @@ def _effect_magnitude(variant: dict) -> float:
     return abs(float(size))
 
 
+# Flags that say the authored effect's orientation is not settled; such a row gets no bar
+# (just-dna-curation's model reviewer, 2026-12-14: "Hide directional bars for unresolved strands").
+_NO_BAR_FLAGS = frozenset({"strand_unconfirmed"})
+
+
+def _effect_per_copy(variant: dict) -> Optional[tuple[str, float]]:
+    """The authored effect of one copy of the effect allele on an additive scale, with its scale's kind.
+
+    A ratio (`OR`, `HR`, `RR`: the format's measures whose no-effect value is 1) becomes its natural
+    log; a measure whose no-effect value is 0 (`beta`, `log(OR)`, `log(HR)`) is used as written. `log(OR)`
+    and `OR` share the kind ``log-ratio``. None for `NR`, an unknown measure, or no usable size.
+    """
+    size = variant.get("effect_size")
+    if isinstance(size, str):
+        try:
+            size = float(size)
+        except ValueError:
+            return None
+    if not isinstance(size, (int, float)) or isinstance(size, bool) or not math.isfinite(size):
+        return None
+    measure = str(variant.get("effect_measure") or "").strip()
+    null = EFFECT_MEASURE_NULLS.get(measure)
+    if null == 1:
+        return ("log-ratio", math.log(size)) if size > 0 else None
+    if null == 0:
+        return ("log-ratio" if measure.lower().startswith("log(") else measure.lower(), float(size))
+    return None
+
+
+def _effect_scale_key(variant: dict, kind: str) -> tuple[str, ...]:
+    """Rows share a bar scale only when their numbers are on one scale: one trait, and for a beta one unit."""
+    trait = str(variant.get("trait_efo_id") or "")
+    return (kind, trait) if kind == "log-ratio" else (kind, trait, str(variant.get("effect_unit") or ""))
+
+
+def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str) -> str:
+    """The bar's number in words: what the person's copies add up to, and the study's per-copy value."""
+    measure = str(variant.get("effect_measure") or "")
+    size = variant.get("effect_size")
+    plural = "copy" if copies == 1 else "copies"
+    if copies == 0:
+        return f"No copies of the effect allele: no change ({measure} {size} per copy)"
+    if EFFECT_MEASURE_NULLS.get(measure) == 1:
+        return f"{measure} {math.exp(copies * per_copy):.2f} for {copies} {plural} ({float(size):.2f} per copy)"
+    unit = str(variant.get("effect_unit") or "").strip()
+    total = copies * per_copy
+    return f"{total:+.3g}{' ' + unit if unit else ''} for {copies} {plural} ({measure} {per_copy:+.3g} per copy)"
+
+
+_BAR_GREY = (156, 163, 175)
+_BAR_TONES = {"risk": (220, 38, 38), "protective": (22, 163, 74)}
+
+
+def _bar_colour(tone: str, offset: float) -> str:
+    """Grey at no effect, shading to red (risk) or green (protective) as the bar lengthens (the maintainer,
+    2026-12-14: "Very protective - neutral - Very risky (green to red)"); a trait module stays grey."""
+    end = _BAR_TONES.get(tone)
+    if end is None:
+        return "#%02x%02x%02x" % _BAR_GREY
+    share = 0.35 + 0.65 * min(abs(offset), 1.0)
+    return "#%02x%02x%02x" % tuple(round(g + (e - g) * share) for g, e in zip(_BAR_GREY, end))
+
+
+def apply_effect_bars(variants: list[dict]) -> bool:
+    """Place each row on a no-effect-centred bar; returns whether any row has one (the maintainer, 2026-12-14).
+
+    Position = copies of the effect allele × the per-copy effect (`_effect_per_copy`), divided by the
+    largest two-copy effect among the rows sharing its scale (`_effect_scale_key`), so the bar's edge is
+    the strongest effect this table could show on that scale. A row gets no bar without an effect allele
+    it can count, a usable size, or with a flag in `_NO_BAR_FLAGS`. Colour comes from the row's effective
+    direction (risk, protective), never from the sign: a trait module's rows, whose direction
+    `apply_directionality` already cleared, stay neutral. Call it after `apply_directionality`.
+    """
+    spans: dict[tuple[str, ...], float] = {}
+    placed: list[tuple[dict, tuple[str, ...], int, float, str]] = []
+    for v in variants:
+        v["effect_bar"] = None
+        effect = _effect_per_copy(v)
+        copies = v.get("effect_copies")
+        if effect is None or copies is None or v.get("no_bar"):
+            continue
+        kind, per_copy = effect
+        key = _effect_scale_key(v, kind)
+        spans[key] = max(spans.get(key, 0.0), 2 * abs(per_copy))
+        placed.append((v, key, copies, per_copy, kind))
+    for v, key, copies, per_copy, kind in placed:
+        span = spans[key]
+        offset = (copies * per_copy / span) if span else 0.0
+        direction = v.get("direction") if v.get("direction") in _SIGNED_DIRECTIONS else "neutral"
+        v["effect_bar"] = {
+            "offset": round(offset, 4),
+            "left": round(50 + min(offset, 0.0) * 50, 2),
+            "width": round(abs(offset) * 50, 2),
+            "tone": direction,
+            "colour": _bar_colour(direction, offset),
+            "text": _effect_bar_text(v, copies, per_copy, kind),
+        }
+    return bool(placed)
+
+
+# The 1000 Genomes super-population codes the format's `ancestry` column uses, in words.
+_ANCESTRY_WORDS: dict[str, str] = {
+    "EUR": "European", "EAS": "East Asian", "SAS": "South Asian", "AFR": "African",
+    "AMR": "admixed American", "MID": "Middle Eastern", "OCE": "Oceanian",
+}
+
+
+def _ancestry_text(code: str) -> str:
+    return _ANCESTRY_WORDS.get(code.strip().upper(), code.strip())
+
+
+def _evidence_summary(studies: list[dict]) -> Optional[dict]:
+    """Papers, analyses and ancestry for the collapsed row (just-dna-curation, 2026-12-14).
+
+    Papers are distinct PubMed ids, analyses the study rows (one paper often reports several). The
+    population is the studies' structured `ancestry`, in words; without it, *Population not specified*,
+    never a guess and never the free-text `population` (a sentence, which stays in the studies table).
+    Agreement between studies is not computed: no module states it, and reading it off conclusions
+    would be the report's own inference.
+    """
+    if not studies:
+        return None
+    pmids = {s["pmid"] for s in studies if s.get("pmid")}
+    codes = sorted({_ancestry_text(a) for s in studies for a in (s.get("ancestry") or []) if a and a.strip()})
+    shown = ", ".join(codes[:3]) + (f" and {len(codes) - 3} more" if len(codes) > 3 else "")
+    return {
+        "papers": len(pmids),
+        "analyses": len(studies),
+        "population": shown or "Population not specified",
+    }
+
+
 def _display_tiebreak(variant: dict) -> tuple[str, ...]:
     """A total order for rows the ranking key ties on (equal |weight|, equal evidence level).
 
@@ -1642,9 +1774,15 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         # standing in for the other. Empty on `weights`-led rows, whose citations live in
         # `studies.parquet` and arrive through `studies` above.
         "pmid": row.get("pmid", "") or "",
+        # The unit a beta is stated in; rows share a bar scale only within one unit (`apply_effect_bars`).
+        "effect_unit": (row.get("effect_unit") or "").strip() if isinstance(row.get("effect_unit"), str) else "",
     }
     for axis in _AUTHORED_AXES:
         variant[axis] = _axis_text(axis, row.get(axis))
+    raw_flags = row.get("flags")
+    raw_flags = raw_flags if isinstance(raw_flags, (list, tuple)) else ([raw_flags] if isinstance(raw_flags, str) else [])
+    variant["no_bar"] = any(f in _NO_BAR_FLAGS for f in raw_flags)
+    variant["evidence_summary"] = _evidence_summary(variant["studies"])
     # The meta-table's per-row facts (format 0.8, `meta_resolved.parquet`), absent on every module
     # without a `meta.csv`. `tradeoff` is true or null, never false: null renders nothing.
     for target in _META_RESOLVED_COLUMNS.values():
@@ -1761,6 +1899,9 @@ def load_studies_for_variants(
                 "statistical_test": row.get("statistical_test") or "",
                 "confidence": row.get("confidence") or "",
                 "confidence_unit": row.get("confidence_unit") or "",
+                # Structured ancestry, the collapsed row's population when `population` is blank.
+                "ancestry": [a for a in (row.get("ancestry") or []) if isinstance(a, str)]
+                if isinstance(row.get("ancestry"), (list, tuple)) else ([row["ancestry"]] if isinstance(row.get("ancestry"), str) else []),
             })
 
         return result
@@ -1882,9 +2023,11 @@ def build_longevity_report_data(
         all_variants = [v for c in categories.values() for v in c["variants"]]
         module_weighted = module_authors_weights(module_name, module_info)
         apply_weight_visibility(all_variants, module_weighted)
+        directional = apply_directionality(all_variants, module_is_directional(module_name, module_info))
+        apply_effect_bars(all_variants)
         summary = {
             "total_variants": total_variants,
-            "directional": apply_directionality(all_variants, module_is_directional(module_name, module_info)),
+            "directional": directional,
             "weighted": _authors_weights(all_variants, module_weighted, module_info),
             "total_positive": total_positive,
             "total_negative": total_negative,
@@ -1961,9 +2104,11 @@ def build_module_report_data(
 
         module_weighted = module_authors_weights(module_name, module_info)
         apply_weight_visibility(variants, module_weighted)
+        directional = apply_directionality(variants, module_is_directional(module_name, module_info))
+        apply_effect_bars(variants)
         summary = {
             "total_variants": len(variants),
-            "directional": apply_directionality(variants, module_is_directional(module_name, module_info)),
+            "directional": directional,
             "weighted": _authors_weights(variants, module_weighted, module_info),
             "total_positive": positive,
             "total_negative": negative,

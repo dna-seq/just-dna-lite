@@ -544,7 +544,8 @@ def test_each_rsid_row_links_four_ai_assistants_with_variant_context():
     assert html.count("M210.484 312.759L343.465 210.383") == 1
     assert html.count('<use href="#ai-icon-') == 4
     assert "M14.234 10.162 22.977 0" not in html
-    assert 'colspan="9"' in html
+    header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
+    assert f'colspan="{header.count("<th")}"' in html
 
 
 def test_ai_explain_cell_has_no_external_links_without_an_rsid():
@@ -2282,3 +2283,132 @@ def test_a_local_copy_of_a_published_module_names_its_registry_identity(tmp_path
     assert "publish" not in report_logic.LOCAL_MODULE_SOURCE
     # A remote source is shown as it is, whatever the manifest says.
     assert report_logic._shareable_source("hf://datasets/o/r", published, "1.0.3") == "hf://datasets/o/r"
+
+
+# --- Effect bars, evidence summary and the technical fold (the maintainer, 2026-12-14) ------------
+
+import html as html_lib
+
+from just_dna_pipelines.annotation.report_logic import _build_variant, _evidence_summary, apply_effect_bars
+
+
+def _effect_row(rsid: str, genotype: list[str], size: float | None, measure: str | None, *, allele: str = "T",
+                direction: str = "risk", trait: str = "MONDO_1", unit: str | None = None,
+                flags: list[str] | None = None) -> dict:
+    return {"rsid": rsid, "gene": "G", "genotype": genotype, "module": "m", "weight": 0.0, "state": "significant",
+            "direction": direction, "effect_size": size, "effect_measure": measure, "effect_allele": allele,
+            "trait_efo_id": trait, "effect_unit": unit, "flags": flags or ["tier:B"]}
+
+
+def test_an_odds_ratio_bar_is_copies_times_log_or_scaled_to_the_largest_two_copy_effect() -> None:
+    rows = [_build_variant(_effect_row("rs1", ["T", "T"], 2.0, "OR"), {}),
+            _build_variant(_effect_row("rs2", ["C", "T"], 1.1, "OR"), {}),
+            _build_variant(_effect_row("rs3", ["C", "C"], 1.5, "OR", direction="neutral"), {}),
+            _build_variant(_effect_row("rs4", ["T", "T"], 0.5, "OR", direction="protective"), {})]
+    assert apply_effect_bars(rows) is True
+    span = 2 * max(abs(math.log(x)) for x in (2.0, 1.1, 1.5, 0.5))
+    for v, copies, size in zip(rows, (2, 1, 0, 2), (2.0, 1.1, 1.5, 0.5)):
+        assert v["effect_bar"]["offset"] == pytest.approx(copies * math.log(size) / span, abs=1e-4)
+        assert 0 <= v["effect_bar"]["left"] and v["effect_bar"]["left"] + v["effect_bar"]["width"] <= 100 + 1e-9
+    assert rows[0]["effect_bar"]["tone"] == "risk" and rows[3]["effect_bar"]["tone"] == "protective"
+    assert rows[2]["effect_bar"]["width"] == 0 and rows[2]["effect_bar"]["tone"] == "neutral"
+    assert rows[3]["effect_bar"]["offset"] < 0 < rows[0]["effect_bar"]["offset"]
+    assert "OR 4.00 for 2 copies" in rows[0]["effect_bar"]["text"]
+    assert rows[2]["effect_bar"]["text"].startswith("No copies of the effect allele")
+
+
+def test_betas_share_a_scale_only_within_one_trait_and_unit() -> None:
+    rows = [_build_variant(_effect_row("rs1", ["T", "T"], 0.1, "beta", trait="EFO_1", unit="score"), {}),
+            _build_variant(_effect_row("rs2", ["T", "T"], 5.0, "beta", trait="EFO_1", unit="cm"), {}),
+            _build_variant(_effect_row("rs3", ["C", "T"], -0.05, "beta", trait="EFO_1", unit="score"), {})]
+    apply_effect_bars(rows)
+    # Each unit's largest two-copy effect reaches the edge: centimetres never shrink the score rows.
+    assert rows[0]["effect_bar"]["offset"] == pytest.approx(1.0)
+    assert rows[1]["effect_bar"]["offset"] == pytest.approx(1.0)
+    assert rows[2]["effect_bar"]["offset"] == pytest.approx(-0.25)
+    assert "score" in rows[0]["effect_bar"]["text"]
+
+
+@pytest.mark.parametrize(("size", "measure", "allele", "flags"), [
+    (None, "OR", "T", None),                    # no measured size
+    (1.3, "NR", "T", None),                     # a measure the format says is not reported
+    (1.3, "OR", "", None),                      # no effect allele to count
+    (1.3, "OR", "T", ["strand_unconfirmed"]),   # orientation not confirmed
+    (-1.0, "OR", "T", None),                    # an impossible ratio
+], ids=["no-size", "NR", "no-allele", "strand", "negative-ratio"])
+def test_a_row_without_a_usable_effect_has_no_bar(size, measure, allele, flags) -> None:
+    v = _build_variant(_effect_row("rs1", ["C", "T"], size, measure, allele=allele, flags=flags), {})
+    assert apply_effect_bars([v]) is False
+    assert v["effect_bar"] is None
+    html = _render(other_modules=[_module_data([v])])
+    assert 'class="effect-bar-key"' not in html and ">Effect</th>" not in html
+
+
+def test_a_trait_module_bar_is_neutral_and_the_key_says_so() -> None:
+    rows = [_build_variant(_effect_row(f"rs{i}", ["T", "T"], 0.2, "beta", direction="neutral"), {}) for i in range(2)]
+    data = _module_data(rows)   # applies the module's directionality first
+    apply_effect_bars(rows)
+    assert {v["effect_bar"]["tone"] for v in rows} == {"neutral"}
+    html = _render(other_modules=[data])
+    assert "every bar is grey" in html and "effect-bar-fill tone-risk" not in html
+
+
+def test_the_bar_is_the_first_column_and_the_database_fields_are_folded() -> None:
+    v = _build_variant({**_effect_row("rs1", ["C", "T"], 1.2, "OR"), "ref": "C", "alts": ["T"],
+                        "conclusion": "One T: slightly higher risk.", "method": "GWAS", "priority": "0.3"}, {})
+    apply_effect_bars([v])
+    html = _render(other_modules=[_module_data([v])])
+    header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
+    names = re.findall(r"<th[^>]*>(.*?)</th>", header)
+    assert names[:3] == ["Details", "Effect", "RSID"]
+    assert "Ref allele" not in names and "Known alt alleles" not in names
+    detail = html.split('class="variant-detail"')[1].split("</td></tr>\n    </tbody>")[0]
+    assert detail.index("One T: slightly higher risk.") < detail.index("Technical details")
+    fold = html_lib.unescape(detail.split('<details class="technical-fold">')[1])
+    for label in ("Ref allele", "Known alt alleles", "Method", "Priority, on the module's own scale",
+                  "Effect measure", "Trait ontology term (EFO or MONDO)"):
+        assert f">{label}</th>" in fold
+    assert html.count('class="effect-bar-key"') == 1
+    assert int(re.search(r'<tr class="variant-detail"[^>]*><td colspan="(\d+)"', html).group(1)) == header.count("<th")
+
+
+def test_the_evidence_cell_counts_papers_and_analyses_and_never_guesses_a_population() -> None:
+    studies = [{"pmid": "1", "ancestry": ["EUR"]}, {"pmid": "1", "ancestry": ["EAS"]}, {"pmid": "2", "ancestry": []},
+               {"pmid": "", "ancestry": []}]
+    assert _evidence_summary(studies) == {"papers": 2, "analyses": 4, "population": "East Asian, European"}
+    assert _evidence_summary([{"pmid": "9", "ancestry": [], "population": "a long free-text sentence"}])["population"] \
+        == "Population not specified"
+    assert _evidence_summary([]) is None
+    v = _build_variant(_effect_row("rs1", ["C", "T"], 1.2, "OR"), {"rs1": [
+        {"pmid": "1", "population": "", "conclusion": "", "study_design": "", "ancestry": ["EUR"]},
+        {"pmid": "1", "population": "", "conclusion": "", "study_design": "", "ancestry": []}]})
+    html = _render(other_modules=[_module_data([v])])
+    cell = re.search(r'<td class="evidence-cell">(.*?)</td>', html, re.S).group(1)
+    assert "1 paper, 2 analyses" in cell and "European" in cell
+
+
+def test_the_inferred_count_is_explained_in_one_plain_sentence() -> None:
+    v = _build_variant(_effect_row("rs1", ["C", "C"], 1.2, "OR"), {})
+    data = _module_data([v])
+    data["summary"]["total_restored"] = 1
+    html = _render(other_modules=[data])
+    assert "Inferred, not read" in html
+    assert "Inferred means your file has no entry at that position" in html
+
+
+def test_a_directional_bar_shades_from_grey_and_replaces_the_word_grade() -> None:
+    rows = [_build_variant({**_effect_row("rs1", ["T", "T"], 3.0, "OR"), "phenotype": "Moderately higher risk"}, {}),
+            _build_variant({**_effect_row("rs2", ["C", "T"], 3.0, "OR"), "phenotype": "Slightly higher risk"}, {}),
+            _build_variant({**_effect_row("rs3", ["T", "T"], 0.2, "beta", direction="neutral", trait="EFO_9"),
+                            "phenotype": "A bit more of the trait"}, {})]
+    apply_effect_bars(rows)
+    full, half, trait = (v["effect_bar"]["colour"] for v in rows)
+    red = lambda c: int(c[1:3], 16)  # noqa: E731
+    assert red(full) > red(half) and full == "#dc2626"
+    assert trait == "#9ca3af"
+    html = _render(other_modules=[_module_data(rows)])
+    table = html.split('<table class="ui variants">')[1].split("</table>")[0]
+    summaries = re.findall(r'<tr class="variant-summary.*?</tr>', table, re.S)
+    assert "Moderately higher risk" not in summaries[0] and "shown by the bar" in summaries[0]
+    assert "A bit more of the trait" in html.split('<tr class="variant-summary')[3]
+    assert ">Module&#39;s result</th><td>Moderately higher risk" in html or ">Module's result</th><td>Moderately higher risk" in html
