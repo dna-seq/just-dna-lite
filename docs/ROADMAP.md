@@ -152,6 +152,17 @@ Module content, for the curators rather than this repository: MTHFR C677T presen
 conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman
 claims stated as facts, and (one reading) coronary study rows citing another row's PMID.
 
+## RM19 — What kind of variant each row is (Ensembl's prediction), and its expression effect
+
+**State:** after longevity-loci's RM11 field proposal (the expression half); the Ensembl half landed 2026-12-14 ·
+**Owner:** lead
+
+Anton, 2026-12-14, reading Longevity Map: the report "gives zero information what type of the mutation it is".
+Agreed with longevity-loci and just-dna-curation: the consequence label (collapsed row) and the protein-change
+predictors (details) come from the local Ensembl snapshot at report time, the same for every module. Left: the
+expression effect (gene, tissue, source), which modules author; longevity-loci brings a field proposal with
+just-dna-curation, then this repo renders it under the same "What the variant is" line.
+
 ## RM17 — Validating published modules for the paper (checks V5 to V8)
 
 **State:** unattended: after the report's run manifest (promised to just-dna-curation's model reviewer, 2026-12-14);

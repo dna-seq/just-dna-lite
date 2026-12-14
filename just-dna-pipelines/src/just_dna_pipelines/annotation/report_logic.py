@@ -46,6 +46,7 @@ from just_dna_pipelines.annotation.restoration import (
     FLANK_COLUMN,
 )
 from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
+from just_dna_pipelines.annotation.variant_biology import apply_variant_biology
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.sample_ancestry import ancestry_match, sample_ancestry, usable_superpopulation
 from just_dna_pipelines.module_config import (
@@ -1896,6 +1897,9 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "rsid": rsid,
         # The authored identity, carried for the run manifest (`run_manifest.py`), never displayed.
         "variant_key": row.get("variant_key") or "",
+        # The module's position, for Ensembl's prediction of what the variant is (`variant_biology`, RM19).
+        "chrom": row.get("chrom") or "",
+        "start": row.get("start"),
         "gene": row.get("gene", "") or "",
         "genotype_str": _genotype_str(genotype),
         "ref": row.get("ref", "") or "",
@@ -3381,6 +3385,8 @@ def generate_longevity_report(
             rows = section["variants"] if "variants" in section else [
                 v for c in section["categories"].values() for v in c["variants"]]
             section["summary"]["ancestry_counts"] = apply_ancestry_match(rows, superpopulation)
+            # What kind of variant each row is, from the local Ensembl snapshot (RM19; Anton, 2026-12-14).
+            apply_variant_biology(rows)
 
         # Phenotype modules are named in the provenance table too, so a saved report ties a phenotype
         # call to the module bytes behind it exactly as a variant module.

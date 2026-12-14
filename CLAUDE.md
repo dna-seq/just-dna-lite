@@ -544,6 +544,15 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   about the evidence, not whether a result applies to the reader. The section sentence counts matches out of
   the rows whose studies carry codes, and says apart when the studies describe populations only in words (never
   "no study names its ancestry" over a details table naming them). Tests: `tests/test_sample_ancestry.py`.
+- **Each row says what kind of variant it is, as Ensembl predicts** (`annotation/variant_biology.py`, RM19; Anton,
+  2026-12-14: "zero information what type of the mutation it is"). At report time, by the module's own position and
+  allele (the effect allele when it is an ALT, else a single ALT; several ALTs and no effect allele: none), from the
+  local snapshot's core plus its `consequence` and `predictors` groups (through `logic.ensembl_group_dirs`, never
+  downloaded). The most severe term wins (Ensembl's order, `SEVERITY`; terms joined by "&"), worded in `LABELS`
+  ("missense", "intron", "near gene", "between genes"), shown as a badge in the collapsed row; the details give
+  the consequence, gene, protein change, SIFT, PolyPhen and AlphaMissense, labelled a prediction and kept apart
+  from the studies. No snapshot: no badge. The expression effect (gene, tissue) is the module's to author.
+  Tests: `tests/test_variant_biology.py` (a synthetic snapshot; a real-snapshot case skips without one).
 - **`uv run pipelines check-report REPORT.html ...`** (`annotation/report_check.py`, RM18) checks a rendered report
   against its run manifest: Evidence paper and analysis counts against the expanded studies table, its population
   line, the shared columns, bars only on per-copy rows with both ends labelled and each sign held to its word, each
