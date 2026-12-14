@@ -1,0 +1,168 @@
+"""A machine-readable record of what one report showed, written beside it (RM17).
+
+just-dna-curation's model reviewer (2026-12-14) audits reports against pinned module artifacts for the
+paper's validation, and asked for this instead of parsing the HTML: per module its registry id,
+version and digest; the report code's revision; per row the variant key, genotype, call status and
+the displayed fields, the comparison model behind the effect shown, its unit and, where nothing was
+drawn, why. Built from the same view models the template renders, so it can never describe another
+report.
+"""
+
+import importlib.metadata
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
+
+from just_dna_pipelines.runtime import find_workspace_root
+
+RUN_MANIFEST_SUFFIX = ".manifest.json"
+RUN_MANIFEST_VERSION = 1
+
+
+def run_manifest_path(report_path: Path) -> Path:
+    """`report_20261214_010155.html` -> `report_20261214_010155.manifest.json`, beside it."""
+    return report_path.with_name(report_path.stem + RUN_MANIFEST_SUFFIX)
+
+
+def report_code_revision() -> dict[str, Optional[str]]:
+    """The package version, and the checkout's commit when this runs from one (read from `.git`, no subprocess)."""
+    version: Optional[str]
+    try:
+        version = importlib.metadata.version("just-dna-pipelines")
+    except importlib.metadata.PackageNotFoundError:
+        version = None
+    return {"package_version": version, "commit": _checkout_commit(find_workspace_root())}
+
+
+def _checkout_commit(root: Optional[Path]) -> Optional[str]:
+    if root is None:
+        return None
+    git = root / ".git"
+    if git.is_file():  # a worktree: `gitdir: <path>`
+        text = git.read_text(encoding="utf-8").strip()
+        if not text.startswith("gitdir:"):
+            return None
+        git = (root / text.split(":", 1)[1].strip()).resolve()
+    head = git / "HEAD"
+    if not head.is_file():
+        return None
+    ref = head.read_text(encoding="utf-8").strip()
+    if not ref.startswith("ref:"):
+        return ref or None
+    name = ref.split(":", 1)[1].strip()
+    common = git
+    commondir = git / "commondir"
+    if commondir.is_file():
+        common = (git / commondir.read_text(encoding="utf-8").strip()).resolve()
+    for base in (git, common):
+        loose = base / name
+        if loose.is_file():
+            return loose.read_text(encoding="utf-8").strip() or None
+    packed = common / "packed-refs"
+    if packed.is_file():
+        for line in packed.read_text(encoding="utf-8").splitlines():
+            parts = line.split(" ", 1)
+            if len(parts) == 2 and parts[1] == name:
+                return parts[0]
+    return None
+
+
+def _call_status(variant: dict) -> str:
+    return "inferred" if variant.get("restored") else "called"
+
+
+def _effect_record(variant: dict) -> dict:
+    """What the row's Effect cell showed, and on which model: `per_copy` (a bar), `as_reported` (a size shown
+    without copy arithmetic) or None (nothing shown), with the reason in `missing`."""
+    bar = variant.get("effect_bar")
+    if bar:
+        return {"model": "per_copy", "text": bar["text"], "offset": bar["offset"], "tone": bar["tone"],
+                "unit": bar.get("unit") or None, "missing": None}
+    reported = variant.get("effect_reported") or ""
+    return {"model": "as_reported" if reported else None, "text": reported or None, "offset": None,
+            "tone": None, "unit": None, "missing": variant.get("effect_missing") or None}
+
+
+def _variant_record(module: str, variant: dict) -> dict:
+    return {
+        "module": module,
+        "rsid": variant.get("rsid") or None,
+        "variant_key": variant.get("variant_key") or None,
+        "gene": variant.get("gene") or None,
+        "genotype": variant.get("genotype_str") or None,
+        "call_status": _call_status(variant),
+        "effect_allele": variant.get("effect_allele") or None,
+        "effect_copies": variant.get("effect_copies"),
+        "result": variant.get("phenotype") or None,
+        "direction": variant.get("direction") or None,
+        "effect": _effect_record(variant),
+        "evidence": variant.get("evidence_summary"),
+        "tier": variant.get("tier") or None,
+    }
+
+
+def _uncovered_record(module: str, call: dict) -> dict:
+    return {
+        "module": module,
+        "rsid": ", ".join(call.get("rsids") or []) or None,
+        "variant_key": f"{call['chrom']}:{call['start']}",
+        "gene": call.get("gene") or None,
+        "genotype": call.get("genotype") or None,
+        "call_status": "uncovered",
+        "module_genotypes": call.get("module_genotypes") or [],
+    }
+
+
+def _module_rows(section: dict) -> list[dict]:
+    if "variants" in section:
+        return list(section["variants"])
+    return [v for c in (section.get("categories") or {}).values() for v in c["variants"]]
+
+
+def build_run_manifest(
+    *,
+    report_path: Path,
+    sample_name: str,
+    module_provenance: list[dict],
+    registry_ids: dict[str, Optional[str]],
+    sections: list[dict],
+) -> dict:
+    """The manifest for one report. ``sections`` are the per-module view models the template rendered
+    (generic, Longevity Map's pathway form, pharmacogenomics); ``registry_ids`` maps a module name to
+    `namespace/name@version` where its manifest names a namespace."""
+    modules = [
+        {
+            "name": p["name"],
+            "registry_id": registry_ids.get(p["name"]),
+            "version": p.get("version") or None,
+            "digest": p.get("digest") or None,
+            "source": p.get("source_url") or None,
+            "files_match": p.get("files_match"),
+        }
+        for p in module_provenance
+    ]
+    rows: list[dict] = []
+    for section in sections:
+        module = section["module_name"]
+        rows.extend(_variant_record(module, v) for v in _module_rows(section))
+        rows.extend(_uncovered_record(module, c) for c in section.get("uncovered") or [])
+    return {
+        "manifest_version": RUN_MANIFEST_VERSION,
+        "report": report_path.name,
+        "sample": sample_name or None,
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "report_code": report_code_revision(),
+        "modules": modules,
+        "rows": rows,
+    }
+
+
+def write_run_manifest(manifest: dict, report_path: Path) -> Path:
+    """Write the manifest beside the report, through a temporary name so a reader never sees half a file."""
+    path = run_manifest_path(report_path)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(manifest, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
+    os.replace(tmp, path)
+    return path

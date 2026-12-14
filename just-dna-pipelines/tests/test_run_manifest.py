@@ -1,0 +1,93 @@
+"""The run manifest beside each report (RM17; just-dna-curation's model reviewer, 2026-12-14)."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from just_dna_pipelines.annotation import run_manifest
+from just_dna_pipelines.annotation.report_logic import _build_variant, apply_effect_bars
+from just_dna_pipelines.annotation.run_manifest import build_run_manifest, run_manifest_path, write_run_manifest
+
+
+def _row(rsid: str, genotype: list[str], *, size: float | None = 1.5, unit: str | None = "per copy of the effect allele",
+         variant_key: str | None = None) -> dict:
+    return {"rsid": rsid, "variant_key": variant_key or rsid, "gene": "G", "genotype": genotype, "module": "m",
+            "weight": 0.0, "state": "significant", "direction": "risk", "effect_size": size, "effect_measure": "OR",
+            "effect_allele": "T", "trait_efo_id": "MONDO_1", "effect_unit": unit, "phenotype": f"{rsid} result"}
+
+
+def _section(variants: list[dict], uncovered: list[dict] | None = None) -> dict:
+    apply_effect_bars(variants)
+    return {"module_name": "m", "variants": variants, "uncovered": uncovered or []}
+
+
+def test_each_shown_row_is_recorded_with_its_status_model_and_reason(tmp_path: Path) -> None:
+    called = _build_variant(_row("rs1", ["C", "T"]), {})
+    carrier = _build_variant(_row("rs2", ["C", "T"], unit=None), {})
+    inferred = _build_variant(_row("rs3", ["C", "C"]), {})
+    inferred["restored"] = True
+    sizeless = _build_variant(_row("rs4", ["T", "T"], size=None), {})
+    uncovered = {"chrom": "1", "start": 100, "rsids": ["rs5"], "gene": "G", "genotype": "A/G",
+                 "module_genotypes": ["A/A", "G/G"]}
+    report = tmp_path / "coronary_20261214_010155.html"
+    manifest = build_run_manifest(
+        report_path=report, sample_name="s",
+        module_provenance=[{"name": "m", "version": "2.3.8", "digest": "sha256:ab", "source_url": "x",
+                            "files_match": True}],
+        registry_ids={"m": "ns/m@2.3.8"},
+        sections=[_section([called, carrier, inferred, sizeless], [uncovered])],
+    )
+    assert manifest["modules"] == [{"name": "m", "registry_id": "ns/m@2.3.8", "version": "2.3.8",
+                                    "digest": "sha256:ab", "source": "x", "files_match": True}]
+    by_rsid = {r["rsid"]: r for r in manifest["rows"]}
+    # Every shown row and every uncovered call, nothing else.
+    assert set(by_rsid) == {"rs1", "rs2", "rs3", "rs4", "rs5"}
+    assert [by_rsid[k]["call_status"] for k in ("rs1", "rs3", "rs5")] == ["called", "inferred", "uncovered"]
+    assert by_rsid["rs1"]["effect"]["model"] == "per_copy" and by_rsid["rs1"]["effect"]["missing"] is None
+    assert by_rsid["rs2"]["effect"] == {"model": "as_reported", "text": "OR 1.5 as reported", "offset": None,
+                                        "tone": None, "unit": None,
+                                        "missing": "no per-copy model stated (effect_unit)"}
+    assert by_rsid["rs3"]["effect"]["missing"] == "genotype inferred, not read"
+    assert by_rsid["rs4"]["effect"]["model"] is None and by_rsid["rs4"]["effect"]["missing"] == "no effect size"
+    assert by_rsid["rs1"]["variant_key"] == "rs1" and by_rsid["rs1"]["result"] == "rs1 result"
+    path = write_run_manifest(manifest, report)
+    assert path == tmp_path / "coronary_20261214_010155.manifest.json" == run_manifest_path(report)
+    assert json.loads(path.read_text(encoding="utf-8"))["rows"] == json.loads(json.dumps(manifest["rows"]))
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def _git(tmp_path: Path, *, packed: bool) -> Path:
+    git = tmp_path / ".git"
+    (git / "refs" / "heads").mkdir(parents=True)
+    (git / "HEAD").write_text("ref: refs/heads/main\n")
+    sha = "a" * 40
+    if packed:
+        (git / "packed-refs").write_text(f"# pack-refs with: peeled\n{sha} refs/heads/main\n")
+    else:
+        (git / "refs" / "heads" / "main").write_text(sha + "\n")
+    return git
+
+
+@pytest.mark.parametrize("packed", [False, True], ids=["loose", "packed"])
+def test_the_report_code_commit_is_read_from_the_checkout(tmp_path: Path, packed: bool) -> None:
+    _git(tmp_path, packed=packed)
+    assert run_manifest._checkout_commit(tmp_path) == "a" * 40
+
+
+def test_a_worktree_reads_its_branch_through_the_common_directory(tmp_path: Path) -> None:
+    main = tmp_path / "main"
+    common = _git(main, packed=False)
+    wt_git = common / "worktrees" / "wt"
+    wt_git.mkdir(parents=True)
+    (wt_git / "HEAD").write_text("ref: refs/heads/main\n")
+    (wt_git / "commondir").write_text("../..\n")
+    worktree = tmp_path / "wt"
+    worktree.mkdir()
+    (worktree / ".git").write_text(f"gitdir: {wt_git}\n")
+    assert run_manifest._checkout_commit(worktree) == "a" * 40
+
+
+def test_no_checkout_means_no_commit(tmp_path: Path) -> None:
+    assert run_manifest._checkout_commit(tmp_path) is None
+    assert run_manifest._checkout_commit(None) is None

@@ -1186,6 +1186,9 @@ def test_a_stale_parquet_cannot_hide_this_runs_skipped_outcome(tmp_path, monkeyp
     assert "Modules not read in this run" in html
     assert reason in html
     assert "No annotated variants were found for this module" not in html
+    # The run manifest sits beside the report, even when no module was read (RM17).
+    record = json.loads((tmp_path / "report.manifest.json").read_text(encoding="utf-8"))
+    assert record["report"] == "report.html" and record["rows"] == [] and record["sample"] == "s"
 
 
 

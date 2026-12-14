@@ -45,6 +45,7 @@ from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_RESTORED,
     FLANK_COLUMN,
 )
+from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.module_config import (
     MODULES_CONFIG,
@@ -1628,6 +1629,23 @@ def _bar_colour(tone: str, offset: float) -> str:
     return "#%02x%02x%02x" % tuple(round(g + (e - g) * share) for g, e in zip(_BAR_GREY, end))
 
 
+def _bar_missing_reason(variant: dict) -> Optional[str]:
+    """Why a row gets no bar, in the run manifest's words; None when it gets one."""
+    if variant.get("effect_size") in (None, ""):
+        return "no effect size"
+    if _effect_per_copy(variant) is None:
+        return "effect measure not reported or not usable"
+    if variant.get("no_bar"):
+        return "allele orientation not confirmed"
+    if variant.get("effect_copies") is None:
+        return "no effect allele to count"
+    if variant.get("restored"):
+        return "genotype inferred, not read"
+    if not _states_per_copy(variant):
+        return "no per-copy model stated (effect_unit)"
+    return None
+
+
 def apply_effect_bars(variants: list[dict]) -> bool:
     """Place each row on a no-effect-centred bar; returns whether any row has one (the maintainer, 2026-12-14).
 
@@ -1645,16 +1663,14 @@ def apply_effect_bars(variants: list[dict]) -> bool:
     for v in variants:
         v["effect_bar"] = None
         v["effect_reported"] = ""
-        effect = _effect_per_copy(v)
-        copies = v.get("effect_copies")
-        if effect is None or v.get("no_bar"):
-            continue
-        # An inferred genotype was never read: no bar, and never "no change" (the model reviewer, 2026-12-14).
-        # A size with no stated per-copy model is shown as reported, with no dosage arithmetic.
-        if copies is None or v.get("restored") or not _states_per_copy(v):
+        v["effect_missing"] = _bar_missing_reason(v)
+        if v["effect_missing"] is not None:
+            # A size with no per-copy model, or on an inferred genotype (never "no change": the model
+            # reviewer, 2026-12-14), is shown as reported, with no dosage arithmetic.
             v["effect_reported"] = _reported_effect_text(v)
             continue
-        kind, per_copy = effect
+        kind, per_copy = _effect_per_copy(v)
+        copies = v["effect_copies"]
         key = _effect_scale_key(v, kind)
         spans[key] = max(spans.get(key, 0.0), 2 * abs(per_copy))
         placed.append((v, key, copies, per_copy, kind))
@@ -1746,6 +1762,8 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
 
     variant = {
         "rsid": rsid,
+        # The authored identity, carried for the run manifest (`run_manifest.py`), never displayed.
+        "variant_key": row.get("variant_key") or "",
         "gene": row.get("gene", "") or "",
         "genotype_str": _genotype_str(genotype),
         "ref": row.get("ref", "") or "",
@@ -3106,6 +3124,13 @@ def build_prs_section(rows: list[dict]) -> list[dict]:
     ]
 
 
+def _registry_id(name: str, info: Optional[ModuleInfo]) -> Optional[str]:
+    """`namespace/name@version` where the module's manifest names a namespace; None otherwise."""
+    if info is None or not info.manifest_namespace:
+        return None
+    return f"{info.manifest_namespace}/{name}@{info.manifest_version}" if info.manifest_version else f"{info.manifest_namespace}/{name}"
+
+
 def generate_longevity_report(
     modules_dir: Path,
     output_path: Path,
@@ -3254,5 +3279,15 @@ def generate_longevity_report(
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(strip_indentation(html), encoding="utf-8")
+        write_run_manifest(
+            build_run_manifest(
+                report_path=output_path,
+                sample_name=sample_name,
+                module_provenance=module_provenance,
+                registry_ids={name: _registry_id(name, module_infos.get(name)) for name in reported_modules},
+                sections=([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data,
+            ),
+            output_path,
+        )
 
         return output_path
