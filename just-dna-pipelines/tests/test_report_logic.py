@@ -2519,3 +2519,23 @@ def test_a_value_shown_as_reported_says_its_own_reason(flags, restored, unit, re
     assert tip is not None and reason in tip.group(1)
     others = {"orientation as unconfirmed", "genotype inferred, not read", "structured study unit (effect_unit) is missing"} - {reason}
     assert not any(o in tip.group(1) for o in others)
+
+
+def test_a_scale_keeps_its_named_ends_and_shows_under_the_effect_header() -> None:
+    """Anton, 2026-12-14 (through the model reviewer): Skin's sign hid its meaning, because the short unit cut
+    "(blue)" and "(dark brown)" with the source key."""
+    unit = "points on a self-rated 0 (blue) to 6 (dark brown) eye colour scale per copy (pmid-33692100#q1)"
+    assert report_logic.short_unit(unit) == "points on a self-rated 0 (blue) to 6 (dark brown) eye colour scale per copy"
+    assert report_logic.short_unit("odds ratio per copy (doi-10.1_x#q2), with more") == "odds ratio per copy"
+    v = _build_variant(_effect_row("rs1", ["C", "T"], 0.271, "beta", direction="neutral", unit=unit), {})
+    apply_effect_bars([v])
+    html = _render(other_modules=[_module_data([v])])
+    header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
+    assert "0 (blue) to 6 (dark brown)" in header and "higher end" in header and "pmid-" not in header
+    w = _build_variant(_effect_row("rs2", ["C", "T"], 0.1, "beta", direction="neutral", unit="cm per copy"), {})
+    apply_effect_bars([v, w])
+    html = _render(other_modules=[_module_data([v, w])])
+    header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
+    assert 'class="effect-scale"' not in header  # two units: the key lists both, the header names neither
+    key = html.split('class="effect-bar-key"')[1].split("</div>")[0]
+    assert "cm per copy" in key and "dark brown" in key

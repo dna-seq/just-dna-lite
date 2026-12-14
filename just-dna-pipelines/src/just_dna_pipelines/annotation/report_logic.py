@@ -1583,7 +1583,9 @@ def _states_per_copy(variant: dict) -> bool:
 def short_unit(unit: str) -> str:
     """An `effect_unit` cut to its first clause, without its source key (`(pmid-…#q1)`): the collapsed row and
     the key show this; the whole text stays under Technical details."""
-    text = re.sub(r"\([^)]*\)", "", unit or "")
+    # Only a parenthesis that cites a source goes: "0 (blue) to 6 (dark brown)" keeps its ends (Anton,
+    # 2026-12-14, through the model reviewer: the sign's meaning was hidden once both were cut).
+    text = re.sub(r"\s*\((?:pmid|doi)-[^)]*\)", "", unit or "")
     return re.split(r"[;,]", text, maxsplit=1)[0].strip()
 
 

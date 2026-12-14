@@ -1037,7 +1037,7 @@ window.addEventListener("scroll", function() {
     {% if "risk" in toned or "protective" in toned %}Red bars are rows the module marks as raising risk, green
     as lowering it, grey as neither; the longer the bar, the deeper its colour.{% else %}This module does not call either end better, so every bar is grey.{% endif %}
     {% set beta_units = variants | selectattr("effect_bar") | map(attribute="effect_bar") | rejectattr("kind", "equalto", "log-ratio") | map(attribute="unit") | unique | list %}
-    {% if beta_units %}Units: {% for u in beta_units %}{% if u %}{{ u }}{% else %}not stated by the module (each bar is relative to the others on its trait only){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}
+    {% if beta_units %}A + value moves toward the higher end of the scale the study's unit names, a − value toward the lower end. Units: {% for u in beta_units %}{% if u %}{{ u }}{% else %}not stated by the module (each bar is relative to the others on its trait only){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}
     No bar where the study gave no size, where the module does not say the effect is per copy (the study's
     value is then shown as reported), where your genotype is inferred, or where the allele orientation is not
     confirmed.</p>
@@ -1055,7 +1055,10 @@ window.addEventListener("scroll", function() {
                     <th title="Your two alleles; the bold one is the allele the study counted (its effect allele). Read directly: your file has this genotype. Inferred: your file has no entry here and the reference is assumed.">Your genotype</th>
                     {% if show_phenotype %}<th title="The trait this result is about.">Phenotype</th>{% endif %}
                     {% if show_result %}<th>Finding</th>{% endif %}
-                    {% if show_bar %}<th title="The study's effect for your copies of its effect allele; see the key above the table.">Effect</th>{% endif %}
+                    {# The scale under the header when the table has one beta unit, so a sign never hides its meaning
+                       (Anton, 2026-12-14: "Eye colour 0 blue to 6 dark brown"). #}
+                    {% set header_units = variants | selectattr("effect_bar") | map(attribute="effect_bar") | rejectattr("kind", "equalto", "log-ratio") | map(attribute="unit") | select | unique | list %}
+                    {% if show_bar %}<th title="The study's effect for your copies of its effect allele; see the key above the table.">Effect{% if header_units | length == 1 %}<br><small class="effect-scale">{{ header_units[0] }}; + is toward the scale's higher end</small>{% endif %}</th>{% endif %}
                     {% if show_weight %}<th>Weight</th>{% endif %}
                     {% if show_evidence %}<th title="The studies' population; papers counted by PubMed id (one paper can report several analyses); whether the evidence rests on one source.">Evidence</th>{% endif %}
                     <th>AI explain</th>
