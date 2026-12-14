@@ -2293,7 +2293,7 @@ from just_dna_pipelines.annotation.report_logic import _build_variant, _evidence
 
 
 def _effect_row(rsid: str, genotype: list[str], size: float | None, measure: str | None, *, allele: str = "T",
-                direction: str = "risk", trait: str = "MONDO_1", unit: str | None = None,
+                direction: str = "risk", trait: str = "MONDO_1", unit: str | None = "per copy of the effect allele",
                 flags: list[str] | None = None) -> dict:
     return {"rsid": rsid, "gene": "G", "genotype": genotype, "module": "m", "weight": 0.0, "state": "significant",
             "direction": direction, "effect_size": size, "effect_measure": measure, "effect_allele": allele,
@@ -2313,20 +2313,21 @@ def test_an_odds_ratio_bar_is_copies_times_log_or_scaled_to_the_largest_two_copy
     assert rows[0]["effect_bar"]["tone"] == "risk" and rows[3]["effect_bar"]["tone"] == "protective"
     assert rows[2]["effect_bar"]["width"] == 0 and rows[2]["effect_bar"]["tone"] == "neutral"
     assert rows[3]["effect_bar"]["offset"] < 0 < rows[0]["effect_bar"]["offset"]
-    assert "OR 4.00 for 2 copies" in rows[0]["effect_bar"]["text"]
-    assert rows[2]["effect_bar"]["text"].startswith("No copies of the effect allele")
+    assert "OR 4 for 2 copies" in rows[0]["effect_bar"]["text"]
+    assert rows[2]["effect_bar"]["text"].startswith("None of your copies is the effect allele")
+    assert "no change" not in rows[2]["effect_bar"]["text"]
 
 
 def test_betas_share_a_scale_only_within_one_trait_and_unit() -> None:
-    rows = [_build_variant(_effect_row("rs1", ["T", "T"], 0.1, "beta", trait="EFO_1", unit="score"), {}),
-            _build_variant(_effect_row("rs2", ["T", "T"], 5.0, "beta", trait="EFO_1", unit="cm"), {}),
-            _build_variant(_effect_row("rs3", ["C", "T"], -0.05, "beta", trait="EFO_1", unit="score"), {})]
+    rows = [_build_variant(_effect_row("rs1", ["T", "T"], 0.1, "beta", trait="EFO_1", unit="score per copy"), {}),
+            _build_variant(_effect_row("rs2", ["T", "T"], 5.0, "beta", trait="EFO_1", unit="cm per copy"), {}),
+            _build_variant(_effect_row("rs3", ["C", "T"], -0.05, "beta", trait="EFO_1", unit="score per copy"), {})]
     apply_effect_bars(rows)
     # Each unit's largest two-copy effect reaches the edge: centimetres never shrink the score rows.
     assert rows[0]["effect_bar"]["offset"] == pytest.approx(1.0)
     assert rows[1]["effect_bar"]["offset"] == pytest.approx(1.0)
     assert rows[2]["effect_bar"]["offset"] == pytest.approx(-0.25)
-    assert "score" in rows[0]["effect_bar"]["text"]
+    assert rows[0]["effect_bar"]["unit"] == "score per copy"
 
 
 @pytest.mark.parametrize(("size", "measure", "allele", "flags"), [
@@ -2341,7 +2342,7 @@ def test_a_row_without_a_usable_effect_has_no_bar(size, measure, allele, flags) 
     assert apply_effect_bars([v]) is False
     assert v["effect_bar"] is None
     html = _render(other_modules=[_module_data([v])])
-    assert 'class="effect-bar-key"' not in html and ">Effect</th>" not in html
+    assert 'class="effect-bar-key"' not in html and 'class="effect-bar-fill' not in html
 
 
 def test_a_trait_module_bar_is_neutral_and_the_key_says_so() -> None:
@@ -2396,7 +2397,7 @@ def test_the_inferred_count_is_explained_in_one_plain_sentence() -> None:
     assert "Inferred means your file has no entry at that position" in html
 
 
-def test_a_directional_bar_shades_from_grey_and_replaces_the_word_grade() -> None:
+def test_a_directional_bar_shades_from_grey_and_keeps_the_result_text() -> None:
     rows = [_build_variant({**_effect_row("rs1", ["T", "T"], 3.0, "OR"), "phenotype": "Moderately higher risk"}, {}),
             _build_variant({**_effect_row("rs2", ["C", "T"], 3.0, "OR"), "phenotype": "Slightly higher risk"}, {}),
             _build_variant({**_effect_row("rs3", ["T", "T"], 0.2, "beta", direction="neutral", trait="EFO_9"),
@@ -2407,8 +2408,42 @@ def test_a_directional_bar_shades_from_grey_and_replaces_the_word_grade() -> Non
     assert red(full) > red(half) and full == "#dc2626"
     assert trait == "#9ca3af"
     html = _render(other_modules=[_module_data(rows)])
-    table = html.split('<table class="ui variants">')[1].split("</table>")[0]
-    summaries = re.findall(r'<tr class="variant-summary.*?</tr>', table, re.S)
-    assert "Moderately higher risk" not in summaries[0] and "shown by the bar" in summaries[0]
-    assert "A bit more of the trait" in html.split('<tr class="variant-summary')[3]
-    assert ">Module&#39;s result</th><td>Moderately higher risk" in html or ">Module's result</th><td>Moderately higher risk" in html
+    summaries = re.findall(r'<tr class="variant-summary.*?</tr>', html, re.S)
+    assert "Moderately higher risk" in summaries[0] and "shown by the bar" not in html
+
+
+@pytest.mark.parametrize(("unit", "restored"), [(None, False), ("odds ratio for carriers", False),
+                                                ("per copy of the effect allele", True)],
+                         ids=["no-unit", "carrier-estimate", "inferred"])
+def test_no_dosage_bar_without_a_per_copy_model_or_on_an_inferred_genotype(unit, restored) -> None:
+    """The model reviewer, 2026-12-14: rs5742904's carrier OR 7.0 drawn as a per-copy bar; an inferred
+    reference genotype read as "no change"."""
+    v = _build_variant(_effect_row("rs5742904", ["C", "T"], 7.0, "OR", unit=unit), {})
+    v["restored"] = restored
+    assert apply_effect_bars([v]) is False
+    assert v["effect_bar"] is None and v["effect_reported"] == "OR 7 as reported"
+    html = _render(other_modules=[_module_data([v])])
+    assert "OR 7 as reported" in html and "per copy" not in html.split('class="variant-summary')[1].split("</tr>")[0]
+    assert 'class="effect-bar-key"' not in html and "no change" not in html
+
+
+@pytest.mark.parametrize(("value", "null", "shown"), [
+    (1.0425, 1, "1.04"), (0.996, 1, "0.996"), (1.0, 1, "1"), (1.19, 1, "1.2"), (0.0041, 0, "0.0041"),
+    (-0.00049, 0, "-0.00049"), (7.0, 1, "7"), (1.00001, 1, "1.00001"),
+])
+def test_an_effect_number_never_rounds_onto_or_across_no_effect(value, null, shown) -> None:
+    text = report_logic._effect_number(value, null)
+    assert text == shown
+    assert value == null or (float(text) - null) * (value - null) > 0
+
+
+def test_the_collapsed_row_shows_a_short_unit_and_the_key_names_it() -> None:
+    long_unit = ("personality trait score per copy of the effect allele, as each cohort scored the trait; "
+                 "the scale is not stated (pmid-42686911#q1)")
+    v = _build_variant(_effect_row("rs1", ["C", "T"], -0.0241, "beta", direction="neutral", unit=long_unit), {})
+    apply_effect_bars([v])
+    html = _render(other_modules=[_module_data([v])])
+    row = html.split('class="variant-summary')[1].split("</tr>")[0]
+    assert "pmid-" not in row and "-0.024 for 1 copy" in row
+    key = html.split('class="effect-bar-key"')[1].split("</div>")[0]
+    assert "personality trait score per copy of the effect allele" in key and "pmid-" not in key

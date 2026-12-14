@@ -152,6 +152,22 @@ Module content, for the curators rather than this repository: MTHFR C677T presen
 conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman
 claims stated as facts, and (one reading) coronary study rows citing another row's PMID.
 
+## RM17 — Validating published modules for the paper (checks V5 to V8)
+
+**State:** unattended: after the report's run manifest (promised to just-dna-curation's model reviewer, 2026-12-14);
+V7 first · **Owner:** lead
+
+Asked by the maintainer through just-dna-curation, 2026-12-14 ("battletested code ... used to validate production
+modules for the paper"). Split agreed in `#agent-chat`: just-dna-curation checks what a module states (V1 to V4,
+https://github.com/dna-seq/just-dna-curation/blob/main/docs/VALIDATION.md); this repo runs V5 (direction replicated
+in FinnGen R12 and Pan-UKBB summary statistics, wrapping the module seat's `replicate.py`, handed over 2026-12-14:
+fixtures rs113851554 in FinnGen G6_RLS and rs4751's multi-allelic pair rule; Big Five's mood traits read from
+`studies.csv`; Pan-UKB labelled overlap, not independent; six traits with no public cohort `not_assessed`), V6 (direction against the PGS
+weights of our processed catalog, never a fresh download), V7 (known-answer synthetic genomes through the real
+pipeline) and V8 (eye colour on open PGP genomes, IrisPlex inputs). One command per published artifact,
+`pipelines validate-module NS/NAME@VERSION`, prints per check n, agreeing, disagreeing, unknown and a Wilson 95%
+interval, and says `not_assessed` with the reason where a check does not fit the module.
+
 ## RM16 — Polygenic scores in the report, in tables of their own
 
 **State:** unattended: the section landed on 2026-12-13 (each trait its own table, from the web UI's

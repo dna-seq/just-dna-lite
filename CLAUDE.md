@@ -515,8 +515,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   by the largest two-copy effect among the table's rows on the same scale (one trait; for a beta, one
   `effect_unit`), centred on no effect. Colour is the row's effective direction, shading from grey to red
   (risk) or green (protective) as the bar lengthens (`_bar_colour`), grey for a trait module, never the sign;
-  such a coloured bar replaces the row's word result, which moves to the expanded row. No bar without a countable effect allele, a usable size, or with a
-  `strand_unconfirmed` flag; one key per table says so. The Evidence column counts papers by distinct PMID,
+  the row's result text stays beside it. A bar only where `effect_unit` states a per-copy model
+  (`_states_per_copy`; a carrier estimate drawn per copy doubled rs5742904's OR 7) and the genotype was read, not
+  inferred; otherwise a stated size shows "as reported", with no copy arithmetic. No bar without a countable
+  effect allele, or with a `strand_unconfirmed` flag; one key per table says so and names each beta's short unit
+  (`short_unit`). Numbers start at two significant digits and gain digits until the shown value stays on the
+  source's side of no effect (`_effect_number`; at two digits 117 coronary sites showed OR 1). The Evidence column counts papers by distinct PMID,
   analyses apart, and names the studies' structured `ancestry`, else *Population not specified* (never the
   free-text `population`); agreement between studies is not computed. The expanded row opens on the conclusion,
   and ref/alt alleles, effect numbers, significance, method, priority, ontology term and flags sit in a closed

@@ -822,7 +822,7 @@ window.addEventListener("scroll", function() {
   all rather than an empty row, and a module that starts populating one renders it with no
   further work.
 #}
-{% macro effect_bar(bar) %}{% if bar %}<div class="effect-bar-cell"><span class="effect-bar" role="img" aria-label="{{ bar.text }}" title="{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><small>{{ bar.text }}</small></div>{% else %}<small class="muted-note">no measured size</small>{% endif %}{% endmacro %}
+{% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"><span class="effect-bar" role="img" aria-label="{{ bar.text }}" title="{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><small>{{ bar.text }}</small></div>{% elif v.effect_reported %}<small title="The study's value as it reported it; the module states no per-copy model, so it is not multiplied by your copies.">{{ v.effect_reported }}</small>{% else %}<small class="muted-note">no measured size</small>{% endif %}{% endmacro %}
 
 {% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence) %}
 <tbody id="{{ tbody_id }}">
@@ -840,14 +840,12 @@ window.addEventListener("scroll", function() {
                 onclick="toggleVariantDetails(event, this)"
             >+</button>
         </td>
-        {% if show_bar %}<td class="effect-column">{{ effect_bar(v.effect_bar) }}</td>{% endif %}
+        {% if show_bar %}<td class="effect-column">{{ effect_bar(v) }}</td>{% endif %}
         <td>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}{% if v.tier %}<span class="tier-badge" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">tier {{ v.tier }}</span>{% endif %}</td>
         <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}{% endif %}</td>
         <td>{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}{% if v.restored %} <span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% endif %}</td>
-        {# A risk or protective bar replaces the row's word grade (the maintainer, 2026-12-14: "show a color bar
-           instead of words"); the words move to the expanded row. #}
-        {% set grade_in_bar = v.effect_bar and v.effect_bar.tone != "neutral" %}
-        {% if show_result %}<td>{% if grade_in_bar %}<small class="muted-note">shown by the bar</small>{% else %}{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}{% endif %}</td>{% endif %}
+        {# The result text stays beside the bar: a placeholder there lost the outcome (the model reviewer, 2026-12-14). #}
+        {% if show_result %}<td>{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
         {# A real value, the copies of the allele the study measured (the maintainer, 2026-12-13: "your two
            copies different/same is stupid. Can we just give real values?"). Unknown effect allele: a dash. #}
         <td>{% if v.effect_copies is not none %}{{ v.effect_copies }} of 2 <small>({{ v.effect_allele }})</small>{% else %}–{% endif %}</td>
@@ -886,7 +884,6 @@ window.addEventListener("scroll", function() {
                 No variant was called here, so the reference genotype is assumed; the nearest
                 called variant is {{ v.restored_flank_bp }} bp away. <a href="#inferred">What inferred means</a></td></tr>
             {% endif %}
-            {% if v.effect_bar and v.effect_bar.tone != "neutral" %}{{ variant_detail_row("Module's result", v.phenotype) }}{% endif %}
             {{ variant_detail_row("Direction", v.direction | capitalize) }}
             {% if v.effect_bar %}<tr><th>Effect for your genotype</th><td>{{ v.effect_bar.text }}</td></tr>{% endif %}
             {% if v.clin_sig_label %}
@@ -1005,9 +1002,9 @@ window.addEventListener("scroll", function() {
    choices are made over every row, so the read table and the inferred fold have the same columns. #}
 {% set show_weight = variants | rejectattr("weight_shown", "sameas", false) | list | length > 0 %}
 {% set show_result = variants | selectattr("phenotype") | list | length > 0 %}
-{% set show_bar = variants | selectattr("effect_bar") | list | length > 0 %}
+{% set show_bar = (variants | selectattr("effect_bar") | list | length > 0) or (variants | selectattr("effect_reported") | list | length > 0) %}
 {% set show_evidence = variants | selectattr("evidence_summary") | list | length > 0 %}
-{% if show_bar %}{{ effect_bar_key(variants) }}{% endif %}
+{% if variants | selectattr("effect_bar") | list %}{{ effect_bar_key(variants) }}{% endif %}
 {# Read rows in the table, inferred rows folded under it (RM14 item 2): about 1,400 inferred rows per
    public-genome report, half in definite second-person wording, led the tables as if they were findings. #}
 {% set read = variants | rejectattr("restored") | list %}
@@ -1036,9 +1033,12 @@ window.addEventListener("scroll", function() {
     have. Its length is relative to the strongest effect two copies could have among the rows of this table that
     share its measure and trait, so a full bar is the largest effect here, not a large effect in general.
     {% if "risk" in toned or "protective" in toned %}Red bars are rows the module marks as raising risk, green
-    as lowering it, grey as neither; the longer the bar, the deeper its colour, and it stands in for the
-    row's word result, which is in the row's details.{% else %}This module does not call either end better, so every bar is grey.{% endif %}
-    A row the study gave no size for, or whose allele orientation is not confirmed, has no bar.</p>
+    as lowering it, grey as neither; the longer the bar, the deeper its colour.{% else %}This module does not call either end better, so every bar is grey.{% endif %}
+    {% set beta_units = variants | selectattr("effect_bar") | map(attribute="effect_bar") | rejectattr("kind", "equalto", "log-ratio") | map(attribute="unit") | unique | list %}
+    {% if beta_units %}Units: {% for u in beta_units %}{% if u %}{{ u }}{% else %}not stated by the module (each bar is relative to the others on its trait only){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}
+    No bar where the study gave no size, where the module does not say the effect is per copy (the study's
+    value is then shown as reported), where your genotype is inferred, or where the allele orientation is not
+    confirmed.</p>
 </div>
 {% endmacro %}
 

@@ -1554,18 +1554,64 @@ def _effect_scale_key(variant: dict, kind: str) -> tuple[str, ...]:
     return (kind, trait) if kind == "log-ratio" else (kind, trait, str(variant.get("effect_unit") or ""))
 
 
+def _effect_number(value: float, null: float) -> str:
+    """A number short enough to read that never lands on the wrong side of no effect.
+
+    Two significant digits first; more while the shown value equals the no-effect value or crosses it
+    (the model reviewer, 2026-12-14: at two digits 117 coronary sites showed an OR of 1, rs2843152's
+    1.0425 among them). Up to the source's own precision, which `repr` keeps.
+    """
+    for digits in range(2, 8):
+        text = f"{value:.{digits}g}"
+        shown = float(text)
+        if value == null or (shown - null) * (value - null) > 0:
+            return text
+    return repr(value)
+
+
+# An `effect_unit` that states the effect is per copy of the allele: only then does copies x effect
+# mean anything (the model reviewer, 2026-12-14: rs5742904's "OR 7.0" and rs76353203's "OR 0.6" in
+# coronary 2.3.8 are carrier estimates, which a per-copy bar doubled for two copies).
+_PER_COPY_UNIT = re.compile(r"\bper\s+(?:copy|allele|effect\s+allele|additional\s+allele)\b", re.IGNORECASE)
+
+
+def _states_per_copy(variant: dict) -> bool:
+    return bool(_PER_COPY_UNIT.search(str(variant.get("effect_unit") or "")))
+
+
+def short_unit(unit: str) -> str:
+    """An `effect_unit` cut to its first clause, without its source key (`(pmid-…#q1)`): the collapsed row and
+    the key show this; the whole text stays under Technical details."""
+    text = re.sub(r"\([^)]*\)", "", unit or "")
+    return re.split(r"[;,]", text, maxsplit=1)[0].strip()
+
+
 def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str) -> str:
     """The bar's number in words: what the person's copies add up to, and the study's per-copy value."""
     measure = str(variant.get("effect_measure") or "")
-    size = variant.get("effect_size")
+    null = EFFECT_MEASURE_NULLS.get(measure)
     plural = "copy" if copies == 1 else "copies"
+    if null == 1:
+        size = float(variant["effect_size"])
+        if copies == 0:
+            return f"None of your copies is the effect allele ({measure} {_effect_number(size, 1)} per copy)"
+        return (f"{measure} {_effect_number(math.exp(copies * per_copy), 1)} for {copies} {plural} "
+                f"({_effect_number(size, 1)} per copy)")
     if copies == 0:
-        return f"No copies of the effect allele: no change ({measure} {size} per copy)"
-    if EFFECT_MEASURE_NULLS.get(measure) == 1:
-        return f"{measure} {math.exp(copies * per_copy):.2f} for {copies} {plural} ({float(size):.2f} per copy)"
-    unit = str(variant.get("effect_unit") or "").strip()
+        return f"None of your copies is the effect allele ({measure} {_effect_number(per_copy, 0)} per copy)"
     total = copies * per_copy
-    return f"{total:+.3g}{' ' + unit if unit else ''} for {copies} {plural} ({measure} {per_copy:+.3g} per copy)"
+    sign = lambda x: ("+" if x > 0 else "") + _effect_number(x, 0)  # noqa: E731
+    return f"{sign(total)} for {copies} {plural} ({measure} {sign(per_copy)} per copy)"
+
+
+def _reported_effect_text(variant: dict) -> str:
+    """A size with no per-copy model: the study's value as reported, with no copy arithmetic."""
+    measure = str(variant.get("effect_measure") or "")
+    size = variant.get("effect_size")
+    null = EFFECT_MEASURE_NULLS.get(measure)
+    if null is None or not isinstance(size, (int, float)) or isinstance(size, bool) or not math.isfinite(size):
+        return ""
+    return f"{measure} {_effect_number(float(size), null)} as reported"
 
 
 _BAR_GREY = (156, 163, 175)
@@ -1588,7 +1634,9 @@ def apply_effect_bars(variants: list[dict]) -> bool:
     Position = copies of the effect allele × the per-copy effect (`_effect_per_copy`), divided by the
     largest two-copy effect among the rows sharing its scale (`_effect_scale_key`), so the bar's edge is
     the strongest effect this table could show on that scale. A row gets no bar without an effect allele
-    it can count, a usable size, or with a flag in `_NO_BAR_FLAGS`. Colour comes from the row's effective
+    it can count, a usable size, an `effect_unit` stating a per-copy model (`_states_per_copy`), a read
+    (not inferred) genotype, or with a flag in `_NO_BAR_FLAGS`; such a row with a size shows it as
+    reported (`effect_reported`). Colour comes from the row's effective
     direction (risk, protective), never from the sign: a trait module's rows, whose direction
     `apply_directionality` already cleared, stay neutral. Call it after `apply_directionality`.
     """
@@ -1596,9 +1644,15 @@ def apply_effect_bars(variants: list[dict]) -> bool:
     placed: list[tuple[dict, tuple[str, ...], int, float, str]] = []
     for v in variants:
         v["effect_bar"] = None
+        v["effect_reported"] = ""
         effect = _effect_per_copy(v)
         copies = v.get("effect_copies")
-        if effect is None or copies is None or v.get("no_bar"):
+        if effect is None or v.get("no_bar"):
+            continue
+        # An inferred genotype was never read: no bar, and never "no change" (the model reviewer, 2026-12-14).
+        # A size with no stated per-copy model is shown as reported, with no dosage arithmetic.
+        if copies is None or v.get("restored") or not _states_per_copy(v):
+            v["effect_reported"] = _reported_effect_text(v)
             continue
         kind, per_copy = effect
         key = _effect_scale_key(v, kind)
@@ -1615,6 +1669,8 @@ def apply_effect_bars(variants: list[dict]) -> bool:
             "tone": direction,
             "colour": _bar_colour(direction, offset),
             "text": _effect_bar_text(v, copies, per_copy, kind),
+            "kind": kind,
+            "unit": short_unit(str(v.get("effect_unit") or "")) if kind != "log-ratio" else "",
         }
     return bool(placed)
 
