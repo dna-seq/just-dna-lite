@@ -532,6 +532,34 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   always its name); the compiled module has no trait-label column. The agreement label is *single source* for one
   paper, else *unknown*: the artifact carries no study roles, and same direction / replicated / inconclusive /
   conflicting are never derived from signs. The copies of the effect allele sit in the expanded row.
+- **Each row's Evidence says how its population is known and whether it includes the reader's ancestry**
+  (Anton, 2026-12-14). Population: coded `ancestry` in words; partly coded, "N studies uncoded"; text only, the
+  shortened `population` marked "population not coded"; *Population not specified* only when neither
+  (`_evidence_summary`). Ancestry: `just_dna_pipelines.sample_ancestry` infers the sample's superpopulation with
+  just-prs (`PRSCatalog.infer_sample_ancestry`, the PRS tab's call, ~20 s) once per normalized parquet and caches
+  it as `sample_ancestry.json` beside it (keyed on its size and mtime; an inconclusive result is cached too). Under
+  `MIN_ANCESTRY_CONFIDENCE` (0.8) nothing is matched. A row reads ✓ included, ⚠ not included (all studies coded,
+  none the reader's), "no match among coded studies; N uncoded", or ? unknown (no codes); text populations are
+  never matched. Each section counts its read rows and names the inference and its confidence, and says it is
+  about the evidence, not whether a result applies to the reader. The section sentence counts matches out of
+  the rows whose studies carry codes, and says apart when the studies describe populations only in words (never
+  "no study names its ancestry" over a details table naming them). Tests: `tests/test_sample_ancestry.py`.
+- **Each row says what kind of variant it is, as Ensembl predicts** (`annotation/variant_biology.py`, RM19; Anton,
+  2026-12-14: "zero information what type of the mutation it is"). At report time, by the module's own position and
+  allele (the effect allele when it is an ALT, else a single ALT; several ALTs and no effect allele: none), from the
+  local snapshot's core plus its `consequence` and `predictors` groups (through `logic.ensembl_group_dirs`, never
+  downloaded). The most severe term wins (Ensembl's order, `SEVERITY`; terms joined by "&"), worded in `LABELS`
+  ("missense", "intron", "near gene", "between genes"), shown as a badge in the collapsed row; the details give
+  the consequence, gene, protein change, SIFT, PolyPhen and AlphaMissense, labelled a prediction and kept apart
+  from the studies. No snapshot: no badge. The expression effect (gene, tissue) is the module's to author.
+  Tests: `tests/test_variant_biology.py` (a synthetic snapshot; a real-snapshot case skips without one).
+- **`uv run pipelines check-report REPORT.html ...`** (`annotation/report_check.py`, RM18) checks a rendered report
+  against its run manifest: Evidence paper and analysis counts against the expanded studies table, its population
+  line, the shared columns, bars only on per-copy rows with both ends labelled and each sign held to its word, each
+  ancestry mark against the manifest's, section summaries against their rows, and table widths at 1366/1500/1920 px
+  through headless Chromium (`not_assessed` where none is installed; there is none on the cluster). Every finding
+  names its row; exit 0 pass, 1 fail, 4 not assessed. It parses with the standard library's `html.parser`, so it
+  needs no new dependency. Tests: `tests/test_report_check.py`, each tampering of a rendered fixture caught.
 - **Every report has a run manifest beside it** (`annotation/run_manifest.py`, `<report stem>.manifest.json`,
   RM17): per module its registry id, version, digest and source; the report code's package version and checkout
   commit (read from `.git`, worktrees included, no subprocess); per shown row and uncovered call its variant key,

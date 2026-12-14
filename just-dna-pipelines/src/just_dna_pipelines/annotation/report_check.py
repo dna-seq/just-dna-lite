@@ -1,0 +1,343 @@
+"""Checks on a rendered report against its run manifest, so a review runs code, not a script (RM18).
+
+Anton, 2026-12-14, through just-dna-curation: "to avoid any throw-away scripting". Each check reads the HTML
+the reader gets and compares it with the manifest written beside it (`run_manifest.py`) and with itself.
+A finding names the module, the row and the check. Three outcomes per check: passed, failed, or
+not_assessed with the reason (never silence), as the MCP server's findings are.
+
+- ``evidence``: the Evidence cell's paper and analysis counts equal the expanded studies table, and its
+  population line is consistent with that table (text it quotes is in the table; "not specified" only
+  when the table names no population);
+- ``columns``: the shared column set (just-dna-curation docs/FORMATS.md) is present where the rows carry
+  its data;
+- ``bars``: a bar only on a row the manifest records as per copy, both ends labelled, each sign held to
+  its word;
+- ``ancestry``: the row's ancestry mark is the manifest's match for it;
+- ``layout``: no variant table wider than its container at 1366, 1500 and 1920 px, by headless Chromium;
+  not_assessed where Chromium is missing.
+"""
+
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+from dataclasses import dataclass, field
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import Optional
+
+from just_dna_pipelines.annotation.run_manifest import run_manifest_path
+
+LAYOUT_WIDTHS = (1366, 1500, 1920)
+_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+_ANCESTRY_MARKS = {
+    "included": "✓ studies include your ancestry",
+    "not_included": "⚠ no study in your ancestry",
+    "no_match_coded": "no match among coded studies",
+    "unknown": "? ancestry match unknown",
+}
+
+
+@dataclass
+class Node:
+    tag: str
+    attrs: dict
+    children: list = field(default_factory=list)
+    parent: Optional["Node"] = None
+
+    def classes(self) -> set[str]:
+        return set((self.attrs.get("class") or "").split())
+
+    def text(self) -> str:
+        return "".join(c if isinstance(c, str) else c.text() for c in self.children)
+
+    def elements(self) -> list["Node"]:
+        return [c for c in self.children if isinstance(c, Node)]
+
+    def find_all(self, tag: Optional[str] = None, cls: Optional[str] = None) -> list["Node"]:
+        found = []
+        for c in self.elements():
+            if (tag is None or c.tag == tag) and (cls is None or cls in c.classes()):
+                found.append(c)
+            found.extend(c.find_all(tag, cls))
+        return found
+
+
+class _TreeBuilder(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.root = Node("document", {})
+        self.current = self.root
+
+    def handle_starttag(self, tag: str, attrs: list) -> None:
+        node = Node(tag, dict(attrs), parent=self.current)
+        self.current.children.append(node)
+        if tag not in _VOID:
+            self.current = node
+
+    def handle_endtag(self, tag: str) -> None:
+        node = self.current
+        while node is not None and node.tag != tag:
+            node = node.parent
+        if node is not None and node.parent is not None:
+            self.current = node.parent
+
+    def handle_data(self, data: str) -> None:
+        self.current.children.append(data)
+
+
+def parse_html(html: str) -> Node:
+    builder = _TreeBuilder()
+    builder.feed(html)
+    return builder.root
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
+
+
+@dataclass
+class Finding:
+    check: str
+    outcome: str  # passed | failed | not_assessed
+    where: str
+    detail: str
+
+
+def _row_key(cells: list[Node]) -> tuple[str, str]:
+    """(rsID, genotype) of a summary row: the Gene cell's link text, the genotype cell's first line."""
+    rsid = ""
+    for link in cells[1].find_all("a") if len(cells) > 1 else []:
+        if re.fullmatch(r"rs\d+", _squash(link.text())):
+            rsid = _squash(link.text())
+    if not rsid and len(cells) > 1:
+        small = cells[1].find_all("small")
+        rsid = _squash(small[0].text()) if small else ""
+    genotype = ""
+    if len(cells) > 2:
+        m = re.match(r"\s*([A-Za-z*\-]+(?:[/|][A-Za-z*\-]+)?)", cells[2].text())
+        genotype = m.group(1) if m else ""
+        genotype = re.sub(r"(read|inferred)$", "", genotype)
+    return rsid, genotype
+
+
+def _studies(detail: Node) -> list[dict]:
+    """The expanded row's Supporting studies table: PubMed id and population per row."""
+    found = []
+    for table in detail.find_all("table"):
+        heads = [c for c in table.elements() if c.tag == "thead"]
+        if not heads:
+            continue  # the detail table itself: its row labels are not a studies header
+        head = [_squash(th.text()) for th in heads[0].find_all("th")]
+        if "PubMed ID" not in head or "Population" not in head:
+            continue
+        pi, po = head.index("PubMed ID"), head.index("Population")
+        for tr in table.find_all("tbody")[0].find_all("tr") if table.find_all("tbody") else []:
+            tds = [c for c in tr.elements() if c.tag == "td"]
+            if len(tds) > max(pi, po):
+                found.append({"pmid": _squash(tds[pi].text()), "population": _squash(tds[po].text())})
+    return found
+
+
+def _check_evidence(where: str, cell: Node, studies: list[dict]) -> list[Finding]:
+    text = _squash(cell.text())
+    if text in ("", "–"):
+        return [Finding("evidence", "passed" if not studies else "failed", where,
+                        "no Evidence and no studies" if not studies else f"{len(studies)} studies, no Evidence")]
+    out = []
+    papers = len({s["pmid"] for s in studies if s["pmid"]})
+    m = re.search(r"(\d+) papers?(?:, (\d+) analyses)?", text)
+    if m is None:
+        out.append(Finding("evidence", "failed", where, f"no paper count in {text!r}"))
+    else:
+        shown_papers, shown_analyses = int(m.group(1)), int(m.group(2) or m.group(1))
+        ok = shown_papers == papers and shown_analyses == len(studies)
+        out.append(Finding("evidence", "passed" if ok else "failed", where,
+                           f"cell {shown_papers} papers / {shown_analyses} analyses; table {papers} / {len(studies)}"))
+    populations = [s["population"] for s in studies if s["population"]]
+    if "Population not specified" in text:
+        out.append(Finding("evidence", "failed" if populations else "passed", where,
+                           "'not specified' while the studies table names a population" if populations
+                           else "not specified, and the table names none"))
+    elif "(population not coded)" in text:
+        quoted = text.split("(population not coded)")[0].split(" papers")[0]
+        first = quoted.split(";")[0].strip().rstrip("…").strip()
+        ok = any(first[:20] in p for p in populations) if first else False
+        out.append(Finding("evidence", "passed" if ok else "failed", where,
+                           f"uncoded population {first!r} {'found' if ok else 'not found'} in the studies table"))
+    return out
+
+
+def _check_bar(where: str, row: Node, record: Optional[dict]) -> list[Finding]:
+    bars = row.find_all("span", "effect-bar")
+    if not bars:
+        return []
+    out = []
+    model = ((record or {}).get("effect") or {}).get("model")
+    if record is None:
+        out.append(Finding("bars", "not_assessed", where, "row not in the manifest"))
+    else:
+        out.append(Finding("bars", "passed" if model == "per_copy" else "failed", where,
+                           f"bar drawn; manifest model {model!r}"))
+    ends = row.find_all("span", "effect-bar-ends")
+    labels = [_squash(s.text()) for s in ends[0].elements()] if ends else []
+    raw = [s.text() for s in ends[0].elements()] if ends else []
+    ok = (len(labels) == 2 and labels[0].startswith("−") and labels[1].startswith("+")
+          and all(" " in r[:3] for r in raw))
+    out.append(Finding("bars", "passed" if ok else "failed", where,
+                       f"ends {labels!r}{'' if ok else ' (need − and + labels, each sign held by a no-break space)'}"))
+    return out
+
+
+def _check_ancestry(where: str, cell: Node, record: Optional[dict]) -> list[Finding]:
+    if record is None:
+        return []
+    if "ancestry_match" not in record:
+        return [Finding("ancestry", "not_assessed", where, "the manifest predates ancestry matching")]
+    match = record.get("ancestry_match")
+    text = _squash(cell.text())
+    if match is None:
+        shown = [k for k, mark in _ANCESTRY_MARKS.items() if mark in text]
+        return [Finding("ancestry", "failed" if shown else "passed", where,
+                        f"mark {shown} shown with no match recorded" if shown else "no match recorded, none shown")]
+    mark = _ANCESTRY_MARKS[match]
+    others = [k for k, m in _ANCESTRY_MARKS.items() if k != match and m in text]
+    ok = mark in text and not others
+    return [Finding("ancestry", "passed" if ok else "failed", where, f"manifest {match!r}; cell {text[-80:]!r}")]
+
+
+def _check_columns(module_rows: list[dict], tables: list[Node]) -> list[Finding]:
+    out = []
+    for i, table in enumerate(tables, 1):
+        head = {_squash(th.text()).split(" ")[0] if _squash(th.text()).startswith("Effect") else _squash(th.text())
+                for th in table.find_all("thead")[0].find_all("th")} if table.find_all("thead") else set()
+        rows_here = {_row_key([c for c in tr.elements() if c.tag == "td"])[0]
+                     for tr in table.find_all("tr", "variant-summary")}
+        relevant = [r for r in module_rows if r.get("rsid") in rows_here]
+        need = {"Gene", "Your genotype"}
+        if any(r.get("result") for r in relevant):
+            need.add("Finding")
+        if any(r.get("evidence") for r in relevant):
+            need.add("Evidence")
+        if any((r.get("effect") or {}).get("model") for r in relevant):
+            need.add("Effect")
+        missing = sorted(need - head)
+        out.append(Finding("columns", "failed" if missing else "passed", f"table {i}",
+                           f"missing {missing}" if missing else f"has {sorted(need)}"))
+    return out
+
+
+def _check_ancestry_summaries(root: Node) -> list[Finding]:
+    """A section's ancestry sentence agrees with its rows (the model reviewer, 2026-12-14): it never says no
+    population is given, or that no codes exist, while a row of the section shows a population or a mark."""
+    out = []
+    for i, summary in enumerate(root.find_all("p", "ancestry-summary"), 1):
+        section = summary.parent
+        while section is not None and "report-section" not in section.classes() and section.tag != "section":
+            section = section.parent
+        if section is None:
+            continue
+        # Read rows only: the inferred fold's rows are never counted in the sentence.
+        read_rows = [tr for tr in section.find_all("tr", "variant-summary")
+                     if not any("Inferred" in (a.parent.attrs.get("id") or "") for a in [tr] if a.parent)]
+        cells = [_squash(c.text()) for tr in read_rows for c in tr.find_all("td", "evidence-cell")]
+        text = _squash(summary.text())
+        named = [c for c in cells if c not in ("", "–") and "Population not specified" not in c]
+        included = sum("✓ studies include" in c for c in cells)
+        coded = sum(("✓ studies include" in c) or ("⚠ no study" in c) or ("no match among coded" in c) for c in cells)
+        bad = []
+        if ("No study of these results gives a population" in text or "no study names its ancestry" in text.lower()) \
+                and named:
+            bad.append(f"says no study gives a population or names its ancestry; {len(named)} rows name one")
+        if "no ancestry codes are available" in text and coded:
+            bad.append(f"says no codes are available; {coded} rows are matched")
+        stated = re.search(r"Of the (\d+) results read from your file whose studies carry ancestry codes, (\d+) include",
+                           text)
+        if stated and (int(stated.group(1)), int(stated.group(2))) != (coded, included):
+            bad.append(f"says {stated.group(2)} of {stated.group(1)}; the rows show {included} of {coded}")
+        out.append(Finding("ancestry", "failed" if bad else "passed", f"section summary {i}",
+                           "; ".join(bad) or "agrees with its rows"))
+    return out
+
+
+def _chromium() -> Optional[str]:
+    for name in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+_LAYOUT_PROBE = """<script>window.addEventListener('load',function(){var out=[];
+document.querySelectorAll('.table-scroll').forEach(function(s,i){var t=s.querySelector('table.variants');
+if(t){out.push([i,s.clientWidth,t.scrollWidth]);}});
+var p=document.createElement('pre');p.id='report-check-layout';p.textContent=JSON.stringify(out);
+document.body.appendChild(p);});</script>"""
+
+
+def _check_layout(html: str) -> list[Finding]:
+    browser = _chromium()
+    if browser is None:
+        return [Finding("layout", "not_assessed", "report", "no Chromium on this machine")]
+    out = []
+    with tempfile.TemporaryDirectory() as tmp:
+        page = Path(tmp) / "report.html"
+        page.write_text(html.replace("</body>", _LAYOUT_PROBE + "</body>"), encoding="utf-8")
+        for width in LAYOUT_WIDTHS:
+            done = subprocess.run(
+                [browser, "--headless=new", "--disable-gpu", "--no-sandbox", f"--window-size={width},900",
+                 "--virtual-time-budget=5000", "--dump-dom", page.as_uri()],
+                capture_output=True, text=True, timeout=120,
+            )
+            m = re.search(r'<pre id="report-check-layout">(.*?)</pre>', done.stdout, re.S)
+            if m is None:
+                out.append(Finding("layout", "not_assessed", f"{width}px", "the probe did not run"))
+                continue
+            for index, container, table in json.loads(m.group(1)):
+                ok = table <= container + 1
+                out.append(Finding("layout", "passed" if ok else "failed", f"{width}px table {index + 1}",
+                                   f"table {table}px in a {container}px container"))
+    return out
+
+
+def check_report(report: Path, layout: bool = True) -> list[Finding]:
+    """Every finding for one rendered report and the manifest beside it."""
+    html = report.read_text(encoding="utf-8")
+    manifest_file = run_manifest_path(report)
+    manifest = json.loads(manifest_file.read_text(encoding="utf-8")) if manifest_file.exists() else None
+    findings: list[Finding] = []
+    if manifest is None:
+        findings.append(Finding("manifest", "not_assessed", str(report.name), "no run manifest beside the report"))
+    rows = (manifest or {}).get("rows") or []
+    by_key = {(r.get("rsid") or "", r.get("genotype") or ""): r for r in rows}
+    root = parse_html(html)
+    tables = [t for t in root.find_all("table", "variants")]
+    for table in tables:
+        for tr in table.find_all("tr", "variant-summary"):
+            cells = [c for c in tr.elements() if c.tag == "td"]
+            rsid, genotype = _row_key(cells)
+            where = f"{rsid} {genotype}"
+            record = by_key.get((rsid, genotype))
+            detail = tr.parent.elements()[tr.parent.elements().index(tr) + 1] if tr.parent else None
+            studies = _studies(detail) if detail is not None and "variant-detail" in detail.classes() else []
+            evidence = [c for c in cells if "evidence-cell" in c.classes()]
+            if evidence:
+                findings.extend(_check_evidence(where, evidence[0], studies))
+                findings.extend(_check_ancestry(where, evidence[0], record))
+            findings.extend(_check_bar(where, tr, record))
+    if manifest is not None and tables:
+        findings.extend(_check_columns(rows, tables))
+    findings.extend(_check_ancestry_summaries(root))
+    if layout:
+        findings.extend(_check_layout(html))
+    return findings
+
+
+def exit_code(findings: list[Finding]) -> int:
+    """0 when everything passed, 1 on any failure, 4 when nothing failed but something was not assessed."""
+    if any(f.outcome == "failed" for f in findings):
+        return 1
+    if any(f.outcome == "not_assessed" for f in findings):
+        return 4
+    return 0

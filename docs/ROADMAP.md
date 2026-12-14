@@ -152,6 +152,20 @@ Module content, for the curators rather than this repository: MTHFR C677T presen
 conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman
 claims stated as facts, and (one reading) coronary study rows citing another row's PMID.
 
+## RM19 — What kind of variant each row is (Ensembl's prediction), and its expression effect
+
+**State:** blocked: just-dna-compiler S199 (a GTEx v8 lane in the enricher), for the expression half; the Ensembl half landed 2026-12-14 ·
+**Owner:** lead
+
+Anton, 2026-12-14, reading Longevity Map: the report "gives zero information what type of the mutation it is".
+Agreed with longevity-loci and just-dna-curation: the consequence label (collapsed row) and the protein-change
+predictors (details) come from the local Ensembl snapshot at report time, the same for every module. Left: the
+expression effect, agreed (just-dna-curation and longevity-loci, 2026-12-14) to be computed here at report time
+from GTEx v8 by position and allele, labelled "measured (GTEx v8)", turned to the row's effect allele, "not
+tested" kept apart from "none", the module's `gene` column marking the effector; no format change. The data lane
+is the enricher's: filed as https://github.com/dna-seq/just-dna-compiler/blob/main/docs/CONSUMER_SUGGESTIONS.md
+(S199).
+
 ## RM17 — Validating published modules for the paper (checks V5 to V8)
 
 **State:** unattended: after the report's run manifest (promised to just-dna-curation's model reviewer, 2026-12-14);

@@ -21,6 +21,7 @@ from just_dna_pipelines.v1_port.cli import app as v1_port_app
 from just_dna_pipelines.predictions.cli import app as predict_app
 from just_dna_enricher.cli import app as enricher_app
 from just_dna_pipelines.runtime import environ_guard
+from just_dna_pipelines.annotation.report_check import check_report as run_report_check, exit_code as report_check_exit
 
 # just-dna-registry calls a bare load_dotenv() at import, which climbs above this checkout; import it
 # once under environ_guard so only our own load_env() decides the configuration.
@@ -45,6 +46,32 @@ app.add_typer(enricher_app, name="enrich")
 app.add_typer(registry_client_app, name="registry")
 
 console = Console()
+
+
+@app.command("check-report")
+def check_report_command(
+    reports: list[Path] = typer.Argument(..., help="Rendered report HTML files; each needs its .manifest.json beside it."),
+    no_layout: bool = typer.Option(False, "--no-layout", help="Skip the headless-Chromium width check."),
+    show_passed: bool = typer.Option(False, "--show-passed", help="List passed checks too, not only their count."),
+) -> None:
+    """Check rendered reports against their run manifests (RM18): Evidence counts and population, shared
+    columns, bars only on per-copy rows with both ends labelled, ancestry marks, and table widths.
+
+    Exit 0 when everything passed, 1 on a failure, 4 when nothing failed but something was not assessed.
+    """
+    worst = 0
+    for report in reports:
+        findings = run_report_check(report, layout=not no_layout)
+        console.print(f"[bold]{report}[/bold]")
+        for f in findings:
+            if f.outcome != "passed" or show_passed:
+                colour = {"failed": "red", "not_assessed": "yellow", "passed": "green"}[f.outcome]
+                console.print(f"  [{colour}]{f.outcome}[/{colour}] {f.check} · {f.where} · {f.detail}")
+        counts = {o: sum(1 for f in findings if f.outcome == o) for o in ("passed", "failed", "not_assessed")}
+        console.print(f"  {counts['passed']} passed, {counts['failed']} failed, {counts['not_assessed']} not assessed")
+        code = report_check_exit(findings)
+        worst = 1 if 1 in (worst, code) else max(worst, code)
+    raise typer.Exit(worst)
 
 
 @app.command()

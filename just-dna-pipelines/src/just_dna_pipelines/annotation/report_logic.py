@@ -46,7 +46,9 @@ from just_dna_pipelines.annotation.restoration import (
     FLANK_COLUMN,
 )
 from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
+from just_dna_pipelines.annotation.variant_biology import apply_variant_biology
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
+from just_dna_pipelines.sample_ancestry import ancestry_match, sample_ancestry, usable_superpopulation
 from just_dna_pipelines.module_config import (
     MODULES_CONFIG,
     build_display_names_dict,
@@ -539,6 +541,20 @@ def _tier_rank(tier: str) -> tuple[int, str]:
     return (2, tier)
 
 
+_SLUG = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)+$|^[a-z0-9]+$")
+
+
+def category_words(category: str) -> str:
+    """A category written as an identifier (`heart_vessels`) in words for a heading ("Heart vessels"); text
+    already in words is kept as written (longevity-loci issue 9 point 6, option a: the report words a slug,
+    as it does flags). No word table: a slug gains no words it does not have."""
+    text = (category or "").strip()
+    if not _SLUG.match(text):
+        return text
+    words = text.replace("_", " ")
+    return words[:1].upper() + words[1:]
+
+
 def group_by_category(variants: list[dict]) -> Optional[list[dict]]:
     """A multi-trait module's rows, one group per `annotations.category`, or None for one table.
 
@@ -550,7 +566,8 @@ def group_by_category(variants: list[dict]) -> Optional[list[dict]]:
     named = list(dict.fromkeys(v["category"] for v in variants if v.get("category")))
     if len(named) < 2:
         return None
-    groups = [{"title": name, "variants": [v for v in variants if v.get("category") == name]} for name in named]
+    groups = [{"title": category_words(name), "variants": [v for v in variants if v.get("category") == name]}
+              for name in named]
     rest = [v for v in variants if not v.get("category")]
     if rest:
         groups.append({"title": "Other", "variants": rest})
@@ -1684,7 +1701,7 @@ def apply_trait_labels(variants: list[dict], module_label: str, *, use_category:
     name (just-dna-curation docs/FORMATS.md, 2026-12-14: "the row's trait, else the module's single trait"). The
     compiled module has no trait-label column, so these two are what there is."""
     for v in variants:
-        v["trait_label"] = (v.get("category") if use_category else "") or module_label
+        v["trait_label"] = (category_words(v.get("category") or "") if use_category else "") or module_label
 
 
 def apply_effect_bars(variants: list[dict]) -> bool:
@@ -1757,28 +1774,86 @@ def _study_effect_unit(studies: list[dict], effect_allele: str) -> str:
     return units.pop() if len(units) == 1 else ""
 
 
+def _short_population(text: str, limit: int = 60) -> str:
+    """A study's free-text population cut to its first clause and at most ``limit`` characters."""
+    first = re.split(r"[;(]", text, maxsplit=1)[0].strip().rstrip(",")
+    return first if len(first) <= limit else first[: limit - 1].rstrip() + "…"
+
+
 def _evidence_summary(studies: list[dict]) -> Optional[dict]:
-    """Papers, analyses and ancestry for the collapsed row (just-dna-curation, 2026-12-14).
+    """Papers, analyses and population for the collapsed row (just-dna-curation, 2026-12-14).
 
     Papers are distinct PubMed ids, analyses the study rows (one paper often reports several). The
-    population is the studies' structured `ancestry`, in words; without it, *Population not specified*,
-    never a guess and never the free-text `population` (a sentence, which stays in the studies table).
-    Agreement between studies is not computed: no module states it, and reading it off conclusions
-    would be the report's own inference.
+    population says how it is known (Anton, coronary 1.1.3: "Population not specified" beside a studies
+    table listing "European; Asian"):
+
+    - ``coded``: every study carries structured `ancestry`, shown in words;
+    - ``partial``: some do, shown in words with "N studies uncoded";
+    - ``text``: none do but some state a `population` in prose, shown shortened, "population not coded";
+    - ``missing``: neither, *Population not specified*.
+
+    ``ancestry_codes`` (the superpopulation codes, upper case) is what the sample's ancestry is matched
+    against. Agreement between studies is not computed: no module states it, and reading it off
+    conclusions would be the report's own inference.
     """
     if not studies:
         return None
     pmids = {s["pmid"] for s in studies if s.get("pmid")}
-    codes = sorted({_ancestry_text(a) for s in studies for a in (s.get("ancestry") or []) if a and a.strip()})
-    shown = ", ".join(codes[:3]) + (f" and {len(codes) - 3} more" if len(codes) > 3 else "")
+    coded = [s for s in studies if any(a and a.strip() for a in (s.get("ancestry") or []))]
+    codes = sorted({a.strip().upper() for s in coded for a in s["ancestry"] if a and a.strip()})
+    words = sorted({_ancestry_text(c) for c in codes})
+    texts = list(dict.fromkeys(_short_population(s["population"]) for s in studies
+                               if (s.get("population") or "").strip()))
+    if coded and len(coded) == len(studies):
+        coverage = "coded"
+        shown = ", ".join(words[:3]) + (f" and {len(words) - 3} more" if len(words) > 3 else "")
+    elif coded:
+        uncoded = len(studies) - len(coded)
+        coverage = "partial"
+        shown = ", ".join(words[:3]) + f"; {uncoded} {'study' if uncoded == 1 else 'studies'} uncoded"
+    elif texts:
+        coverage = "text"
+        shown = "; ".join(texts[:2]) + (f" and {len(texts) - 2} more" if len(texts) > 2 else "")
+        shown += " (population not coded)"
+    else:
+        coverage, shown = "missing", "Population not specified"
     return {
         "papers": len(pmids),
         "analyses": len(studies),
-        "population": shown or "Population not specified",
+        "population": shown,
+        "population_coverage": coverage,
+        "ancestry_codes": codes,
+        "uncoded": len(studies) - len(coded),
         # The shared standard's label (just-dna-curation docs/FORMATS.md). The compiled module carries no
         # study roles, so only "single source" is known; the rest is "unknown", never read off signs.
         "agreement": "single source" if len(pmids) == 1 else "unknown",
     }
+
+
+def apply_ancestry_match(variants: list[dict], superpopulation: Optional[str]) -> dict:
+    """Stamp each row's `ancestry_match` and count the read rows by state (Anton, 2026-12-14).
+
+    Only read rows are counted: an inferred row was never sequenced, and its evidence says nothing new.
+    """
+    counts = {"included": 0, "not_included": 0, "no_match_coded": 0, "text_only": 0, "no_population": 0,
+              "not_inferred": 0}
+    for v in variants:
+        v["ancestry_match"] = ancestry_match(v.get("evidence_summary"), superpopulation)
+        if v.get("restored"):
+            continue
+        if v["ancestry_match"] != "unknown":
+            counts[v["ancestry_match"]] += 1
+        elif superpopulation is None:
+            counts["not_inferred"] += 1
+        elif (v.get("evidence_summary") or {}).get("population_coverage") == "text":
+            # The studies name populations in words but carry no codes (the model reviewer: "no study names
+            # its ancestry" contradicted details that did name them).
+            counts["text_only"] += 1
+        else:
+            counts["no_population"] += 1
+    counts["assessable"] = counts["included"] + counts["not_included"] + counts["no_match_coded"]
+    counts["read"] = counts["assessable"] + counts["text_only"] + counts["no_population"] + counts["not_inferred"]
+    return counts
 
 
 def _display_tiebreak(variant: dict) -> tuple[str, ...]:
@@ -1822,6 +1897,9 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "rsid": rsid,
         # The authored identity, carried for the run manifest (`run_manifest.py`), never displayed.
         "variant_key": row.get("variant_key") or "",
+        # The module's position, for Ensembl's prediction of what the variant is (`variant_biology`, RM19).
+        "chrom": row.get("chrom") or "",
+        "start": row.get("start"),
         "gene": row.get("gene", "") or "",
         "genotype_str": _genotype_str(genotype),
         "ref": row.get("ref", "") or "",
@@ -3298,6 +3376,18 @@ def generate_longevity_report(
 
         other_modules_data = medical_sections_first(other_modules_data)
 
+        # The sample's inferred ancestry, once per normalized file (Anton, 2026-12-14: "why did you not
+        # highlight correspondence with it in reports?"). Each section counts its read rows by whether their
+        # studies include it; a row says so beside its population.
+        ancestry_record = sample_ancestry(modules_dir.parent)
+        superpopulation = usable_superpopulation(ancestry_record)
+        for section in ([longevity_data] if longevity_data else []) + other_modules_data:
+            rows = section["variants"] if "variants" in section else [
+                v for c in section["categories"].values() for v in c["variants"]]
+            section["summary"]["ancestry_counts"] = apply_ancestry_match(rows, superpopulation)
+            # What kind of variant each row is, from the local Ensembl snapshot (RM19; Anton, 2026-12-14).
+            apply_variant_biology(rows)
+
         # Phenotype modules are named in the provenance table too, so a saved report ties a phenotype
         # call to the module bytes behind it exactly as a variant module.
         credits = build_report_credits(available_modules, module_infos)
@@ -3338,6 +3428,9 @@ def generate_longevity_report(
             coverage_notes=coverage_notes,
             opening_summary=opening_summary,
             module_exclusions=module_exclusions,
+            sample_ancestry=ancestry_record,
+            sample_superpopulation=superpopulation,
+            sample_ancestry_words=_ancestry_text(superpopulation) if superpopulation else "",
             module_display_names=MODULE_DISPLAY_NAMES,
             umami_script_tag=umami_script_tag(),
             # The sample's directory holds `modules/` and the PRS checkpoint side by side.
@@ -3353,6 +3446,7 @@ def generate_longevity_report(
                 module_provenance=module_provenance,
                 registry_ids={name: _registry_id(name, module_infos.get(name)) for name in reported_modules},
                 sections=([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data,
+                sample_ancestry=ancestry_record,
             ),
             output_path,
         )

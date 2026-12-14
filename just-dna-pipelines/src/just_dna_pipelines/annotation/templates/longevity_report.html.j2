@@ -51,6 +51,11 @@ button { font: inherit; }
    the right label 735 px out while the bar ended at 128 px). */
 .effect-bar-ends { display: flex; justify-content: space-between; align-self: flex-start; width: 10rem; font-size: 0.68rem; color: var(--muted); line-height: 1.1; gap: 0.5rem; }
 .effect-bar-ends span { white-space: nowrap; }
+.consequence-badge { display: inline-block; margin-left: 0.35rem; padding: 0 0.35rem; border-radius: 0.3rem; font-size: 0.7rem; background: #eef2f6; color: var(--muted); white-space: nowrap; }
+.consequence-badge.protein { background: #fdf2e7; color: var(--amber); }
+.ancestry-match.included { color: var(--green); }
+.ancestry-match.not-included { color: var(--amber); }
+.ancestry-match.partial, .ancestry-match.unknown { color: var(--muted); }
 .effect-bar-key { display: flex; gap: 0.75rem; align-items: flex-start; margin: 0.5rem 0; }
 .effect-bar-key .effect-bar { flex: none; margin-top: 0.3rem; }
 .effect-bar-key p { margin: 0; }
@@ -833,6 +838,13 @@ window.addEventListener("scroll", function() {
   all rather than an empty row, and a module that starts populating one renders it with no
   further work.
 #}
+{# Whether a row's studies include the reader's inferred ancestry (Anton, 2026-12-14). About the evidence,
+   never about whether the result holds for the reader; kept apart from the agreement label. #}
+{% macro ancestry_note(v, e) %}{% set m = v.ancestry_match %}{% if m == "included" %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of your inferred ancestry.">✓ studies include your ancestry ({{ sample_superpopulation }})</small>{% elif m == "not_included" %}<br><small class="ancestry-match not-included" title="Every study of this result names its ancestry, and none is yours.">⚠ no study in your ancestry ({{ sample_superpopulation }})</small>{% elif m == "no_match_coded" %}<br><small class="ancestry-match partial" title="The studies that name their ancestry are not of yours; the others do not say.">no match among coded studies; {{ e.uncoded }} uncoded</small>{% elif m == "unknown" %}<br><small class="ancestry-match unknown" title="{% if sample_superpopulation %}No study of this result names its ancestry.{% else %}Your ancestry could not be inferred with enough confidence.{% endif %}">? ancestry match unknown</small>{% endif %}{% endmacro %}
+
+{# One sentence per section: how many read results rest on studies including the reader's ancestry. #}
+{% macro ancestry_summary(counts) %}{% if counts and counts.read %}<p class="section-intro ancestry-summary">{% if not sample_superpopulation %}Your ancestry could not be inferred from your file with enough confidence, so results are not matched to the ancestry of their studies.{% elif not counts.assessable and counts.text_only %}Study populations are described in the details, but no ancestry codes are available for comparison with your ancestry, {{ sample_ancestry_words }} ({{ sample_superpopulation }}), inferred from your file by just-prs with confidence {{ "%.0f" | format((sample_ancestry.confidence or 0) * 100) }}%.{% elif counts.assessable %}Of the {{ counts.assessable }} results read from your file whose studies carry ancestry codes, {{ counts.included }} include your ancestry, {{ sample_ancestry_words }} ({{ sample_superpopulation }}), inferred from your file by just-prs with confidence {{ "%.0f" | format((sample_ancestry.confidence or 0) * 100) }}%.{% if counts.not_included %} {{ counts.not_included }} rest only on studies in other ancestries.{% endif %}{% if counts.no_match_coded %} {{ counts.no_match_coded }} have no match among the coded studies and other studies without a code.{% endif %}{% if counts.text_only %} For {{ counts.text_only }} more, the studies describe their populations in words only (see the details), so they are not compared.{% endif %}{% else %}No study of these results gives a population to compare with your ancestry, {{ sample_ancestry_words }} ({{ sample_superpopulation }}).{% endif %}{% if counts.no_population and (counts.assessable or counts.text_only) %} For {{ counts.no_population }}, no population is given.{% endif %} This is about where the evidence comes from, not about whether a result applies to you.</p>{% endif %}{% endmacro %}
+
 {% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"><span class="effect-bar" role="img" aria-label="{{ bar.text }}" title="{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small></div>{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing or 'no bar' }}.">{{ v.effect_reported }}</small>{% else %}<small class="muted-note">no measured size</small>{% endif %}{% endmacro %}
 
 {% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype) %}
@@ -852,7 +864,7 @@ window.addEventListener("scroll", function() {
             >+</button>
         </td>
         {# The shared column order (just-dna-curation docs/FORMATS.md, 2026-12-14). The rsID sits under the gene. #}
-        <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small>{% if v.tier %}<span class="tier-badge" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">tier {{ v.tier }}</span>{% endif %}</td>
+        <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small>{% if v.tier %}<span class="tier-badge" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">tier {{ v.tier }}</span>{% endif %}{% if v.biology %}<span class="consequence-badge{% if v.biology.protein_changing %} protein{% endif %}" title="What the variant is, as Ensembl predicts it ({{ v.biology.consequence }}); a prediction, not a study result.">{{ v.biology.label }}</span>{% endif %}</td>
         <td>{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
         {% if show_phenotype %}<td>{{ v.trait_label }}</td>{% endif %}
         {# The finding whole, never split; the outcome text stays beside the bar (the model reviewer, 2026-12-14). #}
@@ -862,7 +874,7 @@ window.addEventListener("scroll", function() {
         {# Population, papers by distinct PubMed id (analyses apart) and the agreement label. The compiled module
            carries no study roles, so the label is "single source" for one paper and "unknown" otherwise: same
            direction, replicated, inconclusive and conflicting are never derived from signs. #}
-        {% if show_evidence %}<td class="evidence-cell">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label">{{ e.agreement }}</small>{% else %}–{% endif %}</td>{% endif %}
+        {% if show_evidence %}<td class="evidence-cell">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label">{{ e.agreement }}</small>{{ ancestry_note(v, e) }}{% else %}–{% endif %}</td>{% endif %}
         <td class="ai-explain-column">
             {% if v.ai_explain_links %}
             <div class="ai-explain-links" data-q="{{ v.ai_explain_links[0].q }}">
@@ -925,6 +937,7 @@ window.addEventListener("scroll", function() {
             {% if v.pmid %}
             <tr><th>Citation</th><td><a href="https://pubmed.ncbi.nlm.nih.gov/{{ v.pmid }}/">PMID {{ v.pmid }}</a></td></tr>
             {% endif %}
+            {% if v.biology %}{% set b = v.biology %}<tr><th>What the variant is <small>(prediction, Ensembl)</small></th><td>{{ b.label | capitalize }} ({{ b.consequence | replace("_", " ") }}){% if b.gene %} in or near {{ b.gene }}{% endif %}.{% if b.protein_changing %}{% if b.hgvsp %} Protein change {{ b.hgvsp.split(":")[-1] }}{% elif b.amino_acids %} Amino acids {{ b.amino_acids }}{% if b.protein_position %} at {{ b.protein_position }}{% endif %}{% endif %}.{% if b.sift %} SIFT: {{ b.sift | replace("_", " ") }}.{% endif %}{% if b.polyphen %} PolyPhen: {{ b.polyphen | replace("_", " ") }}.{% endif %}{% if b.alphamissense %} AlphaMissense: {{ b.alphamissense | replace("_", " ") }}{% if b.alphamissense_score is not none %} ({{ "%.2f" | format(b.alphamissense_score) }}){% endif %}.{% endif %}{% else %} It does not change the protein's sequence.{% endif %} These are computer predictions, separate from the studies below.</td></tr>{% endif %}
             {{ variant_detail_row("Possible downsides", v.negatives) }}
             {{ variant_detail_row("Age of action", v.meta_age_of_action) }}
             {{ variant_detail_row("Age of action, confidence", v.meta_age_of_action_confidence) }}
@@ -1268,6 +1281,7 @@ window.addEventListener("scroll", function() {
             {% endif %}
         </div>
         {# One plain sentence beside the count (the maintainer, 2026-12-14, of the skin_looks report). #}
+        {{ ancestry_summary(longevity.summary.ancestry_counts) }}
         {% if longevity.summary.total_restored %}<p class="section-intro">Inferred means your file has no entry at that position, so the report assumes you carry the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from your DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
         {% set coverage_module = "longevitymap" %}{% include "coverage_note.html.j2" %}
         {{ meta_findings_block(longevity.meta_findings or []) }}
@@ -1331,6 +1345,7 @@ window.addEventListener("scroll", function() {
             {% endif %}
         </div>
         {# One plain sentence beside the count (the maintainer, 2026-12-14, of the skin_looks report). #}
+        {{ ancestry_summary(mod.summary.ancestry_counts) }}
         {% if mod.summary.total_restored %}<p class="section-intro">Inferred means your file has no entry at that position, so the report assumes you carry the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from your DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
         {% if mod.summary.directional and not mod.summary.weighted %}<p class="section-intro">Each row is its own association, with its own evidence. The counts above are not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
