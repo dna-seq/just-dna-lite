@@ -47,6 +47,7 @@ from just_dna_pipelines.annotation.restoration import (
 )
 from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
+from just_dna_pipelines.sample_ancestry import ancestry_match, sample_ancestry, usable_superpopulation
 from just_dna_pipelines.module_config import (
     MODULES_CONFIG,
     build_display_names_dict,
@@ -1821,10 +1822,25 @@ def _evidence_summary(studies: list[dict]) -> Optional[dict]:
         "population": shown,
         "population_coverage": coverage,
         "ancestry_codes": codes,
+        "uncoded": len(studies) - len(coded),
         # The shared standard's label (just-dna-curation docs/FORMATS.md). The compiled module carries no
         # study roles, so only "single source" is known; the rest is "unknown", never read off signs.
         "agreement": "single source" if len(pmids) == 1 else "unknown",
     }
+
+
+def apply_ancestry_match(variants: list[dict], superpopulation: Optional[str]) -> dict:
+    """Stamp each row's `ancestry_match` and count the read rows by state (Anton, 2026-12-14).
+
+    Only read rows are counted: an inferred row was never sequenced, and its evidence says nothing new.
+    """
+    counts = {"included": 0, "not_included": 0, "no_match_coded": 0, "unknown": 0}
+    for v in variants:
+        v["ancestry_match"] = ancestry_match(v.get("evidence_summary"), superpopulation)
+        if not v.get("restored"):
+            counts[v["ancestry_match"]] += 1
+    counts["read"] = sum(counts.values())
+    return counts
 
 
 def _display_tiebreak(variant: dict) -> tuple[str, ...]:
@@ -3344,6 +3360,16 @@ def generate_longevity_report(
 
         other_modules_data = medical_sections_first(other_modules_data)
 
+        # The sample's inferred ancestry, once per normalized file (Anton, 2026-12-14: "why did you not
+        # highlight correspondence with it in reports?"). Each section counts its read rows by whether their
+        # studies include it; a row says so beside its population.
+        ancestry_record = sample_ancestry(modules_dir.parent)
+        superpopulation = usable_superpopulation(ancestry_record)
+        for section in ([longevity_data] if longevity_data else []) + other_modules_data:
+            rows = section["variants"] if "variants" in section else [
+                v for c in section["categories"].values() for v in c["variants"]]
+            section["summary"]["ancestry_counts"] = apply_ancestry_match(rows, superpopulation)
+
         # Phenotype modules are named in the provenance table too, so a saved report ties a phenotype
         # call to the module bytes behind it exactly as a variant module.
         credits = build_report_credits(available_modules, module_infos)
@@ -3384,6 +3410,9 @@ def generate_longevity_report(
             coverage_notes=coverage_notes,
             opening_summary=opening_summary,
             module_exclusions=module_exclusions,
+            sample_ancestry=ancestry_record,
+            sample_superpopulation=superpopulation,
+            sample_ancestry_words=_ancestry_text(superpopulation) if superpopulation else "",
             module_display_names=MODULE_DISPLAY_NAMES,
             umami_script_tag=umami_script_tag(),
             # The sample's directory holds `modules/` and the PRS checkpoint side by side.

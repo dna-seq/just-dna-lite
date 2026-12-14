@@ -532,6 +532,16 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   always its name); the compiled module has no trait-label column. The agreement label is *single source* for one
   paper, else *unknown*: the artifact carries no study roles, and same direction / replicated / inconclusive /
   conflicting are never derived from signs. The copies of the effect allele sit in the expanded row.
+- **Each row's Evidence says how its population is known and whether it includes the reader's ancestry**
+  (Anton, 2026-12-14). Population: coded `ancestry` in words; partly coded, "N studies uncoded"; text only, the
+  shortened `population` marked "population not coded"; *Population not specified* only when neither
+  (`_evidence_summary`). Ancestry: `just_dna_pipelines.sample_ancestry` infers the sample's superpopulation with
+  just-prs (`PRSCatalog.infer_sample_ancestry`, the PRS tab's call, ~20 s) once per normalized parquet and caches
+  it as `sample_ancestry.json` beside it (keyed on its size and mtime; an inconclusive result is cached too). Under
+  `MIN_ANCESTRY_CONFIDENCE` (0.8) nothing is matched. A row reads ✓ included, ⚠ not included (all studies coded,
+  none the reader's), "no match among coded studies; N uncoded", or ? unknown (no codes); text populations are
+  never matched. Each section counts its read rows and names the inference and its confidence, and says it is
+  about the evidence, not whether a result applies to the reader. Tests: `tests/test_sample_ancestry.py`.
 - **Every report has a run manifest beside it** (`annotation/run_manifest.py`, `<report stem>.manifest.json`,
   RM17): per module its registry id, version, digest and source; the report code's package version and checkout
   commit (read from `.git`, worktrees included, no subprocess); per shown row and uncovered call its variant key,
