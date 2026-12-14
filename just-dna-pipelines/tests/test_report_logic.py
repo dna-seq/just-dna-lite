@@ -2591,3 +2591,17 @@ def test_a_variant_table_lets_headers_wrap_and_gives_finding_room() -> None:
     assert "table.ui.variants thead th { white-space: normal; }" in html
     assert re.search(r"\.effect-scale \{[^}]*max-width: 13rem;[^}]*white-space: normal", html)
     assert '<td class="finding-cell">Eye colour: 1 T' in html
+
+
+@pytest.mark.parametrize(("category", "words"), [
+    ("heart_vessels", "Heart vessels"), ("lipids", "Lipids"), ("Restless legs", "Restless legs"),
+    ("Tanning (European)", "Tanning (European)"), ("", ""), ("DNA_repair", "DNA_repair"),
+])
+def test_a_category_slug_reads_as_words_and_text_stays_as_written(category, words) -> None:
+    """longevity-loci issue 9, point 6 (option a): slugs as section headings read as words."""
+    assert report_logic.category_words(category) == words
+    rows = [_build_variant({**_effect_row("rs1", ["C", "T"], 1.2, "OR"), "category": "heart_vessels"}, {}),
+            _build_variant({**_effect_row("rs2", ["C", "T"], 1.2, "OR"), "category": "brain"}, {})]
+    assert [g["title"] for g in report_logic.group_by_category(rows)] == ["Heart vessels", "Brain"]
+    report_logic.apply_trait_labels(rows, "Longevity Map")
+    assert [v["trait_label"] for v in rows] == ["Heart vessels", "Brain"]

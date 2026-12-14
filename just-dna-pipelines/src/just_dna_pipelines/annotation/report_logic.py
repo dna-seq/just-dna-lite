@@ -539,6 +539,20 @@ def _tier_rank(tier: str) -> tuple[int, str]:
     return (2, tier)
 
 
+_SLUG = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)+$|^[a-z0-9]+$")
+
+
+def category_words(category: str) -> str:
+    """A category written as an identifier (`heart_vessels`) in words for a heading ("Heart vessels"); text
+    already in words is kept as written (longevity-loci issue 9 point 6, option a: the report words a slug,
+    as it does flags). No word table: a slug gains no words it does not have."""
+    text = (category or "").strip()
+    if not _SLUG.match(text):
+        return text
+    words = text.replace("_", " ")
+    return words[:1].upper() + words[1:]
+
+
 def group_by_category(variants: list[dict]) -> Optional[list[dict]]:
     """A multi-trait module's rows, one group per `annotations.category`, or None for one table.
 
@@ -550,7 +564,8 @@ def group_by_category(variants: list[dict]) -> Optional[list[dict]]:
     named = list(dict.fromkeys(v["category"] for v in variants if v.get("category")))
     if len(named) < 2:
         return None
-    groups = [{"title": name, "variants": [v for v in variants if v.get("category") == name]} for name in named]
+    groups = [{"title": category_words(name), "variants": [v for v in variants if v.get("category") == name]}
+              for name in named]
     rest = [v for v in variants if not v.get("category")]
     if rest:
         groups.append({"title": "Other", "variants": rest})
@@ -1684,7 +1699,7 @@ def apply_trait_labels(variants: list[dict], module_label: str, *, use_category:
     name (just-dna-curation docs/FORMATS.md, 2026-12-14: "the row's trait, else the module's single trait"). The
     compiled module has no trait-label column, so these two are what there is."""
     for v in variants:
-        v["trait_label"] = (v.get("category") if use_category else "") or module_label
+        v["trait_label"] = (category_words(v.get("category") or "") if use_category else "") or module_label
 
 
 def apply_effect_bars(variants: list[dict]) -> bool:
