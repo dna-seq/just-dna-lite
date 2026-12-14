@@ -553,7 +553,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the consequence, gene, protein change, SIFT, PolyPhen and AlphaMissense, labelled a prediction and kept apart
   from the studies. No snapshot: no badge. The expression effect (gene, tissue) is the module's to author.
   Tests: `tests/test_variant_biology.py` (a synthetic snapshot; a real-snapshot case skips without one).
-- **`uv run pipelines validate-module MODULE_DIR...`** (`validation/known_answer.py`, RM17 V7): each placed
+- **`uv run pipelines validate-module MODULE_DIR...`** (`validation/known_answer.py`, RM17 V7, and V6 below): each placed
   authored genotype is written into synthetic callsets (sample k carries the k-th genotype of each site) and run
   through `hf_logic.annotate_vcf_with_all_modules` exactly as a sample is; it must come back matched to its own
   row. Prints n, agreeing, disagreeing, unknown and the 95% Wilson interval per module. Rows without coordinates,
@@ -562,6 +562,17 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `DISCOVERED_MODULES` for the run and restored after (without the second, `validate_modules` drops it silently
   and every genotype reads as a disagreement). First run, 2026-12-14: all 24 production modules, 0 disagreements.
   Tests: `tests/test_known_answer.py` (the vendored `pleiotropy_tradeoff` spec, compiled at test time).
+  **V6** (`validation/pgs_direction.py`, `--checks v6`; both run by default): each module effect (placed variant, effect
+  allele, `trait_efo_id`, sign of `effect_size` against `EFFECT_MEASURE_NULLS`) against every PGS Catalog score whose
+  `trait_efo_id` list holds the same id exactly, read from our processed mirror (just-prs `pull_scoring_parquet`, cached
+  under `<cache>/pgs_catalog_scores`, resolved, since the mirror's rename failed across the cluster's cache symlink);
+  never a fresh EBI download. Matched by GRCh38 position and contig, else rsID; the score's sign flips when its effect
+  allele is the module's other allele; a ratio `weight_type` is read around 1. Unmatched alleles, zero weights, traits
+  with no score and unlisted variants are `not_assessed`. Clumped scores (at most `CLUMPED_MAX_VARIANTS`, 10,000) and
+  genome-wide ones (LD-conditional weights, which can carry the other sign at a real locus) are counted apart, and
+  `effects_against_every_score` lists the effects every score weights the other way. First run, 2026-12-14: five
+  production modules carry EFO ids; clumped 40 of 40 agree, Big Five 276 of 325 overall (10 effects against every
+  score), risk/impulsivity 97 of 110 (4). Tests: `tests/test_pgs_direction.py`. Shared result type: `validation/result.py`.
 - **`uv run pipelines check-report REPORT.html ...`** (`annotation/report_check.py`, RM18) checks a rendered report
   against its run manifest: Evidence paper and analysis counts against the expanded studies table, its population
   line, the shared columns, bars only on per-copy rows with both ends labelled and each sign held to its word, each

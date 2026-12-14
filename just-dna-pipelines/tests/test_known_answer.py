@@ -9,7 +9,8 @@ from just_dna_compiler.compiler import compile_module
 
 from just_dna_pipelines.annotation import hf_logic, hf_modules
 from just_dna_pipelines.validation import known_answer
-from just_dna_pipelines.validation.known_answer import _authored_sites, _callsets, known_answer_check, wilson_interval
+from just_dna_pipelines.validation.known_answer import _authored_sites, _callsets, known_answer_check
+from just_dna_pipelines.validation.result import wilson_interval
 
 SPEC = Path(__file__).parent / "fixtures" / "meta" / "pleiotropy_tradeoff"
 

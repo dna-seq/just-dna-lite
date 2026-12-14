@@ -52,22 +52,42 @@ console = Console()
 @app.command("validate-module")
 def validate_module_command(
     module_dirs: list[Path] = typer.Argument(..., help="Compiled module directories (a verified registry download or a local compile)."),
+    checks: str = typer.Option("v7,v6", "--checks", help="Comma-separated checks to run: v7 (known-answer genomes), v6 (direction against PGS Catalog weights)."),
     json_out: Optional[Path] = typer.Option(None, "--json", help="Write every result, with its disagreements, here."),
 ) -> None:
-    """Validate published modules for the paper (RM17). V7: every authored genotype, written into synthetic
-    callsets and run through the real annotation engine, must come back matched to its own row. Prints per
-    module n, agreeing, disagreeing, unknown and the 95% Wilson interval. V5, V6 and V8 follow."""
-    load_env()
-    # Imported here, as `list-modules` imports discovery: the engine runs module discovery on import, which
-    # every other `pipelines` command would otherwise pay for.
-    from just_dna_pipelines.validation.known_answer import known_answer_check
+    """Validate published modules for the paper (RM17). Prints per module and check n, agreeing, disagreeing,
+    unknown and the 95% Wilson interval; exit 1 when any check disagrees.
 
-    results = [known_answer_check(d).as_dict() for d in module_dirs]
-    table = Table("module", "check", "n", "agreeing", "disagreeing", "unknown", "Wilson 95%")
+    V7: every authored genotype, written into synthetic callsets and run through the real annotation engine, must
+    come back matched to its own row. V6: each effect's sign against the weight of the same variant in the PGS
+    Catalog scores for the same trait (EFO id), from our processed catalog; clumped and genome-wide scores are
+    counted apart. V5 and V8 follow."""
+    load_env()
+    wanted = [c.strip().lower() for c in checks.split(",") if c.strip()]
+    unknown = sorted(set(wanted) - {"v6", "v7"})
+    if unknown:
+        raise typer.BadParameter(f"unknown check(s): {', '.join(unknown)}; known: v6, v7", param_hint="--checks")
+    # Imported here, as `list-modules` imports discovery: the engine runs module discovery on import (V7), and V6
+    # loads just-prs, which every other `pipelines` command would otherwise pay for.
+    from just_dna_pipelines.validation.known_answer import known_answer_check
+    from just_dna_pipelines.validation.pgs_direction import pgs_direction_check, score_table
+
+    scores = score_table() if "v6" in wanted else None
+    results = []
+    for d in module_dirs:
+        if "v7" in wanted:
+            results.append(known_answer_check(d).as_dict())
+        if "v6" in wanted:
+            results.append(pgs_direction_check(d, scores=scores).as_dict())
+    table = Table("module", "check", "n", "agreeing", "disagreeing", "unknown", "Wilson 95%", "note")
     for r in results:
         low, high = r["wilson_95"]
+        note = ""
+        if "by_score_size" in r:
+            c, g = r["by_score_size"]["clumped"], r["by_score_size"]["genome-wide"]
+            note = f"clumped {c['agreeing']}/{c['n']}, genome-wide {g['agreeing']}/{g['n']}"
         table.add_row(r["module"], r["check"].split(" ")[0], str(r["n"]), str(r["agreeing"]), str(r["disagreeing"]),
-                      str(r["unknown"]), "–" if low is None else f"{low:.3f}–{high:.3f}")
+                      str(r["unknown"]), "–" if low is None else f"{low:.3f}–{high:.3f}", note)
     console.print(table)
     if json_out is not None:
         json_out.write_text(json.dumps(results, indent=1), encoding="utf-8")

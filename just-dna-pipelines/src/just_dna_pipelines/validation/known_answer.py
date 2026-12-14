@@ -12,9 +12,7 @@ carries the k-th genotype of every site that has one. Rows the engine cannot pla
 """
 
 import logging
-import math
 import tempfile
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
@@ -25,37 +23,7 @@ from fsspec.implementations.local import LocalFileSystem
 from just_dna_pipelines.annotation import hf_logic, hf_modules
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.hf_modules import _probe_module_at_path
-
-WILSON_Z = 1.959963984540054
-
-
-def wilson_interval(agree: int, n: int) -> tuple[Optional[float], Optional[float]]:
-    """The 95% Wilson score interval for agree/n; (None, None) when n is 0."""
-    if n == 0:
-        return None, None
-    p = agree / n
-    denom = 1 + WILSON_Z**2 / n
-    centre = (p + WILSON_Z**2 / (2 * n)) / denom
-    half = WILSON_Z * math.sqrt(p * (1 - p) / n + WILSON_Z**2 / (4 * n * n)) / denom
-    return round(max(0.0, centre - half), 4), round(min(1.0, centre + half), 4)
-
-
-@dataclass
-class CheckResult:
-    check: str
-    module: str
-    n: int = 0
-    agreeing: int = 0
-    disagreeing: int = 0
-    not_assessed: dict[str, int] = field(default_factory=dict)
-    disagreements: list[dict] = field(default_factory=list)
-
-    def as_dict(self) -> dict:
-        low, high = wilson_interval(self.agreeing, self.n)
-        return {"check": self.check, "module": self.module, "n": self.n, "agreeing": self.agreeing,
-                "disagreeing": self.disagreeing, "unknown": sum(self.not_assessed.values()),
-                "not_assessed": self.not_assessed, "wilson_95": [low, high],
-                "disagreements": self.disagreements[:50]}
+from just_dna_pipelines.validation.result import CheckResult
 
 
 def _authored_sites(lead: pl.DataFrame) -> tuple[dict[tuple[str, int, str], list[tuple[str, ...]]], dict[str, int]]:
