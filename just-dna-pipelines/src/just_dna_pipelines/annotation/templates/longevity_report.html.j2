@@ -389,6 +389,12 @@ h2 {
     color: white;
 }
 .table-scroll { overflow-x: auto; }
+/* A variant table fits its container: headers wrap (a nowrap Effect header with its scale took 617-760 px
+   and pushed AI explain off the page, Anton 2026-12-14), the scale line is capped, Finding gets the room. */
+table.ui.variants thead th { white-space: normal; }
+table.ui.variants thead th .effect-scale { display: block; max-width: 13rem; white-space: normal; text-transform: none; font-weight: 500; letter-spacing: 0; }
+table.ui.variants td.effect-column { width: 11rem; }
+table.ui.variants td.finding-cell { min-width: 14rem; }
 table.ui {
     width: 100%;
     border: 0;
@@ -850,7 +856,7 @@ window.addEventListener("scroll", function() {
         <td>{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
         {% if show_phenotype %}<td>{{ v.trait_label }}</td>{% endif %}
         {# The finding whole, never split; the outcome text stays beside the bar (the model reviewer, 2026-12-14). #}
-        {% if show_result %}<td>{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
+        {% if show_result %}<td class="finding-cell">{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
         {% if show_bar %}<td class="effect-column">{{ effect_bar(v) }}</td>{% endif %}
         {% if show_weight %}<td class="weight-cell" style="background-color:{{ v.weight_color }}">{% if v.weight_shown is not defined or v.weight_shown %}{{ v.weight }}{% endif %}</td>{% endif %}
         {# Population, papers by distinct PubMed id (analyses apart) and the agreement label. The compiled module

@@ -1576,8 +1576,21 @@ def _effect_number(value: float, null: float) -> str:
 _PER_COPY_UNIT = re.compile(r"\bper\s+(?:copy|allele|effect\s+allele|additional\s+allele)\b", re.IGNORECASE)
 
 
+# A unit that names per copy only to deny or doubt it ("per copy not stated") states no model (the model
+# reviewer, 2026-12-14: 107 draft Skin hair rows read as per copy).
+_DOSAGE_DOUBT = re.compile(
+    r"\b(?:not\s+(?:stated|given|reported|confirmed|clear|known|specified)|unknown|unclear|uncertain|unconfirmed|"
+    r"unspecified|assumed|presumed|presumably|probably|possibly)\b|\?",
+    re.IGNORECASE,
+)
+
+
 def _states_per_copy(variant: dict) -> bool:
-    return bool(_PER_COPY_UNIT.search(str(variant.get("effect_unit") or "")))
+    """Whether some clause of the unit (split on ";") says per copy without doubting it. The doubt is read in
+    that clause only: Big Five's "...per copy of the effect allele, ...; the scale is not stated" doubts the
+    scale, not the dosage, while "...; per copy not stated" doubts the dosage."""
+    clauses = str(variant.get("effect_unit") or "").split(";")
+    return any(_PER_COPY_UNIT.search(c) and not _DOSAGE_DOUBT.search(c) for c in clauses)
 
 
 def short_unit(unit: str) -> str:

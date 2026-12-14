@@ -1564,7 +1564,7 @@ def test_the_module_result_for_a_genotype_is_a_column_and_reaches_the_prompt(phe
     html = _render(other_modules=[_module_data([variant])])
     assert ("<th>Finding</th>" in html) is stated
     if stated:
-        assert f"<td>{phenotype}</td>" in html
+        assert f'<td class="finding-cell">{phenotype}</td>' in html
     header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
     detail = re.search(r'<tr class="variant-detail"[^>]*><td colspan="(\d+)"', html).group(1)
     assert int(detail) == header.count("<th")
@@ -2564,3 +2564,30 @@ def test_the_end_labels_render_on_the_bar_in_the_row() -> None:
     bar_w = re.search(r"\.effect-bar \{[^}]*width: ([0-9.]+rem)", html).group(1)
     ends = re.search(r"\.effect-bar-ends \{([^}]*)\}", html).group(1)
     assert f"width: {bar_w}" in ends and "align-self: flex-start" in ends
+
+
+@pytest.mark.parametrize(("unit", "states"), [
+    ("odds ratio per copy of the effect allele for a low tan response", True),
+    ("points on a self-rated 0 (blue) to 6 (dark brown) eye colour scale per copy", True),
+    ("SD of the coded hair colour scale (blond lowest, black highest); per copy not stated", False),
+    ("per copy (assumed)", False),
+    ("per allele? unclear from the paper", False),
+    ("carriers vs non-carriers", False),
+    ("trait score per copy of the effect allele, as each cohort scored it; the scale is not stated (pmid-1#q1)", True),
+    ("", False),
+], ids=["or-per-copy", "eye-per-copy", "not-stated", "assumed", "unclear", "carrier", "scale-doubt-only", "blank"])
+def test_only_an_unqualified_per_copy_unit_counts_as_additive(unit, states) -> None:
+    """The model reviewer, 2026-12-14: "per copy not stated" passed as per copy on 107 draft Skin rows."""
+    assert report_logic._states_per_copy({"effect_unit": unit}) is states
+
+
+def test_a_variant_table_lets_headers_wrap_and_gives_finding_room() -> None:
+    """Anton, 2026-12-14 ("why do we have clipping?"): a nowrap Effect header with its scale was 617-760 px wide."""
+    unit = "points on a self-rated 0 (blue) to 6 (dark brown) eye colour scale per copy"
+    v = _build_variant({**_effect_row("rs1", ["C", "T"], 0.271, "beta", direction="neutral", unit=unit),
+                        "phenotype": "Eye colour: 1 T (+0.27 points/copy)"}, {})
+    apply_effect_bars([v])
+    html = _render(other_modules=[_module_data([v])])
+    assert "table.ui.variants thead th { white-space: normal; }" in html
+    assert re.search(r"\.effect-scale \{[^}]*max-width: 13rem;[^}]*white-space: normal", html)
+    assert '<td class="finding-cell">Eye colour: 1 T' in html
