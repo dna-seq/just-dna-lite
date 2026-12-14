@@ -4,6 +4,7 @@ CLI for just-dna-pipelines.
 Provides command-line interface for running annotation pipelines.
 """
 
+import json
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -20,7 +21,7 @@ from just_dna_pipelines.agents.cli import app as agent_app
 from just_dna_pipelines.v1_port.cli import app as v1_port_app
 from just_dna_pipelines.predictions.cli import app as predict_app
 from just_dna_enricher.cli import app as enricher_app
-from just_dna_pipelines.runtime import environ_guard
+from just_dna_pipelines.runtime import environ_guard, load_env
 from just_dna_pipelines.annotation.report_check import check_report as run_report_check, exit_code as report_check_exit
 
 # just-dna-registry calls a bare load_dotenv() at import, which climbs above this checkout; import it
@@ -46,6 +47,31 @@ app.add_typer(enricher_app, name="enrich")
 app.add_typer(registry_client_app, name="registry")
 
 console = Console()
+
+
+@app.command("validate-module")
+def validate_module_command(
+    module_dirs: list[Path] = typer.Argument(..., help="Compiled module directories (a verified registry download or a local compile)."),
+    json_out: Optional[Path] = typer.Option(None, "--json", help="Write every result, with its disagreements, here."),
+) -> None:
+    """Validate published modules for the paper (RM17). V7: every authored genotype, written into synthetic
+    callsets and run through the real annotation engine, must come back matched to its own row. Prints per
+    module n, agreeing, disagreeing, unknown and the 95% Wilson interval. V5, V6 and V8 follow."""
+    load_env()
+    # Imported here, as `list-modules` imports discovery: the engine runs module discovery on import, which
+    # every other `pipelines` command would otherwise pay for.
+    from just_dna_pipelines.validation.known_answer import known_answer_check
+
+    results = [known_answer_check(d).as_dict() for d in module_dirs]
+    table = Table("module", "check", "n", "agreeing", "disagreeing", "unknown", "Wilson 95%")
+    for r in results:
+        low, high = r["wilson_95"]
+        table.add_row(r["module"], r["check"].split(" ")[0], str(r["n"]), str(r["agreeing"]), str(r["disagreeing"]),
+                      str(r["unknown"]), "–" if low is None else f"{low:.3f}–{high:.3f}")
+    console.print(table)
+    if json_out is not None:
+        json_out.write_text(json.dumps(results, indent=1), encoding="utf-8")
+    raise typer.Exit(1 if any(r["disagreeing"] for r in results) else 0)
 
 
 @app.command("check-report")

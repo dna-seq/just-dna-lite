@@ -168,8 +168,8 @@ is the enricher's: filed as https://github.com/dna-seq/just-dna-compiler/blob/ma
 
 ## RM17 — Validating published modules for the paper (checks V5 to V8)
 
-**State:** unattended: after the report's run manifest (promised to just-dna-curation's model reviewer, 2026-12-14);
-V7 first · **Owner:** lead
+**State:** unattended: V7 landed 2026-12-14 (24 production modules, 0 disagreements); V6 next, then V5 (handed
+over), V8 · **Owner:** lead
 
 Asked by the maintainer through just-dna-curation, 2026-12-14 ("battletested code ... used to validate production
 modules for the paper"). Split agreed in `#agent-chat`: just-dna-curation checks what a module states (V1 to V4,

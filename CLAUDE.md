@@ -553,6 +553,15 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the consequence, gene, protein change, SIFT, PolyPhen and AlphaMissense, labelled a prediction and kept apart
   from the studies. No snapshot: no badge. The expression effect (gene, tissue) is the module's to author.
   Tests: `tests/test_variant_biology.py` (a synthetic snapshot; a real-snapshot case skips without one).
+- **`uv run pipelines validate-module MODULE_DIR...`** (`validation/known_answer.py`, RM17 V7): each placed
+  authored genotype is written into synthetic callsets (sample k carries the k-th genotype of each site) and run
+  through `hf_logic.annotate_vcf_with_all_modules` exactly as a sample is; it must come back matched to its own
+  row. Prints n, agreeing, disagreeing, unknown and the 95% Wilson interval per module. Rows without coordinates,
+  expansion members, phased and non-diploid genotypes are `not_assessed` with the reason; a non-weights module
+  (phenotype, pharmgkb) is not assessed. The module is registered in `MODULE_INFOS` **and**
+  `DISCOVERED_MODULES` for the run and restored after (without the second, `validate_modules` drops it silently
+  and every genotype reads as a disagreement). First run, 2026-12-14: all 24 production modules, 0 disagreements.
+  Tests: `tests/test_known_answer.py` (the vendored `pleiotropy_tradeoff` spec, compiled at test time).
 - **`uv run pipelines check-report REPORT.html ...`** (`annotation/report_check.py`, RM18) checks a rendered report
   against its run manifest: Evidence paper and analysis counts against the expanded studies table, its population
   line, the shared columns, bars only on per-copy rows with both ends labelled and each sign held to its word, each
