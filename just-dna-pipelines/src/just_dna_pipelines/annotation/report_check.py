@@ -210,11 +210,18 @@ def _check_ancestry(where: str, cell: Node, record: Optional[dict]) -> list[Find
 def _check_columns(module_rows: list[dict], tables: list[Node]) -> list[Finding]:
     out = []
     for i, table in enumerate(tables, 1):
-        head = {_squash(th.text()).split(" ")[0] if _squash(th.text()).startswith("Effect") else _squash(th.text())
+        # A header's name is its own text before any child element: the Effect header carries its scale line
+        # after a <br>, which joined to the name read "Effectpoints on a self-rated...".
+        head = {_squash(next((c for c in th.children if isinstance(c, str) and c.strip()), ""))
                 for th in table.find_all("thead")[0].find_all("th")} if table.find_all("thead") else set()
-        rows_here = {_row_key([c for c in tr.elements() if c.tag == "td"])[0]
-                     for tr in table.find_all("tr", "variant-summary")}
-        relevant = [r for r in module_rows if r.get("rsid") in rows_here]
+        # One rsID can stand in several tables of a module, one per trait, each with its own effect: a row is
+        # matched by its rsID and its Finding text, never by the rsID alone.
+        rows_here = set()
+        for tr in table.find_all("tr", "variant-summary"):
+            cells = [c for c in tr.elements() if c.tag == "td"]
+            finding = next((_squash(c.text()) for c in cells if "finding-cell" in c.classes()), "")
+            rows_here.add((_row_key(cells)[0], finding.removeprefix("If assumed: ")))
+        relevant = [r for r in module_rows if (r.get("rsid"), r.get("result") or "") in rows_here]
         need = {"Gene", "Your genotype"}
         if any(r.get("result") for r in relevant):
             need.add("Finding")

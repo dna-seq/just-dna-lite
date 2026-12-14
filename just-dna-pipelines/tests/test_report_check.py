@@ -122,3 +122,13 @@ def test_no_manifest_and_no_browser_are_not_assessed_never_passed(tmp_path: Path
     findings = check_report(report, layout=True)
     assert {(f.check, f.outcome) for f in findings} >= {("manifest", "not_assessed"), ("layout", "not_assessed")}
     assert exit_code(findings) in (1, 4)
+
+
+def test_an_effect_header_with_its_scale_line_still_counts_as_effect(tmp_path: Path) -> None:
+    """Skin 0.3.1: the Effect header holds its unit after a <br>; the column check read it as a missing Effect."""
+    rows = _rows()
+    for v in rows:
+        v["effect_measure"], v["effect_size"] = "beta", 0.27
+        v["effect_unit"] = "points on a 0 (blue) to 6 (dark brown) scale per copy"
+    findings = check_report(_render(tmp_path, rows), layout=False)
+    assert not [f for f in findings if f.check == "columns" and f.outcome == "failed"]
