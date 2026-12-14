@@ -30,7 +30,7 @@ See the [Quick start](https://github.com/dna-seq/just-dna-lite#quick-start) sect
 
 ### What file format does it accept?
 
-VCF (Variant Call Format) files with `.vcf` or `.vcf.gz` extensions from whole genome (WGS) or whole exome (WES) sequencing. GRCh38-aligned VCFs are the supported path. GRCh37/hg19 files are not converted: there is no liftover, and such a file is read as if it were GRCh38, which gives wrong or empty results. GRCh37 and T2T support are planned.
+VCF (Variant Call Format) files with `.vcf` or `.vcf.gz` extensions from whole genome (WGS) or whole exome (WES) sequencing. GRCh38-aligned VCFs are read as they are. A GRCh37 file is converted to GRCh38 when it is prepared, once the conversion's reference data is installed (`uv run pipelines prepare-liftover`, about 2.2 GB); a small share of its variants (about 0.2% on a benchmark genome) cannot be converted and are left out, and the converted file is not used to infer reference genotypes at positions it does not list. Files on other references (T2T, older builds) are refused with the reason rather than read as GRCh38. Details: [LIFTOVER.md](LIFTOVER.md).
 
 ### Does it work with 23andMe / AncestryDNA / MyHeritage data?
 

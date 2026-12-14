@@ -121,7 +121,7 @@ There is no prebuilt image to pull yet. Compose builds it from this repository.
 <details>
 <summary><strong>Chip files from consumer tests, and the command line</strong></summary>
 
-23andMe, AncestryDNA, and MyHeritage read a few hundred thousand chosen positions. The app reads VCF files only, so a raw chip download from one of those services is not accepted yet; support for chip files is planned. Whole-genome and whole-exome VCF files on the GRCh38 reference are the path this was built for. Older GRCh37 files are not converted: the app has no liftover, and a GRCh37 file is read as if it were GRCh38, which gives wrong or empty results. GRCh37 and T2T support are planned.
+23andMe, AncestryDNA, and MyHeritage read a few hundred thousand chosen positions. The app reads VCF files only, so a raw chip download from one of those services is not accepted yet; support for chip files is planned. Whole-genome and whole-exome VCF files on the GRCh38 reference are the path this was built for. An older GRCh37 file is converted to GRCh38 when it is prepared, once `uv run pipelines prepare-liftover` has installed the conversion's reference data (about 2.2 GB); about 0.2% of its variants cannot be converted and are left out ([docs/LIFTOVER.md](docs/LIFTOVER.md)). Files on other references, T2T included, are refused with the reason; T2T support is planned.
 
 ```bash
 uv run pipelines list-modules

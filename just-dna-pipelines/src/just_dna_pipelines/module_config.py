@@ -58,8 +58,9 @@ class QualityFilters(BaseModel):
     * ``pass_filters`` is the caller's own verdict and is applied as written. A record the caller
       filtered (e.g. DRAGEN's ``TargetedConflict``, the small-variant call a targeted caller
       overruled) is never resurrected.
-    * ``min_depth`` reads the first depth the record states: ``DP``, else DRAGEN's joint/targeted
-      depth ``JDP``. ``min_qual`` reads ``QUAL``.
+    * ``min_depth`` reads the sample's depth, FORMAT ``DP`` (the normalized frame holds no INFO/DP).
+      DRAGEN's ``JDP`` is not read: it sums the reads of every copy of a duplicated gene family, so it
+      says nothing of this call's depth (RM15, agreed with just-vcf). ``min_qual`` reads ``QUAL``.
     * ``unstated_metrics`` decides a record that states **no** value for a thresholded metric.
       ``keep`` (the default) lets the threshold abstain, so the record is judged by FILTER alone —
       the same treatment a file with no DP column at all has always had. ``drop`` treats unstated
@@ -139,18 +140,10 @@ def build_quality_filter_expr(
     return conditions[0] if len(conditions) == 1 else pl.all_horizontal(conditions)
 
 
-# Depth columns in the order a record is read: the standard DP (INFO or FORMAT, flattened into one
-# column by normalization), then DRAGEN's joint/targeted-caller depth, which its GBA, CYP21A2 and
-# CYP2D6 callers state instead of DP.
-_DEPTH_COLUMNS: tuple[tuple[str, ...], ...] = (("DP", "Dp", "dp"), ("JDP",))
-
-
 def depth_expr(schema_names: list[str]) -> Optional[pl.Expr]:
-    """The depth a record states (DP, else JDP) as Int64, null when it states none; None if no column."""
-    cols = [c for group in _DEPTH_COLUMNS if (c := _find_column(schema_names, group)) is not None]
-    if not cols:
-        return None
-    return pl.coalesce([pl.col(c).cast(pl.Int64, strict=False) for c in cols])
+    """The sample's depth (FORMAT/DP) as Int64, null when the record states none; None if no column."""
+    col = _find_column(schema_names, ("DP", "Dp", "dp"))
+    return None if col is None else pl.col(col).cast(pl.Int64, strict=False)
 
 
 def qual_expr(schema_names: list[str]) -> Optional[pl.Expr]:

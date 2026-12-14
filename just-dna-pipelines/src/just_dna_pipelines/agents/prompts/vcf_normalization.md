@@ -127,9 +127,8 @@ pyyaml # if YAML config
 ### Reference Implementation
 
 The reference implementation lives in:
-- `just-dna-pipelines/src/just_dna_pipelines/io.py` — `read_vcf_file`, `_compute_genotype_expr`
+- `just-dna-pipelines/src/just_dna_pipelines/annotation/normalization.py` — `normalize_vcf` (just-vcf's reading and the frame)
 - `just-dna-pipelines/src/just_dna_pipelines/module_config.py` — `QualityFilters`, `build_quality_filter_expr`, `_find_column`
-- `just-dna-pipelines/src/just_dna_pipelines/annotation/chromosomes.py` — `rewrite_chromosome_column_strip_chr_prefix`
 - `just-dna-pipelines/src/just_dna_pipelines/annotation/assets.py` — `user_vcf_normalized` (Dagster asset; extract the core logic)
 
 You can adapt the logic from these modules into standalone functions without Dagster or assets.

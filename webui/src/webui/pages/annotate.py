@@ -2761,7 +2761,8 @@ def no_file_selected_message() -> rx.Component:
             rx.el.div(
                 rx.el.strong("Reference genome. "),
                 "The standard map of human DNA that labs write positions against. "
-                "The app reads GRCh38 files only; a file on GRCh37/hg19 or T2T is stored but not analysed.",
+                "The app reads GRCh38 files, and converts a GRCh37/hg19 file to GRCh38 when it prepares it; "
+                "a file on T2T or another reference is stored but not analysed.",
             ),
             rx.el.div(
                 rx.el.strong("This tool annotates a VCF. "),

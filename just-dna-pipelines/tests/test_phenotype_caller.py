@@ -29,7 +29,8 @@ from just_dna_pipelines.annotation.phenotype_caller import (
     gather_site_evidence,
     load_phenotype_definition,
 )
-from just_dna_pipelines.io import read_vcf_file, resolve_split_multiallelic_genotypes
+from just_dna_pipelines.annotation.normalization import normalize_vcf
+from just_dna_pipelines.module_config import QualityFilters
 from just_dna_pipelines.annotation.restoration import (
     CallsetScope,
     RestorationContext,
@@ -316,26 +317,40 @@ class TestPhaseSets:
         assert all(s.phased_alleles is None for s in no_ps)
         assert call_gene("hfe_compound_het", hfe_def, no_ps).status == "ambiguous"
 
-    def test_a_split_multiallelic_site_reads_the_site_genotype_not_its_gt(self, hfe_def: GeneDefinition) -> None:
-        """`G>A,C 1|2` split one row per ALT: the C282Y row's GT `1|0` names G for its `0`, which is C."""
+    def test_a_split_multiallelic_site_reads_the_site_genotype_not_its_gt(
+        self, hfe_def: GeneDefinition, tmp_path: Path
+    ) -> None:
+        """`G>A,C 1|2` split one row per ALT: the C282Y row's GT `1|0` names G for its `0`, which is C.
+        Normalization rejoins the two rows into the site. Each slot is claimed by one row and both rows
+        share a phase set, so the site keeps its phase: A on the first copy, C on the second."""
         base = build_restoration_context(pl.LazyFrame(schema={"chrom": pl.String, "start": pl.UInt32}), 10_000)
-        split = pl.DataFrame(
-            {"chrom": ["6", "6"], "start": [26092913, 26092913], "rsid": [None, None], "ref": ["G", "G"],
-             "alt": ["A", "C"], "filter": ["PASS", "PASS"], "GT": ["1|0", "0|1"], "PS": [26092913, 26092913],
-             "genotype": [["A", "G"], ["C", "G"]]},
-            schema_overrides={"start": pl.UInt32, "PS": pl.Int32, "genotype": pl.List(pl.String)},
-        ).lazy()
-        resolved, _ = resolve_split_multiallelic_genotypes(split)
-        site = next(s for s in gather_site_evidence(resolved, hfe_def, base) if s.start == 26092913)
+        vcf_path = tmp_path / "hfe_split.vcf"
+        vcf_path.write_text(
+            "##fileformat=VCFv4.2\n"
+            '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+            '##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">\n'
+            "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE\n"
+            "6\t26092913\t.\tG\tA\t50\tPASS\t.\tGT:PS\t1|0:26092913\n"
+            "6\t26092913\t.\tG\tC\t50\tPASS\t.\tGT:PS\t0|1:26092913\n"
+        )
+        site = next(
+            s for s in gather_site_evidence(_normalized(vcf_path, tmp_path), hfe_def, base) if s.start == 26092913
+        )
         assert site.observed == ["A", "C"]
-        # GT cannot say which homolog carries C, so the row is read unphased.
-        assert site.phased_alleles is None
+        assert site.phased_alleles == ["A", "C"]
+        assert site.phase_set == 26092913
+
+
+def _normalized(vcf_path: Path, tmp_path: Path) -> pl.LazyFrame:
+    """The VCF as annotation reads it: normalized, unfiltered."""
+    result = normalize_vcf(vcf_path, QualityFilters(), tmp_path / f"{vcf_path.stem}_normalized", run_tag="test")
+    return pl.scan_parquet(result.output_path)
 
 
 class TestPipeDelimitedMultiAllelicAlt:
-    """polars-bio joins multi-allelic VCF ALT values with ``|`` (e.g. ``A|C``)."""
+    """The normalized frame joins multi-allelic VCF ALT values with ``|`` (e.g. ``A|C``)."""
 
-    def test_phased_multiallelic_vcf_preserves_phase_through_read_vcf_file(
+    def test_phased_multiallelic_vcf_preserves_phase_through_normalization(
         self, hfe_def: GeneDefinition, tmp_path: Path
     ) -> None:
         vcf_path = tmp_path / "hfe_multiallelic.vcf"
@@ -347,7 +362,7 @@ class TestPipeDelimitedMultiAllelicAlt:
             "6\t26092913\trs1800562\tG\tA,C\t50\tPASS\t.\tGT:PS\t0|1:26090951\n"
             "6\t26090951\trs1799945\tC\tG,T\t50\tPASS\t.\tGT:PS\t1|0:26090951\n"
         )
-        lf = read_vcf_file(vcf_path, with_formats=True, save_parquet=None)
+        lf = _normalized(vcf_path, tmp_path)
         assert set(lf.collect()["alt"].to_list()) == {"A|C", "G|T"}
 
         ctx = build_restoration_context(lf, 10_000)
@@ -370,7 +385,7 @@ class TestPipeDelimitedMultiAllelicAlt:
             "6\t26092913\trs1800562\tG\tC,A\t50\tPASS\t.\tGT:PS\t0|2:26090951\n"
             "6\t26090951\trs1799945\tC\tT,G\t50\tPASS\t.\tGT:PS\t2|0:26090951\n"
         )
-        lf = read_vcf_file(vcf_path, with_formats=True, save_parquet=None)
+        lf = _normalized(vcf_path, tmp_path)
         ctx = build_restoration_context(lf, 10_000)
         evidence = gather_site_evidence(lf, hfe_def, ctx)
         call = call_gene("hfe_compound_het", hfe_def, evidence)

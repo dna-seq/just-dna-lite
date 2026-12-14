@@ -26,11 +26,10 @@ from just_dna_pipelines.runtime import resource_tracker
 from just_dna_pipelines.module_config import (
     QualityFilters,
     _load_config,
-    build_quality_filter_expr,
     unstated_metric_counts,
 )
-from just_dna_pipelines.io import read_vcf_file, resolve_split_multiallelic_genotypes
-from just_dna_pipelines.annotation.chromosomes import rewrite_chromosome_column_strip_chr_prefix
+from just_dna_pipelines.annotation.liftover import default_liftover_inputs
+from just_dna_pipelines.annotation.normalization import normalize_vcf
 from just_dna_pipelines.annotation.configs import (
     EnsemblAnnotationsConfig,
     AnnotationConfig,
@@ -43,7 +42,6 @@ from just_dna_pipelines.annotation.resources import (
     ensure_vcf_in_user_input_dir,
 )
 from just_dna_pipelines.annotation.logic import annotate_vcf_with_ensembl, ensembl_group_dirs
-from just_dna_pipelines.annotation.restoration import FILTERED_OUT_SITES_NAME
 
 #: The Ensembl snapshot's repository, as just-dna-enricher pulls it (its `ensembl` lane).
 ENSEMBL_REPO_ID: str = SNAPSHOT_REPO_IDS["ensembl"]
@@ -218,16 +216,19 @@ def quality_filters_config(context: AssetExecutionContext) -> Output[dict]:
 # What `user_vcf_normalized` derives from a VCF beyond the quality filters. Bump it whenever the same
 # VCF and the same filters would now be written differently, so `normalized_parquet_is_current` stops
 # reusing parquets written by the older code. 2: rows of a VCF split one per ALT carry their site's
-# genotype (resolve_split_multiallelic_genotypes). 3: the positions the quality filter dropped are kept
-# beside the parquet (FILTERED_OUT_SITES_NAME), so restoration never reads a rejected call as an absent
-# site (GitHub issue 39). A materialization that records none is version 1.
-NORMALIZATION_VERSION = 3
+# genotype. 3: the positions the quality filter dropped are kept beside the parquet
+# (FILTERED_OUT_SITES_NAME), so restoration never reads a rejected call as an absent site (GitHub issue
+# 39). 4: just-vcf reads the file (RM15): a split file's rows are rejoined into sites, `MT` names the
+# mitochondrion, `DP` is FORMAT/DP only, and just-vcf's facet is kept beside the parquet
+# (VCF_FACET_NAME). 5: a GRCh37 file is lifted to GRCh38 (RM15 liftover), any other non-GRCh38 build
+# refused. A materialization that records none is version 1.
+NORMALIZATION_VERSION = 5
 
 
 @asset(
-    description="Normalized VCF as parquet: chromosomes stripped of 'chr' prefix, "
-                "'id' renamed to 'rsid', genotype computed from GT+ref+alt, "
-                "quality-filtered per modules.yaml settings.",
+    description="Normalized VCF as parquet, read by just-vcf: canonical contig names, split "
+                "multi-allelic rows rejoined into sites, genotype from the call, quality-filtered "
+                "per modules.yaml settings.",
     compute_kind="polars",
     partitions_def=user_vcf_partitions,
     io_manager_key="user_asset_io_manager",
@@ -250,16 +251,14 @@ def user_vcf_normalized(
     """
     Read a raw VCF, normalise it, apply quality filters, and persist as parquet.
 
-    Normalization steps:
-    1. Strip 'chr' prefix from chromosome column (case-insensitive)
-    2. Rename 'id' column to 'rsid'
-    3. Compute genotype column from GT + ref + alt
-    4. Apply quality filters from modules.yaml (FILTER, min depth, min qual)
-    5. Keep the (chrom, start) of every record the filter dropped in `FILTERED_OUT_SITES_NAME` beside
+    The work is `normalization.normalize_vcf` (its docstring describes the frame written):
+    1. Read the file with just-vcf (`just_vcf.load`); rejoin rows of a VCF split one per ALT
+       (`bcftools norm -m-`) into their sites (`just_vcf.rejoin_split`): a split `1/2` reads `1/0` +
+       `0/1`, whose `0` is the other ALT, not REF
+    2. Apply quality filters from modules.yaml (FILTER, min depth from FORMAT/DP, min qual)
+    3. Keep the (chrom, start) of every record the filter dropped in `FILTERED_OUT_SITES_NAME` beside
        the parquet: the caller emitted them, so restoration must not read them as absent
-    6. Give rows of a VCF split one per ALT (`bcftools norm -m-`) their site's genotype: a split
-       `1/2` reads `1/0` + `0/1`, whose `0` is the other ALT, not REF
-       (`io.resolve_split_multiallelic_genotypes`)
+    4. Keep just-vcf's facet (build, callset type, what an absent position means) in `VCF_FACET_NAME`
 
     If sex="Female" is set, logs a warning when chrY variants are present
     (informational only — never removes chrY).
@@ -287,93 +286,49 @@ def user_vcf_normalized(
     logger.info(f"Quality filters: {filters.model_dump()}")
 
     with resource_tracker("Normalize VCF to Parquet", context=context):
-        lf = read_vcf_file(
+        result = normalize_vcf(
             vcf_path,
-            info_fields=config.info_fields,
-            save_parquet=None,
-            with_formats=True,
-            format_fields=config.format_fields,
+            filters,
+            get_user_output_dir() / partition_key,
+            run_tag=context.run.run_id,
+            compression=config.compression,
+            liftover=default_liftover_inputs(),
+        )
+    output_path = result.output_path
+    row_count = result.row_count
+    rows_before_filter = result.rows_before_filter
+    filtered_out_count = result.filtered_out_sites
+    if rows_before_filter is not None:
+        logger.info(f"Quality filter applied: {rows_before_filter} rows before filter")
+    if result.split_rows_flagged:
+        logger.info(
+            f"Split multi-allelic rows: {result.split_rows_flagged} flagged, rejoined into sites; "
+            f"{result.split_rows_left_as_written} left as written (just-vcf could not read them as one site)"
+        )
+    for warning in result.warnings:
+        logger.info(f"just-vcf: {warning}")
+    logger.info(f"VCF facet: {result.facet}")
+    if result.lifted_from is not None:
+        logger.info(
+            f"Lifted from {result.lifted_from} to GRCh38: {result.rows_lifted} rows carried, "
+            f"left behind by reason: {result.unlifted_reasons}; restoration stays off for this sample"
         )
 
-        schema = lf.collect_schema()
-
-        if "id" in schema.names() and "rsid" not in schema.names():
-            lf = lf.rename({"id": "rsid"})
-
-        if "chrom" in schema.names():
-            lf = rewrite_chromosome_column_strip_chr_prefix(lf, chrom_col="chrom")
-
-        # --- Quality filtering ---
-        rows_before_filter: int | None = None
-        filter_expr = build_quality_filter_expr(filters, lf.collect_schema().names())
-        # `filter` keeps only rows where the expression is true, so a null verdict is a drop too.
-        filtered_out_lf = (
-            lf.filter(~filter_expr.fill_null(False)) if filter_expr is not None else lf.head(0)
-        ).select("chrom", "start").unique().sort(["chrom", "start"])
-
-        if filter_expr is not None:
-            # Materialize row count before filtering (reads parquet metadata only
-            # if lf comes from scan_parquet, otherwise a cheap count)
-            rows_before_filter = lf.select(pl.len()).collect().item()
-            lf = lf.filter(filter_expr)
-            logger.info(
-                f"Quality filter applied: {rows_before_filter} rows before filter"
-            )
-
-        # --- chrY informational warning for female-labeled samples ---
-        if config.sex and config.sex.strip().lower() == "female":
-            chrom_col = "chrom" if "chrom" in lf.collect_schema().names() else None
-            if chrom_col:
-                y_count = (
-                    lf.filter(pl.col(chrom_col).is_in(["Y", "chrY"]))
-                    .select(pl.len())
-                    .collect()
-                    .item()
-                )
-                if y_count > 0:
-                    logger.warning(
-                        f"WARNING: {y_count} chrY variants found in female-labeled "
-                        f"sample '{sample_name}'. These are likely sequencing noise "
-                        f"but are NOT removed. Quality filters may reduce this count."
-                    )
-
-        output_dir = get_user_output_dir() / partition_key
-        output_dir.mkdir(parents=True, exist_ok=True)
-        output_path = output_dir / "user_vcf_normalized.parquet"
-        # One temp file per run. Two runs can normalize the same sample at once (the web UI
-        # normalizes on select and every analysis job normalizes again); with a shared temp name
-        # one run deleted and rewrote the file the other was reading back, which failed as
-        # "parquet: File out of specification: The file must end with PAR1". The last replace wins.
-        temp_output_path = output_path.with_name(
-            f"{output_path.stem}.{context.run.run_id}.tmp{output_path.suffix}"
+    # --- chrY informational warning for female-labeled samples ---
+    if config.sex and config.sex.strip().lower() == "female":
+        y_count = (
+            pl.scan_parquet(str(output_path))
+            .filter(pl.col("chrom").is_in(["Y", "chrY"]))
+            .select(pl.len())
+            .collect()
+            .item()
         )
-        lf.sink_parquet(str(temp_output_path), compression=config.compression)
-        # Resolved from the written parquet, not the VCF: finding the shared positions scans the frame
-        # twice, and a second VCF parse would cost more than this rewrite.
-        resolved_lf, split = resolve_split_multiallelic_genotypes(pl.scan_parquet(str(temp_output_path)))
-        if split.rows_resolved:
-            split_path = temp_output_path.with_name(
-                f"{output_path.stem}.{context.run.run_id}.split.tmp{output_path.suffix}"
+        if y_count > 0:
+            logger.warning(
+                f"WARNING: {y_count} chrY variants found in female-labeled "
+                f"sample '{sample_name}'. These are likely sequencing noise "
+                f"but are NOT removed. Quality filters may reduce this count."
             )
-            resolved_lf.sink_parquet(str(split_path), compression=config.compression)
-            split_path.replace(temp_output_path)
-            logger.info(
-                f"Split multi-allelic sites: {split.rows_resolved} row(s) at {split.groups_resolved} "
-                f"position(s) given their site genotype"
-            )
-        if split.groups_skipped:
-            logger.info(f"Shared positions left as written, by reason: {split.groups_skipped}")
-        row_count = pl.scan_parquet(str(temp_output_path)).select(pl.len()).collect().item()
-        filtered_out_path = output_dir / FILTERED_OUT_SITES_NAME
-        filtered_out_temp = filtered_out_path.with_name(
-            f"{filtered_out_path.stem}.{context.run.run_id}.tmp{filtered_out_path.suffix}"
-        )
-        filtered_out_lf.sink_parquet(str(filtered_out_temp), compression=config.compression)
-        filtered_out_count = pl.scan_parquet(str(filtered_out_temp)).select(pl.len()).collect().item()
-        # Replaced right before the parquet, so a sample that never had a record gets none until its
-        # parquet is complete; a missing record turns restoration off (hf_logic), never on.
-        filtered_out_temp.replace(filtered_out_path)
-        temp_output_path.replace(output_path)
 
     file_size_mb = output_path.stat().st_size / (1024 * 1024)
 
@@ -397,8 +352,15 @@ def user_vcf_normalized(
     metadata_dict["quality_filters_hash"] = MetadataValue.text(filters.config_hash())
     metadata_dict["normalization_version"] = MetadataValue.int(NORMALIZATION_VERSION)
     metadata_dict["filtered_out_sites"] = MetadataValue.int(filtered_out_count)
-    metadata_dict["split_multiallelic_rows_resolved"] = MetadataValue.int(split.rows_resolved)
-    metadata_dict["split_multiallelic_groups_skipped"] = MetadataValue.json(split.groups_skipped)
+    metadata_dict["split_rows_flagged"] = MetadataValue.int(result.split_rows_flagged)
+    metadata_dict["split_rows_left_as_written"] = MetadataValue.int(result.split_rows_left_as_written)
+    metadata_dict["reference_blocks"] = MetadataValue.int(result.reference_blocks)
+    metadata_dict["vcf_facet"] = MetadataValue.json(result.facet)
+    metadata_dict["lifted_from"] = MetadataValue.text(result.lifted_from or "")
+    if result.lifted_from is not None:
+        metadata_dict["rows_lifted"] = MetadataValue.int(result.rows_lifted or 0)
+        metadata_dict["unlifted_reasons"] = MetadataValue.json(result.unlifted_reasons)
+    metadata_dict["just_vcf_warnings"] = MetadataValue.json(result.warnings)
 
     # Records the caller passed that state no depth/QUAL survive by the threshold abstaining
     # (QualityFilters.unstated_metrics). Say how many, so the policy is visible rather than silent.

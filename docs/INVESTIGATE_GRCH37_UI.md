@@ -41,3 +41,12 @@ build, both run handlers refuse with the same text, and PRS is not set up for it
 refused too. The larger fix, passing the real build to just-prs so PRS scores a GRCh37 sample through
 the Catalog's harmonized files, is not built; annotation would stay GRCh38-only either way. Built, not
 viewed: the warning was not looked at in a running app.
+
+## Update 2026-12-11: the parquet's build (RM15 liftover)
+
+Normalization now lifts a GRCh37 file to GRCh38 and records the build beside the parquet, and the refusal
+above is `annotation.builds.build_refusal`, which reads that record first: a lifted sample is analysed,
+scored and offered as a comparison peer on GRCh38, a file on a build with no lift (T2T) is still refused,
+and a GRCh37 file is refused only until it is normalized (or, when just-vcf cannot label its build, for
+good). The annotation engines call the same verdict, so the CLI and the MCP worker refuse alike. Lift
+accuracy against a ground truth is not measured yet. Built, not viewed in a running app.

@@ -18,7 +18,6 @@ from dagster import MetadataValue
 from eliot import start_action
 from just_dna_format.vrs import normalize_chrom
 
-from just_dna_pipelines.io import read_vcf_file
 from just_dna_pipelines.runtime import resource_tracker
 from just_dna_pipelines.annotation.hf_modules import (
     MODULE_INFOS,
@@ -34,6 +33,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     check_module_files,
     ModuleInfo,
 )
+from just_dna_pipelines.annotation.builds import build_metadata, require_analysable
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.annotation.phenotype_caller import call_phenotype_module
@@ -41,75 +41,13 @@ from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_CALLED,
     EVIDENCE_COLUMN,
     FILTERED_OUT_SITES_NAME,
+    VCF_FACET_NAME,
     RestorationContext,
+    absence_refusal,
     build_restoration_context,
     restored_rows,
     site_coverage,
 )
-
-
-def prepare_vcf_for_module_annotation(
-    vcf_path: Path,
-    info_fields: Optional[list[str]] = None,
-    format_fields: Optional[list[str]] = None,
-) -> pl.LazyFrame:
-    """
-    Read and prepare VCF for module annotation.
-    
-    Ensures VCF has:
-    - rsid column (from 'id' column, may be null/empty for position-based join)
-    - genotype column as List[String] sorted alphabetically
-    - Normalized chrom column (without 'chr' prefix for HF module compatibility)
-    
-    Args:
-        vcf_path: Path to the VCF file
-        info_fields: Optional INFO fields to extract
-        format_fields: Optional FORMAT fields (must include GT for genotype)
-        
-    Returns:
-        LazyFrame with genotype column ready for joining
-    """
-    with start_action(action_type="prepare_vcf_for_module_annotation", vcf_path=str(vcf_path)):
-        # Read VCF with FORMAT fields enabled (needed for genotype)
-        lf = read_vcf_file(
-            vcf_path,
-            info_fields=info_fields,
-            save_parquet=None,  # Don't auto-save, we'll control output
-            with_formats=True,
-            format_fields=format_fields,
-        )
-        
-        # Ensure we have an rsid column (copy from 'id' if exists)
-        schema = lf.collect_schema()
-        if "id" in schema.names() and "rsid" not in schema.names():
-            lf = lf.rename({"id": "rsid"})
-        
-        # Normalize chromosome: strip 'chr' prefix if present for HF module compatibility
-        if "chrom" in schema.names():
-            lf = lf.with_columns(
-                pl.col("chrom").str.replace(r"^chr", "").alias("chrom")
-            )
-        
-        return lf
-
-
-def prepare_vcf_rsid_only(
-    vcf_path: Path,
-    info_fields: Optional[list[str]] = None,
-    format_fields: Optional[list[str]] = None,
-) -> pl.LazyFrame:
-    """
-    Prepare VCF and filter to only variants with rsids.
-    
-    Use this when you want to join strictly on rsid + genotype.
-    """
-    lf = prepare_vcf_for_module_annotation(vcf_path, info_fields, format_fields)
-    
-    # Filter to only variants with rsid starting with "rs"
-    return lf.filter(
-        pl.col("rsid").is_not_null() & 
-        pl.col("rsid").str.starts_with("rs")
-    )
 
 
 class UnsupportedLeadTable(Exception):
@@ -686,14 +624,12 @@ def annotate_vcf_with_all_modules(
 
     Args:
         logger: Logger instance
-        vcf_path: Path to input VCF (used as fallback and for manifest metadata)
+        vcf_path: Path to input VCF (for manifest metadata and the default sample name; never read)
         config: HfModuleAnnotationConfig with module selection
         user_name: User identifier for output organization
         sample_name: Optional sample name
-        normalized_parquet_path: If provided, read pre-normalized parquet instead
-            of parsing the raw VCF.  The parquet is expected to already have
-            chromosomes stripped of 'chr', 'id' renamed to 'rsid', and genotype
-            computed.
+        normalized_parquet_path: The user_vcf_normalized parquet; required, a missing one raises
+            FileNotFoundError.
         
     Returns:
         Tuple of (AnnotationManifest, metadata_dict)
@@ -714,29 +650,27 @@ def annotate_vcf_with_all_modules(
     logger.info(f"Annotating with modules: {selected_names}")
     
     with resource_tracker("Annotate VCF with HF Modules") as tracker:
+        if normalized_parquet_path is None or not normalized_parquet_path.exists():
+            raise FileNotFoundError(
+                f"No normalized parquet for {vcf_path.name}: every annotation reads the quality-filtered "
+                "user_vcf_normalized parquet, never the raw VCF. Normalize the sample first."
+            )
+        parquet_build = require_analysable(config.species, config.reference_genome, normalized_parquet_path.parent)
+        logger.info(f"Using normalized parquet: {normalized_parquet_path}")
+        vcf_lf = pl.scan_parquet(str(normalized_parquet_path))
         # What the quality filter dropped: emitted by the caller, so never restored (GitHub issue 39).
-        # A VCF prepared here is not quality-filtered, so it drops nothing.
         filtered_out_lf: Optional[pl.LazyFrame] = None
         filtered_out_unknown = ""
-        if normalized_parquet_path is not None and normalized_parquet_path.exists():
-            logger.info(f"Using pre-normalized parquet: {normalized_parquet_path}")
-            vcf_lf = pl.scan_parquet(str(normalized_parquet_path))
-            filtered_out_path = normalized_parquet_path.with_name(FILTERED_OUT_SITES_NAME)
-            if filtered_out_path.exists():
-                filtered_out_lf = _normalize_vcf_contigs(pl.scan_parquet(str(filtered_out_path)))
-            else:
-                filtered_out_unknown = (
-                    f"no {FILTERED_OUT_SITES_NAME} beside the normalized parquet, so the sites the "
-                    "quality filter dropped are unknown and an absent site cannot be told from a "
-                    "rejected call; normalize the sample again"
-                )
+        filtered_out_path = normalized_parquet_path.with_name(FILTERED_OUT_SITES_NAME)
+        if filtered_out_path.exists():
+            filtered_out_lf = _normalize_vcf_contigs(pl.scan_parquet(str(filtered_out_path)))
         else:
-            logger.info(f"Preparing VCF from scratch: {vcf_path}")
-            vcf_lf = prepare_vcf_for_module_annotation(
-                vcf_path,
-                info_fields=config.info_fields,
-                format_fields=config.format_fields,
+            filtered_out_unknown = (
+                f"no {FILTERED_OUT_SITES_NAME} beside the normalized parquet, so the sites the "
+                "quality filter dropped are unknown and an absent site cannot be told from a "
+                "rejected call; normalize the sample again"
             )
+        absence_refused = absence_refusal(normalized_parquet_path.with_name(VCF_FACET_NAME))
 
         # Fold contig spellings onto the module's once, here, rather than per module — and on both
         # inputs, since a normalized parquet written before this existed still carries `M` for the
@@ -747,7 +681,7 @@ def annotate_vcf_with_all_modules(
         # callset's own (chrom, start) set is a 4.3M-row frame on a WGS genome and every module
         # would otherwise rebuild it.
         restoration = build_restoration_context(
-            vcf_lf, config.restoration_max_flank_bp, filtered_out_lf, filtered_out_unknown
+            vcf_lf, config.restoration_max_flank_bp, filtered_out_lf, filtered_out_unknown, absence_refused
         )
         logger.info(
             f"Reference-genotype restoration: "
@@ -755,6 +689,7 @@ def annotate_vcf_with_all_modules(
             f"{restoration.mode.value} / {restoration.scope.value}; {restoration.scope_reason}"
             + (f" (flank <= {config.restoration_max_flank_bp:,} bp)" if restoration.enabled else "")
             + (f"; {restoration.filtered_out_unknown}" if restoration.filtered_out_unknown else "")
+            + (f"; {restoration.absence_refused}" if restoration.absence_refused else "")
         )
         if restoration.enabled:
             logger.info(f"Restoration hard-region mask: {restoration.hard_regions_reason}")
@@ -1016,8 +951,8 @@ def annotate_vcf_with_all_modules(
     # Add sample/subject metadata from SampleInfo base class
     if config.species:
         metadata_dict["species"] = MetadataValue.text(config.species)
-    if config.reference_genome:
-        metadata_dict["reference_genome"] = MetadataValue.text(config.reference_genome)
+    for key, value in build_metadata(config.reference_genome, parquet_build).items():
+        metadata_dict[key] = MetadataValue.text(value)
     if config.sample_description:
         metadata_dict["sample_description"] = MetadataValue.text(config.sample_description)
     if config.sequencing_type:

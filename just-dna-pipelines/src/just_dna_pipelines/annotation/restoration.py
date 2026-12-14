@@ -52,8 +52,10 @@ first-order version of a probabilistic answer (per-base population coverage), no
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 from typing import Optional
 
 import polars as pl
@@ -119,6 +121,17 @@ MIN_WGS_BREADTH: float = 0.75
 #: dropped; a normalized parquet without it predates the record.
 FILTERED_OUT_SITES_NAME = "user_vcf_filtered_out_sites.parquet"
 
+#: What just-vcf says about the normalized file (`normalization.normalize_vcf` writes it beside the
+#: parquet). Its `absence_means` is read before anything is restored: `blocks` means the file states its
+#: reference stretches as blocks, so an absent position is a no-call, never a reference one.
+VCF_FACET_NAME = "user_vcf_facet.json"
+
+#: `absence_means` values under which an absent position may be read as reference (restoration's own
+#: scope and flank gates still apply). just-vcf's `weak_reference` and `reference` say so; `unknown`
+#: leaves the question to the callset measurements below, as before just-vcf read the file. `blocks`
+#: is refused: a gVCF's gaps between blocks are positions nobody called.
+ABSENCE_ALLOWS_RESTORATION = frozenset({"weak_reference", "reference", "unknown"})
+
 #: Scaffolds, alt contigs and decoys carry a handful of calls each and would skew the gap
 #: distribution, so density is measured on the primary assembly only.
 _PRIMARY_CONTIG = r"^(?:\d+|X|Y|MT)$"
@@ -150,6 +163,9 @@ class RestorationContext:
     # Non-empty when the parquet was filtered but no record of what the filter dropped exists (one
     # normalized before that record was kept). Restoration is then off, with this as the reason.
     filtered_out_unknown: str = ""
+    # Non-empty when the file itself says an absent position is not reference (just-vcf's
+    # `absence_means`, VCF_FACET_NAME), or when that record is missing. Restoration is then off.
+    absence_refused: str = ""
 
     @property
     def enabled(self) -> bool:
@@ -170,6 +186,7 @@ class RestorationContext:
             self.mode == GenotypeInputMode.VARIANT_ONLY
             and self.scope == CallsetScope.WGS
             and not self.filtered_out_unknown
+            and not self.absence_refused
         )
 
     @property
@@ -258,7 +275,10 @@ def infer_genotype_input_mode(vcf_lf: pl.LazyFrame) -> GenotypeInputMode:
     checks: list[pl.Expr] = []
     if "alt" in cols:
         checks.append(
-            pl.col("alt").cast(pl.Utf8).str.contains("NON_REF", literal=True).any().alias("non_ref")
+            (
+                pl.col("alt").cast(pl.Utf8).str.contains("NON_REF", literal=True)
+                | pl.col("alt").cast(pl.Utf8).str.contains("<*>", literal=True)
+            ).any().alias("non_ref")
         )
     if "filter" in cols:
         checks.append(
@@ -277,6 +297,7 @@ def build_restoration_context(
     max_flank_bp: int,
     filtered_out_sites: Optional[pl.LazyFrame] = None,
     filtered_out_unknown: str = "",
+    absence_refused: str = "",
 ) -> RestorationContext:
     """Collect the sample-side inputs restoration needs, once per run.
 
@@ -287,7 +308,7 @@ def build_restoration_context(
 
     ``filtered_out_sites`` are the ``(chrom, start)`` the quality filter dropped, which restoration
     must treat as emitted; ``filtered_out_unknown`` says why they cannot be known, and turns
-    restoration off (see :class:`RestorationContext`).
+    restoration off (see :class:`RestorationContext`), as does ``absence_refused`` (`absence_refusal`).
     """
     mode = infer_genotype_input_mode(vcf_lf)
     called_sites = (
@@ -305,7 +326,12 @@ def build_restoration_context(
             pl.col("chrom").cast(called_sites.schema["chrom"]),
             pl.col("start").cast(called_sites.schema["start"]),
         ).unique().collect()
-    if mode == GenotypeInputMode.VARIANT_ONLY and scope == CallsetScope.WGS and not filtered_out_unknown:
+    if (
+        mode == GenotypeInputMode.VARIANT_ONLY
+        and scope == CallsetScope.WGS
+        and not filtered_out_unknown
+        and not absence_refused
+    ):
         hard_regions, hard_regions_reason = load_hard_regions()
     return RestorationContext(
         called_sites=called_sites,
@@ -317,6 +343,7 @@ def build_restoration_context(
         hard_regions_reason=hard_regions_reason,
         filtered_out_sites=filtered_out,
         filtered_out_unknown=filtered_out_unknown,
+        absence_refused=absence_refused,
     )
 
 
@@ -688,3 +715,32 @@ def site_coverage(
     take("no_nearby_call", remaining.join(reached, on=["chrom", "start"], how="anti"))
     counts["unexplained"] = remaining.height
     return {**coverage, **counts}
+
+
+def absence_refusal(facet_path: Path) -> str:
+    """Why restoration must stay off for the sample whose facet record is `facet_path`, or `""`.
+
+    A missing record means the parquet was normalized before just-vcf read the file, and nothing says
+    what an absent position means there; restoration is off until the sample is normalized again. A
+    lifted sample (`lifted_from` in the record) is refused whatever its `absence_means` says.
+    """
+    if not facet_path.exists():
+        return (
+            f"no {VCF_FACET_NAME} beside the normalized parquet, so what an absent position means in "
+            "this file is unknown; normalize the sample again"
+        )
+    record = json.loads(facet_path.read_text(encoding="utf-8"))
+    if record.get("lifted_from"):
+        # A lifted facet says `unknown`, which alone would allow restoration; but a row the chain could
+        # not carry is missing from the lifted file, and restoration would read its position as reference.
+        return (
+            f"the file was lifted from {record['lifted_from']}, and a position the lift could not carry "
+            "is absent from it without being a reference call"
+        )
+    absence = record.get("absence_means")
+    if absence is None or absence in ABSENCE_ALLOWS_RESTORATION:
+        return ""
+    return (
+        f"the file states its absent positions as {absence!r} (just-vcf), so an absent position is "
+        "not a reference call here"
+    )

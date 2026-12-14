@@ -127,13 +127,14 @@ and take the newest by mtime.
 
 Before HF module annotation, the raw VCF is normalized and persisted as parquet. This avoids re-parsing the VCF for the UI preview and for the annotation pipeline.
 
-**Normalization steps:**
-1. Strip `chr` prefix from chromosome column (case-insensitive: `chr1` → `1`, `CHR1` → `1`)
-2. Rename `id` column to `rsid`
-3. Compute genotype column from GT + REF + ALT as `List[String]` sorted alphabetically
-4. Give rows of a VCF split one per ALT (`bcftools norm -m-`) their site's genotype: a split `1/2` reads
-   `1/0` + `0/1`, whose `0` is the other ALT, not REF (`io.resolve_split_multiallelic_genotypes`; counts in
-   the materialization's `split_multiallelic_*` metadata)
+**Normalization steps** (`annotation/normalization.py`, `normalize_vcf`):
+1. just-vcf reads the file (`just_vcf.load`): canonical contig names (`1`, `MT`), the call's alleles,
+   GT as written (rebuilt where VCF 4.4+ withholds it), the phase set
+2. Rows of a VCF split one per ALT (`bcftools norm -m-`) are rejoined into their site
+   (`just_vcf.rejoin_split`): a split `1/2` reads `1/0` + `0/1`, whose `0` is the other ALT, not REF
+   (counts in the materialization's `split_rows_*` metadata)
+3. Quality filters from `modules.yaml`; the dropped positions and just-vcf's facet are kept beside the
+   parquet for restoration
 
 **Output path:**
 ```

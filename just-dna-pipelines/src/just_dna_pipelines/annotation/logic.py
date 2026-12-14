@@ -13,12 +13,11 @@ import polars as pl
 from dagster import MetadataValue
 
 from just_dna_pipelines.runtime import resource_tracker
-from just_dna_pipelines.io import read_vcf_file
 from just_dna_pipelines.annotation.chromosomes import (
-    rewrite_chromosome_column_strip_chr_prefix,
     rewrite_chromosome_column_to_chr_prefixed,
     get_input_chrom_style_and_values,
 )
+from just_dna_pipelines.annotation.builds import build_metadata, require_analysable
 from just_dna_pipelines.annotation.configs import AnnotationConfig
 from just_dna_enricher.locations import EnsemblGroupReleaseError, ensembl_group_dir
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_ensembl_parquet_dir
@@ -135,14 +134,13 @@ def annotate_vcf_with_ensembl(
     
     Args:
         logger: Logger instance (can be Dagster context.log or Python logging)
-        vcf_path: Path to the input VCF file (used as fallback if normalized_parquet is None)
+        vcf_path: Path to the input VCF file (names the output; never read)
         ensembl_cache: Path to the Ensembl reference cache
         config: AnnotationConfig with annotation parameters
         user_name: User identifier for output organization
         sample_name: Optional sample name for output organization
-        normalized_parquet: Pre-normalized parquet from user_vcf_normalized asset.
-            When provided, reads from parquet (already chr-stripped, quality-filtered)
-            instead of re-parsing the raw VCF.
+        normalized_parquet: The user_vcf_normalized parquet (quality-filtered); required, a missing
+            one raises FileNotFoundError.
         
     Returns:
         Tuple of (output_path, metadata_dict)
@@ -164,25 +162,20 @@ def annotate_vcf_with_ensembl(
         join_columns = config.join_columns or ["chrom", "start", "ref", "alt"]
         chrom_col = "chrom" if "chrom" in join_columns else "chrom"
 
-        if normalized_parquet is not None and normalized_parquet.exists():
-            logger.info(f"Using pre-normalized parquet: {normalized_parquet}")
-            input_dataframe = pl.scan_parquet(normalized_parquet)
-            input_already_normalized = True
-        else:
-            logger.info(f"Loading VCF from {vcf_path} (with_formats={config.with_formats})...")
-            input_dataframe = read_vcf_file(
-                vcf_path, 
-                info_fields=config.info_fields,
-                with_formats=config.with_formats,
-                format_fields=config.format_fields
+        if normalized_parquet is None or not normalized_parquet.exists():
+            raise FileNotFoundError(
+                f"No normalized parquet for {vcf_path.name}: every annotation reads the quality-filtered "
+                "user_vcf_normalized parquet, never the raw VCF. Normalize the sample first "
+                "(normalize_vcf_job, or select it in the web UI)."
             )
-            input_already_normalized = False
+        parquet_build = require_analysable(config.species, config.reference_genome, normalized_parquet.parent)
+        logger.info(f"Using normalized parquet: {normalized_parquet}")
+        input_dataframe = pl.scan_parquet(normalized_parquet)
 
         parquet_dir = get_ensembl_parquet_dir(ensembl_cache)
 
         # Get input chromosome style and values
-        input_style, input_chrom_values = get_input_chrom_style_and_values(input_dataframe, chrom_col)
-        input_has_chr = input_style == "chr_prefixed"
+        _, input_chrom_values = get_input_chrom_style_and_values(input_dataframe, chrom_col)
 
         # Determine files to scan based on input chromosomes
         input_chroms_normalized = {c.lower().replace("chr", "") for c in input_chrom_values}
@@ -214,18 +207,10 @@ def annotate_vcf_with_ensembl(
         reference_sample = ensembl_lf.select(pl.col(chrom_col).head(10)).collect().get_column(chrom_col).to_list()
         reference_has_chr = any(c.lower().startswith("chr") for c in reference_sample if c)
 
-        # Harmonize chromosome naming: normalized parquet already has chr stripped,
-        # raw VCF may need rewriting to match the reference style.
+        # The normalized parquet names primary contigs without `chr`; match a reference that uses it.
         input_lf = input_dataframe
-        if not input_already_normalized:
-            if reference_has_chr and not input_has_chr:
-                input_lf = rewrite_chromosome_column_to_chr_prefixed(input_lf, chrom_col=chrom_col)
-            elif (not reference_has_chr) and input_has_chr:
-                input_lf = rewrite_chromosome_column_strip_chr_prefix(input_lf, chrom_col=chrom_col)
-        else:
-            # Normalized data always has chr stripped; adjust if reference expects chr prefix
-            if reference_has_chr:
-                input_lf = rewrite_chromosome_column_to_chr_prefixed(input_lf, chrom_col=chrom_col)
+        if reference_has_chr:
+            input_lf = rewrite_chromosome_column_to_chr_prefixed(input_lf, chrom_col=chrom_col)
 
         # Rename Ensembl 'id' column to 'rsid'
         if "id" in ensembl_lf.collect_schema().names():
@@ -274,7 +259,7 @@ def annotate_vcf_with_ensembl(
         "sample_description": MetadataValue.text(config.sample_description or "No description provided"),
         "sequencing_type": MetadataValue.text(config.sequencing_type),
         "species": MetadataValue.text(config.species),
-        "reference_genome": MetadataValue.text(config.reference_genome),
+        **{k: MetadataValue.text(v) for k, v in build_metadata(config.reference_genome, parquet_build).items()},
         "source_vcf": MetadataValue.path(str(vcf_path.absolute())),
         "output_file": MetadataValue.path(str(final_output_path.absolute())),
         "file_size_mb": MetadataValue.float(round(file_size_mb, 2)),
@@ -321,14 +306,13 @@ def annotate_vcf_with_duckdb(
     
     Args:
         logger: Logger instance
-        vcf_path: Path to the input VCF file (used as fallback if normalized_parquet is None)
+        vcf_path: Path to the input VCF file (names the output; never read)
         duckdb_path: Path to the DuckDB database
         config: AnnotationConfig with annotation parameters
         user_name: User identifier
         sample_name: Optional sample name
-        normalized_parquet: Pre-normalized parquet from user_vcf_normalized asset.
-            When provided, reads from parquet (already chr-stripped, quality-filtered)
-            instead of re-parsing the raw VCF.
+        normalized_parquet: The user_vcf_normalized parquet (quality-filtered); required, a missing
+            one raises FileNotFoundError.
         ensembl_cache: The Ensembl lane directory whose column groups are joined; by default the
             directory holding the DuckDB catalog, where `ensembl_duckdb` writes it.
         
@@ -352,25 +336,18 @@ def annotate_vcf_with_duckdb(
         join_columns = config.join_columns or ["chrom", "start", "ref", "alt"]
         chrom_col = "chrom"
 
-        if normalized_parquet is not None and normalized_parquet.exists():
-            logger.info(f"Using pre-normalized parquet: {normalized_parquet}")
-            input_lf = pl.scan_parquet(normalized_parquet)
-            input_already_normalized = True
-        else:
-            logger.info(f"Loading VCF from {vcf_path} (with_formats={config.with_formats})...")
-            input_lf = read_vcf_file(
-                vcf_path, 
-                info_fields=config.info_fields,
-                with_formats=config.with_formats,
-                format_fields=config.format_fields
+        if normalized_parquet is None or not normalized_parquet.exists():
+            raise FileNotFoundError(
+                f"No normalized parquet for {vcf_path.name}: every annotation reads the quality-filtered "
+                "user_vcf_normalized parquet, never the raw VCF. Normalize the sample first "
+                "(normalize_vcf_job, or select it in the web UI)."
             )
-            input_already_normalized = False
+        parquet_build = require_analysable(config.species, config.reference_genome, normalized_parquet.parent)
+        logger.info(f"Using normalized parquet: {normalized_parquet}")
+        input_lf = pl.scan_parquet(normalized_parquet)
         
         # Get input chromosome style (minimal scan)
-        input_style, input_chrom_values = get_input_chrom_style_and_values(
-            input_lf, chrom_col
-        )
-        input_has_chr = input_style == "chr_prefixed"
+        _, input_chrom_values = get_input_chrom_style_and_values(input_lf, chrom_col)
         
         # Connect to DuckDB with memory-efficient settings
         logger.info(f"Connecting to DuckDB: {duckdb_path}")
@@ -407,26 +384,13 @@ def annotate_vcf_with_duckdb(
             if c and c[0] is not None
         )
         
-        # Harmonize chromosome naming
-        if not input_already_normalized:
-            if reference_has_chr and not input_has_chr:
-                input_lf = rewrite_chromosome_column_to_chr_prefixed(
-                    input_lf, chrom_col=chrom_col
-                )
-            elif (not reference_has_chr) and input_has_chr:
-                input_lf = rewrite_chromosome_column_strip_chr_prefix(
-                    input_lf, chrom_col=chrom_col
-                )
-        else:
-            # Normalized data always has chr stripped; adjust if reference expects chr prefix
-            if reference_has_chr:
-                input_lf = rewrite_chromosome_column_to_chr_prefixed(
-                    input_lf, chrom_col=chrom_col
-                )
+        # The normalized parquet names primary contigs without `chr`; match a reference that uses it.
+        if reference_has_chr:
+            input_lf = rewrite_chromosome_column_to_chr_prefixed(input_lf, chrom_col=chrom_col)
 
         # When normalized parquet exists, DuckDB can read it directly without temp file
         import tempfile
-        if normalized_parquet is not None and normalized_parquet.exists() and not reference_has_chr:
+        if not reference_has_chr:
             vcf_parquet_for_duckdb = normalized_parquet
             temp_vcf_parquet = None
             logger.info(f"DuckDB reading normalized parquet directly: {vcf_parquet_for_duckdb}")
@@ -555,7 +519,7 @@ def annotate_vcf_with_duckdb(
         "sample_description": MetadataValue.text(config.sample_description or "No description"),
         "sequencing_type": MetadataValue.text(config.sequencing_type),
         "species": MetadataValue.text(config.species),
-        "reference_genome": MetadataValue.text(config.reference_genome),
+        **{k: MetadataValue.text(v) for k, v in build_metadata(config.reference_genome, parquet_build).items()},
         "source_vcf": MetadataValue.path(str(vcf_path.absolute())),
         "output_file": MetadataValue.path(str(final_output_path.absolute())),
         "file_size_mb": MetadataValue.float(round(file_size_mb, 2)),

@@ -21,6 +21,7 @@ from just_dna_pipelines.annotation.annotation_runner import (
     normalized_parquet_is_current,
 )
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
+from just_dna_pipelines.annotation.builds import read_parquet_build
 from just_dna_pipelines.annotation.resources import get_user_input_dir, get_user_output_dir
 from webui.dagster_env import get_dagster_instance
 
@@ -72,6 +73,9 @@ class DashboardSnapshot(BaseModel):
     vcf_source_info: dict[str, dict[str, Any]] = {}
     annotated_partitions: list[str] = []
     runs: list[dict[str, Any]] = []
+    # partition key -> the build recorded beside its normalized parquet (`parquet_build_info`); a sample
+    # with no record is absent.
+    parquet_builds: dict[str, dict[str, str | None]] = {}
 
 
 def run_status_label(status: DagsterRunStatus) -> str:
@@ -168,7 +172,22 @@ def dashboard_snapshot(safe_user_id: str, partition_keys: list[str]) -> Dashboar
     records.sort(key=lambda r: r.start_time or 0, reverse=True)
     runs = [_run_info(record, safe_user_id) for record in records[:RECENT_RUNS_LIMIT]]
 
-    return DashboardSnapshot(vcf_source_info=vcf_source_info, annotated_partitions=annotated, runs=runs)
+    parquet_builds = {
+        pk: info for pk in partition_keys if (info := parquet_build_info(pk)) is not None
+    }
+    return DashboardSnapshot(
+        vcf_source_info=vcf_source_info, annotated_partitions=annotated, runs=runs, parquet_builds=parquet_builds
+    )
+
+
+def parquet_build_info(partition_key: str) -> dict[str, str | None] | None:
+    """The build normalization recorded for the sample (`builds.read_parquet_build`), as plain data, or None.
+
+    The web UI keeps it per file and asks `builds.build_refusal` with it, so a sample lifted to GRCh38 is
+    analysed whatever the upload form says.
+    """
+    build = read_parquet_build(get_user_output_dir() / partition_key)
+    return build.model_dump() if build is not None else None
 
 
 def delete_orphaned_not_started_runs() -> int:
@@ -316,10 +335,15 @@ class SampleDagsterState(BaseModel):
 
     norm_stats: NormalizationStats | None = None
     outputs: dict[str, dict[str, Any]] = {}
+    parquet_build: dict[str, str | None] | None = None
 
 
 def sample_dagster_state(partition_key: str) -> SampleDagsterState:
-    return SampleDagsterState(norm_stats=normalization_stats(partition_key), outputs=output_materialization_info(partition_key))
+    return SampleDagsterState(
+        norm_stats=normalization_stats(partition_key),
+        outputs=output_materialization_info(partition_key),
+        parquet_build=parquet_build_info(partition_key),
+    )
 
 
 TERMINAL_STATUSES = frozenset({DagsterRunStatus.SUCCESS, DagsterRunStatus.FAILURE, DagsterRunStatus.CANCELED})

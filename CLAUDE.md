@@ -412,7 +412,16 @@ hom-ref sites, marking them `genotype_evidence = restored_hom_ref` (vs `called`)
 person. **No on/off flag**: `RestorationContext.enabled` measures the callset. Gates, all required:
 
 - **Variant-only**, per `infer_genotype_input_mode` run on the **normalized parquet** (our
-  `pass_filters` already drops `RefCall`, so a gVCF arrives variant-only).
+  `pass_filters` already drops `RefCall`; a gVCF's variant rows still carry `<*>`, just-vcf's spelling of
+  `<NON_REF>`, and read as all-sites).
+- **The file does not say an absent position is a no-call**: just-vcf's facet, kept beside the parquet as
+  `restoration.VCF_FACET_NAME` and read by `restoration.absence_refusal`. `absence_means == "blocks"` (a
+  gVCF: just-vcf moves its reference blocks out of the calls, so the parquet no longer shows them) turns
+  restoration off, as does a parquet without the record; `weak_reference`, `reference` and `unknown`
+  leave it to the gates below.
+- **Not lifted**: a sample lifted from GRCh37 (`lifted_from` in the facet record) is refused whatever its
+  `absence_means` says. just-vcf marks a lifted facet `unknown`, which alone would allow restoration, but a row
+  the chain could not carry is absent from the lifted file without being a reference call.
 - **Whole-genome**, per `detect_callset_scope`: `MIN_WGS_SITES` (1M) and `MIN_WGS_BREADTH` (0.75, share
   of span within one flank of a call; WGS measures ~0.95, a clustered callset ~0.21). Do not replace
   breadth with a gap percentile; clustered calls fool it.
@@ -765,28 +774,58 @@ toggles Zenodo import.
 disables; absent section = no filtering) is applied in `user_vcf_normalized`. A non-partitioned
 `quality_filters_config` asset hashes it, so a change marks normalized partitions stale.
 
-- **Never bypass**: every annotation path reads the normalized parquet, never the raw VCF.
+- **Never bypass**: every annotation path reads the normalized parquet, never the raw VCF. The HF engine
+  (`annotate_vcf_with_all_modules`) and both Ensembl functions raise `FileNotFoundError` without it; the
+  op jobs (`annotate_vcf_job`, `annotate_vcf_duckdb_job`) pass the sample's; the web UI preview shows an
+  error instead of reading the VCF (RM15 removed `io.py` and every raw-VCF fallback).
 - `RefCall` reference blocks are dropped on purpose.
 - `build_quality_filter_expr()` matches column names case-insensitively and casts DP/QUAL to numeric.
 - **The caller's verdict first; thresholds judge only what a record states** (`unstated_metrics`,
-  default `keep`). `min_depth` reads `DP`, else DRAGEN's `JDP`. A PASS record stating no depth or QUAL
+  default `keep`). `min_depth` reads FORMAT/`DP`, the sample's depth, never INFO/DP (site depth, which the
+  frame no longer holds) and never DRAGEN's `JDP`, which sums the reads of every copy of a duplicated gene
+  family (RM15, agreed with just-vcf, its S3; this reverses the earlier JDP fallback, and drops Livia's
+  10,494 calls with INFO/DP >= 10 but FORMAT/DP < 10). A PASS record stating no depth or QUAL
   is judged by FILTER alone: a VCF `.` is unknown, not zero. Before this, `DP >= 10` evaluated to null
   and dropped every call of DRAGEN's RH, GBA, CYP21A2 and CYP2D6 targeted callers (116 in Livia's VCF),
   at exactly the paralogous loci where they beat the small-variant caller. FILTER is never overridden
   (`TargetedConflict` stays dropped). Normalization reports `kept_depth_unstated` /
   `kept_qual_unstated`; the field is in `config_hash`. Tests: `test_quality_filters.py`.
 - `sex="Female"` logs a warning for chrY variants but never removes them.
+- **just-vcf reads the VCF** (`annotation.normalization.normalize_vcf`, which the asset calls; RM15). It
+  spills each file under `JUST_VCF_CACHE_DIR` (`<cache>/just-vcf` when unset; tests point it at pytest's
+  temp dir in both conftests). The frame every consumer reads is in `normalize_vcf`'s module docstring:
+  `chrom` canonical (`MT`, never `M`), `alt` joined with `|` (a gVCF's `<NON_REF>` is `<*>`), `GT` as
+  written or rebuilt from the call (VCF 4.4+ withholds its text), `PS` from just-vcf's `phase_sets`.
+  Fields just-vcf drops (INFO/AC, AF, MQ, FORMAT/VAF, PL, the DRAGEN J* fields) are gone until its
+  `keep_fields` ships (just-vcf RM310). Tests: `test_vcf_normalization.py`, each pinned behaviour shown
+  failing on a plain swap.
+- **The build is decided in normalization, from just-vcf's facet** (`normalization.build_action`): GRCh38 is
+  read as written, GRCh37 is lifted (`resolve_ref`, then `just_vcf.liftover` through `annotation.liftover`'s
+  `LiftoverInputs`: Ensembl's GRCh37 to GRCh38 chain under `<cache>/liftover/`, pinned by SHA-256, and the
+  reference store at just-vcf's `reference_dir()` with one GRCh37 and one GRCh38 collection), any other build
+  raises `UnsupportedBuildError` with its reason, and an unknown label is read as GRCh38. Without the lift's
+  inputs a GRCh37 file is refused, never read as GRCh38; **`uv run pipelines prepare-liftover`** puts them in
+  place (`liftover_problems` is the one readiness check, shared with normalization, so a second run does
+  nothing; `--fasta BUILD=PATH` takes a local FASTA; about 2.2 GB of store). **Not UCSC's `hg19ToHg38`**: it
+  maps hg19's 16,571-base `chrM`, so every rCRS `MT` row of a b37 file is left behind and the sample loses its
+  mtDNA; Ensembl's maps `MT` base for base (`docs/LIFTOVER.md`, with the GIAB HG002 comparison). A lifted row's REF is the target's (`source_ref` is null on it).
+  The lift path never runs `just_vcf.normalize`: it splits multi-allelic sites, the fault `rejoin_split`
+  undoes. The facet record keeps `lifted_from` and `liftover` (chain, rows in, lifted, left behind by reason).
+  Tests: `just-dna-pipelines/tests/test_liftover.py`, on a synthetic two-assembly store (`prepare_liftover`
+  against a local HTTP server), and `tests/test_prepare_liftover_cli.py`. What every reader then
+  takes for the sample's build is in "PRS" below (`annotation.builds`, the parquet's build over the declared one).
 - **A VCF split one row per ALT misreads multi-allelic sites**: `bcftools norm -m-` writes `1/2` as `1/0` +
-  `0/1`, whose `0` is the other ALT. `user_vcf_normalized` rewrites `genotype` on such rows from the
-  site (`io.resolve_split_multiallelic_genotypes`, each row in its own trimmed REF frame, `*` where that
-  frame cannot spell an allele); GT stays as written, and the phenotype caller trusts `genotype` over a
-  disagreeing GT (unphased). Verified on a DeepVariant split file: 150,249 rows equal the unsplit file's.
-  Tests: `test_split_multiallelic.py`.
+  `0/1`, whose `0` is the other ALT. Normalization rejoins flagged rows into their site before filtering
+  (`just_vcf.rejoin_split`), so a split file's parquet holds the unsplit file's sites; rows it cannot read
+  as one site (two records of one REF and ALT, independent records sharing a slot, a no-call) stay as
+  written and are counted (`split_rows_left_as_written`). Tests: `test_split_multiallelic.py`, against the
+  same public genome written unsplit.
 - **`assets.NORMALIZATION_VERSION`** is recorded on every `user_vcf_normalized` materialization, and
   `normalized_parquet_is_current` reuses a parquet only when it equals the code's (none recorded reads as
   1). Bump it whenever the same VCF and filters would now be written differently: the quality-filter hash
   alone cannot see a code change, so a fix to normalization otherwise never reaches parquets already on
-  disk. Version 2 is the split multi-allelic genotype; 3 adds the record of filtered-out sites. Test:
+  disk. Version 2 is the split multi-allelic genotype; 3 adds the record of filtered-out sites; 4 is
+  just-vcf's reading (RM15); 5 lifts a GRCh37 file to GRCh38. Test:
   `test_a_parquet_from_older_normalization_code_is_normalized_again`.
 
 ## Dagster pipeline
@@ -827,8 +866,8 @@ my_job = define_asset_job(name="my_job", selection=..., hooks={resource_summary_
   attests each file against the manifest and refetches a truncated one; never put a second downloader in
   front of it (see "Our own Ensembl downloader is gone"). Readers glob `*.parquet`, never the bare
   directory.
-- **polars-bio**: `scan_vcf` (0.23+) has no `thread_num`; `just_dna_pipelines.io.read_vcf_file` maps it
-  to `concurrent_fetches`. Don't read PGEN with it (a hardcoded 512 MB `max_companion_bytes` cap refuses
+- **polars-bio**: VCFs are read through just-vcf (`normalization.normalize_vcf`); nothing here calls
+  `scan_vcf` itself, and no path reads a raw VCF past normalization. Don't read PGEN with it (a hardcoded 512 MB `max_companion_bytes` cap refuses
   the PGS Catalog `.pvar.zst`, polars-bio#453); just-prs stays on `pgenlib`. `pb.write_vcf` writes
   `INFO=.` unless `pb.set_source_metadata(df, format="vcf", header={"info_fields": {...}})` registers each
   field first (`number`, `type`, `description`), and it needs all 8 core columns with `start`/`end` as
@@ -1028,8 +1067,8 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
 - **Web UI**: the right-panel **Predictions** tab (`webui/pages/predictions.py`, `webui/predictions_state.py`):
   model cards from the registry, variant set (analysis matches or a region), cap, Run. The run goes through
   Start Analysis's path (`create_webui_run` and `submit_or_discard_run` in a worker, then `execute_job_with_run_discovery`) and `UploadState`'s
-  run list, so `selected_file_is_running` blocks a second run on the file either way. Non-GRCh38 samples are
-  refused (`selected_build_unsupported`); in immutable mode the Run control is hidden (a run holds a CPU for
+  run list, so `selected_file_is_running` blocks a second run on the file either way. A sample whose parquet
+  is not on GRCh38 is refused (`selected_build_unsupported`, `builds.build_refusal`); in immutable mode the Run control is hidden (a run holds a CPU for
   many minutes). Its reports are linked in the tab and listed in the Reports tab.
 - Research model, not a clinical tool: the report says so, and that its scores are predictions.
 
@@ -1039,13 +1078,22 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
 mixin; a substate would clash in the MRO) and defines `genome_build`, `cache_dir`, `status_message`
 itself. Genome build: `GRCh38`/`T2T-CHM13v2.0` → `GRCh38`; `GRCh37`/`hg19` → `GRCh37`. Only GRCh38 is
 fully supported. The **library** scores a GRCh37 sample against the PGS Catalog's **harmonized** scoring
-files for that build; the VCF itself is never lifted over. **The web UI does not reach that path**: it
-analyses human samples on GRCh38 only. A sample whose reference genome (from the VCF header, else the
-upload form) is anything else is stored but refused, with the reason on the page and in a toast:
-`state.unsupported_build_reason` gates Start Analysis, both run handlers and the PRS set-up (desk #59,
-2026-11-19; before it, such a sample was scored and annotated as GRCh38 with no warning,
-`docs/INVESTIGATE_GRCH37_UI.md`). Tests: `tests/test_reference_build_refusal.py`. `just_prs.liftover` is
-not a VCF liftover and cannot be reused for annotation.
+files for that build. **The web UI does not reach that path**: it analyses human samples on GRCh38
+only, which since RM15 includes a GRCh37 file normalization lifted to GRCh38. The build a sample is
+analysed on is **its parquet's** (`annotation.builds`: `read_parquet_build` reads the facet record's
+`assembly_label` / `lifted_from`), and the declared build (VCF header, else the upload form) decides only
+before normalization or when just-vcf could not label the file. `builds.build_refusal` is the one verdict:
+the web UI keeps each file's record in `UploadState.parquet_builds` (read in a compute worker on page load
+and after each normalization, never written back as the declared build) and asks it for Start Analysis,
+both run handlers, the PRS set-up, the comparison peers (`analysed_build`) and the Predictions tab; every
+engine (`annotate_vcf_with_all_modules`, both Ensembl functions) calls `builds.require_analysable` before
+reading the parquet, so the CLI and the MCP worker refuse the same samples, and records the analysed build
+(plus `lifted_from`) as `reference_genome`. A declared GRCh37 file waits for normalization, named as the
+step; one just-vcf could not label stays refused (it was read as GRCh38, not lifted: desk #59's silent
+misread). Desk #59, 2026-11-19, `docs/INVESTIGATE_GRCH37_UI.md`. Tests:
+`tests/test_reference_build_refusal.py`. `initialize_prs_for_file` sets GRCh38: correct, since only a
+GRCh38 parquet passes the gate. `just_prs.liftover` is not a VCF liftover and cannot be reused for
+annotation.
 
 - **Genotypes**: `initialize_prs_for_file(parquet_path, genome_build)` calls
   `set_prs_genotypes_lf(pl.scan_parquet(path))`. Normalized parquets keep polars-bio `start`; just-prs wants `pos`. Always go through
@@ -1116,9 +1164,10 @@ not a VCF liftover and cannot be reused for annotation.
 
 - User docs: images on top, caveats after Quick Start, short jargon-free intros; details go in `docs/`.
 - Natural prose: no em-dashes, filler transitions or marketing voice. Never invent documentation.
-- Don't overpromise: GRCh37, T2T, microarray/23andMe and ROGEN results are planned, not done. GRCh37
-  is "done, not done": PRS works through the Catalog's per-build harmonized scores, but annotation is
-  GRCh38-only because no VCF liftover exists. Never write "liftover support added". The tool
+- Don't overpromise: T2T, microarray/23andMe and ROGEN results are planned, not done. A GRCh37 VCF is lifted
+  to GRCh38 at normalization (RM15, `docs/LIFTOVER.md`) after `pipelines prepare-liftover`; say what it costs
+  (rows left behind, restoration off, indels not left-aligned), never "liftover support added" or "full GRCh37
+  support". The tool
   annotates an existing VCF by joining it against module databases; it does not call variants or draw
   gene-disease inferences (bioRxiv/medRxiv rejected the preprint on that point; it is on arXiv, framed
   as a methods/software paper).

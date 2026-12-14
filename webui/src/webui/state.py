@@ -25,7 +25,7 @@ from dagster import MetadataValue
 from just_dna_pipelines.agents.module_creator import read_spec_meta
 from just_dna_pipelines.annotation.annotation_runner import REUSE_NORMALIZED_JOB
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
-from just_dna_pipelines.annotation.hf_logic import prepare_vcf_for_module_annotation
+from just_dna_pipelines.annotation.builds import ParquetBuild, analysed_build, build_refusal
 from just_dna_pipelines.annotation.hf_modules import (
     DISCOVERED_MODULES,
     MODULE_INFOS,
@@ -119,7 +119,7 @@ from webui.local_llm import (
 # Display name → safe token (latin letters/digits/underscore); injection-safe, drives the handle.
 _DISPLAY_NAME_RE = re.compile(r"^[A-Za-z0-9_]{2,32}$")
 
-from reflex_mui_datagrid import LazyFrameGridMixin, extract_vcf_descriptions, scan_file
+from reflex_mui_datagrid import LazyFrameGridMixin, scan_file
 from webui.deployment_urls import resolve_dagster_web_public_url, resolve_public_backend_base_url
 from webui.registry_errors import describe_contract_mismatch, report_registry_failure
 
@@ -174,30 +174,10 @@ SPECIES_OPTIONS: List[str] = [
     "Other",
 ]
 
-# The one human reference genome the app reads. Every module and every polygenic score is placed on
-# GRCh38 positions, and no VCF liftover exists, so a file on another human build is refused rather than
-# read as if it were GRCh38, which gave wrong or empty results with no warning
-# (docs/INVESTIGATE_GRCH37_UI.md; desk #59, its default: refuse with a clear message).
-SUPPORTED_HUMAN_BUILD = "GRCh38"
-
-
-def unsupported_build_reason(species: Optional[str], reference_genome: Optional[str]) -> str:
-    """Why a sample cannot be analysed on its reference genome, or ``""`` when it can.
-
-    Only human samples are judged: the modules are human. A missing build reads as GRCh38, the
-    upload's default, as everywhere else in this file.
-    """
-    if (species or "Homo sapiens") != "Homo sapiens":
-        return ""
-    build = reference_genome or SUPPORTED_HUMAN_BUILD
-    if build == SUPPORTED_HUMAN_BUILD:
-        return ""
-    return (
-        f"This genome is on the {build} reference. The app reads {SUPPORTED_HUMAN_BUILD} files only: "
-        f"its modules and polygenic scores are placed on {SUPPORTED_HUMAN_BUILD} positions, so a {build} "
-        f"file would give wrong or empty results. There is no conversion between references yet, so "
-        f"analysis of this file is switched off."
-    )
+# Which build a sample is analysed on, and why one is refused, is `builds.build_refusal`'s call: the
+# parquet's build (normalization lifts a GRCh37 file to GRCh38) where it is recorded, else the declared one.
+# A file on a build the app cannot convert is refused rather than read as GRCh38, which gave wrong or empty
+# results with no warning (docs/INVESTIGATE_GRCH37_UI.md; desk #59).
 
 
 # Reference genome options by species (Latin names)
@@ -376,18 +356,27 @@ def comparable_prs_samples(
     file_metadata: Dict[str, Dict[str, Any]],
     is_ready: Callable[[str], bool],
     display_names: Dict[str, str] | None = None,
+    parquet_builds: Dict[str, Dict[str, Optional[str]]] | None = None,
 ) -> List[Dict[str, str]]:
     """Left-panel samples that can join the current genome in a PRS comparison.
 
-    A peer must share species and reference genome with the selected file and
-    already have a prepared genotype table. The selected file is never returned.
-    ``display_names`` is the left-panel map (curated label / subject ID / stem).
+    A peer must share species and analysed build with the selected file (`builds.analysed_build`: a
+    sample lifted from GRCh37 compares with a GRCh38 one) and already have a prepared genotype table.
+    The selected file is never returned. ``display_names`` is the left-panel map (curated label /
+    subject ID / stem); ``parquet_builds`` is `UploadState.parquet_builds`.
     """
     if not selected_file:
         return []
+    builds = parquet_builds or {}
+
+    def genome_of(filename: str) -> str:
+        info = builds.get(filename)
+        declared = file_metadata.get(filename, {}).get("reference_genome")
+        return analysed_build(declared, ParquetBuild(**info) if info is not None else None)
+
     current = file_metadata.get(selected_file, {})
     species = str(current.get("species") or "Homo sapiens")
-    genome = str(current.get("reference_genome") or "GRCh38")
+    genome = genome_of(selected_file)
     names = display_names or {}
     peers: List[Dict[str, str]] = []
     for filename in files:
@@ -396,7 +385,7 @@ def comparable_prs_samples(
         meta = file_metadata.get(filename, {})
         if str(meta.get("species") or "Homo sapiens") != species:
             continue
-        if str(meta.get("reference_genome") or "GRCh38") != genome:
+        if genome_of(filename) != genome:
             continue
         if not is_ready(filename):
             continue
@@ -1031,7 +1020,10 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         if not filename:
             return
         meta = self.file_metadata.get(filename, {})
-        refused = unsupported_build_reason(meta.get("species"), meta.get("reference_genome"))
+        info = self.parquet_builds.get(filename)
+        refused = build_refusal(
+            meta.get("species"), meta.get("reference_genome"), ParquetBuild(**info) if info is not None else None
+        )
         if refused:
             yield rx.toast.error(refused)
             return
@@ -1392,6 +1384,10 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
     norm_rows_removed: int = 0
     norm_filters_hash: str = ""
     norm_stats_loaded: bool = False
+    # filename -> the build normalization recorded beside its parquet (`dagster_reads.parquet_build_info`),
+    # read in a compute worker on page load and after each normalization. Kept apart from `file_metadata`
+    # so it is never written back to Dagster as the sample's declared build.
+    parquet_builds: Dict[str, Dict[str, Optional[str]]] = {}
     
     # Run-centric UI state
     vcf_preview_expanded: bool = True  # Whether the VCF preview section is expanded
@@ -1941,6 +1937,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
                 _normalized_parquet_for_vcf(user_id, filename)
             ),
             display_names=self.sample_display_names,
+            parquet_builds=self.parquet_builds,
         )
 
     @rx.var
@@ -2118,6 +2115,10 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
                 return
             self.progress_status = "Loading VCF preview..."
             self._apply_norm_stats(dagster_state.norm_stats)
+            builds = {k: v for k, v in self.parquet_builds.items() if k != selected_file}
+            if dagster_state.parquet_build is not None:
+                builds[selected_file] = dagster_state.parquet_build
+            self.parquet_builds = builds
             self._load_vcf_into_grid()
             self._apply_output_files(dagster_state.outputs)
             self.progress_status = ""
@@ -2130,7 +2131,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         return None
 
     def _load_vcf_into_grid(self) -> None:
-        """Load the normalized (or raw fallback) parquet into the LazyFrame grid.
+        """Load the normalized parquet into the LazyFrame grid.
 
         Assumes norm stats are already loaded.  Must be called while holding
         the state lock (inside ``async with self:``).
@@ -2155,25 +2156,14 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             except Exception:
                 pass
 
-        vcf_path = get_user_input_dir() / self.safe_user_id / self.selected_file
-        if not vcf_path.exists():
-            self._clear_vcf_preview()
-            self.vcf_preview_error = f"VCF file not found: {vcf_path.name}"
-            return
-
-        try:
-            lazy_vcf = prepare_vcf_for_module_annotation(vcf_path)
-            descriptions = extract_vcf_descriptions(lazy_vcf)
-            for _ in self.set_lazyframe(lazy_vcf, descriptions, chunk_size=300):
-                pass
-            self.register_grid_source("prepare_vcf", vcf_path)
-            _inject_rsid_link_renderer(self)
-            self.preview_source_label = f"{vcf_path.name} (raw VCF fallback)"
-        except Exception as e:
-            self._clear_vcf_preview()
-            self.vcf_preview_error = str(e)
-        finally:
-            self.vcf_preview_loading = False
+        # No raw-VCF fallback: the preview shows what annotation reads, and reading a VCF here would
+        # run polars-bio in the ASGI process. Normalization runs when the sample is selected.
+        self._clear_vcf_preview()
+        self.vcf_preview_error = (
+            "This sample has no normalized data yet. It is normalized when selected; "
+            "if that failed, the reason is shown above or in the Dagster UI."
+        )
+        self.vcf_preview_loading = False
 
     def switch_tab(self, tab_name: str):
         """Switch to a different tab in the right panel."""
@@ -2535,11 +2525,18 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
 
     @rx.var
     def selected_build_unsupported(self) -> str:
-        """Why the selected sample's reference genome cannot be analysed, or "" (``unsupported_build_reason``)."""
+        """Why the selected sample cannot be analysed on its build, or "" (`builds.build_refusal`).
+
+        The parquet's recorded build decides where there is one, so a sample lifted to GRCh38 is analysed
+        whatever the upload form says; before normalization the declared build does.
+        """
         if not self.selected_file:
             return ""
         meta = self.file_metadata.get(self.selected_file, {})
-        return unsupported_build_reason(meta.get("species"), meta.get("reference_genome"))
+        info = self.parquet_builds.get(self.selected_file)
+        return build_refusal(
+            meta.get("species"), meta.get("reference_genome"), ParquetBuild(**info) if info is not None else None
+        )
 
     @rx.var
     def can_run_annotation(self) -> bool:
@@ -3267,6 +3264,10 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             self._add_log(f"Could not read run history from Dagster: {exc}")
             return follow_up
         self._apply_vcf_source_info(snapshot.vcf_source_info)
+        stems = {f"{self.safe_user_id}/{f.replace('.vcf.gz', '').replace('.vcf', '')}": f for f in self.files}
+        self.parquet_builds = {
+            stems[pk]: info for pk, info in snapshot.parquet_builds.items() if pk in stems
+        }
 
         # Re-sort files by upload_date (newest first) after Dagster metadata is applied
         def sort_key(fname: str) -> str:
@@ -4450,6 +4451,10 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
         Sets genotypes LazyFrame and loads PGS Catalog scores.  On file
         switch, clears stale results/charts and tries to restore this
         file's previous results from Dagster — never another genome's.
+
+        The build is GRCh38 whatever ``genome_build`` (the declared build) says: callers set PRS up only
+        when `UploadState.selected_build_unsupported` is empty, which holds only for a parquet on GRCh38,
+        read as written or lifted from GRCh37 by normalization (`builds.build_refusal`).
         """
         self.genome_build = "GRCh38"
         ready_parquet_path = _prs_ready_parquet_path(parquet_path)

@@ -40,6 +40,13 @@ from just_dna_lite.process import (
 from just_dna_pipelines.annotation.cli_annotate import annotate as annotate_cmd
 from just_dna_pipelines.annotation.cli_annotate import annotate_main
 from just_dna_pipelines.annotation.hard_regions import HARD_REGIONS_DESCRIPTION, ensure_hard_regions
+from just_dna_pipelines.annotation.liftover import (
+    STORE_BUILDS,
+    default_liftover_inputs,
+    fasta_source,
+    liftover_problems,
+    prepare_liftover,
+)
 from just_dna_pipelines.annotation.module_cache import (
     clear_hf_module_cache,
     get_app_version,
@@ -617,6 +624,57 @@ def prepare_caches_cmd(
     Console().print(table)
     if failed:
         raise typer.Exit(1)
+
+
+@app.command("prepare-liftover")
+def prepare_liftover_cmd(
+    fasta: Optional[list[str]] = typer.Option(
+        None,
+        "--fasta",
+        help="BUILD=PATH: add this local FASTA (plain or gzipped) for BUILD instead of fetching it (repeatable).",
+    ),
+    check: bool = typer.Option(False, "--check", help="Only say what is missing; fetch nothing."),
+) -> None:
+    """
+    Put in place what lifting a GRCh37 sample to GRCh38 reads: the chain and both reference assemblies.
+
+    The chain (Ensembl's GRCh37 to GRCh38, 285 KB) goes to `<cache>/liftover/`; just-vcf's reference store
+    (`JUST_VCF_REFERENCE_DIR`, else `<cache>/just-vcf/reference`) gets one GRCh37 and one GRCh38 collection,
+    about 1.1 GB each. GRCh37 is fetched from Ensembl (870 MB, deleted once stored); GRCh38 is the FASTA
+    predictions read (`pipelines predict fetch-reference`), fetched if missing and kept. Only what is
+    missing is done, so a second run does nothing. Without this, a GRCh37 file is refused at normalization.
+
+    Examples:
+
+        uv run pipelines prepare-liftover
+        uv run pipelines prepare-liftover --fasta GRCh37=/data/Homo_sapiens.GRCh37.dna.primary_assembly.fa.gz
+    """
+    console = Console()
+    local: dict[str, Path] = {}
+    for item in fasta or []:
+        build, sep, path = item.partition("=")
+        if not sep or build not in STORE_BUILDS or not Path(path).is_file():
+            typer.secho(f"--fasta {item}: expected BUILD=PATH, BUILD one of {', '.join(STORE_BUILDS)}, PATH a file", fg=typer.colors.RED, err=True)
+            raise typer.Exit(2)
+        local[build] = Path(path)
+    inputs = default_liftover_inputs()
+    problems = liftover_problems(inputs)
+    if check or not problems:
+        for problem in problems:
+            console.print(f"[yellow]missing:[/yellow] {problem}")
+        if not problems:
+            console.print(f"[green]Liftover ready:[/green] chain {inputs.chain}, store {inputs.reference}")
+        raise typer.Exit(1 if problems else 0)
+    prepared = prepare_liftover(
+        inputs,
+        fasta_source(local, on_bytes=lambda written: console.print(f"{written / 1e9:.1f} GB written")),
+        on_progress=console.print,
+    )
+    console.print(
+        f"[green]Liftover ready:[/green] chain {inputs.chain}"
+        f"{' (fetched)' if prepared.chain_fetched else ''}, store {inputs.reference}"
+        f"{' (added ' + ', '.join(prepared.builds_added) + ')' if prepared.builds_added else ''}"
+    )
 
 
 @app.command("build-duckdb")
