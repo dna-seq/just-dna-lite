@@ -191,17 +191,3 @@ checkpoint); *At a glance* counts the scores (no single score is named there: wh
 
 Asked by the maintainer, 2026-12-13: module reports should be able to show PRS results, in tables separate from the
 per-variant (SNP) ones. A report shows the scores computed in the web UI's PRS tab before it was generated.
-
-## RM15 — just-vcf in place of the built-in VCF reader, with GRCh37 liftover and a build gate
-
-**State:** parked, until 2026-12-16 (waits for just-vcf 0.1.0 on PyPI, the owner's upload, which just-vcf's RM311 expects by 2026-12-16; checked every 30 minutes; then lands); the
-open fork, a VCF with no stated build, is desk #710 (default built: read as GRCh38) · **Owner:** lead-winternewt
-
-Built on the branch `build/RM15` (local until it lands; main merged in on 2026-12-12, both suites green). VCF
-normalization goes through just-vcf (load, split multi-allelic rejoin, the record of filtered-out sites, a facet
-record that turns restoration off when the file cannot vouch for absent calls); `min_depth` reads `FORMAT/DP` only;
-no annotation path reads the raw VCF any more. A GRCh37 file is lifted to GRCh38 through Ensembl's chain
-(`pipelines prepare-liftover`; the chain choice measured on GIAB HG002 in `docs/LIFTOVER.md`), other builds are
-refused before annotation, and restoration is off for a lifted sample. Parity on the three public genomes against
-the old reader is in the branch's commits. Anton's lead confirmed through the embassy (2026-12-11) that their side
-builds nothing on normalization, liftover or the build gate.

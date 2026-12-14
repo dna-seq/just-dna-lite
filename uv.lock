@@ -1573,6 +1573,18 @@ wheels = [
 ]
 
 [[package]]
+name = "gtars"
+version = "0.12.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/9b/42/5267a7b5cdd79aa2e23a450e0c279f5e37e75d05c4e608e6d4128cdc9a13/gtars-0.12.0.tar.gz", hash = "sha256:b4b6f46a6a2f8440200d96970d7ab108e34728db339030e38cc816cb42e0b4c5", size = 1111616, upload-time = "2026-11-20T19:31:27.886Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/71/7a/90d21cf10e1a950d941cb2e870ef8066f6f360c742abb9ecdf9cd64b8284/gtars-0.12.0-cp313-cp313-macosx_10_12_x86_64.whl", hash = "sha256:b44d7126b49d04100426cd848774317451ab8ad735de9af730a60bf8176fc310", size = 4775828, upload-time = "2026-11-20T19:31:21.032Z" },
+    { url = "https://files.pythonhosted.org/packages/2a/66/3fc55db32be19e16ad9b2c351f7bde8eb378913cb0cb2486be4fbf72eb37/gtars-0.12.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:475da6bb1190a00305c3967b295687a880e272dcd5b74f5f72803749196878ab", size = 4552556, upload-time = "2026-11-20T19:31:10.702Z" },
+    { url = "https://files.pythonhosted.org/packages/7e/34/2313b40059fbe683897e91a6afccbc32583444550bc084c649dff477268a/gtars-0.12.0-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:cb028c97e718e85b7b1d46bf0dbcdd867dd89431185b5beb3228f183a6f439f9", size = 7228238, upload-time = "2026-11-20T19:30:53.105Z" },
+    { url = "https://files.pythonhosted.org/packages/7e/7b/12532f75e5aafdc58843b1023840501912becdd27371156e4904b473d0b7/gtars-0.12.0-cp313-cp313-win_amd64.whl", hash = "sha256:7c0ad1926770c8da301e6c38a9569dd3476dc22c4d0e7cb68a4a2249f4eb5664", size = 4290489, upload-time = "2026-11-20T19:31:34.569Z" },
+]
+
+[[package]]
 name = "gunicorn"
 version = "27.0.1"
 source = { registry = "https://pypi.org/simple" }
@@ -2332,6 +2344,7 @@ dependencies = [
     { name = "just-dna-enricher" },
     { name = "just-dna-format" },
     { name = "just-prs" },
+    { name = "just-vcf" },
     { name = "numpy" },
     { name = "onnxruntime" },
     { name = "openai" },
@@ -2380,6 +2393,7 @@ requires-dist = [
     { name = "just-dna-enricher", specifier = ">=0.11.0" },
     { name = "just-dna-format", specifier = ">=0.11.0" },
     { name = "just-prs", specifier = ">=0.11.0" },
+    { name = "just-vcf", specifier = ">=0.1.0" },
     { name = "numpy", specifier = ">=2.5.2" },
     { name = "onnxruntime", specifier = ">=1.32.0" },
     { name = "openai", specifier = ">=3.0.0" },
@@ -2452,6 +2466,24 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ed/c8/3907eae6843500b4ee6065bcc1ada37259c704353ae1d3edb1f784df1304/just_prs-0.11.0.tar.gz", hash = "sha256:e29f5ef1e6143458a76605c011c636b8ec908d44639d0642df78a7b45b849589", size = 483266, upload-time = "2026-10-26T23:25:38.514Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/07/4d/5e7332064a52a809d1e165650434239e0aaea7818fa17d7d293ca8888dc1/just_prs-0.11.0-py3-none-any.whl", hash = "sha256:f01982ff10628825195db50a205353e59541379ba2555478046c26bd0ab7b288", size = 528892, upload-time = "2026-10-26T23:25:36.739Z" },
+]
+
+[[package]]
+name = "just-vcf"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "gtars" },
+    { name = "platformdirs" },
+    { name = "polars-bio" },
+    { name = "pydantic" },
+    { name = "python-dotenv" },
+    { name = "refget" },
+    { name = "typer" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/99/3b/8044bb2d675bddd05d0c02c3ff0e1dfa8361a98aaf4315366913a9136bbf/just_vcf-0.1.0.tar.gz", hash = "sha256:ef7cdb53f71f1fa5bbef2458dd75569830509902fcf6c85240557b52ec8a3885", size = 1227421, upload-time = "2026-12-14T20:30:23.288Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ac/7c/b0a3bacda0b76b1e165e96a9df703dc15aab9c322543d325f3d3278f65df/just_vcf-0.1.0-py3-none-any.whl", hash = "sha256:57f43bac048df80f1eea398b51dca4dbc7f17d745542338ba9632a064b7f5e28", size = 1277714, upload-time = "2026-12-14T20:30:21.748Z" },
 ]
 
 [[package]]
@@ -3795,6 +3827,23 @@ wheels = [
 ]
 
 [[package]]
+name = "refget"
+version = "0.14.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "gtars" },
+    { name = "jsonschema" },
+    { name = "pyyaml" },
+    { name = "requests" },
+    { name = "tomli-w" },
+    { name = "typer" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e1/39/f1f6cc3dcbb6f6595a1de447741a385e192ae69629074ae9d94dea94ca1c/refget-0.14.0.tar.gz", hash = "sha256:af1669c4b5d27d7e68fe0f7e87256ec45da45f3dc5d1353a9374ef575cdcd5c7", size = 782967, upload-time = "2026-11-21T02:51:26.271Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e9/b5/8217cec1be64b17778e8b244c54d3703cdaa9a6cf0461fba534f0e107d76/refget-0.14.0-py3-none-any.whl", hash = "sha256:326627aa7d4bdb799df07c9d28abb568e8024d4dd3ad04b445711a6071d36d87", size = 154018, upload-time = "2026-11-21T02:51:24.851Z" },
+]
+
+[[package]]
 name = "reflex"
 version = "0.12.0"
 source = { registry = "https://pypi.org/simple" }
@@ -4448,6 +4497,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/dc/98/d52024bb5b0ff68b4f0d276d867f634c84a67319a7e9f6b7708a37742333/tomli-2.5.0-cp313-cp313-win_amd64.whl", hash = "sha256:fd4dc129784e0c5335bd4e61dfcc4487499a013419e655cf2da1d091b7e0efdc", size = 113301, upload-time = "2026-10-07T12:22:47.647Z" },
     { url = "https://files.pythonhosted.org/packages/6f/f2/540db3a70572a8c23a28aba3e9c358ce0ffffbafc990905c1343aa265b31/tomli-2.5.0-cp313-cp313-win_arm64.whl", hash = "sha256:69491c143d2fe063046e0301e62a810bed338fa4d1ce0fd870c27dc1e09b0d84", size = 109744, upload-time = "2026-10-07T12:22:48.925Z" },
     { url = "https://files.pythonhosted.org/packages/60/3f/3e3f8fd0919249b0200c80fbc4f9a1e70be19f9883da71dfb7f8b9ab8aca/tomli-2.5.0-py3-none-any.whl", hash = "sha256:32a7b79ac57a2e83670ce329ccf675798bc5a2094783a63676866b70503f2e2b", size = 14765, upload-time = "2026-10-07T12:23:36.875Z" },
+]
+
+[[package]]
+name = "tomli-w"
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/19/75/241269d1da26b624c0d5e110e8149093c759b7a286138f4efd61a60e75fe/tomli_w-1.2.0.tar.gz", hash = "sha256:2dd14fac5a47c27be9cd4c976af5a12d87fb1f0b4512f81d69cce3b35ae25021", size = 7184, upload-time = "2025-01-15T12:07:24.262Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c7/18/c86eb8e0202e32dd3df50d43d7ff9854f8e0603945ff398974c1d91ac1ef/tomli_w-1.2.0-py3-none-any.whl", hash = "sha256:188306098d013b691fcadc011abd66727d3c414c571bb01b1a174ba8c983cf90", size = 6675, upload-time = "2025-01-15T12:07:22.074Z" },
 ]
 
 [[package]]
