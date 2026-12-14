@@ -4,6 +4,7 @@ CLI for just-dna-pipelines.
 Provides command-line interface for running annotation pipelines.
 """
 
+import json
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -20,7 +21,8 @@ from just_dna_pipelines.agents.cli import app as agent_app
 from just_dna_pipelines.v1_port.cli import app as v1_port_app
 from just_dna_pipelines.predictions.cli import app as predict_app
 from just_dna_enricher.cli import app as enricher_app
-from just_dna_pipelines.runtime import environ_guard
+from just_dna_pipelines.runtime import environ_guard, load_env
+from just_dna_pipelines.annotation.report_check import check_report as run_report_check, exit_code as report_check_exit
 
 # just-dna-registry calls a bare load_dotenv() at import, which climbs above this checkout; import it
 # once under environ_guard so only our own load_env() decides the configuration.
@@ -45,6 +47,77 @@ app.add_typer(enricher_app, name="enrich")
 app.add_typer(registry_client_app, name="registry")
 
 console = Console()
+
+
+@app.command("validate-module")
+def validate_module_command(
+    module_dirs: list[Path] = typer.Argument(..., help="Compiled module directories (a verified registry download or a local compile)."),
+    checks: str = typer.Option("v7,v6", "--checks", help="Comma-separated checks to run: v7 (known-answer genomes), v6 (direction against PGS Catalog weights)."),
+    json_out: Optional[Path] = typer.Option(None, "--json", help="Write every result, with its disagreements, here."),
+) -> None:
+    """Validate published modules for the paper (RM17). Prints per module and check n, agreeing, disagreeing,
+    unknown and the 95% Wilson interval; exit 1 when any check disagrees.
+
+    V7: every authored genotype, written into synthetic callsets and run through the real annotation engine, must
+    come back matched to its own row. V6: each effect's sign against the weight of the same variant in the PGS
+    Catalog scores for the same trait (EFO id), from our processed catalog; clumped and genome-wide scores are
+    counted apart. V5 and V8 follow."""
+    load_env()
+    wanted = [c.strip().lower() for c in checks.split(",") if c.strip()]
+    unknown = sorted(set(wanted) - {"v6", "v7"})
+    if unknown:
+        raise typer.BadParameter(f"unknown check(s): {', '.join(unknown)}; known: v6, v7", param_hint="--checks")
+    # Imported here, as `list-modules` imports discovery: the engine runs module discovery on import (V7), and V6
+    # loads just-prs, which every other `pipelines` command would otherwise pay for.
+    from just_dna_pipelines.validation.known_answer import known_answer_check
+    from just_dna_pipelines.validation.pgs_direction import pgs_direction_check, score_table
+
+    scores = score_table() if "v6" in wanted else None
+    results = []
+    for d in module_dirs:
+        if "v7" in wanted:
+            results.append(known_answer_check(d).as_dict())
+        if "v6" in wanted:
+            results.append(pgs_direction_check(d, scores=scores).as_dict())
+    table = Table("module", "check", "n", "agreeing", "disagreeing", "unknown", "Wilson 95%", "note")
+    for r in results:
+        low, high = r["wilson_95"]
+        note = ""
+        if "by_score_size" in r:
+            c, g = r["by_score_size"]["clumped"], r["by_score_size"]["genome-wide"]
+            note = f"clumped {c['agreeing']}/{c['n']}, genome-wide {g['agreeing']}/{g['n']}"
+        table.add_row(r["module"], r["check"].split(" ")[0], str(r["n"]), str(r["agreeing"]), str(r["disagreeing"]),
+                      str(r["unknown"]), "–" if low is None else f"{low:.3f}–{high:.3f}", note)
+    console.print(table)
+    if json_out is not None:
+        json_out.write_text(json.dumps(results, indent=1), encoding="utf-8")
+    raise typer.Exit(1 if any(r["disagreeing"] for r in results) else 0)
+
+
+@app.command("check-report")
+def check_report_command(
+    reports: list[Path] = typer.Argument(..., help="Rendered report HTML files; each needs its .manifest.json beside it."),
+    no_layout: bool = typer.Option(False, "--no-layout", help="Skip the headless-Chromium width check."),
+    show_passed: bool = typer.Option(False, "--show-passed", help="List passed checks too, not only their count."),
+) -> None:
+    """Check rendered reports against their run manifests (RM18): Evidence counts and population, shared
+    columns, bars only on per-copy rows with both ends labelled, ancestry marks, and table widths.
+
+    Exit 0 when everything passed, 1 on a failure, 4 when nothing failed but something was not assessed.
+    """
+    worst = 0
+    for report in reports:
+        findings = run_report_check(report, layout=not no_layout)
+        console.print(f"[bold]{report}[/bold]")
+        for f in findings:
+            if f.outcome != "passed" or show_passed:
+                colour = {"failed": "red", "not_assessed": "yellow", "passed": "green"}[f.outcome]
+                console.print(f"  [{colour}]{f.outcome}[/{colour}] {f.check} · {f.where} · {f.detail}")
+        counts = {o: sum(1 for f in findings if f.outcome == o) for o in ("passed", "failed", "not_assessed")}
+        console.print(f"  {counts['passed']} passed, {counts['failed']} failed, {counts['not_assessed']} not assessed")
+        code = report_check_exit(findings)
+        worst = 1 if 1 in (worst, code) else max(worst, code)
+    raise typer.Exit(worst)
 
 
 @app.command()

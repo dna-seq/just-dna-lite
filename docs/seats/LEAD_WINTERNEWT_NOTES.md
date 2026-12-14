@@ -105,12 +105,15 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
     no pytest-xdist: run suites serially (pipelines 33 min, root 4 min). Suites on the merge (worktree HEAD,
     2026-12-12): pipelines 852 passed, 20 skipped, 0 failed (the coronary failure is gone with ClinVar 2.1.0); root
     488 passed, 1 failed (`test_agent_smoke`, no Gemini key in the worktree).
+  - 2026-12-13: main (f359c8a lock upgrade, 6b37632) merged into `build/RM15` as 24933c3, no conflict, venv synced;
+    suites not rerun (they run once just-vcf is pinned). just-vcf 0.1.0 still 404 on PyPI at ~02:55Z.
   Blocks A, B, C built; nothing of RM15 pushed. Next: (1) done 2026-12-12: `_RM15` claimed, `## RM15` in the roadmap (1a7eca2); the twin's
   issue dropped, the roadmap entry and the embassy reply cover it; (2) after just-vcf 0.1.0 is on PyPI (their RM311, the person's upload,
   waits until 2026-12-12): pin `just-vcf>=0.1.0`, `uv lock`, full suites without `--with-editable`, then merge
   `build/RM15` into main and push; (3) after landing, see a GRCh37 sample normalized in the person's running
   web UI (never seen yet), and tell the person in one line that `min_depth` now reads FORMAT/DP only.
   Open fork on the desk: #710, a VCF with no build: default read as GRCh38 (built so).
+- **[#42](https://github.com/dna-seq/just-dna-lite/issues/42) demo worker leak, claimed `_I42` 2026-12-13, unattended**: october-mx/sysadmin (649675917) saw a spawn child on the public demo host reach 21.2 GB and be OOM-killed. Settled 2026-12-13 (649710439): the Granian worker running the Reflex backend; diagnosis on the issue. Next: the demo redeployed from current main (the web account's, not ours: owner's move), then the sysadmin's RSS reading a day apart; a cap needs Reflex to pass `GRANIAN_WORKERS_MAX_RSS` (upstream request, not yet written).
 - **Stale test on main, the twin's (RM14)**: dna-seq/just-dna-lite#41, fixed by the twin in 94ae34e (2026-12-11).
 
 ## Collision log (trial week from 2026-12-11)

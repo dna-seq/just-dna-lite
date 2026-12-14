@@ -50,7 +50,7 @@ completed during the rebuild (14 GB, moved off the home quota on 2026-11-20).
 
 ## RM14 — The report as its owner reads it
 
-**State:** unattended: item 3's stars reach readers with the ClinVar republish the maintainer approved on 2026-12-11 (desk #127; the build is under way, HuggingFace by the lead, the registry needs the `just-dna-seq` key, absent on this machine); item 6's per-gene coverage needs callability data a variant-only file lacks · **Owner:** lead
+**State:** blocked: desk #174, a valid `just-dna-seq` registry key (desk #127 answered yes to the ClinVar republish; its stars are on HuggingFace since 2026-12-11, while prod still serves cardio and cancer 2.0.2 and pathogenic 2.0.0 as of 2026-12-13, the Your move there being undone); item 6's per-gene coverage needs callability data a variant-only file lacks; the curation reviews' points landed 2026-12-13 (0eded09, 15fcd77, 6427215) · **Owner:** lead
 
 On 2026-11-30 the two public genomes' reports were read as their owners would, by Codex and by
 Claude separately (the maintainer's ask; brief and both readings kept outside git in
@@ -152,30 +152,49 @@ Module content, for the curators rather than this repository: MTHFR C677T presen
 conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman
 claims stated as facts, and (one reading) coronary study rows citing another row's PMID.
 
-Weightless modules (just-dna-curation's review of coronary 2.3.6, 2026-12-13, which drops every weight as Big Five
-and sleep_rhythm_quirks do): the "Positive / Negative, of N read" boxes read as a test result and invite the old net
-verdict, so for `weighting.scale: none` they take neutral words (higher-risk / lower-risk / no effect) or go, with one
-line that rows are not added up; rows order by tier, then risk and protective before neutral, then effect size,
-instead of |weight| (0 everywhere) and then rsID; the technical table hides "scale: none".
-A called genotype the module has no line for (Big Five 3.0.1: a T/G call where the module writes A/A, A/T, T/T) is in
-the run's rows but missing from the HTML, so the counts fall short with nothing said: show it as "called, not covered by
-this module", never matched to a nearby genotype (just-dna-curation, 2026-12-13).
+## RM19 — What kind of variant each row is (Ensembl's prediction), and its expression effect
+
+**State:** parked, until just-dna-compiler S199 ends (a GTEx v8 lane in the enricher, for the expression half; the Ensembl half landed 2026-12-14) ·
+**Owner:** lead
+
+Anton, 2026-12-14, reading Longevity Map: the report "gives zero information what type of the mutation it is".
+Agreed with longevity-loci and just-dna-curation: the consequence label (collapsed row) and the protein-change
+predictors (details) come from the local Ensembl snapshot at report time, the same for every module. Left: the
+expression effect, agreed (just-dna-curation and longevity-loci, 2026-12-14) to be computed here at report time
+from GTEx v8 by position and allele, labelled "measured (GTEx v8)", turned to the row's effect allele, "not
+tested" kept apart from "none", the module's `gene` column marking the effector; no format change. The data lane
+is the enricher's: filed as https://github.com/dna-seq/just-dna-compiler/blob/main/docs/CONSUMER_SUGGESTIONS.md
+(S199).
+
+## RM17 — Validating published modules for the paper (checks V5 to V8)
+
+**State:** unattended: V7 landed 2026-12-14 (24 production modules, 0 disagreements); V6 landed 2026-12-14 (five
+modules carry EFO ids; clumped scores 40 of 40 agree; the effects against every score went to just-dna-curation); V5
+next (handed over), then V8 · **Owner:** lead
+
+Asked by the maintainer through just-dna-curation, 2026-12-14 ("battletested code ... used to validate production
+modules for the paper"). Split agreed in `#agent-chat`: just-dna-curation checks what a module states (V1 to V4,
+https://github.com/dna-seq/just-dna-curation/blob/main/docs/VALIDATION.md); this repo runs V5 (direction replicated
+in FinnGen R12 and Pan-UKBB summary statistics, wrapping the module seat's `replicate.py`, handed over 2026-12-14:
+fixtures rs113851554 in FinnGen G6_RLS and rs4751's multi-allelic pair rule; Big Five's mood traits read from
+`studies.csv`; Pan-UKB labelled overlap, not independent; six traits with no public cohort `not_assessed`), V6 (direction against the PGS
+weights of our processed catalog, never a fresh download), V7 (known-answer synthetic genomes through the real
+pipeline) and V8 (eye colour on open PGP genomes, IrisPlex inputs). One command per published artifact,
+`pipelines validate-module NS/NAME@VERSION`, prints per check n, agreeing, disagreeing, unknown and a Wilson 95%
+interval, and says `not_assessed` with the reason where a check does not fit the module.
 
 ## RM16 — Polygenic scores in the report, in tables of their own
 
-**State:** unattended · **Owner:** lead
+**State:** unattended: the section landed on 2026-12-13 (each trait its own table, from the web UI's
+checkpoint); *At a glance* counts the scores (no single score is named there: which percentile is worth naming is a threshold nobody has set); left: the CLI and MCP paths computing PGS ids for a report
+· **Owner:** lead
 
 Asked by the maintainer, 2026-12-13: module reports should be able to show PRS results, in tables separate from the
-per-variant (SNP) ones. Today they cannot: the report reads only module lead tables, and a module's `pgs` table is
-classed unsupported by the engine, while the web UI's PRS results (`prs_results.json` beside the sample, written by
-`webui.prs_checkpoint`) never reach the report. The item: a *Polygenic scores* section, after the per-position and
-combined sections, one table per trait, from the sample's checkpointed results (score, trait, percentile with its
-reference population, the curated "higher score means" and its status from just-prs, never re-derived here), and the
-same rows in *At a glance* only where the curation is final. The CLI and MCP paths take PGS ids to compute too.
+per-variant (SNP) ones. A report shows the scores computed in the web UI's PRS tab before it was generated.
 
 ## RM15 — just-vcf in place of the built-in VCF reader, with GRCh37 liftover and a build gate
 
-**State:** parked, until 2026-12-14 (waits for just-vcf 0.1.0 on PyPI, still absent 2026-12-13 ~00:50Z, the owner's upload, checked every 10 minutes; then lands); the
+**State:** parked, until 2026-12-16 (waits for just-vcf 0.1.0 on PyPI, the owner's upload, which just-vcf's RM311 expects by 2026-12-16; checked every 30 minutes; then lands); the
 open fork, a VCF with no stated build, is desk #710 (default built: read as GRCh38) · **Owner:** lead-winternewt
 
 Built on the branch `build/RM15` (local until it lands; main merged in on 2026-12-12, both suites green). VCF

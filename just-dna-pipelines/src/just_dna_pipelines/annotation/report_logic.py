@@ -6,6 +6,8 @@ enriches them with annotations and studies data from HuggingFace,
 and renders HTML reports using Jinja2 templates.
 """
 
+import json
+import math
 import re
 import urllib.parse
 from pathlib import Path
@@ -18,7 +20,8 @@ from just_dna_format.alleles import split_genotype
 from just_dna_format.derive import clin_sig_from_booleans, direction_from_state
 from just_dna_format.manifest import read_manifest
 from just_dna_format.meta import parse_members
-from just_dna_format.vocab import RSID_PATTERN
+from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RSID_PATTERN
+from just_dna_format.vrs import normalize_chrom
 
 from just_dna_pipelines.annotation.analytics import umami_script_tag
 from just_dna_pipelines.annotation.hf_modules import (
@@ -42,6 +45,10 @@ from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_RESTORED,
     FLANK_COLUMN,
 )
+from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
+from just_dna_pipelines.annotation.variant_biology import apply_variant_biology
+from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
+from just_dna_pipelines.sample_ancestry import ancestry_match, sample_ancestry, usable_superpopulation
 from just_dna_pipelines.module_config import (
     MODULES_CONFIG,
     build_display_names_dict,
@@ -179,10 +186,98 @@ def _annotated_rows(df: pl.DataFrame) -> pl.DataFrame:
     ``module`` name column (always set on a real match), falling back to
     ``conclusion``/``state`` and finally ``weight`` if those columns are absent.
     """
+    return df.filter(_annotated_marker(df))
+
+
+def _annotated_marker(df: pl.DataFrame) -> pl.Expr:
+    """True on a row that matched a module entry (see `_annotated_rows`)."""
     for marker in ("module", "conclusion", "state"):
         if marker in df.columns:
-            return df.filter(pl.col(marker).is_not_null())
-    return df.filter(pl.col("weight").is_not_null())
+            return pl.col(marker).is_not_null()
+    return pl.col("weight").is_not_null()
+
+
+def uncovered_calls(
+    enriched: pl.DataFrame, module_name: str, module_info: Optional[ModuleInfo]
+) -> list[dict]:
+    """Called genotypes at a module's positions that the module has no entry for (RM14).
+
+    The position join keeps a call whose genotype no authored row names (a `G/T` where the module
+    writes `C/C`, `C/G`, `G/G`; an insertion at a SNV's position). It matched nothing, so it carried
+    no text and the report left it out: the counts fell short of the run's with nothing said. It is
+    shown as called and not covered, with the genotypes the module does describe there, and is never
+    read as the nearest authored genotype. Inferred rows never land here: restoration writes only
+    authored genotypes.
+    """
+    if EVIDENCE_COLUMN not in enriched.columns or not {"chrom", "start"} <= set(enriched.columns):
+        return []
+    calls = enriched.filter(~_annotated_marker(enriched) & (pl.col(EVIDENCE_COLUMN) == EVIDENCE_CALLED))
+    if not calls.height:
+        return []
+    authored: dict[tuple[str, int], dict] = {}
+    if module_info is not None:
+        lead = scan_module_table(module_name, ModuleTable.LEAD, module_info=module_info)
+        names = lead.collect_schema().names()
+        if {"chrom", "start", "genotype"} <= set(names):
+            keys = {(normalize_chrom(str(c)), s) for c, s in calls.select("chrom", "start").iter_rows()}
+            # Narrowed by position before any contig is folded; the contig is compared after.
+            rows = (
+                lead.select("chrom", "start", *(c for c in ("rsid",) if c in names), "genotype")
+                .filter(pl.col("start").is_in(sorted({s for _, s in keys})) & pl.col("chrom").is_not_null())
+                .collect()
+            )
+            rows = rows.filter(pl.Series(
+                [(normalize_chrom(str(c)), s) in keys for c, s in rows.select("chrom", "start").iter_rows()],
+                dtype=pl.Boolean,
+            ))
+            for row in rows.iter_rows(named=True):
+                entry = authored.setdefault(
+                    (normalize_chrom(str(row["chrom"])), row["start"]), {"rsids": set(), "genotypes": set()}
+                )
+                if row.get("rsid"):
+                    entry["rsids"].add(row["rsid"])
+                if row["genotype"] is not None:
+                    entry["genotypes"].add(_genotype_text(row["genotype"]))
+    genes = _genes_by_rsid(module_name, module_info, {r for e in authored.values() for r in e["rsids"]})
+    out: list[dict] = []
+    for row in calls.sort("chrom", "start").iter_rows(named=True):
+        key = (normalize_chrom(str(row["chrom"])), row["start"])
+        entry = authored.get(key, {"rsids": set(), "genotypes": set()})
+        rsids = sorted(entry["rsids"])
+        out.append({
+            "chrom": key[0],
+            "start": row["start"],
+            "rsids": rsids,
+            "gene": ", ".join(sorted({genes[r] for r in rsids if genes.get(r)})),
+            "genotype": _genotype_text(row.get("genotype")),
+            "module_genotypes": sorted(entry["genotypes"]),
+        })
+    return out
+
+
+def _genotype_text(genotype: object) -> str:
+    """A genotype list (`["G", "T"]`) or string as the report writes it, `G/T`."""
+    if genotype is None:
+        return ""
+    if isinstance(genotype, str):
+        return genotype
+    return "/".join(str(a) for a in genotype)
+
+
+def _genes_by_rsid(module_name: str, module_info: Optional[ModuleInfo], rsids: set[str]) -> dict[str, str]:
+    """rsID to gene from the module's annotations table, for the rsIDs asked; empty when it has none."""
+    if not rsids:
+        return {}
+    annotations = _scan_optional_module_table(module_name, ModuleTable.ANNOTATIONS, module_info=module_info)
+    if annotations is None or not {"rsid", "gene"} <= set(annotations.collect_schema().names()):
+        return {}
+    rows = (
+        annotations.select("rsid", "gene")
+        .filter(pl.col("rsid").is_in(sorted(rsids)) & pl.col("gene").is_not_null())
+        .unique()
+        .collect()
+    )
+    return {r["rsid"]: r["gene"] for r in rows.iter_rows(named=True)}
 
 
 # Longevity pathway categories and their display metadata
@@ -446,6 +541,20 @@ def _tier_rank(tier: str) -> tuple[int, str]:
     return (2, tier)
 
 
+_SLUG = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)+$|^[a-z0-9]+$")
+
+
+def category_words(category: str) -> str:
+    """A category written as an identifier (`heart_vessels`) in words for a heading ("Heart vessels"); text
+    already in words is kept as written (longevity-loci issue 9 point 6, option a: the report words a slug,
+    as it does flags). No word table: a slug gains no words it does not have."""
+    text = (category or "").strip()
+    if not _SLUG.match(text):
+        return text
+    words = text.replace("_", " ")
+    return words[:1].upper() + words[1:]
+
+
 def group_by_category(variants: list[dict]) -> Optional[list[dict]]:
     """A multi-trait module's rows, one group per `annotations.category`, or None for one table.
 
@@ -457,7 +566,8 @@ def group_by_category(variants: list[dict]) -> Optional[list[dict]]:
     named = list(dict.fromkeys(v["category"] for v in variants if v.get("category")))
     if len(named) < 2:
         return None
-    groups = [{"title": name, "variants": [v for v in variants if v.get("category") == name]} for name in named]
+    groups = [{"title": category_words(name), "variants": [v for v in variants if v.get("category") == name]}
+              for name in named]
     rest = [v for v in variants if not v.get("category")]
     if rest:
         groups.append({"title": "Other", "variants": rest})
@@ -555,6 +665,30 @@ def _zygosity(genotype: list[str] | str | None) -> str:
     if len(alleles) < 2:
         return ""
     return "hom" if alleles[0] == alleles[1] else "het"
+
+
+def _effect_copies(genotype: list[str] | str | None, effect_allele: object) -> Optional[int]:
+    """How many of the two copies carry the study's effect allele; None when either side is unknown.
+
+    The maintainer, of the table's "same" / "different" column (2026-12-13): "Can we just give real
+    values?" The count of the measured allele is the value a study's per-copy effect applies to.
+    """
+    allele = str(effect_allele or "").strip()
+    alleles = _genotype_alleles(genotype)
+    if not allele or len(alleles) != 2:
+        return None
+    return sum(1 for a in alleles if a == allele)
+
+
+def _genotype_marks(genotype: list[str] | str | None, effect_allele: object) -> list[dict]:
+    """The genotype as the table writes it (`_genotype_str`'s order and separator), allele by allele,
+    each flagged when it is the effect allele; [] when no effect allele is named."""
+    allele = str(effect_allele or "").strip()
+    text = _genotype_str(genotype)
+    if not allele or not text:
+        return []
+    sep = "|" if "|" in text else "/"
+    return [{"allele": a, "effect": a == allele, "sep": sep} for a in text.split(sep)]
 
 
 _ANNOTATION_FIELDS: tuple[str, ...] = ("gene", "category", "phenotype")
@@ -1385,6 +1519,354 @@ def apply_directionality(variants: list[dict], module_directional: Optional[bool
     return directional
 
 
+_SIGNED_DIRECTIONS = frozenset({"risk", "protective"})
+_RATIO_MEASURES = frozenset({"or", "hr", "rr", "odds ratio", "hazard ratio", "risk ratio", "relative risk"})
+
+
+def _effect_magnitude(variant: dict) -> float:
+    """How far an authored effect is from none: |log| for a ratio, else |value|; 0 when unstated.
+
+    Only orders rows of one module within one tier; never shown, never compared across modules.
+    """
+    size = variant.get("effect_size")
+    if not isinstance(size, (int, float)) or size != size:
+        return 0.0
+    measure = str(variant.get("effect_measure") or "").strip().lower()
+    if measure in _RATIO_MEASURES:
+        return abs(math.log(size)) if size > 0 else 0.0
+    return abs(float(size))
+
+
+# Flags that say the authored effect's orientation is not settled; such a row gets no bar
+# (just-dna-curation's model reviewer, 2026-12-14: "Hide directional bars for unresolved strands").
+_NO_BAR_FLAGS = frozenset({"strand_unconfirmed"})
+
+
+def _effect_per_copy(variant: dict) -> Optional[tuple[str, float]]:
+    """The authored effect of one copy of the effect allele on an additive scale, with its scale's kind.
+
+    A ratio (`OR`, `HR`, `RR`: the format's measures whose no-effect value is 1) becomes its natural
+    log; a measure whose no-effect value is 0 (`beta`, `log(OR)`, `log(HR)`) is used as written. `log(OR)`
+    and `OR` share the kind ``log-ratio``. None for `NR`, an unknown measure, or no usable size.
+    """
+    size = variant.get("effect_size")
+    if isinstance(size, str):
+        try:
+            size = float(size)
+        except ValueError:
+            return None
+    if not isinstance(size, (int, float)) or isinstance(size, bool) or not math.isfinite(size):
+        return None
+    measure = str(variant.get("effect_measure") or "").strip()
+    null = EFFECT_MEASURE_NULLS.get(measure)
+    if null == 1:
+        return ("log-ratio", math.log(size)) if size > 0 else None
+    if null == 0:
+        return ("log-ratio" if measure.lower().startswith("log(") else measure.lower(), float(size))
+    return None
+
+
+def _effect_scale_key(variant: dict, kind: str) -> tuple[str, ...]:
+    """Rows share a bar scale only when their numbers are on one scale: one trait, and for a beta one unit."""
+    trait = str(variant.get("trait_efo_id") or "")
+    return (kind, trait) if kind == "log-ratio" else (kind, trait, str(variant.get("effect_unit") or ""))
+
+
+def _effect_number(value: float, null: float) -> str:
+    """A number short enough to read that never lands on the wrong side of no effect.
+
+    Two significant digits first; more while the shown value equals the no-effect value or crosses it
+    (the model reviewer, 2026-12-14: at two digits 117 coronary sites showed an OR of 1, rs2843152's
+    1.0425 among them). Up to the source's own precision, which `repr` keeps.
+    """
+    for digits in range(2, 8):
+        text = f"{value:.{digits}g}"
+        shown = float(text)
+        if value == null or (shown - null) * (value - null) > 0:
+            return text
+    return repr(value)
+
+
+# An `effect_unit` that states the effect is per copy of the allele: only then does copies x effect
+# mean anything (the model reviewer, 2026-12-14: rs5742904's "OR 7.0" and rs76353203's "OR 0.6" in
+# coronary 2.3.8 are carrier estimates, which a per-copy bar doubled for two copies).
+_PER_COPY_UNIT = re.compile(r"\bper\s+(?:copy|allele|effect\s+allele|additional\s+allele)\b", re.IGNORECASE)
+
+
+# A unit that names per copy only to deny or doubt it ("per copy not stated") states no model (the model
+# reviewer, 2026-12-14: 107 draft Skin hair rows read as per copy).
+_DOSAGE_DOUBT = re.compile(
+    r"\b(?:not\s+(?:stated|given|reported|confirmed|clear|known|specified)|unknown|unclear|uncertain|unconfirmed|"
+    r"unspecified|assumed|presumed|presumably|probably|possibly)\b|\?",
+    re.IGNORECASE,
+)
+
+
+def _states_per_copy(variant: dict) -> bool:
+    """Whether some clause of the unit (split on ";") says per copy without doubting it. The doubt is read in
+    that clause only: Big Five's "...per copy of the effect allele, ...; the scale is not stated" doubts the
+    scale, not the dosage, while "...; per copy not stated" doubts the dosage."""
+    clauses = str(variant.get("effect_unit") or "").split(";")
+    return any(_PER_COPY_UNIT.search(c) and not _DOSAGE_DOUBT.search(c) for c in clauses)
+
+
+def short_unit(unit: str) -> str:
+    """An `effect_unit` cut to its first clause, without its source key (`(pmid-…#q1)`): the collapsed row and
+    the key show this; the whole text stays under Technical details."""
+    # Only a parenthesis that cites a source goes: "0 (blue) to 6 (dark brown)" keeps its ends (Anton,
+    # 2026-12-14, through the model reviewer: the sign's meaning was hidden once both were cut).
+    text = re.sub(r"\s*\((?:pmid|doi)-[^)]*\)", "", unit or "")
+    return re.split(r"[;,]", text, maxsplit=1)[0].strip()
+
+
+_NAMED_ENDS = re.compile(r"-?\d+(?:\.\d+)?\s*\(([^)]+)\)\s*(?:to|-|–)\s*-?\d+(?:\.\d+)?\s*\(([^)]+)\)")
+
+
+def bar_ends(kind: str, unit: str) -> tuple[str, str]:
+    """The words at the bar's two ends, visible on the bar (Anton, 2026-12-14: "− bluer" / "+ browner").
+
+    Named only from the unit's own words: a scale written "0 (blue) to 6 (dark brown)" gives "− blue" and "+ dark brown",
+    each sign held to its word by a no-break space (the reviewer saw "−" alone above "toward" in Chromium). Otherwise a ratio's ends are lower and higher odds, a beta's lower and higher on its
+    scale; never a label read from the sign or the row's direction.
+    """
+    named = _NAMED_ENDS.search(unit or "")
+    if named:
+        return f"−\u00a0{named.group(1).strip()}", f"+\u00a0{named.group(2).strip()}"
+    if kind == "log-ratio":
+        return "−\u00a0lower odds", "+\u00a0higher odds"
+    return "−\u00a0lower", "+\u00a0higher"
+
+
+def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str) -> str:
+    """The bar's number in words: what the person's copies add up to, and the study's per-copy value."""
+    measure = str(variant.get("effect_measure") or "")
+    null = EFFECT_MEASURE_NULLS.get(measure)
+    plural = "copy" if copies == 1 else "copies"
+    if null == 1:
+        size = float(variant["effect_size"])
+        if copies == 0:
+            return f"None of your copies is the effect allele ({measure} {_effect_number(size, 1)} per copy)"
+        return (f"{measure} {_effect_number(math.exp(copies * per_copy), 1)} for {copies} {plural} "
+                f"({_effect_number(size, 1)} per copy)")
+    if copies == 0:
+        return f"None of your copies is the effect allele ({measure} {_effect_number(per_copy, 0)} per copy)"
+    total = copies * per_copy
+    sign = lambda x: ("+" if x > 0 else "") + _effect_number(x, 0)  # noqa: E731
+    return f"{sign(total)} for {copies} {plural} ({measure} {sign(per_copy)} per copy)"
+
+
+def _reported_effect_text(variant: dict) -> str:
+    """A size with no per-copy model: the study's value as reported, with no copy arithmetic."""
+    measure = str(variant.get("effect_measure") or "")
+    size = variant.get("effect_size")
+    null = EFFECT_MEASURE_NULLS.get(measure)
+    if null is None or not isinstance(size, (int, float)) or isinstance(size, bool) or not math.isfinite(size):
+        return ""
+    return f"{measure} {_effect_number(float(size), null)} as reported"
+
+
+_BAR_GREY = (156, 163, 175)
+_BAR_TONES = {"risk": (220, 38, 38), "protective": (22, 163, 74)}
+
+
+def _bar_colour(tone: str, offset: float) -> str:
+    """Grey at no effect, shading to red (risk) or green (protective) as the bar lengthens (the maintainer,
+    2026-12-14: "Very protective - neutral - Very risky (green to red)"); a trait module stays grey."""
+    end = _BAR_TONES.get(tone)
+    if end is None:
+        return "#%02x%02x%02x" % _BAR_GREY
+    share = 0.35 + 0.65 * min(abs(offset), 1.0)
+    return "#%02x%02x%02x" % tuple(round(g + (e - g) * share) for g, e in zip(_BAR_GREY, end))
+
+
+def _bar_missing_reason(variant: dict) -> Optional[str]:
+    """Why a row gets no bar, in the run manifest's words; None when it gets one."""
+    if variant.get("effect_size") in (None, ""):
+        return "no estimate given; the module rates this evidence tier D" if variant.get("tier") == "D" \
+            else "no effect size"
+    if _effect_per_copy(variant) is None:
+        return "effect measure not reported or not usable"
+    if variant.get("no_bar"):
+        return "the module marks this allele's orientation as unconfirmed (strand_unconfirmed)"
+    if variant.get("effect_copies") is None:
+        return "no effect allele to count"
+    if variant.get("restored"):
+        return "genotype inferred, not read"
+    if not _states_per_copy(variant):
+        return "the structured study unit (effect_unit) is missing or does not say per copy"
+    return None
+
+
+def apply_trait_labels(variants: list[dict], module_label: str, *, use_category: bool = True) -> None:
+    """The Phenotype column: the row's `category` (the trait in a several-trait module), else the module's own
+    name (just-dna-curation docs/FORMATS.md, 2026-12-14: "the row's trait, else the module's single trait"). The
+    compiled module has no trait-label column, so these two are what there is."""
+    for v in variants:
+        v["trait_label"] = (category_words(v.get("category") or "") if use_category else "") or module_label
+
+
+def apply_effect_bars(variants: list[dict]) -> bool:
+    """Place each row on a no-effect-centred bar; returns whether any row has one (the maintainer, 2026-12-14).
+
+    Position = copies of the effect allele × the per-copy effect (`_effect_per_copy`), divided by the
+    largest two-copy effect among the rows sharing its scale (`_effect_scale_key`), so the bar's edge is
+    the strongest effect this table could show on that scale. A row gets no bar without an effect allele
+    it can count, a usable size, an `effect_unit` stating a per-copy model (`_states_per_copy`), a read
+    (not inferred) genotype, or with a flag in `_NO_BAR_FLAGS`; such a row with a size shows it as
+    reported (`effect_reported`). Colour comes from the row's effective
+    direction (risk, protective), never from the sign: a trait module's rows, whose direction
+    `apply_directionality` already cleared, stay neutral. Call it after `apply_directionality`.
+    """
+    spans: dict[tuple[str, ...], float] = {}
+    placed: list[tuple[dict, tuple[str, ...], int, float, str]] = []
+    for v in variants:
+        v["effect_bar"] = None
+        v["effect_reported"] = ""
+        v["effect_missing"] = _bar_missing_reason(v)
+        if v["effect_missing"] is not None:
+            # A size with no per-copy model, or on an inferred genotype (never "no change": the model
+            # reviewer, 2026-12-14), is shown as reported, with no dosage arithmetic.
+            v["effect_reported"] = _reported_effect_text(v)
+            continue
+        kind, per_copy = _effect_per_copy(v)
+        copies = v["effect_copies"]
+        key = _effect_scale_key(v, kind)
+        spans[key] = max(spans.get(key, 0.0), 2 * abs(per_copy))
+        placed.append((v, key, copies, per_copy, kind))
+    for v, key, copies, per_copy, kind in placed:
+        span = spans[key]
+        offset = (copies * per_copy / span) if span else 0.0
+        direction = v.get("direction") if v.get("direction") in _SIGNED_DIRECTIONS else "neutral"
+        v["effect_bar"] = {
+            "offset": round(offset, 4),
+            "left": round(50 + min(offset, 0.0) * 50, 2),
+            "width": round(abs(offset) * 50, 2),
+            "tone": direction,
+            "colour": _bar_colour(direction, offset),
+            "text": _effect_bar_text(v, copies, per_copy, kind),
+            "kind": kind,
+            "unit": short_unit(str(v.get("effect_unit") or "")) if kind != "log-ratio" else "",
+            "ends": bar_ends(kind, str(v.get("effect_unit") or "")),
+        }
+    return bool(placed)
+
+
+# The 1000 Genomes super-population codes the format's `ancestry` column uses, in words.
+_ANCESTRY_WORDS: dict[str, str] = {
+    "EUR": "European", "EAS": "East Asian", "SAS": "South Asian", "AFR": "African",
+    "AMR": "admixed American", "MID": "Middle Eastern", "OCE": "Oceanian",
+}
+
+
+def _ancestry_text(code: str) -> str:
+    return _ANCESTRY_WORDS.get(code.strip().upper(), code.strip())
+
+
+def _study_effect_unit(studies: list[dict], effect_allele: str, effect_size: object = None,
+                       effect_measure: str = "") -> str:
+    """The unit of the study whose estimate the row carries, for the row's effect allele; else "".
+
+    First the studies whose `effect_size` and `effect_measure` equal the row's own: the row's number is
+    theirs, so their unit is its unit (the model reviewer, Skin 0.3.1: rs12913832's OR 0.74 is the tanning
+    study's, beside a hair-colour beta and two skin betas in other units). Without such a study, every study
+    naming the row's allele. A study naming another allele is never read, and two different units mean none.
+    """
+    if not effect_allele:
+        return ""
+    same_allele = [s for s in studies if s.get("effect_unit") and s.get("effect_allele") == effect_allele]
+    if isinstance(effect_size, (int, float)) and not isinstance(effect_size, bool):
+        own = [s for s in same_allele
+               if isinstance(s.get("effect_size"), (int, float)) and math.isclose(s["effect_size"], effect_size)
+               and (s.get("effect_measure") or "") == (effect_measure or "")]
+        own_units = {s["effect_unit"] for s in own}
+        if len(own_units) == 1:
+            return own_units.pop()
+    units = {s["effect_unit"] for s in same_allele}
+    return units.pop() if len(units) == 1 else ""
+
+
+def _short_population(text: str, limit: int = 60) -> str:
+    """A study's free-text population cut to its first clause and at most ``limit`` characters."""
+    first = re.split(r"[;(]", text, maxsplit=1)[0].strip().rstrip(",")
+    return first if len(first) <= limit else first[: limit - 1].rstrip() + "…"
+
+
+def _evidence_summary(studies: list[dict]) -> Optional[dict]:
+    """Papers, analyses and population for the collapsed row (just-dna-curation, 2026-12-14).
+
+    Papers are distinct PubMed ids, analyses the study rows (one paper often reports several). The
+    population says how it is known (Anton, coronary 1.1.3: "Population not specified" beside a studies
+    table listing "European; Asian"):
+
+    - ``coded``: every study carries structured `ancestry`, shown in words;
+    - ``partial``: some do, shown in words with "N studies uncoded";
+    - ``text``: none do but some state a `population` in prose, shown shortened, "population not coded";
+    - ``missing``: neither, *Population not specified*.
+
+    ``ancestry_codes`` (the superpopulation codes, upper case) is what the sample's ancestry is matched
+    against. Agreement between studies is not computed: no module states it, and reading it off
+    conclusions would be the report's own inference.
+    """
+    if not studies:
+        return None
+    pmids = {s["pmid"] for s in studies if s.get("pmid")}
+    coded = [s for s in studies if any(a and a.strip() for a in (s.get("ancestry") or []))]
+    codes = sorted({a.strip().upper() for s in coded for a in s["ancestry"] if a and a.strip()})
+    words = sorted({_ancestry_text(c) for c in codes})
+    texts = list(dict.fromkeys(_short_population(s["population"]) for s in studies
+                               if (s.get("population") or "").strip()))
+    if coded and len(coded) == len(studies):
+        coverage = "coded"
+        shown = ", ".join(words[:3]) + (f" and {len(words) - 3} more" if len(words) > 3 else "")
+    elif coded:
+        uncoded = len(studies) - len(coded)
+        coverage = "partial"
+        shown = ", ".join(words[:3]) + f"; {uncoded} {'study' if uncoded == 1 else 'studies'} uncoded"
+    elif texts:
+        coverage = "text"
+        shown = "; ".join(texts[:2]) + (f" and {len(texts) - 2} more" if len(texts) > 2 else "")
+        shown += " (population not coded)"
+    else:
+        coverage, shown = "missing", "Population not specified"
+    return {
+        "papers": len(pmids),
+        "analyses": len(studies),
+        "population": shown,
+        "population_coverage": coverage,
+        "ancestry_codes": codes,
+        "uncoded": len(studies) - len(coded),
+        # The shared standard's label (just-dna-curation docs/FORMATS.md). The compiled module carries no
+        # study roles, so only "single source" is known; the rest is "unknown", never read off signs.
+        "agreement": "single source" if len(pmids) == 1 else "unknown",
+    }
+
+
+def apply_ancestry_match(variants: list[dict], superpopulation: Optional[str]) -> dict:
+    """Stamp each row's `ancestry_match` and count the read rows by state (Anton, 2026-12-14).
+
+    Only read rows are counted: an inferred row was never sequenced, and its evidence says nothing new.
+    """
+    counts = {"included": 0, "not_included": 0, "no_match_coded": 0, "text_only": 0, "no_population": 0,
+              "not_inferred": 0}
+    for v in variants:
+        v["ancestry_match"] = ancestry_match(v.get("evidence_summary"), superpopulation)
+        if v.get("restored"):
+            continue
+        if v["ancestry_match"] != "unknown":
+            counts[v["ancestry_match"]] += 1
+        elif superpopulation is None:
+            counts["not_inferred"] += 1
+        elif (v.get("evidence_summary") or {}).get("population_coverage") == "text":
+            # The studies name populations in words but carry no codes (the model reviewer: "no study names
+            # its ancestry" contradicted details that did name them).
+            counts["text_only"] += 1
+        else:
+            counts["no_population"] += 1
+    counts["assessable"] = counts["included"] + counts["not_included"] + counts["no_match_coded"]
+    counts["read"] = counts["assessable"] + counts["text_only"] + counts["no_population"] + counts["not_inferred"]
+    return counts
+
+
 def _display_tiebreak(variant: dict) -> tuple[str, ...]:
     """A total order for rows the ranking key ties on (equal |weight|, equal evidence level).
 
@@ -1424,11 +1906,21 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
 
     variant = {
         "rsid": rsid,
+        # The authored identity, carried for the run manifest (`run_manifest.py`), never displayed.
+        "variant_key": row.get("variant_key") or "",
+        # The module's position, for Ensembl's prediction of what the variant is (`variant_biology`, RM19).
+        "chrom": row.get("chrom") or "",
+        "start": row.get("start"),
         "gene": row.get("gene", "") or "",
         "genotype_str": _genotype_str(genotype),
         "ref": row.get("ref", "") or "",
         "alt": _alt_str(row.get("alts")),
         "zygosity": _zygosity(genotype),
+        "effect_allele": (row.get("effect_allele") or "").strip(),
+        "effect_copies": _effect_copies(genotype, row.get("effect_allele")),
+        # Each allele of the genotype cell, marked where it is the study's effect allele (the
+        # maintainer, 2026-12-13: "for bases different we can also have a color (or bold)").
+        "genotype_marks": _genotype_marks(genotype, row.get("effect_allele")),
         "weight": weight,
         "weight_shown": True,
         "weight_color": _variant_color(weight, state, direction),
@@ -1503,9 +1995,18 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         # standing in for the other. Empty on `weights`-led rows, whose citations live in
         # `studies.parquet` and arrive through `studies` above.
         "pmid": row.get("pmid", "") or "",
+        # The unit a beta is stated in; rows share a bar scale only within one unit (`apply_effect_bars`).
+        "effect_unit": (row.get("effect_unit") or "").strip() if isinstance(row.get("effect_unit"), str) else "",
     }
     for axis in _AUTHORED_AXES:
         variant[axis] = _axis_text(axis, row.get(axis))
+    raw_flags = row.get("flags")
+    raw_flags = raw_flags if isinstance(raw_flags, (list, tuple)) else ([raw_flags] if isinstance(raw_flags, str) else [])
+    variant["no_bar"] = any(f in _NO_BAR_FLAGS for f in raw_flags)
+    variant["evidence_summary"] = _evidence_summary(variant["studies"])
+    if not variant["effect_unit"]:
+        variant["effect_unit"] = _study_effect_unit(variant["studies"], variant["effect_allele"],
+                                                    row.get("effect_size"), row.get("effect_measure") or "")
     # The meta-table's per-row facts (format 0.8, `meta_resolved.parquet`), absent on every module
     # without a `meta.csv`. `tradeoff` is true or null, never false: null renders nothing.
     for target in _META_RESOLVED_COLUMNS.values():
@@ -1622,6 +2123,16 @@ def load_studies_for_variants(
                 "statistical_test": row.get("statistical_test") or "",
                 "confidence": row.get("confidence") or "",
                 "confidence_unit": row.get("confidence_unit") or "",
+                # The study's own unit and allele: a row with no `effect_unit` takes its study's (the model
+                # reviewer, 2026-12-14: "Use study effect_unit"), see `_study_effect_unit`.
+                "effect_unit": (row.get("effect_unit") or "").strip() if isinstance(row.get("effect_unit"), str) else "",
+                "effect_allele": (row.get("effect_allele") or "").strip() if isinstance(row.get("effect_allele"), str) else "",
+                # The study's own estimate: a row's unit is taken from the study whose estimate it is.
+                "effect_size": row.get("effect_size"),
+                "effect_measure": (row.get("effect_measure") or "").strip() if isinstance(row.get("effect_measure"), str) else "",
+                # Structured ancestry, the collapsed row's population when `population` is blank.
+                "ancestry": [a for a in (row.get("ancestry") or []) if isinstance(a, str)]
+                if isinstance(row.get("ancestry"), (list, tuple)) else ([row["ancestry"]] if isinstance(row.get("ancestry"), str) else []),
             })
 
         return result
@@ -1743,9 +2254,13 @@ def build_longevity_report_data(
         all_variants = [v for c in categories.values() for v in c["variants"]]
         module_weighted = module_authors_weights(module_name, module_info)
         apply_weight_visibility(all_variants, module_weighted)
+        directional = apply_directionality(all_variants, module_is_directional(module_name, module_info))
+        apply_effect_bars(all_variants)
+        # Longevity Map's categories are pathways, not traits: every row is about longevity.
+        apply_trait_labels(all_variants, get_module_display_name(module_name), use_category=False)
         summary = {
             "total_variants": total_variants,
-            "directional": apply_directionality(all_variants, module_is_directional(module_name, module_info)),
+            "directional": directional,
             "weighted": _authors_weights(all_variants, module_weighted, module_info),
             "total_positive": total_positive,
             "total_negative": total_negative,
@@ -1804,9 +2319,14 @@ def build_module_report_data(
         # (Big Five, sleep_rhythm_quirks) lists its best-supported rows first instead of by rsid.
         # Read rows come before inferred ones: an inferred hom-ref row with a risk state stood 8th in
         # coronary 2.2.0 on Anton's genome ("1.9x risk"), above sequenced results (RM14).
+        # With every weight 0 (`weighting.scale: none`) the order fell to evidence, tier, then rsID, so
+        # a moderate PCSK9 row stood 70th of 164 in coronary 2.3.6 behind neutral ones. Within a tier,
+        # rows with a risk or protective direction now come first, then the larger authored effect
+        # (just-dna-curation's review, RM14). A weighted module still orders by |weight| first.
         variants.sort(
             key=lambda v: (bool(v.get("restored")), -abs(v["weight"]), -_evidence_rank(v["evidence_level"]),
-                           _tier_rank(v["tier"]), *_display_tiebreak(v))
+                           _tier_rank(v["tier"]), v.get("direction") not in _SIGNED_DIRECTIONS,
+                           -_effect_magnitude(v), *_display_tiebreak(v))
         )
 
         # Direction counts are weight-aware with a state fallback so weight-less protective
@@ -1817,9 +2337,12 @@ def build_module_report_data(
 
         module_weighted = module_authors_weights(module_name, module_info)
         apply_weight_visibility(variants, module_weighted)
+        directional = apply_directionality(variants, module_is_directional(module_name, module_info))
+        apply_effect_bars(variants)
+        apply_trait_labels(variants, get_module_display_name(module_name))
         summary = {
             "total_variants": len(variants),
-            "directional": apply_directionality(variants, module_is_directional(module_name, module_info)),
+            "directional": directional,
             "weighted": _authors_weights(variants, module_weighted, module_info),
             "total_positive": positive,
             "total_negative": negative,
@@ -1835,6 +2358,7 @@ def build_module_report_data(
             "module_name": module_name,
             "meta_findings": meta_findings,
             "groups": group_by_category(variants),
+            "uncovered": uncovered_calls(enriched_df, module_name, module_info),
         }
 
 
@@ -2436,7 +2960,9 @@ def build_module_provenance(
                 "source_url": _shareable_source(
                     (output.source_url if output else None)
                     or (info.source_url if info is not None else "")
-                    or ""
+                    or "",
+                    info,
+                    (output.version if output else None) or "",
                 ),
                 "files_match": output.files_match if output else None,
                 "files_check": (output.files_check if output else None) or "",
@@ -2446,11 +2972,13 @@ def build_module_provenance(
     return rows
 
 
-#: What *Technical details* says for a module read from this computer instead of its path.
-LOCAL_MODULE_SOURCE = "This computer (a module that is not published)"
+#: What *Technical details* says for a module read from this computer instead of its path. It says
+#: nothing of publication: a local copy of a published module read "not published" (just-dna-curation's
+#: reviewer, sleep_rhythm_quirks 1.0.3 from the polygon).
+LOCAL_MODULE_SOURCE = "This computer (a local installation)"
 
 
-def _shareable_source(url: str) -> str:
+def _shareable_source(url: str, info: Optional[ModuleInfo] = None, version: str = "") -> str:
     """A module's source as a report may show it: a remote URL verbatim, a local path never.
 
     A report is downloaded and passed on; a filesystem path names the machine's folders and means
@@ -2459,24 +2987,35 @@ def _shareable_source(url: str) -> str:
     exists here. A scheme-less `org/repo` is the HuggingFace shorthand discovery records for a published
     module, and is shown as it is: taking every scheme-less URL for local labelled all ten published
     modules "not published" (fd8cf62, caught by the Codex reading of both public reports).
+
+    A local copy whose manifest carries a registry's identity and publication time (a Catalog install,
+    or a download from a registry) names it: the module's own claim, which the *Build* column's
+    files check verifies against the files read.
     """
     if not url:
         return ""
     if is_local_module_url(url) or ("://" not in url and Path(url).exists()):
+        if info is not None and info.manifest_published_at and info.manifest_namespace:
+            ident = f"{info.manifest_namespace}/{info.name}" + (f" {version}" if version else "")
+            day = str(info.manifest_published_at)[:10]
+            return f"This computer: a copy of {ident}, published to a module registry on {day}"
         return LOCAL_MODULE_SOURCE
     return url
 
 
 #: Why a module position has no row, for a reader (keys: `restoration.COVERAGE_REASONS`).
 COVERAGE_REASON_TEXT: dict[str, str] = {
-    "other_genotype": "your file has a call there, but not one of the genotypes the module describes",
-    "quality_filtered": "your file has a call there that did not pass the quality filter, so it was not used",
-    "restoration_off": "nothing was called there, and in this file a missing call cannot be read as the reference genotype",
-    "no_reference_row": "nothing was called there, and the module describes no result for the reference genotype",
-    "ambiguous_position": "nothing was called there, and the module places that variant at more than one position",
-    "hard_region": "nothing was called there, and the stretch is hard to sequence (repeated or hard to map), so a missing call says nothing",
-    "requires_callable": "nothing was called there, and the module asks for proof the place was read before assuming the reference genotype",
-    "no_nearby_call": "nothing was called there or nearby, so the stretch may not have been read",
+    # Plain words for a reader with no genetics background (the maintainer, 2026-12-13, of the Big Five
+    # 3.1.0 report: "Will a normal non-bioinformatics user understand it?"; just-dna-curation's wording).
+    # No "call", "position", "quality filter" or "map".
+    "other_genotype": "your DNA has a version of this variant that the module has no information about",
+    "quality_filtered": "your DNA was read here, but not clearly enough to trust the result",
+    "restoration_off": "your test gave no result here, and with this kind of file no result cannot be taken to mean the common version",
+    "no_reference_row": "your test gave no result here, which usually means the common version, but the module says nothing about the common version",
+    "ambiguous_position": "your test gave no result here, and this variant sits in more than one place in the DNA, so nothing can be assumed",
+    "hard_region": "this part of the DNA is hard for any test to read (it repeats), so no result here means nothing",
+    "requires_callable": "your test gave no result here, and the module asks for proof this part was read before it assumes the common version",
+    "no_nearby_call": "your test did not read this part of the DNA, or not clearly",
     "unexplained": "for a reason this report could not tell",
 }
 
@@ -2684,6 +3223,74 @@ def strip_indentation(html: str) -> str:
     return _BLANK_LINES.sub("\n", _LINE_INDENT.sub("\n", html))
 
 
+_PRS_CURATION_TEXT: dict[str, str] = {
+    "in_review": "Being curated: read the percentile at face value",
+    "no_direction": "Not curated: read the percentile at face value",
+}
+
+
+def load_prs_results(sample_dir: Path) -> list[dict]:
+    """The sample's checkpointed PRS rows (`prs_results.json`), or [] when none were computed.
+
+    Written by the web UI's PRS tab; a report renders whatever was computed before it was generated.
+    A file that is not a list of rows is treated as absent and logged, never half-read.
+    """
+    path = sample_dir / PRS_CHECKPOINT_FILENAME
+    if not path.is_file():
+        return []
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        log_message(message_type="prs_checkpoint_unreadable", path=str(path))
+        return []
+    return rows
+
+
+def _count_text(matched: object, total: object) -> str:
+    if isinstance(matched, int) and isinstance(total, int) and total:
+        return f"{matched:,} of {total:,}"
+    return ""
+
+
+def build_prs_section(rows: list[dict]) -> list[dict]:
+    """PRS results grouped by trait, each trait its own table, apart from the per-variant tables (RM16).
+
+    What a higher score means is just-prs's curation, shown only when the score's curation is
+    resolved; otherwise the row says it is in review or not curated, never a direction worked out
+    here (CLAUDE.md, "Curated score directions come from just-prs").
+    """
+    by_trait: dict[str, list[dict]] = {}
+    for row in rows:
+        pgs_id = str(row.get("pgs_id") or "").strip()
+        if not pgs_id:
+            continue
+        trait = str(row.get("trait") or row.get("trait_reported") or "Other").strip() or "Other"
+        status = str(row.get("curation_status") or "")
+        means = str(row.get("higher_percentile_means") or "").strip()
+        by_trait.setdefault(trait, []).append({
+            "pgs_id": pgs_id,
+            "percentile": str(row.get("percentile") or "").strip(),
+            "panel": str(row.get("reference_panel_ancestry") or row.get("selected_ancestry") or "").strip(),
+            "reliable": row.get("percentile_reliable"),
+            "caveat": str(row.get("percentile_caveat") or "").strip(),
+            "matched": _count_text(row.get("variants_matched"), row.get("variants_total")),
+            "higher_means": means if status == "resolved" and means else _PRS_CURATION_TEXT.get(
+                status, "Not curated: read the percentile at face value"
+            ),
+            "curated": status == "resolved" and bool(means),
+        })
+    return [
+        {"trait": trait, "scores": sorted(scores, key=lambda s: s["pgs_id"])}
+        for trait, scores in sorted(by_trait.items(), key=lambda item: item[0].lower())
+    ]
+
+
+def _registry_id(name: str, info: Optional[ModuleInfo]) -> Optional[str]:
+    """`namespace/name@version` where the module's manifest names a namespace; None otherwise."""
+    if info is None or not info.manifest_namespace:
+        return None
+    return f"{info.manifest_namespace}/{name}@{info.manifest_version}" if info.manifest_version else f"{info.manifest_namespace}/{name}"
+
+
 def generate_longevity_report(
     modules_dir: Path,
     output_path: Path,
@@ -2784,6 +3391,18 @@ def generate_longevity_report(
 
         other_modules_data = medical_sections_first(other_modules_data)
 
+        # The sample's inferred ancestry, once per normalized file (Anton, 2026-12-14: "why did you not
+        # highlight correspondence with it in reports?"). Each section counts its read rows by whether their
+        # studies include it; a row says so beside its population.
+        ancestry_record = sample_ancestry(modules_dir.parent)
+        superpopulation = usable_superpopulation(ancestry_record)
+        for section in ([longevity_data] if longevity_data else []) + other_modules_data:
+            rows = section["variants"] if "variants" in section else [
+                v for c in section["categories"].values() for v in c["variants"]]
+            section["summary"]["ancestry_counts"] = apply_ancestry_match(rows, superpopulation)
+            # What kind of variant each row is, from the local Ensembl snapshot (RM19; Anton, 2026-12-14).
+            apply_variant_biology(rows)
+
         # Phenotype modules are named in the provenance table too, so a saved report ties a phenotype
         # call to the module bytes behind it exactly as a variant module.
         credits = build_report_credits(available_modules, module_infos)
@@ -2824,11 +3443,27 @@ def generate_longevity_report(
             coverage_notes=coverage_notes,
             opening_summary=opening_summary,
             module_exclusions=module_exclusions,
+            sample_ancestry=ancestry_record,
+            sample_superpopulation=superpopulation,
+            sample_ancestry_words=_ancestry_text(superpopulation) if superpopulation else "",
             module_display_names=MODULE_DISPLAY_NAMES,
             umami_script_tag=umami_script_tag(),
+            # The sample's directory holds `modules/` and the PRS checkpoint side by side.
+            prs_traits=build_prs_section(load_prs_results(modules_dir.parent)),
         )
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(strip_indentation(html), encoding="utf-8")
+        write_run_manifest(
+            build_run_manifest(
+                report_path=output_path,
+                sample_name=sample_name,
+                module_provenance=module_provenance,
+                registry_ids={name: _registry_id(name, module_infos.get(name)) for name in reported_modules},
+                sections=([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data,
+                sample_ancestry=ancestry_record,
+            ),
+            output_path,
+        )
 
         return output_path

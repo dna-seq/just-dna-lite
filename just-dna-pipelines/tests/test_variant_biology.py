@@ -1,0 +1,86 @@
+"""What kind of variant a report row is, from Ensembl's prediction (RM19; Anton, 2026-12-14)."""
+
+import re
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from just_dna_pipelines.annotation import variant_biology
+from just_dna_pipelines.annotation.report_logic import _build_variant, report_environment
+from just_dna_pipelines.annotation.variant_biology import apply_variant_biology, consequences_at
+
+
+def _snapshot(root: Path, monkeypatch) -> Path:
+    """A two-variant Ensembl snapshot on chromosome 1, laid out as the enricher lays it out."""
+    (root / "data").mkdir(parents=True)
+    for group in ("consequence", "predictors"):
+        (root / "groups" / group).mkdir(parents=True)
+    pl.DataFrame({"chrom": ["1", "1", "1"], "start": [100, 200, 200], "ref": ["C", "G", "G"], "alt": ["T", "A", "C"],
+                  "id": ["rs1", "rs2", "rs2"], "row_idx": [0, 1, 2]},
+                 schema_overrides={"start": pl.UInt32, "row_idx": pl.UInt32}).write_parquet(
+        root / "data" / "homo_sapiens-chr1.parquet")
+    pl.DataFrame({"chrom": ["1", "1", "1", "1"], "row_idx": [0, 0, 1, 2],
+                  "consequence": ["intron_variant&NMD_transcript_variant", "missense_variant", "intron_variant",
+                                  "upstream_gene_variant"],
+                  "impact": ["MODIFIER", "MODERATE", "MODIFIER", "MODIFIER"], "gene_symbol": ["GENE1"] * 4,
+                  "hgvsp": [None, "ENSP1.1:p.Arg46Trp", None, None], "amino_acids": [None, "R/W", None, None],
+                  "protein_position": [None, "46", None, None], "sift": [None, "deleterious(0.01)", None, None],
+                  "polyphen": [None, "probably_damaging(0.99)", None, None]},
+                 schema_overrides={"row_idx": pl.UInt32}).write_parquet(
+        root / "groups" / "consequence" / "homo_sapiens-chr1.parquet")
+    pl.DataFrame({"chrom": ["1"], "row_idx": [0], "alphamissense_score": [0.91], "alphamissense_class": ["likely_pathogenic"],
+                  "revel": [0.8]}, schema_overrides={"row_idx": pl.UInt32, "alphamissense_score": pl.Float32,
+                                                      "revel": pl.Float32}).write_parquet(
+        root / "groups" / "predictors" / "homo_sapiens-chr1.parquet")
+    monkeypatch.setattr(variant_biology, "ensembl_group_dirs",
+                        lambda cache, groups: ({g: cache / "groups" / g for g in groups}, {}))
+    return root
+
+
+def test_the_most_severe_consequence_wins_and_the_allele_is_matched_exactly(tmp_path: Path, monkeypatch) -> None:
+    cache = _snapshot(tmp_path, monkeypatch)
+    found = consequences_at([("chr1", 100, "T"), ("1", 200, "A"), ("1", 200, "C"), ("1", 300, "G")], cache)
+    assert set(found) == {("1", 100, "T"), ("1", 200, "A"), ("1", 200, "C")}
+    missense = found[("1", 100, "T")]
+    assert (missense["label"], missense["protein_changing"], missense["hgvsp"]) == ("missense", True, "ENSP1.1:p.Arg46Trp")
+    assert missense["alphamissense"] == "likely_pathogenic" and missense["source"] == "prediction (Ensembl)"
+    # One site, two alleles, two consequences: never merged.
+    assert found[("1", 200, "A")]["label"] == "intron" and found[("1", 200, "C")]["label"] == "near gene"
+
+
+def test_no_snapshot_means_no_label_never_an_error(tmp_path: Path) -> None:
+    assert consequences_at([("1", 100, "T")], tmp_path / "absent") == {}
+
+
+def test_a_row_shows_its_label_collapsed_and_the_prediction_in_its_details(tmp_path: Path, monkeypatch) -> None:
+    cache = _snapshot(tmp_path, monkeypatch)
+    rows = [_build_variant({"rsid": "rs1", "gene": "GENE1", "genotype": ["C", "T"], "module": "m", "weight": 0.0,
+                            "state": "significant", "chrom": "1", "start": 100, "ref": "C", "alts": ["T"]}, {}),
+            _build_variant({"rsid": "rs2", "gene": "GENE1", "genotype": ["G", "G"], "module": "m", "weight": 0.0,
+                            "state": "significant", "chrom": "1", "start": 200, "ref": "G", "alts": ["A", "C"]}, {})]
+    assert apply_variant_biology(rows, cache) == 1  # rs2 has two ALTs and no effect allele: no guess
+    assert rows[1]["biology"] is None
+    module = {"module_name": "m", "display_name": "M", "variants": rows,
+              "summary": {"total_variants": 2, "directional": False, "weighted": False, "total_positive": 0,
+                          "total_negative": 0, "total_weight": 0.0, "total_restored": 0}}
+    html = report_environment().get_template("longevity_report.html.j2").render(
+        report_title="T", user_name="u", sample_name="s", preview_row_limit=50, other_modules=[module])
+    first_row = html.split('class="variant-summary')[1].split("</tr>")[0]
+    assert '<span class="consequence-badge protein"' in first_row and ">missense</span>" in first_row
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+    assert "What the variant is (prediction, Ensembl)" in text and "Protein change p.Arg46Trp" in text
+    assert "SIFT: deleterious(0.01)" in text and "separate from the studies" in text
+
+
+_REAL = variant_biology.default_ensembl_cache_dir()
+
+
+@pytest.mark.skipif(not (_REAL / "groups" / "consequence").is_dir(), reason="no local Ensembl snapshot")
+def test_known_variants_read_as_longevity_loci_surveyed_them() -> None:
+    """Two missense variants from longevity-loci's survey (PCSK9 rs11591147, IL6R rs2228145) and a
+    9p21 intron one, read from the real snapshot."""
+    found = consequences_at([("1", 55039974, "T"), ("1", 154454494, "C"), ("9", 22098575, "G")])
+    assert found[("1", 55039974, "T")]["label"] == "missense" and found[("1", 55039974, "T")]["gene"] == "PCSK9"
+    assert found[("1", 154454494, "C")]["label"] == "missense" and found[("1", 154454494, "C")]["gene"] == "IL6R"
+    assert found[("9", 22098575, "G")]["label"] == "intron"

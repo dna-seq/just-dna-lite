@@ -1,38 +1,37 @@
 # Supplementary Table S4. Module sources
 
-Registry state at 2026-10-10 18:00 UTC, https://module-registry.just-dna.life, namespace `just-dna-seq` (registry 0.27.0, module format 0.7.1). The registry is a live catalogue: modules published or versioned after this time are not described here, and later versions of these modules may differ. Each published version is immutable, so the version and artifact digest below identify exactly the artifact this table was read from.
+Registry state at 2026-12-13 00:48 UTC, https://module-registry.just-dna.life, namespace `just-dna-seq` (registry 0.37.0, module format 0.10.0). The registry is a live catalogue: modules published or versioned after this time are not described here, and later versions of these modules may differ. Each published version is immutable, so the version and artifact digest below identify exactly the artifact this table was read from.
 
 Every value is read from the module's own published files: `manifest.json` (identity, curator, method, publication time, digest), `sources.parquet` (the source databases, with their release where the build recorded one), `studies.parquet` and the lead table (the PubMed IDs each row cites), `literature.parquet` (the DOI PubMed gives for each PMID) and the build log shipped with the module. First author and year come from PubMed (esummary) and are given for the literature-curated modules. For the database-derived modules the curated source is the database release; the papers that database links to are counted here and listed in `S4_module_citations.csv`.
 
 Curator types: **Expert**, the manifest states method `expert-curated` (literature modules curated by hand in Generation I and ported to the current format); **Database-derived**, the licence sidecar names a database feeding the annotation layer, and the rows were drafted mechanically from that release. Ensembl and ClinVar entries on the *resolution* layer only place an rsID on GRCh38; they are not evidence.
 
-The legacy HuggingFace mirror (`just-dna-seq/annotators`) differs from the registry for: `cancer` (mirror 2.0.0, sha256:908e6a81f6d57efe39cc9d4c89435ae03b6872e0da294305d5cb0fcca84cf8ef); `cardio` (mirror 2.0.0, sha256:85702d9fd3716661e20005295308721619dc2159f07e4790088eb84e945b783d); `pathogenic` (mirror 2.0.0, sha256:30a52528fd9b6a96bb1f96817d0f8a0a49a5d4642708d678cd8e261e0e0db76a); `superhuman` (mirror 1.2.3, sha256:0000000000000000000000000000000000000000000000000000000000000000). The registry is the reference.
+The legacy HuggingFace mirror (`just-dna-seq/annotators`) differs from the registry for: `cancer` (mirror 2.1.0, sha256:059a8ec94f7086986afe4de9c7e07eddcf567ede1327f03e73d322adcee3f628); `cardio` (mirror 2.1.0, sha256:7a8a713a821c4a0c9b1198e59d2de7899c95e922c109cf0e9b94026266d14616); `coronary` (mirror 2.0.0, sha256:46cb4a4c00871740a2a697a05bccb5ba63068150202dfc2b9771f38e2f808ee5); `lipidmetabolism` (mirror 2.0.0, sha256:f2c481f52505cd6c5fbfad0c39b2f5a5775339c8235b95f3a1c704021c098e8a); `longevitymap` (mirror 2.1.0, sha256:cbf93a1efbfe43ad6030f118074742d77cf4beb54457d1ebddf1cefdd4d75a81); `pathogenic` (mirror 2.1.0, sha256:6a1cc0894c9467d3b782ab2d9261351779af204f24a844b63ee98a74d2297b42); `pharmgkb` (mirror 1.0.0, sha256:aeb2b46111d3186ff3622cc25d3376b526fa31183c65e8322d18e139e19360a7); `superhuman` (mirror 2.5.0, sha256:3e12b8b3d8d7a4b611f94cfd9527c2c970122bfaa69aedb41324479c33171990); `thrombophilia` (mirror 2.0.0, sha256:d9edac1a82a5fdba5bab78a0c499dfea4b03fe025eb2dc8a86ea61f252217ba8); `vo2max` (mirror 2.0.0, sha256:777dba2bda769896d8850ba03aa83f9f9e18a3499120601fec0bca8dd6d4c75c). The registry is the reference.
 
 ## Summary
 
 | Module | Version | Published | Curator type | Source database (release) | Lead rows | Study rows | Cited papers |
 |---|---|---|---|---|---|---|---|
-| Cancer (`cancer`) | 2.0.0 | 2026-09-26 | Database-derived (ClinVar) | ClinVar `clinvar_2026-06-27` | 141,616 | 140,934 | 9,830 |
-| Cardio (`cardio`) | 2.0.0 | 2026-09-26 | Database-derived (ClinVar) | ClinVar `clinvar_2026-06-27` | 115,382 | 122,297 | 8,530 |
-| Coronary (`coronary`) | 1.1.0 | 2026-09-26 | Expert | none (literature curation) | 81 | 118 | 59 |
-| Lipid Metabolism (`lipidmetabolism`) | 1.1.0 | 2026-09-26 | Expert | none (literature curation) | 45 | 44 | 37 |
-| Longevity Map (`longevitymap`) | 1.2.0 | 2026-09-26 | Expert | none (literature curation) | 1,022 | 671 | 126 |
+| Cancer (`cancer`) | 2.0.1 | 2026-12-12 | Database-derived (ClinVar) | ClinVar `clinvar_2026-06-27` | 141,608 | 140,934 | 9,830 |
+| Cardio (`cardio`) | 2.0.1 | 2026-12-12 | Database-derived (ClinVar) | ClinVar `clinvar_2026-06-27` | 115,381 | 122,297 | 8,530 |
+| Coronary (`coronary`) | 1.1.2 | 2026-12-12 | Expert | none (literature curation) | 81 | 118 | 59 |
+| Lipid Metabolism (`lipidmetabolism`) | 1.1.2 | 2026-12-12 | Expert | none (literature curation) | 45 | 44 | 37 |
+| Longevity Map (`longevitymap`) | 1.2.2 | 2026-12-12 | Expert | none (literature curation) | 1,022 | 671 | 126 |
 | Pathogenic (`pathogenic`) | 2.0.0 | 2026-09-27 | Database-derived (ClinVar) | ClinVar `clinvar_2026-06-27` | 618,629 | 626,088 | 51,758 |
-| Pharmacogenomics (`pharmgkb`) | 1.0.0 | 2026-09-26 | Database-derived (ClinPGx) | ClinPGx `clinpgx_2025-07-05` | 1,531 | 0 | 0 |
-| Superhuman (`superhuman`) | 2.4.0 | 2026-09-26 | Expert | none (literature curation) | 99 | 74 | 29 |
-| Thrombophilia (`thrombophilia`) | 1.1.0 | 2026-09-26 | Expert | none (literature curation) | 24 | 27 | 24 |
-| VO2 Max (`vo2max`) | 1.1.0 | 2026-09-26 | Expert | none (literature curation) | 39 | 19 | 7 |
+| Pharmacogenomics (`pharmgkb`) | 1.0.2 | 2026-12-12 | Database-derived (ClinPGx) | ClinPGx `clinpgx_2025-07-05` | 1,531 | 0 | 0 |
+| Superhuman (`superhuman`) | 2.4.2 | 2026-12-12 | Expert | none (literature curation) | 105 | 74 | 29 |
+| Thrombophilia (`thrombophilia`) | 1.1.2 | 2026-12-12 | Expert | none (literature curation) | 24 | 27 | 24 |
+| VO2 Max (`vo2max`) | 1.1.2 | 2026-12-12 | Expert | none (literature curation) | 39 | 19 | 7 |
 
 ## Cancer (`cancer`)
 
 Pathogenic variants in cancer-predisposition genes (ClinVar gene panel).
 
-- **Version** 2.0.0, published 2026-09-26 23:51 UTC; artifact `sha256:f626fb73de07268ee0a0a6328842d0043d72e397dfa22a63b6797f9704f69fb6`.
+- **Version** 2.0.1, published 2026-12-12 14:44 UTC; artifact `sha256:487e93825ac826a954e4be7cbe5a6db1e6eff94041e50f26e270841f546dd16b`.
 - **Curator type** Database-derived (ClinVar) (licence sidecar: ClinVar feeds the annotation layer; manifest curator `just-dna-seq`, method `clinvar-aggregate`).
-- **Built from** just-dna-enricher clinvar_draft.draft_gene_panel (0.5 snapshot) (release `2026-06-27`, sha256:20f5fbae2a6528a2bfbfdd114a431855c072c2e9f3692b821ad60b33f52c5fbf).
-- **Databases by layer** ClinVar (annotation layer, public-domain, release `clinvar_2026-06-27`); ClinVar (resolution layer, public-domain).
-- **Selection recorded by the build** clin_sig = likely_pathogenic, pathogenic; min_review_stars = 1; max_citations = 3; genes_requested = 425; genes_matched = 298; clinvar_records = 70658.
-- **Counts** 141,616 `weights` rows, 70,658 variants, 298 genes; 140,934 study rows citing 9,830 distinct PubMed IDs (0 with a DOI).
+- **Built from** no build log in the artifact.
+- **Databases by layer** ClinVar (annotation layer, public-domain, release `clinvar_2026-06-27`); ClinVar (clin_sig_authority_call layer, public-domain, release `clinvar_2026-11-29`); ClinVar (resolution layer, public-domain, release `clinvar_2026-11-29`); Derived from NCBI's ClinVar. If you use or redistribute these data (resolution layer, CC0-1.0, release `clinvar_gkm_2026-11-29`); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`); PubMind (clin_sig_authority_call layer, CC-BY-NC-ND-4.0, release `pubmind_ca224ebf5ef3`).
+- **Counts** 141,608 `weights` rows, 70,658 variants, 298 genes; 140,934 study rows citing 9,830 distinct PubMed IDs (0 with a DOI).
 
 The 9,830 PubMed IDs are the source database's own literature links, transcribed as the release gives them and not checked here; see `S4_module_citations.csv`.
 
@@ -40,12 +39,11 @@ The 9,830 PubMed IDs are the source database's own literature links, transcribed
 
 Pathogenic variants in cardiac-disease genes (ClinVar gene panel).
 
-- **Version** 2.0.0, published 2026-09-26 23:48 UTC; artifact `sha256:5a80ed9951df400ebbb2f2ca7e024cdbbca339a04907f9257b5eb1852a766e55`.
+- **Version** 2.0.1, published 2026-12-12 14:32 UTC; artifact `sha256:fbf4fc486eadeca06a05b5c25dd1c82023b316ca7893de6931cf0efdec6c3bd0`.
 - **Curator type** Database-derived (ClinVar) (licence sidecar: ClinVar feeds the annotation layer; manifest curator `just-dna-seq`, method `clinvar-aggregate`).
-- **Built from** just-dna-enricher clinvar_draft.draft_gene_panel (0.5 snapshot) (release `2026-06-27`, sha256:20f5fbae2a6528a2bfbfdd114a431855c072c2e9f3692b821ad60b33f52c5fbf).
-- **Databases by layer** ClinVar (annotation layer, public-domain, release `clinvar_2026-06-27`); ClinVar (resolution layer, public-domain).
-- **Selection recorded by the build** clin_sig = likely_pathogenic, pathogenic; min_review_stars = 1; max_citations = 3; genes_requested = 327; genes_matched = 297; clinvar_records = 57696.
-- **Counts** 115,382 `weights` rows, 57,696 variants, 297 genes; 122,297 study rows citing 8,530 distinct PubMed IDs (0 with a DOI).
+- **Built from** no build log in the artifact.
+- **Databases by layer** ClinVar (annotation layer, public-domain, release `clinvar_2026-06-27`); ClinVar (clin_sig_authority_call layer, public-domain, release `clinvar_2026-11-29`); ClinVar (resolution layer, public-domain, release `clinvar_2026-11-29`); Derived from NCBI's ClinVar. If you use or redistribute these data (resolution layer, CC0-1.0, release `clinvar_gkm_2026-11-29`); Ensembl (resolution layer, Apache-2.0); PubMind (clin_sig_authority_call layer, CC-BY-NC-ND-4.0, release `pubmind_ca224ebf5ef3`).
+- **Counts** 115,381 `weights` rows, 57,696 variants, 297 genes; 122,297 study rows citing 8,530 distinct PubMed IDs (0 with a DOI).
 
 The 8,530 PubMed IDs are the source database's own literature links, transcribed as the release gives them and not checked here; see `S4_module_citations.csv`.
 
@@ -53,10 +51,10 @@ The 8,530 PubMed IDs are the source database's own literature links, transcribed
 
 Coronary artery disease risk associations.
 
-- **Version** 1.1.0, published 2026-09-26 23:43 UTC; artifact `sha256:5e96a2ccbcb306de9f079b1ce11990d95c728066786897aa1b4d36bdb1c4bd3b`.
+- **Version** 1.1.2, published 2026-12-12 13:57 UTC; artifact `sha256:56b381998a876bea84bc08ee635c75247823315581d096617ea59a11ebf4ae5b`.
 - **Curator type** Expert (manifest curator `just-dna-seq`, method `expert-curated`).
-- **Built from** Generation-I module `dna-seq/just_coronary`, file `just_coronary__coronary.sqlite` (sha256:11a8fb70b48dc0b7719e4c445f29a91bacaae9ba751d4b141dd9638161c59f34).
-- **Databases by layer** Ensembl (resolution layer, Apache-2.0).
+- **Built from** no build log in the artifact.
+- **Databases by layer** ClinVar (resolution layer, public-domain, release `clinvar_2026-11-01`); Derived from NCBI's ClinVar. If you use or redistribute these data (resolution layer, CC0-1.0, release `clinvar_gkm_2026-10-24`); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`).
 - **Curation** Curated by hand in Generation I: SNPs chosen by p-values from meta-analyses and the number of studies across populations, with risk and protective alleles, gene function and health effects added from PubMed, SNPedia and GeneCards (Kulaga2024).
 - **Counts** 81 `weights` rows, 27 variants, 22 genes; 118 study rows citing 59 distinct PubMed IDs (56 with a DOI).
 
@@ -126,10 +124,10 @@ Coronary artery disease risk associations.
 
 Lipid metabolism and cardiovascular risk variants.
 
-- **Version** 1.1.0, published 2026-09-26 23:44 UTC; artifact `sha256:30814dd7460d9e90f71adb61a34696a1f938cc3315db03895c8d5b0774fc6a48`.
+- **Version** 1.1.2, published 2026-12-12 13:57 UTC; artifact `sha256:5010ce752c3f91e331cc7db0954d17e17bb10538f0c8ab86714358eee010953f`.
 - **Curator type** Expert (manifest curator `just-dna-seq`, method `expert-curated`).
-- **Built from** Generation-I module `dna-seq/just_lipidmetabolism`, file `just_lipidmetabolism__lipid_metabolism.sqlite` (sha256:4eed07c0d2cbaeda1b868de4c83b244203f6b00819ae5e61e7eec7ddbe51eac2).
-- **Databases by layer** Ensembl (resolution layer, Apache-2.0).
+- **Built from** no build log in the artifact.
+- **Databases by layer** ClinVar (resolution layer, public-domain, release `clinvar_2026-11-01`); Derived from NCBI's ClinVar. If you use or redistribute these data (resolution layer, CC0-1.0, release `clinvar_gkm_2026-10-24`); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`).
 - **Curation** Curated by hand in Generation I with the same inclusion criteria as the coronary artery disease module (Kulaga2024).
 - **Counts** 45 `weights` rows, 15 variants, 12 genes; 44 study rows citing 37 distinct PubMed IDs (36 with a DOI).
 
@@ -177,10 +175,10 @@ Lipid metabolism and cardiovascular risk variants.
 
 Longevity-associated genetic variants from LongevityMap database.
 
-- **Version** 1.2.0, published 2026-09-26 23:44 UTC; artifact `sha256:2c6a4d51433e9afaf4a73b30f94045f97068ac252d02643065311809defb886c`.
+- **Version** 1.2.2, published 2026-12-12 13:59 UTC; artifact `sha256:64f55ce369a7a23b47d7454dbb1a00a208d6bb599e02113cd83a414450f7e2fc`.
 - **Curator type** Expert (manifest curator `just-dna-seq`, method `expert-curated`).
-- **Built from** Generation-I module `dna-seq/just_longevitymap`, file `just_longevitymap__longevitymap.sqlite` (sha256:f4a6439e8646b8febc6a208b198b54450f6b8e6a844c4dad50867a0887e294a7).
-- **Databases by layer** Ensembl (resolution layer, Apache-2.0).
+- **Built from** no build log in the artifact.
+- **Databases by layer** ClinVar (resolution layer, public-domain, release `clinvar_2026-11-01`); Derived from NCBI's ClinVar. If you use or redistribute these data (resolution layer, CC0-1.0, release `clinvar_gkm_2026-10-24`); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`).
 - **Curation** Variants from the LongevityMap database, filtered for significant associations and expanded with meta-analyses published after 2017, then weighted by study evidence in Generation I (Tacutu2017; Kulaga2024).
 - **Counts** 1,022 `weights` rows, 528 variants, 272 genes; 671 study rows citing 126 distinct PubMed IDs (124 with a DOI).
 
@@ -330,11 +328,10 @@ The 51,758 PubMed IDs are the source database's own literature links, transcribe
 
 Drug response by genotype, from the ClinPGx (PharmGKB) clinical annotations at evidence levels 1A/1B/2A/2B.
 
-- **Version** 1.0.0, published 2026-09-26 23:45 UTC; artifact `sha256:aeb2b46111d3186ff3622cc25d3376b526fa31183c65e8322d18e139e19360a7`.
+- **Version** 1.0.2, published 2026-12-12 14:11 UTC; artifact `sha256:930e3ad9f67bdf4af5e0bf5adc25a0c1d35672d13ebd6faf5f6fb40f96cf0c10`.
 - **Curator type** Database-derived (ClinPGx) (licence sidecar: ClinPGx feeds the annotation layer; manifest curator `ai-module-creator`, method `literature-review` (the format's defaults, not a statement)).
-- **Built from** just-dna-enricher clinpgx_draft.draft_pharm_variants (0.5 snapshot) (release `clinpgx_2025-07-05`, sha256:9c6512c54f3c9321effacb11178fb2ae1c45fa3f1710f08c3c365ee7537ced07).
-- **Databases by layer** ClinPGx (annotation layer, CC-BY-SA-4.0, release `clinpgx_2025-07-05`); Ensembl (resolution layer, Apache-2.0).
-- **Selection recorded by the build** min_evidence_level = 2B; supersedes = dna-seq/just_drugs data/annotation_tab.tsv (PharmGKB variant annotations); clinical_annotations = 240; drugs = 65; genes = 35.
+- **Built from** no build log in the artifact.
+- **Databases by layer** ClinPGx (annotation layer, CC-BY-SA-4.0, release `clinpgx_2025-07-05`); ClinVar (resolution layer, public-domain, release `clinvar_2026-11-01`); Derived from NCBI's ClinVar. If you use or redistribute these data (resolution layer, CC0-1.0, release `clinvar_gkm_2026-10-24`); dbSNP (resolution layer, public-domain); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`).
 - **Counts** 1,531 `pharm_variants` rows, 35 genes; 0 study rows citing 0 distinct PubMed IDs (0 with a DOI).
 
 No row of this artifact cites a PubMed ID; its evidence is the database release above.
@@ -343,12 +340,12 @@ No row of this artifact cites a PubMed ID; its evidence is the database release 
 
 Elite performance and rare beneficial variants.
 
-- **Version** 2.4.0, published 2026-09-26 23:45 UTC; artifact `sha256:c64102efadc92c827fe57cba08049e480c56f0d5fbe4588dcd54aafc2c437122`.
+- **Version** 2.4.2, published 2026-12-12 14:13 UTC; artifact `sha256:d1a2dc341f5466bc004e569050ef54069631226b72f874b5f738feee0668c65b`.
 - **Curator type** Expert (manifest curator `just-dna-seq`, method `expert-curated`).
-- **Built from** Generation-I module `dna-seq/just_superhuman`, file `just_superhuman__superhuman.sqlite` (sha256:88fdc4971f67695723fb668211a0c342debe76998c5aabd530299dfcabd24ddc).
-- **Databases by layer** ClinVar (resolution layer, public-domain); Ensembl (resolution layer, Apache-2.0).
+- **Built from** no build log in the artifact.
+- **Databases by layer** ClinVar (resolution layer, public-domain, release `clinvar_2026-11-01`); Derived from NCBI's ClinVar. If you use or redistribute these data (resolution layer, CC0-1.0, release `clinvar_gkm_2026-10-24`); dbSNP (resolution layer, public-domain); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`).
 - **Curation** Rare protective and enhancing alleles taken from the Church laboratory's Protective and Enhancing Alleles list in Generation I, each variant checked against the primary literature in the 2026 revision (the papers listed below) (Church2026; JustSuperhumanGenI).
-- **Counts** 99 `weights` rows, 74 variants, 28 genes; 74 study rows citing 29 distinct PubMed IDs (28 with a DOI).
+- **Counts** 105 `weights` rows, 74 variants, 28 genes; 74 study rows citing 29 distinct PubMed IDs (28 with a DOI).
 
 | First author | Year | PMID | DOI | Rows citing |
 |---|---|---|---|---|
@@ -386,10 +383,10 @@ Elite performance and rare beneficial variants.
 
 Inherited blood-clotting risk variants (Factor V Leiden, prothrombin, and related loci).
 
-- **Version** 1.1.0, published 2026-09-26 23:44 UTC; artifact `sha256:6bd966c7fd96cffae582794977e3fdae8bf05faf66ebc29c239a1b048c2d6c42`.
+- **Version** 1.1.2, published 2026-12-12 14:13 UTC; artifact `sha256:96b9db4df466609887fee96c7aa39f5980654df547590e7003e3d5b16a3ca591`.
 - **Curator type** Expert (manifest curator `just-dna-seq`, method `expert-curated`).
-- **Built from** Generation-I module `dna-seq/just_thrombophilia`, file `just_thrombophilia__thrombophilia.sqlite` (sha256:6724afb711d2a8d8a9f040d9a8cdcf134ba9d73968a9142b5f1672cdb74746de).
-- **Databases by layer** Ensembl (resolution layer, Apache-2.0).
+- **Built from** no build log in the artifact.
+- **Databases by layer** ClinVar (resolution layer, public-domain, release `clinvar_2026-11-01`); Derived from NCBI's ClinVar. If you use or redistribute these data (resolution layer, CC0-1.0, release `clinvar_gkm_2026-10-24`); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`).
 - **Curation** Curated by hand in Generation I with the same inclusion criteria as the coronary artery disease module (Kulaga2024).
 - **Counts** 24 `weights` rows, 8 variants, 8 genes; 27 study rows citing 24 distinct PubMed IDs (24 with a DOI).
 
@@ -424,10 +421,10 @@ Inherited blood-clotting risk variants (Factor V Leiden, prothrombin, and relate
 
 Athletic performance and oxygen uptake capacity variants.
 
-- **Version** 1.1.0, published 2026-09-26 23:44 UTC; artifact `sha256:1a743e13710660f465d316d5163452e8695ed9ded09d82f45d1fae19b4e27c24`.
+- **Version** 1.1.2, published 2026-12-12 14:14 UTC; artifact `sha256:729fd9f2ef80a0c03c6188a38b90ce59a979bade7a59c81bf9dbca66c376dec3`.
 - **Curator type** Expert (manifest curator `just-dna-seq`, method `expert-curated`).
-- **Built from** Generation-I module `dna-seq/just_vo2max`, file `just_vo2max__vo2max.sqlite` (sha256:c328c54b051c1c0fdbc0490a5a8a4c6998311da0204371755ddc50b1decd641d).
-- **Databases by layer** Ensembl (resolution layer, Apache-2.0).
+- **Built from** no build log in the artifact.
+- **Databases by layer** ClinVar (resolution layer, public-domain, release `clinvar_2026-11-01`); Derived from NCBI's ClinVar. If you use or redistribute these data (resolution layer, CC0-1.0, release `clinvar_gkm_2026-10-24`); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`).
 - **Curation** Curated by hand in Generation I from published studies of the oxygen-uptake (VO2max) response to exercise training, mostly candidate-gene and cohort studies; the inclusion criteria were not recorded, and the papers are those listed below.
 - **Counts** 39 `weights` rows, 13 variants, 12 genes; 19 study rows citing 7 distinct PubMed IDs (7 with a DOI).
 

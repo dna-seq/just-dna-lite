@@ -1,0 +1,147 @@
+"""What kind of variant a report row is, from Ensembl's prediction, the same for every module (RM19).
+
+Anton, 2026-12-14, reading Longevity Map: the report "gives zero information what type of the mutation it is,
+is it missense, is it coding, do we have any prediction". Agreed with longevity-loci and just-dna-curation:
+the consequence and the protein-change predictors come from the local Ensembl snapshot, by the module's own
+position, at report time; a short label shows in the collapsed row, the rest in the details, all labelled a
+prediction and kept apart from the studies. The expression effect (gene, tissue) is the module's to author.
+
+Read only: nothing is downloaded here. Without the snapshot, or a group not pulled at the core's release
+(`logic.ensembl_group_dirs`), rows carry no label and the reason is logged.
+"""
+
+import re
+from pathlib import Path
+from typing import Optional
+
+import polars as pl
+from eliot import log_message
+from just_dna_enricher.locations import default_ensembl_cache_dir
+from just_dna_format.vrs import normalize_chrom
+
+from just_dna_pipelines.annotation.logic import ensembl_group_dirs
+
+# Sequence Ontology terms, most severe first (Ensembl's own order, the subset its variation data uses).
+SEVERITY: tuple[str, ...] = (
+    "transcript_ablation", "splice_acceptor_variant", "splice_donor_variant", "stop_gained", "frameshift_variant",
+    "stop_lost", "start_lost", "transcript_amplification", "inframe_insertion", "inframe_deletion",
+    "missense_variant", "protein_altering_variant", "splice_donor_5th_base_variant", "splice_region_variant",
+    "splice_donor_region_variant", "splice_polypyrimidine_tract_variant", "incomplete_terminal_codon_variant",
+    "start_retained_variant", "stop_retained_variant", "synonymous_variant", "coding_sequence_variant",
+    "mature_miRNA_variant", "5_prime_UTR_variant", "3_prime_UTR_variant", "non_coding_transcript_exon_variant",
+    "intron_variant", "NMD_transcript_variant", "non_coding_transcript_variant", "upstream_gene_variant",
+    "downstream_gene_variant", "TFBS_ablation", "TFBS_amplification", "TF_binding_site_variant",
+    "regulatory_region_ablation", "regulatory_region_amplification", "regulatory_region_variant",
+    "intergenic_variant",
+)
+_RANK = {term: i for i, term in enumerate(SEVERITY)}
+
+# The collapsed row's words (longevity-loci's survey: 'missense', 'stop', 'intron', 'near gene', 'between genes').
+LABELS: dict[str, str] = {
+    "transcript_ablation": "gene deleted", "splice_acceptor_variant": "splice site", "splice_donor_variant": "splice site",
+    "stop_gained": "stop gained", "frameshift_variant": "frameshift", "stop_lost": "stop lost", "start_lost": "start lost",
+    "inframe_insertion": "in-frame insertion", "inframe_deletion": "in-frame deletion", "missense_variant": "missense",
+    "protein_altering_variant": "protein-altering", "splice_region_variant": "near splice site",
+    "splice_donor_5th_base_variant": "near splice site", "splice_donor_region_variant": "near splice site",
+    "splice_polypyrimidine_tract_variant": "near splice site", "synonymous_variant": "silent",
+    "start_retained_variant": "silent", "stop_retained_variant": "silent", "coding_sequence_variant": "coding",
+    "mature_miRNA_variant": "microRNA", "5_prime_UTR_variant": "untranslated end",
+    "3_prime_UTR_variant": "untranslated end", "non_coding_transcript_exon_variant": "non-coding RNA",
+    "intron_variant": "intron", "NMD_transcript_variant": "intron", "non_coding_transcript_variant": "non-coding RNA",
+    "upstream_gene_variant": "near gene", "downstream_gene_variant": "near gene",
+    "TF_binding_site_variant": "regulatory", "regulatory_region_variant": "regulatory", "intergenic_variant": "between genes",
+}
+# Consequences that change the protein: the details then name the amino acids and the predictors.
+PROTEIN_CHANGING = frozenset({"stop_gained", "frameshift_variant", "stop_lost", "start_lost", "inframe_insertion",
+                              "inframe_deletion", "missense_variant", "protein_altering_variant"})
+
+
+def _terms(consequence: Optional[str]) -> list[str]:
+    """Ensembl joins a transcript's consequence terms with "&" (VEP's form); a list may also use ","."""
+    return [t for t in re.split(r"[&,]", consequence or "") if t]
+
+
+def _most_severe(terms: list[str]) -> Optional[str]:
+    known = [t for t in terms if t]
+    return min(known, key=lambda t: _RANK.get(t, len(SEVERITY))) if known else None
+
+
+def consequences_at(
+    loci: list[tuple[str, int, str]],
+    ensembl_cache: Optional[Path] = None,
+) -> dict[tuple[str, int, str], dict]:
+    """Ensembl's prediction for each (chrom, start, alt) asked, keyed the same way; absent when not found.
+
+    ``start`` is the 1-based position, as the module's lead table and the snapshot's core hold it. One allele
+    per key: a multi-allelic site's alleles can differ in consequence, so ``alt`` is matched exactly.
+    """
+    cache = ensembl_cache or default_ensembl_cache_dir()
+    core_dir = cache / "data"
+    if not loci or not core_dir.is_dir():
+        log_message(message_type="variant_biology_skipped", reason="no Ensembl snapshot", cache=str(cache))
+        return {}
+    groups, missing = ensembl_group_dirs(cache, ["consequence", "predictors"])
+    if "consequence" not in groups:
+        log_message(message_type="variant_biology_skipped", reason=missing.get("consequence", "not pulled"))
+        return {}
+    wanted = pl.DataFrame(
+        {"chrom": [normalize_chrom(c) for c, _, _ in loci], "start": [int(s) for _, s, _ in loci],
+         "alt": [a for _, _, a in loci]},
+        schema={"chrom": pl.String, "start": pl.UInt32, "alt": pl.String},
+    ).unique()
+    result: dict[tuple[str, int, str], dict] = {}
+    for chrom in wanted["chrom"].unique().to_list():
+        core_file = core_dir / f"homo_sapiens-chr{chrom}.parquet"
+        conseq_file = groups["consequence"] / f"homo_sapiens-chr{chrom}.parquet"
+        if not core_file.exists() or not conseq_file.exists():
+            continue
+        here = wanted.filter(pl.col("chrom") == chrom)
+        core = (pl.scan_parquet(core_file).filter(pl.col("start").is_in(here["start"].to_list()))
+                .join(here.lazy(), on=["chrom", "start", "alt"], how="inner")
+                .select("chrom", "start", "alt", "row_idx"))
+        rows = core.join(pl.scan_parquet(conseq_file), on=["chrom", "row_idx"], how="inner")
+        pred_file = groups.get("predictors", Path("/nonexistent")) / f"homo_sapiens-chr{chrom}.parquet"
+        if pred_file.exists():
+            rows = rows.join(pl.scan_parquet(pred_file).select("chrom", "row_idx", "alphamissense_score",
+                                                               "alphamissense_class", "revel"),
+                             on=["chrom", "row_idx"], how="left")
+        for key, group in rows.collect().group_by(["chrom", "start", "alt"], maintain_order=True):
+            records = group.to_dicts()
+            terms = [t for r in records for t in _terms(r.get("consequence"))]
+            worst = _most_severe(terms)
+            if worst is None:
+                continue
+            best = next((r for r in records if worst in _terms(r.get("consequence"))), records[0])
+            result[(key[0], int(key[1]), key[2])] = {
+                "consequence": worst,
+                "label": LABELS.get(worst, worst.replace("_variant", "").replace("_", " ")),
+                "protein_changing": worst in PROTEIN_CHANGING,
+                "gene": best.get("gene_symbol") or None,
+                "hgvsp": best.get("hgvsp") or None,
+                "amino_acids": best.get("amino_acids") or None,
+                "protein_position": best.get("protein_position") or None,
+                "sift": best.get("sift") or None,
+                "polyphen": best.get("polyphen") or None,
+                "alphamissense": best.get("alphamissense_class") or None,
+                "alphamissense_score": best.get("alphamissense_score"),
+                "source": "prediction (Ensembl)",
+            }
+    return result
+
+
+def apply_variant_biology(variants: list[dict], ensembl_cache: Optional[Path] = None) -> int:
+    """Stamp `biology` on each row whose position and allele the snapshot knows; returns how many got one.
+
+    The allele asked is the effect allele where it is an ALT of the row, else the row's single ALT; a row with
+    several ALTs and no effect allele among them gets none rather than a guess.
+    """
+    keys: dict[int, tuple[str, int, str]] = {}
+    for i, v in enumerate(variants):
+        alts = [a for a in str(v.get("alt") or "").split("/") if a]
+        allele = v.get("effect_allele") if v.get("effect_allele") in alts else (alts[0] if len(alts) == 1 else None)
+        if v.get("chrom") and v.get("start") and allele:
+            keys[i] = (normalize_chrom(str(v["chrom"])), int(v["start"]), allele)
+    found = consequences_at(sorted(set(keys.values())), ensembl_cache)
+    for i, v in enumerate(variants):
+        v["biology"] = found.get(keys[i]) if i in keys else None
+    return sum(1 for v in variants if v.get("biology"))

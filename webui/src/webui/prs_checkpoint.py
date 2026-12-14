@@ -18,6 +18,7 @@ from typing import Any, Literal
 from dagster import AssetKey, AssetMaterialization, AssetRecordsFilter, DagsterInstance, MetadataValue
 from pydantic import BaseModel
 
+from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from webui.dagster_env import get_dagster_instance
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,6 @@ def _prs_results_version() -> str:
 # runless events can never be deleted, so the event log grew to 30 GB (issue #35). JSON,
 # not parquet: `risk_estimates_by_method` is a dict keyed by method name, which a struct
 # column would widen to every key seen in any row.
-PRS_CHECKPOINT_FILENAME = "prs_results.json"
 PRS_RESULTS_ASSET_KEY = "prs_results"
 
 

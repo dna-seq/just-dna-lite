@@ -65,13 +65,13 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   The report sorts with a total order (`report_logic._display_tiebreak`): rows tied on |weight| once
   listed in a different order on every run (rs429358 / rs7412 swapped between two runs on one sample). Our polars now
   matches the compiler workspace's, so `compilation.toolchain` no longer differs on that axis.
-- Format libs: `just-dna-format/compiler/enricher>=0.10.0` (taken 2026-12-07, once both registries served
-  format 0.10; upstream `INTEGRATION_0_10` asks only that the floors rise together; the 0.8 line's adoption guide is upstream `docs/INTEGRATION_0_8.md`). After an upgrade, read upstream's "After upgrading" steps
+- Format libs: `just-dna-format/compiler/enricher>=0.11.0` (taken 2026-12-13, once both registries served
+  format 0.11; upstream `INTEGRATION_0_11` asks only that the floors rise together, as `INTEGRATION_0_10` did; the 0.8 line's adoption guide is upstream `docs/INTEGRATION_0_8.md`). After an upgrade, read upstream's "After upgrading" steps
   **before** the next cache pull: 0.8.8 asks to check each lane's `pull-record.json` for a missing
   `release_sha256` first (on 2026-11-18 only `ensembl_variations` lacked it, and that lane publishes no
-  `release.json`, so nothing was mislabelled). `just-dna-registry>=0.36.0` **moves with the format
+  `release.json`, so nothing was mislabelled). `just-dna-registry>=0.38.0` **moves with the format
   pin**: `contract_compatible` treats a `0.x` format minor as breaking on either side, so a mismatched
-  pair refuses to publish with no obvious cause; both registries serve format 0.10.0 (2026-12-07). Registry client
+  pair refuses to publish with no obvious cause; both registries serve format 0.11.0 with registry 0.38.0 (2026-12-13). Registry client
   changes since 0.27 are additive. Check a server with `curl -s $REGISTRY_URL/api/v1/version`.
 - **Upgrading reflex does not upgrade `reflex-components-*`.** Upgrade them explicitly, then compare
   `uv pip list | grep reflex` with the release notes:
@@ -509,17 +509,115 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   key rows by rsID, the table by coordinate id); `_best_assertion` keeps the best-reviewed record making the
   row's own effective `clin_sig`, never another call's. No table, no stars. Tests: `tests/test_report_logic.py`.
 - **A module section orders rows by weight, evidence level, then the module's `tier:` flag** (S, A, B, C,
-  then none; `_tier_rank`, within one module only), shows each genotype's `phenotype` as a Result column,
-  and, when its annotations state two or more `category` values, one table per category
-  (`group_by_category`, rows with none last as *Other*). Tests: `tests/test_report_logic.py`.
+  then none; `_tier_rank`, within one module only), then risk or protective before neutral, then the larger
+  authored effect (`_effect_magnitude`: |log| of a ratio, else |value|; order only, never shown), shows each
+  genotype's `phenotype` as a Result column, and, when its annotations state two or more `category` values,
+  one table per category (`group_by_category`, rows with none last as *Other*), with an index of them when
+  there are three or more. A directional module without weights counts *Lower-risk / Higher-risk version*,
+  never *Positive / Negative*, and says the rows are not added up. The copies column counts the study's effect
+  allele (`_effect_copies`, "1 of 2 (G)"), never "same" / "different", and the genotype cell bolds that allele
+  (`_genotype_marks`). The "why not in your report" box speaks plain words (`COVERAGE_REASON_TEXT`: no "call",
+  "genotype", "position", "quality filter", "map"). Tests: `tests/test_report_logic.py`.
+- **Each row opens on an effect bar where the module states a size** (`report_logic.apply_effect_bars`, after
+  `apply_directionality`; the maintainer, 2026-12-14): copies of the effect allele × the per-copy effect (ln of
+  a ratio measure, a `beta` or `log(OR)` as written, read through the format's `EFFECT_MEASURE_NULLS`), divided
+  by the largest two-copy effect among the table's rows on the same scale (one trait; for a beta, one
+  `effect_unit`), centred on no effect. Colour is the row's effective direction, shading from grey to red
+  (risk) or green (protective) as the bar lengthens (`_bar_colour`), grey for a trait module, never the sign;
+  the row's result text stays beside it. A bar only where `effect_unit` (the row's, else the one its studies state for
+  the same effect allele, `_study_effect_unit`) states a per-copy model (`_states_per_copy`; a carrier estimate drawn per copy doubled rs5742904's OR 7) and the genotype was read, not
+  inferred; otherwise a stated size shows "as reported", with no copy arithmetic. No bar without a countable
+  effect allele, or with a `strand_unconfirmed` flag; one key per table says so and names each beta's short unit
+  (`short_unit`). Numbers start at two significant digits and gain digits until the shown value stays on the
+  source's side of no effect (`_effect_number`; at two digits 117 coronary sites showed OR 1). The Evidence column counts papers by distinct PMID,
+  analyses apart, and names the studies' structured `ancestry`, else *Population not specified* (never the
+  free-text `population`); agreement between studies is not computed. The expanded row opens on the conclusion,
+  and ref/alt alleles, effect numbers, significance, method, priority, ontology term and flags sit in a closed
+  *Technical details* fold. The *Inferred* count carries one plain sentence. Tests: `tests/test_report_logic.py`.
+- **The collapsed row follows just-dna-curation's shared standard** (its `docs/FORMATS.md`, "The report every module
+  shares", 2026-12-14): Gene (rsID under it), Your genotype (*read directly* or *inferred*), Phenotype, Finding (the
+  genotype's `phenotype`, whole), the effect bar, Evidence (population, papers, agreement label). Phenotype is
+  `apply_trait_labels`: the row's `category`, else the module's name (Longevity Map's categories are pathways, so
+  always its name); the compiled module has no trait-label column. The agreement label is *single source* for one
+  paper, else *unknown*: the artifact carries no study roles, and same direction / replicated / inconclusive /
+  conflicting are never derived from signs. The copies of the effect allele sit in the expanded row.
+- **Each row's Evidence says how its population is known and whether it includes the reader's ancestry**
+  (Anton, 2026-12-14). Population: coded `ancestry` in words; partly coded, "N studies uncoded"; text only, the
+  shortened `population` marked "population not coded"; *Population not specified* only when neither
+  (`_evidence_summary`). Ancestry: `just_dna_pipelines.sample_ancestry` infers the sample's superpopulation with
+  just-prs (`PRSCatalog.infer_sample_ancestry`, the PRS tab's call, ~20 s) once per normalized parquet and caches
+  it as `sample_ancestry.json` beside it (keyed on its size and mtime; an inconclusive result is cached too). Under
+  `MIN_ANCESTRY_CONFIDENCE` (0.8) nothing is matched. A row reads ✓ included, ⚠ not included (all studies coded,
+  none the reader's), "no match among coded studies; N uncoded", or ? unknown (no codes); text populations are
+  never matched. Each section counts its read rows and names the inference and its confidence, and says it is
+  about the evidence, not whether a result applies to the reader. The section sentence counts matches out of
+  the rows whose studies carry codes, and says apart when the studies describe populations only in words (never
+  "no study names its ancestry" over a details table naming them). Tests: `tests/test_sample_ancestry.py`.
+- **Each row says what kind of variant it is, as Ensembl predicts** (`annotation/variant_biology.py`, RM19; Anton,
+  2026-12-14: "zero information what type of the mutation it is"). At report time, by the module's own position and
+  allele (the effect allele when it is an ALT, else a single ALT; several ALTs and no effect allele: none), from the
+  local snapshot's core plus its `consequence` and `predictors` groups (through `logic.ensembl_group_dirs`, never
+  downloaded). The most severe term wins (Ensembl's order, `SEVERITY`; terms joined by "&"), worded in `LABELS`
+  ("missense", "intron", "near gene", "between genes"), shown as a badge in the collapsed row; the details give
+  the consequence, gene, protein change, SIFT, PolyPhen and AlphaMissense, labelled a prediction and kept apart
+  from the studies. No snapshot: no badge. The expression effect (gene, tissue) is the module's to author.
+  Tests: `tests/test_variant_biology.py` (a synthetic snapshot; a real-snapshot case skips without one).
+- **`uv run pipelines validate-module MODULE_DIR...`** (`validation/known_answer.py`, RM17 V7, and V6 below): each placed
+  authored genotype is written into synthetic callsets (sample k carries the k-th genotype of each site) and run
+  through `hf_logic.annotate_vcf_with_all_modules` exactly as a sample is; it must come back matched to its own
+  row. Prints n, agreeing, disagreeing, unknown and the 95% Wilson interval per module. Rows without coordinates,
+  expansion members, phased and non-diploid genotypes are `not_assessed` with the reason; a non-weights module
+  (phenotype, pharmgkb) is not assessed. The module is registered in `MODULE_INFOS` **and**
+  `DISCOVERED_MODULES` for the run and restored after (without the second, `validate_modules` drops it silently
+  and every genotype reads as a disagreement). First run, 2026-12-14: all 24 production modules, 0 disagreements.
+  Tests: `tests/test_known_answer.py` (the vendored `pleiotropy_tradeoff` spec, compiled at test time).
+  **V6** (`validation/pgs_direction.py`, `--checks v6`; both run by default): each module effect (placed variant, effect
+  allele, `trait_efo_id`, sign of `effect_size` against `EFFECT_MEASURE_NULLS`) against every PGS Catalog score whose
+  `trait_efo_id` list holds the same id exactly, read from our processed mirror (just-prs `pull_scoring_parquet`, cached
+  under `<cache>/pgs_catalog_scores`, resolved, since the mirror's rename failed across the cluster's cache symlink);
+  never a fresh EBI download. Matched by GRCh38 position and contig, else rsID; the score's sign flips when its effect
+  allele is the module's other allele; a ratio `weight_type` is read around 1. Unmatched alleles, zero weights, traits
+  with no score and unlisted variants are `not_assessed`. Clumped scores (at most `CLUMPED_MAX_VARIANTS`, 10,000) and
+  genome-wide ones (LD-conditional weights, which can carry the other sign at a real locus) are counted apart, and
+  `effects_against_every_score` lists the effects every score weights the other way. First run, 2026-12-14: five
+  production modules carry EFO ids; clumped 40 of 40 agree, Big Five 276 of 325 overall (10 effects against every
+  score), risk/impulsivity 97 of 110 (4). Tests: `tests/test_pgs_direction.py`. Shared result type: `validation/result.py`.
+- **`uv run pipelines check-report REPORT.html ...`** (`annotation/report_check.py`, RM18) checks a rendered report
+  against its run manifest: Evidence paper and analysis counts against the expanded studies table, its population
+  line, the shared columns, bars only on per-copy rows with both ends labelled and each sign held to its word, each
+  ancestry mark against the manifest's, section summaries against their rows, and table widths at 1366/1500/1920 px
+  through headless Chromium (`not_assessed` where none is installed; there is none on the cluster). Every finding
+  names its row; exit 0 pass, 1 fail, 4 not assessed. It parses with the standard library's `html.parser`, so it
+  needs no new dependency. Tests: `tests/test_report_check.py`, each tampering of a rendered fixture caught.
+- **Every report has a run manifest beside it** (`annotation/run_manifest.py`, `<report stem>.manifest.json`,
+  RM17): per module its registry id, version, digest and source; the report code's package version and checkout
+  commit (read from `.git`, worktrees included, no subprocess); per shown row and uncovered call its variant key,
+  genotype, call status (`called` / `inferred` / `uncovered`), result, direction, evidence summary and the effect
+  shown with its model (`per_copy`, `as_reported`, none) and, when nothing was drawn, why (`effect_missing`,
+  `_bar_missing_reason`). Built from the view models the template renders, after the HTML is written. Listings glob
+  `*.html`, so it never shows as a report. Asked by just-dna-curation's model reviewer for the paper's validation.
+  Tests: `just-dna-pipelines/tests/test_run_manifest.py`.
+- **A call at a module position whose genotype the module has no entry for is listed, not dropped**
+  (`report_logic.uncovered_calls`, `uncovered_calls.html.j2`): the position join keeps it with no module
+  columns, and the section shows it as *called, not covered by this module* beside the genotypes the lead
+  table does name there, never matched to the nearest one. Generic module sections only.
 - Source credits list terms only for `layer == "annotation"`; permission booleans are tri-state.
+- **Polygenic scores have a section of their own** (`prs_section.html.j2`, RM16), after *Combined results*,
+  one table per trait, never mixed into the variant tables: `report_logic.load_prs_results` reads the web UI's
+  checkpoint beside the sample (`just_dna_pipelines.prs_files.PRS_CHECKPOINT_FILENAME`, the one name both sides
+  import; `report_logic` itself runs discovery on import, so the web UI never imports it for that), and
+  `build_prs_section` shows "what a higher score means" only for a `resolved` just-prs curation. A report holds
+  the scores computed before it was generated. Tests: `tests/test_report_logic.py`.
+- **The Source cell never says "not published" of a local copy**: one whose manifest carries a registry's
+  namespace and `published_at` names them (`_shareable_source`), any other reads *This computer (a local
+  installation)*.
 - Variant tables are one macro (`variant_rows` / `variant_table`). `variant_table` puts read rows in the table and `restored` rows in a `details.inferred-fold` under it (tbody id + `Inferred`), both through `variant_table_shell` with the column choice made over all rows (RM14 item 2). A table over the preview limit gets a search box (`table_controls(..., searchable=true)`, JS
   `filterTableRows`: a row matches on its own text or its detail row's; a query lifts the preview limit and hides
   the toggle, clearing it restores the toggle's state; tested in node against a fake DOM, skipped without node). JS constraints: the detail row is the
   immediate next sibling; preview rows carry `data-preview-row` (the detail row must not);
   `preview_row_limit` comes from `report_logic.TABLE_PREVIEW_ROWS`; detail `colspan` equals the header
-  `<th>` count (8, plus the Weight column when `show_weight` and the Result column, the module's
-  per-genotype `phenotype`, when `show_result`).
+  `<th>` count (6, plus one each for the Effect bar `show_bar`, the Result column `show_result`, the Weight
+  column `show_weight` and the Evidence column `show_evidence`).
 - Title and filename derive from the module: single-module runs use its `report_title` and a slug
   (`report_title_for_modules` / `report_filename_stem`), multi-module runs `Genomic Annotation Report` /
   `report`. **Glob reports as `*.html` and pick by mtime.**

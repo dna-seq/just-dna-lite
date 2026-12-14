@@ -4,13 +4,13 @@
 {% set cov = (coverage_notes | default({})).get(coverage_module) %}
 {% if cov %}
 <p class="section-intro coverage-note">
-    This module looks at {{ "{:,}".format(cov.sites) }} position{% if cov.sites != 1 %}s{% endif %} in the genome{% if cov.not_read %};
-    {{ "{:,}".format(cov.read) }} {% if cov.read == 1 %}is{% else %}are{% endif %} in this report and {{ "{:,}".format(cov.not_read) }} {% if cov.not_read == 1 %}is{% else %}are{% endif %} not{% else %}, and all of them are in this report{% endif %}.
-    {% if cov.not_read %}A position that is not in the report is not a result about you.{% endif %}
+    This module looks at {{ "{:,}".format(cov.sites) }} variant{% if cov.sites != 1 %}s{% endif %} in the DNA{% if cov.not_read %};
+    {{ "{:,}".format(cov.read) }} {% if cov.read == 1 %}is{% else %}are{% endif %} in your report and {{ "{:,}".format(cov.not_read) }} {% if cov.not_read == 1 %}is{% else %}are{% endif %} not{% else %}, and all of them are in your report{% endif %}.
+    {% if cov.not_read %}That is normal for a DNA file, and a variant that is not in the report says nothing about you.{% endif %}
 </p>
 {% if cov.reasons %}
 <details class="appendix coverage-reasons">
-    <summary>Why {{ "{:,}".format(cov.not_read) }} position{% if cov.not_read != 1 %}s are{% else %} is{% endif %} not in the report</summary>
+    <summary>Why {{ "{:,}".format(cov.not_read) }} of this module's variants {% if cov.not_read != 1 %}are{% else %}is{% endif %} not in your report</summary>
     <ul>
         {% for r in cov.reasons %}<li>{{ "{:,}".format(r.count) }}: {{ r.text }}.</li>{% endfor %}
     </ul>

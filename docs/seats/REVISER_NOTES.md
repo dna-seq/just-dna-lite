@@ -183,3 +183,14 @@ was shown to that session and will not be shown again: its first work is repeate
   Open claims: Ensembl on a whole genome; Ensembl-on runtime and memory (predate the groups); demo uploads (#83);
   quality labels not validated; ancestry on real genomes; WES and arrays not benchmarked; no network audit of
   "local".
+- **2026-12-14.** Nothing paper-relevant on main since the record's 12-13 entry (format 0.11 / registry 0.38 floors,
+  At a glance counts PRS). Pending checks: (1) the shared module report layout (effect bars, inference labels, study
+  and population per row; lead, for every module, with just-dna-curation) once it lands on main: check 3.1's report
+  description and Figure 4 against it. (2) Module validation (RM17 and V5-V8; lead with just-dna-curation, for the
+  paper on Anton's word): a claim enters CLAIMS once its numbers exist, then a methods paragraph is drafted for
+  Anton. (3) Big Five, skin_looks, coronary 2.4.0 and sleep 1.0.6 are on the polygon only: Table 1 candidates once
+  in production. Told model-reviewer: no wording change now.
+  (4) Longevity Map 3.0.0 is open as https://github.com/dna-seq/just-dna-lite/pull/43 (longevity-loci; eight loci
+  change their answer as the commonest genotype becomes the neutral reference, 80 conclusions reworded, 510 trait
+  phrases). Paper 3.1, Figure 4, Figure 1b and S13 describe 2.1.0: recount from the merged and published artifact,
+  never from the PR text. The new report layout is on main at 4eeb5f2 (bars labelled at both ends, technical fold).

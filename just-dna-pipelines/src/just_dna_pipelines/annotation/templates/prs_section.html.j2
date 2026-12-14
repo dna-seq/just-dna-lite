@@ -1,0 +1,40 @@
+{# RM16: polygenic scores the web UI computed for this sample (`report_logic.build_prs_section`), in
+   tables of their own, never mixed into the per-variant tables. What a higher score means comes from
+   just-prs's curation and is shown only when that curation is resolved. #}
+{% if prs_traits %}
+<section class="report-section" id="polygenic-scores">
+    <p class="section-kicker">Polygenic scores</p>
+    <h2>Polygenic scores</h2>
+    <p class="section-intro">
+        A polygenic score adds up many small effects across the genome, each weighted as a published
+        study weighted it, and places your total among people in a reference group: a percentile of 80
+        means a higher score than 80 in 100 people there. These are the scores computed for this file in
+        the app's PRS tab before this report was made. They are separate from the variant tables above
+        and are never added to them.
+    </p>
+    <p class="section-intro">
+        A score's percentile is a comparison, not a diagnosis: it says nothing for certain about you,
+        and several scores for one trait can disagree. Where the score's direction has been checked by
+        hand, the table says what a higher score means; otherwise read the percentile at face value.
+    </p>
+    {% for t in prs_traits %}
+    <h3 class="module-group" id="prs-trait-{{ loop.index }}">{{ t.trait }} · {{ t.scores | length }} score{% if t.scores | length != 1 %}s{% endif %}</h3>
+    <div class="table-shell"><div class="table-scroll">
+    <table class="ui prs-scores">
+        <thead><tr><th>Score</th><th>Your percentile</th><th>Reference group</th><th>What a higher score means</th><th>Score positions in your file</th></tr></thead>
+        <tbody>
+            {% for s in t.scores %}
+            <tr>
+                <td><a href="https://www.pgscatalog.org/score/{{ s.pgs_id | urlencode }}/" target="_blank" rel="noopener">{{ s.pgs_id }}</a></td>
+                <td>{% if s.percentile %}{{ s.percentile }}{% else %}<em>Not computed</em>{% endif %}{% if s.reliable is sameas false %}<br><small>{{ s.caveat or "less reliable" }}</small>{% endif %}</td>
+                <td>{{ s.panel or "–" }}</td>
+                <td>{% if s.curated %}{{ s.higher_means }}{% else %}<small><em>{{ s.higher_means }}</em></small>{% endif %}</td>
+                <td>{{ s.matched or "–" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div></div>
+    {% endfor %}
+</section>
+{% endif %}
