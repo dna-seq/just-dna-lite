@@ -50,7 +50,7 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **Retro of 2026-12-13**: desk epic #796, questions #797 (trunk lines wake only on open items' paths; nothing changes),
   #798 (kit watcher for an awaited PyPI release; goes ahead after 3 days), #799 (push `build/` branches from their first
   commit; goes ahead after 3 days).
-- **Whale move** (sysadmin 650122440): answered 650130248, polars 2 sorted on main (9d588c2) plus the deploy needs; the sysadmin writes the move plan on the desk.
+- **Whale move** (sysadmin 650122440): answered 650130248, polars 2 sorted on main (9d588c2) plus the deploy needs; the sysadmin writes the move plan on the desk. RM6 in october-mx's roadmap; 2026-12-14 answered 650132248 (650137338): sysadmin writes the whole role (we hold no devops), env key names given, own cache at /data/web/just-dna-cache. A service file handed to us is committed here; they ask again to check env names once the role is ready.
 - **[#42](https://github.com/dna-seq/just-dna-lite/issues/42) demo worker leak, claimed `_I42` 2026-12-13, unattended**: october-mx/sysadmin (649675917) saw a spawn child on the public demo host reach 21.2 GB and be OOM-killed. Settled 2026-12-13 (649710439): the Granian worker running the Reflex backend; diagnosis on the issue. Next: the demo redeployed from current main (the web account's, not ours: owner's move), then the sysadmin's RSS reading a day apart; a cap needs Reflex to pass `GRANIAN_WORKERS_MAX_RSS` (upstream request, not yet written).
 - **Stale test on main, the twin's (RM14)**: dna-seq/just-dna-lite#41, fixed by the twin in 94ae34e (2026-12-11).
 
