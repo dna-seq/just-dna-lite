@@ -43,14 +43,14 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   locally (origin still has `build/RM15` at e750605, merged). The `min_depth` line went to the person in `#just-dna-lite>RM15`
   (650120388). Left, unattended: (1) see a GRCh37 sample normalized in the person's web UI. It was down at
   landing, and never `uv run start` it yourself. The liftover inputs go into the new cache dir (`/just-dna-cache` on the
-  root disk since 2026-12-14, registry lead 650118698) through `uv run pipelines prepare-liftover`, run at landing.
+  root disk since 2026-12-14, registry lead 650118698) through `uv run pipelines prepare-liftover`: done 2026-12-14 (chain and GRCh37+GRCh38 store under `/just-dna-cache`).
   (2) desk #710 still open: a VCF with no build is read as GRCh38 (built so). History of the build: the branch's
   commits and the diary.
-- **To file on the kit (unattended)**: the commit hook passed a merge commit without a `Seat:` line (3099584,
-  2026-12-13, a `git pull --no-rebase` merge).
+- **Kit issue filed 2026-12-14:** #1270, a `git pull --no-rebase` merge commit goes in without the `Seat:` line (3099584). Merge with an explicit `-m` carrying it meanwhile.
 - **Retro of 2026-12-13**: desk epic #796, questions #797 (trunk lines wake only on open items' paths; nothing changes),
   #798 (kit watcher for an awaited PyPI release; goes ahead after 3 days), #799 (push `build/` branches from their first
   commit; goes ahead after 3 days).
+- **Whale move** (sysadmin 650122440): answered 650130248, polars 2 sorted on main (9d588c2) plus the deploy needs; the sysadmin writes the move plan on the desk.
 - **[#42](https://github.com/dna-seq/just-dna-lite/issues/42) demo worker leak, claimed `_I42` 2026-12-13, unattended**: october-mx/sysadmin (649675917) saw a spawn child on the public demo host reach 21.2 GB and be OOM-killed. Settled 2026-12-13 (649710439): the Granian worker running the Reflex backend; diagnosis on the issue. Next: the demo redeployed from current main (the web account's, not ours: owner's move), then the sysadmin's RSS reading a day apart; a cap needs Reflex to pass `GRANIAN_WORKERS_MAX_RSS` (upstream request, not yet written).
 - **Stale test on main, the twin's (RM14)**: dna-seq/just-dna-lite#41, fixed by the twin in 94ae34e (2026-12-11).
 
