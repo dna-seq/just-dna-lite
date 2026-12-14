@@ -2499,3 +2499,22 @@ def test_a_row_without_a_unit_takes_its_studies_unit_for_its_own_allele(studies,
     assert v["effect_unit"] == unit
     apply_effect_bars([v])
     assert (v["effect_bar"] is not None) is bool(unit)
+
+
+@pytest.mark.parametrize(("flags", "restored", "unit", "reason"), [
+    (["strand_unconfirmed"], False, "per copy", "orientation as unconfirmed"),
+    (None, True, "per copy", "genotype inferred, not read"),
+    (None, False, None, "no per-copy model stated"),
+], ids=["strand", "inferred", "no-model"])
+def test_a_value_shown_as_reported_says_its_own_reason(flags, restored, unit, reason) -> None:
+    """The model reviewer, 2026-12-14: Skin 0.2.1 told 38 rows "the module states no per-copy model", while
+    rs17184180 states one and lacks a bar only for its unconfirmed strand."""
+    v = _build_variant(_effect_row("rs17184180", ["A", "T"], 0.271, "beta", unit=unit, flags=flags), {})
+    v["restored"] = restored
+    apply_effect_bars([v])
+    html = _render(other_modules=[_module_data([v])])
+    tip = re.search(r'<small title="The study&#39;s value as it reported it, not multiplied by your copies: ([^"]*)">', html)
+    tip = tip or re.search(r'<small title="The study\'s value as it reported it, not multiplied by your copies: ([^"]*)">', html)
+    assert tip is not None and reason in tip.group(1)
+    others = {"orientation as unconfirmed", "genotype inferred, not read", "no per-copy model stated"} - {reason}
+    assert not any(o in tip.group(1) for o in others)

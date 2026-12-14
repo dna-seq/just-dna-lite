@@ -1636,7 +1636,7 @@ def _bar_missing_reason(variant: dict) -> Optional[str]:
     if _effect_per_copy(variant) is None:
         return "effect measure not reported or not usable"
     if variant.get("no_bar"):
-        return "allele orientation not confirmed"
+        return "the module marks this allele's orientation as unconfirmed (strand_unconfirmed)"
     if variant.get("effect_copies") is None:
         return "no effect allele to count"
     if variant.get("restored"):

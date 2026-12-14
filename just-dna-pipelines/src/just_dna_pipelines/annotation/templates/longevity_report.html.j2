@@ -823,7 +823,7 @@ window.addEventListener("scroll", function() {
   all rather than an empty row, and a module that starts populating one renders it with no
   further work.
 #}
-{% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"><span class="effect-bar" role="img" aria-label="{{ bar.text }}" title="{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><small>{{ bar.text }}</small></div>{% elif v.effect_reported %}<small title="The study's value as it reported it; the module states no per-copy model, so it is not multiplied by your copies.">{{ v.effect_reported }}</small>{% else %}<small class="muted-note">no measured size</small>{% endif %}{% endmacro %}
+{% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"><span class="effect-bar" role="img" aria-label="{{ bar.text }}" title="{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><small>{{ bar.text }}</small></div>{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing or 'no bar' }}.">{{ v.effect_reported }}</small>{% else %}<small class="muted-note">no measured size</small>{% endif %}{% endmacro %}
 
 {% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype) %}
 <tbody id="{{ tbody_id }}">
