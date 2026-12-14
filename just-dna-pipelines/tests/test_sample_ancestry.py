@@ -96,7 +96,8 @@ def test_the_report_marks_each_row_and_counts_read_rows(tmp_path: Path) -> None:
     inferred = row("rs4", ["EUR"])
     inferred["restored"] = True
     counts = apply_ancestry_match([*rows, inferred], "EUR")
-    assert counts == {"included": 1, "not_included": 1, "no_match_coded": 0, "unknown": 1, "read": 3}
+    assert counts == {"included": 1, "not_included": 1, "no_match_coded": 0, "text_only": 0, "no_population": 1,
+                      "not_inferred": 0, "assessable": 2, "read": 3}
     module = {"module_name": "m", "display_name": "M", "variants": [*rows, inferred],
               "summary": {"total_variants": 4, "directional": False, "weighted": False, "total_positive": 0,
                           "total_negative": 0, "total_weight": 0.0, "total_restored": 1, "ancestry_counts": counts}}
@@ -105,7 +106,32 @@ def test_the_report_marks_each_row_and_counts_read_rows(tmp_path: Path) -> None:
         sample_ancestry={"superpopulation": "EUR", "confidence": 1.0}, sample_superpopulation="EUR",
         sample_ancestry_words="European")
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
-    assert "1 of 3 results read from your file rest on studies that include your ancestry, European (EUR)" in text
+    assert "Of the 2 results read from your file whose studies carry ancestry codes, 1 include your ancestry, European (EUR)" in text
+    assert "For 1, no population is given." in text
     assert "confidence 100%" in text and "not about whether a result applies to you" in text
     assert "✓ studies include your ancestry (EUR)" in text and "⚠ no study in your ancestry (EUR)" in text
     assert "? ancestry match unknown" in text
+
+
+def _render_counts(rows: list[dict], counts: dict) -> str:
+    module = {"module_name": "m", "display_name": "M", "variants": rows,
+              "summary": {"total_variants": len(rows), "directional": False, "weighted": False, "total_positive": 0,
+                          "total_negative": 0, "total_weight": 0.0, "total_restored": 0, "ancestry_counts": counts}}
+    html = report_environment().get_template("longevity_report.html.j2").render(
+        report_title="T", user_name="u", sample_name="s", preview_row_limit=50, other_modules=[module],
+        sample_ancestry={"superpopulation": "EUR", "confidence": 1.0}, sample_superpopulation="EUR",
+        sample_ancestry_words="European")
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+
+
+def test_a_section_whose_studies_name_populations_only_in_words_says_so() -> None:
+    """The model reviewer on coronary 1.1.3: "no study names its ancestry" while the details named populations."""
+    rows = [_build_variant({"rsid": f"rs{i}", "gene": "G", "genotype": ["C", "T"], "module": "m", "weight": 0.0,
+                            "state": "significant"},
+                           {f"rs{i}": [{"pmid": "1", "population": "European; Asian", "conclusion": "",
+                                        "study_design": "", "ancestry": []}]}) for i in range(2)]
+    counts = apply_ancestry_match(rows, "EUR")
+    assert (counts["text_only"], counts["assessable"], counts["read"]) == (2, 0, 2)
+    text = _render_counts(rows, counts)
+    assert "Study populations are described in the details, but no ancestry codes are available" in text
+    assert "no study names its ancestry" not in text.lower()

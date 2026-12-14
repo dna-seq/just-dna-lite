@@ -1834,12 +1834,24 @@ def apply_ancestry_match(variants: list[dict], superpopulation: Optional[str]) -
 
     Only read rows are counted: an inferred row was never sequenced, and its evidence says nothing new.
     """
-    counts = {"included": 0, "not_included": 0, "no_match_coded": 0, "unknown": 0}
+    counts = {"included": 0, "not_included": 0, "no_match_coded": 0, "text_only": 0, "no_population": 0,
+              "not_inferred": 0}
     for v in variants:
         v["ancestry_match"] = ancestry_match(v.get("evidence_summary"), superpopulation)
-        if not v.get("restored"):
+        if v.get("restored"):
+            continue
+        if v["ancestry_match"] != "unknown":
             counts[v["ancestry_match"]] += 1
-    counts["read"] = sum(counts.values())
+        elif superpopulation is None:
+            counts["not_inferred"] += 1
+        elif (v.get("evidence_summary") or {}).get("population_coverage") == "text":
+            # The studies name populations in words but carry no codes (the model reviewer: "no study names
+            # its ancestry" contradicted details that did name them).
+            counts["text_only"] += 1
+        else:
+            counts["no_population"] += 1
+    counts["assessable"] = counts["included"] + counts["not_included"] + counts["no_match_coded"]
+    counts["read"] = counts["assessable"] + counts["text_only"] + counts["no_population"] + counts["not_inferred"]
     return counts
 
 
@@ -3428,6 +3440,7 @@ def generate_longevity_report(
                 module_provenance=module_provenance,
                 registry_ids={name: _registry_id(name, module_infos.get(name)) for name in reported_modules},
                 sections=([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data,
+                sample_ancestry=ancestry_record,
             ),
             output_path,
         )

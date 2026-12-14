@@ -541,7 +541,16 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `MIN_ANCESTRY_CONFIDENCE` (0.8) nothing is matched. A row reads ✓ included, ⚠ not included (all studies coded,
   none the reader's), "no match among coded studies; N uncoded", or ? unknown (no codes); text populations are
   never matched. Each section counts its read rows and names the inference and its confidence, and says it is
-  about the evidence, not whether a result applies to the reader. Tests: `tests/test_sample_ancestry.py`.
+  about the evidence, not whether a result applies to the reader. The section sentence counts matches out of
+  the rows whose studies carry codes, and says apart when the studies describe populations only in words (never
+  "no study names its ancestry" over a details table naming them). Tests: `tests/test_sample_ancestry.py`.
+- **`uv run pipelines check-report REPORT.html ...`** (`annotation/report_check.py`, RM18) checks a rendered report
+  against its run manifest: Evidence paper and analysis counts against the expanded studies table, its population
+  line, the shared columns, bars only on per-copy rows with both ends labelled and each sign held to its word, each
+  ancestry mark against the manifest's, section summaries against their rows, and table widths at 1366/1500/1920 px
+  through headless Chromium (`not_assessed` where none is installed; there is none on the cluster). Every finding
+  names its row; exit 0 pass, 1 fail, 4 not assessed. It parses with the standard library's `html.parser`, so it
+  needs no new dependency. Tests: `tests/test_report_check.py`, each tampering of a rendered fixture caught.
 - **Every report has a run manifest beside it** (`annotation/run_manifest.py`, `<report stem>.manifest.json`,
   RM17): per module its registry id, version, digest and source; the report code's package version and checkout
   commit (read from `.git`, worktrees included, no subprocess); per shown row and uncovered call its variant key,

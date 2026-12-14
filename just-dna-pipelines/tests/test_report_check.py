@@ -1,0 +1,116 @@
+"""`pipelines check-report` (RM18): a rendered report checked against its run manifest.
+
+Anton, 2026-12-14: move what the reviewer checks by hand into code. A fixture report is rendered by the real
+template, its manifest by the real builder; each tampering below must be caught, with the row named.
+"""
+
+from pathlib import Path
+
+import pytest
+
+from just_dna_pipelines.annotation.report_check import check_report, exit_code
+from just_dna_pipelines.annotation.report_logic import (
+    _build_variant,
+    apply_ancestry_match,
+    apply_effect_bars,
+    apply_trait_labels,
+    apply_weight_visibility,
+    report_environment,
+)
+from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
+
+
+def _study(pmid: str, ancestry: list[str], population: str = "") -> dict:
+    return {"pmid": pmid, "population": population, "conclusion": "c", "study_design": "gwas", "ancestry": ancestry}
+
+
+def _rows() -> list[dict]:
+    def row(rsid, genotype, unit, studies, **extra):
+        return _build_variant({"rsid": rsid, "gene": "G", "genotype": genotype, "module": "m", "weight": 0.0,
+                               "state": "significant", "direction": "risk", "effect_size": 1.3,
+                               "effect_measure": "OR", "effect_allele": "T", "trait_efo_id": "MONDO_1",
+                               "effect_unit": unit, "phenotype": f"{rsid} finding", **extra}, {rsid: studies})
+    return [
+        row("rs1", ["C", "T"], "per copy of the effect allele", [_study("1", ["EUR"]), _study("1", ["EUR"])]),
+        row("rs2", ["T", "T"], "carriers vs non-carriers", [_study("2", [], "European and Asian samples")]),
+        row("rs3", ["C", "C"], "per copy; per copy not stated", [_study("3", ["EAS"]), _study("4", [], "Han")]),
+        row("rs4", ["C", "T"], None, [_study("5", [], "")]),
+    ]
+
+
+def _render(tmp_path: Path, rows: list[dict]) -> Path:
+    apply_weight_visibility(rows, False)
+    apply_effect_bars(rows)
+    apply_trait_labels(rows, "Module M")
+    counts = apply_ancestry_match(rows, "EUR")
+    module = {"module_name": "m", "display_name": "M", "variants": rows,
+              "summary": {"total_variants": len(rows), "directional": True, "weighted": False, "total_positive": 0,
+                          "total_negative": 0, "total_weight": 0.0, "total_restored": 0, "ancestry_counts": counts}}
+    ancestry = {"superpopulation": "EUR", "confidence": 1.0}
+    html = report_environment().get_template("longevity_report.html.j2").render(
+        report_title="T", user_name="u", sample_name="s", preview_row_limit=50, other_modules=[module],
+        sample_ancestry=ancestry, sample_superpopulation="EUR", sample_ancestry_words="European")
+    report = tmp_path / "m_20261214_120000.html"
+    report.write_text(html, encoding="utf-8")
+    write_run_manifest(build_run_manifest(report_path=report, sample_name="s", module_provenance=[],
+                                          registry_ids={}, sections=[module], sample_ancestry=ancestry), report)
+    return report
+
+
+def test_a_correct_report_passes_every_check(tmp_path: Path) -> None:
+    findings = check_report(_render(tmp_path, _rows()), layout=False)
+    failed = [f for f in findings if f.outcome == "failed"]
+    assert not failed, failed
+    assert {f.check for f in findings} >= {"evidence", "bars", "ancestry", "columns"}
+    assert exit_code(findings) == 0
+
+
+@pytest.mark.parametrize(("old", "new", "check", "row"), [
+    ("1 paper, 2 analyses", "3 papers, 2 analyses", "evidence", "rs1"),
+    ("European and Asian samples (population not coded)", "Population not specified", "evidence", "rs2"),
+    ("✓ studies include your ancestry (EUR)", "⚠ no study in your ancestry (EUR)", "ancestry", "rs1"),
+    ("− lower odds", "− lower odds", "bars", "rs1"),
+    ("<th>Finding</th>", "<th>Result</th>", "columns", "table"),
+], ids=["paper-count", "population-hidden", "ancestry-mark", "sign-wraps", "column-missing"])
+def test_each_tampering_is_caught_and_names_its_row(tmp_path: Path, old: str, new: str, check: str, row: str) -> None:
+    report = _render(tmp_path, _rows())
+    html = report.read_text(encoding="utf-8")
+    assert old in html, old
+    report.write_text(html.replace(old, new, 1), encoding="utf-8")
+    findings = check_report(report, layout=False)
+    failed = [f for f in findings if f.outcome == "failed"]
+    assert any(f.check == check and row in f.where for f in failed), failed
+    assert exit_code(findings) == 1
+
+
+def test_a_bar_on_a_row_without_a_per_copy_model_fails(tmp_path: Path) -> None:
+    report = _render(tmp_path, _rows())
+    html = report.read_text(encoding="utf-8")
+    # Give rs2 (carrier estimate, shown as reported) a bar copied from rs1's row.
+    bar = html[html.index('<div class="effect-bar-cell">'):html.index("</div>", html.index('<div class="effect-bar-cell">')) + 6]
+    reported = html.index("OR 1.3 as reported")
+    start = html.rindex("<small", 0, reported)
+    end = html.index("</small>", reported) + len("</small>")
+    report.write_text(html[:start] + bar + html[end:], encoding="utf-8")
+    failed = [f for f in check_report(report, layout=False) if f.outcome == "failed"]
+    assert any(f.check == "bars" and "rs2" in f.where for f in failed), failed
+
+
+def test_a_section_summary_contradicting_its_rows_fails(tmp_path: Path) -> None:
+    report = _render(tmp_path, _rows())
+    html = report.read_text(encoding="utf-8")
+    start = html.index('<p class="section-intro ancestry-summary">')
+    end = html.index("</p>", start)
+    report.write_text(html[:start] + '<p class="section-intro ancestry-summary">No study of these results gives a '
+                      "population to compare with your ancestry." + html[end:], encoding="utf-8")
+    failed = [f for f in check_report(report, layout=False) if f.outcome == "failed"]
+    assert any(f.check == "ancestry" and "section summary" in f.where for f in failed), failed
+
+
+def test_no_manifest_and_no_browser_are_not_assessed_never_passed(tmp_path: Path, monkeypatch) -> None:
+    report = _render(tmp_path, _rows())
+    report.with_name(report.stem + ".manifest.json").unlink()
+    monkeypatch.setattr("just_dna_pipelines.annotation.report_check._chromium", lambda: None)
+    findings = check_report(report, layout=True)
+    assert {(f.check, f.outcome) for f in findings} >= {("manifest", "not_assessed"), ("layout", "not_assessed")}
+    assert exit_code(findings) in (1, 4)

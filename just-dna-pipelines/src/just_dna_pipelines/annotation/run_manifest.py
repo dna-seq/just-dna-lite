@@ -99,6 +99,7 @@ def _variant_record(module: str, variant: dict) -> dict:
         "direction": variant.get("direction") or None,
         "effect": _effect_record(variant),
         "evidence": variant.get("evidence_summary"),
+        "ancestry_match": variant.get("ancestry_match"),
         "tier": variant.get("tier") or None,
     }
 
@@ -128,6 +129,7 @@ def build_run_manifest(
     module_provenance: list[dict],
     registry_ids: dict[str, Optional[str]],
     sections: list[dict],
+    sample_ancestry: Optional[dict] = None,
 ) -> dict:
     """The manifest for one report. ``sections`` are the per-module view models the template rendered
     (generic, Longevity Map's pathway form, pharmacogenomics); ``registry_ids`` maps a module name to
@@ -154,6 +156,7 @@ def build_run_manifest(
         "sample": sample_name or None,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "report_code": report_code_revision(),
+        "sample_ancestry": sample_ancestry,
         "modules": modules,
         "rows": rows,
     }
