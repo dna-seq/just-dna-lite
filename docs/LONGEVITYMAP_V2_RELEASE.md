@@ -14,6 +14,33 @@ no 2.0.0; the number was kept as rehearsed, so that what is published is the bui
 Nothing below has been run against prod or the HuggingFace collection. Steps 1 and 2 are safe to repeat; steps 4
 and 5 write in public.
 
+## 3.0.0 in this directory (2026-12-14), not published
+
+`data/modules/longevitymap_v2/` now holds **3.0.0**, longevity-loci's answer to the two reviewers' points on the
+published 2.1.0 (longevity-loci issue 9). It is rehearsed on the polygon as `test-longevity-loci/longevitymap@3.0.0`
+on just-dna 0.11; content signature `sha256:db39484d65639fc1cc6361ed2e91eab5542dff6b38507c2c70f3c5dcafce28d5`,
+the same from a strict validation here. **What is public is still 2.1.0** (344eb274); the sections below describe
+that release and were not rerun for 3.0.0. Publishing 3.0.0 is the maintainer's call, by the same steps with the
+new number.
+
+Against the public 2.1.0, no row is added or removed (513 variant rows, 697 studies, 6 haplotypes, 12 diplotypes):
+
+- **Eight loci change their answer**, which is why the number is a major one: rs980183, rs2643826, rs2149954,
+  rs11783562, rs4755737, rs8042849, rs9275160 and rs13141210. Their commonest genotype, the heterozygote, is now
+  the `neutral` reference, as the module's requirements say, and the two homozygotes read protective and risk;
+  before, a homozygote carried by 13 to 41 in 100 people was the reference. `state` and `direction` move on 16
+  genotype rows.
+- `conclusion` is reworded on 80 genotype rows: the ageing markers no longer end on "carries no score", the
+  reference sentence sits on the commonest genotype, SH2B3's heterozygote names the failed replication.
+- `phenotype` is a plain trait phrase on 510 rows in place of lab wording. It is one phrase per variant, the same on
+  its three genotypes: a result per genotype waits on the maintainer's pick between REPORT_VOICE.md and the shared
+  report standard, which disagree on a statistic in the headline.
+- One study note that was cut off ("the tier is D on.") is whole.
+- The spec's `description` names tiers A to D, and its weighting note no longer mentions a score.
+
+Not done here: the category slugs as section headings and where the tier legend shows are this repository's
+report (asked of its lead); the annotate run on a demo genome and the report-voice review were not repeated on 3.0.0.
+
 ## What stays frozen
 
 - **1.2.0 is not rebuilt or republished.** `uv run pipelines v1-port port --all` still builds `longevitymap` from

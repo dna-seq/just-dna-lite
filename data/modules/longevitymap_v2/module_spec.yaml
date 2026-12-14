@@ -1,16 +1,16 @@
 schema_version: '1.0'
-# longevitymap 2.1.0, the re-curation (docs/longevitymap_v2/longevitymap_v2_requirements.md, §6 and §9).
+# longevitymap 3.0.0, the re-curation (docs/longevitymap_v2/longevitymap_v2_requirements.md, §6 and §9).
 # Title (D3), weighting (D1) and the defaults (§6.2) are the requirements' recommended defaults, not yet the
 # person's decisions (§11); docs/seats/MODULE_NOTES.md tracks which are settled.
 module:
   title: Longevity genetics
-  description: Variants linked to lifespan and healthy ageing, graded by evidence tier.
+  description: 'Variants linked to lifespan and healthy ageing, each graded by evidence tier: A, well established (genome-wide significant and independently replicated); B, likely (genome-wide significant, replication missing or partial); C, early evidence (suggestive, or replicated only in small studies, or a preprint); D, not supported (a candidate finding with no adequate replication, or contradicted).'
   report_title: Longevity genetics
   icon: heart-pulse
   icon_set: fomantic
   color: '#21ba45'
   name: longevitymap
-  version: 2.1.0
+  version: 3.0.0
 defaults:
   curator: just-dna-seq
   method: literature-curated, evidence-tiered
@@ -18,7 +18,7 @@ genome_build: GRCh38
 weighting:
   scale: none
   method: no weights authored; rows are ordered by priority, derived from the evidence tier
-  note: this module authors no weights; read direction, tier (flags) and the polygenic score; weights are deliberately absent so no per-SNP sum is formed.
+  note: this module authors no weights and gives no score; read each result's direction and its evidence tier (the tier flag); weights are deliberately absent so no per-variant sum is formed.
 authorship:
   - who: claude-opus-5-5
     role: created
