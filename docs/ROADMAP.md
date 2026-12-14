@@ -154,7 +154,7 @@ claims stated as facts, and (one reading) coronary study rows citing another row
 
 ## RM19 — What kind of variant each row is (Ensembl's prediction), and its expression effect
 
-**State:** blocked: just-dna-compiler S199 (a GTEx v8 lane in the enricher), for the expression half; the Ensembl half landed 2026-12-14 ·
+**State:** after just-dna-compiler S199 (a GTEx v8 lane in the enricher), for the expression half; the Ensembl half landed 2026-12-14 ·
 **Owner:** lead
 
 Anton, 2026-12-14, reading Longevity Map: the report "gives zero information what type of the mutation it is".
