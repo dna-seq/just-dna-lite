@@ -34,6 +34,8 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
   and `test_analysis_reuses_normalized.py` green (11 passed). Send: `watchdog.py send --encrypt lead-winternewt
   CONTACT TEXT --embassy genie`, CONTACT the secretary's address.
 
+Diary: LEAD_WINTERNEWT_DIARY.md
+
 ## Items
 
 - **RM15, built, claimed, waiting (#710 unanswered and just-vcf 0.1.0 not on PyPI as of 2026-12-12 ~12:50Z; a session watch, re-armed then, polls PyPI every 10 min for 24 h, lost on reset)**: branch `build/RM15`, worktree
