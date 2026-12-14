@@ -2543,9 +2543,9 @@ def test_a_scale_keeps_its_named_ends_and_shows_under_the_effect_header() -> Non
 
 @pytest.mark.parametrize(("kind", "unit", "ends"), [
     ("beta", "points on a self-rated 0 (blue) to 6 (dark brown) eye colour scale per copy (pmid-1#q1)",
-     ("− toward blue", "+ toward dark brown")),
-    ("beta", "score per copy", ("− lower", "+ higher")),
-    ("log-ratio", "", ("− lower odds", "+ higher odds")),
+     ("−\u00a0blue", "+\u00a0dark brown")),
+    ("beta", "score per copy", ("−\u00a0lower", "+\u00a0higher")),
+    ("log-ratio", "", ("−\u00a0lower odds", "+\u00a0higher odds")),
 ], ids=["named-ends", "plain-beta", "ratio"])
 def test_each_bar_labels_both_ends_from_the_unit_only(kind, unit, ends) -> None:
     """Anton, 2026-12-14: both ends labelled on the bar itself, visible without expanding or hovering."""
@@ -2558,4 +2558,5 @@ def test_the_end_labels_render_on_the_bar_in_the_row() -> None:
     apply_effect_bars([v])
     html = _render(other_modules=[_module_data([v])])
     row = html.split('class="variant-summary')[1].split("</tr>")[0]
-    assert '<span class="effect-bar-ends"><span>− toward blue</span><span>+ toward dark brown</span></span>' in row
+    assert '<span class="effect-bar-ends"><span>−\u00a0blue</span><span>+\u00a0dark brown</span></span>' in row
+    assert ".effect-bar-ends span { white-space: nowrap; }" in html

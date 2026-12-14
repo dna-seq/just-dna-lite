@@ -1595,16 +1595,16 @@ _NAMED_ENDS = re.compile(r"-?\d+(?:\.\d+)?\s*\(([^)]+)\)\s*(?:to|-|–)\s*-?\d+(
 def bar_ends(kind: str, unit: str) -> tuple[str, str]:
     """The words at the bar's two ends, visible on the bar (Anton, 2026-12-14: "− bluer" / "+ browner").
 
-    Named only from the unit's own words: a scale written "0 (blue) to 6 (dark brown)" gives "toward blue" and
-    "toward dark brown". Otherwise a ratio's ends are lower and higher odds, a beta's lower and higher on its
+    Named only from the unit's own words: a scale written "0 (blue) to 6 (dark brown)" gives "− blue" and "+ dark brown",
+    each sign held to its word by a no-break space (the reviewer saw "−" alone above "toward" in Chromium). Otherwise a ratio's ends are lower and higher odds, a beta's lower and higher on its
     scale; never a label read from the sign or the row's direction.
     """
     named = _NAMED_ENDS.search(unit or "")
     if named:
-        return f"− toward {named.group(1).strip()}", f"+ toward {named.group(2).strip()}"
+        return f"−\u00a0{named.group(1).strip()}", f"+\u00a0{named.group(2).strip()}"
     if kind == "log-ratio":
-        return "− lower odds", "+ higher odds"
-    return "− lower", "+ higher"
+        return "−\u00a0lower odds", "+\u00a0higher odds"
+    return "−\u00a0lower", "+\u00a0higher"
 
 
 def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str) -> str:
