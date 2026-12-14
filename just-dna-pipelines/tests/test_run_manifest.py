@@ -47,7 +47,7 @@ def test_each_shown_row_is_recorded_with_its_status_model_and_reason(tmp_path: P
     assert by_rsid["rs1"]["effect"]["model"] == "per_copy" and by_rsid["rs1"]["effect"]["missing"] is None
     assert by_rsid["rs2"]["effect"] == {"model": "as_reported", "text": "OR 1.5 as reported", "offset": None,
                                         "tone": None, "unit": None,
-                                        "missing": "no per-copy model stated (effect_unit)"}
+                                        "missing": "the structured study unit (effect_unit) is missing or does not say per copy"}
     assert by_rsid["rs3"]["effect"]["missing"] == "genotype inferred, not read"
     assert by_rsid["rs4"]["effect"]["model"] is None and by_rsid["rs4"]["effect"]["missing"] == "no effect size"
     assert by_rsid["rs1"]["variant_key"] == "rs1" and by_rsid["rs1"]["result"] == "rs1 result"

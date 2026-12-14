@@ -2430,7 +2430,8 @@ def test_no_dosage_bar_without_a_per_copy_model_or_on_an_inferred_genotype(unit,
     assert apply_effect_bars([v]) is False
     assert v["effect_bar"] is None and v["effect_reported"] == "OR 7 as reported"
     html = _render(other_modules=[_module_data([v])])
-    assert "OR 7 as reported" in html and "per copy" not in html.split('class="variant-summary')[1].split("</tr>")[0]
+    row_text = re.sub(r"<[^>]+>", " ", html.split('class="variant-summary')[1].split("</tr>")[0])
+    assert "OR 7 as reported" in html and "per copy" not in row_text  # shown text; the tooltip names the reason
     assert 'class="effect-bar-key"' not in html and "no change" not in html
 
 
@@ -2504,7 +2505,7 @@ def test_a_row_without_a_unit_takes_its_studies_unit_for_its_own_allele(studies,
 @pytest.mark.parametrize(("flags", "restored", "unit", "reason"), [
     (["strand_unconfirmed"], False, "per copy", "orientation as unconfirmed"),
     (None, True, "per copy", "genotype inferred, not read"),
-    (None, False, None, "no per-copy model stated"),
+    (None, False, None, "structured study unit (effect_unit) is missing"),
 ], ids=["strand", "inferred", "no-model"])
 def test_a_value_shown_as_reported_says_its_own_reason(flags, restored, unit, reason) -> None:
     """The model reviewer, 2026-12-14: Skin 0.2.1 told 38 rows "the module states no per-copy model", while
@@ -2516,5 +2517,5 @@ def test_a_value_shown_as_reported_says_its_own_reason(flags, restored, unit, re
     tip = re.search(r'<small title="The study&#39;s value as it reported it, not multiplied by your copies: ([^"]*)">', html)
     tip = tip or re.search(r'<small title="The study\'s value as it reported it, not multiplied by your copies: ([^"]*)">', html)
     assert tip is not None and reason in tip.group(1)
-    others = {"orientation as unconfirmed", "genotype inferred, not read", "no per-copy model stated"} - {reason}
+    others = {"orientation as unconfirmed", "genotype inferred, not read", "structured study unit (effect_unit) is missing"} - {reason}
     assert not any(o in tip.group(1) for o in others)

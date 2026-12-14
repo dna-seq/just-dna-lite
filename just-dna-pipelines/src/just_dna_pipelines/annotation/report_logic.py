@@ -1642,7 +1642,7 @@ def _bar_missing_reason(variant: dict) -> Optional[str]:
     if variant.get("restored"):
         return "genotype inferred, not read"
     if not _states_per_copy(variant):
-        return "no per-copy model stated (effect_unit)"
+        return "the structured study unit (effect_unit) is missing or does not say per copy"
     return None
 
 
