@@ -2482,3 +2482,20 @@ def test_every_module_row_follows_the_shared_column_order() -> None:
     assert "inferred</span>" in folded and "read directly" not in folded and "Sleep and rhythm</td>" in folded
     for detail in re.findall(r'<tr class="variant-detail"[^>]*><td colspan="(\d+)"', html):
         assert int(detail) == len(names)
+
+
+@pytest.mark.parametrize(("studies", "unit"), [
+    ([{"effect_unit": "OR per copy of the effect allele", "effect_allele": "T"}], "OR per copy of the effect allele"),
+    ([{"effect_unit": "OR per copy of the effect allele", "effect_allele": "C"}], ""),       # another allele
+    ([{"effect_unit": "OR per copy", "effect_allele": "T"}, {"effect_unit": "carriers vs non-carriers",
+                                                            "effect_allele": "T"}], ""),     # studies disagree
+    ([{"effect_unit": "", "effect_allele": "T"}], ""),
+], ids=["one-unit", "other-allele", "two-units", "blank"])
+def test_a_row_without_a_unit_takes_its_studies_unit_for_its_own_allele(studies, unit) -> None:
+    """The model reviewer, 2026-12-14: "Use study effect_unit for this iteration"."""
+    filled = [{"pmid": str(i), "population": "", "conclusion": "", "study_design": "", "ancestry": [], **s}
+              for i, s in enumerate(studies)]
+    v = _build_variant(_effect_row("rs1", ["C", "T"], 1.3, "OR", unit=None), {"rs1": filled})
+    assert v["effect_unit"] == unit
+    apply_effect_bars([v])
+    assert (v["effect_bar"] is not None) is bool(unit)

@@ -1710,6 +1710,19 @@ def _ancestry_text(code: str) -> str:
     return _ANCESTRY_WORDS.get(code.strip().upper(), code.strip())
 
 
+def _study_effect_unit(studies: list[dict], effect_allele: str) -> str:
+    """The unit the row's studies state for the row's effect allele, when they agree on one; else "".
+
+    A study naming another allele, or none, is not read: a unit stated for the other allele's effect would
+    say nothing about this one. Two different units mean nothing is taken.
+    """
+    if not effect_allele:
+        return ""
+    units = {s["effect_unit"] for s in studies
+             if s.get("effect_unit") and s.get("effect_allele") == effect_allele}
+    return units.pop() if len(units) == 1 else ""
+
+
 def _evidence_summary(studies: list[dict]) -> Optional[dict]:
     """Papers, analyses and ancestry for the collapsed row (just-dna-curation, 2026-12-14).
 
@@ -1868,6 +1881,8 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
     raw_flags = raw_flags if isinstance(raw_flags, (list, tuple)) else ([raw_flags] if isinstance(raw_flags, str) else [])
     variant["no_bar"] = any(f in _NO_BAR_FLAGS for f in raw_flags)
     variant["evidence_summary"] = _evidence_summary(variant["studies"])
+    if not variant["effect_unit"]:
+        variant["effect_unit"] = _study_effect_unit(variant["studies"], variant["effect_allele"])
     # The meta-table's per-row facts (format 0.8, `meta_resolved.parquet`), absent on every module
     # without a `meta.csv`. `tradeoff` is true or null, never false: null renders nothing.
     for target in _META_RESOLVED_COLUMNS.values():
@@ -1984,6 +1999,10 @@ def load_studies_for_variants(
                 "statistical_test": row.get("statistical_test") or "",
                 "confidence": row.get("confidence") or "",
                 "confidence_unit": row.get("confidence_unit") or "",
+                # The study's own unit and allele: a row with no `effect_unit` takes its study's (the model
+                # reviewer, 2026-12-14: "Use study effect_unit"), see `_study_effect_unit`.
+                "effect_unit": (row.get("effect_unit") or "").strip() if isinstance(row.get("effect_unit"), str) else "",
+                "effect_allele": (row.get("effect_allele") or "").strip() if isinstance(row.get("effect_allele"), str) else "",
                 # Structured ancestry, the collapsed row's population when `population` is blank.
                 "ancestry": [a for a in (row.get("ancestry") or []) if isinstance(a, str)]
                 if isinstance(row.get("ancestry"), (list, tuple)) else ([row["ancestry"]] if isinstance(row.get("ancestry"), str) else []),
