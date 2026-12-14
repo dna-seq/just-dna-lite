@@ -720,9 +720,9 @@ items:
   where: 1.2 Overview of Just-DNA-Lite
   line: 97
   status: addressed
-  now: Read their own VCF (on the GRCh38 human reference genome) against longevity, disease-predisposition, drug-response
-    and other modules, and see where they fall for thousands of polygenic scores, with the studies and models behind
-    each result, without uploading the genome to the Internet
+  now: Read their own VCF (on the GRCh38 human reference genome, or on GRCh37, lifted to GRCh38) against longevity,
+    disease-predisposition, drug-response and other modules, and see where they fall for thousands of polygenic
+    scores, with the studies and models behind each result, without uploading the genome to the Internet
   why: The co-author's suggested edit, applied by the reviser on 2026-11-19 while the maintainer was away, open
     for his veto.
   category: Writing and clarity
@@ -3059,8 +3059,9 @@ items:
   where: 5.4 Limitations
   line: 439
   status: addressed
-  now: A GRCh37 file read as GRCh38 would match few module rows, since almost every position differs between the
-    two builds, so its results would be unusable rather than slightly off; users should check their file's build.
+  now: A file whose header does not show its build is read as GRCh38; a GRCh37 file read so would match few module
+    rows, since almost every position differs between the two builds, so its results would be unusable rather than
+    slightly off; users should check their file's build.
   why: 'The sentence says how bad a build mismatch is (results unusable, not slightly off) and is updated to the
     code: since commit 5e31431 the web interface refuses a sample that names another build. Applied by the reviser.'
   category: Claims and evidence

@@ -201,3 +201,14 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   `variants.csv`. Paper: 3.1 corrected (change 0106); 4.1 now gives the warm-run median of each genome from Table 2
   (change 0105). The writer's improve run (20261213T010025Z-ebdf6606) handed the paper back at 14c28ae; its ledger
   quotes were carried to the new text and C135, C77, C78 closed (b4dd01f).
+
+## 2026-12-15
+
+- **A GRCh37 VCF is lifted to GRCh38 at normalization; any other build is refused** (RM15, merged 9de0cab on
+  2026-12-14, just-vcf 0.1.0 from PyPI). The build is read from the header's contig lengths; a header that does not
+  show it is read as GRCh38. Ensembl's chain, chosen over UCSC's for the mitochondrion. On GIAB HG002 v4.2.1: 7,314
+  of 4,033,796 rows left behind; 3,843,952 of the 3,857,501 lifted rows inside the GRCh38 benchmark regions match the
+  GRCh38 benchmark (`docs/LIFTOVER.md`). Costs: restoration off for a lifted sample, indels not left-aligned.
+  Paper: 5.4's Input format, 2.1 step 1, the users table and 5.5's planned extensions said annotation was
+  GRCh38-only and the build unchecked; corrected (run changes 0111-0115). C111's answer clause kept; S10 and C111
+  quotes carried.
