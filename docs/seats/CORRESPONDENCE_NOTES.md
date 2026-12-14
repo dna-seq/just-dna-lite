@@ -140,4 +140,4 @@ Each claim checked against `main` today. Nothing posted.
 - **Format 0.11 bump, 2026-12-13**: registry 0.38.0 on PyPI and both servers on format 0.11.0; `bump/just-dna-format-0.11` 5f969a1 (format/compiler/enricher >=0.11.0, registry >=0.38.0, lock moves only those four), 197 passed, 64 skipped; merged and pushed by the lead as https://github.com/dna-seq/just-dna-lite/commit/26b59da (pipelines 844 passed, root 486 passed); worktree and branch removed.
 - **Registry 0.38.1, 2026-12-13**: lock-only bump, registry tests 67 passed; on main as https://github.com/dna-seq/just-dna-lite/commit/b31abd1 (the lead, 2026-12-14).
 - **Registry 0.38.2, 2026-12-14**: lock-only bump, registry tests 67 passed; on main as https://github.com/dna-seq/just-dna-lite/commit/3852df4 (the lead).
-- **Registry 0.38.3, 2026-12-14**: lock-only `bump/just-dna-registry-0.38.3` 992ffc7, registry tests 67 passed; handed to the lead.
+- **Registry 0.38.3, 2026-12-14**: lock-only bump, registry tests 67 passed; on main as https://github.com/dna-seq/just-dna-lite/commit/765deb5 (the lead).
