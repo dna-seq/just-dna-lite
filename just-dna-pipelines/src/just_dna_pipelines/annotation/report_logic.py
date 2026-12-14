@@ -1589,6 +1589,24 @@ def short_unit(unit: str) -> str:
     return re.split(r"[;,]", text, maxsplit=1)[0].strip()
 
 
+_NAMED_ENDS = re.compile(r"-?\d+(?:\.\d+)?\s*\(([^)]+)\)\s*(?:to|-|–)\s*-?\d+(?:\.\d+)?\s*\(([^)]+)\)")
+
+
+def bar_ends(kind: str, unit: str) -> tuple[str, str]:
+    """The words at the bar's two ends, visible on the bar (Anton, 2026-12-14: "− bluer" / "+ browner").
+
+    Named only from the unit's own words: a scale written "0 (blue) to 6 (dark brown)" gives "toward blue" and
+    "toward dark brown". Otherwise a ratio's ends are lower and higher odds, a beta's lower and higher on its
+    scale; never a label read from the sign or the row's direction.
+    """
+    named = _NAMED_ENDS.search(unit or "")
+    if named:
+        return f"− toward {named.group(1).strip()}", f"+ toward {named.group(2).strip()}"
+    if kind == "log-ratio":
+        return "− lower odds", "+ higher odds"
+    return "− lower", "+ higher"
+
+
 def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str) -> str:
     """The bar's number in words: what the person's copies add up to, and the study's per-copy value."""
     measure = str(variant.get("effect_measure") or "")
@@ -1697,6 +1715,7 @@ def apply_effect_bars(variants: list[dict]) -> bool:
             "text": _effect_bar_text(v, copies, per_copy, kind),
             "kind": kind,
             "unit": short_unit(str(v.get("effect_unit") or "")) if kind != "log-ratio" else "",
+            "ends": bar_ends(kind, str(v.get("effect_unit") or "")),
         }
     return bool(placed)
 

@@ -2539,3 +2539,23 @@ def test_a_scale_keeps_its_named_ends_and_shows_under_the_effect_header() -> Non
     assert 'class="effect-scale"' not in header  # two units: the key lists both, the header names neither
     key = html.split('class="effect-bar-key"')[1].split("</div>")[0]
     assert "cm per copy" in key and "dark brown" in key
+
+
+@pytest.mark.parametrize(("kind", "unit", "ends"), [
+    ("beta", "points on a self-rated 0 (blue) to 6 (dark brown) eye colour scale per copy (pmid-1#q1)",
+     ("− toward blue", "+ toward dark brown")),
+    ("beta", "score per copy", ("− lower", "+ higher")),
+    ("log-ratio", "", ("− lower odds", "+ higher odds")),
+], ids=["named-ends", "plain-beta", "ratio"])
+def test_each_bar_labels_both_ends_from_the_unit_only(kind, unit, ends) -> None:
+    """Anton, 2026-12-14: both ends labelled on the bar itself, visible without expanding or hovering."""
+    assert report_logic.bar_ends(kind, unit) == ends
+
+
+def test_the_end_labels_render_on_the_bar_in_the_row() -> None:
+    unit = "points on a self-rated 0 (blue) to 6 (dark brown) eye colour scale per copy"
+    v = _build_variant(_effect_row("rs1", ["C", "T"], 0.271, "beta", direction="neutral", unit=unit), {})
+    apply_effect_bars([v])
+    html = _render(other_modules=[_module_data([v])])
+    row = html.split('class="variant-summary')[1].split("</tr>")[0]
+    assert '<span class="effect-bar-ends"><span>− toward blue</span><span>+ toward dark brown</span></span>' in row
