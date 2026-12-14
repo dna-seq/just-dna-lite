@@ -2380,11 +2380,13 @@ def test_the_bar_is_the_first_column_and_the_database_fields_are_folded() -> Non
 def test_the_evidence_cell_counts_papers_and_analyses_and_never_guesses_a_population() -> None:
     studies = [{"pmid": "1", "ancestry": ["EUR"]}, {"pmid": "1", "ancestry": ["EAS"]}, {"pmid": "2", "ancestry": []},
                {"pmid": "", "ancestry": []}]
-    assert _evidence_summary(studies) == {"papers": 2, "analyses": 4, "population": "East Asian, European",
-                                          "agreement": "unknown"}
+    summary = _evidence_summary(studies)
+    assert (summary["papers"], summary["analyses"], summary["agreement"]) == (2, 4, "unknown")
+    assert summary["population"] == "East Asian, European; 2 studies uncoded"
+    assert summary["population_coverage"] == "partial" and summary["ancestry_codes"] == ["EAS", "EUR"]
     assert _evidence_summary([{"pmid": "7", "ancestry": ["EUR"]}, {"pmid": "7", "ancestry": ["EUR"]}])["agreement"] \
         == "single source"
-    assert _evidence_summary([{"pmid": "9", "ancestry": [], "population": "a long free-text sentence"}])["population"] \
+    assert _evidence_summary([{"pmid": "9", "ancestry": [], "population": ""}])["population"] \
         == "Population not specified"
     assert _evidence_summary([]) is None
     v = _build_variant(_effect_row("rs1", ["C", "T"], 1.2, "OR"), {"rs1": [
@@ -2605,3 +2607,20 @@ def test_a_category_slug_reads_as_words_and_text_stays_as_written(category, word
     assert [g["title"] for g in report_logic.group_by_category(rows)] == ["Heart vessels", "Brain"]
     report_logic.apply_trait_labels(rows, "Longevity Map")
     assert [v["trait_label"] for v in rows] == ["Heart vessels", "Brain"]
+
+
+@pytest.mark.parametrize(("studies", "coverage", "population"), [
+    ([{"pmid": "1", "ancestry": ["EUR"], "population": "x"}, {"pmid": "2", "ancestry": ["EAS"], "population": "y"}],
+     "coded", "East Asian, European"),
+    ([{"pmid": "1", "ancestry": ["EUR"], "population": "x"}, {"pmid": "2", "ancestry": [], "population": "y"}],
+     "partial", "European; 1 study uncoded"),
+    ([{"pmid": "1", "ancestry": [], "population": "European; Asian"},
+      {"pmid": "2", "ancestry": [], "population": "CARDIoGRAM 2011, European ancestry (22,233 cases)"}],
+     "text", "European; CARDIoGRAM 2011, European ancestry (population not coded)"),
+    ([{"pmid": "1", "ancestry": [], "population": ""}], "missing", "Population not specified"),
+], ids=["coded", "partial", "text-only", "missing"])
+def test_the_evidence_population_says_how_it_is_known(studies, coverage, population) -> None:
+    """Anton, coronary 1.1.3 (rs4977574): "Population not specified" beside a studies table listing
+    "European; Asian". Not specified only when the studies state neither codes nor text."""
+    summary = _evidence_summary(studies)
+    assert summary["population_coverage"] == coverage and summary["population"] == population

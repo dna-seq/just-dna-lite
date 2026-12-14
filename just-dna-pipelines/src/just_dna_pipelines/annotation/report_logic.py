@@ -1772,24 +1772,55 @@ def _study_effect_unit(studies: list[dict], effect_allele: str) -> str:
     return units.pop() if len(units) == 1 else ""
 
 
+def _short_population(text: str, limit: int = 60) -> str:
+    """A study's free-text population cut to its first clause and at most ``limit`` characters."""
+    first = re.split(r"[;(]", text, maxsplit=1)[0].strip().rstrip(",")
+    return first if len(first) <= limit else first[: limit - 1].rstrip() + "…"
+
+
 def _evidence_summary(studies: list[dict]) -> Optional[dict]:
-    """Papers, analyses and ancestry for the collapsed row (just-dna-curation, 2026-12-14).
+    """Papers, analyses and population for the collapsed row (just-dna-curation, 2026-12-14).
 
     Papers are distinct PubMed ids, analyses the study rows (one paper often reports several). The
-    population is the studies' structured `ancestry`, in words; without it, *Population not specified*,
-    never a guess and never the free-text `population` (a sentence, which stays in the studies table).
-    Agreement between studies is not computed: no module states it, and reading it off conclusions
-    would be the report's own inference.
+    population says how it is known (Anton, coronary 1.1.3: "Population not specified" beside a studies
+    table listing "European; Asian"):
+
+    - ``coded``: every study carries structured `ancestry`, shown in words;
+    - ``partial``: some do, shown in words with "N studies uncoded";
+    - ``text``: none do but some state a `population` in prose, shown shortened, "population not coded";
+    - ``missing``: neither, *Population not specified*.
+
+    ``ancestry_codes`` (the superpopulation codes, upper case) is what the sample's ancestry is matched
+    against. Agreement between studies is not computed: no module states it, and reading it off
+    conclusions would be the report's own inference.
     """
     if not studies:
         return None
     pmids = {s["pmid"] for s in studies if s.get("pmid")}
-    codes = sorted({_ancestry_text(a) for s in studies for a in (s.get("ancestry") or []) if a and a.strip()})
-    shown = ", ".join(codes[:3]) + (f" and {len(codes) - 3} more" if len(codes) > 3 else "")
+    coded = [s for s in studies if any(a and a.strip() for a in (s.get("ancestry") or []))]
+    codes = sorted({a.strip().upper() for s in coded for a in s["ancestry"] if a and a.strip()})
+    words = sorted({_ancestry_text(c) for c in codes})
+    texts = list(dict.fromkeys(_short_population(s["population"]) for s in studies
+                               if (s.get("population") or "").strip()))
+    if coded and len(coded) == len(studies):
+        coverage = "coded"
+        shown = ", ".join(words[:3]) + (f" and {len(words) - 3} more" if len(words) > 3 else "")
+    elif coded:
+        uncoded = len(studies) - len(coded)
+        coverage = "partial"
+        shown = ", ".join(words[:3]) + f"; {uncoded} {'study' if uncoded == 1 else 'studies'} uncoded"
+    elif texts:
+        coverage = "text"
+        shown = "; ".join(texts[:2]) + (f" and {len(texts) - 2} more" if len(texts) > 2 else "")
+        shown += " (population not coded)"
+    else:
+        coverage, shown = "missing", "Population not specified"
     return {
         "papers": len(pmids),
         "analyses": len(studies),
-        "population": shown or "Population not specified",
+        "population": shown,
+        "population_coverage": coverage,
+        "ancestry_codes": codes,
         # The shared standard's label (just-dna-curation docs/FORMATS.md). The compiled module carries no
         # study roles, so only "single source" is known; the rest is "unknown", never read off signs.
         "agreement": "single source" if len(pmids) == 1 else "unknown",
