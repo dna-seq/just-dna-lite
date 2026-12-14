@@ -40,14 +40,16 @@ a { color: var(--blue-dark); text-decoration-thickness: 1px; text-underline-offs
 a:hover { color: var(--purple); }
 button { font: inherit; }
 .effect-allele { color: var(--purple); }
-.effect-bar-cell { display: flex; flex-direction: column; gap: 0.2rem; min-width: 9rem; }
-.effect-bar { position: relative; display: block; width: 8rem; height: 0.7rem; border-radius: 0.35rem; background: var(--line, #e5e7eb); overflow: hidden; }
+.effect-bar-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; min-width: 10.5rem; }
+.effect-bar { position: relative; display: block; width: 10rem; height: 0.7rem; border-radius: 0.35rem; background: var(--line, #e5e7eb); overflow: hidden; }
 .effect-bar-centre { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--muted, #6b7280); }
 .effect-bar-fill { position: absolute; top: 0.1rem; bottom: 0.1rem; border-radius: 0.25rem; }
 .effect-bar-fill.tone-risk { background: #dc2626; }
 .effect-bar-fill.tone-protective { background: #16a34a; }
 .effect-bar-fill.tone-neutral { background: #6b7280; }
-.effect-bar-ends { display: flex; justify-content: space-between; min-width: 8rem; font-size: 0.68rem; color: var(--muted); line-height: 1.1; gap: 0.5rem; }
+/* The ends sit under the bar's own ends: as wide as the bar, never stretched to the cell (the reviewer saw
+   the right label 735 px out while the bar ended at 128 px). */
+.effect-bar-ends { display: flex; justify-content: space-between; align-self: flex-start; width: 10rem; font-size: 0.68rem; color: var(--muted); line-height: 1.1; gap: 0.5rem; }
 .effect-bar-ends span { white-space: nowrap; }
 .effect-bar-key { display: flex; gap: 0.75rem; align-items: flex-start; margin: 0.5rem 0; }
 .effect-bar-key .effect-bar { flex: none; margin-top: 0.3rem; }

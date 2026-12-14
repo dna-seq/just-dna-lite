@@ -2560,3 +2560,7 @@ def test_the_end_labels_render_on_the_bar_in_the_row() -> None:
     row = html.split('class="variant-summary')[1].split("</tr>")[0]
     assert '<span class="effect-bar-ends"><span>−\u00a0blue</span><span>+\u00a0dark brown</span></span>' in row
     assert ".effect-bar-ends span { white-space: nowrap; }" in html
+    # The ends are exactly as wide as the bar and never stretch to the cell.
+    bar_w = re.search(r"\.effect-bar \{[^}]*width: ([0-9.]+rem)", html).group(1)
+    ends = re.search(r"\.effect-bar-ends \{([^}]*)\}", html).group(1)
+    assert f"width: {bar_w}" in ends and "align-self: flex-start" in ends
