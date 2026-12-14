@@ -96,13 +96,21 @@ def test_a_bar_on_a_row_without_a_per_copy_model_fails(tmp_path: Path) -> None:
     assert any(f.check == "bars" and "rs2" in f.where for f in failed), failed
 
 
-def test_a_section_summary_contradicting_its_rows_fails(tmp_path: Path) -> None:
+@pytest.mark.parametrize("sentence", [
+    "No study of these results gives a population to compare with your ancestry.",
+    "1 of 4 results read from your file rest on studies that include your ancestry. For 1, no study names its ancestry.",
+    "Of the 5 results read from your file whose studies carry ancestry codes, 1 include your ancestry.",
+    "Of the 2 results read from your file whose studies carry ancestry codes, 2 include your ancestry.",
+], ids=["no-population", "old-wording", "wrong-denominator", "wrong-matches"])
+def test_a_section_summary_contradicting_its_rows_fails(tmp_path: Path, sentence: str) -> None:
+    """The model reviewer on 8bb9ea7: the old template's "no study names its ancestry" passed the check; the
+    counts it states are now compared with the rows read directly."""
     report = _render(tmp_path, _rows())
     html = report.read_text(encoding="utf-8")
     start = html.index('<p class="section-intro ancestry-summary">')
     end = html.index("</p>", start)
-    report.write_text(html[:start] + '<p class="section-intro ancestry-summary">No study of these results gives a '
-                      "population to compare with your ancestry." + html[end:], encoding="utf-8")
+    report.write_text(html[:start] + f'<p class="section-intro ancestry-summary">{sentence}' + html[end:],
+                      encoding="utf-8")
     failed = [f for f in check_report(report, layout=False) if f.outcome == "failed"]
     assert any(f.check == "ancestry" and "section summary" in f.where for f in failed), failed
 

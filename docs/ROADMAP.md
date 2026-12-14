@@ -152,20 +152,6 @@ Module content, for the curators rather than this repository: MTHFR C677T presen
 conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman
 claims stated as facts, and (one reading) coronary study rows citing another row's PMID.
 
-## RM18 — A report check command, so reviews run code instead of scripts
-
-**State:** done: 2026-12-14 (asked by Anton through just-dna-curation, "to avoid any throw-away scripting"),
-promised today · **Owner:** lead
-
-`uv run pipelines check-report REPORT.html` reads a rendered report and its run manifest and prints one failing
-line per row (module, rsID, check). Exit 0 pass, 1 fail, 4 something not assessed. Checks: (a) the Evidence
-population, paper and analysis counts equal the expanded studies table; (b) the shared columns of just-dna-curation's
-`docs/FORMATS.md` are present; (c) a bar only where the unit states per copy without doubt, both ends labelled, the
-sign on one line; (d) no table wider than its container at 1366, 1500 and 1920 px through headless Chromium,
-`not_assessed` where Chromium is missing; (e) the ancestry mark matches the studies' codes and the cached inference.
-The same checks run in the test suite on rendered fixtures (text-only, mixed and empty populations, papers against
-analyses, unknown dosage, tier D values).
-
 ## RM17 — Validating published modules for the paper (checks V5 to V8)
 
 **State:** unattended: after the report's run manifest (promised to just-dna-curation's model reviewer, 2026-12-14);

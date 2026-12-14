@@ -238,15 +238,24 @@ def _check_ancestry_summaries(root: Node) -> list[Finding]:
             section = section.parent
         if section is None:
             continue
-        cells = [_squash(c.text()) for c in section.find_all("td", "evidence-cell")]
+        # Read rows only: the inferred fold's rows are never counted in the sentence.
+        read_rows = [tr for tr in section.find_all("tr", "variant-summary")
+                     if not any("Inferred" in (a.parent.attrs.get("id") or "") for a in [tr] if a.parent)]
+        cells = [_squash(c.text()) for tr in read_rows for c in tr.find_all("td", "evidence-cell")]
         text = _squash(summary.text())
         named = [c for c in cells if c not in ("", "–") and "Population not specified" not in c]
-        marked = [c for c in cells if "✓ studies include" in c or "⚠ no study" in c]
+        included = sum("✓ studies include" in c for c in cells)
+        coded = sum(("✓ studies include" in c) or ("⚠ no study" in c) or ("no match among coded" in c) for c in cells)
         bad = []
-        if "No study of these results gives a population" in text and named:
-            bad.append(f"says no population is given; {len(named)} rows name one")
-        if "no ancestry codes are available" in text and marked:
-            bad.append(f"says no codes are available; {len(marked)} rows are matched")
+        if ("No study of these results gives a population" in text or "no study names its ancestry" in text.lower()) \
+                and named:
+            bad.append(f"says no study gives a population or names its ancestry; {len(named)} rows name one")
+        if "no ancestry codes are available" in text and coded:
+            bad.append(f"says no codes are available; {coded} rows are matched")
+        stated = re.search(r"Of the (\d+) results read from your file whose studies carry ancestry codes, (\d+) include",
+                           text)
+        if stated and (int(stated.group(1)), int(stated.group(2))) != (coded, included):
+            bad.append(f"says {stated.group(2)} of {stated.group(1)}; the rows show {included} of {coded}")
         out.append(Finding("ancestry", "failed" if bad else "passed", f"section summary {i}",
                            "; ".join(bad) or "agrees with its rows"))
     return out
