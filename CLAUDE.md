@@ -525,6 +525,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   free-text `population`); agreement between studies is not computed. The expanded row opens on the conclusion,
   and ref/alt alleles, effect numbers, significance, method, priority, ontology term and flags sit in a closed
   *Technical details* fold. The *Inferred* count carries one plain sentence. Tests: `tests/test_report_logic.py`.
+- **The collapsed row follows just-dna-curation's shared standard** (its `docs/FORMATS.md`, "The report every module
+  shares", 2026-12-14): Gene (rsID under it), Your genotype (*read directly* or *inferred*), Phenotype, Finding (the
+  genotype's `phenotype`, whole), the effect bar, Evidence (population, papers, agreement label). Phenotype is
+  `apply_trait_labels`: the row's `category`, else the module's name (Longevity Map's categories are pathways, so
+  always its name); the compiled module has no trait-label column. The agreement label is *single source* for one
+  paper, else *unknown*: the artifact carries no study roles, and same direction / replicated / inconclusive /
+  conflicting are never derived from signs. The copies of the effect allele sit in the expanded row.
 - **Every report has a run manifest beside it** (`annotation/run_manifest.py`, `<report stem>.manifest.json`,
   RM17): per module its registry id, version, digest and source; the report code's package version and checkout
   commit (read from `.git`, worktrees included, no subprocess); per shown row and uncovered call its variant key,

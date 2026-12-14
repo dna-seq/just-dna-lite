@@ -1562,7 +1562,7 @@ def test_the_module_result_for_a_genotype_is_a_column_and_reaches_the_prompt(phe
     prompt = report_logic._build_variant_ai_prompt(variant)
     assert (f"Module's result for this genotype: {phenotype}" in prompt) is stated
     html = _render(other_modules=[_module_data([variant])])
-    assert ("<th>Result</th>" in html) is stated
+    assert ("<th>Finding</th>" in html) is stated
     if stated:
         assert f"<td>{phenotype}</td>" in html
     header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
@@ -1884,7 +1884,8 @@ def test_the_variant_table_counts_copies_of_the_effect_allele() -> None:
                 _build_variant({"rsid": "rs5", "gene": "G", "genotype": ["A"], "module": "m", "effect_allele": "A"}, {})]
     assert [v["effect_copies"] for v in variants] == [2, 1, 0, None, None]
     html = _render(other_modules=[_module_data(variants)])
-    assert "<td>2 of 2 <small>(A)</small></td>" in html and "<td>0 of 2 <small>(T)</small></td>" in html
+    # The count sits in the expanded row; the Finding carries it in the collapsed one (FORMATS.md).
+    assert "<td>2 of 2 (A)</td>" in html and "<td>0 of 2 (T)</td>" in html
     assert ">same</span>" not in html and ">different</span>" not in html
     assert ">Copies of the effect allele</th>" in html
     # The effect allele stands out in the genotype cell (the maintainer: "a color (or bold)").
@@ -2364,7 +2365,7 @@ def test_the_bar_is_the_first_column_and_the_database_fields_are_folded() -> Non
     html = _render(other_modules=[_module_data([v])])
     header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
     names = re.findall(r"<th[^>]*>(.*?)</th>", header)
-    assert names[:3] == ["Details", "Effect", "RSID"]
+    assert names[:3] == ["Details", "Gene", "Your genotype"] and names.index("Effect") > names.index("Your genotype")
     assert "Ref allele" not in names and "Known alt alleles" not in names
     detail = html.split('class="variant-detail"')[1].split("</td></tr>\n    </tbody>")[0]
     assert detail.index("One T: slightly higher risk.") < detail.index("Technical details")
@@ -2379,7 +2380,10 @@ def test_the_bar_is_the_first_column_and_the_database_fields_are_folded() -> Non
 def test_the_evidence_cell_counts_papers_and_analyses_and_never_guesses_a_population() -> None:
     studies = [{"pmid": "1", "ancestry": ["EUR"]}, {"pmid": "1", "ancestry": ["EAS"]}, {"pmid": "2", "ancestry": []},
                {"pmid": "", "ancestry": []}]
-    assert _evidence_summary(studies) == {"papers": 2, "analyses": 4, "population": "East Asian, European"}
+    assert _evidence_summary(studies) == {"papers": 2, "analyses": 4, "population": "East Asian, European",
+                                          "agreement": "unknown"}
+    assert _evidence_summary([{"pmid": "7", "ancestry": ["EUR"]}, {"pmid": "7", "ancestry": ["EUR"]}])["agreement"] \
+        == "single source"
     assert _evidence_summary([{"pmid": "9", "ancestry": [], "population": "a long free-text sentence"}])["population"] \
         == "Population not specified"
     assert _evidence_summary([]) is None
@@ -2450,3 +2454,31 @@ def test_the_collapsed_row_shows_a_short_unit_and_the_key_names_it() -> None:
     assert "pmid-" not in row and "-0.024 for 1 copy" in row
     key = html.split('class="effect-bar-key"')[1].split("</div>")[0]
     assert "personality trait score per copy of the effect allele" in key and "pmid-" not in key
+
+
+def test_every_module_row_follows_the_shared_column_order() -> None:
+    """just-dna-curation docs/FORMATS.md, "The report every module shares" (2026-12-14): Gene, Your genotype
+    (read directly / inferred), Phenotype (the row's trait, else the module's), Finding, Bar, Evidence. Anton
+    found Sleep's report had no Phenotype column."""
+    called = _build_variant({**_effect_row("rs1", ["C", "T"], 1.2, "OR"), "category": "Restless legs",
+                             "phenotype": "Restless legs: 1 T (OR 1.2 each)"},
+                            {"rs1": [{"pmid": "1", "population": "", "conclusion": "", "study_design": "",
+                                      "ancestry": ["EUR"]}]})
+    inferred = _build_variant({**_effect_row("rs2", ["C", "C"], 1.2, "OR"), "phenotype": "Reference"}, {})
+    inferred["restored"] = True
+    rows = [called, inferred]
+    report_logic.apply_weight_visibility(rows, False)
+    apply_effect_bars(rows)
+    report_logic.apply_trait_labels(rows, "Sleep and rhythm")
+    assert [v["trait_label"] for v in rows] == ["Restless legs", "Sleep and rhythm"]
+    html = _render(other_modules=[_module_data(rows)])
+    header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
+    names = re.findall(r"<th[^>]*>(.*?)</th>", header)
+    assert names == ["Details", "Gene", "Your genotype", "Phenotype", "Finding", "Effect", "Evidence", "AI explain"]
+    read_row = html.split('id="syntheticTBody"')[1].split("</tr>")[0]
+    assert "read directly" in read_row and "Restless legs</td>" in read_row
+    assert "Restless legs: 1 T (OR 1.2 each)" in read_row and "single source" in read_row
+    folded = html.split('id="syntheticTBodyInferred"')[1].split("</tr>")[0]
+    assert "inferred</span>" in folded and "read directly" not in folded and "Sleep and rhythm</td>" in folded
+    for detail in re.findall(r'<tr class="variant-detail"[^>]*><td colspan="(\d+)"', html):
+        assert int(detail) == len(names)

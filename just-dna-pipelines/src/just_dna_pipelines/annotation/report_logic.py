@@ -1646,6 +1646,14 @@ def _bar_missing_reason(variant: dict) -> Optional[str]:
     return None
 
 
+def apply_trait_labels(variants: list[dict], module_label: str, *, use_category: bool = True) -> None:
+    """The Phenotype column: the row's `category` (the trait in a several-trait module), else the module's own
+    name (just-dna-curation docs/FORMATS.md, 2026-12-14: "the row's trait, else the module's single trait"). The
+    compiled module has no trait-label column, so these two are what there is."""
+    for v in variants:
+        v["trait_label"] = (v.get("category") if use_category else "") or module_label
+
+
 def apply_effect_bars(variants: list[dict]) -> bool:
     """Place each row on a no-effect-centred bar; returns whether any row has one (the maintainer, 2026-12-14).
 
@@ -1720,6 +1728,9 @@ def _evidence_summary(studies: list[dict]) -> Optional[dict]:
         "papers": len(pmids),
         "analyses": len(studies),
         "population": shown or "Population not specified",
+        # The shared standard's label (just-dna-curation docs/FORMATS.md). The compiled module carries no
+        # study roles, so only "single source" is known; the rest is "unknown", never read off signs.
+        "agreement": "single source" if len(pmids) == 1 else "unknown",
     }
 
 
@@ -2099,6 +2110,8 @@ def build_longevity_report_data(
         apply_weight_visibility(all_variants, module_weighted)
         directional = apply_directionality(all_variants, module_is_directional(module_name, module_info))
         apply_effect_bars(all_variants)
+        # Longevity Map's categories are pathways, not traits: every row is about longevity.
+        apply_trait_labels(all_variants, get_module_display_name(module_name), use_category=False)
         summary = {
             "total_variants": total_variants,
             "directional": directional,
@@ -2180,6 +2193,7 @@ def build_module_report_data(
         apply_weight_visibility(variants, module_weighted)
         directional = apply_directionality(variants, module_is_directional(module_name, module_info))
         apply_effect_bars(variants)
+        apply_trait_labels(variants, get_module_display_name(module_name))
         summary = {
             "total_variants": len(variants),
             "directional": directional,

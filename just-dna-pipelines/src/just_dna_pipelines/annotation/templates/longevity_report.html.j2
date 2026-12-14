@@ -813,10 +813,11 @@ window.addEventListener("scroll", function() {
       have it.
     * The initial `preview-overflow` class and the JS `TABLE_PREVIEW_ROWS` must agree; both read
       `preview_row_limit`, which comes from `report_logic.TABLE_PREVIEW_ROWS`.
-    * `colspan` on the detail cell must equal the number of <th> in the header: 6, plus one each for
-      the Effect bar (`show_bar`: some row has an `effect_bar`), the Result column (`show_result`: some
-      row carries the module's `phenotype`; RM14), the Weight column (`show_weight`: some row shows a
-      weight) and the Evidence column (`show_evidence`: some row has supporting studies).
+    * `colspan` on the detail cell must equal the number of <th> in the header: 4 (Details, Gene, Your
+      genotype, AI explain), plus one each for Phenotype (`show_phenotype`), Finding (`show_result`: the
+      module's per-genotype `phenotype`), the bar (`show_bar`), Weight (`show_weight`) and Evidence
+      (`show_evidence`). The order is just-dna-curation's shared standard (docs/FORMATS.md, "The report
+      every module shares", 2026-12-14): Gene, Your genotype, Phenotype, Finding, Bar, Evidence.
 
   Every detail row is guarded by `{% if %}`: a column our modules leave empty renders nothing at
   all rather than an empty row, and a module that starts populating one renders it with no
@@ -824,7 +825,7 @@ window.addEventListener("scroll", function() {
 #}
 {% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"><span class="effect-bar" role="img" aria-label="{{ bar.text }}" title="{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><small>{{ bar.text }}</small></div>{% elif v.effect_reported %}<small title="The study's value as it reported it; the module states no per-copy model, so it is not multiplied by your copies.">{{ v.effect_reported }}</small>{% else %}<small class="muted-note">no measured size</small>{% endif %}{% endmacro %}
 
-{% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence) %}
+{% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype) %}
 <tbody id="{{ tbody_id }}">
     {% for v in variants %}
     {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
@@ -840,19 +841,18 @@ window.addEventListener("scroll", function() {
                 onclick="toggleVariantDetails(event, this)"
             >+</button>
         </td>
-        {% if show_bar %}<td class="effect-column">{{ effect_bar(v) }}</td>{% endif %}
-        <td>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}{% if v.tier %}<span class="tier-badge" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">tier {{ v.tier }}</span>{% endif %}</td>
-        <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}{% endif %}</td>
-        <td>{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}{% if v.restored %} <span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% endif %}</td>
-        {# The result text stays beside the bar: a placeholder there lost the outcome (the model reviewer, 2026-12-14). #}
+        {# The shared column order (just-dna-curation docs/FORMATS.md, 2026-12-14). The rsID sits under the gene. #}
+        <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small>{% if v.tier %}<span class="tier-badge" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">tier {{ v.tier }}</span>{% endif %}</td>
+        <td>{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
+        {% if show_phenotype %}<td>{{ v.trait_label }}</td>{% endif %}
+        {# The finding whole, never split; the outcome text stays beside the bar (the model reviewer, 2026-12-14). #}
         {% if show_result %}<td>{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
-        {# A real value, the copies of the allele the study measured (the maintainer, 2026-12-13: "your two
-           copies different/same is stupid. Can we just give real values?"). Unknown effect allele: a dash. #}
-        <td>{% if v.effect_copies is not none %}{{ v.effect_copies }} of 2 <small>({{ v.effect_allele }})</small>{% else %}–{% endif %}</td>
+        {% if show_bar %}<td class="effect-column">{{ effect_bar(v) }}</td>{% endif %}
         {% if show_weight %}<td class="weight-cell" style="background-color:{{ v.weight_color }}">{% if v.weight_shown is not defined or v.weight_shown %}{{ v.weight }}{% endif %}</td>{% endif %}
-        {# Papers by distinct PubMed id, analyses apart, and the studies' structured ancestry (just-dna-curation,
-           2026-12-14). Agreement between studies is not shown: no module states it. #}
-        {% if show_evidence %}<td class="evidence-cell">{% if v.evidence_summary %}{% set e = v.evidence_summary %}{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small>{{ e.population }}</small>{% else %}–{% endif %}</td>{% endif %}
+        {# Population, papers by distinct PubMed id (analyses apart) and the agreement label. The compiled module
+           carries no study roles, so the label is "single source" for one paper and "unknown" otherwise: same
+           direction, replicated, inconclusive and conflicting are never derived from signs. #}
+        {% if show_evidence %}<td class="evidence-cell">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label">{{ e.agreement }}</small>{% else %}–{% endif %}</td>{% endif %}
         <td class="ai-explain-column">
             {% if v.ai_explain_links %}
             <div class="ai-explain-links" data-q="{{ v.ai_explain_links[0].q }}">
@@ -870,7 +870,7 @@ window.addEventListener("scroll", function() {
             {% endif %}
         </td>
     </tr>
-    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="{{ 6 + (1 if show_bar else 0) + (1 if show_result else 0) + (1 if show_weight else 0) + (1 if show_evidence else 0) }}">
+    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="{{ 4 + (1 if show_phenotype else 0) + (1 if show_result else 0) + (1 if show_bar else 0) + (1 if show_weight else 0) + (1 if show_evidence else 0) }}">
         <table class="ui detail-table">
         <tbody>
             {# The conclusion opens the expanded row (the maintainer, 2026-12-14); an inferred row's is the
@@ -884,6 +884,7 @@ window.addEventListener("scroll", function() {
                 No variant was called here, so the reference genotype is assumed; the nearest
                 called variant is {{ v.restored_flank_bp }} bp away. <a href="#inferred">What inferred means</a></td></tr>
             {% endif %}
+            {% if v.effect_copies is not none %}<tr><th>Copies of the effect allele</th><td>{{ v.effect_copies }} of 2 ({{ v.effect_allele }})</td></tr>{% endif %}
             {{ variant_detail_row("Direction", v.direction | capitalize) }}
             {% if v.effect_bar %}<tr><th>Effect for your genotype</th><td>{{ v.effect_bar.text }}</td></tr>{% endif %}
             {% if v.clin_sig_label %}
@@ -1004,20 +1005,21 @@ window.addEventListener("scroll", function() {
 {% set show_result = variants | selectattr("phenotype") | list | length > 0 %}
 {% set show_bar = (variants | selectattr("effect_bar") | list | length > 0) or (variants | selectattr("effect_reported") | list | length > 0) %}
 {% set show_evidence = variants | selectattr("evidence_summary") | list | length > 0 %}
+{% set show_phenotype = variants | selectattr("trait_label") | list | length > 0 %}
 {% if variants | selectattr("effect_bar") | list %}{{ effect_bar_key(variants) }}{% endif %}
 {# Read rows in the table, inferred rows folded under it (RM14 item 2): about 1,400 inferred rows per
    public-genome report, half in definite second-person wording, led the tables as if they were findings. #}
 {% set read = variants | rejectattr("restored") | list %}
 {% set inferred = variants | selectattr("restored") | list %}
 {% if read %}
-{{ variant_table_shell(read, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence) }}
+{{ variant_table_shell(read, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype) }}
 {% else %}
 <p class="empty-message">Nothing here was read from your file: every result below is inferred.</p>
 {% endif %}
 {% if inferred %}
 <details class="inferred-fold">
     <summary>{{ inferred | length }} inferred result{% if inferred | length != 1 %}s{% endif %}: your file lists nothing at {% if inferred | length == 1 %}this position{% else %}these positions{% endif %}, so the usual genotype is assumed</summary>
-    {{ variant_table_shell(inferred, tbody_id ~ "Inferred", gene_href_base, show_weight, show_result, show_bar, show_evidence) }}
+    {{ variant_table_shell(inferred, tbody_id ~ "Inferred", gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype) }}
 </details>
 {% endif %}
 {% endmacro %}
@@ -1042,25 +1044,24 @@ window.addEventListener("scroll", function() {
 </div>
 {% endmacro %}
 
-{% macro variant_table_shell(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence) %}
+{% macro variant_table_shell(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype) %}
 <div class="table-shell">
     <div class="table-scroll">
         <table class="ui variants">
             <thead>
                 <tr>
                     <th class="detail-column">Details</th>
-                    {% if show_bar %}<th title="The study's effect for your copies of its effect allele; see the key above the table.">Effect</th>{% endif %}
-                    <th>RSID</th>
                     <th>Gene</th>
-                    <th>Your genotype</th>
-                    {% if show_result %}<th>Result</th>{% endif %}
-                    <th title="How many of your two copies carry the allele the study measured (its effect allele); a dash where the module does not name one.">Copies of the effect allele</th>
+                    <th title="Your two alleles; the bold one is the allele the study counted (its effect allele). Read directly: your file has this genotype. Inferred: your file has no entry here and the reference is assumed.">Your genotype</th>
+                    {% if show_phenotype %}<th title="The trait this result is about.">Phenotype</th>{% endif %}
+                    {% if show_result %}<th>Finding</th>{% endif %}
+                    {% if show_bar %}<th title="The study's effect for your copies of its effect allele; see the key above the table.">Effect</th>{% endif %}
                     {% if show_weight %}<th>Weight</th>{% endif %}
-                    {% if show_evidence %}<th title="Papers counted by PubMed id; one paper can report several analyses. Population is the studies' stated ancestry.">Evidence</th>{% endif %}
+                    {% if show_evidence %}<th title="The studies' population; papers counted by PubMed id (one paper can report several analyses); whether the evidence rests on one source.">Evidence</th>{% endif %}
                     <th>AI explain</th>
                 </tr>
             </thead>
-            {{ variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence) }}
+            {{ variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype) }}
         </table>
     </div>
     {{ table_controls(tbody_id, variants | length, true) }}
