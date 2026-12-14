@@ -2624,3 +2624,32 @@ def test_the_evidence_population_says_how_it_is_known(studies, coverage, populat
     "European; Asian". Not specified only when the studies state neither codes nor text."""
     summary = _evidence_summary(studies)
     assert summary["population_coverage"] == coverage and summary["population"] == population
+
+
+def test_a_row_takes_the_unit_of_the_study_whose_estimate_it_carries() -> None:
+    """The model reviewer, Skin 0.3.1: rs12913832's OR 0.74 is the tanning study's, beside a hair-colour beta and
+    skin betas in other units; with several units the row got none and showed 'no per-copy model'."""
+    studies = [
+        {"pmid": "1", "population": "", "conclusion": "", "study_design": "", "ancestry": [], "effect_allele": "A",
+         "effect_size": 0.499, "effect_measure": "beta", "effect_unit": "SD of the hair colour scale per copy"},
+        {"pmid": "2", "population": "", "conclusion": "", "study_design": "", "ancestry": [], "effect_allele": "A",
+         "effect_size": 0.74, "effect_measure": "OR", "effect_unit": "odds ratio per copy for a low tan response"},
+        {"pmid": "3", "population": "", "conclusion": "", "study_design": "", "ancestry": [], "effect_allele": "A",
+         "effect_size": 0.21, "effect_measure": "beta", "effect_unit": "3-level skin darkness per copy"},
+    ]
+    v = _build_variant(_effect_row("rs12913832", ["A", "A"], 0.74, "OR", allele="A", unit=None), {"rs12913832": studies})
+    assert v["effect_unit"] == "odds ratio per copy for a low tan response"
+    apply_effect_bars([v])
+    assert v["effect_bar"] is not None and "OR 0.55 for 2 copies" in v["effect_bar"]["text"]
+    w = _build_variant(_effect_row("rs1", ["A", "A"], 0.33, "OR", allele="A", unit=None), {"rs1": studies})
+    assert w["effect_unit"] == ""  # no study carries 0.33 and the rest disagree: nothing taken
+
+
+def test_a_tier_d_row_without_a_size_says_so_in_the_modules_terms() -> None:
+    """The model reviewer, Longevity Map 3.0.1: 72 tier D rows read 'no measured size'."""
+    v = _build_variant({**_effect_row("rs1", ["C", "T"], None, None), "flags": ["tier:D"]}, {})
+    sized = _build_variant(_effect_row("rs2", ["C", "T"], 1.2, "OR"), {})
+    apply_effect_bars([v, sized])
+    assert v["effect_missing"].startswith("no estimate given")
+    html = _render(other_modules=[_module_data([v, sized])])
+    assert "no estimate: evidence tier D" in html and "no measured size" not in html

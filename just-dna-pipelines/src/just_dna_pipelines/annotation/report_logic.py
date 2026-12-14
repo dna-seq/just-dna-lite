@@ -1682,7 +1682,8 @@ def _bar_colour(tone: str, offset: float) -> str:
 def _bar_missing_reason(variant: dict) -> Optional[str]:
     """Why a row gets no bar, in the run manifest's words; None when it gets one."""
     if variant.get("effect_size") in (None, ""):
-        return "no effect size"
+        return "no estimate given; the module rates this evidence tier D" if variant.get("tier") == "D" \
+            else "no effect size"
     if _effect_per_copy(variant) is None:
         return "effect measure not reported or not usable"
     if variant.get("no_bar"):
@@ -1761,16 +1762,26 @@ def _ancestry_text(code: str) -> str:
     return _ANCESTRY_WORDS.get(code.strip().upper(), code.strip())
 
 
-def _study_effect_unit(studies: list[dict], effect_allele: str) -> str:
-    """The unit the row's studies state for the row's effect allele, when they agree on one; else "".
+def _study_effect_unit(studies: list[dict], effect_allele: str, effect_size: object = None,
+                       effect_measure: str = "") -> str:
+    """The unit of the study whose estimate the row carries, for the row's effect allele; else "".
 
-    A study naming another allele, or none, is not read: a unit stated for the other allele's effect would
-    say nothing about this one. Two different units mean nothing is taken.
+    First the studies whose `effect_size` and `effect_measure` equal the row's own: the row's number is
+    theirs, so their unit is its unit (the model reviewer, Skin 0.3.1: rs12913832's OR 0.74 is the tanning
+    study's, beside a hair-colour beta and two skin betas in other units). Without such a study, every study
+    naming the row's allele. A study naming another allele is never read, and two different units mean none.
     """
     if not effect_allele:
         return ""
-    units = {s["effect_unit"] for s in studies
-             if s.get("effect_unit") and s.get("effect_allele") == effect_allele}
+    same_allele = [s for s in studies if s.get("effect_unit") and s.get("effect_allele") == effect_allele]
+    if isinstance(effect_size, (int, float)) and not isinstance(effect_size, bool):
+        own = [s for s in same_allele
+               if isinstance(s.get("effect_size"), (int, float)) and math.isclose(s["effect_size"], effect_size)
+               and (s.get("effect_measure") or "") == (effect_measure or "")]
+        own_units = {s["effect_unit"] for s in own}
+        if len(own_units) == 1:
+            return own_units.pop()
+    units = {s["effect_unit"] for s in same_allele}
     return units.pop() if len(units) == 1 else ""
 
 
@@ -1994,7 +2005,8 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
     variant["no_bar"] = any(f in _NO_BAR_FLAGS for f in raw_flags)
     variant["evidence_summary"] = _evidence_summary(variant["studies"])
     if not variant["effect_unit"]:
-        variant["effect_unit"] = _study_effect_unit(variant["studies"], variant["effect_allele"])
+        variant["effect_unit"] = _study_effect_unit(variant["studies"], variant["effect_allele"],
+                                                    row.get("effect_size"), row.get("effect_measure") or "")
     # The meta-table's per-row facts (format 0.8, `meta_resolved.parquet`), absent on every module
     # without a `meta.csv`. `tradeoff` is true or null, never false: null renders nothing.
     for target in _META_RESOLVED_COLUMNS.values():
@@ -2115,6 +2127,9 @@ def load_studies_for_variants(
                 # reviewer, 2026-12-14: "Use study effect_unit"), see `_study_effect_unit`.
                 "effect_unit": (row.get("effect_unit") or "").strip() if isinstance(row.get("effect_unit"), str) else "",
                 "effect_allele": (row.get("effect_allele") or "").strip() if isinstance(row.get("effect_allele"), str) else "",
+                # The study's own estimate: a row's unit is taken from the study whose estimate it is.
+                "effect_size": row.get("effect_size"),
+                "effect_measure": (row.get("effect_measure") or "").strip() if isinstance(row.get("effect_measure"), str) else "",
                 # Structured ancestry, the collapsed row's population when `population` is blank.
                 "ancestry": [a for a in (row.get("ancestry") or []) if isinstance(a, str)]
                 if isinstance(row.get("ancestry"), (list, tuple)) else ([row["ancestry"]] if isinstance(row.get("ancestry"), str) else []),
