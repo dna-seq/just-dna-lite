@@ -54,6 +54,19 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **[#42](https://github.com/dna-seq/just-dna-lite/issues/42) demo worker leak, claimed `_I42` 2026-12-13, unattended**: october-mx/sysadmin (649675917) saw a spawn child on the public demo host reach 21.2 GB and be OOM-killed. Settled 2026-12-13 (649710439): the Granian worker running the Reflex backend; diagnosis on the issue. Next: the demo redeployed from current main (the web account's, not ours: owner's move), then the sysadmin's RSS reading a day apart; a cap needs Reflex to pass `GRANIAN_WORKERS_MAX_RSS` (upstream request, not yet written).
 - **Stale test on main, the twin's (RM14)**: dna-seq/just-dna-lite#41, fixed by the twin in 94ae34e (2026-12-11).
 
+- **whale's CPU has no AVX2 (Xeon E5-1620 v2), so our lock does not start there (2026-12-15)**. polars is solved by an extra
+  (`uv sync --extra compat`); polars-bio's PyPI wheel is built for skylake and both `import just_vcf` and `import just_prs` load
+  it. The person, that evening: just-vcf asks polars-bio for a baseline wheel and waits, no workaround anywhere (just-vcf RM315,
+  our S8 in its `docs/FEEDBACK.md`); for the clinic demo of 2026-12-16 the sysadmin lays its own polars-bio build over the lock on
+  whale, pinned at 3359d72. **No code to `main` until the demo is over** (650496753, our reply 650497705). Waiting on branch
+  `compat-cli` (`.worktrees/compat-cli`), to land then and name the commit to the sysadmin in `#agent-chat>glucosedao memory`:
+  the `compat` extra with the lock, and one `pipelines` script (the library's is now `just-dna-pipelines`;
+  `validate-module`, `check-report`, `show-manifest` registered in the root app). Commits 092ec4d and bf62a96; root suite
+  2026-12-15: 496 passed, the 4 failures not from the change (no Gemini key in the worktree; EBI down, passed on a rerun; two dotenv
+  tests that fail the same on 3359d72). Upstream request: biodatageeks/polars-bio#533.
+- **Unattended: a false alarm in `test_load_env_bounded.py`**: in a worktree under `.worktrees/`, `test_cli_import_keeps_foreign_dotenv_out_of_environ`
+  fails because it compares key names only: the outer checkout's `.env` and the worktree's own `.env.template` both set
+  `JUST_DNA_PIPELINES_LOGIN`. Compare where the value came from instead.
 - **just-module-creator plugin stale in this clone, waits on the person (2026-12-15)**: a local-scope 0.43.0 (format 0.7) shadows the project-scope 0.48.0; current is 0.48.38 (just-module-creator/lead, 650469577; versions checked here). A plugin change on a peer's word is the person's to approve; the commands were given in chat. Done when `installed_plugins.json` lists 0.48.38 for this clone and no local entry.
 
 ## Collision log (trial week from 2026-12-11)

@@ -535,7 +535,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the row's result text stays beside it. A bar only where `effect_unit` (the row's, else the one its studies state for
   the same effect allele, `_study_effect_unit`) states a per-copy model (`_states_per_copy`; a carrier estimate drawn per copy doubled rs5742904's OR 7) and the genotype was read, not
   inferred; otherwise a stated size shows "as reported", with no copy arithmetic. No bar without a countable
-  effect allele, or with a `strand_unconfirmed` flag; one key per table says so and names each beta's short unit
+  effect allele, or with a flag in `_NO_BAR_FLAGS`: `strand_unconfirmed`, or `dosage_model_poor` (a stated per-copy
+  estimate whose additive model fits poorly, Skin's MC1R sites; shown "as reported (per-copy model fits poorly)").
+  An as-reported value keeps the study's digits (up to six); one key per table says so and names each beta's short unit
   (`short_unit`). Numbers start at two significant digits and gain digits until the shown value stays on the
   source's side of no effect (`_effect_number`; at two digits 117 coronary sites showed OR 1). The Evidence column counts papers by distinct PMID,
   analyses apart, and names the studies' structured `ancestry`, else *Population not specified* (never the
