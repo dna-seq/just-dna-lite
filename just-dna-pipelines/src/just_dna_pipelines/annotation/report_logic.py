@@ -1537,9 +1537,16 @@ def _effect_magnitude(variant: dict) -> float:
     return abs(float(size))
 
 
-# Flags that say the authored effect's orientation is not settled; such a row gets no bar
-# (just-dna-curation's model reviewer, 2026-12-14: "Hide directional bars for unresolved strands").
-_NO_BAR_FLAGS = frozenset({"strand_unconfirmed"})
+# Flags under which a row gets no bar, each with the run manifest's reason and the caveat shown beside the
+# value as reported (none: the bare value). `strand_unconfirmed`: the orientation is not settled (the model
+# reviewer, 2026-12-14: "Hide directional bars for unresolved strands"). `dosage_model_poor`: the study states
+# a per-copy estimate, but its additive model fits poorly, so copies x effect would claim more than it shows
+# (the model reviewer, 2026-12-15: Skin's MC1R red-hair sites, rs1805006 OR 2.97 read as 8.82 for two copies).
+_NO_BAR_FLAGS: dict[str, tuple[str, str]] = {
+    "strand_unconfirmed": ("the module marks this allele's orientation as unconfirmed (strand_unconfirmed)", ""),
+    "dosage_model_poor": ("the module marks the study's per-copy model as a poor fit (dosage_model_poor)",
+                          "per-copy model fits poorly"),
+}
 
 
 def _effect_per_copy(variant: dict) -> Optional[tuple[str, float]]:
@@ -1662,7 +1669,13 @@ def _reported_effect_text(variant: dict) -> str:
     null = EFFECT_MEASURE_NULLS.get(measure)
     if null is None or not isinstance(size, (int, float)) or isinstance(size, bool) or not math.isfinite(size):
         return ""
-    return f"{measure} {_effect_number(float(size), null)} as reported"
+    # As reported means the study's own digits (rs1805006's OR 2.97, never "3"; the model reviewer, 2026-12-15),
+    # up to six, still never shown on or across no effect.
+    value = float(size)
+    text = f"{value:.6g}"
+    if value != null and (float(text) - null) * (value - null) <= 0:
+        text = _effect_number(value, null)
+    return f"{measure} {text} as reported"
 
 
 _BAR_GREY = (156, 163, 175)
@@ -1687,7 +1700,7 @@ def _bar_missing_reason(variant: dict) -> Optional[str]:
     if _effect_per_copy(variant) is None:
         return "effect measure not reported or not usable"
     if variant.get("no_bar"):
-        return "the module marks this allele's orientation as unconfirmed (strand_unconfirmed)"
+        return _NO_BAR_FLAGS[variant["no_bar"]][0]
     if variant.get("effect_copies") is None:
         return "no effect allele to count"
     if variant.get("restored"):
@@ -1727,6 +1740,9 @@ def apply_effect_bars(variants: list[dict]) -> bool:
             # A size with no per-copy model, or on an inferred genotype (never "no change": the model
             # reviewer, 2026-12-14), is shown as reported, with no dosage arithmetic.
             v["effect_reported"] = _reported_effect_text(v)
+            caveat = _NO_BAR_FLAGS[v["no_bar"]][1] if v.get("no_bar") else ""
+            if v["effect_reported"] and caveat:
+                v["effect_reported"] += f" ({caveat})"
             continue
         kind, per_copy = _effect_per_copy(v)
         copies = v["effect_copies"]
@@ -2002,7 +2018,8 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         variant[axis] = _axis_text(axis, row.get(axis))
     raw_flags = row.get("flags")
     raw_flags = raw_flags if isinstance(raw_flags, (list, tuple)) else ([raw_flags] if isinstance(raw_flags, str) else [])
-    variant["no_bar"] = any(f in _NO_BAR_FLAGS for f in raw_flags)
+    # The first flag that withholds the bar, by name (its reason and caveat in `_NO_BAR_FLAGS`), else None.
+    variant["no_bar"] = next((f for f in raw_flags if f in _NO_BAR_FLAGS), None)
     variant["evidence_summary"] = _evidence_summary(variant["studies"])
     if not variant["effect_unit"]:
         variant["effect_unit"] = _study_effect_unit(variant["studies"], variant["effect_allele"],

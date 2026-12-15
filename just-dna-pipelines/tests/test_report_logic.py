@@ -2437,6 +2437,20 @@ def test_no_dosage_bar_without_a_per_copy_model_or_on_an_inferred_genotype(unit,
     assert 'class="effect-bar-key"' not in html and "no change" not in html
 
 
+def test_a_poor_per_copy_model_flag_shows_the_study_value_with_its_caveat_and_no_bar() -> None:
+    """The model reviewer, 2026-12-15: Skin 0.3.2 states per-copy units at MC1R red-hair sites whose additive model
+    fits poorly; rs1805006's OR 2.97 must not become 8.82 for two copies. A row without the flag keeps its bar."""
+    flagged = _build_variant(_effect_row("rs1805006", ["T", "T"], 2.97, "OR", unit="per copy of the effect allele",
+                                         flags=["dosage_model_poor"]), {})
+    plain = _build_variant(_effect_row("rs1805007", ["C", "T"], 2.0, "OR", unit="per copy of the effect allele"), {})
+    assert apply_effect_bars([flagged, plain]) is True
+    assert flagged["effect_bar"] is None and plain["effect_bar"] is not None
+    assert flagged["effect_reported"] == "OR 2.97 as reported (per-copy model fits poorly)"
+    assert "dosage_model_poor" in flagged["effect_missing"]
+    html = _render(other_modules=[_module_data([flagged, plain])])
+    assert "OR 2.97 as reported (per-copy model fits poorly)" in html and "OR 8.8" not in html
+
+
 @pytest.mark.parametrize(("value", "null", "shown"), [
     (1.0425, 1, "1.04"), (0.996, 1, "0.996"), (1.0, 1, "1"), (1.19, 1, "1.2"), (0.0041, 0, "0.0041"),
     (-0.00049, 0, "-0.00049"), (7.0, 1, "7"), (1.00001, 1, "1.00001"),
