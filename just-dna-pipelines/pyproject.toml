@@ -69,7 +69,8 @@ dependencies = [
 compat = ["polars[rtcompat]>=2.1.0"]
 
 [project.scripts]
-pipelines = "just_dna_pipelines.cli:main"
+# Never `pipelines`: the root package owns that name, and with two owners the last one installed won.
+just-dna-pipelines = "just_dna_pipelines.cli:main"
 
 [build-system]
 requires = ["uv-build"]

@@ -13,6 +13,7 @@ import ast
 import importlib.util
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -24,7 +25,7 @@ import just_dna_lite.process
 import webui.run
 from just_dna_lite.cli import app as pipelines_app
 from just_dna_lite.process import dg_dev_argv, lite_mcp_http_argv, webui_dev_argv
-from just_dna_pipelines.cli import app as shadowed_pipelines_app
+from just_dna_pipelines.cli import app as library_app
 
 
 def test_the_installed_pipelines_entrypoint_answers_help() -> None:
@@ -34,13 +35,35 @@ def test_the_installed_pipelines_entrypoint_answers_help() -> None:
         assert command in result.output, command
 
 
-def test_the_shadowed_pipelines_entrypoint_still_imports() -> None:
-    """Both packages install a `pipelines` script; the root one wins, but the other must not rot."""
-    result = CliRunner().invoke(shadowed_pipelines_app, ["--help"])
+def test_the_library_entrypoint_answers_help() -> None:
+    """`just-dna-pipelines`, the library's own script for an install without the root package."""
+    result = CliRunner().invoke(library_app, ["--help"])
     assert result.exit_code == 0, result.output
 
 
-@pytest.mark.parametrize("app", [pipelines_app, shadowed_pipelines_app], ids=["installed", "shadowed"])
+def test_every_library_command_is_reachable_through_the_installed_pipelines() -> None:
+    """`validate-module`, `check-report` and `show-manifest` lived only in the library's app, so the
+    documented `uv run pipelines check-report` answered "No such command" wherever the root script won."""
+    installed = set(typer.main.get_command(pipelines_app).commands)
+    library = set(typer.main.get_command(library_app).commands)
+    assert library - installed == set()
+
+
+def test_no_script_name_means_two_things_in_the_workspace() -> None:
+    """Both packages installed `pipelines`, and the last one installed won: on a fresh server that was the
+    library's, so `pipelines prepare-caches` answered "No such command". One target under two owners is fine
+    (`serve`): whichever wins runs the same function."""
+    root = Path(__file__).resolve().parent.parent
+    targets: dict[str, set[str]] = {}
+    for manifest in (root / "pyproject.toml", *sorted(root.glob("*/pyproject.toml"))):
+        project = tomllib.loads(manifest.read_text(encoding="utf-8")).get("project", {})
+        for script, target in project.get("scripts", {}).items():
+            targets.setdefault(script, set()).add(target)
+    assert "pipelines" in targets
+    assert {script: found for script, found in targets.items() if len(found) > 1} == {}
+
+
+@pytest.mark.parametrize("app", [pipelines_app, library_app], ids=["installed", "library"])
 def test_the_enricher_app_is_mounted_whole_with_its_cache_commands(app: typer.Typer) -> None:
     """`pipelines enrich` is just-dna-enricher's own Typer app, imported directly.
 

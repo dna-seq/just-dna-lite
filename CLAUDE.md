@@ -278,7 +278,9 @@ does not call it.
   `just-dna-enricher` script, so `.env` is ours.
 - `pipelines enrich` imports `just_dna_enricher.cli` directly. The guarded import and its stub
   (`enricher_cli.py`, S107) are gone: they existed because dagster capped `protobuf<7` below the Atlas
-  gencode, and protobuf 7 now resolves. `just_dna_lite.cli` owns the installed script.
+  gencode, and protobuf 7 now resolves. `just_dna_lite.cli` owns the installed `pipelines` script; the library's own is
+  `just-dna-pipelines` (both were `pipelines` once, and the last package installed won). A command added to
+  `just_dna_pipelines.cli` is registered in the root app too. Tests: `tests/test_cli_entrypoints.py`.
 - **Our own Ensembl downloader is gone** (`annotation/ensembl_download.py`, `download-ensembl`,
   `verify-ensembl`). It wrote `just-dna-seq/ensembl_variations` into the directory the enricher's lane owns;
   after the enricher pulled the split repo, that leaves a cache it reads as mixing releases and resolves

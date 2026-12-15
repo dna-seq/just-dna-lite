@@ -63,6 +63,7 @@ from just_dna_enricher.download import ensure_snapshot
 from just_dna_enricher.locations import ensembl_release_label
 from just_dna_enricher.resolver import EnsemblReferenceError
 from just_dna_pipelines.annotation.resources import get_default_ensembl_cache_dir
+from just_dna_pipelines.cli import check_report_command, show_manifest, validate_module_command
 from just_dna_registry.client_cli import app as registry_client_app
 from just_dna_lite.registry_org_cli import app as registry_org_app
 
@@ -95,6 +96,11 @@ app.command("annotate")(annotate_cmd)
 # The MCP server (samples, modules, annotation jobs, validation). stdio by default, which is what an
 # MCP client launches: `claude mcp add just-dna-lite -- uv run --project <checkout> pipelines mcp`.
 app.command("mcp")(mcp_serve)
+# The library's own commands. This app is the installed `pipelines`, so a command added to
+# `just_dna_pipelines.cli` has to be registered here too (tests/test_cli_entrypoints.py checks it).
+app.command("validate-module")(validate_module_command)
+app.command("check-report")(check_report_command)
+app.command("show-manifest")(show_manifest)
 
 
 @app.command("list-modules")
@@ -104,9 +110,6 @@ def list_modules() -> None:
     This is the check that matters after publishing: it answers whether the app can *see* a module,
     not merely whether its files landed. A module that uploaded but does not appear here is not
     discoverable, which for the app's purposes means not published.
-
-    `just_dna_pipelines.cli` defines the same command, but that entry point is shadowed by this one
-    (both packages install a `pipelines` script and the root package wins), so it was unreachable.
     """
     # Imported inside the command on purpose: `annotation.hf_modules` runs discovery — and therefore
     # network I/O — at import time, and no other subcommand should pay for that.
