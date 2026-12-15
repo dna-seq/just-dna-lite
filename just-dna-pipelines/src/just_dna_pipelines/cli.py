@@ -52,7 +52,7 @@ console = Console()
 @app.command("validate-module")
 def validate_module_command(
     module_dirs: list[Path] = typer.Argument(..., help="Compiled module directories (a verified registry download or a local compile)."),
-    checks: str = typer.Option("v7,v6", "--checks", help="Comma-separated checks to run: v7 (known-answer genomes), v6 (direction against PGS Catalog weights)."),
+    checks: str = typer.Option("v7,v6,v5", "--checks", help="Comma-separated checks to run: v7 (known-answer genomes), v6 (direction against PGS Catalog weights), v5 (direction replicated in FinnGen R12 and Pan-UKB; reads them over the network, minutes per module)."),
     json_out: Optional[Path] = typer.Option(None, "--json", help="Write every result, with its disagreements, here."),
 ) -> None:
     """Validate published modules for the paper (RM17). Prints per module and check n, agreeing, disagreeing,
@@ -60,17 +60,19 @@ def validate_module_command(
 
     V7: every authored genotype, written into synthetic callsets and run through the real annotation engine, must
     come back matched to its own row. V6: each effect's sign against the weight of the same variant in the PGS
-    Catalog scores for the same trait (EFO id), from our processed catalog; clumped and genome-wide scores are
-    counted apart. V5 and V8 follow."""
+    Catalog scores for the same trait (EFO id), from our processed catalog, each score oriented by just-prs's curated
+    direction; clumped and genome-wide scores are counted apart. V5: each effect's sign against the same allele's
+    beta in FinnGen R12 (independent) and Pan-UKB (overlapping the source studies), reported as two rows. V8 follows."""
     load_env()
     wanted = [c.strip().lower() for c in checks.split(",") if c.strip()]
-    unknown = sorted(set(wanted) - {"v6", "v7"})
+    unknown = sorted(set(wanted) - {"v5", "v6", "v7"})
     if unknown:
-        raise typer.BadParameter(f"unknown check(s): {', '.join(unknown)}; known: v6, v7", param_hint="--checks")
+        raise typer.BadParameter(f"unknown check(s): {', '.join(unknown)}; known: v5, v6, v7", param_hint="--checks")
     # Imported here, as `list-modules` imports discovery: the engine runs module discovery on import (V7), and V6
     # loads just-prs, which every other `pipelines` command would otherwise pay for.
     from just_dna_pipelines.validation.known_answer import known_answer_check
     from just_dna_pipelines.validation.pgs_direction import pgs_direction_check, score_table
+    from just_dna_pipelines.validation.replication import replication_check
 
     scores = score_table() if "v6" in wanted else None
     results = []
@@ -79,6 +81,8 @@ def validate_module_command(
             results.append(known_answer_check(d).as_dict())
         if "v6" in wanted:
             results.append(pgs_direction_check(d, scores=scores).as_dict())
+        if "v5" in wanted:
+            results.extend(r.as_dict() for r in replication_check(d))
     table = Table("module", "check", "n", "agreeing", "disagreeing", "unknown", "Wilson 95%", "note")
     for r in results:
         low, high = r["wilson_95"]
@@ -86,7 +90,10 @@ def validate_module_command(
         if "by_score_size" in r:
             c, g = r["by_score_size"]["clumped"], r["by_score_size"]["genome-wide"]
             note = f"clumped {c['agreeing']}/{c['n']}, genome-wide {g['agreeing']}/{g['n']}"
-        table.add_row(r["module"], r["check"].split(" ")[0], str(r["n"]), str(r["agreeing"]), str(r["disagreeing"]),
+        elif "by_trait" in r:
+            note = ", ".join(f"{x['trait']} {x['same_direction']}/{x['found']}" for x in r["by_trait"])
+        check = r["check"].split(" ")[0] + (" (" + r["check"].split("(")[1] if "(" in r["check"] else "")
+        table.add_row(r["module"], check, str(r["n"]), str(r["agreeing"]), str(r["disagreeing"]),
                       str(r["unknown"]), "–" if low is None else f"{low:.3f}–{high:.3f}", note)
     console.print(table)
     if json_out is not None:

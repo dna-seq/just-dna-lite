@@ -60,6 +60,7 @@ dependencies = [
     "fastmcp>=4.0.10",
     "onnxruntime>=1.32.0",
     "pyfaidx>=0.9.2.3",
+    "pyliftover>=0.4.1",
 ]
 
 [project.scripts]

@@ -562,7 +562,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the consequence, gene, protein change, SIFT, PolyPhen and AlphaMissense, labelled a prediction and kept apart
   from the studies. No snapshot: no badge. The expression effect (gene, tissue) is the module's to author.
   Tests: `tests/test_variant_biology.py` (a synthetic snapshot; a real-snapshot case skips without one).
-- **`uv run pipelines validate-module MODULE_DIR...`** (`validation/known_answer.py`, RM17 V7, and V6 below): each placed
+- **`uv run pipelines validate-module MODULE_DIR...`** (`validation/known_answer.py`, RM17 V7, and V6, V5 below): each placed
   authored genotype is written into synthetic callsets (sample k carries the k-th genotype of each site) and run
   through `hf_logic.annotate_vcf_with_all_modules` exactly as a sample is; it must come back matched to its own
   row. Prints n, agreeing, disagreeing, unknown and the 95% Wilson interval per module. Rows without coordinates,
@@ -571,17 +571,32 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `DISCOVERED_MODULES` for the run and restored after (without the second, `validate_modules` drops it silently
   and every genotype reads as a disagreement). First run, 2026-12-14: all 24 production modules, 0 disagreements.
   Tests: `tests/test_known_answer.py` (the vendored `pleiotropy_tradeoff` spec, compiled at test time).
-  **V6** (`validation/pgs_direction.py`, `--checks v6`; both run by default): each module effect (placed variant, effect
-  allele, `trait_efo_id`, sign of `effect_size` against `EFFECT_MEASURE_NULLS`) against every PGS Catalog score whose
+  **V6** (`validation/pgs_direction.py`, `--checks v6`): each module effect (placed variant, effect allele,
+  `trait_efo_id`, sign of `effect_size` against `EFFECT_MEASURE_NULLS`) against every PGS Catalog score whose
   `trait_efo_id` list holds the same id exactly, read from our processed mirror (just-prs `pull_scoring_parquet`, cached
   under `<cache>/pgs_catalog_scores`, resolved, since the mirror's rename failed across the cluster's cache symlink);
   never a fresh EBI download. Matched by GRCh38 position and contig, else rsID; the score's sign flips when its effect
-  allele is the module's other allele; a ratio `weight_type` is read around 1. Unmatched alleles, zero weights, traits
-  with no score and unlisted variants are `not_assessed`. Clumped scores (at most `CLUMPED_MAX_VARIANTS`, 10,000) and
-  genome-wide ones (LD-conditional weights, which can carry the other sign at a real locus) are counted apart, and
-  `effects_against_every_score` lists the effects every score weights the other way. First run, 2026-12-14: five
-  production modules carry EFO ids; clumped 40 of 40 agree, Big Five 276 of 325 overall (10 effects against every
-  score), risk/impulsivity 97 of 110 (4). Tests: `tests/test_pgs_direction.py`. Shared result type: `validation/result.py`.
+  allele is the module's other allele; a ratio `weight_type` is read around 1; a score row with no other allele at a
+  multi-allelic site is not read. **A score's coding comes from just-prs's curation** (`score_directions`): only
+  `resolved` with a direction counts, oriented by it (`decreases` flips); in review or uncurated is `not_assessed`
+  (three wellbeing scores are coded `less_happy`). A single-answer-category score (`GBE_BIN_FC*`, or curated wording
+  `answering "…"`) tests another contrast than a module pooling answers: `related`, counted by side, never in n. Every
+  comparison is kept (`comparisons`: raw and oriented sign, coding source, outcome); the module's own coding is never
+  flipped. Clumped (at most `CLUMPED_MAX_VARIANTS`) and genome-wide (LD-conditional) scores are counted apart;
+  `effects_against_every_score` lists leads for curators, not reversals. Asked for by just-dna-curation's model reviewer.
+  Tests: `tests/test_pgs_direction.py`. Shared result type: `validation/result.py`.
+  **V5** (`validation/replication.py`, `--checks v5`; the module seat's `replicate.py`, handed over 2026-12-14): each
+  effect against the same allele's beta in FinnGen R12 (GRCh38, independent) and Pan-UKB flat files (GRCh37 through
+  UCSC's hg38ToHg19 chain with `pyliftover`; UK Biobank overlaps most source studies, so reported as its own row,
+  never as independent). Cohort files are read by tabix byte ranges in pure Python (`validation/remote_tabix.py`:
+  pysam has no Windows build); indexes and the chain are cached under `<cache>/replication`. `TARGETS` maps a trait
+  by EFO id, or by category where two traits share an id (handedness) or carry none (walking pace), with each
+  phenotype's sign (UKB 4526 wellbeing is reversed). The pair comes from the module's own genotypes, never a site's
+  first ALT; the cohort row must carry that pair. A row whose sign is in neither the lead table nor its studies, a
+  trait with no public cohort, and every lookup that did not compare are `not_assessed`. Per trait and cohort it
+  gives found, same direction, same at P < 0.05, Wilson interval and a one-sided sign test. Sleep reproduces the
+  handoff (RLS 25/25, insomnia 39/55 in FinnGen). Tests: `tests/test_replication.py` (local bgzip/tabix fixtures;
+  the real FinnGen read runs with `JUST_DNA_NETWORK_TESTS=1`).
 - **`uv run pipelines check-report REPORT.html ...`** (`annotation/report_check.py`, RM18) checks a rendered report
   against its run manifest: Evidence paper and analysis counts against the expanded studies table, its population
   line, the shared columns, bars only on per-copy rows with both ends labelled and each sign held to its word, each

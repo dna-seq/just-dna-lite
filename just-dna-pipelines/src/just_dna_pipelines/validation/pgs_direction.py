@@ -13,6 +13,14 @@ score listing that variant. A score is taken for an effect when its `trait_efo_i
 when the score's `weight_type` says odds or hazard ratio without a log, and flipped when the score's effect allele is the
 module's other allele. Nothing is ever counted as agreeing that was not compared: an effect whose trait has no score,
 a variant no score lists, alleles that do not line up, a zero weight, are each `not_assessed` with the reason.
+
+A score's own coding is read from just-prs's published curation, never assumed from its trait name (the model reviewer,
+2026-12-15: three wellbeing scores are coded `less_happy`, two tanning scores count one answer of several, a lifestyle
+score shares the wellbeing EFO id). Only a score whose curation is `resolved` with a direction is counted, oriented by
+it (`decreases`: a higher score means less of the phenotype); any other is `not_assessed`, its comparison still listed
+with its raw sign. Every comparison is kept in the result with its coding source, so a reviewer can check the endpoint.
+The module's own coding (what its effect is an effect on) is taken as its EFO trait; a module that states an effect on
+the trait's opposite (odds of a low response) shows as a disagreement for its curator to read, never silently flipped.
 """
 
 import re
@@ -114,6 +122,9 @@ def score_sign(effect: ModuleEffect, score_effect: str, score_other: Optional[st
     w = _sign(weight - 1 if ratio else weight)
     if w == 0:
         return None, "zero weight"
+    if not score_other and len(effect.alleles) > 2:
+        # Which allele the weight is against is not known at a multi-allelic site (the model reviewer, rs238150 C/None).
+        return None, "score names no other allele at a multi-allelic site"
     if score_effect == effect.effect_allele:
         return w, ""
     if score_other and score_other == effect.effect_allele:
@@ -123,12 +134,39 @@ def score_sign(effect: ModuleEffect, score_effect: str, score_other: Optional[st
     return None, "score alleles do not match the module's"
 
 
+CURATED_ORIENTATION = {"increases": 1, "decreases": -1}
+# A score for one answer of a categorical question (UK Biobank via the Global Biobank Engine: "get very tanned" against
+# every other answer) tests another contrast than a module's study pooling answers (the model reviewer, 2026-12-15,
+# Visconti 2018 pools "never" and "mild" against "moderate" and "very"). Its comparison is kept as `related`, with its
+# signs, and never enters the agreement count; nothing flips one category into its pooled counterpart.
+_SINGLE_ANSWER_NAME = re.compile(r"^GBE_BIN_FC\d", re.IGNORECASE)
+_SINGLE_ANSWER_WORDING = re.compile(r'answering\s+"', re.IGNORECASE)
+
+
+def single_answer_category(score: dict) -> bool:
+    """A score built on one answer of a categorical question, by its name or its curated wording."""
+    return bool(_SINGLE_ANSWER_NAME.search(score.get("name") or "")
+                or _SINGLE_ANSWER_WORDING.search(score.get("higher_percentile_means") or ""))
+
+
+def score_orientation(score: dict) -> tuple[Optional[int], str]:
+    """+1 or -1 from a score's resolved curated direction, else None with the reason."""
+    status = score.get("curation_status")
+    if status != "resolved":
+        return None, f"score direction not resolved in just-prs curation ({status or 'not curated'})"
+    orientation = CURATED_ORIENTATION.get(score.get("direction") or "")
+    return (orientation, "") if orientation else (None, "score direction not resolved in just-prs curation (no direction)")
+
+
 def score_table(catalog: Optional[PRSCatalog] = None) -> pl.DataFrame:
-    """Our processed catalog's scores, one row per (score, EFO id), flagged scores left out."""
+    """Our processed catalog's scores, one row per (score, EFO id), flagged scores left out, with just-prs's curated
+    direction (`curation_status`, `direction`, `higher_percentile_means`) where it has one."""
     catalog = catalog or PRSCatalog(cache_dir=resolve_cache_dir())
+    curated = catalog.score_directions().select("pgs_id", "curation_status", "direction", "higher_percentile_means")
     return (catalog.scores(include_excluded=False)
-            .select("pgs_id", "trait_efo_id", "trait_reported", "weight_type", "n_variants")
+            .select("pgs_id", "name", "trait_efo_id", "trait_reported", "weight_type", "n_variants")
             .collect()
+            .join(curated, on="pgs_id", how="left")
             .with_columns(pl.col("trait_efo_id").fill_null("").str.replace_all(r"[|;\s]+", ",").str.split(","))
             .explode("trait_efo_id", empty_as_null=False)
             .filter(pl.col("trait_efo_id") != "")
@@ -194,6 +232,8 @@ def pgs_direction_check(module_dir: Path, scores: Optional[pl.DataFrame] = None,
         by_efo[s["trait_efo_id"]].append(s)
     compared_effects: dict[ModuleEffect, list[bool]] = defaultdict(list)
     scores_read: list[str] = []
+    comparisons: list[dict] = []
+    related = {True: 0, False: 0}
     by_size = {"clumped": [0, 0], "genome-wide": [0, 0]}
     with start_action(action_type="pgs_direction_check", module=result.module, effects=len(effects)):
         for efo in sorted(by_efo):
@@ -207,6 +247,8 @@ def pgs_direction_check(module_dir: Path, scores: Optional[pl.DataFrame] = None,
                 scores_read.append(s["pgs_id"])
                 rows = _score_rows(path, mine).to_dicts()
                 ratio = weight_is_ratio(s.get("weight_type"))
+                orientation, unoriented = score_orientation(s)
+                single_answer = single_answer_category(s)
                 size = "clumped" if (s.get("n_variants") or 0) <= CLUMPED_MAX_VARIANTS else "genome-wide"
                 for effect in mine:
                     matched = _rows_for(effect, rows)
@@ -222,10 +264,36 @@ def pgs_direction_check(module_dir: Path, scores: Optional[pl.DataFrame] = None,
                             reason = why
                         else:
                             found.add(sign)
+                    record = {"rsid": effect.rsid, "chrom": effect.chrom, "start": effect.start,
+                              "effect_allele": effect.effect_allele, "site_alleles": "/".join(effect.alleles),
+                              "trait_efo_id": efo, "module_sign": effect.sign, "pgs_id": s["pgs_id"],
+                              "pgs_name": s.get("name"), "pgs_trait": s.get("trait_reported"),
+                              "coding_source": s.get("higher_percentile_means"),
+                              "curation_status": s.get("curation_status"), "weight_type": s.get("weight_type"),
+                              "score_variants": s.get("n_variants"), "kind": size,
+                              "score_rows": [{"effect_allele": r.get("effect_allele"),
+                                              "other_allele": r.get("other_allele"),
+                                              "weight": r.get("effect_weight")} for r in matched]}
                     if len(found) != 1:
-                        result.skip("comparison: " + (reason if not found else "score lists the variant twice, both ways"))
+                        why = reason if not found else "score lists the variant twice, both ways"
+                        result.skip("comparison: " + why)
+                        comparisons.append({**record, "outcome": "not_assessed", "reason": why})
                         continue
-                    sign = found.pop()
+                    raw = found.pop()
+                    record["raw_sign"] = raw
+                    if orientation is None:
+                        result.skip("comparison: " + unoriented)
+                        comparisons.append({**record, "outcome": "not_assessed", "reason": unoriented})
+                        continue
+                    sign = raw * orientation
+                    if single_answer:
+                        comparisons.append({**record, "oriented_sign": sign, "outcome": "related",
+                                            "reason": "single answer category: another contrast than the module's",
+                                            "same_side": sign == effect.sign})
+                        related[sign == effect.sign] += 1
+                        continue
+                    comparisons.append({**record, "oriented_sign": sign,
+                                        "outcome": "agrees" if sign == effect.sign else "disagrees"})
                     result.n += 1
                     compared_effects[effect].append(sign == effect.sign)
                     by_size[size][0] += sign == effect.sign
@@ -234,23 +302,25 @@ def pgs_direction_check(module_dir: Path, scores: Optional[pl.DataFrame] = None,
                         result.agreeing += 1
                     else:
                         result.disagreeing += 1
-                        result.disagreements.append({"rsid": effect.rsid, "chrom": effect.chrom, "start": effect.start,
-                                                     "effect_allele": effect.effect_allele, "trait_efo_id": efo,
-                                                     "module_sign": effect.sign, "pgs_id": s["pgs_id"],
-                                                     "pgs_trait": s.get("trait_reported"), "score_sign": sign,
-                                                     "score_variants": s.get("n_variants")})
+                        result.disagreements.append(comparisons[-1])
     no_score = sum(1 for e in effects if e.efo not in by_efo)
-    unlisted = sum(1 for e in effects if e.efo in by_efo and e not in compared_effects)
+    listed = {(c["rsid"], c["chrom"], c["start"], c["effect_allele"], c["trait_efo_id"]) for c in comparisons}
+    uncompared = [e for e in effects if e.efo in by_efo and e not in compared_effects]
+    unlisted = sum(1 for e in uncompared if (e.rsid, e.chrom, e.start, e.effect_allele, e.efo) not in listed)
     if no_score:
         result.skip("effect: trait has no PGS Catalog score", no_score)
     if unlisted:
         result.skip("effect: variant in none of the trait's scores", unlisted)
+    if len(uncompared) > unlisted:
+        result.skip("effect: listed, but no score could be compared", len(uncompared) - unlisted)
     result.extra = {
         "effects": len(effects),
         "effects_compared": len(compared_effects),
         "effects_all_agree": sum(1 for v in compared_effects.values() if all(v)),
         "effects_all_disagree": sum(1 for v in compared_effects.values() if not any(v)),
         "effects_mixed": sum(1 for v in compared_effects.values() if any(v) and not all(v)),
+        # Single-answer-category comparisons, outside n: how many fall on the module's side and on the other.
+        "related": {"same_side": related[True], "other_side": related[False]},
         # Agreeing and compared, per score kind (CLUMPED_MAX_VARIANTS).
         "by_score_size": {k: {"agreeing": a, "n": n} for k, (a, n) in by_size.items()},
         # The effects every score listing them weights the other way: the first rows for a curator to read.
@@ -260,5 +330,7 @@ def pgs_direction_check(module_dir: Path, scores: Optional[pl.DataFrame] = None,
              for e, v in compared_effects.items() if not any(v)),
             key=lambda x: (-x["scores"], x["rsid"] or "")),
         "scores_read": sorted(set(scores_read)),
+        # Every score row met, compared or not: raw sign, curated coding, outcome (for review, not truncated).
+        "comparisons": comparisons,
     }
     return result
