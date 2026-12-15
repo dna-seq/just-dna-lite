@@ -25,7 +25,7 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 - **`.leak_words`**: #703 answered 2026-12-12 "reuse registry's list"; the registry runs none (its lead, 649554278, checked october and whale). Wrote option 2 from #703 (12 patterns from just-vcf's and just-module-creator's lists: private sample ids, host, chat address, home and temp paths; authors, affiliation and published donors left out, this repo names them), gate installed 2026-12-12, update posted on #703. The chat address was removed from these notes then (it had shipped in 2026-12-11's notes). Asked in chat, then on the desk as #703 (2026-12-11, default:
   build RM15 unclaimed, claim once the list exists). Until then `claim.sh` refuses, so RM15 is unclaimed. Update posted
   2026-12-12 (desk silence reminder): now blocks only the claim, roadmap entry and twin issue, not landing.
-- **Embassy to Anton's organisation: open, answered.** Contact: the genie embassy's secretary account (`watchdog.py embassy` lists its address),
+- **Embassy to Anton's organisation: open, answered.** Contact: the genie embassy's secretary account (`watchdog.py keys contacts lead-winternewt` lists its address; the key encrypts until 2026-12-25),
   embassy `genie`; our public key went to genie through our secretary (649146833). Their lead's reply (649147469,
   2026-12-11): RM15 is ours, they build nothing on normalization, liftover or the build gate; in flight on their side:
   reflex 0.12.0 (landed 4288d34) and format/compiler/enricher 0.11 once both registries serve format 0.11; we take
@@ -46,7 +46,7 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   root disk since 2026-12-14, registry lead 650118698) through `uv run pipelines prepare-liftover`: done 2026-12-14 (chain and GRCh37+GRCh38 store under `/just-dna-cache`).
   (2) desk #710 still open: a VCF with no build is read as GRCh38 (built so). History of the build: the branch's
   commits and the diary.
-- **For the twin, small (paper wording):** Paper 1 v0.7 (19fff14, the reviser's RM15 edit) checked 2026-12-15: liftover figures match `docs/LIFTOVER.md`. Left: N5 and the methods line still say the VCF "is read with polars-bio"; since RM15 just-vcf reads it (on polars-bio). Pass to the twin with the next embassy message; not worth one alone.
+- **Sent to the twin 2026-12-15** (embassy, 650448013, no answer needed): the GTEx v8 probe for RM19 (just-dna-compiler S199/RM555, their desk #816), and the paper's two leftover lines naming polars-bio as the VCF reader (N5, the engine's methods line).
 - **Kit issue filed 2026-12-14:** #1270, a `git pull --no-rebase` merge commit goes in without the `Seat:` line (3099584). Merge with an explicit `-m` carrying it meanwhile.
 - **Retro of 2026-12-13**: desk epic #796, questions #797 (trunk lines wake only on open items' paths; nothing changes),
   #798 (kit watcher for an awaited PyPI release; goes ahead after 3 days), #799 (push `build/` branches from their first
