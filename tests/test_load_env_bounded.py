@@ -104,7 +104,9 @@ def test_cli_import_keeps_foreign_dotenv_out_of_environ(module: str) -> None:
     a parent of the checkout, ``import just_dna_lite.cli`` used to add that project's ``DEPLOY_URL``
     (21 variables on the machine this was found on). The subprocess spies on ``load_dotenv`` to learn
     which files were actually read and which keys they carried, then checks that every key that
-    survived the import came from a file under the workspace root. Libraries that set their own
+    survived the import came from a file under the workspace root. A key our own files also set is ours:
+    in a worktree inside the checkout, the outer checkout's ``.env`` sits above the root and shares names
+    with the worktree's own ``.env.template``. Libraries that set their own
     flags directly (``polars_bio`` sets ``POLARS_FORCE_NEW_STREAMING``) are not dotenv and are ignored.
     """
     import json
@@ -120,16 +122,21 @@ from pathlib import Path
 import dotenv, dotenv.main as dm
 root = Path({str(root)!r}).resolve()
 foreign_keys = set()
+own_keys = set()
 orig = dm.load_dotenv
 def spy(dotenv_path=None, stream=None, verbose=False, override=False, **kw):
     path = dotenv_path or dm.find_dotenv()
-    if path and root not in Path(path).resolve().parents and Path(path).resolve() != root:
-        foreign_keys.update(k for k, v in dm.dotenv_values(path).items() if v is not None)
+    if path:
+        keys = {{k for k, v in dm.dotenv_values(path).items() if v is not None}}
+        if root not in Path(path).resolve().parents and Path(path).resolve() != root:
+            foreign_keys.update(keys)
+        else:
+            own_keys.update(keys)
     return orig(dotenv_path, stream, verbose, override, **kw)
 dm.load_dotenv = spy
 dotenv.load_dotenv = spy
 import {module}
-leaked = sorted(k for k in foreign_keys if k in os.environ)
+leaked = sorted(k for k in foreign_keys - own_keys if k in os.environ)
 print(json.dumps({{"foreign_files_read": sorted(foreign_keys) != [], "leaked": leaked}}))
 """
     out = subprocess.run([sys.executable, "-c", code], check=True, capture_output=True, text=True, cwd=root)
