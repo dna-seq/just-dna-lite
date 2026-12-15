@@ -164,7 +164,10 @@ expression effect, agreed (just-dna-curation and longevity-loci, 2026-12-14) to 
 from GTEx v8 by position and allele, labelled "measured (GTEx v8)", turned to the row's effect allele, "not
 tested" kept apart from "none", the module's `gene` column marking the effector; no format change. The data lane
 is the enricher's: filed as https://github.com/dna-seq/just-dna-compiler/blob/main/docs/CONSUMER_SUGGESTIONS.md
-(S199).
+(S199). Their probe (https://github.com/dna-seq/just-dna-compiler/blob/main/docs/probes/RM555_EQTL_LANES.md,
+relayed 2026-12-15): of Longevity Map's 171 variants GTEx v8 has 97 significant, 36 tested and null, 38 untested,
+so the three states are real; and 3 of the "not in GTEx" are there under another dbSNP id, so the join is by
+position and allele, never rsID.
 
 ## RM17 — Validating published modules for the paper (checks V5 to V8)
 
