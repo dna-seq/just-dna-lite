@@ -212,3 +212,8 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   Paper: 5.4's Input format, 2.1 step 1, the users table and 5.5's planned extensions said annotation was
   GRCh38-only and the build unchecked; corrected (run changes 0111-0115). C111's answer clause kept; S10 and C111
   quotes carried.
+- **just-vcf reads the VCF, on top of polars-bio** (RM15; `normalization.normalize_vcf` calls `just_vcf.load`, and
+  just-vcf 0.1.0 requires `polars-bio>=0.37.0`). Pointed out by Winternewt's lead through the embassy, which also
+  checked the RM15 figures against `docs/LIFTOVER.md`. Paper: the methods line (T1) and 2.1 step 1 (N5) said
+  polars-bio reads the file; corrected (run changes 0116-0117). No citation for just-vcf exists yet, so polars-bio's
+  stays.

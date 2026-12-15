@@ -123,15 +123,15 @@ The architecture separates local computation, annotation content and user interf
 
 ### **2.1 Annotation Pipeline**
 
-<!-- @rev T1 rounds=4 by=codex:2026-10-19,claude:2026-10-22,claude:2026-10-27,claude:2026-10-28 -->
-The standalone annotation engine uses polars-bio for VCF reading (a genomics library with a Polars interface; Wiewiórka et al., 2025), Polars (Vink et al., 2026) for columnar processing and DuckDB for out-of-core joins.
+<!-- @rev T1 rounds=5 by=codex:2026-10-19,claude:2026-10-22,claude:2026-10-27,claude:2026-10-28,claude:2026-12-15 -->
+The standalone annotation engine reads VCFs with the just-vcf library, which is built on polars-bio (a genomics library with a Polars interface; Wiewiórka et al., 2025), and uses Polars (Vink et al., 2026) for columnar processing and DuckDB for out-of-core joins.
 <!-- @/rev T1 -->
 
 <!-- @rev J5 rounds=3 by=claude:2026-10-13,claude:2026-10-26,claude:2026-12-13 -->
 The pipeline runs on Dagster<!-- @rev V8 rounds=1 by=claude:2026-10-19 --> (Dagster Labs, 2026)<!-- @/rev V8 -->, a workflow orchestrator that records where each result came from (its data lineage) and, for every step, its duration, CPU use and resident memory at the step's start and end. An annotation run proceeds as follows:
 <!-- @/rev J5 -->
 
-1. <!-- @rev J6 rounds=3 by=claude:2026-10-13,claude:2026-10-27,claude:2026-12-15 -->**VCF ingestion.** The user supplies a VCF or VCF.gz file on the GRCh38 reference, or on GRCh37, which is lifted to GRCh38 when the file is normalized (Section 5.4), as delivered by a sequencing provider, downloaded from a public genome repository or produced by their own pipeline; Just-DNA-Lite does not perform sequencing, alignment or variant calling.<!-- @/rev J6 --> <!-- @rev N5 rounds=4 by=claude:2026-10-10,claude:2026-10-13,claude:2026-10-28,claude:2026-10-28 -->The file is read with polars-bio (Wiewiórka et al., 2025).<!-- @/rev N5 -->
+1. <!-- @rev J6 rounds=3 by=claude:2026-10-13,claude:2026-10-27,claude:2026-12-15 -->**VCF ingestion.** The user supplies a VCF or VCF.gz file on the GRCh38 reference, or on GRCh37, which is lifted to GRCh38 when the file is normalized (Section 5.4), as delivered by a sequencing provider, downloaded from a public genome repository or produced by their own pipeline; Just-DNA-Lite does not perform sequencing, alignment or variant calling.<!-- @/rev J6 --> <!-- @rev N5 rounds=5 by=claude:2026-10-10,claude:2026-10-13,claude:2026-10-28,claude:2026-10-28,claude:2026-12-15 -->The file is read with the just-vcf library, built on polars-bio (Wiewiórka et al., 2025).<!-- @/rev N5 -->
 <!-- @rev R6 rounds=7 by=robi:2026-09-25,claude:2026-10-19,claude:2026-10-26,claude:2026-10-26,claude:2026-10-26,claude:2026-12-13,claude:2026-12-13 -->
 2. **Normalization.** The raw VCF is quality-filtered (configurable via `modules.yaml`): only variants passing specified FILTER values (by default, PASS and ".") are retained, with minimum depth (DP ≥ 10) and quality (QUAL ≥ 20) thresholds that are on by default and can be turned off. Each threshold applies only where a record states that value: a passing record that states neither depth nor quality is judged by its FILTER value alone. <!-- @rev N4 rounds=2 by=claude:2026-10-10,claude:2026-10-27 -->Chromosome names lose their "chr" prefix ("chr7" becomes "7") for consistency with annotation databases, and the module join matches the mitochondrial genome whether the VCF names it "chrM", "M" or "MT".<!-- @/rev N4 --> The normalized data are written as a Parquet file, which is the shared input for all downstream annotations.
 <!-- @/rev R6 -->
