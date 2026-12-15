@@ -19,11 +19,15 @@ Env knobs (all optional):
 
 ===============================  =======  ======================================
  ``SERVE_HEALTH_WATCHDOG``        ``1``    ``0`` disables; use when debugging a hang
- ``SERVE_HEALTH_TIMEOUT``         ``5``    per-probe HTTP timeout, seconds
+ ``SERVE_HEALTH_TIMEOUT``         ``10``   per-probe HTTP timeout, seconds
  ``SERVE_HEALTH_INTERVAL``        ``5``    seconds between probes once healthy
- ``SERVE_HEALTH_FAIL_LIMIT``      ``2``    consecutive failures before killing
+ ``SERVE_HEALTH_FAIL_LIMIT``      ``6``    consecutive failures before killing
  ``SERVE_HEALTH_STARTUP_GRACE``   ``600``  max seconds to wait for the first response
 ===============================  =======  ======================================
+
+A wedge is permanent, so the limits leave room for a server that is only slow: with 5 s and 2
+failures, a 15 s stall while a large PRS run rebuilt its summary killed a working demo server
+(whale, 2026-12-15), and with it a run in progress. 6 failures of 10 s each is about 90 s.
 """
 
 from __future__ import annotations
@@ -66,6 +70,10 @@ def _kill_tree(pid: int) -> list[int]:
     shell's foreground process group so Ctrl+C keeps working, which rules out
     ``killpg``.  SIGKILL rather than SIGTERM because the thread we are trying to stop
     cannot run a signal handler.
+
+    The watchdog is itself a child of the server, so it skips its own pid: killing itself
+    partway through the list left the rest alive (whale, 2026-12-15: the serve worker kept
+    running while Dagster's code server, its heartbeat source gone, shut down for good).
     """
     import psutil
 
@@ -75,7 +83,8 @@ def _kill_tree(pid: int) -> list[int]:
     except psutil.NoSuchProcess:
         return killed
 
-    victims = parent.children(recursive=True) + [parent]
+    me = os.getpid()
+    victims = [p for p in parent.children(recursive=True) + [parent] if p.pid != me]
     for victim in victims:
         try:
             victim.kill()
@@ -97,9 +106,9 @@ def main() -> int:
         print("[serve-watchdog] SERVE_WATCHDOG_PID/URL not set; not watching", file=sys.stderr, flush=True)
         return 2
 
-    timeout = _env_float("SERVE_HEALTH_TIMEOUT", 5.0)
+    timeout = _env_float("SERVE_HEALTH_TIMEOUT", 10.0)
     interval = _env_float("SERVE_HEALTH_INTERVAL", 5.0)
-    fail_limit = _env_int("SERVE_HEALTH_FAIL_LIMIT", 2)
+    fail_limit = _env_int("SERVE_HEALTH_FAIL_LIMIT", 6)
     startup_grace = _env_float("SERVE_HEALTH_STARTUP_GRACE", 600.0)
 
     import psutil
