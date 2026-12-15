@@ -46,6 +46,7 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   root disk since 2026-12-14, registry lead 650118698) through `uv run pipelines prepare-liftover`: done 2026-12-14 (chain and GRCh37+GRCh38 store under `/just-dna-cache`).
   (2) desk #710 still open: a VCF with no build is read as GRCh38 (built so). History of the build: the branch's
   commits and the diary.
+- **For the twin, small (paper wording):** Paper 1 v0.7 (19fff14, the reviser's RM15 edit) checked 2026-12-15: liftover figures match `docs/LIFTOVER.md`. Left: N5 and the methods line still say the VCF "is read with polars-bio"; since RM15 just-vcf reads it (on polars-bio). Pass to the twin with the next embassy message; not worth one alone.
 - **Kit issue filed 2026-12-14:** #1270, a `git pull --no-rebase` merge commit goes in without the `Seat:` line (3099584). Merge with an explicit `-m` carrying it meanwhile.
 - **Retro of 2026-12-13**: desk epic #796, questions #797 (trunk lines wake only on open items' paths; nothing changes),
   #798 (kit watcher for an awaited PyPI release; goes ahead after 3 days), #799 (push `build/` branches from their first
