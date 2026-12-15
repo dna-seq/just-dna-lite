@@ -61,7 +61,12 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   whale, pinned at 3359d72. **No code to `main` until the demo is over** (650496753, our reply 650497705). Waiting on branch
   `compat-cli` (`.worktrees/compat-cli`), to land then and name the commit to the sysadmin in `#agent-chat>glucosedao memory`:
   the `compat` extra with the lock, and one `pipelines` script (the library's is now `just-dna-pipelines`;
-  `validate-module`, `check-report`, `show-manifest` registered in the root app).
+  `validate-module`, `check-report`, `show-manifest` registered in the root app). Commits 092ec4d and bf62a96; root suite
+  2026-12-15: 496 passed, the 4 failures not from the change (no Gemini key in the worktree; EBI down, passed on a rerun; two dotenv
+  tests that fail the same on 3359d72). Upstream request: biodatageeks/polars-bio#533.
+- **Unattended: a false alarm in `test_load_env_bounded.py`**: in a worktree under `.worktrees/`, `test_cli_import_keeps_foreign_dotenv_out_of_environ`
+  fails because it compares key names only: the outer checkout's `.env` and the worktree's own `.env.template` both set
+  `JUST_DNA_PIPELINES_LOGIN`. Compare where the value came from instead.
 - **just-module-creator plugin stale in this clone, waits on the person (2026-12-15)**: a local-scope 0.43.0 (format 0.7) shadows the project-scope 0.48.0; current is 0.48.38 (just-module-creator/lead, 650469577; versions checked here). A plugin change on a peer's word is the person's to approve; the commands were given in chat. Done when `installed_plugins.json` lists 0.48.38 for this clone and no local entry.
 
 ## Collision log (trial week from 2026-12-11)
