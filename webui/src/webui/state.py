@@ -3724,6 +3724,26 @@ def _compute_single_prs(
     return row
 
 
+#: A PRS run republishes its results table and trait summary at most this often, and never sooner than
+#: PRS_PUBLISH_COST_FACTOR times the last republish took. Both run on the event loop while the state is
+#: locked, and both grow with the results: republished after every score, a 316-score run over two genomes
+#: stopped the demo server answering for 15 s at a time (whale, 2026-12-15) and resent the whole table to
+#: the browser 632 times. Scores still checkpoint with each republish, so a crash loses seconds of work.
+PRS_PUBLISH_MIN_INTERVAL_S = 3.0
+PRS_PUBLISH_COST_FACTOR = 4.0
+
+
+def prs_publish_due(now: float, last_publish: float, last_cost: float, is_last: bool) -> bool:
+    """Whether a PRS run republishes its table now: always for the last score, else once enough time passed.
+
+    The wait scales with what a republish costs, so the event loop stays free most of the time however
+    large the table grows.
+    """
+    if is_last:
+        return True
+    return now - last_publish >= max(PRS_PUBLISH_MIN_INTERVAL_S, PRS_PUBLISH_COST_FACTOR * last_cost)
+
+
 def _compute_single_prs_with_cache_repair(
     pgs_id: str,
     vcf_path: str,
@@ -4685,6 +4705,8 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
             new_results: List[Dict[str, Any]] = []
             any_low_match = False
             failed_ids: List[str] = []
+            last_publish = time.monotonic()
+            last_publish_cost = 0.0
 
             for i, (pgs_id, sample_label, sample_path, sample_lf, restoration, genotype_mode) in enumerate(
                 work_items, start=1
@@ -4733,12 +4755,16 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
                     row["sample_color"] = color_map.get(sample_label, "")
                 new_results.append(row)
                 cache_key = _prs_result_cache_key(row)
+                existing_by_id[cache_key] = row
 
-                # Persist per-score (by-readiness), not once at the end. By-trait
-                # selects many scores in a single call, so an end-of-loop-only
-                # checkpoint loses every computed score if the Nth one — or the
-                # trait-summary build — crashes. Update + checkpoint after each
-                # score so completed work always survives.
+                # Persist as the run goes, not once at the end: by-trait selects many scores in one
+                # call, and an end-of-loop-only checkpoint lost every computed score if the Nth one,
+                # or the trait-summary build, crashed. Republished and checkpointed at a throttled
+                # pace (prs_publish_due), never after every score.
+                if not prs_publish_due(time.monotonic(), last_publish, last_publish_cost, i == total):
+                    gc.collect()
+                    continue
+                publish_started = time.monotonic()
                 async with self:
                     if not self._prs_compute_still_current(token, source_file):
                         logger.info(
@@ -4746,7 +4772,6 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
                             pgs_id,
                         )
                         return
-                    existing_by_id[cache_key] = row
                     self.prs_results = list(existing_by_id.values())
                     self.prs_results_source_file = source_file
                     self._build_prs_results_grid()
@@ -4762,6 +4787,8 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
                         except Exception as summary_exc:
                             logger.warning("Incremental trait summary rebuild failed: %s", summary_exc)
                     self._ensure_result_chart_selected()
+                last_publish = time.monotonic()
+                last_publish_cost = last_publish - publish_started
                 await _write_prs_checkpoint(checkpoint_args)
                 gc.collect()
 

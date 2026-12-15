@@ -968,6 +968,10 @@ Write-up: [docs/GRANIAN_POLARS_FORK_DEADLOCK.md](docs/GRANIAN_POLARS_FORK_DEADLO
 - **Grid pages must be O(page)**: sort once to a temp parquet, then slice (a multi-key
   `sort().slice()` re-sorts the whole frame per click). The sort artifact's name includes the source
   path, not just the state class.
+- **The serve watchdog** (`webui.serve_watchdog`, a child of `serve`) kills the whole tree when `/ping` stops
+  answering, skipping its own pid, and only after `SERVE_HEALTH_FAIL_LIMIT` (6) probes of `SERVE_HEALTH_TIMEOUT`
+  (10 s): with 2 of 5 s, a 15 s stall killed a working demo server, and killing itself first left Dagster's code
+  server without its parent, so its location stayed dead (whale, 2026-12-15). Tests: `tests/test_serve_watchdog.py`.
 - **Ctrl+C**: importing Polars installs a SIGINT handler with `SA_RESTART`, so a blocking `proc.wait()`
   never sees `KeyboardInterrupt`. Call `just_dna_lite.process.install_launcher_signal_handlers` before
   any wait on a child (first signal interrupts, second force-kills; SIGTERM and Ctrl+Z share the path).
@@ -1001,6 +1005,10 @@ during hot reload is harmless. After PRS/Compare changes, restart: hot reload ca
   an event that does (`refresh_output_files`, `save_metadata_to_dagster(False)`). Tests:
   `tests/test_dagster_off_loop.py`, `tests/test_dagster_runs_off_loop.py` (a loop ticker must not stall
   0.2 s while the worker runs).
+- **A long loop never rebuilds a growing table on every step.** `compute_selected_prs` republishes its results
+  table and trait summary through `prs_publish_due` (at least 3 s apart, and four times the last republish's
+  cost): both run on the event loop with the state locked, and per score a 632-item run stopped the server
+  answering for 15 s at a time. Tests: `tests/test_prs_publish_pace.py`.
 - **Upload / select-file handlers return `list[EventSpec]`, never `yield` them.** Reflex 0.9 marks the
   generator's `EventFuture` done when it exhausts, and a yielded EventSpec re-dispatched after that
   raises `Cannot add a child to an EventFuture that is already done`. Same rule as `poll_run_status`.
