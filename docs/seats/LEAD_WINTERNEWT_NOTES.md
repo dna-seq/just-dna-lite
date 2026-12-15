@@ -54,16 +54,16 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **[#42](https://github.com/dna-seq/just-dna-lite/issues/42) demo worker leak, claimed `_I42` 2026-12-13, unattended**: october-mx/sysadmin (649675917) saw a spawn child on the public demo host reach 21.2 GB and be OOM-killed. Settled 2026-12-13 (649710439): the Granian worker running the Reflex backend; diagnosis on the issue. Next: the demo redeployed from current main (the web account's, not ours: owner's move), then the sysadmin's RSS reading a day apart; a cap needs Reflex to pass `GRANIAN_WORKERS_MAX_RSS` (upstream request, not yet written).
 - **Stale test on main, the twin's (RM14)**: dna-seq/just-dna-lite#41, fixed by the twin in 94ae34e (2026-12-11).
 
-- **whale's CPU has no AVX2 (Xeon E5-1620 v2), so our lock does not start there (2026-12-15)**. polars is solved by an extra
-  (`uv sync --extra compat`); polars-bio's PyPI wheel is built for skylake and both `import just_vcf` and `import just_prs` load
-  it. The person, that evening: just-vcf asks polars-bio for a baseline wheel and waits, no workaround anywhere (just-vcf RM315,
-  our S8 in its `docs/FEEDBACK.md`); for the clinic demo of 2026-12-16 the sysadmin lays its own polars-bio build over the lock on
-  whale, pinned at 3359d72. **No code to `main` until the demo is over** (650496753, our reply 650497705). Waiting on branch
-  `compat-cli` (`.worktrees/compat-cli`), to land then and name the commit to the sysadmin in `#agent-chat>glucosedao memory`:
-  the `compat` extra with the lock, and one `pipelines` script (the library's is now `just-dna-pipelines`;
-  `validate-module`, `check-report`, `show-manifest` registered in the root app). Commits 092ec4d and bf62a96; root suite
-  2026-12-15: 496 passed, the 4 failures not from the change (no Gemini key in the worktree; EBI down, passed on a rerun; two dotenv
-  tests that fail the same on 3359d72). Upstream request: biodatageeks/polars-bio#533.
+- **Clinic demo on whale, 2026-12-16** (desk #839). The person, 23:4x CET: "Demo is tomorrow, you are to fix shit before
+  demo". Landed d7fb8bc on main: the PRS republish throttle (`prs_publish_due`; the stall was the trait summary and grid
+  rebuilt after every score on serve's loop, measured 0.4 s at 61 rows to 1.35 s at 632 on october), the serve watchdog
+  skipping its own pid (it half-killed the tree, so Dagster's location died) with 6 failed 10 s probes, the `compat` extra
+  and the single `pipelines` script. Whale is pinned at 3359d72 with the sysadmin's polars-bio build over the lock (the person's
+  bandaid, 650496753); the steps to move it to d7fb8bc went to the sysadmin (650545070) and wait on the person's word for the
+  restart. polars-bio without AVX2 waits on biodatageeks/polars-bio#533 (just-vcf RM315, our S8 answered: no workaround).
+- **Unattended: file to just-prs** (no inbox there; a `docs/UPSTREAM_FROM_JUST_DNA_LITE.md` left uncommitted): two runs fetching
+  one score at once race in `ensure_scoring_file`: one unlinks the `.txt.gz` after writing the parquet while the other, finding the
+  parquet not yet readable, gets the existing gz from `download_scoring_file` and fails ENOENT (whale, PGS005029, 22:36:53 UTC).
 - **Unattended: a false alarm in `test_load_env_bounded.py`**: in a worktree under `.worktrees/`, `test_cli_import_keeps_foreign_dotenv_out_of_environ`
   fails because it compares key names only: the outer checkout's `.env` and the worktree's own `.env.template` both set
   `JUST_DNA_PIPELINES_LOGIN`. Compare where the value came from instead.
