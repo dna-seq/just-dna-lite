@@ -170,7 +170,7 @@ is the enricher's: filed as https://github.com/dna-seq/just-dna-compiler/blob/ma
 
 **State:** unattended: V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
 direction and keeps single-answer scores apart, at the model reviewer's request; V5 reproduces the handoff's sleep
-counts); V8 next (IrisPlex on PGP genomes) · **Owner:** lead
+counts); V8 (IrisPlex on PGP genomes) after just-dna-curation adds eye colour to skin_looks (its VALIDATION.md, V8 row) · **Owner:** lead
 
 Asked by the maintainer through just-dna-curation, 2026-12-14 ("battletested code ... used to validate production
 modules for the paper"). Split agreed in `#agent-chat`: just-dna-curation checks what a module states (V1 to V4,
