@@ -65,6 +65,12 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   The report sorts with a total order (`report_logic._display_tiebreak`): rows tied on |weight| once
   listed in a different order on every run (rs429358 / rs7412 swapped between two runs on one sample). Our polars now
   matches the compiler workspace's, so `compilation.toolchain` no longer differs on that axis.
+- **A CPU without AVX2** (a Xeon E5 v2 server, some virtual machines): polars' ordinary runtime and polars-bio's PyPI
+  wheel (built for skylake) both end the process with an illegal instruction, exit 132, which no `try/except`
+  catches. `uv sync --extra compat` brings `polars[rtcompat]`; it stays an extra because polars prefers that runtime
+  wherever it is installed (`polars/_plr.py`; `POLARS_PREFER_PKG=32` overrides). **polars-bio has no such build yet**, and
+  `import just_vcf` and `import just_prs` both load it, so the app does not start on such a CPU from the lock alone.
+  just-vcf asked upstream for a baseline wheel (biodatageeks/polars-bio#533; its RM315, our S8, 2026-12-15); build no workaround here.
 - Format libs: `just-dna-format/compiler/enricher>=0.11.0` (taken 2026-12-13, once both registries served
   format 0.11; upstream `INTEGRATION_0_11` asks only that the floors rise together, as `INTEGRATION_0_10` did; the 0.8 line's adoption guide is upstream `docs/INTEGRATION_0_8.md`). After an upgrade, read upstream's "After upgrading" steps
   **before** the next cache pull: 0.8.8 asks to check each lane's `pull-record.json` for a missing

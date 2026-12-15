@@ -23,6 +23,10 @@ dependencies = [
   "just-dna-registry>=0.38.0",
 ]
 
+[project.optional-dependencies]
+# `uv sync --extra compat` on a CPU without AVX2; see just-dna-pipelines/pyproject.toml.
+compat = ["just-dna-pipelines[compat]"]
+
 [tool.uv.sources]
 just-dna-pipelines = { workspace = true }
 webui = { workspace = true }

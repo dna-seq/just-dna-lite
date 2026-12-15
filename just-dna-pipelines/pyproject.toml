@@ -63,6 +63,11 @@ dependencies = [
     "pyliftover>=0.4.1",
 ]
 
+[project.optional-dependencies]
+# A CPU without AVX2 (Intel before 2013, some virtual machines): polars' ordinary runtime dies there with an
+# illegal instruction. An extra, never a core dependency: polars prefers this baseline runtime wherever it is installed.
+compat = ["polars[rtcompat]>=2.1.0"]
+
 [project.scripts]
 pipelines = "just_dna_pipelines.cli:main"
 
