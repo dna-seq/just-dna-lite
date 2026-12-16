@@ -104,9 +104,17 @@ Diary: LEAD_WINTERNEWT_DIARY.md
     whale's two files are in `~/.local/state/october-mx/jdl-bench/`. Look at the screenshot, never at the pings alone. The venv is
     a worktree's own (`uv sync --extra compat`), named in `run.sh`. Left for the person to delete: the d7fb8bc tree
     `/data/just-dna-cache/jdl-d7fb8bc`, and the landed leftover `.worktrees/prs-012`.
-- **Unattended, after the 0.12.2 landing: a tested memory minimum** (the person asked, 2026-12-16; told 16 GB recommended, 8 GB untested).
-  Run the full app capped at 8 GB, then 16 GB (one genome annotated, with and without Ensembl, and one 7.6M-variant score), put the
-  tested minimum in the README and correct `docs/FAQ.md` "How fast is annotation?": it says under 750 MB, Table S10 measured 2.2 to 4.5 GB.
+- **Memory at 8 GB, asked by the person 2026-12-16; tested in Docker** (`--memory 8g`, no swap, 8 cores; runner `mem8/run.sh`, copy in
+  `~/data/jdl-backup`), Livia's genome: all modules pass (2.2 GB of process memory), the largest scores (7.6M variants) pass (5.5 GB), Ensembl
+  did not crash but spilled 49 to 87 GB and never finished; fixed on `prs-0121` (one chromosome at a time: 97 MB, 3 min 21 s, 6.8 GB).
+  Left: (1) DuckDB takes 75 % of the cap beside what the process holds: try 50 %. (2) The spill folder is `/tmp`, RAM on many Linux desktops:
+  default it to the output folder. (3) `resource_tracker`'s "Peak RAM" is the larger of start and end, no peak: use `ru_maxrss`. (4) The whole
+  stack (`serve` plus Dagster) at 8 GB is untested. (5) Then README minimum and `docs/FAQ.md` (says 750 MB). (6) A test on the join's spill.
+- **Branch `prs-0121`, state at 23:05 CET 2026-12-16, backed up in `~/data/jdl-backup` because `/data`'s disk is failing** (reformat at the
+  person's next sitting): 5 commits, plus uncommitted just-prs 0.12.2, `webui.prs_review` and its test. 0.12.2 compared on 89 rows: no score
+  or percentile moved, the 16 labels right; `reference_mean`, `reference_std` and `z_score` differ a little: look why, then add the pair
+  `("0.5.1", "0.12.2")`. One commit closes a private fault: **do not push before just-prs's lead answers 650871944, or 2026-12-17 12:00 CET.**
+  Then both suites, land, name the commit to the sysadmin for one restart (desk #864), with `prs_review --over-covered --write` for the 16 rows.
 - **just-module-creator plugin stale in this clone, waits on the person (2026-12-15)**: a local-scope 0.43.0 (format 0.7) shadows the project-scope 0.48.0; current is 0.48.38 (just-module-creator/lead, 650469577; versions checked here). A plugin change on a peer's word is the person's to approve; the commands were given in chat. Done when `installed_plugins.json` lists 0.48.38 for this clone and no local entry.
 
 ## Collision log (trial week from 2026-12-11)
