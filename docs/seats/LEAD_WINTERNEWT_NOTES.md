@@ -92,6 +92,10 @@ Diary: LEAD_WINTERNEWT_DIARY.md
     - **Expected differences, not the bump's:** `quality_label` / `synthetic_quality` flip between runs of one version: just-prs reads a
       coverage of 1.0000000000000002 as a percentage (16 of whale's 354 rows say Very Low for that alone). Sent to just-prs's lead with a tie
       defect in `best_performance_per_score` (650805945). When a release carries the fix, the stored rows need recomputing to lose the wrong label.
+    - **Go to 0.12.2 instead once it is on PyPI** (just-prs's lead, 650807476: both defects fixed, prs-ui stays 0.5.1; 0.12.1 was the newest at
+      18:24 CET on 2026-12-16): raise the floor, relock, and compare 0.12.2 too. Only stored rows with `weight_mass_coverage` over 1 (16 on
+      the demo) need recomputing for the right label. Suites on the branch with 0.12.1: pipelines 1022 passed; root 529 passed, 2 failed (the
+      Gemini key, absent in a worktree, and the review gate, which waits for the comparison).
     - In a worktree set `JUST_DNA_PIPELINES_CACHE_DIR=/just-dna-cache` for the pipelines suite (no `.env` there), and no `-n`: xdist is not installed.
   - **Unattended, small**: right after a server start the sample list appears ~6 s after the page, so a first click on a name under
     "Try a public genome" does nothing (seen by the sysadmin, 650617465).
