@@ -78,6 +78,12 @@ Diary: LEAD_WINTERNEWT_DIARY.md
     threadpoolctl is in, root suite, land, name the commit for the bench and the one live restart (the person's). f449dad goes live
     only on the person's word, if the demo leaves no time for PyPI.
     **f449dad passed whale's bench** (650617465: 286 pings, slowest 0.33 s); **live on whale since 2026-12-16 11:48 CET**, the person's own run of desk #850 (650683412).
+  - **The bump hid every saved PRS result on the live site** (checkpoints are gated on the package versions; missed before the
+    restart). The sysadmin re-registered both genomes' rows at 12:08 CET, originals kept as `prs_results.0.11.0.json` (650688439).
+  - **Unattended, after the demo, before the PyPI move**: gate a checkpoint on a version of the row's own format plus just-prs's
+    scoring, never on both package versions, so a bump neither hides valid results nor shows invalid ones; just-prs's lead agrees
+    (650688995). With it: a stale checkpoint must not be overwritten by the next compute (today it starts from an empty list and
+    replaces the file), and stored `synthetic_quality` labels can be older than a recompute's (6 of 21 compared).
   - **Unattended, small**: right after a server start the sample list appears ~6 s after the page, so a first click on a name under
     "Try a public genome" does nothing (seen by the sysadmin, 650617465).
   - **Our bench**: `/data/just-dna-cache/ui-bench/ab.sh NAME TREE` (the PRS tab alone on TREE's source, port 3910, no Dagster; env
