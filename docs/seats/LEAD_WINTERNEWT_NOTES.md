@@ -63,8 +63,7 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   restart. polars-bio without AVX2 waits on biodatageeks/polars-bio#533 (just-vcf RM315, our S8 answered: no workaround).
 - **The PRS freeze, state at 2026-12-16 ~06:50.** Cause (stacks and a browser bench): prs-ui's `build_trait_summary`, ~25 to 50 s for
   134 to 220 saved scores, on the event loop when a genome opens and again on each switch to By Trait. Not the catalog load (0.3 s).
-  - **The live site is on d7fb8bc** and is not safe: opening Livia (220 saved) makes the watchdog restart it (650604950). glucosedao
-    no longer serves. Desk #847 (sysadmin's) asks to show 4 saved scores per genome meanwhile.
+  - Until then the live site was d7fb8bc, where opening Livia (220 saved) made the watchdog restart it (650604950).
   - **f3d8eed is bad** (the build in a thread: hung whale 85 s, taken back; desk #844 is spent). Never deploy it.
   - **9dccddb on main** builds in two worker processes (CLAUDE.md, "PRS results views"); bench: longest pause 0.3 to 0.5 s on 4 cores
     against 39 s. Asked the sysadmin to run it on whale's bench (/data/web/jdl-bench, 650611495); the live restart is the person's.
@@ -78,7 +77,7 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   - **On the PyPI release, at once**: a new branch from 39f5ef8, `uv lock`, check that just-prs and prs-ui come from PyPI and
     threadpoolctl is in, root suite, land, name the commit for the bench and the one live restart (the person's). f449dad goes live
     only on the person's word, if the demo leaves no time for PyPI.
-    **f449dad passed whale's bench** (650617465: 286 pings, slowest 0.33 s); its live restart is desk #850 (the sysadmin's).
+    **f449dad passed whale's bench** (650617465: 286 pings, slowest 0.33 s); **live on whale since 2026-12-16 11:48 CET**, the person's own run of desk #850 (650683412).
   - **Unattended, small**: right after a server start the sample list appears ~6 s after the page, so a first click on a name under
     "Try a public genome" does nothing (seen by the sysadmin, 650617465).
   - **Our bench**: `/data/just-dna-cache/ui-bench/ab.sh NAME TREE` (the PRS tab alone on TREE's source, port 3910, no Dagster; env
