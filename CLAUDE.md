@@ -1008,17 +1008,20 @@ during hot reload is harmless. After PRS/Compare changes, restart: hot reload ca
 - **A long loop never rebuilds a growing table on every step.** `compute_selected_prs` republishes its results
   table and trait summary through `prs_publish_due` (at least 3 s apart, and four times the last republish's
   cost): both run on the event loop with the state locked, and one trait summary costs 0.4 s at 61 results, 1.35 s
-  at 632. This was not the whole of whale's 10 to 20 s stalls: those also came on opening the PRS tab and searching,
-  before any compute (2026-12-16), where the catalog is loaded on the loop per visitor (prs-ui's `load_compute_scores`,
-  our `PRSTraitState._build_trait_df`; the fix is just-prs's next release plus our half). Tests:
-  `tests/test_prs_publish_pace.py`.
-- **PRS results views are built off the loop** (`PRSState._publish_prs_views` → `_render_prs_views`): prs-ui's
-  `_build_prs_results_grid` and `build_trait_summary` run on a fresh, unregistered `PRSState` given every field, in a
-  worker thread with the context copied (a state cannot be created in a bare thread), and the reassigned fields are
-  applied under the lock only if `_prs_view_generation` still matches. The table first, the summary after. Restoring a
-  checkpoint and a run's republish go through it; a mode switch still builds on the loop. Opening a genome with 134
-  saved scores froze the demo for ~10 s per visitor (sysadmin's py-spy, 2026-12-16). Tests:
-  `tests/test_prs_views_off_loop.py`.
+  at 632. The larger stalls were the same summary rebuilt when a genome opened or the tab changed (next item).
+  Tests: `tests/test_prs_publish_pace.py`.
+- **PRS results views are built in worker processes** (`PRSState._publish_prs_views` → `webui.compute.prs_views`,
+  two workers started with the server because importing `webui.state` takes ~8 s): prs-ui's `_build_prs_results_grid`
+  and `build_trait_summary` run on a fresh, unregistered `PRSState` given the live one's plain fields
+  (`_prs_view_values`), and the reassigned fields are applied under the lock only if `_prs_view_generation` still
+  matches, each only if the visitor did not change it meanwhile. The table first, the summary after, with a notice
+  (`prs_summary_building`); finished builds are remembered by their inputs, so the next visitor gets them at once.
+  Restoring a checkpoint, a run's republish, the tab switch and an all-computed run go through it; prs-ui's own
+  setting handlers (grouping, quality, population) still build on the loop. **Never in a thread of the web process**:
+  that version (f3d8eed) hung whale for 85 s until the watchdog killed it (cause unproven: GIL contention or Polars in
+  a new thread). Measured on 4 cores with 220 saved scores: the longest pause 39 s before, 0.5 s now; on just-prs
+  0.11 the summary itself takes ~25 s (0.12 makes it ~1 s). **Judge a freeze fix on the rendered page, not on /ping
+  alone**: a build that shows nothing also pings well. Tests: `tests/test_prs_views_off_loop.py`.
 - **Upload / select-file handlers return `list[EventSpec]`, never `yield` them.** Reflex 0.9 marks the
   generator's `EventFuture` done when it exhausts, and a yielded EventSpec re-dispatched after that
   raises `Cannot add a child to an EventFuture that is already done`. Same rule as `poll_run_status`.

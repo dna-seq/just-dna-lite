@@ -20,6 +20,7 @@ from just_dna_pipelines.runtime import load_env
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from webui.compute.jobs import kill_all_jobs
 from webui.compute.pool import run_in_compute, start_pool, stop_pool
+from webui.compute.prs_views import start_prs_views_pool, stop_prs_views_pool
 from webui.dagster_reads import delete_orphaned_not_started_runs
 from webui.default_samples import default_samples_future
 from webui.grid import clear_grid_artifacts
@@ -665,12 +666,14 @@ async def _compute_tier_lifespan() -> AsyncIterator[None]:
     """
     clear_grid_artifacts()  # a SIGKILLed previous run leaves ownerless sorted parquet
     start_pool()
+    start_prs_views_pool()
     cleanup = asyncio.create_task(_delete_orphaned_runs())
     try:
         yield
     finally:
         cleanup.cancel()
         stop_pool()
+        stop_prs_views_pool()
         killed = kill_all_jobs()
         if killed:
             print(f"[compute] killed {len(killed)} job child(ren) on shutdown", flush=True)

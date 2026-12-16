@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import base64
-import contextvars
 import copy
 import gc
 import logging
@@ -76,6 +75,7 @@ from just_dna_format.integrity import IntegrityError, build_artifact
 from just_dna_format.manifest import read_manifest
 from webui.compute.jobs import await_job, forget_job, submit_job
 from webui.compute.pool import run_in_compute
+from webui.compute.prs_views import render_prs_views
 from webui.dagster_reads import (
     NormalizationStats,
     analysis_job_name,
@@ -3730,12 +3730,14 @@ def _compute_single_prs(
 _PRS_VIEW_INPUTS = frozenset({"prs_results", "status_message"})
 
 
-def _render_prs_views(scratch: "PRSState", values: dict[str, Any], summary: bool) -> dict[str, Any]:
+def _render_prs_views(
+    scratch: "PRSState", values: dict[str, Any], summary: bool, chart: bool = True
+) -> dict[str, Any]:
     """Build the PRS results grid (and, with ``summary``, the trait summary and chart) on a detached state.
 
-    Run in a worker thread: prs-ui builds these as methods on the state, and on the event loop they froze
-    the whole server (a genome opened with 134 saved scores held the loop for ~10 s on the demo, 2026-12-16).
-    ``scratch`` is a fresh, unregistered ``PRSState`` given every field of the live one; the results are
+    Run in a worker process (``webui.compute.prs_views``): prs-ui builds these as methods on the state, and
+    on the event loop they froze the whole server (134 saved scores: ~10 s on the demo, 2026-12-16).
+    ``scratch`` is a fresh, unregistered ``PRSState`` given the live one's plain fields; the results are
     deep-copied, since the builders may touch their rows. Returns the fields the builders reassigned.
     """
     for name, value in values.items():
@@ -3748,12 +3750,35 @@ def _render_prs_views(scratch: "PRSState", values: dict[str, Any], summary: bool
             scratch.build_trait_summary()
         except Exception as summary_exc:
             logger.warning("Trait summary build failed (results kept): %s", summary_exc)
-        scratch._ensure_result_chart_selected()
+        if chart:
+            scratch._ensure_result_chart_selected()
     return {
         name: scratch.get_value(name)
         for name in values
         if name not in _PRS_VIEW_INPUTS and scratch.get_value(name) is not before[name]
     }
+
+
+def _prs_view_values(state: "PRSState") -> dict[str, Any]:
+    """The state's plain fields, which is all a view build reads and all that crosses to a worker.
+
+    Left out: the score picker's own grid, the visitor's connection (``router_data``) and the local-model
+    panel, which no view reads, and anything not plain, a LazyFrame first.
+    """
+    unread = ("lf_grid", "_lf_grid", "router_data", "local_explain", "_local_explain")
+    names = [n for n in type(state).get_fields() if not n.startswith(unread)]
+    values = {name: state.get_value(name) for name in names}
+    return {n: v for n, v in values.items() if v is None or isinstance(v, (str, int, float, bool, list, dict))}
+
+
+def _apply_prs_views(state: "PRSState", values: dict[str, Any], changed: dict[str, Any]) -> None:
+    """Write views built from ``values`` onto the live state, keeping any field changed since ``values``."""
+    # The builders clear this cache in their own process; here it would keep charts of the previous results.
+    _prs_ui_mixin.clear_cached_trait_charts()
+    for name, value in changed.items():
+        current = state.get_value(name)
+        if current is values[name] or current == values[name]:
+            setattr(state, name, value)
 
 
 #: A PRS run republishes its results table and trait summary at most this often, and never sooner than
@@ -3880,6 +3905,10 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
     prs_compute_token: int = 0
     # Bumped whenever the shown results change; a view built off the loop is applied only if it still matches.
     _prs_view_generation: int = 0
+    # True while the trait summary of the shown results is being built (the page says so).
+    prs_summary_building: bool = False
+    # The generation whose trait summary is built or being built, so a tab switch does not build it again.
+    _prs_summary_generation: int = -1
     prs_selection_mode: str = "traits"
     compute_mode: str = "trait"
     prs_force_recompute: bool = False
@@ -4000,27 +4029,46 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
         self._prs_view_generation += 1
         self._clear_prs_sample_state()
 
-    async def _publish_prs_views(self, generation: int, summary: bool) -> None:
-        """Rebuild the results grid (and the trait summary) in a worker thread, then apply it under the lock.
+    async def _publish_prs_views(self, generation: int, summary: bool, chart: bool = True) -> None:
+        """Rebuild the results grid (and the trait summary) in a worker process, then apply it under the lock.
 
         Background events only. The table comes first and the summary after (``summary``), so a genome with
         many saved scores shows its table at once instead of freezing every visitor's page while the summary
-        builds. Dropped when the results changed meanwhile (``_prs_view_generation``).
+        builds. Dropped when the results changed meanwhile (``_prs_view_generation``); a single field the
+        visitor changed meanwhile (a chart opened, another grouping) keeps the visitor's value.
         """
         async with self:
             if self._prs_view_generation != generation:
                 return
-            values = {name: self.get_value(name) for name in type(self).get_fields()}
-        scratch = PRSState(_reflex_internal_init=True)
-        context = contextvars.copy_context()
-        changed = await asyncio.get_running_loop().run_in_executor(
-            None, context.run, _render_prs_views, scratch, values, summary
-        )
+            values = _prs_view_values(self)
+            if summary:
+                self._prs_summary_generation = generation
+                self.prs_summary_building = True
+        try:
+            changed = await render_prs_views(values, summary, chart)
+        except Exception as exc:
+            logger.warning("PRS views not built (the results are kept): %s", exc)
+            async with self:
+                if self._prs_summary_generation == generation:
+                    self._prs_summary_generation = -1
+                    self.prs_summary_building = False
+            return
         async with self:
+            if summary and self._prs_summary_generation == generation:
+                self.prs_summary_building = False
             if self._prs_view_generation != generation:
                 return
-            for name, value in changed.items():
-                setattr(self, name, value)
+            _apply_prs_views(self, values, changed)
+
+    @rx.event(background=True)
+    async def rebuild_prs_views(self, chart: bool = True) -> None:
+        """Rebuild the grid and trait summary of the results already shown, off the event loop."""
+        async with self:
+            if not self.prs_results:
+                return
+            self._prs_view_generation += 1
+            generation = self._prs_view_generation
+        await self._publish_prs_views(generation, summary=True, chart=chart)
 
     @rx.var
     def prs_results_genome_label(self) -> str:
@@ -4478,26 +4526,25 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
                 if self._prs_compute_still_current(token, source_file):
                     self.ancestry_detection_status = "failed"
 
-    def set_compute_mode(self, value: str | list[str]) -> None:
+    def set_compute_mode(self, value: str | list[str]) -> Any:
         """Switch the By Trait / By PRS workbench tab."""
         mode = value if isinstance(value, str) else (value[0] if value else "trait")
         if mode not in ("trait", "prs"):
             mode = "trait"
         self.compute_mode = mode
-        self.set_prs_selection_mode("traits" if mode == "trait" else "individual")
+        return self.set_prs_selection_mode("traits" if mode == "trait" else "individual")
 
-    def set_prs_selection_mode(self, mode: str) -> None:
+    def set_prs_selection_mode(self, mode: str) -> Any:
         self.prs_selection_mode = mode
         self.compute_mode = "trait" if mode == "traits" else "prs"
         self.prs_view_mode = "grouped" if mode == "traits" else "individual"
         if mode == "individual" and self.selected_pgs_ids:
             self._sync_loaded_grid_selection(self.selected_pgs_ids)
-        # Always rebuild on switch to traits so the grouped view reflects the
-        # CURRENT prs_results — never a stale cached snapshot. Guarding on
-        # "not self.trait_summary_rows" previously froze the view (e.g. at 13
+        # Rebuild on switch to traits unless the summary of the CURRENT results is built or on its way.
+        # Guarding on "not self.trait_summary_rows" previously froze the view (e.g. at 13
         # models) once any summary existed, even after more scores computed.
-        if mode == "traits" and self.prs_results:
-            self.build_trait_summary()
+        if mode == "traits" and self.prs_results and self._prs_summary_generation != self._prs_view_generation:
+            return PRSState.rebuild_prs_views(False)
 
     def sync_trait_pgs_ids(self, ids: list[str]) -> None:
         """Receive resolved PGS IDs from PRSTraitState."""
@@ -4602,7 +4649,7 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
         yield PRSTraitState.load_traits(self.genome_build, self.prs_genotypes_path, self.include_harmonized)
 
     @rx.event(background=True)
-    async def compute_selected_prs(self) -> None:
+    async def compute_selected_prs(self) -> Any:
         """Compute PRS in background so the UI stays responsive.
 
         Uses @rx.event(background=True) to release the Reflex state lock
@@ -4625,12 +4672,10 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
             selected_ids = list(self.selected_pgs_ids)
             if not selected_ids:
                 if self.prs_results:
-                    self.build_trait_summary()
-                    self._ensure_result_chart_selected()
                     self.status_message = (
                         "Showing cached PRS results. Select a trait above to compute more scores."
                     )
-                    return
+                    return PRSState.rebuild_prs_views(True)
                 self.status_message = "No PGS scores selected. Load and select scores above."
                 return
 
@@ -4692,15 +4737,11 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
                 self._reset_selected_result()
 
             if not work_items:
-                self._build_prs_results_grid()
                 self.prs_computing = False
                 self.prs_progress = 100
                 n_selected = len(selected_ids) * max(len(sample_jobs), 1)
                 self.status_message = f"All {n_selected} selected score(s) already computed"
-                if self.prs_results:
-                    self.build_trait_summary()
-                    self._ensure_result_chart_selected()
-                return
+                return PRSState.rebuild_prs_views(True)
 
             self.status_message = f"Computing PRS for {total} score(s)..." + (
                 f" ({len(existing_by_id)} already computed)" if existing_by_id else ""

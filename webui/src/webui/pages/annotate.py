@@ -3564,6 +3564,17 @@ def _prs_tab_content() -> rx.Component:
             rx.vstack(
                 _prs_current_sample_source(),
                 rx.cond(
+                    PRSState.prs_summary_building,
+                    rx.callout(
+                        "Preparing the summary of this genome's saved or new results. With hundreds of scores "
+                        "this takes up to a minute; the page stays usable and the table fills in by itself.",
+                        icon="loader",
+                        color_scheme="blue",
+                        size="1",
+                        width="100%",
+                    ),
+                ),
+                rx.cond(
                     PRSState.prs_results.length() > 0,  # type: ignore[operator]
                     local_explain_panel(
                         PRSState,

@@ -81,12 +81,12 @@ def stop_pool() -> None:
     pool, _pool = _pool, None
     if pool is None:
         return
-    _kill_workers(pool)
+    kill_pool_workers(pool)
     pool.shutdown(wait=False, cancel_futures=True)
     print("[compute] pool stopped", flush=True)
 
 
-def _kill_workers(pool: ProcessPoolExecutor) -> list[int]:
+def kill_pool_workers(pool: ProcessPoolExecutor) -> list[int]:
     """SIGKILL every worker of *pool* and return the pids killed.
 
     SIGKILL, not SIGTERM: a worker parked inside a native thread pool never runs a
@@ -106,7 +106,7 @@ async def _rebuild_pool() -> None:
     global _pool
     pool, _pool = _pool, None
     if pool is not None:
-        killed = _kill_workers(pool)
+        killed = kill_pool_workers(pool)
         pool.shutdown(wait=False, cancel_futures=True)
         print(f"[compute] pool rebuilt after timeout; killed pids={killed}", flush=True)
     start_pool()
