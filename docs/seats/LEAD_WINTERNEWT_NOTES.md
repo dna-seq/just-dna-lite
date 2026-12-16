@@ -61,22 +61,21 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   and the single `pipelines` script. Whale is pinned at 3359d72 with the sysadmin's polars-bio build over the lock (the person's
   bandaid, 650496753); the steps to move it to d7fb8bc went to the sysadmin (650545070) and wait on the person's word for the
   restart. polars-bio without AVX2 waits on biodatageeks/polars-bio#533 (just-vcf RM315, our S8 answered: no workaround).
-- **Whale runs d7fb8bc since 2026-12-16 00:38 CET; the stall is still there** (650553758): /ping over 20 s on opening the PRS
-  tab, trait search and Select Filtered, before any compute; Dagster stays loaded. My republish diagnosis was at most part of it.
-  The person gave the catalog-on-the-loop fix to just-prs/lead-winternewt (650558911, our input 650560659), for its next prs-ui /
-  just-prs release, the `ensure_scoring_file` race included. **Ours, next:** `PRSTraitState._build_trait_df` off the loop and cached
-  per process, the catalog warmed at server start through the call they add, scores computed outside the web process; then bump
-  and measure /ping while a tab opens. Test page with a loop-stall monitor: `/data/just-dna-cache/ui-bench` (`run.sh`, port
-  3910; the driver was in a scratchpad). Its build failed on october at load 110 to 150; try when the machine is quiet.
-  Stacks (sysadmin py-spy, 650561171, 2026-12-16 01:3x CET): opening a genome with 134 saved scores busies the loop ~10 s, 81 % in
-  `restore_prs_checkpoint_for_file > _apply_prs_checkpoint` > prs-ui `build_trait_summary` (absolute_risk_bundle per score; an
-  alias map rebuilt per score, 5.3 of 8.7 s, theirs). Asked just-prs for thread-safe pure twins of `build_trait_summary` and
-  `_build_prs_results_grid` (650562217); default by 03:00 CET: I split it in our state.py on their next release. The watchdog
-  stays: at 00:27 UTC it killed whale after 75 s frozen and lost a batch; the freeze is the fault.
-  **f3d8eed landed** (the person: "keep them, fix the freeze", 2026-12-16 ~02:00): the results grid and trait summary build on a detached
-  state in a worker thread (`_publish_prs_views`), table first, for a restored checkpoint and a run's republish. Named to the sysadmin
-  for whale with a ping check; the restart is desk #844 (2026-12-16, default: whale stays on d7fb8bc; with a way back to it if f3d8eed does worse). Left on the loop: the mode switch's rebuild, the two cached-results
-  paths at the start of `compute_selected_prs`, and the catalog load on opening the tab (just-prs's).
+- **The PRS freeze, state at 2026-12-16 ~06:50.** Cause (stacks and a browser bench): prs-ui's `build_trait_summary`, ~25 to 50 s for
+  134 to 220 saved scores, on the event loop when a genome opens and again on each switch to By Trait. Not the catalog load (0.3 s).
+  - **The live site is on d7fb8bc** and is not safe: opening Livia (220 saved) makes the watchdog restart it (650604950). glucosedao
+    no longer serves. Desk #847 (sysadmin's) asks to show 4 saved scores per genome meanwhile.
+  - **f3d8eed is bad** (the build in a thread: hung whale 85 s, taken back; desk #844 is spent). Never deploy it.
+  - **9dccddb on main** builds in two worker processes (CLAUDE.md, "PRS results views"); bench: longest pause 0.3 to 0.5 s on 4 cores
+    against 39 s. Asked the sysadmin to run it on whale's bench (/data/web/jdl-bench, 650611495); the live restart is the person's.
+  - **just-prs 0.12.0 / prs-ui 0.5.0**, due this morning (just-prs/lead-winternewt, `#agent-chat>prs event loop`), makes the summary
+    ~1 s; bench pass at 48db5b7 over d7fb8bc (650608062). **On its PyPI release, at once**: bump both floors, relock, call
+    `warm_prs_ui_caches(catalog)` at server start, root suite, our bench, name the commit to the sysadmin for whale's bench.
+    Asked them to put the sample into `_TRAIT_CHART_CACHE`'s key (one visitor could see another's chart; from the code only).
+  - **Our bench**: `/data/just-dna-cache/ui-bench/ab.sh NAME TREE` (the PRS tab alone on TREE's source, port 3910, no Dagster; env
+    `BENCH_ROWS` a prs_results.json, `BENCH_N`, `BENCH_PIN="taskset -c 0-3"`, `POLARS_FORCE_PKG=compat`, `VISITORS`, `AB_ARGS=--fast`);
+    whale's two files are in `~/.local/state/october-mx/jdl-bench/`. Look at the screenshot, never at the pings alone. The venv is
+    `.worktrees/prs-modeswitch/.venv`; the d7fb8bc tree is the detached worktree `/data/just-dna-cache/jdl-d7fb8bc` (remove when done).
 - **just-module-creator plugin stale in this clone, waits on the person (2026-12-15)**: a local-scope 0.43.0 (format 0.7) shadows the project-scope 0.48.0; current is 0.48.38 (just-module-creator/lead, 650469577; versions checked here). A plugin change on a peer's word is the person's to approve; the commands were given in chat. Done when `installed_plugins.json` lists 0.48.38 for this clone and no local entry.
 
 ## Collision log (trial week from 2026-12-11)
