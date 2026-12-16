@@ -444,6 +444,10 @@ person. **No on/off flag**: `RestorationContext.enabled` measures the callset. G
   Not a callability proof, so restored rows render with an `inferred` badge. Never merge the two
   categories.
 - Not an expansion member (`locus_count > 1`, plus the pre-0.6 `ref` guard). Not `requires_callable`.
+- Not a pathogenic assertion (`PATHOGENIC_TIERS` on the effective `clin_sig`, else the legacy `pathogenic`
+  boolean): ClinVar never calls the reference genotype pathogenic, so such a hom-ref row is a misspelled indel.
+  Cancer 2.0.2, cardio 2.0.2 and pathogenic 2.0.0 carry 150, 65 and 403 of them (one locus, one `ref`, so
+  neither guard above sees them), and restored they showed nearly every reader a pathogenic variant.
 - `hom_ref_rows` returns `None` for a lead table without `ref`/coordinates (exclusion by schema).
 
 The restored frame is built from `vcf_lf.limit(0)` + `hstack`, so it inherits the schema. Restored

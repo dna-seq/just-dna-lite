@@ -376,6 +376,32 @@ class TestHomRefRowSelection:
         ])
         assert hom_ref_rows(lead).collect()["rsid"].to_list() == ["rs4988235"]
 
+    @pytest.mark.parametrize(("clin_sig", "pathogenic", "restored"), [
+        ("pathogenic", None, False),
+        ("Likely_Pathogenic ", None, False),     # read as the report reads it: trimmed, any case
+        (None, True, False),                     # pre-clin_sig artifact: the legacy boolean
+        ("", True, False),
+        ("benign", True, True),                  # the column wins over the boolean
+        ("risk_factor", None, True),             # not a pathogenic assertion
+        (None, None, True),
+    ], ids=["pathogenic", "likely-pathogenic", "boolean", "empty-column-boolean", "column-wins",
+            "risk-factor", "unstated"])
+    def test_a_hom_ref_row_asserting_pathogenic_is_never_restored(self, clin_sig, pathogenic, restored):
+        """Cancer 2.0.2's EXT1 rs1182900059: a duplication `T -> TG` authored `T/TG` and `TG/TG`, both
+        resolved against `ref=TG`, so `TG/TG` reads as hom-ref. One locus, one `ref` spelling: neither
+        guard above sees it, and restoring it showed nearly every reader a pathogenic variant (2026-12-16).
+        Its het sibling stays out either way (not hom-ref), so it is in the fixture to show nothing else
+        at the site is touched."""
+        frame = pl.DataFrame(
+            [{"rsid": "rs1182900059", "chrom": "8", "start": 118110602, "ref": "TG", "genotype": g,
+              "module": "cancer", "weight": 0.0, "state": "risk", "clin_sig": clin_sig, "pathogenic": pathogenic}
+             for g in (["T", "TG"], ["TG", "TG"])],
+            schema={"rsid": pl.String, "chrom": pl.String, "start": pl.UInt32, "ref": pl.String,
+                    "genotype": pl.List(pl.String), "module": pl.String, "weight": pl.Float64,
+                    "state": pl.String, "clin_sig": pl.String, "pathogenic": pl.Boolean},
+        ).lazy()
+        assert hom_ref_rows(frame).collect().height == (1 if restored else 0)
+
     @pytest.mark.parametrize("requires_callable", [True, False, None])
     def test_hom_ref_selection_does_not_decide_callability(self, requires_callable):
         """Whether a flagged row may be restored depends on the callset and on where the site lies,

@@ -132,6 +132,10 @@ VCF_FACET_NAME = "user_vcf_facet.json"
 #: is refused: a gVCF's gaps between blocks are positions nobody called.
 ABSENCE_ALLOWS_RESTORATION = frozenset({"weak_reference", "reference", "unknown"})
 
+#: `clin_sig` tiers that assert a variant allele causes disease; a hom-ref row carrying one is never
+#: restored (`hom_ref_rows`).
+PATHOGENIC_TIERS = frozenset({"pathogenic", "likely_pathogenic"})
+
 #: Scaffolds, alt contigs and decoys carry a handful of calls each and would skew the gap
 #: distribution, so density is measured on the primary assembly only.
 _PRIMARY_CONTIG = r"^(?:\d+|X|Y|MT)$"
@@ -421,6 +425,23 @@ def hom_ref_rows(lead_lf: pl.LazyFrame) -> Optional[pl.LazyFrame]:
     candidates = placed.join(ambiguous_sites, on=["chrom", "start"], how="anti")
     if "locus_count" in names:
         candidates = candidates.filter(pl.col("locus_count").fill_null(1) <= 1)
+
+    # A pathogenic or likely pathogenic assertion is about a variant allele, never about the reference
+    # genotype, so a hom-ref row carrying one is a misspelling and is never restored. Neither test above
+    # sees it when the misspelling leaves one locus and one `ref` spelling: cancer 2.0.2, cardio 2.0.2 and
+    # pathogenic 2.0.0 author a duplication `T -> TG` as `T/TG` and `TG/TG`, the second resolved against
+    # `ref=TG`, where it reads as hom-ref (150, 65 and 403 rows; EXT1 rs1182900059, TP53 rs2151033977).
+    # Restored, each told nearly every reader they carry a pathogenic variant (4 on one public genome
+    # from cancer alone; 2026-12-16). Read as `report_logic._effective_clin_sig` does: the column first,
+    # else the legacy `pathogenic` boolean.
+    clin_sig = (pl.col("clin_sig").str.strip_chars().str.to_lowercase() if "clin_sig" in names
+                else pl.lit(None, dtype=pl.String))
+    asserted_pathogenic = clin_sig.is_in(list(PATHOGENIC_TIERS))
+    if "pathogenic" in names:
+        asserted_pathogenic = asserted_pathogenic | (
+            (clin_sig.is_null() | (clin_sig == "")) & pl.col("pathogenic").fill_null(False)
+        )
+    candidates = candidates.filter(~asserted_pathogenic.fill_null(False))
 
     # `requires_callable` is not decided here: whether a flagged row may be restored depends on the
     # callset and on where the site lies, so it is decided with the context in `_callability_gate`.
