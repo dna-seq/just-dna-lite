@@ -141,4 +141,4 @@ Each claim checked against `main` today. Nothing posted.
 - **Registry 0.38.1, 2026-12-13**: lock-only bump, registry tests 67 passed; on main as https://github.com/dna-seq/just-dna-lite/commit/b31abd1 (the lead, 2026-12-14).
 - **Registry 0.38.2, 2026-12-14**: lock-only bump, registry tests 67 passed; on main as https://github.com/dna-seq/just-dna-lite/commit/3852df4 (the lead).
 - **Registry 0.38.3, 2026-12-14**: lock-only bump, registry tests 67 passed; on main as https://github.com/dna-seq/just-dna-lite/commit/765deb5 (the lead).
-- **Registry 0.38.4, 2026-12-15**: lock-only bump on `bump/just-dna-registry-0.38.4` (4e67f12, local), registry tests 67 passed; both servers serve 0.38.4; handed to the lead.
+- **Registry 0.38.4, 2026-12-15**: lock-only bump, registry tests 67 passed on the branch; the lead relocked on main as https://github.com/dna-seq/just-dna-lite/commit/b6ce753 (the branch was behind main).
