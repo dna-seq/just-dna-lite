@@ -104,6 +104,9 @@ Diary: LEAD_WINTERNEWT_DIARY.md
     whale's two files are in `~/.local/state/october-mx/jdl-bench/`. Look at the screenshot, never at the pings alone. The venv is
     a worktree's own (`uv sync --extra compat`), named in `run.sh`. Left for the person to delete: the d7fb8bc tree
     `/data/just-dna-cache/jdl-d7fb8bc`, and the landed leftover `.worktrees/prs-012`.
+- **Unattended, after the 0.12.2 landing: a tested memory minimum** (the person asked, 2026-12-16; told 16 GB recommended, 8 GB untested).
+  Run the full app capped at 8 GB, then 16 GB (one genome annotated, with and without Ensembl, and one 7.6M-variant score), put the
+  tested minimum in the README and correct `docs/FAQ.md` "How fast is annotation?": it says under 750 MB, Table S10 measured 2.2 to 4.5 GB.
 - **just-module-creator plugin stale in this clone, waits on the person (2026-12-15)**: a local-scope 0.43.0 (format 0.7) shadows the project-scope 0.48.0; current is 0.48.38 (just-module-creator/lead, 650469577; versions checked here). A plugin change on a peer's word is the person's to approve; the commands were given in chat. Done when `installed_plugins.json` lists 0.48.38 for this clone and no local entry.
 
 ## Collision log (trial week from 2026-12-11)
