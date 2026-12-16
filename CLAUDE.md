@@ -560,7 +560,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   shortened `population` marked "population not coded"; *Population not specified* only when neither
   (`_evidence_summary`). Ancestry: `just_dna_pipelines.sample_ancestry` infers the sample's superpopulation with
   just-prs (`PRSCatalog.infer_sample_ancestry`, the PRS tab's call, ~20 s) once per normalized parquet and caches
-  it as `sample_ancestry.json` beside it (keyed on its size and mtime; an inconclusive result is cached too). Under
+  it as `sample_ancestry.json` beside it (keyed on its size and mtime; an inconclusive result is cached too; raise
+  `SAMPLE_ANCESTRY_VERSION` when just-prs would answer differently for the same file, as 0.12.1 does for a partial one). Under
   `MIN_ANCESTRY_CONFIDENCE` (0.8) nothing is matched. A row reads ✓ included, ⚠ not included (all studies coded,
   none the reader's), "no match among coded studies; N uncoded", or ? unknown (no codes); text populations are
   never matched. Each section counts its read rows and names the inference and its confidence, and says it is
@@ -1136,7 +1137,7 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
   many minutes). Its reports are linked in the tab and listed in the Reports tab.
 - Research model, not a clinical tool: the report says so, and that its scores are predictions.
 
-## PRS (`just-prs>=0.12.0`, `prs-ui>=0.5.0`)
+## PRS (`just-prs>=0.12.1`, `prs-ui>=0.5.1`)
 
 `PRSState(PRSComputeStateMixin, LazyFrameGridMixin, rx.State)` is independent of `UploadState` (own grid
 mixin; a substate would clash in the MRO) and defines `genome_build`, `cache_dir`, `status_message`

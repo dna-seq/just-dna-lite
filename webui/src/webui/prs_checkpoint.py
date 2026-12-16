@@ -40,7 +40,10 @@ READABLE_FORMATS = frozenset({
 #: The library versions someone compared against the stored rows. A test holds the installed ones to this, so a
 #: bump is reviewed when it is made: does a stored row lose or change a field, a score, a percentile?
 #: 0.12.0 against 0.11.0: same row builder, scoring and percentiles; 21 recomputed scores equal in every one.
-REVIEWED_LIBRARIES = frozenset({("0.5.0", "0.12.0")})
+#: 0.12.1 against 0.12.0 and against the demo's stored rows: all 354 recomputed, every score and percentile equal.
+#: The quality label alone moves, between runs of one version too: just-prs reads a coverage of 1.0000000000000002 as
+#: a percentage. 0.12.1's new reference scoring is not in the published distributions the percentiles are read from.
+REVIEWED_LIBRARIES = frozenset({("0.5.0", "0.12.0"), ("0.5.1", "0.12.1")})
 
 
 def installed_prs_libraries() -> tuple[str, str]:
