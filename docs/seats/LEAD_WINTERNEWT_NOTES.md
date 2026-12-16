@@ -67,9 +67,16 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   prs-ui's trait summary, 25 to 50 s for 134 to 220 saved scores, on the event loop. Cure: just-prs 0.12 / prs-ui 0.5 (~1 s), our
   worker processes (CLAUDE.md, "PRS results views"), the catalog warmed at start. f3d8eed (a thread) is bad: never deploy it.
   - **2cce0c2 on main**: the same from PyPI, plus checkpoints gated on the row's own format (`prs_checkpoint.READABLE_FORMATS`), after
-    the bump hid the live saved results for 20 minutes. Named to the sysadmin for whale's bench; the live restart is the person's.
+    the bump hid the live saved results for 20 minutes. **Passed whale's bench**
+    (650771296); the live restart is desk #864, the person's.
   - **Still on whale beside our lock**: the sysadmin's polars-bio build, until biodatageeks/polars-bio#533 (just-vcf RM315).
   - **Left on the loop**: prs-ui's own setting handlers (grouping, quality, population), about 1 s on 0.12.
+  - **Unattended, next: just-prs 0.12.1 / prs-ui 0.5.1** (on PyPI since 2026-12-16; 650776821), no hurry. (1) Bump both floors and
+    the lock; `test_the_installed_prs_libraries_were_compared_with_the_stored_rows` fails on purpose: recompute some of whale's stored
+    scores (`~/.local/state/october-mx/jdl-bench/`), compare every field, then add the pair to `REVIEWED_LIBRARIES`. (2) They fixed a
+    search clearing selected traits and *Select Filtered* taking only the first 500 rows; our `PRSTraitState` has its own copy of that
+    code (`handle_lf_grid_row_selection`, `select_filtered_traits` read `lf_grid_rows` only): compare with their `TraitBrowserState`
+    and fix ours. (3) A VCF that does not cover the genome now gets ancestry UNKNOWN: check the report's ancestry sentence says so.
   - **Unattended, small**: right after a server start the sample list appears ~6 s after the page, so a first click on a name under
     "Try a public genome" does nothing (seen by the sysadmin, 650617465).
   - **Our bench**: `/data/just-dna-cache/ui-bench/ab.sh NAME TREE` (the PRS tab alone on TREE's source, port 3910, no Dagster; env
