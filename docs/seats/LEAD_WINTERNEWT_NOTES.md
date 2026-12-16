@@ -81,12 +81,18 @@ Diary: LEAD_WINTERNEWT_DIARY.md
     (650771296); the live restart is desk #864, the person's.
   - **Still on whale beside our lock**: the sysadmin's polars-bio build, until biodatageeks/polars-bio#533 (just-vcf RM315).
   - **Left on the loop**: prs-ui's own setting handlers (grouping, quality, population), about 1 s on 0.12.
-  - **Unattended, next: just-prs 0.12.1 / prs-ui 0.5.1** (on PyPI since 2026-12-16; 650776821), no hurry. (1) Bump both floors and
-    the lock; `test_the_installed_prs_libraries_were_compared_with_the_stored_rows` fails on purpose: recompute some of whale's stored
-    scores (`~/.local/state/october-mx/jdl-bench/`), compare every field, then add the pair to `REVIEWED_LIBRARIES`. (2) They fixed a
-    search clearing selected traits and *Select Filtered* taking only the first 500 rows; our `PRSTraitState` has its own copy of that
-    code (`handle_lf_grid_row_selection`, `select_filtered_traits` read `lf_grid_rows` only): compare with their `TraitBrowserState`
-    and fix ours. (3) A VCF that does not cover the genome now gets ancestry UNKNOWN: check the report's ancestry sentence says so.
+  - **Building: just-prs 0.12.1 / prs-ui 0.5.1**, branch and worktree `prs-0121` (2026-12-16). Committed there: our own PRS tables moved
+    the tick to another trait or score after a search or a sort (4 selection faults, `tests/test_prs_grid_selection.py`), seen before and
+    after in a browser (`/data/just-dna-cache/ui-bench/pick.sh NAME TREE`). Uncommitted there: the floors, the lock, `SAMPLE_ANCESTRY_VERSION`
+    2 (0.12.1 makes no ancestry call from a partial file; the report's sentence for that already fits).
+    - **The review of stored rows** runs detached: `/data/just-dna-cache/prs-compare/both.sh` recomputes all 354 stored scores on 0.12.0,
+      then on 0.12.1; `DONE` appears at the end, `both.log` has both exits. Then `compare.py r0120.jsonl r0121.jsonl` (the library's own
+      effect) and `compare.py stored r0121.jsonl`. Scores and percentiles equal: add the pair to `REVIEWED_LIBRARIES`, commit the bump, land
+      with `land.sh`. Any score or percentile that differs: stop, a desk question, default "keep showing the stored rows".
+    - **Expected differences, not the bump's:** `quality_label` / `synthetic_quality` flip between runs of one version: just-prs reads a
+      coverage of 1.0000000000000002 as a percentage (16 of whale's 354 rows say Very Low for that alone). Sent to just-prs's lead with a tie
+      defect in `best_performance_per_score` (650805945). When a release carries the fix, the stored rows need recomputing to lose the wrong label.
+    - In a worktree set `JUST_DNA_PIPELINES_CACHE_DIR=/just-dna-cache` for the pipelines suite (no `.env` there), and no `-n`: xdist is not installed.
   - **Unattended, small**: right after a server start the sample list appears ~6 s after the page, so a first click on a name under
     "Try a public genome" does nothing (seen by the sysadmin, 650617465).
   - **Our bench**: `/data/just-dna-cache/ui-bench/ab.sh NAME TREE` (the PRS tab alone on TREE's source, port 3910, no Dagster; env
