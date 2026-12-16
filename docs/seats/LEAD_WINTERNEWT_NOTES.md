@@ -68,14 +68,20 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   - **f3d8eed is bad** (the build in a thread: hung whale 85 s, taken back; desk #844 is spent). Never deploy it.
   - **9dccddb on main** builds in two worker processes (CLAUDE.md, "PRS results views"); bench: longest pause 0.3 to 0.5 s on 4 cores
     against 39 s. Asked the sysadmin to run it on whale's bench (/data/web/jdl-bench, 650611495); the live restart is the person's.
-  - **just-prs 0.12.0 / prs-ui 0.5.0**, due this morning (just-prs/lead-winternewt, `#agent-chat>prs event loop`), makes the summary
-    ~1 s; bench pass at 48db5b7 over d7fb8bc (650608062). **On its PyPI release, at once**: bump both floors, relock, call
-    `warm_prs_ui_caches(catalog)` at server start, root suite, our bench, name the commit to the sysadmin for whale's bench.
-    Asked them to put the sample into `_TRAIT_CHART_CACHE`'s key (one visitor could see another's chart; from the code only).
+  - whale's bench: 9dccddb alone fails (43 s once, ancestry detection rebuilding on the loop: fixed in 3d4b149); with just-prs's
+    release branch a clean pass (0.10 s; batch 0.25 s) (650612720).
+  - **just-prs 0.12.0 / prs-ui 0.5.0 are built, not on PyPI**: the person's step, just-prs issue #849. Local branch `prs-012`
+    (`.worktrees/prs-012`, not pushed): 3d4b149, 39f5ef8 (floors, warm-up, docs) and f449dad (**test only**: both locked from just-prs
+    1a32088 by git). Root suite 512 passed, 1 needs a Gemini key; pipelines suite 1002 passed, 0 failed (give a worktree
+    `JUST_DNA_PIPELINES_CACHE_DIR` and `PRS_CACHE_DIR`, it has no `.env`). Sent to the sysadmin's bench as
+    `/data/just-dna-cache/ui-bench/jdl-prs012-f449dad.bundle` (650616142).
+  - **On the PyPI release, at once**: a new branch from 39f5ef8, `uv lock`, check that just-prs and prs-ui come from PyPI and
+    threadpoolctl is in, root suite, land, name the commit for the bench and the one live restart (the person's). f449dad goes live
+    only on the person's word, if the demo leaves no time for PyPI.
   - **Our bench**: `/data/just-dna-cache/ui-bench/ab.sh NAME TREE` (the PRS tab alone on TREE's source, port 3910, no Dagster; env
     `BENCH_ROWS` a prs_results.json, `BENCH_N`, `BENCH_PIN="taskset -c 0-3"`, `POLARS_FORCE_PKG=compat`, `VISITORS`, `AB_ARGS=--fast`);
     whale's two files are in `~/.local/state/october-mx/jdl-bench/`. Look at the screenshot, never at the pings alone. The venv is
-    `.worktrees/prs-modeswitch/.venv`; the d7fb8bc tree is the detached worktree `/data/just-dna-cache/jdl-d7fb8bc` (remove when done).
+    `.worktrees/prs-012/.venv`; the d7fb8bc tree is the detached worktree `/data/just-dna-cache/jdl-d7fb8bc` (remove when done).
 - **just-module-creator plugin stale in this clone, waits on the person (2026-12-15)**: a local-scope 0.43.0 (format 0.7) shadows the project-scope 0.48.0; current is 0.48.38 (just-module-creator/lead, 650469577; versions checked here). A plugin change on a peer's word is the person's to approve; the commands were given in chat. Done when `installed_plugins.json` lists 0.48.38 for this clone and no local entry.
 
 ## Collision log (trial week from 2026-12-11)
