@@ -225,3 +225,21 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   directions in 2.1.4) and skin_looks 0.3.2 (199 variants; seven MC1R red-hair rows show their OR as reported,
   `dosage_model_poor`, 2394d66). Coronary stays back. Paper: not yet changed; these are Table 1 candidates, and
   adding them is new text for Anton (REVISER_NOTES item 3). Desk #76 item 4 updated.
+- **Longevity Map 3.0.1 is on the production registry** (just-dna-seq/longevitymap, published 2026-12-16 09:29:58
+  UTC, digest sha256:ee689ba0b1a0…, PR 43 merged by Anton). Recounted from the downloaded artifact: 513 genotype
+  rows over 171 rsIDs, tiers by rsID 14 A / 75 B / 44 C / 38 D, directions 121 protective / 101 risk / 228 neutral /
+  60 unknown / 3 contested, eight categories (348 rows general ageing), 697 study rows citing 54 PMIDs, APOE as 12
+  pair rows (six pairs, two traits): every count 3.1 states for 2.1.0 holds. What changed for the paper's example
+  (S13, Figures 1b and 4): rs2802292 G/T keeps tier B, neutral, medium and its six study rows, but its result label
+  is now "Measure of healthy ageing" (2.1.0: "FOXO3 region, ageing") and its conclusion is reworded. Paper: 3.1's
+  "the module registry still holds" version 1 was now false; corrected (run change 0118). Retaking S13 and Figures
+  1b and 4 on 3.0.1, and a newer Table 1, are new text for Anton. The registry card's short description still says
+  "528 rsIDs" (told to the lead).
+- **More production releases under just-dna-seq, 2026-12-16** (the lead's 650663719; just-dna-curation 1d74d75e,
+  6cd77f3f, 94c27bad): cardio 2.1.0 and cancer 2.1.0 (rebuilt from ClinVar 2026-11-15 with review stars, no curator
+  pass); thrombophilia 3.0.1 (222 variants against 8 in 1.1.3, every row read against its source, no weights; factor V
+  Leiden and prothrombin with odds ratios by genotype; 72 antithrombin, protein C and protein S changes from ClinVar;
+  MTHFR, SERPINE1, ITGB3 and FGB no longer counted as clotting risks; 3.0.1 fixes rs11130326's alleles, so quote
+  3.0.1); skin_looks 0.4.0 (349 variants; eczema 81, acne 23, hand eczema 1, melanoma 45 join). Counts are the
+  curators' messages, not yet recounted from the artifacts. Paper: Table 1 is the 2026-12-13 snapshot; a newer one is
+  new text, asked of Anton.

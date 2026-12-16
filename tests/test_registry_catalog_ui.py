@@ -279,3 +279,17 @@ def test_publish_local_snapshot_updates_installed_list_without_catalog_search() 
     assert by_name["irritability"]["installed"] is False
     assert by_name["lactose_tolerance"]["installed"] is True
     assert by_name["cognitive_intelligence"]["installed"] is False
+
+
+@pytest.mark.parametrize(("created", "updated", "text"), [
+    ("2026-09-26T23:23:50Z", "2026-12-13T18:05:08Z", "First published 2026-09-26 · updated 2026-12-13"),
+    ("2026-12-16T09:00:00Z", "2026-12-16T10:30:00Z", "Published 2026-12-16"),   # same day: one date
+    ("2026-09-26T23:23:50Z", None, "Published 2026-09-26"),
+    (None, "2026-12-13T18:05:08Z", "Updated 2026-12-13"),
+    (None, None, ""),                                                       # nothing sent: nothing guessed
+], ids=["both", "same-day", "created-only", "updated-only", "none"])
+def test_catalog_card_shows_first_published_and_last_updated(created, updated, text) -> None:
+    """Anton, 2026-12-16: the catalog showed neither date though the listing carries both."""
+    card = _catalog_card({**WEIGHTS, "created_at": created, "updated_at": updated}, REGISTRY_URL)
+    assert card["dates_text"] == text
+    assert all(stamp in card["dates_title"] for stamp in (created, updated) if stamp)

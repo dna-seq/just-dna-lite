@@ -6392,10 +6392,31 @@ def _catalog_counts(stats: Dict[str, Any]) -> Dict[str, str]:
     }
 
 
+def _catalog_dates(item: Dict[str, Any]) -> Dict[str, str]:
+    """When the module was first published and last updated, from the listing's `created_at` / `updated_at`
+    (Anton, 2026-12-16: "why does not module catalog display first upload and last update dates"). The day only;
+    the full timestamps go in the tooltip. A date the registry does not send is left out, never guessed."""
+    created = str(item.get("created_at") or "")
+    updated = str(item.get("updated_at") or "")
+    first, last = created[:10], updated[:10]
+    if first and last and last != first:
+        text = f"First published {first} · updated {last}"
+    elif first:
+        text = f"Published {first}"
+    elif last:
+        text = f"Updated {last}"
+    else:
+        text = ""
+    title = "; ".join(part for part in (created and f"first published {created}", updated and f"last updated {updated}")
+                      if part)
+    return {"dates_text": text, "dates_title": title}
+
+
 def _catalog_card(item: Dict[str, Any], base_url: str) -> Dict[str, Any]:
-    """One registry listing item, plus the fields the Catalog grid renders (counts, blurb, logo)."""
+    """One registry listing item, plus the fields the Catalog grid renders (counts, blurb, logo, dates)."""
     card = dict(item)
     card.update(_catalog_counts(item.get("stats") or {}))
+    card.update(_catalog_dates(item))
     card.update(_card_blurb(item))
     # Server-relative logo → absolute URL for the browser (schema 0.3.0 surfacing).
     logo = item.get("logo_url") or ""

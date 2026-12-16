@@ -571,6 +571,15 @@ def _catalog_card(card: rx.Var[dict]) -> rx.Component:
             namespace, " · v", latest,
             style={"fontSize": "0.72rem", "color": "#999", "fontFamily": "monospace", "marginTop": "2px"},
         ),
+        rx.cond(
+            card["dates_text"].to(str) != "",
+            rx.el.div(
+                card["dates_text"].to(str),
+                title=card["dates_title"].to(str),
+                style={"fontSize": "0.72rem", "color": "#999", "marginTop": "1px"},
+            ),
+            rx.fragment(),
+        ),
         rx.el.div(
             card["blurb"].to(str),
             title=card["blurb_title"].to(str),
