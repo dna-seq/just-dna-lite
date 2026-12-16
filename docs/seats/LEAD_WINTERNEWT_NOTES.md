@@ -48,6 +48,8 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   commits and the diary.
 - **Sent to the twin 2026-12-15** (embassy, 650448013, no answer needed): the GTEx v8 probe for RM19 (just-dna-compiler S199/RM555, their desk #816), and the paper's two leftover lines naming polars-bio as the VCF reader (N5, the engine's methods line). Both taken by the twin the same evening: 1e4bccb (paper v0.7, T1 and N5) and 2558df0 (RM19 roadmap note). Done.
 - **Kit issue filed 2026-12-14:** #1270, a `git pull --no-rebase` merge commit goes in without the `Seat:` line (3099584). Merge with an explicit `-m` carrying it meanwhile.
+- **october is off on Fri 2026-12-18 from 08:20 CET** (power cuts; 650756919), until the person starts it after 15:00: everything
+  committed and pushed, no long job, by 08:15.
 - **Retros:** 2026-12-14's is desk epic #827 (2026-12-13's #796), no new question. Carried under it: #797 (trunk lines wake only on open items' paths; nothing changes), #798 (kit watcher for an awaited PyPI release; goes ahead after 3 days), #799 (push `build/` branches from their first commit; goes ahead after 3 days). The terms end about 2026-12-17: follow through (RETRO.md step 6).
 - **From the retro of 2026-12-14, how to work:** land with the kit's `bin/land.sh`, run from the shared checkout, never the dozen steps by hand; while the person is away, one report per landing and no status texts between; press `nothing` with the ids of the wakes that needed nothing, never bare after acting on one of them.
 - **Whale move** (sysadmin 650122440): answered 650130248, polars 2 sorted on main (9d588c2) plus the deploy needs; the sysadmin writes the move plan on the desk. RM6 in october-mx's roadmap; 2026-12-14 answered 650132248 (650137338): sysadmin writes the whole role (we hold no devops), env key names given, own cache at /data/web/just-dna-cache. A service file handed to us is committed here; they ask again to check env names once the role is ready.
@@ -61,35 +63,20 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   and the single `pipelines` script. Whale is pinned at 3359d72 with the sysadmin's polars-bio build over the lock (the person's
   bandaid, 650496753); the steps to move it to d7fb8bc went to the sysadmin (650545070) and wait on the person's word for the
   restart. polars-bio without AVX2 waits on biodatageeks/polars-bio#533 (just-vcf RM315, our S8 answered: no workaround).
-- **The PRS freeze, state at 2026-12-16 ~06:50.** Cause (stacks and a browser bench): prs-ui's `build_trait_summary`, ~25 to 50 s for
-  134 to 220 saved scores, on the event loop when a genome opens and again on each switch to By Trait. Not the catalog load (0.3 s).
-  - Until then the live site was d7fb8bc, where opening Livia (220 saved) made the watchdog restart it (650604950).
-  - **f3d8eed is bad** (the build in a thread: hung whale 85 s, taken back; desk #844 is spent). Never deploy it.
-  - **9dccddb on main** builds in two worker processes (CLAUDE.md, "PRS results views"); bench: longest pause 0.3 to 0.5 s on 4 cores
-    against 39 s. Asked the sysadmin to run it on whale's bench (/data/web/jdl-bench, 650611495); the live restart is the person's.
-  - whale's bench: 9dccddb alone fails (43 s once, ancestry detection rebuilding on the loop: fixed in 3d4b149); with just-prs's
-    release branch a clean pass (0.10 s; batch 0.25 s) (650612720).
-  - **just-prs 0.12.0 / prs-ui 0.5.0 are built, not on PyPI**: the person's step, just-prs issue #849. Local branch `prs-012`
-    (`.worktrees/prs-012`, not pushed): 3d4b149, 39f5ef8 (floors, warm-up, docs) and f449dad (**test only**: both locked from just-prs
-    1a32088 by git). Root suite 512 passed, 1 needs a Gemini key; pipelines suite 1002 passed, 0 failed (give a worktree
-    `JUST_DNA_PIPELINES_CACHE_DIR` and `PRS_CACHE_DIR`, it has no `.env`). Sent to the sysadmin's bench as
-    `/data/just-dna-cache/ui-bench/jdl-prs012-f449dad.bundle` (650616142).
-  - **On the PyPI release, at once**: a new branch from 39f5ef8, `uv lock`, check that just-prs and prs-ui come from PyPI and
-    threadpoolctl is in, root suite, land, name the commit for the bench and the one live restart (the person's). f449dad goes live
-    only on the person's word, if the demo leaves no time for PyPI.
-    **f449dad passed whale's bench** (650617465: 286 pings, slowest 0.33 s); **live on whale since 2026-12-16 11:48 CET**, the person's own run of desk #850 (650683412).
-  - **The bump hid every saved PRS result on the live site** (checkpoints are gated on the package versions; missed before the
-    restart). The sysadmin re-registered both genomes' rows at 12:08 CET, originals kept as `prs_results.0.11.0.json` (650688439).
-  - **Unattended, after the demo, before the PyPI move**: gate a checkpoint on a version of the row's own format plus just-prs's
-    scoring, never on both package versions, so a bump neither hides valid results nor shows invalid ones; just-prs's lead agrees
-    (650688995). With it: a stale checkpoint must not be overwritten by the next compute (today it starts from an empty list and
-    replaces the file), and stored `synthetic_quality` labels can be older than a recompute's (6 of 21 compared).
+- **The PRS freeze: fixed, live, the demo of 2026-12-16 held** (f449dad on whale since 11:47 CET, 0 restarts; 650757152). Cause:
+  prs-ui's trait summary, 25 to 50 s for 134 to 220 saved scores, on the event loop. Cure: just-prs 0.12 / prs-ui 0.5 (~1 s), our
+  worker processes (CLAUDE.md, "PRS results views"), the catalog warmed at start. f3d8eed (a thread) is bad: never deploy it.
+  - **2cce0c2 on main**: the same from PyPI, plus checkpoints gated on the row's own format (`prs_checkpoint.READABLE_FORMATS`), after
+    the bump hid the live saved results for 20 minutes. Named to the sysadmin for whale's bench; the live restart is the person's.
+  - **Still on whale beside our lock**: the sysadmin's polars-bio build, until biodatageeks/polars-bio#533 (just-vcf RM315).
+  - **Left on the loop**: prs-ui's own setting handlers (grouping, quality, population), about 1 s on 0.12.
   - **Unattended, small**: right after a server start the sample list appears ~6 s after the page, so a first click on a name under
     "Try a public genome" does nothing (seen by the sysadmin, 650617465).
   - **Our bench**: `/data/just-dna-cache/ui-bench/ab.sh NAME TREE` (the PRS tab alone on TREE's source, port 3910, no Dagster; env
     `BENCH_ROWS` a prs_results.json, `BENCH_N`, `BENCH_PIN="taskset -c 0-3"`, `POLARS_FORCE_PKG=compat`, `VISITORS`, `AB_ARGS=--fast`);
     whale's two files are in `~/.local/state/october-mx/jdl-bench/`. Look at the screenshot, never at the pings alone. The venv is
-    `.worktrees/prs-012/.venv`; the d7fb8bc tree is the detached worktree `/data/just-dna-cache/jdl-d7fb8bc` (remove when done).
+    a worktree's own (`uv sync --extra compat`), named in `run.sh`. Left for the person to delete: the d7fb8bc tree
+    `/data/just-dna-cache/jdl-d7fb8bc`, and the landed leftover `.worktrees/prs-012`.
 - **just-module-creator plugin stale in this clone, waits on the person (2026-12-15)**: a local-scope 0.43.0 (format 0.7) shadows the project-scope 0.48.0; current is 0.48.38 (just-module-creator/lead, 650469577; versions checked here). A plugin change on a peer's word is the person's to approve; the commands were given in chat. Done when `installed_plugins.json` lists 0.48.38 for this clone and no local entry.
 
 ## Collision log (trial week from 2026-12-11)
