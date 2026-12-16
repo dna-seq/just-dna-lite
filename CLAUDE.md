@@ -1202,6 +1202,12 @@ annotation.
   favourable / red only alarming, in-review rows uncoloured) and `build_trait_summary` aggregates on the
   curated concept axis, listing in-review and uncurated models without counting them. Policy: just-prs
   AGENTS.md, "Consuming curated directions". Do not recolour or re-derive directions in webui.
+- **A grid with checkboxes places its ticks again after every page** (`SafeGridMixin._after_grid_page_published`, called by both
+  paths of `_publish_page`): `__row_id__` is a position in the filtered, sorted view, so after a search or a sort the old ids name
+  other rows. The in-memory path skipped it until 2026-12-16: the tick moved to a trait nobody chose, and the next click scored it.
+  The chosen names (`selected_traits`, `selected_pgs_ids`) are the truth, never the grid's ids; a click changes the loaded rows only
+  (`merge_loaded_grid_selection`), and *Select Filtered* and the header checkbox add every match of `_effective_trait_filter`, not
+  the loaded page. A search counts once applied (`_applied_trait_query`). Tests: `tests/test_prs_grid_selection.py`.
 - By Trait groups with prs-ui's `trait_group_by`, default `concept` (curated concept, falling back to the
   mapped term; `PRSTraitState` and `PRSState` must default alike). Search and a contains-filter on any
   trait column match **every** name of the group's scores (`trait_search`: mapped and reported names

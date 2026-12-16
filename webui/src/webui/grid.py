@@ -218,7 +218,11 @@ class SafeGridMixin(rx.State, mixin=True):
         self.lf_grid_pagination_model = {"page": 0, "pageSize": page_size}
 
     def _after_grid_page_published(self) -> None:
-        """Hook after a page of rows is written.  Subclasses re-project selection."""
+        """Hook after a page of rows is written, by either path of ``_publish_page``.
+
+        A grid with checkboxes must place its ticks again here: a row id is a position in the
+        filtered and sorted view, so the old ids name other rows after a search or a sort.
+        """
         return
 
     # ------------------------------------------------------------------
@@ -276,6 +280,7 @@ class SafeGridMixin(rx.State, mixin=True):
                 self._refresh_lf_grid_page(append=append, refresh_row_count=with_count)
                 self._update_filter_debug()
                 self.lf_grid_loading = False
+                self._after_grid_page_published()
             return
 
         page_size = int(pagination.get("pageSize", _DEFAULT_CHUNK_SIZE))
