@@ -38,6 +38,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     read_module_provenance,
     scan_module_table,
 )
+from just_dna_pipelines.annotation.module_prs import module_prs_for_report
 from just_dna_pipelines.annotation.phenotype_caller import load_phenotype_definition
 from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_CALLED,
@@ -151,6 +152,8 @@ def _scan_optional_module_table(
             return None
         if table == ModuleTable.CLINICAL_ASSERTIONS and module_info.clinical_assertions_url is None:
             return None  # no assertion pass in the build: every module published so far
+        if table == ModuleTable.PGS and module_info.pgs_url is None:
+            return None  # the module declares no polygenic scores
         if table == ModuleTable.META and module_info.meta_url is None:
             return None  # no meta.csv: every module published before 0.8, not worth a warning
         if table == ModuleTable.META_RESOLVED and module_info.meta_resolved_url is None:
@@ -3246,6 +3249,16 @@ _PRS_CURATION_TEXT: dict[str, str] = {
 }
 
 
+def module_pgs_scores(sample_dir: Path, module: str, info: Optional[ModuleInfo],
+                      superpopulation: Optional[str]) -> list[dict]:
+    """A module section's polygenic-score rows from its own `pgs.parquet` (`module_prs`); [] when it declares
+    none. Shown in the module's section, apart from its per-variant rows (RM16; Anton, 2026-12-16)."""
+    if info is None or info.pgs_url is None:
+        return []
+    lf = _scan_optional_module_table(module, ModuleTable.PGS, info)
+    return module_prs_for_report(sample_dir, module, lf.collect() if lf is not None else None, superpopulation)
+
+
 def load_prs_results(sample_dir: Path) -> list[dict]:
     """The sample's checkpointed PRS rows (`prs_results.json`), or [] when none were computed.
 
@@ -3419,6 +3432,9 @@ def generate_longevity_report(
             section["summary"]["ancestry_counts"] = apply_ancestry_match(rows, superpopulation)
             # What kind of variant each row is, from the local Ensembl snapshot (RM19; Anton, 2026-12-14).
             apply_variant_biology(rows)
+            # The polygenic scores the module declares, scored for this sample (RM16; Anton, 2026-12-16).
+            section["pgs_scores"] = module_pgs_scores(
+                modules_dir.parent, section["module_name"], module_infos.get(section["module_name"]), superpopulation)
 
         # Phenotype modules are named in the provenance table too, so a saved report ties a phenotype
         # call to the module bytes behind it exactly as a variant module.

@@ -1,0 +1,121 @@
+"""A module's own polygenic scores (`pgs.parquet`), scored for the sample and shown in its section (RM16).
+
+Anton, 2026-12-16: "do we already have support to show PRS results in the modules together with SNP-s?". The
+scorer is injected: just-prs's own scoring is exercised by just-prs and by the web UI's PRS tab; what is ours is
+which ids are scored, the cache, and what the module's floor, training ancestry and research tier do to a row.
+"""
+
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from just_dna_pipelines.annotation.module_prs import (
+    MODULE_PRS_DIRNAME,
+    declared_scores,
+    module_prs_for_report,
+    module_prs_view,
+    scored_rows,
+)
+
+
+def _pgs(rows: list[dict]) -> pl.DataFrame:
+    return pl.DataFrame(rows, schema={"pgs_id": pl.String, "trait_efo_id": pl.String, "training_ancestry": pl.String,
+                                      "match_rate_floor": pl.Float64, "research_tier": pl.String})
+
+
+CAD = {"pgs_id": "PGS000018", "trait_efo_id": "EFO_0001645", "training_ancestry": "EUR",
+       "match_rate_floor": 0.8, "research_tier": "research_only"}
+
+
+def _sample(tmp_path: Path) -> Path:
+    sample = tmp_path / "sample"
+    sample.mkdir()
+    pl.DataFrame({"chrom": ["1"], "start": [1]}).write_parquet(sample / "user_vcf_normalized.parquet")
+    return sample
+
+
+def _scored(pgs_id: str, *, match: float = 0.95, percentile: float | None = 82.4, status: str = "resolved",
+            means: str = "Higher risk of coronary artery disease") -> dict:
+    return {"pgs_id": pgs_id, "percentile": percentile, "percentile_reliable": True, "percentile_caveat": "",
+            "match_rate": match, "variants_matched": 950, "variants_total": 1000, "reference_panel_ancestry": "EUR",
+            "trait_reported": "Coronary artery disease", "curation_status": status, "higher_percentile_means": means}
+
+
+def test_declared_scores_join_a_pleiotropic_scores_traits_and_split_multi_valued_cells() -> None:
+    declared = declared_scores(_pgs([
+        CAD, {**CAD, "trait_efo_id": "EFO_0000378", "training_ancestry": "EUR|EAS"},
+        {**CAD, "pgs_id": " pgs000337 ", "training_ancestry": "EAS;SAS"}, {**CAD, "pgs_id": ""},
+    ]))
+    assert [d["pgs_id"] for d in declared] == ["PGS000018", "PGS000337"]
+    assert declared[0]["trait_efo_ids"] == ["EFO_0001645", "EFO_0000378"]
+    assert declared[0]["training_ancestry"] == ["EUR"]   # the first row's, as declared
+    assert declared[1]["training_ancestry"] == ["EAS", "SAS"]
+    assert declared_scores(pl.DataFrame()) == []
+
+
+@pytest.mark.parametrize(("match", "status", "words"), [
+    (0.95, "assessed", ""),
+    (0.79, "not_assessed", "79% of the score's variants were found in your file, under the module's floor of 80%"),
+    (0.80, "assessed", ""),                                                        # the floor itself passes
+], ids=["above", "under", "at"])
+def test_the_modules_match_rate_floor_decides_whether_a_percentile_is_shown(match, status, words) -> None:
+    row = module_prs_view(declared_scores(_pgs([CAD])), [_scored("PGS000018", match=match)], "EUR")[0]
+    assert (row["status"], row["reason"]) == (status, words)
+    assert row["percentile"] == ("82" if status == "assessed" else "")
+
+
+@pytest.mark.parametrize(("training", "reader", "mismatch", "note"), [
+    ("EUR", "EUR", False, "trained in populations including yours (EUR)"),
+    ("EUR", "AFR", True, "trained in EUR, not in your ancestry (AFR): the percentile may be miscalibrated for you"),
+    ("multi", "AFR", False, "trained in populations including yours (AFR)"),
+    ("EUR", None, False, ""),                                                      # ancestry not inferred: silent
+    (None, "AFR", False, ""),                                                      # not declared: silent
+], ids=["same", "other", "multi", "reader-unknown", "undeclared"])
+def test_training_ancestry_is_set_against_the_readers(training, reader, mismatch, note) -> None:
+    row = module_prs_view(declared_scores(_pgs([{**CAD, "training_ancestry": training}])),
+                          [_scored("PGS000018")], reader)[0]
+    assert (row["ancestry_mismatch"], row["ancestry_note"]) == (mismatch, note)
+
+
+def test_a_direction_is_shown_only_when_just_prs_resolved_it_and_unscored_ids_say_so() -> None:
+    declared = declared_scores(_pgs([CAD, {**CAD, "pgs_id": "PGS000337"}, {**CAD, "pgs_id": "PGS000999"}]))
+    rows = module_prs_view(declared, [_scored("PGS000018"), _scored("PGS000337", status="in_review")], "EUR")
+    assert (rows[0]["curated"], rows[0]["higher_means"]) == (True, "Higher risk of coronary artery disease")
+    assert (rows[1]["curated"], rows[1]["higher_means"]) == (False, "Direction in review: read the percentile at face value")
+    assert (rows[2]["status"], rows[2]["reason"]) == ("not_assessed", "not scored for this file")
+    assert rows[0]["tier_text"].startswith("A research comparison")
+
+
+def test_scores_are_cached_per_file_ids_and_ancestry(tmp_path: Path) -> None:
+    sample = _sample(tmp_path)
+    calls: list[tuple] = []
+
+    def scorer(normalized: Path, ids: list[str], ancestry: str) -> list[dict]:
+        calls.append((tuple(ids), ancestry))
+        return [_scored(i) for i in ids]
+
+    declared = declared_scores(_pgs([CAD]))
+    first = scored_rows(sample, "coronary", declared, "EUR", scorer)
+    assert scored_rows(sample, "coronary", declared, "EUR", scorer) == first
+    assert calls == [(("PGS000018",), "EUR")]
+    assert (sample / MODULE_PRS_DIRNAME / "coronary.json").exists()
+    scored_rows(sample, "coronary", declared, "AFR", scorer)                      # another reference: scored again
+    scored_rows(sample, "coronary", declared_scores(_pgs([CAD, {**CAD, "pgs_id": "PGS000337"}])), "AFR", scorer)
+    assert len(calls) == 3
+    (sample / "user_vcf_normalized.parquet").write_bytes(b"changed")              # another file: scored again
+    scored_rows(sample, "coronary", declared, "EUR", scorer)
+    assert len(calls) == 4
+    assert scored_rows(tmp_path, "coronary", declared, "EUR", scorer) is None     # no normalized file: nothing
+
+
+def test_a_scoring_failure_leaves_the_rows_not_assessed_and_no_declaration_shows_nothing(tmp_path: Path) -> None:
+    sample = _sample(tmp_path)
+
+    def broken(normalized: Path, ids: list[str], ancestry: str) -> list[dict]:
+        raise OSError("scoring file unreachable")
+
+    rows = module_prs_for_report(sample, "coronary", _pgs([CAD]), "EUR", broken)
+    assert [(r["pgs_id"], r["status"]) for r in rows] == [("PGS000018", "not_assessed")]
+    assert not (sample / MODULE_PRS_DIRNAME / "coronary.json").exists()           # a failure is not cached
+    assert module_prs_for_report(sample, "coronary", None, "EUR", broken) == []
