@@ -243,3 +243,9 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   3.0.1); skin_looks 0.4.0 (349 variants; eczema 81, acne 23, hand eczema 1, melanoma 45 join). Counts are the
   curators' messages, not yet recounted from the artifacts. Paper: Table 1 is the 2026-12-13 snapshot; a newer one is
   new text, asked of Anton.
+- **Restoration never infers a reference genotype a row calls pathogenic** (a2401a2, the lead). Production cancer
+  2.0.2, cardio 2.0.2 and pathogenic 2.0.0 label the reference genotype pathogenic in 150, 65 and 403 rows
+  (misspelled indels), and restoration showed them as inferred pathogenic findings: 4 on Anton's genome from cancer
+  2.0.2, 0 after the fix. Cancer and cardio 2.1.0 (published today) have none; pathogenic 2.1.0 waits on the 25 MiB
+  cap and Anton's go. Paper: S12 lists the restoration rules; this one added (run change 0119). The main text's
+  step-3 paragraph points to S12 and needs no change.
