@@ -637,6 +637,15 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   import; `report_logic` itself runs discovery on import, so the web UI never imports it for that), and
   `build_prs_section` shows "what a higher score means" only for a `resolved` just-prs curation. A report holds
   the scores computed before it was generated. Tests: `tests/test_report_logic.py`.
+  **A module's own scores** (`annotation/module_prs.py`; Anton, 2026-12-16): a module that ships `pgs.parquet`
+  (`ModuleInfo.pgs_url`) gets its declared PGS ids scored with just-prs at report time (`compute_prs_batch` with
+  `precomputed_policy="off"`: its published-result lookup hashes the parquet as read, where `pos` is `start`, and
+  fails) and shown in its own section after the variant rows (`module_pgs_scores.html.j2`). The module's
+  `match_rate_floor` turns a score under it into *not assessed*, `training_ancestry` is set against the reader's
+  inferred superpopulation, `research_tier` is said; the direction is just-prs's curation, `resolved` only. Scored
+  rows are cached in `<sample>/module_prs/<module>.json`, keyed on the normalized file, the ids and the reference
+  ancestry. Anton's genome, PGS000018 (coronary): 43rd percentile, about 40 s uncached. Tests:
+  `tests/test_module_prs.py`.
 - **The Source cell never says "not published" of a local copy**: one whose manifest carries a registry's
   namespace and `published_at` names them (`_shareable_source`), any other reads *This computer (a local
   installation)*.

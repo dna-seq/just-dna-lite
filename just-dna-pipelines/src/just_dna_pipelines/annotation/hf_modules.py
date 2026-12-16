@@ -72,6 +72,9 @@ class ModuleInfo(BaseModel):
     # finding (RM14: a one-star single submission read the same as an expert panel's). `None` for a
     # module built without the enricher's assertion pass, which is every module published so far.
     clinical_assertions_url: Optional[str] = None
+    # `pgs.parquet` (format 0.4): the PGS Catalog scores the module declares, which the report scores for the
+    # sample and shows in the module's section (RM16, `module_prs`). `None` for a module declaring none.
+    pgs_url: Optional[str] = None
     # Compound-phenotype tables (format 0.7): a phenotype like APOE ε-status or an HFE compound-het
     # finding is a function of several sites read together, not a per-position match. `haplotypes`
     # defines the variants of each named allele; `diplotypes` enumerates allele-pair → phenotype;
@@ -355,6 +358,7 @@ def _probe_module_at_path(
     sources_path = f"{base_path}/sources.parquet"
     concordance_path = f"{base_path}/clin_sig_concordance.parquet"
     clinical_assertions_path = f"{base_path}/clinical_assertions.parquet"
+    pgs_path = f"{base_path}/pgs.parquet"
     haplotypes_path = f"{base_path}/haplotypes.parquet"
     diplotypes_path = f"{base_path}/diplotypes.parquet"
     allele_function_path = f"{base_path}/allele_function.parquet"
@@ -402,6 +406,7 @@ def _probe_module_at_path(
             if _has("clinical_assertions.parquet")
             else None
         ),
+        pgs_url=_build_url(protocol, pgs_path) if _has("pgs.parquet") else None,
         # Compound-phenotype tables, attested the same way — all in ARTIFACT_PARQUETS since 0.7.
         haplotypes_url=_build_url(protocol, haplotypes_path) if _has("haplotypes.parquet") else None,
         diplotypes_url=_build_url(protocol, diplotypes_path) if _has("diplotypes.parquet") else None,
@@ -703,6 +708,7 @@ class ModuleTable(str, Enum):
     SOURCES = "sources"
     CONCORDANCE = "clin_sig_concordance"
     CLINICAL_ASSERTIONS = "clinical_assertions"
+    PGS = "pgs"
     # Compound-phenotype tables (format 0.7); read by the phenotype caller, not the weights engine.
     HAPLOTYPES = "haplotypes"
     DIPLOTYPES = "diplotypes"
@@ -815,6 +821,10 @@ def get_module_table_url(module_name: str, table: str | ModuleTable, module_info
         if not info.clinical_assertions_url:
             raise ValueError(f"Module {module_name} does not have a clinical_assertions table")
         return info.clinical_assertions_url
+    elif table_name == "pgs":
+        if not info.pgs_url:
+            raise ValueError(f"Module {module_name} does not have a pgs table")
+        return info.pgs_url
     elif table_name == "haplotypes":
         if not info.haplotypes_url:
             raise ValueError(f"Module {module_name} does not have a haplotypes table")

@@ -6,6 +6,7 @@ import polars as pl
 from phenotype_fixtures import compile_fixture, probe_local
 
 from just_dna_pipelines.annotation.hf_modules import read_module_provenance
+from just_dna_pipelines.annotation.module_prs import declared_scores, module_prs_view
 from just_dna_pipelines.annotation.report_logic import _annotated_rows
 
 
@@ -2672,3 +2673,27 @@ def test_a_tier_d_row_without_a_size_says_so_in_the_modules_terms() -> None:
     assert v["effect_missing"].startswith("no estimate given")
     html = _render(other_modules=[_module_data([v, sized])])
     assert "no estimate: evidence tier D" in html and "no measured size" not in html
+
+
+def test_a_modules_own_polygenic_scores_render_in_its_section_apart_from_the_variant_rows() -> None:
+    """RM16 (Anton, 2026-12-16): scores a module declares in pgs.parquet show in its own section, in a table of
+    their own; one under the module's match-rate floor says not assessed and why."""
+
+    pgs = pl.DataFrame({"pgs_id": ["PGS000018", "PGS000337"], "trait_efo_id": ["EFO_0001645"] * 2,
+                        "training_ancestry": ["EUR", "EAS"], "match_rate_floor": [0.8, 0.8],
+                        "research_tier": ["research_only"] * 2})
+    scored = [{"pgs_id": i, "percentile": 82.4, "percentile_reliable": True, "percentile_caveat": "",
+               "match_rate": m, "variants_matched": 9, "variants_total": 10, "reference_panel_ancestry": "EUR",
+               "trait_reported": "Coronary artery disease", "curation_status": "resolved",
+               "higher_percentile_means": "Higher risk"} for i, m in (("PGS000018", 0.95), ("PGS000337", 0.5))]
+    data = _module_data([_build_variant(_effect_row("rs1", ["C", "T"], 1.2, "OR"), {})])
+    data["module_name"] = "coronary"
+    data["pgs_scores"] = module_prs_view(declared_scores(pgs), scored, "EUR")
+    html = _render(other_modules=[data])
+    section = html.split('id="module-coronary"')[1].split("</section>")[0]
+    table = section.split('id="module-coronary-pgs"')[1]
+    assert "PGS000018" in table and ">82<" in table.replace("<br>", "<")
+    assert "Not assessed" in table and "under the module&#39;s floor of 80%" in table
+    assert "trained in EAS, not in your ancestry (EUR)" in table
+    variants = section.split('id="module-coronary-pgs"')[0]
+    assert "PGS000018" not in variants                                          # never mixed into variant rows

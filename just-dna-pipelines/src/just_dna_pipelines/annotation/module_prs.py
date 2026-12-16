@@ -1,0 +1,234 @@
+"""Polygenic scores a module declares in its own `pgs.parquet`, scored for the sample and shown in its section (RM16).
+
+Anton, 2026-12-16: "do we already have support to show PRS results in the modules together with SNP-s?" A module
+declares PGS Catalog ids (`just_dna_format.pgs.PgsRow`: `pgs_id`, `trait_efo_id`, `training_ancestry`,
+`match_rate_floor`, `research_tier`); the report scores them with just-prs, as the web UI's PRS tab does, and shows
+them in the module's own section as a table of their own, never mixed into the per-variant rows.
+
+Three things the module states are applied here, never re-derived: a score whose share of variants found in the
+file is under the module's `match_rate_floor` is not assessed; a score trained in populations that do not include
+the reader's inferred ancestry says so; `research_tier` says whether the percentile is a research comparison or
+calibrated. What a higher score means is just-prs's curation, shown only when resolved (as `build_prs_section`).
+
+Scoring takes seconds to minutes per score, so the scored rows are cached beside the sample
+(`module_prs/<module>.json`), keyed on the normalized file and the declared ids.
+"""
+
+import json
+import os
+from pathlib import Path
+from typing import Callable, Optional
+
+import polars as pl
+from eliot import log_message, start_action
+from just_prs import resolve_cache_dir
+from just_prs.enrich import enrich_prs_result
+from just_prs.prs_catalog import PRSCatalog
+
+MODULE_PRS_DIRNAME = "module_prs"
+MODULE_PRS_VERSION = 1
+NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
+
+#: A scorer takes the normalized parquet, the PGS ids and the reference ancestry, and returns one row per id it
+#: scored: `pgs_id`, `percentile` (float or None), `percentile_reliable`, `percentile_caveat`, `match_rate`,
+#: `variants_matched`, `variants_total`, `reference_panel_ancestry`, `trait_reported`, `curation_status`,
+#: `higher_percentile_means`. An id it could not score is left out.
+Scorer = Callable[[Path, list[str], str], list[dict]]
+
+_RESEARCH_TIER_TEXT = {
+    "research_only": "A research comparison within the reference group, not a calibrated risk.",
+    "calibrated": "Calibrated by the module's authors for absolute comparison.",
+}
+_CURATION_TEXT = {
+    "in_review": "Direction in review: read the percentile at face value",
+    "": "Not curated: read the percentile at face value",
+}
+_SEP = ("|", ";", ",")
+
+
+def _split_codes(value: object) -> list[str]:
+    """A multi-valued cell (`training_ancestry`): a list, or text joined by one of the format's separators."""
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        return [str(v).strip() for v in value if str(v).strip()]
+    text = str(value)
+    for sep in _SEP:
+        text = text.replace(sep, " ")
+    return [part for part in text.split() if part]
+
+
+def declared_scores(pgs: pl.DataFrame) -> list[dict]:
+    """The module's declared scores, one per `pgs_id` (a pleiotropic score's traits joined), in file order."""
+    if pgs.is_empty() or "pgs_id" not in pgs.columns:
+        return []
+    out: dict[str, dict] = {}
+    for row in pgs.iter_rows(named=True):
+        pgs_id = str(row.get("pgs_id") or "").strip().upper()
+        if not pgs_id:
+            continue
+        entry = out.setdefault(pgs_id, {
+            "pgs_id": pgs_id, "trait_efo_ids": [],
+            "training_ancestry": _split_codes(row.get("training_ancestry")),
+            "training_cohort": str(row.get("training_cohort") or "").strip(),
+            "match_rate_floor": row.get("match_rate_floor"),
+            "research_tier": str(row.get("research_tier") or "").strip(),
+        })
+        for efo in _split_codes(row.get("trait_efo_id")):
+            if efo not in entry["trait_efo_ids"]:
+                entry["trait_efo_ids"].append(efo)
+    return list(out.values())
+
+
+def _source_key(normalized: Path) -> dict:
+    stat = normalized.stat()
+    return {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
+
+
+def _genotypes(normalized: Path) -> pl.LazyFrame:
+    """The normalized parquet as just-prs reads genotypes: polars-bio `start` as `pos`, no `end`."""
+    lf = pl.scan_parquet(normalized)
+    names = lf.collect_schema().names()
+    if "pos" not in names and "start" in names:
+        lf = lf.rename({"start": "pos"})
+    if "end" in lf.collect_schema().names():
+        lf = lf.drop("end")
+    return lf
+
+
+def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list[dict]:
+    """just-prs's batch scoring and enrichment, the PRS tab's path (on GRCh38, reference alleles restored as the
+    tab does for a whole genome), plus each score's curated direction."""
+    catalog = PRSCatalog(cache_dir=resolve_cache_dir())
+    batch = catalog.compute_prs_batch(
+        normalized, pgs_ids, genome_build="GRCh38", genotypes_lf=_genotypes(normalized),
+        reference_restoration=True, sample_build="GRCh38",
+        # Its published-result lookup hashes the parquet as read from disk, where polars-bio names the
+        # position `start`, and fails ("missing columns for identity hash: ['pos']"): compute instead.
+        precomputed_policy="off",
+    )
+    best = catalog.best_performance().collect()
+    rows = []
+    for result in batch.results:
+        enriched = enrich_prs_result(result, catalog, best, genome_build="GRCh38", selected_ancestry=ancestry)
+        direction = catalog.score_direction(result.pgs_id) or {}
+        rows.append({
+            "pgs_id": result.pgs_id,
+            "percentile": enriched.percentile,
+            "percentile_reliable": enriched.percentile_reliable,
+            "percentile_caveat": enriched.percentile_caveat,
+            "match_rate": result.match_rate,
+            "variants_matched": result.variants_matched,
+            "variants_total": result.variants_total,
+            "reference_panel_ancestry": enriched.reference_panel_ancestry or ancestry,
+            "trait_reported": enriched.trait_reported or enriched.trait or "",
+            "curation_status": str(direction.get("curation_status") or ""),
+            "higher_percentile_means": str(direction.get("higher_percentile_means") or ""),
+        })
+    return rows
+
+
+def scored_rows(sample_dir: Path, module: str, declared: list[dict], ancestry: str,
+                scorer: Optional[Scorer] = None) -> Optional[list[dict]]:
+    """The declared scores scored for this sample, from the cache when the file and ids are unchanged.
+
+    None when the sample has no normalized parquet (nothing to score). The cache is written whole (temp file,
+    then replace); a cache from another file, other ids, another ancestry or another version is scored again.
+    """
+    normalized = sample_dir / NORMALIZED_PARQUET_NAME
+    if not declared or not normalized.exists():
+        return None
+    ids = sorted(d["pgs_id"] for d in declared)
+    key = {"version": MODULE_PRS_VERSION, "source": _source_key(normalized), "pgs_ids": ids, "ancestry": ancestry}
+    cache = sample_dir / MODULE_PRS_DIRNAME / f"{module}.json"
+    if cache.exists():
+        record = json.loads(cache.read_text(encoding="utf-8"))
+        if record.get("key") == key:
+            return record["rows"]
+    with start_action(action_type="module_prs:score", module=module, pgs_ids=ids, ancestry=ancestry):
+        rows = (scorer or just_prs_scorer)(normalized, ids, ancestry)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cache.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps({"key": key, "rows": rows}, indent=1), encoding="utf-8")
+    tmp.replace(cache)
+    return rows
+
+
+def _percentile_text(value: object) -> str:
+    return f"{float(value):.0f}" if isinstance(value, (int, float)) and not isinstance(value, bool) else ""
+
+
+def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
+                    superpopulation: Optional[str]) -> list[dict]:
+    """One table row per declared score: the percentile, or why it is not assessed, with the module's caveats.
+
+    `superpopulation` is the reader's inferred superpopulation when confident (`usable_superpopulation`), else
+    None. A score scored but under the module's `match_rate_floor` is not assessed; an id the scorer returned
+    nothing for is "not scored"; no normalized file at all is "not scored" too.
+    """
+    by_id = {r["pgs_id"]: r for r in (scored or [])}
+    rows = []
+    for d in declared:
+        r = by_id.get(d["pgs_id"])
+        floor = d.get("match_rate_floor")
+        match = r.get("match_rate") if r else None
+        status, reason = "assessed", ""
+        if r is None:
+            status, reason = "not_assessed", "not scored for this file"
+        elif isinstance(floor, (int, float)) and isinstance(match, (int, float)) and match < floor:
+            status = "not_assessed"
+            reason = (f"{match:.0%} of the score's variants were found in your file, under the module's floor of "
+                      f"{floor:.0%}")
+        elif not _percentile_text(r.get("percentile")):
+            status, reason = "not_assessed", "no reference distribution for a percentile"
+        training = d.get("training_ancestry") or []
+        if not training or not superpopulation:
+            ancestry_note = ""
+        elif superpopulation in training or "multi" in training:
+            ancestry_note = f"trained in populations including yours ({superpopulation})"
+        else:
+            ancestry_note = (f"trained in {', '.join(training)}, not in your ancestry ({superpopulation}): the "
+                             "percentile may be miscalibrated for you")
+        curation = str((r or {}).get("curation_status") or "")
+        means = str((r or {}).get("higher_percentile_means") or "").strip()
+        rows.append({
+            "pgs_id": d["pgs_id"],
+            "trait": str((r or {}).get("trait_reported") or "").strip() or ", ".join(d["trait_efo_ids"]) or "Unnamed trait",
+            "status": status,
+            "reason": reason,
+            "percentile": _percentile_text(r.get("percentile")) if status == "assessed" else "",
+            "reliable": (r or {}).get("percentile_reliable"),
+            "caveat": str((r or {}).get("percentile_caveat") or ""),
+            "panel": str((r or {}).get("reference_panel_ancestry") or ""),
+            "matched": (f"{r['variants_matched']:,} of {r['variants_total']:,}"
+                        if r and isinstance(r.get("variants_matched"), int) and isinstance(r.get("variants_total"), int)
+                        else ""),
+            "higher_means": means if curation == "resolved" and means else _CURATION_TEXT.get(
+                curation if curation in _CURATION_TEXT else "", _CURATION_TEXT[""]),
+            "curated": curation == "resolved" and bool(means),
+            "training_ancestry": training,
+            "ancestry_note": ancestry_note,
+            "ancestry_mismatch": bool(training and superpopulation and superpopulation not in training
+                                      and "multi" not in training),
+            "tier_text": _RESEARCH_TIER_TEXT.get(d.get("research_tier") or "", ""),
+        })
+    return rows
+
+
+def module_prs_for_report(sample_dir: Path, module: str, pgs: Optional[pl.DataFrame],
+                          superpopulation: Optional[str], scorer: Optional[Scorer] = None) -> list[dict]:
+    """The rows a module section shows for its declared scores; [] when it declares none.
+
+    The percentile is placed among the reader's inferred superpopulation when confident, else among Europeans,
+    the reference panel just-prs falls back to (and the row then names that panel).
+    """
+    declared = declared_scores(pgs) if pgs is not None else []
+    if not declared:
+        return []
+    ancestry = superpopulation or "EUR"
+    try:
+        scored = scored_rows(sample_dir, module, declared, ancestry, scorer)
+    except Exception as exc:  # noqa: BLE001 - a scoring failure must not cost the reader the rest of the report
+        log_message(message_type="module_prs:scoring_failed", module=module, error=f"{type(exc).__name__}: {exc}")
+        scored = None
+    return module_prs_view(declared, scored, superpopulation)

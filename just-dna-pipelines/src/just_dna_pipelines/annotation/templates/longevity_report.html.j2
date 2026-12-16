@@ -1309,6 +1309,7 @@ window.addEventListener("scroll", function() {
         </article>
         {% endif %}
         {% endfor %}
+        {% set pgs_mod = longevity %}{% include "module_pgs_scores.html.j2" %}
     </section>
     {% endif %}
 
@@ -1383,6 +1384,7 @@ window.addEventListener("scroll", function() {
         <p class="no-results">No annotated variants were found for this module.</p>
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% endif %}
+        {% set pgs_mod = mod %}{% include "module_pgs_scores.html.j2" %}
     </section>
     {% endfor %}
 

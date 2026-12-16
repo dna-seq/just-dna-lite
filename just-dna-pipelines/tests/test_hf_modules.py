@@ -180,6 +180,7 @@ class TestModuleTableUrl:
             meta_url=f"hf://{base}/meta.parquet",
             meta_resolved_url=f"hf://{base}/meta_resolved.parquet",
             clinical_assertions_url=f"hf://{base}/clinical_assertions.parquet",
+            pgs_url=f"hf://{base}/pgs.parquet",
         )
         for table in ModuleTable:
             url = get_module_table_url(module_name, table, module_info=info)
