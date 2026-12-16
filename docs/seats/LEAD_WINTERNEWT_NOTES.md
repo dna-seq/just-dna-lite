@@ -78,6 +78,9 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   - **On the PyPI release, at once**: a new branch from 39f5ef8, `uv lock`, check that just-prs and prs-ui come from PyPI and
     threadpoolctl is in, root suite, land, name the commit for the bench and the one live restart (the person's). f449dad goes live
     only on the person's word, if the demo leaves no time for PyPI.
+    **f449dad passed whale's bench** (650617465: 286 pings, slowest 0.33 s); its live restart is desk #850 (the sysadmin's).
+  - **Unattended, small**: right after a server start the sample list appears ~6 s after the page, so a first click on a name under
+    "Try a public genome" does nothing (seen by the sysadmin, 650617465).
   - **Our bench**: `/data/just-dna-cache/ui-bench/ab.sh NAME TREE` (the PRS tab alone on TREE's source, port 3910, no Dagster; env
     `BENCH_ROWS` a prs_results.json, `BENCH_N`, `BENCH_PIN="taskset -c 0-3"`, `POLARS_FORCE_PKG=compat`, `VISITORS`, `AB_ARGS=--fast`);
     whale's two files are in `~/.local/state/october-mx/jdl-bench/`. Look at the screenshot, never at the pings alone. The venv is
