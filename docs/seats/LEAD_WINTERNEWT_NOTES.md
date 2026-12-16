@@ -50,8 +50,18 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **Kit issue filed 2026-12-14:** #1270, a `git pull --no-rebase` merge commit goes in without the `Seat:` line (3099584). Merge with an explicit `-m` carrying it meanwhile.
 - **october is off on Fri 2026-12-18 from 08:20 CET** (power cuts; 650756919), until the person starts it after 15:00: everything
   committed and pushed, no long job, by 08:15.
-- **Retros:** 2026-12-14's is desk epic #827 (2026-12-13's #796), no new question. Carried under it: #797 (trunk lines wake only on open items' paths; nothing changes), #798 (kit watcher for an awaited PyPI release; goes ahead after 3 days), #799 (push `build/` branches from their first commit; goes ahead after 3 days). The terms end about 2026-12-17: follow through (RETRO.md step 6).
-- **From the retro of 2026-12-14, how to work:** land with the kit's `bin/land.sh`, run from the shared checkout, never the dozen steps by hand; while the person is away, one report per landing and no status texts between; press `nothing` with the ids of the wakes that needed nothing, never bare after acting on one of them.
+- **Retros:** 2026-12-15's is desk epic #865, no new question. Under it: #797 (trunk lines wake only on open items' paths; nothing
+  changes without a yes) and #799 (push `build/` branches from their first commit; goes ahead unless refused, term ends 2026-12-17
+  22:01 CET: then follow through, RETRO.md step 6). #798 withdrawn: the kit's `drivers/pypi/watch-pypi.py PKG --upstream --final`
+  already watches any package; never a PyPI loop of our own. For 2026-12-16's retro, the tally so far: f3d8eed named for a live site
+  without measuring a rendered page on limited cores; a first diagnosis (catalog load) told to the person as fact, wrong; a library
+  bump hid the live saved results (look for version gates before a bump goes live); a test run in a worktree a landing had half
+  removed, where git acted on the shared checkout (cut a fresh one after `land.sh` says it kept one).
+- **How to work, from the retros:** land with the kit's `bin/land.sh`, run from the shared checkout, never the dozen steps by hand;
+  while the person is away, one report per landing and no status texts between; press `nothing` with the ids of the wakes that needed
+  nothing, never bare after acting on one of them, and write no line after it. A fix an event needs (a demo, a talk) is tested and
+  offered before the event, never held until after it on our own word. A report never says "nothing from you is needed" while a
+  question to the person is open: it names the question.
 - **Whale move** (sysadmin 650122440): answered 650130248, polars 2 sorted on main (9d588c2) plus the deploy needs; the sysadmin writes the move plan on the desk. RM6 in october-mx's roadmap; 2026-12-14 answered 650132248 (650137338): sysadmin writes the whole role (we hold no devops), env key names given, own cache at /data/web/just-dna-cache. A service file handed to us is committed here; they ask again to check env names once the role is ready.
 - **[#42](https://github.com/dna-seq/just-dna-lite/issues/42) demo worker leak, claimed `_I42` 2026-12-13, unattended**: october-mx/sysadmin (649675917) saw a spawn child on the public demo host reach 21.2 GB and be OOM-killed. Settled 2026-12-13 (649710439): the Granian worker running the Reflex backend; diagnosis on the issue. Next: the demo redeployed from current main (the web account's, not ours: owner's move), then the sysadmin's RSS reading a day apart; a cap needs Reflex to pass `GRANIAN_WORKERS_MAX_RSS` (upstream request, not yet written).
 - **Stale test on main, the twin's (RM14)**: dna-seq/just-dna-lite#41, fixed by the twin in 94ae34e (2026-12-11).
