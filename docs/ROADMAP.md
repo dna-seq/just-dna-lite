@@ -189,8 +189,10 @@ interval, and says `not_assessed` with the reason where a check does not fit the
 ## RM16 — Polygenic scores in the report, in tables of their own
 
 **State:** unattended: the section landed on 2026-12-13 (each trait its own table, from the web UI's
-checkpoint); *At a glance* counts the scores (no single score is named there: which percentile is worth naming is a threshold nobody has set); left: the CLI and MCP paths computing PGS ids for a report
-· **Owner:** lead
+checkpoint); *At a glance* counts the scores (no single score is named there: which percentile is worth naming is a threshold nobody has set); left: the CLI and MCP paths computing PGS ids for a report, starting with a module's own `pgs.csv` (Anton,
+2026-12-16, via just-dna-curation: "show PRS results in the modules together with SNP-s"): score its declared ids
+with just-prs at annotation and show them in the module's section as a table of their own, with training-ancestry,
+match-rate-floor and research_tier caveats, and in the run manifest; nothing new in the format · **Owner:** lead
 
 Asked by the maintainer, 2026-12-13: module reports should be able to show PRS results, in tables separate from the
 per-variant (SNP) ones. A report shows the scores computed in the web UI's PRS tab before it was generated.
