@@ -4470,7 +4470,7 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
             self.prs_samples = merged
 
     @rx.event(background=True)
-    async def detect_sample_ancestry(self) -> None:
+    async def detect_sample_ancestry(self) -> Any:
         """Infer the sample's genetic ancestry and set the percentile fallback.
 
         Runs in the background (first call lazy-pulls ~250 MB of reference
@@ -4518,8 +4518,12 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
                 self.detected_fine_population = sample_ancestry.fine_population or ""
                 self.detected_fine_confidence = float(sample_ancestry.fine_confidence or 0.0)
                 self.ancestry_detection_status = "done"
-                if superpop in SUPERPOPULATIONS:
-                    self.set_selected_ancestry(superpop)
+                # Never prs-ui's set_selected_ancestry: it rebuilds the trait summary on the event loop even
+                # when the ancestry did not change (a 43 s pause on the demo server's bench, 2026-12-16).
+                if superpop in SUPERPOPULATIONS and superpop != self.selected_ancestry:
+                    self.selected_ancestry = superpop
+                    if self.prs_results:
+                        return PRSState.rebuild_prs_views(False)
         except Exception as exc:
             logger.warning("Sample ancestry inference failed: %s", exc)
             async with self:

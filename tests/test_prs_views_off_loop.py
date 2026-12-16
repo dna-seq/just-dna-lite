@@ -13,7 +13,9 @@ import json
 import pickle
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
+import polars as pl
 import pytest
 
 from webui.compute import prs_views
@@ -87,6 +89,44 @@ def test_a_build_is_remembered_for_the_same_results_and_never_for_others(monkeyp
     assert _build_key(values, False, True) != key
     assert "router_data" not in values, "a visitor's connection details would make every build unique"
     prs_views._remembered.clear()
+
+
+class _Live:
+    """A PRSState behind the ``async with self`` a background event gets from Reflex."""
+
+    def __init__(self, state: PRSState) -> None:
+        object.__setattr__(self, "state", state)
+
+    async def __aenter__(self) -> "_Live":
+        return self
+
+    async def __aexit__(self, *_exc: object) -> None:
+        return None
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self.state, name)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        setattr(self.state, name, value)
+
+
+@pytest.mark.parametrize(("detected", "rebuilds"), [("EUR", False), ("AFR", True)])
+def test_detecting_the_ancestry_never_rebuilds_the_summary_on_the_loop(monkeypatch, detected, rebuilds) -> None:
+    def on_the_loop(self: PRSState) -> None:
+        raise AssertionError("build_trait_summary ran in the web process")
+
+    found = SimpleNamespace(superpopulation=detected, confidence=0.99, fine_population="", fine_confidence=0.0)
+    catalog = SimpleNamespace(infer_sample_ancestry=lambda **_kwargs: found)
+    monkeypatch.setattr(PRSState, "build_trait_summary", on_the_loop)
+    monkeypatch.setattr("webui.state._get_prs_catalog", lambda _cache_dir: catalog)
+    state = PRSState(_reflex_internal_init=True)
+    state.set_prs_genotypes_lf(pl.LazyFrame({"chrom": ["1"], "pos": [1], "genotype": [["A", "G"]]}))
+    state.prs_initialized_for_file = "sample.parquet"
+    state.prs_results = [{"pgs_id": "PGS000001"}]
+    state.prs_view_mode = "grouped"
+    event = asyncio.run(PRSState.event_handlers["detect_sample_ancestry"].fn(_Live(state)))
+    assert (state.ancestry_detection_status, state.selected_ancestry) == ("done", detected)
+    assert ("rebuild_prs_views" in str(event)) is rebuilds
 
 
 @pytest.mark.skipif(not PUBLIC_CHECKPOINT.is_file(), reason="needs a public genome's saved PRS results")
