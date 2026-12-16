@@ -5255,8 +5255,12 @@ class PRSTraitState(SafeGridMixin, LazyFrameGridMixin, rx.State):
 
     def _refresh_lf_grid_page(self, append: bool = False, refresh_row_count: bool = False) -> None:
         """Apply trait text filters to both names, then the applied search."""
-        stored = self._lf_grid_filter
+        stored, stored_sort = self._lf_grid_filter, self._lf_grid_sort
         self._lf_grid_filter = self._effective_trait_filter()
+        if stored_sort:
+            # Each page sorts anew, and tied rows change places: without a last key, scrolling repeats some
+            # traits and never shows others.
+            self._lf_grid_sort = [*stored_sort, {"field": "trait", "sort": "asc"}]
         try:
             LazyFrameGridMixin._refresh_lf_grid_page(
                 self,
@@ -5264,7 +5268,7 @@ class PRSTraitState(SafeGridMixin, LazyFrameGridMixin, rx.State):
                 refresh_row_count=refresh_row_count,
             )
         finally:
-            self._lf_grid_filter = stored
+            self._lf_grid_filter, self._lf_grid_sort = stored, stored_sort
 
     def load_traits(
         self,
@@ -5284,12 +5288,18 @@ class PRSTraitState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         yield
         trait_df = self._build_trait_df(genome_build, include_harmonized)
         self.traits_loaded = True
-        yield from self.set_lazyframe(
+        # Run whole before anything else can: the grid library files the table under the state's class name,
+        # one for every visitor, so another grouping loaded by someone else would replace this one.
+        events = list(self.set_lazyframe(
             trait_df.lazy(),
             chunk_size=500,
             eager_value_options_row_limit=0,
             column_overrides=_build_trait_column_overrides(self.trait_group_by),
-        )
+        ))
+        shared = _get_cache(self._lf_grid_cache_id)
+        self._lf_grid_cache_id = f"{type(self).__name__}:{genome_build}:{include_harmonized}:{self.trait_group_by}"
+        _get_cache(self._lf_grid_cache_id).__dict__.update(shared.__dict__)
+        yield from events
 
     def set_trait_query(self, value: str) -> None:
         """Store the By Trait search box text. Apply it with ``apply_trait_query``."""
@@ -5355,6 +5365,9 @@ class PRSTraitState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         """
         self._reset_grid_view_state(keep_selection=True)
         self._ignore_empty_selection_replay = True
+        # The traits are the same for every genome and are not loaded again: show the rows the filter hid.
+        self._refresh_lf_grid_page(append=False, refresh_row_count=True)
+        self._after_grid_page_published()
 
     def initialize_traits(
         self,
@@ -5389,30 +5402,46 @@ class PRSTraitState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             self._ignore_empty_selection_replay = False
             return
         self._ignore_empty_selection_replay = False
-        if selection_type == "exclude" and not raw_ids:
+        # The header checkbox speaks for every match, loaded or not. MUI sends it as "all but none", or, under a
+        # column filter, as the loaded ids; its untick, like the untick of a lone row, as an empty list.
+        ids = {int(i) for i in raw_ids}
+        ticked = {int(i) for i in self.lf_grid_row_selection_model.get("ids", [])}
+        loaded = {int(row["__row_id__"]) for row in self.lf_grid_rows}
+        if selection_type == "exclude" and not ids:
             return self.select_filtered_traits()
+        if selection_type == "include" and len(ids - ticked) > 1 and loaded <= ids:
+            return self.select_filtered_traits()
+        if selection_type == "include" and not ids and len(ticked) > 1:
+            matches = set(self._filtered_traits())
+            self.selected_traits = [trait for trait in self.selected_traits if trait not in matches]
+            return self._publish_trait_selection()
 
         # The event speaks for the loaded rows only: a trait chosen under another search stays.
         self.selected_traits = merge_loaded_grid_selection(
             self.lf_grid_rows, list(self.selected_traits), model, "trait"
         )
+        return self._publish_trait_selection()
+
+    def _publish_trait_selection(self) -> Any:
+        """Tick the chosen traits among the loaded rows, and hand their scores to PRSState."""
         self._after_grid_page_published()
         resolved = self._resolve_pgs_ids_from_traits()
         return PRSState.sync_trait_pgs_ids(resolved)  # type: ignore[return-value]
 
-    def select_filtered_traits(self) -> Any:
-        """Add every trait the grid's filter and search match, loaded or not yet scrolled to."""
+    def _filtered_traits(self) -> list[str]:
+        """Every trait the grid's filter and search match, loaded or not yet scrolled to."""
         cache = _get_cache(self._lf_grid_cache_id) if self._lf_grid_cache_id else None
         if cache is None or cache.lf is None:
-            return None
+            return []
         lf = apply_filter_model(
             cache.lf, self._effective_trait_filter(), cache.schema, string_filter_mode=cache.string_filter_mode
         )
-        matches = _run_grid_query(lambda: lf.select("trait").collect(), label="select filtered traits")
-        self.selected_traits = list(dict.fromkeys([*self.selected_traits, *matches["trait"].to_list()]))
-        self._after_grid_page_published()
-        resolved = self._resolve_pgs_ids_from_traits()
-        return PRSState.sync_trait_pgs_ids(resolved)  # type: ignore[return-value]
+        return _run_grid_query(lambda: lf.select("trait").collect(), label="filtered traits")["trait"].to_list()
+
+    def select_filtered_traits(self) -> Any:
+        """Add every trait the grid's filter and search match."""
+        self.selected_traits = list(dict.fromkeys([*self.selected_traits, *self._filtered_traits()]))
+        return self._publish_trait_selection()
 
     def _clear_trait_selection(self) -> None:
         """Drop trait checkboxes and the durable PGS id list."""

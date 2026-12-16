@@ -12,7 +12,7 @@ from typing import Any
 
 import polars as pl
 import pytest
-from prs_ui.mixin import TRAIT_GROUP_BY_ONTOLOGY
+from prs_ui.mixin import TRAIT_GROUP_BY_ONTOLOGY, TRAIT_GROUP_BY_REPORTED
 
 from webui.state import PRSState, PRSTraitState, _trait_summary_frame
 
@@ -142,6 +142,75 @@ def test_select_filtered_takes_every_match_and_only_matches(traits: PRSTraitStat
     _run(PRSTraitState.handle_lf_grid_scroll_end, traits, {})
     assert len(traits.lf_grid_rows) == len(HEART)
     assert _ticked(traits) == set(HEART), "rows loaded later are chosen but not ticked"
+
+
+def _header(state: PRSTraitState, on: bool, under_column_filter: bool = False) -> None:
+    """The header checkbox as MUI reports it: under a column filter it lists the loaded ids instead."""
+    if not on:
+        state.handle_lf_grid_row_selection({"type": "include", "ids": []})
+    elif under_column_filter:
+        ids = [row["__row_id__"] for row in state.lf_grid_rows]
+        state.handle_lf_grid_row_selection({"type": "include", "ids": ids})
+    else:
+        state.handle_lf_grid_row_selection({"type": "exclude", "ids": []})
+
+
+@pytest.mark.parametrize("column_filter", [False, True])
+def test_the_header_untick_takes_back_what_the_header_tick_chose(traits: PRSTraitState, column_filter: bool) -> None:
+    """Rows not scrolled to yet were left chosen with no tick to see."""
+    _search(traits, "lung")
+    _click(traits, "lung trait 5")
+    if column_filter:
+        _run(PRSTraitState.clear_trait_query, traits)
+        _run(PRSTraitState.handle_lf_grid_filter, traits, {
+            "items": [{"field": "trait", "operator": "contains", "value": "heart", "id": 1}],
+        })
+    else:
+        _search(traits, "heart")
+    assert len(traits.lf_grid_rows) < traits.lf_grid_row_count == len(HEART)
+
+    _header(traits, True, column_filter)
+    assert set(traits.selected_traits) == {*HEART, "lung trait 5"}
+    _header(traits, False)
+    assert traits.selected_traits == ["lung trait 5"]
+    assert set(traits.trait_selected_pgs_ids) == _pgs_of(traits, {"lung trait 5"})
+
+
+def test_after_a_genome_switch_the_rows_and_select_filtered_agree(traits: PRSTraitState) -> None:
+    """The switch clears the filter, so the rows it had narrowed come back too."""
+    _run(PRSTraitState.handle_lf_grid_filter, traits, {
+        "items": [{"field": "trait", "operator": "contains", "value": "lung", "id": 1}],
+    })
+    _click(traits, "lung trait 5")
+    traits.reset_for_genome_switch()
+    list(traits.initialize_traits("GRCh38", "another.parquet"))
+    assert traits.lf_grid_row_count == len(HEART) + len(LUNG)
+    assert traits.selected_traits == ["lung trait 5"]
+    assert _ticked(traits) == {"lung trait 5"} & {row["trait"] for row in traits.lf_grid_rows}
+
+
+def test_another_visitors_grouping_leaves_this_table_alone(traits: PRSTraitState, monkeypatch) -> None:
+    """The grid library keeps one table per state class, for every visitor."""
+    other = PRSTraitState(_reflex_internal_init=True)
+    other.trait_group_by = TRAIT_GROUP_BY_REPORTED
+    theirs = pl.DataFrame({"trait": ["their trait"], "trait_search": ["their trait"], "n_models": [1]})
+    monkeypatch.setattr(PRSTraitState, "_build_trait_df", lambda *_args, **_kwargs: theirs)
+    list(other.load_traits("GRCh38"))
+    assert [row["trait"] for row in other.lf_grid_rows] == ["their trait"]
+
+    _search(traits, "lung")
+    assert {row["trait"] for row in traits.lf_grid_rows} == set(LUNG)
+    traits.select_filtered_traits()
+    assert set(traits.selected_traits) == set(LUNG)
+    assert set(traits.trait_selected_pgs_ids) == _pgs_of(traits, set(LUNG))
+
+
+def test_scrolling_a_sort_with_ties_shows_every_trait_once(traits: PRSTraitState) -> None:
+    """Every trait here has one score, so this sort is all ties."""
+    _run(PRSTraitState.handle_lf_grid_sort, traits, [{"field": "n_models", "sort": "desc"}])
+    _run(PRSTraitState.handle_lf_grid_scroll_end, traits, {})
+    shown = [row["trait"] for row in traits.lf_grid_rows]
+    assert sorted(shown) == sorted([*HEART, *LUNG])
 
 
 def test_select_filtered_reads_the_column_filter_as_the_grid_does(traits: PRSTraitState) -> None:
