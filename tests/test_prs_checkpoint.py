@@ -151,7 +151,7 @@ def test_an_event_from_before_the_fix_is_not_read(instance: DagsterInstance, par
             partition=_prs_partition_key(parquet_path),
             metadata={
                 "results": MetadataValue.json({"rows": _rows()}),
-                "format_version": MetadataValue.text(prs_checkpoint._prs_results_version()),
+                "format_version": MetadataValue.text(prs_checkpoint.PRS_ROW_FORMAT),
             },
         )
     )
@@ -163,16 +163,51 @@ def test_no_event_means_absent(instance: DagsterInstance) -> None:
     assert restore_prs_checkpoint(instance, "public/nobody").status == "absent"
 
 
-def test_a_format_version_bump_invalidates_the_checkpoint(
+def _tagged(instance: DagsterInstance, parquet_path: str, monkeypatch: pytest.MonkeyPatch, tag: str) -> Path:
+    with monkeypatch.context() as patched:
+        patched.setattr(prs_checkpoint, "PRS_ROW_FORMAT", tag)
+        return _checkpoint(instance, parquet_path, _rows())
+
+
+def test_a_library_bump_keeps_the_saved_results(
     instance: DagsterInstance, parquet_path: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """An upgrade hid 354 valid scores on the live demo an hour before it was shown (2026-12-16)."""
     _checkpoint(instance, parquet_path, _rows())
-    monkeypatch.setattr(prs_checkpoint, "_prs_results_version", lambda: "prs-ui=99.0.0")
+    monkeypatch.setattr(prs_checkpoint.importlib.metadata, "version", lambda _name: "99.0.0")
 
     restored = restore_prs_checkpoint(instance, _prs_partition_key(parquet_path))
 
-    assert restored.status == "stale"
-    assert restored.rows == []
+    assert (restored.status, restored.rows) == ("restored", _rows())
+
+
+@pytest.mark.parametrize("tag", sorted(prs_checkpoint.READABLE_FORMATS))
+def test_every_readable_format_is_restored(
+    instance: DagsterInstance, parquet_path: str, monkeypatch: pytest.MonkeyPatch, tag: str
+) -> None:
+    _tagged(instance, parquet_path, monkeypatch, tag)
+    assert restore_prs_checkpoint(instance, _prs_partition_key(parquet_path)).rows == _rows()
+
+
+def test_an_unreadable_format_is_stale_and_the_next_compute_sets_it_aside(
+    instance: DagsterInstance, parquet_path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    file = _tagged(instance, parquet_path, monkeypatch, "row-format=0")
+    restored = restore_prs_checkpoint(instance, _prs_partition_key(parquet_path))
+    assert (restored.status, restored.rows) == ("stale", [])
+
+    fresh = _rows()[:1]
+    _checkpoint(instance, parquet_path, fresh)
+    _checkpoint(instance, parquet_path, fresh)
+
+    assert json.loads((file.parent / "prs_results.row-format=0.json").read_text()) == _rows()
+    assert restore_prs_checkpoint(instance, _prs_partition_key(parquet_path)).rows == fresh
+
+
+def test_the_installed_prs_libraries_were_compared_with_the_stored_rows() -> None:
+    """Fails on a prs-ui or just-prs bump, on purpose. Recompute some stored scores on the new versions: if every
+    field, score and percentile agrees, add the pair to ``REVIEWED_LIBRARIES``; if not, raise ``PRS_ROW_FORMAT``."""
+    assert prs_checkpoint.installed_prs_libraries() in prs_checkpoint.REVIEWED_LIBRARIES
 
 
 def test_partition_key_is_user_and_sample() -> None:

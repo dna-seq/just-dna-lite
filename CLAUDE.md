@@ -1162,8 +1162,11 @@ annotation.
   (no Reflex import, so a compute worker loads it); `checkpoint_prs_results`
   writes `prs_results.json` beside the sample (temp name + `os.replace`) and reports a runless
   `prs_results` materialization carrying only `path` and small fields; `restore_prs_checkpoint` reads
-  the newest one, gated on `format_version` (`_prs_results_version`: the prs-ui **and** just-prs
-  versions, since both shape a row). **Never put bulk data in materialization metadata**:
+  the newest one, gated on the row's own format (`PRS_ROW_FORMAT`, `READABLE_FORMATS`), **never on package
+  versions**: that gate hid 354 valid scores on the live demo when the libraries moved (2026-12-16). On a prs-ui or
+  just-prs bump a test fails until the pair is in `REVIEWED_LIBRARIES`: recompute some stored scores, compare every
+  field, then add the pair or raise the format. Rows in a format no longer shown are set aside, not overwritten.
+  **Never put bulk data in materialization metadata**:
   runless events have no run, so nothing deletes them, and rows there grew the event log to 30 GB.
   JSON, not parquet: `risk_estimates_by_method` is keyed by method name, and a struct column adds
   every key seen in any row. Tests: `tests/test_prs_checkpoint.py`.

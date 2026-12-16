@@ -11,6 +11,7 @@ import importlib.metadata
 import json
 import logging
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Any, Literal
@@ -24,16 +25,27 @@ from webui.dagster_env import get_dagster_instance
 logger = logging.getLogger(__name__)
 
 
-def _prs_results_version() -> str:
-    """Version tag for stored PRS results.
+#: The version of a stored row: what its fields mean and how its score and percentile were computed.
+#: Raise it, and empty ``READABLE_FORMATS``, when a prs-ui or just-prs release changes either.
+PRS_ROW_FORMAT = "row-format=1"
 
-    Both libraries shape a stored row: prs-ui builds it, just-prs computes and
-    enriches it (0.10.4 picks the percentile curve by karyotype), so either release
-    makes a checkpoint stale.
-    """
-    return f"prs-ui={importlib.metadata.version('prs-ui')};just-prs={importlib.metadata.version('just-prs')}"
+#: Tags whose rows are still right to show. Checkpoints were once tagged with both package versions, so every
+#: library bump hid every saved result (the demo, 2026-12-16, an hour before it was shown).
+READABLE_FORMATS = frozenset({
+    PRS_ROW_FORMAT,
+    "prs-ui=0.4.0;just-prs=0.11.0",
+    "prs-ui=0.5.0;just-prs=0.12.0",
+})
+
+#: The library versions someone compared against the stored rows. A test holds the installed ones to this, so a
+#: bump is reviewed when it is made: does a stored row lose or change a field, a score, a percentile?
+#: 0.12.0 against 0.11.0: same row builder, scoring and percentiles; 21 recomputed scores equal in every one.
+REVIEWED_LIBRARIES = frozenset({("0.5.0", "0.12.0")})
 
 
+def installed_prs_libraries() -> tuple[str, str]:
+    """The installed (prs-ui, just-prs) versions, the two that shape a stored row."""
+    return importlib.metadata.version("prs-ui"), importlib.metadata.version("just-prs")
 
 
 # The PRS checkpoint keeps its rows in a file beside the sample and only an index entry in
@@ -98,7 +110,12 @@ def checkpoint_prs_results(
     ancestry: str,
     sample_type: str,
 ) -> Path:
-    """Write *rows* beside the sample and index them with a small Dagster event."""
+    """Write *rows* beside the sample and index them with a small Dagster event.
+
+    Results in a format no longer shown are set aside first, never overwritten: a compute after such a change
+    starts from an empty list, and its first checkpoint would replace hours of scores.
+    """
+    _set_unreadable_rows_aside(instance, parquet_path)
     final_path = _write_prs_checkpoint_file(Path(parquet_path).parent, rows)
     pgs_ids = [r.get("pgs_id", "") for r in rows]
     instance.report_runless_asset_event(
@@ -112,7 +129,8 @@ def checkpoint_prs_results(
                 "ancestry": MetadataValue.text(ancestry),
                 "sample_type": MetadataValue.text(sample_type),
                 "row_count": MetadataValue.int(len(rows)),
-                "format_version": MetadataValue.text(_prs_results_version()),
+                "format_version": MetadataValue.text(PRS_ROW_FORMAT),
+                "libraries": MetadataValue.text("prs-ui={};just-prs={}".format(*installed_prs_libraries())),
             },
         )
     )
@@ -124,12 +142,7 @@ def _metadata_text(metadata: dict[str, Any], key: str) -> str:
     return str(entry.value) if entry is not None and hasattr(entry, "value") else ""
 
 
-def restore_prs_checkpoint(instance: DagsterInstance, partition_key: str) -> PrsCheckpoint:
-    """Read the newest checkpoint for *partition_key*.
-
-    An event without a ``path`` (written before issue #35) or a missing or unreadable
-    file counts as no checkpoint, so the caller recomputes.
-    """
+def _newest_checkpoint(instance: DagsterInstance, partition_key: str) -> AssetMaterialization | None:
     result = instance.fetch_materializations(
         records_filter=AssetRecordsFilter(
             asset_key=AssetKey(PRS_RESULTS_ASSET_KEY),
@@ -137,12 +150,31 @@ def restore_prs_checkpoint(instance: DagsterInstance, partition_key: str) -> Prs
         ),
         limit=1,
     )
-    if not result.records:
-        return PrsCheckpoint(status="absent")
-    mat = result.records[0].asset_materialization
+    return result.records[0].asset_materialization if result.records else None
+
+
+def _set_unreadable_rows_aside(instance: DagsterInstance, parquet_path: str) -> None:
+    current = Path(parquet_path).parent / PRS_CHECKPOINT_FILENAME
+    if not current.is_file():
+        return
+    newest = _newest_checkpoint(instance, _prs_partition_key(parquet_path))
+    tag = _metadata_text(newest.metadata, "format_version") if newest and newest.metadata else ""
+    if not tag or tag in READABLE_FORMATS:
+        return
+    name = re.sub(r"[^A-Za-z0-9.=-]+", "_", tag)
+    os.replace(current, current.with_name(f"{current.stem}.{name}{current.suffix}"))
+
+
+def restore_prs_checkpoint(instance: DagsterInstance, partition_key: str) -> PrsCheckpoint:
+    """Read the newest checkpoint for *partition_key*.
+
+    An event without a ``path`` (written before issue #35) or a missing or unreadable
+    file counts as no checkpoint, so the caller recomputes.
+    """
+    mat = _newest_checkpoint(instance, partition_key)
     if not mat or not mat.metadata:
         return PrsCheckpoint(status="absent")
-    if _metadata_text(mat.metadata, "format_version") != _prs_results_version():
+    if _metadata_text(mat.metadata, "format_version") not in READABLE_FORMATS:
         return PrsCheckpoint(status="stale")
     path_text = _metadata_text(mat.metadata, "path")
     if not path_text:
