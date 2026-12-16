@@ -5288,18 +5288,12 @@ class PRSTraitState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         yield
         trait_df = self._build_trait_df(genome_build, include_harmonized)
         self.traits_loaded = True
-        # Run whole before anything else can: the grid library files the table under the state's class name,
-        # one for every visitor, so another grouping loaded by someone else would replace this one.
-        events = list(self.set_lazyframe(
+        yield from self.set_lazyframe(
             trait_df.lazy(),
             chunk_size=500,
             eager_value_options_row_limit=0,
             column_overrides=_build_trait_column_overrides(self.trait_group_by),
-        ))
-        shared = _get_cache(self._lf_grid_cache_id)
-        self._lf_grid_cache_id = f"{type(self).__name__}:{genome_build}:{include_harmonized}:{self.trait_group_by}"
-        _get_cache(self._lf_grid_cache_id).__dict__.update(shared.__dict__)
-        yield from events
+        )
 
     def set_trait_query(self, value: str) -> None:
         """Store the By Trait search box text. Apply it with ``apply_trait_query``."""
