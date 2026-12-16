@@ -61,12 +61,13 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   and the single `pipelines` script. Whale is pinned at 3359d72 with the sysadmin's polars-bio build over the lock (the person's
   bandaid, 650496753); the steps to move it to d7fb8bc went to the sysadmin (650545070) and wait on the person's word for the
   restart. polars-bio without AVX2 waits on biodatageeks/polars-bio#533 (just-vcf RM315, our S8 answered: no workaround).
-- **Unattended: file to just-prs** (no inbox there; a `docs/UPSTREAM_FROM_JUST_DNA_LITE.md` left uncommitted): two runs fetching
-  one score at once race in `ensure_scoring_file`: one unlinks the `.txt.gz` after writing the parquet while the other, finding the
-  parquet not yet readable, gets the existing gz from `download_scoring_file` and fails ENOENT (whale, PGS005029, 22:36:53 UTC).
-- **Unattended: a false alarm in `test_load_env_bounded.py`**: in a worktree under `.worktrees/`, `test_cli_import_keeps_foreign_dotenv_out_of_environ`
-  fails because it compares key names only: the outer checkout's `.env` and the worktree's own `.env.template` both set
-  `JUST_DNA_PIPELINES_LOGIN`. Compare where the value came from instead.
+- **Whale runs d7fb8bc since 2026-12-16 00:38 CET; the stall is still there** (650553758): /ping over 20 s on opening the PRS
+  tab, trait search and Select Filtered, before any compute; Dagster stays loaded. My republish diagnosis was at most part of it.
+  The person gave the catalog-on-the-loop fix to just-prs/lead-winternewt (650558911, our input 650560659), for its next prs-ui /
+  just-prs release, the `ensure_scoring_file` race included. **Ours, next:** `PRSTraitState._build_trait_df` off the loop and cached
+  per process, the catalog warmed at server start through the call they add, scores computed outside the web process; then bump
+  and measure /ping while a tab opens. Test page with a loop-stall monitor: `/data/just-dna-cache/ui-bench` (`run.sh`, port
+  3910; the driver was in a scratchpad). Its build failed on october at load 110 to 150; try when the machine is quiet.
 - **just-module-creator plugin stale in this clone, waits on the person (2026-12-15)**: a local-scope 0.43.0 (format 0.7) shadows the project-scope 0.48.0; current is 0.48.38 (just-module-creator/lead, 650469577; versions checked here). A plugin change on a peer's word is the person's to approve; the commands were given in chat. Done when `installed_plugins.json` lists 0.48.38 for this clone and no local entry.
 
 ## Collision log (trial week from 2026-12-11)

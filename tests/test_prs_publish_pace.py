@@ -1,8 +1,8 @@
 """A PRS run republishes its table at a pace that leaves the event loop free.
 
 Republishing after every score cost time that grew with the table, on the event loop with the state
-locked: a 316-score run over two genomes stopped the demo server answering for 15 s at a time (whale,
-2026-12-15). `prs_publish_due` spaces republishes by their own cost.
+locked: one trait summary takes 0.4 s at 61 results and 1.35 s at 632. `prs_publish_due` spaces
+republishes by their own cost.
 """
 
 from __future__ import annotations

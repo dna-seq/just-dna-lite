@@ -1007,8 +1007,11 @@ during hot reload is harmless. After PRS/Compare changes, restart: hot reload ca
   0.2 s while the worker runs).
 - **A long loop never rebuilds a growing table on every step.** `compute_selected_prs` republishes its results
   table and trait summary through `prs_publish_due` (at least 3 s apart, and four times the last republish's
-  cost): both run on the event loop with the state locked, and per score a 632-item run stopped the server
-  answering for 15 s at a time. Tests: `tests/test_prs_publish_pace.py`.
+  cost): both run on the event loop with the state locked, and one trait summary costs 0.4 s at 61 results, 1.35 s
+  at 632. This was not the whole of whale's 10 to 20 s stalls: those also came on opening the PRS tab and searching,
+  before any compute (2026-12-16), where the catalog is loaded on the loop per visitor (prs-ui's `load_compute_scores`,
+  our `PRSTraitState._build_trait_df`; the fix is just-prs's next release plus our half). Tests:
+  `tests/test_prs_publish_pace.py`.
 - **Upload / select-file handlers return `list[EventSpec]`, never `yield` them.** Reflex 0.9 marks the
   generator's `EventFuture` done when it exhausts, and a yielded EventSpec re-dispatched after that
   raises `Cannot add a child to an EventFuture that is already done`. Same rule as `poll_run_status`.

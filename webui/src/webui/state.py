@@ -3726,9 +3726,9 @@ def _compute_single_prs(
 
 #: A PRS run republishes its results table and trait summary at most this often, and never sooner than
 #: PRS_PUBLISH_COST_FACTOR times the last republish took. Both run on the event loop while the state is
-#: locked, and both grow with the results: republished after every score, a 316-score run over two genomes
-#: stopped the demo server answering for 15 s at a time (whale, 2026-12-15) and resent the whole table to
-#: the browser 632 times. Scores still checkpoint with each republish, so a crash loses seconds of work.
+#: locked, and both grow with the results (one trait summary: 0.4 s at 61 results, 1.35 s at 632), and each
+#: resends the whole table to the browser. Scores still checkpoint with each republish, so a crash loses
+#: only what was computed since the last one.
 PRS_PUBLISH_MIN_INTERVAL_S = 3.0
 PRS_PUBLISH_COST_FACTOR = 4.0
 
