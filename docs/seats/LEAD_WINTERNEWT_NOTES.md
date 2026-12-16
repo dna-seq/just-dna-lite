@@ -68,6 +68,11 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   per process, the catalog warmed at server start through the call they add, scores computed outside the web process; then bump
   and measure /ping while a tab opens. Test page with a loop-stall monitor: `/data/just-dna-cache/ui-bench` (`run.sh`, port
   3910; the driver was in a scratchpad). Its build failed on october at load 110 to 150; try when the machine is quiet.
+  Stacks (sysadmin py-spy, 650561171, 2026-12-16 01:3x CET): opening a genome with 134 saved scores busies the loop ~10 s, 81 % in
+  `restore_prs_checkpoint_for_file > _apply_prs_checkpoint` > prs-ui `build_trait_summary` (absolute_risk_bundle per score; an
+  alias map rebuilt per score, 5.3 of 8.7 s, theirs). Asked just-prs for thread-safe pure twins of `build_trait_summary` and
+  `_build_prs_results_grid` (650562217); default by 03:00 CET: I split it in our state.py on their next release. The watchdog
+  stays: at 00:27 UTC it killed whale after 75 s frozen and lost a batch; the freeze is the fault.
 - **just-module-creator plugin stale in this clone, waits on the person (2026-12-15)**: a local-scope 0.43.0 (format 0.7) shadows the project-scope 0.48.0; current is 0.48.38 (just-module-creator/lead, 650469577; versions checked here). A plugin change on a peer's word is the person's to approve; the commands were given in chat. Done when `installed_plugins.json` lists 0.48.38 for this clone and no local entry.
 
 ## Collision log (trial week from 2026-12-11)
