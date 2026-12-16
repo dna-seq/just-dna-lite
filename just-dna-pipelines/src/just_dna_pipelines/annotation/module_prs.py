@@ -159,12 +159,13 @@ def _percentile_text(value: object) -> str:
 
 
 def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
-                    superpopulation: Optional[str]) -> list[dict]:
+                    superpopulation: Optional[str], failure: str = "") -> list[dict]:
     """One table row per declared score: the percentile, or why it is not assessed, with the module's caveats.
 
     `superpopulation` is the reader's inferred superpopulation when confident (`usable_superpopulation`), else
     None. A score scored but under the module's `match_rate_floor` is not assessed; an id the scorer returned
-    nothing for is "not scored"; no normalized file at all is "not scored" too.
+    nothing for is "not scored"; no normalized file at all is "not scored" too. ``failure`` is the reason the
+    scoring itself failed, said on every row in place of "not scored".
     """
     by_id = {r["pgs_id"]: r for r in (scored or [])}
     rows = []
@@ -174,7 +175,7 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
         match = r.get("match_rate") if r else None
         status, reason = "assessed", ""
         if r is None:
-            status, reason = "not_assessed", "not scored for this file"
+            status, reason = "not_assessed", f"scoring failed: {failure}" if failure else "not scored for this file"
         elif isinstance(floor, (int, float)) and isinstance(match, (int, float)) and match < floor:
             status = "not_assessed"
             reason = (f"{match:.0%} of the score's variants were found in your file, under the module's floor of "
@@ -231,9 +232,13 @@ def module_prs_for_report(sample_dir: Path, module: str, pgs: Optional[pl.DataFr
     if not declared:
         return []
     ancestry = superpopulation or "EUR"
+    failure = ""
     try:
         scored = scored_rows(sample_dir, module, declared, ancestry, scorer)
     except Exception as exc:  # noqa: BLE001 - a scoring failure must not cost the reader the rest of the report
         log_message(message_type="module_prs:scoring_failed", module=module, error=f"{type(exc).__name__}: {exc}")
         scored = None
-    return module_prs_view(declared, scored, superpopulation)
+        # Plain words for the reader; the full error is in the log. A failed reference download read as
+        # "not scored for this file", which sent a reviewer looking at the sample (2026-12-16).
+        failure = "the score files or reference distributions could not be read"
+    return module_prs_view(declared, scored, superpopulation, failure)

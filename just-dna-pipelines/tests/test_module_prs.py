@@ -117,5 +117,6 @@ def test_a_scoring_failure_leaves_the_rows_not_assessed_and_no_declaration_shows
 
     rows = module_prs_for_report(sample, "coronary", _pgs([CAD]), "EUR", broken)
     assert [(r["pgs_id"], r["status"]) for r in rows] == [("PGS000018", "not_assessed")]
+    assert rows[0]["reason"] == "scoring failed: the score files or reference distributions could not be read"
     assert not (sample / MODULE_PRS_DIRNAME / "coronary.json").exists()           # a failure is not cached
     assert module_prs_for_report(sample, "coronary", None, "EUR", broken) == []
