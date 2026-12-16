@@ -54,6 +54,7 @@ from webui.pages.annotate import annotate_page  # noqa: E402
 from webui.pages.modules import modules_page  # noqa: E402
 from webui.pages.registry import registry_page  # noqa: E402
 from webui.pages.faq import faq_page  # noqa: E402
+from webui.state import warm_prs_catalog  # noqa: E402
 
 # Note: Shutdown cleanup of STARTED runs is handled by the parent `uv run start` command,
 # which catches Ctrl+C and cleans up before killing subprocesses.
@@ -654,6 +655,14 @@ async def _delete_orphaned_runs() -> None:
         print(f"[compute] deleted {deleted} orphaned NOT_STARTED run(s) from Dagster", flush=True)
 
 
+async def _warm_prs_catalog() -> None:
+    """Load the PRS catalog's caches at server start, in a thread; without it the first visitor waits."""
+    try:
+        await asyncio.get_running_loop().run_in_executor(None, warm_prs_catalog)
+    except Exception as exc:
+        logger.warning("PRS catalog not warmed at start (the first PRS page loads it): %s", exc)
+
+
 @contextlib.asynccontextmanager
 async def _compute_tier_lifespan() -> AsyncIterator[None]:
     """Own the compute tier for the lifetime of the ASGI app.
@@ -668,10 +677,12 @@ async def _compute_tier_lifespan() -> AsyncIterator[None]:
     start_pool()
     start_prs_views_pool()
     cleanup = asyncio.create_task(_delete_orphaned_runs())
+    warm = asyncio.create_task(_warm_prs_catalog())
     try:
         yield
     finally:
         cleanup.cancel()
+        warm.cancel()
         stop_pool()
         stop_prs_views_pool()
         killed = kill_all_jobs()

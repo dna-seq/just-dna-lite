@@ -1021,7 +1021,10 @@ during hot reload is harmless. After PRS/Compare changes, restart: hot reload ca
   that version (f3d8eed) hung whale for 85 s until the watchdog killed it (cause unproven: GIL contention or Polars in
   a new thread). Measured on 4 cores with 220 saved scores: the longest pause 39 s before, 0.5 s now; on just-prs
   0.11 the summary itself takes ~25 s (0.12 makes it ~1 s). **Judge a freeze fix on the rendered page, not on /ping
-  alone**: a build that shows nothing also pings well. Tests: `tests/test_prs_views_off_loop.py`.
+  alone**: a build that shows nothing also pings well. Ancestry detection sets `selected_ancestry` itself, never through
+  prs-ui's `set_selected_ancestry`, which rebuilds the summary on the loop even for the same ancestry. The catalog's
+  caches are warmed at server start (`state.warm_prs_catalog`) in the web process and in each worker. Tests:
+  `tests/test_prs_views_off_loop.py`.
 - **Upload / select-file handlers return `list[EventSpec]`, never `yield` them.** Reflex 0.9 marks the
   generator's `EventFuture` done when it exhausts, and a yielded EventSpec re-dispatched after that
   raises `Cannot add a child to an EventFuture that is already done`. Same rule as `poll_run_status`.
@@ -1118,7 +1121,7 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
   many minutes). Its reports are linked in the tab and listed in the Reports tab.
 - Research model, not a clinical tool: the report says so, and that its scores are predictions.
 
-## PRS (`just-prs>=0.11.0`, `prs-ui>=0.4.0`)
+## PRS (`just-prs>=0.12.0`, `prs-ui>=0.5.0`)
 
 `PRSState(PRSComputeStateMixin, LazyFrameGridMixin, rx.State)` is independent of `UploadState` (own grid
 mixin; a substate would clash in the MRO) and defines `genome_build`, `cache_dir`, `status_message`

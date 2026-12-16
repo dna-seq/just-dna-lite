@@ -3479,6 +3479,16 @@ def _ensure_prs_catalog_cache_current(cache_dir: str) -> None:
     _prs_cache_checked = True
 
 
+def warm_prs_catalog(resolve_aliases: bool = True) -> None:
+    """Fill the PRS catalog's caches this process reads, so no visitor's page waits for them.
+
+    Run off the event loop: at server start in the web process, and once in each PRS views worker
+    (there with ``resolve_aliases=False``: one process asks the web for missing trait names, not three).
+    """
+    _ensure_prs_catalog_cache_current(str(_prs_resolve_cache_dir()))
+    _prs_ui_mixin.warm_prs_ui_caches(resolve_aliases=resolve_aliases)
+
+
 def _get_prs_catalog(cache_dir: str) -> _PRSCatalog:
     """Lazy singleton for the PRS catalog used in background computation."""
     global _prs_catalog_instance

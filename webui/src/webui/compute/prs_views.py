@@ -6,7 +6,7 @@ back within 85 s and the watchdog restarted the app). In a process of their own 
 interpreter lock, no Polars call in the web process.
 
 A pool apart from ``webui.compute.pool`` because a build needs ``webui.state``, whose import takes
-several seconds: these workers do it once at server start, and the grid-query workers never do.
+several seconds: these workers do it once at server start, with the PRS catalog, and the grid-query workers never do.
 """
 
 from __future__ import annotations
@@ -39,7 +39,9 @@ _pool: ProcessPoolExecutor | None = None
 
 
 def _warm_child() -> None:
-    import webui.state  # noqa: F401
+    from webui.state import warm_prs_catalog
+
+    warm_prs_catalog(resolve_aliases=False)
 
 
 def _ready() -> None:
