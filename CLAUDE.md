@@ -1012,6 +1012,13 @@ during hot reload is harmless. After PRS/Compare changes, restart: hot reload ca
   before any compute (2026-12-16), where the catalog is loaded on the loop per visitor (prs-ui's `load_compute_scores`,
   our `PRSTraitState._build_trait_df`; the fix is just-prs's next release plus our half). Tests:
   `tests/test_prs_publish_pace.py`.
+- **PRS results views are built off the loop** (`PRSState._publish_prs_views` → `_render_prs_views`): prs-ui's
+  `_build_prs_results_grid` and `build_trait_summary` run on a fresh, unregistered `PRSState` given every field, in a
+  worker thread with the context copied (a state cannot be created in a bare thread), and the reassigned fields are
+  applied under the lock only if `_prs_view_generation` still matches. The table first, the summary after. Restoring a
+  checkpoint and a run's republish go through it; a mode switch still builds on the loop. Opening a genome with 134
+  saved scores froze the demo for ~10 s per visitor (sysadmin's py-spy, 2026-12-16). Tests:
+  `tests/test_prs_views_off_loop.py`.
 - **Upload / select-file handlers return `list[EventSpec]`, never `yield` them.** Reflex 0.9 marks the
   generator's `EventFuture` done when it exhausts, and a yielded EventSpec re-dispatched after that
   raises `Cannot add a child to an EventFuture that is already done`. Same rule as `poll_run_status`.

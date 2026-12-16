@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import base64
+import contextvars
+import copy
 import gc
 import logging
 import os
@@ -3724,6 +3726,36 @@ def _compute_single_prs(
     return row
 
 
+#: Fields a background view build never writes back: its input, and the message the handler itself set.
+_PRS_VIEW_INPUTS = frozenset({"prs_results", "status_message"})
+
+
+def _render_prs_views(scratch: "PRSState", values: dict[str, Any], summary: bool) -> dict[str, Any]:
+    """Build the PRS results grid (and, with ``summary``, the trait summary and chart) on a detached state.
+
+    Run in a worker thread: prs-ui builds these as methods on the state, and on the event loop they froze
+    the whole server (a genome opened with 134 saved scores held the loop for ~10 s on the demo, 2026-12-16).
+    ``scratch`` is a fresh, unregistered ``PRSState`` given every field of the live one; the results are
+    deep-copied, since the builders may touch their rows. Returns the fields the builders reassigned.
+    """
+    for name, value in values.items():
+        setattr(scratch, name, value)
+    scratch.prs_results = copy.deepcopy(values["prs_results"])
+    before = {name: scratch.get_value(name) for name in values}
+    scratch._build_prs_results_grid()
+    if summary and scratch.prs_results:
+        try:
+            scratch.build_trait_summary()
+        except Exception as summary_exc:
+            logger.warning("Trait summary build failed (results kept): %s", summary_exc)
+        scratch._ensure_result_chart_selected()
+    return {
+        name: scratch.get_value(name)
+        for name in values
+        if name not in _PRS_VIEW_INPUTS and scratch.get_value(name) is not before[name]
+    }
+
+
 #: A PRS run republishes its results table and trait summary at most this often, and never sooner than
 #: PRS_PUBLISH_COST_FACTOR times the last republish took. Both run on the event loop while the state is
 #: locked, and both grow with the results (one trait summary: 0.4 s at 61 results, 1.35 s at 632), and each
@@ -3846,6 +3878,8 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
     prs_initialized_for_file: str = ""
     prs_results_source_file: str = ""
     prs_compute_token: int = 0
+    # Bumped whenever the shown results change; a view built off the loop is applied only if it still matches.
+    _prs_view_generation: int = 0
     prs_selection_mode: str = "traits"
     compute_mode: str = "trait"
     prs_force_recompute: bool = False
@@ -3963,7 +3997,30 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
         if ready and ready == self.prs_initialized_for_file:
             return
         self.prs_compute_token += 1
+        self._prs_view_generation += 1
         self._clear_prs_sample_state()
+
+    async def _publish_prs_views(self, generation: int, summary: bool) -> None:
+        """Rebuild the results grid (and the trait summary) in a worker thread, then apply it under the lock.
+
+        Background events only. The table comes first and the summary after (``summary``), so a genome with
+        many saved scores shows its table at once instead of freezing every visitor's page while the summary
+        builds. Dropped when the results changed meanwhile (``_prs_view_generation``).
+        """
+        async with self:
+            if self._prs_view_generation != generation:
+                return
+            values = {name: self.get_value(name) for name in type(self).get_fields()}
+        scratch = PRSState(_reflex_internal_init=True)
+        context = contextvars.copy_context()
+        changed = await asyncio.get_running_loop().run_in_executor(
+            None, context.run, _render_prs_views, scratch, values, summary
+        )
+        async with self:
+            if self._prs_view_generation != generation:
+                return
+            for name, value in changed.items():
+                setattr(self, name, value)
 
     @rx.var
     def prs_results_genome_label(self) -> str:
@@ -4774,19 +4831,14 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
                         return
                     self.prs_results = list(existing_by_id.values())
                     self.prs_results_source_file = source_file
-                    self._build_prs_results_grid()
                     self.low_match_warning = any_low_match
                     checkpoint_args = None if comparing else self._prs_checkpoint_args()
-                    # Invalidate + rebuild the trait summary on EACH added score so
-                    # the grouped view tracks computed scores live instead of caching
-                    # a stale snapshot (e.g. "13 models" while the rest stream in).
-                    # Only meaningful in grouped mode; the mode switch rebuilds too.
-                    if self.prs_selection_mode == "traits" or self.prs_view_mode == "grouped":
-                        try:
-                            self.build_trait_summary()
-                        except Exception as summary_exc:
-                            logger.warning("Incremental trait summary rebuild failed: %s", summary_exc)
-                    self._ensure_result_chart_selected()
+                    # The grouped view tracks computed scores live (never a stale "13 models" while the
+                    # rest stream in); only meaningful in grouped mode, and the mode switch rebuilds too.
+                    grouped = self.prs_selection_mode == "traits" or self.prs_view_mode == "grouped"
+                    self._prs_view_generation += 1
+                    generation = self._prs_view_generation
+                await self._publish_prs_views(generation, summary=grouped)
                 last_publish = time.monotonic()
                 last_publish_cost = last_publish - publish_started
                 await _write_prs_checkpoint(checkpoint_args)
@@ -4799,7 +4851,6 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
                 merged = list(existing_by_id.values())
                 self.prs_results = merged
                 self.prs_results_source_file = source_file
-                self._build_prs_results_grid()
                 self.low_match_warning = any_low_match
                 self.prs_computing = False
                 self.prs_progress = 100
@@ -4809,20 +4860,11 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
                     parts.append(f"{len(failed_ids)} failed: {', '.join(failed_ids[:5])}")
                 self.status_message = "Computed " + "; ".join(parts)
                 final_checkpoint_args = None if comparing else self._prs_checkpoint_args()
-                # Build the trait summary in isolation: the per-score results are
-                # already persisted above, so a summary/UI failure must never
-                # discard them — surface a notice instead of losing the run.
-                if self.prs_results:
-                    try:
-                        self.build_trait_summary()
-                    except Exception as summary_exc:
-                        logger.error(
-                            "Trait summary build failed (per-score results preserved): %s",
-                            summary_exc,
-                            exc_info=True,
-                        )
-                        self.status_message += " — trait summary unavailable (results saved)"
-                    self._ensure_result_chart_selected()
+                self._prs_view_generation += 1
+                generation = self._prs_view_generation
+            # The results are persisted below whatever happens here: a failed summary is logged in
+            # _render_prs_views and the table still shows.
+            await self._publish_prs_views(generation, summary=True)
             await _write_prs_checkpoint(final_checkpoint_args)
         except Exception as exc:
             logger.error("PRS computation failed: %s", exc, exc_info=True)
@@ -4861,28 +4903,31 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
         async with self:
             if self.prs_initialized_for_file != parquet_path or self.prs_results or self.prs_force_recompute:
                 return
-            self._apply_prs_checkpoint(checkpoint)
+            generation = self._apply_prs_checkpoint(checkpoint)
+        if generation is None:
+            return
+        await self._publish_prs_views(generation, summary=False)
+        await self._publish_prs_views(generation, summary=True)
 
-    def _apply_prs_checkpoint(self, checkpoint: PrsCheckpoint) -> None:
-        """Show a restored checkpoint's rows as this sample's results."""
+    def _apply_prs_checkpoint(self, checkpoint: PrsCheckpoint) -> int | None:
+        """Take a restored checkpoint's rows as this sample's results; the views are built off the loop.
+
+        Returns the view generation to build for, or None when there is nothing to show.
+        """
         if checkpoint.status == "stale":
             self.status_message = "Stored PRS results are from an older version — please recompute."
-            return
+            return None
         if not checkpoint.rows:
-            return
+            return None
         source_file = self.prs_initialized_for_file
         self.prs_results = [{**row, "_source_file": source_file} for row in checkpoint.rows]
         self.prs_results_source_file = source_file
-        self._build_prs_results_grid()
         if checkpoint.sample_type in ("wgs", "array"):
             self.sample_type = checkpoint.sample_type
             self.sample_type_source = "metadata"
-        try:
-            self.build_trait_summary()
-        except Exception as summary_exc:
-            logger.warning("Trait summary build after PRS restore failed: %s", summary_exc)
-        self._ensure_result_chart_selected()
         self.status_message = f"Restored {checkpoint.row_count} PRS result(s) from previous session"
+        self._prs_view_generation += 1
+        return self._prs_view_generation
 
 
 # ============================================================================
