@@ -217,3 +217,11 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   checked the RM15 figures against `docs/LIFTOVER.md`. Paper: the methods line (T1) and 2.1 step 1 (N5) said
   polars-bio reads the file; corrected (run changes 0116-0117). No citation for just-vcf exists yet, so polars-bio's
   stays.
+
+## 2026-12-16
+
+- **Three modules reached production** under just-dna-seq on the public registry, on Anton's word (just-dna-curation
+  944c132e): sleep_rhythm_quirks 1.0.7, big_five_personality_snps 3.2.6 (fixes five reversed neuroticism
+  directions in 2.1.4) and skin_looks 0.3.2 (199 variants; seven MC1R red-hair rows show their OR as reported,
+  `dosage_model_poor`, 2394d66). Coronary stays back. Paper: not yet changed; these are Table 1 candidates, and
+  adding them is new text for Anton (REVISER_NOTES item 3). Desk #76 item 4 updated.
