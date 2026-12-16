@@ -211,6 +211,11 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
             "ancestry_mismatch": bool(training and superpopulation and superpopulation not in training
                                       and "multi" not in training),
             "tier_text": _RESEARCH_TIER_TEXT.get(d.get("research_tier") or "", ""),
+            # Raw values for the run manifest; the template shows the worded ones above.
+            "match_rate": match if isinstance(match, (int, float)) else None,
+            "match_rate_floor": floor if isinstance(floor, (int, float)) else None,
+            "research_tier": d.get("research_tier") or None,
+            "curation_status": curation or None,
         })
     return rows
 

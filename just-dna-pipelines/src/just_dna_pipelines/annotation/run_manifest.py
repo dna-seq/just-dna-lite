@@ -116,6 +116,26 @@ def _uncovered_record(module: str, call: dict) -> dict:
     }
 
 
+def _score_record(module: str, score: dict) -> dict:
+    """One polygenic score a module declares, as its section showed it (`module_prs.module_prs_view`)."""
+    return {
+        "module": module,
+        "pgs_id": score["pgs_id"],
+        "trait": score.get("trait") or None,
+        "status": score["status"],
+        "reason": score.get("reason") or None,
+        "percentile": score.get("percentile") or None,
+        "reference_panel": score.get("panel") or None,
+        "match_rate": score.get("match_rate"),
+        "match_rate_floor": score.get("match_rate_floor"),
+        "training_ancestry": list(score.get("training_ancestry") or []),
+        "ancestry_mismatch": score.get("ancestry_mismatch"),
+        "curation_status": score.get("curation_status"),
+        "higher_means": score.get("higher_means") if score.get("curated") else None,
+        "research_tier": score.get("research_tier"),
+    }
+
+
 def _module_rows(section: dict) -> list[dict]:
     if "variants" in section:
         return list(section["variants"])
@@ -146,10 +166,12 @@ def build_run_manifest(
         for p in module_provenance
     ]
     rows: list[dict] = []
+    scores: list[dict] = []
     for section in sections:
         module = section["module_name"]
         rows.extend(_variant_record(module, v) for v in _module_rows(section))
         rows.extend(_uncovered_record(module, c) for c in section.get("uncovered") or [])
+        scores.extend(_score_record(module, s) for s in section.get("pgs_scores") or [])
     return {
         "manifest_version": RUN_MANIFEST_VERSION,
         "report": report_path.name,
@@ -159,6 +181,8 @@ def build_run_manifest(
         "sample_ancestry": sample_ancestry,
         "modules": modules,
         "rows": rows,
+        # A module's own polygenic scores (its pgs.parquet), as its section showed them; RM16.
+        "polygenic_scores": scores,
     }
 
 

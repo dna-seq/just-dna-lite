@@ -623,7 +623,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   commit (read from `.git`, worktrees included, no subprocess); per shown row and uncovered call its variant key,
   genotype, call status (`called` / `inferred` / `uncovered`), result, direction, evidence summary and the effect
   shown with its model (`per_copy`, `as_reported`, none) and, when nothing was drawn, why (`effect_missing`,
-  `_bar_missing_reason`). Built from the view models the template renders, after the HTML is written. Listings glob
+  `_bar_missing_reason`), and under `polygenic_scores` each score a module's `pgs.parquet` declares, as its section
+  showed it (status and reason, percentile, panel, raw match rate against the floor, training ancestry, curated
+  direction only when resolved). Built from the view models the template renders, after the HTML is written. Listings glob
   `*.html`, so it never shows as a report. Asked by just-dna-curation's model reviewer for the paper's validation.
   Tests: `just-dna-pipelines/tests/test_run_manifest.py`.
 - **A call at a module position whose genotype the module has no entry for is listed, not dropped**

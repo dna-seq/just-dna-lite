@@ -3,9 +3,11 @@
 import json
 from pathlib import Path
 
+import polars as pl
 import pytest
 
 from just_dna_pipelines.annotation import run_manifest
+from just_dna_pipelines.annotation.module_prs import declared_scores, module_prs_view
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_effect_bars
 from just_dna_pipelines.annotation.run_manifest import build_run_manifest, run_manifest_path, write_run_manifest
 
@@ -55,6 +57,36 @@ def test_each_shown_row_is_recorded_with_its_status_model_and_reason(tmp_path: P
     assert path == tmp_path / "coronary_20261214_010155.manifest.json" == run_manifest_path(report)
     assert json.loads(path.read_text(encoding="utf-8"))["rows"] == json.loads(json.dumps(manifest["rows"]))
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_a_modules_own_scores_are_recorded_as_its_section_showed_them(tmp_path: Path) -> None:
+    pgs = pl.DataFrame({"pgs_id": ["PGS000018", "PGS003725", "PGS000999"],
+                        "trait_efo_id": ["MONDO_0005010"] * 3, "training_ancestry": ["EUR", "multi", "EUR"],
+                        "match_rate_floor": [0.5] * 3, "research_tier": ["research_only"] * 3})
+    scored = [
+        {"pgs_id": "PGS000018", "percentile": 43.2, "match_rate": 0.99, "variants_matched": 99, "variants_total": 100,
+         "reference_panel_ancestry": "EUR", "trait_reported": "Coronary artery disease", "curation_status": "resolved",
+         "higher_percentile_means": "Higher risk of coronary artery disease"},
+        {"pgs_id": "PGS003725", "percentile": 60.0, "match_rate": 0.4, "variants_matched": 40, "variants_total": 100,
+         "reference_panel_ancestry": "EUR", "trait_reported": "CAD", "curation_status": "in_review",
+         "higher_percentile_means": "x"},
+    ]
+    section = {"module_name": "coronary", "variants": [],
+               "pgs_scores": module_prs_view(declared_scores(pgs), scored, "AFR")}
+    manifest = build_run_manifest(report_path=tmp_path / "r.html", sample_name="s", module_provenance=[],
+                                  registry_ids={}, sections=[section, _section([])])
+    by_id = {s["pgs_id"]: s for s in manifest["polygenic_scores"]}
+    assert list(by_id) == ["PGS000018", "PGS003725", "PGS000999"]          # every declared score, file order
+    assert {s["module"] for s in by_id.values()} == {"coronary"}
+    assert (by_id["PGS000018"]["status"], by_id["PGS000018"]["percentile"]) == ("assessed", "43")
+    assert by_id["PGS000018"]["higher_means"] == "Higher risk of coronary artery disease"
+    assert by_id["PGS000018"]["ancestry_mismatch"] is True                   # trained in EUR, reader AFR
+    assert (by_id["PGS003725"]["status"], by_id["PGS003725"]["percentile"]) == ("not_assessed", None)
+    assert (by_id["PGS003725"]["match_rate"], by_id["PGS003725"]["match_rate_floor"]) == (0.4, 0.5)
+    assert by_id["PGS003725"]["higher_means"] is None                        # in review: no direction recorded
+    assert by_id["PGS000999"]["reason"] == "not scored for this file" and by_id["PGS000999"]["match_rate"] is None
+    assert by_id["PGS000999"]["research_tier"] == "research_only"
+    assert manifest["rows"] == []
 
 
 def _git(tmp_path: Path, *, packed: bool) -> Path:
