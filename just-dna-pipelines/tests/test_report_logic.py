@@ -2447,6 +2447,11 @@ def test_a_poor_per_copy_model_flag_shows_the_study_value_with_its_caveat_and_no
     assert flagged["effect_bar"] is None and plain["effect_bar"] is not None
     assert flagged["effect_reported"] == "OR 2.97 as reported (per-copy model fits poorly)"
     assert "dosage_model_poor" in flagged["effect_missing"]
+    # The manifest's reason tells it apart from strand uncertainty (the reviewer, 2026-12-15).
+    strand = _build_variant(_effect_row("rs9", ["T", "T"], 2.97, "OR", flags=["strand_unconfirmed"]), {})
+    apply_effect_bars([strand])
+    assert strand["effect_reported"] == "OR 2.97 as reported" and "strand_unconfirmed" in strand["effect_missing"]
+    assert strand["effect_missing"] != flagged["effect_missing"]
     html = _render(other_modules=[_module_data([flagged, plain])])
     assert "OR 2.97 as reported (per-copy model fits poorly)" in html and "OR 8.8" not in html
 
