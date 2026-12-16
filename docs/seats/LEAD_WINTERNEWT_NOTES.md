@@ -75,7 +75,7 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   stays: at 00:27 UTC it killed whale after 75 s frozen and lost a batch; the freeze is the fault.
   **f3d8eed landed** (the person: "keep them, fix the freeze", 2026-12-16 ~02:00): the results grid and trait summary build on a detached
   state in a worker thread (`_publish_prs_views`), table first, for a restored checkpoint and a run's republish. Named to the sysadmin
-  for whale with a ping check; the restart waits on the person. Left on the loop: the mode switch's rebuild, the two cached-results
+  for whale with a ping check; the restart is desk #844 (2026-12-16, default: whale stays on d7fb8bc; with a way back to it if f3d8eed does worse). Left on the loop: the mode switch's rebuild, the two cached-results
   paths at the start of `compute_selected_prs`, and the catalog load on opening the tab (just-prs's).
 - **just-module-creator plugin stale in this clone, waits on the person (2026-12-15)**: a local-scope 0.43.0 (format 0.7) shadows the project-scope 0.48.0; current is 0.48.38 (just-module-creator/lead, 650469577; versions checked here). A plugin change on a peer's word is the person's to approve; the commands were given in chat. Done when `installed_plugins.json` lists 0.48.38 for this clone and no local entry.
 
