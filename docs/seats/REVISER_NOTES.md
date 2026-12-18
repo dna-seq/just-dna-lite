@@ -187,8 +187,9 @@ was shown to that session and will not be shown again: its first work is repeate
   At a glance counts PRS). Pending checks: (1) the shared module report layout (effect bars, inference labels, study
   and population per row; lead, for every module, with just-dna-curation) once it lands on main: check 3.1's report
   description and Figure 4 against it. (2) Module validation (RM17 and V5-V8; lead with just-dna-curation, for the
-  paper on Anton's word): a claim enters CLAIMS once its numbers exist, then a methods paragraph is drafted for
-  Anton. (3) Big Five, skin_looks, coronary 2.4.0 and sleep 1.0.6 are on the polygon only: Table 1 candidates once
+  paper on Anton's word): entered in CLAIMS 2026-12-18 (173dba1) as planned claims with first-run numbers; each is
+  rerun on the module versions the paper names before a methods paragraph is drafted for Anton (V6's first numbers
+  predate b78031b; V5 has sleep only; V8 not run). (3) Big Five, skin_looks, coronary 2.4.0 and sleep 1.0.6 are on the polygon only: Table 1 candidates once
   in production. Told model-reviewer: no wording change now.
   (4) Longevity Map 3.0.0 is open as https://github.com/dna-seq/just-dna-lite/pull/43 (longevity-loci; eight loci
   change their answer as the commonest genotype becomes the neutral reference, 80 conclusions reworded, 510 trait
