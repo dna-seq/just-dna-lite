@@ -1318,6 +1318,48 @@ def test_a_directional_module_without_weights_renders_no_net_weight() -> None:
     assert '<div class="label">Net weight</div>' in _render(other_modules=[weighted])
 
 
+@pytest.mark.parametrize("directions,expected", [
+    (["protective", "neutral"], {"protective"}),          # lactase persistence: protective only
+    (["protective", "risk", "neutral"], {"protective", "risk"}),
+    (["neutral", "unknown"], set()),
+])
+def test_module_directions_names_the_evaluative_directions_the_lead_table_has(tmp_path, directions, expected) -> None:
+    lead = tmp_path / "weights.parquet"
+    pl.DataFrame({"rsid": [f"rs{i}" for i in range(len(directions))], "direction": directions}).write_parquet(lead)
+    info = ModuleInfo(name="m", repo_id="r", path=str(tmp_path), lead_url=str(lead))
+    assert report_logic.module_directions("m", info) == frozenset(expected)
+    assert report_logic.module_is_directional("m", info) is bool(expected)
+    assert report_logic.module_directions("m", None) is None
+
+
+def test_a_module_marking_only_protective_versions_is_not_counted_in_risk_words() -> None:
+    """Lactose 2.0.0 marks persistence protective and nothing risk; "Higher-risk version" framed a trait
+    as a risk (just-dna-curation's model reviewer, 2026-12-18)."""
+    module = _module_data([_build_variant(_trait_row("rs1", 0.0, "protective"), {}),
+                           _build_variant(_trait_row("rs2", 0.0, "neutral"), {})])
+    module["summary"]["risk_authored"] = False
+    html = _render(other_modules=[module])
+    assert "Version the module marks protective, of 2 read" in html
+    assert "risk version" not in html.lower()
+    module["summary"]["risk_authored"] = True
+    assert "Higher-risk version, of 2 read" in _render(other_modules=[module])
+
+
+def test_a_section_read_entirely_by_inference_says_so_first_and_counts_nothing_of_zero() -> None:
+    """Lactose 2.0.0 on both genomes: six rows, all inferred, under "matched 6 variants" and "0 Lower-risk
+    version, of 0 read" (the model reviewer, 2026-12-18)."""
+    rows = [_build_variant(_trait_row(f"rs{i}", 0.0, "protective"), {}) for i in (1, 2, 3)]
+    module = _module_data(rows)
+    module["summary"]["total_restored"] = 3
+    html = _render(other_modules=[module])
+    assert "Nothing in this section was read from your file. All 3 results" in " ".join(html.split())
+    assert 'data-read="0" data-inferred="3"' in html
+    assert "matched 3" not in html and "of 0 read" not in html
+    module["summary"]["total_restored"] = 1
+    mixed = " ".join(_render(other_modules=[module]).split())
+    assert "has 2 results read from your file and 1 inferred, not read" in mixed and "of 2 read" in mixed
+
+
 def test_a_manifest_that_fails_validation_still_reports_its_stated_version(tmp_path) -> None:
     """A registry install whose namespace breaks the format's rule (`author-A`) used to lose its whole
     manifest, so the report said Not stated for a version and digest the file states plainly."""
@@ -2106,6 +2148,15 @@ def test_an_empty_clinvar_panel_says_what_it_looked_for_and_what_it_cannot_see(m
     assert "Your file shows none of the variants this panel lists as disease-causing" in html
     assert "(3 positions in the genome)" in html and "not a clean bill of health" in html
     assert "No annotated variants were found for this module." not in html
+    # "That is reassuring" said more than a variant-only file proves (model reviewer, 2026-12-18).
+    assert "reassuring" not in html
+    assert "clear result at" not in html  # no coverage counted: no calls sentence, never a zero
+    coverage = {"sites": 57_643, "read": 2, "other_genotype": 31, "called": 31}
+    notes = report_logic.module_coverage_notes([{"name": "cancer", "coverage": coverage}])
+    counted = _render(other_modules=[empty], coverage_notes=notes)
+    assert "gives a clear result at 31 of the panel&#39;s 57,643" in counted or \
+        "gives a clear result at 31 of the panel's 57,643" in counted
+    assert f"At the other {57_643 - 31:,} it has no" in counted
     trait = {**_module_data([]), "module_name": "bigfive"}
     assert "No annotated variants were found for this module." in _render(other_modules=[trait])
     directional = {**_module_data([]), "module_name": "coronary"}

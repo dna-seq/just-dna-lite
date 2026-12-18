@@ -705,6 +705,12 @@ def site_coverage(
         return {**coverage, **counts}
 
     take("other_genotype", remaining.join(context.called_sites, on=["chrom", "start"], how="semi"))
+    # Positions the file has a passing call at, whatever its genotype: the read rows that were not inferred,
+    # plus the calls of a genotype the module does not author. An empty ClinVar panel says this count, so
+    # "none found" is read against how much was looked at (just-dna-curation's model reviewer, 2026-12-18).
+    called_rows = (matched.filter(pl.col(EVIDENCE_COLUMN).is_null() | (pl.col(EVIDENCE_COLUMN) != EVIDENCE_RESTORED))
+                   if EVIDENCE_COLUMN in out_names else matched)
+    coverage["called"] = _sites(called_rows).collect().height + counts["other_genotype"]
     if context.filtered_out_sites is not None and context.filtered_out_sites.height:
         take("quality_filtered", remaining.join(
             context.filtered_out_sites.select("chrom", "start"), on=["chrom", "start"], how="semi"))

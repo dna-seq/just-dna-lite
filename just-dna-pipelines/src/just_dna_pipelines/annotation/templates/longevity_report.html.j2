@@ -1319,22 +1319,38 @@ window.addEventListener("scroll", function() {
         <h2>{{ mod.display_name }}</h2>
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
         {% if mod.variants %}
-        <p class="section-intro">
+        {% set read_count = mod.summary.total_variants - (mod.summary.total_restored or 0) %}
+        {# A section whose every row is inferred says so first: "matched 6 variants" over six assumed
+           genotypes read as six measurements (just-dna-curation's model reviewer, lactose 2.0.0, 2026-12-18). #}
+        <p class="section-intro section-reads" data-read="{{ read_count }}" data-inferred="{{ mod.summary.total_restored or 0 }}">
+            {% if read_count == 0 %}
+            Nothing in this section was read from your file. All {{ mod.summary.total_variants }} result{% if mod.summary.total_variants != 1 %}s{% endif %}
+            of the <strong>{{ mod.display_name }}</strong> module {% if mod.summary.total_variants != 1 %}are{% else %}is{% endif %} inferred: your file has
+            no entry at {% if mod.summary.total_variants != 1 %}these positions{% else %}this position{% endif %}, so the common version is assumed, not measured.
+            {% elif mod.summary.total_restored %}
+            The <strong>{{ mod.display_name }}</strong> module has {{ read_count }} result{% if read_count != 1 %}s{% endif %}
+            read from your file and {{ mod.summary.total_restored }} inferred, not read.
+            {% else %}
             The <strong>{{ mod.display_name }}</strong> module matched {{ mod.summary.total_variants }}
-            variant{% if mod.summary.total_variants != 1 %}s{% endif %}. Expand a row to inspect the
-            conclusion, evidence, and any additional authored fields.
+            variant{% if mod.summary.total_variants != 1 %}s{% endif %}, all read from your file.
+            {% endif %}
+            Expand a row to inspect the conclusion, evidence, and any additional authored fields.
         </p>
         {% if not mod.summary.directional %}<p class="section-intro">These results describe traits rather than good or bad outcomes: the module marks none of them as protective or risky, so they are not counted as positive or negative and their weights are not coloured.</p>{% endif %}
         <div class="summary-card">
             {# Positive and Negative count read rows only, so they are said out of those (RM14 item 5). #}
-            {% set read_count = mod.summary.total_variants - (mod.summary.total_restored or 0) %}
             <div class="stat-box"><div class="number">{{ read_count }}</div><div class="label">Read from your file</div></div>
-            {% if mod.summary.directional %}
+            {# Nothing read: no counts "of 0 read". #}
+            {% if mod.summary.directional and read_count > 0 %}
             {# Without weights there is no balance to strike: "Positive" read as a positive test and the
                pair invited a net verdict (just-dna-curation's review of coronary 2.3.6, RM14). #}
             {% if mod.summary.weighted %}
             <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Positive, of {{ read_count }} read</div></div>
             <div class="stat-box stat-negative"><div class="number">{{ mod.summary.total_negative }}</div><div class="label">Negative, of {{ read_count }} read</div></div>
+            {% elif mod.summary.risk_authored is sameas false %}
+            {# A module marking only protective versions (lactase persistence) is not about risk (the model
+               reviewer, 2026-12-18): one count, in the module's own word. #}
+            <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Version the module marks protective, of {{ read_count }} read</div></div>
             {% else %}
             <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Lower-risk version, of {{ read_count }} read</div></div>
             <div class="stat-box stat-negative"><div class="number">{{ mod.summary.total_negative }}</div><div class="label">Higher-risk version, of {{ read_count }} read</div></div>
@@ -1348,7 +1364,7 @@ window.addEventListener("scroll", function() {
         {# One plain sentence beside the count (the maintainer, 2026-12-14, of the skin_looks report). #}
         {{ ancestry_summary(mod.summary.ancestry_counts) }}
         {% if mod.summary.total_restored %}<p class="section-intro">Inferred means your file has no entry at that position, so the report assumes you carry the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from your DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
-        {% if mod.summary.directional and not mod.summary.weighted %}<p class="section-intro">Each row is its own association, with its own evidence. The counts above are not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
+        {% if mod.summary.directional and not mod.summary.weighted and read_count > 0 %}<p class="section-intro">Each row is its own association, with its own evidence. The counts above are not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {{ meta_findings_block(mod.meta_findings or []) }}
         {% if mod.groups and mod.groups | length > 2 %}
@@ -1372,10 +1388,20 @@ window.addEventListener("scroll", function() {
         {# RM14 item 6: "No annotated variants" read as an all-clear. Say what was looked for, what
            finding none means, and what this kind of file cannot see. #}
         {% set n = mod.summary.clinvar_panel_positions %}
+        {% set panel_cov = (coverage_notes | default({})).get(mod.module_name) %}
         <p class="no-results">Your file shows none of the variants this panel lists as disease-causing
             ({{ "{:,}".format(n) }} position{% if n != 1 %}s{% endif %} in the genome).</p>
-        <p class="section-intro">That is reassuring, but it is not a clean bill of health. A file that lists
-            only where your DNA differs from the reference cannot show whether a position was read at all,
+        {# "That is reassuring" said more than a variant-only file proves (just-dna-curation's model
+           reviewer, 2026-12-18): say how much was looked at instead. #}
+        {% if panel_cov and panel_cov.called is not none %}
+        <p class="section-intro panel-calls" data-called="{{ panel_cov.called }}" data-sites="{{ panel_cov.sites }}">Your file
+            gives a clear result at {{ "{:,}".format(panel_cov.called) }} of the panel's {{ "{:,}".format(panel_cov.sites) }}
+            position{% if panel_cov.sites != 1 %}s{% endif %}, and none of those is a version the panel lists as
+            disease-causing. At the other {{ "{:,}".format(panel_cov.sites - panel_cov.called) }} it has no
+            entry, or none clear enough to trust.</p>
+        {% endif %}
+        <p class="section-intro">This is not a clean bill of health. A file that lists only where your DNA
+            differs from the reference cannot show whether a position without an entry was read at all,
             and sequencing of this kind often misses larger deletions, duplications and repeat changes,
             which cause some of these conditions. If these conditions run in your family, a doctor or
             genetic counsellor can say whether a clinical test is worth doing, whatever this section shows.</p>

@@ -162,6 +162,9 @@ def build_run_manifest(
             "digest": p.get("digest") or None,
             "source": p.get("source_url") or None,
             "files_match": p.get("files_match"),
+            # How many of its positions the run read and why not the rest (`restoration.site_coverage`),
+            # `called` among them: what an empty panel's sentence says, which check-report holds to it.
+            "coverage": p.get("coverage"),
         }
         for p in module_provenance
     ]

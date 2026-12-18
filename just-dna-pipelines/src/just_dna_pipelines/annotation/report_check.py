@@ -268,6 +268,52 @@ def _check_ancestry_summaries(root: Node) -> list[Finding]:
     return out
 
 
+#: Words an empty display must not use: a file that lists only differences cannot prove an absence.
+_ALL_CLEAR_WORDS = ("reassuring", "all clear", "all-clear", "nothing to worry")
+
+
+def _section_of(node: Node) -> Optional[Node]:
+    section = node.parent
+    while section is not None and section.tag != "section":
+        section = section.parent
+    return section
+
+
+def _check_empty_displays(root: Node, manifest: Optional[dict]) -> list[Finding]:
+    """A section that shows "none found" (the model reviewer, 2026-12-18: the checker ran no check on them):
+    it has no rows in the page or the manifest, says no all-clear, and its count of positions with a clear
+    result is the run's own, within the panel's positions."""
+    out = []
+    rows = (manifest or {}).get("rows") or []
+    coverage = {m.get("name"): m.get("coverage") for m in (manifest or {}).get("modules") or []}
+    for empty in root.find_all("p", "no-results"):
+        section = _section_of(empty)
+        if section is None:
+            continue
+        module = (section.attrs.get("id") or "").removeprefix("module-")
+        where = f"empty section {module or '?'}"
+        text = _squash(section.text()).lower()
+        bad = []
+        shown = section.find_all("tr", "variant-summary")
+        if shown:
+            bad.append(f"says none found beside {len(shown)} rows")
+        recorded = [r for r in rows if r.get("module") == module and r.get("call_status") != "uncovered"]
+        if manifest is not None and recorded:
+            bad.append(f"says none found; the manifest records {len(recorded)} rows")
+        bad.extend(f"says {w!r}" for w in _ALL_CLEAR_WORDS if w in text)
+        for calls in section.find_all("p", "panel-calls"):
+            called, sites = int(calls.attrs.get("data-called", -1)), int(calls.attrs.get("data-sites", -1))
+            cov = coverage.get(module)
+            if not 0 <= called <= sites:
+                bad.append(f"says {called} of {sites} positions")
+            if manifest is not None and cov is not None and (cov.get("called"), cov.get("sites")) != (called, sites):
+                bad.append(f"says {called} of {sites}; the run counted {cov.get('called')} of {cov.get('sites')}")
+            if manifest is not None and cov is None:
+                out.append(Finding("empty", "not_assessed", where, "the manifest predates per-module coverage"))
+        out.append(Finding("empty", "failed" if bad else "passed", where, "; ".join(bad) or "no rows, no all-clear"))
+    return out
+
+
 def _chromium() -> Optional[str]:
     for name in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable"):
         found = shutil.which(name)
@@ -336,6 +382,7 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
     if manifest is not None and tables:
         findings.extend(_check_columns(rows, tables))
     findings.extend(_check_ancestry_summaries(root))
+    findings.extend(_check_empty_displays(root, manifest))
     if layout:
         findings.extend(_check_layout(html))
     return findings

@@ -512,8 +512,11 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   then trait (`medical_sections_first`). Tests: `tests/test_report_logic.py`.
 - **An empty ClinVar panel says what it looked for** (`clinvar_panel_positions`: distinct positions its lead
   table lists as (likely) pathogenic through the effective `clin_sig`; 0 for other modules, read only for an
-  empty section) and what a variant-only file cannot see, instead of "No annotated variants were found"; it
-  ranks with the clinical sections (`medical_sections_first`). Tests: `tests/test_report_logic.py`.
+  empty section), at how many of its positions the file gives a clear result (`site_coverage`'s `called`: passing
+  calls of any genotype, never inferred ones; not said for a run before it was counted) and what a variant-only
+  file cannot see, instead of "No annotated variants were found"; never "reassuring" (just-dna-curation's model
+  reviewer, 2026-12-18). It ranks with the clinical sections (`medical_sections_first`). Tests:
+  `tests/test_report_logic.py`, `tests/test_site_coverage.py`.
 - **A ClinVar finding shows ClinVar's review stars** from the module's `clinical_assertions.parquet`
   (`ModuleInfo.clinical_assertions_url`; the ClinVar builder runs `enrich_clinical_assertions` after `enrich`
   and clears the old table first, since the pass merges). `_join_clinical_assertions` joins on
@@ -614,7 +617,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
 - **`uv run pipelines check-report REPORT.html ...`** (`annotation/report_check.py`, RM18) checks a rendered report
   against its run manifest: Evidence paper and analysis counts against the expanded studies table, its population
   line, the shared columns, bars only on per-copy rows with both ends labelled and each sign held to its word, each
-  ancestry mark against the manifest's, section summaries against their rows, and table widths at 1366/1500/1920 px
+  ancestry mark against the manifest's, section summaries against their rows, each empty section (no rows in the page
+  or the manifest, no all-clear word, its clear-result count the run's own: `_check_empty_displays`), and table widths at 1366/1500/1920 px
   through headless Chromium (`not_assessed` where none is installed; there is none on the cluster). Every finding
   names its row; exit 0 pass, 1 fail, 4 not assessed. It parses with the standard library's `html.parser`, so it
   needs no new dependency. Tests: `tests/test_report_check.py`, each tampering of a rendered fixture caught.
@@ -623,7 +627,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   commit (read from `.git`, worktrees included, no subprocess); per shown row and uncovered call its variant key,
   genotype, call status (`called` / `inferred` / `uncovered`), result, direction, evidence summary and the effect
   shown with its model (`per_copy`, `as_reported`, none) and, when nothing was drawn, why (`effect_missing`,
-  `_bar_missing_reason`), and under `polygenic_scores` each score a module's `pgs.parquet` declares, as its section
+  `_bar_missing_reason`), per module its `coverage`, and under `polygenic_scores` each score a module's `pgs.parquet` declares, as its section
   showed it (status and reason, percentile, panel, raw match rate against the floor, training ancestry, curated
   direction only when resolved). Built from the view models the template renders, after the HTML is written. Listings glob
   `*.html`, so it never shows as a report. Asked by just-dna-curation's model reviewer for the paper's validation.
@@ -719,7 +723,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `manifest.weighting` present (`read_module_provenance`): a sum in unstated units is not shown (RM14). It sums
   called rows only, never `restored_hom_ref` ones, and so do Positive / Negative (RM12). Its
   Positive / Negative counts stay, since they fall back to direction, and read *of N read* beside a *Read from
-  your file* box (total minus inferred). `weighting` is free text and is
+  your file* box (total minus inferred). A module whose lead table marks no row `risk` (`module_directions`; lactase
+  persistence is `protective` only) counts one box, *Version the module marks protective*, never in risk words; a
+  section with nothing read opens on "Nothing in this section was read from your file" and counts nothing *of 0
+  read* (the model reviewer, lactose 2.0.0, 2026-12-18). `weighting` is free text and is
   never parsed for this. A module that authors no weights also shows no per-row weight and leaves
   `Module weight` out of the AI prompts (`apply_weight_visibility`, `weight_shown`): a "0.0" cell read as "no effect".
 - **Phenotype modules share one *Combined results* section after the per-position modules**, with one

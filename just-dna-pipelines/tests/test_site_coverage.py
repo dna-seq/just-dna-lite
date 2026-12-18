@@ -12,6 +12,9 @@ from just_prs.prs import GenotypeInputMode
 
 from just_dna_pipelines.annotation.restoration import (
     COVERAGE_REASONS,
+    EVIDENCE_CALLED,
+    EVIDENCE_COLUMN,
+    EVIDENCE_RESTORED,
     CallsetScope,
     RestorationContext,
     site_coverage,
@@ -59,8 +62,9 @@ def _lead() -> pl.LazyFrame:
 def _output() -> pl.LazyFrame:
     """The written parquet: every called row (unmatched ones with a null module) plus the restored row."""
     return pl.DataFrame(
-        {"chrom": ["1"] * 4, "start": [1000, 2000, 7000, 7500], "module": ["m", None, None, "m"]},
-        schema={"chrom": pl.String, "start": pl.UInt32, "module": pl.String},
+        {"chrom": ["1"] * 4, "start": [1000, 2000, 7000, 7500], "module": ["m", None, None, "m"],
+         EVIDENCE_COLUMN: [EVIDENCE_CALLED, EVIDENCE_CALLED, EVIDENCE_CALLED, EVIDENCE_RESTORED]},
+        schema={"chrom": pl.String, "start": pl.UInt32, "module": pl.String, EVIDENCE_COLUMN: pl.String},
     ).lazy()
 
 
@@ -92,6 +96,19 @@ def test_each_position_falls_to_its_one_rule() -> None:
     assert sum(coverage[k] for k in COVERAGE_REASONS) == coverage["sites"] - coverage["read"]
 
 
+def test_called_counts_module_positions_with_a_passing_call_never_an_inferred_one() -> None:
+    coverage = site_coverage(_lead(), _output(), _context())
+    called_module_sites = set(CALLED) & set(DESIGN)
+    assert coverage["called"] == len(called_module_sites) == 2
+    # 7500 is read (restored) but not called; 7000 is called but not a module position.
+    assert coverage["read"] + coverage["other_genotype"] - coverage["called"] == 1
+
+
+def test_without_an_evidence_column_every_matched_row_counts_as_called() -> None:
+    coverage = site_coverage(_lead(), _output().drop(EVIDENCE_COLUMN), _context())
+    assert coverage["called"] == coverage["read"] + coverage["other_genotype"]
+
+
 def test_a_callset_that_cannot_restore_counts_every_absent_position_under_one_reason() -> None:
     coverage = site_coverage(_lead(), _output(), _context(GenotypeInputMode.ALL_SITES))
     absent = [p for p, r in DESIGN.items() if r not in ("read", "other_genotype", "quality_filtered")]
@@ -104,6 +121,7 @@ def test_a_callset_that_cannot_restore_counts_every_absent_position_under_one_re
 def test_without_a_context_the_rest_is_unexplained_not_dropped() -> None:
     coverage = site_coverage(_lead(), _output(), None)
     assert coverage["unexplained"] == coverage["sites"] - coverage["read"] == 6
+    assert "called" not in coverage  # without the callset's calls a calls count would understate
 
 
 @pytest.mark.parametrize("drop", [["chrom"], ["start"]])

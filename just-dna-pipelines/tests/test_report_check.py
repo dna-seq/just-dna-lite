@@ -4,6 +4,7 @@ Anton, 2026-12-14: move what the reviewer checks by hand into code. A fixture re
 template, its manifest by the real builder; each tampering below must be caught, with the row named.
 """
 
+import json
 from pathlib import Path
 
 import pytest
@@ -15,9 +16,10 @@ from just_dna_pipelines.annotation.report_logic import (
     apply_effect_bars,
     apply_trait_labels,
     apply_weight_visibility,
+    module_coverage_notes,
     report_environment,
 )
-from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
+from just_dna_pipelines.annotation.run_manifest import build_run_manifest, run_manifest_path, write_run_manifest
 
 
 def _study(pmid: str, ancestry: list[str], population: str = "") -> dict:
@@ -132,3 +134,51 @@ def test_an_effect_header_with_its_scale_line_still_counts_as_effect(tmp_path: P
         v["effect_unit"] = "points on a 0 (blue) to 6 (dark brown) scale per copy"
     findings = check_report(_render(tmp_path, rows), layout=False)
     assert not [f for f in findings if f.check == "columns" and f.outcome == "failed"]
+
+
+# --- Empty displays (the model reviewer, 2026-12-18: "The checker produced zero checks on these empty displays")
+
+_PANEL_COVERAGE = {"sites": 57_643, "read": 0, "other_genotype": 31, "called": 31}
+
+
+def _render_empty_panel(tmp_path: Path) -> Path:
+    panel = {"module_name": "cancer", "display_name": "Cancer", "variants": [],
+             "summary": {"total_variants": 0, "clinvar_panel_positions": 40_000, "directional": True}}
+    provenance = [{"name": "cancer", "coverage": _PANEL_COVERAGE}]
+    html = report_environment().get_template("longevity_report.html.j2").render(
+        report_title="T", user_name="u", sample_name="s", preview_row_limit=50, other_modules=[panel],
+        coverage_notes=module_coverage_notes(provenance))
+    report = tmp_path / "cancer_20261218_120000.html"
+    report.write_text(html, encoding="utf-8")
+    write_run_manifest(build_run_manifest(report_path=report, sample_name="s", module_provenance=provenance,
+                                          registry_ids={}, sections=[panel]), report)
+    return report
+
+
+def test_an_empty_panel_is_checked_and_passes(tmp_path: Path) -> None:
+    findings = [f for f in check_report(_render_empty_panel(tmp_path), layout=False) if f.check == "empty"]
+    assert [(f.outcome, f.where) for f in findings] == [("passed", "empty section cancer")]
+
+
+@pytest.mark.parametrize(("old", "new", "said"), [
+    ("This is not a clean bill of health.", "That is reassuring, but it is not a clean bill of health.", "reassuring"),
+    ('data-called="31"', 'data-called="310"', "the run counted 31"),
+    ('data-sites="57643"', 'data-sites="7"', "says 31 of 7"),
+], ids=["all-clear-word", "calls-not-the-run's", "more-calls-than-positions"])
+def test_each_empty_panel_tampering_is_caught(tmp_path: Path, old: str, new: str, said: str) -> None:
+    report = _render_empty_panel(tmp_path)
+    html = report.read_text(encoding="utf-8")
+    assert old in html, old
+    report.write_text(html.replace(old, new, 1), encoding="utf-8")
+    failed = [f for f in check_report(report, layout=False) if f.outcome == "failed"]
+    assert [f.check for f in failed] == ["empty"] and said in failed[0].detail, failed
+
+
+def test_an_empty_section_beside_manifest_rows_fails(tmp_path: Path) -> None:
+    report = _render_empty_panel(tmp_path)
+    path = run_manifest_path(report)
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["rows"].append({"module": "cancer", "rsid": "rs1", "genotype": "C/T", "call_status": "called"})
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    failed = [f for f in check_report(report, layout=False) if f.outcome == "failed"]
+    assert [f.check for f in failed] == ["empty"] and "manifest records 1 rows" in failed[0].detail

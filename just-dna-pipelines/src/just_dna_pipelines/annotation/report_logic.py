@@ -1390,7 +1390,15 @@ _EVALUATIVE_DIRECTIONS = frozenset({"protective", "risk"})
 
 
 def module_is_directional(module_name: str, module_info: Optional[ModuleInfo]) -> Optional[bool]:
-    """Whether any row of a module's lead table has a good/bad direction; None when it cannot be read.
+    """Whether any row of a module's lead table has a good/bad direction; None when it cannot be read."""
+    directions = module_directions(module_name, module_info)
+    return None if directions is None else bool(directions)
+
+
+def module_directions(module_name: str, module_info: Optional[ModuleInfo]) -> Optional[frozenset[str]]:
+    """The good/bad directions (``protective``, ``risk``) some row of a module's lead table has; None when it
+    cannot be read. A module marking only ``protective`` (lactase persistence) is never counted in risk words
+    (just-dna-curation's model reviewer, 2026-12-18: "avoid risk labels on persistence").
 
     A property of the **module**, never of the rows one person matched: a lactose module marks its
     persistence rows ``protective``, and a reader who matched only its neutral rows is still reading a
@@ -1403,12 +1411,11 @@ def module_is_directional(module_name: str, module_info: Optional[ModuleInfo]) -
     names = lf.collect_schema().names()
     cols = [pl.col(c).cast(pl.String) if c != "weight" else pl.col(c).sign().alias(c) for c in ("direction", "state", "weight") if c in names]
     if not cols:
-        return False
+        return frozenset()
     combos = lf.select(cols).unique().collect()
-    return any(
-        _effective_direction(row.get("direction"), row.get("state"), row.get("weight")) in _EVALUATIVE_DIRECTIONS
-        for row in combos.iter_rows(named=True)
-    )
+    effective = {_effective_direction(row.get("direction"), row.get("state"), row.get("weight"))
+                 for row in combos.iter_rows(named=True)}
+    return frozenset(effective & _EVALUATIVE_DIRECTIONS)
 
 
 _CLIN_SIG_INPUTS: tuple[str, ...] = ("clin_sig", "pathogenic", "benign", "clinvar")
@@ -2357,12 +2364,16 @@ def build_module_report_data(
 
         module_weighted = module_authors_weights(module_name, module_info)
         apply_weight_visibility(variants, module_weighted)
-        directional = apply_directionality(variants, module_is_directional(module_name, module_info))
+        directions = module_directions(module_name, module_info)
+        directional = apply_directionality(variants, None if directions is None else bool(directions))
         apply_effect_bars(variants)
         apply_trait_labels(variants, get_module_display_name(module_name))
         summary = {
             "total_variants": len(variants),
             "directional": directional,
+            # Whether the module marks any row as risk; without it the counts are never said in risk words.
+            "risk_authored": ("risk" in directions) if directions is not None
+            else any(v.get("direction") == "risk" for v in variants),
             "weighted": _authors_weights(variants, module_weighted, module_info),
             "total_positive": positive,
             "total_negative": negative,
@@ -3061,6 +3072,8 @@ def module_coverage_notes(module_provenance: list[dict]) -> dict[str, dict]:
             "read": coverage.get("read", 0),
             "not_read": coverage["sites"] - coverage.get("read", 0),
             "reasons": reasons,
+            # Positions with a passing call, any genotype; None from a run before it was counted.
+            "called": coverage.get("called"),
         }
     return notes
 

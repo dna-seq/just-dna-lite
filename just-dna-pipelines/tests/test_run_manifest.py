@@ -36,12 +36,13 @@ def test_each_shown_row_is_recorded_with_its_status_model_and_reason(tmp_path: P
     manifest = build_run_manifest(
         report_path=report, sample_name="s",
         module_provenance=[{"name": "m", "version": "2.3.8", "digest": "sha256:ab", "source_url": "x",
-                            "files_match": True}],
+                            "files_match": True, "coverage": {"sites": 9, "read": 4, "called": 3}}],
         registry_ids={"m": "ns/m@2.3.8"},
         sections=[_section([called, carrier, inferred, sizeless], [uncovered])],
     )
     assert manifest["modules"] == [{"name": "m", "registry_id": "ns/m@2.3.8", "version": "2.3.8",
-                                    "digest": "sha256:ab", "source": "x", "files_match": True}]
+                                    "digest": "sha256:ab", "source": "x", "files_match": True,
+                                    "coverage": {"sites": 9, "read": 4, "called": 3}}]
     by_rsid = {r["rsid"]: r for r in manifest["rows"]}
     # Every shown row and every uncovered call, nothing else.
     assert set(by_rsid) == {"rs1", "rs2", "rs3", "rs4", "rs5"}
