@@ -257,3 +257,17 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   percentile among Europeans (the lead's run, not re-measured). Only coronary 2.4.1, on the test registry, carries
   `pgs.parquet` so far. Paper: nothing in v0.7 says otherwise (3.2 describes just-prs scoring on its own); a
   sentence on module-declared scores is new text for Anton, once a production module ships them.
+
+## 2026-12-19
+
+- **Module validation V5 to V7 on production** (c8cdcf0, the lead; `docs/validation/production_2026-12-18.md`, the
+  27 modules served on 2026-12-18, digests verified). V7: 897,066 authored genotypes in 22 modules, 0 disagreements
+  (5 not weights-led, not assessed). V6: 1,341 of 1,385 directions agree with PGS Catalog weights in 6 modules. V5:
+  FinnGen R12 64 of 80 (sleep only), Pan-UKB 1,228 of 1,255 in 4 modules. V8 not run. Paper: nothing in v0.7 claims
+  validation; entered in CLAIMS (9455583); a methods paragraph is new text for Anton. The table predates vo2max 3.0.0,
+  Big Five 3.2.7 and bodybuilding 2.0.0 (below).
+- **Three more production releases under just-dna-seq** (just-dna-curation d6c51918, its 651854728; passed by the
+  model-reviewer on both genomes): vo2max 3.0.0 (152 variants, rebuilt from its studies), big_five_personality_snps
+  3.2.7 (effect alleles corrected, rs4269101 among them), bodybuilding 2.0.0 (new under just-dna-seq, 244 variants;
+  antonkulaga's 13-row one stays). Curators' counts, not recounted. The curators asked the writer to update the
+  paper's module list: that is desk #221, Anton's.
