@@ -2814,3 +2814,26 @@ def test_a_configured_title_is_kept_and_an_empty_own_description_falls_back(tmp_
     title, description = report_logic.module_display("lipidmetabolism", info)
     assert title == report_logic.get_module_display_name("lipidmetabolism")
     assert description == report_logic.get_module_description("lipidmetabolism") != ""
+
+
+# --- A row with an rsID whose study is keyed by position (eyes_ears 0.1.1, GTF2E2 rs35740987; 2026-12-18)
+
+def test_a_position_keyed_study_reaches_a_row_that_carries_an_rsid(monkeypatch) -> None:
+    """The deletion 8:30596692 CA>C has rsID rs35740987 on its variant rows; its study is keyed by position
+    (rsid null). Looked up by the rsID alone, the row showed no evidence (the model reviewer, 2026-12-18)."""
+    studies = pl.DataFrame({
+        "rsid": [None, "rs35740987", None],
+        "chrom": ["8", "8", "17"], "start": [30596692, 30596692, 47617876], "ref": ["CA", "CA", "AT"],
+        "pmid": ["33627673", "1", "2"], "conclusion": ["by position", "by rsid", "elsewhere"],
+    })
+    monkeypatch.setattr(report_logic, "_scan_optional_module_table", lambda *a, **k: studies.lazy())
+    annotated = pl.DataFrame({"rsid": ["rs35740987", "rs35740987"], "chrom": ["8", "8"],
+                              "start": [30596692, 30596692], "ref": ["CA", "CA"]})
+    loci = report_logic._annotated_loci(annotated)
+    assert loci == ["8:30596692:CA"]
+    found = report_logic.load_studies_for_variants(["rs35740987"], "eyes_ears", object(), loci=loci)
+    row = {"chrom": "8", "start": 30596692, "ref": "CA"}
+    assert [s["pmid"] for s in report_logic._row_studies(found, "rs35740987", row)] == ["1", "33627673"]
+    # A row without an rsID still finds its own position's study, and only that one.
+    assert [s["pmid"] for s in report_logic._row_studies(found, None, row)] == ["33627673"]
+    assert report_logic._row_studies(found, "rs999", {"chrom": "1", "start": 5, "ref": "A"}) == []

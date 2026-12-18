@@ -546,7 +546,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   estimate whose additive model fits poorly, Skin's MC1R sites; shown "as reported (per-copy model fits poorly)").
   An as-reported value keeps the study's digits (up to six); one key per table says so and names each beta's short unit
   (`short_unit`). Numbers start at two significant digits and gain digits until the shown value stays on the
-  source's side of no effect (`_effect_number`; at two digits 117 coronary sites showed OR 1). The Evidence column counts papers by distinct PMID,
+  source's side of no effect (`_effect_number`; at two digits 117 coronary sites showed OR 1). A row's studies are those keyed by its rsID plus those keyed by its `chrom:start:ref` (`_row_studies`: eyes_ears 0.1.1 keys a deletion's study by position while its row carries an rsID). The Evidence column counts papers by distinct PMID,
   analyses apart, and names the studies' structured `ancestry`, else *Population not specified* (never the
   free-text `population`); agreement between studies is not computed. The expanded row opens on the conclusion,
   and ref/alt alleles, effect numbers, significance, method, priority, ontology term and flags sit in a closed

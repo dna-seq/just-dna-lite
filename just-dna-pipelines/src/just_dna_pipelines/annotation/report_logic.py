@@ -2005,9 +2005,7 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "clinvar_review": _best_assertion(row.get(_ASSERTIONS_COLUMN), clin_sig),
         # Keyed by rsID where the row has one, else by coordinate — a coordinate-authored variant's
         # citations are keyed the same way in `studies.parquet`. See `_study_key`.
-        "studies": studies_by_rsid.get(
-            _study_key(rsid, row.get("chrom"), row.get("start"), row.get("ref")) or rsid, []
-        ),
+        "studies": _row_studies(studies_by_rsid, rsid, row),
         # Pharmacogenomics facts, present only on a pharm_variants-led module. Empty strings
         # elsewhere, so the template can show them unconditionally.
         # Whether the caller supplied this genotype or the engine inferred it from the absence of any
@@ -2092,11 +2090,23 @@ def _study_key(rsid: object, chrom: object, start: object, ref: object) -> Optio
     return f"{contig}:{position}:{str(ref).strip() if ref is not None else ''}"
 
 
-def _annotated_loci(annotated: pl.DataFrame) -> list[str]:
-    """The ``chrom:start:ref`` keys of the rows that carry no rsID, for coordinate-keyed studies.
+def _row_studies(studies: dict[str, list[dict]], rsid: object, row: dict) -> list[dict]:
+    """A row's studies: those keyed by its rsID, then those keyed by its position.
 
-    Only rows with a null/blank rsid need one — a row with an rsID is found by it. Returns an empty
-    list when the frame has no coordinate columns, which is the pre-0.5 artifact shape.
+    A module may key a study by position although its variant row carries an rsID (eyes_ears 0.1.1:
+    GTF2E2 rs35740987 is the deletion 8:30596692 CA>C, its study keyed `chrom:start:ref`); read by the
+    rsID alone, the row lost its evidence (the model reviewer, 2026-12-18).
+    """
+    by_rsid = studies.get(_study_key(rsid, None, None, None) or "", []) if str(rsid or "").strip() else []
+    by_locus = studies.get(_study_key(None, row.get("chrom"), row.get("start"), row.get("ref")) or "", [])
+    return by_rsid + [s for s in by_locus if s not in by_rsid]
+
+
+def _annotated_loci(annotated: pl.DataFrame) -> list[str]:
+    """The ``chrom:start:ref`` keys of every row, for coordinate-keyed studies.
+
+    A row with an rsID needs one too: its study may be keyed by position (`_row_studies`). Returns an
+    empty list when the frame has no coordinate columns, which is the pre-0.5 artifact shape.
     """
     if not {"chrom", "start"}.issubset(annotated.columns):
         return []
@@ -2104,8 +2114,6 @@ def _annotated_loci(annotated: pl.DataFrame) -> list[str]:
     for row in annotated.select(
         [c for c in ("rsid", "chrom", "start", "ref") if c in annotated.columns]
     ).iter_rows(named=True):
-        if str(row.get("rsid") or "").strip():
-            continue
         key = _study_key(None, row.get("chrom"), row.get("start"), row.get("ref"))
         if key is not None:
             keys.add(key)
