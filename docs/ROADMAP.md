@@ -171,7 +171,7 @@ position and allele, never rsID.
 
 ## RM17 — Validating published modules for the paper (checks V5 to V8)
 
-**State:** waits until just-dna-curation adds eye colour to skin_looks (V8). V5 to V7 on all 27 production modules as served on 2026-12-18 are committed in `docs/validation/production_2026-12-18.md` (V7: no disagreement on any module); V8 waits until just-dna-curation adds eye colour to skin_looks. V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
+**State:** open: V8 waits for just-dna-curation to add eye colour to skin_looks. V5 to V7 on all 27 production modules as served on 2026-12-18 are committed in `docs/validation/production_2026-12-18.md` (V7: no disagreement on any module); V8 waits until just-dna-curation adds eye colour to skin_looks. V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
 direction and keeps single-answer scores apart, at the model reviewer's request; V5 reproduces the handoff's sleep
 counts); V8 (IrisPlex on PGP genomes) after just-dna-curation adds eye colour to skin_looks (its VALIDATION.md, V8 row) · **Owner:** lead
 
