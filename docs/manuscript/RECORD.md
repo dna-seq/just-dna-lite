@@ -249,3 +249,11 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   2.0.2, 0 after the fix. Cancer and cardio 2.1.0 (published today) have none; pathogenic 2.1.0 waits on the 25 MiB
   cap and Anton's go. Paper: S12 lists the restoration rules; this one added (run change 0119). The main text's
   step-3 paragraph points to S12 and needs no change.
+- **A module's own polygenic scores in its report section** (63d9fce, b64e3d3, 00c29c0, the lead; asked by Anton,
+  2026-12-16). A module that ships `pgs.parquet` gets the PGS Catalog ids it declares scored with just-prs at report
+  time and shown after its variant rows: its `match_rate_floor` turns a score under it into not assessed, its
+  `training_ancestry` is set against the reader's inferred superpopulation, the direction is just-prs's resolved
+  curation only, and the run manifest records each score as shown. Anton's genome, PGS000018 (coronary): 43rd
+  percentile among Europeans (the lead's run, not re-measured). Only coronary 2.4.1, on the test registry, carries
+  `pgs.parquet` so far. Paper: nothing in v0.7 says otherwise (3.2 describes just-prs scoring on its own); a
+  sentence on module-declared scores is new text for Anton, once a production module ships them.
