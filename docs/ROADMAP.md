@@ -171,7 +171,7 @@ position and allele, never rsID.
 
 ## RM17 — Validating published modules for the paper (checks V5 to V8)
 
-**State:** urgent: V5 to V7 on all 27 production modules as served on 2026-12-18, the table committed under `docs/` for the paper (the reviser's request; first-run numbers predate today's production); V8 waits until just-dna-curation adds eye colour to skin_looks. V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
+**State:** waits until just-dna-curation adds eye colour to skin_looks (V8). V5 to V7 on all 27 production modules as served on 2026-12-18 are committed in `docs/validation/production_2026-12-18.md` (V7: no disagreement on any module); V8 waits until just-dna-curation adds eye colour to skin_looks. V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
 direction and keeps single-answer scores apart, at the model reviewer's request; V5 reproduces the handoff's sleep
 counts); V8 (IrisPlex on PGP genomes) after just-dna-curation adds eye colour to skin_looks (its VALIDATION.md, V8 row) · **Owner:** lead
 
@@ -188,7 +188,7 @@ interval, and says `not_assessed` with the reason where a check does not fit the
 
 ## RM16 — Polygenic scores in the report, in tables of their own
 
-**State:** after RM17: the CLI and MCP paths. The `pgs.csv` build helper is no longer needed to ship scores: just-dna-curation authors `pgs.csv` by hand (coronary 2.4.1, 2026-12-16), so it is built only if a curator asks for it. The section landed on 2026-12-13 (each trait its own table, from the web UI's
+**State:** unattended: the CLI and MCP paths. The `pgs.csv` build helper is no longer needed to ship scores: just-dna-curation authors `pgs.csv` by hand (coronary 2.4.1, 2026-12-16), so it is built only if a curator asks for it. The section landed on 2026-12-13 (each trait its own table, from the web UI's
 checkpoint); *At a glance* counts the scores (no single score is named there: which percentile is worth naming is a threshold nobody has set); a module's own `pgs.parquet` is scored and shown in its section since 2026-12-16 (63d9fce), and recorded in the run manifest; left: the CLI and MCP paths computing other PGS ids for a report, and the build helper that turns a curator's traits into `pgs.csv` rows; first, a module's own `pgs.csv` (Anton,
 2026-12-16, via just-dna-curation: "show PRS results in the modules together with SNP-s"): score its declared ids
 with just-prs at annotation and show them in the module's section as a table of their own, with training-ancestry,

@@ -583,7 +583,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   expansion members, phased and non-diploid genotypes are `not_assessed` with the reason; a non-weights module
   (phenotype, pharmgkb) is not assessed. The module is registered in `MODULE_INFOS` **and**
   `DISCOVERED_MODULES` for the run and restored after (without the second, `validate_modules` drops it silently
-  and every genotype reads as a disagreement). First run, 2026-12-14: all 24 production modules, 0 disagreements.
+  and every genotype reads as a disagreement). First run, 2026-12-14: all 24 production modules, 0 disagreements. The committed per-module tables, V5 to V7 on all 27 production modules as served: `docs/validation/production_<date>.md` (with a JSON of every result beside it); the paper quotes counts only from there.
   Tests: `tests/test_known_answer.py` (the vendored `pleiotropy_tradeoff` spec, compiled at test time).
   **V6** (`validation/pgs_direction.py`, `--checks v6`): each module effect (placed variant, effect allele,
   `trait_efo_id`, sign of `effect_size` against `EFFECT_MEASURE_NULLS`) against every PGS Catalog score whose
