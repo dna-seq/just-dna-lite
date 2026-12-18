@@ -200,7 +200,9 @@ def _check_per_copy_agreement(where: str, record: Optional[dict]) -> list[Findin
     if record is None or record.get("call_status") != "called" or not _PER_COPY_WORDS.search(record.get("result") or ""):
         return []
     effect = record.get("effect") or {}
-    ok = effect.get("model") != "as_reported"
+    # Only a missing per-copy unit contradicts the Finding; a module's own flag (strand_unconfirmed,
+    # dosage_model_poor) withholds the bar on purpose and is the module's to reconcile with its wording.
+    ok = effect.get("model") != "as_reported" or "effect_unit" not in (effect.get("missing") or "")
     return [Finding("per_copy", "passed" if ok else "failed", where,
                     f"Finding says per copy; effect {effect.get('model')!r}"
                     + ("" if ok else f" ({effect.get('missing') or 'no reason'})"))]

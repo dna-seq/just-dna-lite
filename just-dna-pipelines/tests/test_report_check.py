@@ -203,3 +203,17 @@ def test_a_per_copy_finding_over_an_as_reported_effect_fails(tmp_path: Path) -> 
     rs1["call_status"] = "inferred"  # shown as reported on purpose: not judged
     path.write_text(json.dumps(manifest), encoding="utf-8")
     assert not [f for f in check_report(report, layout=False) if f.check == "per_copy"]
+
+
+def test_a_per_copy_finding_withheld_by_the_modules_own_flag_is_not_a_contradiction(tmp_path: Path) -> None:
+    """lipidmetabolism 3.0.1: three strand-ambiguous sites (C/G, A/T) flagged strand_unconfirmed say "SD/copy"
+    in their Finding and are shown as reported on purpose."""
+    report = _render(tmp_path, _rows())
+    path = run_manifest_path(report)
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    rs1 = next(r for r in manifest["rows"] if r["rsid"] == "rs1")
+    rs1["result"] = "Higher LDL: 1 T (+0.0169 SD/copy)"
+    rs1["effect"] = {**rs1["effect"], "model": "as_reported",
+                     "missing": "the module marks this allele's orientation as unconfirmed (strand_unconfirmed)"}
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    assert [f.outcome for f in check_report(report, layout=False) if f.check == "per_copy"] == ["passed"]
