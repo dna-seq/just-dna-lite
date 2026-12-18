@@ -182,3 +182,24 @@ def test_an_empty_section_beside_manifest_rows_fails(tmp_path: Path) -> None:
     path.write_text(json.dumps(manifest), encoding="utf-8")
     failed = [f for f in check_report(report, layout=False) if f.outcome == "failed"]
     assert [f.check for f in failed] == ["empty"] and "manifest records 1 rows" in failed[0].detail
+
+
+# --- A Finding stating a per-copy estimate over an effect shown "as reported" (coronary 2.4.1, MECOM rs11721038)
+
+def test_a_per_copy_finding_over_an_as_reported_effect_fails(tmp_path: Path) -> None:
+    report = _render(tmp_path, _rows())
+    path = run_manifest_path(report)
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    rs1 = next(r for r in manifest["rows"] if r["rsid"] == "rs1")
+    assert rs1["effect"]["model"] == "per_copy" and rs1["call_status"] == "called"
+    rs1["result"] = "Lower odds: 1 C (OR 0.956/copy)"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    assert [f.outcome for f in check_report(report, layout=False) if f.check == "per_copy"] == ["passed"]
+    rs1["effect"] = {**rs1["effect"], "model": "as_reported",
+                     "missing": "the structured study unit (effect_unit) is missing or does not say per copy"}
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    failed = [f for f in check_report(report, layout=False) if f.check == "per_copy"]
+    assert [(f.outcome, f.where.split()[0]) for f in failed] == [("failed", "rs1")]
+    rs1["call_status"] = "inferred"  # shown as reported on purpose: not judged
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    assert not [f for f in check_report(report, layout=False) if f.check == "per_copy"]

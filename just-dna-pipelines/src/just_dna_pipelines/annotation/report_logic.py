@@ -1807,8 +1807,31 @@ def _study_effect_unit(studies: list[dict], effect_allele: str, effect_size: obj
         own_units = {s["effect_unit"] for s in own}
         if len(own_units) == 1:
             return own_units.pop()
+        # The row may carry a study's estimate turned to the other allele: OR 0.956 per C copy is 1/1.046 per T
+        # copy (coronary 2.4.1, MECOM rs11721038, PMID 36474045; the model reviewer, 2026-12-18). Read only on
+        # an exact inverse, so a per-copy unit carries over and the bar and its "as reported" note agree.
+        inverted = [s for s in studies
+                    if s.get("effect_unit") and s.get("effect_allele") and s["effect_allele"] != effect_allele
+                    and (s.get("effect_measure") or "") == (effect_measure or "")
+                    and _is_inverse(s.get("effect_size"), effect_size, effect_measure or "")]
+        inverted_units = {s["effect_unit"] for s in inverted}
+        if len(inverted_units) == 1:
+            return inverted_units.pop()
     units = {s["effect_unit"] for s in same_allele}
     return units.pop() if len(units) == 1 else ""
+
+
+def _is_inverse(theirs: object, ours: float, measure: str) -> bool:
+    """Whether a study's estimate is the row's for the other allele: the reciprocal of a ratio, the negation of a
+    difference or log ratio (`EFFECT_MEASURE_NULLS`); False for an unknown measure."""
+    if not isinstance(theirs, (int, float)) or isinstance(theirs, bool):
+        return False
+    null = EFFECT_MEASURE_NULLS.get(measure.strip())
+    if null == 1:
+        return theirs > 0 and ours > 0 and math.isclose(theirs * ours, 1.0, rel_tol=1e-6)
+    if null == 0:
+        return theirs != 0 and math.isclose(theirs, -ours, rel_tol=1e-6)
+    return False
 
 
 def _short_population(text: str, limit: int = 60) -> str:
@@ -2857,13 +2880,16 @@ def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, s
     report printed "Apoe Epsilon" over "Annotation module: apoe_epsilon" for a module that says
     "APOE ε2/ε3/ε4" about itself. A remote module has no local manifest and keeps the config defaults.
     """
-    if module_name not in MODULES_CONFIG.module_metadata:
-        module_dir = local_module_dir(info)
-        if module_dir is not None and (module_dir / "manifest.json").exists():
-            display = read_manifest(module_dir / "manifest.json").display
-            if display is not None and display.title:
-                return display.report_title or display.title, display.description or ""
-    return get_module_display_name(module_name), get_module_description(module_name)
+    module_dir = local_module_dir(info)
+    display = (read_manifest(module_dir / "manifest.json").display
+               if module_dir is not None and (module_dir / "manifest.json").exists() else None)
+    # The module's own description travels with its version and is the curator's reader-facing scope; a
+    # modules.yaml entry is a default written for an older build ("Lipid metabolism and cardiovascular risk
+    # variants" over lipidmetabolism 3.0.1's overlap warning; the model reviewer, 2026-12-18). It wins.
+    own_description = (display.description or "") if display is not None else ""
+    if module_name not in MODULES_CONFIG.module_metadata and display is not None and display.title:
+        return display.report_title or display.title, own_description
+    return get_module_display_name(module_name), own_description or get_module_description(module_name)
 
 
 def readme_section(module_dir: Optional[Path], heading: str) -> list[str]:
@@ -3473,6 +3499,11 @@ def generate_longevity_report(
 
         report_title = report_title_for_modules(reported_modules)
         report_description = report_description_for_modules(reported_modules)
+        if len(reported_modules) == 1:
+            # The page header says what the module's section says: its own manifest's description first
+            # ("Annotation module: gut_liver_teeth" headed a module describing itself; the model reviewer, 2026-12-18).
+            report_description = module_display(reported_modules[0], module_infos.get(reported_modules[0]))[1] \
+                or report_description
         # A single phenotype module names itself from its own manifest when modules.yaml does not
         # know it (module_display), and the page header should say the same as the section would.
         if len(reported_modules) == 1 and len(phenotype_modules) == 1:

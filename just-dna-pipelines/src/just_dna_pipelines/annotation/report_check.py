@@ -190,6 +190,22 @@ def _check_bar(where: str, row: Node, record: Optional[dict]) -> list[Finding]:
     return out
 
 
+_PER_COPY_WORDS = re.compile(r"/\s*copy\b|per copy\b", re.I)
+
+
+def _check_per_copy_agreement(where: str, record: Optional[dict]) -> list[Finding]:
+    """A read row whose Finding states a per-copy estimate must show it per copy, never "as reported" for want of a
+    per-copy unit (coronary 2.4.1, MECOM rs11721038: "OR 0.956/copy" over "as reported", the model reviewer,
+    2026-12-18). An inferred row is shown as reported on purpose, and is not judged."""
+    if record is None or record.get("call_status") != "called" or not _PER_COPY_WORDS.search(record.get("result") or ""):
+        return []
+    effect = record.get("effect") or {}
+    ok = effect.get("model") != "as_reported"
+    return [Finding("per_copy", "passed" if ok else "failed", where,
+                    f"Finding says per copy; effect {effect.get('model')!r}"
+                    + ("" if ok else f" ({effect.get('missing') or 'no reason'})"))]
+
+
 def _check_ancestry(where: str, cell: Node, record: Optional[dict]) -> list[Finding]:
     if record is None:
         return []
@@ -379,6 +395,7 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
                 findings.extend(_check_evidence(where, evidence[0], studies))
                 findings.extend(_check_ancestry(where, evidence[0], record))
             findings.extend(_check_bar(where, tr, record))
+            findings.extend(_check_per_copy_agreement(where, record))
     if manifest is not None and tables:
         findings.extend(_check_columns(rows, tables))
     findings.extend(_check_ancestry_summaries(root))

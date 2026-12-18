@@ -2716,6 +2716,40 @@ def test_a_row_takes_the_unit_of_the_study_whose_estimate_it_carries() -> None:
     assert w["effect_unit"] == ""  # no study carries 0.33 and the rest disagree: nothing taken
 
 
+def _unit_study(pmid: str, allele: str, size: float, measure: str, unit: str, proxy: str | None = None) -> dict:
+    return {"pmid": pmid, "population": "", "conclusion": "", "study_design": "", "ancestry": ["EUR"],
+            "effect_allele": allele, "effect_size": size, "effect_measure": measure, "effect_unit": unit,
+            "proxy_rsid": proxy}
+
+
+def test_a_row_carrying_a_studys_estimate_for_the_other_allele_takes_its_per_copy_unit() -> None:
+    """Coronary 2.4.1, MECOM rs11721038 (the model reviewer, 2026-12-18): the row's OR 0.956 per C copy is
+    PMID 36474045's 1.046 per T copy, inverted; the other study is a proxy's beta on another allele. The row read
+    "as reported" with "missing or does not say per copy" under an OR-per-copy headline."""
+    studies = [_unit_study("35915156", "A", 0.04, "beta", "log odds of CAD per copy of the effect allele",
+                           proxy="rs16853198"),
+               _unit_study("36474045", "T", 1.0460232469360264, "OR", "odds ratio per copy of the effect allele")]
+    row = _effect_row("rs11721038", ["C", "T"], 0.956001697791291, "OR", allele="C", unit=None,
+                      direction="protective")
+    v = _build_variant(row, {"rs11721038": studies})
+    assert v["effect_unit"] == "odds ratio per copy of the effect allele"
+    apply_effect_bars([v])
+    assert v["effect_bar"] is not None and not v.get("effect_reported") and not v.get("effect_missing")
+
+
+@pytest.mark.parametrize(("theirs", "measure", "taken"), [
+    (1.0460232469360264, "OR", True),   # reciprocal of a ratio
+    (1.05, "OR", False),                # near, not the inverse
+    (-0.045, "beta", True),             # negation of a difference
+    (0.045, "beta", False),             # same sign is not the other allele's estimate
+])
+def test_only_an_exact_inverse_from_the_other_allele_lends_its_unit(theirs: float, measure: str, taken: bool) -> None:
+    ours = 1 / 1.0460232469360264 if measure == "OR" else 0.045
+    studies = [_unit_study("1", "T", theirs, measure, "per copy of the effect allele")]
+    v = _build_variant(_effect_row("rs1", ["C", "T"], ours, measure, allele="C", unit=None), {"rs1": studies})
+    assert (v["effect_unit"] == "per copy of the effect allele") is taken
+
+
 def test_a_tier_d_row_without_a_size_says_so_in_the_modules_terms() -> None:
     """The model reviewer, Longevity Map 3.0.1: 72 tier D rows read 'no measured size'."""
     v = _build_variant({**_effect_row("rs1", ["C", "T"], None, None), "flags": ["tier:D"]}, {})
@@ -2748,3 +2782,35 @@ def test_a_modules_own_polygenic_scores_render_in_its_section_apart_from_the_var
     assert "trained in EAS, not in your ancestry (EUR)" in table
     variants = section.split('id="module-coronary-pgs"')[0]
     assert "PGS000018" not in variants                                          # never mixed into variant rows
+
+
+# --- The module's own description heads its section and a single-module report (model reviewer, 2026-12-18)
+
+def _module_with_display(tmp_path: Path, description: str, title: str = "Own Title") -> Path:
+    compiled = compile_fixture("fut2_secretor", tmp_path / "own")
+    path = compiled / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["display"] = {**(manifest.get("display") or {}), "title": title, "report_title": title,
+                           "description": description}
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    return compiled
+
+
+@pytest.mark.parametrize("name", ["lipidmetabolism", "gut_liver_teeth_unconfigured"])
+def test_a_modules_own_description_wins_over_a_modules_yaml_default(tmp_path: Path, name: str) -> None:
+    """lipidmetabolism 3.0.1 states its overlap warning in its description; the repo's modules.yaml default
+    ("Lipid metabolism and cardiovascular risk variants") hid it, and an unconfigured module's page header read
+    "Annotation module: <name>"."""
+    own = "DNA spots linked to LDL and HDL cholesterol. Results overlap with the coronary module."
+    compiled = _module_with_display(tmp_path, own)
+    info = ModuleInfo(name=name, repo_id="r", path=str(compiled), lead_url=str(compiled / "weights.parquet"))
+    assert report_logic.module_display(name, info)[1] == own
+    assert report_logic.module_display(name, None)[1] == report_logic.get_module_description(name)
+
+
+def test_a_configured_title_is_kept_and_an_empty_own_description_falls_back(tmp_path: Path) -> None:
+    compiled = _module_with_display(tmp_path, "")
+    info = ModuleInfo(name="lipidmetabolism", repo_id="r", path=str(compiled), lead_url=str(compiled))
+    title, description = report_logic.module_display("lipidmetabolism", info)
+    assert title == report_logic.get_module_display_name("lipidmetabolism")
+    assert description == report_logic.get_module_description("lipidmetabolism") != ""
