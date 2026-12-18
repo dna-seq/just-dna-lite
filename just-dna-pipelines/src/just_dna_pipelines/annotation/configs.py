@@ -286,6 +286,7 @@ class ReportConfig(Config):
     sample_name: Optional[str] = None  # Override partition-derived sample name
     modules: Optional[list[str]] = None  # Specific modules to include (None = all available)
     output_path: Optional[str] = None  # Custom output path (default: data/output/users/{partition}/reports/)
+    pgs_ids: list[str] = []  # PGS Catalog scores to compute for this report (RM16), beside the web UI's
 
 
 class VcfExportConfig(Config):

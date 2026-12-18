@@ -79,7 +79,7 @@ While that stack is running, the other two pages are the ones the launcher print
 | `list_modules` | Discovered modules with source, lead table, and the version/digest they state. |
 | `install_module` | Copy a compiled module directory in (no recompile, so the digest you tested is the one that runs). Replaces an earlier install of the same name made through this server; refuses to shadow another source's module or overwrite a registry install. |
 | `uninstall_module` | Remove a module installed through `install_module`. |
-| `start_annotation` | Start a background job: these genomes, these modules. Returns a job id at once. |
+| `start_annotation` | Start a background job: these genomes, these modules, and optionally PGS Catalog score ids (`pgs_ids`) each report computes. Returns a job id at once. |
 | `get_job` / `list_jobs` | Status, per-genome progress (live Dagster steps while running), errors, worker log tail. |
 | `wait_for_job` | Block until the job settles, sending progress notifications. |
 | `cancel_job` | Stop a job; genomes already finished keep their results. |

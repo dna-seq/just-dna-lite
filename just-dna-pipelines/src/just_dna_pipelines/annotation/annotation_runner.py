@@ -112,6 +112,8 @@ class AnnotationRequest(BaseModel):
     # makes the same choice through the staleness test above.
     reuse_normalized: bool = True
     source_tag: str = "cli"
+    # PGS Catalog scores the report computes and shows in its polygenic-scores section (RM16).
+    pgs_ids: list[str] = Field(default_factory=list)
 
     @property
     def sample_name(self) -> str:
@@ -176,6 +178,7 @@ def build_run_config(request: AnnotationRequest, job_name: str) -> dict[str, Any
                 "user_name": request.user_name,
                 "sample_name": request.sample_name,
                 "modules": request.modules,
+                "pgs_ids": request.pgs_ids,
             }
         },
     }

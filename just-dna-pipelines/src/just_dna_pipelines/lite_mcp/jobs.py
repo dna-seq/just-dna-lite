@@ -52,6 +52,8 @@ class JobRequest(BaseModel):
     user: str = "local"
     ensembl: bool = False
     reuse_normalized: bool = True
+    # PGS Catalog scores each sample's report computes (RM16); a job written before this field reads as none.
+    pgs_ids: list[str] = []
 
 
 class JobRecord(BaseModel):

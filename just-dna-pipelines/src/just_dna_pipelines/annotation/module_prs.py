@@ -14,6 +14,7 @@ Scoring takes seconds to minutes per score, so the scored rows are cached beside
 (`module_prs/<module>.json`), keyed on the normalized file and the declared ids.
 """
 
+import importlib.metadata
 import json
 import os
 from pathlib import Path
@@ -25,9 +26,16 @@ from just_prs import resolve_cache_dir
 from just_prs.enrich import enrich_prs_result
 from just_prs.prs_catalog import PRSCatalog
 
+from just_dna_pipelines.prs_files import normalize_pgs_ids
+
 MODULE_PRS_DIRNAME = "module_prs"
-MODULE_PRS_VERSION = 1
+MODULE_PRS_VERSION = 2
+#: just-prs's reference distributions under its cache; a change to them (a score quarantined, a panel redone)
+#: changes every percentile without a just-prs release, so the cache key reads the file too.
+REFERENCE_DISTRIBUTIONS = Path("percentiles") / "1000g_distributions.parquet"
 NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
+#: Scores a run asked for by id (`annotate --pgs`, the MCP's `start_annotation`), cached beside the sample.
+REQUESTED_PRS_FILENAME = "requested_prs.json"
 
 #: A scorer takes the normalized parquet, the PGS ids and the reference ancestry, and returns one row per id it
 #: scored: `pgs_id`, `percentile` (float or None), `percentile_reliable`, `percentile_caveat`, `match_rate`,
@@ -85,6 +93,18 @@ def _source_key(normalized: Path) -> dict:
     return {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
 
 
+def reference_key() -> dict:
+    """What our cached percentiles depend on beyond the sample: just-prs's version and its reference
+    distributions file as on disk (absent before the first scoring, so a first run is keyed apart).
+
+    On 2026-12-16 just-prs withdrew PGS000018's distribution between two runs of the same release, and a
+    cached 43rd percentile would have outlived it."""
+    path = Path(resolve_cache_dir()) / REFERENCE_DISTRIBUTIONS
+    stat = path.stat() if path.exists() else None
+    return {"just_prs": importlib.metadata.version("just-prs"),
+            "distributions": {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns} if stat else None}
+
+
 def _genotypes(normalized: Path) -> pl.LazyFrame:
     """The normalized parquet as just-prs reads genotypes: polars-bio `start` as `pos`, no `end`."""
     lf = pl.scan_parquet(normalized)
@@ -135,18 +155,26 @@ def scored_rows(sample_dir: Path, module: str, declared: list[dict], ancestry: s
     None when the sample has no normalized parquet (nothing to score). The cache is written whole (temp file,
     then replace); a cache from another file, other ids, another ancestry or another version is scored again.
     """
+    return _scored_rows_at(sample_dir, sample_dir / MODULE_PRS_DIRNAME / f"{module}.json", declared, ancestry,
+                           scorer, label=module)
+
+
+def _scored_rows_at(sample_dir: Path, cache: Path, declared: list[dict], ancestry: str,
+                    scorer: Optional[Scorer], label: str) -> Optional[list[dict]]:
     normalized = sample_dir / NORMALIZED_PARQUET_NAME
     if not declared or not normalized.exists():
         return None
     ids = sorted(d["pgs_id"] for d in declared)
-    key = {"version": MODULE_PRS_VERSION, "source": _source_key(normalized), "pgs_ids": ids, "ancestry": ancestry}
-    cache = sample_dir / MODULE_PRS_DIRNAME / f"{module}.json"
+    key = {"version": MODULE_PRS_VERSION, "source": _source_key(normalized), "pgs_ids": ids, "ancestry": ancestry,
+           "reference": reference_key()}
     if cache.exists():
         record = json.loads(cache.read_text(encoding="utf-8"))
         if record.get("key") == key:
             return record["rows"]
-    with start_action(action_type="module_prs:score", module=module, pgs_ids=ids, ancestry=ancestry):
+    with start_action(action_type="module_prs:score", module=label, pgs_ids=ids, ancestry=ancestry):
         rows = (scorer or just_prs_scorer)(normalized, ids, ancestry)
+    # Scoring may have pulled newer distributions: store the key as they now are on disk.
+    key = {**key, "reference": reference_key()}
     cache.parent.mkdir(parents=True, exist_ok=True)
     tmp = cache.with_suffix(f".{os.getpid()}.tmp")
     tmp.write_text(json.dumps({"key": key, "rows": rows}, indent=1), encoding="utf-8")
@@ -232,13 +260,44 @@ def module_prs_for_report(sample_dir: Path, module: str, pgs: Optional[pl.DataFr
     if not declared:
         return []
     ancestry = superpopulation or "EUR"
-    failure = ""
+    scored, failure = _score_or_failure(
+        lambda: scored_rows(sample_dir, module, declared, ancestry, scorer), module)
+    return module_prs_view(declared, scored, superpopulation, failure)
+
+
+def _score_or_failure(score: Callable[[], Optional[list[dict]]], label: str) -> tuple[Optional[list[dict]], str]:
+    """The scored rows and "", or None and the reason in plain words when scoring itself failed."""
     try:
-        scored = scored_rows(sample_dir, module, declared, ancestry, scorer)
+        return score(), ""
     except Exception as exc:  # noqa: BLE001 - a scoring failure must not cost the reader the rest of the report
-        log_message(message_type="module_prs:scoring_failed", module=module, error=f"{type(exc).__name__}: {exc}")
-        scored = None
+        log_message(message_type="module_prs:scoring_failed", module=label, error=f"{type(exc).__name__}: {exc}")
         # Plain words for the reader; the full error is in the log. A failed reference download read as
         # "not scored for this file", which sent a reviewer looking at the sample (2026-12-16).
-        failure = "the score files or reference distributions could not be read"
-    return module_prs_view(declared, scored, superpopulation, failure)
+        return None, "the score files or reference distributions could not be read"
+
+
+def requested_prs_rows(sample_dir: Path, pgs_ids: list[str], superpopulation: Optional[str],
+                       scorer: Optional[Scorer] = None) -> list[dict]:
+    """Scores a run asked for by id, as rows of the report's PRS section (the web UI checkpoint's fields).
+
+    Scored as a module's own scores are, cached in `requested_prs.json` beside the sample. An id that could
+    not be scored keeps a row saying why, so the reader sees that it was asked for.
+    """
+    ids = normalize_pgs_ids(pgs_ids)
+    if not ids:
+        return []
+    ancestry = superpopulation or "EUR"
+    declared = [{"pgs_id": i} for i in ids]
+    scored, failure = _score_or_failure(
+        lambda: _scored_rows_at(sample_dir, sample_dir / REQUESTED_PRS_FILENAME, declared, ancestry, scorer,
+                                label="requested"), "requested")
+    by_id = {r["pgs_id"]: r for r in (scored or [])}
+    rows = []
+    for pgs_id in ids:
+        r = by_id.get(pgs_id)
+        if r is None:
+            rows.append({"pgs_id": pgs_id, "percentile": "", "percentile_reliable": False,
+                         "percentile_caveat": f"scoring failed: {failure}" if failure else "not scored for this file"})
+        else:
+            rows.append({**r, "percentile": _percentile_text(r.get("percentile"))})
+    return rows

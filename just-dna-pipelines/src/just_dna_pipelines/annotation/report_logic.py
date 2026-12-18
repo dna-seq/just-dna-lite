@@ -38,7 +38,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     read_module_provenance,
     scan_module_table,
 )
-from just_dna_pipelines.annotation.module_prs import module_prs_for_report
+from just_dna_pipelines.annotation.module_prs import module_prs_for_report, requested_prs_rows
 from just_dna_pipelines.annotation.phenotype_caller import load_phenotype_definition
 from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_CALLED,
@@ -3275,6 +3275,14 @@ def load_prs_results(sample_dir: Path) -> list[dict]:
     return rows
 
 
+def merge_prs_rows(checkpoint: list[dict], requested: list[dict]) -> list[dict]:
+    """The web UI's checkpointed rows, then the run's requested ones; a requested score replaces the
+    checkpoint's row for the same id, since it was scored for this report."""
+    by_id = {str(r.get("pgs_id") or "").strip().upper(): r for r in checkpoint}
+    by_id.update({r["pgs_id"]: r for r in requested})
+    return [r for k, r in by_id.items() if k]
+
+
 def _count_text(matched: object, total: object) -> str:
     if isinstance(matched, int) and isinstance(total, int) and total:
         return f"{matched:,} of {total:,}"
@@ -3327,9 +3335,13 @@ def generate_longevity_report(
     module_names: Optional[list[str]] = None,
     user_name: str = "",
     sample_name: str = "",
+    pgs_ids: Optional[list[str]] = None,
 ) -> Path:
     """
     Generate a full HTML annotation report from annotated parquet files.
+
+    ``pgs_ids`` are PGS Catalog scores the run asked for (`annotate --pgs`, the MCP's `start_annotation`):
+    scored for the sample here and shown in the polygenic-scores section beside the web UI's.
 
     Reads all available module parquet files from the modules directory,
     builds report data structures, and renders the Jinja2 template.
@@ -3482,7 +3494,9 @@ def generate_longevity_report(
             module_display_names=MODULE_DISPLAY_NAMES,
             umami_script_tag=umami_script_tag(),
             # The sample's directory holds `modules/` and the PRS checkpoint side by side.
-            prs_traits=build_prs_section(load_prs_results(modules_dir.parent)),
+            prs_traits=build_prs_section(merge_prs_rows(
+                load_prs_results(modules_dir.parent),
+                requested_prs_rows(modules_dir.parent, pgs_ids or [], superpopulation))),
         )
 
         output_path.parent.mkdir(parents=True, exist_ok=True)

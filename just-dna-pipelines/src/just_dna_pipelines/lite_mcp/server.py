@@ -36,6 +36,7 @@ from just_dna_pipelines.lite_mcp import catalog, jobs
 from just_dna_pipelines.lite_mcp.catalog import InstallError, InstallResult, ModuleSummary, SampleListing
 from just_dna_pipelines.lite_mcp.jobs import JobRecord, JobRequest, results_dir
 from just_dna_pipelines.lite_mcp.validation import SampleInput, ValidationReport, validate_module_run
+from just_dna_pipelines.prs_files import normalize_pgs_ids
 from just_dna_pipelines.urls import resolve_dagster_web_public_url
 
 DEFAULT_HTTP_PORT = 3006
@@ -277,6 +278,7 @@ def start_annotation(
     user: Annotated[str, Field(description="User directory a VCF path or a public alias is placed under")] = "local",
     ensembl: Annotated[bool, Field(description="Also run the Ensembl DuckDB annotation (slow; needs the Ensembl cache)")] = False,
     reuse_normalized: Annotated[bool, Field(description="Skip re-normalizing a genome whose normalized parquet is current")] = True,
+    pgs_ids: Annotated[list[str], Field(description="PGS Catalog score ids (e.g. PGS000018) to compute for each genome's report, shown in its polygenic-scores section; about a minute per score")] = [],
 ) -> JobView:
     """Start annotating the given genomes with the given modules. Returns a job id at once.
 
@@ -290,8 +292,13 @@ def start_annotation(
         resolved, unknown = catalog.resolve_module_names(modules)
     if unknown:
         raise _fail(f"Unknown module(s): {', '.join(unknown)}. Call list_modules (or install_module first).")
+    try:
+        scores = normalize_pgs_ids(pgs_ids)
+    except ValueError as exc:
+        raise _fail(str(exc)) from exc
     record = jobs.create_job(
-        JobRequest(samples=samples, modules=resolved, user=user, ensembl=ensembl, reuse_normalized=reuse_normalized)
+        JobRequest(samples=samples, modules=resolved, user=user, ensembl=ensembl, reuse_normalized=reuse_normalized,
+                   pgs_ids=scores)
     )
     return _view(record)
 

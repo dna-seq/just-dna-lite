@@ -638,7 +638,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   checkpoint beside the sample (`just_dna_pipelines.prs_files.PRS_CHECKPOINT_FILENAME`, the one name both sides
   import; `report_logic` itself runs discovery on import, so the web UI never imports it for that), and
   `build_prs_section` shows "what a higher score means" only for a `resolved` just-prs curation. A report holds
-  the scores computed before it was generated. Tests: `tests/test_report_logic.py`.
+  the scores computed before it was generated. Tests: `tests/test_report_logic.py`. **A run may ask for scores by id**
+  (`annotate --pgs PGS000018`, the MCP's `start_annotation(pgs_ids=...)`, `AnnotationRequest.pgs_ids` → `ReportConfig.pgs_ids`):
+  the report scores them as it scores a module's own (`module_prs.requested_prs_rows`, cached in `requested_prs.json`
+  beside the sample, never in the web UI's checkpoint, which the web UI rewrites from its own rows) and
+  `merge_prs_rows` shows them with the checkpoint's, a requested score replacing the checkpoint's row for its id.
+  An id that could not be scored keeps a row saying why. Ids are checked by `prs_files.normalize_pgs_ids` (`PGS`
+  and six digits) before any job starts.
   **A module's own scores** (`annotation/module_prs.py`; Anton, 2026-12-16): a module that ships `pgs.parquet`
   (`ModuleInfo.pgs_url`) gets its declared PGS ids scored with just-prs at report time (`compute_prs_batch` with
   `precomputed_policy="off"`: its published-result lookup hashes the parquet as read, where `pos` is `start`, and
