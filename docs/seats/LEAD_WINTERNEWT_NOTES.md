@@ -106,8 +106,9 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **Memory at 8 GB, asked by the person 2026-12-16; tested in Docker** (`--memory 8g`, no swap, 8 cores; runner `mem8/run.sh`, copy in
   `~/data/jdl-backup`), Livia's genome: all modules pass (2.2 GB of process memory), the largest scores (7.6M variants) pass (5.5 GB), Ensembl
   did not crash but spilled 49 to 87 GB and never finished; fixed on `prs-0121` (one chromosome at a time: 97 MB, 3 min 21 s, 6.8 GB).
-  Left: (1) DuckDB takes 75 % of the cap beside what the process holds: try 50 %. (2) The spill folder is `/tmp`, RAM on many Linux desktops:
-  default it to the output folder. (3) done 2026-12-19 (2698689). (4) The whole
+  Left: (1) DuckDB takes 75 % of the cap beside what the process holds: try 50 % (measuring 2026-12-19: `/just-dna-cache/mem8-run/all.sh`,
+  the join alone at 6/4/3 GB in an 8 GB container, `/tmp` on tmpfs; results in `join-*.res`). (2) done 2026-12-19 (e8a1b44, spill beside the
+  output, `TMPDIR` wins). (3) done 2026-12-19 (2698689). (4) The whole
   stack (`serve` plus Dagster) at 8 GB is untested. (5) Then README minimum and `docs/FAQ.md` (says 750 MB). (6) A test on the join's spill.
 - **`prs-0121` landed 2026-12-19** (ef01d7d on origin; local notes merged as a72d67b). Suites: pipelines 1085 passed; root 564 passed
   with `test_local_model_explain.py` rerun alone (its 15 errors were the fake server's 15 s start deadline on the saturated `/data`),
@@ -117,8 +118,7 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **`mem-peak` landed 2026-12-19** as 2698689: `resource_tracker`'s peak is the high-water mark when the block set the process record,
   else 0.2 s samples (8 GB item 3 done).
 - **Left for the person to delete** (auto mode refused the `rm -rf`; both unregistered, branches deleted): `.worktrees/prs-0121` and
-  `.worktrees/mem-peak`. To file on the kit at idle: `land.sh` leaves the folder whenever the worktree has a `.venv` ("Directory not
-  empty", twice on 2026-12-19).
+  `.worktrees/mem-peak`. Filed on the kit 2026-12-19 as #1357: `land.sh` leaves the folder whenever the worktree has a `.venv`.
 - **just-module-creator plugin stale in this clone, waits on the person (2026-12-15)**: a local-scope 0.43.0 (format 0.7) shadows the project-scope 0.48.0; current is 0.48.38 (just-module-creator/lead, 650469577; versions checked here). A plugin change on a peer's word is the person's to approve; the commands were given in chat. Done when `installed_plugins.json` lists 0.48.38 for this clone and no local entry.
 
 ## Collision log (trial week from 2026-12-11)
