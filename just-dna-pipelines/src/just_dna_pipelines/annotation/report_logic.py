@@ -1772,10 +1772,26 @@ def _study_estimate(variant: dict) -> Optional[dict]:
     elif ends:
         said = (f"was linked to values toward {ends[1] if value > 0 else ends[0]} "
                 f"(the scale runs from {ends[0]} to {ends[1]})")
+    elif str(variant.get("trait_efo_id") or "").startswith(_DISEASE_ONTOLOGY_PREFIX):
+        # A disease's estimate says which way the chance went, whatever its scale; the scale stays in the details
+        # ("a higher value" beside a scale-unstated Beta was hard to read for glaucoma: the model reviewer, 2026-12-19).
+        said = f"was linked to {'a higher' if value > 0 else 'a lower'} chance of {_disease_words(variant)}"
     else:
         said = f"was linked to {'a higher' if value > 0 else 'a lower'} value" + (f" ({short_unit(unit)})" if unit else "")
     note = note.split(" The dot")[0]  # no dot here: only why there is no personal bar
     return {"kind": "words", "raw": raw, "text": f"In the study, the {allele} version {said}." + (f" {note}" if note else "")}
+
+
+_DISEASE_ONTOLOGY_PREFIX = "MONDO_"
+
+
+def _disease_words(variant: dict) -> str:
+    """The disease a row's category names, as running text: "Glaucoma (open-angle), further loci from biobanks
+    worldwide" gives "glaucoma (open-angle)"; an acronym keeps its capitals; no category, "the disease studied"."""
+    name = category_words(str(variant.get("category") or "")).split(", ")[0].strip()
+    if not name:
+        return "the disease studied"
+    return name[0].lower() + name[1:] if name[1:2].islower() else name
 
 
 _STUDY_NOTES: dict[str, str] = {

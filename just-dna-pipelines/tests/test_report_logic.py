@@ -2871,6 +2871,27 @@ def test_an_unresolved_allele_shows_no_effect_and_a_dosage_unknown_beta_says_its
     assert "You carry" not in unresolved_cell
 
 
+@pytest.mark.parametrize("category, trait, size, expected", [
+    ("Glaucoma (open-angle), further loci from biobanks worldwide", "MONDO_0005338", 1.04,
+     "was linked to a higher chance of glaucoma (open-angle)."),
+    ("IBS", "MONDO_0005052", -0.2, "was linked to a lower chance of IBS."),
+    ("", "MONDO_0005338", 0.09, "was linked to a higher chance of the disease studied."),
+    # A measurement keeps its "value" wording: only a disease is said as a chance.
+    ("Corneal thickness", "EFO_0004786", 0.5, "was linked to a higher value (the paper's"),
+])
+def test_a_disease_beta_without_a_scale_is_said_as_a_chance(category: str, trait: str, size: float,
+                                                              expected: str) -> None:
+    """Eyes and ears 0.1.3: "a higher value" beside a scale-unstated Beta for glaucoma was hard to read (the model
+    reviewer, 2026-12-19); a disease row says the chance, the scale stays in the details."""
+    unit = 'the paper\'s "Beta" for the effect allele (scale not stated)'
+    row = _build_variant({**_effect_row("rs1", ["C", "T"], size, "beta", direction="neutral", trait=trait, unit=unit),
+                          "category": category}, {})
+    apply_effect_bars([row])
+    study = row["effect_study"]
+    assert study["kind"] == "words" and study["text"].startswith(f"In the study, the T version {expected}")
+    assert "Beta" in study["raw"] and f"{size:g}" in study["raw"]
+
+
 def test_a_ratio_without_a_per_copy_model_is_a_study_dot_with_the_allele_count_apart() -> None:
     """An odds ratio the module does not state per copy is placed as the study gave it, centred on 1, never
     multiplied by the reader's copies; the reader's count is its own line, and an inferred one says so."""
