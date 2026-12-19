@@ -569,7 +569,8 @@ def group_by_category(variants: list[dict]) -> Optional[list[dict]]:
     named = list(dict.fromkeys(v["category"] for v in variants if v.get("category")))
     if len(named) < 2:
         return None
-    groups = [{"title": category_words(name), "variants": [v for v in variants if v.get("category") == name]}
+    groups = [{"title": category_words(name), "category": name,
+               "variants": [v for v in variants if v.get("category") == name]}
               for name in named]
     rest = [v for v in variants if not v.get("category")]
     if rest:
@@ -1747,22 +1748,69 @@ def _study_estimate(variant: dict) -> Optional[dict]:
     raw = f"{measure} {size:.6g}" + (f"; {unit}" if unit else "")
     allele = str(variant.get("effect_allele") or "").strip()
     if variant.get("no_bar") == "strand_unconfirmed" or not allele:
+        mirror = _is_mirror_site(variant)
         return {"kind": "unresolved", "raw": raw,
-                "text": "The study's allele could not be matched to your DNA, so no effect is shown for you."}
+                "text": ("The study's version cannot be matched to yours: "
+                         + ("this spot's two versions are mirror letters (A and T, or C and G), which read the same "
+                            "on both DNA strands, so it is not known which of yours the study meant."
+                            if mirror else "the module could not confirm which DNA strand the study wrote it on.")
+                         + " No effect is shown for you.")}
     kind, value = per_copy
+    note = _STUDY_NOTES.get(_study_note_key(variant), "")
     if kind == "log-ratio" and EFFECT_MEASURE_NULLS.get(measure) == 1:
-        side = "higher" if value > 0 else "lower" if value < 0 else "unchanged"
         # The study's own digits, as an as-reported value keeps them (rs1805006's OR 2.97, never "3").
-        number = _reported_effect_text(variant).removesuffix(" as reported")
-        caveat = _NO_BAR_FLAGS[variant["no_bar"]][1] if variant.get("no_bar") else ""
-        return {"kind": "dot", "raw": raw, "log": value, "allele": allele,
-                "label": f"Study: {number} per {allele}" + (f" ({caveat})" if caveat else ""),
-                "text": f"In the study, each {allele} went with {side} odds." if side != "unchanged"
-                else f"In the study, {allele} made no difference."}
-    side = "a higher value" if value > 0 else "a lower value" if value < 0 else "no difference"
-    scale = short_unit(unit) if unit else ""
-    return {"kind": "words", "raw": raw,
-            "text": f"In the study, each {allele} went with {side}" + (f" ({scale})." if scale else ".")}
+        number = _reported_effect_text(variant).removesuffix(" as reported").removeprefix(f"{measure} ")
+        side = "Higher odds" if value > 0 else "Lower odds" if value < 0 else "No difference"
+        return {"kind": "dot", "raw": raw, "log": value, "allele": allele, "measure": measure, "number": number,
+                "side": side, "label": f"Study: {measure} {number} per {allele}", "text": note}
+    ends = _scale_ends(unit)
+    if value == 0:
+        said = "made no difference"
+    elif ends:
+        said = (f"was linked to values toward {ends[1] if value > 0 else ends[0]} "
+                f"(the scale runs from {ends[0]} to {ends[1]})")
+    else:
+        said = f"was linked to {'a higher' if value > 0 else 'a lower'} value" + (f" ({short_unit(unit)})" if unit else "")
+    note = note.split(" The dot")[0]  # no dot here: only why there is no personal bar
+    return {"kind": "words", "raw": raw, "text": f"In the study, the {allele} version {said}." + (f" {note}" if note else "")}
+
+
+_STUDY_NOTES: dict[str, str] = {
+    "unit": "The study did not specify how the effect changes with each copy. The dot shows the study estimate.",
+    "inferred": "Your genotype here is inferred, not read. The dot shows the study estimate.",
+    "dosage_model_poor": "The study's per-copy model fits poorly here. The dot shows its estimate for one copy.",
+}
+
+
+def _study_note_key(variant: dict) -> str:
+    reason = variant.get("effect_missing") or ""
+    if variant.get("no_bar") == "dosage_model_poor":
+        return "dosage_model_poor"
+    if "inferred" in reason:
+        return "inferred"
+    return "unit" if "effect_unit" in reason else ""
+
+
+_MIRROR_PAIRS = ({"A", "T"}, {"C", "G"})
+
+
+def _is_mirror_site(variant: dict) -> bool:
+    """Whether the row's two alleles are complements (A/T, C/G), which no strand flip can tell apart."""
+    alleles = {a.upper() for a in _genotype_alleles(variant.get("genotype") or variant.get("genotype_str")) if a}
+    alleles |= {str(variant.get("effect_allele") or "").upper()} - {""}
+    return any(alleles == pair for pair in _MIRROR_PAIRS)
+
+
+def _scale_ends(unit: str) -> Optional[tuple[str, str]]:
+    """A scale's named low and high ends, when its unit names them: "(blond lowest, black highest)" or
+    "0 (blue) to 6 (dark brown)"; None otherwise. Skin's rs7405453 reads "toward blond", not "a lower value"."""
+    m = re.search(r"\(([^(),]+?) lowest, ([^(),]+?) highest\)", unit)
+    if m:
+        return m.group(1).strip(), m.group(2).strip()
+    m = re.search(r"\d+\s*\(([^()]+)\)\s+to\s+\d+\s*\(([^()]+)\)", unit)
+    if m:
+        return m.group(1).strip(), m.group(2).strip()
+    return None
 
 
 def apply_study_estimates(variants: list[dict]) -> None:
@@ -1771,9 +1819,10 @@ def apply_study_estimates(variants: list[dict]) -> None:
     for v in variants:
         v["effect_study"] = _study_estimate(v) if v.get("effect_missing") else None
     dots = [v["effect_study"] for v in variants if v.get("effect_study") and v["effect_study"]["kind"] == "dot"]
-    span = max([abs(d["log"]) for d in dots] + [math.log(1.5)])
+    span = max([abs(d["log"]) for d in dots] + [math.log(1.25)])
     for d in dots:
         d["left"] = round(50 + 50 * max(-1.0, min(1.0, d["log"] / span)), 2)
+        d["ends"] = (f"{math.exp(-span):.2f}", f"{math.exp(span):.2f}")
 
 
 def apply_effect_bars(variants: list[dict]) -> bool:
@@ -2468,7 +2517,7 @@ def build_module_report_data(
             "summary": summary,
             "module_name": module_name,
             "meta_findings": meta_findings,
-            "groups": group_by_category(variants),
+            "groups": describe_groups(group_by_category(variants), local_module_dir(module_info)),
             "uncovered": uncovered_calls(enriched_df, module_name, module_info),
         }
 
@@ -2947,6 +2996,92 @@ def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, s
     if module_name not in MODULES_CONFIG.module_metadata and display is not None and display.title:
         return display.report_title or display.title, own_description
     return get_module_display_name(module_name), own_description or get_module_description(module_name)
+
+
+_TRAIT_ENTRY = re.compile(r"^[-*]\s+\*\*(.+?):\*\*\s*(.*)$")
+_EXPANSION = re.compile(r"\s*\([^()]*\)\s*$")
+
+
+def readme_trait_entries(module_dir: Optional[Path]) -> dict[str, str]:
+    """The README's "What each trait is" list: each ``- **Label:** prose`` entry, wrapped lines joined.
+
+    The interim source agreed with just-dna-curation's model reviewer (2026-12-19) until the format carries a
+    per-trait field: a bold list label ending in a colon, with wrapped prose (skin_looks 0.4.1).
+    """
+    entries: dict[str, str] = {}
+    label = None
+    for line in readme_section_lines(module_dir, "What each trait is"):
+        entry = _TRAIT_ENTRY.match(line.strip())
+        if entry:
+            label = entry.group(1).strip()
+            entries[label] = entry.group(2).strip()
+        elif label is not None and line.strip() and line.startswith((" ", "\t")):
+            entries[label] = f"{entries[label]} {line.strip()}"
+        elif not line.strip():
+            label = None
+    return entries
+
+
+def readme_trait_text(module_dir: Optional[Path], names: list[str]) -> list[str]:
+    """A trait's plain-language explanation: its "What each trait is" entry, else a README section headed by
+    its name (``##`` or ``###``); ``[]`` when none, or when more than one entry fits (never a guess).
+
+    The maintainer, through the model reviewer (2026-12-18): each trait heading needs a plain-language explanation
+    before its table. An entry matches the category exactly first, else once a trailing expansion such as
+    "(IBS)" is set aside on either side.
+    """
+    wanted = [n.strip() for n in names if n and n.strip()]
+    entries = readme_trait_entries(module_dir)
+    exact = [text for label, text in entries.items() if label in wanted]
+    loose = [text for label, text in entries.items()
+             if _EXPANSION.sub("", label).lower() in {_EXPANSION.sub("", n).lower() for n in wanted}]
+    for found in (exact, loose):
+        if len(found) == 1:
+            return [found[0]]
+        if len(found) > 1:
+            log_message(message_type="report:trait_text_ambiguous", names=wanted, matches=len(found))
+            return []
+    wanted_lower = {n.lower() for n in wanted}
+    inside, body = False, []
+    for line in readme_lines(module_dir):
+        heading = re.match(r"^(#{2,3})\s+(.*?)\s*$", line)
+        if heading or line.startswith("#"):
+            if inside:
+                break
+            inside = bool(heading) and heading.group(2).lower() in wanted_lower
+            continue
+        if inside:
+            body.append(line)
+    paragraphs = [" ".join(p.split()) for p in "\n".join(body).split("\n\n")]
+    return [p for p in paragraphs if p]
+
+
+def readme_lines(module_dir: Optional[Path]) -> list[str]:
+    """The module's README as lines, or ``[]`` without one on this machine."""
+    if module_dir is None or not (module_dir / "README.md").exists():
+        return []
+    return (module_dir / "README.md").read_text(encoding="utf-8").splitlines()
+
+
+def readme_section_lines(module_dir: Optional[Path], heading: str) -> list[str]:
+    """The raw lines under ``## <heading>`` (any case), up to the next ``## `` heading."""
+    inside, body = False, []
+    for line in readme_lines(module_dir):
+        if line.startswith("## "):
+            if inside:
+                break
+            inside = line[3:].strip().lower() == heading.lower()
+            continue
+        if inside:
+            body.append(line)
+    return body
+
+
+def describe_groups(groups: Optional[list[dict]], module_dir: Optional[Path]) -> Optional[list[dict]]:
+    """Each trait group with its README explanation (`readme_trait_text`), empty where the module states none."""
+    for g in groups or []:
+        g["description"] = readme_trait_text(module_dir, [g.get("category") or "", g["title"]])
+    return groups
 
 
 def readme_section(module_dir: Optional[Path], heading: str) -> list[str]:

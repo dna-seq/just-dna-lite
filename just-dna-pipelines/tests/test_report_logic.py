@@ -2505,7 +2505,7 @@ def test_a_poor_per_copy_model_flag_shows_the_study_value_with_its_caveat_and_no
     assert strand["effect_reported"] == "OR 2.97 as reported" and "strand_unconfirmed" in strand["effect_missing"]
     assert strand["effect_missing"] != flagged["effect_missing"]
     html = _render(other_modules=[_module_data([flagged, plain])])
-    assert "Study: OR 2.97 per T (per-copy model fits poorly)" in html and "OR 8.8" not in html
+    assert "Study OR <strong>2.97</strong> per T" in html and "per-copy model fits poorly" in html and "OR 8.8" not in html
 
 
 @pytest.mark.parametrize(("value", "null", "shown"), [
@@ -2856,11 +2856,14 @@ def test_an_unresolved_allele_shows_no_effect_and_a_dosage_unknown_beta_says_its
     apply_effect_bars([unresolved, unknown])
     assert unresolved["effect_bar"] is None and unresolved["effect_study"]["kind"] == "unresolved"
     assert unknown["effect_bar"] is None and unknown["effect_study"]["kind"] == "words"
-    assert "lower value" in unknown["effect_study"]["text"] and "A" in unknown["effect_study"]["text"]
+    # The model reviewer: "In the study, the A version was linked to lighter hair" (blond lowest, black highest).
+    assert unknown["effect_study"]["text"].startswith("In the study, the A version was linked to values toward blond")
+    assert "dot" not in unknown["effect_study"]["text"]
+    assert "mirror letters" in unresolved["effect_study"]["text"]  # C/G: why the match is unresolved
     html = _render(other_modules=[_module_data([unresolved, unknown])])
     cells = " ".join(c.split("</td>")[0] for c in html.split('<td class="effect-column">')[1:])
     assert cells and "as reported" not in cells and "0.064" not in cells
-    assert 'data-kind="unresolved"' in html and "could not be matched to your DNA" in html
+    assert 'data-kind="unresolved"' in html and "cannot be matched to yours" in html
     assert html.count('class="study-estimate-raw"') == 2 and "beta -0.064; SD of the coded hair colour scale" in html
     # An unresolved allele never gets the reader's allele count either.
     unresolved_cell = html.split('data-kind="unresolved"')[1].split("</div>")[0]
@@ -2884,3 +2887,103 @@ def test_a_ratio_without_a_per_copy_model_is_a_study_dot_with_the_allele_count_a
     html = _render(other_modules=[_module_data([risk, low, inferred, barred])])
     assert "You carry 2 of 2 T" in html and "Inferred, not read: 0 of 2 T" in html
     assert html.count('class="effect-dot"') == 3
+
+
+# --- A plain-language explanation under each trait heading (the maintainer, through the model reviewer, 2026-12-18)
+
+_TRAIT_README = """# Gut
+
+## How this works
+
+Shared text.
+
+## Haemorrhoids
+
+Swollen veins at the lower end of the gut.
+They are common.
+
+Second paragraph.
+
+### Gallstones
+
+Hard lumps that form in the gallbladder.
+
+## Limits
+
+Not a trait.
+"""
+
+
+@pytest.mark.parametrize(("rows", "inferred"), [
+    ([("rs1", "Haemorrhoids")], False),
+    ([("rs1", "Haemorrhoids"), ("rs2", "Haemorrhoids"), ("rs3", "Gallstones")], False),
+    ([("rs1", "Haemorrhoids"), ("rs3", "Gallstones")], True),
+], ids=["one-variant", "several", "all-inferred"])
+def test_each_trait_heading_carries_its_readme_explanation_once_before_its_table(tmp_path, rows, inferred) -> None:
+    (tmp_path / "README.md").write_text(_TRAIT_README, encoding="utf-8")
+    variants = []
+    for rsid, category in rows + [("rs9", "Tooth decay")]:
+        v = _build_variant({**_trait_row(rsid, 0.0, "risk"), "category": category}, {})
+        v["restored"] = inferred
+        variants.append(v)
+    groups = report_logic.describe_groups(report_logic.group_by_category(variants), tmp_path)
+    by_title = {g["title"]: g["description"] for g in groups}
+    assert by_title["Haemorrhoids"] == ["Swollen veins at the lower end of the gut. They are common.", "Second paragraph."]
+    assert by_title.get("Gallstones", ["Hard lumps that form in the gallbladder."]) == ["Hard lumps that form in the gallbladder."]
+    assert by_title["Tooth decay"] == []  # no section: nothing invented
+    module = {**_module_data(variants), "groups": groups}
+    if inferred:
+        module["summary"]["total_restored"] = len(variants)
+    html = _render(other_modules=[module])
+    assert html.count("Swollen veins at the lower end of the gut.") == 1
+    heading = html.index('id="module-synthetic-group1"')
+    text = html.index("Swollen veins at the lower end of the gut.")
+    table = html.index("<table", heading)
+    assert heading < text < table
+
+
+def test_no_readme_or_no_module_dir_means_no_trait_text(tmp_path) -> None:
+    v = [{**_build_variant(_trait_row("rs1", 0.0, "risk"), {}), "category": c} for c in ("A", "B")]
+    assert all(g["description"] == [] for g in report_logic.describe_groups(report_logic.group_by_category(v), tmp_path))
+    assert all(g["description"] == [] for g in report_logic.describe_groups(report_logic.group_by_category(v), None))
+
+
+_TRAIT_LIST_README = """# Gut
+
+## What each trait is
+
+Each entry says what the trait is.
+
+- **Irritable bowel syndrome (IBS):** a long-lasting gut condition with belly pain and changed bowel habits.
+  It is common.
+- **Gallstones:** hard lumps in the gallbladder.
+- **Liver iron:** iron stored in the liver.
+- **Liver iron (MRI):** iron measured by MRI.
+
+## Limits
+
+Not a trait.
+"""
+
+
+@pytest.mark.parametrize(("category", "expected"), [
+    ("Gallstones", ["hard lumps in the gallbladder."]),                          # exact
+    ("Irritable bowel syndrome", ["a long-lasting gut condition with belly pain and changed bowel habits. It is common."]),
+    ("Liver iron", ["iron stored in the liver."]),                              # exact wins over the expansion
+    ("Tooth decay", []),                                                         # absent: nothing invented
+], ids=["exact", "expansion", "exact-before-loose", "absent"])
+def test_the_what_each_trait_is_list_gives_each_trait_its_text(tmp_path, category, expected) -> None:
+    """The interim source agreed with the model reviewer (2026-12-19): bold list labels ending in a colon,
+    wrapped prose; the category matched exactly first, then allowing an expansion such as (IBS)."""
+    (tmp_path / "README.md").write_text(_TRAIT_LIST_README, encoding="utf-8")
+    assert report_logic.readme_trait_text(tmp_path, [category]) == expected
+
+
+def test_an_ambiguous_trait_entry_shows_nothing(tmp_path) -> None:
+    (tmp_path / "README.md").write_text(_TRAIT_LIST_README.replace("- **Liver iron:** iron stored in the liver.\n", ""),
+                                        encoding="utf-8")
+    # "Liver iron" now matches only "Liver iron (MRI)" loosely: one entry, taken.
+    assert report_logic.readme_trait_text(tmp_path, ["Liver iron"]) == ["iron measured by MRI."]
+    two = _TRAIT_LIST_README.replace("- **Gallstones:**", "- **Liver iron (CT):** iron by CT.\n- **Gallstones:**")
+    (tmp_path / "README.md").write_text(two.replace("- **Liver iron:** iron stored in the liver.\n", ""), encoding="utf-8")
+    assert report_logic.readme_trait_text(tmp_path, ["Liver iron"]) == []

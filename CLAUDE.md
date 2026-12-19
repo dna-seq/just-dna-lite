@@ -527,7 +527,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   then none; `_tier_rank`, within one module only), then risk or protective before neutral, then the larger
   authored effect (`_effect_magnitude`: |log| of a ratio, else |value|; order only, never shown), shows each
   genotype's `phenotype` as a Result column, and, when its annotations state two or more `category` values,
-  one table per category (`group_by_category`, rows with none last as *Other*), with an index of them when
+  one table per category (`group_by_category`, rows with none last as *Other*), each opened once by its plain-language text before key, table or empty state (`describe_groups`: the README's "What each trait is" entry `- **Label:** prose`, the category matched exactly, then with an expansion such as "(IBS)" set aside; ambiguous shows nothing; else a `##`/`###` section named after it; the interim source agreed with the model reviewer, 2026-12-19, until the format has a field), with an index of them when
   there are three or more. A directional module without weights counts *Lower-risk / Higher-risk version*,
   never *Positive / Negative*, and says the rows are not added up. The copies column counts the study's effect
   allele (`_effect_copies`, "1 of 2 (G)"), never "same" / "different", and the genotype cell bolds that allele
@@ -542,10 +542,11 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the row's result text stays beside it. A bar only where `effect_unit` (the row's, else the one its studies state for
   the same effect allele, `_study_effect_unit`) states a per-copy model (`_states_per_copy`; a carrier estimate drawn per copy doubled rs5742904's OR 7) and the genotype was read, not
   inferred; otherwise a stated size is the study's, never the reader's (`_study_estimate`; the manifest keeps it as
-  `as_reported` with `study` naming what showed): a ratio as a grey dot on a log axis centred on 1 labelled "Study: OR 1.3
-  per T" in the study's digits, the reader's allele count on its own line; any other measure as the study's direction in
-  words; an allele the module cannot orient (`strand_unconfirmed`) says only that it could not be matched, with no dot
-  and no count. The raw value and its unit sit in the details ("beta −0.064 as reported" was unreadable; the
+  `as_reported` with `study` naming what showed): a ratio as a grey dot on a log axis centred on 1 headed "Study OR 1.3 per T ·
+  Higher odds" in the study's digits, numbered axis ends, the reader's allele count on its own line and why there is no bar
+  (`_STUDY_NOTES`); any other measure as the study's direction in words, toward the scale's named end where its unit names
+  them (`_scale_ends`: "toward blond"); an allele the module cannot orient (`strand_unconfirmed`) says why (mirror letters,
+  or strand unconfirmed) and shows no dot and no count. The raw value and its unit sit in the details ("beta −0.064 as reported" was unreadable; the
   maintainer through the model reviewer, 2026-12-18). No bar without a countable
   effect allele, or with a flag in `_NO_BAR_FLAGS`: `strand_unconfirmed`, or `dosage_model_poor` (a stated per-copy
   estimate whose additive model fits poorly, Skin's MC1R sites; shown "as reported (per-copy model fits poorly)").
