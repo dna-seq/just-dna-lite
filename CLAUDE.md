@@ -1057,6 +1057,10 @@ during hot reload is harmless. After PRS/Compare changes, restart: hot reload ca
   an event that does (`refresh_output_files`, `save_metadata_to_dagster(False)`). Tests:
   `tests/test_dagster_off_loop.py`, `tests/test_dagster_runs_off_loop.py` (a loop ticker must not stall
   0.2 s while the worker runs).
+  **A page load sends the sample list before it reads Dagster**: `on_load` lists the files and returns
+  `load_dashboard_snapshot`, which reads run history, statuses and builds in a worker and applies them after.
+  Awaited inline, the list came ~6 s late after a server start, and "Try a public genome" offered an imported
+  genome again. Tests: `tests/test_dashboard_list_first.py`.
 - **A long loop never rebuilds a growing table on every step.** `compute_selected_prs` republishes its results
   table and trait summary through `prs_publish_due` (at least 3 s apart, and four times the last republish's
   cost): both run on the event loop with the state locked, and one trait summary costs 0.4 s at 61 results, 1.35 s

@@ -3258,37 +3258,53 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
                 if sample_info.get("reference_genome"):
                     self.file_metadata[fname]["reference_genome"] = sample_info["reference_genome"]
 
-        # Everything this page needs from Dagster, read in a compute worker: on the event loop it
-        # held every client for 0.5 to 0.8 s per page load.
-        partition_keys = [f"{self.safe_user_id}/{f.replace('.vcf.gz', '').replace('.vcf', '')}" for f in self.files]
+        # The list goes out now; what Dagster knows about it follows (`load_dashboard_snapshot`). Awaiting
+        # the snapshot here held the list back ~6 s after a server start, the pool workers still cold:
+        # meanwhile "Try a public genome" offered an imported genome again, so the first click on it
+        # started an import instead of showing the sample.
+        return [UploadState.load_dashboard_snapshot, *([follow_up] if follow_up else [])]
+
+    @rx.event(background=True)
+    async def load_dashboard_snapshot(self):
+        """Everything the page needs from Dagster, read in a compute worker off the state lock (on the
+        event loop it held every client for 0.5 to 0.8 s per page load), then applied to the list."""
+        async with self:
+            safe_user_id = self.safe_user_id
+            files = list(self.files)
+        partition_keys = [f"{safe_user_id}/{f.replace('.vcf.gz', '').replace('.vcf', '')}" for f in files]
         try:
-            snapshot = await run_in_compute(dashboard_snapshot, self.safe_user_id, partition_keys)
+            snapshot = await run_in_compute(dashboard_snapshot, safe_user_id, partition_keys)
         except Exception as exc:
             logger.warning("Dagster state for the dashboard unavailable: %s", exc)
-            self._add_log(f"Could not read run history from Dagster: {exc}")
-            return follow_up
-        self._apply_vcf_source_info(snapshot.vcf_source_info)
-        stems = {f"{self.safe_user_id}/{f.replace('.vcf.gz', '').replace('.vcf', '')}": f for f in self.files}
-        self.parquet_builds = {
-            stems[pk]: info for pk, info in snapshot.parquet_builds.items() if pk in stems
-        }
+            async with self:
+                self._add_log(f"Could not read run history from Dagster: {exc}")
+            return
+        async with self:
+            if self.safe_user_id != safe_user_id:
+                return
+            self._apply_vcf_source_info(snapshot.vcf_source_info)
+            stems = {f"{safe_user_id}/{f.replace('.vcf.gz', '').replace('.vcf', '')}": f for f in self.files}
+            builds = {stems[pk]: info for pk, info in snapshot.parquet_builds.items() if pk in stems}
+            # A sample selected meanwhile read its own build (`load_file_data_background`), as fresh as this.
+            if self.selected_file in self.parquet_builds:
+                builds[self.selected_file] = self.parquet_builds[self.selected_file]
+            self.parquet_builds = builds
 
-        # Re-sort files by upload_date (newest first) after Dagster metadata is applied
-        def sort_key(fname: str) -> str:
-            return self.file_metadata.get(fname, {}).get("upload_date", "0000-00-00 00:00")
-        self.files = sorted(self.files, key=sort_key, reverse=True)
+            # Re-sort files by upload_date (newest first) after Dagster metadata is applied
+            def sort_key(fname: str) -> str:
+                return self.file_metadata.get(fname, {}).get("upload_date", "0000-00-00 00:00")
+            self.files = sorted(self.files, key=sort_key, reverse=True)
 
-        annotated = set(snapshot.annotated_partitions)
-        for pk in partition_keys:
-            status = "completed" if pk in annotated else "uploaded"
-            if pk not in self.asset_statuses:
-                self.asset_statuses[pk] = {}
-            self.asset_statuses[pk]["hf_annotated"] = status
-            # For backward compatibility with file_statuses computed var
-            self.asset_statuses[pk]["annotated"] = status
+            annotated = set(snapshot.annotated_partitions)
+            for pk in stems:
+                status = "completed" if pk in annotated else "uploaded"
+                if pk not in self.asset_statuses:
+                    self.asset_statuses[pk] = {}
+                self.asset_statuses[pk]["hf_annotated"] = status
+                # For backward compatibility with file_statuses computed var
+                self.asset_statuses[pk]["annotated"] = status
 
-        self.runs = snapshot.runs
-        return follow_up
+            self.runs = snapshot.runs
 
     @rx.event(background=True)
     async def reload_when_default_samples_ready(self):
