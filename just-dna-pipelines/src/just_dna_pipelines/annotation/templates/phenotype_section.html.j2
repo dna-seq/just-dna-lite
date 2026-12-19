@@ -170,6 +170,11 @@
         <span class="gene-tag">{{ gene_link(gene.gene, " gene") }}</span>
     </header>
 
+    {% set read_sites = gene.sites|selectattr("evidence", "equalto", "called")|list|length %}
+    {% if gene.status == "called" and gene.sites and read_sites == 0 %}
+    {#- Every position assumed: say so before the result, not only as its last sentence (the model reviewer, 2026-12-19). -#}
+    <p class="trait-text trait-unconfirmed"><strong>Unconfirmed.</strong> Your file lists none of the {{ gene.sites|length }} position{% if gene.sites|length != 1 %}s{% endif %} this result reads; it assumes the usual letters at each.</p>
+    {% endif %}
     {% if gene.status == "called" %}
         {% for c in gene.called_conclusions %}<p class="trait-text">{{ c }}</p>{% endfor %}
         {% for s in gene.structural_evidence if s.reading == "both_deleted" %}

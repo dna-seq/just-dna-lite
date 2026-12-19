@@ -3446,21 +3446,36 @@ def build_opening_summary(
             "unit": "results",
         })
 
-    phenotype_calls = [
-        {"gene": g["gene"], "headline": g["phenotype"], "display_name": mod["display_name"],
-         "anchor": _phenotype_anchor(mod),
-         # A label such as "APOE ε2/ε4" is a code to a lay reader; the result's first sentence says it.
-         "sentence": next((t for t in (_first_sentence(c) for c in g.get("called_conclusions") or [])
-                           if t and t != g["phenotype"]), ""),
-         "assumed": any(s.get("evidence") == EVIDENCE_RESTORED for s in g["sites"])}
-        for mod in phenotype_modules for g in mod["genes"] if g["status"] == "called" and g["phenotype"]
-    ]
+    def _call(mod: dict, g: dict) -> dict:
+        return {"gene": g["gene"], "headline": g["phenotype"], "display_name": mod["display_name"],
+                "anchor": _phenotype_anchor(mod),
+                # A label such as "APOE ε2/ε4" is a code to a lay reader; the result's first sentence says it.
+                "sentence": next((t for t in (_first_sentence(c) for c in g.get("called_conclusions") or [])
+                                  if t and t != g["phenotype"]), ""),
+                "assumed": any(s.get("evidence") == EVIDENCE_RESTORED for s in g["sites"]),
+                "positions": len(g["sites"])}
+
+    # A call none of whose positions the file lists is not a result read from it (the model reviewer, statin 0.2.0,
+    # 2026-12-19: "Normal Function (some positions assumed)" over "none of 35 positions was listed"): it is said
+    # apart, as unconfirmed. A gene the file could not decide is said too, so the summary never falls back to
+    # "no drug with a prescribing guideline" over an undecided pharmacogene.
+    phenotype_calls, phenotype_unconfirmed, phenotype_undecided = [], [], []
+    for mod in phenotype_modules:
+        for g in mod["genes"]:
+            if g["status"] == "called" and g["phenotype"]:
+                read = any(s.get("evidence") == EVIDENCE_CALLED for s in g["sites"])
+                (phenotype_calls if read or not g["sites"] else phenotype_unconfirmed).append(_call(mod, g))
+            elif g["status"] in ("ambiguous", "not_assessable"):
+                phenotype_undecided.append({"gene": g["gene"], "display_name": mod["display_name"],
+                                            "anchor": _phenotype_anchor(mod), "status": g["status"]})
 
     return {
         "clinvar": list(clinvar.values()),
         "strong": list(strong.values()),
         "drugs": sorted(drugs, key=lambda d: (d["evidence"], d["drug"])),
         "phenotype_calls": phenotype_calls,
+        "phenotype_unconfirmed": phenotype_unconfirmed,
+        "phenotype_undecided": phenotype_undecided,
         "panels": panels,
     }
 

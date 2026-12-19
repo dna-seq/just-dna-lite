@@ -2989,3 +2989,46 @@ def test_an_ambiguous_trait_entry_shows_nothing(tmp_path) -> None:
     two = _TRAIT_LIST_README.replace("- **Gallstones:**", "- **Liver iron (CT):** iron by CT.\n- **Gallstones:**")
     (tmp_path / "README.md").write_text(two.replace("- **Liver iron:** iron stored in the liver.\n", ""), encoding="utf-8")
     assert report_logic.readme_trait_text(tmp_path, ["Liver iron"]) == []
+
+
+# --- Statin 0.2.0 (the model reviewer, 2026-12-19): an assumed call is not "read", an undecided gene is not "no drug"
+
+def _slco(status: str, evidences: list[str], phenotype: str = "Normal Function") -> dict:
+    return {"module_name": "statin_response", "display_name": "Statin Response",
+            "genes": [{"gene": "SLCO1B1", "status": status, "phenotype": phenotype if status == "called" else "",
+                       "called_conclusions": [f"{phenotype}. Typical exposure."], "rules": [],
+                       "sites": [{"evidence": e} for e in evidences]}],
+            "members": [{"gene": "SLCO1B1", "evidence": e} for e in evidences]}
+
+
+@pytest.mark.parametrize(("status", "evidences", "where"), [
+    ("called", [EVIDENCE_CALLED, EVIDENCE_RESTORED], "phenotype_calls"),          # partly read: a read result
+    ("called", [EVIDENCE_RESTORED] * 35, "phenotype_unconfirmed"),                # SIMHIFQTILQ: none listed
+    ("ambiguous", [EVIDENCE_CALLED, EVIDENCE_RESTORED], "phenotype_undecided"),   # Anton, the partial control
+    ("not_assessable", ["no_call"] * 35, "phenotype_undecided"),                  # the missing control
+], ids=["partly-read", "all-assumed", "ambiguous", "nothing-read"])
+def test_a_combined_result_lands_in_the_summary_by_what_was_read(status, evidences, where) -> None:
+    summary = report_logic.build_opening_summary(None, [], [], [_slco(status, evidences)], {}, {})
+    lists = {k: summary[k] for k in ("phenotype_calls", "phenotype_unconfirmed", "phenotype_undecided")}
+    assert [k for k, v in lists.items() if v] == [where]
+    two = [{**_module_data([_build_variant(_trait_row(r, 0.0, "risk"), {})]), "module_name": name}
+           for r, name in (("rs1", "one"), ("rs2", "two"))]  # At a glance opens a report of several sections
+    html = " ".join(_render(opening_summary=summary, other_modules=two).split())
+    assert "At a glance" in html
+    assert "and no drug with a prescribing guideline" not in html
+    if where == "phenotype_unconfirmed":
+        assert "your file lists none of the 35 positions this result reads" in html
+        assert "some positions assumed" not in html
+    if where == "phenotype_undecided":
+        assert "whether a prescribing guideline applies to you cannot be said from it" in html
+
+
+def test_an_all_assumed_result_opens_on_unconfirmed() -> None:
+    env = report_environment()
+    for evidences, shown in (([EVIDENCE_RESTORED] * 3, True), ([EVIDENCE_CALLED, EVIDENCE_RESTORED], False)):
+        mod = _slco("called", evidences)
+        html = env.get_template("phenotype_section.html.j2").module.trait_result(mod["genes"][0])
+        text = " ".join(str(html).split())
+        assert ("Unconfirmed." in text) is shown
+        if shown:
+            assert text.index("Unconfirmed.") < text.index("Normal Function. Typical exposure.")
