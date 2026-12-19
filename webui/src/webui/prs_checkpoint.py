@@ -43,7 +43,10 @@ READABLE_FORMATS = frozenset({
 #: 0.12.1 against 0.12.0 and against the demo's stored rows: all 354 recomputed, every score and percentile equal.
 #: The quality label alone moves, between runs of one version too: just-prs reads a coverage of 1.0000000000000002 as
 #: a percentage. 0.12.1's new reference scoring is not in the published distributions the percentiles are read from.
-REVIEWED_LIBRARIES = frozenset({("0.5.0", "0.12.0"), ("0.5.1", "0.12.1")})
+#: 0.12.2 / 0.5.2 against 0.12.1 on 89 rows (every row 0.12.1 read as over-covered, every sixth other): scores and percentiles
+#: equal, reference mean and spread within 2e-14; the 16 rows labelled "Very Low" by the coverage rounding error now read right.
+#: prs-ui 0.5.2 changes only its grids, not the row builder.
+REVIEWED_LIBRARIES = frozenset({("0.5.0", "0.12.0"), ("0.5.1", "0.12.1"), ("0.5.2", "0.12.2")})
 
 
 def installed_prs_libraries() -> tuple[str, str]:

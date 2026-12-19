@@ -1137,7 +1137,7 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
   many minutes). Its reports are linked in the tab and listed in the Reports tab.
 - Research model, not a clinical tool: the report says so, and that its scores are predictions.
 
-## PRS (`just-prs>=0.12.2`, `prs-ui>=0.5.1`)
+## PRS (`just-prs>=0.12.2`, `prs-ui>=0.5.2`)
 
 `PRSState(PRSComputeStateMixin, LazyFrameGridMixin, rx.State)` is independent of `UploadState` (own grid
 mixin; a substate would clash in the MRO) and defines `genome_build`, `cache_dir`, `status_message`
