@@ -81,8 +81,11 @@ def _effect_record(variant: dict) -> dict:
         return {"model": "per_copy", "text": bar["text"], "offset": bar["offset"], "tone": bar["tone"],
                 "unit": bar.get("unit") or None, "missing": None}
     reported = variant.get("effect_reported") or ""
+    # What the row showed instead of a bar (`report_logic._study_estimate`): a study dot, the study's direction in
+    # words, or nothing about the reader for an unresolved allele.
+    study = (variant.get("effect_study") or {}).get("kind")
     return {"model": "as_reported" if reported else None, "text": reported or None, "offset": None,
-            "tone": None, "unit": None, "missing": variant.get("effect_missing") or None}
+            "tone": None, "unit": None, "missing": variant.get("effect_missing") or None, "study": study}
 
 
 def _variant_record(module: str, variant: dict) -> dict:

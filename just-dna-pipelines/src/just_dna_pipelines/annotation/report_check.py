@@ -208,6 +208,27 @@ def _check_per_copy_agreement(where: str, record: Optional[dict]) -> list[Findin
                     + ("" if ok else f" ({effect.get('missing') or 'no reason'})"))]
 
 
+def _check_study_estimate(where: str, row: Node, record: Optional[dict]) -> list[Finding]:
+    """A row drawn without a bar shows the run's kind of study estimate (the model reviewer, 2026-12-18), and an
+    unresolved allele says nothing about the reader: no dot, no allele count."""
+    shown = [d for d in row.find_all("div", "study-estimate")]
+    if not shown:
+        return []
+    kind = shown[0].attrs.get("data-kind")
+    recorded = ((record or {}).get("effect") or {}).get("study") if record else None
+    bad = []
+    if record is not None and "study" in (record.get("effect") or {}) and recorded != kind:
+        bad.append(f"shows {kind!r}; the run recorded {recorded!r}")
+    text = _squash(shown[0].text())
+    if kind == "unresolved" and (shown[0].find_all("span", "effect-dot") or "You carry" in text or "Inferred, not read:" in text):
+        bad.append("an unresolved allele shows a dot or the reader's allele count")
+    if kind == "dot" and not shown[0].find_all("span", "effect-dot"):
+        bad.append("a study dot without its mark")
+    if record is None:
+        return [Finding("study", "not_assessed", where, "row not in the manifest")]
+    return [Finding("study", "failed" if bad else "passed", where, "; ".join(bad) or f"{kind} as recorded")]
+
+
 def _check_ancestry(where: str, cell: Node, record: Optional[dict]) -> list[Finding]:
     if record is None:
         return []
@@ -398,6 +419,7 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
                 findings.extend(_check_ancestry(where, evidence[0], record))
             findings.extend(_check_bar(where, tr, record))
             findings.extend(_check_per_copy_agreement(where, record))
+            findings.extend(_check_study_estimate(where, tr, record))
     if manifest is not None and tables:
         findings.extend(_check_columns(rows, tables))
     findings.extend(_check_ancestry_summaries(root))

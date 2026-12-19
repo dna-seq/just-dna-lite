@@ -541,7 +541,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   (risk) or green (protective) as the bar lengthens (`_bar_colour`), grey for a trait module, never the sign;
   the row's result text stays beside it. A bar only where `effect_unit` (the row's, else the one its studies state for
   the same effect allele, `_study_effect_unit`) states a per-copy model (`_states_per_copy`; a carrier estimate drawn per copy doubled rs5742904's OR 7) and the genotype was read, not
-  inferred; otherwise a stated size shows "as reported", with no copy arithmetic. No bar without a countable
+  inferred; otherwise a stated size is the study's, never the reader's (`_study_estimate`; the manifest keeps it as
+  `as_reported` with `study` naming what showed): a ratio as a grey dot on a log axis centred on 1 labelled "Study: OR 1.3
+  per T" in the study's digits, the reader's allele count on its own line; any other measure as the study's direction in
+  words; an allele the module cannot orient (`strand_unconfirmed`) says only that it could not be matched, with no dot
+  and no count. The raw value and its unit sit in the details ("beta −0.064 as reported" was unreadable; the
+  maintainer through the model reviewer, 2026-12-18). No bar without a countable
   effect allele, or with a flag in `_NO_BAR_FLAGS`: `strand_unconfirmed`, or `dosage_model_poor` (a stated per-copy
   estimate whose additive model fits poorly, Skin's MC1R sites; shown "as reported (per-copy model fits poorly)").
   An as-reported value keeps the study's digits (up to six); one key per table says so and names each beta's short unit

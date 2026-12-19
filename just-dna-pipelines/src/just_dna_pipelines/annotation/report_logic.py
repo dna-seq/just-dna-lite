@@ -1728,6 +1728,54 @@ def apply_trait_labels(variants: list[dict], module_label: str, *, use_category:
         v["trait_label"] = (category_words(v.get("category") or "") if use_category else "") or module_label
 
 
+def _study_estimate(variant: dict) -> Optional[dict]:
+    """What the collapsed row shows for a size it draws no personal bar for (the maintainer, through the model
+    reviewer, 2026-12-18: "beta −0.064 as reported" is unreadable).
+
+    ``unresolved``: the module cannot say which of the reader's alleles the estimate is for (strand_unconfirmed),
+    so nothing about the reader is drawn or said. ``dot``: a ratio estimate (OR, HR, RR) placed as the study gave
+    it, per copy of its allele, on a log axis centred on 1; never multiplied by the reader's copies, whatever its
+    dosage model. ``words``: any other measure, said as the study's direction. The raw value and its unit go to
+    the details (``raw``). None without a usable size.
+    """
+    per_copy = _effect_per_copy(variant)
+    if per_copy is None:
+        return None
+    measure = str(variant.get("effect_measure") or "").strip()
+    size = float(variant["effect_size"])
+    unit = str(variant.get("effect_unit") or "").strip()
+    raw = f"{measure} {size:.6g}" + (f"; {unit}" if unit else "")
+    allele = str(variant.get("effect_allele") or "").strip()
+    if variant.get("no_bar") == "strand_unconfirmed" or not allele:
+        return {"kind": "unresolved", "raw": raw,
+                "text": "The study's allele could not be matched to your DNA, so no effect is shown for you."}
+    kind, value = per_copy
+    if kind == "log-ratio" and EFFECT_MEASURE_NULLS.get(measure) == 1:
+        side = "higher" if value > 0 else "lower" if value < 0 else "unchanged"
+        # The study's own digits, as an as-reported value keeps them (rs1805006's OR 2.97, never "3").
+        number = _reported_effect_text(variant).removesuffix(" as reported")
+        caveat = _NO_BAR_FLAGS[variant["no_bar"]][1] if variant.get("no_bar") else ""
+        return {"kind": "dot", "raw": raw, "log": value, "allele": allele,
+                "label": f"Study: {number} per {allele}" + (f" ({caveat})" if caveat else ""),
+                "text": f"In the study, each {allele} went with {side} odds." if side != "unchanged"
+                else f"In the study, {allele} made no difference."}
+    side = "a higher value" if value > 0 else "a lower value" if value < 0 else "no difference"
+    scale = short_unit(unit) if unit else ""
+    return {"kind": "words", "raw": raw,
+            "text": f"In the study, each {allele} went with {side}" + (f" ({scale})." if scale else ".")}
+
+
+def apply_study_estimates(variants: list[dict]) -> None:
+    """`_study_estimate` for each row drawn without a bar; dots share one axis per table, the largest |ln| at
+    its edge (at least ln 1.5, so a table of tiny ratios does not fill the axis)."""
+    for v in variants:
+        v["effect_study"] = _study_estimate(v) if v.get("effect_missing") else None
+    dots = [v["effect_study"] for v in variants if v.get("effect_study") and v["effect_study"]["kind"] == "dot"]
+    span = max([abs(d["log"]) for d in dots] + [math.log(1.5)])
+    for d in dots:
+        d["left"] = round(50 + 50 * max(-1.0, min(1.0, d["log"] / span)), 2)
+
+
 def apply_effect_bars(variants: list[dict]) -> bool:
     """Place each row on a no-effect-centred bar; returns whether any row has one (the maintainer, 2026-12-14).
 
@@ -1759,6 +1807,7 @@ def apply_effect_bars(variants: list[dict]) -> bool:
         key = _effect_scale_key(v, kind)
         spans[key] = max(spans.get(key, 0.0), 2 * abs(per_copy))
         placed.append((v, key, copies, per_copy, kind))
+    apply_study_estimates(variants)
     for v, key, copies, per_copy, kind in placed:
         span = spans[key]
         offset = (copies * per_copy / span) if span else 0.0

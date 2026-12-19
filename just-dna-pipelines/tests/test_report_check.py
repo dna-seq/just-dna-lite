@@ -90,9 +90,9 @@ def test_a_bar_on_a_row_without_a_per_copy_model_fails(tmp_path: Path) -> None:
     html = report.read_text(encoding="utf-8")
     # Give rs2 (carrier estimate, shown as reported) a bar copied from rs1's row.
     bar = html[html.index('<div class="effect-bar-cell">'):html.index("</div>", html.index('<div class="effect-bar-cell">')) + 6]
-    reported = html.index("OR 1.3 as reported")
-    start = html.rindex("<small", 0, reported)
-    end = html.index("</small>", reported) + len("</small>")
+    reported = html.index("Study: OR 1.3 per T")
+    start = html.rindex('<div class="study-estimate', 0, reported)
+    end = html.index("</div>", reported) + len("</div>")
     report.write_text(html[:start] + bar + html[end:], encoding="utf-8")
     failed = [f for f in check_report(report, layout=False) if f.outcome == "failed"]
     assert any(f.check == "bars" and "rs2" in f.where for f in failed), failed
@@ -217,3 +217,31 @@ def test_a_per_copy_finding_withheld_by_the_modules_own_flag_is_not_a_contradict
                      "missing": "the module marks this allele's orientation as unconfirmed (strand_unconfirmed)"}
     path.write_text(json.dumps(manifest), encoding="utf-8")
     assert [f.outcome for f in check_report(report, layout=False) if f.check == "per_copy"] == ["passed"]
+
+
+@pytest.mark.parametrize(("old", "new", "said"), [
+    ('data-kind="dot"', 'data-kind="words"', "the run recorded 'dot'"),
+    ('<span class="effect-dot"', '<span class="effect-gone"', "without its mark"),
+], ids=["kind-not-the-run's", "dot-missing"])
+def test_each_study_estimate_tampering_is_caught(tmp_path: Path, old: str, new: str, said: str) -> None:
+    report = _render(tmp_path, _rows())
+    html = report.read_text(encoding="utf-8")
+    assert old in html, old
+    report.write_text(html.replace(old, new, 1), encoding="utf-8")
+    failed = [f for f in check_report(report, layout=False) if f.outcome == "failed" and f.check == "study"]
+    assert failed and said in failed[0].detail, failed
+
+
+def test_an_unresolved_allele_showing_the_readers_count_fails(tmp_path: Path) -> None:
+    rows = _rows()
+    rows[1]["flags"] = ["strand_unconfirmed"]
+    rows[1]["no_bar"] = "strand_unconfirmed"
+    report = _render(tmp_path, rows)
+    html = report.read_text(encoding="utf-8")
+    assert 'data-kind="unresolved"' in html
+    assert [f.outcome for f in check_report(report, layout=False) if f.check == "study" and "rs2" in f.where] == ["passed"]
+    cut = html.index('data-kind="unresolved"')
+    end = html.index("</div>", cut)
+    report.write_text(html[:end] + '<small>You carry 1 of 2 T</small>' + html[end:], encoding="utf-8")
+    failed = [f for f in check_report(report, layout=False) if f.outcome == "failed" and f.check == "study"]
+    assert failed and "allele count" in failed[0].detail

@@ -2485,7 +2485,7 @@ def test_no_dosage_bar_without_a_per_copy_model_or_on_an_inferred_genotype(unit,
     assert v["effect_bar"] is None and v["effect_reported"] == "OR 7 as reported"
     html = _render(other_modules=[_module_data([v])])
     row_text = re.sub(r"<[^>]+>", " ", html.split('class="variant-summary')[1].split("</tr>")[0])
-    assert "OR 7 as reported" in html and "per copy" not in row_text  # shown text; the tooltip names the reason
+    assert "Study: OR 7 per T" in html and "per copy" not in row_text  # the study's value; the tooltip names the reason
     assert 'class="effect-bar-key"' not in html and "no change" not in html
 
 
@@ -2505,7 +2505,7 @@ def test_a_poor_per_copy_model_flag_shows_the_study_value_with_its_caveat_and_no
     assert strand["effect_reported"] == "OR 2.97 as reported" and "strand_unconfirmed" in strand["effect_missing"]
     assert strand["effect_missing"] != flagged["effect_missing"]
     html = _render(other_modules=[_module_data([flagged, plain])])
-    assert "OR 2.97 as reported (per-copy model fits poorly)" in html and "OR 8.8" not in html
+    assert "Study: OR 2.97 per T (per-copy model fits poorly)" in html and "OR 8.8" not in html
 
 
 @pytest.mark.parametrize(("value", "null", "shown"), [
@@ -2587,8 +2587,7 @@ def test_a_value_shown_as_reported_says_its_own_reason(flags, restored, unit, re
     v["restored"] = restored
     apply_effect_bars([v])
     html = _render(other_modules=[_module_data([v])])
-    tip = re.search(r'<small title="The study&#39;s value as it reported it, not multiplied by your copies: ([^"]*)">', html)
-    tip = tip or re.search(r'<small title="The study\'s value as it reported it, not multiplied by your copies: ([^"]*)">', html)
+    tip = re.search(r'data-kind="[a-z]+" title="No effect is drawn for you: ([^"]*)">', html)
     assert tip is not None and reason in tip.group(1)
     others = {"orientation as unconfirmed", "genotype inferred, not read", "structured study unit (effect_unit) is missing"} - {reason}
     assert not any(o in tip.group(1) for o in others)
@@ -2837,3 +2836,51 @@ def test_a_position_keyed_study_reaches_a_row_that_carries_an_rsid(monkeypatch) 
     # A row without an rsID still finds its own position's study, and only that one.
     assert [s["pmid"] for s in report_logic._row_studies(found, None, row)] == ["33627673"]
     assert report_logic._row_studies(found, "rs999", {"chrom": "1", "start": 5, "ref": "A"}) == []
+
+
+# --- A size drawn without a personal bar: the study's estimate, never the reader's (model reviewer, 2026-12-18)
+
+def _skin_row(rsid: str, genotype: list[str], allele: str, unit: str, flags: list[str]) -> dict:
+    return _effect_row(rsid, genotype, -0.064, "beta", allele=allele, direction="neutral", unit=unit, flags=flags)
+
+
+def test_an_unresolved_allele_shows_no_effect_and_a_dosage_unknown_beta_says_its_direction() -> None:
+    """Skin 0.4.1: rs2835660 (strand_unconfirmed) and rs7405453 (dosage model unknown) both read "beta −0.064 as
+    reported". The first must draw and say nothing about the reader; the second says the study's direction, and
+    both keep the raw value and its scale in the details."""
+    unresolved = _build_variant(_skin_row("rs2835660", ["C", "G"], "G", "points on a 0-6 eye colour scale per copy",
+                                          ["tier:A", "strand_unconfirmed"]), {})
+    unknown = _build_variant(_skin_row("rs7405453", ["A", "G"], "A",
+                                       "SD of the coded hair colour scale (blond lowest, black highest); dosage model unknown",
+                                       ["tier:A"]), {})
+    apply_effect_bars([unresolved, unknown])
+    assert unresolved["effect_bar"] is None and unresolved["effect_study"]["kind"] == "unresolved"
+    assert unknown["effect_bar"] is None and unknown["effect_study"]["kind"] == "words"
+    assert "lower value" in unknown["effect_study"]["text"] and "A" in unknown["effect_study"]["text"]
+    html = _render(other_modules=[_module_data([unresolved, unknown])])
+    cells = " ".join(c.split("</td>")[0] for c in html.split('<td class="effect-column">')[1:])
+    assert cells and "as reported" not in cells and "0.064" not in cells
+    assert 'data-kind="unresolved"' in html and "could not be matched to your DNA" in html
+    assert html.count('class="study-estimate-raw"') == 2 and "beta -0.064; SD of the coded hair colour scale" in html
+    # An unresolved allele never gets the reader's allele count either.
+    unresolved_cell = html.split('data-kind="unresolved"')[1].split("</div>")[0]
+    assert "You carry" not in unresolved_cell
+
+
+def test_a_ratio_without_a_per_copy_model_is_a_study_dot_with_the_allele_count_apart() -> None:
+    """An odds ratio the module does not state per copy is placed as the study gave it, centred on 1, never
+    multiplied by the reader's copies; the reader's count is its own line, and an inferred one says so."""
+    risk = _build_variant(_effect_row("rs1", ["T", "T"], 1.30, "OR", unit=None), {})
+    low = _build_variant(_effect_row("rs2", ["C", "T"], 0.80, "OR", unit="carriers vs non-carriers"), {})
+    inferred = _build_variant({**_effect_row("rs3", ["C", "C"], 1.10, "OR", unit=None),
+                               "genotype_evidence": EVIDENCE_RESTORED}, {})
+    barred = _build_variant(_effect_row("rs4", ["C", "T"], 1.2, "OR"), {})
+    apply_effect_bars([risk, low, inferred, barred])
+    assert barred["effect_bar"] is not None and barred["effect_study"] is None
+    dots = {v["rsid"]: v["effect_study"] for v in (risk, low, inferred)}
+    assert all(d["kind"] == "dot" for d in dots.values())
+    assert dots["rs2"]["left"] < 50 < dots["rs3"]["left"] < dots["rs1"]["left"] <= 100
+    assert dots["rs1"]["label"] == "Study: OR 1.3 per T"   # one copy's estimate, never 1.3² for T/T
+    html = _render(other_modules=[_module_data([risk, low, inferred, barred])])
+    assert "You carry 2 of 2 T" in html and "Inferred, not read: 0 of 2 T" in html
+    assert html.count('class="effect-dot"') == 3
