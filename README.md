@@ -47,6 +47,8 @@ Open the address the terminal prints, usually `http://localhost:3000`. The first
 <details>
 <summary><strong>First-time setup, and when <code>uv run start</code> complains</strong></summary>
 
+**Memory:** 8 GB of RAM is enough for the default analysis of a whole genome; the app uses about 4.3 GB at its peak. Measurements: [FAQ, "How much memory does it need?"](docs/FAQ.md#how-much-memory-does-it-need).
+
 **git** has to be installed. macOS and most Linux machines already have it. On Windows, if `git --version` fails, install it from [git-scm.com/install/windows](https://git-scm.com/install/windows) and open a new terminal.
 
 **uv**, once:

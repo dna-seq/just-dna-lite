@@ -303,7 +303,19 @@ AGPL v3. The software is provided "AS IS", without warranty of any kind. See the
 
 ### How fast is annotation?
 
-About 39 seconds for a whole-genome VCF (~6.1 million variants) against the default modules, with peak RAM under 750 MB. Cold start (first run, cache initialization) takes about 203 seconds. These numbers are from a server with HDD storage — SSD and modern laptops will be faster.
+About 39 seconds for a whole-genome VCF (~6.1 million variants) against the default modules (memory: see the next answer). Cold start (first run, cache initialization) takes about 203 seconds. These numbers are from a server with HDD storage — SSD and modern laptops will be faster.
+
+### How much memory does it need?
+
+8 GB of RAM is enough for the default analysis. We ran the whole app (`uv run serve`: the web interface and Dagster) with its memory capped, first at 8 GB and then at 6 GB, both without swap, and analysed a public whole-genome VCF through the web page (Anton Kulaga's, 4.3 million variants after filtering, against the ten default modules, report included). Both runs finished with nothing killed. The app's own memory, not counting the file cache the system can free:
+
+| Step | Peak |
+|---|---|
+| The app started, no sample open | about 2.5 GB |
+| Preparing the VCF (normalization) | about 4.2 GB |
+| Annotating it and writing the report | about 4.3 GB |
+
+Your operating system and browser need their own share, so on an 8 GB computer close other large programs while an analysis runs. Two heavier steps were measured on their own, not yet with the whole app running: annotation against the full Ensembl database (`annotate_all_job`), which uses half of the free memory for its database join and stores the rest on disk, and polygenic scores with several million variants, which peaked at about 5.5 GB.
 
 ### What technologies does it use?
 
