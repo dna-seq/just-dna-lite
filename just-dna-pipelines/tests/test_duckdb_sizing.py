@@ -54,11 +54,11 @@ def test_no_cgroup_file_means_no_limit(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("machine_gb", "cap_gb", "expected"),
-    [(1024, 64, "48GB"), (1024, None, "128GB"), (8, None, "6GB")],
-    ids=["job-cap", "machine-capped-at-128", "small-machine-no-floor"],
+    [(1024, 64, "32GB"), (1024, None, "128GB"), (8, None, "4GB"), (7.6, None, "3GB")],
+    ids=["job-cap", "machine-capped-at-128", "small-machine-no-floor", "an-8-GB-machine-as-it-reports"],
 )
 def test_the_memory_limit_follows_the_usable_memory(
-    monkeypatch: pytest.MonkeyPatch, machine_gb: int, cap_gb: int | None, expected: str
+    monkeypatch: pytest.MonkeyPatch, machine_gb: float, cap_gb: int | None, expected: str
 ) -> None:
     monkeypatch.setattr(configs.psutil, "virtual_memory", lambda: type("M", (), {"total": machine_gb * GIB})())
     monkeypatch.setattr(configs, "cgroup_memory_limit_bytes", lambda: None if cap_gb is None else cap_gb * GIB)

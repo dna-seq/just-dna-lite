@@ -21,33 +21,8 @@ from just_dna_pipelines.annotation.duckdb_assets import (
 )
 from just_dna_pipelines.annotation.configs import (
     DuckDBConfig,
-    get_default_duckdb_memory_limit,
     get_default_duckdb_threads,
 )
-
-
-def test_auto_detect_memory_limit():
-    """Test that memory limit is automatically detected based on system RAM."""
-    memory_limit = get_default_duckdb_memory_limit()
-    
-    # Should be a string like "32GB"
-    assert memory_limit.endswith("GB")
-    limit_gb = int(memory_limit[:-2])
-    
-    # Should be between 8GB and 128GB
-    assert 8 <= limit_gb <= 128
-    
-    # Should be roughly 75% of system RAM
-    system_ram_gb = psutil.virtual_memory().total / (1024**3)
-    expected_limit = int(system_ram_gb * 0.75)
-    
-    # Allow for min/max clamping
-    if expected_limit < 8:
-        assert limit_gb == 8, "Should use minimum of 8GB"
-    elif expected_limit > 128:
-        assert limit_gb == 128, "Should use maximum of 128GB"
-    else:
-        assert limit_gb == expected_limit, f"Should be ~75% of {system_ram_gb}GB RAM"
 
 
 def test_auto_detect_threads():

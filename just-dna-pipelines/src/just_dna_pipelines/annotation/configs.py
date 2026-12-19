@@ -96,7 +96,11 @@ def get_default_duckdb_memory_limit() -> str:
     Calculate a sensible DuckDB memory limit based on the memory this process may use.
     
     Strategy:
-    - Use 75% of usable RAM (the machine's, or the cgroup's limit where lower) for DuckDB
+    - Half of usable RAM (the machine's, or the cgroup's limit where lower). DuckDB's limit covers
+      its buffers only: the process, the web UI and Dagster live beside it. Measured 2026-12-19, the
+      Ensembl join of a whole genome in an 8 GB container: at 6 GB (the old 75 %) the process peaked
+      at 6.8 GB of its own memory, leaving about 1 GB for everything else; at 4 GB, 4.9 GB in 127 s
+      against 112 s; at 3 GB (half of what an 8 GB machine reports), 3.75 GB in 123 s. Same rows each time.
     - Maximum: 128GB (reasonable upper bound)
     - No 8GB floor any more: a floor above a job's cap is what got the job killed
     
@@ -104,7 +108,7 @@ def get_default_duckdb_memory_limit() -> str:
         Memory limit string like "32GB"
     """
     usable_gb = usable_memory_bytes() / (1024**3)
-    duckdb_gb = max(1, min(int(usable_gb * 0.75), 128))
+    duckdb_gb = max(1, min(int(usable_gb * 0.5), 128))
     
     return f"{duckdb_gb}GB"
 
