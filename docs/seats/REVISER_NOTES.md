@@ -195,3 +195,10 @@ was shown to that session and will not be shown again: its first work is repeate
   change their answer as the commonest genotype becomes the neutral reference, 80 conclusions reworded, 510 trait
   phrases). Paper 3.1, Figure 4, Figure 1b and S13 describe 2.1.0: recount from the merged and published artifact,
   never from the PR text. The new report layout is on main at 4eeb5f2 (bars labelled at both ends, technical fold).
+- **2026-12-19: desk #63 closed unanswered, its default stands** (https://github.com/longevity-genie/desk/issues/63):
+  Winter Newt's 71 suggestions in the v0.7 Doc are an agent's proposals. State: unattended. Read each against the
+  master as it stands now (much of the text it targets was rewritten since 2026-11-02), and bring Anton only the ones
+  worth taking, the rest listed declined with a reason. Route: the Google Docs connector fails (404 today); the Drive
+  connector's .docx export plus `comments.py import` works, but import doubled a ledger once (manuscript-skills #6),
+  so import into a scratch ledger first. The default also adds Georg Fuellen and Livia Zaharia to `rev-marks.toml`
+  `humans`; held, since that file changes only on Anton's own confirmation (nothing is signed with their names yet).
