@@ -27,6 +27,7 @@ from just_dna_pipelines.annotation.resources import (
     resolve_default_sample,
 )
 from just_dna_pipelines.module_config import get_immutable_config
+from just_dna_pipelines.prs_files import normalize_pgs_ids
 from just_dna_pipelines.runtime import load_env
 from just_dna_pipelines.urls import resolve_dagster_web_public_url
 
@@ -191,6 +192,14 @@ def annotate(
             help="Also run Ensembl DuckDB annotation (annotate_all_job).",
         ),
     ] = False,
+    pgs: Annotated[
+        Optional[list[str]],
+        typer.Option(
+            "--pgs",
+            help="PGS Catalog score id to compute for the report (repeatable, e.g. --pgs PGS000018); shown in its "
+                 "polygenic-scores section, beside scores computed in the web UI. About a minute per score.",
+        ),
+    ] = None,
     sex: Annotated[
         Optional[str],
         typer.Option(
@@ -226,6 +235,11 @@ def annotate(
     load_env()
     ensure_dagster_home()
 
+    try:
+        pgs_ids = normalize_pgs_ids(pgs or [])
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--pgs") from exc
+
     modules_to_use = _resolve_modules(
         modules=module or [],
         all_modules=all_modules,
@@ -248,6 +262,7 @@ def annotate(
         species=sample_meta.get("species") or "Homo sapiens",
         subject_id=sample_meta.get("subject_id") or None,
         source_tag="cli",
+        pgs_ids=pgs_ids,
     )
 
     console.print("\n[bold]Annotation run[/bold]")
@@ -256,6 +271,8 @@ def annotate(
     console.print(f"  VCF:       {placed_vcf}")
     console.print(f"  Partition: {request.partition_key}")
     console.print(f"  Modules:   {', '.join(modules_to_use)}")
+    if pgs_ids:
+        console.print(f"  Scores:    {', '.join(pgs_ids)}")
     console.print(f"  Dagster:   {os.environ['DAGSTER_HOME']}")
     console.print(
         f"  UI:        [cyan]{resolve_dagster_web_public_url()}[/cyan] "

@@ -235,10 +235,13 @@ def test_skipped_and_failed_genomes_are_reported_and_not_scored(normalized: Path
 def test_the_runner_config_validates_against_the_job_it_is_for(job_name: str, tmp_path: Path) -> None:
     """Config for an asset outside a job's selection is a Dagster validation error, so the
     reuse job must not carry `user_vcf_normalized` config and the full job must."""
-    request = AnnotationRequest(vcf_path=tmp_path / "s.vcf", user_name="test", modules=["coronary"], ensembl=job_name == ENSEMBL_JOB)
+    request = AnnotationRequest(vcf_path=tmp_path / "s.vcf", user_name="test", modules=["coronary"],
+                                ensembl=job_name == ENSEMBL_JOB, pgs_ids=["PGS000018"])
     config = build_run_config(request, job_name)
     validate_run_config(defs.resolve_job_def(job_name), config)
     assert ("user_vcf_normalized" in config["ops"]) == (job_name != REUSE_NORMALIZED_JOB)
+    # The scores a run asks for reach the report (RM16).
+    assert config["ops"]["user_longevity_report"]["config"]["pgs_ids"] == ["PGS000018"]
 
 
 def _write_job(tmp: Path, monkeypatch: pytest.MonkeyPatch, pid: int | None, status: str = "running") -> jobs.JobRecord:
@@ -311,6 +314,14 @@ def test_an_unknown_module_is_refused_before_any_job_exists(tmp_path: Path, monk
     monkeypatch.setenv("JUST_DNA_PIPELINES_INTERIM_DIR", str(tmp_path))
     with pytest.raises(ToolError, match="Unknown module"):
         _call("start_annotation", {"samples": ["test/s"], "modules": ["no_such_module_anywhere"]})
+    assert not (tmp_path / "lite_mcp" / "jobs").exists()
+
+
+def test_a_malformed_score_id_is_refused_before_any_job_exists(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("JUST_DNA_PIPELINES_INTERIM_DIR", str(tmp_path))
+    module = catalog.list_modules()[0].name                                      # a module that resolves
+    with pytest.raises(ToolError, match="not a PGS Catalog score id"):
+        _call("start_annotation", {"samples": ["test/s"], "modules": [module], "pgs_ids": ["PGS18"]})
     assert not (tmp_path / "lite_mcp" / "jobs").exists()
 
 

@@ -103,6 +103,7 @@ def user_longevity_report(
             module_names=module_names,
             user_name=user_name,
             sample_name=sample_name,
+            pgs_ids=list(config.pgs_ids),
         )
 
     # Compute report size

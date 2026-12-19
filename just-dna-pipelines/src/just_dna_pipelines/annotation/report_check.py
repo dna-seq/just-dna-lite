@@ -190,6 +190,67 @@ def _check_bar(where: str, row: Node, record: Optional[dict]) -> list[Finding]:
     return out
 
 
+_PER_COPY_WORDS = re.compile(r"/\s*copy\b|per copy\b", re.I)
+
+
+def _check_per_copy_agreement(where: str, record: Optional[dict]) -> list[Finding]:
+    """A read row whose Finding states a per-copy estimate must show it per copy, never "as reported" for want of a
+    per-copy unit (coronary 2.4.1, MECOM rs11721038: "OR 0.956/copy" over "as reported", the model reviewer,
+    2026-12-18). An inferred row is shown as reported on purpose, and is not judged."""
+    if record is None or record.get("call_status") != "called" or not _PER_COPY_WORDS.search(record.get("result") or ""):
+        return []
+    effect = record.get("effect") or {}
+    # Only a missing per-copy unit contradicts the Finding; a module's own flag (strand_unconfirmed,
+    # dosage_model_poor) withholds the bar on purpose and is the module's to reconcile with its wording.
+    ok = effect.get("model") != "as_reported" or "effect_unit" not in (effect.get("missing") or "")
+    return [Finding("per_copy", "passed" if ok else "failed", where,
+                    f"Finding says per copy; effect {effect.get('model')!r}"
+                    + ("" if ok else f" ({effect.get('missing') or 'no reason'})"))]
+
+
+def _detail_row(row: Node) -> Optional[Node]:
+    """The expanded row right after a summary row, or None."""
+    if row.parent is None:
+        return None
+    siblings = row.parent.elements()
+    i = siblings.index(row)
+    nxt = siblings[i + 1] if i + 1 < len(siblings) else None
+    return nxt if nxt is not None and "variant-detail" in nxt.classes() else None
+
+
+def _check_study_estimate(where: str, row: Node, record: Optional[dict]) -> list[Finding]:
+    """A row drawn without a bar shows the run's kind of study estimate (the model reviewer, 2026-12-18), and an
+    unresolved allele says nothing about the reader: no dot, no allele count."""
+    shown = [d for d in row.find_all("div", "study-estimate")]
+    if not shown:
+        return []
+    kind = shown[0].attrs.get("data-kind")
+    recorded = ((record or {}).get("effect") or {}).get("study") if record else None
+    bad = []
+    if record is not None and "study" in (record.get("effect") or {}) and recorded != kind:
+        bad.append(f"shows {kind!r}; the run recorded {recorded!r}")
+    text = _squash(shown[0].text())
+    if kind == "unresolved" and (shown[0].find_all("span", "effect-dot") or "You carry" in text or "Inferred, not read:" in text):
+        bad.append("an unresolved allele shows a dot or the reader's allele count")
+    if kind == "unresolved":
+        # Read from the page alone, never from the manifest's effect_copies (the model reviewer, 2026-12-19): the
+        # genotype cell marks no letter as the study's, and the expanded row counts no copies.
+        if row.find_all("strong", "effect-allele"):
+            bad.append("an unresolved allele is marked on the reader's genotype")
+        detail = _detail_row(row)
+        if detail is not None and "Copies of the effect allele" in _squash(detail.text()):
+            bad.append("an unresolved allele has its copies counted")
+    if kind == "dot" and not shown[0].find_all("span", "effect-dot"):
+        bad.append("a study dot without its mark")
+    # "per A" claims a per-copy model; beside "did not specify how the effect changes with each copy" it
+    # contradicts itself (the model reviewer, 2026-12-19: 266 such findings across eyes, gut, skin and lipid).
+    if "did not specify how the effect changes with each copy" in text and re.search(r"\bper [ACGT]+\b", text):
+        bad.append("says 'per <allele>' while the study states no per-copy model")
+    if record is None:
+        return [Finding("study", "not_assessed", where, "row not in the manifest")]
+    return [Finding("study", "failed" if bad else "passed", where, "; ".join(bad) or f"{kind} as recorded")]
+
+
 def _check_ancestry(where: str, cell: Node, record: Optional[dict]) -> list[Finding]:
     if record is None:
         return []
@@ -268,6 +329,52 @@ def _check_ancestry_summaries(root: Node) -> list[Finding]:
     return out
 
 
+#: Words an empty display must not use: a file that lists only differences cannot prove an absence.
+_ALL_CLEAR_WORDS = ("reassuring", "all clear", "all-clear", "nothing to worry")
+
+
+def _section_of(node: Node) -> Optional[Node]:
+    section = node.parent
+    while section is not None and section.tag != "section":
+        section = section.parent
+    return section
+
+
+def _check_empty_displays(root: Node, manifest: Optional[dict]) -> list[Finding]:
+    """A section that shows "none found" (the model reviewer, 2026-12-18: the checker ran no check on them):
+    it has no rows in the page or the manifest, says no all-clear, and its count of positions with a clear
+    result is the run's own, within the panel's positions."""
+    out = []
+    rows = (manifest or {}).get("rows") or []
+    coverage = {m.get("name"): m.get("coverage") for m in (manifest or {}).get("modules") or []}
+    for empty in root.find_all("p", "no-results"):
+        section = _section_of(empty)
+        if section is None:
+            continue
+        module = (section.attrs.get("id") or "").removeprefix("module-")
+        where = f"empty section {module or '?'}"
+        text = _squash(section.text()).lower()
+        bad = []
+        shown = section.find_all("tr", "variant-summary")
+        if shown:
+            bad.append(f"says none found beside {len(shown)} rows")
+        recorded = [r for r in rows if r.get("module") == module and r.get("call_status") != "uncovered"]
+        if manifest is not None and recorded:
+            bad.append(f"says none found; the manifest records {len(recorded)} rows")
+        bad.extend(f"says {w!r}" for w in _ALL_CLEAR_WORDS if w in text)
+        for calls in section.find_all("p", "panel-calls"):
+            called, sites = int(calls.attrs.get("data-called", -1)), int(calls.attrs.get("data-sites", -1))
+            cov = coverage.get(module)
+            if not 0 <= called <= sites:
+                bad.append(f"says {called} of {sites} positions")
+            if manifest is not None and cov is not None and (cov.get("called"), cov.get("sites")) != (called, sites):
+                bad.append(f"says {called} of {sites}; the run counted {cov.get('called')} of {cov.get('sites')}")
+            if manifest is not None and cov is None:
+                out.append(Finding("empty", "not_assessed", where, "the manifest predates per-module coverage"))
+        out.append(Finding("empty", "failed" if bad else "passed", where, "; ".join(bad) or "no rows, no all-clear"))
+    return out
+
+
 def _chromium() -> Optional[str]:
     for name in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable"):
         found = shutil.which(name)
@@ -333,9 +440,12 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
                 findings.extend(_check_evidence(where, evidence[0], studies))
                 findings.extend(_check_ancestry(where, evidence[0], record))
             findings.extend(_check_bar(where, tr, record))
+            findings.extend(_check_per_copy_agreement(where, record))
+            findings.extend(_check_study_estimate(where, tr, record))
     if manifest is not None and tables:
         findings.extend(_check_columns(rows, tables))
     findings.extend(_check_ancestry_summaries(root))
+    findings.extend(_check_empty_displays(root, manifest))
     if layout:
         findings.extend(_check_layout(html))
     return findings

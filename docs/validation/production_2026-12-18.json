@@ -1,0 +1,4509 @@
+[
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "antonkulaga__aggression_anger_snps",
+  "n": 84,
+  "agreeing": 84,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9563,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "antonkulaga__aggression_anger_snps",
+  "n": 6,
+  "agreeing": 6,
+  "disagreeing": 0,
+  "unknown": 28,
+  "not_assessed": {
+   "comparison: score names no other allele at a multi-allelic site": 1,
+   "effect: trait has no PGS Catalog score": 27
+  },
+  "wilson_95": [
+   0.6097,
+   1.0
+  ],
+  "disagreements": [],
+  "effects": 28,
+  "effects_compared": 1,
+  "effects_all_agree": 1,
+  "effects_all_disagree": 0,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 0,
+    "n": 0
+   },
+   "genome-wide": {
+    "agreeing": 6,
+    "n": 6
+   }
+  },
+  "effects_against_every_score": [],
+  "scores_read": [
+   "PGS001996",
+   "PGS002213",
+   "PGS002342",
+   "PGS002561",
+   "PGS002610",
+   "PGS002708",
+   "PGS003565",
+   "PGS004430",
+   "PGS004608"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "antonkulaga__aggression_anger_snps",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 27,
+  "not_assessed": {
+   "effect: no public cohort for the trait (Aggression / anger)": 27
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 28,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "antonkulaga__aggression_anger_snps",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 28,
+  "not_assessed": {
+   "comparison: not in the cohort": 1,
+   "effect: no public cohort for the trait (Aggression / anger)": 27
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 28,
+  "by_trait": [
+   {
+    "trait": "Neuroticism",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-20127-both_sexes-irnt",
+    "independent": false,
+    "found": 0,
+    "same_direction": 0,
+    "same_direction_p05": 0,
+    "statuses": {
+     "not in the cohort": 1
+    },
+    "wilson_95": [
+     null,
+     null
+    ],
+    "sign_test_p": null
+   }
+  ],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "antonkulaga__apoe_epsilon",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "antonkulaga__apoe_epsilon",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "antonkulaga__apoe_epsilon",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "antonkulaga__apoe_epsilon",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "antonkulaga__big_five_personality_snps",
+  "n": 990,
+  "agreeing": 990,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9961,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "antonkulaga__big_five_personality_snps",
+  "n": 273,
+  "agreeing": 243,
+  "disagreeing": 30,
+  "unknown": 327,
+  "not_assessed": {
+   "comparison: score names no other allele at a multi-allelic site": 33,
+   "comparison: score direction not resolved in just-prs curation (not curated)": 31,
+   "effect: trait has no PGS Catalog score": 61,
+   "effect: variant in none of the trait's scores": 190,
+   "effect: listed, but no score could be compared": 12
+  },
+  "wilson_95": [
+   0.8475,
+   0.9219
+  ],
+  "disagreements": [
+   {
+    "rsid": "rs10960067",
+    "chrom": "9",
+    "start": 11651144,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS001996",
+    "pgs_name": "portability-PLR_neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 54715,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -0.0131101225347735
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10960067",
+    "chrom": "9",
+    "start": 11651144,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS002213",
+    "pgs_name": "portability-ldpred2_neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 950183,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -0.0026841150795086
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2428",
+    "chrom": "8",
+    "start": 8783635,
+    "effect_allele": "C",
+    "site_alleles": "C/A/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS002213",
+    "pgs_name": "portability-ldpred2_neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 950183,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -0.000643826972007416
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs199529",
+    "chrom": "17",
+    "start": 46759851,
+    "effect_allele": "A",
+    "site_alleles": "A/C",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS002213",
+    "pgs_name": "portability-ldpred2_neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 950183,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": 0.000216411844305257
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7830939",
+    "chrom": "8",
+    "start": 9522622,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS002213",
+    "pgs_name": "portability-ldpred2_neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 950183,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 0.000460145962924464
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1986972",
+    "chrom": "8",
+    "start": 10411295,
+    "effect_allele": "G",
+    "site_alleles": "G/A",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS002213",
+    "pgs_name": "portability-ldpred2_neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 950183,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -0.00025406897868089
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10960067",
+    "chrom": "9",
+    "start": 11651144,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS002342",
+    "pgs_name": "mental_NEUROTICISM.BOLT-LMM",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more neuroticism score",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1109311,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 0.0006205187
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2428",
+    "chrom": "8",
+    "start": 8783635,
+    "effect_allele": "C",
+    "site_alleles": "C/A/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS002342",
+    "pgs_name": "mental_NEUROTICISM.BOLT-LMM",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more neuroticism score",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1109311,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 0.0002649776
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs199529",
+    "chrom": "17",
+    "start": 46759851,
+    "effect_allele": "A",
+    "site_alleles": "A/C",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS002342",
+    "pgs_name": "mental_NEUROTICISM.BOLT-LMM",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more neuroticism score",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1109311,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "C",
+      "weight": -0.0002449811
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7830939",
+    "chrom": "8",
+    "start": 9522622,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS002342",
+    "pgs_name": "mental_NEUROTICISM.BOLT-LMM",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more neuroticism score",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1109311,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -0.0002135618
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1986972",
+    "chrom": "8",
+    "start": 10411295,
+    "effect_allele": "G",
+    "site_alleles": "G/A",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS002342",
+    "pgs_name": "mental_NEUROTICISM.BOLT-LMM",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more neuroticism score",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1109311,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 0.0004187748
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10960067",
+    "chrom": "9",
+    "start": 11651144,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS002708",
+    "pgs_name": "mental_NEUROTICISM.SBayesR",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more neuroticism score",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 989963,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 0.000981
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs199529",
+    "chrom": "17",
+    "start": 46759851,
+    "effect_allele": "A",
+    "site_alleles": "A/C",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS002708",
+    "pgs_name": "mental_NEUROTICISM.SBayesR",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more neuroticism score",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 989963,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "C",
+      "weight": -0.000801
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10960067",
+    "chrom": "9",
+    "start": 11651144,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS003565",
+    "pgs_name": "cont-decay-neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 979739,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -0.0026714148003599085
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2428",
+    "chrom": "8",
+    "start": 8783635,
+    "effect_allele": "C",
+    "site_alleles": "C/A/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS003565",
+    "pgs_name": "cont-decay-neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 979739,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -0.0004190128201221323
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs199529",
+    "chrom": "17",
+    "start": 46759851,
+    "effect_allele": "A",
+    "site_alleles": "A/C",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS003565",
+    "pgs_name": "cont-decay-neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 979739,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": 0.00023621828931829454
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7830939",
+    "chrom": "8",
+    "start": 9522622,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS003565",
+    "pgs_name": "cont-decay-neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 979739,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -0.000365888653951977
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1986972",
+    "chrom": "8",
+    "start": 10411295,
+    "effect_allele": "G",
+    "site_alleles": "G/A",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS003565",
+    "pgs_name": "cont-decay-neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 979739,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -0.0011514164056905254
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10960067",
+    "chrom": "9",
+    "start": 11651144,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS004430",
+    "pgs_name": "X20127.score",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1059939,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": null,
+      "weight": -0.000106691196514985
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs199529",
+    "chrom": "17",
+    "start": 46759851,
+    "effect_allele": "A",
+    "site_alleles": "A/C",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS004430",
+    "pgs_name": "X20127.score",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1059939,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": null,
+      "weight": 0.000110912231528378
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1986972",
+    "chrom": "8",
+    "start": 10411295,
+    "effect_allele": "G",
+    "site_alleles": "G/A",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS004430",
+    "pgs_name": "X20127.score",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1059939,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": null,
+      "weight": -0.000129374677946565
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10960067",
+    "chrom": "9",
+    "start": 11651144,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -6.499286e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2428",
+    "chrom": "8",
+    "start": 8783635,
+    "effect_allele": "C",
+    "site_alleles": "C/A/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 0.0003081865
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs199529",
+    "chrom": "17",
+    "start": 46759851,
+    "effect_allele": "A",
+    "site_alleles": "A/C",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": 9.427779e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7830939",
+    "chrom": "8",
+    "start": 9522622,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -3.059178e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1986972",
+    "chrom": "8",
+    "start": 10411295,
+    "effect_allele": "G",
+    "site_alleles": "G/A",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -0.0002690933
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2269426",
+    "chrom": "6",
+    "start": 32108722,
+    "effect_allele": "A",
+    "site_alleles": "G/A/C/T",
+    "trait_efo_id": "EFO_0009589",
+    "module_sign": 1,
+    "pgs_id": "PGS002136",
+    "pgs_name": "portability-ldpred2_foreboding_feelings",
+    "pgs_trait": "Recent feelings of foreboding",
+    "coding_source": "higher score = more likelihood of recent feelings of foreboding on several days or more in the last 2 weeks (UKB 20512)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 733839,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -7.58357661673742e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10737693",
+    "chrom": "1",
+    "start": 197629900,
+    "effect_allele": "T",
+    "site_alleles": "T/A/C",
+    "trait_efo_id": "EFO_0009589",
+    "module_sign": -1,
+    "pgs_id": "PGS002136",
+    "pgs_name": "portability-ldpred2_foreboding_feelings",
+    "pgs_trait": "Recent feelings of foreboding",
+    "coding_source": "higher score = more likelihood of recent feelings of foreboding on several days or more in the last 2 weeks (UKB 20512)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 733839,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -8.95185517753494e-09
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs520692",
+    "chrom": "6",
+    "start": 32220863,
+    "effect_allele": "T",
+    "site_alleles": "T/C",
+    "trait_efo_id": "EFO_0009589",
+    "module_sign": -1,
+    "pgs_id": "PGS002136",
+    "pgs_name": "portability-ldpred2_foreboding_feelings",
+    "pgs_trait": "Recent feelings of foreboding",
+    "coding_source": "higher score = more likelihood of recent feelings of foreboding on several days or more in the last 2 weeks (UKB 20512)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 733839,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -3.63617754279119e-08
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2160515",
+    "chrom": "12",
+    "start": 16601031,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "EFO_0009589",
+    "module_sign": -1,
+    "pgs_id": "PGS002136",
+    "pgs_name": "portability-ldpred2_foreboding_feelings",
+    "pgs_trait": "Recent feelings of foreboding",
+    "coding_source": "higher score = more likelihood of recent feelings of foreboding on several days or more in the last 2 weeks (UKB 20512)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 733839,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -8.14102426374673e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   }
+  ],
+  "effects": 330,
+  "effects_compared": 67,
+  "effects_all_agree": 58,
+  "effects_all_disagree": 8,
+  "effects_mixed": 1,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 32,
+    "n": 32
+   },
+   "genome-wide": {
+    "agreeing": 211,
+    "n": 241
+   }
+  },
+  "effects_against_every_score": [
+   {
+    "rsid": "rs10960067",
+    "chrom": "9",
+    "start": 11651144,
+    "effect_allele": "A",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "scores": 7
+   },
+   {
+    "rsid": "rs199529",
+    "chrom": "17",
+    "start": 46759851,
+    "effect_allele": "A",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "scores": 6
+   },
+   {
+    "rsid": "rs1986972",
+    "chrom": "8",
+    "start": 10411295,
+    "effect_allele": "G",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "scores": 5
+   },
+   {
+    "rsid": "rs2428",
+    "chrom": "8",
+    "start": 8783635,
+    "effect_allele": "C",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "scores": 4
+   },
+   {
+    "rsid": "rs7830939",
+    "chrom": "8",
+    "start": 9522622,
+    "effect_allele": "A",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "scores": 4
+   },
+   {
+    "rsid": "rs10737693",
+    "chrom": "1",
+    "start": 197629900,
+    "effect_allele": "T",
+    "trait_efo_id": "EFO_0009589",
+    "module_sign": -1,
+    "scores": 1
+   },
+   {
+    "rsid": "rs2160515",
+    "chrom": "12",
+    "start": 16601031,
+    "effect_allele": "A",
+    "trait_efo_id": "EFO_0009589",
+    "module_sign": -1,
+    "scores": 1
+   },
+   {
+    "rsid": "rs2269426",
+    "chrom": "6",
+    "start": 32108722,
+    "effect_allele": "A",
+    "trait_efo_id": "EFO_0009589",
+    "module_sign": 1,
+    "scores": 1
+   }
+  ],
+  "scores_read": [
+   "PGS001021",
+   "PGS001022",
+   "PGS001090",
+   "PGS001091",
+   "PGS001920",
+   "PGS001936",
+   "PGS001996",
+   "PGS002012",
+   "PGS002136",
+   "PGS002154",
+   "PGS002213",
+   "PGS002231",
+   "PGS002342",
+   "PGS002538",
+   "PGS002561",
+   "PGS002587",
+   "PGS002610",
+   "PGS002685",
+   "PGS002708",
+   "PGS003518",
+   "PGS003565",
+   "PGS003573",
+   "PGS004430",
+   "PGS004503",
+   "PGS004573",
+   "PGS004608"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "antonkulaga__big_five_personality_snps",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 14,
+  "not_assessed": {
+   "effect: no public cohort for the trait (Big Five personality)": 14
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 330,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "antonkulaga__big_five_personality_snps",
+  "n": 268,
+  "agreeing": 242,
+  "disagreeing": 26,
+  "unknown": 62,
+  "not_assessed": {
+   "comparison: not in the cohort": 48,
+   "effect: no public cohort for the trait (Big Five personality)": 14
+  },
+  "wilson_95": [
+   0.8616,
+   0.9329
+  ],
+  "disagreements": [
+   {
+    "rsid": "rs483143",
+    "chrom": "6",
+    "start": 27878966,
+    "effect_allele": "C",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": -1,
+    "module_effect_size": -0.014001886,
+    "module_effect_measure": "beta",
+    "module_pair": "C/G",
+    "cohort_beta": 0.01408,
+    "cohort_se": 0.003852,
+    "p": 0.0002582260190634596
+   },
+   {
+    "rsid": "rs113434679",
+    "chrom": "17",
+    "start": 46049399,
+    "effect_allele": "C",
+    "trait": "Neuroticism",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-20127-both_sexes-irnt",
+    "module_sign": 1,
+    "module_effect_size": 0.016272,
+    "module_effect_measure": "beta",
+    "module_pair": "A/C",
+    "cohort_beta": -0.03351,
+    "cohort_se": 0.003233,
+    "p": 3.630780547701003e-25
+   },
+   {
+    "rsid": "rs13213152",
+    "chrom": "6",
+    "start": 28381921,
+    "effect_allele": "G",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": -1,
+    "module_effect_size": -0.014247036,
+    "module_effect_measure": "beta",
+    "module_pair": "A/G",
+    "cohort_beta": 0.01711,
+    "cohort_se": 0.004085,
+    "p": 2.818382931264455e-05
+   },
+   {
+    "rsid": "rs2532263",
+    "chrom": "17",
+    "start": 46175102,
+    "effect_allele": "G",
+    "trait": "Neuroticism",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-20127-both_sexes-irnt",
+    "module_sign": 1,
+    "module_effect_size": 0.015798,
+    "module_effect_measure": "beta",
+    "module_pair": "A/G",
+    "cohort_beta": -0.03428,
+    "cohort_se": 0.003416,
+    "p": 1.0715193052376092e-23
+   },
+   {
+    "rsid": "rs10960067",
+    "chrom": "9",
+    "start": 11651144,
+    "effect_allele": "A",
+    "trait": "Neuroticism",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-20127-both_sexes-irnt",
+    "module_sign": -1,
+    "module_effect_size": -0.017473698,
+    "module_effect_measure": "beta",
+    "module_pair": "A/G",
+    "cohort_beta": 0.0207,
+    "cohort_se": 0.003072,
+    "p": 1.5848931924611107e-11
+   },
+   {
+    "rsid": "rs75614054",
+    "chrom": "9",
+    "start": 95513507,
+    "effect_allele": "C",
+    "trait": "Neuroticism",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-20127-both_sexes-irnt",
+    "module_sign": 1,
+    "module_effect_size": 8.252,
+    "module_effect_measure": "beta",
+    "module_pair": "C/T",
+    "cohort_beta": -0.03037,
+    "cohort_se": 0.004507,
+    "p": 1.5848931924611107e-11
+   },
+   {
+    "rsid": "rs199529",
+    "chrom": "17",
+    "start": 46759851,
+    "effect_allele": "A",
+    "trait": "Neuroticism",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-20127-both_sexes-irnt",
+    "module_sign": 1,
+    "module_effect_size": 0.014192,
+    "module_effect_measure": "beta",
+    "module_pair": "A/C",
+    "cohort_beta": -0.02722,
+    "cohort_se": 0.003024,
+    "p": 2.238721138568347e-19
+   },
+   {
+    "rsid": "rs199470",
+    "chrom": "17",
+    "start": 46675659,
+    "effect_allele": "C",
+    "trait": "Neuroticism",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-20127-both_sexes-irnt",
+    "module_sign": -1,
+    "module_effect_size": -0.014231,
+    "module_effect_measure": "beta",
+    "module_pair": "C/T",
+    "cohort_beta": 0.02649,
+    "cohort_se": 0.003061,
+    "p": 5.011872336272715e-18
+   },
+   {
+    "rsid": "rs1986972",
+    "chrom": "8",
+    "start": 10411295,
+    "effect_allele": "G",
+    "trait": "Neuroticism",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-20127-both_sexes-irnt",
+    "module_sign": -1,
+    "module_effect_size": -0.013869,
+    "module_effect_measure": "beta",
+    "module_pair": "A/G",
+    "cohort_beta": 0.02306,
+    "cohort_se": 0.00266,
+    "p": 4.4668359215096166e-18
+   },
+   {
+    "rsid": "rs11783418",
+    "chrom": "8",
+    "start": 10984348,
+    "effect_allele": "G",
+    "trait": "Neuroticism",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-20127-both_sexes-irnt",
+    "module_sign": 1,
+    "module_effect_size": 0.01379,
+    "module_effect_measure": "beta",
+    "module_pair": "A/G",
+    "cohort_beta": -0.02519,
+    "cohort_se": 0.00258,
+    "p": 1.6218100973589332e-22
+   },
+   {
+    "rsid": "rs3115672",
+    "chrom": "6",
+    "start": 31760120,
+    "effect_allele": "T",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": -1,
+    "module_effect_size": -0.014519162,
+    "module_effect_measure": "beta",
+    "module_pair": "C/T",
+    "cohort_beta": 0.02005,
+    "cohort_se": 0.00385,
+    "p": 1.9054607179632483e-07
+   },
+   {
+    "rsid": "rs3734572",
+    "chrom": "6",
+    "start": 28091680,
+    "effect_allele": "C",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": 1,
+    "module_effect_size": 0.018457636,
+    "module_effect_measure": "beta",
+    "module_pair": "C/T",
+    "cohort_beta": -0.01446,
+    "cohort_se": 0.006433,
+    "p": 0.024547089156850298
+   },
+   {
+    "rsid": "rs1150757",
+    "chrom": "6",
+    "start": 32061428,
+    "effect_allele": "A",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": -1,
+    "module_effect_size": -0.014838932,
+    "module_effect_measure": "beta",
+    "module_pair": "A/G",
+    "cohort_beta": 0.01907,
+    "cohort_se": 0.003872,
+    "p": 8.433347577642757e-07
+   },
+   {
+    "rsid": "rs116537337",
+    "chrom": "6",
+    "start": 28371701,
+    "effect_allele": "G",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": 1,
+    "module_effect_size": 0.02280557,
+    "module_effect_measure": "beta",
+    "module_pair": "A/G",
+    "cohort_beta": -0.01492,
+    "cohort_se": 0.006255,
+    "p": 0.017060823890031235
+   },
+   {
+    "rsid": "rs599550",
+    "chrom": "18",
+    "start": 55585157,
+    "effect_allele": "A",
+    "trait": "Loneliness",
+    "cohort": "Pan-UKB",
+    "phenotype": "categorical-2020-both_sexes-2020",
+    "module_sign": -1,
+    "module_effect_size": -0.03,
+    "module_effect_measure": "beta",
+    "module_pair": "A/G",
+    "cohort_beta": 0.05794,
+    "cohort_se": 0.008426,
+    "p": 6.16595001861481e-12
+   },
+   {
+    "rsid": "rs6923139",
+    "chrom": "6",
+    "start": 26313120,
+    "effect_allele": "T",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": -1,
+    "module_effect_size": -0.014254141,
+    "module_effect_measure": "beta",
+    "module_pair": "C/T",
+    "cohort_beta": 0.01304,
+    "cohort_se": 0.003988,
+    "p": 0.0010814339512979375
+   },
+   {
+    "rsid": "rs1150752",
+    "chrom": "6",
+    "start": 32096949,
+    "effect_allele": "C",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": -1,
+    "module_effect_size": -0.01584757,
+    "module_effect_measure": "beta",
+    "module_pair": "C/T",
+    "cohort_beta": 0.01906,
+    "cohort_se": 0.003873,
+    "p": 8.570378452303692e-07
+   },
+   {
+    "rsid": "rs62620225",
+    "chrom": "6",
+    "start": 28149553,
+    "effect_allele": "T",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": 1,
+    "module_effect_size": 0.023400595,
+    "module_effect_measure": "beta",
+    "module_pair": "C/T",
+    "cohort_beta": -0.01504,
+    "cohort_se": 0.006408,
+    "p": 0.01892343618644975
+   },
+   {
+    "rsid": "rs584564",
+    "chrom": "18",
+    "start": 55560417,
+    "effect_allele": "G",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": 1,
+    "module_effect_size": 0.014629658,
+    "module_effect_measure": "beta",
+    "module_pair": "A/G",
+    "cohort_beta": -0.01338,
+    "cohort_se": 0.004737,
+    "p": 0.004742419852602448
+   },
+   {
+    "rsid": "rs3130614",
+    "chrom": "6",
+    "start": 31508681,
+    "effect_allele": "A",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": -1,
+    "module_effect_size": -0.013812465,
+    "module_effect_measure": "beta",
+    "module_pair": "A/T",
+    "cohort_beta": 0.01736,
+    "cohort_se": 0.003785,
+    "p": 4.508167045414601e-06
+   },
+   {
+    "rsid": "rs62553458",
+    "chrom": "9",
+    "start": 11695224,
+    "effect_allele": "A",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": -1,
+    "module_effect_size": -0.015851295,
+    "module_effect_measure": "beta",
+    "module_pair": "A/G",
+    "cohort_beta": 0.0009715,
+    "cohort_se": 0.005402,
+    "p": 0.8572549470057725
+   },
+   {
+    "rsid": "rs13212534",
+    "chrom": "6",
+    "start": 25982782,
+    "effect_allele": "A",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": -1,
+    "module_effect_size": -0.014668344,
+    "module_effect_measure": "beta",
+    "module_pair": "A/G",
+    "cohort_beta": 0.01403,
+    "cohort_se": 0.004375,
+    "p": 0.0013396766874259345
+   },
+   {
+    "rsid": "rs62551639",
+    "chrom": "9",
+    "start": 11645183,
+    "effect_allele": "C",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": -1,
+    "module_effect_size": -0.016612465,
+    "module_effect_measure": "beta",
+    "module_pair": "C/T",
+    "cohort_beta": 0.0007276,
+    "cohort_se": 0.005369,
+    "p": 0.8922159853622519
+   },
+   {
+    "rsid": "rs34841991",
+    "chrom": "20",
+    "start": 49130437,
+    "effect_allele": "C",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": 1,
+    "module_effect_size": 0.022,
+    "module_effect_measure": "beta",
+    "module_pair": "C/T",
+    "cohort_beta": -0.01637,
+    "cohort_se": 0.003062,
+    "p": 8.933054837332945e-08
+   },
+   {
+    "rsid": "rs13282477",
+    "chrom": "8",
+    "start": 9807955,
+    "effect_allele": "C",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": -1,
+    "module_effect_size": -0.01400478,
+    "module_effect_measure": "beta",
+    "module_pair": "C/G",
+    "cohort_beta": 0.01316,
+    "cohort_se": 0.004068,
+    "p": 0.001210598133550483
+   },
+   {
+    "rsid": "rs61905363",
+    "chrom": "11",
+    "start": 113420953,
+    "effect_allele": "T",
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "module_sign": -1,
+    "module_effect_size": -0.01450081,
+    "module_effect_measure": "beta",
+    "module_pair": "C/T",
+    "cohort_beta": 0.01631,
+    "cohort_se": 0.006669,
+    "p": 0.014487718535447617
+   }
+  ],
+  "effects": 330,
+  "by_trait": [
+   {
+    "trait": "Loneliness",
+    "cohort": "Pan-UKB",
+    "phenotype": "categorical-2020-both_sexes-2020",
+    "independent": false,
+    "found": 10,
+    "same_direction": 9,
+    "same_direction_p05": 9,
+    "statuses": {
+     "not in the cohort": 1
+    },
+    "wilson_95": [
+     0.5958,
+     0.9821
+    ],
+    "sign_test_p": 0.0107421875
+   },
+   {
+    "trait": "Mood instability",
+    "cohort": "Pan-UKB",
+    "phenotype": "categorical-1920-both_sexes-1920",
+    "independent": false,
+    "found": 40,
+    "same_direction": 40,
+    "same_direction_p05": 40,
+    "statuses": {
+     "not in the cohort": 8
+    },
+    "wilson_95": [
+     0.9124,
+     1.0
+    ],
+    "sign_test_p": 9.094947017729282e-13
+   },
+   {
+    "trait": "Neuroticism",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-20127-both_sexes-irnt",
+    "independent": false,
+    "found": 124,
+    "same_direction": 116,
+    "same_direction_p05": 116,
+    "statuses": {
+     "not in the cohort": 25
+    },
+    "wilson_95": [
+     0.8778,
+     0.9669
+    ],
+    "sign_test_p": 5.552446008583762e-26
+   },
+   {
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "independent": false,
+    "found": 31,
+    "same_direction": 14,
+    "same_direction_p05": 11,
+    "statuses": {
+     "not in the cohort": 2
+    },
+    "wilson_95": [
+     0.2916,
+     0.6223
+    ],
+    "sign_test_p": 0.7634351700544357
+   },
+   {
+    "trait": "Worry",
+    "cohort": "Pan-UKB",
+    "phenotype": "categorical-1980-both_sexes-1980",
+    "independent": false,
+    "found": 63,
+    "same_direction": 63,
+    "same_direction_p05": 60,
+    "statuses": {
+     "not in the cohort": 12
+    },
+    "wilson_95": [
+     0.9425,
+     1.0
+    ],
+    "sign_test_p": 1.0842021724855044e-19
+   }
+  ],
+  "sign_test_p": 2.2621556756784042e-45
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "antonkulaga__blood_groups",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "antonkulaga__blood_groups",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "antonkulaga__blood_groups",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "antonkulaga__blood_groups",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "antonkulaga__bodybuilding",
+  "n": 39,
+  "agreeing": 39,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9103,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "antonkulaga__bodybuilding",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 41,
+  "not_assessed": {
+   "row: no effect size": 10,
+   "row: no effect allele": 3,
+   "row: no trait EFO id": 6,
+   "comparison: score direction not resolved in just-prs curation (not curated)": 10,
+   "comparison: score names no other allele at a multi-allelic site": 2,
+   "effect: trait has no PGS Catalog score": 6,
+   "effect: variant in none of the trait's scores": 1,
+   "effect: listed, but no score could be compared": 3
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 10,
+  "effects_compared": 0,
+  "effects_all_agree": 0,
+  "effects_all_disagree": 0,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 0,
+    "n": 0
+   },
+   "genome-wide": {
+    "agreeing": 0,
+    "n": 0
+   }
+  },
+  "effects_against_every_score": [],
+  "scores_read": [
+   "PGS001119",
+   "PGS001120",
+   "PGS001927",
+   "PGS002143",
+   "PGS003513",
+   "PGS004428",
+   "PGS004429"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "antonkulaga__bodybuilding",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 13,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 3,
+   "effect: no public cohort for the trait (EFO_0004980)": 6,
+   "effect: no public cohort for the trait (EFO_0006941)": 4
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 10,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "antonkulaga__bodybuilding",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 13,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 3,
+   "effect: no public cohort for the trait (EFO_0004980)": 6,
+   "effect: no public cohort for the trait (EFO_0006941)": 4
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 10,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "antonkulaga__cognitive_intelligence",
+  "n": 96,
+  "agreeing": 96,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9615,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "antonkulaga__cognitive_intelligence",
+  "n": 7,
+  "agreeing": 7,
+  "disagreeing": 0,
+  "unknown": 60,
+  "not_assessed": {
+   "row: no effect size": 6,
+   "row: no trait EFO id": 24,
+   "comparison: score names no other allele at a multi-allelic site": 1,
+   "comparison: score direction not resolved in just-prs curation (not curated)": 9,
+   "effect: trait has no PGS Catalog score": 12,
+   "effect: variant in none of the trait's scores": 5,
+   "effect: listed, but no score could be compared": 3
+  },
+  "wilson_95": [
+   0.6457,
+   1.0
+  ],
+  "disagreements": [],
+  "effects": 22,
+  "effects_compared": 2,
+  "effects_all_agree": 2,
+  "effects_all_disagree": 0,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 0,
+    "n": 0
+   },
+   "genome-wide": {
+    "agreeing": 7,
+    "n": 7
+   }
+  },
+  "effects_against_every_score": [],
+  "scores_read": [
+   "PGS001232",
+   "PGS001919",
+   "PGS002012",
+   "PGS002135",
+   "PGS002231",
+   "PGS002538",
+   "PGS002587",
+   "PGS002685",
+   "PGS003510",
+   "PGS003573",
+   "PGS004427"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "antonkulaga__cognitive_intelligence",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 32,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 10,
+   "effect: no public cohort for the trait (APOE / cognitive aging)": 4,
+   "effect: no public cohort for the trait (Brain development)": 7,
+   "effect: no public cohort for the trait (Brain development / signaling)": 1,
+   "effect: no public cohort for the trait (Epigenetic regulation)": 1,
+   "effect: no public cohort for the trait (Longevity / stress response)": 1,
+   "effect: no public cohort for the trait (Memory / hippocampal)": 2,
+   "effect: no public cohort for the trait (Neurodegeneration / tau)": 1,
+   "effect: no public cohort for the trait (Neurotransmitter signaling)": 2,
+   "effect: no public cohort for the trait (Synaptic plasticity)": 1,
+   "effect: no public cohort for the trait (Synaptic structure)": 2
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 22,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "antonkulaga__cognitive_intelligence",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 32,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 10,
+   "effect: no public cohort for the trait (APOE / cognitive aging)": 4,
+   "effect: no public cohort for the trait (Brain development)": 7,
+   "effect: no public cohort for the trait (Brain development / signaling)": 1,
+   "effect: no public cohort for the trait (Epigenetic regulation)": 1,
+   "effect: no public cohort for the trait (Longevity / stress response)": 1,
+   "effect: no public cohort for the trait (Memory / hippocampal)": 2,
+   "effect: no public cohort for the trait (Neurodegeneration / tau)": 1,
+   "effect: no public cohort for the trait (Neurotransmitter signaling)": 2,
+   "effect: no public cohort for the trait (Synaptic plasticity)": 1,
+   "effect: no public cohort for the trait (Synaptic structure)": 2
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 22,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "antonkulaga__fut2_secretor",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "antonkulaga__fut2_secretor",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "antonkulaga__fut2_secretor",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "antonkulaga__fut2_secretor",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "antonkulaga__hfe_compound_het",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "antonkulaga__hfe_compound_het",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "antonkulaga__hfe_compound_het",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "antonkulaga__hfe_compound_het",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "antonkulaga__risk_impulsivity_snps",
+  "n": 1422,
+  "agreeing": 1422,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9973,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "antonkulaga__risk_impulsivity_snps",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 752,
+  "not_assessed": {
+   "row: no effect size": 252,
+   "comparison: score direction not resolved in just-prs curation (not curated)": 110,
+   "effect: trait has no PGS Catalog score": 180,
+   "effect: variant in none of the trait's scores": 155,
+   "effect: listed, but no score could be compared": 55
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 390,
+  "effects_compared": 0,
+  "effects_all_agree": 0,
+  "effects_all_disagree": 0,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 0,
+    "n": 0
+   },
+   "genome-wide": {
+    "agreeing": 0,
+    "n": 0
+   }
+  },
+  "effects_against_every_score": [],
+  "scores_read": [
+   "PGS000205",
+   "PGS000206",
+   "PGS001049",
+   "PGS001090",
+   "PGS001936",
+   "PGS001996",
+   "PGS002012",
+   "PGS002154",
+   "PGS002213",
+   "PGS002231",
+   "PGS002342",
+   "PGS002538",
+   "PGS002561",
+   "PGS002587",
+   "PGS002610",
+   "PGS002685",
+   "PGS002708",
+   "PGS003518",
+   "PGS003565",
+   "PGS003573",
+   "PGS004430",
+   "PGS004503",
+   "PGS004573",
+   "PGS004608"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "antonkulaga__risk_impulsivity_snps",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 471,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 84,
+   "effect: no public cohort for the trait (Risk & impulsivity)": 387
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 390,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "antonkulaga__risk_impulsivity_snps",
+  "n": 3,
+  "agreeing": 2,
+  "disagreeing": 1,
+  "unknown": 471,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 84,
+   "effect: no public cohort for the trait (Risk & impulsivity)": 387
+  },
+  "wilson_95": [
+   0.2077,
+   0.9385
+  ],
+  "disagreements": [
+   {
+    "rsid": "rs62062288",
+    "chrom": "17",
+    "start": 46019187,
+    "effect_allele": "A",
+    "trait": "Neuroticism",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-20127-both_sexes-irnt",
+    "module_sign": -1,
+    "module_effect_size": -0.035170935,
+    "module_effect_measure": "beta",
+    "module_pair": "A/G",
+    "cohort_beta": 0.03261,
+    "cohort_se": 0.003121,
+    "p": 1.4791083881682133e-25
+   }
+  ],
+  "effects": 390,
+  "by_trait": [
+   {
+    "trait": "Neuroticism",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-20127-both_sexes-irnt",
+    "independent": false,
+    "found": 1,
+    "same_direction": 0,
+    "same_direction_p05": 0,
+    "statuses": {},
+    "wilson_95": [
+     0.0,
+     0.7935
+    ],
+    "sign_test_p": 1.0
+   },
+   {
+    "trait": "Wellbeing",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-4526-both_sexes",
+    "independent": false,
+    "found": 2,
+    "same_direction": 2,
+    "same_direction_p05": 1,
+    "statuses": {},
+    "wilson_95": [
+     0.3424,
+     1.0
+    ],
+    "sign_test_p": 0.25
+   }
+  ],
+  "sign_test_p": 0.5
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "antonkulaga__smell",
+  "n": 67,
+  "agreeing": 67,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9458,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "antonkulaga__smell",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 67,
+  "not_assessed": {
+   "row: no effect size": 55,
+   "row: no effect allele": 12
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "antonkulaga__smell",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 31,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 31
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "antonkulaga__smell",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 31,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 31
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "eric-mods__lactose_tolerance",
+  "n": 6,
+  "agreeing": 6,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.6097,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "eric-mods__lactose_tolerance",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 6,
+  "not_assessed": {
+   "row: no trait EFO id": 6
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "eric-mods__lactose_tolerance",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 2,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 2
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "eric-mods__lactose_tolerance",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 2,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 2
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just-dna-seq__big_five_personality_snps",
+  "n": 4704,
+  "agreeing": 4704,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9992,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just-dna-seq__big_five_personality_snps",
+  "n": 1018,
+  "agreeing": 1005,
+  "disagreeing": 13,
+  "unknown": 2120,
+  "not_assessed": {
+   "row: no effect allele": 960,
+   "comparison: score names no other allele at a multi-allelic site": 100,
+   "effect: trait has no PGS Catalog score": 547,
+   "effect: variant in none of the trait's scores": 512,
+   "effect: listed, but no score could be compared": 1
+  },
+  "wilson_95": [
+   0.9783,
+   0.9925
+  ],
+  "disagreements": [
+   {
+    "rsid": "rs1296025",
+    "chrom": "8",
+    "start": 11837141,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS002213",
+    "pgs_name": "portability-ldpred2_neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 950183,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -0.000109293275197319
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1296025",
+    "chrom": "8",
+    "start": 11837141,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS002342",
+    "pgs_name": "mental_NEUROTICISM.BOLT-LMM",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more neuroticism score",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1109311,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 6.76669e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7462014",
+    "chrom": "8",
+    "start": 11049541,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS002342",
+    "pgs_name": "mental_NEUROTICISM.BOLT-LMM",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more neuroticism score",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1109311,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "C",
+      "weight": 3.2517e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs34277109",
+    "chrom": "19",
+    "start": 19376493,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS002708",
+    "pgs_name": "mental_NEUROTICISM.SBayesR",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more neuroticism score",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 989963,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -1.1e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1296025",
+    "chrom": "8",
+    "start": 11837141,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS003565",
+    "pgs_name": "cont-decay-neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 979739,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -0.00012369308908327003
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1296025",
+    "chrom": "8",
+    "start": 11837141,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS004430",
+    "pgs_name": "X20127.score",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1059939,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": null,
+      "weight": -0.000102308638726279
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10494363",
+    "chrom": "1",
+    "start": 149937602,
+    "effect_allele": "G",
+    "site_alleles": "G/A",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS004430",
+    "pgs_name": "X20127.score",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1059939,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": null,
+      "weight": 9.58264601256566e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1296025",
+    "chrom": "8",
+    "start": 11837141,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -1.441971e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1827603",
+    "chrom": "11",
+    "start": 88542148,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 5.197841e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2236950",
+    "chrom": "3",
+    "start": 50383123,
+    "effect_allele": "C",
+    "site_alleles": "C/A/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "C",
+      "weight": -6.00229e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2686206",
+    "chrom": "8",
+    "start": 11762806,
+    "effect_allele": "T",
+    "site_alleles": "T/A/C/G",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 5.746054e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4380187",
+    "chrom": "2",
+    "start": 184947213,
+    "effect_allele": "A",
+    "site_alleles": "A/C/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": 5.80777e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs12507027",
+    "chrom": "4",
+    "start": 100792599,
+    "effect_allele": "A",
+    "site_alleles": "A/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 6.290557e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   }
+  ],
+  "effects": 1248,
+  "effects_compared": 188,
+  "effects_all_agree": 179,
+  "effects_all_disagree": 1,
+  "effects_mixed": 8,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 30,
+    "n": 30
+   },
+   "genome-wide": {
+    "agreeing": 975,
+    "n": 988
+   }
+  },
+  "effects_against_every_score": [
+   {
+    "rsid": "rs1296025",
+    "chrom": "8",
+    "start": 11837141,
+    "effect_allele": "C",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "scores": 5
+   }
+  ],
+  "scores_read": [
+   "PGS001996",
+   "PGS002213",
+   "PGS002342",
+   "PGS002561",
+   "PGS002610",
+   "PGS002708",
+   "PGS003565",
+   "PGS004430",
+   "PGS004608"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just-dna-seq__big_five_personality_snps",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 866,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 319,
+   "effect: no public cohort for the trait (Agreeableness)": 37,
+   "effect: no public cohort for the trait (Conscientiousness)": 129,
+   "effect: no public cohort for the trait (Extraversion)": 258,
+   "effect: no public cohort for the trait (Openness)": 123
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 1249,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just-dna-seq__big_five_personality_snps",
+  "n": 701,
+  "agreeing": 701,
+  "disagreeing": 0,
+  "unknown": 867,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 319,
+   "comparison: no liftover to GRCh37": 1,
+   "effect: no public cohort for the trait (Agreeableness)": 37,
+   "effect: no public cohort for the trait (Conscientiousness)": 129,
+   "effect: no public cohort for the trait (Extraversion)": 258,
+   "effect: no public cohort for the trait (Openness)": 123
+  },
+  "wilson_95": [
+   0.9945,
+   1.0
+  ],
+  "disagreements": [],
+  "effects": 1249,
+  "by_trait": [
+   {
+    "trait": "Neuroticism",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-20127-both_sexes-irnt",
+    "independent": false,
+    "found": 701,
+    "same_direction": 701,
+    "same_direction_p05": 678,
+    "statuses": {
+     "no liftover to GRCh37": 1
+    },
+    "wilson_95": [
+     0.9945,
+     1.0
+    ],
+    "sign_test_p": 9.5054578314758e-212
+   }
+  ],
+  "sign_test_p": 9.5054578314758e-212
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just-dna-seq__cancer",
+  "n": 145664,
+  "agreeing": 145664,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   1.0,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just-dna-seq__cancer",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 145664,
+  "not_assessed": {
+   "row: no trait EFO id": 145664
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just-dna-seq__cancer",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 72832,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 72832
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just-dna-seq__cancer",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 72832,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 72832
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just-dna-seq__cardio",
+  "n": 123398,
+  "agreeing": 123398,
+  "disagreeing": 0,
+  "unknown": 129,
+  "not_assessed": {
+   "not a diploid genotype": 129
+  },
+  "wilson_95": [
+   1.0,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just-dna-seq__cardio",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 123527,
+  "not_assessed": {
+   "row: no trait EFO id": 123527
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just-dna-seq__cardio",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 61828,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 61828
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just-dna-seq__cardio",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 61828,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 61828
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just-dna-seq__coronary",
+  "n": 81,
+  "agreeing": 81,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9547,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just-dna-seq__coronary",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 81,
+  "not_assessed": {
+   "row: no trait EFO id": 81
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just-dna-seq__coronary",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 27,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 27
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just-dna-seq__coronary",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 27,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 27
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just-dna-seq__lipidmetabolism",
+  "n": 45,
+  "agreeing": 45,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9213,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just-dna-seq__lipidmetabolism",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 45,
+  "not_assessed": {
+   "row: no trait EFO id": 45
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just-dna-seq__lipidmetabolism",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 15,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 15
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just-dna-seq__lipidmetabolism",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 15,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 15
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just-dna-seq__longevitymap",
+  "n": 513,
+  "agreeing": 513,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9926,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just-dna-seq__longevitymap",
+  "n": 17,
+  "agreeing": 16,
+  "disagreeing": 1,
+  "unknown": 252,
+  "not_assessed": {
+   "row: no effect size": 147,
+   "effect: trait has no PGS Catalog score": 19,
+   "effect: variant in none of the trait's scores": 86
+  },
+  "wilson_95": [
+   0.7302,
+   0.9895
+  ],
+  "disagreements": [
+   {
+    "rsid": "rs2273500",
+    "chrom": "20",
+    "start": 63355597,
+    "effect_allele": "T",
+    "site_alleles": "T/C",
+    "trait_efo_id": "OBA_VT0005372",
+    "module_sign": -1,
+    "pgs_id": "PGS000906",
+    "pgs_name": "PRS-5",
+    "pgs_trait": "Longevity",
+    "coding_source": "higher score = more likelihood of reaching 100 with maintained cognitive health (centenarian vs older adult)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 330,
+    "kind": "clumped",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 0.02974076
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   }
+  ],
+  "effects": 122,
+  "effects_compared": 17,
+  "effects_all_agree": 16,
+  "effects_all_disagree": 1,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 16,
+    "n": 17
+   },
+   "genome-wide": {
+    "agreeing": 0,
+    "n": 0
+   }
+  },
+  "effects_against_every_score": [
+   {
+    "rsid": "rs2273500",
+    "chrom": "20",
+    "start": 63355597,
+    "effect_allele": "T",
+    "trait_efo_id": "OBA_VT0005372",
+    "module_sign": -1,
+    "scores": 1
+   }
+  ],
+  "scores_read": [
+   "PGS000906",
+   "PGS002795"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just-dna-seq__longevitymap",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 171,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 8,
+   "effect: no public cohort for the trait (ageing_markers)": 19,
+   "effect: no public cohort for the trait (general_ageing)": 108,
+   "effect: no public cohort for the trait (heart_vessels)": 16,
+   "effect: no public cohort for the trait (immune_inflammation)": 4,
+   "effect: no public cohort for the trait (legacy_candidate)": 1,
+   "effect: no public cohort for the trait (metabolism)": 8,
+   "effect: no public cohort for the trait (skin_sun)": 3,
+   "effect: no public cohort for the trait (smoking_lungs)": 4
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 163,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just-dna-seq__longevitymap",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 171,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 8,
+   "effect: no public cohort for the trait (ageing_markers)": 19,
+   "effect: no public cohort for the trait (general_ageing)": 108,
+   "effect: no public cohort for the trait (heart_vessels)": 16,
+   "effect: no public cohort for the trait (immune_inflammation)": 4,
+   "effect: no public cohort for the trait (legacy_candidate)": 1,
+   "effect: no public cohort for the trait (metabolism)": 8,
+   "effect: no public cohort for the trait (skin_sun)": 3,
+   "effect: no public cohort for the trait (smoking_lungs)": 4
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 163,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just-dna-seq__pathogenic",
+  "n": 616858,
+  "agreeing": 616858,
+  "disagreeing": 0,
+  "unknown": 1771,
+  "not_assessed": {
+   "expansion member (locus_count > 1)": 1614,
+   "not a diploid genotype": 157
+  },
+  "wilson_95": [
+   1.0,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just-dna-seq__pathogenic",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 618629,
+  "not_assessed": {
+   "row: no trait EFO id": 618629
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just-dna-seq__pathogenic",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 309394,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 309394
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just-dna-seq__pathogenic",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 309394,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 309394
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just-dna-seq__pharmgkb",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just-dna-seq__pharmgkb",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just-dna-seq__pharmgkb",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just-dna-seq__pharmgkb",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just-dna-seq__skin_looks",
+  "n": 1047,
+  "agreeing": 1047,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9963,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just-dna-seq__skin_looks",
+  "n": 64,
+  "agreeing": 64,
+  "disagreeing": 0,
+  "unknown": 401,
+  "not_assessed": {
+   "comparison: score direction not resolved in just-prs curation (in_review)": 5,
+   "comparison: score direction not resolved in just-prs curation (not curated)": 90,
+   "effect: trait has no PGS Catalog score": 206,
+   "effect: variant in none of the trait's scores": 24,
+   "effect: listed, but no score could be compared": 76
+  },
+  "wilson_95": [
+   0.9434,
+   1.0
+  ],
+  "disagreements": [],
+  "effects": 349,
+  "effects_compared": 43,
+  "effects_all_agree": 43,
+  "effects_all_disagree": 0,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 5,
+   "other_side": 3
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 64,
+    "n": 64
+   },
+   "genome-wide": {
+    "agreeing": 0,
+    "n": 0
+   }
+  },
+  "effects_against_every_score": [],
+  "scores_read": [
+   "PGS000339",
+   "PGS001244",
+   "PGS001245",
+   "PGS001246",
+   "PGS001247",
+   "PGS001773",
+   "PGS001937",
+   "PGS002155",
+   "PGS002350",
+   "PGS002716",
+   "PGS002755",
+   "PGS003382",
+   "PGS003486",
+   "PGS003745"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just-dna-seq__skin_looks",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 349,
+  "not_assessed": {
+   "effect: no public cohort for the trait (Acne)": 23,
+   "effect: no public cohort for the trait (Atopic dermatitis (eczema))": 81,
+   "effect: no public cohort for the trait (Eye colour)": 49,
+   "effect: no public cohort for the trait (Hair colour)": 105,
+   "effect: no public cohort for the trait (Hand eczema)": 1,
+   "effect: no public cohort for the trait (Melanoma)": 45,
+   "effect: no public cohort for the trait (Red hair)": 12,
+   "effect: no public cohort for the trait (Skin colour (East Asian))": 15,
+   "effect: no public cohort for the trait (Skin colour (European))": 1,
+   "effect: no public cohort for the trait (Tanning (European))": 17
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 349,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just-dna-seq__skin_looks",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 349,
+  "not_assessed": {
+   "effect: no public cohort for the trait (Acne)": 23,
+   "effect: no public cohort for the trait (Atopic dermatitis (eczema))": 81,
+   "effect: no public cohort for the trait (Eye colour)": 49,
+   "effect: no public cohort for the trait (Hair colour)": 105,
+   "effect: no public cohort for the trait (Hand eczema)": 1,
+   "effect: no public cohort for the trait (Melanoma)": 45,
+   "effect: no public cohort for the trait (Red hair)": 12,
+   "effect: no public cohort for the trait (Skin colour (East Asian))": 15,
+   "effect: no public cohort for the trait (Skin colour (European))": 1,
+   "effect: no public cohort for the trait (Tanning (European))": 17
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 349,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just-dna-seq__sleep_rhythm_quirks",
+  "n": 1155,
+  "agreeing": 1155,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9967,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just-dna-seq__sleep_rhythm_quirks",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 703,
+  "not_assessed": {
+   "row: no trait EFO id": 435,
+   "comparison: score direction not resolved in just-prs curation (not curated)": 28,
+   "effect: trait has no PGS Catalog score": 30,
+   "effect: variant in none of the trait's scores": 182,
+   "effect: listed, but no score could be compared": 28
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 240,
+  "effects_compared": 0,
+  "effects_all_agree": 0,
+  "effects_all_disagree": 0,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 0,
+    "n": 0
+   },
+   "genome-wide": {
+    "agreeing": 0,
+    "n": 0
+   }
+  },
+  "effects_against_every_score": [],
+  "scores_read": [
+   "PGS001000",
+   "PGS002151",
+   "PGS003473"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just-dna-seq__sleep_rhythm_quirks",
+  "n": 80,
+  "agreeing": 64,
+  "disagreeing": 16,
+  "unknown": 76,
+  "not_assessed": {
+   "comparison: not in the cohort": 1,
+   "effect: no public cohort for the trait (Beat synchronization)": 70,
+   "effect: no public cohort for the trait (Reaction time variability)": 5
+  },
+  "wilson_95": [
+   0.6995,
+   0.873
+  ],
+  "disagreements": [
+   {
+    "rsid": "rs4751",
+    "chrom": "1",
+    "start": 1754601,
+    "effect_allele": "T",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.03,
+    "module_effect_measure": "OR",
+    "module_pair": "G/T",
+    "cohort_beta": -0.00495898,
+    "cohort_se": 0.0179362,
+    "p": 0.782181
+   },
+   {
+    "rsid": "rs302165",
+    "chrom": "7",
+    "start": 18284276,
+    "effect_allele": "G",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.03,
+    "module_effect_measure": "OR",
+    "module_pair": "A/G",
+    "cohort_beta": -0.0248925,
+    "cohort_se": 0.0206738,
+    "p": 0.228566
+   },
+   {
+    "rsid": "rs324017",
+    "chrom": "12",
+    "start": 57094031,
+    "effect_allele": "A",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.05,
+    "module_effect_measure": "OR",
+    "module_pair": "A/C",
+    "cohort_beta": -0.00864397,
+    "cohort_se": 0.0185604,
+    "p": 0.641416
+   },
+   {
+    "rsid": "rs1942262",
+    "chrom": "18",
+    "start": 55206086,
+    "effect_allele": "A",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.04,
+    "module_effect_measure": "OR",
+    "module_pair": "A/G",
+    "cohort_beta": -0.00126007,
+    "cohort_se": 0.0204171,
+    "p": 0.950789
+   },
+   {
+    "rsid": "rs2062113",
+    "chrom": "16",
+    "start": 59442275,
+    "effect_allele": "T",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.04,
+    "module_effect_measure": "OR",
+    "module_pair": "C/T",
+    "cohort_beta": -0.00255684,
+    "cohort_se": 0.0179823,
+    "p": 0.886933
+   },
+   {
+    "rsid": "rs3824081",
+    "chrom": "7",
+    "start": 984945,
+    "effect_allele": "T",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.04,
+    "module_effect_measure": "OR",
+    "module_pair": "C/T",
+    "cohort_beta": -0.0190946,
+    "cohort_se": 0.0174298,
+    "p": 0.273292
+   },
+   {
+    "rsid": "rs4886860",
+    "chrom": "15",
+    "start": 74047995,
+    "effect_allele": "G",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.05,
+    "module_effect_measure": "OR",
+    "module_pair": "C/G",
+    "cohort_beta": -0.00113808,
+    "cohort_se": 0.0189465,
+    "p": 0.952101
+   },
+   {
+    "rsid": "rs6593005",
+    "chrom": "7",
+    "start": 52516929,
+    "effect_allele": "G",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.03,
+    "module_effect_measure": "OR",
+    "module_pair": "A/G",
+    "cohort_beta": -0.0340678,
+    "cohort_se": 0.0188238,
+    "p": 0.0703234
+   },
+   {
+    "rsid": "rs11097861",
+    "chrom": "4",
+    "start": 104408976,
+    "effect_allele": "G",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.04,
+    "module_effect_measure": "OR",
+    "module_pair": "A/G",
+    "cohort_beta": -0.000864588,
+    "cohort_se": 0.0188555,
+    "p": 0.963427
+   },
+   {
+    "rsid": "rs11635495",
+    "chrom": "15",
+    "start": 67512344,
+    "effect_allele": "C",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.04,
+    "module_effect_measure": "OR",
+    "module_pair": "C/T",
+    "cohort_beta": -0.0183746,
+    "cohort_se": 0.0173652,
+    "p": 0.289997
+   },
+   {
+    "rsid": "rs11651809",
+    "chrom": "17",
+    "start": 45178314,
+    "effect_allele": "G",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.05,
+    "module_effect_measure": "OR",
+    "module_pair": "C/G",
+    "cohort_beta": -0.0183168,
+    "cohort_se": 0.0188397,
+    "p": 0.330926
+   },
+   {
+    "rsid": "rs11673344",
+    "chrom": "19",
+    "start": 37194064,
+    "effect_allele": "G",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.04,
+    "module_effect_measure": "OR",
+    "module_pair": "A/G",
+    "cohort_beta": -0.00559814,
+    "cohort_se": 0.0183558,
+    "p": 0.760382
+   },
+   {
+    "rsid": "rs11793831",
+    "chrom": "9",
+    "start": 23362313,
+    "effect_allele": "G",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.03,
+    "module_effect_measure": "OR",
+    "module_pair": "G/T",
+    "cohort_beta": -0.0106902,
+    "cohort_se": 0.0174901,
+    "p": 0.541056
+   },
+   {
+    "rsid": "rs11804386",
+    "chrom": "1",
+    "start": 87273264,
+    "effect_allele": "A",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.03,
+    "module_effect_measure": "OR",
+    "module_pair": "A/G",
+    "cohort_beta": -0.00479412,
+    "cohort_se": 0.0184732,
+    "p": 0.795236
+   },
+   {
+    "rsid": "rs17139246",
+    "chrom": "16",
+    "start": 6056259,
+    "effect_allele": "C",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.03,
+    "module_effect_measure": "OR",
+    "module_pair": "C/T",
+    "cohort_beta": -0.00365163,
+    "cohort_se": 0.0175339,
+    "p": 0.835025
+   },
+   {
+    "rsid": "rs68094047",
+    "chrom": "12",
+    "start": 109417396,
+    "effect_allele": "T",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.04,
+    "module_effect_measure": "OR",
+    "module_pair": "C/T",
+    "cohort_beta": -0.0378248,
+    "cohort_se": 0.0232763,
+    "p": 0.104155
+   }
+  ],
+  "effects": 385,
+  "by_trait": [
+   {
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "independent": true,
+    "found": 55,
+    "same_direction": 39,
+    "same_direction_p05": 7,
+    "statuses": {
+     "not in the cohort": 1
+    },
+    "wilson_95": [
+     0.5786,
+     0.8123
+    ],
+    "sign_test_p": 0.0013336311914299015
+   },
+   {
+    "trait": "Restless legs",
+    "cohort": "FinnGen R12",
+    "phenotype": "G6_RLS",
+    "independent": true,
+    "found": 25,
+    "same_direction": 25,
+    "same_direction_p05": 17,
+    "statuses": {},
+    "wilson_95": [
+     0.8668,
+     1.0
+    ],
+    "sign_test_p": 2.9802322387695312e-08
+   }
+  ],
+  "sign_test_p": 2.9356652072980995e-08
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just-dna-seq__sleep_rhythm_quirks",
+  "n": 283,
+  "agreeing": 283,
+  "disagreeing": 0,
+  "unknown": 77,
+  "not_assessed": {
+   "comparison: not in the cohort": 2,
+   "effect: no public cohort for the trait (Beat synchronization)": 70,
+   "effect: no public cohort for the trait (Reaction time variability)": 5
+  },
+  "wilson_95": [
+   0.9866,
+   1.0
+  ],
+  "disagreements": [],
+  "effects": 385,
+  "by_trait": [
+   {
+    "trait": "Ambidexterity",
+    "cohort": "Pan-UKB",
+    "phenotype": "categorical-1707-both_sexes-3",
+    "independent": false,
+    "found": 4,
+    "same_direction": 4,
+    "same_direction_p05": 3,
+    "statuses": {},
+    "wilson_95": [
+     0.5101,
+     1.0
+    ],
+    "sign_test_p": 0.0625
+   },
+   {
+    "trait": "Insomnia",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-1200-both_sexes",
+    "independent": false,
+    "found": 56,
+    "same_direction": 56,
+    "same_direction_p05": 56,
+    "statuses": {},
+    "wilson_95": [
+     0.9358,
+     1.0
+    ],
+    "sign_test_p": 1.3877787807814457e-17
+   },
+   {
+    "trait": "Left-handedness",
+    "cohort": "Pan-UKB",
+    "phenotype": "categorical-1707-both_sexes-2",
+    "independent": false,
+    "found": 34,
+    "same_direction": 34,
+    "same_direction_p05": 28,
+    "statuses": {
+     "not in the cohort": 2
+    },
+    "wilson_95": [
+     0.8985,
+     1.0
+    ],
+    "sign_test_p": 5.820766091346741e-11
+   },
+   {
+    "trait": "Napping",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-1190-both_sexes",
+    "independent": false,
+    "found": 114,
+    "same_direction": 114,
+    "same_direction_p05": 114,
+    "statuses": {},
+    "wilson_95": [
+     0.9674,
+     1.0
+    ],
+    "sign_test_p": 4.81482486096809e-35
+   },
+   {
+    "trait": "Walking pace",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-924-both_sexes",
+    "independent": false,
+    "found": 75,
+    "same_direction": 75,
+    "same_direction_p05": 75,
+    "statuses": {},
+    "wilson_95": [
+     0.9513,
+     1.0
+    ],
+    "sign_test_p": 2.6469779601696886e-23
+   }
+  ],
+  "sign_test_p": 6.434446986835036e-86
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just-dna-seq__superhuman",
+  "n": 93,
+  "agreeing": 93,
+  "disagreeing": 0,
+  "unknown": 12,
+  "not_assessed": {
+   "expansion member (locus_count > 1)": 12
+  },
+  "wilson_95": [
+   0.9603,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just-dna-seq__superhuman",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 105,
+  "not_assessed": {
+   "row: no trait EFO id": 105
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just-dna-seq__superhuman",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 80,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 80
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just-dna-seq__superhuman",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 80,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 80
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just-dna-seq__thrombophilia",
+  "n": 666,
+  "agreeing": 666,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9943,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just-dna-seq__thrombophilia",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 230,
+  "not_assessed": {
+   "row: no effect allele": 12,
+   "effect: trait has no PGS Catalog score": 218
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 218,
+  "effects_compared": 0,
+  "effects_all_agree": 0,
+  "effects_all_disagree": 0,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 0,
+    "n": 0
+   },
+   "genome-wide": {
+    "agreeing": 0,
+    "n": 0
+   }
+  },
+  "effects_against_every_score": [],
+  "scores_read": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just-dna-seq__thrombophilia",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 222,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 3,
+   "effect: no public cohort for the trait (Clotting brake deficiency)": 72,
+   "effect: no public cohort for the trait (Inherited thrombophilia)": 5,
+   "effect: no public cohort for the trait (Older candidate variants)": 2,
+   "effect: no public cohort for the trait (Venous thromboembolism)": 140
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 219,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just-dna-seq__thrombophilia",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 222,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 3,
+   "effect: no public cohort for the trait (Clotting brake deficiency)": 72,
+   "effect: no public cohort for the trait (Inherited thrombophilia)": 5,
+   "effect: no public cohort for the trait (Older candidate variants)": 2,
+   "effect: no public cohort for the trait (Venous thromboembolism)": 140
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 219,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just-dna-seq__vo2max",
+  "n": 39,
+  "agreeing": 39,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9103,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just-dna-seq__vo2max",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 39,
+  "not_assessed": {
+   "row: no trait EFO id": 39
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just-dna-seq__vo2max",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 13,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 13
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just-dna-seq__vo2max",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 13,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 13
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "ksuha-dna__placebo_response_claude",
+  "n": 9,
+  "agreeing": 9,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.7009,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "ksuha-dna__placebo_response_claude",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 9,
+  "not_assessed": {
+   "row: no trait EFO id": 9
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "ksuha-dna__placebo_response_claude",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 3,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 3
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "ksuha-dna__placebo_response_claude",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 3,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 3
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "ksuha-dna__placebo_response_research",
+  "n": 9,
+  "agreeing": 9,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.7009,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "ksuha-dna__placebo_response_research",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 9,
+  "not_assessed": {
+   "row: no trait EFO id": 9
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "ksuha-dna__placebo_response_research",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 3,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 3
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "ksuha-dna__placebo_response_research",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 3,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 3
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "winternewt__adhd_gwas_loci",
+  "n": 81,
+  "agreeing": 81,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9547,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "winternewt__adhd_gwas_loci",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 81,
+  "not_assessed": {
+   "row: no effect size": 81
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "winternewt__adhd_gwas_loci",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 27,
+  "not_assessed": {
+   "effect: no public cohort for the trait (ADHD GWAS index locus (Demontis 2023))": 27
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 27,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "winternewt__adhd_gwas_loci",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 27,
+  "not_assessed": {
+   "effect: no public cohort for the trait (ADHD GWAS index locus (Demontis 2023))": 27
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 27,
+  "by_trait": [],
+  "sign_test_p": null
+ }
+]

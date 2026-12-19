@@ -249,3 +249,34 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   2.0.2, 0 after the fix. Cancer and cardio 2.1.0 (published today) have none; pathogenic 2.1.0 waits on the 25 MiB
   cap and Anton's go. Paper: S12 lists the restoration rules; this one added (run change 0119). The main text's
   step-3 paragraph points to S12 and needs no change.
+- **A module's own polygenic scores in its report section** (63d9fce, b64e3d3, 00c29c0, the lead; asked by Anton,
+  2026-12-16). A module that ships `pgs.parquet` gets the PGS Catalog ids it declares scored with just-prs at report
+  time and shown after its variant rows: its `match_rate_floor` turns a score under it into not assessed, its
+  `training_ancestry` is set against the reader's inferred superpopulation, the direction is just-prs's resolved
+  curation only, and the run manifest records each score as shown. Anton's genome, PGS000018 (coronary): 43rd
+  percentile among Europeans (the lead's run, not re-measured). Only coronary 2.4.1, on the test registry, carries
+  `pgs.parquet` so far. Paper: nothing in v0.7 says otherwise (3.2 describes just-prs scoring on its own); a
+  sentence on module-declared scores is new text for Anton, once a production module ships them.
+
+## 2026-12-19
+
+- **Module validation V5 to V7 on production** (c8cdcf0, the lead; `docs/validation/production_2026-12-18.md`, the
+  27 modules served on 2026-12-18, digests verified). V7: 897,066 authored genotypes in 22 modules, 0 disagreements
+  (5 not weights-led, not assessed). V6: 1,341 of 1,385 directions agree with PGS Catalog weights in 6 modules. V5:
+  FinnGen R12 64 of 80 (sleep only), Pan-UKB 1,228 of 1,255 in 4 modules. V8 not run. Paper: nothing in v0.7 claims
+  validation; entered in CLAIMS (9455583); a methods paragraph is new text for Anton. The table predates vo2max 3.0.0,
+  Big Five 3.2.7 and bodybuilding 2.0.0 (below).
+- **Three more production releases under just-dna-seq** (just-dna-curation d6c51918, its 651854728; passed by the
+  model-reviewer on both genomes): vo2max 3.0.0 (152 variants, rebuilt from its studies), big_five_personality_snps
+  3.2.7 (effect alleles corrected, rs4269101 among them), bodybuilding 2.0.0 (new under just-dna-seq, 244 variants;
+  antonkulaga's 13-row one stays). Curators' counts, not recounted. The curators asked the writer to update the
+  paper's module list: that is desk #221, Anton's.
+- **skin_looks 0.4.1 in production** (just-dna-curation c3978b14, its 651927325): a patch of 0.4.0 (no skin-check
+  advice from the single MITF site, the hand eczema estimate names its source, the README describes each trait and
+  names melanoma's eight sites under pigment traits). The validation table (c8cdcf0) read 0.4.0. The curators: the
+  module list is unchanged. Paper: Table 1 is desk #221's.
+- **coronary 2.4.1 and lactose_tolerance 2.0.1 in production under just-dna-seq** (the model-reviewer's 651952640,
+  digests checked against the reviewed ones; registry read 2026-12-19: both are the latest versions). Coronary 2.4.1
+  ships its own polygenic scores (`pgs.parquet`); per the reviewer, only one of its
+  scores keeps a percentile after just-prs's canary quarantine. The validation table (c8cdcf0) read coronary 1.1.3
+  and eric-mods' lactose 1.0.5. Paper: no worked example uses either; module list is desk #221's.

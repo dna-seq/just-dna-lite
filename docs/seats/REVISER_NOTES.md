@@ -187,10 +187,18 @@ was shown to that session and will not be shown again: its first work is repeate
   At a glance counts PRS). Pending checks: (1) the shared module report layout (effect bars, inference labels, study
   and population per row; lead, for every module, with just-dna-curation) once it lands on main: check 3.1's report
   description and Figure 4 against it. (2) Module validation (RM17 and V5-V8; lead with just-dna-curation, for the
-  paper on Anton's word): a claim enters CLAIMS once its numbers exist, then a methods paragraph is drafted for
-  Anton. (3) Big Five, skin_looks, coronary 2.4.0 and sleep 1.0.6 are on the polygon only: Table 1 candidates once
+  paper on Anton's word): entered in CLAIMS 2026-12-18 (173dba1) as planned claims with first-run numbers; each is
+  rerun on the module versions the paper names before a methods paragraph is drafted for Anton (V6's first numbers
+  predate b78031b; V5 has sleep only; V8 not run). (3) Big Five, skin_looks, coronary 2.4.0 and sleep 1.0.6 are on the polygon only: Table 1 candidates once
   in production. Told model-reviewer: no wording change now.
   (4) Longevity Map 3.0.0 is open as https://github.com/dna-seq/just-dna-lite/pull/43 (longevity-loci; eight loci
   change their answer as the commonest genotype becomes the neutral reference, 80 conclusions reworded, 510 trait
   phrases). Paper 3.1, Figure 4, Figure 1b and S13 describe 2.1.0: recount from the merged and published artifact,
   never from the PR text. The new report layout is on main at 4eeb5f2 (bars labelled at both ends, technical fold).
+- **2026-12-19: desk #63 closed unanswered, its default stands** (https://github.com/longevity-genie/desk/issues/63):
+  Winter Newt's 71 suggestions in the v0.7 Doc are an agent's proposals. State: unattended. Read each against the
+  master as it stands now (much of the text it targets was rewritten since 2026-11-02), and bring Anton only the ones
+  worth taking, the rest listed declined with a reason. Route: the Google Docs connector fails (404 today); the Drive
+  connector's .docx export plus `comments.py import` works, but import doubled a ledger once (manuscript-skills #6),
+  so import into a scratch ledger first. The default also adds Georg Fuellen and Livia Zaharia to `rev-marks.toml`
+  `humans`; held, since that file changes only on Anton's own confirmation (nothing is signed with their names yet).

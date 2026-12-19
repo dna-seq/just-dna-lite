@@ -507,13 +507,20 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
 - **A multi-section report opens on *At a glance*** (`build_opening_summary`, RM14 item 1): read rows only, never
   inferred ones, that ClinVar lists as (likely) pathogenic (conditions from the row's `phenotype`, one copy
   explained), rows in a module's `tier:S` with a risk or protective direction (the conclusion's first sentence),
-  drugs with a read 1A/1B result, called phenotype results, then each section's read and inferred counts. One
+  drugs with a read 1A/1B result, called phenotype results (a call none of whose positions the file lists, read from restored genotypes alone, becomes
+  `unknown` in `withhold_unread_call`: "<gene> function unknown", no diplotype, conclusion, drug rows, candidate pairs or AI
+  prompt; a deletion read from coverage keeps its call. It and every ambiguous or unread gene are listed as *Not decided
+  from your file*, so the summary never falls back to "no drug with a prescribing guideline" over it: the model reviewer,
+  statin 0.2.0/0.2.1, 2026-12-19), then each section's read and inferred counts. One
   variant in several modules is named once. Sections order clinical (a row with `clin_sig`), then directional,
   then trait (`medical_sections_first`). Tests: `tests/test_report_logic.py`.
 - **An empty ClinVar panel says what it looked for** (`clinvar_panel_positions`: distinct positions its lead
   table lists as (likely) pathogenic through the effective `clin_sig`; 0 for other modules, read only for an
-  empty section) and what a variant-only file cannot see, instead of "No annotated variants were found"; it
-  ranks with the clinical sections (`medical_sections_first`). Tests: `tests/test_report_logic.py`.
+  empty section), at how many of its positions the file gives a clear result (`site_coverage`'s `called`: passing
+  calls of any genotype, never inferred ones; not said for a run before it was counted) and what a variant-only
+  file cannot see, instead of "No annotated variants were found"; never "reassuring" (just-dna-curation's model
+  reviewer, 2026-12-18). It ranks with the clinical sections (`medical_sections_first`). Tests:
+  `tests/test_report_logic.py`, `tests/test_site_coverage.py`.
 - **A ClinVar finding shows ClinVar's review stars** from the module's `clinical_assertions.parquet`
   (`ModuleInfo.clinical_assertions_url`; the ClinVar builder runs `enrich_clinical_assertions` after `enrich`
   and clears the old table first, since the pass merges). `_join_clinical_assertions` joins on
@@ -524,7 +531,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   then none; `_tier_rank`, within one module only), then risk or protective before neutral, then the larger
   authored effect (`_effect_magnitude`: |log| of a ratio, else |value|; order only, never shown), shows each
   genotype's `phenotype` as a Result column, and, when its annotations state two or more `category` values,
-  one table per category (`group_by_category`, rows with none last as *Other*), with an index of them when
+  one table per category (`group_by_category`, rows with none last as *Other*), each opened once by its plain-language text before key, table or empty state (`describe_groups`: the README's "What each trait is" entry `- **Label:** prose`, the category matched exactly, then with an expansion such as "(IBS)" set aside; ambiguous shows nothing; else a `##`/`###` section named after it; the interim source agreed with the model reviewer, 2026-12-19, until the format has a field), with an index of them when
   there are three or more. A directional module without weights counts *Lower-risk / Higher-risk version*,
   never *Positive / Negative*, and says the rows are not added up. The copies column counts the study's effect
   allele (`_effect_copies`, "1 of 2 (G)"), never "same" / "different", and the genotype cell bolds that allele
@@ -538,12 +545,20 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   (risk) or green (protective) as the bar lengthens (`_bar_colour`), grey for a trait module, never the sign;
   the row's result text stays beside it. A bar only where `effect_unit` (the row's, else the one its studies state for
   the same effect allele, `_study_effect_unit`) states a per-copy model (`_states_per_copy`; a carrier estimate drawn per copy doubled rs5742904's OR 7) and the genotype was read, not
-  inferred; otherwise a stated size shows "as reported", with no copy arithmetic. No bar without a countable
+  inferred; otherwise a stated size is the study's, never the reader's (`_study_estimate`; the manifest keeps it as
+  `as_reported` with `study` naming what showed): a ratio as a grey dot on a log axis centred on 1 headed "Study OR 1.3 for allele T ·
+  Higher odds" in the study's digits ("per T" only where a per-copy model is stated; check-report fails "per <allele>" beside
+  "did not specify how the effect changes with each copy"), numbered axis ends, the reader's allele count on its own line and why there is no bar
+  (`_STUDY_NOTES`); any other measure as the study's direction in words, toward the scale's named end where its unit names
+  them (`_scale_ends`: "toward blond"); an allele the module cannot orient (`strand_unconfirmed`) says why (mirror letters,
+  or strand unconfirmed) and shows no dot and no count, and `_build_variant` drops its `effect_copies` and bold letter, so
+  nothing in the row marks the reader's genotype (check-report reads that from the page, not the manifest). The raw value and its unit sit in the details ("beta −0.064 as reported" was unreadable; the
+  maintainer through the model reviewer, 2026-12-18). No bar without a countable
   effect allele, or with a flag in `_NO_BAR_FLAGS`: `strand_unconfirmed`, or `dosage_model_poor` (a stated per-copy
   estimate whose additive model fits poorly, Skin's MC1R sites; shown "as reported (per-copy model fits poorly)").
   An as-reported value keeps the study's digits (up to six); one key per table says so and names each beta's short unit
   (`short_unit`). Numbers start at two significant digits and gain digits until the shown value stays on the
-  source's side of no effect (`_effect_number`; at two digits 117 coronary sites showed OR 1). The Evidence column counts papers by distinct PMID,
+  source's side of no effect (`_effect_number`; at two digits 117 coronary sites showed OR 1). A row's studies are those keyed by its rsID plus those keyed by its `chrom:start:ref` (`_row_studies`: eyes_ears 0.1.1 keys a deletion's study by position while its row carries an rsID). The Evidence column counts papers by distinct PMID,
   analyses apart, and names the studies' structured `ancestry`, else *Population not specified* (never the
   free-text `population`); agreement between studies is not computed. The expanded row opens on the conclusion,
   and ref/alt alleles, effect numbers, significance, method, priority, ontology term and flags sit in a closed
@@ -584,7 +599,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   expansion members, phased and non-diploid genotypes are `not_assessed` with the reason; a non-weights module
   (phenotype, pharmgkb) is not assessed. The module is registered in `MODULE_INFOS` **and**
   `DISCOVERED_MODULES` for the run and restored after (without the second, `validate_modules` drops it silently
-  and every genotype reads as a disagreement). First run, 2026-12-14: all 24 production modules, 0 disagreements.
+  and every genotype reads as a disagreement). First run, 2026-12-14: all 24 production modules, 0 disagreements. The committed per-module tables, V5 to V7 on all 27 production modules as served: `docs/validation/production_<date>.md` (with a JSON of every result beside it); the paper quotes counts only from there.
   Tests: `tests/test_known_answer.py` (the vendored `pleiotropy_tradeoff` spec, compiled at test time).
   **V6** (`validation/pgs_direction.py`, `--checks v6`): each module effect (placed variant, effect allele,
   `trait_efo_id`, sign of `effect_size` against `EFFECT_MEASURE_NULLS`) against every PGS Catalog score whose
@@ -615,7 +630,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
 - **`uv run pipelines check-report REPORT.html ...`** (`annotation/report_check.py`, RM18) checks a rendered report
   against its run manifest: Evidence paper and analysis counts against the expanded studies table, its population
   line, the shared columns, bars only on per-copy rows with both ends labelled and each sign held to its word, each
-  ancestry mark against the manifest's, section summaries against their rows, and table widths at 1366/1500/1920 px
+  ancestry mark against the manifest's, section summaries against their rows, each empty section (no rows in the page
+  or the manifest, no all-clear word, its clear-result count the run's own: `_check_empty_displays`), and table widths at 1366/1500/1920 px
   through headless Chromium (`not_assessed` where none is installed; there is none on the cluster). Every finding
   names its row; exit 0 pass, 1 fail, 4 not assessed. It parses with the standard library's `html.parser`, so it
   needs no new dependency. Tests: `tests/test_report_check.py`, each tampering of a rendered fixture caught.
@@ -624,7 +640,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   commit (read from `.git`, worktrees included, no subprocess); per shown row and uncovered call its variant key,
   genotype, call status (`called` / `inferred` / `uncovered`), result, direction, evidence summary and the effect
   shown with its model (`per_copy`, `as_reported`, none) and, when nothing was drawn, why (`effect_missing`,
-  `_bar_missing_reason`), and under `polygenic_scores` each score a module's `pgs.parquet` declares, as its section
+  `_bar_missing_reason`), per module its `coverage`, and under `polygenic_scores` each score a module's `pgs.parquet` declares, as its section
   showed it (status and reason, percentile, panel, raw match rate against the floor, training ancestry, curated
   direction only when resolved). Built from the view models the template renders, after the HTML is written. Listings glob
   `*.html`, so it never shows as a report. Asked by just-dna-curation's model reviewer for the paper's validation.
@@ -639,7 +655,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   checkpoint beside the sample (`just_dna_pipelines.prs_files.PRS_CHECKPOINT_FILENAME`, the one name both sides
   import; `report_logic` itself runs discovery on import, so the web UI never imports it for that), and
   `build_prs_section` shows "what a higher score means" only for a `resolved` just-prs curation. A report holds
-  the scores computed before it was generated. Tests: `tests/test_report_logic.py`.
+  the scores computed before it was generated. Tests: `tests/test_report_logic.py`. **A run may ask for scores by id**
+  (`annotate --pgs PGS000018`, the MCP's `start_annotation(pgs_ids=...)`, `AnnotationRequest.pgs_ids` → `ReportConfig.pgs_ids`):
+  the report scores them as it scores a module's own (`module_prs.requested_prs_rows`, cached in `requested_prs.json`
+  beside the sample, never in the web UI's checkpoint, which the web UI rewrites from its own rows) and
+  `merge_prs_rows` shows them with the checkpoint's, a requested score replacing the checkpoint's row for its id.
+  An id that could not be scored keeps a row saying why. Ids are checked by `prs_files.normalize_pgs_ids` (`PGS`
+  and six digits) before any job starts.
   **A module's own scores** (`annotation/module_prs.py`; Anton, 2026-12-16): a module that ships `pgs.parquet`
   (`ModuleInfo.pgs_url`) gets its declared PGS ids scored with just-prs at report time (`compute_prs_batch` with
   `precomputed_policy="off"`: its published-result lookup hashes the parquet as read, where `pos` is `start`, and
@@ -714,7 +736,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `manifest.weighting` present (`read_module_provenance`): a sum in unstated units is not shown (RM14). It sums
   called rows only, never `restored_hom_ref` ones, and so do Positive / Negative (RM12). Its
   Positive / Negative counts stay, since they fall back to direction, and read *of N read* beside a *Read from
-  your file* box (total minus inferred). `weighting` is free text and is
+  your file* box (total minus inferred). A module whose lead table marks no row `risk` (`module_directions`; lactase
+  persistence is `protective` only) counts one box, *Version the module marks protective*, never in risk words; a
+  section with nothing read opens on "Nothing in this section was read from your file" and counts nothing *of 0
+  read* (the model reviewer, lactose 2.0.0, 2026-12-18). `weighting` is free text and is
   never parsed for this. A module that authors no weights also shows no per-row weight and leaves
   `Module weight` out of the AI prompts (`apply_weight_visibility`, `weight_shown`): a "0.0" cell read as "no effect".
 - **Phenotype modules share one *Combined results* section after the per-position modules**, with one

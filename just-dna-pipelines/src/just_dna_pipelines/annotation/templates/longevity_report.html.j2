@@ -44,6 +44,10 @@ button { font: inherit; }
 .effect-bar { position: relative; display: block; width: 10rem; height: 0.7rem; border-radius: 0.35rem; background: var(--line, #e5e7eb); overflow: hidden; }
 .effect-bar-centre { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--muted, #6b7280); }
 .effect-bar-fill { position: absolute; top: 0.1rem; bottom: 0.1rem; border-radius: 0.25rem; }
+.effect-dot-scale { position: relative; display: block; width: 10rem; height: 0.7rem; border-bottom: 1px solid var(--line, #e5e7eb); }
+.effect-dot-scale .effect-bar-centre { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--muted, #6b7280); }
+.effect-dot { position: absolute; top: 0.05rem; width: 0.6rem; height: 0.6rem; margin-left: -0.3rem; border-radius: 50%; background: #6b7280; }
+.study-estimate { display: flex; flex-direction: column; gap: 0.15rem; min-width: 10.5rem; }
 .effect-bar-fill.tone-risk { background: #dc2626; }
 .effect-bar-fill.tone-protective { background: #16a34a; }
 .effect-bar-fill.tone-neutral { background: #6b7280; }
@@ -845,7 +849,10 @@ window.addEventListener("scroll", function() {
 {# One sentence per section: how many read results rest on studies including the reader's ancestry. #}
 {% macro ancestry_summary(counts) %}{% if counts and counts.read %}<p class="section-intro ancestry-summary">{% if not sample_superpopulation %}Your ancestry could not be inferred from your file with enough confidence, so results are not matched to the ancestry of their studies.{% elif not counts.assessable and counts.text_only %}Study populations are described in the details, but no ancestry codes are available for comparison with your ancestry, {{ sample_ancestry_words }} ({{ sample_superpopulation }}), inferred from your file by just-prs with confidence {{ "%.0f" | format((sample_ancestry.confidence or 0) * 100) }}%.{% elif counts.assessable %}Of the {{ counts.assessable }} results read from your file whose studies carry ancestry codes, {{ counts.included }} include your ancestry, {{ sample_ancestry_words }} ({{ sample_superpopulation }}), inferred from your file by just-prs with confidence {{ "%.0f" | format((sample_ancestry.confidence or 0) * 100) }}%.{% if counts.not_included %} {{ counts.not_included }} rest only on studies in other ancestries.{% endif %}{% if counts.no_match_coded %} {{ counts.no_match_coded }} have no match among the coded studies and other studies without a code.{% endif %}{% if counts.text_only %} For {{ counts.text_only }} more, the studies describe their populations in words only (see the details), so they are not compared.{% endif %}{% else %}No study of these results gives a population to compare with your ancestry, {{ sample_ancestry_words }} ({{ sample_superpopulation }}).{% endif %}{% if counts.no_population and (counts.assessable or counts.text_only) %} For {{ counts.no_population }}, no population is given.{% endif %} This is about where the evidence comes from, not about whether a result applies to you.</p>{% endif %}{% endmacro %}
 
-{% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"><span class="effect-bar" role="img" aria-label="{{ bar.text }}" title="{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small></div>{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing or 'no bar' }}.">{{ v.effect_reported }}</small>{% elif v.effect_missing and v.effect_missing.startswith("no estimate given") %}<small class="muted-note" title="The module gives no effect size for evidence it rates tier D on its own scale; the module's notes say what each tier means.">no estimate: evidence tier D</small>{% else %}<small class="muted-note">no measured size</small>{% endif %}{% endmacro %}
+{# A size drawn without a personal bar (`report_logic._study_estimate`): the study's estimate, never the reader's.
+   A dot sits on a log axis centred on no effect; the reader's allele count is a separate line, never multiplied in. #}
+{% macro study_estimate(v) %}{% set e = v.effect_study %}<div class="study-estimate study-estimate-{{ e.kind }}" data-kind="{{ e.kind }}" title="No effect is drawn for you: {{ v.effect_missing }}.">{% if e.kind == "dot" %}<small class="study-dot-head">Study {{ e.measure }} <strong>{{ e.number }}</strong> {{ e.per }} {{ e.allele }} · {{ e.side }}</small><span class="effect-dot-scale" role="img" aria-label="{{ e.label }}" title="{{ e.label }}: the study's estimate for one copy, not multiplied by yours"><span class="effect-bar-centre"></span><span class="effect-dot" style="left:{{ e.left }}%"></span></span><span class="effect-bar-ends"><span>{{ e.ends[0] }}</span><span>1 · no difference</span><span>{{ e.ends[1] }}</span></span>{% endif %}{% if e.text %}<small class="muted-note">{{ e.text }}</small>{% endif %}{% if e.kind != "unresolved" and v.effect_copies is not none and v.effect_allele %}<small class="muted-note">{% if v.restored %}Inferred, not read: {% else %}You carry {% endif %}{{ v.effect_copies }} of 2 {{ v.effect_allele }}</small>{% endif %}</div>{% endmacro %}
+{% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"><span class="effect-bar" role="img" aria-label="{{ bar.text }}" title="{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small></div>{% elif v.effect_study %}{{ study_estimate(v) }}{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing or 'no bar' }}.">{{ v.effect_reported }}</small>{% elif v.effect_missing and v.effect_missing.startswith("no estimate given") %}<small class="muted-note" title="The module gives no effect size for evidence it rates tier D on its own scale; the module's notes say what each tier means.">no estimate: evidence tier D</small>{% else %}<small class="muted-note">no measured size</small>{% endif %}{% endmacro %}
 
 {% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype) %}
 <tbody id="{{ tbody_id }}">
@@ -909,6 +916,7 @@ window.addEventListener("scroll", function() {
             {% if v.effect_copies is not none %}<tr><th>Copies of the effect allele</th><td>{{ v.effect_copies }} of 2 ({{ v.effect_allele }})</td></tr>{% endif %}
             {{ variant_detail_row("Direction", v.direction | capitalize) }}
             {% if v.effect_bar %}<tr><th>Effect for your genotype</th><td>{{ v.effect_bar.text }}</td></tr>{% endif %}
+            {% if v.effect_study %}<tr><th>Study estimate</th><td class="study-estimate-raw">{{ v.effect_study.raw }}</td></tr>{% endif %}
             {% if v.clin_sig_label %}
             <tr><th>ClinVar</th><td>{{ v.clin_sig_label }}</td></tr>
             {% elif v.clinvar %}
@@ -1026,7 +1034,7 @@ window.addEventListener("scroll", function() {
    choices are made over every row, so the read table and the inferred fold have the same columns. #}
 {% set show_weight = variants | rejectattr("weight_shown", "sameas", false) | list | length > 0 %}
 {% set show_result = variants | selectattr("phenotype") | list | length > 0 %}
-{% set show_bar = (variants | selectattr("effect_bar") | list | length > 0) or (variants | selectattr("effect_reported") | list | length > 0) %}
+{% set show_bar = (variants | selectattr("effect_bar") | list | length > 0) or (variants | selectattr("effect_reported") | list | length > 0) or (variants | selectattr("effect_study") | list | length > 0) %}
 {% set show_evidence = variants | selectattr("evidence_summary") | list | length > 0 %}
 {% set show_phenotype = variants | selectattr("trait_label") | list | length > 0 %}
 {% if variants | selectattr("effect_bar") | list %}{{ effect_bar_key(variants) }}{% endif %}
@@ -1166,7 +1174,7 @@ window.addEventListener("scroll", function() {
     <section class="report-section" id="summary">
         <p class="section-kicker">Summary</p>
         <h2>At a glance</h2>
-        {% if s.clinvar or s.strong or s.drugs or s.phenotype_calls %}
+        {% if s.clinvar or s.strong or s.drugs or s.phenotype_calls or s.phenotype_undecided %}
         <p class="section-intro">
             These are the results read directly from your file that the modules rate best supported. Each
             links to its section, where its evidence and its limits are given. Results inferred from a
@@ -1205,6 +1213,18 @@ window.addEventListener("scroll", function() {
             {% for f in s.phenotype_calls %}
             <li>
                 <strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.assumed %} (some positions assumed, not read){% endif %}.{% if f.sentence %} {{ f.sentence }}{% endif %}
+                <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if s.phenotype_undecided %}
+        <h3 class="summary-heading">Not decided from your file</h3>
+        <ul class="summary-list">
+            {% for f in s.phenotype_undecided %}
+            <li>
+                <strong>{{ f.gene }}</strong>: {% if f.status == "unknown" %}function unknown, as your file lists none of the {{ f.positions }} position{% if f.positions != 1 %}s{% endif %} this result reads{% elif f.status == "ambiguous" %}more than one result fits your file{% else %}your file has no information at the positions this result depends on{% endif %},
+                so whether a prescribing guideline applies to you cannot be said from it.
                 <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
             </li>
             {% endfor %}
@@ -1319,22 +1339,38 @@ window.addEventListener("scroll", function() {
         <h2>{{ mod.display_name }}</h2>
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
         {% if mod.variants %}
-        <p class="section-intro">
+        {% set read_count = mod.summary.total_variants - (mod.summary.total_restored or 0) %}
+        {# A section whose every row is inferred says so first: "matched 6 variants" over six assumed
+           genotypes read as six measurements (just-dna-curation's model reviewer, lactose 2.0.0, 2026-12-18). #}
+        <p class="section-intro section-reads" data-read="{{ read_count }}" data-inferred="{{ mod.summary.total_restored or 0 }}">
+            {% if read_count == 0 %}
+            Nothing in this section was read from your file. All {{ mod.summary.total_variants }} result{% if mod.summary.total_variants != 1 %}s{% endif %}
+            of the <strong>{{ mod.display_name }}</strong> module {% if mod.summary.total_variants != 1 %}are{% else %}is{% endif %} inferred: your file has
+            no entry at {% if mod.summary.total_variants != 1 %}these positions{% else %}this position{% endif %}, so the common version is assumed, not measured.
+            {% elif mod.summary.total_restored %}
+            The <strong>{{ mod.display_name }}</strong> module has {{ read_count }} result{% if read_count != 1 %}s{% endif %}
+            read from your file and {{ mod.summary.total_restored }} inferred, not read.
+            {% else %}
             The <strong>{{ mod.display_name }}</strong> module matched {{ mod.summary.total_variants }}
-            variant{% if mod.summary.total_variants != 1 %}s{% endif %}. Expand a row to inspect the
-            conclusion, evidence, and any additional authored fields.
+            variant{% if mod.summary.total_variants != 1 %}s{% endif %}, all read from your file.
+            {% endif %}
+            Expand a row to inspect the conclusion, evidence, and any additional authored fields.
         </p>
         {% if not mod.summary.directional %}<p class="section-intro">These results describe traits rather than good or bad outcomes: the module marks none of them as protective or risky, so they are not counted as positive or negative and their weights are not coloured.</p>{% endif %}
         <div class="summary-card">
             {# Positive and Negative count read rows only, so they are said out of those (RM14 item 5). #}
-            {% set read_count = mod.summary.total_variants - (mod.summary.total_restored or 0) %}
             <div class="stat-box"><div class="number">{{ read_count }}</div><div class="label">Read from your file</div></div>
-            {% if mod.summary.directional %}
+            {# Nothing read: no counts "of 0 read". #}
+            {% if mod.summary.directional and read_count > 0 %}
             {# Without weights there is no balance to strike: "Positive" read as a positive test and the
                pair invited a net verdict (just-dna-curation's review of coronary 2.3.6, RM14). #}
             {% if mod.summary.weighted %}
             <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Positive, of {{ read_count }} read</div></div>
             <div class="stat-box stat-negative"><div class="number">{{ mod.summary.total_negative }}</div><div class="label">Negative, of {{ read_count }} read</div></div>
+            {% elif mod.summary.risk_authored is sameas false %}
+            {# A module marking only protective versions (lactase persistence) is not about risk (the model
+               reviewer, 2026-12-18): one count, in the module's own word. #}
+            <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Version the module marks protective, of {{ read_count }} read</div></div>
             {% else %}
             <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Lower-risk version, of {{ read_count }} read</div></div>
             <div class="stat-box stat-negative"><div class="number">{{ mod.summary.total_negative }}</div><div class="label">Higher-risk version, of {{ read_count }} read</div></div>
@@ -1348,7 +1384,7 @@ window.addEventListener("scroll", function() {
         {# One plain sentence beside the count (the maintainer, 2026-12-14, of the skin_looks report). #}
         {{ ancestry_summary(mod.summary.ancestry_counts) }}
         {% if mod.summary.total_restored %}<p class="section-intro">Inferred means your file has no entry at that position, so the report assumes you carry the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from your DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
-        {% if mod.summary.directional and not mod.summary.weighted %}<p class="section-intro">Each row is its own association, with its own evidence. The counts above are not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
+        {% if mod.summary.directional and not mod.summary.weighted and read_count > 0 %}<p class="section-intro">Each row is its own association, with its own evidence. The counts above are not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {{ meta_findings_block(mod.meta_findings or []) }}
         {% if mod.groups and mod.groups | length > 2 %}
@@ -1360,6 +1396,8 @@ window.addEventListener("scroll", function() {
         {# A multi-trait module, one table per trait (`annotations.category`; RM14). #}
         {% for g in mod.groups %}
         <h3 class="module-group" id="module-{{ mod.module_name }}-group{{ loop.index }}">{{ g.title }} · {{ g.variants | length }} variant{% if g.variants | length != 1 %}s{% endif %}</h3>
+        {# The trait in plain words, once, before its key, table or empty state (the maintainer, 2026-12-18). #}
+        {% for p in g.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
         {{ variant_table(g.variants, mod.module_name ~ "Group" ~ loop.index ~ "TBody", none) }}
         {% endfor %}
         {% else %}
@@ -1372,10 +1410,20 @@ window.addEventListener("scroll", function() {
         {# RM14 item 6: "No annotated variants" read as an all-clear. Say what was looked for, what
            finding none means, and what this kind of file cannot see. #}
         {% set n = mod.summary.clinvar_panel_positions %}
+        {% set panel_cov = (coverage_notes | default({})).get(mod.module_name) %}
         <p class="no-results">Your file shows none of the variants this panel lists as disease-causing
             ({{ "{:,}".format(n) }} position{% if n != 1 %}s{% endif %} in the genome).</p>
-        <p class="section-intro">That is reassuring, but it is not a clean bill of health. A file that lists
-            only where your DNA differs from the reference cannot show whether a position was read at all,
+        {# "That is reassuring" said more than a variant-only file proves (just-dna-curation's model
+           reviewer, 2026-12-18): say how much was looked at instead. #}
+        {% if panel_cov and panel_cov.called is not none %}
+        <p class="section-intro panel-calls" data-called="{{ panel_cov.called }}" data-sites="{{ panel_cov.sites }}">Your file
+            gives a clear result at {{ "{:,}".format(panel_cov.called) }} of the panel's {{ "{:,}".format(panel_cov.sites) }}
+            position{% if panel_cov.sites != 1 %}s{% endif %}, and none of those is a version the panel lists as
+            disease-causing. At the other {{ "{:,}".format(panel_cov.sites - panel_cov.called) }} it has no
+            entry, or none clear enough to trust.</p>
+        {% endif %}
+        <p class="section-intro">This is not a clean bill of health. A file that lists only where your DNA
+            differs from the reference cannot show whether a position without an entry was read at all,
             and sequencing of this kind often misses larger deletions, duplications and repeat changes,
             which cause some of these conditions. If these conditions run in your family, a doctor or
             genetic counsellor can say whether a clinical test is worth doing, whatever this section shows.</p>

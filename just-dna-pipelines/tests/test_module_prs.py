@@ -10,13 +10,18 @@ from pathlib import Path
 import polars as pl
 import pytest
 
+from just_dna_pipelines.annotation import module_prs
 from just_dna_pipelines.annotation.module_prs import (
     MODULE_PRS_DIRNAME,
+    REQUESTED_PRS_FILENAME,
     declared_scores,
     module_prs_for_report,
     module_prs_view,
+    requested_prs_rows,
     scored_rows,
 )
+from just_dna_pipelines.annotation.report_logic import build_prs_section, merge_prs_rows
+from just_dna_pipelines.prs_files import normalize_pgs_ids
 
 
 def _pgs(rows: list[dict]) -> pl.DataFrame:
@@ -120,3 +125,77 @@ def test_a_scoring_failure_leaves_the_rows_not_assessed_and_no_declaration_shows
     assert rows[0]["reason"] == "scoring failed: the score files or reference distributions could not be read"
     assert not (sample / MODULE_PRS_DIRNAME / "coronary.json").exists()           # a failure is not cached
     assert module_prs_for_report(sample, "coronary", None, "EUR", broken) == []
+
+
+@pytest.mark.parametrize(("asked", "expected"), [
+    ([" pgs000018", "PGS000018", "PGS005296"], ["PGS000018", "PGS005296"]),        # upper-cased, de-duplicated
+    ([], []),
+], ids=["normalized", "none"])
+def test_score_ids_a_run_asks_for_are_normalized(asked, expected) -> None:
+    assert normalize_pgs_ids(asked) == expected
+
+
+@pytest.mark.parametrize("bad", ["PGS18", "EFO_0001645", "", "PGS0000189", "ПГС000018"])
+def test_a_malformed_score_id_is_refused(bad: str) -> None:
+    with pytest.raises(ValueError, match="not a PGS Catalog score id"):
+        normalize_pgs_ids(["PGS000018", bad])
+
+
+def test_requested_scores_are_scored_cached_and_reach_the_prs_section(tmp_path: Path) -> None:
+    sample = _sample(tmp_path)
+    calls: list[tuple] = []
+
+    def scorer(normalized: Path, ids: list[str], ancestry: str) -> list[dict]:
+        calls.append((tuple(ids), ancestry))
+        return [_scored(i, percentile=43.14) for i in ids if i != "PGS000999"]   # one id the scorer cannot score
+
+    rows = requested_prs_rows(sample, ["PGS000018", "pgs000999"], None, scorer)
+    assert calls == [(("PGS000018", "PGS000999"), "EUR")]                        # no confident ancestry: EUR panel
+    assert (sample / REQUESTED_PRS_FILENAME).exists()
+    assert requested_prs_rows(sample, ["PGS000018", "PGS000999"], None, scorer) == rows and len(calls) == 1
+    assert [(r["pgs_id"], r["percentile"]) for r in rows] == [("PGS000018", "43"), ("PGS000999", "")]
+    assert rows[1]["percentile_caveat"] == "not scored for this file"
+    # A requested score replaces the web UI checkpoint's row for the same id; the checkpoint's others stay.
+    checkpoint = [{"pgs_id": "PGS000018", "percentile": "99", "trait": "Old"},
+                  {"pgs_id": "PGS000337", "percentile": "12", "trait": "Other trait"}]
+    merged = merge_prs_rows(checkpoint, rows)
+    assert {r["pgs_id"]: r["percentile"] for r in merged} == {"PGS000018": "43", "PGS000337": "12", "PGS000999": ""}
+    section = {s["pgs_id"]: s for t in build_prs_section(merged) for s in t["scores"]}
+    assert section["PGS000018"]["percentile"] == "43" and section["PGS000018"]["curated"] is True
+    assert section["PGS000999"]["reliable"] is False and section["PGS000999"]["caveat"] == "not scored for this file"
+
+
+def test_a_failed_request_keeps_its_rows_with_the_reason(tmp_path: Path) -> None:
+    def broken(normalized: Path, ids: list[str], ancestry: str) -> list[dict]:
+        raise OSError("reference distributions unreachable")
+
+    sample = _sample(tmp_path)
+    rows = requested_prs_rows(sample, ["PGS000018"], "AFR", broken)
+    assert [(r["pgs_id"], r["percentile"], r["percentile_caveat"]) for r in rows] == [
+        ("PGS000018", "", "scoring failed: the score files or reference distributions could not be read")]
+    assert not (sample / REQUESTED_PRS_FILENAME).exists()                         # a failure is not cached
+    assert requested_prs_rows(sample, [], "AFR", broken) == []
+
+
+def test_new_reference_distributions_are_scored_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """just-prs withdrew PGS000018's distribution on 2026-12-16 without a release; a cached percentile must not
+    outlive the distributions it was placed in."""
+    cache_dir = tmp_path / "prs_cache"
+    monkeypatch.setattr(module_prs, "resolve_cache_dir", lambda: cache_dir)
+    sample = _sample(tmp_path)
+    calls: list[int] = []
+    distributions = cache_dir / module_prs.REFERENCE_DISTRIBUTIONS
+
+    def scorer(normalized: Path, ids: list[str], ancestry: str) -> list[dict]:
+        calls.append(1)
+        distributions.parent.mkdir(parents=True, exist_ok=True)
+        distributions.write_bytes(b"v1")                                          # the first scoring pulls them
+        return [_scored(i) for i in ids]
+
+    declared = declared_scores(_pgs([CAD]))
+    scored_rows(sample, "coronary", declared, "EUR", scorer)
+    scored_rows(sample, "coronary", declared, "EUR", scorer)
+    assert len(calls) == 1                                                       # the pull itself is no change
+    distributions.write_bytes(b"version two")                                    # just-prs publishes new ones
+    scored_rows(sample, "coronary", declared, "EUR", scorer)
+    assert len(calls) == 2

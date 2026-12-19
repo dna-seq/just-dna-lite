@@ -1318,6 +1318,48 @@ def test_a_directional_module_without_weights_renders_no_net_weight() -> None:
     assert '<div class="label">Net weight</div>' in _render(other_modules=[weighted])
 
 
+@pytest.mark.parametrize("directions,expected", [
+    (["protective", "neutral"], {"protective"}),          # lactase persistence: protective only
+    (["protective", "risk", "neutral"], {"protective", "risk"}),
+    (["neutral", "unknown"], set()),
+])
+def test_module_directions_names_the_evaluative_directions_the_lead_table_has(tmp_path, directions, expected) -> None:
+    lead = tmp_path / "weights.parquet"
+    pl.DataFrame({"rsid": [f"rs{i}" for i in range(len(directions))], "direction": directions}).write_parquet(lead)
+    info = ModuleInfo(name="m", repo_id="r", path=str(tmp_path), lead_url=str(lead))
+    assert report_logic.module_directions("m", info) == frozenset(expected)
+    assert report_logic.module_is_directional("m", info) is bool(expected)
+    assert report_logic.module_directions("m", None) is None
+
+
+def test_a_module_marking_only_protective_versions_is_not_counted_in_risk_words() -> None:
+    """Lactose 2.0.0 marks persistence protective and nothing risk; "Higher-risk version" framed a trait
+    as a risk (just-dna-curation's model reviewer, 2026-12-18)."""
+    module = _module_data([_build_variant(_trait_row("rs1", 0.0, "protective"), {}),
+                           _build_variant(_trait_row("rs2", 0.0, "neutral"), {})])
+    module["summary"]["risk_authored"] = False
+    html = _render(other_modules=[module])
+    assert "Version the module marks protective, of 2 read" in html
+    assert "risk version" not in html.lower()
+    module["summary"]["risk_authored"] = True
+    assert "Higher-risk version, of 2 read" in _render(other_modules=[module])
+
+
+def test_a_section_read_entirely_by_inference_says_so_first_and_counts_nothing_of_zero() -> None:
+    """Lactose 2.0.0 on both genomes: six rows, all inferred, under "matched 6 variants" and "0 Lower-risk
+    version, of 0 read" (the model reviewer, 2026-12-18)."""
+    rows = [_build_variant(_trait_row(f"rs{i}", 0.0, "protective"), {}) for i in (1, 2, 3)]
+    module = _module_data(rows)
+    module["summary"]["total_restored"] = 3
+    html = _render(other_modules=[module])
+    assert "Nothing in this section was read from your file. All 3 results" in " ".join(html.split())
+    assert 'data-read="0" data-inferred="3"' in html
+    assert "matched 3" not in html and "of 0 read" not in html
+    module["summary"]["total_restored"] = 1
+    mixed = " ".join(_render(other_modules=[module]).split())
+    assert "has 2 results read from your file and 1 inferred, not read" in mixed and "of 2 read" in mixed
+
+
 def test_a_manifest_that_fails_validation_still_reports_its_stated_version(tmp_path) -> None:
     """A registry install whose namespace breaks the format's rule (`author-A`) used to lose its whole
     manifest, so the report said Not stated for a version and digest the file states plainly."""
@@ -2106,6 +2148,15 @@ def test_an_empty_clinvar_panel_says_what_it_looked_for_and_what_it_cannot_see(m
     assert "Your file shows none of the variants this panel lists as disease-causing" in html
     assert "(3 positions in the genome)" in html and "not a clean bill of health" in html
     assert "No annotated variants were found for this module." not in html
+    # "That is reassuring" said more than a variant-only file proves (model reviewer, 2026-12-18).
+    assert "reassuring" not in html
+    assert "clear result at" not in html  # no coverage counted: no calls sentence, never a zero
+    coverage = {"sites": 57_643, "read": 2, "other_genotype": 31, "called": 31}
+    notes = report_logic.module_coverage_notes([{"name": "cancer", "coverage": coverage}])
+    counted = _render(other_modules=[empty], coverage_notes=notes)
+    assert "gives a clear result at 31 of the panel&#39;s 57,643" in counted or \
+        "gives a clear result at 31 of the panel's 57,643" in counted
+    assert f"At the other {57_643 - 31:,} it has no" in counted
     trait = {**_module_data([]), "module_name": "bigfive"}
     assert "No annotated variants were found for this module." in _render(other_modules=[trait])
     directional = {**_module_data([]), "module_name": "coronary"}
@@ -2434,7 +2485,8 @@ def test_no_dosage_bar_without_a_per_copy_model_or_on_an_inferred_genotype(unit,
     assert v["effect_bar"] is None and v["effect_reported"] == "OR 7 as reported"
     html = _render(other_modules=[_module_data([v])])
     row_text = re.sub(r"<[^>]+>", " ", html.split('class="variant-summary')[1].split("</tr>")[0])
-    assert "OR 7 as reported" in html and "per copy" not in row_text  # shown text; the tooltip names the reason
+    per = "per" if unit == "per copy of the effect allele" else "for allele"  # "per T" only with a per-copy model
+    assert f"Study: OR 7 {per} T" in html and "per copy" not in row_text  # the study's value; the tooltip names the reason
     assert 'class="effect-bar-key"' not in html and "no change" not in html
 
 
@@ -2454,7 +2506,7 @@ def test_a_poor_per_copy_model_flag_shows_the_study_value_with_its_caveat_and_no
     assert strand["effect_reported"] == "OR 2.97 as reported" and "strand_unconfirmed" in strand["effect_missing"]
     assert strand["effect_missing"] != flagged["effect_missing"]
     html = _render(other_modules=[_module_data([flagged, plain])])
-    assert "OR 2.97 as reported (per-copy model fits poorly)" in html and "OR 8.8" not in html
+    assert "Study OR <strong>2.97</strong> per T" in html  # a per-copy model is stated, only a poor fit and "per-copy model fits poorly" in html and "OR 8.8" not in html
 
 
 @pytest.mark.parametrize(("value", "null", "shown"), [
@@ -2536,8 +2588,7 @@ def test_a_value_shown_as_reported_says_its_own_reason(flags, restored, unit, re
     v["restored"] = restored
     apply_effect_bars([v])
     html = _render(other_modules=[_module_data([v])])
-    tip = re.search(r'<small title="The study&#39;s value as it reported it, not multiplied by your copies: ([^"]*)">', html)
-    tip = tip or re.search(r'<small title="The study\'s value as it reported it, not multiplied by your copies: ([^"]*)">', html)
+    tip = re.search(r'data-kind="[a-z]+" title="No effect is drawn for you: ([^"]*)">', html)
     assert tip is not None and reason in tip.group(1)
     others = {"orientation as unconfirmed", "genotype inferred, not read", "structured study unit (effect_unit) is missing"} - {reason}
     assert not any(o in tip.group(1) for o in others)
@@ -2665,6 +2716,40 @@ def test_a_row_takes_the_unit_of_the_study_whose_estimate_it_carries() -> None:
     assert w["effect_unit"] == ""  # no study carries 0.33 and the rest disagree: nothing taken
 
 
+def _unit_study(pmid: str, allele: str, size: float, measure: str, unit: str, proxy: str | None = None) -> dict:
+    return {"pmid": pmid, "population": "", "conclusion": "", "study_design": "", "ancestry": ["EUR"],
+            "effect_allele": allele, "effect_size": size, "effect_measure": measure, "effect_unit": unit,
+            "proxy_rsid": proxy}
+
+
+def test_a_row_carrying_a_studys_estimate_for_the_other_allele_takes_its_per_copy_unit() -> None:
+    """Coronary 2.4.1, MECOM rs11721038 (the model reviewer, 2026-12-18): the row's OR 0.956 per C copy is
+    PMID 36474045's 1.046 per T copy, inverted; the other study is a proxy's beta on another allele. The row read
+    "as reported" with "missing or does not say per copy" under an OR-per-copy headline."""
+    studies = [_unit_study("35915156", "A", 0.04, "beta", "log odds of CAD per copy of the effect allele",
+                           proxy="rs16853198"),
+               _unit_study("36474045", "T", 1.0460232469360264, "OR", "odds ratio per copy of the effect allele")]
+    row = _effect_row("rs11721038", ["C", "T"], 0.956001697791291, "OR", allele="C", unit=None,
+                      direction="protective")
+    v = _build_variant(row, {"rs11721038": studies})
+    assert v["effect_unit"] == "odds ratio per copy of the effect allele"
+    apply_effect_bars([v])
+    assert v["effect_bar"] is not None and not v.get("effect_reported") and not v.get("effect_missing")
+
+
+@pytest.mark.parametrize(("theirs", "measure", "taken"), [
+    (1.0460232469360264, "OR", True),   # reciprocal of a ratio
+    (1.05, "OR", False),                # near, not the inverse
+    (-0.045, "beta", True),             # negation of a difference
+    (0.045, "beta", False),             # same sign is not the other allele's estimate
+])
+def test_only_an_exact_inverse_from_the_other_allele_lends_its_unit(theirs: float, measure: str, taken: bool) -> None:
+    ours = 1 / 1.0460232469360264 if measure == "OR" else 0.045
+    studies = [_unit_study("1", "T", theirs, measure, "per copy of the effect allele")]
+    v = _build_variant(_effect_row("rs1", ["C", "T"], ours, measure, allele="C", unit=None), {"rs1": studies})
+    assert (v["effect_unit"] == "per copy of the effect allele") is taken
+
+
 def test_a_tier_d_row_without_a_size_says_so_in_the_modules_terms() -> None:
     """The model reviewer, Longevity Map 3.0.1: 72 tier D rows read 'no measured size'."""
     v = _build_variant({**_effect_row("rs1", ["C", "T"], None, None), "flags": ["tier:D"]}, {})
@@ -2697,3 +2782,289 @@ def test_a_modules_own_polygenic_scores_render_in_its_section_apart_from_the_var
     assert "trained in EAS, not in your ancestry (EUR)" in table
     variants = section.split('id="module-coronary-pgs"')[0]
     assert "PGS000018" not in variants                                          # never mixed into variant rows
+
+
+# --- The module's own description heads its section and a single-module report (model reviewer, 2026-12-18)
+
+def _module_with_display(tmp_path: Path, description: str, title: str = "Own Title") -> Path:
+    compiled = compile_fixture("fut2_secretor", tmp_path / "own")
+    path = compiled / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["display"] = {**(manifest.get("display") or {}), "title": title, "report_title": title,
+                           "description": description}
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    return compiled
+
+
+@pytest.mark.parametrize("name", ["lipidmetabolism", "gut_liver_teeth_unconfigured"])
+def test_a_modules_own_description_wins_over_a_modules_yaml_default(tmp_path: Path, name: str) -> None:
+    """lipidmetabolism 3.0.1 states its overlap warning in its description; the repo's modules.yaml default
+    ("Lipid metabolism and cardiovascular risk variants") hid it, and an unconfigured module's page header read
+    "Annotation module: <name>"."""
+    own = "DNA spots linked to LDL and HDL cholesterol. Results overlap with the coronary module."
+    compiled = _module_with_display(tmp_path, own)
+    info = ModuleInfo(name=name, repo_id="r", path=str(compiled), lead_url=str(compiled / "weights.parquet"))
+    assert report_logic.module_display(name, info)[1] == own
+    assert report_logic.module_display(name, None)[1] == report_logic.get_module_description(name)
+
+
+def test_a_configured_title_is_kept_and_an_empty_own_description_falls_back(tmp_path: Path) -> None:
+    compiled = _module_with_display(tmp_path, "")
+    info = ModuleInfo(name="lipidmetabolism", repo_id="r", path=str(compiled), lead_url=str(compiled))
+    title, description = report_logic.module_display("lipidmetabolism", info)
+    assert title == report_logic.get_module_display_name("lipidmetabolism")
+    assert description == report_logic.get_module_description("lipidmetabolism") != ""
+
+
+# --- A row with an rsID whose study is keyed by position (eyes_ears 0.1.1, GTF2E2 rs35740987; 2026-12-18)
+
+def test_a_position_keyed_study_reaches_a_row_that_carries_an_rsid(monkeypatch) -> None:
+    """The deletion 8:30596692 CA>C has rsID rs35740987 on its variant rows; its study is keyed by position
+    (rsid null). Looked up by the rsID alone, the row showed no evidence (the model reviewer, 2026-12-18)."""
+    studies = pl.DataFrame({
+        "rsid": [None, "rs35740987", None],
+        "chrom": ["8", "8", "17"], "start": [30596692, 30596692, 47617876], "ref": ["CA", "CA", "AT"],
+        "pmid": ["33627673", "1", "2"], "conclusion": ["by position", "by rsid", "elsewhere"],
+    })
+    monkeypatch.setattr(report_logic, "_scan_optional_module_table", lambda *a, **k: studies.lazy())
+    annotated = pl.DataFrame({"rsid": ["rs35740987", "rs35740987"], "chrom": ["8", "8"],
+                              "start": [30596692, 30596692], "ref": ["CA", "CA"]})
+    loci = report_logic._annotated_loci(annotated)
+    assert loci == ["8:30596692:CA"]
+    found = report_logic.load_studies_for_variants(["rs35740987"], "eyes_ears", object(), loci=loci)
+    row = {"chrom": "8", "start": 30596692, "ref": "CA"}
+    assert [s["pmid"] for s in report_logic._row_studies(found, "rs35740987", row)] == ["1", "33627673"]
+    # A row without an rsID still finds its own position's study, and only that one.
+    assert [s["pmid"] for s in report_logic._row_studies(found, None, row)] == ["33627673"]
+    assert report_logic._row_studies(found, "rs999", {"chrom": "1", "start": 5, "ref": "A"}) == []
+
+
+# --- A size drawn without a personal bar: the study's estimate, never the reader's (model reviewer, 2026-12-18)
+
+def _skin_row(rsid: str, genotype: list[str], allele: str, unit: str, flags: list[str]) -> dict:
+    return _effect_row(rsid, genotype, -0.064, "beta", allele=allele, direction="neutral", unit=unit, flags=flags)
+
+
+def test_an_unresolved_allele_shows_no_effect_and_a_dosage_unknown_beta_says_its_direction() -> None:
+    """Skin 0.4.1: rs2835660 (strand_unconfirmed) and rs7405453 (dosage model unknown) both read "beta −0.064 as
+    reported". The first must draw and say nothing about the reader; the second says the study's direction, and
+    both keep the raw value and its scale in the details."""
+    unresolved = _build_variant(_skin_row("rs2835660", ["C", "G"], "G", "points on a 0-6 eye colour scale per copy",
+                                          ["tier:A", "strand_unconfirmed"]), {})
+    unknown = _build_variant(_skin_row("rs7405453", ["A", "G"], "A",
+                                       "SD of the coded hair colour scale (blond lowest, black highest); dosage model unknown",
+                                       ["tier:A"]), {})
+    apply_effect_bars([unresolved, unknown])
+    assert unresolved["effect_bar"] is None and unresolved["effect_study"]["kind"] == "unresolved"
+    assert unknown["effect_bar"] is None and unknown["effect_study"]["kind"] == "words"
+    # The model reviewer: "In the study, the A version was linked to lighter hair" (blond lowest, black highest).
+    assert unknown["effect_study"]["text"].startswith("In the study, the A version was linked to values toward blond")
+    assert "dot" not in unknown["effect_study"]["text"]
+    assert "mirror letters" in unresolved["effect_study"]["text"]  # C/G: why the match is unresolved
+    html = _render(other_modules=[_module_data([unresolved, unknown])])
+    cells = " ".join(c.split("</td>")[0] for c in html.split('<td class="effect-column">')[1:])
+    assert cells and "as reported" not in cells and "0.064" not in cells
+    assert 'data-kind="unresolved"' in html and "cannot be matched to yours" in html
+    assert html.count('class="study-estimate-raw"') == 2 and "beta -0.064; SD of the coded hair colour scale" in html
+    # An unresolved allele never gets the reader's allele count either.
+    unresolved_cell = html.split('data-kind="unresolved"')[1].split("</div>")[0]
+    assert "You carry" not in unresolved_cell
+
+
+def test_a_ratio_without_a_per_copy_model_is_a_study_dot_with_the_allele_count_apart() -> None:
+    """An odds ratio the module does not state per copy is placed as the study gave it, centred on 1, never
+    multiplied by the reader's copies; the reader's count is its own line, and an inferred one says so."""
+    risk = _build_variant(_effect_row("rs1", ["T", "T"], 1.30, "OR", unit=None), {})
+    low = _build_variant(_effect_row("rs2", ["C", "T"], 0.80, "OR", unit="carriers vs non-carriers"), {})
+    inferred = _build_variant({**_effect_row("rs3", ["C", "C"], 1.10, "OR", unit=None),
+                               "genotype_evidence": EVIDENCE_RESTORED}, {})
+    barred = _build_variant(_effect_row("rs4", ["C", "T"], 1.2, "OR"), {})
+    apply_effect_bars([risk, low, inferred, barred])
+    assert barred["effect_bar"] is not None and barred["effect_study"] is None
+    dots = {v["rsid"]: v["effect_study"] for v in (risk, low, inferred)}
+    assert all(d["kind"] == "dot" for d in dots.values())
+    assert dots["rs2"]["left"] < 50 < dots["rs3"]["left"] < dots["rs1"]["left"] <= 100
+    assert dots["rs1"]["label"] == "Study: OR 1.3 for allele T"   # never 1.3² for T/T, and no per-copy claim
+    assert dots["rs3"]["label"] == "Study: OR 1.1 for allele T"
+    html = _render(other_modules=[_module_data([risk, low, inferred, barred])])
+    assert "You carry 2 of 2 T" in html and "Inferred, not read: 0 of 2 T" in html
+    assert html.count('class="effect-dot"') == 3
+
+
+# --- A plain-language explanation under each trait heading (the maintainer, through the model reviewer, 2026-12-18)
+
+_TRAIT_README = """# Gut
+
+## How this works
+
+Shared text.
+
+## Haemorrhoids
+
+Swollen veins at the lower end of the gut.
+They are common.
+
+Second paragraph.
+
+### Gallstones
+
+Hard lumps that form in the gallbladder.
+
+## Limits
+
+Not a trait.
+"""
+
+
+@pytest.mark.parametrize(("rows", "inferred"), [
+    ([("rs1", "Haemorrhoids")], False),
+    ([("rs1", "Haemorrhoids"), ("rs2", "Haemorrhoids"), ("rs3", "Gallstones")], False),
+    ([("rs1", "Haemorrhoids"), ("rs3", "Gallstones")], True),
+], ids=["one-variant", "several", "all-inferred"])
+def test_each_trait_heading_carries_its_readme_explanation_once_before_its_table(tmp_path, rows, inferred) -> None:
+    (tmp_path / "README.md").write_text(_TRAIT_README, encoding="utf-8")
+    variants = []
+    for rsid, category in rows + [("rs9", "Tooth decay")]:
+        v = _build_variant({**_trait_row(rsid, 0.0, "risk"), "category": category}, {})
+        v["restored"] = inferred
+        variants.append(v)
+    groups = report_logic.describe_groups(report_logic.group_by_category(variants), tmp_path)
+    by_title = {g["title"]: g["description"] for g in groups}
+    assert by_title["Haemorrhoids"] == ["Swollen veins at the lower end of the gut. They are common.", "Second paragraph."]
+    assert by_title.get("Gallstones", ["Hard lumps that form in the gallbladder."]) == ["Hard lumps that form in the gallbladder."]
+    assert by_title["Tooth decay"] == []  # no section: nothing invented
+    module = {**_module_data(variants), "groups": groups}
+    if inferred:
+        module["summary"]["total_restored"] = len(variants)
+    html = _render(other_modules=[module])
+    assert html.count("Swollen veins at the lower end of the gut.") == 1
+    heading = html.index('id="module-synthetic-group1"')
+    text = html.index("Swollen veins at the lower end of the gut.")
+    table = html.index("<table", heading)
+    assert heading < text < table
+
+
+def test_no_readme_or_no_module_dir_means_no_trait_text(tmp_path) -> None:
+    v = [{**_build_variant(_trait_row("rs1", 0.0, "risk"), {}), "category": c} for c in ("A", "B")]
+    assert all(g["description"] == [] for g in report_logic.describe_groups(report_logic.group_by_category(v), tmp_path))
+    assert all(g["description"] == [] for g in report_logic.describe_groups(report_logic.group_by_category(v), None))
+
+
+_TRAIT_LIST_README = """# Gut
+
+## What each trait is
+
+Each entry says what the trait is.
+
+- **Irritable bowel syndrome (IBS):** a long-lasting gut condition with belly pain and changed bowel habits.
+  It is common.
+- **Gallstones:** hard lumps in the gallbladder.
+- **Liver iron:** iron stored in the liver.
+- **Liver iron (MRI):** iron measured by MRI.
+
+## Limits
+
+Not a trait.
+"""
+
+
+@pytest.mark.parametrize(("category", "expected"), [
+    ("Gallstones", ["hard lumps in the gallbladder."]),                          # exact
+    ("Irritable bowel syndrome", ["a long-lasting gut condition with belly pain and changed bowel habits. It is common."]),
+    ("Liver iron", ["iron stored in the liver."]),                              # exact wins over the expansion
+    ("Tooth decay", []),                                                         # absent: nothing invented
+], ids=["exact", "expansion", "exact-before-loose", "absent"])
+def test_the_what_each_trait_is_list_gives_each_trait_its_text(tmp_path, category, expected) -> None:
+    """The interim source agreed with the model reviewer (2026-12-19): bold list labels ending in a colon,
+    wrapped prose; the category matched exactly first, then allowing an expansion such as (IBS)."""
+    (tmp_path / "README.md").write_text(_TRAIT_LIST_README, encoding="utf-8")
+    assert report_logic.readme_trait_text(tmp_path, [category]) == expected
+
+
+def test_an_ambiguous_trait_entry_shows_nothing(tmp_path) -> None:
+    (tmp_path / "README.md").write_text(_TRAIT_LIST_README.replace("- **Liver iron:** iron stored in the liver.\n", ""),
+                                        encoding="utf-8")
+    # "Liver iron" now matches only "Liver iron (MRI)" loosely: one entry, taken.
+    assert report_logic.readme_trait_text(tmp_path, ["Liver iron"]) == ["iron measured by MRI."]
+    two = _TRAIT_LIST_README.replace("- **Gallstones:**", "- **Liver iron (CT):** iron by CT.\n- **Gallstones:**")
+    (tmp_path / "README.md").write_text(two.replace("- **Liver iron:** iron stored in the liver.\n", ""), encoding="utf-8")
+    assert report_logic.readme_trait_text(tmp_path, ["Liver iron"]) == []
+
+
+# --- Statin 0.2.0 (the model reviewer, 2026-12-19): an assumed call is not "read", an undecided gene is not "no drug"
+
+def _slco(status: str, evidences: list[str], phenotype: str = "Normal Function") -> dict:
+    return {"module_name": "statin_response", "display_name": "Statin Response",
+            "genes": [{"gene": "SLCO1B1", "status": status, "phenotype": phenotype if status == "called" else "",
+                       "called_conclusions": [f"{phenotype}. Typical exposure."], "rules": [],
+                       "sites": [{"evidence": e} for e in evidences]}],
+            "members": [{"gene": "SLCO1B1", "evidence": e} for e in evidences]}
+
+
+@pytest.mark.parametrize(("status", "evidences", "where"), [
+    ("called", [EVIDENCE_CALLED, EVIDENCE_RESTORED], "phenotype_calls"),          # partly read: a read result
+    ("unknown", [EVIDENCE_RESTORED] * 35, "phenotype_undecided"),                 # SIMHIFQTILQ: none listed
+    ("ambiguous", [EVIDENCE_CALLED, EVIDENCE_RESTORED], "phenotype_undecided"),   # Anton, the partial control
+    ("not_assessable", ["no_call"] * 35, "phenotype_undecided"),                  # the missing control
+], ids=["partly-read", "all-assumed", "ambiguous", "nothing-read"])
+def test_a_combined_result_lands_in_the_summary_by_what_was_read(status, evidences, where) -> None:
+    summary = report_logic.build_opening_summary(None, [], [], [_slco(status, evidences)], {}, {})
+    lists = {k: summary[k] for k in ("phenotype_calls", "phenotype_undecided")}
+    assert [k for k, v in lists.items() if v] == [where]
+    two = [{**_module_data([_build_variant(_trait_row(r, 0.0, "risk"), {})]), "module_name": name}
+           for r, name in (("rs1", "one"), ("rs2", "two"))]  # At a glance opens a report of several sections
+    html = " ".join(_render(opening_summary=summary, other_modules=two).split())
+    assert "At a glance" in html
+    assert "and no drug with a prescribing guideline" not in html
+    if status == "unknown":
+        assert "SLCO1B1</strong>: function unknown, as your file lists none of the 35 positions" in html
+        assert "some positions assumed" not in html and "Normal Function" not in html.split("Combined results")[0]
+    if where == "phenotype_undecided":
+        assert "whether a prescribing guideline applies to you cannot be said from it" in html
+
+
+@pytest.mark.parametrize(("evidences", "unknown"), [
+    ([EVIDENCE_RESTORED] * 35, True),                 # SIMHIFQTILQ, statin 0.2.1: 0 of 35 read
+    ([EVIDENCE_CALLED] + [EVIDENCE_RESTORED] * 34, False),
+    ([], False),                                      # a call with no positions listed is left alone
+], ids=["none-read", "one-read", "no-sites"])
+def test_a_call_with_no_position_read_is_unknown_in_heading_body_details_and_prompt(evidences, unknown) -> None:
+    """The model reviewer, 2026-12-19: "SLCO1B1 function unknown" for zero directly read sites, no personal
+    diplotype, risk or drug text, and no AI prompt carrying it (statin_response REQUIREMENTS lines 36-37)."""
+    gene = {**_slco("called", evidences, "Normal Function")["genes"][0], "gene": "SLCO1B1",
+            "candidates": [{"haplotype_a": "*1", "haplotype_b": "*1"}], "readings": [], "structural_evidence": [],
+            "drug_rows": [{"drug": "simvastatin"}], "topic": "SLCO1B1", "phased_sites": 0}
+    report_logic.withhold_unread_call(gene)
+    assert (gene["status"] == "unknown") is unknown
+    if not unknown:
+        return
+    assert gene["phenotype"] == "" and gene["candidates"] == [] and gene["drug_rows"] == []
+    assert gene["called_conclusions"] == []
+    m = report_environment().get_template("phenotype_section.html.j2").module
+    gene["ai_explain_links"] = []
+    text = " ".join(str(m.trait_result(gene)).split()) + " ".join(str(m.more_details(gene)).split())
+    assert "<h4>SLCO1B1 function unknown</h4>" in text and "is unknown from this file" in text
+    assert "Normal Function" not in text and "*1" not in text and "simvastatin" not in text
+    assert "ai-explain-links" not in text
+
+
+
+def test_a_strand_unconfirmed_row_marks_and_counts_nothing_on_the_readers_genotype() -> None:
+    """Lipid rs28601761 (the model reviewer, 2026-12-19): bolded a letter "the study measured" with no effect shown."""
+    v = _build_variant(_effect_row("rs28601761", ["C", "G"], 0.0834, "beta", allele="C",
+                                   flags=["tier:A", "strand_unconfirmed"]), {})
+    plain = _build_variant(_effect_row("rs2", ["C", "G"], 0.0834, "beta", allele="C"), {})
+    assert v["effect_copies"] is None and not any(m["effect"] for m in v["genotype_marks"])
+    assert plain["effect_copies"] == 1 and any(m["effect"] for m in plain["genotype_marks"])
+    apply_effect_bars([v, plain])
+    html = _render(other_modules=[_module_data([v])])
+    assert 'class="effect-allele"' not in html.split("<style>")[0] + html.split("</style>")[-1]
+    assert "Copies of the effect allele" not in html
+
+
+def test_a_call_read_from_coverage_is_not_made_unknown() -> None:
+    """RHD's deletion is read from coverage across its span, so its sites are all restored yet the call is the file's."""
+    gene = {**_slco("called", [EVIDENCE_RESTORED] * 3, "RhD positive")["genes"][0], "gene": "RHD",
+            "candidates": [], "readings": [], "drug_rows": [], "structural_evidence": [{"reading": "one_present"}]}
+    report_logic.withhold_unread_call(gene)
+    assert gene["status"] == "called" and gene["phenotype"] == "RhD positive"

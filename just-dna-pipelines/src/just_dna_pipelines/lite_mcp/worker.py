@@ -125,6 +125,7 @@ def run_sample(record: JobRecord, sample: SampleRun, instance: DagsterInstance) 
         subject_id=_clean(meta.get("subject_id")),
         reuse_normalized=record.request.reuse_normalized,
         source_tag="mcp",
+        pgs_ids=record.request.pgs_ids,
     )
     sample.sample_id = request.partition_key
     sample.status = "running"

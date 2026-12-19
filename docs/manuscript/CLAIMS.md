@@ -80,3 +80,17 @@ Wordings the run's review stages proposed and the revise step applied; each narr
 | Generation I's configured workflow also ran a gene mapper and database annotators (28.7% and 17.1% of a run for annotators and mapper), so the 128- to 181-fold ratio compares unequal workloads | 1.2; 5.6; Supp. S2 | `benchmarks/a3/tables.md` (OakVar step times), Supp. S2 | done | OakVar 2.13.1 |
 | The PLINK2 agreement covers one genome, 100 scores, chromosomes 1 to 22, the counting of absent loci turned off, and the variants both tools can place | 3.2.1; 4 (opening) | Section 4.2 and Supp. S3 (just-prs 0.10.2 rerun) | done | PLINK2 |
 | The annotation benchmark ran on kernel 7.2.9-1-liquorix-amd64 with the performance governor and the registry's module versions of 10 October 2026 | Supp. Table S6 | `benchmarks/a3/env.json` (`machine.kernel`, `machine.governor`, `modules`) | done | none |
+
+### Module validation, RM17 (entered 2026-12-18, numbers 2026-12-19; nothing in v0.7 claims these yet)
+
+Planned claims for a validation paragraph, on Anton's word. The checks of what a module states (V1 to V4) are
+just-dna-curation's (its `docs/VALIDATION.md`); V5 to V8 run here (`pipelines validate-module`, `docs/ROADMAP.md`
+RM17). Source for every number: `docs/validation/production_2026-12-18.md` (c8cdcf0; the 27 modules production
+served on 2026-12-18, each verified against its digest; report code 14eaf79), totals summed from its table.
+
+| Claim | Where | Evaluation | State | Baseline |
+|---|---|---|---|---|
+| Every placed authored genotype of the production modules comes back matched to its own row when written into a synthetic genome and annotated through the real engine (V7) | not yet in the paper | `validation/known_answer.py` (b97230f): per module n, agreeing, disagreeing, unknown, Wilson 95% | done: 897,066 genotypes in 22 of 27 modules, 0 disagreements (pathogenic 616,858; cancer 145,664; cardio 123,398; Longevity Map 3.0.1 513); 5 modules not weights-led, not assessed (APOE, blood groups, FUT2, HFE, PharmGKB) | none (a self-consistency check of the engine, not accuracy against truth) |
+| A module's effect directions agree with the PGS Catalog weights for the same trait (V6) | not yet in the paper | `validation/pgs_direction.py` (b012b9f; scores oriented by just-prs's curated direction since b78031b) | done: 1,341 of 1,385 comparisons agree in the 6 modules with any; Big Five 3.2.6 1,005 of 1,018, Longevity Map 3.0.1 16 of 17, skin 0.4.0 64 of 64; most rows have no score for their trait (unknown) | PGS Catalog scores sharing the trait's EFO id; clumped and genome-wide counted apart |
+| A module's effect directions replicate in cohort summary statistics (V5) | not yet in the paper | `validation/replication.py` (b78031b): sign agreement, Wilson 95% | done: FinnGen R12 (independent) only sleep 1.0.7 compares, 64 of 80 (insomnia 39 of 55, restless legs 25 of 25); Pan-UKB (overlaps the source studies) 1,228 of 1,255 in 4 modules; most modules have no public cohort for their traits | FinnGen R12; Pan-UKB not independent |
+| Eye colour predicted from open PGP genomes matches the donors' stated eye colour (V8) | not yet in the paper | IrisPlex inputs on PGP genomes (RM17) | not run: waits on eye colour in skin_looks (bd2e372) | IrisPlex |

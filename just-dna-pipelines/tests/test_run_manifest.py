@@ -36,12 +36,13 @@ def test_each_shown_row_is_recorded_with_its_status_model_and_reason(tmp_path: P
     manifest = build_run_manifest(
         report_path=report, sample_name="s",
         module_provenance=[{"name": "m", "version": "2.3.8", "digest": "sha256:ab", "source_url": "x",
-                            "files_match": True}],
+                            "files_match": True, "coverage": {"sites": 9, "read": 4, "called": 3}}],
         registry_ids={"m": "ns/m@2.3.8"},
         sections=[_section([called, carrier, inferred, sizeless], [uncovered])],
     )
     assert manifest["modules"] == [{"name": "m", "registry_id": "ns/m@2.3.8", "version": "2.3.8",
-                                    "digest": "sha256:ab", "source": "x", "files_match": True}]
+                                    "digest": "sha256:ab", "source": "x", "files_match": True,
+                                    "coverage": {"sites": 9, "read": 4, "called": 3}}]
     by_rsid = {r["rsid"]: r for r in manifest["rows"]}
     # Every shown row and every uncovered call, nothing else.
     assert set(by_rsid) == {"rs1", "rs2", "rs3", "rs4", "rs5"}
@@ -49,7 +50,8 @@ def test_each_shown_row_is_recorded_with_its_status_model_and_reason(tmp_path: P
     assert by_rsid["rs1"]["effect"]["model"] == "per_copy" and by_rsid["rs1"]["effect"]["missing"] is None
     assert by_rsid["rs2"]["effect"] == {"model": "as_reported", "text": "OR 1.5 as reported", "offset": None,
                                         "tone": None, "unit": None,
-                                        "missing": "the structured study unit (effect_unit) is missing or does not say per copy"}
+                                        "missing": "the structured study unit (effect_unit) is missing or does not say per copy",
+                                        "study": "dot"}
     assert by_rsid["rs3"]["effect"]["missing"] == "genotype inferred, not read"
     assert by_rsid["rs4"]["effect"]["model"] is None and by_rsid["rs4"]["effect"]["missing"] == "no effect size"
     assert by_rsid["rs1"]["variant_key"] == "rs1" and by_rsid["rs1"]["result"] == "rs1 result"
