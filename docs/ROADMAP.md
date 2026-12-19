@@ -38,7 +38,7 @@ or a close; nothing is posted without the maintainer's word on that text.
 
 ## RM9 — Republish superhuman with the 0.8.9 compiler's indel fix
 
-**State:** blocked: desk #65 (if nobody answers, nothing is republished) · **Owner:** lead
+**State:** canceled: desk #65 closed unanswered on 2026-12-19, its default stands (nothing republished; the local 2.5.0 rebuild is kept, and a later republish starts from a fresh build with the compiler then in use) · **Owner:** lead
 
 Upstream RM449: the published `superhuman@2.4.1` was compiled before an rsID row's indel genotype went
 on one event. Rebuilt locally on 2026-11-19 with compiler 0.8.9 (gitignored, `data/interim/v1_port/`):
