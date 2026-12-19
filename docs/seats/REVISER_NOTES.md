@@ -202,3 +202,5 @@ was shown to that session and will not be shown again: its first work is repeate
   connector's .docx export plus `comments.py import` works, but import doubled a ledger once (manuscript-skills #6),
   so import into a scratch ledger first. The default also adds Georg Fuellen and Livia Zaharia to `rev-marks.toml`
   `humans`; held, since that file changes only on Anton's own confirmation (nothing is signed with their names yet).
+  Tried 2026-12-19 ~05:30 CET: the Drive connector was "not connected" (twice) and rclone has no Drive remote here
+  (only `pulsewatch:`), so no export yet; no earlier export of the v0.7 Doc exists on disk. Retry at a later wake.
