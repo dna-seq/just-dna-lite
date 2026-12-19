@@ -70,10 +70,14 @@ class Browser:
              f"--window-size={self.width},{self.height}", "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
-        target = await self._page_target(port)
-        self._ws = await websockets.connect(target, max_size=None)
-        await self.command("Page.enable")
-        await self.command("Runtime.enable")
+        try:
+            target = await self._page_target(port)
+            self._ws = await websockets.connect(target, max_size=None)
+            await self.command("Page.enable")
+            await self.command("Runtime.enable")
+        except BaseException:
+            await self.__aexit__(None, None, None)
+            raise
         return self
 
     async def __aexit__(self, exc_type: Optional[type[BaseException]], exc: Optional[BaseException],

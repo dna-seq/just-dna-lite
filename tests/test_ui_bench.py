@@ -17,11 +17,13 @@ BENCH_DIR = Path(__file__).resolve().parents[1] / "scripts" / "ui_bench"
 sys.path.insert(0, str(BENCH_DIR))
 
 import bench  # noqa: E402
+import cdp  # noqa: E402
 from cdp import find_chromium, free_port  # noqa: E402
 
 needs_chromium = pytest.mark.skipif(find_chromium() is None, reason="no Chromium on this machine")
 
 STALL_SEC = 0.8
+LONG_STALL_SEC = 4.0  # longer than the settle the tests use (1.5 s)
 
 LOADS = b"""<!doctype html><html><body><p id=s>Loading</p>
 <script>
@@ -30,25 +32,42 @@ setTimeout(() => {
   const b = document.createElement('button'); b.innerText = 'Go';
   b.onclick = () => { fetch('/stall'); setTimeout(() => { document.body.append('DONE'); }, 200); };
   document.body.append(b);
+  const f = document.createElement('button'); f.innerText = 'Freeze';
+  f.onclick = () => { fetch('/longstall'); };
+  document.body.append(f);
+  const o = document.createElement('button'); o.innerText = 'Open PRS panel'; document.body.append(o);
+  const t = document.createElement('span'); t.innerText = 'PRS'; document.body.append(t);
 }, 300);
 </script></body></html>"""
 
 NEVER = b"<!doctype html><html><body><p>Loading</p></body></html>"
 
+# a prerendered page whose app never starts: its text is in the HTML, and no script ever runs
+PRERENDERED = b"<!doctype html><html><body><p>Try a public genome</p><script>/* app bundle */</script></body></html>"
+
 
 class _Handler(BaseHTTPRequestHandler):
     stall_until = 0.0
+    long_stalls = 0
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/ping":
-            if time.monotonic() < _Handler.stall_until:
+            if _Handler.long_stalls:
+                _Handler.long_stalls -= 1
+                time.sleep(LONG_STALL_SEC)
+            elif time.monotonic() < _Handler.stall_until:
                 time.sleep(STALL_SEC)
             body = b"pong"
         elif self.path == "/stall":
             _Handler.stall_until = time.monotonic() + 2.0
             body = b""
+        elif self.path == "/longstall":
+            _Handler.long_stalls = 1
+            body = b""
         elif self.path == "/never":
             body = NEVER
+        elif self.path == "/prerendered":
+            body = PRERENDERED
         else:
             body = LOADS
         self.send_response(200)
@@ -62,6 +81,8 @@ class _Handler(BaseHTTPRequestHandler):
 
 @pytest.fixture()
 def site() -> Iterator[str]:
+    _Handler.stall_until = 0.0
+    _Handler.long_stalls = 0
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -91,6 +112,36 @@ def test_a_page_that_loads_is_measured_step_by_step(site: str, tmp_path: Path) -
 
 
 @needs_chromium
+def test_a_stall_longer_than_the_settle_is_charged_to_the_step_that_started_it(site: str, tmp_path: Path) -> None:
+    result = _drive(site + "/", "READY", ["click:Freeze", "wait:0.1"], tmp_path)
+    assert result.verdict is bench.Verdict.passed, result.reason
+    click, after = result.steps
+    assert click.worst_ping is not None and click.worst_ping >= LONG_STALL_SEC - 0.2
+    assert after.worst_ping is not None and after.worst_ping < STALL_SEC
+
+
+def test_no_chromium_is_not_assessed(site: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cdp, "find_chromium", lambda: None)
+    result = asyncio.run(bench.drive(site + "/", "READY", [bench.Step.parse("click:Go")], tmp_path,
+                                     boot_timeout=5.0))
+    assert result.verdict is bench.Verdict.not_assessed
+    assert result.reason == "no Chromium on this machine" and result.steps == []
+
+
+def test_ready_text_the_html_already_shows_is_refused(site: str, tmp_path: Path) -> None:
+    result = asyncio.run(bench.drive(site + "/prerendered", "Try a public genome", [bench.Step.parse("click:Go")],
+                                     tmp_path, boot_timeout=5.0))
+    assert result.verdict is bench.Verdict.not_assessed
+    assert "before any script runs" in result.reason and result.steps == []
+
+
+def test_text_written_by_a_script_is_not_prerendered(site: str) -> None:
+    static = bench.prerendered_text(site + "/")
+    assert static is not None and "Loading" in static
+    assert "READY" not in static  # it is in the script's source, which is never shown
+
+
+@needs_chromium
 def test_a_page_that_never_loads_is_not_assessed_and_reports_no_timing(site: str, tmp_path: Path) -> None:
     result = _drive(site + "/never", "READY", ["click:Go", "until:DONE:2"], tmp_path, ready_timeout=2.0)
     assert result.verdict is bench.Verdict.not_assessed
@@ -98,6 +149,13 @@ def test_a_page_that_never_loads_is_not_assessed_and_reports_no_timing(site: str
     assert result.ready_after is None
     assert "never showed 'READY'" in result.reason
     assert "Loading" in result.page_text
+
+
+@needs_chromium
+def test_a_click_prefers_the_element_showing_exactly_the_text(site: str, tmp_path: Path) -> None:
+    # a button whose text only contains "PRS" ranks above a span showing exactly "PRS"; the span is meant
+    result = _drive(site + "/", "READY", ["click:PRS"], tmp_path)
+    assert result.steps[0].note == "clicked 'PRS'"
 
 
 @needs_chromium
@@ -155,3 +213,15 @@ def test_serve_refuses_a_tree_without_its_venv(tmp_path: Path) -> None:
     (tmp_path / ".git").write_text("gitdir: elsewhere\n")
     with pytest.raises(bench.typer.BadParameter, match="uv sync"):
         bench.serve_tree(tmp_path, free_port(), tmp_path / "work", tmp_path / "serve.log")
+
+
+def test_serve_runs_apart_from_the_persons_app(tmp_path: Path) -> None:
+    env = bench.serve_env(4321, tmp_path / "work")
+    assert env["APP_PORT"] == "4321"
+    assert env["DAGSTER_PORT"] != "3005" and int(env["DAGSTER_PORT"]) > 0
+    assert Path(env["DAGSTER_HOME"]) == (tmp_path / "work" / "dagster").resolve()
+    data = (tmp_path / "work" / "data").resolve()
+    assert {Path(env[k]) for k in ("JUST_DNA_PIPELINES_OUTPUT_DIR", "JUST_DNA_PIPELINES_INPUT_DIR",
+                                   "JUST_DNA_PIPELINES_INTERIM_DIR")} == {data / "output", data / "input" / "users",
+                                                                          data / "interim"}
+    assert all(Path(env[k]).is_dir() for k in ("DAGSTER_HOME", "JUST_DNA_PIPELINES_INPUT_DIR"))

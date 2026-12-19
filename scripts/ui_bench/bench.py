@@ -9,7 +9,8 @@ never the shared checkout, whose `.web` serve deletes and whose app the person r
 Dagster home and work files under `<cache>/ui-bench/<name>`, drives it, then stops the whole process group.
 
 A STEP is one of:
-  click:TEXT      click the visible element showing TEXT (a button or tab first, then the shortest text)
+  click:TEXT      click the visible element showing TEXT (exactly TEXT first, then a button or tab, then the
+                  shortest text containing it)
   until:TEXT[:S]  wait until the page shows TEXT, at most S seconds (default 60)
   wait:S          wait S seconds
 
@@ -17,7 +18,8 @@ Every step is followed by `--settle` seconds in which `/ping` is still read, so 
 against it. Exit 0 every step done and every ping answered; 1 a step failed or a ping went unanswered; 4 not
 assessed: no Chromium, the server never answered `/ping`, or the page never showed the `--ready` text, in which case
 no step is run and no timing is reported (a bench that reported a page that never loaded counted for nothing,
-desk #882).
+desk #882). A `--ready` text the page's HTML already shows before any script runs is refused too (exit 4): a
+prerendered page shows it while the app behind it is dead.
 """
 
 import asyncio
@@ -31,6 +33,7 @@ import time
 import urllib.error
 import urllib.request
 from enum import Enum
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Optional
 from urllib.parse import urlsplit, urlunsplit
@@ -101,19 +104,22 @@ class BenchResult(BaseModel):
 
 
 class Pinger:
-    """Reads `/ping` in a thread; each reading is (start, seconds, answered)."""
+    """Reads `/ping` in a thread; each reading is (start, seconds, answered). One ping is in flight at a time."""
 
     def __init__(self, ping_url: str) -> None:
         self.ping_url = ping_url
         self.readings: list[tuple[float, float, bool]] = []
+        self.in_flight_since: Optional[float] = None
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._loop, daemon=True)
 
     def _loop(self) -> None:
         while not self._stop.is_set():
             t0 = time.monotonic()
+            self.in_flight_since = t0
             answered = ping_once(self.ping_url, PING_TIMEOUT_SEC)
             self.readings.append((t0, time.monotonic() - t0, answered))
+            self.in_flight_since = None
             self._stop.wait(PING_INTERVAL_SEC)
 
     def start(self) -> None:
@@ -121,11 +127,23 @@ class Pinger:
 
     def stop(self) -> None:
         self._stop.set()
-        self._thread.join(timeout=PING_TIMEOUT_SEC + 1)
+        if self._thread.is_alive():
+            self._thread.join(timeout=PING_TIMEOUT_SEC + 1)
+
+    async def settled(self, t1: float) -> None:
+        """Wait until the ping in flight at T1, if any, has returned or timed out: a stall that outlasts a step's
+        settle is the step's, and would otherwise belong to no step (its ping started before the next one)."""
+        deadline = time.monotonic() + PING_TIMEOUT_SEC + 1
+        while time.monotonic() < deadline:
+            since = self.in_flight_since
+            if since is None or since > t1:
+                return
+            await asyncio.sleep(0.05)
 
     def window(self, t0: float, t1: float) -> tuple[Optional[float], int]:
-        """The slowest answered ping started in [t0, t1], and how many went unanswered."""
-        inside = [(d, ok) for start, d, ok in list(self.readings) if t0 <= start <= t1]
+        """The slowest answered ping that overlaps [t0, t1], and how many overlapping ones went unanswered. A ping
+        spanning two steps counts in both."""
+        inside = [(d, ok) for start, d, ok in list(self.readings) if start <= t1 and start + d >= t0]
         answered = [d for d, ok in inside if ok]
         return (max(answered) if answered else None), sum(1 for _, ok in inside if not ok)
 
@@ -144,6 +162,39 @@ def ping_url_for(url: str) -> str:
     return urlunsplit((parts.scheme, parts.netloc, "/ping", "", ""))
 
 
+class _VisibleText(HTMLParser):
+    """The text a page shows before any script runs: everything outside <script>, <style> and <template>."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.parts: list[str] = []
+        self._hidden = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
+        if tag in ("script", "style", "template"):
+            self._hidden += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("script", "style", "template") and self._hidden:
+            self._hidden -= 1
+
+    def handle_data(self, data: str) -> None:
+        if not self._hidden:
+            self.parts.append(data)
+
+
+def prerendered_text(url: str, timeout: float = 60.0) -> Optional[str]:
+    """The visible text of URL's HTML as the server sends it, or None when it could not be read."""
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as r:
+            html = r.read().decode("utf-8", errors="replace")
+    except (urllib.error.URLError, ConnectionError, TimeoutError, OSError):
+        return None
+    parser = _VisibleText()
+    parser.feed(html)
+    return " ".join(" ".join(parser.parts).split())
+
+
 def wait_for_ping(ping_url: str, limit: float, alive: Optional[subprocess.Popen[bytes]] = None) -> bool:
     deadline = time.monotonic() + limit
     while time.monotonic() < deadline:
@@ -160,9 +211,11 @@ CLICK_JS = """((want) => {
   const els = [...document.querySelectorAll('button,[role=tab],[role=button],a,label,span,div,td,p,li')]
     .filter(e => e.offsetParent !== null && (e.innerText || '').trim().toLowerCase().includes(want));
   if (!els.length) return null;
+  const exact = e => (e.innerText || '').trim().toLowerCase() === want ? 0 : 1;
   const rank = e => (e.tagName === 'BUTTON' || ['tab', 'button'].includes(e.getAttribute('role'))) ? 0
     : (e.tagName === 'A' ? 1 : 2);
-  els.sort((a, b) => rank(a) - rank(b) || (a.innerText || '').trim().length - (b.innerText || '').trim().length);
+  els.sort((a, b) => exact(a) - exact(b) || rank(a) - rank(b)
+    || (a.innerText || '').trim().length - (b.innerText || '').trim().length);
   const e = els[0];
   e.scrollIntoView({block: 'center'});
   e.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, button: 0}));
@@ -210,6 +263,10 @@ async def drive(url: str, ready: str, steps: list[Step], workdir: Path, shot: Op
 
     if not wait_for_ping(ping_url, boot_timeout):
         return refused(f"the server never answered {ping_url} in {boot_timeout:g} s")
+    static = prerendered_text(url)
+    if static is not None and " ".join(ready.split()) in static:
+        return refused(f"{ready!r} is in the page's HTML before any script runs, so it shows on a dead app too: "
+                       "give --ready text the app's state writes (a sample's status, a count)")
     pinger = Pinger(ping_url)
     results: list[StepResult] = []
     ready_after: Optional[float] = None
@@ -230,7 +287,9 @@ async def drive(url: str, ready: str, steps: list[Step], workdir: Path, shot: Op
                 t0 = time.monotonic()
                 ok, shown, note = await _run_step(browser, step)
                 await asyncio.sleep(settle)
-                worst, unanswered = pinger.window(t0, time.monotonic())
+                t1 = time.monotonic()
+                await pinger.settled(t1)
+                worst, unanswered = pinger.window(t0, t1)
                 if unanswered:
                     note = (note + "; " if note else "") + f"{unanswered} ping(s) unanswered in {PING_TIMEOUT_SEC:g} s"
                 results.append(StepResult(step=f"{step.kind.value}:{step.arg}", ok=ok and not unanswered,
@@ -245,7 +304,7 @@ async def drive(url: str, ready: str, steps: list[Step], workdir: Path, shot: Op
         pinger.stop()
     failed = [r.step for r in results if not r.ok]
     verdict = Verdict.failed if failed else Verdict.passed
-    reason = ("failed: " + ", ".join(failed)) if failed else f"{len(results)} step(s) done"
+    reason = ", ".join(failed) if failed else f"{len(results)} step(s) done"
     return BenchResult(url=url, verdict=verdict, reason=reason, ready_after=ready_after, steps=results,
                        page_text=text, screenshot=saved)
 
@@ -260,10 +319,26 @@ def bench_workdir(name: str) -> Path:
     return path
 
 
+def serve_env(port: int, workdir: Path, data: Optional[Path] = None,
+              dagster_home: Optional[Path] = None) -> dict[str, str]:
+    """The environment `serve` runs in: its own port, Dagster home and Dagster UI port (never 3005, which the
+    person's own app may hold), and DATA (default `<workdir>/data`, empty), never the checkout's own data folders,
+    which may hold a private genome the page and its screenshot would show."""
+    dagster_home = (dagster_home or workdir / "dagster").resolve()
+    dagster_home.mkdir(parents=True, exist_ok=True)
+    data = (data or workdir / "data").resolve()
+    for sub in ("output", "input/users", "interim"):
+        (data / sub).mkdir(parents=True, exist_ok=True)
+    return dict(os.environ, APP_PORT=str(port), DAGSTER_HOME=str(dagster_home), DAGSTER_PORT=str(free_port()),
+                PYTHONUNBUFFERED="1", DAGSTER_DISABLE_TELEMETRY="1", REFLEX_TELEMETRY_ENABLED="false",
+                JUST_DNA_PIPELINES_OUTPUT_DIR=str(data / "output"),
+                JUST_DNA_PIPELINES_INPUT_DIR=str(data / "input" / "users"),
+                JUST_DNA_PIPELINES_INTERIM_DIR=str(data / "interim"))
+
+
 def serve_tree(tree: Path, port: int, workdir: Path, log: Path, data: Optional[Path] = None,
-               cpus: Optional[int] = None) -> subprocess.Popen[bytes]:
-    """Start `serve` from TREE's own venv in a process group of its own, on DATA (default `<workdir>/data`, empty):
-    never on the checkout's own data folders, which may hold a private genome the page and its screenshot would show."""
+               cpus: Optional[int] = None, dagster_home: Optional[Path] = None) -> subprocess.Popen[bytes]:
+    """Start `serve` from TREE's own venv in a process group of its own (environment: `serve_env`)."""
     tree = tree.resolve()
     if (tree / ".git").is_dir():
         raise typer.BadParameter(f"{tree} is a main checkout: serve deletes its webui/.web and may meet the app "
@@ -271,15 +346,7 @@ def serve_tree(tree: Path, port: int, workdir: Path, log: Path, data: Optional[P
     python = tree / ".venv" / "bin" / "python"
     if not python.exists():
         raise typer.BadParameter(f"{python} is missing: run `uv sync` in {tree} first")
-    env = dict(os.environ, APP_PORT=str(port), DAGSTER_HOME=str(workdir / "dagster"), PYTHONUNBUFFERED="1",
-               DAGSTER_DISABLE_TELEMETRY="1", REFLEX_TELEMETRY_ENABLED="false")
-    (workdir / "dagster").mkdir(parents=True, exist_ok=True)
-    data = (data or workdir / "data").resolve()
-    for sub in ("output", "input/users", "interim"):
-        (data / sub).mkdir(parents=True, exist_ok=True)
-    env.update(JUST_DNA_PIPELINES_OUTPUT_DIR=str(data / "output"),
-               JUST_DNA_PIPELINES_INPUT_DIR=str(data / "input" / "users"),
-               JUST_DNA_PIPELINES_INTERIM_DIR=str(data / "interim"))
+    env = serve_env(port, workdir, data, dagster_home)
     with log.open("ab") as out:
         proc = subprocess.Popen([str(python), "-c", "from webui.run import serve; serve()"], cwd=tree, env=env,
                                 stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
@@ -339,6 +406,9 @@ def run_command(tree: Path, ready: str = typer.Option(..., help=READY_HELP),
                 name: str = typer.Option("run", help="Work folder name under <cache>/ui-bench"),
                 data: Optional[Path] = typer.Option(None, help="Data folder (output/, input/users/, interim/); "
                                                     "default <work folder>/data, empty"),
+                dagster_home: Optional[Path] = typer.Option(None, help="Dagster home that goes with --data "
+                                                            "(its runs say which samples are ready); "
+                                                            "default <work folder>/dagster"),
                 cpus: Optional[int] = typer.Option(None, help="Pin the server to its first N cores"),
                 port: Optional[int] = None, path: str = "/",
                 shot: Optional[Path] = None, json_out: Optional[Path] = typer.Option(None, "--json"),
@@ -349,7 +419,7 @@ def run_command(tree: Path, ready: str = typer.Option(..., help=READY_HELP),
     workdir = bench_workdir(name)
     port = port or free_port()
     log = workdir / "serve.log"
-    proc = serve_tree(tree, port, workdir, log, data, cpus)
+    proc = serve_tree(tree, port, workdir, log, data, cpus, dagster_home)
     print(f"serve from {tree} on port {port}, pid {proc.pid}, log {log}", flush=True)
     try:
         url = f"http://127.0.0.1:{port}{path}"
