@@ -2152,6 +2152,12 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
     raw_flags = raw_flags if isinstance(raw_flags, (list, tuple)) else ([raw_flags] if isinstance(raw_flags, str) else [])
     # The first flag that withholds the bar, by name (its reason and caveat in `_NO_BAR_FLAGS`), else None.
     variant["no_bar"] = next((f for f in raw_flags if f in _NO_BAR_FLAGS), None)
+    if variant["no_bar"] == "strand_unconfirmed":
+        # Which of the reader's letters the study's allele is cannot be said, so nothing marks or counts it on the
+        # reader's genotype: no bold letter, no "1 of 2" (the model reviewer, 2026-12-19: lipid rs28601761 bolded a
+        # letter "the study measured" beside "cannot be matched"). The study's allele stays in its evidence.
+        variant["effect_copies"] = None
+        variant["genotype_marks"] = [{**m, "effect": False} for m in variant.get("genotype_marks") or []]
     variant["evidence_summary"] = _evidence_summary(variant["studies"])
     if not variant["effect_unit"]:
         variant["effect_unit"] = _study_effect_unit(variant["studies"], variant["effect_allele"],

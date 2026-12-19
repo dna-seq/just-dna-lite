@@ -3032,3 +3032,16 @@ def test_an_all_assumed_result_opens_on_unconfirmed() -> None:
         assert ("Unconfirmed." in text) is shown
         if shown:
             assert text.index("Unconfirmed.") < text.index("Normal Function. Typical exposure.")
+
+
+def test_a_strand_unconfirmed_row_marks_and_counts_nothing_on_the_readers_genotype() -> None:
+    """Lipid rs28601761 (the model reviewer, 2026-12-19): bolded a letter "the study measured" with no effect shown."""
+    v = _build_variant(_effect_row("rs28601761", ["C", "G"], 0.0834, "beta", allele="C",
+                                   flags=["tier:A", "strand_unconfirmed"]), {})
+    plain = _build_variant(_effect_row("rs2", ["C", "G"], 0.0834, "beta", allele="C"), {})
+    assert v["effect_copies"] is None and not any(m["effect"] for m in v["genotype_marks"])
+    assert plain["effect_copies"] == 1 and any(m["effect"] for m in plain["genotype_marks"])
+    apply_effect_bars([v, plain])
+    html = _render(other_modules=[_module_data([v])])
+    assert 'class="effect-allele"' not in html.split("<style>")[0] + html.split("</style>")[-1]
+    assert "Copies of the effect allele" not in html

@@ -236,6 +236,8 @@ def test_an_unresolved_allele_showing_the_readers_count_fails(tmp_path: Path) ->
     rows = _rows()
     rows[1]["flags"] = ["strand_unconfirmed"]
     rows[1]["no_bar"] = "strand_unconfirmed"
+    rows[1]["effect_copies"] = None  # as `_build_variant` leaves a strand_unconfirmed row
+    rows[1]["genotype_marks"] = [{**m, "effect": False} for m in rows[1]["genotype_marks"]]
     report = _render(tmp_path, rows)
     html = report.read_text(encoding="utf-8")
     assert 'data-kind="unresolved"' in html
@@ -257,3 +259,29 @@ def test_per_allele_beside_an_unstated_dosage_model_fails(tmp_path: Path) -> Non
     report.write_text(html.replace("<strong>1.3</strong> for allele T", "<strong>1.3</strong> per T", 1), encoding="utf-8")
     failed = [f for f in check_report(report, layout=False) if f.outcome == "failed" and f.check == "study"]
     assert failed and "per <allele>" in failed[0].detail
+
+
+@pytest.mark.parametrize(("inject", "said"), [
+    ("mark", "marked on the reader's genotype"),
+    ("copies", "copies counted"),
+], ids=["bold-letter", "copies-row"])
+def test_an_unresolved_allele_marked_or_counted_on_the_page_fails(tmp_path: Path, inject: str, said: str) -> None:
+    """Lipid rs28601761 (the model reviewer, 2026-12-19): no effect plot, yet a bold letter titled "The allele the
+    study measured". Judged from the page, so a manifest that agrees with the page cannot hide it."""
+    rows = _rows()
+    rows[1]["flags"] = ["strand_unconfirmed"]
+    rows[1]["no_bar"] = "strand_unconfirmed"
+    rows[1]["effect_copies"] = None
+    rows[1]["genotype_marks"] = [{**m, "effect": False} for m in rows[1]["genotype_marks"]]
+    report = _render(tmp_path, rows)
+    html = report.read_text(encoding="utf-8")
+    assert [f.outcome for f in check_report(report, layout=False) if f.check == "study" and "rs2" in f.where] == ["passed"]
+    if inject == "mark":
+        html = html.replace("<td>T/T<br>", '<td><strong class="effect-allele">T</strong>/T<br>', 1)
+    else:
+        start = html.index('class="variant-detail', html.index('data-kind="unresolved"'))
+        cut = html.index("<tr>", start)
+        html = html[:cut] + "<tr><th>Copies of the effect allele</th><td>2 of 2 (T)</td></tr>" + html[cut:]
+    report.write_text(html, encoding="utf-8")
+    failed = [f for f in check_report(report, layout=False) if f.outcome == "failed" and f.check == "study"]
+    assert failed and said in failed[0].detail, failed

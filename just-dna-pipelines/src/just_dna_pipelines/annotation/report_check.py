@@ -208,6 +208,16 @@ def _check_per_copy_agreement(where: str, record: Optional[dict]) -> list[Findin
                     + ("" if ok else f" ({effect.get('missing') or 'no reason'})"))]
 
 
+def _detail_row(row: Node) -> Optional[Node]:
+    """The expanded row right after a summary row, or None."""
+    if row.parent is None:
+        return None
+    siblings = row.parent.elements()
+    i = siblings.index(row)
+    nxt = siblings[i + 1] if i + 1 < len(siblings) else None
+    return nxt if nxt is not None and "variant-detail" in nxt.classes() else None
+
+
 def _check_study_estimate(where: str, row: Node, record: Optional[dict]) -> list[Finding]:
     """A row drawn without a bar shows the run's kind of study estimate (the model reviewer, 2026-12-18), and an
     unresolved allele says nothing about the reader: no dot, no allele count."""
@@ -222,6 +232,14 @@ def _check_study_estimate(where: str, row: Node, record: Optional[dict]) -> list
     text = _squash(shown[0].text())
     if kind == "unresolved" and (shown[0].find_all("span", "effect-dot") or "You carry" in text or "Inferred, not read:" in text):
         bad.append("an unresolved allele shows a dot or the reader's allele count")
+    if kind == "unresolved":
+        # Read from the page alone, never from the manifest's effect_copies (the model reviewer, 2026-12-19): the
+        # genotype cell marks no letter as the study's, and the expanded row counts no copies.
+        if row.find_all("strong", "effect-allele"):
+            bad.append("an unresolved allele is marked on the reader's genotype")
+        detail = _detail_row(row)
+        if detail is not None and "Copies of the effect allele" in _squash(detail.text()):
+            bad.append("an unresolved allele has its copies counted")
     if kind == "dot" and not shown[0].find_all("span", "effect-dot"):
         bad.append("a study dot without its mark")
     # "per A" claims a per-copy model; beside "did not specify how the effect changes with each copy" it

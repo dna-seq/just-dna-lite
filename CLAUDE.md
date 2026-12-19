@@ -550,7 +550,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   "did not specify how the effect changes with each copy"), numbered axis ends, the reader's allele count on its own line and why there is no bar
   (`_STUDY_NOTES`); any other measure as the study's direction in words, toward the scale's named end where its unit names
   them (`_scale_ends`: "toward blond"); an allele the module cannot orient (`strand_unconfirmed`) says why (mirror letters,
-  or strand unconfirmed) and shows no dot and no count. The raw value and its unit sit in the details ("beta −0.064 as reported" was unreadable; the
+  or strand unconfirmed) and shows no dot and no count, and `_build_variant` drops its `effect_copies` and bold letter, so
+  nothing in the row marks the reader's genotype (check-report reads that from the page, not the manifest). The raw value and its unit sit in the details ("beta −0.064 as reported" was unreadable; the
   maintainer through the model reviewer, 2026-12-18). No bar without a countable
   effect allele, or with a flag in `_NO_BAR_FLAGS`: `strand_unconfirmed`, or `dosage_model_poor` (a stated per-copy
   estimate whose additive model fits poorly, Skin's MC1R sites; shown "as reported (per-copy model fits poorly)").
