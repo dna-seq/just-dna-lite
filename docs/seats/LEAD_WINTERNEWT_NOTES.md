@@ -107,19 +107,18 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   `~/data/jdl-backup`), Livia's genome: all modules pass (2.2 GB of process memory), the largest scores (7.6M variants) pass (5.5 GB), Ensembl
   did not crash but spilled 49 to 87 GB and never finished; fixed on `prs-0121` (one chromosome at a time: 97 MB, 3 min 21 s, 6.8 GB).
   Left: (1) DuckDB takes 75 % of the cap beside what the process holds: try 50 %. (2) The spill folder is `/tmp`, RAM on many Linux desktops:
-  default it to the output folder. (3) `resource_tracker`'s "Peak RAM" is the larger of start and end, no peak: use `ru_maxrss`. (4) The whole
+  default it to the output folder. (3) done 2026-12-19 (2698689). (4) The whole
   stack (`serve` plus Dagster) at 8 GB is untested. (5) Then README minimum and `docs/FAQ.md` (says 750 MB). (6) A test on the join's spill.
-- **2026-12-19 ~05:30 CET, landing `prs-0121`:** origin/main merged in as ef01d7d (no conflicts; only our side touched the lock).
-  Both suites started at ~04:10 CET in the worktree (logs in the session scratchpad: `pipelines.log`, `root.log`); `/data` is so
-  contended that collection alone took over 25 minutes. Next: both green, then `land.sh` from the shared checkout, then desk #864 and
-  the daily line. Parallel: worktree `.worktrees/mem-peak` (locked, branch `mem-peak`, uncommitted) makes `resource_tracker`'s peak
-  the high-water mark when the block sets the process record, else 0.2 s samples; tests in
-  `just-dna-pipelines/tests/test_resource_tracker.py`, still to run on the fix and on the old code.
-- **Branch `prs-0121`, state at 23:05 CET 2026-12-16, backed up in `~/data/jdl-backup` because `/data`'s disk is failing** (reformat at the
-  person's next sitting): 5 commits, plus uncommitted just-prs 0.12.2, `webui.prs_review` and its test. 0.12.2 compared on 89 rows: no score
-  or percentile moved, the 16 labels right; `reference_mean`, `reference_std` and `z_score` differ a little: look why, then add the pair
-  `("0.5.1", "0.12.2")`. One commit closes a private fault: **do not push before just-prs's lead answers 650871944, or 2026-12-17 12:00 CET.**
-  Then both suites, land, name the commit to the sysadmin for one restart (desk #864), with `prs_review --over-covered --write` for the 16 rows.
+- **`prs-0121` landed 2026-12-19** (ef01d7d on origin; local notes merged as a72d67b). Suites: pipelines 1085 passed; root 564 passed
+  with `test_local_model_explain.py` rerun alone (its 15 errors were the fake server's 15 s start deadline on the saturated `/data`),
+  `test_agent_smoke` failing on the Gemini key as known. a72d67b and the `prs_review --over-covered --write` steps went to
+  october-mx/sysadmin (651999997), waiting on the person's go on desk #864; the sysadmin replies with each run's last line. Daily
+  line posted (652000093).
+- **`mem-peak` landed 2026-12-19** as 2698689: `resource_tracker`'s peak is the high-water mark when the block set the process record,
+  else 0.2 s samples (8 GB item 3 done).
+- **Left for the person to delete** (auto mode refused the `rm -rf`; both unregistered, branches deleted): `.worktrees/prs-0121` and
+  `.worktrees/mem-peak`. To file on the kit at idle: `land.sh` leaves the folder whenever the worktree has a `.venv` ("Directory not
+  empty", twice on 2026-12-19).
 - **just-module-creator plugin stale in this clone, waits on the person (2026-12-15)**: a local-scope 0.43.0 (format 0.7) shadows the project-scope 0.48.0; current is 0.48.38 (just-module-creator/lead, 650469577; versions checked here). A plugin change on a peer's word is the person's to approve; the commands were given in chat. Done when `installed_plugins.json` lists 0.48.38 for this clone and no local entry.
 
 ## Collision log (trial week from 2026-12-11)
