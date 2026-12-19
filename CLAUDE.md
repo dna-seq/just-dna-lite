@@ -915,6 +915,11 @@ with resource_tracker("my_asset", context=context):   # context= or no UI charts
 my_job = define_asset_job(name="my_job", selection=..., hooks={resource_summary_hook})  # a set
 ```
 
+Its *Peak RAM* is the largest resident set while the block ran: the OS high-water mark (`ru_maxrss`, `peak_wset` on
+Windows) when the block set the process's record, else the largest of readings every `RSS_SAMPLE_INTERVAL_SEC`
+(0.2 s), which can miss a shorter spike. It was the larger of the two ends, so a step that peaked and freed read as
+small. Tests: `just-dna-pipelines/tests/test_resource_tracker.py`.
+
 ### Patterns
 
 - Software-defined assets over ops; every asset in `Definitions(assets=[...])`.

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+import sys
+import threading
 import time
 import re
 import psutil
@@ -14,6 +16,14 @@ from eliot import start_action
 from dotenv import load_dotenv
 
 from just_dna_pipelines.config import get_default_workers, get_parquet_workers
+
+try:
+    import resource
+except ImportError:  # Windows has no resource module; psutil's peak_wset stands in there
+    resource = None
+
+# How often resource_tracker samples the resident set while its block runs.
+RSS_SAMPLE_INTERVAL_SEC = 0.2
 
 
 def _is_workspace_root(path: Path) -> bool:
@@ -92,11 +102,47 @@ def environ_guard():
                 os.environ[key] = value
 
 
+def process_high_water_bytes() -> Optional[int]:
+    """The largest resident set this process has had since it started, in bytes; None where the OS keeps none."""
+    if resource is not None:
+        maxrss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return maxrss if sys.platform == "darwin" else maxrss * 1024
+    return getattr(psutil.Process(os.getpid()).memory_info(), "peak_wset", None)
+
+
+class _RssSampler:
+    """Samples the process's resident set on a daemon thread and keeps the largest reading."""
+
+    def __init__(self, process: psutil.Process, interval: float) -> None:
+        self._process = process
+        self._interval = interval
+        self._stop = threading.Event()
+        self.max_rss = process.memory_info().rss
+        self._thread = threading.Thread(target=self._run, name="resource_tracker_rss", daemon=True)
+
+    def _run(self) -> None:
+        while not self._stop.wait(self._interval):
+            self.max_rss = max(self.max_rss, self._process.memory_info().rss)
+
+    def __enter__(self) -> "_RssSampler":
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self._stop.set()
+        self._thread.join()
+        self.max_rss = max(self.max_rss, self._process.memory_info().rss)
+
+
 @contextmanager
 def resource_tracker(name: str = "resource_usage", context: Optional[Any] = None):
     """
     Context manager to track execution time, CPU and peak memory usage.
-    
+
+    Peak memory is the largest resident set while the block ran. When the block set a new record for the
+    process, the operating system's high-water mark gives it exactly; otherwise it is the largest of readings
+    taken every RSS_SAMPLE_INTERVAL_SEC, which can miss a shorter spike.
+
     Args:
         name: Name of the resource being tracked
         context: Optional Dagster context. If provided, metadata will be logged to Dagster.
@@ -104,21 +150,27 @@ def resource_tracker(name: str = "resource_usage", context: Optional[Any] = None
     process = psutil.Process(os.getpid())
     start_time = time.perf_counter()
     start_mem = process.memory_info().rss
-    
+    start_high_water = process_high_water_bytes()
+
     # Start CPU tracking
     process.cpu_percent(interval=None)
-    
+
     data = {"name": name, "start_time": start_time, "start_mem": start_mem}
-    yield data
-    
+    with _RssSampler(process, RSS_SAMPLE_INTERVAL_SEC) as sampler:
+        yield data
+
     end_time = time.perf_counter()
     end_mem = process.memory_info().rss
     cpu_usage = process.cpu_percent(interval=None)
-    
+    end_high_water = process_high_water_bytes()
+
     duration = end_time - start_time
     cpu_usage_percent = cpu_usage
     memory_delta = end_mem - start_mem
-    peak_memory_mb = max(start_mem, end_mem) / (1024 * 1024)
+    peak_bytes = max(start_mem, end_mem, sampler.max_rss)
+    if start_high_water is not None and end_high_water is not None and end_high_water > start_high_water:
+        peak_bytes = max(peak_bytes, end_high_water)
+    peak_memory_mb = peak_bytes / (1024 * 1024)
     memory_delta_mb = (end_mem - start_mem) / (1024 * 1024)
 
     report = ResourceReport(
