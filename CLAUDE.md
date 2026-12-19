@@ -929,6 +929,12 @@ small. Tests: `just-dna-pipelines/tests/test_resource_tracker.py`.
   `PolarsParquetIOManager`; `Path` assets add `"dagster/column_schema": polars_schema_to_table_schema(path)`.
 - `sink_parquet`, never `.collect().write_parquet()` on large data. DuckDB for big joins with
   `memory_limit` and `temp_directory`. Limit parallelism with `op_tags={"dagster/concurrency_key": …}`.
+- **DuckDB spills beside the run's output, never into `/tmp` by default** (`configs.duckdb_temp_dir`, through
+  `configure_duckdb_for_memory_efficiency(..., spill_beside=)`): a hidden `.duckdb_spill_*` folder per connection,
+  removed once it closes (`remove_duckdb_temp_dir`). `/tmp` is RAM on many Linux desktops, so a spill there spent the
+  memory the cap saves. A temp folder the environment names (`TMPDIR`, a Slurm job's scratch) wins; a configured
+  `temp_directory` is used as it is and never removed. Tests: `test_duckdb_sizing.py`, and in
+  `test_ensembl_groups.py` the real join under a cap that must spill.
 - Validation via `@asset_check`, selected with `AssetSelection.checks_for_assets(...)`.
 - Dynamic partitions: discovery asset calls `context.instance.add_dynamic_partitions(PARTS.name, keys)`;
   partitioned assets read `context.partition_key`.

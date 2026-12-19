@@ -81,6 +81,43 @@ def test_each_connection_spills_to_its_own_folder(tmp_path: Path, monkeypatch: p
     assert configs.duckdb_temp_dir("/somewhere/chosen") == "/somewhere/chosen"
 
 
+@pytest.fixture
+def no_temp_variable(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in configs.TEMP_DIR_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_a_run_spills_beside_its_output_in_a_hidden_folder_of_its_own(tmp_path: Path, no_temp_variable: None) -> None:
+    """Many desktops mount /tmp in RAM: a spill there spends the memory the cap was meant to save."""
+    output = tmp_path / "users" / "u" / "sample"
+    first, second = configs.duckdb_temp_dir(beside=output), configs.duckdb_temp_dir(beside=output)
+    assert first != second
+    assert Path(first).parent == Path(second).parent == output
+    assert Path(first).name.startswith(".duckdb_spill_")
+
+
+def test_a_temp_folder_the_environment_names_wins_over_the_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Slurm job names its node-local scratch in TMPDIR; the spill goes there, not to the output's disk."""
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setenv("TMPDIR", str(scratch))
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    assert Path(configs.duckdb_temp_dir(beside=tmp_path / "output")).parent == scratch
+    assert not (tmp_path / "output").exists()
+
+
+def test_a_configured_folder_is_used_as_it_is_and_never_removed(tmp_path: Path, no_temp_variable: None) -> None:
+    chosen = tmp_path / "chosen"
+    chosen.mkdir()
+    assert configs.duckdb_temp_dir(str(chosen), beside=tmp_path / "output") == str(chosen)
+    configs.remove_duckdb_temp_dir(str(chosen), str(chosen))
+    assert chosen.is_dir()
+    made = Path(configs.duckdb_temp_dir(beside=tmp_path / "output"))
+    (made / "left.tmp").write_bytes(b"x")
+    configs.remove_duckdb_temp_dir(str(made), str(chosen))
+    assert not made.exists()
+
+
 def _spill(tmp: str) -> int:
     """One process, one connection, made to spill under a small memory limit."""
     tempfile.tempdir = tmp

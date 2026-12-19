@@ -20,7 +20,12 @@ from dagster import (
 )
 
 from just_dna_pipelines.runtime import resource_tracker
-from just_dna_pipelines.annotation.configs import AnnotationConfig, DuckDBConfig, duckdb_temp_dir
+from just_dna_pipelines.annotation.configs import (
+    AnnotationConfig,
+    DuckDBConfig,
+    duckdb_temp_dir,
+    remove_duckdb_temp_dir,
+)
 from just_dna_pipelines.annotation.resources import (
     get_default_ensembl_cache_dir,
     get_ensembl_parquet_dir,
@@ -29,7 +34,9 @@ from just_dna_pipelines.annotation.resources import (
 from just_dna_pipelines.annotation.assets import ENSEMBL_REPO_ID, user_vcf_partitions
 
 
-def configure_duckdb_for_memory_efficiency(con, config: Optional[DuckDBConfig] = None, logger=None):
+def configure_duckdb_for_memory_efficiency(
+    con, config: Optional[DuckDBConfig] = None, logger=None, spill_beside: Optional[Path] = None
+) -> str:
     """
     Apply memory-efficient settings to a DuckDB connection.
     
@@ -39,32 +46,28 @@ def configure_duckdb_for_memory_efficiency(con, config: Optional[DuckDBConfig] =
         con: DuckDB connection object
         config: Optional DuckDBConfig with custom settings
         logger: Optional logger for reporting settings
+        spill_beside: The run's output folder, where the spill folder goes unless the config or
+            `TMPDIR` names one (`duckdb_temp_dir`)
+
+    Returns:
+        The spill folder; pass it to `remove_duckdb_temp_dir` once the connection is closed.
     """
-    if config:
-        memory_limit = config.get_memory_limit()
-        threads = config.get_threads()
-        temp_dir = duckdb_temp_dir(config.temp_directory)
-        preserve_order = config.preserve_insertion_order
-        enable_cache = config.enable_object_cache
-    else:
-        # Auto-detect system resources
-        from just_dna_pipelines.annotation.configs import get_default_duckdb_memory_limit, get_default_duckdb_threads
-        memory_limit = get_default_duckdb_memory_limit()
-        threads = get_default_duckdb_threads()
-        temp_dir = duckdb_temp_dir()
-        preserve_order = False
-        enable_cache = True
+    config = config or DuckDBConfig()
+    memory_limit = config.get_memory_limit()
+    threads = config.get_threads()
+    temp_dir = duckdb_temp_dir(config.temp_directory, beside=spill_beside)
     
     # Apply settings
     con.execute(f"SET memory_limit='{memory_limit}'")
     con.execute(f"SET threads={threads}")
     con.execute(f"SET temp_directory='{temp_dir}'")
-    con.execute(f"SET preserve_insertion_order={str(preserve_order).lower()}")
-    if enable_cache:
+    con.execute(f"SET preserve_insertion_order={str(config.preserve_insertion_order).lower()}")
+    if config.enable_object_cache:
         con.execute("SET enable_object_cache=true")
     
     if logger:
         logger.info(f"DuckDB configured: memory={memory_limit}, threads={threads}, temp={temp_dir}")
+    return temp_dir
 
 
 def build_duckdb_from_parquet(
@@ -95,7 +98,7 @@ def build_duckdb_from_parquet(
     
     with resource_tracker("Build Ensembl DuckDB") as tracker:
         con = duckdb.connect(str(duckdb_path))
-        configure_duckdb_for_memory_efficiency(con, logger=logger)
+        spill = configure_duckdb_for_memory_efficiency(con, logger=logger, spill_beside=duckdb_path.parent)
         
         parquet_dir = get_ensembl_parquet_dir(ensembl_cache)
         parquet_files = list(parquet_dir.glob("*.parquet"))
@@ -119,6 +122,7 @@ def build_duckdb_from_parquet(
             logger.info(f"VIEW 'ensembl_variations' created (streaming access to {total_files} Parquet files)")
         
         con.close()
+        remove_duckdb_temp_dir(spill)
     
     # Get final database stats (should be tiny - just metadata)
     db_size_mb = duckdb_path.stat().st_size / (1024 * 1024)

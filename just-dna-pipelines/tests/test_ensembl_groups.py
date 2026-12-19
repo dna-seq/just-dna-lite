@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+import duckdb
 import polars as pl
 import pytest
 
@@ -17,7 +18,13 @@ from just_dna_pipelines.runtime import load_env
 
 load_env()
 
-from just_dna_pipelines.annotation.configs import ENSEMBL_DEFAULT_GROUPS, AnnotationConfig
+from just_dna_pipelines.annotation import duckdb_assets, logic
+from just_dna_pipelines.annotation.configs import (
+    ENSEMBL_DEFAULT_GROUPS,
+    TEMP_DIR_VARIABLES,
+    AnnotationConfig,
+    DuckDBConfig,
+)
 from just_dna_pipelines.annotation.logic import (
     ENSEMBL_ROW_KEY,
     SAMPLE_ROW,
@@ -103,8 +110,8 @@ CACHE = get_default_ensembl_cache_dir()
 READY, MISSING = ensembl_group_dirs(CACHE, list(ENSEMBL_DEFAULT_GROUPS)) if CACHE.is_dir() else ({}, {})
 
 
-def _run(engine: str, sample_path: Path, out: Path) -> tuple[Path, dict]:
-    config = AnnotationConfig(vcf_path=str(sample_path), output_path=str(out))
+def _run(engine: str, sample_path: Path, out: Path, duckdb_config: DuckDBConfig | None = None) -> tuple[Path, dict]:
+    config = AnnotationConfig(vcf_path=str(sample_path), output_path=str(out), duckdb_config=duckdb_config)
     logger = logging.getLogger(__name__)
     if engine == "polars":
         return annotate_vcf_with_ensembl(logger, sample_path, CACHE, config, "test", normalized_parquet=sample_path)
@@ -158,6 +165,58 @@ def test_the_real_join_adds_each_ready_group_and_agrees_with_the_group_file(tmp_
         expected = core.select(key).join(merged, on=key, how="left", maintain_order="left")
         got = out.select(*key, *value_columns)
         assert got.equals(expected.select(got.columns)), group
+
+
+#: A DuckDB cap under which the join below must spill: checked in the test itself, which runs it once
+#: with no room to spill and expects DuckDB to give up.
+TIGHT_CAP = "64MB"
+
+
+@pytest.mark.skipif(not READY, reason=f"no Ensembl group pulled at the core's release in {CACHE}: {MISSING}")
+def test_the_duckdb_join_under_a_tight_cap_spills_beside_its_output_and_cleans_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The join made to spill gives the rows the uncapped join gives; its spill folder sits beside
+    the output (never the system temp folder, RAM on many desktops) and is gone afterwards."""
+    for name in TEMP_DIR_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    core = pl.scan_parquet(CACHE / "data" / "homo_sapiens-chr22.parquet").head(20_000).collect()
+    sample_path = tmp_path / "user_vcf_normalized.parquet"
+    core.select("chrom", "start", "ref", "alt").with_columns(pl.lit(None, dtype=pl.String).alias("id")).write_parquet(sample_path)
+    tight = DuckDBConfig(memory_limit=TIGHT_CAP, threads=1)
+    for run in ("uncapped", "no_room", "capped"):
+        (tmp_path / run).mkdir()
+    uncapped_path, _ = _run("duckdb", sample_path, tmp_path / "uncapped" / "out.parquet")
+
+    # The cap does force a spill: with no room for one, DuckDB gives up.
+    configure = duckdb_assets.configure_duckdb_for_memory_efficiency
+
+    def configure_with_no_spill_room(con, config=None, logger=None, spill_beside=None) -> str:
+        spill = configure(con, config, logger, spill_beside)
+        con.execute("SET max_temp_directory_size='0KiB'")
+        return spill
+
+    with monkeypatch.context() as patch:
+        patch.setattr(duckdb_assets, "configure_duckdb_for_memory_efficiency", configure_with_no_spill_room)
+        with pytest.raises(duckdb.OutOfMemoryException):
+            _run("duckdb", sample_path, tmp_path / "no_room" / "out.parquet", tight)
+
+    spills: list[Path] = []
+    remove = logic.remove_duckdb_temp_dir
+
+    def remove_and_record(temp_dir: str, configured: str | None = None) -> None:
+        spills.append(Path(temp_dir))
+        remove(temp_dir, configured)
+
+    monkeypatch.setattr(logic, "remove_duckdb_temp_dir", remove_and_record)
+    capped_dir = tmp_path / "capped"
+    capped_path, _ = _run("duckdb", sample_path, capped_dir / "out.parquet", tight)
+
+    assert pl.read_parquet(capped_path).equals(pl.read_parquet(uncapped_path))
+    [spill] = spills
+    assert spill.parent == capped_dir and spill.name.startswith(".duckdb_spill_")
+    assert not spill.exists()
+    assert sorted(path.name for path in capped_dir.iterdir()) == ["out.duckdb", "out.parquet"]  # the catalog, the result
 
 
 def test_one_row_per_sample_row_with_every_id_and_value_kept() -> None:

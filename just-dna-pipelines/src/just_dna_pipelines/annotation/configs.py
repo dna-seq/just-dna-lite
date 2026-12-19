@@ -3,6 +3,7 @@ Dagster configuration classes for annotation pipelines.
 """
 
 import os
+import shutil
 import tempfile
 from pathlib import Path
 from typing import Optional
@@ -57,16 +58,37 @@ def usable_cpu_count() -> int:
     return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (psutil.cpu_count(logical=True) or 4)
 
 
-def duckdb_temp_dir(configured: Optional[str] = None) -> str:
-    """The folder DuckDB spills to: the configured one, else a new one under the system temp folder.
+#: The environment variables through which a person or a scheduler names the temp folder.
+TEMP_DIR_VARIABLES: tuple[str, ...] = ("TMPDIR", "TEMP", "TMP")
+
+
+def duckdb_temp_dir(configured: Optional[str] = None, beside: Optional[Path] = None) -> str:
+    """The folder DuckDB spills to: the configured one, else a new one per connection.
 
     One fixed `/tmp/duckdb_temp` was shared by every run: two annotations on one node removed each
     other's spill files mid-join ("Corrupt temporary file", "Cannot open file ...tmp"; Slurm 6677030
-    and 6677031, 2026-11-29). A folder per connection keeps them apart, and `TMPDIR` moves it.
+    and 6677031, 2026-11-29). A folder per connection keeps them apart.
+
+    The new folder goes under the temp folder the environment names (`TMPDIR`, as a Slurm job's
+    node-local scratch does), else under `beside`, the run's output folder, as a hidden
+    `.duckdb_spill_*`. Many Linux desktops mount `/tmp` in RAM, so spilling there spent the memory
+    the cap was meant to save (an Ensembl join spilled 49 to 87 GB under an 8 GB cap, 2026-12-16).
+    With neither, the system temp folder. The caller removes a folder made here once its
+    connection is closed (`remove_duckdb_temp_dir`).
     """
     if configured:
         return configured
-    return tempfile.mkdtemp(prefix="duckdb_spill_")
+    environment_names_one = any(os.environ.get(name) for name in TEMP_DIR_VARIABLES)
+    if beside is None or environment_names_one:
+        return tempfile.mkdtemp(prefix="duckdb_spill_")
+    beside.mkdir(parents=True, exist_ok=True)
+    return tempfile.mkdtemp(prefix=".duckdb_spill_", dir=beside)
+
+
+def remove_duckdb_temp_dir(temp_dir: str, configured: Optional[str] = None) -> None:
+    """Remove a spill folder `duckdb_temp_dir` made, never a configured one (it may be shared)."""
+    if temp_dir != configured:
+        shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 def get_default_duckdb_memory_limit() -> str:
@@ -128,9 +150,9 @@ class DuckDBConfig(Config):
     By default, memory_limit and threads are auto-detected based on system resources.
     You can override them for specific use cases (e.g., constrained environments).
     """
-    memory_limit: Optional[str] = None  # Auto-detect if None (75% of RAM, min 8GB)
+    memory_limit: Optional[str] = None  # Auto-detect if None (`get_default_duckdb_memory_limit`)
     threads: Optional[int] = None  # Auto-detect if None (75% of CPUs, min 2)
-    temp_directory: Optional[str] = None  # Where to spill to disk; None: a fresh folder per connection (`duckdb_temp_dir`)
+    temp_directory: Optional[str] = None  # Where to spill to disk; None: a fresh folder per connection, beside the output (`duckdb_temp_dir`)
     preserve_insertion_order: bool = False  # Allow reordering for efficiency
     enable_object_cache: bool = True  # Cache parsed Parquet metadata
     

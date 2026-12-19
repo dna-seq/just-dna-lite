@@ -18,7 +18,7 @@ from just_dna_pipelines.annotation.chromosomes import (
     get_input_chrom_style_and_values,
 )
 from just_dna_pipelines.annotation.builds import build_metadata, require_analysable
-from just_dna_pipelines.annotation.configs import AnnotationConfig
+from just_dna_pipelines.annotation.configs import AnnotationConfig, remove_duckdb_temp_dir
 from just_dna_enricher.locations import EnsemblGroupReleaseError, ensembl_group_dir
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_ensembl_parquet_dir
 
@@ -353,9 +353,12 @@ def annotate_vcf_with_duckdb(
         logger.info(f"Connecting to DuckDB: {duckdb_path}")
         con = duckdb.connect(str(duckdb_path), read_only=True)
         
-        # Configure for memory efficiency (auto-detect if not provided)
+        # Configure for memory efficiency (auto-detect if not provided); it spills beside the output.
         from just_dna_pipelines.annotation.duckdb_assets import configure_duckdb_for_memory_efficiency
-        configure_duckdb_for_memory_efficiency(con, config.duckdb_config, logger)
+        spill = configure_duckdb_for_memory_efficiency(
+            con, config.duckdb_config, logger, spill_beside=final_output_path.parent
+        )
+        configured_spill = config.duckdb_config.temp_directory if config.duckdb_config else None
         
         view_name = "ensembl_variations"
         available = [row[0] for row in con.execute("SHOW TABLES").fetchall()]
@@ -363,6 +366,7 @@ def annotate_vcf_with_duckdb(
         if view_name not in available:
             logger.warning(f"View '{view_name}' not found. Available: {available}")
             con.close()
+            remove_duckdb_temp_dir(spill, configured_spill)
             final_output_path.parent.mkdir(parents=True, exist_ok=True)
             input_lf.sink_parquet(final_output_path, compression=config.compression)
             
@@ -388,14 +392,14 @@ def annotate_vcf_with_duckdb(
         if reference_has_chr:
             input_lf = rewrite_chromosome_column_to_chr_prefixed(input_lf, chrom_col=chrom_col)
 
-        # When normalized parquet exists, DuckDB can read it directly without temp file
-        import tempfile
+        # DuckDB reads the normalized parquet directly, unless the reference names contigs with `chr`:
+        # then the renamed copy is written into this run's spill folder, never the system temp folder.
         if not reference_has_chr:
             vcf_parquet_for_duckdb = normalized_parquet
             temp_vcf_parquet = None
             logger.info(f"DuckDB reading normalized parquet directly: {vcf_parquet_for_duckdb}")
         else:
-            temp_vcf_parquet = Path(tempfile.mktemp(suffix=".parquet"))
+            temp_vcf_parquet = Path(spill) / f"input_{final_output_path.stem}.parquet"
             logger.info("Writing input to temporary Parquet for DuckDB...")
             input_lf.sink_parquet(temp_vcf_parquet, compression="snappy")
             vcf_parquet_for_duckdb = temp_vcf_parquet
@@ -531,6 +535,7 @@ def annotate_vcf_with_duckdb(
         
         if temp_vcf_parquet is not None and temp_vcf_parquet.exists():
             temp_vcf_parquet.unlink()
+        remove_duckdb_temp_dir(spill, configured_spill)
         
         logger.info(f"Annotation complete, written to {final_output_path}")
     
