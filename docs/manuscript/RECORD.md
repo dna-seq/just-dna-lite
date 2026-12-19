@@ -277,6 +277,6 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   module list is unchanged. Paper: Table 1 is desk #221's.
 - **coronary 2.4.1 and lactose_tolerance 2.0.1 in production under just-dna-seq** (the model-reviewer's 651952640,
   digests checked against the reviewed ones; registry read 2026-12-19: both are the latest versions). Coronary 2.4.1
-  is the first production module with its own polygenic scores (`pgs.parquet`); per the reviewer, only one of its
+  ships its own polygenic scores (`pgs.parquet`); per the reviewer, only one of its
   scores keeps a percentile after just-prs's canary quarantine. The validation table (c8cdcf0) read coronary 1.1.3
   and eric-mods' lactose 1.0.5. Paper: no worked example uses either; module list is desk #221's.
