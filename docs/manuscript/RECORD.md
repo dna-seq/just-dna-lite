@@ -280,3 +280,12 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   ships its own polygenic scores (`pgs.parquet`); per the reviewer, only one of its
   scores keeps a percentile after just-prs's canary quarantine. The validation table (c8cdcf0) read coronary 1.1.3
   and eric-mods' lactose 1.0.5. Paper: no worked example uses either; module list is desk #221's.
+- **Five more module versions in production under just-dna-seq** (registry read 2026-12-19, each the latest):
+  lipidmetabolism 3.0.3 (just-dna-curation 658bf68a: a rebuild of 1.1.3 from its studies, 1,061 variants, HDL
+  added, no weights, direction-only headlines), gut_liver_teeth 0.3.1 (658bf68a: 4 to 13 traits, 591 variants, two
+  lower-confidence sections kept apart), skin_looks 0.4.2 (wording patch, module list unchanged, the curators'
+  651952923), eyes_ears 0.1.1 (new, 066098e4: 237 leads for open-angle glaucoma, corneal thickness, keratoconus and
+  Fuchs dystrophy, no weights, ear traits later) and statin_response 0.2.1 (new, dc1bce65: nine variants, SLCO1B1
+  star-allele tables from CPIC, CYP2C9 deferred, no weights). Curators' counts, not recounted. Paper: no worked
+  example or figure uses any of them (all on Longevity Map 2.1.0). Table 1's Lipid Metabolism row ("15 variants in 12
+  genes") and Section 3's "these modules are small" describe the 13 December snapshot; whether to update is desk #221.
