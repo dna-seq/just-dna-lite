@@ -50,9 +50,13 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **Kit issue filed 2026-12-14:** #1270, a `git pull --no-rebase` merge commit goes in without the `Seat:` line (3099584). Merge with an explicit `-m` carrying it meanwhile.
 - **october is off on Fri 2026-12-18 from 08:20 CET** (power cuts; 650756919), until the person starts it after 15:00: everything
   committed and pushed, no long job, by 08:15.
-- **Retros:** 2026-12-16/17's is desk epic #880 with #881 (check a commit on the live page before naming it for the site) and #882
-  (the page bench into the repository), both "goes ahead" after 3 days (term ends about 2026-12-22): then build them, RETRO.md step 6.
-  #797 is carried under it unchanged. #799 closed on its default: pushing `build/` branches needs a grant line, so meanwhile the branch's
+- **Retros:** 2026-12-16/17's is desk epic #880. #881 and #882 were withdrawn 2026-12-19 as not questions (agents-kit/builder's
+  D327 hand run, 652936434): both are this seat's own work, now **unattended** items: (a) `scripts/ui_bench/`, the page bench
+  (open the PRS tab on a checkout in headless Chromium, slowest answer and what the page shows; refuses to report when no page
+  loaded; with its test; drafts in `/data/just-dna-cache/ui-bench/` and `/just-dna-cache/mem8-run/drive.py`); (b)
+  `scripts/live_check.py` (PRS page on 4 cores with the site's saved scores, plus the stored rows' format and version gates
+  compared between the running and the new commit), run before any commit is named for the live site. #797 (trunk wakes only
+  for open items' paths) withdrawn and handed to agents-kit/builder (652944240): the seat table is not this seat's. #799 closed on its default: pushing `build/` branches needs a grant line, so meanwhile the branch's
   commits are kept as a bundle in `~/data/jdl-backup`.
 - **How to work, from the retros:** land with the kit's `bin/land.sh`, run from the shared checkout, never the dozen steps by hand;
   while the person is away, one report per landing and no status texts between; press `nothing` with the ids of the wakes that needed
