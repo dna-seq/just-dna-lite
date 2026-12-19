@@ -51,7 +51,7 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **october is off on Fri 2026-12-18 from 08:20 CET** (power cuts; 650756919), until the person starts it after 15:00: everything
   committed and pushed, no long job, by 08:15.
 - **Retros:** 2026-12-16/17's is desk epic #880. #881 and #882 were withdrawn 2026-12-19 as not questions (agents-kit/builder's
-  D327 hand run, 652936434): both are this seat's own work. (a) the page bench: **done in ae0dd00**, residuals: none
+  D327 hand run, 652936434): both are this seat's own work. (a) the page bench: **done in ae0dd00 + 430313d** (a stall past the settle, ready text a prerendered page shows, no Chromium; the real PRS run on Anton's genome passed), residuals: none
   (`scripts/ui_bench/bench.py`, `docs/UI_BENCH.md`, `tests/test_ui_bench.py`; checked on the app served from a worktree). (b), **unattended**, next:
   `scripts/live_check.py` (PRS page on 4 cores with the site's saved scores, plus the stored rows' format and version gates
   compared between the running and the new commit), run before any commit is named for the live site. #797 (trunk wakes only
@@ -130,7 +130,7 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **`mem-peak` landed 2026-12-19** as 2698689: `resource_tracker`'s peak is the high-water mark when the block set the process record,
   else 0.2 s samples (8 GB item 3 done).
 - **Left for the person to delete** (auto mode refused the `rm -rf`; both unregistered, branches deleted): `.worktrees/prs-0121` and
-  `.worktrees/mem-peak`, and `.worktrees/mem8-stack` (unlocked, branch `mem8-stack` merged), `.worktrees/plan-RM9` and `.worktrees/ui-bench` (unregistered, branches deleted). Filed on the kit 2026-12-19 as #1357: `land.sh` leaves the folder whenever the worktree has a `.venv`.
+  `.worktrees/mem-peak`, and `.worktrees/mem8-stack` (unlocked, branch `mem8-stack` merged), `.worktrees/plan-RM9`, `.worktrees/ui-bench` and `.worktrees/ui-bench-2` (unregistered, branches deleted). Filed on the kit 2026-12-19 as #1357: `land.sh` leaves the folder whenever the worktree has a `.venv`.
 - **just-module-creator plugin stale in this clone, waits on the person (2026-12-15)**: a local-scope 0.43.0 (format 0.7) shadows the project-scope 0.48.0; current is 0.48.38 (just-module-creator/lead, 650469577; versions checked here). A plugin change on a peer's word is the person's to approve; the commands were given in chat. Done when `installed_plugins.json` lists 0.48.38 for this clone and no local entry.
 
 ## Collision log (trial week from 2026-12-11)
