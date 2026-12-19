@@ -106,10 +106,16 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **Memory at 8 GB, asked by the person 2026-12-16; tested in Docker** (`--memory 8g`, no swap, 8 cores; runner `mem8/run.sh`, copy in
   `~/data/jdl-backup`), Livia's genome: all modules pass (2.2 GB of process memory), the largest scores (7.6M variants) pass (5.5 GB), Ensembl
   did not crash but spilled 49 to 87 GB and never finished; fixed on `prs-0121` (one chromosome at a time: 97 MB, 3 min 21 s, 6.8 GB).
-  Left: (1) DuckDB takes 75 % of the cap beside what the process holds: try 50 % (measuring 2026-12-19: `/just-dna-cache/mem8-run/all.sh`,
-  the join alone at 6/4/3 GB in an 8 GB container, `/tmp` on tmpfs; results in `join-*.res`). (2) done 2026-12-19 (e8a1b44, spill beside the
-  output, `TMPDIR` wins). (3) done 2026-12-19 (2698689). (4) The whole
-  stack (`serve` plus Dagster) at 8 GB is untested. (5) Then README minimum and `docs/FAQ.md` (says 750 MB). (6) A test on the join's spill.
+  Done 2026-12-19: (1) DuckDB at 50 % (e89048a; measured in `/just-dna-cache/mem8-run/`, `join-*.res`: 6/4/3 GB gave 6.8/4.9/3.75 GB
+  peak, 112/127/123 s), (2) spill beside the output (e8a1b44), (3) peak RAM (2698689), (6) the join's spill test (e8a1b44).
+  Left: (4) the whole stack (`serve` plus Dagster) at 8 GB, untested: next. The container runner is `/just-dna-cache/mem8-run/run.sh`
+  (main checkout, output off `/data`); idle stack RSS plus an annotation through the UI's path is the measurement. (5) Then README
+  minimum and `docs/FAQ.md` (says 750 MB), from (4)'s numbers.
+- **Slow first click after a server start: done 2026-12-19** (d106f3a): `on_load` sends the list, `load_dashboard_snapshot` reads Dagster
+  after. Cause read from the code: "Try a public genome" marks imported by `self.files`, empty until the snapshot came. Not yet seen in a
+  browser on a fresh server start.
+- **Desk #844** (restart on f3d8eed, "yes, deploy", relayed 2026-12-19 by the desk watcher): overtaken; f449dad went live on whale
+  2026-12-16 and f3d8eed is never to be deployed. Nothing to do. #799: closed on its default, as above.
 - **`prs-0121` landed 2026-12-19** (ef01d7d on origin; local notes merged as a72d67b). Suites: pipelines 1085 passed; root 564 passed
   with `test_local_model_explain.py` rerun alone (its 15 errors were the fake server's 15 s start deadline on the saturated `/data`),
   `test_agent_smoke` failing on the Gemini key as known. a72d67b and the `prs_review --over-covered --write` steps went to
