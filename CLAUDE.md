@@ -1079,7 +1079,9 @@ during hot reload is harmless. After PRS/Compare changes, restart: hot reload ca
   that version (f3d8eed) hung whale for 85 s until the watchdog killed it (cause unproven: GIL contention or Polars in
   a new thread). Measured on 4 cores with 220 saved scores: the longest pause 39 s before, 0.5 s now; on just-prs
   0.11 the summary itself takes ~25 s (0.12 makes it ~1 s). **Judge a freeze fix on the rendered page, not on /ping
-  alone**: a build that shows nothing also pings well. Ancestry detection sets `selected_ancestry` itself, never through
+  alone**: a build that shows nothing also pings well. The page bench does both (`scripts/ui_bench/bench.py`,
+  [docs/UI_BENCH.md](docs/UI_BENCH.md): steps in headless Chromium, the slowest `/ping` per step, exit 4 when the page
+  never showed its `--ready` text; `tests/test_ui_bench.py`). Ancestry detection sets `selected_ancestry` itself, never through
   prs-ui's `set_selected_ancestry`, which rebuilds the summary on the loop even for the same ancestry. The catalog's
   caches are warmed at server start (`state.warm_prs_catalog`) in the web process and in each worker. Tests:
   `tests/test_prs_views_off_loop.py`.

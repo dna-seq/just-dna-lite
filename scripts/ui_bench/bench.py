@@ -1,0 +1,370 @@
+"""The page bench: drive a page of the web UI in headless Chromium, and say how long each step took to show, how
+slowly `/ping` answered meanwhile, and what the page showed. A page that never loaded is never measured.
+
+    uv run python scripts/ui_bench/bench.py drive URL --ready TEXT [--step STEP]... [--shot PNG] [--json OUT]
+    uv run python scripts/ui_bench/bench.py run TREE --ready TEXT [--step STEP]... [--cpus N] [--data DIR]
+
+`drive` measures a server already running at URL. `run` starts `serve` from TREE (a worktree with its own `.venv`,
+never the shared checkout, whose `.web` serve deletes and whose app the person runs) on a free port, with its
+Dagster home and work files under `<cache>/ui-bench/<name>`, drives it, then stops the whole process group.
+
+A STEP is one of:
+  click:TEXT      click the visible element showing TEXT (a button or tab first, then the shortest text)
+  until:TEXT[:S]  wait until the page shows TEXT, at most S seconds (default 60)
+  wait:S          wait S seconds
+
+Every step is followed by `--settle` seconds in which `/ping` is still read, so a stall a click starts is counted
+against it. Exit 0 every step done and every ping answered; 1 a step failed or a ping went unanswered; 4 not
+assessed: no Chromium, the server never answered `/ping`, or the page never showed the `--ready` text, in which case
+no step is run and no timing is reported (a bench that reported a page that never loaded counted for nothing,
+desk #882).
+"""
+
+import asyncio
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from enum import Enum
+from pathlib import Path
+from typing import Optional
+from urllib.parse import urlsplit, urlunsplit
+
+import typer
+from just_dna_pipelines.runtime import load_env
+from pydantic import BaseModel
+
+from cdp import Browser, BrowserUnavailable, free_port
+
+PING_INTERVAL_SEC = 0.1
+PING_TIMEOUT_SEC = 60.0
+STOP_GRACE_SEC = 15.0
+
+
+class Verdict(str, Enum):
+    passed = "passed"
+    failed = "failed"
+    not_assessed = "not_assessed"
+
+
+EXIT_CODES = {Verdict.passed: 0, Verdict.failed: 1, Verdict.not_assessed: 4}
+
+
+class StepKind(str, Enum):
+    click = "click"
+    until = "until"
+    wait = "wait"
+
+
+class Step(BaseModel):
+    kind: StepKind
+    arg: str
+    limit: float
+
+    @classmethod
+    def parse(cls, text: str) -> "Step":
+        kind, sep, rest = text.partition(":")
+        if not sep or kind not in StepKind.__members__ or not rest:
+            raise typer.BadParameter(f"{text!r}: a step is click:TEXT, until:TEXT[:S] or wait:S")
+        if kind == "wait":
+            return cls(kind=StepKind.wait, arg=rest, limit=float(rest))
+        if kind == "until":
+            head, colon, tail = rest.rpartition(":")
+            if colon and head and tail.replace(".", "", 1).isdigit():
+                return cls(kind=StepKind.until, arg=head, limit=float(tail))
+            return cls(kind=StepKind.until, arg=rest, limit=60.0)
+        return cls(kind=StepKind.click, arg=rest, limit=0.0)
+
+
+class StepResult(BaseModel):
+    step: str
+    ok: bool
+    shown_after: Optional[float]
+    worst_ping: Optional[float]
+    unanswered_pings: int
+    note: str
+
+
+class BenchResult(BaseModel):
+    url: str
+    verdict: Verdict
+    reason: str
+    ready_after: Optional[float]
+    steps: list[StepResult]
+    page_text: str
+    screenshot: Optional[str]
+
+
+class Pinger:
+    """Reads `/ping` in a thread; each reading is (start, seconds, answered)."""
+
+    def __init__(self, ping_url: str) -> None:
+        self.ping_url = ping_url
+        self.readings: list[tuple[float, float, bool]] = []
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            t0 = time.monotonic()
+            answered = ping_once(self.ping_url, PING_TIMEOUT_SEC)
+            self.readings.append((t0, time.monotonic() - t0, answered))
+            self._stop.wait(PING_INTERVAL_SEC)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._thread.join(timeout=PING_TIMEOUT_SEC + 1)
+
+    def window(self, t0: float, t1: float) -> tuple[Optional[float], int]:
+        """The slowest answered ping started in [t0, t1], and how many went unanswered."""
+        inside = [(d, ok) for start, d, ok in list(self.readings) if t0 <= start <= t1]
+        answered = [d for d, ok in inside if ok]
+        return (max(answered) if answered else None), sum(1 for _, ok in inside if not ok)
+
+
+def ping_once(ping_url: str, timeout: float) -> bool:
+    try:
+        with urllib.request.urlopen(ping_url, timeout=timeout) as r:
+            r.read()
+            return 200 <= r.status < 300
+    except (urllib.error.URLError, ConnectionError, TimeoutError, OSError):
+        return False
+
+
+def ping_url_for(url: str) -> str:
+    parts = urlsplit(url)
+    return urlunsplit((parts.scheme, parts.netloc, "/ping", "", ""))
+
+
+def wait_for_ping(ping_url: str, limit: float, alive: Optional[subprocess.Popen[bytes]] = None) -> bool:
+    deadline = time.monotonic() + limit
+    while time.monotonic() < deadline:
+        if alive is not None and alive.poll() is not None:
+            return False
+        if ping_once(ping_url, 5.0):
+            return True
+        time.sleep(1.0)
+    return False
+
+
+CLICK_JS = """((want) => {
+  want = want.toLowerCase();
+  const els = [...document.querySelectorAll('button,[role=tab],[role=button],a,label,span,div,td,p,li')]
+    .filter(e => e.offsetParent !== null && (e.innerText || '').trim().toLowerCase().includes(want));
+  if (!els.length) return null;
+  const rank = e => (e.tagName === 'BUTTON' || ['tab', 'button'].includes(e.getAttribute('role'))) ? 0
+    : (e.tagName === 'A' ? 1 : 2);
+  els.sort((a, b) => rank(a) - rank(b) || (a.innerText || '').trim().length - (b.innerText || '').trim().length);
+  const e = els[0];
+  e.scrollIntoView({block: 'center'});
+  e.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, button: 0}));
+  e.dispatchEvent(new MouseEvent('mouseup', {bubbles: true, button: 0}));
+  e.click();
+  return (e.innerText || '').trim().slice(0, 80);
+})(%s)"""
+
+SHOWS_JS = "(document.body ? document.body.innerText : '').includes(%s)"
+TEXT_JS = "(document.body ? document.body.innerText : '').replace(/\\s+/g, ' ').trim().slice(0, 600)"
+
+
+async def _shown_within(browser: Browser, text: str, limit: float) -> Optional[float]:
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < limit:
+        if await browser.evaluate(SHOWS_JS % json.dumps(text)):
+            return round(time.monotonic() - t0, 2)
+        await asyncio.sleep(0.1)
+    return None
+
+
+async def _run_step(browser: Browser, step: Step) -> tuple[bool, Optional[float], str]:
+    if step.kind is StepKind.wait:
+        await asyncio.sleep(step.limit)
+        return True, None, ""
+    if step.kind is StepKind.until:
+        shown = await _shown_within(browser, step.arg, step.limit)
+        return shown is not None, shown, "" if shown is not None else f"not shown in {step.limit:g} s"
+    t0 = time.monotonic()
+    hit = await browser.evaluate(CLICK_JS % json.dumps(step.arg))
+    if hit is None:
+        return False, None, "no visible element shows that text"
+    return True, round(time.monotonic() - t0, 2), f"clicked {hit!r}"
+
+
+async def drive(url: str, ready: str, steps: list[Step], workdir: Path, shot: Optional[Path] = None,
+                ready_timeout: float = 120.0, settle: float = 3.0, boot_timeout: float = 30.0) -> BenchResult:
+    """Open URL, wait for READY, run each step; refuse to report anything once the page never loaded."""
+    ping_url = ping_url_for(url)
+
+    def refused(reason: str, ready_after: Optional[float] = None, text: str = "",
+                saved: Optional[str] = None) -> BenchResult:
+        return BenchResult(url=url, verdict=Verdict.not_assessed, reason=reason, ready_after=ready_after,
+                           steps=[], page_text=text, screenshot=saved)
+
+    if not wait_for_ping(ping_url, boot_timeout):
+        return refused(f"the server never answered {ping_url} in {boot_timeout:g} s")
+    pinger = Pinger(ping_url)
+    results: list[StepResult] = []
+    ready_after: Optional[float] = None
+    text = ""
+    saved: Optional[str] = None
+    try:
+        async with Browser(workdir) as browser:
+            pinger.start()
+            await browser.navigate(url)
+            ready_after = await _shown_within(browser, ready, ready_timeout)
+            text = str(await browser.evaluate(TEXT_JS) or "")
+            if shot is not None:
+                await browser.screenshot(shot)
+                saved = str(shot)
+            if ready_after is None:
+                return refused(f"the page never showed {ready!r} in {ready_timeout:g} s", None, text, saved)
+            for step in steps:
+                t0 = time.monotonic()
+                ok, shown, note = await _run_step(browser, step)
+                await asyncio.sleep(settle)
+                worst, unanswered = pinger.window(t0, time.monotonic())
+                if unanswered:
+                    note = (note + "; " if note else "") + f"{unanswered} ping(s) unanswered in {PING_TIMEOUT_SEC:g} s"
+                results.append(StepResult(step=f"{step.kind.value}:{step.arg}", ok=ok and not unanswered,
+                                          shown_after=shown, worst_ping=None if worst is None else round(worst, 2),
+                                          unanswered_pings=unanswered, note=note))
+            text = str(await browser.evaluate(TEXT_JS) or "")
+            if shot is not None:
+                await browser.screenshot(shot)
+    except BrowserUnavailable as e:
+        return refused(str(e))
+    finally:
+        pinger.stop()
+    failed = [r.step for r in results if not r.ok]
+    verdict = Verdict.failed if failed else Verdict.passed
+    reason = ("failed: " + ", ".join(failed)) if failed else f"{len(results)} step(s) done"
+    return BenchResult(url=url, verdict=verdict, reason=reason, ready_after=ready_after, steps=results,
+                       page_text=text, screenshot=saved)
+
+
+def bench_workdir(name: str) -> Path:
+    """`<cache>/ui-bench/<name>`: off /tmp (often RAM) and out of the checkout."""
+    load_env()
+    cache = os.environ.get("JUST_DNA_PIPELINES_CACHE_DIR")
+    base = Path(cache).expanduser() if cache else Path.home() / ".cache" / "just-dna-pipelines"
+    path = base / "ui-bench" / name
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def serve_tree(tree: Path, port: int, workdir: Path, log: Path, data: Optional[Path] = None,
+               cpus: Optional[int] = None) -> subprocess.Popen[bytes]:
+    """Start `serve` from TREE's own venv in a process group of its own, on DATA (default `<workdir>/data`, empty):
+    never on the checkout's own data folders, which may hold a private genome the page and its screenshot would show."""
+    tree = tree.resolve()
+    if (tree / ".git").is_dir():
+        raise typer.BadParameter(f"{tree} is a main checkout: serve deletes its webui/.web and may meet the app "
+                                 "running there. Give a worktree (git worktree add).")
+    python = tree / ".venv" / "bin" / "python"
+    if not python.exists():
+        raise typer.BadParameter(f"{python} is missing: run `uv sync` in {tree} first")
+    env = dict(os.environ, APP_PORT=str(port), DAGSTER_HOME=str(workdir / "dagster"), PYTHONUNBUFFERED="1",
+               DAGSTER_DISABLE_TELEMETRY="1", REFLEX_TELEMETRY_ENABLED="false")
+    (workdir / "dagster").mkdir(parents=True, exist_ok=True)
+    data = (data or workdir / "data").resolve()
+    for sub in ("output", "input/users", "interim"):
+        (data / sub).mkdir(parents=True, exist_ok=True)
+    env.update(JUST_DNA_PIPELINES_OUTPUT_DIR=str(data / "output"),
+               JUST_DNA_PIPELINES_INPUT_DIR=str(data / "input" / "users"),
+               JUST_DNA_PIPELINES_INTERIM_DIR=str(data / "interim"))
+    with log.open("ab") as out:
+        proc = subprocess.Popen([str(python), "-c", "from webui.run import serve; serve()"], cwd=tree, env=env,
+                                stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+    if cpus is not None and hasattr(os, "sched_setaffinity"):
+        os.sched_setaffinity(proc.pid, set(range(cpus)))
+    return proc
+
+
+def stop_group(proc: subprocess.Popen[bytes]) -> None:
+    if proc.poll() is not None:
+        return
+    os.killpg(proc.pid, signal.SIGTERM)
+    try:
+        proc.wait(timeout=STOP_GRACE_SEC)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait(timeout=STOP_GRACE_SEC)
+
+
+def report(result: BenchResult, json_out: Optional[Path]) -> None:
+    print(f"{result.verdict.value}: {result.reason}")
+    if result.ready_after is not None:
+        print(f"  ready after {result.ready_after} s")
+    for r in result.steps:
+        shown = "-" if r.shown_after is None else f"{r.shown_after} s"
+        worst = "-" if r.worst_ping is None else f"{r.worst_ping} s"
+        print(f"  {'ok ' if r.ok else 'BAD'} {r.step:40} shown {shown:>8}  worst ping {worst:>8}  {r.note}")
+    print(f"  page: {result.page_text[:300]}")
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(result.model_dump_json(indent=2), encoding="utf-8")
+
+
+app = typer.Typer(add_completion=False, help="The page bench: drive a page of the web UI in headless Chromium.")
+
+READY_HELP = "Text the page shows once it has loaded; until then nothing is measured"
+STEP_HELP = "click:TEXT, until:TEXT[:S] or wait:S, in order"
+
+
+@app.command("drive")
+def drive_command(url: str, ready: str = typer.Option(..., help=READY_HELP),
+                  step: list[str] = typer.Option([], help=STEP_HELP),
+                  shot: Optional[Path] = typer.Option(None, help="Screenshot at the end"),
+                  json_out: Optional[Path] = typer.Option(None, "--json", help="The result as JSON"),
+                  ready_timeout: float = 120.0, settle: float = 3.0, boot_timeout: float = 30.0,
+                  name: str = typer.Option("drive", help="Work folder name under <cache>/ui-bench")) -> None:
+    """Measure a server already running at URL."""
+    steps = [Step.parse(s) for s in step]
+    result = asyncio.run(drive(url, ready, steps, bench_workdir(name), shot, ready_timeout, settle, boot_timeout))
+    report(result, json_out)
+    raise typer.Exit(EXIT_CODES[result.verdict])
+
+
+@app.command("run")
+def run_command(tree: Path, ready: str = typer.Option(..., help=READY_HELP),
+                step: list[str] = typer.Option([], help=STEP_HELP),
+                name: str = typer.Option("run", help="Work folder name under <cache>/ui-bench"),
+                data: Optional[Path] = typer.Option(None, help="Data folder (output/, input/users/, interim/); "
+                                                    "default <work folder>/data, empty"),
+                cpus: Optional[int] = typer.Option(None, help="Pin the server to its first N cores"),
+                port: Optional[int] = None, path: str = "/",
+                shot: Optional[Path] = None, json_out: Optional[Path] = typer.Option(None, "--json"),
+                boot_timeout: float = typer.Option(900.0, help="Seconds for the first build and start"),
+                ready_timeout: float = 120.0, settle: float = 3.0) -> None:
+    """Start `serve` from TREE, measure it, stop it."""
+    steps = [Step.parse(s) for s in step]
+    workdir = bench_workdir(name)
+    port = port or free_port()
+    log = workdir / "serve.log"
+    proc = serve_tree(tree, port, workdir, log, data, cpus)
+    print(f"serve from {tree} on port {port}, pid {proc.pid}, log {log}", flush=True)
+    try:
+        url = f"http://127.0.0.1:{port}{path}"
+        if not wait_for_ping(ping_url_for(url), boot_timeout, alive=proc):
+            gone = proc.poll()
+            why = f"serve exited with {gone}" if gone is not None else f"no /ping answer in {boot_timeout:g} s"
+            result = BenchResult(url=url, verdict=Verdict.not_assessed, reason=f"{why}; see {log}",
+                                 ready_after=None, steps=[], page_text="", screenshot=None)
+        else:
+            result = asyncio.run(drive(url, ready, steps, workdir, shot, ready_timeout, settle))
+    finally:
+        stop_group(proc)
+    report(result, json_out)
+    raise typer.Exit(EXIT_CODES[result.verdict])
+
+
+if __name__ == "__main__":
+    sys.exit(app())

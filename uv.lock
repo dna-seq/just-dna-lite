@@ -2304,6 +2304,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "tecto" },
+    { name = "websockets" },
 ]
 
 [package.metadata]
@@ -2329,6 +2330,7 @@ dev = [
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-asyncio", specifier = ">=1.4.0" },
     { name = "tecto", specifier = ">=0.17.0" },
+    { name = "websockets", specifier = ">=16.1.1" },
 ]
 
 [[package]]
