@@ -90,7 +90,7 @@ def test_a_bar_on_a_row_without_a_per_copy_model_fails(tmp_path: Path) -> None:
     html = report.read_text(encoding="utf-8")
     # Give rs2 (carrier estimate, shown as reported) a bar copied from rs1's row.
     bar = html[html.index('<div class="effect-bar-cell">'):html.index("</div>", html.index('<div class="effect-bar-cell">')) + 6]
-    reported = html.index("Study: OR 1.3 per T")
+    reported = html.index("Study: OR 1.3 for allele T")
     start = html.rindex('<div class="study-estimate', 0, reported)
     end = html.index("</div>", reported) + len("</div>")
     report.write_text(html[:start] + bar + html[end:], encoding="utf-8")
@@ -245,3 +245,15 @@ def test_an_unresolved_allele_showing_the_readers_count_fails(tmp_path: Path) ->
     report.write_text(html[:end] + '<small>You carry 1 of 2 T</small>' + html[end:], encoding="utf-8")
     failed = [f for f in check_report(report, layout=False) if f.outcome == "failed" and f.check == "study"]
     assert failed and "allele count" in failed[0].detail
+
+
+def test_per_allele_beside_an_unstated_dosage_model_fails(tmp_path: Path) -> None:
+    """Fuchs rs11659764 read "Study OR 7.15 per A" beside "The study did not specify how the effect changes with each
+    copy" (the model reviewer, 2026-12-19)."""
+    report = _render(tmp_path, _rows())
+    html = report.read_text(encoding="utf-8")
+    assert "<strong>1.3</strong> for allele T" in html
+    assert [f.outcome for f in check_report(report, layout=False) if f.check == "study" and "rs2" in f.where] == ["passed"]
+    report.write_text(html.replace("<strong>1.3</strong> for allele T", "<strong>1.3</strong> per T", 1), encoding="utf-8")
+    failed = [f for f in check_report(report, layout=False) if f.outcome == "failed" and f.check == "study"]
+    assert failed and "per <allele>" in failed[0].detail

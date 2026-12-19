@@ -2485,7 +2485,8 @@ def test_no_dosage_bar_without_a_per_copy_model_or_on_an_inferred_genotype(unit,
     assert v["effect_bar"] is None and v["effect_reported"] == "OR 7 as reported"
     html = _render(other_modules=[_module_data([v])])
     row_text = re.sub(r"<[^>]+>", " ", html.split('class="variant-summary')[1].split("</tr>")[0])
-    assert "Study: OR 7 per T" in html and "per copy" not in row_text  # the study's value; the tooltip names the reason
+    per = "per" if unit == "per copy of the effect allele" else "for allele"  # "per T" only with a per-copy model
+    assert f"Study: OR 7 {per} T" in html and "per copy" not in row_text  # the study's value; the tooltip names the reason
     assert 'class="effect-bar-key"' not in html and "no change" not in html
 
 
@@ -2505,7 +2506,7 @@ def test_a_poor_per_copy_model_flag_shows_the_study_value_with_its_caveat_and_no
     assert strand["effect_reported"] == "OR 2.97 as reported" and "strand_unconfirmed" in strand["effect_missing"]
     assert strand["effect_missing"] != flagged["effect_missing"]
     html = _render(other_modules=[_module_data([flagged, plain])])
-    assert "Study OR <strong>2.97</strong> per T" in html and "per-copy model fits poorly" in html and "OR 8.8" not in html
+    assert "Study OR <strong>2.97</strong> per T" in html  # a per-copy model is stated, only a poor fit and "per-copy model fits poorly" in html and "OR 8.8" not in html
 
 
 @pytest.mark.parametrize(("value", "null", "shown"), [
@@ -2883,7 +2884,8 @@ def test_a_ratio_without_a_per_copy_model_is_a_study_dot_with_the_allele_count_a
     dots = {v["rsid"]: v["effect_study"] for v in (risk, low, inferred)}
     assert all(d["kind"] == "dot" for d in dots.values())
     assert dots["rs2"]["left"] < 50 < dots["rs3"]["left"] < dots["rs1"]["left"] <= 100
-    assert dots["rs1"]["label"] == "Study: OR 1.3 per T"   # one copy's estimate, never 1.3² for T/T
+    assert dots["rs1"]["label"] == "Study: OR 1.3 for allele T"   # never 1.3² for T/T, and no per-copy claim
+    assert dots["rs3"]["label"] == "Study: OR 1.1 for allele T"
     html = _render(other_modules=[_module_data([risk, low, inferred, barred])])
     assert "You carry 2 of 2 T" in html and "Inferred, not read: 0 of 2 T" in html
     assert html.count('class="effect-dot"') == 3

@@ -1761,8 +1761,11 @@ def _study_estimate(variant: dict) -> Optional[dict]:
         # The study's own digits, as an as-reported value keeps them (rs1805006's OR 2.97, never "3").
         number = _reported_effect_text(variant).removesuffix(" as reported").removeprefix(f"{measure} ")
         side = "Higher odds" if value > 0 else "Lower odds" if value < 0 else "No difference"
+        # "per A" claims a per-copy model; with none stated it is "for allele A" (the model reviewer, 2026-12-19:
+        # "Study OR 7.15 per A" beside "The study did not specify how the effect changes with each copy").
+        per = "per" if _states_per_copy(variant) else "for allele"
         return {"kind": "dot", "raw": raw, "log": value, "allele": allele, "measure": measure, "number": number,
-                "side": side, "label": f"Study: {measure} {number} per {allele}", "text": note}
+                "side": side, "per": per, "label": f"Study: {measure} {number} {per} {allele}", "text": note}
     ends = _scale_ends(unit)
     if value == 0:
         said = "made no difference"

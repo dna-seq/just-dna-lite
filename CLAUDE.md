@@ -542,8 +542,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the row's result text stays beside it. A bar only where `effect_unit` (the row's, else the one its studies state for
   the same effect allele, `_study_effect_unit`) states a per-copy model (`_states_per_copy`; a carrier estimate drawn per copy doubled rs5742904's OR 7) and the genotype was read, not
   inferred; otherwise a stated size is the study's, never the reader's (`_study_estimate`; the manifest keeps it as
-  `as_reported` with `study` naming what showed): a ratio as a grey dot on a log axis centred on 1 headed "Study OR 1.3 per T ·
-  Higher odds" in the study's digits, numbered axis ends, the reader's allele count on its own line and why there is no bar
+  `as_reported` with `study` naming what showed): a ratio as a grey dot on a log axis centred on 1 headed "Study OR 1.3 for allele T ·
+  Higher odds" in the study's digits ("per T" only where a per-copy model is stated; check-report fails "per <allele>" beside
+  "did not specify how the effect changes with each copy"), numbered axis ends, the reader's allele count on its own line and why there is no bar
   (`_STUDY_NOTES`); any other measure as the study's direction in words, toward the scale's named end where its unit names
   them (`_scale_ends`: "toward blond"); an allele the module cannot orient (`strand_unconfirmed`) says why (mirror letters,
   or strand unconfirmed) and shows no dot and no count. The raw value and its unit sit in the details ("beta −0.064 as reported" was unreadable; the
