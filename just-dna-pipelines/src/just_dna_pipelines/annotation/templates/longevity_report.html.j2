@@ -1174,7 +1174,7 @@ window.addEventListener("scroll", function() {
     <section class="report-section" id="summary">
         <p class="section-kicker">Summary</p>
         <h2>At a glance</h2>
-        {% if s.clinvar or s.strong or s.drugs or s.phenotype_calls or s.phenotype_unconfirmed or s.phenotype_undecided %}
+        {% if s.clinvar or s.strong or s.drugs or s.phenotype_calls or s.phenotype_undecided %}
         <p class="section-intro">
             These are the results read directly from your file that the modules rate best supported. Each
             links to its section, where its evidence and its limits are given. Results inferred from a
@@ -1218,24 +1218,12 @@ window.addEventListener("scroll", function() {
             {% endfor %}
         </ul>
         {% endif %}
-        {% if s.phenotype_unconfirmed %}
-        <h3 class="summary-heading">Not confirmed by your file</h3>
-        <ul class="summary-list">
-            {% for f in s.phenotype_unconfirmed %}
-            <li>
-                <strong>{{ f.gene }}</strong>: your file lists none of the {{ f.positions }} position{% if f.positions != 1 %}s{% endif %} this result reads,
-                so "{{ f.headline }}" assumes the usual letters at each and is unconfirmed. A lab test can confirm it.
-                <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
-            </li>
-            {% endfor %}
-        </ul>
-        {% endif %}
         {% if s.phenotype_undecided %}
         <h3 class="summary-heading">Not decided from your file</h3>
         <ul class="summary-list">
             {% for f in s.phenotype_undecided %}
             <li>
-                <strong>{{ f.gene }}</strong>: {% if f.status == "ambiguous" %}more than one result fits your file{% else %}your file has no information at the positions this result depends on{% endif %},
+                <strong>{{ f.gene }}</strong>: {% if f.status == "unknown" %}function unknown, as your file lists none of the {{ f.positions }} position{% if f.positions != 1 %}s{% endif %} this result reads{% elif f.status == "ambiguous" %}more than one result fits your file{% else %}your file has no information at the positions this result depends on{% endif %},
                 so whether a prescribing guideline applies to you cannot be said from it.
                 <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
             </li>

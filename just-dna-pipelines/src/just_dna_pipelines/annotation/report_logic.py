@@ -2804,7 +2804,24 @@ def called_conclusions(candidates: list[dict]) -> list[str]:
         texts.append(c["conclusion"])
     return texts
 
-_PHENOTYPE_STATUS_ORDER = {"called": 0, "ambiguous": 1, "no_match": 2, "not_assessable": 3}
+_PHENOTYPE_STATUS_ORDER = {"called": 0, "ambiguous": 1, "no_match": 2, "unknown": 3, "not_assessable": 4}
+
+
+def withhold_unread_call(gene: dict) -> None:
+    """A call none of whose positions the file lists becomes ``unknown``: no diplotype, conclusion, risk or drug text.
+
+    The caller reads such a call from restored reference genotypes alone. statin_response's REQUIREMENTS (lines
+    36-37) ask for "unknown" when the panel is incomplete, and the model reviewer (2026-12-19) held 0.2.1 over a
+    definitive "SLCO1B1 *1/*1: Normal Function" read from 0 of 35 positions. A call with one position read stays.
+    """
+    sites = gene.get("sites") or []
+    if gene["status"] != "called" or not sites or any(s.get("evidence") == EVIDENCE_CALLED for s in sites):
+        return
+    # A deletion read from coverage (RHD's whole-gene deletion) is evidence from the file itself, not an assumption.
+    if gene.get("structural_evidence"):
+        return
+    gene.update(status="unknown", phenotype="", candidates=[], called_conclusions=[], drug_rows=[], readings=[],
+                shared_explanation=[], structural_evidence=[])
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
 
 
@@ -2899,6 +2916,7 @@ def build_phenotype_report_data(
             gene["called_conclusions"] = called_conclusions(gene["candidates"]) if gene["status"] == "called" else []
             gene["shared_explanation"] = factor_shared_sentences(gene["readings"])
             gene["topic"] = phenotype_topic(gene["readings"], gene["gene"])
+            withhold_unread_call(gene)
         # Firm results first, then partial ones, then what the file could not read: a reader should
         # meet what their DNA does say before the caveats. Gene symbol breaks ties so the order is
         # stable across runs (the caller's order is not).
@@ -2908,7 +2926,8 @@ def build_phenotype_report_data(
         display_name, description = module_display(output.module, info)
         for gene in genes:
             gene["rules"] = rules.get(gene["gene"], {"alleles": [], "pairs": [], "activity": [], "bins": []})
-            gene["ai_explain_links"] = _build_phenotype_ai_links(display_name, gene)
+            # An unknown result sends nothing to an assistant: its prompt would carry a diplotype nobody read.
+            gene["ai_explain_links"] = [] if gene["status"] == "unknown" else _build_phenotype_ai_links(display_name, gene)
             gene["phased_sites"] = sum(1 for s in gene["sites"] if s.get("phase_set") is not None)
         # A module that also has a per-position section (RM8) keeps `module-<name>` for that section,
         # so its pairs need their own anchor and their own name in the read counts.
@@ -3461,26 +3480,24 @@ def build_opening_summary(
                 "assumed": any(s.get("evidence") == EVIDENCE_RESTORED for s in g["sites"]),
                 "positions": len(g["sites"])}
 
-    # A call none of whose positions the file lists is not a result read from it (the model reviewer, statin 0.2.0,
-    # 2026-12-19: "Normal Function (some positions assumed)" over "none of 35 positions was listed"): it is said
-    # apart, as unconfirmed. A gene the file could not decide is said too, so the summary never falls back to
-    # "no drug with a prescribing guideline" over an undecided pharmacogene.
-    phenotype_calls, phenotype_unconfirmed, phenotype_undecided = [], [], []
+    # A call none of whose positions the file lists arrives here as "unknown" (`withhold_unread_call`; the model
+    # reviewer, statin 0.2.0/0.2.1, 2026-12-19). It and every gene the file could not decide are said, so the
+    # summary never falls back to "no drug with a prescribing guideline" over an undecided pharmacogene.
+    phenotype_calls, phenotype_undecided = [], []
     for mod in phenotype_modules:
         for g in mod["genes"]:
             if g["status"] == "called" and g["phenotype"]:
-                read = any(s.get("evidence") == EVIDENCE_CALLED for s in g["sites"])
-                (phenotype_calls if read or not g["sites"] else phenotype_unconfirmed).append(_call(mod, g))
-            elif g["status"] in ("ambiguous", "not_assessable"):
+                phenotype_calls.append(_call(mod, g))
+            elif g["status"] in ("ambiguous", "not_assessable", "unknown"):
                 phenotype_undecided.append({"gene": g["gene"], "display_name": mod["display_name"],
-                                            "anchor": _phenotype_anchor(mod), "status": g["status"]})
+                                            "anchor": _phenotype_anchor(mod), "status": g["status"],
+                                            "positions": len(g.get("sites") or [])})
 
     return {
         "clinvar": list(clinvar.values()),
         "strong": list(strong.values()),
         "drugs": sorted(drugs, key=lambda d: (d["evidence"], d["drug"])),
         "phenotype_calls": phenotype_calls,
-        "phenotype_unconfirmed": phenotype_unconfirmed,
         "phenotype_undecided": phenotype_undecided,
         "panels": panels,
     }

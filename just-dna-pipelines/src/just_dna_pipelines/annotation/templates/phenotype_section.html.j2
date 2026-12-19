@@ -32,6 +32,7 @@
 {% macro result_headline(gene) -%}
     {%- if gene.status == "called" -%}{{ gene.phenotype }}
     {%- elif gene.status == "ambiguous" -%}{{ gene.topic }}: more than one result fits
+    {%- elif gene.status == "unknown" -%}{{ gene.gene }} function unknown
     {%- elif gene.status == "not_assessable" -%}{{ gene.topic }}: this file cannot tell
     {%- else -%}{{ gene.topic }}: a combination this module does not list{%- endif -%}
 {%- endmacro %}
@@ -71,6 +72,8 @@
             {%- if gene.candidates|length > 1 %} result{% else %} pair{% endif %} the module lists that fits every position we read.
             {% elif gene.status == "ambiguous" %}
             Every pair of gene versions below fits what your file shows, and they do not all give the same result.
+            {% elif gene.status == "unknown" %}
+            No position this result reads is listed in your file, so no pair of gene versions is shown for you.
             {% elif gene.status == "not_assessable" %}
             The pairs below would fit, but at least one depends on something this file cannot show.
             {% else %}
@@ -170,12 +173,14 @@
         <span class="gene-tag">{{ gene_link(gene.gene, " gene") }}</span>
     </header>
 
-    {% set read_sites = gene.sites|selectattr("evidence", "equalto", "called")|list|length %}
-    {% if gene.status == "called" and gene.sites and read_sites == 0 %}
-    {#- Every position assumed: say so before the result, not only as its last sentence (the model reviewer, 2026-12-19). -#}
-    <p class="trait-text trait-unconfirmed"><strong>Unconfirmed.</strong> Your file lists none of the {{ gene.sites|length }} position{% if gene.sites|length != 1 %}s{% endif %} this result reads; it assumes the usual letters at each.</p>
-    {% endif %}
-    {% if gene.status == "called" %}
+    {% if gene.status == "unknown" %}
+    {#- No position read directly: unknown, with no personal result (`report_logic.withhold_unread_call`). -#}
+        <p class="trait-text trait-unknown">
+            Your file lists none of the {{ gene.sites|length }} position{% if gene.sites|length != 1 %}s{% endif %} this result reads.
+            DNA close by was read, so the usual letters are likely there, but a result needs positions read directly,
+            so your {{ gene.gene }} result is unknown from this file. A routine lab test settles it.
+        </p>
+    {% elif gene.status == "called" %}
         {% for c in gene.called_conclusions %}<p class="trait-text">{{ c }}</p>{% endfor %}
         {% for s in gene.structural_evidence if s.reading == "both_deleted" %}
         <p class="trait-text"><span class="ui mini blue label">inferred</span> Your file has no

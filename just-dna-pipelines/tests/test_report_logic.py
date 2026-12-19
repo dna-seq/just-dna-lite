@@ -3003,35 +3003,50 @@ def _slco(status: str, evidences: list[str], phenotype: str = "Normal Function")
 
 @pytest.mark.parametrize(("status", "evidences", "where"), [
     ("called", [EVIDENCE_CALLED, EVIDENCE_RESTORED], "phenotype_calls"),          # partly read: a read result
-    ("called", [EVIDENCE_RESTORED] * 35, "phenotype_unconfirmed"),                # SIMHIFQTILQ: none listed
+    ("unknown", [EVIDENCE_RESTORED] * 35, "phenotype_undecided"),                 # SIMHIFQTILQ: none listed
     ("ambiguous", [EVIDENCE_CALLED, EVIDENCE_RESTORED], "phenotype_undecided"),   # Anton, the partial control
     ("not_assessable", ["no_call"] * 35, "phenotype_undecided"),                  # the missing control
 ], ids=["partly-read", "all-assumed", "ambiguous", "nothing-read"])
 def test_a_combined_result_lands_in_the_summary_by_what_was_read(status, evidences, where) -> None:
     summary = report_logic.build_opening_summary(None, [], [], [_slco(status, evidences)], {}, {})
-    lists = {k: summary[k] for k in ("phenotype_calls", "phenotype_unconfirmed", "phenotype_undecided")}
+    lists = {k: summary[k] for k in ("phenotype_calls", "phenotype_undecided")}
     assert [k for k, v in lists.items() if v] == [where]
     two = [{**_module_data([_build_variant(_trait_row(r, 0.0, "risk"), {})]), "module_name": name}
            for r, name in (("rs1", "one"), ("rs2", "two"))]  # At a glance opens a report of several sections
     html = " ".join(_render(opening_summary=summary, other_modules=two).split())
     assert "At a glance" in html
     assert "and no drug with a prescribing guideline" not in html
-    if where == "phenotype_unconfirmed":
-        assert "your file lists none of the 35 positions this result reads" in html
-        assert "some positions assumed" not in html
+    if status == "unknown":
+        assert "SLCO1B1</strong>: function unknown, as your file lists none of the 35 positions" in html
+        assert "some positions assumed" not in html and "Normal Function" not in html.split("Combined results")[0]
     if where == "phenotype_undecided":
         assert "whether a prescribing guideline applies to you cannot be said from it" in html
 
 
-def test_an_all_assumed_result_opens_on_unconfirmed() -> None:
-    env = report_environment()
-    for evidences, shown in (([EVIDENCE_RESTORED] * 3, True), ([EVIDENCE_CALLED, EVIDENCE_RESTORED], False)):
-        mod = _slco("called", evidences)
-        html = env.get_template("phenotype_section.html.j2").module.trait_result(mod["genes"][0])
-        text = " ".join(str(html).split())
-        assert ("Unconfirmed." in text) is shown
-        if shown:
-            assert text.index("Unconfirmed.") < text.index("Normal Function. Typical exposure.")
+@pytest.mark.parametrize(("evidences", "unknown"), [
+    ([EVIDENCE_RESTORED] * 35, True),                 # SIMHIFQTILQ, statin 0.2.1: 0 of 35 read
+    ([EVIDENCE_CALLED] + [EVIDENCE_RESTORED] * 34, False),
+    ([], False),                                      # a call with no positions listed is left alone
+], ids=["none-read", "one-read", "no-sites"])
+def test_a_call_with_no_position_read_is_unknown_in_heading_body_details_and_prompt(evidences, unknown) -> None:
+    """The model reviewer, 2026-12-19: "SLCO1B1 function unknown" for zero directly read sites, no personal
+    diplotype, risk or drug text, and no AI prompt carrying it (statin_response REQUIREMENTS lines 36-37)."""
+    gene = {**_slco("called", evidences, "Normal Function")["genes"][0], "gene": "SLCO1B1",
+            "candidates": [{"haplotype_a": "*1", "haplotype_b": "*1"}], "readings": [], "structural_evidence": [],
+            "drug_rows": [{"drug": "simvastatin"}], "topic": "SLCO1B1", "phased_sites": 0}
+    report_logic.withhold_unread_call(gene)
+    assert (gene["status"] == "unknown") is unknown
+    if not unknown:
+        return
+    assert gene["phenotype"] == "" and gene["candidates"] == [] and gene["drug_rows"] == []
+    assert gene["called_conclusions"] == []
+    m = report_environment().get_template("phenotype_section.html.j2").module
+    gene["ai_explain_links"] = []
+    text = " ".join(str(m.trait_result(gene)).split()) + " ".join(str(m.more_details(gene)).split())
+    assert "<h4>SLCO1B1 function unknown</h4>" in text and "is unknown from this file" in text
+    assert "Normal Function" not in text and "*1" not in text and "simvastatin" not in text
+    assert "ai-explain-links" not in text
+
 
 
 def test_a_strand_unconfirmed_row_marks_and_counts_nothing_on_the_readers_genotype() -> None:
@@ -3045,3 +3060,11 @@ def test_a_strand_unconfirmed_row_marks_and_counts_nothing_on_the_readers_genoty
     html = _render(other_modules=[_module_data([v])])
     assert 'class="effect-allele"' not in html.split("<style>")[0] + html.split("</style>")[-1]
     assert "Copies of the effect allele" not in html
+
+
+def test_a_call_read_from_coverage_is_not_made_unknown() -> None:
+    """RHD's deletion is read from coverage across its span, so its sites are all restored yet the call is the file's."""
+    gene = {**_slco("called", [EVIDENCE_RESTORED] * 3, "RhD positive")["genes"][0], "gene": "RHD",
+            "candidates": [], "readings": [], "drug_rows": [], "structural_evidence": [{"reading": "one_present"}]}
+    report_logic.withhold_unread_call(gene)
+    assert gene["status"] == "called" and gene["phenotype"] == "RhD positive"
