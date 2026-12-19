@@ -3002,6 +3002,18 @@ def test_the_what_each_trait_is_list_gives_each_trait_its_text(tmp_path, categor
     assert report_logic.readme_trait_text(tmp_path, [category]) == expected
 
 
+def test_a_what_each_section_is_list_is_read_the_same_way(tmp_path) -> None:
+    """lipidmetabolism 3.0.4 heads its list "What each section is"; a label may hold a colon of its own."""
+    readme = _TRAIT_LIST_README.replace("## What each trait is", "## What each section is").replace(
+        "- **Gallstones:**", "- **Heart disease and cholesterol: rare strong changes (PCSK9, LPA):** big effects.\n"
+                             "- **Gallstones:**")
+    (tmp_path / "README.md").write_text(readme, encoding="utf-8")
+    assert report_logic.readme_trait_text(tmp_path, ["Gallstones"]) == ["hard lumps in the gallbladder."]
+    assert report_logic.readme_trait_text(
+        tmp_path, ["Heart disease and cholesterol: rare strong changes (PCSK9, LPA)"]) == ["big effects."]
+    assert report_logic.readme_trait_text(tmp_path, ["Not a trait"]) == []
+
+
 def test_an_ambiguous_trait_entry_shows_nothing(tmp_path) -> None:
     (tmp_path / "README.md").write_text(_TRAIT_LIST_README.replace("- **Liver iron:** iron stored in the liver.\n", ""),
                                         encoding="utf-8")

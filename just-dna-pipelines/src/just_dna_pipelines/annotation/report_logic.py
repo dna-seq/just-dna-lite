@@ -3044,17 +3044,20 @@ def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, s
 
 _TRAIT_ENTRY = re.compile(r"^[-*]\s+\*\*(.+?):\*\*\s*(.*)$")
 _EXPANSION = re.compile(r"\s*\([^()]*\)\s*$")
+_TRAIT_LIST_HEADINGS = ("What each trait is", "What each section is")
 
 
 def readme_trait_entries(module_dir: Optional[Path]) -> dict[str, str]:
     """The README's "What each trait is" list: each ``- **Label:** prose`` entry, wrapped lines joined.
 
     The interim source agreed with just-dna-curation's model reviewer (2026-12-19) until the format carries a
-    per-trait field: a bold list label ending in a colon, with wrapped prose (skin_looks 0.4.1).
+    per-trait field: a bold list label ending in a colon, with wrapped prose (skin_looks 0.4.1). The list may be
+    headed "What each section is" instead, where a module's sections are not all traits (lipidmetabolism 3.0.4).
     """
     entries: dict[str, str] = {}
     label = None
-    for line in readme_section_lines(module_dir, "What each trait is"):
+    lines = [line for heading in _TRAIT_LIST_HEADINGS for line in [*readme_section_lines(module_dir, heading), ""]]
+    for line in lines:
         entry = _TRAIT_ENTRY.match(line.strip())
         if entry:
             label = entry.group(1).strip()
