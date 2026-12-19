@@ -108,9 +108,10 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   did not crash but spilled 49 to 87 GB and never finished; fixed on `prs-0121` (one chromosome at a time: 97 MB, 3 min 21 s, 6.8 GB).
   Done 2026-12-19: (1) DuckDB at 50 % (e89048a; measured in `/just-dna-cache/mem8-run/`, `join-*.res`: 6/4/3 GB gave 6.8/4.9/3.75 GB
   peak, 112/127/123 s), (2) spill beside the output (e8a1b44), (3) peak RAM (2698689), (6) the join's spill test (e8a1b44).
-  Left: (4) the whole stack (`serve` plus Dagster) at 8 GB, untested: next. The container runner is `/just-dna-cache/mem8-run/run.sh`
-  (main checkout, output off `/data`); idle stack RSS plus an annotation through the UI's path is the measurement. (5) Then README
-  minimum and `docs/FAQ.md` (says 750 MB), from (4)'s numbers.
+  (4) and (5) done 2026-12-19, 69bf5cd: `serve` in a container (`/just-dna-cache/mem8-run/stack.sh NAME MEM CPUS`, own worktree,
+  Anton's VCF, driven headless by `drive.py`, per phase `phases.py`) at 8 GB and at 6 GB: no OOM; anon peak 2.5 GB idle, 4.2
+  normalizing, 4.3 annotating + report. FAQ entry "How much memory does it need?" and a README line. Not run inside the stack yet:
+  `annotate_all_job` (Ensembl) and a large PRS; both said so in the FAQ. The 8 GB item is otherwise closed.
 - **Slow first click after a server start: done 2026-12-19** (d106f3a): `on_load` sends the list, `load_dashboard_snapshot` reads Dagster
   after. Cause read from the code: "Try a public genome" marks imported by `self.files`, empty until the snapshot came. Not yet seen in a
   browser on a fresh server start.
@@ -124,7 +125,7 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **`mem-peak` landed 2026-12-19** as 2698689: `resource_tracker`'s peak is the high-water mark when the block set the process record,
   else 0.2 s samples (8 GB item 3 done).
 - **Left for the person to delete** (auto mode refused the `rm -rf`; both unregistered, branches deleted): `.worktrees/prs-0121` and
-  `.worktrees/mem-peak`. Filed on the kit 2026-12-19 as #1357: `land.sh` leaves the folder whenever the worktree has a `.venv`.
+  `.worktrees/mem-peak`, and `.worktrees/mem8-stack` (unlocked, branch `mem8-stack` merged). Filed on the kit 2026-12-19 as #1357: `land.sh` leaves the folder whenever the worktree has a `.venv`.
 - **just-module-creator plugin stale in this clone, waits on the person (2026-12-15)**: a local-scope 0.43.0 (format 0.7) shadows the project-scope 0.48.0; current is 0.48.38 (just-module-creator/lead, 650469577; versions checked here). A plugin change on a peer's word is the person's to approve; the commands were given in chat. Done when `installed_plugins.json` lists 0.48.38 for this clone and no local entry.
 
 ## Collision log (trial week from 2026-12-11)
