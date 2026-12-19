@@ -109,6 +109,12 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   Left: (1) DuckDB takes 75 % of the cap beside what the process holds: try 50 %. (2) The spill folder is `/tmp`, RAM on many Linux desktops:
   default it to the output folder. (3) `resource_tracker`'s "Peak RAM" is the larger of start and end, no peak: use `ru_maxrss`. (4) The whole
   stack (`serve` plus Dagster) at 8 GB is untested. (5) Then README minimum and `docs/FAQ.md` (says 750 MB). (6) A test on the join's spill.
+- **2026-12-19 ~05:30 CET, landing `prs-0121`:** origin/main merged in as ef01d7d (no conflicts; only our side touched the lock).
+  Both suites started at ~04:10 CET in the worktree (logs in the session scratchpad: `pipelines.log`, `root.log`); `/data` is so
+  contended that collection alone took over 25 minutes. Next: both green, then `land.sh` from the shared checkout, then desk #864 and
+  the daily line. Parallel: worktree `.worktrees/mem-peak` (locked, branch `mem-peak`, uncommitted) makes `resource_tracker`'s peak
+  the high-water mark when the block sets the process record, else 0.2 s samples; tests in
+  `just-dna-pipelines/tests/test_resource_tracker.py`, still to run on the fix and on the old code.
 - **Branch `prs-0121`, state at 23:05 CET 2026-12-16, backed up in `~/data/jdl-backup` because `/data`'s disk is failing** (reformat at the
   person's next sitting): 5 commits, plus uncommitted just-prs 0.12.2, `webui.prs_review` and its test. 0.12.2 compared on 89 rows: no score
   or percentile moved, the 16 labels right; `reference_mean`, `reference_std` and `z_score` differ a little: look why, then add the pair
