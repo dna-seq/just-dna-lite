@@ -289,3 +289,9 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   star-allele tables from CPIC, CYP2C9 deferred, no weights). Curators' counts, not recounted. Paper: no worked
   example or figure uses any of them (all on Longevity Map 2.1.0). Table 1's Lipid Metabolism row ("15 variants in 12
   genes") and Section 3's "these modules are small" describe the 13 December snapshot; whether to update is desk #221.
+- **Later the same day (registry read 2026-12-19):** gut_liver_teeth 0.3.3 (adds blood bilirubin and childhood dental
+  development findings), eyes_ears 0.1.3 (after 0.1.2: a conditional corneal thickness finding, then two biobank
+  glaucoma markers) and lipidmetabolism 3.0.4 (two section labels changed, six introductions added) are the latest
+  under just-dna-seq; all passed the model-reviewer (its 652193462, 652200036, 652212944; production releases of gut
+  0.3.3 and eyes 0.1.2 checked by it against the reviewed manifests, 652199312). Paper: no worked example or figure
+  uses them; Table 1 is desk #221's.
