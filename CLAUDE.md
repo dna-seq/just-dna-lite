@@ -575,7 +575,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   shortened `population` marked "population not coded"; *Population not specified* only when neither
   (`_evidence_summary`). Ancestry: `just_dna_pipelines.sample_ancestry` infers the sample's superpopulation with
   just-prs (`PRSCatalog.infer_sample_ancestry`, the PRS tab's call, ~20 s) once per normalized parquet and caches
-  it as `sample_ancestry.json` beside it (keyed on its size and mtime; an inconclusive result is cached too). Under
+  it as `sample_ancestry.json` beside it (keyed on its size and mtime; an inconclusive result is cached too; raise
+  `SAMPLE_ANCESTRY_VERSION` when just-prs would answer differently for the same file, as 0.12.1 does for a partial one). Under
   `MIN_ANCESTRY_CONFIDENCE` (0.8) nothing is matched. A row reads ✓ included, ⚠ not included (all studies coded,
   none the reader's), "no match among coded studies; N uncoded", or ? unknown (no codes); text populations are
   never matched. Each section counts its read rows and names the inference and its confidence, and says it is
@@ -1166,7 +1167,7 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
   many minutes). Its reports are linked in the tab and listed in the Reports tab.
 - Research model, not a clinical tool: the report says so, and that its scores are predictions.
 
-## PRS (`just-prs>=0.12.0`, `prs-ui>=0.5.0`)
+## PRS (`just-prs>=0.12.2`, `prs-ui>=0.5.2`)
 
 `PRSState(PRSComputeStateMixin, LazyFrameGridMixin, rx.State)` is independent of `UploadState` (own grid
 mixin; a substate would clash in the MRO) and defines `genome_build`, `cache_dir`, `status_message`
@@ -1205,8 +1206,11 @@ annotation.
   `prs_results` materialization carrying only `path` and small fields; `restore_prs_checkpoint` reads
   the newest one, gated on the row's own format (`PRS_ROW_FORMAT`, `READABLE_FORMATS`), **never on package
   versions**: that gate hid 354 valid scores on the live demo when the libraries moved (2026-12-16). On a prs-ui or
-  just-prs bump a test fails until the pair is in `REVIEWED_LIBRARIES`: recompute some stored scores, compare every
-  field, then add the pair or raise the format. Rows in a format no longer shown are set aside, not overwritten.
+  just-prs bump a test fails until the pair is in `REVIEWED_LIBRARIES`: `uv run python -m webui.prs_review SAMPLE_DIR`
+  recomputes the stored scores and names every field that changed (two public genomes, 354 scores, about an hour), then add
+  the pair or raise the format. `--over-covered --write` repairs the rows just-prs before 0.12.2 stored as "Very Low" because
+  a full coverage summed to 1.0000000000000002 and was read as 1 %; it saves nothing when a score or percentile moved
+  (`tests/test_prs_review.py`). Rows in a format no longer shown are set aside, not overwritten.
   **Never put bulk data in materialization metadata**:
   runless events have no run, so nothing deletes them, and rows there grew the event log to 30 GB.
   JSON, not parquet: `risk_estimates_by_method` is keyed by method name, and a struct column adds
@@ -1232,6 +1236,16 @@ annotation.
   favourable / red only alarming, in-review rows uncoloured) and `build_trait_summary` aggregates on the
   curated concept axis, listing in-review and uncurated models without counting them. Policy: just-prs
   AGENTS.md, "Consuming curated directions". Do not recolour or re-derive directions in webui.
+- **Every visitor's table has a slot of its own** (`SafeGridMixin.set_lazyframe`). reflex-mui-datagrid files a table under its state
+  class's name, one slot for all visitors, so an in-process scroll or sort showed the rows of whoever opened a table last. Any grid
+  state mixes in `SafeGridMixin` *before* `LazyFrameGridMixin`; `clear_grid_source` forgets the table, since the browser can repeat a
+  sort after the table is gone. At most 128 tables a grid are kept. Tests: `tests/test_grid_visitors_apart.py`.
+- **A grid with checkboxes places its ticks again after every page** (`SafeGridMixin._after_grid_page_published`, called by both
+  paths of `_publish_page`): `__row_id__` is a position in the filtered, sorted view, so after a search or a sort the old ids name
+  other rows. The in-memory path skipped it until 2026-12-16: the tick moved to a trait nobody chose, and the next click scored it.
+  The chosen names (`selected_traits`, `selected_pgs_ids`) are the truth, never the grid's ids; a click changes the loaded rows only
+  (`merge_loaded_grid_selection`), and *Select Filtered* and the header checkbox add every match of `_effective_trait_filter`, not
+  the loaded page. A search counts once applied (`_applied_trait_query`). Tests: `tests/test_prs_grid_selection.py`.
 - By Trait groups with prs-ui's `trait_group_by`, default `concept` (curated concept, falling back to the
   mapped term; `PRSTraitState` and `PRSState` must default alike). Search and a contains-filter on any
   trait column match **every** name of the group's scores (`trait_search`: mapped and reported names

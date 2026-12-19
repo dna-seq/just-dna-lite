@@ -32,19 +32,24 @@ import json
 import re
 import shutil
 import time
+import uuid
 from collections import OrderedDict
+from collections.abc import Generator
 from pathlib import Path
 from typing import Any
 
 import reflex as rx
 from just_dna_pipelines.annotation.resources import get_cache_dir
-from reflex_mui_datagrid.lazyframe_grid import _DEFAULT_CHUNK_SIZE, _get_cache
+from reflex_mui_datagrid import LazyFrameGridMixin
+from reflex_mui_datagrid.lazyframe_grid import _DEFAULT_CHUNK_SIZE, _cache_registry, _get_cache
 
 from webui.compute.pool import ComputeTimeout, run_in_compute
 from webui.compute.tasks import GridSource, materialize_sorted, read_page, value_options
 
 # Bounded LRU of materialized views: {key: (path, row_count)}.
 _MAX_ARTIFACTS = 8
+# Tables kept per grid, one a visitor: a visitor who left gives no notice, so the oldest go.
+_MAX_VISITOR_TABLES = 128
 _artifacts: OrderedDict[str, tuple[Path, int]] = OrderedDict()
 
 
@@ -191,6 +196,40 @@ class SafeGridMixin(rx.State, mixin=True):
     _lf_grid_replay_sort: str = ""
     _lf_grid_replay_selection: str = ""
 
+    # ------------------------------------------------------------------
+    # One table a visitor
+    # ------------------------------------------------------------------
+
+    def _grid_table_id(self) -> str:
+        """The slot this visitor's table is kept in. A grid showing everyone the same data may share one."""
+        return f"{type(self).__name__}:{uuid.uuid4().hex}"
+
+    def set_lazyframe(self, *args: Any, **kwargs: Any) -> Generator[Any, None, None]:
+        """Load a table into a slot of the visitor's own.
+
+        The library files it under the state's class name, one slot for every visitor, so whoever opened a table
+        last decided which rows an in-process scroll or sort showed everyone: another person's genome. The load
+        runs whole before anything else can, then the table moves out of the common slot.
+        """
+        shared = type(self).__name__
+        previous = self._lf_grid_cache_id
+        events = list(LazyFrameGridMixin.set_lazyframe(self, *args, **kwargs))
+        table = _cache_registry.pop(shared)
+        if previous.startswith(f"{shared}:"):
+            _cache_registry.pop(previous, None)
+        self._lf_grid_cache_id = self._grid_table_id()
+        _cache_registry[self._lf_grid_cache_id] = table
+        kept = [key for key in _cache_registry if key.startswith(f"{shared}:")]
+        for key in kept[: max(0, len(kept) - _MAX_VISITOR_TABLES)]:
+            _cache_registry.pop(key, None)
+        yield from events
+
+    def _forget_grid_table(self) -> None:
+        """Drop this visitor's table: a late event from the browser then finds nothing to show."""
+        if self._lf_grid_cache_id.startswith(f"{type(self).__name__}:"):
+            _cache_registry.pop(self._lf_grid_cache_id, None)
+        self._lf_grid_cache_id = ""
+
     def reset_grid_view_state(self) -> None:
         """Clear filter, sort, and selection so another sample cannot inherit them."""
         self._reset_grid_view_state(keep_selection=False)
@@ -218,7 +257,11 @@ class SafeGridMixin(rx.State, mixin=True):
         self.lf_grid_pagination_model = {"page": 0, "pageSize": page_size}
 
     def _after_grid_page_published(self) -> None:
-        """Hook after a page of rows is written.  Subclasses re-project selection."""
+        """Hook after a page of rows is written, by either path of ``_publish_page``.
+
+        A grid with checkboxes must place its ticks again here: a row id is a position in the
+        filtered and sorted view, so the old ids name other rows after a search or a sort.
+        """
         return
 
     # ------------------------------------------------------------------
@@ -242,9 +285,10 @@ class SafeGridMixin(rx.State, mixin=True):
         self._grid_path = str(path)
 
     def clear_grid_source(self) -> None:
-        """Forget the source, sending this grid back to the in-process path."""
+        """Forget the source and the table, for a grid that shows nothing any more."""
         self._grid_reader = ""
         self._grid_path = ""
+        self._forget_grid_table()
 
     @property
     def _grid_source(self) -> GridSource | None:
@@ -276,6 +320,7 @@ class SafeGridMixin(rx.State, mixin=True):
                 self._refresh_lf_grid_page(append=append, refresh_row_count=with_count)
                 self._update_filter_debug()
                 self.lf_grid_loading = False
+                self._after_grid_page_published()
             return
 
         page_size = int(pagination.get("pageSize", _DEFAULT_CHUNK_SIZE))
@@ -284,7 +329,7 @@ class SafeGridMixin(rx.State, mixin=True):
         t0 = time.perf_counter()
         try:
             view, view_filter, known_rows = await resolve_view_source(
-                source, cache_id, filter_model, sort_model
+                source, type(self).__name__, filter_model, sort_model
             )
             page = await run_in_compute(
                 read_page, view, view_filter, offset, page_size, with_count and known_rows is None

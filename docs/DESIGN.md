@@ -219,7 +219,7 @@ rx.el.div(
 The app uses two separate `LazyFrameGridMixin` state classes to power two independent data grids that never interfere:
 
 ```python
-# state.py — each class gets its own LazyFrame cache (keyed by class name)
+# state.py — each visitor gets a LazyFrame cache of their own (SafeGridMixin)
 class UploadState(LazyFrameGridMixin):
     """VCF input grid — always shows the uploaded VCF file."""
     ...
@@ -245,7 +245,7 @@ lazyframe_grid(OutputPreviewState, ...)   # Output grid inside teal Outputs segm
 ```
 
 **Key points:**
-- Each `LazyFrameGridMixin` subclass gets its own cache (keyed by `type(self).__name__`)
+- `SafeGridMixin` keeps one cache per visitor; `LazyFrameGridMixin` alone shares one between all visitors
 - The output card's `on_click` calls `UploadState.preview_output_file`, which moves the active-card highlight before dispatching `OutputPreviewState.view_output_file`
 - The output grid is hidden until the user clicks the eye icon; dismissed with a close (X) button
 - Generator event handlers must use `yield` and `yield from self.set_lazyframe(...)` to propagate loading state

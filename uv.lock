@@ -2312,7 +2312,7 @@ requires-dist = [
     { name = "just-dna-pipelines", editable = "just-dna-pipelines" },
     { name = "just-dna-pipelines", extras = ["compat"], marker = "extra == 'compat'", editable = "just-dna-pipelines" },
     { name = "just-dna-registry", specifier = ">=0.38.0" },
-    { name = "just-prs", specifier = ">=0.12.0" },
+    { name = "just-prs", specifier = ">=0.12.2" },
     { name = "pydantic", specifier = ">=2.13.4" },
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "typer", specifier = ">=0.27.1" },
@@ -2405,7 +2405,7 @@ requires-dist = [
     { name = "just-dna-compiler", specifier = ">=0.11.0" },
     { name = "just-dna-enricher", specifier = ">=0.11.0" },
     { name = "just-dna-format", specifier = ">=0.11.0" },
-    { name = "just-prs", specifier = ">=0.12.0" },
+    { name = "just-prs", specifier = ">=0.12.2" },
     { name = "just-vcf", specifier = ">=0.1.0" },
     { name = "numpy", specifier = ">=2.5.2" },
     { name = "onnxruntime", specifier = ">=1.32.0" },
@@ -2458,7 +2458,7 @@ wheels = [
 
 [[package]]
 name = "just-prs"
-version = "0.12.0"
+version = "0.12.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "altair" },
@@ -2480,9 +2480,9 @@ dependencies = [
     { name = "typer" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/7b/4f/69997dad1455db139557833d8e74a9ef7169084fb18a04c37d715aafa8eb/just_prs-0.12.0.tar.gz", hash = "sha256:f852fa0dcd058c962b24a06714237fea093e48bae200b0dca5ff9a2d00b2f8bd", size = 472992, upload-time = "2026-12-16T11:22:27.457Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ac/44/71f029e54d30eb3f9ce67a8f30b2b5ee9903b54661ec73a27bfdc8433087/just_prs-0.12.2.tar.gz", hash = "sha256:98fe00e96918eee0292eca1cf6b39c88cea5ea1de005d36787ffedb9dd33c89e", size = 475069, upload-time = "2026-12-16T19:11:44.128Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7e/0a/78d1230c8138242ab4040830aaa732c981a35b7238916fb56769b1adc89b/just_prs-0.12.0-py3-none-any.whl", hash = "sha256:4ecf16858ebe2c61acce8e2c3e49ec7f2b03f2b14ef3e9481dd49965dbe3ea48", size = 516023, upload-time = "2026-12-16T11:22:26.114Z" },
+    { url = "https://files.pythonhosted.org/packages/10/aa/d80bc7e4aefbd14e8267e5d9b329b042a05ff6660a9341c6e012d8b34ceb/just_prs-0.12.2-py3-none-any.whl", hash = "sha256:e7c9ea3d02a54388af0c6db04867faf24e3a453980ccfa86597361ee92dd1be0", size = 518100, upload-time = "2026-12-16T19:11:42.216Z" },
 ]
 
 [[package]]
@@ -3229,7 +3229,7 @@ wheels = [
 
 [[package]]
 name = "prs-ui"
-version = "0.5.0"
+version = "0.5.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "just-prs" },
@@ -3239,9 +3239,9 @@ dependencies = [
     { name = "reflex-components-radix" },
     { name = "reflex-mui-datagrid" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/48/da/228b42dde03c34484352bfb25ed4e94c1b6555b88aa8ea743b8cd944a8a3/prs_ui-0.5.0.tar.gz", hash = "sha256:8bc45da7ea624daf932b1b04b3f67754c74e8b1e53ed92ea21c0e84147809ca2", size = 190320, upload-time = "2026-12-16T11:22:30.624Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b7/ae/b5e3cbde1374d21b875f861c6a07913b4784c9a3f446d37b2cd4ef941398/prs_ui-0.5.2.tar.gz", hash = "sha256:93511901fd58ad2cbb8211e6f55dd79f5e8a16dc8bebea2ada7e73b282cfe0a7", size = 195135, upload-time = "2026-12-16T21:54:00.695Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/07/f3/2dd82ffce9c82c3115c642dd853d876f23e13f2dc6178255d08f7cc70a58/prs_ui-0.5.0-py3-none-any.whl", hash = "sha256:cd8faddd73a483bc2b8061ec3f5194cd16958ba6172c80f87d2883312382cccc", size = 117553, upload-time = "2026-12-16T11:22:29.278Z" },
+    { url = "https://files.pythonhosted.org/packages/c4/2c/7914091622b08eccb645633e2eaa480094bbf16ccb76f15132bb052bf7e5/prs_ui-0.5.2-py3-none-any.whl", hash = "sha256:f37bdf20031ccf3c39ed5986b5a7fd73a8c00e802f2b0b8e9b6ebce36732aa65", size = 119435, upload-time = "2026-12-16T21:53:59.136Z" },
 ]
 
 [[package]]
@@ -5006,7 +5006,7 @@ requires-dist = [
     { name = "granian", specifier = ">=2.8.1,<2.8.6" },
     { name = "gunicorn", specifier = ">=26.0.0" },
     { name = "just-dna-pipelines", editable = "just-dna-pipelines" },
-    { name = "prs-ui", specifier = ">=0.5.0" },
+    { name = "prs-ui", specifier = ">=0.5.2" },
     { name = "reflex", specifier = "==0.12.0" },
     { name = "reflex-mui-datagrid", specifier = ">=0.3.14" },
 ]
