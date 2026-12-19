@@ -272,5 +272,6 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   antonkulaga's 13-row one stays). Curators' counts, not recounted. The curators asked the writer to update the
   paper's module list: that is desk #221, Anton's.
 - **skin_looks 0.4.1 in production** (just-dna-curation c3978b14, its 651927325): a patch of 0.4.0 (no skin-check
-  advice from the single MITF site, the hand eczema estimate reworded). The validation table (c8cdcf0) read 0.4.0.
-  Paper: Table 1 is desk #221's.
+  advice from the single MITF site, the hand eczema estimate names its source, the README describes each trait and
+  names melanoma's eight sites under pigment traits). The validation table (c8cdcf0) read 0.4.0. The curators: the
+  module list is unchanged. Paper: Table 1 is desk #221's.
