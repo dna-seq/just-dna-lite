@@ -450,53 +450,82 @@ def annotate_vcf_with_duckdb(
         """)
 
         # Step 2: back to one row per sample variant (GitHub issue 40: 818 sites of one genome came
-        # out twice or more, once per dbSNP id), with the groups joined. Each group is first cut to
-        # the rows the sample matched (a semi join hashed on the matched keys), since a one-query join
-        # hashed whole group files and spilled ~96 GB on a whole genome (Slurm 6677247). Where one
-        # variant matched several core rows, the core's and the groups' values are merged per column:
-        # distinct texts joined with ";" in sorted order (the VCF ID convention), numbers by max.
+        # out twice or more, once per dbSNP id), with the groups joined, one chromosome at a time.
+        # Each group is first cut to the rows the sample matched and kept as a temporary table, so
+        # DuckDB plans the joins from its real size. As one query it expected 555 million rows where
+        # 4 million matched, and spilled 87 GB under an 8 GB cap (2026-12-16; ~96 GB, Slurm 6677247).
         if two_steps:
             key = SAMPLE_ROW
-            ctes = [
-                f"m AS (SELECT * FROM read_parquet('{core_target}'))",
-                f"k AS (SELECT DISTINCT chrom, {ENSEMBL_ROW_KEY} FROM m WHERE {ENSEMBL_ROW_KEY} IS NOT NULL)",
-            ]
+            core_source = f"read_parquet('{core_target}')"
             merged_types = {c: core_types[c] for c in core_extra}
             group_columns: list[str] = []
-            joins: list[str] = []
             for index, files in enumerate(group_files.values()):
-                alias = f"g{index}"
-                file_list = ", ".join(f"'{f}'" for f in files)
-                types = con.execute(f"DESCRIBE SELECT * FROM read_parquet([{file_list}])").fetchall()
-                for name, dtype, *_ in types:
+                for name, dtype, *_ in con.execute(f"DESCRIBE SELECT * FROM read_parquet('{files[0]}')").fetchall():
                     if name not in ("chrom", ENSEMBL_ROW_KEY) and name not in merged_types:
                         merged_types[name] = dtype
-                        group_columns.append(f"{alias}.{name}")
-                ctes.append(
-                    f"{alias} AS (SELECT * FROM read_parquet([{file_list}]) SEMI JOIN k USING (chrom, {ENSEMBL_ROW_KEY}))"
-                )
-                joins.append(
-                    f" LEFT JOIN {alias} ON {alias}.chrom = m.chrom AND {alias}.{ENSEMBL_ROW_KEY} = m.{ENSEMBL_ROW_KEY}"
-                )
-            picked = ", ".join([f"m.{SAMPLE_ROW}"] + [f"m.{c}" for c in core_extra] + group_columns)
-            ctes.append(f"j AS (SELECT {picked} FROM m{''.join(joins)})")
-            ctes.append(
-                f"a AS (SELECT {key}, {', '.join(_merge_expr(c, t) for c, t in merged_types.items())} "
-                f"FROM j GROUP BY {key})"
+                        group_columns.append(f"g{index}.{name}")
+            sample_columns = [
+                row[0] for row in con.execute(f"DESCRIBE SELECT * FROM {core_source}").fetchall()
+                if row[0] not in (*core_extra, ENSEMBL_ROW_KEY)
+            ]
+            from_sample = ", ".join(f"m.{c}" for c in sample_columns)
+            from_ensembl = "".join(f", m.{c}" for c in core_extra) + "".join(f", {c}" for c in group_columns)
+            joins = "".join(
+                f" LEFT JOIN g{index} ON g{index}.{ENSEMBL_ROW_KEY} = m.{ENSEMBL_ROW_KEY}" for index in range(len(group_files))
             )
-            ctes.append(
-                f"base AS (SELECT * EXCLUDE ({', '.join([*core_extra, ENSEMBL_ROW_KEY])}) FROM m "
-                f"QUALIFY row_number() OVER (PARTITION BY {key} ORDER BY {ENSEMBL_ROW_KEY} NULLS LAST) = 1)"
-            )
+            merged = "".join(f", {_merge_expr(c, t)}" for c, t in merged_types.items())
+
+            # A contig no group has a file for goes with the others of its kind, in one last pass.
+            file_of = [{_chrom_of_parquet(Path(f)): f for f in files} for files in group_files.values()]
+            contigs = [row[0] for row in con.execute(f"SELECT DISTINCT chrom FROM {core_source} ORDER BY chrom").fetchall()]
+            covered = [c for c in contigs if any(str(c).lower().replace("chr", "") in files for files in file_of)]
+            passes = [[c] for c in covered] + [[c for c in contigs if c not in covered]]
+            parts: list[Path] = []
+            for number, chroms in enumerate([chroms for chroms in passes if chroms] or [[]]):
+                con.execute(f"CREATE OR REPLACE TEMP TABLE m AS SELECT * FROM {core_source} WHERE chrom IN (SELECT unnest(?::VARCHAR[]))", [chroms])
+                con.execute(f"CREATE OR REPLACE TEMP TABLE k AS SELECT DISTINCT {ENSEMBL_ROW_KEY} FROM m WHERE {ENSEMBL_ROW_KEY} IS NOT NULL")
+                for index, files in enumerate(file_of):
+                    mine = files.get(str(chroms[0]).lower().replace("chr", "")) if chroms else None
+                    source, rows = (mine, "") if mine else (next(iter(files.values())), " LIMIT 0")
+                    con.execute(
+                        f"CREATE OR REPLACE TEMP TABLE g{index} AS "
+                        f"SELECT * FROM read_parquet('{source}') SEMI JOIN k USING ({ENSEMBL_ROW_KEY}){rows}"
+                    )
+                part = final_output_path.with_name(f"{final_output_path.stem}.{number}.tmp.parquet")
+                parts.append(part)
+                # Where one variant matched several core rows (784 of 4,657,289 on a whole genome), the values
+                # are merged per column: distinct texts joined with ";" in sorted order (the VCF ID
+                # convention), numbers by max. Every other row is whole already and passes as it is.
+                con.execute(f"""
+                    COPY (
+                        WITH several AS (
+                            SELECT {key} FROM m WHERE {ENSEMBL_ROW_KEY} IS NOT NULL GROUP BY {key} HAVING count(*) > 1
+                        ),
+                        whole AS (
+                            SELECT {from_sample}{from_ensembl} FROM m{joins} WHERE m.{key} NOT IN (SELECT {key} FROM several)
+                        ),
+                        j AS (
+                            SELECT m.{key}{from_ensembl} FROM m{joins} WHERE m.{key} IN (SELECT {key} FROM several)
+                        ),
+                        a AS (SELECT {key}{merged} FROM j GROUP BY {key}),
+                        base AS (
+                            SELECT {from_sample} FROM m WHERE m.{key} IN (SELECT {key} FROM several)
+                            QUALIFY row_number() OVER (PARTITION BY m.{key} ORDER BY m.{ENSEMBL_ROW_KEY} NULLS LAST) = 1
+                        )
+                        SELECT * FROM whole
+                        UNION ALL BY NAME
+                        SELECT base.*, a.* EXCLUDE ({key}) FROM base JOIN a ON base.{key} = a.{key}
+                    ) TO '{part}' (FORMAT PARQUET, COMPRESSION '{compression}')
+                """)
+            for table in ["m", "k", *(f"g{index}" for index in range(len(file_of)))]:
+                con.execute(f"DROP TABLE IF EXISTS {table}")
+            part_list = ", ".join(f"'{part}'" for part in parts)
             con.execute(f"""
-                COPY (
-                    WITH {', '.join(ctes)}
-                    SELECT base.* EXCLUDE ({key}), a.* EXCLUDE ({key})
-                    FROM base LEFT JOIN a ON base.{key} = a.{key}
-                    ORDER BY base.{key}
-                ) TO '{final_output_path}'
-                (FORMAT PARQUET, COMPRESSION '{compression}')
+                COPY (SELECT * EXCLUDE ({key}) FROM read_parquet([{part_list}]) ORDER BY {key})
+                TO '{final_output_path}' (FORMAT PARQUET, COMPRESSION '{compression}')
             """)
+            for part in parts:
+                part.unlink()
             core_target.unlink()
         con.close()
         

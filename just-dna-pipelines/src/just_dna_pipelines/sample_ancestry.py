@@ -25,7 +25,9 @@ SAMPLE_ANCESTRY_FILENAME = "sample_ancestry.json"
 NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
 # Below this the superpopulation is not used for matching: the rows say "unknown" instead.
 MIN_ANCESTRY_CONFIDENCE = 0.8
-SAMPLE_ANCESTRY_VERSION = 1
+# Raise it when just-prs would now answer differently for the same file. 2: just-prs 0.12.1 makes no call from
+# a file that does not cover the genome, where it once named an ancestry with confidence.
+SAMPLE_ANCESTRY_VERSION = 2
 
 Inferrer = Callable[[pl.LazyFrame], Optional[dict]]
 
