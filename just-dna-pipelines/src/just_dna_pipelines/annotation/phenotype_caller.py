@@ -28,9 +28,10 @@ weights engine uses (:func:`restoration.restorable_sites`), tri-state on the row
 
 from __future__ import annotations
 
+import math
 import re
 import struct
-from itertools import combinations_with_replacement
+from itertools import combinations_with_replacement, product
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -172,6 +173,9 @@ class PhenotypeCall(BaseModel):
     drug_rows: list[DrugRow]
     # The module's own phase-ambiguity warnings from manifest.compilation, passed through verbatim.
     compiler_warnings: list[str]
+    # Defining sites the module requires to be read (`requires_callable`) that the file left unread, and whose
+    # genotype would change the answer: the call is withheld over them (issue 48). Their rsIDs, else keys.
+    undecided_sites: list[str] = []
 
 
 class GeneDefinition(BaseModel):
@@ -741,7 +745,65 @@ def _pair_findings(rows: list[Candidate]) -> tuple[tuple[str, str, str], ...]:
     return tuple(sorted((c.phenotype or "", c.direction or "", c.conclusion or "") for c in rows))
 
 
+# More fillings than this for the unread required sites and the call is withheld without trying them all.
+MAX_REQUIRED_FILLINGS = 256
+
+
+def _call_signature(call: PhenotypeCall) -> tuple:
+    """What a call tells a reader: its status, label, the pairs it names and the drug rows it gives."""
+    pairs = tuple(sorted((c.haplotype_a, c.haplotype_b, c.phenotype or "", c.not_assessable) for c in call.candidates))
+    drugs = tuple(sorted((d.drug, d.response or "", d.clinical_context or "") for d in call.drug_rows))
+    return call.status, call.phenotype, pairs, drugs
+
+
+def _unread_required_keys(gene_def: GeneDefinition, evidence_by_key: dict[str, SiteEvidence]) -> list[str]:
+    """Defining sites the module requires to be read that the file left unread. One whose haplotypes all spell it
+    alike has a single filling in `call_gene`, so it can never split the answer and never withholds."""
+    return [key for key, e in evidence_by_key.items()
+            if e.evidence == "no_call" and (gene_def.site_meta.get(key) or {}).get("requires_callable") is True]
+
+
 def call_gene(
+    module: str,
+    gene_def: GeneDefinition,
+    evidence: list[SiteEvidence],
+    structural: Optional[list[StructuralEvidence]] = None,
+) -> PhenotypeCall:
+    """The call, withheld where a required site the file did not read could change it (issue 48).
+
+    A no_call site is a wildcard for `_call_from_evidence`. At a site the module marks `requires_callable`,
+    that let a sample "fit" a listed pair it may not carry: CYP2C19 with rs3758581 unread gave *1/*2 and three
+    drug rows, though A/A or G/G there fits no listed pair (just-dna-curation's model reviewer, 2026-12-20). So
+    each genotype the gene's alleles allow at those sites is tried; when the answers differ, the gene is
+    ``not_assessable`` with no pair, label or drug row, and the sites are named. The evidence is kept.
+    """
+    structural = structural or []
+    evidence_by_key = {_site_key(e.chrom, e.start): e for e in evidence}
+    unread = _unread_required_keys(gene_def, evidence_by_key)
+    if unread:
+        choices = [list(combinations_with_replacement(
+            sorted({a for a in gene_def.site_meta[k]["alleles"] if not _is_structural_allele(a)}), 2)) for k in unread]
+        total = math.prod(len(c) for c in choices)
+        signatures = set()
+        if total <= MAX_REQUIRED_FILLINGS:
+            for filling in product(*choices):
+                filled = {k: list(pair) for k, pair in zip(unread, filling)}
+                trial = [e.model_copy(update={"observed": filled[_site_key(e.chrom, e.start)], "evidence": "called"})
+                         if _site_key(e.chrom, e.start) in filled else e for e in evidence]
+                signatures.add(_call_signature(_call_from_evidence(module, gene_def, trial, structural)))
+        if total > MAX_REQUIRED_FILLINGS or len(signatures) > 1:
+            names = [evidence_by_key[k].rsid or k for k in unread]
+            return PhenotypeCall(
+                module=module, gene=gene_def.gene, status="not_assessable", phenotype=None, candidates=[],
+                sites=evidence, phase_would_decide=False, structural_evidence=structural,
+                alleles_considered=sorted(gene_def.haplotype_alleles.keys()),
+                alleles_not_assessable=sorted(gene_def.structural_alleles), unpaired_haplotypes=[],
+                drug_rows=[], compiler_warnings=[], undecided_sites=names,
+            )
+    return _call_from_evidence(module, gene_def, evidence, structural)
+
+
+def _call_from_evidence(
     module: str,
     gene_def: GeneDefinition,
     evidence: list[SiteEvidence],
@@ -1009,6 +1071,7 @@ PHENOTYPE_CALL_SCHEMA: dict[str, pl.DataType] = {
     "unpaired_haplotypes": pl.List(pl.String),
     "drug_rows": pl.List(_DRUG_STRUCT),
     "compiler_warnings": pl.List(pl.String),
+    "undecided_sites": pl.List(pl.String),
 }
 
 

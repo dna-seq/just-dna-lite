@@ -74,6 +74,8 @@
             Every pair of gene versions below fits what your file shows, and they do not all give the same result.
             {% elif gene.status == "unknown" %}
             No position this result reads is listed in your file, so no pair of gene versions is shown for you.
+            {% elif gene.status == "not_assessable" and gene.undecided_sites %}
+            No pair of gene versions is shown: the answer depends on {{ gene.undecided_sites|join(", ") }}, which the module requires to be read and your file does not list.
             {% elif gene.status == "not_assessable" %}
             The pairs below would fit, but at least one depends on something this file cannot show.
             {% else %}
@@ -211,6 +213,9 @@
             lists only small differences from the reference genome, so it never names a missing stretch
             directly{% if gene.structural_evidence %}; we can only read it from where your file has
             positions and where it has none, and here that does not settle it{% endif %}. We do not guess.
+            {% elif gene.undecided_sites %}
+            Your file has no reading at {{ gene.undecided_sites|join(", ") }}, a position this result must read, and the
+            answer depends on it, so no result, gene-version pair or drug advice is given. We do not guess.
             {% else %}
             Your file has no information at the positions this result depends on, so we do not guess.
             That is common in some parts of the genome and does not mean your file is faulty.

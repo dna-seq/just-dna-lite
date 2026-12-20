@@ -8,13 +8,16 @@ fails across the whole table, not just a hand-picked case.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
 
 from phenotype_fixtures import FIXTURES_DIR, compile_fixture, probe_local
 
+from just_dna_pipelines.annotation import report_logic
 from just_dna_pipelines.annotation.phenotype_caller import (
     PHENOTYPE_CALL_SCHEMA,
     Candidate,
@@ -886,3 +889,96 @@ class TestDeletionAlleleOnRealGenomes:
         assert row["sites"][0]["evidence"] == "no_call"  # in the mask: never restored
         if status == "called":
             assert row["phenotype"] == "RhD positive"
+
+
+# --- An unread site the module requires is never a wildcard (issue 48; the model reviewer, 2026-12-20) ----------
+
+_S1, _S2, _S3, _S4, _S5 = "10:1", "10:2", "10:3", "10:4", "10:5"
+
+
+def _cyp_panel(requires_callable: bool | None = True) -> GeneDefinition:
+    """The reviewer's control 1, shaped: *1 needs G at S1 (rs3758581) and the panel lists five pairs only, so
+    with S1 unread exactly one listed pair fits, which says nothing about S1."""
+    refs = {_S1: "A", _S2: "G", _S3: "C", _S4: "G", _S5: "A"}
+    alts = {_S1: "G", _S2: "A", _S3: "T", _S4: "A"}
+    rsids = {_S1: "rs3758581", _S2: "rs4244285", _S3: "rs12248560", _S4: "rs4986893", _S5: "rs28399504"}
+    haplotypes = {"*1": {_S1: "G"}, "*2": {_S1: "G", _S2: "A"}, "*17": {_S1: "G", _S3: "T"},
+                  "*3": {_S1: "G", _S4: "A"}, "*38": {}}
+    meta = {k: {"rsid": rsids[k], "ref": refs[k], "requires_callable": requires_callable,
+                "alleles": {refs[k], *([alts[k]] if k in alts else [])}} for k in refs}
+    def row(a, b, label, drug=None):
+        return {"haplotype_a": a, "haplotype_b": b, "phenotype": label, "conclusion": f"{label}.", "direction": None,
+                "clin_sig": None, "drug": drug, "response": "use another drug" if drug else None,
+                "clinical_context": "ACS" if drug else None}
+    diplotypes = [row("*1", "*1", "Normal Metabolizer"), row("*1", "*2", "Intermediate Metabolizer", "clopidogrel"),
+                  row("*2", "*2", "Poor Metabolizer", "clopidogrel"), row("*1", "*17", "Rapid Metabolizer"),
+                  row("*1", "*3", "Intermediate Metabolizer", "clopidogrel")]
+    return GeneDefinition(gene="CYP2C19", haplotype_alleles=haplotypes, site_meta=meta, diplotypes=diplotypes,
+                          structural_alleles=set())
+
+
+_CONTROL_1 = {_S2: ["A", "G"], _S3: ["C", "C"], _S4: ["G", "G"], _S5: ["A", "A"]}
+
+
+def test_an_unread_required_site_that_would_change_the_answer_withholds_the_call() -> None:
+    gene = _cyp_panel()
+    call = call_gene("drug_response", gene, _evidence(gene, _CONTROL_1))
+    assert call.status == "not_assessable" and call.phenotype is None
+    assert call.candidates == [] and call.drug_rows == []
+    assert call.undecided_sites == ["rs3758581"]
+    # The partial evidence stays: every read site as it was, the unread one as no_call.
+    by_rsid = {s.rsid: s for s in call.sites}
+    assert by_rsid["rs4244285"].observed == ["A", "G"] and by_rsid["rs3758581"].evidence == "no_call"
+
+
+@pytest.mark.parametrize(("s1", "status", "label"), [
+    (["G", "G"], "called", "Intermediate Metabolizer"),   # the positive control: *1 needs G, and G/G was read
+    (["A", "A"], "no_match", None),
+    (["A", "G"], "no_match", None),
+], ids=["read-supports", "read-contradicts", "read-heterozygous"])
+def test_once_the_required_site_is_read_the_call_follows_it(s1, status, label) -> None:
+    gene = _cyp_panel()
+    call = call_gene("drug_response", gene, _evidence(gene, {**_CONTROL_1, _S1: s1}))
+    assert (call.status, call.phenotype) == (status, label) and call.undecided_sites == []
+    assert bool(call.drug_rows) is (status == "called")
+
+
+@pytest.mark.parametrize("flag", [False, None], ids=["not-required", "unstated"])
+def test_a_site_the_module_does_not_require_stays_a_wildcard(flag) -> None:
+    gene = _cyp_panel(requires_callable=flag)
+    call = call_gene("drug_response", gene, _evidence(gene, _CONTROL_1))
+    assert call.status == "called" and call.phenotype == "Intermediate Metabolizer" and call.undecided_sites == []
+
+
+def test_an_unread_required_site_that_decides_nothing_keeps_the_call() -> None:
+    """S5 carries one allele in every haplotype: whatever the file would say there, the answer is the same."""
+    gene = _cyp_panel()
+    call = call_gene("drug_response", gene, _evidence(gene, {_S1: ["G", "G"], _S2: ["A", "G"], _S3: ["C", "C"],
+                                                             _S4: ["G", "G"]}))
+    assert call.status == "called" and call.undecided_sites == []
+
+
+def test_the_withheld_call_round_trips_through_the_parquet(tmp_path) -> None:
+    gene = _cyp_panel()
+    path = tmp_path / "drug_response_phenotypes.parquet"
+    _write_calls([call_gene("drug_response", gene, _evidence(gene, _CONTROL_1))], path)
+    row = pl.read_parquet(path).row(0, named=True)
+    assert row["status"] == "not_assessable" and row["undecided_sites"] == ["rs3758581"] and row["drug_rows"] == []
+
+
+def test_the_withheld_call_renders_with_no_pair_label_or_drug_and_names_the_site(tmp_path) -> None:
+    """Through the report's own reader and template: the unread site is named, and nothing personal is shown."""
+    gene = _cyp_panel()
+    _write_calls([call_gene("drug_response", gene, _evidence(gene, _CONTROL_1))],
+                 tmp_path / "drug_response_phenotypes.parquet")
+    manifest = SimpleNamespace(modules=[SimpleNamespace(module="drug_response", kind="phenotype", phenotypes_path=None)])
+    mods = report_logic.build_phenotype_report_data(manifest, tmp_path, {})
+    assert mods[0]["genes"][0]["undecided_sites"] == ["rs3758581"]
+    html = report_logic.report_environment().get_template("longevity_report.html.j2").render(
+        report_title="t", report_description="d", preview_row_limit=10, user_name="t", sample_name="s",
+        longevity=None, other_modules=[], pgx_modules=[], phenotype_modules=mods, credits=[],
+        module_provenance=[], module_exclusions=[], module_display_names={}, umami_script_tag="")
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+    assert "Your file has no reading at rs3758581" in text and "No pair of gene versions is shown" in text
+    for withheld in ("Intermediate Metabolizer", "clopidogrel", "*1/*2", "*1 / *2"):
+        assert withheld not in text

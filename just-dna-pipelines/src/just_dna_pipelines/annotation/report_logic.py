@@ -3053,6 +3053,8 @@ def build_phenotype_report_data(
                 "unpaired_haplotypes": row["unpaired_haplotypes"],
                 "drug_rows": row["drug_rows"],
                 "compiler_warnings": row["compiler_warnings"],
+                # Required sites the file left unread that would change the answer (issue 48); absent on older parquets.
+                "undecided_sites": row.get("undecided_sites") or [],
                 "readings": phenotype_readings(row["candidates"]),
             }
             for row in frame.iter_rows(named=True)
