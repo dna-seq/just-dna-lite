@@ -3149,6 +3149,9 @@ def build_phenotype_report_data(
             gene["called_conclusions"] = called_conclusions(gene["candidates"], gene["gene"]) if gene["status"] == "called" else []
             gene["conclusion_parts"] = factor_conclusions(gene["called_conclusions"])
             gene["detailed_conclusions"] = detailed_conclusions(gene["candidates"])
+            # Each pair once: a drug module repeats a pair per clinical context (the model reviewer, 2026-12-20).
+            gene["pair_lines"] = list({(c["haplotype_a"], c["haplotype_b"], c.get("phenotype"), c.get("activity_score"),
+                                        bool(c.get("not_assessable"))): c for c in gene["candidates"]}.values())
             gene["concise"] = next((c.get("conclusion_concise") for c in gene["candidates"]
                                     if c.get("conclusion_concise") and not c.get("not_assessable")), None)
             for d in gene["drug_rows"] or []:

@@ -120,6 +120,8 @@ h1 {
     color: #334e68;
     font-size: 0.88rem;
 }
+/* A long sample name wraps instead of spilling at phone width (a control's 7 px at 390 px). */
+.subject-line span { min-width: 0; overflow-wrap: anywhere; }
 .subject-line strong {
     margin-right: 0.35rem;
     color: #102a43;

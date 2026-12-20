@@ -1151,3 +1151,15 @@ def test_absence_is_said_only_for_star1_star1_never_for_a_version_of_shared_chan
     assert call.status == "called" and call.phenotype == "Poor Metabolizer" and call.tested_change_found is True
     text = _render_calls(tmp_path, [call])
     assert "No tested change found" not in text and "None of the changes" not in text
+
+
+def test_a_pair_repeated_per_drug_context_is_listed_once_in_more_details(tmp_path) -> None:
+    """drug_response 0.1.0 printed "*1 / *17: Rapid Metabolizer" four times, once per row (the model reviewer)."""
+    gene = _cyp_panel()
+    pair = next(d for d in gene.diplotypes if (d["haplotype_a"], d["haplotype_b"]) == ("*1", "*2"))
+    gene = gene.model_copy(update={"diplotypes": gene.diplotypes + [
+        {**pair, "clinical_context": ctx} for ctx in ("NVI", "CVI non-ACS non-PCI")]})
+    call = call_gene("drug_response", gene, _evidence(gene, {**_CONTROL_1, _S1: ["A", "G"]}))
+    assert len(call.candidates) == 3 and len(call.drug_rows) == 3
+    text = _render_calls(tmp_path, [call])
+    assert text.count("*1 / *2 : Intermediate Metabolizer") + text.count("*1 / *2: Intermediate Metabolizer") == 1

@@ -70,7 +70,7 @@
         <p>
             {% if gene.status == "called" %}
             This result comes from the pair of gene versions below, the only
-            {%- if gene.candidates|length > 1 %} result{% else %} pair{% endif %} the module lists that fits every position we read.
+            {%- if (gene.pair_lines or gene.candidates)|length > 1 %} result{% else %} pair{% endif %} the module lists that fits every position we read.
             {% elif gene.status == "ambiguous" %}
             Every pair of gene versions below fits what your file shows, and they do not all give the same result.
             {% elif gene.status == "unknown" %}
@@ -98,7 +98,7 @@
         </p>
         {% if gene.candidates %}
         <ul class="trait-pairs">
-            {% for c in gene.candidates %}<li>{{ pair_line(c) }}</li>{% endfor %}
+            {% for c in gene.pair_lines or gene.candidates %}<li>{{ pair_line(c) }}</li>{% endfor %}
         </ul>
         {% endif %}
 
