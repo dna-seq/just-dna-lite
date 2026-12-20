@@ -1071,3 +1071,49 @@ def test_a_panel_line_written_in_the_other_pair_order_is_dropped_too() -> None:
              "conclusion": "For simvastatin the guideline gives no advice."}]
     assert report_logic.phenotype_readings(rows, "SLCO1B1")[0]["conclusions"] == ["For simvastatin the guideline gives no advice."]
     assert report_logic.called_conclusions(rows, "SLCO1B1") == ["For simvastatin the guideline gives no advice."]
+
+
+def _with_registers(gene: GeneDefinition, pair: tuple[str, str], label: str | None, drug: bool) -> GeneDefinition:
+    rows = []
+    for d in gene.diplotypes:
+        if (d["haplotype_a"], d["haplotype_b"]) == pair:
+            d = {**d, "phenotype": label or d["phenotype"], "conclusion": f"CYP2C19 {pair[0]}/{pair[1]}: {label or d['phenotype']}",
+                 "conclusion_lay": "LAY: your version pair is read, and what it means is explained in plain words.",
+                 "conclusion_concise": "CONCISE: pair read", "drug": d["drug"] if drug else None}
+        rows.append(d)
+    return gene.model_copy(update={"diplotypes": rows})
+
+
+def test_an_authored_lay_text_reaches_the_reader_on_a_drugless_indeterminate_pair(tmp_path) -> None:
+    """Statin's CYP2C9 (the model reviewer, 2026-12-20): a drugless mapping with authored `conclusion_lay` and
+    `conclusion_concise` showed neither; its detailed line only restated "gene pair: label"."""
+    gene = _with_registers(_cyp_panel(), ("*1", "*2"), "Indeterminate", drug=False)
+    read = {_S1: ["A", "G"], _S2: ["A", "G"], _S3: ["C", "C"], _S4: ["G", "G"], _S5: ["A", "A"]}
+    call = call_gene("drug_response", gene, _evidence(gene, read))
+    assert call.status == "called" and call.phenotype == "Indeterminate" and not call.drug_rows
+    assert call.candidates[0].conclusion_lay.startswith("LAY:") and call.candidates[0].conclusion_concise == "CONCISE: pair read"
+    text = _render_calls(tmp_path, [call])
+    assert "LAY: your version pair is read" in text
+    # The detailed source line is kept, in the technical fold, not as the visible conclusion.
+    assert "In the module's detailed words: CYP2C19 *1/*2: Indeterminate" in text
+    assert text.index("LAY:") < text.index("In the module's detailed words")
+
+
+def test_a_resolved_drug_pair_keeps_its_drug_rows_beside_the_lay_text(tmp_path) -> None:
+    gene = _with_registers(_cyp_panel(), ("*1", "*2"), None, drug=True)
+    read = {_S1: ["A", "G"], _S2: ["A", "G"], _S3: ["C", "C"], _S4: ["G", "G"], _S5: ["A", "A"]}
+    call = call_gene("drug_response", gene, _evidence(gene, read))
+    assert call.status == "called" and call.drug_rows and call.drug_rows[0].drug == "clopidogrel"
+    text = _render_calls(tmp_path, [call])
+    assert "LAY: your version pair is read" in text and "clopidogrel" in text
+
+
+def test_a_module_without_registers_reads_as_before() -> None:
+    gene = _cyp_panel()
+    call = call_gene("drug_response", gene, _evidence(gene, {**_CONTROL_1, _S1: ["A", "G"]}))
+    assert all(c.conclusion_lay is None and c.conclusion_concise is None for c in call.candidates)
+    rows = [c.model_dump() for c in call.candidates]
+    # The detailed text as before: kept unless it only restates the label (the fixture's "Intermediate Metabolizer.").
+    assert report_logic.called_conclusions(rows, "CYP2C19") == [
+        c.conclusion for c in call.candidates if c.conclusion.rstrip(".") != c.phenotype]
+    assert report_logic.detailed_conclusions(rows) == []

@@ -2936,9 +2936,11 @@ def phenotype_readings(candidates: list[dict], gene: str = "") -> list[dict]:
         )
         # A panel line restating "gene pair: label" adds nothing under that label's heading (statin 0.2.1, the model
         # reviewer, 2026-12-20).
-        if (c.get("conclusion") and c["conclusion"] not in reading["conclusions"]
-                and not (gene and _restates_label(c["conclusion"], gene, c))):
-            reading["conclusions"].append(c["conclusion"])
+        text = _reader_text(c, gene)
+        if text and text not in reading["conclusions"]:
+            reading["conclusions"].append(text)
+        if c.get("conclusion_concise") and not reading.get("concise"):
+            reading["concise"] = c["conclusion_concise"]
         pair = f"{c['haplotype_a']}/{c['haplotype_b']}"
         if pair not in reading["diplotypes"]:  # one pair per drug row repeated it (drug_response 0.1.0)
             reading["diplotypes"].append(pair)
@@ -2986,12 +2988,31 @@ def called_conclusions(candidates: list[dict], gene: str = "") -> list[str]:
     """
     texts: list[str] = []
     for c in sorted(candidates, key=lambda c: bool(c.get("phenotype"))):
-        if c.get("not_assessable") or not c.get("conclusion") or c["conclusion"] in texts:
-            continue
-        if gene and _restates_label(c["conclusion"], gene, c):
-            continue
-        texts.append(c["conclusion"])
+        text = None if c.get("not_assessable") else _reader_text(c, gene)
+        if text and text not in texts:
+            texts.append(text)
     return texts
+
+
+def _reader_text(candidate: dict, gene: str) -> Optional[str]:
+    """What a result says to its reader: the module's lay register where it authors one (just-dna-format 0.10's
+    `conclusion_lay`, the same claim written for a lay reader; the model reviewer, 2026-12-20, of statin's CYP2C9
+    drugless pairs), else the detailed conclusion unless it only restates "gene pair: label"."""
+    if candidate.get("conclusion_lay"):
+        return candidate["conclusion_lay"]
+    text = candidate.get("conclusion")
+    if not text or (gene and _restates_label(text, gene, candidate)):
+        return None
+    return text
+
+
+def detailed_conclusions(candidates: list[dict]) -> list[str]:
+    """The detailed conclusions a lay register stood in for, each once, kept for the technical fold."""
+    out: list[str] = []
+    for c in candidates:
+        if c.get("conclusion_lay") and c.get("conclusion") and c["conclusion"] not in out:
+            out.append(c["conclusion"])
+    return out
 
 # CPIC's clopidogrel indication codes in words (the model reviewer, 2026-12-20: "expand CVI ACS PCI, CVI non-ACS
 # non-PCI and NVI"); the code stays after them as the technical label.
@@ -3127,6 +3148,9 @@ def build_phenotype_report_data(
         for gene in genes:
             gene["called_conclusions"] = called_conclusions(gene["candidates"], gene["gene"]) if gene["status"] == "called" else []
             gene["conclusion_parts"] = factor_conclusions(gene["called_conclusions"])
+            gene["detailed_conclusions"] = detailed_conclusions(gene["candidates"])
+            gene["concise"] = next((c.get("conclusion_concise") for c in gene["candidates"]
+                                    if c.get("conclusion_concise") and not c.get("not_assessable")), None)
             for d in gene["drug_rows"] or []:
                 d["context_words"] = clinical_context_words(d.get("clinical_context"))
             gene["shared_explanation"] = factor_shared_sentences(gene["readings"])
@@ -3740,8 +3764,9 @@ def build_opening_summary(
         return {"gene": g["gene"], "headline": g["phenotype"], "display_name": mod["display_name"],
                 "anchor": _phenotype_anchor(mod),
                 # A label such as "APOE ε2/ε4" is a code to a lay reader; the result's first sentence says it.
-                "sentence": next((t for t in (_first_sentence(c) for c in g.get("called_conclusions") or [])
-                                  if t and t != g["phenotype"]), ""),
+                # The module's table-cell register first, where it authors one (`conclusion_concise`).
+                "sentence": g.get("concise") or next((t for t in (_first_sentence(c) for c in g.get("called_conclusions") or [])
+                                                      if t and t != g["phenotype"]), ""),
                 "assumed": any(s.get("evidence") == EVIDENCE_RESTORED for s in g["sites"]),
                 "positions": len(g["sites"])}
 

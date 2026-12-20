@@ -82,6 +82,11 @@
             {% else %}
             No pair of gene versions the module lists fits all the positions below.
             {% endif %}
+            {% if gene.detailed_conclusions %}
+        </p>
+        <p><strong>In the module's detailed words:</strong> {{ gene.detailed_conclusions|join(" ") }}</p>
+        <p>
+            {% endif %}
             {% if gene.phased_sites %}
             Your file records which letters sit together on the same chromosome copy (phase) at
             {{ gene.phased_sites }} of these {{ gene.sites|length }} positions.

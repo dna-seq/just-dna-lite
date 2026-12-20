@@ -135,6 +135,10 @@ class Candidate(BaseModel):
     clin_sig: Optional[str]
     # True when this candidate needs a structural/copy-number allele an SNV VCF cannot confirm.
     not_assessable: bool = False
+    # The format's optional registers of the same claim (just-dna-format 0.10, RM302): for a lay reader, and for a
+    # table cell. None where the module authors none.
+    conclusion_lay: Optional[str] = None
+    conclusion_concise: Optional[str] = None
     # Score-and-bin only: the summed activity value of the pair (None on an enumerative module, and
     # None when either allele's activity value is unstated — then no bin is chosen).
     activity_score: Optional[float] = None
@@ -914,6 +918,8 @@ def _call_from_evidence(
                 haplotype_b=diplo["haplotype_b"],
                 phenotype=diplo.get("phenotype"),
                 conclusion=diplo.get("conclusion"),
+                conclusion_lay=diplo.get("conclusion_lay") or None,
+                conclusion_concise=diplo.get("conclusion_concise") or None,
                 direction=diplo.get("direction"),
                 clin_sig=diplo.get("clin_sig"),
                 not_assessable=needs_structural,
@@ -1060,6 +1066,8 @@ _CANDIDATE_STRUCT = pl.Struct(
         "haplotype_b": pl.String,
         "phenotype": pl.String,
         "conclusion": pl.String,
+        "conclusion_lay": pl.String,
+        "conclusion_concise": pl.String,
         "direction": pl.String,
         "clin_sig": pl.String,
         "not_assessable": pl.Boolean,
