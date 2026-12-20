@@ -5,27 +5,6 @@ owner. A done item leaves this file in the commit that lands it. Written on 2026
 `docs/INVESTIGATE_*.md`, `plans/handoffs/`, the open issues and the code as it was that day; nothing
 before that day is carried as backlog. The lead seat keeps it (`docs/seats/LEAD.md`).
 
-## RM4 — longevity-loci's re-curated longevity module, in the app and in the paper
-
-**State:** blocked: desk #174, the registry publish (the maintainer's move: only a token owning `just-dna-seq` may publish there; the command is in `docs/LONGEVITYMAP_V2_RELEASE.md` step 4). 2.1.0 is on HuggingFace since 2026-12-13 (content signature 344eb274), with the two APOE text blockers edited here on the maintainer's word rather than waiting for longevity-loci; the reviewers' remaining text findings (a "score" the report lacks, slug category names, lab-language results, SH2B3's failed replication) go into a later version once longevity-loci is back · **Owner:** lead
-
-The repository `dna-seq/longevity-loci` re-curated the longevity module; its lead is building a deck
-comparing it with the Generation I port this repository publishes as Longevity Map (asked by the
-maintainer, 2026-11-18). Here, `docs/longevitymap_v2/` holds the earlier research and requirements,
-and the paper's section 3.1 and Table S14 describe the module before the re-curation. Open, and the
-maintainer's: whether the app's default module list and the registry take the new module, under which
-name, and whether the paper's round v0.7 describes it (the reviser's work once decided).
-
-Decided on 2026-11-18 (the maintainer, in `#agent-chat > general chat`, relayed to desk #60): the paper
-takes the re-curated module in as "a key module of the whole system", with a section on its curation
-and what the new longevity analysis taught, not only as an example. That is the reviser's to write
-with him, from the item handed to it that day (counts, method and source commit from
-longevity-loci's lead). Decided on 2026-11-19 (the maintainer, in longevity-loci's session, relayed by its lead): "the new
-module shall supreseed v1 port ... Keep v1 port version frozen and pr the ready module, supplementaries
-and publishing surface go into PR." longevity-loci's lead opens that pull request here (the 2.0.0 spec
-under `data/modules/longevitymap_v2/`, a release runbook, the `modules.yaml` description, its
-supplements under `docs/longevitymap_v2/`); the lead reviews it, the maintainer merges and publishes.
-
 ## RM6 — The open issues, sorted into plan or answered
 
 **State:** unattended: the rest of the open issues; #7, #10 and #11 answered and closed and #17 answered on 2026-11-20 (desk #68), #19 and #20 planned as RM10 · **Owner:** correspondence
@@ -38,7 +17,7 @@ or a close; nothing is posted without the maintainer's word on that text.
 
 ## RM14 — The report as its owner reads it
 
-**State:** blocked: desk #174, a valid `just-dna-seq` registry key (desk #127 answered yes to the ClinVar republish; its stars are on HuggingFace since 2026-12-11, while prod still serves cardio and cancer 2.0.2 and pathogenic 2.0.0 as of 2026-12-13, the Your move there being undone); item 6's per-gene coverage needs callability data a variant-only file lacks; the curation reviews' points landed 2026-12-13 (0eded09, 15fcd77, 6427215) · **Owner:** lead
+**State:** blocked: desk #228, the pathogenic 2.1.0 publish (cardio and cancer 2.1.0 and Longevity Map 3.0.1 published 2026-12-16 after desk #174); item 6 per-gene coverage needs callability data a variant-only file lacks; the curation reviews points landed 2026-12-13 (0eded09, 15fcd77, 6427215) · **Owner:** lead
 
 On 2026-11-30 the two public genomes' reports were read as their owners would, by Codex and by
 Claude separately (the maintainer's ask; brief and both readings kept outside git in
