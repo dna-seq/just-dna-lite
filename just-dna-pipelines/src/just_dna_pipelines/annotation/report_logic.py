@@ -1157,26 +1157,35 @@ _AUTHORED_AXES: tuple[str, ...] = (
 )
 
 
-# The format's reserved flags (`just_dna_format.spec.RESERVED_FLAGS`) in words; `flags` is an open
-# list, so any other tag is shown as written, apart from the two prefixes the curated modules use.
+# Flags in words: the format's reserved ones (`just_dna_format.spec.RESERVED_FLAGS`) and those the curated modules use.
+# `flags` is an open list of curation metadata, so a token not worded here is never shown to a reader (logged instead):
+# raw tokens such as `locus_overlap:` read as internal codes (just-dna-curation's lead, 2026-12-20; Anton's rule, no
+# code a reader must decode).
 _FLAG_WORDS: dict[str, str] = {
     "conditional": "depends on another variant or condition",
     "phased": "depends on which copy of the chromosome carries each allele",
     "pleiotropic": "affects more than one trait",
+    "eur_only_evidence": "the evidence comes from studies of people of European ancestry only",
+    "limited_panel": "the test reads only some of the places that define this result",
+    "strand_unconfirmed": "which DNA strand the study wrote its allele on is not confirmed",
+    "dosage_model_poor": "the study's per-copy model fits this variant poorly",
 }
 _FLAG_PREFIX_WORDS: dict[str, str] = {
     "tier:": "evidence tier {} (module's scale)",
     "also_in:": "also in module {}",
+    "locus_overlap:": "shares its stretch of DNA with {}",
 }
 
 
 def _flag_text(tag: str) -> str:
+    """A flag in words, or "" for a token not worded here, which a reader never sees."""
     if tag in _FLAG_WORDS:
         return _FLAG_WORDS[tag]
     for prefix, words in _FLAG_PREFIX_WORDS.items():
         if tag.startswith(prefix) and len(tag) > len(prefix):
-            return words.format(tag[len(prefix):])
-    return tag
+            return words.format(tag[len(prefix):].replace("_", " "))
+    log_message(message_type="report:flag_not_worded", flag=tag)
+    return ""
 
 
 def _axis_text(axis: str, value: object) -> object:
@@ -1193,7 +1202,7 @@ def _axis_text(axis: str, value: object) -> object:
     if isinstance(value, (list, tuple)):
         items = [str(v) for v in value if v not in (None, "")]
         if axis == "flags":
-            return "; ".join(_flag_text(t) for t in items)
+            return "; ".join(w for w in (_flag_text(t) for t in items) if w)
         return ", ".join(items)
     return value
 

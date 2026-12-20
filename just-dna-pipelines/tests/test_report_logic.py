@@ -1492,7 +1492,7 @@ def test_a_weightless_module_shows_no_row_weight(tmp_path: Path, builder: str, w
     ("flags", ["pleiotropic", "phased", "conditional"],
      "affects more than one trait; depends on which copy of the chromosome carries each allele; "
      "depends on another variant or condition"),
-    ("flags", ["tier:", "analysis:EUR-like"], "tier:; analysis:EUR-like"),
+    ("flags", ["tier:", "analysis:EUR-like"], ""),  # tokens not worded are never shown (2026-12-20)
     ("flags", [], ""),
     ("trait_efo_id", ["EFO_0004784", "EFO_0007660"], "EFO_0004784, EFO_0007660"),
     ("flags", None, ""),
@@ -1500,7 +1500,7 @@ def test_a_weightless_module_shows_no_row_weight(tmp_path: Path, builder: str, w
     ("stat_significance", "unknown", ""),
     ("stat_significance", "not_significant", "not significant"),
     ("stat_significance", "suggestive", "suggestive"),
-], ids=["prefixes", "reserved", "unknown-kept", "empty", "efo-list", "null", "scalar",
+], ids=["prefixes", "reserved", "unknown-hidden", "empty", "efo-list", "null", "scalar",
         "significance-unstated", "significance-words", "significance-kept"])
 def test_a_list_valued_axis_renders_as_text_not_a_python_list(tmp_path: Path, axis: str, value: object, shown: object) -> None:
     """RM14: `Flags ['tier:B']` (Python's list repr) on about 1,700 rows of one public genome's report."""
@@ -3428,3 +3428,16 @@ def test_the_tabs_open_on_the_overview_and_a_risk_link_opens_its_modules_tab() -
     assert out["tabs"] == ["Overview", "Alpha", "Beta"]
     assert out["first"] == ["summary", "technical"]       # the overview: its sections at the top and the bottom
     assert out["afterReveal"] == ["module-beta"]          # a link to a row opens that module's tab
+
+
+@pytest.mark.parametrize(("flags", "shown"), [
+    (["tier:B", "also_in:coronary"], "evidence tier B (module's scale); also in module coronary"),
+    (["eur_only_evidence", "limited_panel"], "the evidence comes from studies of people of European ancestry only; "
+                                             "the test reads only some of the places that define this result"),
+    (["locus_overlap:lipid_metabolism"], "shares its stretch of DNA with lipid metabolism"),
+    (["curator_note_x", "pleiotropic"], "affects more than one trait"),       # an unknown token is never shown
+    (["curator_note_x"], ""),
+])
+def test_flags_reach_a_reader_only_in_words(flags, shown) -> None:
+    """Curation flags are metadata; a raw token with a colon reads as an internal code (2026-12-20)."""
+    assert report_logic._axis_text("flags", flags) == shown
