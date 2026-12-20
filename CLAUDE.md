@@ -547,6 +547,14 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   figure or a zero. One sentence per section (`heritability_note`) says it describes a population, not the reader,
   and is not what the panel explains. The run manifest lists each table's label under `heritability`. Tests:
   `tests/test_report_logic.py`.
+- **Higher-risk rows are red and first, and reachable from the summary** (issue 46; the maintainer, 2026-12-20, of
+  Livia's thrombophilia report: "highlight stuff with red which are high risk and we should give them first").
+  `report_logic.apply_risk_order` marks a read row of a directional module higher risk by the summary card's own rule
+  (`_variant_sign` < 0), so every counted row is marked; it sorts higher-risk, then lower-risk, then the rest, each by
+  `priority` (high first), stably, after read before inferred; inferred rows are never marked. Each marked row gets an
+  anchor (`risk_anchor`, `tabindex=-1`), a red tint and a *Higher risk* badge; the section lists them under its summary
+  card (whose count links there), a multi-section report lists all of them at the top, and `revealRow` opens a row past
+  the preview or in a fold and focuses it. Tests: `tests/test_report_logic.py` (the reveal runs in node).
 - **Each row opens on an effect bar where the module states a size** (`report_logic.apply_effect_bars`, after
   `apply_directionality`; the maintainer, 2026-12-14): copies of the effect allele × the per-copy effect (ln of
   a ratio measure, a `beta` or `log(OR)` as written, read through the format's `EFFECT_MEASURE_NULLS`), divided

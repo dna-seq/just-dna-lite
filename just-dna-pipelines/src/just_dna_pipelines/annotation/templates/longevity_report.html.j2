@@ -306,6 +306,15 @@ h2 {
     font-size: 0.95rem;
 }
 .heritability-label .her-meaning { font-weight: 600; }
+table.ui tbody tr.variant-summary.risk-row > td { background: #fdecec; }
+table.ui tbody tr.variant-summary.risk-row > td:first-child { box-shadow: inset 4px 0 0 #c81e1e; }
+table.ui tbody tr.variant-summary.risk-row:focus { outline: 3px solid #c81e1e; outline-offset: -3px; }
+.risk-badge { display: inline-block; padding: 0.05rem 0.45rem; border-radius: 4px; background: #c81e1e; color: #fff; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+.risk-list { margin: 0 0 1.4rem; padding: 0.75rem 1rem; border: 1px solid #f1b5b5; border-left: 4px solid #c81e1e; border-radius: 6px; background: #fff7f7; max-width: 900px; }
+.risk-list p { margin: 0 0 0.4rem; font-weight: 700; color: #8b1414; }
+.risk-list ul { margin: 0; padding-left: 1.2rem; }
+.risk-list a { color: #8b1414; }
+.stat-box a.stat-link { color: inherit; text-decoration: underline; text-decoration-thickness: 2px; }
 
 .summary-card {
     display: grid;
@@ -661,6 +670,23 @@ function directPreviewRows(tbody) {
     });
 }
 
+// A link from a higher-risk list opens the row wherever it sits: past a table's preview, or in a closed fold
+// (issue 46), then moves focus to it so a keyboard reader lands on it too.
+function revealRow(event, id) {
+    const row = document.getElementById(id);
+    if (!row) return;
+    event.preventDefault();
+    row.classList.remove("preview-overflow");
+    let fold = row.closest("details");
+    while (fold) {
+        fold.open = true;
+        fold = fold.parentElement ? fold.parentElement.closest("details") : null;
+    }
+    row.scrollIntoView({block: "center"});
+    row.focus({preventScroll: true});
+    try { history.replaceState(null, "", "#" + id); } catch (e) {}
+}
+
 function toggleTableRows(button, tbodyId) {
     const tbody = document.getElementById(tbodyId);
     if (!tbody) return;
@@ -795,6 +821,9 @@ window.addEventListener("scroll", function() {
 {# Heritability beside every variant table, visible with its rows closed (issue 44; the maintainer, 2026-12-20:
    "users see 5x higher odds but do not know if it is 1% or 70% heritable"). Read from the README's
    "How heritable is it" table (`report_logic.readme_heritability`); a section with no row keeps the label. #}
+{# Higher-risk rows read from the file, each linked to its row (issue 46; the maintainer, 2026-12-20: "highlight
+   stuff with red which are high risk and we should give them first"). `revealRow` opens a folded or previewed row. #}
+{% macro risk_list(rows, list_id, heading, show_module=false) %}{% if rows %}<nav class="risk-list" id="{{ list_id }}" aria-label="{{ heading }}"><p>{{ heading }} ({{ rows | length }})</p><ul>{% for r in rows %}<li><a href="#{{ r.v.risk_anchor if r.v is defined else r.risk_anchor }}" onclick="revealRow(event, '{{ r.v.risk_anchor if r.v is defined else r.risk_anchor }}')">{% set v = r.v if r.v is defined else r %}{% if show_module %}{{ r.module }}: {% endif %}{{ v.gene or v.rsid }}{% if v.gene %} {{ v.rsid }}{% endif %}{% if v.phenotype %}, {{ v.phenotype }}{% endif %}</a></li>{% endfor %}</ul></nav>{% endif %}{% endmacro %}
 {% macro heritability_note() %}<p class="section-intro heritability-note">Heritability, beside each table, says how much of the difference between people in a population comes from genes overall (twin or family studies) and how much common DNA spots like these can see. It describes a population, not you, and neither it nor an odds ratio says how much of that difference this module's spots explain.</p>{% endmacro %}
 {% macro heritability_label(h) %}
 {% if h and h.found %}<p class="heritability-label" data-heritability="found"><strong>Heritability:</strong> genes overall {{ h.genes }} · common DNA spots {{ h.spots }} · <span class="her-meaning">{{ h.meaning }}</span></p>
@@ -879,7 +908,7 @@ window.addEventListener("scroll", function() {
     {% for v in variants %}
     {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
     {% set study_tbody_id = tbody_id ~ "Study" ~ loop.index %}
-    <tr class="variant-summary{% if loop.index > preview_row_limit %} preview-overflow{% endif %}" data-preview-row>
+    <tr class="variant-summary{% if v.higher_risk %} risk-row{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if v.risk_anchor %} id="{{ v.risk_anchor }}" tabindex="-1"{% endif %} data-preview-row>
         <td class="detail-column">
             <button
                 type="button"
@@ -895,7 +924,7 @@ window.addEventListener("scroll", function() {
         <td>{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
         {% if show_phenotype %}<td>{{ v.trait_label }}</td>{% endif %}
         {# The finding whole, never split; the outcome text stays beside the bar (the model reviewer, 2026-12-14). #}
-        {% if show_result %}<td class="finding-cell">{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
+        {% if show_result %}<td class="finding-cell">{% if v.higher_risk %}<span class="risk-badge">Higher risk</span> {% endif %}{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
         {% if show_bar %}<td class="effect-column">{{ effect_bar(v) }}</td>{% endif %}
         {% if show_weight %}<td class="weight-cell" style="background-color:{{ v.weight_color }}">{% if v.weight_shown is not defined or v.weight_shown %}{{ v.weight }}{% endif %}</td>{% endif %}
         {# Population, papers by distinct PubMed id (analyses apart) and the agreement label. The compiled module
@@ -1186,6 +1215,17 @@ window.addEventListener("scroll", function() {
     </nav>
     {% endif %}
 
+    {% set ns_risk = namespace(rows=[]) %}
+    {% if longevity %}{% for v in longevity.risk_rows or [] %}{% set ns_risk.rows = ns_risk.rows + [{"v": v, "module": "Longevity Map"}] %}{% endfor %}{% endif %}
+    {% for mod in other_modules %}{% for v in mod.risk_rows or [] %}{% set ns_risk.rows = ns_risk.rows + [{"v": v, "module": mod.display_name}] %}{% endfor %}{% endfor %}
+    {% if multi_section and ns_risk.rows %}
+    <section class="report-section" id="higher-risk">
+        <p class="section-kicker">Summary</p>
+        <h2>Higher-risk results</h2>
+        <p class="section-intro">Results read from your file that a module marks as the higher-risk version, in the order of the sections below. Each links to its row, shown in red in its table. Inferred results are never listed here, and nothing is added up.</p>
+        {{ risk_list(ns_risk.rows, "higher-risk-list", "Read from your file", true) }}
+    </section>
+    {% endif %}
     {% if multi_section and opening_summary %}
     {# The first screen (RM14 item 1): only results read from the file, never inferred ones, then every
        section's status, so a section with nothing to show still reads as one that ran. #}
@@ -1313,13 +1353,14 @@ window.addEventListener("scroll", function() {
             <div class="stat-box"><div class="number">{{ read_count }}</div><div class="label">Read from your file</div></div>
             {% if longevity.summary.directional %}
             <div class="stat-box stat-positive"><div class="number">{{ longevity.summary.total_positive }}</div><div class="label">Positive, of {{ read_count }} read</div></div>
-            <div class="stat-box stat-negative"><div class="number">{{ longevity.summary.total_negative }}</div><div class="label">Negative, of {{ read_count }} read</div></div>
+            <div class="stat-box stat-negative"><div class="number">{% if longevity.risk_rows %}<a class="stat-link" href="#{{ "module-longevitymap-risk" }}">{{ longevity.summary.total_negative }}</a>{% else %}{{ longevity.summary.total_negative }}{% endif %}</div><div class="label">Negative, of {{ read_count }} read</div></div>
             {% if longevity.summary.weighted %}<div class="stat-box stat-weight"><div class="number">{{ longevity.summary.total_weight }}</div><div class="label">Net weight{% if longevity.summary.total_restored %}, read positions only{% endif %}</div></div>{% endif %}
             {% endif %}
             {% if longevity.summary.total_restored %}
             <div class="stat-box stat-inferred"><div class="number">{{ longevity.summary.total_restored }}</div><div class="label">Inferred, not read</div></div>
             {% endif %}
         </div>
+        {{ risk_list(longevity.risk_rows, "module-longevitymap-risk", "Higher-risk results read from your file") }}
         {# One plain sentence beside the count (the maintainer, 2026-12-14, of the skin_looks report). #}
         {{ ancestry_summary(longevity.summary.ancestry_counts) }}
         {% if longevity.summary.total_restored %}<p class="section-intro">Inferred means your file has no entry at that position, so the report assumes you carry the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from your DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
@@ -1388,14 +1429,14 @@ window.addEventListener("scroll", function() {
                pair invited a net verdict (just-dna-curation's review of coronary 2.3.6, RM14). #}
             {% if mod.summary.weighted %}
             <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Positive, of {{ read_count }} read</div></div>
-            <div class="stat-box stat-negative"><div class="number">{{ mod.summary.total_negative }}</div><div class="label">Negative, of {{ read_count }} read</div></div>
+            <div class="stat-box stat-negative"><div class="number">{% if mod.risk_rows %}<a class="stat-link" href="#{{ "module-" ~ mod.module_name ~ "-risk" }}">{{ mod.summary.total_negative }}</a>{% else %}{{ mod.summary.total_negative }}{% endif %}</div><div class="label">Negative, of {{ read_count }} read</div></div>
             {% elif mod.summary.risk_authored is sameas false %}
             {# A module marking only protective versions (lactase persistence) is not about risk (the model
                reviewer, 2026-12-18): one count, in the module's own word. #}
             <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Version the module marks protective, of {{ read_count }} read</div></div>
             {% else %}
             <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Lower-risk version, of {{ read_count }} read</div></div>
-            <div class="stat-box stat-negative"><div class="number">{{ mod.summary.total_negative }}</div><div class="label">Higher-risk version, of {{ read_count }} read</div></div>
+            <div class="stat-box stat-negative"><div class="number">{% if mod.risk_rows %}<a class="stat-link" href="#{{ "module-" ~ mod.module_name ~ "-risk" }}">{{ mod.summary.total_negative }}</a>{% else %}{{ mod.summary.total_negative }}{% endif %}</div><div class="label">Higher-risk version, of {{ read_count }} read</div></div>
             {% endif %}
             {% if mod.summary.weighted %}<div class="stat-box stat-weight"><div class="number">{{ mod.summary.total_weight }}</div><div class="label">Net weight{% if mod.summary.total_restored %}, read positions only{% endif %}</div></div>{% endif %}
             {% endif %}
@@ -1403,6 +1444,7 @@ window.addEventListener("scroll", function() {
             <div class="stat-box stat-inferred"><div class="number">{{ mod.summary.total_restored }}</div><div class="label">Inferred, not read</div></div>
             {% endif %}
         </div>
+        {{ risk_list(mod.risk_rows, "module-" ~ mod.module_name ~ "-risk", "Higher-risk results read from your file") }}
         {# One plain sentence beside the count (the maintainer, 2026-12-14, of the skin_looks report). #}
         {{ ancestry_summary(mod.summary.ancestry_counts) }}
         {% if mod.summary.total_restored %}<p class="section-intro">Inferred means your file has no entry at that position, so the report assumes you carry the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from your DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}

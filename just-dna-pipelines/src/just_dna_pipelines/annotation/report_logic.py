@@ -1390,6 +1390,34 @@ def _build_phenotype_ai_links(module_title: str, gene: dict) -> list[dict[str, s
 _EVALUATIVE_DIRECTIONS = frozenset({"protective", "risk"})
 
 
+_PRIORITY_RANK = {"high": 0, "medium": 1, "low": 2}
+
+
+def apply_risk_order(variants: list[dict], directional: bool, module_name: str) -> list[dict]:
+    """Mark the read rows the section counts as higher risk, put them first, and return them (issue 46).
+
+    The maintainer, 2026-12-20, of Livia's thrombophilia report: "highlight stuff with red which are high risk
+    and we should give them first". A row is higher risk by the rule the summary card counts with
+    (`_variant_sign` < 0 on a read row of a directional module), so every counted row is marked and listed;
+    lower-risk rows follow, then the rest, each by `priority` (high first). The sort is stable, so the order
+    within each class is the one already set. Inferred rows are never marked, and stay after the read ones.
+    Each marked row gets an anchor the summary card and the report's list link to.
+    """
+    for v in variants:
+        sign = _variant_sign(v.get("weight"), v.get("state"), v.get("direction")) if directional and not v.get("restored") else 0
+        v["higher_risk"] = sign < 0
+        v["lower_risk"] = sign > 0
+    variants.sort(key=lambda v: (bool(v.get("restored")), 0 if v["higher_risk"] else 1 if v["lower_risk"] else 2,
+                                 _PRIORITY_RANK.get(str(v.get("priority") or "").lower(), 3)))
+    risky = [v for v in variants if v["higher_risk"]]
+    for n, v in enumerate(risky, 1):
+        v["risk_anchor"] = f"risk-{_SLUG_SAFE.sub('-', module_name)}-{n}"
+    return risky
+
+
+_SLUG_SAFE = re.compile(r"[^A-Za-z0-9_-]+")
+
+
 def module_is_directional(module_name: str, module_info: Optional[ModuleInfo]) -> Optional[bool]:
     """Whether any row of a module's lead table has a good/bad direction; None when it cannot be read."""
     directions = module_directions(module_name, module_info)
@@ -2436,6 +2464,9 @@ def build_longevity_report_data(
         module_weighted = module_authors_weights(module_name, module_info)
         apply_weight_visibility(all_variants, module_weighted)
         directional = apply_directionality(all_variants, module_is_directional(module_name, module_info))
+        # Each pathway table puts its higher-risk rows first; the section lists them all (issue 46).
+        risk_rows = [v for key, c in categories.items()
+                     for v in apply_risk_order(c["variants"], directional, f"{module_name}-{key}")]
         apply_effect_bars(all_variants)
         # Longevity Map's categories are pathways, not traits: every row is about longevity.
         apply_trait_labels(all_variants, get_module_display_name(module_name), use_category=False)
@@ -2457,6 +2488,7 @@ def build_longevity_report_data(
             "summary": summary,
             "module_name": module_name,
             "meta_findings": meta_findings,
+            "risk_rows": risk_rows,
             # Every pathway table is about one trait, longevity: one label, shown beside each (issue 44).
             "heritability": heritability_for(
                 readme_heritability(local_module_dir(module_info)),
@@ -2524,6 +2556,7 @@ def build_module_report_data(
         apply_weight_visibility(variants, module_weighted)
         directions = module_directions(module_name, module_info)
         directional = apply_directionality(variants, None if directions is None else bool(directions))
+        risk_rows = apply_risk_order(variants, directional, module_name)
         apply_effect_bars(variants)
         apply_trait_labels(variants, get_module_display_name(module_name))
         summary = {
@@ -2546,6 +2579,7 @@ def build_module_report_data(
             "summary": summary,
             "module_name": module_name,
             "meta_findings": meta_findings,
+            "risk_rows": risk_rows,
             "groups": describe_groups(group_by_category(variants), local_module_dir(module_info)),
             # The one table's label; a grouped module labels each group instead (describe_groups).
             "heritability": heritability_for(

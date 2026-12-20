@@ -1704,7 +1704,8 @@ def test_read_rows_come_before_inferred_ones_and_show_their_tier(tmp_path: Path)
     info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path),
                       manifest_weighting="log odds")
     data = report_logic.build_module_report_data(path, "m", info)
-    assert [v["rsid"] for v in data["variants"]] == ["rs2", "rs3", "rs1"]
+    # Read rows first; among them the higher-risk read row leads (issue 46), the inferred one stays last.
+    assert [v["rsid"] for v in data["variants"]] == ["rs3", "rs2", "rs1"]
     html = _render(other_modules=[{**data, "display_name": "M"}])
     badges = re.findall(r'<span class="tier-badge"[^>]*>tier (\w+)</span>', html)
     assert badges == ["A", "C"]
@@ -2246,8 +2247,8 @@ def test_a_weightless_module_orders_by_tier_then_direction_then_effect(tmp_path:
     }, schema_overrides={"weight": pl.Float64}).write_parquet(path)
     info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
     order = [v["rsid"] for v in report_logic.build_module_report_data(path, "m", info)["variants"]]
-    # Tier first; within it, signed directions before neutral, the larger effect first.
-    assert order == ["rs3", "rs2", "rs1", "rs4"]
+    # Higher-risk rows first (issue 46), then lower-risk, then the rest; within each, tier, then the larger effect.
+    assert order == ["rs2", "rs4", "rs3", "rs1"]
 
 
 def test_a_directional_weightless_module_counts_without_a_verdict() -> None:
@@ -3189,3 +3190,75 @@ def test_the_manifest_records_each_tables_heritability(tmp_path) -> None:
     records = run_manifest._heritability_records("synthetic", section)
     assert [(r["table"], r["found"], r.get("genes")) for r in records] == [
         ("LDL cholesterol", True, "about 66 % (adult twins)"), ("Triglycerides", False, None)]
+
+
+# --- Higher-risk rows red and first, reachable from the summary (issue 46; the maintainer, 2026-12-20) ----
+
+def _risk_row(rsid: str, state: str, priority: str = "", restored: bool = False, weight: float = 0.0) -> dict:
+    v = _build_variant({"rsid": rsid, "gene": "F5", "genotype": ["A", "G"], "module": "m", "weight": weight,
+                        "state": state, "priority": priority, "phenotype": f"finding {rsid}"}, {})
+    v["restored"] = restored
+    return v
+
+
+def test_read_higher_risk_rows_come_first_by_priority_and_inferred_ones_are_never_marked() -> None:
+    variants = [_risk_row("rs1", "neutral", "high"), _risk_row("rs2", "risk", "low"),
+                _risk_row("rs3", "protective", "high"), _risk_row("rs4", "risk", "high"),
+                _risk_row("rs5", "risk", "high", restored=True), _risk_row("rs6", "risk", "medium")]
+    risky = report_logic.apply_risk_order(variants, True, "thrombophilia")
+    assert [v["rsid"] for v in variants] == ["rs4", "rs6", "rs2", "rs3", "rs1", "rs5"]
+    assert [v["rsid"] for v in risky] == ["rs4", "rs6", "rs2"]
+    assert not variants[-1]["higher_risk"] and "risk_anchor" not in variants[-1]
+    assert len({v["risk_anchor"] for v in risky}) == 3
+    # Same rule as the summary card's count: read rows with a negative sign.
+    assert len(risky) == sum(1 for v in report_logic._called(variants)
+                             if report_logic._variant_sign(v["weight"], v["state"], v.get("direction")) < 0)
+
+
+def test_a_trait_module_marks_nothing() -> None:
+    variants = [_risk_row("rs1", "risk"), _risk_row("rs2", "neutral")]
+    assert report_logic.apply_risk_order(variants, False, "m") == []
+    assert not any(v["higher_risk"] for v in variants)
+
+
+_REVEAL_DOM_JS = r"""
+const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const classes = new Set(input.classes);
+const fold = { open: false, parentElement: null };
+fold.closest = () => null;
+const row = { classList: { remove: c => classes.delete(c) }, closest: s => input.in_fold ? fold : null,
+              scrollIntoView: () => {}, focused: false, focus: function() { this.focused = true; } };
+global.window = { addEventListener: () => {} };
+global.history = { replaceState: () => {} };
+global.document = { addEventListener: () => {}, getElementById: id => id === input.id ? row : null, querySelector: () => null };
+eval(input.script);
+let prevented = false;
+revealRow({ preventDefault: () => { prevented = true; } }, input.id);
+console.log(JSON.stringify({ hidden: classes.has("preview-overflow"), open: fold.open, focused: row.focused, prevented }));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run the report's script")
+def test_every_counted_higher_risk_row_is_listed_linked_and_reachable_past_the_preview() -> None:
+    n = report_logic.TABLE_PREVIEW_ROWS + 3
+    variants = [_risk_row(f"rs{i}", "risk", "high") for i in range(n)] + [_risk_row("rs99", "neutral")]
+    directional = report_logic.apply_directionality(variants)
+    risky = report_logic.apply_risk_order(variants, directional, "thrombophilia")
+    module = _module_data(variants)
+    module["summary"].update(total_negative=len(risky), directional=True)
+    module["risk_rows"] = risky
+    html = _render(other_modules=[module])
+    listed = re.findall(r'<a href="#(risk-thrombophilia-\d+)" onclick="revealRow', html)
+    assert listed == [v["risk_anchor"] for v in risky] and len(listed) == n
+    for v in risky:  # each listed row exists, is red, focusable and badged
+        row = re.search(rf'<tr class="([^"]*)" id="{v["risk_anchor"]}" tabindex="-1"', html)
+        assert row and "risk-row" in row.group(1)
+    assert html.count('<span class="risk-badge">Higher risk</span>') == n
+    last = re.search(rf'<tr class="([^"]*)" id="{risky[-1]["risk_anchor"]}"', html).group(1)
+    assert "preview-overflow" in last  # past the preview: only the script brings it into view
+    assert f'href="#module-synthetic-risk">{n}</a>' in html  # the summary card's count links to the list
+    script = next(s for s in re.findall(r"<script>(.*?)</script>", html, re.S) if "revealRow" in s)
+    payload = json.dumps({"script": script, "id": risky[-1]["risk_anchor"], "classes": ["variant-summary", "risk-row", "preview-overflow"], "in_fold": True})
+    run = subprocess.run(["node", "-e", _REVEAL_DOM_JS], input=payload, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr[-2000:]
+    assert json.loads(run.stdout) == {"hidden": False, "open": True, "focused": True, "prevented": True}
