@@ -1365,6 +1365,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
     # Tracking for the UI button state
     last_run_success: bool = False
     focused_output_path: str = ""
+    focused_report_name: str = ""  # report row the latest-run card pointed at
     
     # Tab management for two-panel layout (legacy, kept for backwards compatibility)
     active_tab: str = "params"  # "params", "history", "outputs"
@@ -1576,6 +1577,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         self.report_files = []
         self.outputs_loaded_for_file = ""
         self.focused_output_path = ""
+        self.focused_report_name = ""
 
     def _clear_norm_stats(self):
         """Reset normalization filter statistics."""
@@ -3111,6 +3113,33 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
     def close_welcome_disclaimer(self):
         """Hide the welcome-page medical disclaimer for this session."""
         self.show_welcome_disclaimer = False
+
+    def _report_name_for_run(self, run_id: str) -> str:
+        """File name of the report ``run_id`` wrote for the selected sample, else ``""``."""
+        if not run_id or not self._outputs_belong_to_selected_file():
+            return ""
+        for file_info in self.report_files:
+            if file_info.get("run_id") == run_id:
+                return str(file_info.get("name") or "")
+        return ""
+
+    def view_run_report(self, run_id: str = "") -> list[EventSpec] | None:
+        """Open the Reports tab on the report ``run_id`` wrote (the maintainer, 2026-12-20).
+
+        A finished analysis leads to its report, not to the annotation parquet. A run that wrote no
+        report still lands on the Reports tab, with nothing highlighted.
+        """
+        self.right_panel_active_tab = "reports"
+        self.focused_report_name = self._report_name_for_run(run_id)
+        if self.focused_report_name:
+            return [
+                rx.call_script(
+                    "window.setTimeout(() => "
+                    "document.getElementById('focused-report-file')"
+                    "?.scrollIntoView({behavior: 'smooth', block: 'center'}), 150)"
+                ),
+            ]
+        return None
 
     def view_run_in_results(self, run_id: str = "") -> list[EventSpec] | None:
         """Switch to, focus, and preload the annotation parquet for ``run_id``."""

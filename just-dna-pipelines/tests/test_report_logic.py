@@ -1374,6 +1374,7 @@ def test_a_manifest_that_fails_validation_still_reports_its_stated_version(tmp_p
 
 
 from just_dna_pipelines.annotation import report_logic
+from just_dna_pipelines.annotation import run_manifest
 from just_dna_pipelines.annotation.restoration import EVIDENCE_CALLED, EVIDENCE_COLUMN, EVIDENCE_RESTORED, FLANK_COLUMN
 
 
@@ -3101,3 +3102,90 @@ def test_a_call_read_from_coverage_is_not_made_unknown() -> None:
             "candidates": [], "readings": [], "drug_rows": [], "structural_evidence": [{"reading": "one_present"}]}
     report_logic.withhold_unread_call(gene)
     assert gene["status"] == "called" and gene["phenotype"] == "RhD positive"
+
+
+# --- Heritability beside every table (issue 44; the maintainer, 2026-12-20) ------------------------
+
+_HERITABILITY_README = """# Lipids
+
+## How heritable is it
+
+One row per report section.
+
+| Report section | Genes overall (twin or family studies) | Common DNA spots | What it means |
+|---|---|---|---|
+| LDL cholesterol | about 66 % (adult twins) | not yet found | Moderate to high |
+| HDL cholesterol | about 27 % (adult twins) | not yet found | Low to moderate |
+| Irritable bowel syndrome (IBS) | about 25 % | about 6 % | Low |
+
+## Limits
+
+| Report section | not | a | heritability row |
+"""
+
+
+@pytest.mark.parametrize(("names", "expected"), [
+    (["LDL cholesterol"], "about 66 % (adult twins)"),                 # exact
+    (["HDL cholesterol"], "about 27 % (adult twins)"),                 # its own row, never LDL's
+    (["irritable bowel syndrome"], "about 25 %"),                      # expansion set aside, case ignored
+    (["Triglycerides"], None),                                         # no row: not found, never a neighbour
+    (["heritability row"], None),                                      # another section's table is not read
+], ids=["exact", "own-row", "expansion", "absent", "other-section"])
+def test_each_section_reads_its_own_heritability_row(tmp_path, names, expected) -> None:
+    (tmp_path / "README.md").write_text(_HERITABILITY_README, encoding="utf-8")
+    h = report_logic.heritability_for(report_logic.readme_heritability(tmp_path), names, only_table=False)
+    assert h.get("genes") == expected
+    assert h["found"] is (expected is not None)
+
+
+def test_a_one_table_module_takes_its_only_row_and_a_grouped_one_does_not(tmp_path) -> None:
+    """Coronary has one blank category and one README row, "Coronary artery disease"."""
+    (tmp_path / "README.md").write_text(
+        "## How heritable is it\n\n| Report section | Genes overall | Common DNA spots | What it means |\n|---|---|---|---|\n"
+        "| Coronary artery disease | 40 to 60 % | 30 to 36 % | Moderate |\n", encoding="utf-8")
+    table = report_logic.readme_heritability(tmp_path)
+    assert report_logic.heritability_for(table, ["Coronary"], only_table=True)["genes"] == "40 to 60 %"
+    assert report_logic.heritability_for(table, ["Coronary"], only_table=False) == {"found": False}
+    assert report_logic.readme_heritability(None) == []
+
+
+def test_two_rows_for_one_section_are_ambiguous(tmp_path) -> None:
+    (tmp_path / "README.md").write_text(_HERITABILITY_README.replace(
+        "| HDL cholesterol |", "| LDL cholesterol (LDL) | about 50 % | x | y |\n| HDL cholesterol |"), encoding="utf-8")
+    table = report_logic.readme_heritability(tmp_path)
+    assert report_logic.heritability_for(table, ["ldl cholesterol (direct)"], only_table=False) == {"found": False}
+
+
+@pytest.mark.parametrize("grouped", [True, False], ids=["grouped", "one-table"])
+def test_every_table_shows_its_heritability_with_rows_closed(tmp_path, grouped) -> None:
+    (tmp_path / "README.md").write_text(_HERITABILITY_README, encoding="utf-8")
+    cats = ["LDL cholesterol", "Triglycerides", "LDL cholesterol"] if grouped else ["HDL cholesterol"] * 2
+    variants = [_build_variant({**_trait_row(f"rs{i}", 0.0, "risk"), "category": c}, {}) for i, c in enumerate(cats)]
+    groups = report_logic.describe_groups(report_logic.group_by_category(variants), tmp_path)
+    table = report_logic.readme_heritability(tmp_path)
+    module = {**_module_data(variants), "groups": groups,
+              "heritability": report_logic.heritability_for(table, [cats[0], "Synthetic"], only_table=True)}
+    html = _render(other_modules=[module])
+    labels = re.findall(r'<p class="heritability-label" data-heritability="(\w+)">(.*?)</p>', html, re.S)
+    tables = html.count('<table')
+    assert len(labels) == (2 if grouped else 1) and tables >= len(labels)
+    if grouped:
+        assert [state for state, _ in labels] == ["found", "missing"]
+        assert "about 66 %" in labels[0][1] and "Moderate to high" in labels[0][1]
+        assert "not yet found" in labels[1][1] and "%" not in labels[1][1]
+        # The label sits under its heading and before its table, outside any row a reader must open.
+        heading = html.index('id="module-synthetic-group2"')
+        assert heading < html.index('data-heritability="missing"') < html.index("<table", heading)
+    else:
+        assert labels[0][0] == "found" and "about 27 %" in labels[0][1]
+    assert html.count('class="section-intro heritability-note"') == 1
+
+
+def test_the_manifest_records_each_tables_heritability(tmp_path) -> None:
+    (tmp_path / "README.md").write_text(_HERITABILITY_README, encoding="utf-8")
+    variants = [_build_variant({**_trait_row(f"rs{i}", 0.0, "risk"), "category": c}, {})
+                for i, c in enumerate(["LDL cholesterol", "Triglycerides"])]
+    section = {**_module_data(variants), "groups": report_logic.describe_groups(report_logic.group_by_category(variants), tmp_path)}
+    records = run_manifest._heritability_records("synthetic", section)
+    assert [(r["table"], r["found"], r.get("genes")) for r in records] == [
+        ("LDL cholesterol", True, "about 66 % (adult twins)"), ("Triglycerides", False, None)]

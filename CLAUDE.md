@@ -537,6 +537,16 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   allele (`_effect_copies`, "1 of 2 (G)"), never "same" / "different", and the genotype cell bolds that allele
   (`_genotype_marks`). The "why not in your report" box speaks plain words (`COVERAGE_REASON_TEXT`: no "call",
   "genotype", "position", "quality filter", "map"). Tests: `tests/test_report_logic.py`.
+- **Every variant table shows its heritability, visible with rows closed** (issue 44; the maintainer, 2026-12-20:
+  "users see 5x higher odds but do not know if it is 1% or 70% heritable"). `report_logic.readme_heritability` reads
+  the README's `## How heritable is it` table (just-dna-curation's contract, 77b87300: `| Report section | Genes
+  overall (twin or family studies) | Common DNA spots | What it means |`, the first cell a row `category`), and
+  `heritability_for` matches each group's category the way trait descriptions are matched (exact, then expansion set
+  aside; two matches read as not found); a one-table module takes a README's only row, and Longevity Map's pathway
+  tables share one label. A section with no row keeps the label, "Heritability: not yet found", never a neighbour's
+  figure or a zero. One sentence per section (`heritability_note`) says it describes a population, not the reader,
+  and is not what the panel explains. The run manifest lists each table's label under `heritability`. Tests:
+  `tests/test_report_logic.py`.
 - **Each row opens on an effect bar where the module states a size** (`report_logic.apply_effect_bars`, after
   `apply_directionality`; the maintainer, 2026-12-14): copies of the effect allele × the per-copy effect (ln of
   a ratio measure, a `beta` or `log(OR)` as written, read through the format's `EFFECT_MEASURE_NULLS`), divided
