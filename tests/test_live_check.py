@@ -5,8 +5,10 @@ whether the new code reads the site's tag, the saved scores read back by the rea
 and the exit codes."""
 
 import json
+import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -106,6 +108,9 @@ def base(tmp_path: Path) -> Path:
     users = root / "input" / "users" / "anonymous"
     users.mkdir(parents=True)
     (users / "someone.vcf").write_text("##fileformat=VCFv4.2\n", encoding="utf-8")
+    (users / "someone_else.vcf").write_text("another person's genome\n", encoding="utf-8")
+    (root / "input" / "users" / "private").mkdir()
+    (root / "input" / "users" / "private" / "someone.vcf").write_text("a private genome\n", encoding="utf-8")
     (root / "dagster").mkdir()
     (root / "dagster" / "dagster.yaml").write_text("telemetry:\n  enabled: false\n", encoding="utf-8")
     return root
@@ -132,12 +137,53 @@ def test_the_data_copy_carries_the_site_scores_and_leaves_the_base_alone(base: P
     assert (base / "output" / "anonymous" / "someone" / "prs_results.json").read_text(encoding="utf-8") == "[]"
     assert parquet.stat().st_ino != (base / "output" / "anonymous" / "someone" / parquet.name).stat().st_ino
     assert (dagster_home / "dagster.yaml").is_file() and (data / "interim").is_dir()
-    vcf = data / "input" / "users" / "anonymous" / "someone.vcf"
-    assert vcf.read_text(encoding="utf-8") == "##fileformat=VCFv4.2\n"
+    # only the sample's own input reaches the page: never another sample's, never another user's
+    copied = sorted(str(p.relative_to(data / "input")) for p in (data / "input").rglob("*") if p.is_file())
+    assert copied == ["users/anonymous/someone.vcf"]
     # a second run starts from the base again, never from what the first one left
     (sample / "left_by_the_app.json").write_text("{}", encoding="utf-8")
     live_check.prepare_data(base, base / "dagster", "anonymous/someone", scores, work)
     assert not (sample / "left_by_the_app.json").exists()
+
+
+def test_an_input_kept_directly_under_its_user_is_found(base: Path, scores: Path, tmp_path: Path) -> None:
+    flat = base / "input" / "anonymous"
+    (base / "input" / "users" / "anonymous" / "someone.vcf").rename(tmp_path / "moved.vcf")
+    flat.mkdir()
+    (flat / "someone.vcf.gz").write_bytes(b"gz")
+    data, _, _ = live_check.prepare_data(base, base / "dagster", "anonymous/someone", scores, tmp_path / "work")
+    assert [p.name for p in (data / "input" / "users" / "anonymous").iterdir()] == ["someone.vcf.gz"]
+
+
+def test_a_sample_without_its_input_is_refused(base: Path, scores: Path, tmp_path: Path) -> None:
+    (base / "input" / "users" / "anonymous" / "someone.vcf").unlink()
+    with pytest.raises(live_check.typer.BadParameter, match="no input file"):
+        live_check.prepare_data(base, base / "dagster", "anonymous/someone", scores, tmp_path / "work")
+
+
+def test_the_pinning_is_read_back_from_every_process_of_the_group() -> None:
+    child = subprocess.Popen([sys.executable, "-c", "import subprocess, sys, time; "
+                              "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); time.sleep(30)"],
+                             start_new_session=True)
+    try:
+        os.sched_setaffinity(child.pid, {0})
+        deadline = time.monotonic() + 10
+        pinning = live_check.group_pinning(child.pid)
+        while pinning.processes < 2 and time.monotonic() < deadline:
+            time.sleep(0.1)
+            pinning = live_check.group_pinning(child.pid)
+        # the grandchild started after the pin inherits it; the read covers both
+        assert pinning.processes == 2 and pinning.cores == [0]
+    finally:
+        os.killpg(child.pid, 9)
+        child.wait()
+
+
+def test_the_page_waits_for_the_built_views_after_the_restore() -> None:
+    steps = [f"{s.kind.value}:{s.arg}" for s in live_check.page_steps("completed", 220, ["Alpha", "Beta"])]
+    restored = steps.index("until:Restored 220 PRS result")
+    assert steps[restored + 1:restored + 4] == ["until:Alpha", "until:Beta", "gone:Preparing the summary"]
+    assert steps[0] == "click:completed" and steps[-1].startswith("wait:")
 
 
 @pytest.mark.parametrize("sample", ["anonymous", "anonymous/", "/someone", "a/b/c", "anonymous/nobody"])

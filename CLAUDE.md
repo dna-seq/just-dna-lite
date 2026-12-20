@@ -1094,7 +1094,8 @@ during hot reload is harmless. After PRS/Compare changes, restart: hot reload ca
   never showed its `--ready` text, `--max-ping` failing a pause that ends in an answer; `tests/test_ui_bench.py`).
   **No commit is named for the live demo before `scripts/ui_bench/live_check.py` exits 0** on it (desk #881): the
   site's saved scores and their tag against the tree's `READABLE_FORMATS` and `REVIEWED_LIBRARIES`, read back by its
-  own code, then the PRS tab on 4 cores under a 3 s ping limit (`docs/UI_BENCH.md`; `tests/test_live_check.py`).
+  own code, then the PRS tab on 4 cores until its built grid shows and its summary notice is gone, under an 8 s ping
+  limit (`docs/UI_BENCH.md`; `tests/test_live_check.py`).
   Ancestry detection sets `selected_ancestry` itself, never through
   prs-ui's `set_selected_ancestry`, which rebuilds the summary on the loop even for the same ancestry. The catalog's
   caches are warmed at server start (`state.warm_prs_catalog`) in the web process and in each worker. Tests:

@@ -37,6 +37,10 @@ setTimeout(() => {
   document.body.append(f);
   const o = document.createElement('button'); o.innerText = 'Open PRS panel'; document.body.append(o);
   const t = document.createElement('span'); t.innerText = 'PRS'; document.body.append(t);
+  const busy = document.createElement('span'); busy.innerText = 'Busy'; document.body.append(busy);
+  const h = document.createElement('button'); h.innerText = 'Hide';
+  h.onclick = () => { setTimeout(() => { busy.remove(); }, 3000); };  // outlasts the settle the tests use
+  document.body.append(h);
 }, 300);
 </script></body></html>"""
 
@@ -132,6 +136,15 @@ def test_a_stall_that_ends_in_an_answer_fails_its_step_over_the_ping_limit(site:
     assert result.reason == "click:Freeze"
 
 
+@needs_chromium
+def test_gone_waits_until_the_text_leaves_the_page(site: str, tmp_path: Path) -> None:
+    result = _drive(site + "/", "READY", ["click:Hide", "gone:Busy:5", "gone:READY:1"], tmp_path)
+    assert result.verdict is bench.Verdict.failed and result.reason == "gone:READY"
+    _, busy, ready = result.steps
+    assert busy.ok and busy.shown_after is not None and busy.shown_after >= 1.0  # 3 s less the 1.5 s settle
+    assert not ready.ok and ready.note == "still shown after 1 s"
+
+
 def test_no_chromium_is_not_assessed(site: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cdp, "find_chromium", lambda: None)
     result = asyncio.run(bench.drive(site + "/", "READY", [bench.Step.parse("click:Go")], tmp_path,
@@ -203,6 +216,8 @@ def test_the_cli_exits_4_when_nothing_could_be_measured(tmp_path: Path, monkeypa
     ("until:12:30:5", "until", "12:30", 5.0),
     ("wait:2.5", "wait", "2.5", 2.5),
     ("until:Ünïcode ✓", "until", "Ünïcode ✓", 60.0),
+    ("gone:Preparing the summary", "gone", "Preparing the summary", 60.0),
+    ("gone:Preparing:120", "gone", "Preparing", 120.0),
 ])
 def test_steps_parse(text: str, kind: str, arg: str, limit: float) -> None:
     step = bench.Step.parse(text)

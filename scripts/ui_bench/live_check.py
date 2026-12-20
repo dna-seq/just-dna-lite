@@ -2,7 +2,7 @@
 polygenic scores, and does the PRS page stay responsive while it builds them?
 
     uv run python scripts/ui_bench/live_check.py TREE --running COMMIT --scores FILE [--stored-tag TAG]
-        --base DIR --sample USER/SAMPLE --open TEXT [--cpus 4] [--max-ping 3] [--gates-only]
+        --base DIR --sample USER/SAMPLE --open TEXT [--cpus 4] [--max-ping 8] [--gates-only]
 
 TREE is a worktree of the commit to name, with its own `.venv` (`uv sync --extra compat`). COMMIT is the one the site
 runs now. FILE is the site's saved `prs_results.json` for one sample, and TAG the `format_version` its newest
@@ -18,7 +18,9 @@ Two halves, both run unless `--gates-only`:
    and its Dagster home, default `BASE/dagster`), FILE put beside the sample's parquet and indexed by a `prs_results`
    event carrying TAG, written and read back by TREE's own code. Then `serve` from TREE pinned to its first `--cpus`
    cores, and the page bench: open the sample (`--open`, the text to click), its Polygenic Risk Scores tab, wait for
-   "Restored N PRS result(s)", watch 60 s more. A step fails when its slowest `/ping` answer took longer than
+   "Restored N PRS result(s)", then for text only the built results grid shows (the restore message comes before the
+   grid and the summary are built), until "Preparing the summary" is gone, and watch 60 s more. The server's cores
+   are read back while it runs. A step fails when its slowest `/ping` answer took longer than
    `--max-ping` (f3d8eed, named for the site on unit tests alone, paused the page 39 s and more).
 
 Exit 0 both halves passed; 1 either failed; 4 not assessed (a half could not run, or `--gates-only`). Only a 0
@@ -45,7 +47,15 @@ from bench import (EXIT_CODES, BenchResult, Step, Verdict, bench_workdir, drive,
 
 CHECKPOINT_SOURCE = "webui/src/webui/prs_checkpoint.py"
 PAGE_WATCH_SEC = 60
-DEFAULT_MAX_PING_SEC = 3.0  # good builds 0.5-0.6 s on 4 cores; the bad one 25-85 s (critic pass, 2026-12-20)
+#: Shown only once the results grid is built in its worker process: its grouped column's header, and the curated
+#: direction its rows carry (prs-ui's `_build_prs_results_grid`). The restore message comes before either.
+BUILT_VIEW_TEXTS: tuple[str, ...] = ("Higher percentile means", "Higher = ")
+#: The notice shown while the trait summary is built (webui `prs_summary_building`); the summary is done when it goes.
+SUMMARY_BUILDING_TEXT = "Preparing the summary"
+#: Good builds read 0.5-0.6 s on 4 cores on a quiet machine, and 1.85 s (134 rows) and 2.73 s (220 rows) at load
+#: averages of 55 to 65 on 16 cores (2026-12-20); the bad one paused 25 to 85 s. 8 s sits about three times above the
+#: first and three times below the second. A critic pass proposed 3 s before the loaded readings were taken.
+DEFAULT_MAX_PING_SEC = 8.0
 
 NEW_SIDE_PROBE = """
 import json
@@ -97,6 +107,13 @@ class SeedResult(BaseModel):
     rows: int
 
 
+class Pinning(BaseModel):
+    """The cores the server's processes were allowed, read back while it ran."""
+
+    processes: int
+    cores: list[int]
+
+
 class LiveCheckResult(BaseModel):
     verdict: Verdict
     reason: str
@@ -107,6 +124,7 @@ class LiveCheckResult(BaseModel):
     page: Optional[BenchResult] = None
     load_before: Optional[tuple[float, float, float]] = None
     load_after: Optional[tuple[float, float, float]] = None
+    pinning: Optional[Pinning] = None
 
 
 def tree_python(tree: Path) -> Path:
@@ -205,6 +223,18 @@ def _link_or_copy(src: str, dst: str) -> None:
         shutil.copy2(src, dst)
 
 
+def sample_inputs(base: Path, user: str, name: str) -> list[Path]:
+    """The sample's own input files (`NAME.vcf`, `NAME.vcf.gz`, ...), under `input/users/USER/` or `input/USER/`.
+
+    Only these: a base folder may hold other people's genomes, a private one among them, which the page and its
+    screenshot would show."""
+    for root in (base / "input" / "users" / user, base / "input" / user):
+        found = sorted(p for p in root.glob(f"{name}.*") if p.is_file()) if root.is_dir() else []
+        if found:
+            return found
+    return []
+
+
 def prepare_data(base: Path, base_dagster: Path, sample: str, scores: Path, workdir: Path) -> tuple[Path, Path, Path]:
     """A fresh data folder and Dagster home under WORKDIR, with FILE as the sample's saved scores.
 
@@ -223,9 +253,13 @@ def prepare_data(base: Path, base_dagster: Path, sample: str, scores: Path, work
             shutil.rmtree(old)
     sample_dir = data / "output" / user / name
     shutil.copytree(source, sample_dir)
-    users = base / "input" / "users"
-    if users.is_dir():
-        shutil.copytree(users, data / "input" / "users", copy_function=_link_or_copy)
+    inputs = sample_inputs(base, user, name)
+    if not inputs:
+        raise typer.BadParameter(f"no input file of {sample} under {base / 'input'} (users/{user}/ or {user}/, "
+                                 f"named {name}.*)")
+    (data / "input" / "users" / user).mkdir(parents=True)
+    for path in inputs:
+        _link_or_copy(str(path), str(data / "input" / "users" / user / path.name))
     (data / "interim").mkdir(parents=True, exist_ok=True)
     shutil.copytree(base_dagster, dagster_home)
     for old in sample_dir.glob("prs_results*.json"):
@@ -242,14 +276,33 @@ def seed(python: Path, tree: Path, dagster_home: Path, parquet: Path, tag: str, 
     return SeedResult.model_validate(run_probe(python, tree, SEED_PROBE, args, env=env))
 
 
-def page_steps(open_text: str, rows: int) -> list[Step]:
+def page_steps(open_text: str, rows: int, expect: list[str]) -> list[Step]:
+    """Open the sample and its PRS tab, wait for the restore, then for text only the built views show: the restore
+    message is set before the table and the summary are built, so it shows on a build whose views never come."""
     return [Step.parse(f"click:{open_text}"), Step.parse("until:Normalized VCF Preview:120"),
             Step.parse("click:Polygenic Risk Scores"), Step.parse(f"until:Restored {rows} PRS result:120"),
+            *(Step.parse(f"until:{text}:180") for text in expect), Step.parse(f"gone:{SUMMARY_BUILDING_TEXT}:180"),
             Step.parse(f"wait:{PAGE_WATCH_SEC}")]
 
 
+def group_pinning(pgid: int) -> Pinning:
+    """Union of the CPU affinities of every live process in process group PGID."""
+    cores: set[int] = set()
+    count = 0
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            fields = stat.read_text().rsplit(")", 1)[1].split()
+            if int(fields[2]) != pgid:
+                continue
+            cores |= os.sched_getaffinity(int(stat.parent.name))
+            count += 1
+        except (OSError, IndexError, ValueError):
+            continue
+    return Pinning(processes=count, cores=sorted(cores))
+
+
 def run_page(tree: Path, workdir: Path, data: Path, dagster_home: Path, steps: list[Step], cpus: int,
-             max_ping: float, boot_timeout: float, shot: Path) -> BenchResult:
+             max_ping: float, boot_timeout: float, shot: Path) -> tuple[BenchResult, Optional[Pinning]]:
     port = free_port()
     log = workdir / "serve.log"
     proc = serve_tree(tree, port, workdir, log, data, cpus, dagster_home)
@@ -260,9 +313,10 @@ def run_page(tree: Path, workdir: Path, data: Path, dagster_home: Path, steps: l
             gone = proc.poll()
             why = f"serve exited with {gone}" if gone is not None else f"no /ping answer in {boot_timeout:g} s"
             return BenchResult(url=url, verdict=Verdict.not_assessed, reason=f"{why}; see {log}", ready_after=None,
-                               steps=[], page_text="", screenshot=None)
-        return asyncio.run(drive(url, "completed", steps, workdir, shot, ready_timeout=180.0, settle=3.0,
+                               steps=[], page_text="", screenshot=None), None
+        page = asyncio.run(drive(url, "completed", steps, workdir, shot, ready_timeout=180.0, settle=3.0,
                                  max_ping=max_ping))
+        return page, group_pinning(proc.pid)
     finally:
         stop_group(proc)
 
@@ -289,6 +343,8 @@ def main(tree: Path = typer.Argument(..., help="Worktree of the commit to name, 
                                                      "BASE/dagster"),
          sample: str = typer.Option("", help="USER/SAMPLE under BASE/output"),
          open_text: str = typer.Option("", "--open", help="Text to click to open the sample (its row in Samples)"),
+         expect: list[str] = typer.Option(list(BUILT_VIEW_TEXTS), help="Text only the built results table and "
+                                          "trait summary show, waited for after the restore"),
          gates_only: bool = typer.Option(False, help="Check the gates only (exit 4 at best: the page is not checked)"),
          cpus: int = typer.Option(4, help="Pin the server to its first N cores, as the site has"),
          max_ping: float = typer.Option(DEFAULT_MAX_PING_SEC, help="Fail a step whose slowest /ping took longer"),
@@ -320,15 +376,18 @@ def main(tree: Path = typer.Argument(..., help="Worktree of the commit to name, 
         data, dagster_home, parquet = prepare_data(base, base_dagster or base / "dagster", sample, scores, workdir)
         seeded = seed(python, tree, dagster_home, parquet, tags[0], rows)
         result.load_before = os.getloadavg()
-        page = run_page(tree, workdir, data, dagster_home, page_steps(open_text, rows), cpus, max_ping,
-                        boot_timeout, workdir / "page.png")
+        page, pinning = run_page(tree, workdir, data, dagster_home, page_steps(open_text, rows, expect), cpus,
+                                 max_ping, boot_timeout, workdir / "page.png")
         result.load_after = os.getloadavg()
         read_back = Verdict.passed if (seeded.status == "restored" and seeded.rows == rows) else Verdict.failed
-        result.seed, result.page = seeded, page
-        result.verdict = combine(gates.verdict, read_back, page.verdict)
+        pinned = (Verdict.passed if pinning and pinning.processes and set(pinning.cores) <= set(range(cpus))
+                  else Verdict.not_assessed)
+        result.seed, result.page, result.pinning = seeded, page, pinning
+        result.verdict = combine(gates.verdict, read_back, page.verdict, pinned)
+        cores = "unread" if pinning is None else f"{pinning.processes} processes on cores {pinning.cores}"
         result.reason = "; ".join((f"gates {gates.verdict.value}",
                                    f"saved scores read back {seeded.status} ({seeded.rows} of {rows})",
-                                   f"page {page.verdict.value}: {page.reason}"))
+                                   f"page {page.verdict.value}: {page.reason}", f"server {cores}"))
     show(result)
     if json_out is not None:
         json_out.parent.mkdir(parents=True, exist_ok=True)

@@ -12,6 +12,7 @@ A STEP is one of:
   click:TEXT      click the visible element showing TEXT (exactly TEXT first, then a button or tab, then the
                   shortest text containing it)
   until:TEXT[:S]  wait until the page shows TEXT, at most S seconds (default 60)
+  gone:TEXT[:S]   wait until the page no longer shows TEXT (a "building..." notice), at most S seconds
   wait:S          wait S seconds
 
 Every step is followed by `--settle` seconds in which `/ping` is still read, so a stall a click starts is counted
@@ -63,6 +64,7 @@ EXIT_CODES = {Verdict.passed: 0, Verdict.failed: 1, Verdict.not_assessed: 4}
 class StepKind(str, Enum):
     click = "click"
     until = "until"
+    gone = "gone"
     wait = "wait"
 
 
@@ -75,14 +77,14 @@ class Step(BaseModel):
     def parse(cls, text: str) -> "Step":
         kind, sep, rest = text.partition(":")
         if not sep or kind not in StepKind.__members__ or not rest:
-            raise typer.BadParameter(f"{text!r}: a step is click:TEXT, until:TEXT[:S] or wait:S")
+            raise typer.BadParameter(f"{text!r}: a step is click:TEXT, until:TEXT[:S], gone:TEXT[:S] or wait:S")
         if kind == "wait":
             return cls(kind=StepKind.wait, arg=rest, limit=float(rest))
-        if kind == "until":
+        if kind in ("until", "gone"):
             head, colon, tail = rest.rpartition(":")
             if colon and head and tail.replace(".", "", 1).isdigit():
-                return cls(kind=StepKind.until, arg=head, limit=float(tail))
-            return cls(kind=StepKind.until, arg=rest, limit=60.0)
+                return cls(kind=StepKind(kind), arg=head, limit=float(tail))
+            return cls(kind=StepKind(kind), arg=rest, limit=60.0)
         return cls(kind=StepKind.click, arg=rest, limit=0.0)
 
 
@@ -227,13 +229,14 @@ CLICK_JS = """((want) => {
 })(%s)"""
 
 SHOWS_JS = "(document.body ? document.body.innerText : '').includes(%s)"
-TEXT_JS = "(document.body ? document.body.innerText : '').replace(/\\s+/g, ' ').trim().slice(0, 600)"
+TEXT_JS = "(document.body ? document.body.innerText : '').replace(/\\s+/g, ' ').trim().slice(0, 400000)"
 
 
-async def _shown_within(browser: Browser, text: str, limit: float) -> Optional[float]:
+async def _shown_within(browser: Browser, text: str, limit: float, shown: bool = True) -> Optional[float]:
+    """Seconds until the page shows TEXT (or, with SHOWN false, no longer shows it); None past LIMIT."""
     t0 = time.monotonic()
     while time.monotonic() - t0 < limit:
-        if await browser.evaluate(SHOWS_JS % json.dumps(text)):
+        if bool(await browser.evaluate(SHOWS_JS % json.dumps(text))) is shown:
             return round(time.monotonic() - t0, 2)
         await asyncio.sleep(0.1)
     return None
@@ -246,6 +249,9 @@ async def _run_step(browser: Browser, step: Step) -> tuple[bool, Optional[float]
     if step.kind is StepKind.until:
         shown = await _shown_within(browser, step.arg, step.limit)
         return shown is not None, shown, "" if shown is not None else f"not shown in {step.limit:g} s"
+    if step.kind is StepKind.gone:
+        gone = await _shown_within(browser, step.arg, step.limit, shown=False)
+        return gone is not None, gone, "" if gone is not None else f"still shown after {step.limit:g} s"
     t0 = time.monotonic()
     hit = await browser.evaluate(CLICK_JS % json.dumps(step.arg))
     if hit is None:
