@@ -1488,7 +1488,7 @@ def test_a_weightless_module_shows_no_row_weight(tmp_path: Path, builder: str, w
 
 
 @pytest.mark.parametrize(("axis", "value", "shown"), [
-    ("flags", ["tier:B", "also_in:coronary"], "evidence tier B (module's scale); also in module coronary"),
+    ("flags", ["tier:B", "also_in:coronary"], "evidence tier B (module's scale); also in the module " + report_logic.get_module_display_name("coronary")),
     ("flags", ["pleiotropic", "phased", "conditional"],
      "affects more than one trait; depends on which copy of the chromosome carries each allele; "
      "depends on another variant or condition"),
@@ -3431,10 +3431,13 @@ def test_the_tabs_open_on_the_overview_and_a_risk_link_opens_its_modules_tab() -
 
 
 @pytest.mark.parametrize(("flags", "shown"), [
-    (["tier:B", "also_in:coronary"], "evidence tier B (module's scale); also in module coronary"),
+    (["tier:B", "also_in:gut_liver_teeth"], f"evidence tier B (module's scale); also in the module {report_logic.get_module_display_name('gut_liver_teeth')}"),
+    (["locus_overlap:rs34232196"], "shares its stretch of DNA with the variant rs34232196"),
+    (["weak_evidence", "selection_on_same_data"], "the evidence for this result is weak; the variant was picked and "
+                                                  "tested in the same data, which can overstate its effect"),
     (["eur_only_evidence", "limited_panel"], "the evidence comes from studies of people of European ancestry only; "
                                              "the test reads only some of the places that define this result"),
-    (["locus_overlap:lipid_metabolism"], "shares its stretch of DNA with lipid metabolism"),
+    (["locus_overlap:lipidmetabolism"], f"shares its stretch of DNA with {report_logic.get_module_display_name('lipidmetabolism')}"),
     (["curator_note_x", "pleiotropic"], "affects more than one trait"),       # an unknown token is never shown
     (["curator_note_x"], ""),
 ])

@@ -1169,12 +1169,24 @@ _FLAG_WORDS: dict[str, str] = {
     "limited_panel": "the test reads only some of the places that define this result",
     "strand_unconfirmed": "which DNA strand the study wrote its allele on is not confirmed",
     "dosage_model_poor": "the study's per-copy model fits this variant poorly",
+    "weak_evidence": "the evidence for this result is weak",
+    "selection_on_same_data": "the variant was picked and tested in the same data, which can overstate its effect",
 }
 _FLAG_PREFIX_WORDS: dict[str, str] = {
     "tier:": "evidence tier {} (module's scale)",
-    "also_in:": "also in module {}",
+    "also_in:": "also in the module {}",
     "locus_overlap:": "shares its stretch of DNA with {}",
 }
+
+
+def _flag_target(value: str) -> str:
+    """What a prefixed flag points at, in a reader's words: a variant as "the variant rs…", a module by its display
+    name (statin 0.2.1 printed gut_liver_teeth; the model reviewer, 2026-12-20), anything else with spaces."""
+    if RSID_PATTERN.fullmatch(value):
+        return f"the variant {value}"
+    if value in MODULE_DISPLAY_NAMES or "_" in value:
+        return get_module_display_name(value)
+    return value.replace("_", " ")
 
 
 def _flag_text(tag: str) -> str:
@@ -1183,7 +1195,7 @@ def _flag_text(tag: str) -> str:
         return _FLAG_WORDS[tag]
     for prefix, words in _FLAG_PREFIX_WORDS.items():
         if tag.startswith(prefix) and len(tag) > len(prefix):
-            return words.format(tag[len(prefix):].replace("_", " "))
+            return words.format(_flag_target(tag[len(prefix):]))
     log_message(message_type="report:flag_not_worded", flag=tag)
     return ""
 
