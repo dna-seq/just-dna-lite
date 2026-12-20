@@ -52,9 +52,13 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   committed and pushed, no long job, by 08:15.
 - **Retros:** 2026-12-16/17's is desk epic #880. #881 and #882 were withdrawn 2026-12-19 as not questions (agents-kit/builder's
   D327 hand run, 652936434): both are this seat's own work. (a) the page bench: **done in ae0dd00 + 430313d** (a stall past the settle, ready text a prerendered page shows, no Chromium; the real PRS run on Anton's genome passed), residuals: none
-  (`scripts/ui_bench/bench.py`, `docs/UI_BENCH.md`, `tests/test_ui_bench.py`; checked on the app served from a worktree). (b), **unattended**, next:
-  `scripts/live_check.py` (PRS page on 4 cores with the site's saved scores, plus the stored rows' format and version gates
-  compared between the running and the new commit), run before any commit is named for the live site. #797 (trunk wakes only
+  (`scripts/ui_bench/bench.py`, `docs/UI_BENCH.md`, `tests/test_ui_bench.py`; checked on the app served from a worktree). (b) the live check: **done in 34048b2
+  (main fec02d1)**, residuals: none. `scripts/ui_bench/live_check.py` (not `scripts/`: it reuses the bench), the bench's
+  `--max-ping` (3 s for the live check, after a critic pass). Passed on 4b94df4's tree against f449dad with the site's 134
+  saved scores for Anton's genome (slowest ping 1.85 s at load ~65); the commit message says f97656d's tree, wrongly.
+  **Rule: no commit is named for the live site before `live_check.py` exits 0 on it**, with `--stored-tag` read on the
+  site (ask the sysadmin for the newest `prs_results` event's `format_version` per sample and fresh `prs_results.json`
+  copies: ours in `~/.local/state/october-mx/jdl-bench/` date from 2026-12-16). #797 (trunk wakes only
   for open items' paths) withdrawn and handed to agents-kit/builder (652944240): the seat table is not this seat's. Reply-by
   2026-12-20 12:00 CET: with no "taken", read the builder's card, then post `**Withdrawal retracted:**` on #797 or refile it as
   the person's move. Not moving until taken. #799 closed on its default: pushing `build/` branches needs a grant line, so meanwhile the branch's
