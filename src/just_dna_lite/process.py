@@ -70,6 +70,16 @@ def python_module_argv(module: str, *args: str) -> list[str]:
     return [sys.executable, "-m", module, *args]
 
 
+def install_default_modules_first() -> int:
+    """Install the default modules not yet present (RM21) in a child process, before anything else starts.
+
+    A child keeps Polars and module discovery out of the launcher, which must not load them before its fork guards
+    (`serve`) or its own children. Nothing is downloaded when every default is present or declined. A failure (offline,
+    a refused version) is printed and the start goes on with what is installed. Returns the child's exit code.
+    """
+    return subprocess.run(python_module_argv("just_dna_pipelines.module_store"), check=False).returncode
+
+
 def dg_dev_argv(dagster_file: Path, port: int, host: str) -> list[str]:
     """argv for ``dg dev`` on *dagster_file*, without the ``dg`` wrapper."""
     return python_module_argv(DG_MODULE, "dev", "-f", str(dagster_file), "-p", str(port), "-h", host)

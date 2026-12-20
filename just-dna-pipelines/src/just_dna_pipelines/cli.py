@@ -22,6 +22,7 @@ from just_dna_pipelines.v1_port.cli import app as v1_port_app
 from just_dna_pipelines.predictions.cli import app as predict_app
 from just_dna_enricher.cli import app as enricher_app
 from just_dna_pipelines.runtime import environ_guard, load_env
+from just_dna_pipelines.module_store import install_default_modules
 from just_dna_pipelines.annotation.compare_report import ModuleVersionMismatch, write_comparison
 from just_dna_pipelines.annotation.report_check import check_report as run_report_check, exit_code as report_check_exit
 
@@ -100,6 +101,21 @@ def validate_module_command(
     if json_out is not None:
         json_out.write_text(json.dumps(results, indent=1), encoding="utf-8")
     raise typer.Exit(1 if any(r["disagreeing"] for r in results) else 0)
+
+
+@app.command("install-defaults")
+def install_defaults_command(
+    url: Optional[str] = typer.Option(None, "--url", help="Module store to install from; default: the production store."),
+) -> None:
+    """Install the default modules (modules.yaml `default_modules`) not yet present, from the module store (RM21).
+
+    An installed module is never replaced, and a default the user removed is never brought back.
+    """
+    report = install_default_modules(url=url)
+    for kind in ("installed", "present", "declined", "failed"):
+        if report[kind]:
+            console.print(f"[bold]{kind}[/bold] ({len(report[kind])}): " + ", ".join(report[kind]))
+    raise typer.Exit(1 if report["failed"] and not (report["installed"] or report["present"]) else 0)
 
 
 @app.command("compare-report")

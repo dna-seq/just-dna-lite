@@ -1188,9 +1188,8 @@ def _flag_target(value: str) -> str:
     name (statin 0.2.1 printed gut_liver_teeth; the model reviewer, 2026-12-20), anything else with spaces."""
     if RSID_PATTERN.fullmatch(value):
         return f"the variant {value}"
-    if value in MODULE_DISPLAY_NAMES or "_" in value:
-        return get_module_display_name(value)
-    return value.replace("_", " ")
+    # Never depends on which modules discovery found: the display name from modules.yaml, else the id humanized.
+    return get_module_display_name(value)
 
 
 def _flag_text(tag: str) -> str:

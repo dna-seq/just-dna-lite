@@ -1,0 +1,166 @@
+"""Modules from the module store: one install path, and the default modules new users get (RM21).
+
+Anton, 2026-12-20: the legacy modules in `just-dna-seq/annotators` on HuggingFace are dropped in favour of the
+module store's versions, and a configuration file names the modules a new user gets installed. `modules.yaml`'s
+`default_modules` lists registry ids (`namespace/name`, optionally `@version`); `install_default_modules` installs
+each one not yet present from the production store into `CUSTOM_MODULES_DIR/{namespace}__{name}`, the same place the
+Catalog installs to. A default the user removed is recorded (`decline_default`) and never reinstalled, and an
+installed one is never replaced. Called by the launchers on start and by `pipelines install-defaults`.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import tarfile
+import tempfile
+from pathlib import Path
+from typing import Optional
+
+from eliot import log_message, start_action
+
+from just_dna_pipelines.module_config import MODULES_CONFIG, default_registry_store
+from just_dna_pipelines.module_registry import CUSTOM_MODULES_DIR, register_downloaded_module
+from just_dna_pipelines.runtime import environ_guard, load_env
+
+with environ_guard():
+    from just_dna_registry.client import RegistryClient, RegistryError, VersionMismatchError
+
+
+def local_key(namespace: str, name: str) -> str:
+    """Local registry key for a registry module: ``{namespace}__{name}``.
+
+    Namespacing keeps a registry install from colliding with (and being shadowed by) a same-named module from
+    another source or namespace. Locally-authored modules (no namespace) keep their bare name. The namespace is
+    sanitized to ``[a-z0-9_]`` (``just-dna-seq`` → ``just_dna_seq``) so the key stays a valid module-name token.
+    """
+    if not namespace:
+        return name
+    safe_ns = "".join(ch if ch.isalnum() else "_" for ch in namespace.lower()).strip("_")
+    return f"{safe_ns}__{name}"
+
+
+def install_registry_module(namespace: str, name: str, version: str, url: str, token: Optional[str] = None,
+                            modules_dir: Optional[Path] = None) -> Path:
+    """Download one published module version and wire it into discovery, without recompiling.
+
+    A format or compiler mismatch refuses before the download (an unusable artifact otherwise); a flaky
+    `/version` does not block, and any real transport error surfaces from the download itself.
+    """
+    dest = (modules_dir or CUSTOM_MODULES_DIR) / local_key(namespace, name)
+    with tempfile.TemporaryDirectory() as td:
+        tarball = Path(td) / f"{dest.name}.tar.gz"
+        with RegistryClient(url, token) as client:
+            try:
+                client.assert_compatible()
+            except VersionMismatchError:
+                raise
+            except RegistryError:
+                pass
+            client.get_tarball(namespace, name, version, tarball)
+        if dest.exists():
+            shutil.rmtree(dest)
+        dest.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(tarball, "r:gz") as tf:
+            tf.extractall(dest, filter="data")
+    register_downloaded_module(dest)
+    return dest
+
+
+def parse_default(entry: str) -> tuple[str, str, Optional[str]]:
+    """``namespace/name[@version]`` as its parts; raises on anything else."""
+    ident, _, version = entry.strip().partition("@")
+    namespace, slash, name = ident.partition("/")
+    if not slash or not namespace or not name:
+        raise ValueError(f"a default module is namespace/name[@version], not {entry!r}")
+    return namespace, name, version or None
+
+
+def _ledger_path(modules_dir: Path) -> Path:
+    return modules_dir / ".default_modules.json"
+
+
+def _read_ledger(modules_dir: Path) -> dict:
+    path = _ledger_path(modules_dir)
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"declined": []}
+
+
+def decline_default(namespace: str, name: str, modules_dir: Optional[Path] = None) -> None:
+    """Record that the user removed a default module, so it is never installed again."""
+    target = modules_dir or CUSTOM_MODULES_DIR
+    target.mkdir(parents=True, exist_ok=True)
+    ledger = _read_ledger(target)
+    ident = f"{namespace}/{name}"
+    if ident not in ledger["declined"]:
+        ledger["declined"].append(ident)
+        _ledger_path(target).write_text(json.dumps(ledger, indent=1), encoding="utf-8")
+
+
+def _latest_version(client: RegistryClient, namespace: str, name: str) -> str:
+    module = client.get_module(namespace, name)
+    version = module.get("latest_version")
+    if not version:
+        raise LookupError(f"{namespace}/{name} has no published version")
+    return version
+
+
+def install_default_modules(defaults: Optional[list[str]] = None, url: Optional[str] = None,
+                            token: Optional[str] = None, modules_dir: Optional[Path] = None) -> dict[str, list[str]]:
+    """Install each default module not yet present and not declined; report what happened to each.
+
+    Returns ``installed``, ``present``, ``declined`` and ``failed`` (with the reason), so the caller can say why a
+    fresh install has fewer modules than listed (offline, a refused version, an unpublished name).
+    """
+    target = modules_dir or CUSTOM_MODULES_DIR
+    entries = MODULES_CONFIG.default_modules if defaults is None else defaults
+    store_url = url or default_registry_store().url
+    declined = set(_read_ledger(target)["declined"])
+    report: dict[str, list[str]] = {"installed": [], "present": [], "declined": [], "failed": []}
+    with start_action(action_type="install_default_modules", count=len(entries), store=store_url):
+        for entry in entries:
+            namespace, name, pinned = parse_default(entry)
+            ident = f"{namespace}/{name}"
+            if ident in declined:
+                report["declined"].append(ident)
+                continue
+            if (target / local_key(namespace, name) / "manifest.json").exists():
+                report["present"].append(ident)
+                continue
+            try:
+                version = pinned
+                if version is None:
+                    with RegistryClient(store_url, token) as client:
+                        version = _latest_version(client, namespace, name)
+                install_registry_module(namespace, name, version, store_url, token, modules_dir=target)
+                report["installed"].append(f"{ident}@{version}")
+            except Exception as e:  # noqa: BLE001 — one module's failure must not stop the others; each is reported
+                log_message(message_type="default_module_failed", module=ident, error=str(e))
+                report["failed"].append(f"{ident}: {e}")
+    return report
+
+
+def decline_if_default(installed_key: str, modules_dir: Optional[Path] = None) -> bool:
+    """When the user removes an installed module that is a default (``{namespace}__{name}``), record it as declined
+    so the next start does not bring it back. Returns whether it was a default."""
+    for entry in MODULES_CONFIG.default_modules:
+        namespace, name, _ = parse_default(entry)
+        if local_key(namespace, name) == installed_key:
+            decline_default(namespace, name, modules_dir)
+            return True
+    return False
+
+
+def _main() -> int:
+    """Install the defaults and say what happened, one line per kind; exit 0 even when some failed."""
+    load_env()
+    report = install_default_modules()
+    if report["installed"]:
+        print(f"Installed default modules: {', '.join(report['installed'])}", flush=True)
+    if report["failed"]:
+        print("Could not install some default modules (the app starts with what is installed): "
+              + "; ".join(report["failed"]), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_main())

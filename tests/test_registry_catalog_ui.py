@@ -20,9 +20,9 @@ from webui.state import (
     _cards_with_installed,
     _catalog_card,
     _catalog_counts,
-    _local_key,
     _without_local_module,
 )
+from just_dna_pipelines.module_store import local_key as _local_key
 
 LONG = "GWAS-significant common variants in genes with established roles " * 8
 REGISTRY_URL = "https://registry.example"

@@ -10,7 +10,6 @@ import re
 import shutil
 import asyncio
 from dataclasses import dataclass
-import tarfile
 import tempfile
 import time
 import zipfile
@@ -53,10 +52,10 @@ from just_dna_pipelines.module_config import (
     default_registry_store,
     get_registry_store,
 )
+from just_dna_pipelines.module_store import decline_if_default, install_registry_module, local_key as registry_key
 from just_dna_pipelines.module_registry import (
     CUSTOM_MODULES_DIR,
     register_custom_module,
-    register_downloaded_module,
     unregister_custom_module,
     list_custom_modules,
     refresh_module_registry,
@@ -6359,19 +6358,6 @@ def _spec_bytes(module_dir: Path) -> int:
     )
 
 
-def _local_key(namespace: str, name: str) -> str:
-    """Local registry key for a registry module: ``{namespace}__{name}``.
-
-    Namespacing keeps a registry install from colliding with (and being shadowed by) a
-    same-named HF module or a same-named module from a different namespace — they install and
-    appear in annotation as distinct modules. Locally-authored modules (no namespace) keep their
-    bare name. The namespace is sanitized to ``[a-z0-9_]`` (e.g. ``just-dna-seq`` → ``just_dna_seq``)
-    so the key stays a valid module-name token.
-    """
-    if not namespace:
-        return name
-    safe_ns = "".join(ch if ch.isalnum() else "_" for ch in namespace.lower()).strip("_")
-    return f"{safe_ns}__{name}"
 
 
 def _card_blurb(card: Dict[str, Any]) -> Dict[str, str]:
@@ -6533,7 +6519,7 @@ def _cards_with_installed(
     out: List[Dict[str, Any]] = []
     for card in cards:
         updated = dict(card)
-        local_key = updated.get("local_key") or _local_key(
+        local_key = updated.get("local_key") or registry_key(
             str(updated.get("namespace") or ""), str(updated.get("name") or ""),
         )
         updated["local_key"] = local_key
@@ -7249,7 +7235,7 @@ class RegistryState(rx.State):
     async def select_catalog(self, namespace: str, name: str):
         # Track selection under the namespaced local key so status/install line up whether or not
         # it's installed (an installed copy lives at CUSTOM_MODULES_DIR/{namespace}__{name}).
-        await self._load_detail(namespace, name, registry_name=_local_key(namespace, name))
+        await self._load_detail(namespace, name, registry_name=registry_key(namespace, name))
 
     @rx.event(background=True)
     async def select_local(self, name: str):
@@ -7283,7 +7269,7 @@ class RegistryState(rx.State):
     async def _do_install(self, namespace: str, name: str, version: str) -> None:
         # `name` is the catalog module name; the local install lives under a namespaced key so it
         # never collides with a same-named HF module or another namespace's module.
-        key = _local_key(namespace, name)
+        key = registry_key(namespace, name)
         async with self:
             if self.action_busy:
                 return
@@ -7292,27 +7278,7 @@ class RegistryState(rx.State):
         loop = asyncio.get_event_loop()
 
         def _install():
-            dest = CUSTOM_MODULES_DIR / key
-            with tempfile.TemporaryDirectory() as td:
-                tarball = Path(td) / f"{key}.tar.gz"
-                with RegistryClient(url, token) as c:
-                    # get_tarball does not self-guard (unlike download/publish), so check first:
-                    # a format/compiler mismatch would otherwise yield an unusable artifact.
-                    # Only a genuine mismatch blocks; a flaky/unwired /version (5xx/404) must not —
-                    # let the download itself surface any real transport error.
-                    try:
-                        c.assert_compatible()
-                    except VersionMismatchError:
-                        raise
-                    except RegistryError:
-                        pass
-                    c.get_tarball(namespace, name, version, tarball)
-                if dest.exists():
-                    shutil.rmtree(dest)
-                dest.mkdir(parents=True, exist_ok=True)
-                with tarfile.open(tarball, "r:gz") as tf:
-                    tf.extractall(dest, filter="data")
-            register_downloaded_module(dest)
+            install_registry_module(namespace, name, version, url, token)
 
         try:
             await loop.run_in_executor(None, _install)
@@ -7354,12 +7320,12 @@ class RegistryState(rx.State):
     @rx.event(background=True)
     async def quick_install(self, namespace: str, name: str, version: str):
         async with self:
-            already = _local_key(namespace, name) in {m.get("name") for m in self.local_modules}
+            already = registry_key(namespace, name) in {m.get("name") for m in self.local_modules}
         if already:
             return
         await self._do_install(namespace, name, version)
         # Land the freshly-installed module in the left details pane (under its namespaced key).
-        await self._load_detail(namespace, name, registry_name=_local_key(namespace, name))
+        await self._load_detail(namespace, name, registry_name=registry_key(namespace, name))
 
     # ------------------------------------------------------------------ uninstall
 
@@ -7375,6 +7341,8 @@ class RegistryState(rx.State):
         loop = asyncio.get_event_loop()
         try:
             await loop.run_in_executor(None, unregister_custom_module, name)
+            # A default module the user removes stays removed on the next start (RM21).
+            await loop.run_in_executor(None, decline_if_default, name)
         except Exception as e:  # noqa: BLE001
             await self._refresh_local()
             async with self:

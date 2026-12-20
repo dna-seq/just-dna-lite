@@ -304,6 +304,7 @@ def test_the_tool_surface_is_exactly_the_documented_one() -> None:
     assert _call("__list__", {}) == EXPECTED_TOOLS
 
 
+@pytest.mark.usefixtures("store_modules")
 def test_status_names_the_checkout_and_its_dagster_home() -> None:
     status = _call("status", {})
     assert Path(status["workspace_root"]) == REPO_ROOT
@@ -317,6 +318,7 @@ def test_an_unknown_module_is_refused_before_any_job_exists(tmp_path: Path, monk
     assert not (tmp_path / "lite_mcp" / "jobs").exists()
 
 
+@pytest.mark.usefixtures("store_modules")
 def test_a_malformed_score_id_is_refused_before_any_job_exists(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("JUST_DNA_PIPELINES_INTERIM_DIR", str(tmp_path))
     module = catalog.list_modules()[0].name                                      # a module that resolves

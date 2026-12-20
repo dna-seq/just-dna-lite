@@ -6,6 +6,7 @@ Pytest configuration and shared fixtures for just-dna-pipelines tests.
 import pytest
 import tempfile
 import shutil
+import tarfile
 import os
 from pathlib import Path
 from pycomfort.logging import to_nice_stdout
@@ -85,3 +86,58 @@ def just_vcf_cache_in_temp(tmp_path_factory):
         os.environ.pop("JUST_VCF_CACHE_DIR", None)
     else:
         os.environ["JUST_VCF_CACHE_DIR"] = before
+
+
+# Modules the legacy HuggingFace collection used to supply under bare names (RM21 retired it): installed for the
+# session from the production module store, under the same bare names, and registered with discovery in place, so
+# tests that imported DISCOVERED_MODULES / MODULE_INFOS see them. Skipped when the store cannot be reached, as the
+# HuggingFace downloads these tests made before were.
+STORE_TEST_MODULES = ("longevitymap", "lipidmetabolism", "vo2max", "superhuman", "coronary")
+
+
+@pytest.fixture(scope="session")
+def store_module_dirs(tmp_path_factory):
+    """The test modules downloaded once per session from the production store, by bare name."""
+    # Imported here, not at the top: importing them runs module discovery, which must not happen when pytest loads
+    # this conftest (the session's environment fixtures run first).
+    from just_dna_pipelines.module_config import default_registry_store
+    from just_dna_pipelines import module_store
+
+    root = tmp_path_factory.mktemp("store_modules")
+    url = default_registry_store().url
+    try:
+        with module_store.RegistryClient(url) as client:
+            versions = {n: client.get_module("just-dna-seq", n)["latest_version"] for n in STORE_TEST_MODULES}
+        for name, version in versions.items():
+            dest = root / name
+            with tempfile.TemporaryDirectory() as td:
+                tarball = Path(td) / f"{name}.tar.gz"
+                with module_store.RegistryClient(url) as client:
+                    client.get_tarball("just-dna-seq", name, version, tarball)
+                dest.mkdir()
+                with tarfile.open(tarball, "r:gz") as tf:
+                    tf.extractall(dest, filter="data")
+    except Exception as e:  # noqa: BLE001 — offline or the store refused: these tests cannot run here
+        pytest.skip(f"the production module store is not reachable for test modules: {e}")
+    return {n: root / n for n in STORE_TEST_MODULES}
+
+
+@pytest.fixture
+def store_modules(store_module_dirs):
+    """The store's test modules registered with discovery for one test. Per test, because a test that refreshes
+    discovery in place (an install, an uninstall) clears whatever was added before it."""
+    from just_dna_pipelines.annotation import hf_modules
+    from phenotype_fixtures import probe_local
+
+    added: list[str] = []
+    for name, path in store_module_dirs.items():
+        if name not in hf_modules.MODULE_INFOS:
+            hf_modules.MODULE_INFOS[name] = probe_local(path, name)
+            added.append(name)
+        if name not in hf_modules.DISCOVERED_MODULES:
+            hf_modules.DISCOVERED_MODULES.append(name)
+    yield store_module_dirs
+    for name in added:
+        hf_modules.MODULE_INFOS.pop(name, None)
+        if name in hf_modules.DISCOVERED_MODULES:
+            hf_modules.DISCOVERED_MODULES.remove(name)

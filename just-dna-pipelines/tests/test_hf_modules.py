@@ -1,8 +1,8 @@
 """
-Integration tests for HuggingFace module annotation.
+Integration tests for module discovery and annotation on real modules and a real VCF from Zenodo.
 
-These tests use real data from the just-dna-seq/annotators HuggingFace repository
-and a real VCF from Zenodo.
+The modules came from the just-dna-seq/annotators HuggingFace collection until RM21 retired it (2026-12-20); they
+now come from the production module store, installed under the same names for the session (`store_modules`).
 """
 
 import functools
@@ -39,6 +39,8 @@ from just_dna_pipelines.annotation.hf_modules import (
 )
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.resources import get_cache_dir
+pytestmark = pytest.mark.usefixtures("store_modules")
+
 from just_dna_pipelines.annotation.hf_logic import (
     UnsupportedLeadTable,
     annotate_vcf_with_module_weights,

@@ -299,7 +299,11 @@ class ImmutableModeConfig(BaseModel):
 
 class ModulesConfig(BaseModel):
     """Top-level configuration from modules.yaml."""
-    sources: list[Source] = [Source(url="just-dna-seq/annotators")]
+    # The legacy HuggingFace collection (`just-dna-seq/annotators`) is no longer a default source (RM21); a user who
+    # lists it in their working copy keeps it.
+    sources: list[Source] = []
+    # Registry ids (`namespace/name[@version]`) a new user gets installed from the production store (RM21).
+    default_modules: list[str] = []
     module_metadata: dict[str, ModuleMetadata] = {}
     quality_filters: QualityFilters = QualityFilters()
     immutable_mode: ImmutableModeConfig = ImmutableModeConfig()
@@ -478,6 +482,20 @@ def _drop_project_runtime_sources(raw: Dict[str, Any]) -> Dict[str, Any]:
     return raw
 
 
+# Sources retired for every user (RM21; Anton, 2026-12-20: drop the legacy HuggingFace modules entirely). A working
+# copy written before carries the URL, so it is removed at load, with a log line, never just left out of the defaults.
+RETIRED_SOURCES = frozenset({"just-dna-seq/annotators", "hf://datasets/just-dna-seq/annotators"})
+
+
+def _drop_retired_sources(raw: Dict[str, Any]) -> Dict[str, Any]:
+    sources = raw.get("sources") or []
+    kept = [s for s in sources if str((s or {}).get("url", "")).rstrip("/") not in RETIRED_SOURCES]
+    if len(kept) != len(sources):
+        log_message(message_type="modules_config:retired_source_dropped",
+                    urls=sorted({str(s.get("url")) for s in sources if s not in kept}))
+    return {**raw, "sources": kept}
+
+
 def _merge_config(default: Dict[str, Any], working: Dict[str, Any]) -> Dict[str, Any]:
     """Layer the mutable working copy over the shipped defaults.
 
@@ -606,7 +624,7 @@ def _load_config() -> ModulesConfig:
                 "file are not loaded. Fix or delete it to restore them.",
             )
         elif working_raw is not None:
-            merged = _drop_project_runtime_sources(_merge_config(raw, working_raw))
+            merged = _drop_retired_sources(_drop_project_runtime_sources(_merge_config(raw, working_raw)))
             try:
                 return ModulesConfig.model_validate(merged)
             except ValidationError as exc:

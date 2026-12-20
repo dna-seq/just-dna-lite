@@ -66,8 +66,29 @@ quality_filters:
 
 # Sources to scan for annotation modules.
 # Simple string = URL with auto-detect. Object = URL + overrides.
-sources:
-  - url: just-dna-seq/annotators
+# Installed from the production module store on first start and by `pipelines install-defaults` (RM21).
+# They replace the legacy modules of the HuggingFace collection just-dna-seq/annotators.
+default_modules:
+- just-dna-seq/big_five_personality_snps
+- just-dna-seq/bodybuilding
+- just-dna-seq/cancer
+- just-dna-seq/cardio
+- just-dna-seq/coronary
+- just-dna-seq/drug_response
+- just-dna-seq/eyes_ears
+- just-dna-seq/gut_liver_teeth
+- just-dna-seq/lactose_tolerance
+- just-dna-seq/lipidmetabolism
+- just-dna-seq/longevitymap
+- just-dna-seq/pathogenic
+- just-dna-seq/pharmgkb
+- just-dna-seq/skin_looks
+- just-dna-seq/sleep_rhythm_quirks
+- just-dna-seq/statin_response
+- just-dna-seq/superhuman
+- just-dna-seq/thrombophilia
+- just-dna-seq/vo2max
+sources: []
   # Examples of other source types:
   # - url: github://dna-seq/my-annotations
   # - url: https://example.com/annotations/data

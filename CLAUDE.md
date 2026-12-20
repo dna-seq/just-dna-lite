@@ -1410,8 +1410,16 @@ annotation.
   `.env.template`. just-dna-registry calls a bare `load_dotenv()` on import, so every
   `import just_dna_registry…` sits inside `with environ_guard():`, after `load_env()`. Tests:
   `tests/test_load_env_bounded.py`.
-- `just-dna-seq/annotators` on HuggingFace hosts ten modules, all publishing a
-  `manifest.json` (see `docs/V1_PARITY.md`).
+- **Default modules come from the module store; the HuggingFace collection is retired** (RM21; Anton, 2026-12-20:
+  "drop legacy"). `modules.yaml`'s `default_modules` lists registry ids (`namespace/name[@version]`, the 19
+  production modules); `module_store.install_default_modules` installs each one not yet present from the production
+  store into `CUSTOM_MODULES_DIR/{namespace}__{name}` (the Catalog's own path, `install_registry_module`). The
+  launchers (`start`, `serve`) run it in a child process before anything else (`process.install_default_modules_first`,
+  so the launcher never loads Polars), and `pipelines install-defaults` runs it by hand. An installed module is never
+  replaced; one the user removes in the Catalog is recorded (`decline_if_default`, the ledger
+  `.default_modules.json` in the install folder) and never reinstalled; offline, each failure is printed and the app
+  starts with what is installed. `just-dna-seq/annotators` is in `module_config.RETIRED_SOURCES` and dropped at load
+  even from a working copy that lists it. Tests: `tests/test_module_store.py`.
 - Container: no GHCR image yet; `compose.yaml` builds locally. The `Containerfile` needs
   `chmod -R 777 .venv` (rootless Podman) and `UV_FROZEN=1`. Workshops live in `docs/workshops/`. Keep
   pytest in root dev dependencies. There is no `uv bundle`.
