@@ -1704,6 +1704,7 @@ def output_file_card(file_info: rx.Var[dict]) -> rx.Component:
 
 def report_file_card(file_info: rx.Var[dict]) -> rx.Component:
     """Card for a single report file with view and download buttons."""
+    is_focused = file_info["name"].to(str) == UploadState.focused_report_name
     view_url = (
         UploadState.backend_api_url + "/api/report/"
         + UploadState.safe_user_id + "/"
@@ -1773,7 +1774,11 @@ def report_file_card(file_info: rx.Var[dict]) -> rx.Component:
         style={
             "padding": "16px 12px",
             "borderBottom": "1px solid #eee",
+            "borderLeft": rx.cond(is_focused, "4px solid #e03997", "4px solid transparent"),
+            "backgroundColor": rx.cond(is_focused, "#fdf2f8", "transparent"),
+            "transition": "background-color 0.2s ease, border-color 0.2s ease",
         },
+        id=rx.cond(is_focused, "focused-report-file", ""),
     )
 
 
@@ -3692,11 +3697,18 @@ def _latest_run_status_card() -> rx.Component:
             ),
             rx.el.div(
                 rx.el.button(
+                    fomantic_icon("file-text", size=12),
+                    " View Report",
+                    on_click=lambda: UploadState.view_run_report(last_id),
+                    class_name="ui primary button",
+                    style={"display": "inline-flex", "alignItems": "center", "gap": "6px"},
+                ),
+                rx.el.button(
                     fomantic_icon("external-link", size=12),
-                    " View Annotated Files",
+                    " Annotated Files",
                     on_click=lambda: UploadState.view_run_in_results(last_id),
                     class_name="ui basic button",
-                    style={"display": "inline-flex", "alignItems": "center", "gap": "6px"},
+                    style={"display": "inline-flex", "alignItems": "center", "gap": "6px", "marginLeft": "8px"},
                 ),
                 rx.el.a(
                     fomantic_icon("external-link", size=12),

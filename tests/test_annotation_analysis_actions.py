@@ -96,3 +96,28 @@ def test_changing_analysis_selection_resets_completed_actions() -> None:
     state.toggle_ensembl()
 
     assert state.last_run_success is False
+
+
+def test_latest_run_card_opens_its_report() -> None:
+    """The finished run leads to its own report on the Reports tab, not to the annotation parquet."""
+    state = _completed_state()
+    state.report_files = [
+        {"run_id": "run-old", "sample_name": "sample", "name": "old_report.html"},
+        {"run_id": "run-latest", "sample_name": "sample", "name": "latest_report.html"},
+    ]
+
+    events = state.view_run_report("run-latest")
+
+    assert state.right_panel_active_tab == "reports"
+    assert state.focused_report_name == "latest_report.html"
+    assert events is not None
+    assert "focused-report-file" in str(events[0])
+
+
+def test_a_run_without_a_report_still_lands_on_reports() -> None:
+    state = _completed_state()
+    state.report_files = [{"run_id": "run-old", "sample_name": "sample", "name": "old_report.html"}]
+
+    assert state.view_run_report("run-latest") is None
+    assert state.right_panel_active_tab == "reports"
+    assert state.focused_report_name == ""
