@@ -306,6 +306,8 @@ h2 {
     font-size: 0.95rem;
 }
 .heritability-label .her-meaning { font-weight: 600; }
+/* A long indel genotype wraps inside its cell instead of widening the table (eyes_ears 0.2.0 rs71900142, 302 px). */
+td.genotype-cell { white-space: normal; overflow-wrap: anywhere; }
 table.ui tbody tr.variant-summary.risk-row > td { background: #fdecec; }
 table.ui tbody tr.variant-summary.risk-row > td:first-child { box-shadow: inset 4px 0 0 #c81e1e; }
 table.ui tbody tr.variant-summary.risk-row:focus { outline: 3px solid #c81e1e; outline-offset: -3px; }
@@ -921,7 +923,7 @@ window.addEventListener("scroll", function() {
         </td>
         {# The shared column order (just-dna-curation docs/FORMATS.md, 2026-12-14). The rsID sits under the gene. #}
         <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small>{% if v.tier %}<span class="tier-badge" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">tier {{ v.tier }}</span>{% endif %}{% if v.biology %}<span class="consequence-badge{% if v.biology.protein_changing %} protein{% endif %}" title="What the variant is, as Ensembl predicts it ({{ v.biology.consequence }}); a prediction, not a study result.">{{ v.biology.label }}</span>{% endif %}</td>
-        <td>{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
+        <td class="genotype-cell">{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
         {% if show_phenotype %}<td>{{ v.trait_label }}</td>{% endif %}
         {# The finding whole, never split; the outcome text stays beside the bar (the model reviewer, 2026-12-14). #}
         {% if show_result %}<td class="finding-cell">{% if v.higher_risk %}<span class="risk-badge">Higher risk</span> {% endif %}{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}

@@ -1618,6 +1618,15 @@ def _effect_scale_key(variant: dict, kind: str) -> tuple[str, ...]:
     return (kind, trait) if kind == "log-ratio" else (kind, trait, str(variant.get("effect_unit") or ""))
 
 
+def _ratio_number(value: float) -> str:
+    """A ratio to three significant digits below 10, never on or across 1: a bar's
+    "1.1" beside the Finding's "1.05" doubled the apparent excess (eyes_ears 0.2.0 rs612969, the model reviewer,
+    2026-12-20)."""
+    text = f"{value:.3g}" if value < 10 else _effect_number(value, 1)
+    shown = float(text)
+    return text if value == 1 or (shown - 1) * (value - 1) > 0 else _effect_number(value, 1)
+
+
 def _effect_number(value: float, null: float) -> str:
     """A number short enough to read that never lands on the wrong side of no effect.
 
@@ -1740,7 +1749,7 @@ def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
     # A beta's unit is named once, in the table's key, beside the bar's ends; the number keeps its sign.
     if kind == "log-ratio":
         words = ratio_words(measure)
-        times = lambda x: f"{_effect_number(math.exp(x), 1)}× {words}"  # noqa: E731
+        times = lambda x: f"{_ratio_number(math.exp(x))}× {words}"  # noqa: E731
     else:
         times = lambda x: ("+" if x > 0 else "") + _effect_number(x, 0)  # noqa: E731
     if model is not None:

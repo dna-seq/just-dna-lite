@@ -1934,7 +1934,7 @@ def test_the_variant_table_counts_copies_of_the_effect_allele() -> None:
     assert ">same</span>" not in html and ">different</span>" not in html
     assert ">Copies of the effect allele</th>" in html
     # The effect allele stands out in the genotype cell (the maintainer: "a color (or bold)").
-    assert '<td>A/<strong class="effect-allele"' in html and ">T</strong>" in html
+    assert '<td class="genotype-cell">A/<strong class="effect-allele"' in html and ">T</strong>" in html
     assert variants[3]["genotype_marks"] == []  # no effect allele named: the genotype as it is
 
 
@@ -2713,7 +2713,7 @@ def test_a_row_takes_the_unit_of_the_study_whose_estimate_it_carries() -> None:
     v = _build_variant(_effect_row("rs12913832", ["A", "A"], 0.74, "OR", allele="A", unit=None), {"rs12913832": studies})
     assert v["effect_unit"] == "odds ratio per copy for a low tan response"
     apply_effect_bars([v])
-    assert v["effect_bar"] is not None and "0.55× the odds for 2 copies" in v["effect_bar"]["text"]
+    assert v["effect_bar"] is not None and "0.548× the odds for 2 copies" in v["effect_bar"]["text"]
     w = _build_variant(_effect_row("rs1", ["A", "A"], 0.33, "OR", allele="A", unit=None), {"rs1": studies})
     assert w["effect_unit"] == ""  # no study carries 0.33 and the rest disagree: nothing taken
 
@@ -3268,9 +3268,9 @@ def test_every_counted_higher_risk_row_is_listed_linked_and_reachable_past_the_p
 
 @pytest.mark.parametrize(("unit", "genotype", "drawn", "text"), [
     ("odds ratio per carrier of one copy (heterozygotes), against non-carriers", ["C", "T"], 1.0,
-     "4.2× the odds for carriers of one copy, like you"),
-    ("odds ratio for carriers vs non-carriers", ["T", "T"], 1.0, "4.2× the odds for carriers, like you"),
-    ("odds ratio for carriers vs non-carriers", ["C", "C"], 0.0, "You carry no T: the study's 4.2× the odds is for carriers"),
+     "4.22× the odds for carriers of one copy, like you"),
+    ("odds ratio for carriers vs non-carriers", ["T", "T"], 1.0, "4.22× the odds for carriers, like you"),
+    ("odds ratio for carriers vs non-carriers", ["C", "C"], 0.0, "You carry no T: the study's 4.22× the odds is for carriers"),
     ("odds ratio per carrier of one copy (heterozygotes), against non-carriers", ["T", "T"], None, None),
 ], ids=["heterozygote-estimate", "carrier-homozygote", "non-carrier", "other-genotype"])
 def test_a_genotype_level_estimate_is_drawn_for_the_readers_genotype_never_per_copy(unit, genotype, drawn, text) -> None:
@@ -3341,3 +3341,17 @@ def test_a_pair_repeated_by_drug_rows_is_listed_once() -> None:
     rows = [{**_drug_candidate("x", "A."), "conclusion": f"c{i}"} for i in range(3)]
     readings = report_logic.phenotype_readings(rows)
     assert readings[0]["diplotypes"] == ["*1/*17"]
+
+
+@pytest.mark.parametrize(("value", "shown"), [(1.05, "1.05"), (1.1025, "1.1"), (0.995, "0.995"), (1.004, "1.004"),
+                                              (4.22, "4.22"), (11.45, "11"), (0.5476, "0.548")])
+def test_a_ratio_in_the_bar_keeps_two_decimals_and_its_side_of_one(value, shown) -> None:
+    """eyes_ears 0.2.0 rs612969: the Finding said 1.05, the bar 1.1 (the model reviewer, 2026-12-20)."""
+    assert report_logic._ratio_number(value) == shown
+
+
+def test_a_long_genotype_wraps_in_its_cell() -> None:
+    v = _build_variant({"rsid": "rs71900142", "gene": "G", "genotype": ["ACGTACGTACGTACGTACGT", "ACGTACGTACGTACGTACGT"],
+                        "module": "m"}, {})
+    html = _render(other_modules=[_module_data([v])])
+    assert '<td class="genotype-cell">' in html and "td.genotype-cell { white-space: normal; overflow-wrap: anywhere; }" in html
