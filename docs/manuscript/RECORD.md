@@ -312,3 +312,7 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   named by trait alone, with an introduction and heritability label; same variants and values), bodybuilding 2.0.1 and
   vo2max 3.0.1 (6b421541: odds in words, refreshed cross-module flags, short section introductions). Paper: no worked
   example uses them; Table 1 is desk #221's.
+- **Coronary 2.4.2, skin_looks 0.4.3, sleep 1.0.8 passed review** (the model-reviewer's 653141316: odds wording
+  simplified, sleep adds eight explanations and strand uncertainty at two sites, no numerical changes). Registry read
+  2026-12-20: coronary 2.4.2 and skin_looks 0.4.3 are the latest. Paper: no worked example uses them, and the paper
+  names no module version for them outside Table 1 (desk #221).
