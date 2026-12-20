@@ -3894,34 +3894,21 @@ def _registry_id(name: str, info: Optional[ModuleInfo]) -> Optional[str]:
     return f"{info.manifest_namespace}/{name}@{info.manifest_version}" if info.manifest_version else f"{info.manifest_namespace}/{name}"
 
 
-def generate_longevity_report(
+def build_report_context(
     modules_dir: Path,
-    output_path: Path,
     module_names: Optional[list[str]] = None,
     user_name: str = "",
     sample_name: str = "",
     pgs_ids: Optional[list[str]] = None,
-) -> Path:
+) -> dict:
+    """Everything one sample's report shows, before rendering: ``context`` (the template's variables) and what its run
+    manifest is built from (``module_provenance``, ``registry_ids``, ``sections``, ``ancestry_record``).
+
+    `generate_longevity_report` renders it; `compare_report` merges several samples' (RM20). Reads all available
+    module parquet files from the modules directory; ``module_names`` limits them, ``pgs_ids`` are PGS Catalog scores
+    the run asked for, scored for the sample beside the web UI's.
     """
-    Generate a full HTML annotation report from annotated parquet files.
-
-    ``pgs_ids`` are PGS Catalog scores the run asked for (`annotate --pgs`, the MCP's `start_annotation`):
-    scored for the sample here and shown in the polygenic-scores section beside the web UI's.
-
-    Reads all available module parquet files from the modules directory,
-    builds report data structures, and renders the Jinja2 template.
-
-    Args:
-        modules_dir: Directory containing {module}_weights.parquet files
-        output_path: Where to write the output HTML
-        module_names: Optional list of modules to include. If None, auto-discovers.
-        user_name: User name for report header
-        sample_name: Sample name for report header
-
-    Returns:
-        Path to the generated HTML report
-    """
-    with start_action(action_type="generate_longevity_report", modules_dir=str(modules_dir)):
+    with start_action(action_type="build_report_context", modules_dir=str(modules_dir)):
         # Discover module infos
         module_infos = discover_hf_modules()
         manifest = _read_annotation_manifest(modules_dir)
@@ -4021,7 +4008,6 @@ def generate_longevity_report(
             module_outputs, module_infos
         )
 
-        template = report_environment().get_template("longevity_report.html.j2")
 
         report_title = report_title_for_modules(reported_modules)
         report_description = report_description_for_modules(reported_modules)
@@ -4042,7 +4028,7 @@ def generate_longevity_report(
             MODULE_DISPLAY_NAMES,
         )
 
-        html = template.render(
+        context = dict(
             report_title=report_title,
             report_description=report_description,
             preview_row_limit=TABLE_PREVIEW_ROWS,
@@ -4069,18 +4055,39 @@ def generate_longevity_report(
                 requested_prs_rows(modules_dir.parent, pgs_ids or [], superpopulation))),
         )
 
+        return {
+            "context": context,
+            "module_provenance": module_provenance,
+            "registry_ids": {name: _registry_id(name, module_infos.get(name)) for name in reported_modules},
+            "sections": ([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data,
+            "ancestry_record": ancestry_record,
+        }
+
+
+def generate_longevity_report(
+    modules_dir: Path,
+    output_path: Path,
+    module_names: Optional[list[str]] = None,
+    user_name: str = "",
+    sample_name: str = "",
+    pgs_ids: Optional[list[str]] = None,
+) -> Path:
+    """Generate a sample's HTML report from its annotated parquet files (`build_report_context`), with its run
+    manifest beside it. Returns the report's path."""
+    with start_action(action_type="generate_longevity_report", modules_dir=str(modules_dir)):
+        built = build_report_context(modules_dir, module_names, user_name, sample_name, pgs_ids)
+        html = report_environment().get_template("longevity_report.html.j2").render(**built["context"])
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(strip_indentation(html), encoding="utf-8")
         write_run_manifest(
             build_run_manifest(
                 report_path=output_path,
                 sample_name=sample_name,
-                module_provenance=module_provenance,
-                registry_ids={name: _registry_id(name, module_infos.get(name)) for name in reported_modules},
-                sections=([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data,
-                sample_ancestry=ancestry_record,
+                module_provenance=built["module_provenance"],
+                registry_ids=built["registry_ids"],
+                sections=built["sections"],
+                sample_ancestry=built["ancestry_record"],
             ),
             output_path,
         )
-
         return output_path

@@ -18,6 +18,57 @@ On the two genomes, most differences involve an inferred genotype. In coronary 2
 both genotypes read and 110 differ where one person's is inferred. So the read-or-inferred state per cell is the
 first thing a multi-sample report must keep.
 
+## The pipeline, before and after
+
+Asked by Anton on 2026-12-20. Read from `defs.resolve_all_asset_specs()` on main (ba7fa0d); the per-module dataset
+assets (`<module>_weights`, `_annotations`, `_studies`, `_sources`, `pharmgkb_pharm_variants`) all hang off
+`hf_annotators_dataset` and are folded into one node. Thick borders: partitioned by sample.
+
+**Now.** Every user asset is partitioned by sample, and a report is the last step of one sample's chain:
+
+```mermaid
+flowchart LR
+    src["user_vcf_source"]:::sample --> norm["user_vcf_normalized"]:::sample
+    qf["quality_filters_config"] --> norm
+    hf["hf_annotators_dataset"] --> mods["module datasets<br/>(weights, annotations, studies, sources)"]
+    norm --> ann["user_hf_module_annotations"]:::sample
+    src --> ann
+    hf --> ann
+    ann --> rep["user_longevity_report"]:::sample
+    ann --> exp["user_vcf_exports"]:::sample
+    norm --> exp
+    ens["ensembl_hf_dataset"] --> ensa["ensembl_annotations"] --> ensd["ensembl_duckdb"]
+    ensa --> uav["user_annotated_vcf"]:::sample
+    ensd --> uavd["user_annotated_vcf_duckdb"]:::sample
+    norm --> uav
+    norm --> uavd
+    fasta["grch38_reference_fasta"] --> pred["user_variant_effect_predictions"]:::sample
+    norm --> pred
+    classDef sample stroke-width:3px
+```
+
+**Suggested.** The report is split into a per-sample view model and a renderer (`build_report_context`, done on
+main), and a comparison is a new asset with partitions of its own: one key per set of samples (sorted ids). It reads
+each member's `user_hf_module_annotations` output by path and records which run of each it used, so a re-annotated
+sample marks the comparison stale. It refuses, or flags, a module whose version or digest differs between members.
+`pipelines compare-report` is the same code from the command line, and comes first:
+
+```mermaid
+flowchart LR
+    src["user_vcf_source"]:::sample --> norm["user_vcf_normalized"]:::sample
+    qf["quality_filters_config"] --> norm
+    hf["hf_annotators_dataset"] --> ann
+    norm --> ann["user_hf_module_annotations"]:::sample
+    ann --> ctx["report context<br/>(build_report_context)"]:::sample
+    ctx --> rep["user_longevity_report"]:::sample
+    ctx -. "one per member" .-> cmp["user_comparison_report<br/>(partition: a set of samples)"]:::set
+    chk["module version check<br/>(same version and digest)"] --> cmp
+    cli["pipelines compare-report SAMPLE..."] -. "same code" .-> cmp
+    cmp --> out["comparison HTML + manifest<br/>(user folder, not a sample's)"]
+    classDef sample stroke-width:3px
+    classDef set stroke-width:3px,stroke-dasharray:4 3
+```
+
 ## Blockers in the pipeline
 
 1. **A report belongs to one sample.** `generate_longevity_report` reads one sample's annotation folder, and the
