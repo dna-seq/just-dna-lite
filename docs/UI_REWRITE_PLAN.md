@@ -34,6 +34,25 @@ Each stage ships on its own and leaves the Reflex UI working.
 5. **Reflex retired.** Once the new UI covers what people use, `webui/` and its pins (`reflex==0.12.0`,
    `granian<2.8.6`, the Reflex component packages) leave the workspace. The immutable demo serves the static build.
 
+## Two UIs side by side, held to the same behaviour
+
+Anton, 2026-12-20: keep both UIs running in parallel for a while, with feature parity checked by a headless browser
+doing the same actions in each, and a separate command for each.
+
+- **Two commands.** `uv run start` keeps the Reflex UI; `uv run start-next` starts the same Dagster, API and MCP
+  stack with the new UI instead. Both read and write the same data folders, so a sample uploaded in one shows in the
+  other. The demo can run either.
+- **One parity suite, two drivers.** Each user journey is written once, as steps a person takes and what they must
+  then see: open a sample, start an analysis, follow it to the end, open its report, search a table, open a row's
+  details, compute a PRS score, install a module from the catalog, run a comparison. A driver per UI turns the steps
+  into clicks in headless Chromium (Playwright); the journey then asserts the same observable outcome in both: the
+  run Dagster recorded, the files written, the report's content (checked by `check-report`), the module installed,
+  the numbers shown. A journey passes when both UIs reach the same outcome; a step the new UI lacks is marked
+  missing, so the suite is also the parity checklist.
+- **Under load too.** The same journeys run while a heavy Dagster job occupies the server, which is where Reflex
+  broke; the suite records each step's time in each UI, so "more responsive" is a measurement, not an impression.
+- **Retiring the old UI** waits until every journey passes in the new UI, under load, for a stretch of releases.
+
 ## A separate PRS UI library first?
 
 Recommendation: no separate library first. Build the PRS screens inside the new UI, as their own folder of
