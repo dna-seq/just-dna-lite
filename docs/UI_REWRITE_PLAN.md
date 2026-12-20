@@ -51,6 +51,11 @@ doing the same actions in each, and a separate command for each.
   missing, so the suite is also the parity checklist.
 - **Under load too.** The same journeys run while a heavy Dagster job occupies the server, which is where Reflex
   broke; the suite records each step's time in each UI, so "more responsive" is a measurement, not an impression.
+- **PRS looks and answers the same.** The PRS journeys click through traits as a person does (search a trait, select it,
+  select its scores, change the grouping and the ancestry) and compare each step's outcome: the same scores listed,
+  the same percentiles and risk labels, the same curated "higher score means" text. Each step also takes a screenshot
+  in both UIs at the same window size; the pair goes into the suite's report side by side, with a pixel difference
+  over the panels a person reads, so a layout drift is seen, not only a wrong number (Anton, 2026-12-20).
 - **Retiring the old UI** waits until every journey passes in the new UI, under load, for a stretch of releases.
 
 ## A separate PRS UI library first?
