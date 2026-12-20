@@ -1127,5 +1127,9 @@ def test_a_drug_result_without_deletion_versions_says_it_assumes_two_copies(tmp_
     text = _render_calls(tmp_path, [called])
     assert "This result assumes two copies of CYP2C19" in text
     assert text.index("This result assumes two copies") < text.index("clopidogrel")
+    # Before the result's own conclusions too, not only the table (the model reviewer, 2026-12-20).
+    lay = _with_registers(gene, ("*1", "*2"), None, drug=True)
+    text = _render_calls(tmp_path, [call_gene("drug_response", lay, _evidence(lay, {**_CONTROL_1, _S1: ["A", "G"]}))])
+    assert text.index("This result assumes two copies") < text.index("LAY:")
     withheld = call_gene("drug_response", gene, _evidence(gene, _CONTROL_1))
     assert "assumes two copies" not in _render_calls(tmp_path, [withheld])

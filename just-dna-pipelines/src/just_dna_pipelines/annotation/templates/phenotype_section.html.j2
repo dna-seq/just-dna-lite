@@ -195,6 +195,12 @@
             others exist that it cannot see, so this does not prove the gene is fully normal. The guideline's term for
             this result is <em>{{ gene.phenotype }}</em>.</p>
         {% endif %}
+        {% if gene.drug_rows and gene.status == "called" and not gene.alleles_not_assessable and not gene.structural_evidence %}
+    {#- No deletion version is defined, so a missing copy could not be seen (statin 0.2.1 SLCO1B1, the model reviewer,
+        2026-12-20): said before the result's conclusions and advice, in every release that renders it. -#}
+        <p class="trait-text copy-number-limit">This result assumes two copies of {{ gene.gene }}. The test cannot rule out
+        missing all or part of one copy, which could change the result.</p>
+    {% endif %}
         {% set parts = gene.conclusion_parts or {"lead": [], "own": gene.called_conclusions, "tail": []} %}
         {% for c in parts.lead + parts.own + parts.tail %}<p class="trait-text">{{ c }}</p>{% endfor %}
         {% for s in gene.structural_evidence if s.reading == "both_deleted" %}
@@ -268,12 +274,6 @@
     </p>
     {% endif %}
 
-    {% if gene.drug_rows and gene.status == "called" and not gene.alleles_not_assessable and not gene.structural_evidence %}
-    {#- No deletion version is defined, so a missing copy could not be seen (statin 0.2.1 SLCO1B1, the model reviewer,
-        2026-12-20): said before the advice, in every release that renders it. -#}
-    <p class="trait-text copy-number-limit">This result assumes two copies of {{ gene.gene }}. The test cannot rule out
-        missing all or part of one copy, which could change the result.</p>
-    {% endif %}
     {% if gene.drug_rows %}
     <div class="table-scroll">
     <table class="trait-table">
