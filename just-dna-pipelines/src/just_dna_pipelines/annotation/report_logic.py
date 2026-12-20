@@ -2661,10 +2661,12 @@ def build_module_report_data(
         # a moderate PCSK9 row stood 70th of 164 in coronary 2.3.6 behind neutral ones. Within a tier,
         # rows with a risk or protective direction now come first, then the larger authored effect
         # (just-dna-curation's review, RM14). A weighted module still orders by |weight| first.
+        # Tier, then the larger effect (Anton, 2026-12-21: "sort by tier -> effect size"); weight and evidence level
+        # only break ties. `apply_risk_order` then lifts the higher-risk rows, keeping this order within each class.
         variants.sort(
-            key=lambda v: (bool(v.get("restored")), -abs(v["weight"]), -_evidence_rank(v["evidence_level"]),
-                           _tier_rank(v["tier"]), v.get("direction") not in _SIGNED_DIRECTIONS,
-                           -_effect_magnitude(v), *_display_tiebreak(v))
+            key=lambda v: (bool(v.get("restored")), _tier_rank(v["tier"]), -_effect_magnitude(v),
+                           -abs(v["weight"]), -_evidence_rank(v["evidence_level"]),
+                           v.get("direction") not in _SIGNED_DIRECTIONS, *_display_tiebreak(v))
         )
 
         # Direction counts are weight-aware with a state fallback so weight-less protective

@@ -559,6 +559,16 @@ table.ui tbody tr.variant-summary:hover { background: var(--soft-blue); }
 .restored-note { color: var(--muted); font-style: italic; }
 .inferred-fold { margin: 0.6rem 0 1rem; }
 .inferred-fold > summary { cursor: pointer; color: var(--muted); padding: 0.4rem 0; }
+td.tier-cell { text-align: center; white-space: nowrap; }
+td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; text-align: center; }
+.tier-badge.tier-s { background: #14532d; color: #fff; border-color: #14532d; }
+.tier-badge.tier-a { background: #dcfce7; color: #14532d; border-color: #86efac; }
+.tier-badge.tier-b { background: #e0f2fe; color: #0c4a6e; border-color: #7dd3fc; }
+.tier-badge.tier-c { background: #fef9c3; color: #713f12; border-color: #fde047; }
+.tier-badge.tier-d { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+.risk-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; padding: 0; margin: 0.3rem 0 0; }
+.risk-chips a { display: inline-block; padding: 0.1rem 0.5rem; border: 1px solid #f1b5b5; border-radius: 999px; background: #fff; text-decoration: none; font-size: 0.85rem; white-space: nowrap; }
+.risk-chips a:hover { background: #fdecec; }
 .tier-badge {
     display: inline-block;
     margin-left: 0.3rem;
@@ -917,7 +927,10 @@ window.addEventListener("scroll", function() {
    "How heritable is it" table (`report_logic.readme_heritability`); a section with no row keeps the label. #}
 {# Higher-risk rows read from the file, each linked to its row (issue 46; the maintainer, 2026-12-20: "highlight
    stuff with red which are high risk and we should give them first"). `revealRow` opens a folded or previewed row. #}
-{% macro risk_list(rows, list_id, heading, show_module=false) %}{% if rows %}<nav class="risk-list" id="{{ list_id }}" aria-label="{{ heading }}"><p>{{ heading }} ({{ rows | length }})</p><ul>{% for r in rows %}<li><a href="#{{ r.v.risk_anchor if r.v is defined else r.risk_anchor }}" onclick="revealRow(event, '{{ r.v.risk_anchor if r.v is defined else r.risk_anchor }}')">{% set v = r.v if r.v is defined else r %}{% if show_module %}{{ r.module }}: {% endif %}{{ v.gene or v.rsid }}{% if v.gene %} {{ v.rsid }}{% endif %}{% if v.phenotype %}, {{ v.phenotype }}{% endif %}</a></li>{% endfor %}</ul></nav>{% endif %}{% endmacro %}
+{% macro risk_chip(r, show_module) %}{% set v = r.v if r.v is defined else r %}{% set a = v.risk_anchor %}<li><a href="#{{ a }}" onclick="revealRow(event, '{{ a }}')" title="{% if show_module %}{{ r.module }}: {% endif %}{{ v.phenotype or '' }}">{{ v.gene or v.rsid }}{% if v.gene %} <small>{{ v.rsid }}</small>{% endif %}</a></li>{% endmacro %}
+{# Compact (Anton, 2026-12-21: "having them as a long list eats too much space"): one line of chips, each linking to its
+   row, its finding in the tooltip; the first eight shown, the rest folded. #}
+{% macro risk_list(rows, list_id, heading, show_module=false) %}{% if rows %}<nav class="risk-list" id="{{ list_id }}" aria-label="{{ heading }}"><p>{{ heading }} ({{ rows | length }})</p><ul class="risk-chips">{% for r in rows[:8] %}{{ risk_chip(r, show_module) }}{% endfor %}</ul>{% if rows | length > 8 %}<details><summary>and {{ rows | length - 8 }} more</summary><ul class="risk-chips">{% for r in rows[8:] %}{{ risk_chip(r, show_module) }}{% endfor %}</ul></details>{% endif %}</nav>{% endif %}{% endmacro %}
 {% macro heritability_note() %}<p class="section-intro heritability-note">Heritability, beside each table, says how much of the difference between people in a population comes from genes overall (twin or family studies) and how much common DNA spots like these can see. It describes a population, not you, and neither it nor an odds ratio says how much of that difference this module's spots explain.</p>{% endmacro %}
 {% macro heritability_label(h) %}
 {% if h and h.found %}<p class="heritability-label" data-heritability="found"><strong>Heritability:</strong> genes overall {{ h.genes }} · common DNA spots {{ h.spots }} · <span class="her-meaning">{{ h.meaning }}</span></p>
@@ -997,7 +1010,7 @@ window.addEventListener("scroll", function() {
 {% macro study_estimate(v) %}{% set e = v.effect_study %}<div class="study-estimate study-estimate-{{ e.kind }}" data-kind="{{ e.kind }}" title="No effect is drawn for you: {{ v.effect_missing }}.">{% if e.kind == "dot" %}<small class="study-dot-head">Study: <strong>{{ e.number }}×</strong> {{ e.words }} {{ e.per }} {{ e.allele }} · {{ e.side }}</small><span class="effect-dot-scale" role="img" aria-label="{{ e.label }}" title="{{ e.label }}: the study's estimate for one copy, not multiplied by yours"><span class="effect-bar-centre"></span><span class="effect-dot" style="left:{{ e.left }}%"></span></span><span class="effect-bar-ends"><span>{{ e.ends[0] }}</span><span>1 · no difference</span><span>{{ e.ends[1] }}</span></span>{% endif %}{% if e.text %}<small class="muted-note">{{ e.text }}</small>{% endif %}{% if e.kind != "unresolved" and v.effect_copies is not none and v.effect_allele %}<small class="muted-note">{% if v.restored %}Inferred, not read: {% else %}You carry {% endif %}{{ v.effect_copies }} of 2 {{ v.effect_allele }}</small>{% endif %}</div>{% endmacro %}
 {% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"><span class="effect-bar" role="img" aria-label="{{ bar.text }}" title="{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small></div>{% elif v.effect_study %}{{ study_estimate(v) }}{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing or 'no bar' }}.">{{ v.effect_reported }}</small>{% elif v.effect_missing and v.effect_missing.startswith("no estimate given") %}<small class="muted-note" title="The module gives no effect size for evidence it rates tier D on its own scale; the module's notes say what each tier means.">no estimate: evidence tier D</small>{% else %}<small class="muted-note">no measured size</small>{% endif %}{% endmacro %}
 
-{% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype) %}
+{% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype, show_tier) %}
 <tbody id="{{ tbody_id }}">
     {% for v in variants %}
     {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
@@ -1014,7 +1027,8 @@ window.addEventListener("scroll", function() {
             >+</button>
         </td>
         {# The shared column order (just-dna-curation docs/FORMATS.md, 2026-12-14). The rsID sits under the gene. #}
-        <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small>{% if v.tier %}<span class="tier-badge" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">tier {{ v.tier }}</span>{% endif %}{% if v.compare_label %}<br><span class="compare-badge compare-{{ v.compare_kind }}">{{ v.compare_label }}</span>{% endif %}{% if v.biology %}<span class="consequence-badge{% if v.biology.protein_changing %} protein{% endif %}" title="What the variant is, as Ensembl predicts it ({{ v.biology.consequence }}); a prediction, not a study result.">{{ v.biology.label }}</span>{% endif %}</td>
+        <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small>{% if v.compare_label %}<br><span class="compare-badge compare-{{ v.compare_kind }}">{{ v.compare_label }}</span>{% endif %}{% if v.biology %}<span class="consequence-badge{% if v.biology.protein_changing %} protein{% endif %}" title="What the variant is, as Ensembl predicts it ({{ v.biology.consequence }}); a prediction, not a study result.">{{ v.biology.label }}</span>{% endif %}</td>
+        {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
         <td class="genotype-cell">{% if v.sample_label %}<span class="sample-label">{{ v.sample_label }}</span><br>{% endif %}{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
         {% if show_phenotype %}<td>{{ v.trait_label }}</td>{% endif %}
         {# The finding whole, never split; the outcome text stays beside the bar (the model reviewer, 2026-12-14). #}
@@ -1042,7 +1056,7 @@ window.addEventListener("scroll", function() {
             {% endif %}
         </td>
     </tr>
-    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="{{ 4 + (1 if show_phenotype else 0) + (1 if show_result else 0) + (1 if show_bar else 0) + (1 if show_weight else 0) + (1 if show_evidence else 0) }}">
+    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="{{ 4 + (1 if show_tier else 0) + (1 if show_phenotype else 0) + (1 if show_result else 0) + (1 if show_bar else 0) + (1 if show_weight else 0) + (1 if show_evidence else 0) }}">
         <table class="ui detail-table">
         <tbody>
             {# The conclusion opens the expanded row (the maintainer, 2026-12-14); an inferred row's is the
@@ -1180,6 +1194,8 @@ window.addEventListener("scroll", function() {
 {% set show_bar = (variants | selectattr("effect_bar") | list | length > 0) or (variants | selectattr("effect_reported") | list | length > 0) or (variants | selectattr("effect_study") | list | length > 0) %}
 {% set show_evidence = variants | selectattr("evidence_summary") | list | length > 0 %}
 {% set show_phenotype = variants | selectattr("trait_label") | list | length > 0 %}
+{# Tier is its own column (Anton, 2026-12-21: "make tier a separate column"), shown where a row carries one. #}
+{% set show_tier = variants | selectattr("tier") | list | length > 0 %}
 {% if variants | selectattr("effect_bar") | list %}{{ effect_bar_key(variants) }}{% endif %}
 {# Read rows in the table, inferred rows folded under it (RM14 item 2): about 1,400 inferred rows per
    public-genome report, half in definite second-person wording, led the tables as if they were findings. #}
@@ -1187,14 +1203,14 @@ window.addEventListener("scroll", function() {
 {% if variants | selectattr("pair_inline") | list %}{% set ns = namespace(read=[], inferred=[]) %}{% for v in variants %}{% if v.restored and not v.pair_inline %}{% set ns.inferred = ns.inferred + [v] %}{% else %}{% set ns.read = ns.read + [v] %}{% endif %}{% endfor %}{% set read = ns.read %}{% set inferred = ns.inferred %}{% else %}{% set read = variants | rejectattr("restored") | list %}
 {% set inferred = variants | selectattr("restored") | list %}{% endif %}
 {% if read %}
-{{ variant_table_shell(read, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype) }}
+{{ variant_table_shell(read, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype, show_tier) }}
 {% else %}
 <p class="empty-message">Nothing here was read from your file: every result below is inferred.</p>
 {% endif %}
 {% if inferred %}
 <details class="inferred-fold">
     <summary>{{ inferred | length }} inferred result{% if inferred | length != 1 %}s{% endif %}: your file lists nothing at {% if inferred | length == 1 %}this position{% else %}these positions{% endif %}, so the usual genotype is assumed</summary>
-    {{ variant_table_shell(inferred, tbody_id ~ "Inferred", gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype) }}
+    {{ variant_table_shell(inferred, tbody_id ~ "Inferred", gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype, show_tier) }}
 </details>
 {% endif %}
 {% endmacro %}
@@ -1223,7 +1239,7 @@ window.addEventListener("scroll", function() {
 </div>
 {% endmacro %}
 
-{% macro variant_table_shell(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype) %}
+{% macro variant_table_shell(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype, show_tier) %}
 <div class="table-shell">
     <div class="table-scroll">
         <table class="ui variants">
@@ -1231,6 +1247,7 @@ window.addEventListener("scroll", function() {
                 <tr>
                     <th class="detail-column">Details</th>
                     <th>Gene</th>
+                    {% if show_tier %}<th title="Evidence tier on this module's own scale (S strongest, then A to D); the module's notes say what each tier means.">Tier</th>{% endif %}
                     <th title="Your two alleles; the bold one is the allele the study counted (its effect allele). Read directly: your file has this genotype. Inferred: your file has no entry here and the reference is assumed.">Your genotype</th>
                     {% if show_phenotype %}<th title="The trait this result is about.">Phenotype</th>{% endif %}
                     {% if show_result %}<th>Finding</th>{% endif %}
@@ -1243,7 +1260,7 @@ window.addEventListener("scroll", function() {
                     <th>AI explain</th>
                 </tr>
             </thead>
-            {{ variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype) }}
+            {{ variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype, show_tier) }}
         </table>
     </div>
     {{ table_controls(tbody_id, variants | length, true) }}

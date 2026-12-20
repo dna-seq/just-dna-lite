@@ -536,9 +536,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `(chrom, start, ref)` and an allele of the sample's genotype, never `variant_key` (published ClinVar modules
   key rows by rsID, the table by coordinate id); `_best_assertion` keeps the best-reviewed record making the
   row's own effective `clin_sig`, never another call's. No table, no stars. Tests: `tests/test_report_logic.py`.
-- **A module section orders rows by weight, evidence level, then the module's `tier:` flag** (S, A, B, C,
-  then none; `_tier_rank`, within one module only), then risk or protective before neutral, then the larger
-  authored effect (`_effect_magnitude`: |log| of a ratio, else |value|; order only, never shown), shows each
+- **A module section orders rows by the module's `tier:` flag** (S, A, B, C, then none; `_tier_rank`, within one
+  module only), then the larger authored effect (`_effect_magnitude`: |log| of a ratio, else |value|; order only, never
+  shown), weight and evidence level breaking ties (Anton, 2026-12-21: "sort by tier -> effect size"); the tier is its own
+  column after Gene, coloured S to D, and the higher-risk list is a line of chips, eight shown and the rest folded; shows each
   genotype's `phenotype` as a Result column, and, when its annotations state two or more `category` values,
   one table per category (`group_by_category`, rows with none last as *Other*), each opened once by its plain-language text before key, table or empty state (`describe_groups`: the README's "What each trait is" (or "What each section is") entry `- **Label:** prose`, the category matched exactly, then with an expansion such as "(IBS)" set aside; ambiguous shows nothing; else a `##`/`###` section named after it; the interim source agreed with the model reviewer, 2026-12-19, until the format has a field), with an index of them when
   there are three or more. A directional module without weights counts *Lower-risk / Higher-risk version*,

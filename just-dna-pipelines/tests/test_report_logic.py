@@ -1631,7 +1631,8 @@ def test_a_weightless_module_lists_its_strongest_tier_first(tmp_path: Path) -> N
     assert [v["tier"] for v in variants] == ["S", "A", "A", "B", "C", ""]
 
 
-def test_weight_still_orders_before_tier(tmp_path: Path) -> None:
+def test_tier_orders_before_weight(tmp_path: Path) -> None:
+    """Anton, 2026-12-21: sort by tier, then effect size; a weight only breaks ties."""
     path = tmp_path / "m_weights.parquet"
     pl.DataFrame({
         "rsid": ["rs1", "rs2"], "genotype": ["A/G"] * 2, "module": ["m"] * 2, "gene": ["G"] * 2,
@@ -1639,7 +1640,7 @@ def test_weight_still_orders_before_tier(tmp_path: Path) -> None:
         "flags": [["tier:A"], ["tier:C"]],
     }, schema_overrides={"flags": pl.List(pl.String)}).write_parquet(path)
     info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
-    assert [v["rsid"] for v in report_logic.build_module_report_data(path, "m", info)["variants"]] == ["rs2", "rs1"]
+    assert [v["rsid"] for v in report_logic.build_module_report_data(path, "m", info)["variants"]] == ["rs1", "rs2"]
 
 
 @pytest.mark.parametrize(("categories", "expected"), [
@@ -1707,7 +1708,7 @@ def test_read_rows_come_before_inferred_ones_and_show_their_tier(tmp_path: Path)
     # Read rows first; among them the higher-risk read row leads (issue 46), the inferred one stays last.
     assert [v["rsid"] for v in data["variants"]] == ["rs3", "rs2", "rs1"]
     html = _render(other_modules=[{**data, "display_name": "M"}])
-    badges = re.findall(r'<span class="tier-badge"[^>]*>tier (\w+)</span>', html)
+    badges = re.findall(r'<span class="tier-badge tier-\w+"[^>]*>(\w+)</span>', html)
     assert badges == ["A", "C"]
 
 
@@ -2419,7 +2420,7 @@ def test_the_bar_is_the_first_column_and_the_database_fields_are_folded() -> Non
     html = _render(other_modules=[_module_data([v])])
     header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
     names = re.findall(r"<th[^>]*>(.*?)</th>", header)
-    assert names[:3] == ["Details", "Gene", "Your genotype"] and names.index("Effect") > names.index("Your genotype")
+    assert names[:2] == ["Details", "Gene"] and names.index("Effect") > names.index("Your genotype")
     assert "Ref allele" not in names and "Known alt alleles" not in names
     detail = html.split('class="variant-detail"')[1].split("</td></tr>\n    </tbody>")[0]
     assert detail.index("One T: slightly higher risk.") < detail.index("Technical details")
@@ -2551,7 +2552,8 @@ def test_every_module_row_follows_the_shared_column_order() -> None:
     html = _render(other_modules=[_module_data(rows)])
     header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
     names = re.findall(r"<th[^>]*>(.*?)</th>", header)
-    assert names == ["Details", "Gene", "Your genotype", "Phenotype", "Finding", "Effect", "Evidence", "AI explain"]
+    # Tier is its own column after Gene where rows carry one (Anton, 2026-12-21).
+    assert [n for n in names if n != "Tier"] == ["Details", "Gene", "Your genotype", "Phenotype", "Finding", "Effect", "Evidence", "AI explain"]
     read_row = html.split('id="syntheticTBody"')[1].split("</tr>")[0]
     assert "read directly" in read_row and "Restless legs</td>" in read_row
     assert "Restless legs: 1 T (OR 1.2 each)" in read_row and "single source" in read_row
@@ -3447,3 +3449,21 @@ def test_the_tabs_open_on_the_overview_and_a_risk_link_opens_its_modules_tab() -
 def test_flags_reach_a_reader_only_in_words(flags, shown) -> None:
     """Curation flags are metadata; a raw token with a colon reads as an internal code (2026-12-20)."""
     assert report_logic._axis_text("flags", flags) == shown
+
+
+def test_tier_is_a_column_and_the_higher_risk_list_folds_past_eight() -> None:
+    """Anton, 2026-12-21: tier as its own column; the higher-risk list compact, not a long list."""
+    n = 11
+    variants = [_risk_row(f"rs{i}", "risk", "high") for i in range(n)]
+    for v in variants:
+        v["tier"] = "A"
+    risky = report_logic.apply_risk_order(variants, report_logic.apply_directionality(variants), "m")
+    module = _module_data(variants)
+    module["summary"].update(total_negative=n, directional=True)
+    module["risk_rows"] = risky
+    html = _render(other_modules=[module])
+    assert re.findall(r"<th[^>]*>(\w[\w ]*)</th>", html)[:3] == ["Details", "Gene", "Tier"]
+    assert html.count('<td class="tier-cell"><span class="tier-badge tier-a"') == n
+    chips = html[html.index('class="risk-list"'):]
+    chips = chips[:chips.index("</nav>")]
+    assert chips.count("onclick=\"revealRow") == n and "and 3 more" in chips
