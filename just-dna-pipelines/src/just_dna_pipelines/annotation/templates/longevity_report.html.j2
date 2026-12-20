@@ -292,6 +292,11 @@ h2 {
     font-weight: 500;
     line-height: 1.2;
 }
+.report-tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.6rem 0; margin-bottom: 1rem; background: var(--canvas, #f5f7fa); border-bottom: 1px solid #d9e2ec; }
+.report-tab { border: 1px solid #b8c7d6; background: #fff; color: #243b53; border-radius: 6px; padding: 0.35rem 0.75rem; cursor: pointer; font: inherit; font-size: 0.9rem; }
+main.tabs-on > [hidden] { display: none !important; }
+.report-tab[aria-selected="true"] { background: #1667a8; border-color: #1667a8; color: #fff; }
+.report-tab:focus-visible { outline: 3px solid #6435c9; outline-offset: 2px; }
 .section-intro {
     max-width: 900px;
     margin: 0 0 1.4rem;
@@ -676,10 +681,87 @@ function directPreviewRows(tbody) {
 
 // A link from a higher-risk list opens the row wherever it sits: past a table's preview, or in a closed fold
 // (issue 46), then moves focus to it so a keyboard reader lands on it too.
+// Tabs for a report of several sections (Anton, 2026-12-20): an overview first, then one tab per module. Sections
+// carry data-tab="overview" or data-tab-label; nothing is moved, only hidden, so every id and link still resolves.
+function reportTabSections(main) {
+    return Array.from(main.children).filter(function(el) {
+        return el.hasAttribute("data-tab") || el.hasAttribute("data-tab-label");
+    });
+}
+
+function reportTabKey(section) {
+    return section.getAttribute("data-tab") === "overview" ? "overview" : section.id;
+}
+
+function activateReportTab(key) {
+    const main = document.querySelector("main.report-main[data-tabbed]");
+    if (!main || !main.classList.contains("tabs-on")) return;
+    reportTabSections(main).forEach(function(section) {
+        section.hidden = reportTabKey(section) !== key;
+    });
+    main.querySelectorAll(".report-tab").forEach(function(button) {
+        const on = button.getAttribute("data-key") === key;
+        button.setAttribute("aria-selected", on ? "true" : "false");
+        button.tabIndex = on ? 0 : -1;
+    });
+}
+
+function activateTabFor(element) {
+    const main = document.querySelector("main.report-main[data-tabbed]");
+    if (!main || !element) return;
+    const section = reportTabSections(main).find(function(s) { return s === element || s.contains(element); });
+    if (section) activateReportTab(reportTabKey(section));
+}
+
+function setupReportTabs() {
+    const main = document.querySelector("main.report-main[data-tabbed]");
+    if (!main) return;
+    const sections = reportTabSections(main);
+    const modules = sections.filter(function(s) { return s.hasAttribute("data-tab-label"); });
+    if (modules.length < 2) return;
+    const bar = document.createElement("div");
+    bar.className = "report-tabs";
+    bar.setAttribute("role", "tablist");
+    bar.setAttribute("aria-label", "Report sections");
+    [{key: "overview", label: "Overview"}].concat(modules.map(function(s) {
+        return {key: s.id, label: s.getAttribute("data-tab-label")};
+    })).forEach(function(tab) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "report-tab";
+        button.setAttribute("role", "tab");
+        button.setAttribute("data-key", tab.key);
+        button.textContent = tab.label;
+        button.addEventListener("click", function() {
+            activateReportTab(tab.key);
+            window.scrollTo({top: main.offsetTop, behavior: "smooth"});
+        });
+        bar.appendChild(button);
+    });
+    main.insertBefore(bar, main.firstChild);
+    main.classList.add("tabs-on");
+    const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+    if (target) activateTabFor(target); else activateReportTab("overview");
+    window.addEventListener("hashchange", function() {
+        const el = document.getElementById(location.hash.slice(1));
+        if (el) { activateTabFor(el); el.scrollIntoView(); }
+    });
+    // A link to the anchor already in the address fires no hashchange: open its tab on the click itself.
+    document.addEventListener("click", function(event) {
+        const link = event.target.closest ? event.target.closest('a[href^="#"]') : null;
+        if (!link) return;
+        const el = document.getElementById(link.getAttribute("href").slice(1));
+        if (el) activateTabFor(el);
+    });
+}
+
+document.addEventListener("DOMContentLoaded", setupReportTabs);
+
 function revealRow(event, id) {
     const row = document.getElementById(id);
     if (!row) return;
     event.preventDefault();
+    activateTabFor(row);
     row.classList.remove("preview-overflow");
     let fold = row.closest("details");
     while (fold) {
@@ -1179,12 +1261,15 @@ window.addEventListener("scroll", function() {
 
 <button id="toTop" type="button" title="Back to top" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
 
-<main class="report-main">
+{% set result_sections = (phenotype_modules|length) + (1 if longevity else 0) + (other_modules|length) + (pgx_modules|length) + (1 if prs_traits else 0) %}
+{% set multi_section = result_sections > 1 %}
+{# A report of several sections is tabbed (Anton, 2026-12-20: "a tabbed report instead of a long html one, where the
+   first page is stats and the list of what was run and the others are a tab per module"). Each section says which
+   tab it belongs to; `setupReportTabs` builds the bar. Without the script every section stays on one page. #}
+<main class="report-main"{% if multi_section %} data-tabbed{% endif %}>
 
-    {% set result_sections = (phenotype_modules|length) + (1 if longevity else 0) + (other_modules|length) + (pgx_modules|length) + (1 if prs_traits else 0) %}
-    {% set multi_section = result_sections > 1 %}
     {% if multi_section %}
-    <nav class="contents" aria-label="Report contents">
+    <nav class="contents" aria-label="Report contents" data-tab="overview">
         <p class="contents-title">Report contents</p>
         <ul>
             {% if opening_summary %}
@@ -1227,7 +1312,7 @@ window.addEventListener("scroll", function() {
     {% if longevity %}{% for v in longevity.risk_rows or [] %}{% set ns_risk.rows = ns_risk.rows + [{"v": v, "module": "Longevity Map"}] %}{% endfor %}{% endif %}
     {% for mod in other_modules %}{% for v in mod.risk_rows or [] %}{% set ns_risk.rows = ns_risk.rows + [{"v": v, "module": mod.display_name}] %}{% endfor %}{% endfor %}
     {% if multi_section and ns_risk.rows %}
-    <section class="report-section" id="higher-risk">
+    <section class="report-section" id="higher-risk" data-tab="overview">
         <p class="section-kicker">Summary</p>
         <h2>Higher-risk results</h2>
         <p class="section-intro">Results read from your file that a module marks as the higher-risk version, in the order of the sections below. Each links to its row, shown in red in its table. Inferred results are never listed here, and nothing is added up.</p>
@@ -1239,7 +1324,7 @@ window.addEventListener("scroll", function() {
        section's status, so a section with nothing to show still reads as one that ran. #}
     {% set s = opening_summary %}
     {% set counted = s.panels | selectattr("sites") | list | length > 0 %}
-    <section class="report-section" id="summary">
+    <section class="report-section" id="summary" data-tab="overview">
         <p class="section-kicker">Summary</p>
         <h2>At a glance</h2>
         {% if s.clinvar or s.strong or s.drugs or s.phenotype_calls or s.phenotype_undecided %}
@@ -1344,7 +1429,7 @@ window.addEventListener("scroll", function() {
 
 
     {% if longevity %}
-    <section class="report-section" id="variants">
+    <section class="report-section" id="variants" data-tab-label="{{ module_display_names.get("longevitymap", "Longevity Variants") }}">
         <p class="section-kicker">Module results</p>
         <h2>{{ module_display_names.get("longevitymap", "Longevity Variants") }}</h2>
         {% set files_module = "longevitymap" %}{% include "files_mismatch.html.j2" %}
@@ -1405,7 +1490,7 @@ window.addEventListener("scroll", function() {
     {% endif %}
 
     {% for mod in other_modules %}
-    <section class="report-section" id="module-{{ mod.module_name }}">
+    <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.display_name }}">
         <p class="section-kicker">Module results</p>
         <h2>{{ mod.display_name }}</h2>
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
@@ -1512,7 +1597,7 @@ window.addEventListener("scroll", function() {
     {% endfor %}
 
     {% for mod in pgx_modules %}
-    <section class="report-section" id="module-{{ mod.module_name }}">
+    <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.display_name }}">
         <p class="section-kicker">Pharmacogenomics</p>
         <h2>{{ mod.display_name }}</h2>
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
@@ -1562,7 +1647,7 @@ window.addEventListener("scroll", function() {
 
     {% include "prs_section.html.j2" %}
 
-    <section class="report-section" id="about">
+    <section class="report-section" id="about" data-tab="overview">
         <p class="section-kicker">About this report</p>
         <h2>How to read this report</h2>
         <p>
@@ -1606,7 +1691,7 @@ window.addEventListener("scroll", function() {
        a module reads as "it found nothing" rather than "it was never read". The sentence naming them
        stays visible; the reasons are technical and sit in a fold. #}
     {% if module_exclusions %}
-    <section class="report-section" id="modules-not-read">
+    <section class="report-section" id="modules-not-read" data-tab="overview">
         <p class="section-kicker">Coverage</p>
         <h2>Modules not read in this run</h2>
         <p>
@@ -1646,7 +1731,7 @@ window.addEventListener("scroll", function() {
     {% endif %}
 
     {% if module_provenance or credits %}
-    <section class="report-section" id="technical">
+    <section class="report-section" id="technical" data-tab="overview">
         <p class="section-kicker">For reproducing this report</p>
         <h2>Technical details</h2>
         <details class="appendix">

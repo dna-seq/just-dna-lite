@@ -3355,3 +3355,76 @@ def test_a_long_genotype_wraps_in_its_cell() -> None:
                         "module": "m"}, {})
     html = _render(other_modules=[_module_data([v])])
     assert '<td class="genotype-cell">' in html and "td.genotype-cell { white-space: normal; overflow-wrap: anywhere; }" in html
+
+
+# --- A report of several sections is tabbed (Anton, 2026-12-20) ---------------------------------------------------
+
+def _two_module_report() -> str:
+    a = {**_module_data([_build_variant(_trait_row("rs1", 0.0, "risk"), {})]), "module_name": "alpha", "display_name": "Alpha"}
+    b = {**_module_data([_build_variant(_trait_row("rs2", 0.0, "risk"), {})]), "module_name": "beta", "display_name": "Beta"}
+    return _render(other_modules=[a, b])
+
+
+def test_a_multi_section_report_marks_its_tabs_and_a_single_one_does_not() -> None:
+    html = _two_module_report()
+    assert '<main class="report-main" data-tabbed>' in html
+    assert 'id="module-alpha" data-tab-label="Alpha"' in html and 'id="module-beta" data-tab-label="Beta"' in html
+    assert 'id="about" data-tab="overview"' in html  # technical needs module provenance, absent here
+    single = _render(other_modules=[_module_data([_build_variant(_trait_row("rs1", 0.0, "risk"), {})])])
+    assert '<main class="report-main">' in single and '<main class="report-main" data-tabbed>' not in single
+
+
+_TABS_DOM_JS = r"""
+const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+function el(tag, attrs) {
+    const e = {tagName: tag, attrs: Object.assign({}, attrs || {}), children: [], hidden: false, parent: null,
+        classList: {s: new Set(), add(c) { this.s.add(c); }, contains(c) { return this.s.has(c); }},
+        listeners: {}, get id() { return this.attrs.id || ""; },
+        hasAttribute(n) { return n in this.attrs; }, getAttribute(n) { return n in this.attrs ? this.attrs[n] : null; },
+        setAttribute(n, v) { this.attrs[n] = String(v); }, addEventListener(k, f) { this.listeners[k] = f; },
+        appendChild(c) { c.parent = this; this.children.push(c); }, insertBefore(c) { c.parent = this; this.children.unshift(c); },
+        contains(x) { while (x) { if (x === this) return true; x = x.parent; } return false; },
+        querySelectorAll(sel) { const out = []; const walk = n => n.children.forEach(c => { if (c.className === "report-tab") out.push(c); walk(c); }); walk(this); return out; },
+        offsetTop: 0};
+    return e;
+}
+const main = el("main", {"data-tabbed": ""});
+main.classList.add("report-main");
+const ids = {};
+input.sections.forEach(function(s) {
+    const sec = el("section", s.attrs); main.appendChild(sec); ids[s.attrs.id] = sec;
+    (s.rows || []).forEach(function(r) { const row = el("tr", {id: r}); sec.appendChild(row); ids[r] = row; });
+});
+global.location = {hash: input.hash || ""};
+global.history = {replaceState: () => {}};
+global.window = {addEventListener: () => {}, scrollTo: () => {}};
+global.document = {
+    querySelector: sel => sel === "main.report-main[data-tabbed]" ? main : null,
+    getElementById: id => ids[id] || null, createElement: tag => el(tag), addEventListener: () => {},
+};
+eval(input.script);
+setupReportTabs();
+const shown = () => main.children.filter(c => c.tagName === "section" && !c.hidden).map(c => c.id);
+const out = {tabs: main.children[0].children.map(b => b.textContent), first: shown()};
+const row = ids[input.row]; row.classList = {remove: () => {}}; row.closest = () => null; row.scrollIntoView = () => {}; row.focus = () => {};
+revealRow({preventDefault: () => {}}, input.row);
+out.afterReveal = shown();
+console.log(JSON.stringify(out));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run the report's script")
+def test_the_tabs_open_on_the_overview_and_a_risk_link_opens_its_modules_tab() -> None:
+    html = _two_module_report()
+    script = next(s for s in re.findall(r"<script>(.*?)</script>", html, re.S) if "setupReportTabs" in s)
+    sections = [{"attrs": {"id": "summary", "data-tab": "overview"}},
+                {"attrs": {"id": "module-alpha", "data-tab-label": "Alpha"}},
+                {"attrs": {"id": "module-beta", "data-tab-label": "Beta"}, "rows": ["risk-beta-1"]},
+                {"attrs": {"id": "technical", "data-tab": "overview"}}]
+    payload = json.dumps({"script": script, "sections": sections, "row": "risk-beta-1"})
+    run = subprocess.run(["node", "-e", _TABS_DOM_JS], input=payload, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr[-2000:]
+    out = json.loads(run.stdout)
+    assert out["tabs"] == ["Overview", "Alpha", "Beta"]
+    assert out["first"] == ["summary", "technical"]       # the overview: its sections at the top and the bottom
+    assert out["afterReveal"] == ["module-beta"]          # a link to a row opens that module's tab

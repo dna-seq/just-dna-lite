@@ -564,6 +564,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   anchor (`risk_anchor`, `tabindex=-1`), a red tint and a *Higher risk* badge; the section lists them under its summary
   card (whose count links there), a multi-section report lists all of them at the top, and `revealRow` opens a row past
   the preview or in a fold and focuses it. Tests: `tests/test_report_logic.py` (the reveal runs in node).
+- **A report of several sections is tabbed** (Anton, 2026-12-20: "a tabbed report instead of a long html one, where
+  the first page is stats and the list of what was run and the others are a tab per module"). `<main>` carries
+  `data-tabbed` when `multi_section`; each section says its tab, `data-tab="overview"` (contents, higher-risk list, At a
+  glance, how to read, modules not read, technical details) or `data-tab-label` (each module, Combined results,
+  Polygenic scores). `setupReportTabs` builds the bar and only hides sections, so every id still resolves; a link, a
+  hash or `revealRow` opens the tab holding its target. Without the script the page reads as one. A single-section
+  report is never tabbed. Tests: `tests/test_report_logic.py` (the tabs run in node).
 - **Each row opens on an effect bar where the module states a size** (`report_logic.apply_effect_bars`, after
   `apply_directionality`; the maintainer, 2026-12-14): copies of the effect allele × the per-copy effect (ln of
   a ratio measure, a `beta` or `log(OR)` as written, read through the format's `EFFECT_MEASURE_NULLS`), divided
