@@ -5,6 +5,16 @@ owner. A done item leaves this file in the commit that lands it. Written on 2026
 `docs/INVESTIGATE_*.md`, `plans/handoffs/`, the open issues and the code as it was that day; nothing
 before that day is carried as backlog. The lead seat keeps it (`docs/seats/LEAD.md`).
 
+## RM20 — A report for several people
+
+**State:** building: step 1 (the generator returns its view model; `pipelines compare-report` joins samples by position
+and checks module versions) · **Owner:** lead
+
+Anton, 2026-12-20 ("can you work on blockers" of `docs/MULTI_SAMPLE_REPORT.md`): one report with a column per person
+on the real template. In the note's order: (1) the per-position join and the module-version check, with a CLI command
+writing a comparison from N samples' existing annotations; (2) a shared effect scale and per-position coverage reasons;
+(3) the web UI's sample picker and a home for the report. The prototype that showed the shape is in the note.
+
 ## RM6 — The open issues, sorted into plan or answered
 
 **State:** unattended: the rest of the open issues; #7, #10 and #11 answered and closed and #17 answered on 2026-11-20 (desk #68), #19 and #20 planned as RM10 · **Owner:** correspondence
