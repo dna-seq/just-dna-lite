@@ -5,6 +5,17 @@ owner. A done item leaves this file in the commit that lands it. Written on 2026
 `docs/INVESTIGATE_*.md`, `plans/handoffs/`, the open issues and the code as it was that day; nothing
 before that day is carried as backlog. The lead seat keeps it (`docs/seats/LEAD.md`).
 
+## RM21 — Default modules from the module store; the HuggingFace legacy modules retired
+
+**State:** unattended, after RM20 step 1 (Anton may move it first) · **Owner:** lead
+
+Anton, 2026-12-20: drop the legacy modules in `just-dna-seq/annotators` on HuggingFace in favour of the module store's
+versions, with a configuration file naming the modules new users get installed. Shape proposed to him the same day:
+`default_modules` in `modules.yaml` (registry ids, optional pinned version), installed from the production store on
+first start and by `pipelines install-defaults` (installed ones untouched, a user's removals respected); the
+HuggingFace source leaves the default sources; the demo installs the same defaults; offline, a fresh install starts
+with no modules and says why; tests on HuggingFace modules move to local fixtures.
+
 ## RM20 — A report for several people
 
 **State:** building: step 1 (the generator returns its view model; `pipelines compare-report` joins samples by position
