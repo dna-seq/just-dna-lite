@@ -308,3 +308,7 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   stored 2.1.0 report and stay as dated; Table 1 is desk #221's.
 - **Desk #69 closed on its default** (Georg's "Researchers, including citizen scientists", in the master since
   53db27f): https://github.com/longevity-genie/desk/issues/69#issuecomment-7878205564
+- **More production changes, 2026-12-20** (the lead's 653062138): big_five_personality_snps 3.2.8 (d58d07d6: sections
+  named by trait alone, with an introduction and heritability label; same variants and values), bodybuilding 2.0.1 and
+  vo2max 3.0.1 (6b421541: odds in words, refreshed cross-module flags, short section introductions). Paper: no worked
+  example uses them; Table 1 is desk #221's.
