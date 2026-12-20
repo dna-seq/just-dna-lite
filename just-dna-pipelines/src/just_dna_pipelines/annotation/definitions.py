@@ -22,7 +22,7 @@ from just_dna_pipelines.annotation.duckdb_assets import (
     user_annotated_vcf_duckdb,
 )
 from just_dna_pipelines.annotation.hf_assets import (
-    hf_annotators_dataset,
+    installed_modules,
     user_hf_module_annotations,
     hf_module_source_assets,
 )
@@ -166,7 +166,7 @@ def _build_definitions() -> Definitions:
     # 3. HuggingFace module annotation assets (self-contained, no Ensembl needed)
     _hf_modules = Definitions(
         assets=[
-            hf_annotators_dataset,
+            installed_modules,
             user_hf_module_annotations,
             *hf_module_source_assets,
         ],
