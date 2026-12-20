@@ -1117,3 +1117,15 @@ def test_a_module_without_registers_reads_as_before() -> None:
     assert report_logic.called_conclusions(rows, "CYP2C19") == [
         c.conclusion for c in call.candidates if c.conclusion.rstrip(".") != c.phenotype]
     assert report_logic.detailed_conclusions(rows) == []
+
+
+def test_a_drug_result_without_deletion_versions_says_it_assumes_two_copies(tmp_path) -> None:
+    """statin 0.2.1's SLCO1B1 defines no deletion, so a hidden missing copy could change the result (the model
+    reviewer, 2026-12-20); the limit is said before the advice. A withheld call gives no advice and no such line."""
+    gene = _cyp_panel()
+    called = call_gene("drug_response", gene, _evidence(gene, {**_CONTROL_1, _S1: ["A", "G"]}))
+    text = _render_calls(tmp_path, [called])
+    assert "This result assumes two copies of CYP2C19" in text
+    assert text.index("This result assumes two copies") < text.index("clopidogrel")
+    withheld = call_gene("drug_response", gene, _evidence(gene, _CONTROL_1))
+    assert "assumes two copies" not in _render_calls(tmp_path, [withheld])
