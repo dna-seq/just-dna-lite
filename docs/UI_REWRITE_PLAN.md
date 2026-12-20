@@ -1,0 +1,76 @@
+# A TypeScript UI beside Reflex, then instead of it
+
+Asked by Anton on 2026-12-20: Reflex costs us the extra complexity of Python compiled to React. This note proposes
+an alternative UI on bun and TypeScript, the stack of [MitoAge](https://github.com/dna-seq/mitoage) (Astro 7,
+SolidJS islands, d3, hyparquet reading Parquet in the browser, bun for scripts and builds), and a staged path to it.
+Nothing here is built yet.
+
+## What differs from MitoAge
+
+MitoAge is a static site over a published dataset; it needs no server. Just-DNA-Lite is an application: it takes
+uploads, starts Dagster runs, follows them, installs modules from a registry and scores PRS on demand. So the new UI
+needs an HTTP API in front of the Python side. Most of that API exists already in a second form: the MCP server
+(`just_dna_pipelines.lite_mcp`) exposes samples, modules, installs, background annotation jobs, results and module
+validation, with its state on disk. The web UI's Dagster helpers (`webui.dagster_reads`, `webui.dagster_runs`) and the
+report routes (`/api/report/...`) are the rest.
+
+## Stages
+
+Each stage ships on its own and leaves the Reflex UI working.
+
+1. **One API.** A FastAPI app (`just_dna_lite.api`) over the functions the MCP server and the Reflex state already
+   call: samples (list, upload, delete), runs (start, status as server-sent events, logs), outputs and reports, modules
+   and the registry, PRS (catalog search, compute, results). It is the MCP server's logic behind HTTP routes, with an
+   OpenAPI schema from which the TypeScript client is generated. `uv run start` serves it next to Reflex. Tests are
+   plain HTTP tests, which the Reflex state never had.
+2. **A read-only UI.** An Astro + Solid app in `ui/` (bun, TypeScript), built to static files that the API serves:
+   the sample list, reports, annotation tables paged in the browser with hyparquet (range requests on the parquet the
+   API serves), the module catalog. Read-only first, because reading carries none of Reflex's hard parts (locks,
+   background events, compute workers, fork safety).
+3. **Actions.** Upload, start analysis, run progress, module install and publish, and the Predictions tab. Long work
+   stays in the Python worker processes; the UI only calls the API and listens to events.
+4. **PRS.** The trait and score pickers, the results grid, ancestry and the comparison, against just-prs's Python API
+   through stage 1's routes.
+5. **Reflex retired.** Once the new UI covers what people use, `webui/` and its pins (`reflex==0.12.0`,
+   `granian<2.8.6`, the Reflex component packages) leave the workspace. The immutable demo serves the static build.
+
+## A separate PRS UI library first?
+
+Recommendation: no separate library first. Build the PRS screens inside the new UI, as their own folder of
+components (`ui/src/prs/`), and extract a package only when a second app needs them. Today prs-ui has two users, the
+standalone `prs-ui` app and this one; a TypeScript port would need its own backend for the standalone case, which is
+stage 1's work done twice. Extracting later costs a move; extracting first freezes an interface before anything has
+used it. If the standalone PRS app matters on its own, it can reuse stage 1's PRS routes by running the same API
+with only those routes mounted.
+
+## Strong points
+
+- No Python compiled to React: about a third of the web UI rules in `CLAUDE.md` exist only because of Reflex (state
+  locks, `background=True` events, compute workers to keep Polars off the event loop, per-visitor grid slots, the
+  SSR bundle patch, the Granian deadlock pin). A plain API and a static UI have none of these.
+- Typed from end to end: the client is generated from the API schema, and `tsc` checks the UI.
+- Fast development: Vite reloads in milliseconds; Reflex recompiles the app.
+- Static output: the UI and the public demo are files, so the demo can be served by any web server, and reports can
+  later become Solid pages reading their run manifest.
+- Browser-side tables: hyparquet pages a large parquet by range requests, replacing the grid paging that had to be
+  made O(page) on the server.
+- One stack with MitoAge: d3 charts and components can be shared.
+- The API is useful on its own: scripts, other apps and tests can call it.
+
+## Weak points and costs
+
+- Two languages: contributors need TypeScript as well as Python, and every screen crosses the API.
+- The API is real work: uploads of large VCFs, job progress, errors with their reasons, and the immutable mode's
+  refusals all have to be designed as HTTP, where Reflex hid them in state.
+- Parity takes time: the Reflex UI has many screens (samples, outputs, reports, PRS workbench, modules, registry,
+  predictions, local model), and both UIs run side by side until the last stage.
+- prs-ui's Python grid logic is not reused; its behaviour is re-implemented.
+- End users must not need bun: a locked-down Windows blocks unsigned executables (see "Running" in `CLAUDE.md`), so
+  the UI is built once, in CI or before a release, and shipped as static files inside the Python package. Only
+  developers run bun.
+- Accessibility, keyboard use and the existing design rules (`docs/DESIGN.md`) have to be carried over by hand.
+
+## Order of the first work
+
+Stage 1 first, as it pays off even if the UI never changes: one tested API over what the MCP server already does.
+Then stage 2's report and table views, which are where most visitors spend their time.
