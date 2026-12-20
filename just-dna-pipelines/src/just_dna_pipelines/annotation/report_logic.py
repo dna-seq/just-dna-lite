@@ -1169,14 +1169,18 @@ _FLAG_WORDS: dict[str, str] = {
     "limited_panel": "the test reads only some of the places that define this result",
     "strand_unconfirmed": "which DNA strand the study wrote its allele on is not confirmed",
     "dosage_model_poor": "the study's per-copy model fits this variant poorly",
-    "weak_evidence": "the evidence for this result is weak",
-    "selection_on_same_data": "the variant was picked and tested in the same data, which can overstate its effect",
+    # The model reviewer's wordings from the modules' vocabularies (2026-12-20), the curator to correct.
+    "weak_evidence": "evidence for this finding is limited",
+    "selection_on_same_data": "the same people were used to select the variant and estimate its effect, so the "
+                              "estimate may be too large",
+    "overlapping_signal": "nearby variants may reflect the same signal, so do not add their effects",
 }
 _FLAG_PREFIX_WORDS: dict[str, str] = {
     "tier:": "evidence tier {} (module's scale)",
     "also_in:": "also in the module {}",
     "locus_overlap:": "shares its stretch of DNA with {}",
 }
+_ANCESTRY_FLAG = "ancestry_specific:"
 
 
 def _flag_target(value: str) -> str:
@@ -1193,6 +1197,10 @@ def _flag_text(tag: str) -> str:
     """A flag in words, or "" for a token not worded here, which a reader never sees."""
     if tag in _FLAG_WORDS:
         return _FLAG_WORDS[tag]
+    if tag.startswith(_ANCESTRY_FLAG) and len(tag) > len(_ANCESTRY_FLAG):
+        codes = [c for c in re.split(r"[,;/ ]+|\bor\b", tag[len(_ANCESTRY_FLAG):]) if c.strip()]
+        names = " or ".join(_ancestry_text(c) for c in codes)
+        return f"the evidence for this finding is specific to people of {names} ancestry"
     for prefix, words in _FLAG_PREFIX_WORDS.items():
         if tag.startswith(prefix) and len(tag) > len(prefix):
             return words.format(_flag_target(tag[len(prefix):]))

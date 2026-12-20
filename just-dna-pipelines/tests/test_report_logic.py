@@ -3433,8 +3433,11 @@ def test_the_tabs_open_on_the_overview_and_a_risk_link_opens_its_modules_tab() -
 @pytest.mark.parametrize(("flags", "shown"), [
     (["tier:B", "also_in:gut_liver_teeth"], f"evidence tier B (module's scale); also in the module {report_logic.get_module_display_name('gut_liver_teeth')}"),
     (["locus_overlap:rs34232196"], "shares its stretch of DNA with the variant rs34232196"),
-    (["weak_evidence", "selection_on_same_data"], "the evidence for this result is weak; the variant was picked and "
-                                                  "tested in the same data, which can overstate its effect"),
+    (["weak_evidence", "selection_on_same_data"], "evidence for this finding is limited; the same people were used to "
+                                                  "select the variant and estimate its effect, so the estimate may be too large"),
+    (["overlapping_signal"], "nearby variants may reflect the same signal, so do not add their effects"),
+    (["ancestry_specific:AFR"], "the evidence for this finding is specific to people of African ancestry"),
+    (["ancestry_specific:AFR,EAS"], "the evidence for this finding is specific to people of African or East Asian ancestry"),
     (["eur_only_evidence", "limited_panel"], "the evidence comes from studies of people of European ancestry only; "
                                              "the test reads only some of the places that define this result"),
     (["locus_overlap:lipidmetabolism"], f"shares its stretch of DNA with {report_logic.get_module_display_name('lipidmetabolism')}"),
