@@ -316,3 +316,7 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   simplified, sleep adds eight explanations and strand uncertainty at two sites, no numerical changes). Registry read
   2026-12-20: coronary 2.4.2 and skin_looks 0.4.3 are the latest. Paper: no worked example uses them, and the paper
   names no module version for them outside Table 1 (desk #221).
+- **eyes_ears 0.2.0 and drug_response 0.1.0 in production** (the model-reviewer's 653202742 and 653203704, production
+  verified by it): eyes_ears adds hearing and balance (27 otosclerosis signals, six vertigo); drug_response is new,
+  CYP2C19 and clopidogrel. Not re-read in the registry (quota held). Paper: no worked example uses them; Table 1 is
+  desk #221's.
