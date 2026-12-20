@@ -34,7 +34,7 @@ def _rows() -> list[dict]:
                                "effect_unit": unit, "phenotype": f"{rsid} finding", **extra}, {rsid: studies})
     return [
         row("rs1", ["C", "T"], "per copy of the effect allele", [_study("1", ["EUR"]), _study("1", ["EUR"])]),
-        row("rs2", ["T", "T"], "carriers vs non-carriers", [_study("2", [], "European and Asian samples")]),
+        row("rs2", ["T", "T"], "model not stated", [_study("2", [], "European and Asian samples")]),
         row("rs3", ["C", "C"], "per copy; per copy not stated", [_study("3", ["EAS"]), _study("4", [], "Han")]),
         row("rs4", ["C", "T"], None, [_study("5", [], "")]),
     ]
@@ -88,9 +88,9 @@ def test_each_tampering_is_caught_and_names_its_row(tmp_path: Path, old: str, ne
 def test_a_bar_on_a_row_without_a_per_copy_model_fails(tmp_path: Path) -> None:
     report = _render(tmp_path, _rows())
     html = report.read_text(encoding="utf-8")
-    # Give rs2 (carrier estimate, shown as reported) a bar copied from rs1's row.
+    # Give rs2 (no stated model, shown as a study dot) a bar copied from rs1's row.
     bar = html[html.index('<div class="effect-bar-cell">'):html.index("</div>", html.index('<div class="effect-bar-cell">')) + 6]
-    reported = html.index("Study: OR 1.3 for allele T")
+    reported = html.index("Study: 1.3× the odds for allele T")
     start = html.rindex('<div class="study-estimate', 0, reported)
     end = html.index("</div>", reported) + len("</div>")
     report.write_text(html[:start] + bar + html[end:], encoding="utf-8")
@@ -254,9 +254,9 @@ def test_per_allele_beside_an_unstated_dosage_model_fails(tmp_path: Path) -> Non
     copy" (the model reviewer, 2026-12-19)."""
     report = _render(tmp_path, _rows())
     html = report.read_text(encoding="utf-8")
-    assert "<strong>1.3</strong> for allele T" in html
+    assert "<strong>1.3×</strong> the odds for allele T" in html
     assert [f.outcome for f in check_report(report, layout=False) if f.check == "study" and "rs2" in f.where] == ["passed"]
-    report.write_text(html.replace("<strong>1.3</strong> for allele T", "<strong>1.3</strong> per T", 1), encoding="utf-8")
+    report.write_text(html.replace("<strong>1.3×</strong> the odds for allele T", "<strong>1.3×</strong> the odds per T", 1), encoding="utf-8")
     failed = [f for f in check_report(report, layout=False) if f.outcome == "failed" and f.check == "study"]
     assert failed and "per <allele>" in failed[0].detail
 

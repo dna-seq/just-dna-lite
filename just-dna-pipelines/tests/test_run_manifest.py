@@ -48,7 +48,7 @@ def test_each_shown_row_is_recorded_with_its_status_model_and_reason(tmp_path: P
     assert set(by_rsid) == {"rs1", "rs2", "rs3", "rs4", "rs5"}
     assert [by_rsid[k]["call_status"] for k in ("rs1", "rs3", "rs5")] == ["called", "inferred", "uncovered"]
     assert by_rsid["rs1"]["effect"]["model"] == "per_copy" and by_rsid["rs1"]["effect"]["missing"] is None
-    assert by_rsid["rs2"]["effect"] == {"model": "as_reported", "text": "OR 1.5 as reported", "offset": None,
+    assert by_rsid["rs2"]["effect"] == {"model": "as_reported", "text": "study figure: 1.5× the odds", "offset": None,
                                         "tone": None, "unit": None,
                                         "missing": "the structured study unit (effect_unit) is missing or does not say per copy",
                                         "study": "dot"}

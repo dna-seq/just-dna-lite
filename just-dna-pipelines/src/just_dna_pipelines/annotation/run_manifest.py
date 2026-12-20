@@ -78,7 +78,7 @@ def _effect_record(variant: dict) -> dict:
     without copy arithmetic) or None (nothing shown), with the reason in `missing`."""
     bar = variant.get("effect_bar")
     if bar:
-        return {"model": "per_copy", "text": bar["text"], "offset": bar["offset"], "tone": bar["tone"],
+        return {"model": bar.get("model", "per_copy"), "text": bar["text"], "offset": bar["offset"], "tone": bar["tone"],
                 "unit": bar.get("unit") or None, "missing": None}
     reported = variant.get("effect_reported") or ""
     # What the row showed instead of a bar (`report_logic._study_estimate`): a study dot, the study's direction in

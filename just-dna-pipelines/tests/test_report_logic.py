@@ -2371,7 +2371,7 @@ def test_an_odds_ratio_bar_is_copies_times_log_or_scaled_to_the_largest_two_copy
     assert rows[0]["effect_bar"]["tone"] == "risk" and rows[3]["effect_bar"]["tone"] == "protective"
     assert rows[2]["effect_bar"]["width"] == 0 and rows[2]["effect_bar"]["tone"] == "neutral"
     assert rows[3]["effect_bar"]["offset"] < 0 < rows[0]["effect_bar"]["offset"]
-    assert "OR 4 for 2 copies" in rows[0]["effect_bar"]["text"]
+    assert "4× the odds for 2 copies" in rows[0]["effect_bar"]["text"] and "OR" not in rows[0]["effect_bar"]["text"]
     assert rows[2]["effect_bar"]["text"].startswith("None of your copies is the effect allele")
     assert "no change" not in rows[2]["effect_bar"]["text"]
 
@@ -2475,20 +2475,20 @@ def test_a_directional_bar_shades_from_grey_and_keeps_the_result_text() -> None:
     assert "Moderately higher risk" in summaries[0] and "shown by the bar" not in html
 
 
-@pytest.mark.parametrize(("unit", "restored"), [(None, False), ("odds ratio for carriers", False),
-                                                ("per copy of the effect allele", True)],
-                         ids=["no-unit", "carrier-estimate", "inferred"])
+@pytest.mark.parametrize(("unit", "restored"), [(None, False), ("per copy of the effect allele", True)],
+                         ids=["no-unit", "inferred"])
 def test_no_dosage_bar_without_a_per_copy_model_or_on_an_inferred_genotype(unit, restored) -> None:
     """The model reviewer, 2026-12-14: rs5742904's carrier OR 7.0 drawn as a per-copy bar; an inferred
     reference genotype read as "no change"."""
     v = _build_variant(_effect_row("rs5742904", ["C", "T"], 7.0, "OR", unit=unit), {})
     v["restored"] = restored
     assert apply_effect_bars([v]) is False
-    assert v["effect_bar"] is None and v["effect_reported"] == "OR 7 as reported"
+    assert v["effect_bar"] is None and v["effect_reported"] == "study figure: 7× the odds"
     html = _render(other_modules=[_module_data([v])])
     row_text = re.sub(r"<[^>]+>", " ", html.split('class="variant-summary')[1].split("</tr>")[0])
     per = "per" if unit == "per copy of the effect allele" else "for allele"  # "per T" only with a per-copy model
-    assert f"Study: OR 7 {per} T" in html and "per copy" not in row_text  # the study's value; the tooltip names the reason
+    assert f"Study: 7× the odds {per} T" in html and "per copy" not in row_text  # the study's value; the tooltip names the reason
+    assert "OR 7" not in row_text and "as reported" not in html  # issue 47: no acronym, no "as reported"
     assert 'class="effect-bar-key"' not in html and "no change" not in html
 
 
@@ -2500,15 +2500,15 @@ def test_a_poor_per_copy_model_flag_shows_the_study_value_with_its_caveat_and_no
     plain = _build_variant(_effect_row("rs1805007", ["C", "T"], 2.0, "OR", unit="per copy of the effect allele"), {})
     assert apply_effect_bars([flagged, plain]) is True
     assert flagged["effect_bar"] is None and plain["effect_bar"] is not None
-    assert flagged["effect_reported"] == "OR 2.97 as reported (per-copy model fits poorly)"
+    assert flagged["effect_reported"] == "study figure: 2.97× the odds (per-copy model fits poorly)"
     assert "dosage_model_poor" in flagged["effect_missing"]
     # The manifest's reason tells it apart from strand uncertainty (the reviewer, 2026-12-15).
     strand = _build_variant(_effect_row("rs9", ["T", "T"], 2.97, "OR", flags=["strand_unconfirmed"]), {})
     apply_effect_bars([strand])
-    assert strand["effect_reported"] == "OR 2.97 as reported" and "strand_unconfirmed" in strand["effect_missing"]
+    assert strand["effect_reported"] == "study figure: 2.97× the odds" and "strand_unconfirmed" in strand["effect_missing"]
     assert strand["effect_missing"] != flagged["effect_missing"]
     html = _render(other_modules=[_module_data([flagged, plain])])
-    assert "Study OR <strong>2.97</strong> per T" in html  # a per-copy model is stated, only a poor fit and "per-copy model fits poorly" in html and "OR 8.8" not in html
+    assert "Study: <strong>2.97×</strong> the odds per T" in html  # a per-copy model is stated, only a poor fit and "per-copy model fits poorly" in html and "OR 8.8" not in html
 
 
 @pytest.mark.parametrize(("value", "null", "shown"), [
@@ -2713,7 +2713,7 @@ def test_a_row_takes_the_unit_of_the_study_whose_estimate_it_carries() -> None:
     v = _build_variant(_effect_row("rs12913832", ["A", "A"], 0.74, "OR", allele="A", unit=None), {"rs12913832": studies})
     assert v["effect_unit"] == "odds ratio per copy for a low tan response"
     apply_effect_bars([v])
-    assert v["effect_bar"] is not None and "OR 0.55 for 2 copies" in v["effect_bar"]["text"]
+    assert v["effect_bar"] is not None and "0.55× the odds for 2 copies" in v["effect_bar"]["text"]
     w = _build_variant(_effect_row("rs1", ["A", "A"], 0.33, "OR", allele="A", unit=None), {"rs1": studies})
     assert w["effect_unit"] == ""  # no study carries 0.33 and the rest disagree: nothing taken
 
@@ -2898,7 +2898,7 @@ def test_a_ratio_without_a_per_copy_model_is_a_study_dot_with_the_allele_count_a
     """An odds ratio the module does not state per copy is placed as the study gave it, centred on 1, never
     multiplied by the reader's copies; the reader's count is its own line, and an inferred one says so."""
     risk = _build_variant(_effect_row("rs1", ["T", "T"], 1.30, "OR", unit=None), {})
-    low = _build_variant(_effect_row("rs2", ["C", "T"], 0.80, "OR", unit="carriers vs non-carriers"), {})
+    low = _build_variant(_effect_row("rs2", ["C", "T"], 0.80, "OR", unit="effect size, model not stated"), {})
     inferred = _build_variant({**_effect_row("rs3", ["C", "C"], 1.10, "OR", unit=None),
                                "genotype_evidence": EVIDENCE_RESTORED}, {})
     barred = _build_variant(_effect_row("rs4", ["C", "T"], 1.2, "OR"), {})
@@ -2907,8 +2907,8 @@ def test_a_ratio_without_a_per_copy_model_is_a_study_dot_with_the_allele_count_a
     dots = {v["rsid"]: v["effect_study"] for v in (risk, low, inferred)}
     assert all(d["kind"] == "dot" for d in dots.values())
     assert dots["rs2"]["left"] < 50 < dots["rs3"]["left"] < dots["rs1"]["left"] <= 100
-    assert dots["rs1"]["label"] == "Study: OR 1.3 for allele T"   # never 1.3² for T/T, and no per-copy claim
-    assert dots["rs3"]["label"] == "Study: OR 1.1 for allele T"
+    assert dots["rs1"]["label"] == "Study: 1.3× the odds for allele T"   # never 1.3² for T/T, and no per-copy claim
+    assert dots["rs3"]["label"] == "Study: 1.1× the odds for allele T"
     html = _render(other_modules=[_module_data([risk, low, inferred, barred])])
     assert "You carry 2 of 2 T" in html and "Inferred, not read: 0 of 2 T" in html
     assert html.count('class="effect-dot"') == 3
@@ -3262,3 +3262,37 @@ def test_every_counted_higher_risk_row_is_listed_linked_and_reachable_past_the_p
     run = subprocess.run(["node", "-e", _REVEAL_DOM_JS], input=payload, capture_output=True, text=True)
     assert run.returncode == 0, run.stderr[-2000:]
     assert json.loads(run.stdout) == {"hidden": False, "open": True, "focused": True, "prevented": True}
+
+
+# --- A carrier estimate is drawn for the reader's own genotype, in words (issue 47; the maintainer, 2026-12-20) ---
+
+@pytest.mark.parametrize(("unit", "genotype", "drawn", "text"), [
+    ("odds ratio per carrier of one copy (heterozygotes), against non-carriers", ["C", "T"], 1.0,
+     "4.2× the odds for carriers of one copy, like you"),
+    ("odds ratio for carriers vs non-carriers", ["T", "T"], 1.0, "4.2× the odds for carriers, like you"),
+    ("odds ratio for carriers vs non-carriers", ["C", "C"], 0.0, "You carry no T: the study's 4.2× the odds is for carriers"),
+    ("odds ratio per carrier of one copy (heterozygotes), against non-carriers", ["T", "T"], None, None),
+], ids=["heterozygote-estimate", "carrier-homozygote", "non-carrier", "other-genotype"])
+def test_a_genotype_level_estimate_is_drawn_for_the_readers_genotype_never_per_copy(unit, genotype, drawn, text) -> None:
+    """Factor V Leiden in thrombophilia 3.0.1: the study's OR 4.22 for heterozygotes, against non-carriers, showed as
+    "OR 4.22 as reported", the module's strongest finding with no picture (Anton, 2026-12-20)."""
+    v = _build_variant(_effect_row("rs6025", genotype, 4.22, "OR", unit=unit), {})
+    other = _build_variant(_effect_row("rs9", ["C", "T"], 1.5, "OR"), {})  # per copy: its two-copy reach is 2 ln 1.5
+    apply_effect_bars([v, other])
+    if drawn is None:
+        assert v["effect_bar"] is None and "not your genotype" in v["effect_missing"]
+        assert v["effect_study"]["kind"] == "dot" and "another genotype" in v["effect_study"]["text"]
+        return
+    bar = v["effect_bar"]
+    assert bar["model"] == "genotype" and bar["text"] == text and "OR" not in bar["text"]
+    # Never multiplied: the reader's figure is 4.22 whatever the copies; the table's edge is the largest reach.
+    assert bar["offset"] == pytest.approx(drawn * math.log(4.22) / max(math.log(4.22), 2 * math.log(1.5)))
+    html = _render(other_modules=[_module_data([v, other])])
+    assert 'for carriers" is the study' in html and "as reported" not in html
+
+
+def test_the_details_name_a_ratio_in_words() -> None:
+    v = _build_variant(_effect_row("rs1", ["C", "T"], 4.22, "OR", unit=None), {})
+    apply_effect_bars([v])
+    assert v["effect_study"]["raw"] == "4.22× the odds" and v["effect_measure_words"] == "odds ratio (OR)"
+    assert report_logic.ratio_words("HR") == report_logic.ratio_words("RR") == "the risk"

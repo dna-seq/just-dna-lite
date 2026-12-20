@@ -178,7 +178,8 @@ def _check_bar(where: str, row: Node, record: Optional[dict]) -> list[Finding]:
     if record is None:
         out.append(Finding("bars", "not_assessed", where, "row not in the manifest"))
     else:
-        out.append(Finding("bars", "passed" if model == "per_copy" else "failed", where,
+        # `genotype`: a carrier estimate drawn for the reader's own genotype (issue 47), never multiplied.
+        out.append(Finding("bars", "passed" if model in ("per_copy", "genotype") else "failed", where,
                            f"bar drawn; manifest model {model!r}"))
     ends = row.find_all("span", "effect-bar-ends")
     labels = [_squash(s.text()) for s in ends[0].elements()] if ends else []

@@ -1656,6 +1656,53 @@ def _states_per_copy(variant: dict) -> bool:
     return any(_PER_COPY_UNIT.search(c) and not _DOSAGE_DOUBT.search(c) for c in clauses)
 
 
+# A unit stating a genotype-level estimate (carriers against non-carriers) rather than a per-copy one (issue 47;
+# the maintainer, 2026-12-20, of Factor V Leiden's "OR 4.22 as reported": the strongest finding had no picture).
+_ONE_COPY_UNIT = re.compile(r"\b(?:heterozygo\w*|one copy|a single copy|single copy)\b", re.IGNORECASE)
+_TWO_COPY_UNIT = re.compile(r"\b(?:homozygo\w*|two copies|both copies)\b", re.IGNORECASE)
+_CARRIER_UNIT = re.compile(r"\bcarriers?\b", re.IGNORECASE)
+
+
+def genotype_model_copies(variant: dict) -> Optional[frozenset[int]]:
+    """The copies of the effect allele a genotype-level estimate is for, read from its unit: {1} (heterozygotes,
+    one copy), {2} (homozygotes, two copies), {1, 2} (carriers); None when the unit states a per-copy model, no
+    genotype-level one, or doubts it. Such an estimate applies to the reader's genotype as stated, never per copy."""
+    unit = str(variant.get("effect_unit") or "")
+    if not unit or _states_per_copy(variant) or _DOSAGE_DOUBT.search(unit):
+        return None
+    one, two = bool(_ONE_COPY_UNIT.search(unit)), bool(_TWO_COPY_UNIT.search(unit))
+    if one != two:
+        return frozenset({1}) if one else frozenset({2})
+    if not one and _CARRIER_UNIT.search(unit):
+        return frozenset({1, 2})
+    return None
+
+
+def _carrier_words(model: frozenset[int]) -> str:
+    return {frozenset({1}): "carriers of one copy", frozenset({2}): "carriers of two copies"}.get(model, "carriers")
+
+
+# A ratio in words, never its acronym (issue 47: "do you really think that users understand what OR acronym is").
+_RATIO_WORDS = {"OR": "the odds", "HR": "the risk", "RR": "the risk"}
+
+
+_MEASURE_NAMES = {"OR": "odds ratio (OR)", "HR": "hazard ratio (HR)", "RR": "risk ratio (RR)",
+                  "BETA": "beta: a difference on the study's own scale", "LOG(OR)": "log odds ratio",
+                  "LOG(HR)": "log hazard ratio"}
+
+
+def measure_name(measure: str) -> str:
+    """An effect measure's name in words for the details, the acronym kept after it for professionals."""
+    return _MEASURE_NAMES.get(measure.strip().upper(), measure.strip())
+
+
+def ratio_words(measure: str) -> str:
+    """What a ratio multiplies, in words: "the odds" for an odds ratio, "the risk" for a hazard or risk ratio."""
+    m = measure.strip().upper()
+    m = m[4:-1] if m.startswith("LOG(") and m.endswith(")") else m
+    return _RATIO_WORDS.get(m, "the odds")
+
+
 def short_unit(unit: str) -> str:
     """An `effect_unit` cut to its first clause, without its source key (`(pmid-…#q1)`): the collapsed row and
     the key show this; the whole text stays under Technical details."""
@@ -1683,38 +1730,57 @@ def bar_ends(kind: str, unit: str) -> tuple[str, str]:
     return "−\u00a0lower", "+\u00a0higher"
 
 
-def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str) -> str:
-    """The bar's number in words: what the person's copies add up to, and the study's per-copy value."""
+def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
+                     model: Optional[frozenset[int]] = None) -> str:
+    """The bar's number in words: what the person's copies add up to, and the study's per-copy value; for a
+    genotype-level estimate (``model``), the study's figure for the genotype it was measured on. A ratio reads
+    "1.3× the odds", a beta its sign and unit, never an acronym (issue 47)."""
     measure = str(variant.get("effect_measure") or "")
-    null = EFFECT_MEASURE_NULLS.get(measure)
     plural = "copy" if copies == 1 else "copies"
-    if null == 1:
-        size = float(variant["effect_size"])
+    # A beta's unit is named once, in the table's key, beside the bar's ends; the number keeps its sign.
+    if kind == "log-ratio":
+        words = ratio_words(measure)
+        times = lambda x: f"{_effect_number(math.exp(x), 1)}× {words}"  # noqa: E731
+    else:
+        times = lambda x: ("+" if x > 0 else "") + _effect_number(x, 0)  # noqa: E731
+    if model is not None:
+        who = _carrier_words(model)
         if copies == 0:
-            return f"None of your copies is the effect allele ({measure} {_effect_number(size, 1)} per copy)"
-        return (f"{measure} {_effect_number(math.exp(copies * per_copy), 1)} for {copies} {plural} "
-                f"({_effect_number(size, 1)} per copy)")
+            allele = str(variant.get("effect_allele") or "the effect allele")
+            return f"You carry no {allele}: the study's {times(per_copy)} is for {who}"
+        return f"{times(per_copy)} for {who}, like you"
     if copies == 0:
-        return f"None of your copies is the effect allele ({measure} {_effect_number(per_copy, 0)} per copy)"
-    total = copies * per_copy
-    sign = lambda x: ("+" if x > 0 else "") + _effect_number(x, 0)  # noqa: E731
-    return f"{sign(total)} for {copies} {plural} ({measure} {sign(per_copy)} per copy)"
+        return f"None of your copies is the effect allele ({times(per_copy)} per copy in the study)"
+    return f"{times(copies * per_copy)} for {copies} {plural} ({times(per_copy)} per copy)"
 
 
-def _reported_effect_text(variant: dict) -> str:
-    """A size with no per-copy model: the study's value as reported, with no copy arithmetic."""
+def _reported_number(variant: dict) -> str:
+    """The study's own digits for its size (rs1805006's 2.97, never "3"; the model reviewer, 2026-12-15), up to six,
+    never shown on or across no effect; "" without a usable size."""
     measure = str(variant.get("effect_measure") or "")
     size = variant.get("effect_size")
     null = EFFECT_MEASURE_NULLS.get(measure)
     if null is None or not isinstance(size, (int, float)) or isinstance(size, bool) or not math.isfinite(size):
         return ""
-    # As reported means the study's own digits (rs1805006's OR 2.97, never "3"; the model reviewer, 2026-12-15),
-    # up to six, still never shown on or across no effect.
     value = float(size)
     text = f"{value:.6g}"
     if value != null and (float(text) - null) * (value - null) <= 0:
         text = _effect_number(value, null)
-    return f"{measure} {text} as reported"
+    return text
+
+
+def _reported_effect_text(variant: dict) -> str:
+    """A size with no per-copy model, in words and without copy arithmetic: "study figure: 4.22× the odds", or a
+    beta's sign and unit; never an acronym or "as reported" (issue 47)."""
+    number = _reported_number(variant)
+    if not number:
+        return ""
+    measure = str(variant.get("effect_measure") or "")
+    if EFFECT_MEASURE_NULLS.get(measure) == 1:
+        return f"study figure: {number}× {ratio_words(measure)}"
+    unit = short_unit(str(variant.get("effect_unit") or ""))
+    signed = number if number.startswith("-") else f"+{number}"
+    return f"study figure: {signed}" + (f" {unit}" if unit else "")
 
 
 _BAR_GREY = (156, 163, 175)
@@ -1745,7 +1811,11 @@ def _bar_missing_reason(variant: dict) -> Optional[str]:
     if variant.get("restored"):
         return "genotype inferred, not read"
     if not _states_per_copy(variant):
-        return "the structured study unit (effect_unit) is missing or does not say per copy"
+        model = genotype_model_copies(variant)
+        if model is None:
+            return "the structured study unit (effect_unit) is missing or does not say per copy"
+        if variant["effect_copies"] and variant["effect_copies"] not in model:
+            return f"the study's estimate is for {_carrier_words(model)}, not your genotype"
     return None
 
 
@@ -1773,7 +1843,9 @@ def _study_estimate(variant: dict) -> Optional[dict]:
     measure = str(variant.get("effect_measure") or "").strip()
     size = float(variant["effect_size"])
     unit = str(variant.get("effect_unit") or "").strip()
-    raw = f"{measure} {size:.6g}" + (f"; {unit}" if unit else "")
+    # The details' value in words, the acronym only in the measure's name (issue 47).
+    raw = (f"{size:.6g}× {ratio_words(measure)}" if EFFECT_MEASURE_NULLS.get(measure) == 1
+           else f"{measure} {size:.6g}") + (f"; {unit}" if unit else "")
     allele = str(variant.get("effect_allele") or "").strip()
     if variant.get("no_bar") == "strand_unconfirmed" or not allele:
         mirror = _is_mirror_site(variant)
@@ -1787,13 +1859,15 @@ def _study_estimate(variant: dict) -> Optional[dict]:
     note = _STUDY_NOTES.get(_study_note_key(variant), "")
     if kind == "log-ratio" and EFFECT_MEASURE_NULLS.get(measure) == 1:
         # The study's own digits, as an as-reported value keeps them (rs1805006's OR 2.97, never "3").
-        number = _reported_effect_text(variant).removesuffix(" as reported").removeprefix(f"{measure} ")
+        number = _reported_number(variant)
         side = "Higher odds" if value > 0 else "Lower odds" if value < 0 else "No difference"
         # "per A" claims a per-copy model; with none stated it is "for allele A" (the model reviewer, 2026-12-19:
         # "Study OR 7.15 per A" beside "The study did not specify how the effect changes with each copy").
         per = "per" if _states_per_copy(variant) else "for allele"
+        words = ratio_words(measure)
         return {"kind": "dot", "raw": raw, "log": value, "allele": allele, "measure": measure, "number": number,
-                "side": side, "per": per, "label": f"Study: {measure} {number} {per} {allele}", "text": note}
+                "words": words, "side": side, "per": per, "label": f"Study: {number}× {words} {per} {allele}",
+                "text": note}
     ends = _scale_ends(unit)
     if value == 0:
         said = "made no difference"
@@ -1826,6 +1900,7 @@ _STUDY_NOTES: dict[str, str] = {
     "unit": "The study did not specify how the effect changes with each copy. The dot shows the study estimate.",
     "inferred": "Your genotype here is inferred, not read. The dot shows the study estimate.",
     "dosage_model_poor": "The study's per-copy model fits poorly here. The dot shows its estimate for one copy.",
+    "genotype": "The study's figure is for another genotype than yours. The dot shows the study estimate.",
 }
 
 
@@ -1835,6 +1910,8 @@ def _study_note_key(variant: dict) -> str:
         return "dosage_model_poor"
     if "inferred" in reason:
         return "inferred"
+    if "not your genotype" in reason:
+        return "genotype"
     return "unit" if "effect_unit" in reason else ""
 
 
@@ -1889,6 +1966,7 @@ def apply_effect_bars(variants: list[dict]) -> bool:
     for v in variants:
         v["effect_bar"] = None
         v["effect_reported"] = ""
+        v["effect_measure_words"] = measure_name(str(v.get("effect_measure") or "")) if v.get("effect_measure") else ""
         v["effect_missing"] = _bar_missing_reason(v)
         if v["effect_missing"] is not None:
             # A size with no per-copy model, or on an inferred genotype (never "no change": the model
@@ -1901,12 +1979,16 @@ def apply_effect_bars(variants: list[dict]) -> bool:
         kind, per_copy = _effect_per_copy(v)
         copies = v["effect_copies"]
         key = _effect_scale_key(v, kind)
-        spans[key] = max(spans.get(key, 0.0), 2 * abs(per_copy))
-        placed.append((v, key, copies, per_copy, kind))
+        # A genotype-level estimate (carriers against non-carriers) is the reader's whole effect, never per copy.
+        model = None if _states_per_copy(v) else genotype_model_copies(v)
+        reach = abs(per_copy) if model is not None else 2 * abs(per_copy)
+        spans[key] = max(spans.get(key, 0.0), reach)
+        placed.append((v, key, copies, per_copy, kind, model))
     apply_study_estimates(variants)
-    for v, key, copies, per_copy, kind in placed:
+    for v, key, copies, per_copy, kind, model in placed:
         span = spans[key]
-        offset = (copies * per_copy / span) if span else 0.0
+        effect = (per_copy if copies else 0.0) if model is not None else copies * per_copy
+        offset = (effect / span) if span else 0.0
         direction = v.get("direction") if v.get("direction") in _SIGNED_DIRECTIONS else "neutral"
         v["effect_bar"] = {
             "offset": round(offset, 4),
@@ -1914,8 +1996,10 @@ def apply_effect_bars(variants: list[dict]) -> bool:
             "width": round(abs(offset) * 50, 2),
             "tone": direction,
             "colour": _bar_colour(direction, offset),
-            "text": _effect_bar_text(v, copies, per_copy, kind),
+            "text": _effect_bar_text(v, copies, per_copy, kind, model),
             "kind": kind,
+            # `per_copy`: copies × the per-copy effect; `genotype`: the study's figure for the reader's genotype.
+            "model": "genotype" if model is not None else "per_copy",
             "unit": short_unit(str(v.get("effect_unit") or "")) if kind != "log-ratio" else "",
             "ends": bar_ends(kind, str(v.get("effect_unit") or "")),
         }
