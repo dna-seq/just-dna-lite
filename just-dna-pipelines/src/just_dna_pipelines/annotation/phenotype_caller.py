@@ -179,6 +179,11 @@ class PhenotypeCall(BaseModel):
     # On such a withheld call, the gene versions whose every defining change the file read directly, with how many
     # copies show it ("*2: rs4244285 A, 1 copy"): what is proved, kept apart from what is not (REQUIREMENTS decision 4).
     markers_seen: list[str] = []
+    # A called pair neither of whose versions has a change of its own (every change it carries other versions carry
+    # too): none of the changes the panel tells versions apart by was found. False then, True for any other called
+    # drug pair, None when nothing was called or the call carries no drug row. drug_response 0.1.0's *1/*1 read "Normal Metabolizer", which a five-site
+    # panel cannot prove (the model reviewer, 2026-12-20).
+    tested_change_found: Optional[bool] = None
 
 
 class GeneDefinition(BaseModel):
@@ -825,7 +830,23 @@ def call_gene(
                 drug_rows=[], compiler_warnings=[], undecided_sites=names,
                 markers_seen=_markers_seen(gene_def, evidence_by_key),
             )
-    return _call_from_evidence(module, gene_def, evidence, structural)
+    call = _call_from_evidence(module, gene_def, evidence, structural)
+    pairs = {(c.haplotype_a, c.haplotype_b) for c in call.candidates if not c.not_assessable}
+    # Drug calls only: a pharmacogenomic panel reads a few sites of a gene with many versions, while a trait pair such
+    # as APOE e3/e3 is fully defined by the sites it reads and keeps its own label.
+    if call.status == "called" and pairs and call.drug_rows:
+        call.tested_change_found = any(_own_changes(gene_def, h) for pair in pairs for h in pair)
+    return call
+
+
+def _own_changes(gene_def: GeneDefinition, haplotype: str) -> dict[str, str]:
+    """The changes (bases other than the reference) a version carries that no other version carries."""
+    own = {}
+    for key, base in gene_def.haplotype_alleles.get(haplotype, {}).items():
+        if base != gene_def.site_meta[key]["ref"] and not any(
+                other != haplotype and sites.get(key) == base for other, sites in gene_def.haplotype_alleles.items()):
+            own[key] = base
+    return own
 
 
 def _call_from_evidence(
@@ -1098,6 +1119,7 @@ PHENOTYPE_CALL_SCHEMA: dict[str, pl.DataType] = {
     "compiler_warnings": pl.List(pl.String),
     "undecided_sites": pl.List(pl.String),
     "markers_seen": pl.List(pl.String),
+    "tested_change_found": pl.Boolean,
 }
 
 

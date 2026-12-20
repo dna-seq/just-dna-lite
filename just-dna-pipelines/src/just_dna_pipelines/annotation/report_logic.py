@@ -2909,7 +2909,7 @@ def build_module_exclusions(manifest: Optional[AnnotationManifest]) -> list[dict
     return rows
 
 
-def phenotype_readings(candidates: list[dict]) -> list[dict]:
+def phenotype_readings(candidates: list[dict], gene: str = "") -> list[dict]:
     """Group a gene's candidate diplotypes into the distinct results a reader has to choose between.
 
     A reader cares about *results* ("blood group AB"), not allele pairs: two diplotypes that give
@@ -2925,7 +2925,10 @@ def phenotype_readings(candidates: list[dict]) -> list[dict]:
             label,
             {"phenotype": label, "conclusions": [], "diplotypes": [], "needs_structural_call": False},
         )
-        if c.get("conclusion") and c["conclusion"] not in reading["conclusions"]:
+        # A panel line restating "gene pair: label" adds nothing under that label's heading (statin 0.2.1, the model
+        # reviewer, 2026-12-20).
+        if (c.get("conclusion") and c["conclusion"] not in reading["conclusions"]
+                and not (gene and _restates_label(c["conclusion"], gene, c))):
             reading["conclusions"].append(c["conclusion"])
         pair = f"{c['haplotype_a']}/{c['haplotype_b']}"
         if pair not in reading["diplotypes"]:  # one pair per drug row repeated it (drug_response 0.1.0)
@@ -3105,7 +3108,8 @@ def build_phenotype_report_data(
                 # Required sites the file left unread that would change the answer (issue 48); absent on older parquets.
                 "undecided_sites": row.get("undecided_sites") or [],
                 "markers_seen": row.get("markers_seen") or [],
-                "readings": phenotype_readings(row["candidates"]),
+                "tested_change_found": row.get("tested_change_found"),
+                "readings": phenotype_readings(row["candidates"], row["gene"]),
             }
             for row in frame.iter_rows(named=True)
         ]

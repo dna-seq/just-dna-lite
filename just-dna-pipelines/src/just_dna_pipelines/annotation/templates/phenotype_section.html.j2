@@ -30,7 +30,8 @@
 {%- endmacro %}
 
 {% macro result_headline(gene) -%}
-    {%- if gene.status == "called" -%}{{ gene.phenotype }}
+    {%- if gene.status == "called" and gene.tested_change_found is sameas false -%}No tested change found in {{ gene.gene }}
+    {%- elif gene.status == "called" -%}{{ gene.phenotype }}
     {%- elif gene.status == "ambiguous" -%}{{ gene.topic }}: more than one result fits
     {%- elif gene.status == "unknown" -%}{{ gene.gene }} function unknown
     {%- elif gene.status == "not_assessable" -%}{{ gene.topic }}: this file cannot tell
@@ -183,6 +184,12 @@
             so your {{ gene.gene }} result is unknown from this file. A routine lab test settles it.
         </p>
     {% elif gene.status == "called" %}
+        {% if gene.tested_change_found is sameas false %}
+        <p class="trait-text">None of the changes this test uses to tell {{ gene.gene }} versions apart is in your file. It
+            reads {{ gene.sites|length }} position{% if gene.sites|length != 1 %}s{% endif %} and knows {{ gene.alleles_considered|length }} versions of the gene;
+            others exist that it cannot see, so this does not prove the gene is fully normal. The guideline's term for
+            this result is <em>{{ gene.phenotype }}</em>.</p>
+        {% endif %}
         {% set parts = gene.conclusion_parts or {"lead": [], "own": gene.called_conclusions, "tail": []} %}
         {% for c in parts.lead + parts.own + parts.tail %}<p class="trait-text">{{ c }}</p>{% endfor %}
         {% for s in gene.structural_evidence if s.reading == "both_deleted" %}

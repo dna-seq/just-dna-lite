@@ -911,7 +911,7 @@ def _cyp_panel(requires_callable: bool | None = True) -> GeneDefinition:
         return {"haplotype_a": a, "haplotype_b": b, "phenotype": label, "conclusion": f"{label}.", "direction": None,
                 "clin_sig": None, "drug": drug, "response": "use another drug" if drug else None,
                 "clinical_context": "ACS" if drug else None}
-    diplotypes = [row("*1", "*1", "Normal Metabolizer"), row("*1", "*2", "Intermediate Metabolizer", "clopidogrel"),
+    diplotypes = [row("*1", "*1", "Normal Metabolizer", "clopidogrel"), row("*1", "*2", "Intermediate Metabolizer", "clopidogrel"),
                   row("*2", "*2", "Poor Metabolizer", "clopidogrel"), row("*1", "*17", "Rapid Metabolizer"),
                   row("*1", "*3", "Intermediate Metabolizer", "clopidogrel"),
                   row("*17", "*2", "Intermediate Metabolizer", "clopidogrel")]
@@ -1023,3 +1023,41 @@ def test_a_withheld_call_states_the_changes_read_and_names_a_version_only_from_a
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
     assert "rs4244285 A on 1 copy, which marks *2" in text and "carried by *1, *17 and *3" in text
     assert "which marks *1" not in text and "proves" not in text and "Intermediate Metabolizer" not in text
+
+
+def _render_calls(tmp_path, calls) -> str:
+    _write_calls(calls, tmp_path / "drug_response_phenotypes.parquet")
+    manifest = SimpleNamespace(modules=[SimpleNamespace(module="drug_response", kind="phenotype", phenotypes_path=None)])
+    mods = report_logic.build_phenotype_report_data(manifest, tmp_path, {})
+    html = report_logic.report_environment().get_template("longevity_report.html.j2").render(
+        report_title="t", report_description="d", preview_row_limit=10, user_name="t", sample_name="s",
+        longevity=None, other_modules=[], pgx_modules=[], phenotype_modules=mods, credits=[],
+        module_provenance=[], module_exclusions=[], module_display_names={}, umami_script_tag="")
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+
+
+def test_a_pair_with_no_change_of_its_own_leads_with_no_tested_change_found(tmp_path) -> None:
+    """drug_response 0.1.0: *1 is marked only by a G every other version carries, so *1/*1 means none of the changes
+    the panel tells versions apart by was found. It reads that way first; the CPIC term stays as the guideline's
+    (the model reviewer, 2026-12-20). A pair carrying a change of its own keeps its label."""
+    gene = _cyp_panel()
+    ref_all = {_S1: ["G", "G"], _S2: ["G", "G"], _S3: ["C", "C"], _S4: ["G", "G"], _S5: ["A", "A"]}
+    normal = call_gene("drug_response", gene, _evidence(gene, ref_all))
+    assert normal.status == "called" and normal.phenotype == "Normal Metabolizer" and normal.tested_change_found is False
+    het = call_gene("drug_response", gene, _evidence(gene, {**ref_all, _S1: ["A", "G"], _S2: ["A", "G"]}))
+    assert het.tested_change_found is True
+    text = _render_calls(tmp_path, [normal])
+    assert text.index("No tested change found in CYP2C19") < text.index("Normal Metabolizer")
+    assert "does not prove the gene is fully normal" in text and "The guideline's term for this result is Normal Metabolizer" in text
+    assert "No tested change found" not in _render_calls(tmp_path, [het])
+    # A pair with no drug row (a trait pair, APOE e3/e3's shape) keeps its own label: the flag is not set.
+    trait = gene.model_copy(update={"diplotypes": [{**d, "drug": None} for d in gene.diplotypes]})
+    assert call_gene("drug_response", trait, _evidence(trait, ref_all)).tested_change_found is None
+
+
+def test_a_possible_result_drops_the_panel_line_that_restates_its_heading() -> None:
+    rows = [{"haplotype_a": "*1", "haplotype_b": "*1", "phenotype": "Normal Function", "not_assessable": False,
+             "conclusion": "SLCO1B1 *1/*1: Normal Function"},
+            {"haplotype_a": "*1", "haplotype_b": "*1", "phenotype": "Normal Function", "not_assessable": False,
+             "conclusion": "Simvastatin is cleared as usual."}]
+    assert report_logic.phenotype_readings(rows, "SLCO1B1")[0]["conclusions"] == ["Simvastatin is cleared as usual."]
