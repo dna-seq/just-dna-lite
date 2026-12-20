@@ -1061,3 +1061,13 @@ def test_a_possible_result_drops_the_panel_line_that_restates_its_heading() -> N
             {"haplotype_a": "*1", "haplotype_b": "*1", "phenotype": "Normal Function", "not_assessable": False,
              "conclusion": "Simvastatin is cleared as usual."}]
     assert report_logic.phenotype_readings(rows, "SLCO1B1")[0]["conclusions"] == ["Simvastatin is cleared as usual."]
+
+
+def test_a_panel_line_written_in_the_other_pair_order_is_dropped_too() -> None:
+    """statin 0.2.1: the panel wrote "SLCO1B1 *4/*37: Indeterminate" for the pair held as *37/*4."""
+    rows = [{"haplotype_a": "*37", "haplotype_b": "*4", "phenotype": "Indeterminate", "not_assessable": False,
+             "conclusion": "SLCO1B1 *4/*37: Indeterminate"},
+            {"haplotype_a": "*37", "haplotype_b": "*4", "phenotype": "Indeterminate", "not_assessable": False,
+             "conclusion": "For simvastatin the guideline gives no advice."}]
+    assert report_logic.phenotype_readings(rows, "SLCO1B1")[0]["conclusions"] == ["For simvastatin the guideline gives no advice."]
+    assert report_logic.called_conclusions(rows, "SLCO1B1") == ["For simvastatin the guideline gives no advice."]

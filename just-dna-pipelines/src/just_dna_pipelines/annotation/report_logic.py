@@ -2941,8 +2941,10 @@ def phenotype_readings(candidates: list[dict], gene: str = "") -> list[dict]:
 def _restates_label(text: str, gene: str, candidate: dict) -> bool:
     """A panel line's generic text, "CYP2C19 *1/*17: Rapid Metabolizer", says only the headline again."""
     label = (candidate.get("phenotype") or "").strip()
-    pair = f"{candidate.get('haplotype_a')}/{candidate.get('haplotype_b')}"
-    return bool(label) and text.strip().rstrip(".") in {f"{gene} {pair}: {label}", f"{gene} {pair} {label}", label}
+    a, b = candidate.get("haplotype_a"), candidate.get("haplotype_b")
+    # Either order: the panel wrote "SLCO1B1 *4/*37" for the pair the caller holds as *37/*4 (statin 0.2.1).
+    said = {label} | {f"{gene} {pair}{sep}{label}" for pair in (f"{a}/{b}", f"{b}/{a}") for sep in (": ", " ")}
+    return bool(label) and text.strip().rstrip(".") in said
 
 
 def factor_conclusions(texts: list[str]) -> dict:
