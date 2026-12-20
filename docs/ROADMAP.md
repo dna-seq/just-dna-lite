@@ -174,13 +174,3 @@ pipeline) and V8 (eye colour on open PGP genomes, IrisPlex inputs). One command 
 `pipelines validate-module NS/NAME@VERSION`, prints per check n, agreeing, disagreeing, unknown and a Wilson 95%
 interval, and says `not_assessed` with the reason where a check does not fit the module.
 
-## RM16 — Polygenic scores in the report, in tables of their own
-
-**State:** unattended: the CLI and MCP paths landed 2026-12-18 (`annotate --pgs`, `start_annotation(pgs_ids=...)`, scored at report time beside the web UI's). The `pgs.csv` build helper is no longer needed to ship scores: just-dna-curation authors `pgs.csv` by hand (coronary 2.4.1, 2026-12-16), so it is built only if a curator asks for it. The section landed on 2026-12-13 (each trait its own table, from the web UI's
-checkpoint); *At a glance* counts the scores (no single score is named there: which percentile is worth naming is a threshold nobody has set); a module's own `pgs.parquet` is scored and shown in its section since 2026-12-16 (63d9fce), and recorded in the run manifest; left: the CLI and MCP paths computing other PGS ids for a report, and the build helper that turns a curator's traits into `pgs.csv` rows; first, a module's own `pgs.csv` (Anton,
-2026-12-16, via just-dna-curation: "show PRS results in the modules together with SNP-s"): score its declared ids
-with just-prs at annotation and show them in the module's section as a table of their own, with training-ancestry,
-match-rate-floor and research_tier caveats, and in the run manifest; nothing new in the format · **Owner:** lead
-
-Asked by the maintainer, 2026-12-13: module reports should be able to show PRS results, in tables separate from the
-per-variant (SNP) ones. A report shows the scores computed in the web UI's PRS tab before it was generated.
