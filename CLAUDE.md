@@ -571,6 +571,15 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   Polygenic scores). `setupReportTabs` builds the bar and only hides sections, so every id still resolves; a link, a
   hash or `revealRow` opens the tab holding its target. Without the script the page reads as one. A single-section
   report is never tabbed. Tests: `tests/test_report_logic.py` (the tabs run in node).
+- **A report for several people** (RM20; Anton, 2026-12-20): `uv run pipelines compare-report SAMPLE_DIR... -l NAME
+  ...` (`annotation/compare_report.py`). `report_logic.build_report_context` gives each sample's view model (the one its
+  single report renders, so no field is dropped); `merge_module` joins a module's rows on `variant_key` (else rsID), one
+  labelled row per person, the group's first row saying how they compare (`compare_kind`: different and all read, one
+  inferred, read for some only, same; ordered by `COMPARE_ORDER`), an inferred row kept beside its partner. Each
+  person's summary, coverage, uncovered calls and At a glance show in turn (`people`, `opening_summaries`). A module
+  whose version or digest differs is refused (`ModuleVersionMismatch`) unless `--allow-mismatch`, then said in its
+  section. A module only some samples ran, and Longevity Map's pathway layout, are named as not compared. It reads
+  each sample's latest run. Written to `<user>/comparisons/` with a manifest. Tests: `tests/test_compare_report.py`.
 - **Each row opens on an effect bar where the module states a size** (`report_logic.apply_effect_bars`, after
   `apply_directionality`; the maintainer, 2026-12-14): copies of the effect allele × the per-copy effect (ln of
   a ratio measure, a `beta` or `log(OR)` as written, read through the format's `EFFECT_MEASURE_NULLS`), divided

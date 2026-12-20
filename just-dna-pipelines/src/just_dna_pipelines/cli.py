@@ -22,6 +22,7 @@ from just_dna_pipelines.v1_port.cli import app as v1_port_app
 from just_dna_pipelines.predictions.cli import app as predict_app
 from just_dna_enricher.cli import app as enricher_app
 from just_dna_pipelines.runtime import environ_guard, load_env
+from just_dna_pipelines.annotation.compare_report import ModuleVersionMismatch, write_comparison
 from just_dna_pipelines.annotation.report_check import check_report as run_report_check, exit_code as report_check_exit
 
 # just-dna-registry calls a bare load_dotenv() at import, which climbs above this checkout; import it
@@ -99,6 +100,28 @@ def validate_module_command(
     if json_out is not None:
         json_out.write_text(json.dumps(results, indent=1), encoding="utf-8")
     raise typer.Exit(1 if any(r["disagreeing"] for r in results) else 0)
+
+
+@app.command("compare-report")
+def compare_report_command(
+    samples: list[Path] = typer.Argument(..., help="Two or more sample folders (each holding modules/ from a run)."),
+    label: list[str] = typer.Option(None, "--label", "-l", help="A name per sample, in order; default: folder names."),
+    out_dir: Optional[Path] = typer.Option(None, "--out-dir", help="Where to write; default: <user>/comparisons beside the samples."),
+    allow_mismatch: bool = typer.Option(False, "--allow-mismatch", help="Compare even when a module's version differs, saying so in its section."),
+) -> None:
+    """One report for several people (RM20): each person's rows of every shared module, joined by position.
+
+    Refuses when a module's version or digest differs between samples, unless --allow-mismatch.
+    """
+    labels = list(label) if label else [s.name.split(".")[0] for s in samples]
+    target = out_dir or samples[0].parent / "comparisons"
+    try:
+        path = write_comparison(samples, labels, target, allow_mismatch=allow_mismatch)
+    except ModuleVersionMismatch as e:
+        console.print(f"[red]Module versions differ between samples:[/red] {e}")
+        console.print("Annotate the samples with the same module versions, or pass --allow-mismatch.")
+        raise typer.Exit(1)
+    console.print(f"[green]Comparison written:[/green] {path}")
 
 
 @app.command("check-report")

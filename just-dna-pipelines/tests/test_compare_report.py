@@ -1,0 +1,115 @@
+"""A report for several people (RM20): rows joined by position, labelled per person, versions checked.
+
+Each sample's view model is built the way `report_logic.build_report_context` builds it (variants through
+`_build_variant`), and the comparison is rendered through the real report template.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from just_dna_pipelines.annotation import compare_report, report_logic
+from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
+
+
+def _row(rsid: str, genotype: list[str], restored: bool = False) -> dict:
+    v = _build_variant({"rsid": rsid, "gene": "G", "genotype": genotype, "module": "m", "weight": 0.0,
+                        "state": "significant", "direction": "risk", "phenotype": f"{rsid} result"}, {})
+    v["restored"] = restored
+    return v
+
+
+def _module(rows: list[dict], name: str = "m", version: str = "1.0.0") -> dict:
+    return {"module_name": name, "display_name": name.upper(), "variants": rows,
+            "summary": {"total_variants": len(rows), "directional": apply_directionality(rows), "weighted": False,
+                        "total_positive": 0, "total_negative": 0, "total_weight": 0.0}}
+
+
+def _built(mods: list[dict], versions: dict[str, tuple[str, str]]) -> dict:
+    context = {"report_title": "t", "report_description": "d", "preview_row_limit": 10, "user_name": "u",
+               "sample_name": "s", "longevity": None, "other_modules": mods, "pgx_modules": [], "phenotype_modules": [],
+               "credits": [], "module_provenance": [], "module_exclusions": [], "module_display_names": {},
+               "umami_script_tag": "", "coverage_notes": {}, "opening_summary": None}
+    provenance = [{"name": n, "version": v, "digest": d} for n, (v, d) in versions.items()]
+    return {"context": context, "module_provenance": provenance, "registry_ids": {}, "sections": mods,
+            "ancestry_record": None}
+
+
+@pytest.mark.parametrize(("rows", "kind"), [
+    ([{"genotype_str": "A/G"}, {"genotype_str": "A/G"}], "same"),
+    ([{"genotype_str": "A/G"}, {"genotype_str": "G/G"}], "differ"),
+    ([{"genotype_str": "A/G"}, {"genotype_str": "G/G", "restored": True}], "differ-inf"),
+    ([{"genotype_str": "A/G"}, None], "one"),
+    ([{"genotype_str": "G/G"}, {"genotype_str": "G/G", "restored": True}], "same"),
+])
+def test_how_two_peoples_rows_at_one_position_compare(rows, kind) -> None:
+    got, words = compare_report.compare_kind(rows, ["Anton", "Livia"])
+    assert got == kind
+    if kind == "one":
+        assert words == "Read for Anton only"
+    if rows[-1] and rows[-1].get("restored"):
+        assert "inferred" in words
+
+
+def test_rows_are_joined_by_position_labelled_and_differences_come_first() -> None:
+    anton = _module([_row("rs1", ["A", "G"]), _row("rs2", ["G", "G"]), _row("rs3", ["C", "T"])])
+    livia = _module([_row("rs1", ["A", "G"]), _row("rs2", ["A", "G"]), _row("rs4", ["T", "T"])])
+    merged = compare_report.merge_module([anton, livia], ["Anton", "Livia"])
+    order = [(v["rsid"], v["sample_label"], v["compare_kind"]) for v in merged["variants"]]
+    assert order == [("rs2", "Anton", "differ"), ("rs2", "Livia", "differ"),
+                     ("rs3", "Anton", "one"), ("rs4", "Livia", "one"),
+                     ("rs1", "Anton", "same"), ("rs1", "Livia", "same")]
+    # Every input row survives exactly once, and only a group's first row carries the comparison's words.
+    assert len(merged["variants"]) == len(anton["variants"]) + len(livia["variants"])
+    firsts = [v for v in merged["variants"] if v["pair_first"]]
+    assert len(firsts) == 4 and all(v["compare_label"] for v in firsts)
+    assert all(not v["compare_label"] for v in merged["variants"] if not v["pair_first"])
+    assert [p["label"] for p in merged["people"]] == ["Anton", "Livia"]
+
+
+def test_an_inferred_row_stays_beside_its_partner_unless_the_whole_group_is_inferred() -> None:
+    anton = _module([_row("rs1", ["A", "G"]), _row("rs2", ["G", "G"], restored=True)])
+    livia = _module([_row("rs1", ["G", "G"], restored=True), _row("rs2", ["G", "G"], restored=True)])
+    merged = compare_report.merge_module([anton, livia], ["Anton", "Livia"])
+    inline = {(v["rsid"], v["sample_label"]): v["pair_inline"] for v in merged["variants"]}
+    assert inline[("rs1", "Livia")] is True and inline[("rs2", "Anton")] is False
+
+
+def test_a_module_version_that_differs_is_refused_or_flagged(monkeypatch, tmp_path) -> None:
+    a = _built([_module([_row("rs1", ["A", "G"])])], {"m": ("1.0.0", "sha256:aa")})
+    b = _built([_module([_row("rs1", ["G", "G"])])], {"m": ("1.1.0", "sha256:bb")})
+    builts = iter([a, b, a, b])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    with pytest.raises(compare_report.ModuleVersionMismatch, match="m: Anton 1.0.0"):
+        compare_report.build_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"])
+    built = compare_report.build_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], allow_mismatch=True)
+    assert built["context"]["other_modules"][0]["version_note"] == "versions differ: Anton 1.0.0, Livia 1.1.0"
+
+
+def test_the_comparison_renders_every_persons_row_and_writes_a_manifest(monkeypatch, tmp_path) -> None:
+    same = {"m": ("1.0.0", "sha256:aa"), "only_a": ("1.0.0", "sha256:cc")}
+    a = _built([_module([_row("rs1", ["A", "G"]), _row("rs2", ["C", "T"])]), _module([_row("rs9", ["A", "A"])], "only_a")], same)
+    b = _built([_module([_row("rs1", ["G", "G"])])], {"m": ("1.0.0", "sha256:aa")})
+    builts = iter([a, b])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    path = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out")
+    html = path.read_text(encoding="utf-8")
+    labels = re.findall(r'<span class="sample-label">(\w+)</span>', html)
+    assert sorted(labels) == ["Anton", "Anton", "Livia"]          # rs1 for both, rs2 for Anton only
+    assert "Different, all read" in html and "Read for Anton only" in html
+    assert "Not compared here: only_a." in html                    # a module one sample lacks is named, not dropped
+    manifest = json.loads(path.with_suffix(".manifest.json").read_text())
+    assert manifest["labels"] == ["Anton", "Livia"] and manifest["modules"] == ["m"]
+    assert manifest["counts"]["m"] == {"differ": 1, "differ-inf": 0, "one": 1, "same": 0}
+    assert manifest["not_compared"] == ["only_a"] and manifest["versions_differ"] == {}
+
+
+def test_a_comparison_needs_two_samples_with_a_label_each(tmp_path) -> None:
+    with pytest.raises(ValueError):
+        compare_report.build_comparison([tmp_path], ["Anton"])
+    with pytest.raises(ValueError):
+        compare_report.build_comparison([tmp_path, tmp_path], ["Anton"])

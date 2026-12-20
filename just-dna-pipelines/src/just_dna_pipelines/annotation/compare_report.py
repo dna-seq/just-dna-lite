@@ -1,0 +1,161 @@
+"""A report for several people: each sample's own report view model, joined position by position (RM20).
+
+Anton, 2026-12-20 ("can you work on blockers" of docs/MULTI_SAMPLE_REPORT.md). Each sample's view model comes from
+`report_logic.build_report_context`, the same one its single report renders, so a comparison drops no field: every
+row keeps its genotype, finding, effect, evidence, details and AI links. Rows of one module are joined on their
+position (`variant_key`, else rsID): each position shows one labelled row per person, and the first row of the group
+says how they compare. Per-person blocks (summary, coverage, uncovered calls, At a glance) are shown for each person
+in turn. A module whose version or digest differs between samples is refused, or flagged when asked.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
+
+from eliot import start_action
+
+from just_dna_pipelines.annotation import report_logic
+from just_dna_pipelines.annotation.run_manifest import report_code_revision
+
+# Pairs are ordered by what a reader compares first: a difference read from both files, then one resting on an
+# inferred genotype, then a position read for only some people, then agreement.
+COMPARE_ORDER = {"differ": 0, "differ-inf": 1, "one": 2, "same": 3}
+
+
+class ModuleVersionMismatch(ValueError):
+    """Two samples were annotated with different versions (or digests) of one module."""
+
+
+def _key(v: dict) -> str:
+    return str(v.get("variant_key") or v.get("rsid") or "")
+
+
+def compare_kind(rows: list[Optional[dict]], labels: list[str]) -> tuple[str, str]:
+    """How the people's rows at one position compare, and its words: a missing row is "read for some only", equal
+    genotypes "same" (noting an inferred one), else "different", split by whether every genotype was read."""
+    present = [(r, label) for r, label in zip(rows, labels) if r is not None]
+    if len(present) < len(rows):
+        return "one", "Read for " + ", ".join(label for _, label in present) + " only"
+    genotypes = {r.get("genotype_str") or "" for r, _ in present}
+    all_read = not any(r.get("restored") for r, _ in present)
+    if len(genotypes) == 1:
+        return "same", "Same genotype" + ("" if all_read else " (inferred for at least one)")
+    return ("differ", "Different, all read") if all_read else ("differ-inf", "Different, one inferred")
+
+
+def merge_module(mods: list[dict], labels: list[str]) -> dict:
+    """One module's section across people: rows grouped by position, each row labelled, groups ordered by how they
+    compare (`COMPARE_ORDER`) and otherwise in the first person's order; groups rebuilt by category with each
+    group's description and heritability carried over; per-person view models kept under ``people``."""
+    by_person = []
+    order: list[str] = []
+    for m in mods:
+        grouped: dict[str, list[dict]] = {}
+        for v in m["variants"]:
+            k = _key(v)
+            grouped.setdefault(k, []).append(v)
+            if k not in order:
+                order.append(k)
+        by_person.append(grouped)
+    blocks = []
+    for k in order:
+        rows_each = [grouped.get(k, []) for grouped in by_person]
+        kind, text = compare_kind([r[0] if r else None for r in rows_each], labels)
+        group = [(row, slot, labels[slot]) for slot, rows in enumerate(rows_each) for row in rows]
+        inline = not all(row.get("restored") for row, _, _ in group)
+        for n, (row, slot, label) in enumerate(group):
+            row.update(sample_label=label, sample_slot=slot, pair_inline=inline, pair_first=n == 0,
+                       compare_kind=kind, compare_label=text if n == 0 else "")
+        blocks.append((COMPARE_ORDER[kind], group))
+    blocks.sort(key=lambda b: b[0])
+    merged = [row for _, group in blocks for row, _, _ in group]
+    groups = report_logic.group_by_category(merged)
+    old = {g.get("category") or g["title"]: g for m in mods for g in (m.get("groups") or [])}
+    for g in groups or []:
+        src = old.get(g.get("category") or g["title"], {})
+        g["description"] = src.get("description", [])
+        g["heritability"] = src.get("heritability", {"found": False})
+    people = [{"label": label, "mod": {**m, "coverage_key": f"{m['module_name']}@{label}"}}
+              for m, label in zip(mods, labels)]
+    pgs = [{**s, "name": f"{s.get('name') or s.get('pgs_id')} · {label}"}
+           for m, label in zip(mods, labels) for s in (m.get("pgs_scores") or [])]
+    return {**mods[0], "variants": merged, "groups": groups, "people": people, "uncovered": None, "pgs_scores": pgs,
+            "risk_rows": [v for v in merged if v.get("higher_risk")]}
+
+
+def check_module_versions(builts: list[dict], labels: list[str]) -> dict[str, dict[str, tuple]]:
+    """Each module's (version, digest) per person, for the modules whose versions or digests differ."""
+    seen: dict[str, dict[str, tuple]] = {}
+    for built, label in zip(builts, labels):
+        for p in built["module_provenance"]:
+            seen.setdefault(p["name"], {})[label] = (p.get("version"), p.get("digest"))
+    return {name: per for name, per in seen.items() if len(set(per.values())) > 1}
+
+
+def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str = "",
+                     allow_mismatch: bool = False) -> dict:
+    """The template context for a comparison of ``sample_dirs`` (each holding ``modules/``), plus what was compared."""
+    if len(sample_dirs) < 2 or len(sample_dirs) != len(labels):
+        raise ValueError("a comparison needs two or more samples, one label each")
+    builts = [report_logic.build_report_context(d / "modules", user_name=user_name, sample_name=label)
+              for d, label in zip(sample_dirs, labels)]
+    mismatched = check_module_versions(builts, labels)
+    if mismatched and not allow_mismatch:
+        raise ModuleVersionMismatch("; ".join(
+            f"{name}: " + ", ".join(f"{label} {v or '?'} {(d or '')[:15]}" for label, (v, d) in per.items())
+            for name, per in mismatched.items()))
+    ctxs = [b["context"] for b in builts]
+    names_each = [{m["module_name"] for m in c["other_modules"]} for c in ctxs]
+    common = set.intersection(*names_each)
+    first = {m["module_name"]: m for m in ctxs[0]["other_modules"]}
+    other = [merge_module([next(m for m in c["other_modules"] if m["module_name"] == name) for c in ctxs], labels)
+             for name in first if name in common]
+    for mod in other:
+        if mod["module_name"] in mismatched:
+            mod["version_note"] = "versions differ: " + ", ".join(
+                f"{label} {v}" for label, (v, _) in mismatched[mod["module_name"]].items())
+    not_compared = sorted(set.union(*names_each) - common) + (["longevitymap"] if any(c.get("longevity") for c in ctxs) else [])
+    coverage = {f"{name}@{label}": note for c, label in zip(ctxs, labels)
+                for name, note in (c.get("coverage_notes") or {}).items()}
+    phenotype = [{**p, "display_name": f"{p['display_name']} · {label}"}
+                 for c, label in zip(ctxs, labels) for p in c.get("phenotype_modules") or []]
+    pgx = [{**p, "module_name": f"{p['module_name']}-{slot}", "display_name": f"{p['display_name']} · {label}"}
+           for slot, (c, label) in enumerate(zip(ctxs, labels)) for p in c.get("pgx_modules") or []]
+    who = " and ".join([", ".join(labels[:-1]), labels[-1]]) if len(labels) > 2 else " and ".join(labels)
+    description = (f"Every module's results for {who}, side by side. Each position has one row per person, labelled, "
+                   "with that person's full details; the first row says how they compare.")
+    if not_compared:
+        description += f" Not compared here: {', '.join(not_compared)}."
+    context = {**ctxs[0], "other_modules": other, "phenotype_modules": phenotype, "pgx_modules": pgx,
+               "longevity": None, "coverage_notes": coverage,
+               "opening_summaries": [{"label": label, "s": c.get("opening_summary")} for c, label in zip(ctxs, labels)],
+               "sample_name": who, "report_title": f"{who}, side by side", "report_description": description,
+               "module_exclusions": [e for c in ctxs for e in c.get("module_exclusions") or []]}
+    return {"context": context, "labels": labels, "mismatched": mismatched, "not_compared": not_compared,
+            "modules": [m["module_name"] for m in other],
+            "counts": {m["module_name"]: {k: sum(1 for v in m["variants"] if v.get("pair_first") and v["compare_kind"] == k)
+                                          for k in COMPARE_ORDER} for m in other}}
+
+
+def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, user_name: str = "",
+                     allow_mismatch: bool = False) -> Path:
+    """Render the comparison into ``out_dir`` (a user's folder, never a sample's) with a manifest beside it."""
+    with start_action(action_type="write_comparison", samples=[str(d) for d in sample_dirs]):
+        built = build_comparison(sample_dirs, labels, user_name, allow_mismatch)
+        html = report_logic.report_environment().get_template("longevity_report.html.j2").render(**built["context"])
+        out_dir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+        path = out_dir / f"comparison_{'_'.join(labels)}_{stamp}.html"
+        path.write_text(report_logic.strip_indentation(html), encoding="utf-8")
+        manifest = {"kind": "comparison", "samples": [str(d) for d in sample_dirs], "labels": labels,
+                    "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    "report_code": report_code_revision(),
+                    "modules": built["modules"], "not_compared": built["not_compared"],
+                    "versions_differ": {k: {label: list(v) for label, v in per.items()}
+                                        for k, per in built["mismatched"].items()},
+                    "counts": built["counts"]}
+        path.with_suffix(".manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+        return path

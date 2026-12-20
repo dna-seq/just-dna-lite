@@ -18,8 +18,9 @@ with no modules and says why; tests on HuggingFace modules move to local fixture
 
 ## RM20 — A report for several people
 
-**State:** building: step 1 (the generator returns its view model; `pipelines compare-report` joins samples by position
-and checks module versions) · **Owner:** lead
+**State:** unattended: step 2 (a shared effect scale across people, per-position coverage reasons, Longevity Map's
+pathway layout); step 1 landed 2026-12-20 (`pipelines compare-report`, the position join and the version check) ·
+**Owner:** lead
 
 Anton, 2026-12-20 ("can you work on blockers" of `docs/MULTI_SAMPLE_REPORT.md`): one report with a column per person
 on the real template. In the note's order: (1) the per-position join and the module-version check, with a CLI command

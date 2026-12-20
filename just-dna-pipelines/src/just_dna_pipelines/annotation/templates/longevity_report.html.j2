@@ -1504,6 +1504,7 @@ window.addEventListener("scroll", function() {
     <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.display_name }}">
         <p class="section-kicker">Module results</p>
         <h2>{{ mod.display_name }}</h2>
+        {% if mod.version_note %}<p class="section-intro"><strong>Not the same module for everyone:</strong> {{ mod.version_note }}. Rows from different versions may differ for that reason alone.</p>{% endif %}
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
         {% if mod.variants %}
         {# A comparison (RM20) shows each person's summary, counts and coverage in turn; a single report has no `people`. #}
