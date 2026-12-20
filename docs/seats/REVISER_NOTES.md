@@ -211,3 +211,6 @@ was shown to that session and will not be shown again: its first work is repeate
   > ____; the Supplementary Data, ____.
   It needs each named co-author's agreement. Desk #72 (Abstract, 8569a64), #75 (diagrams, c84c7e3) and #76 (four
   carried points kept as the paper has them) closed on their defaults the same day; #71 too (6008ec3).
+- **Watch: the lead's RM21 (dropping the legacy HuggingFace modules, 2026-12-20).** Paper v0.7 lines ~199 (Table 1
+  caption) and ~218 (Section 3.1) say the platform reads `just-dna-seq/annotators` on HuggingFace by default. When RM21
+  lands, read its commit and correct those sentences (an evidence-settled fact about the code).
