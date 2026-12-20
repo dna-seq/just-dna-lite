@@ -34,3 +34,15 @@ Georg Fuellen declined the role. Asked on the desk (https://github.com/longevity
 maintainer answered in `#just-dna-lite > general chat`: "Robi is corresponding". Paper 1 v0.7's author block says so
 (run change 0102). Rejected: the maintainer as corresponding author, the reviser's recommendation, since he wrote the
 software and the text. Robi's own agreement is still to be confirmed before submission.
+
+## D4 — The two owners are equal; either side's answer is carried out (2026-11-18, recorded 2026-12-20)
+
+This repository has two owners, each with a lead of their own (`lead` with its desk, `lead-winternewt` with its own).
+A repository-wide question goes to the desk of the side whose seat claimed the item. Its answer is carried out as given
+and written where both sides read it (this file, or the item's own record). Neither side reconciles it with the other
+first. Winternewt, 2026-12-20, through agents-kit/builder: "For our practical case - either side. Consider us both
+equal owner's so either side's decision is executed without reconciliation. We're both to swamped with items to do
+bureaucracy. Consider written solution as orally discussed and agreed by both parties by omission, which we, mostly
+do". The question was first raised 2026-11-18, in the seat-builder's session; the seat-builder's reading supplies the
+desk rule, and the kit records the twin design as its D362. Rejected: a decision that waits until the other owner has
+agreed, or a reconciliation step between the two leads, because both owners are too busy for that step.
