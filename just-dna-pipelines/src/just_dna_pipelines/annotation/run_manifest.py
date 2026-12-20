@@ -173,11 +173,13 @@ def build_run_manifest(
     ]
     rows: list[dict] = []
     scores: list[dict] = []
+    heritability: list[dict] = []
     for section in sections:
         module = section["module_name"]
         rows.extend(_variant_record(module, v) for v in _module_rows(section))
         rows.extend(_uncovered_record(module, c) for c in section.get("uncovered") or [])
         scores.extend(_score_record(module, s) for s in section.get("pgs_scores") or [])
+        heritability.extend(_heritability_records(module, section))
     return {
         "manifest_version": RUN_MANIFEST_VERSION,
         "report": report_path.name,
@@ -189,7 +191,22 @@ def build_run_manifest(
         "rows": rows,
         # A module's own polygenic scores (its pgs.parquet), as its section showed them; RM16.
         "polygenic_scores": scores,
+        # The heritability label beside each variant table, as shown (issue 44).
+        "heritability": heritability,
     }
+
+
+def _heritability_records(module: str, section: dict) -> list[dict]:
+    """One record per variant table the section showed with a heritability label: its title, and the README
+    row the label read, or ``found: False`` where it said \"not yet found\"."""
+    if section.get("categories"):
+        return [{"module": module, "table": c["title"], **(section.get("heritability") or {"found": False})}
+                for c in section["categories"].values() if c.get("total_count", 0) > 0]
+    if not section.get("variants"):
+        return []
+    tables = [(g["title"], g.get("heritability")) for g in section.get("groups") or []] or [
+        (section.get("display_name") or module, section.get("heritability"))]
+    return [{"module": module, "table": title, **(h or {"found": False})} for title, h in tables]
 
 
 def write_run_manifest(manifest: dict, report_path: Path) -> Path:

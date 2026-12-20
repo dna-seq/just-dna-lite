@@ -295,6 +295,17 @@ h2 {
     margin: 0 0 1.4rem;
     color: var(--muted);
 }
+.heritability-label {
+    display: inline-block;
+    margin: 0 0 1rem;
+    padding: 0.35rem 0.7rem;
+    border: 1px solid #c8d3e0;
+    border-radius: 6px;
+    background: #f4f7fb;
+    color: #243b53;
+    font-size: 0.95rem;
+}
+.heritability-label .her-meaning { font-weight: 600; }
 
 .summary-card {
     display: grid;
@@ -781,6 +792,15 @@ window.addEventListener("scroll", function() {
 {# The meta-table (format 0.8): a finding the module states about a combination of positions this
    sample carries. It replaces the separate results for those positions, which are named in the fold
    and not listed again in the table below. #}
+{# Heritability beside every variant table, visible with its rows closed (issue 44; the maintainer, 2026-12-20:
+   "users see 5x higher odds but do not know if it is 1% or 70% heritable"). Read from the README's
+   "How heritable is it" table (`report_logic.readme_heritability`); a section with no row keeps the label. #}
+{% macro heritability_note() %}<p class="section-intro heritability-note">Heritability, beside each table, says how much of the difference between people in a population comes from genes overall (twin or family studies) and how much common DNA spots like these can see. It describes a population, not you, and neither it nor an odds ratio says how much of that difference this module's spots explain.</p>{% endmacro %}
+{% macro heritability_label(h) %}
+{% if h and h.found %}<p class="heritability-label" data-heritability="found"><strong>Heritability:</strong> genes overall {{ h.genes }} · common DNA spots {{ h.spots }} · <span class="her-meaning">{{ h.meaning }}</span></p>
+{% else %}<p class="heritability-label" data-heritability="missing"><strong>Heritability:</strong> not yet found</p>{% endif %}
+{% endmacro %}
+
 {% macro meta_findings_block(findings) %}
 {% for f in findings %}
 <div class="meta-finding">
@@ -1304,6 +1324,7 @@ window.addEventListener("scroll", function() {
         {{ ancestry_summary(longevity.summary.ancestry_counts) }}
         {% if longevity.summary.total_restored %}<p class="section-intro">Inferred means your file has no entry at that position, so the report assumes you carry the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from your DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
         {% set coverage_module = "longevitymap" %}{% include "coverage_note.html.j2" %}
+        {{ heritability_note() }}
         {{ meta_findings_block(longevity.meta_findings or []) }}
 
         {% for cat_key, cat in longevity.categories.items() %}
@@ -1312,6 +1333,7 @@ window.addEventListener("scroll", function() {
             <div class="module-panel-heading"><h3>{{ cat.title }}</h3></div>
             <div class="module-panel-body">
                 <p class="pathway-description">{{ cat.description }}</p>
+                {{ heritability_label(longevity.heritability) }}
                 {{ variant_table(cat.variants, cat_key ~ "TBody", none) }}
             </div>
         </article>
@@ -1386,6 +1408,7 @@ window.addEventListener("scroll", function() {
         {% if mod.summary.total_restored %}<p class="section-intro">Inferred means your file has no entry at that position, so the report assumes you carry the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from your DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
         {% if mod.summary.directional and not mod.summary.weighted and read_count > 0 %}<p class="section-intro">Each row is its own association, with its own evidence. The counts above are not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
+        {{ heritability_note() }}
         {{ meta_findings_block(mod.meta_findings or []) }}
         {% if mod.groups and mod.groups | length > 2 %}
         {# A module of several traits opens on an index of them rather than a summary (RM14). #}
@@ -1397,10 +1420,12 @@ window.addEventListener("scroll", function() {
         {% for g in mod.groups %}
         <h3 class="module-group" id="module-{{ mod.module_name }}-group{{ loop.index }}">{{ g.title }} · {{ g.variants | length }} variant{% if g.variants | length != 1 %}s{% endif %}</h3>
         {# The trait in plain words, once, before its key, table or empty state (the maintainer, 2026-12-18). #}
+        {{ heritability_label(g.heritability) }}
         {% for p in g.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
         {{ variant_table(g.variants, mod.module_name ~ "Group" ~ loop.index ~ "TBody", none) }}
         {% endfor %}
         {% else %}
+        {{ heritability_label(mod.heritability) }}
         {{ variant_table(mod.variants, mod.module_name ~ "TBody", none) }}
         {% endif %}
         {% include "uncovered_calls.html.j2" %}

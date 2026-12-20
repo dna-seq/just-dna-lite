@@ -2457,6 +2457,10 @@ def build_longevity_report_data(
             "summary": summary,
             "module_name": module_name,
             "meta_findings": meta_findings,
+            # Every pathway table is about one trait, longevity: one label, shown beside each (issue 44).
+            "heritability": heritability_for(
+                readme_heritability(local_module_dir(module_info)),
+                ["Longevity", get_module_display_name(module_name)], only_table=True),
         }
 
 
@@ -2543,6 +2547,13 @@ def build_module_report_data(
             "module_name": module_name,
             "meta_findings": meta_findings,
             "groups": describe_groups(group_by_category(variants), local_module_dir(module_info)),
+            # The one table's label; a grouped module labels each group instead (describe_groups).
+            "heritability": heritability_for(
+                readme_heritability(local_module_dir(module_info)),
+                [*dict.fromkeys(v["category"] for v in variants if v.get("category")),
+                 get_module_display_name(module_name)],
+                only_table=True,
+            ),
             "uncovered": uncovered_calls(enriched_df, module_name, module_info),
         }
 
@@ -3125,10 +3136,57 @@ def readme_section_lines(module_dir: Optional[Path], heading: str) -> list[str]:
 
 
 def describe_groups(groups: Optional[list[dict]], module_dir: Optional[Path]) -> Optional[list[dict]]:
-    """Each trait group with its README explanation (`readme_trait_text`), empty where the module states none."""
+    """Each trait group with its README explanation (`readme_trait_text`), empty where the module states none,
+    and its heritability label (`heritability_for`)."""
+    table = readme_heritability(module_dir)
     for g in groups or []:
         g["description"] = readme_trait_text(module_dir, [g.get("category") or "", g["title"]])
+        g["heritability"] = heritability_for(table, [g.get("category") or "", g["title"]], only_table=False)
     return groups
+
+
+HERITABILITY_HEADING = "How heritable is it"
+HERITABILITY_NOT_FOUND = "not yet found"
+
+
+def readme_heritability(module_dir: Optional[Path]) -> list[dict]:
+    """The rows of the README's ``## How heritable is it`` table, one per report section.
+
+    The contract just-dna-curation's module seat set on 2026-12-20 (77b87300; the maintainer: "Heritability
+    label must be in all the relevant tables"): one table, ``| Report section | Genes overall (twin or family
+    studies) | Common DNA spots | What it means |``, whose first cell is exactly a ``category`` of the module's
+    rows (a module with one blank category names its trait instead). ``[]`` without the section or its table.
+    """
+    rows: list[dict] = []
+    for line in readme_section_lines(module_dir, HERITABILITY_HEADING):
+        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.strip().startswith("|") else []
+        if len(cells) < 4 or set("".join(cells)) <= set("-: ") or cells[0].lower() == "report section":
+            continue
+        rows.append({"section": cells[0], "genes": cells[1], "spots": cells[2], "meaning": cells[3]})
+    return rows
+
+
+def heritability_for(table: list[dict], names: list[str], *, only_table: bool) -> dict:
+    """One section's heritability label: its README row matched by name, else ``found: False``.
+
+    Matched exactly first, then with a trailing expansion such as "(IBS)" set aside and case ignored, as the
+    trait descriptions are; two matches are ambiguous and read as not found, never a guess. ``only_table``: the
+    module renders one table, so a README with a single row labels it whatever its name (coronary's blank
+    category, row "Coronary artery disease"). Never a neighbouring trait's row, never a zero.
+    """
+    wanted = [n.strip() for n in names if n and n.strip()]
+    exact = [r for r in table if r["section"] in wanted]
+    loose_names = {_EXPANSION.sub("", n).lower() for n in wanted}
+    loose = [r for r in table if _EXPANSION.sub("", r["section"]).lower() in loose_names]
+    for found in (exact, loose):
+        if len(found) == 1:
+            return {"found": True, **found[0]}
+        if len(found) > 1:
+            log_message(message_type="report:heritability_ambiguous", names=wanted, matches=len(found))
+            return {"found": False}
+    if only_table and len(table) == 1:
+        return {"found": True, **table[0]}
+    return {"found": False}
 
 
 def readme_section(module_dir: Optional[Path], heading: str) -> list[str]:
