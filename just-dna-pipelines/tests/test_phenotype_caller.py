@@ -982,3 +982,15 @@ def test_the_withheld_call_renders_with_no_pair_label_or_drug_and_names_the_site
     assert "Your file has no reading at rs3758581" in text and "No pair of gene versions is shown" in text
     for withheld in ("Intermediate Metabolizer", "clopidogrel", "*1/*2", "*1 / *2"):
         assert withheld not in text
+
+
+def test_two_star2_markers_with_the_required_site_unread_are_withheld_while_the_panel_disagrees_over_it() -> None:
+    """The reviewer's boundary (2026-12-20): rs4244285 A/A with rs3758581 unread. Two *2 markers are evidence about *2,
+    not certainty about the panel: filled G/G the panel gives *2/*2, filled A/A or A/G it lists no pair, so the call is
+    withheld. Once the panel's own pairs agree over the site (curation's spelling of *1), the same rule calls it."""
+    gene = _cyp_panel()
+    two_markers = {**_CONTROL_1, _S2: ["A", "A"]}
+    withheld = call_gene("drug_response", gene, _evidence(gene, two_markers))
+    assert withheld.status == "not_assessable" and withheld.undecided_sites == ["rs3758581"] and not withheld.drug_rows
+    read = call_gene("drug_response", gene, _evidence(gene, {**two_markers, _S1: ["G", "G"]}))
+    assert read.status == "called" and read.phenotype == "Poor Metabolizer"
