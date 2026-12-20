@@ -295,3 +295,16 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   under just-dna-seq; all passed the model-reviewer (its 652193462, 652200036, 652212944; production releases of gut
   0.3.3 and eyes 0.1.2 checked by it against the reviewed manifests, 652199312). Paper: no worked example or figure
   uses them; Table 1 is desk #221's.
+
+## 2026-12-20
+
+- **Production changes for the paper** (the lead's 653044445): thrombophilia 3.0.2 (production ff5bcca9) writes odds
+  as "4.22× odds", no OR, and splits its "Older candidate variants" section in two (panel markers with no proven
+  effect; ABO, smaller effect); lipidmetabolism 3.0.6 (74a67a56) words its odds and renames the old-versions section
+  "Further spots for LDL, HDL and triglycerides". The report template now words ratios (#47, b431851), puts a
+  heritability label on every table (#44, f97656d) and lists higher-risk read rows first in red (#46, 41d6cec;
+  `report_logic.py`: read before inferred, then higher risk, lower risk, the rest, each by priority). Paper: Section 3's
+  "orders a section's rows by tier" corrected to that order (J8, evidence-settled from the code). Figure 1b and S13 are a
+  stored 2.1.0 report and stay as dated; Table 1 is desk #221's.
+- **Desk #69 closed on its default** (Georg's "Researchers, including citizen scientists", in the master since
+  53db27f): https://github.com/longevity-genie/desk/issues/69#issuecomment-7878205564
