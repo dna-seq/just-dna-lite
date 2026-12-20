@@ -66,7 +66,9 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   copies: ours in `~/.local/state/october-mx/jdl-bench/` date from 2026-12-16). #797 (trunk wakes only
   for open items' paths): handed to agents-kit/builder 2026-12-19 (652944240), read, never taken by its 12:00 CET reply-by
   (builder lit); withdrawal retracted 2026-12-20 12:20 CET with that day's count (30 trunk lines, all needing nothing), the
-  builder told (653203144). Back on the person's desk, default "nothing changes"; withdraw again if the builder takes it. #799 closed on its default: pushing `build/` branches needs a grant line, so meanwhile the branch's
+  builder told (653203144). Back on the person's desk, default "nothing changes"; withdraw again if the builder takes it.
+  12:36 CET someone set the local seat table's trunk watcher to `wake = false` (seat restarted on it); asked the builder
+  whether that was its answer (653211599): if yes, withdraw #797 as decided elsewhere. #799 closed on its default: pushing `build/` branches needs a grant line, so meanwhile the branch's
   commits are kept as a bundle in `~/data/jdl-backup`.
 - **Filed on the kit 2026-12-20 as #1383:** the plan watcher woke this seat 2026-12-20 with "RM14: desk #228 is closed",
   but RM14 is just-dna-lite/lead's (the twin's) and its desk #228 is not fogbank-isles/desk #228 (an adopter's Zulip
