@@ -3104,6 +3104,7 @@ def build_phenotype_report_data(
                 "compiler_warnings": row["compiler_warnings"],
                 # Required sites the file left unread that would change the answer (issue 48); absent on older parquets.
                 "undecided_sites": row.get("undecided_sites") or [],
+                "markers_seen": row.get("markers_seen") or [],
                 "readings": phenotype_readings(row["candidates"]),
             }
             for row in frame.iter_rows(named=True)

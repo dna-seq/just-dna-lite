@@ -176,6 +176,9 @@ class PhenotypeCall(BaseModel):
     # Defining sites the module requires to be read (`requires_callable`) that the file left unread, and whose
     # genotype would change the answer: the call is withheld over them (issue 48). Their rsIDs, else keys.
     undecided_sites: list[str] = []
+    # On such a withheld call, the gene versions whose every defining change the file read directly, with how many
+    # copies show it ("*2: rs4244285 A, 1 copy"): what is proved, kept apart from what is not (REQUIREMENTS decision 4).
+    markers_seen: list[str] = []
 
 
 class GeneDefinition(BaseModel):
@@ -763,6 +766,22 @@ def _unread_required_keys(gene_def: GeneDefinition, evidence_by_key: dict[str, S
             if e.evidence == "no_call" and (gene_def.site_meta.get(key) or {}).get("requires_callable") is True]
 
 
+def _markers_seen(gene_def: GeneDefinition, evidence_by_key: dict[str, SiteEvidence]) -> list[str]:
+    """Each gene version whose defining changes (its bases other than the reference) were all read directly, with
+    the copies that show them: the fewest copies of any of its changes. A version marked only by the reference, or
+    by a change at a site not read, proves nothing and is left out."""
+    seen = []
+    for name in sorted(gene_def.haplotype_alleles):
+        changes = {k: b for k, b in gene_def.haplotype_alleles[name].items() if b != gene_def.site_meta[k]["ref"]}
+        if not changes or any(k not in evidence_by_key or evidence_by_key[k].evidence != "called" for k in changes):
+            continue
+        copies = min((evidence_by_key[k].observed or []).count(b) for k, b in changes.items())
+        if copies:
+            marks = ", ".join(f"{evidence_by_key[k].rsid or k} {b}" for k, b in sorted(changes.items()))
+            seen.append(f"{name}: {marks}, {copies} cop{'y' if copies == 1 else 'ies'}")
+    return seen
+
+
 def call_gene(
     module: str,
     gene_def: GeneDefinition,
@@ -799,6 +818,7 @@ def call_gene(
                 alleles_considered=sorted(gene_def.haplotype_alleles.keys()),
                 alleles_not_assessable=sorted(gene_def.structural_alleles), unpaired_haplotypes=[],
                 drug_rows=[], compiler_warnings=[], undecided_sites=names,
+                markers_seen=_markers_seen(gene_def, evidence_by_key),
             )
     return _call_from_evidence(module, gene_def, evidence, structural)
 
@@ -1072,6 +1092,7 @@ PHENOTYPE_CALL_SCHEMA: dict[str, pl.DataType] = {
     "drug_rows": pl.List(_DRUG_STRUCT),
     "compiler_warnings": pl.List(pl.String),
     "undecided_sites": pl.List(pl.String),
+    "markers_seen": pl.List(pl.String),
 }
 
 

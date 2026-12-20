@@ -902,7 +902,8 @@ def _cyp_panel(requires_callable: bool | None = True) -> GeneDefinition:
     refs = {_S1: "A", _S2: "G", _S3: "C", _S4: "G", _S5: "A"}
     alts = {_S1: "G", _S2: "A", _S3: "T", _S4: "A"}
     rsids = {_S1: "rs3758581", _S2: "rs4244285", _S3: "rs12248560", _S4: "rs4986893", _S5: "rs28399504"}
-    haplotypes = {"*1": {_S1: "G"}, "*2": {_S1: "G", _S2: "A"}, "*17": {_S1: "G", _S3: "T"},
+    # As the curated panel defines them: *2 rests on rs4244285 alone, every other version needs G at rs3758581.
+    haplotypes = {"*1": {_S1: "G"}, "*2": {_S2: "A"}, "*17": {_S1: "G", _S3: "T"},
                   "*3": {_S1: "G", _S4: "A"}, "*38": {}}
     meta = {k: {"rsid": rsids[k], "ref": refs[k], "requires_callable": requires_callable,
                 "alleles": {refs[k], *([alts[k]] if k in alts else [])}} for k in refs}
@@ -932,10 +933,10 @@ def test_an_unread_required_site_that_would_change_the_answer_withholds_the_call
 
 
 @pytest.mark.parametrize(("s1", "status", "label"), [
-    (["G", "G"], "called", "Intermediate Metabolizer"),   # the positive control: *1 needs G, and G/G was read
+    (["A", "G"], "called", "Intermediate Metabolizer"),   # the positive control: *1's G and *2's A, all five read
     (["A", "A"], "no_match", None),
-    (["A", "G"], "no_match", None),
-], ids=["read-supports", "read-contradicts", "read-heterozygous"])
+    (["G", "G"], "no_match", None),                      # the panel's *2 carries A there, so G/G fits no pair
+], ids=["read-supports", "read-contradicts", "read-both-g"])
 def test_once_the_required_site_is_read_the_call_follows_it(s1, status, label) -> None:
     gene = _cyp_panel()
     call = call_gene("drug_response", gene, _evidence(gene, {**_CONTROL_1, _S1: s1}))
@@ -953,7 +954,7 @@ def test_a_site_the_module_does_not_require_stays_a_wildcard(flag) -> None:
 def test_an_unread_required_site_that_decides_nothing_keeps_the_call() -> None:
     """S5 carries one allele in every haplotype: whatever the file would say there, the answer is the same."""
     gene = _cyp_panel()
-    call = call_gene("drug_response", gene, _evidence(gene, {_S1: ["G", "G"], _S2: ["A", "G"], _S3: ["C", "C"],
+    call = call_gene("drug_response", gene, _evidence(gene, {_S1: ["A", "G"], _S2: ["A", "G"], _S3: ["C", "C"],
                                                              _S4: ["G", "G"]}))
     assert call.status == "called" and call.undecided_sites == []
 
@@ -988,11 +989,31 @@ def test_the_withheld_call_renders_with_no_pair_label_or_drug_and_names_the_site
 
 def test_two_star2_markers_with_the_required_site_unread_are_withheld_while_the_panel_disagrees_over_it() -> None:
     """The reviewer's boundary (2026-12-20): rs4244285 A/A with rs3758581 unread. Two *2 markers are evidence about *2,
-    not certainty about the panel: filled G/G the panel gives *2/*2, filled A/A or A/G it lists no pair, so the call is
+    not certainty about the panel: filled A/A the panel gives *2/*2, filled A/G or G/G it lists no pair, so the call is
     withheld. Once the panel's own pairs agree over the site (curation's spelling of *1), the same rule calls it."""
     gene = _cyp_panel()
     two_markers = {**_CONTROL_1, _S2: ["A", "A"]}
     withheld = call_gene("drug_response", gene, _evidence(gene, two_markers))
     assert withheld.status == "not_assessable" and withheld.undecided_sites == ["rs3758581"] and not withheld.drug_rows
-    read = call_gene("drug_response", gene, _evidence(gene, {**two_markers, _S1: ["G", "G"]}))
+    read = call_gene("drug_response", gene, _evidence(gene, {**two_markers, _S1: ["A", "A"]}))
     assert read.status == "called" and read.phenotype == "Poor Metabolizer"
+
+
+def test_a_withheld_call_names_what_the_file_does_prove_apart_from_what_it_does_not(tmp_path) -> None:
+    """REQUIREMENTS decision 4: the half-call is reported as a half-call. *2's change at rs4244285 was read on one copy;
+    *1, *17, *3 and *4 all rest on the unread rs3758581, so none of them is named."""
+    gene = _cyp_panel()
+    call = call_gene("drug_response", gene, _evidence(gene, _CONTROL_1))
+    assert call.markers_seen == ["*2: rs4244285 A, 1 copy"]
+    both = call_gene("drug_response", gene, _evidence(gene, {**_CONTROL_1, _S2: ["A", "A"]}))
+    assert both.markers_seen == ["*2: rs4244285 A, 2 copies"]
+    _write_calls([call], tmp_path / "drug_response_phenotypes.parquet")
+    manifest = SimpleNamespace(modules=[SimpleNamespace(module="drug_response", kind="phenotype", phenotypes_path=None)])
+    mods = report_logic.build_phenotype_report_data(manifest, tmp_path, {})
+    html = report_logic.report_environment().get_template("longevity_report.html.j2").render(
+        report_title="t", report_description="d", preview_row_limit=10, user_name="t", sample_name="s",
+        longevity=None, other_modules=[], pgx_modules=[], phenotype_modules=mods, credits=[],
+        module_provenance=[], module_exclusions=[], module_display_names={}, umami_script_tag="")
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+    assert "What your file does show, read directly: the change that marks *2: rs4244285 A, 1 copy" in text
+    assert "not what the other copy is" in text and "*1:" not in text
