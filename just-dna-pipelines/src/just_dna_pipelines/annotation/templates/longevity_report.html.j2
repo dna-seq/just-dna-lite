@@ -297,6 +297,14 @@ h2 {
 main.tabs-on > [hidden] { display: none !important; }
 .report-tab[aria-selected="true"] { background: #1667a8; border-color: #1667a8; color: #fff; }
 .report-tab:focus-visible { outline: 3px solid #6435c9; outline-offset: 2px; }
+.sample-label { display:inline-block; padding:0 .4rem; border-radius:4px; font-size:.78rem; font-weight:700; background:#e6ebfb; color:#243b8f; }
+tr.sample-1 .sample-label { background:#fdecd8; color:#8a3b00; }
+tr.sample-2 .sample-label { background:#e5f4ea; color:#1f6b3d; }
+table.ui tbody tr.variant-summary.pair-first > td { border-top: 2px solid #9fb3c8; }
+.compare-badge { display:inline-block; margin-top:.25rem; padding:0 .4rem; border-radius:4px; font-size:.78rem; font-weight:700; }
+.compare-differ { background:#fdecd8; color:#8a3b00; } .compare-differ-inf { background:#fdf5ea; color:#8a5a20; }
+.compare-same { background:#e5f4ea; color:#1f6b3d; } .compare-one { background:#eef0f4; color:#4b5565; }
+.person-head { margin-top: 1.2rem; }
 .section-intro {
     max-width: 900px;
     margin: 0 0 1.4rem;
@@ -994,7 +1002,7 @@ window.addEventListener("scroll", function() {
     {% for v in variants %}
     {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
     {% set study_tbody_id = tbody_id ~ "Study" ~ loop.index %}
-    <tr class="variant-summary{% if v.higher_risk %} risk-row{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if v.risk_anchor %} id="{{ v.risk_anchor }}" tabindex="-1"{% endif %} data-preview-row>
+    <tr class="variant-summary{% if v.higher_risk %} risk-row{% endif %}{% if v.pair_first %} pair-first{% endif %}{% if v.sample_label %} sample-{{ v.sample_slot }}{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if v.risk_anchor %} id="{{ v.risk_anchor }}" tabindex="-1"{% endif %} data-preview-row>
         <td class="detail-column">
             <button
                 type="button"
@@ -1006,8 +1014,8 @@ window.addEventListener("scroll", function() {
             >+</button>
         </td>
         {# The shared column order (just-dna-curation docs/FORMATS.md, 2026-12-14). The rsID sits under the gene. #}
-        <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small>{% if v.tier %}<span class="tier-badge" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">tier {{ v.tier }}</span>{% endif %}{% if v.biology %}<span class="consequence-badge{% if v.biology.protein_changing %} protein{% endif %}" title="What the variant is, as Ensembl predicts it ({{ v.biology.consequence }}); a prediction, not a study result.">{{ v.biology.label }}</span>{% endif %}</td>
-        <td class="genotype-cell">{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
+        <td>{% if v.gene %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small>{% if v.tier %}<span class="tier-badge" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">tier {{ v.tier }}</span>{% endif %}{% if v.compare_label %}<br><span class="compare-badge compare-{{ v.compare_kind }}">{{ v.compare_label }}</span>{% endif %}{% if v.biology %}<span class="consequence-badge{% if v.biology.protein_changing %} protein{% endif %}" title="What the variant is, as Ensembl predicts it ({{ v.biology.consequence }}); a prediction, not a study result.">{{ v.biology.label }}</span>{% endif %}</td>
+        <td class="genotype-cell">{% if v.sample_label %}<span class="sample-label">{{ v.sample_label }}</span><br>{% endif %}{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
         {% if show_phenotype %}<td>{{ v.trait_label }}</td>{% endif %}
         {# The finding whole, never split; the outcome text stays beside the bar (the model reviewer, 2026-12-14). #}
         {% if show_result %}<td class="finding-cell">{% if v.higher_risk %}<span class="risk-badge">Higher risk</span> {% endif %}{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
@@ -1175,8 +1183,9 @@ window.addEventListener("scroll", function() {
 {% if variants | selectattr("effect_bar") | list %}{{ effect_bar_key(variants) }}{% endif %}
 {# Read rows in the table, inferred rows folded under it (RM14 item 2): about 1,400 inferred rows per
    public-genome report, half in definite second-person wording, led the tables as if they were findings. #}
-{% set read = variants | rejectattr("restored") | list %}
-{% set inferred = variants | selectattr("restored") | list %}
+{# A comparison keeps a position's rows together: an inferred row stays beside its partner unless every row of the pair is inferred (RM20). #}
+{% if variants | selectattr("pair_inline") | list %}{% set ns = namespace(read=[], inferred=[]) %}{% for v in variants %}{% if v.restored and not v.pair_inline %}{% set ns.inferred = ns.inferred + [v] %}{% else %}{% set ns.read = ns.read + [v] %}{% endif %}{% endfor %}{% set read = ns.read %}{% set inferred = ns.inferred %}{% else %}{% set read = variants | rejectattr("restored") | list %}
+{% set inferred = variants | selectattr("restored") | list %}{% endif %}
 {% if read %}
 {{ variant_table_shell(read, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype) }}
 {% else %}
@@ -1319,14 +1328,15 @@ window.addEventListener("scroll", function() {
         {{ risk_list(ns_risk.rows, "higher-risk-list", "Read from your file", true) }}
     </section>
     {% endif %}
+    {% for os_ in (opening_summaries or [{"label": "", "s": opening_summary}]) %}{% set opening_summary = os_.s %}
     {% if multi_section and opening_summary %}
     {# The first screen (RM14 item 1): only results read from the file, never inferred ones, then every
        section's status, so a section with nothing to show still reads as one that ran. #}
     {% set s = opening_summary %}
     {% set counted = s.panels | selectattr("sites") | list | length > 0 %}
-    <section class="report-section" id="summary" data-tab="overview">
+    <section class="report-section" id="summary{{ os_.label }}" data-tab="overview">
         <p class="section-kicker">Summary</p>
-        <h2>At a glance</h2>
+        <h2>At a glance{% if os_.label %}: {{ os_.label }}{% endif %}</h2>
         {% if s.clinvar or s.strong or s.drugs or s.phenotype_calls or s.phenotype_undecided %}
         <p class="section-intro">
             These are the results read directly from your file that the modules rate best supported. Each
@@ -1425,6 +1435,7 @@ window.addEventListener("scroll", function() {
         </div></div>
     </section>
     {% endif %}
+    {% endfor %}
 
 
 
@@ -1495,6 +1506,8 @@ window.addEventListener("scroll", function() {
         <h2>{{ mod.display_name }}</h2>
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
         {% if mod.variants %}
+        {# A comparison (RM20) shows each person's summary, counts and coverage in turn; a single report has no `people`. #}
+        {% for pp in (mod.people or [{"mod": mod, "label": ""}]) %}{% set mod = pp.mod %}{% if pp.label %}<h3 class="module-group person-head">{{ pp.label }}: {{ mod.display_name }}</h3>{% endif %}
         {% set read_count = mod.summary.total_variants - (mod.summary.total_restored or 0) %}
         {# A section whose every row is inferred says so first: "matched 6 variants" over six assumed
            genotypes read as six measurements (just-dna-curation's model reviewer, lactose 2.0.0, 2026-12-18). #}
@@ -1542,7 +1555,8 @@ window.addEventListener("scroll", function() {
         {{ ancestry_summary(mod.summary.ancestry_counts) }}
         {% if mod.summary.total_restored %}<p class="section-intro">Inferred means your file has no entry at that position, so the report assumes you carry the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from your DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
         {% if mod.summary.directional and not mod.summary.weighted and read_count > 0 %}<p class="section-intro">Each row is its own association, with its own evidence. The counts above are not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
-        {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
+        {% set coverage_module = mod.coverage_key or mod.module_name %}{% include "coverage_note.html.j2" %}
+        {% endfor %}
         {{ heritability_note() }}
         {{ meta_findings_block(mod.meta_findings or []) }}
         {% if mod.groups and mod.groups | length > 2 %}
@@ -1563,7 +1577,7 @@ window.addEventListener("scroll", function() {
         {{ heritability_label(mod.heritability) }}
         {{ variant_table(mod.variants, mod.module_name ~ "TBody", none) }}
         {% endif %}
-        {% include "uncovered_calls.html.j2" %}
+        {% for pp in (mod.people or [{"mod": mod, "label": ""}]) %}{% set mod = pp.mod %}{% if pp.label and mod.uncovered %}<p class="section-intro"><strong>{{ pp.label }}</strong></p>{% endif %}{% include "uncovered_calls.html.j2" %}{% endfor %}
         {% elif mod.meta_findings %}
         {{ meta_findings_block(mod.meta_findings) }}
         {% elif mod.summary.clinvar_panel_positions %}
