@@ -1133,3 +1133,21 @@ def test_a_drug_result_without_deletion_versions_says_it_assumes_two_copies(tmp_
     assert text.index("This result assumes two copies") < text.index("LAY:")
     withheld = call_gene("drug_response", gene, _evidence(gene, _CONTROL_1))
     assert "assumes two copies" not in _render_calls(tmp_path, [withheld])
+
+
+def test_absence_is_said_only_for_star1_star1_never_for_a_version_of_shared_changes(tmp_path) -> None:
+    """SLCO1B1 *5/*5 (rs4149056 C/C, Poor Function) read "None of the changes ... is in your file" because its change
+    is shared with another version (the model reviewer, 2026-12-20). *5 here shares *2's change."""
+    gene = _cyp_panel()
+    gene = gene.model_copy(update={
+        "haplotype_alleles": {**gene.haplotype_alleles, "*5": {_S2: "A"}},
+        "diplotypes": gene.diplotypes + [{**gene.diplotypes[2], "haplotype_a": "*5", "haplotype_b": "*5",
+                                           "phenotype": "Poor Metabolizer"}]})
+    two_a = {_S1: ["A", "A"], _S2: ["A", "A"], _S3: ["C", "C"], _S4: ["G", "G"], _S5: ["A", "A"]}
+    shared = call_gene("drug_response", gene, _evidence(gene, two_a))
+    assert shared.status == "ambiguous" or shared.tested_change_found is True
+    only5 = gene.model_copy(update={"diplotypes": [d for d in gene.diplotypes if (d["haplotype_a"], d["haplotype_b"]) != ("*2", "*2")]})
+    call = call_gene("drug_response", only5, _evidence(only5, two_a))
+    assert call.status == "called" and call.phenotype == "Poor Metabolizer" and call.tested_change_found is True
+    text = _render_calls(tmp_path, [call])
+    assert "No tested change found" not in text and "None of the changes" not in text

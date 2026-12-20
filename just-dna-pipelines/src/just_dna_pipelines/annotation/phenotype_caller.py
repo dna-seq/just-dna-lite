@@ -183,9 +183,9 @@ class PhenotypeCall(BaseModel):
     # On such a withheld call, the gene versions whose every defining change the file read directly, with how many
     # copies show it ("*2: rs4244285 A, 1 copy"): what is proved, kept apart from what is not (REQUIREMENTS decision 4).
     markers_seen: list[str] = []
-    # A called pair neither of whose versions has a change of its own (every change it carries other versions carry
-    # too): none of the changes the panel tells versions apart by was found. False then, True for any other called
-    # drug pair, None when nothing was called or the call carries no drug row. drug_response 0.1.0's *1/*1 read "Normal Metabolizer", which a five-site
+    # False for a called *1/*1 drug pair (the star-allele reference version on both copies): none of the changes the
+    # panel tells versions apart by was found. True for any other called drug pair, None when nothing was called or
+    # the call carries no drug row. drug_response 0.1.0's *1/*1 read "Normal Metabolizer", which a five-site
     # panel cannot prove (the model reviewer, 2026-12-20).
     tested_change_found: Optional[bool] = None
 
@@ -838,19 +838,12 @@ def call_gene(
     pairs = {(c.haplotype_a, c.haplotype_b) for c in call.candidates if not c.not_assessable}
     # Drug calls only: a pharmacogenomic panel reads a few sites of a gene with many versions, while a trait pair such
     # as APOE e3/e3 is fully defined by the sites it reads and keeps its own label.
+    # Absence is said only where the star-allele convention makes it true: *1 is the reference version, so *1/*1
+    # carries none of the changes the panel tells versions apart by. A version marked by shared changes is not
+    # absence (SLCO1B1 *5/*5 is rs4149056 C/C, Poor Function; the model reviewer, 2026-12-20).
     if call.status == "called" and pairs and call.drug_rows:
-        call.tested_change_found = any(_own_changes(gene_def, h) for pair in pairs for h in pair)
+        call.tested_change_found = not all(a == b == "*1" for a, b in pairs)
     return call
-
-
-def _own_changes(gene_def: GeneDefinition, haplotype: str) -> dict[str, str]:
-    """The changes (bases other than the reference) a version carries that no other version carries."""
-    own = {}
-    for key, base in gene_def.haplotype_alleles.get(haplotype, {}).items():
-        if base != gene_def.site_meta[key]["ref"] and not any(
-                other != haplotype and sites.get(key) == base for other, sites in gene_def.haplotype_alleles.items()):
-            own[key] = base
-    return own
 
 
 def _call_from_evidence(
