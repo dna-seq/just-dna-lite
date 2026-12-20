@@ -204,3 +204,10 @@ was shown to that session and will not be shown again: its first work is repeate
   `humans`; held, since that file changes only on Anton's own confirmation (nothing is signed with their names yet).
   Tried 2026-12-19 ~05:30 CET: the Drive connector was "not connected" (twice) and rclone has no Drive remote here
   (only `pulsewatch:`), so no export yet; no earlier export of the v0.7 Doc exists on disk. Retry at a later wake.
+- **2026-12-20: desk #74 closed on its default** (https://github.com/longevity-genie/desk/issues/74): S11 stays as it
+  is; option 1's sentence is drafted here for Anton to fill and place in S11 before submission (not in the master):
+  > Before submission, one named author checked every statement of each part against the code, the data or the cited
+  > source: the Abstract and Introduction, ____; Section 2, ____; Section 3, ____; Section 4, ____; the Discussion,
+  > ____; the Supplementary Data, ____.
+  It needs each named co-author's agreement. Desk #72 (Abstract, 8569a64), #75 (diagrams, c84c7e3) and #76 (four
+  carried points kept as the paper has them) closed on their defaults the same day; #71 too (6008ec3).
