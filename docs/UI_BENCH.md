@@ -53,13 +53,15 @@ that spans two steps counts in both.
 ## What it reports
 
 One line per step: whether it worked, when its text showed, the slowest `/ping` answer during it, and any pings
-that went unanswered for 60 s. Then the start of the page's text. `--json` writes the same as JSON, and `--shot`
+that went unanswered for 60 s. `--max-ping S` also fails a step whose slowest answer took longer than S seconds:
+without it a pause that ends in an answer passes, and the freeze the demo showed on 2026-12-16 was such a pause
+(39 s on 4 cores). Then the start of the page's text. `--json` writes the same as JSON, and `--shot`
 saves a screenshot of the whole page.
 
 | Exit | Meaning |
 |---|---|
 | 0 | every step worked and every ping was answered |
-| 1 | a step failed (its text never showed, or nothing showed the text to click), or a ping went unanswered |
+| 1 | a step failed (its text never showed, or nothing showed the text to click), a ping went unanswered, or one took longer than `--max-ping` |
 | 4 | not assessed: no Chromium, the server never answered `/ping`, or the page never showed the `--ready` text |
 
 On exit 4 no step runs and no timing is printed. Judge a freeze fix on the rendered page, not on `/ping` alone: a
@@ -70,3 +72,36 @@ before any script runs and shows on a dead app too. The bench reads the page's H
 
 Tests: `tests/test_ui_bench.py`, against a small local page (one that loads, one that never does). The browser
 tests skip where no Chromium is installed.
+
+## Before a commit is named for the live site
+
+`scripts/ui_bench/live_check.py` runs before any commit is named for the public demo (desk #881): f3d8eed was named
+on unit tests alone and made the freeze worse, and after the next restart a version gate hid the 354 saved scores
+for about 20 minutes. It checks the commit against one sample's saved scores from the site.
+
+```bash
+JUST_DNA_PIPELINES_CACHE_DIR=/just-dna-cache \
+uv run python scripts/ui_bench/live_check.py .worktrees/NAME --running SITE_COMMIT \
+  --scores SITE_ROWS/prs_results.json --stored-tag "TAG" \
+  --base OUT --sample anonymous/antonkulaga --open "2026-12-19 06:28"
+```
+
+- **The gates**, in the tree's own interpreter: is TAG, the `format_version` of the sample's newest `prs_results`
+  event on the site, in the tree's `READABLE_FORMATS`, and are its installed prs-ui and just-prs a pair in
+  `REVIEWED_LIBRARIES`? Without `--stored-tag` it takes the tag the running commit writes (its `PRS_ROW_FORMAT`, or
+  before that its locked library versions) and says the gates were not assessed: rows written before that commit
+  may carry another tag.
+- **The page**: a fresh copy of the base's sample folder, `input/users/` and Dagster home under
+  `<cache>/ui-bench/live-check/`, with the site's rows as the sample's `prs_results.json`, indexed by a
+  `prs_results` event carrying TAG and read back by the tree's own checkpoint code. Then `serve` from the tree on its
+  first `--cpus` cores (4, as the site has) and the steps: open the sample, wait for its preview, open Polygenic Risk
+  Scores, wait for "Restored N PRS result(s)" (N the rows the site's file shows), watch 60 s more. A step fails over
+  `--max-ping` (default 3 s: good builds read 0.5 to 0.6 s on 4 cores, the bad one 25 to 85 s). The load average is
+  printed beside the readings, never used to decide.
+
+Exit 0 both halves passed, 1 either failed, 4 not assessed (a half could not run, or `--gates-only`, which never
+clears a commit). Only a 0 clears a commit for the site. A worktree has no `.env`, so name the cache folder as above;
+`~/.cache/just-dna-pipelines` is a file on this machine that keeps caches off the home disk.
+
+Tests: `tests/test_live_check.py` (the tag a commit writes, each gate, the saved scores read back by the real
+checkpoint code, the data copy, the exit codes) and the `--max-ping` case in `tests/test_ui_bench.py`.

@@ -91,10 +91,11 @@ def site() -> Iterator[str]:
     server.server_close()
 
 
-def _drive(url: str, ready: str, steps: list[str], workdir: Path, ready_timeout: float = 15.0) -> bench.BenchResult:
+def _drive(url: str, ready: str, steps: list[str], workdir: Path, ready_timeout: float = 15.0,
+           max_ping: float | None = None) -> bench.BenchResult:
     parsed = [bench.Step.parse(s) for s in steps]
     return asyncio.run(bench.drive(url, ready, parsed, workdir, workdir / "shot.png",
-                                   ready_timeout=ready_timeout, settle=1.5, boot_timeout=10.0))
+                                   ready_timeout=ready_timeout, settle=1.5, boot_timeout=10.0, max_ping=max_ping))
 
 
 @needs_chromium
@@ -118,6 +119,17 @@ def test_a_stall_longer_than_the_settle_is_charged_to_the_step_that_started_it(s
     click, after = result.steps
     assert click.worst_ping is not None and click.worst_ping >= LONG_STALL_SEC - 0.2
     assert after.worst_ping is not None and after.worst_ping < STALL_SEC
+
+
+@needs_chromium
+def test_a_stall_that_ends_in_an_answer_fails_its_step_over_the_ping_limit(site: str, tmp_path: Path) -> None:
+    # without a limit the same 4 s stall passes (the test above): a 39 s pause on the live demo would have too
+    result = _drive(site + "/", "READY", ["click:Freeze", "wait:0.1"], tmp_path, max_ping=LONG_STALL_SEC - 1.0)
+    assert result.verdict is bench.Verdict.failed
+    click, after = result.steps
+    assert not click.ok and click.unanswered_pings == 0 and "over" in click.note
+    assert after.ok
+    assert result.reason == "click:Freeze"
 
 
 def test_no_chromium_is_not_assessed(site: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

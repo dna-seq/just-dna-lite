@@ -15,7 +15,9 @@ A STEP is one of:
   wait:S          wait S seconds
 
 Every step is followed by `--settle` seconds in which `/ping` is still read, so a stall a click starts is counted
-against it. Exit 0 every step done and every ping answered; 1 a step failed or a ping went unanswered; 4 not
+against it. `--max-ping S` also fails a step whose slowest `/ping` answer took longer than S: without it a 39 s pause
+that ends in an answer passes. Exit 0 every step done and every ping answered (within S); 1 a step failed, a ping
+went unanswered or answered late; 4 not
 assessed: no Chromium, the server never answered `/ping`, or the page never showed the `--ready` text, in which case
 no step is run and no timing is reported (a bench that reported a page that never loaded counted for nothing,
 desk #882). A `--ready` text the page's HTML already shows before any script runs is refused too (exit 4): a
@@ -252,7 +254,8 @@ async def _run_step(browser: Browser, step: Step) -> tuple[bool, Optional[float]
 
 
 async def drive(url: str, ready: str, steps: list[Step], workdir: Path, shot: Optional[Path] = None,
-                ready_timeout: float = 120.0, settle: float = 3.0, boot_timeout: float = 30.0) -> BenchResult:
+                ready_timeout: float = 120.0, settle: float = 3.0, boot_timeout: float = 30.0,
+                max_ping: Optional[float] = None) -> BenchResult:
     """Open URL, wait for READY, run each step; refuse to report anything once the page never loaded."""
     ping_url = ping_url_for(url)
 
@@ -292,7 +295,10 @@ async def drive(url: str, ready: str, steps: list[Step], workdir: Path, shot: Op
                 worst, unanswered = pinger.window(t0, t1)
                 if unanswered:
                     note = (note + "; " if note else "") + f"{unanswered} ping(s) unanswered in {PING_TIMEOUT_SEC:g} s"
-                results.append(StepResult(step=f"{step.kind.value}:{step.arg}", ok=ok and not unanswered,
+                late = max_ping is not None and worst is not None and worst > max_ping
+                if late:
+                    note = (note + "; " if note else "") + f"a ping took {worst:.1f} s, over {max_ping:g} s"
+                results.append(StepResult(step=f"{step.kind.value}:{step.arg}", ok=ok and not unanswered and not late,
                                           shown_after=shown, worst_ping=None if worst is None else round(worst, 2),
                                           unanswered_pings=unanswered, note=note))
             text = str(await browser.evaluate(TEXT_JS) or "")
@@ -383,6 +389,7 @@ def report(result: BenchResult, json_out: Optional[Path]) -> None:
 app = typer.Typer(add_completion=False, help="The page bench: drive a page of the web UI in headless Chromium.")
 
 READY_HELP = "Text the page shows once it has loaded; until then nothing is measured"
+MAX_PING_HELP = "Fail a step whose slowest /ping answer took longer than this many seconds"
 STEP_HELP = "click:TEXT, until:TEXT[:S] or wait:S, in order"
 
 
@@ -392,10 +399,12 @@ def drive_command(url: str, ready: str = typer.Option(..., help=READY_HELP),
                   shot: Optional[Path] = typer.Option(None, help="Screenshot at the end"),
                   json_out: Optional[Path] = typer.Option(None, "--json", help="The result as JSON"),
                   ready_timeout: float = 120.0, settle: float = 3.0, boot_timeout: float = 30.0,
+                  max_ping: Optional[float] = typer.Option(None, help=MAX_PING_HELP),
                   name: str = typer.Option("drive", help="Work folder name under <cache>/ui-bench")) -> None:
     """Measure a server already running at URL."""
     steps = [Step.parse(s) for s in step]
-    result = asyncio.run(drive(url, ready, steps, bench_workdir(name), shot, ready_timeout, settle, boot_timeout))
+    result = asyncio.run(drive(url, ready, steps, bench_workdir(name), shot, ready_timeout, settle, boot_timeout,
+                               max_ping))
     report(result, json_out)
     raise typer.Exit(EXIT_CODES[result.verdict])
 
@@ -413,7 +422,8 @@ def run_command(tree: Path, ready: str = typer.Option(..., help=READY_HELP),
                 port: Optional[int] = None, path: str = "/",
                 shot: Optional[Path] = None, json_out: Optional[Path] = typer.Option(None, "--json"),
                 boot_timeout: float = typer.Option(900.0, help="Seconds for the first build and start"),
-                ready_timeout: float = 120.0, settle: float = 3.0) -> None:
+                ready_timeout: float = 120.0, settle: float = 3.0,
+                max_ping: Optional[float] = typer.Option(None, help=MAX_PING_HELP)) -> None:
     """Start `serve` from TREE, measure it, stop it."""
     steps = [Step.parse(s) for s in step]
     workdir = bench_workdir(name)
@@ -429,7 +439,7 @@ def run_command(tree: Path, ready: str = typer.Option(..., help=READY_HELP),
             result = BenchResult(url=url, verdict=Verdict.not_assessed, reason=f"{why}; see {log}",
                                  ready_after=None, steps=[], page_text="", screenshot=None)
         else:
-            result = asyncio.run(drive(url, ready, steps, workdir, shot, ready_timeout, settle))
+            result = asyncio.run(drive(url, ready, steps, workdir, shot, ready_timeout, settle, max_ping=max_ping))
     finally:
         stop_group(proc)
     report(result, json_out)
