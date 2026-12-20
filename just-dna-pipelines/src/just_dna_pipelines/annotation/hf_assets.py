@@ -25,7 +25,6 @@ from dagster import (
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.hf_modules import (
-    HF_DEFAULT_REPOS,
     MODULE_TABLES,
     DISCOVERED_MODULES,
     MODULE_INFOS,
@@ -37,18 +36,18 @@ from just_dna_pipelines.annotation.resources import ensure_vcf_in_user_input_dir
 
 
 # ============================================================================
-# SOURCE ASSETS - HUGGINGFACE ANNOTATOR MODULES
+# SOURCE ASSET - THE MODULES INSTALLED ON THIS MACHINE
 # ============================================================================
 
-# External source asset representing the HuggingFace annotators repositories
-hf_annotators_dataset = AssetSpec(
-    key="hf_annotators_dataset",
-    group_name="hf_sources",
-    description="Remote annotator modules on HuggingFace Hub. "
-                "Modules are discovered dynamically from one or more repositories.",
+# The modules annotation reads: the module store's defaults (`module_store.install_default_modules`) and any the user
+# installed or registered. The HuggingFace collection that used to be this source is retired (RM21, 2026-12-20).
+installed_modules = AssetSpec(
+    key="installed_modules",
+    group_name="module_store",
+    description="Annotation modules installed on this machine: the module store's default modules "
+                "and any the user installed from the Catalog or registered locally.",
     metadata={
-        "source": "HuggingFace Hub",
-        "repos": ", ".join(HF_DEFAULT_REPOS),
+        "source": "module store and local modules",
         "type": "external_dataset",
         "modules": ", ".join(DISCOVERED_MODULES),
     },
@@ -60,7 +59,7 @@ hf_annotators_dataset = AssetSpec(
 # ============================================================================
 
 @asset(
-    description="User VCF annotated with HuggingFace modules. "
+    description="User VCF annotated with the installed modules. "
                 "Produces one parquet file per selected module containing genotype-specific annotations.",
     compute_kind="polars",
     group_name="user_annotations",
@@ -70,12 +69,12 @@ hf_annotators_dataset = AssetSpec(
         "user_vcf_source": AssetIn(),
         "user_vcf_normalized": AssetIn(),
     },
-    deps=[hf_annotators_dataset],
+    deps=[installed_modules],
     metadata={
         "partition_type": "user",
         "output_format": "parquet",
         "storage": "output",
-        "annotation_source": "huggingface_modules",
+        "annotation_source": "installed_modules",
     },
 )
 def user_hf_module_annotations(
@@ -188,7 +187,7 @@ def create_module_source_assets() -> list[AssetSpec]:
                             "table": table,
                             "url": url,
                         },
-                        deps=[hf_annotators_dataset],
+                        deps=[installed_modules],
                     )
                 )
             except ValueError:

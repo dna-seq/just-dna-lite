@@ -20,20 +20,22 @@ first thing a multi-sample report must keep.
 
 ## The pipeline, before and after
 
-Asked by Anton on 2026-12-20. Read from `defs.resolve_all_asset_specs()` on main (ba7fa0d); the per-module dataset
-assets (`<module>_weights`, `_annotations`, `_studies`, `_sources`, `pharmgkb_pharm_variants`) all hang off
-`hf_annotators_dataset` and are folded into one node. Thick borders: partitioned by sample.
+Asked by Anton on 2026-12-20, redrawn on 2026-12-21 after RM21 retired the HuggingFace collection (27b2a9c) and its
+per-module dataset assets with it. Read from `defs.resolve_all_asset_specs()` on main. Thick borders: partitioned by
+sample.
 
-**Now.** Every user asset is partitioned by sample, and a report is the last step of one sample's chain:
+**Now.** Modules come from the module store (the defaults installed on start, plus what the user installs from the
+Catalog or registers locally) and enter the graph as one source, `installed_modules`. Every user asset is partitioned
+by sample, and a report ends one sample's chain:
 
 ```mermaid
 flowchart LR
+    store["module store<br/>(production registry)"] -. "install-defaults, Catalog" .-> inst["installed_modules"]
     src["user_vcf_source"]:::sample --> norm["user_vcf_normalized"]:::sample
     qf["quality_filters_config"] --> norm
-    hf["hf_annotators_dataset"] --> mods["module datasets<br/>(weights, annotations, studies, sources)"]
     norm --> ann["user_hf_module_annotations"]:::sample
     src --> ann
-    hf --> ann
+    inst --> ann
     ann --> rep["user_longevity_report"]:::sample
     ann --> exp["user_vcf_exports"]:::sample
     norm --> exp
@@ -47,20 +49,21 @@ flowchart LR
     classDef sample stroke-width:3px
 ```
 
-**Suggested.** The report is split into a per-sample view model and a renderer (`build_report_context`, done on
-main), and a comparison is a new asset with partitions of its own: one key per set of samples (sorted ids). It reads
-each member's `user_hf_module_annotations` output by path and records which run of each it used, so a re-annotated
-sample marks the comparison stale. It refuses, or flags, a module whose version or digest differs between members.
-`pipelines compare-report` is the same code from the command line, and comes first:
+**Suggested.** The annotation asset takes the name of what it now reads (`user_module_annotations`, a migration of
+its run history). The report is a per-sample view model plus a renderer (`build_report_context`, on main), and a
+comparison is a new asset partitioned by a set of samples, reading each member's view model and refusing, or
+flagging, a module whose version or digest differs between members. `pipelines compare-report` is the same code from
+the command line and already exists:
 
 ```mermaid
 flowchart LR
+    store["module store"] -. "install-defaults, Catalog" .-> inst["installed_modules"]
     src["user_vcf_source"]:::sample --> norm["user_vcf_normalized"]:::sample
     qf["quality_filters_config"] --> norm
-    hf["hf_annotators_dataset"] --> ann
-    norm --> ann["user_hf_module_annotations"]:::sample
+    inst --> ann
+    norm --> ann["user_module_annotations"]:::sample
     ann --> ctx["report context<br/>(build_report_context)"]:::sample
-    ctx --> rep["user_longevity_report"]:::sample
+    ctx --> rep["user_longevity_report<br/>(tabbed)"]:::sample
     ctx -. "one per member" .-> cmp["user_comparison_report<br/>(partition: a set of samples)"]:::set
     chk["module version check<br/>(same version and digest)"] --> cmp
     cli["pipelines compare-report SAMPLE..."] -. "same code" .-> cmp
