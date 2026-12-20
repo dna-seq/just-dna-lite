@@ -982,6 +982,8 @@ def test_the_withheld_call_renders_with_no_pair_label_or_drug_and_names_the_site
     assert "Your file has no reading at rs3758581" in text and "No pair of gene versions is shown" in text
     for withheld in ("Intermediate Metabolizer", "clopidogrel", "*1/*2", "*1 / *2"):
         assert withheld not in text
+    # No possible result is listed, so the fold that would introduce them is not shown at all (the reviewer, 2026-12-20).
+    assert "only one of them is" not in text
 
 
 def test_two_star2_markers_with_the_required_site_unread_are_withheld_while_the_panel_disagrees_over_it() -> None:

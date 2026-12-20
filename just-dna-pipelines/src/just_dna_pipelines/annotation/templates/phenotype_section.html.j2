@@ -183,7 +183,8 @@
             so your {{ gene.gene }} result is unknown from this file. A routine lab test settles it.
         </p>
     {% elif gene.status == "called" %}
-        {% for c in gene.called_conclusions %}<p class="trait-text">{{ c }}</p>{% endfor %}
+        {% set parts = gene.conclusion_parts or {"lead": [], "own": gene.called_conclusions, "tail": []} %}
+        {% for c in parts.lead + parts.own + parts.tail %}<p class="trait-text">{{ c }}</p>{% endfor %}
         {% for s in gene.structural_evidence if s.reading == "both_deleted" %}
         <p class="trait-text"><span class="ui mini blue label">inferred</span> Your file has no
             positions at all across the stretch of DNA this result depends on, while the positions on
@@ -222,6 +223,7 @@
             {% endif %}
             A routine lab test settles it.
         </p>
+        {% if gene.readings %}
         <details class="trait-possible">
             <summary>What each possible result would mean</summary>
             <p class="trait-text">Each possibility is written as if it were yours; only one of them is.</p>
@@ -230,6 +232,7 @@
             </ul>
             {% if gene.shared_explanation %}<p class="trait-text">{{ gene.shared_explanation|join(" ") }}</p>{% endif %}
         </details>
+        {% endif %}
     {% else %}
         <p class="trait-text">
             Your DNA shows a combination at these positions that this module does not list. It may be a
@@ -255,7 +258,7 @@
         <thead><tr><th>Drug</th><th>Expected response</th><th>Evidence</th><th>Strength</th><th>When it applies</th></tr></thead>
         <tbody>
         {% for d in gene.drug_rows %}
-            <tr><td>{{ d.drug }}</td><td>{{ d.response or "not stated" }}</td><td>{{ d.evidence_level or "not stated" }}</td><td>{{ d.recommendation_strength or "not stated" }}</td><td class="cell-wrap">{{ d.clinical_context or "not stated" }}</td></tr>
+            <tr><td>{{ d.drug }}</td><td>{{ d.response or "not stated" }}</td><td>{{ d.evidence_level or "not stated" }}</td><td>{{ (d.recommendation_strength or "not stated") | replace("_", " ") }}</td><td class="cell-wrap">{{ d.context_words or d.clinical_context or "not stated" }}</td></tr>
         {% endfor %}
         </tbody>
     </table>

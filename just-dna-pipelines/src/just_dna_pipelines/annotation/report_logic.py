@@ -2927,13 +2927,41 @@ def phenotype_readings(candidates: list[dict]) -> list[dict]:
         )
         if c.get("conclusion") and c["conclusion"] not in reading["conclusions"]:
             reading["conclusions"].append(c["conclusion"])
-        reading["diplotypes"].append(f"{c['haplotype_a']}/{c['haplotype_b']}")
+        pair = f"{c['haplotype_a']}/{c['haplotype_b']}"
+        if pair not in reading["diplotypes"]:  # one pair per drug row repeated it (drug_response 0.1.0)
+            reading["diplotypes"].append(pair)
         reading["needs_structural_call"] = reading["needs_structural_call"] or bool(c.get("not_assessable"))
     return list(readings.values())
 
 
 
-def called_conclusions(candidates: list[dict]) -> list[str]:
+def _restates_label(text: str, gene: str, candidate: dict) -> bool:
+    """A panel line's generic text, "CYP2C19 *1/*17: Rapid Metabolizer", says only the headline again."""
+    label = (candidate.get("phenotype") or "").strip()
+    pair = f"{candidate.get('haplotype_a')}/{candidate.get('haplotype_b')}"
+    return bool(label) and text.strip().rstrip(".") in {f"{gene} {pair}: {label}", f"{gene} {pair} {label}", label}
+
+
+def factor_conclusions(texts: list[str]) -> dict:
+    """Several conclusions of one called result (one per clinical context) share their opening and closing
+    sentences; printed whole, each repeated them (drug_response 0.1.0 said "Clopidogrel arrives switched off..."
+    three times; the model reviewer, 2026-12-20). The sentences every text opens with are said once before, those
+    every text ends with once after, and each text keeps what is its own. One text is left whole."""
+    if len(texts) < 2:
+        return {"lead": [], "own": texts, "tail": []}
+    split = [_SENTENCE_SPLIT.split(t.strip()) for t in texts]
+    lead = 0
+    while all(len(s) > lead for s in split) and len({s[lead] for s in split}) == 1:
+        lead += 1
+    tail = 0
+    while all(len(s) > lead + tail for s in split) and len({s[-1 - tail] for s in split}) == 1:
+        tail += 1
+    own = [" ".join(s[lead:len(s) - tail]) for s in split]
+    return {"lead": [" ".join(split[0][:lead])] if lead else [],
+            "own": [o for o in own if o], "tail": [" ".join(split[0][len(split[0]) - tail:])] if tail else []}
+
+
+def called_conclusions(candidates: list[dict], gene: str = "") -> list[str]:
     """What a called result says, each distinct text once, in the module's order.
 
     Every candidate the file could confirm is part of the one answer: under the label rule they share
@@ -2946,8 +2974,29 @@ def called_conclusions(candidates: list[dict]) -> list[str]:
     for c in sorted(candidates, key=lambda c: bool(c.get("phenotype"))):
         if c.get("not_assessable") or not c.get("conclusion") or c["conclusion"] in texts:
             continue
+        if gene and _restates_label(c["conclusion"], gene, c):
+            continue
         texts.append(c["conclusion"])
     return texts
+
+# CPIC's clopidogrel indication codes in words (the model reviewer, 2026-12-20: "expand CVI ACS PCI, CVI non-ACS
+# non-PCI and NVI"); the code stays after them as the technical label.
+_CONTEXT_WORDS = {
+    "CVI ACS PCI": "a heart or circulation reason with a heart attack or unstable chest pain (ACS), or a stent or "
+                   "balloon opening of a heart artery (PCI)",
+    "CVI non-ACS non-PCI": "a heart or circulation reason with neither a heart attack nor a procedure on a heart artery",
+    "NVI": "after a stroke or mini-stroke, or for a procedure on the arteries of the brain or neck",
+}
+
+
+def clinical_context_words(code: Optional[str]) -> str:
+    """A clinical context in words with its code kept, e.g. "after a stroke or mini-stroke, ... (CPIC: NVI)"; an
+    unknown code as written."""
+    if not code:
+        return ""
+    words = _CONTEXT_WORDS.get(code.strip())
+    return f"{words} (CPIC: {code.strip()})" if words else code
+
 
 _PHENOTYPE_STATUS_ORDER = {"called": 0, "ambiguous": 1, "no_match": 2, "unknown": 3, "not_assessable": 4}
 
@@ -3060,7 +3109,10 @@ def build_phenotype_report_data(
             for row in frame.iter_rows(named=True)
         ]
         for gene in genes:
-            gene["called_conclusions"] = called_conclusions(gene["candidates"]) if gene["status"] == "called" else []
+            gene["called_conclusions"] = called_conclusions(gene["candidates"], gene["gene"]) if gene["status"] == "called" else []
+            gene["conclusion_parts"] = factor_conclusions(gene["called_conclusions"])
+            for d in gene["drug_rows"] or []:
+                d["context_words"] = clinical_context_words(d.get("clinical_context"))
             gene["shared_explanation"] = factor_shared_sentences(gene["readings"])
             gene["topic"] = phenotype_topic(gene["readings"], gene["gene"])
             withhold_unread_call(gene)
@@ -3366,10 +3418,10 @@ def phenotype_rules(module_name: str, info: Optional[ModuleInfo]) -> dict[str, d
             }
             for name, sites in g.haplotype_alleles.items()
         ]
-        pairs = [
-            {"pair": f"{d['haplotype_a']}/{d['haplotype_b']}", "phenotype": d.get("phenotype") or ""}
-            for d in g.diplotypes
-        ]
+        # One row per pair and result: a drug module repeats a pair once per clinical context's row.
+        pairs = [dict(p) for p in dict.fromkeys(
+            (("pair", f"{d['haplotype_a']}/{d['haplotype_b']}"), ("phenotype", d.get("phenotype") or ""))
+            for d in g.diplotypes)]
         activity = [{"allele": allele, "value": value} for allele, value in g.activity_values.items()]
         bins = [
             {

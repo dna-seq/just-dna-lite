@@ -410,7 +410,11 @@ non-unique window is `no_call`, never restored. Diploid only. **A no_call site i
 answers differ the gene is `not_assessable` with no pair, label or drug row, naming the site in `undecided_sites` (a new
 parquet column; the report says the file has no reading there). CYP2C19 with rs3758581 unread fitted *1/*2 and three
 clopidogrel rows only because the panel lists five pairs (just-dna-curation's model reviewer, 2026-12-20). Tests:
-`tests/test_phenotype_caller.py`. Contract and pilots (ABO, FUT2, APOE,
+`tests/test_phenotype_caller.py`. A called result with several clinical contexts says the sentences every
+conclusion opens or ends with once (`factor_conclusions`), drops a panel line that only restates "gene pair: label"
+(`_restates_label`), lists each pair once however many drug rows repeat it, and words CPIC's context codes with the
+code kept after them (`clinical_context_words`); an empty possible-results fold is not shown (drug_response 0.1.0,
+the model reviewer, 2026-12-20). Contract and pilots (ABO, FUT2, APOE,
 HFE): [docs/PHENOTYPE_CALLS.md](docs/PHENOTYPE_CALLS.md). Hom-ref sites reuse
 `restoration.restorable_sites`. `validate_modules` drops a module name discovery does not know without
 an error, so a script that imports discovery before `load_env()` silently runs none of the locally

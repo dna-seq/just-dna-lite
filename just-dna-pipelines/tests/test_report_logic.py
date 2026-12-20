@@ -3296,3 +3296,48 @@ def test_the_details_name_a_ratio_in_words() -> None:
     apply_effect_bars([v])
     assert v["effect_study"]["raw"] == "4.22× the odds" and v["effect_measure_words"] == "odds ratio (OR)"
     assert report_logic.ratio_words("HR") == report_logic.ratio_words("RR") == "the risk"
+
+
+# --- drug_response 0.1.0 presentation (the model reviewer, 2026-12-20) ---------------------------------------------
+
+def _drug_candidate(context: str, middle: str) -> dict:
+    return {"haplotype_a": "*1", "haplotype_b": "*17", "phenotype": "Rapid Metabolizer", "not_assessable": False,
+            "conclusion": f"Clopidogrel arrives switched off. You carry a faster version. {middle} "
+                          f"This test reads five places."}
+
+
+def test_a_called_result_drops_the_panel_restatement_and_says_shared_sentences_once() -> None:
+    panel_line = {"haplotype_a": "*1", "haplotype_b": "*17", "phenotype": "Rapid Metabolizer", "not_assessable": False,
+                  "conclusion": "CYP2C19 *1/*17: Rapid Metabolizer"}
+    rows = [panel_line, _drug_candidate("ACS", "For a heart attack the advice is 75 mg."),
+            _drug_candidate("NVI", "After a stroke the guideline gives no advice.")]
+    texts = report_logic.called_conclusions(rows, "CYP2C19")
+    assert not any(t.startswith("CYP2C19 *1/*17") for t in texts) and len(texts) == 2
+    parts = report_logic.factor_conclusions(texts)
+    assert parts["lead"] == ["Clopidogrel arrives switched off. You carry a faster version."]
+    assert parts["own"] == ["For a heart attack the advice is 75 mg.", "After a stroke the guideline gives no advice."]
+    assert parts["tail"] == ["This test reads five places."]
+    # Every sentence survives exactly once: nothing a reader needs is dropped by the factoring.
+    said = " ".join(parts["lead"] + parts["own"] + parts["tail"])
+    assert all(s in said for t in texts for s in report_logic._SENTENCE_SPLIT.split(t))
+    assert report_logic.factor_conclusions(texts[:1]) == {"lead": [], "own": texts[:1], "tail": []}
+
+
+@pytest.mark.parametrize(("code", "words"), [
+    ("CVI ACS PCI", "heart attack or unstable chest pain (ACS)"),
+    ("CVI non-ACS non-PCI", "neither a heart attack nor a procedure on a heart artery"),
+    ("NVI", "stroke or mini-stroke"),
+    ("something new", None),
+])
+def test_a_clinical_context_code_is_said_in_words_and_kept_as_the_technical_label(code, words) -> None:
+    text = report_logic.clinical_context_words(code)
+    if words is None:
+        assert text == code
+    else:
+        assert words in text and text.endswith(f"(CPIC: {code})")
+
+
+def test_a_pair_repeated_by_drug_rows_is_listed_once() -> None:
+    rows = [{**_drug_candidate("x", "A."), "conclusion": f"c{i}"} for i in range(3)]
+    readings = report_logic.phenotype_readings(rows)
+    assert readings[0]["diplotypes"] == ["*1/*17"]
