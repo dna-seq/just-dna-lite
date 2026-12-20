@@ -218,9 +218,9 @@
             Your file has no reading at {{ gene.undecided_sites|join(", ") }}, a position this result must read, and the
             answer depends on it, so no result, gene-version pair or drug advice is given. We do not guess.
             {% if gene.markers_seen %}</p>
-        <p class="trait-text">What your file does show, read directly: the change{% if gene.markers_seen|length > 1 %}s{% endif %} that mark{% if gene.markers_seen|length == 1 %}s{% endif %}
-            {% for m in gene.markers_seen %}{{ m }}{% if not loop.last %}; {% endif %}{% endfor %}. That proves {% if gene.markers_seen|length == 1 %}this version is{% else %}these versions are{% endif %}
-            present, not what the other copy is.{% endif %}
+        <p class="trait-text">What your file does show, read directly: {% for m in gene.markers_seen %}{{ m }}{% if not loop.last %}; {% endif %}{% endfor %}.
+            A change that marks one version shows that version is on at least that many copies; a change several versions
+            carry shows none of them on its own.{% endif %}
             {% else %}
             Your file has no information at the positions this result depends on, so we do not guess.
             That is common in some parts of the genome and does not mean your file is faulty.

@@ -767,18 +767,23 @@ def _unread_required_keys(gene_def: GeneDefinition, evidence_by_key: dict[str, S
 
 
 def _markers_seen(gene_def: GeneDefinition, evidence_by_key: dict[str, SiteEvidence]) -> list[str]:
-    """Each gene version whose defining changes (its bases other than the reference) were all read directly, with
-    the copies that show them: the fewest copies of any of its changes. A version marked only by the reference, or
-    by a change at a site not read, proves nothing and is left out."""
+    """Each change (a base other than the reference) the panel reads that the file shows directly, with its copies,
+    and the gene version it marks only where no other version carries it: "rs4244285 A on 1 copy, which marks *2",
+    but "rs3758581 G on 1 copy, carried by *1, *17, *3 and *4" (issue 49: a shared G named *1 while *17/*2 also fit).
+    No version is claimed from a change it shares."""
     seen = []
-    for name in sorted(gene_def.haplotype_alleles):
-        changes = {k: b for k, b in gene_def.haplotype_alleles[name].items() if b != gene_def.site_meta[k]["ref"]}
-        if not changes or any(k not in evidence_by_key or evidence_by_key[k].evidence != "called" for k in changes):
+    for key, e in sorted(evidence_by_key.items()):
+        if e.evidence != "called" or key not in gene_def.site_meta:
             continue
-        copies = min((evidence_by_key[k].observed or []).count(b) for k, b in changes.items())
-        if copies:
-            marks = ", ".join(f"{evidence_by_key[k].rsid or k} {b}" for k, b in sorted(changes.items()))
-            seen.append(f"{name}: {marks}, {copies} cop{'y' if copies == 1 else 'ies'}")
+        ref = gene_def.site_meta[key]["ref"]
+        for base in sorted({b for b in (e.observed or []) if b != ref}):
+            carriers = sorted(n for n, sites in gene_def.haplotype_alleles.items() if sites.get(key) == base)
+            if not carriers:
+                continue
+            copies = (e.observed or []).count(base)
+            where = f"{e.rsid or key} {base} on {copies} cop{'y' if copies == 1 else 'ies'}"
+            seen.append(f"{where}, which marks {carriers[0]}" if len(carriers) == 1
+                        else f"{where}, carried by {', '.join(carriers[:-1])} and {carriers[-1]}")
     return seen
 
 

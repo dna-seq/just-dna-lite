@@ -897,7 +897,7 @@ _S1, _S2, _S3, _S4, _S5 = "10:1", "10:2", "10:3", "10:4", "10:5"
 
 
 def _cyp_panel(requires_callable: bool | None = True) -> GeneDefinition:
-    """The reviewer's control 1, shaped: *1 needs G at S1 (rs3758581) and the panel lists five pairs only, so
+    """The reviewer's control 1, shaped: *1 needs G at S1 (rs3758581) and the panel lists six pairs only, so
     with S1 unread exactly one listed pair fits, which says nothing about S1."""
     refs = {_S1: "A", _S2: "G", _S3: "C", _S4: "G", _S5: "A"}
     alts = {_S1: "G", _S2: "A", _S3: "T", _S4: "A"}
@@ -913,7 +913,8 @@ def _cyp_panel(requires_callable: bool | None = True) -> GeneDefinition:
                 "clinical_context": "ACS" if drug else None}
     diplotypes = [row("*1", "*1", "Normal Metabolizer"), row("*1", "*2", "Intermediate Metabolizer", "clopidogrel"),
                   row("*2", "*2", "Poor Metabolizer", "clopidogrel"), row("*1", "*17", "Rapid Metabolizer"),
-                  row("*1", "*3", "Intermediate Metabolizer", "clopidogrel")]
+                  row("*1", "*3", "Intermediate Metabolizer", "clopidogrel"),
+                  row("*17", "*2", "Intermediate Metabolizer", "clopidogrel")]
     return GeneDefinition(gene="CYP2C19", haplotype_alleles=haplotypes, site_meta=meta, diplotypes=diplotypes,
                           structural_alleles=set())
 
@@ -999,14 +1000,19 @@ def test_two_star2_markers_with_the_required_site_unread_are_withheld_while_the_
     assert read.status == "called" and read.phenotype == "Poor Metabolizer"
 
 
-def test_a_withheld_call_names_what_the_file_does_prove_apart_from_what_it_does_not(tmp_path) -> None:
-    """REQUIREMENTS decision 4: the half-call is reported as a half-call. *2's change at rs4244285 was read on one copy;
-    *1, *17, *3 and *4 all rest on the unread rs3758581, so none of them is named."""
+def test_a_withheld_call_states_the_changes_read_and_names_a_version_only_from_a_change_of_its_own(tmp_path) -> None:
+    """Issue 49: rs12248560 unread, rs3758581 A/G and rs4244285 A/G read. *1/*2 and *17/*2 both fit, so the G read
+    at rs3758581 (carried by *1, *17 and *3) proves no version; rs4244285's A belongs to *2 alone. REQUIREMENTS
+    decision 4: what is proved is reported apart from what is not."""
     gene = _cyp_panel()
-    call = call_gene("drug_response", gene, _evidence(gene, _CONTROL_1))
-    assert call.markers_seen == ["*2: rs4244285 A, 1 copy"]
-    both = call_gene("drug_response", gene, _evidence(gene, {**_CONTROL_1, _S2: ["A", "A"]}))
-    assert both.markers_seen == ["*2: rs4244285 A, 2 copies"]
+    partial = {_S1: ["A", "G"], _S2: ["A", "G"], _S4: ["G", "G"], _S5: ["A", "A"]}
+    call = call_gene("drug_response", gene, _evidence(gene, partial))
+    assert call.status == "not_assessable" and call.undecided_sites == ["rs12248560"] and not call.drug_rows
+    assert call.markers_seen == ["rs3758581 G on 1 copy, carried by *1, *17 and *3", "rs4244285 A on 1 copy, which marks *2"]
+    # Both completions that fit name different pairs, which is why nothing is called.
+    for s3, pair in ((["C", "C"], ("*1", "*2")), (["C", "T"], ("*17", "*2"))):
+        filled = call_gene("drug_response", gene, _evidence(gene, {**partial, _S3: s3}))
+        assert filled.status == "called" and {(c.haplotype_a, c.haplotype_b) for c in filled.candidates} == {pair}
     _write_calls([call], tmp_path / "drug_response_phenotypes.parquet")
     manifest = SimpleNamespace(modules=[SimpleNamespace(module="drug_response", kind="phenotype", phenotypes_path=None)])
     mods = report_logic.build_phenotype_report_data(manifest, tmp_path, {})
@@ -1015,5 +1021,5 @@ def test_a_withheld_call_names_what_the_file_does_prove_apart_from_what_it_does_
         longevity=None, other_modules=[], pgx_modules=[], phenotype_modules=mods, credits=[],
         module_provenance=[], module_exclusions=[], module_display_names={}, umami_script_tag="")
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
-    assert "What your file does show, read directly: the change that marks *2: rs4244285 A, 1 copy" in text
-    assert "not what the other copy is" in text and "*1:" not in text
+    assert "rs4244285 A on 1 copy, which marks *2" in text and "carried by *1, *17 and *3" in text
+    assert "which marks *1" not in text and "proves" not in text and "Intermediate Metabolizer" not in text

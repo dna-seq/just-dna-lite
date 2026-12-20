@@ -409,7 +409,7 @@ non-unique window is `no_call`, never restored. Diploid only. **A no_call site i
 `requires_callable`** (issue 48): `call_gene` then tries every genotype the gene's alleles allow there, and when the
 answers differ the gene is `not_assessable` with no pair, label or drug row, naming the site in `undecided_sites` (a new
 parquet column; the report says the file has no reading there). CYP2C19 with rs3758581 unread fitted *1/*2 and three
-clopidogrel rows only because the panel lists five pairs (just-dna-curation's model reviewer, 2026-12-20). Tests:
+clopidogrel rows only because the panel lists five pairs (just-dna-curation's model reviewer, 2026-12-20). A withheld call lists each change read directly with its copies (`markers_seen`), naming a version only for a change no other version carries (issue 49: a shared G at rs3758581 named *1 while *17/*2 also fitted). Tests:
 `tests/test_phenotype_caller.py`. A called result with several clinical contexts says the sentences every
 conclusion opens or ends with once (`factor_conclusions`), drops a panel line that only restates "gene pair: label"
 (`_restates_label`), lists each pair once however many drug rows repeat it, and words CPIC's context codes with the
