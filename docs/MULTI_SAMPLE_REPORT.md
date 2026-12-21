@@ -92,7 +92,7 @@ flowchart LR
    inferred ancestry. With several people, each needs a mark of their own, or the column says which person each
    mark is about.
 6. **The effect bar is scaled per table for one person.** With several columns, the scale must be shared across
-   people, or the bars cannot be compared at a glance.
+   people, or the bars cannot be compared at a glance. **Done 2026-12-21:** `merge_module` rescales the merged rows on one scale.
 7. **Report JavaScript assumes one detail row per row** (the preview limit, search, row toggles, the
    `colspan`). A per-person column layout needs those reworked and `check-report` taught the new columns.
 8. **Size.** A single report can reach tens of megabytes (Big Five, 1,550 rows). Two people roughly double the

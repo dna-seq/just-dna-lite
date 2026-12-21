@@ -72,6 +72,9 @@ def merge_module(mods: list[dict], labels: list[str]) -> dict:
         blocks.append((COMPARE_ORDER[kind], group))
     blocks.sort(key=lambda b: b[0])
     merged = [row for _, group in blocks for row, _, _ in group]
+    # One effect scale across people (MULTI_SAMPLE_REPORT blocker 6): each person's bars were scaled to the largest
+    # effect among their own rows, so equal bars in two columns could mean different sizes.
+    report_logic.apply_effect_bars(merged)
     groups = report_logic.group_by_category(merged)
     old = {g.get("category") or g["title"]: g for m in mods for g in (m.get("groups") or [])}
     for g in groups or []:

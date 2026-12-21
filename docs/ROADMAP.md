@@ -7,8 +7,8 @@ before that day is carried as backlog. The lead seat keeps it (`docs/seats/LEAD.
 
 ## RM20 — A report for several people
 
-**State:** unattended: step 2 (a shared effect scale across people, per-position coverage reasons, Longevity Map's
-pathway layout); step 1 landed 2026-12-20 (`pipelines compare-report`, the position join and the version check) ·
+**State:** unattended: step 2 (per-position coverage reasons, Longevity Map's pathway layout; the shared effect
+scale landed 2026-12-21); step 1 landed 2026-12-20 (`pipelines compare-report`, the position join and the version check) ·
 **Owner:** lead
 
 Anton, 2026-12-20 ("can you work on blockers" of `docs/MULTI_SAMPLE_REPORT.md`): one report with a column per person

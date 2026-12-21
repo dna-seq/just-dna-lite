@@ -587,7 +587,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   ...` (`annotation/compare_report.py`). `report_logic.build_report_context` gives each sample's view model (the one its
   single report renders, so no field is dropped); `merge_module` joins a module's rows on `variant_key` (else rsID), one
   labelled row per person, the group's first row saying how they compare (`compare_kind`: different and all read, one
-  inferred, read for some only, same; ordered by `COMPARE_ORDER`), an inferred row kept beside its partner. Each
+  inferred, read for some only, same; ordered by `COMPARE_ORDER`), an inferred row kept beside its partner; the merged rows' effect bars are rescaled on one scale, so equal lengths mean
+  equal effects across people. Each
   person's summary, coverage, uncovered calls and At a glance show in turn (`people`, `opening_summaries`). A module
   whose version or digest differs is refused (`ModuleVersionMismatch`) unless `--allow-mismatch`, then said in its
   section. A module only some samples ran, and Longevity Map's pathway layout, are named as not compared. It reads

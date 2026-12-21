@@ -113,3 +113,21 @@ def test_a_comparison_needs_two_samples_with_a_label_each(tmp_path) -> None:
         compare_report.build_comparison([tmp_path], ["Anton"])
     with pytest.raises(ValueError):
         compare_report.build_comparison([tmp_path, tmp_path], ["Anton"])
+
+
+def test_effect_bars_share_one_scale_across_people() -> None:
+    """Anton carries a large effect Livia lacks; alone, Livia's small effect filled her table's bar. Merged, both
+    people's bars are on one scale, so the same effect draws the same length in either column."""
+    def row(rsid, genotype, size):
+        return _build_variant({"rsid": rsid, "gene": "G", "genotype": genotype, "module": "m", "weight": 0.0,
+                               "state": "significant", "direction": "risk", "effect_size": size, "effect_measure": "OR",
+                               "effect_allele": "T", "trait_efo_id": "MONDO_1",
+                               "effect_unit": "per copy of the effect allele", "flags": ["tier:B"]}, {})
+    anton = [row("rs1", ["C", "T"], 1.2), row("rs2", ["T", "T"], 3.0)]
+    livia = [row("rs1", ["C", "T"], 1.2)]
+    for rows in (anton, livia):
+        report_logic.apply_effect_bars(rows)
+    assert livia[0]["effect_bar"]["width"] > anton[0]["effect_bar"]["width"]   # alone: two scales
+    merged = compare_report.merge_module([_module(anton), _module(livia)], ["Anton", "Livia"])
+    rs1 = [v for v in merged["variants"] if v["rsid"] == "rs1"]
+    assert len(rs1) == 2 and rs1[0]["effect_bar"]["width"] == rs1[1]["effect_bar"]["width"] < 50
