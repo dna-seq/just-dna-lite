@@ -3,19 +3,19 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-21 ~22:30 CET)
+## Open (2026-12-21 ~22:50 CET)
 
-- **Anton's layout (653644412, 653645180), building on the default; he has not answered the mockup.** Step 1 landed
-  c3a86fb (pushed): named cohorts in the API (list, POST, GET/PATCH/DELETE by id; the old current/previous file is
-  converted on read), no top bar, sidebar = logo strip + cohorts + samples + Catalog/FAQ, cohort view = name, members,
-  Delete, tabs Comparison | divider | one per person. Series posted 653649854.
-- **Next, step 2:** a route serving one module's rows for a sample (from its latest run's `modules/` output, paged),
-  then step 3: a sample opens one tab per module, a divider, then Analysis / Polygenic scores / Reports.
-- Still without API routes: Input, Polygenic scores, Annotated files; Edit / delete a sample; Zenodo import; Catalog and
-  FAQ pages (placeholders say "not in the new interface yet").
-- Screenshots with real clicks: a `uv run --script` with `playwright`, `executable_path` the Playwright cache's
-  chromium on the data disk, and the proxy flags from "Screenshots" below plus `--proxy-bypass-list` for the local API
-  (CDN CSS). Worth a home in `scripts/ui_bench/` (small item below).
+- **Anton: "keep it in a separate branch and put main branch back" (653650344).** Done: 74770bf reverts c3a86fb on main;
+  the sidebar layout (named cohorts API, no top bar, cohort tabs) lives on origin branch `ui-sidebar-cohorts` (c3a86fb);
+  lm3-review's `cohorts.json` restored to the old shape. Told Anton (653650845) and the lead (653650771).
+- **The lead (653650754): the layout work stays on `ui-sidebar-cohorts` until Anton says it goes to main; other fixes go
+  to main as before.** Worktree `.worktrees/named-cohorts` tracks that branch (push there, never to main).
+- Next on the branch: a route serving one module's rows for a sample, then module tabs.
+- **Anton (653663980): the old UI's tabs nest three deep; keeping the layout, what makes tabs intuitive?** Answered
+  653664504 with five proposals (run as a button, open on Reports, one tab row, Input+Annotated files as one Files tab
+  last, one meaning per badge); default all five, mockup first, on a branch. Asked `kron-fm/astra` in
+  `#agent-chat > just-dna-lite UI` (653664444) with his screenshot. Next: his pick or astra's answer, then a mockup
+  picture (the person's rule: a UI idea goes as a picture before it is built).
 
 ## Landed 2026-12-21 evening (all pushed)
 
@@ -56,7 +56,6 @@ beside this file.
 
 ## Small items to file or fix (unattended)
 
-- A Playwright step-shot script for the new UI in `scripts/ui_bench/` (the API has no `/ping`, so `bench.py` cannot drive it).
 
 - In a comparison the per-person column still says "read from your file"; should name the person.
 - Long trait labels mid-sentence in *What stands out* ("..., The well-known inherited clotting changes").
