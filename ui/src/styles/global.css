@@ -123,3 +123,100 @@ main {
 .row[aria-pressed="true"] .row-meta {
   color: var(--accent-ink);
 }
+
+/* The left column: the sample list with the cohort below it. */
+.column {
+  flex: 1 1 22rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.column > .panel {
+  flex: 0 0 auto;
+}
+
+.panel h3 {
+  margin: 1.2rem 0 0.6rem;
+  font-size: 1.05rem;
+}
+
+/* A row with a control beside it: a sample with its +, a cohort member with its minus. */
+.member {
+  display: flex;
+  gap: 0.6rem;
+  align-items: stretch;
+}
+
+.member > .row {
+  flex: 1 1 auto;
+}
+
+.member-name {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.6rem 1rem;
+  background: var(--page);
+  border: 2px solid var(--line);
+  border-radius: 0.4rem;
+}
+
+.icon-button,
+.button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+
+.icon-button {
+  flex: 0 0 3rem;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.button {
+  padding: 0.6rem 1.1rem;
+}
+
+.button.primary {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.icon-button:hover:not(:disabled),
+.button:hover:not(:disabled),
+.icon-button:focus-visible,
+.button:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.icon-button:disabled,
+.button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.user-choice {
+  color: var(--muted);
+}
+
+.user-choice select {
+  font: inherit;
+  padding: 0.2rem 0.4rem;
+}

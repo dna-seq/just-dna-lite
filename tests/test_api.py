@@ -29,11 +29,13 @@ from fsspec.implementations.local import LocalFileSystem
 from just_dna_compiler.compiler import compile_module
 from typer.testing import CliRunner
 
-from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_report_file
+from just_dna_lite.api import cohorts
+from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_comparison_file, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
-from just_dna_pipelines.annotation import hf_modules
-from just_dna_pipelines.lite_mcp import catalog, jobs, server
+from just_dna_pipelines.annotation import hf_modules, report_logic
+from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
+from just_dna_pipelines.lite_mcp import catalog, compare_worker, jobs, server
 from just_dna_pipelines.module_config import get_immutable_config
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -58,6 +60,13 @@ EXPECTED_ROUTES = {
     ("GET", "/api/jobs/{job_id}/results"),
     ("GET", "/api/jobs/{job_id}/modules/{module}/validation"),
     ("GET", "/api/jobs/{job_id}/modules/{module}/rows"),
+    ("GET", "/api/users/{user}/cohorts"),
+    ("PUT", "/api/users/{user}/cohorts/current"),
+    ("POST", "/api/users/{user}/cohorts/new"),
+    ("POST", "/api/users/{user}/cohorts/restore"),
+    ("POST", "/api/users/{user}/comparisons"),
+    ("GET", "/api/users/{user}/comparisons"),
+    ("GET", "/api/users/{user}/comparisons/{name}"),
 }
 
 
@@ -443,6 +452,221 @@ def test_a_started_annotation_runs_in_a_worker_and_its_stream_ends_with_the_outc
     assert [j["job_id"] for j in client.get("/api/jobs").json()] == [job_id]
 
 
+# --- Cohorts and their comparisons ------------------------------------------------------------------------
+
+
+def annotated(home: Path, user: str, sample: str) -> Path:
+    """A listed sample whose output folder holds ``modules/``, as an annotation run leaves it."""
+    add_sample(home, user, f"{sample}.vcf")
+    folder = home / "output" / user / sample
+    (folder / "modules").mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def _view_model(rsids_genotypes: list[tuple[str, list[str]]], version: str) -> dict:
+    """One sample's report view model with one module ``m``, built the way `report_logic` builds rows."""
+    rows = []
+    for rsid, genotype in rsids_genotypes:
+        row = _build_variant({"rsid": rsid, "gene": "G", "genotype": genotype, "module": "m", "weight": 0.0,
+                              "state": "significant", "direction": "risk", "phenotype": f"{rsid} result"}, {})
+        row["restored"] = False
+        rows.append(row)
+    module = {"module_name": "m", "display_name": "M", "variants": rows,
+              "summary": {"total_variants": len(rows), "directional": apply_directionality(rows), "weighted": False,
+                          "total_positive": 0, "total_negative": 0, "total_weight": 0.0}}
+    context = {"report_title": "t", "report_description": "d", "preview_row_limit": 10, "user_name": "u",
+               "sample_name": "s", "longevity": None, "other_modules": [module], "pgx_modules": [],
+               "phenotype_modules": [], "credits": [], "module_provenance": [], "module_exclusions": [],
+               "module_display_names": {}, "umami_script_tag": "", "coverage_notes": {}, "opening_summary": None}
+    return {"context": context, "module_provenance": [{"name": "m", "version": version, "digest": f"sha256:{version}"}],
+            "registry_ids": {}, "sections": [module], "ancestry_record": None}
+
+
+def test_a_cohort_round_trips_and_a_new_one_keeps_the_old_as_previous(client: TestClient, home: Path) -> None:
+    for user, sample in (("alice", "s1"), ("alice", "s2"), ("bob", "s3")):
+        add_sample(home, user, f"{sample}.vcf")
+    assert client.get("/api/users/alice/cohorts").json() == {"current": [], "previous": [], "updated_at": None}
+    assert not cohorts.cohorts_path("alice").exists()           # reading writes nothing
+
+    members = ["bob/s3", "alice/s1", "alice/s2"]                # another user's sample may join; order is kept
+    put = client.put("/api/users/alice/cohorts/current", json={"members": members})
+    assert put.status_code == 200
+    assert put.json()["current"] == members and put.json()["previous"] == []
+    on_disk = json.loads(cohorts.cohorts_path("alice").read_text(encoding="utf-8"))
+    assert on_disk == put.json() == client.get("/api/users/alice/cohorts").json()
+    assert cohorts.cohorts_path("alice") == home / "output" / "alice" / "cohorts.json"
+    assert client.get("/api/users/bob/cohorts").json()["current"] == []     # per user
+
+    removed = client.put("/api/users/alice/cohorts/current", json={"members": members[:2]}).json()
+    assert (removed["current"], removed["previous"]) == (members[:2], [])   # an edit is not a new cohort
+
+    fresh = client.post("/api/users/alice/cohorts/new", json={"members": ["alice/s2"]}).json()
+    assert (fresh["current"], fresh["previous"]) == (["alice/s2"], members[:2])
+    restored = client.post("/api/users/alice/cohorts/restore").json()
+    assert (restored["current"], restored["previous"]) == (fresh["previous"], fresh["current"])
+    again = client.post("/api/users/alice/cohorts/restore").json()
+    assert (again["current"], again["previous"]) == (fresh["current"], fresh["previous"])   # a second restore undoes it
+
+    assert client.post("/api/users/bob/cohorts/restore").status_code == 400                 # nothing to restore
+    assert not cohorts.cohorts_path("bob").exists()
+
+
+@pytest.mark.parametrize(
+    "members",
+    [["alice"], ["alice/s1/x"], ["../s1"], ["alice/.."], ["alice/nope"], ["alice/s1", "alice/s1"], ["carol/s1"]],
+)
+def test_a_cohort_member_that_is_not_one_listed_sample_is_refused(client: TestClient, home: Path, members: list[str]) -> None:
+    add_sample(home, "alice", "s1.vcf")
+    client.put("/api/users/alice/cohorts/current", json={"members": ["alice/s1"]})
+    before = cohorts.cohorts_path("alice").read_bytes()
+    for method, url in (("PUT", "/api/users/alice/cohorts/current"), ("POST", "/api/users/alice/cohorts/new")):
+        response = client.request(method, url, json={"members": members})
+        assert response.status_code == 400, response.text
+    assert cohorts.cohorts_path("alice").read_bytes() == before
+
+
+@pytest.mark.parametrize("user", ["%2e%2e", ".hidden", "a%5Cb"])
+def test_a_user_that_is_not_one_path_component_is_refused(client: TestClient, home: Path, user: str) -> None:
+    for method, url in (("GET", "cohorts"), ("PUT", "cohorts/current"), ("POST", "cohorts/new"), ("GET", "comparisons")):
+        response = client.request(method, f"/api/users/{user}/{url}", json={"members": []})
+        assert response.status_code in (400, 404), (method, url, response.status_code)
+    assert not any(home.rglob("cohorts.json"))
+
+
+def test_a_comparison_of_samples_not_annotated_starts_no_job(client: TestClient, home: Path) -> None:
+    annotated(home, "alice", "s1")
+    add_sample(home, "alice", "s2.vcf")                       # listed, never annotated
+    cases = [
+        ({"samples": ["alice/s1", "alice/s2"]}, "alice/s2 has no annotations"),
+        ({"samples": ["alice/s1", "nobody/ghost"]}, "nobody/ghost has no annotations"),
+        ({"samples": ["alice/s1", "alice/s1"]}, "more than once"),
+        ({"samples": ["alice/s1", "alice"]}, "is not a sample id"),
+        ({"samples": ["alice/s1", "alice/.."]}, "not a valid sample"),
+    ]
+    for body, reason in cases:
+        response = client.post("/api/users/alice/comparisons", json=body)
+        assert response.status_code == 400, response.text
+        assert reason in response.json()["detail"]
+    assert client.post("/api/users/alice/comparisons", json={"samples": ["alice/s1"]}).status_code == 422
+    annotated(home, "alice", "s2")
+    for labels, reason in ((["A"], "one label per sample"), (["A", "A"], "a label of its own"), (["A", "x/y"], "not a valid label")):
+        response = client.post("/api/users/alice/comparisons", json={"samples": ["alice/s1", "alice/s2"], "labels": labels})
+        assert response.status_code == 400 and reason in response.json()["detail"]
+    assert not (home / "interim" / "lite_mcp" / "jobs").exists()
+
+
+def _comparison_job(home: Path, versions: tuple[str, str], allow_mismatch: bool = False) -> jobs.JobRecord:
+    dirs = [annotated(home, "alice", "s1"), annotated(home, "bob", "s2")]
+    return jobs.new_comparison_job(
+        ["alice/s1", "bob/s2"],
+        jobs.ComparisonRequest(sample_dirs=[str(d) for d in dirs], labels=["Anton", "Livia"],
+                               out_dir=str(cohorts.comparisons_dir("alice")), user="alice", allow_mismatch=allow_mismatch),
+    )
+
+
+def test_a_comparison_job_writes_the_report_the_api_lists_and_serves(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The worker's own function, in this process, so the view models can be fixed; the spawn is tested below."""
+    builts = iter([_view_model([("rs1", ["A", "G"]), ("rs2", ["C", "T"])], "1.0.0"),
+                   _view_model([("rs1", ["G", "G"])], "1.0.0")])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    record = _comparison_job(home, ("1.0.0", "1.0.0"))
+    assert jobs.read_job(record.job_id).status == "queued"
+
+    done = compare_worker.run_comparison(jobs.job_dir(record.job_id))
+    assert done == jobs.read_job(record.job_id)
+    assert (done.status, done.error) == ("succeeded", None)
+    assert [(s.sample_id, s.status) for s in done.samples] == [("alice/s1", "succeeded"), ("bob/s2", "succeeded")]
+    written = Path(done.output_path)
+    assert written.parent == home / "output" / "alice" / "comparisons"
+
+    view = client.get(f"/api/jobs/{record.job_id}").json()
+    assert (view["kind"], view["status"], view["output_path"]) == ("comparison", "succeeded", str(written))
+    assert [s["sample_id"] for s in view["samples"]] == ["alice/s1", "bob/s2"]
+    assert read_events(client.get(f"/api/jobs/{record.job_id}/events"))[-1] == (
+        "end", {"job_id": record.job_id, "status": "succeeded"})
+
+    listed = client.get("/api/users/alice/comparisons").json()
+    assert [c["name"] for c in listed] == [written.name]
+    manifest = json.loads(written.with_suffix(".manifest.json").read_text(encoding="utf-8"))
+    assert listed[0]["labels"] == manifest["labels"] == ["Anton", "Livia"]
+    assert listed[0]["samples"] == ["alice/s1", "bob/s2"]           # folders read back as the sample ids compared
+    assert listed[0]["modules"] == manifest["modules"] == ["m"]
+    assert listed[0]["versions_differ"] == {}
+    served = client.get(listed[0]["url"])
+    assert served.status_code == 200 and served.headers["content-type"].startswith("text/html")
+    assert served.content == written.read_bytes() and listed[0]["size_bytes"] == len(served.content)
+    assert "Different, all read" in served.text and "Read for Anton only" in served.text
+    assert client.get("/api/users/bob/comparisons").json() == []
+    assert client.get(f"/api/users/alice/comparisons/{written.with_suffix('.manifest.json').name}").status_code == 400
+    assert client.get("/api/users/alice/comparisons/absent.html").status_code == 404
+
+
+def test_a_module_version_that_differs_fails_the_job_with_the_versions(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    builts = iter([_view_model([("rs1", ["A", "G"])], "1.0.0"), _view_model([("rs1", ["G", "G"])], "1.1.0"),
+                   _view_model([("rs1", ["A", "G"])], "1.0.0"), _view_model([("rs1", ["G", "G"])], "1.1.0")])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    refused = compare_worker.run_comparison(jobs.job_dir(_comparison_job(home, ("1.0.0", "1.1.0")).job_id))
+    assert refused.status == "failed" and refused.output_path is None
+    assert refused.error.startswith(compare_worker.MISMATCH_PREFIX)
+    assert "m: Anton 1.0.0" in refused.error and "Livia 1.1.0" in refused.error
+    assert [s.status for s in refused.samples] == ["failed", "failed"]
+    assert client.get(f"/api/jobs/{refused.job_id}").json()["error"] == refused.error
+    assert client.get("/api/users/alice/comparisons").json() == []     # nothing written
+
+    flagged = compare_worker.run_comparison(jobs.job_dir(_comparison_job(home, ("1.0.0", "1.1.0"), allow_mismatch=True).job_id))
+    assert flagged.status == "succeeded"
+    listed = client.get("/api/users/alice/comparisons").json()
+    assert [c["name"] for c in listed] == [Path(flagged.output_path).name]
+    assert listed[0]["versions_differ"] == {"m": {"Anton": ["1.0.0", "sha256:1.0.0"], "Livia": ["1.1.0", "sha256:1.1.0"]}}
+
+
+def test_a_started_comparison_runs_in_a_spawned_worker(client: TestClient, home: Path) -> None:
+    """The real path: POST, job file, the spawned worker, the stream. The two samples' ``modules/`` are empty, so
+    the comparison has no module in common and is written with none, which is what the job must end on."""
+    annotated(home, "alice", "s1")
+    annotated(home, "bob", "s1")                              # same name: the default labels name the users
+    started = client.post("/api/users/alice/comparisons", json={"samples": ["alice/s1", "bob/s1"]})
+    assert started.status_code == 202, started.text
+    job = started.json()
+    job_id = job["job_id"]
+    try:
+        assert started.headers["location"] == f"/api/jobs/{job_id}"
+        assert job["kind"] == "comparison"
+        record = jobs.read_job(job_id)
+        assert record.comparison.labels == ["alice-s1", "bob-s1"]
+        assert record.comparison.sample_dirs == [str(home / "output" / u / "s1") for u in ("alice", "bob")]
+        assert jobs.pid_file(jobs.job_dir(job_id)).exists()
+        deadline = time.monotonic() + 300
+        while client.get(f"/api/jobs/{job_id}").json()["status"] in jobs.ACTIVE:
+            assert time.monotonic() < deadline, Path(job["log_path"]).read_text(encoding="utf-8")
+            time.sleep(1)
+    finally:
+        jobs.cancel_job(job_id)
+
+    events = read_events(client.get(f"/api/jobs/{job_id}/events"))
+    assert events[-1] == ("end", {"job_id": job_id, "status": "succeeded"}), Path(job["log_path"]).read_text(encoding="utf-8")
+    final = events[-2][1]
+    listed = client.get("/api/users/alice/comparisons").json()
+    assert [c["name"] for c in listed] == [Path(final["output_path"]).name]
+    assert (listed[0]["labels"], listed[0]["samples"], listed[0]["modules"]) == (
+        ["alice-s1", "bob-s1"], ["alice/s1", "bob/s1"], [])
+
+
+@pytest.mark.parametrize("name", ["../cohorts.json", "..%2Fsecret.html", ".hidden.html", "nul\x00.html", "x.json"])
+def test_a_comparison_path_that_leaves_the_folder_is_refused(home: Path, name: str) -> None:
+    folder = cohorts.comparisons_dir("alice")
+    folder.mkdir(parents=True)
+    (folder / "ok.html").write_text("ok", encoding="utf-8")
+    with pytest.raises(HTTPException) as refused:
+        resolve_comparison_file("alice", name)
+    assert refused.value.status_code in (400, 404)
+    assert resolve_comparison_file("alice", "ok.html") == folder / "ok.html"
+
+
 # --- The public demo --------------------------------------------------------------------------------------
 
 
@@ -458,6 +682,13 @@ def test_a_started_annotation_runs_in_a_worker_and_its_stream_ends_with_the_outc
         ("GET", "/api/samples?user=alice", None),
         ("GET", "/api/samples/alice/s1/reports", None),
         ("GET", "/api/reports/alice/s1/report.html", None),
+        ("PUT", "/api/users/public/cohorts/current", {"members": []}),
+        ("POST", "/api/users/public/cohorts/new", {"members": []}),
+        ("POST", "/api/users/public/cohorts/restore", None),
+        ("POST", "/api/users/public/comparisons", {"samples": ["public/a", "public/b"]}),
+        ("GET", "/api/users/alice/cohorts", None),
+        ("GET", "/api/users/alice/comparisons", None),
+        ("GET", "/api/users/alice/comparisons/c.html", None),
     ],
 )
 def test_the_public_demo_refuses_with_the_reason(
@@ -474,6 +705,7 @@ def test_the_public_demo_refuses_with_the_reason(
     assert [p.name for p in (home / "interim" / "lite_mcp" / "jobs").iterdir()] == [JOB_ID]
     assert jobs.job_file(jobs.job_dir(JOB_ID)).read_bytes() == before
     assert module in catalog.module_names()
+    assert not (home / "output" / "public").exists()          # no cohort file and no comparison was written
 
 
 @pytest.mark.usefixtures("immutable")
@@ -490,6 +722,13 @@ def test_the_public_demo_still_reads_the_public_genomes(client: TestClient, home
     assert module in [m["name"] for m in client.get("/api/modules").json()]
     assert client.get(f"/api/jobs/{JOB_ID}").json()["status"] == "succeeded"
     assert read_events(client.get(f"/api/jobs/{JOB_ID}/events"))[-1][0] == "end"
+    # A comparison written beforehand (`pipelines compare-report`) is listed and served; the cohort reads empty.
+    folder = cohorts.comparisons_dir("public")
+    folder.mkdir(parents=True)
+    (folder / "comparison_a_b.html").write_text("<html>both</html>", encoding="utf-8")
+    assert [c["name"] for c in client.get("/api/users/public/comparisons").json()] == ["comparison_a_b.html"]
+    assert client.get("/api/users/public/comparisons/comparison_a_b.html").text == "<html>both</html>"
+    assert client.get("/api/users/public/cohorts").json()["current"] == []
 
 
 def test_the_same_requests_are_not_refused_outside_the_demo(client: TestClient, home: Path) -> None:

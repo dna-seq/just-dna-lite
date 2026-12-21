@@ -160,6 +160,22 @@ here is the MCP's job on disk; nothing is annotated in the API process. Path com
 `uv run start` yet. `ui/` is Astro + Solid on bun (MitoAge's stack), built to `ui/dist` and served at `/` when present;
 it lists samples and opens their reports. Tests: `tests/test_api.py`.
 
+**Cohorts** (the plan's "Cohorts in the sample panel", Anton 2026-12-21): a user's cohort is saved as
+`<user output dir>/<user>/cohorts.json` (`just_dna_lite.api.cohorts`, `CohortState`: `current` and `previous`, sample
+ids `user/sample` in order), so both UIs can read it. `GET /api/users/{user}/cohorts`, `PUT .../cohorts/current` (the
+member list it becomes; each a listed sample, no repeats), `POST .../cohorts/new` (the replaced cohort becomes
+`previous`) and `POST .../cohorts/restore` (swaps the two). `POST /api/users/{user}/comparisons` checks each sample has
+`modules/` and starts a job of kind `comparison`: `jobs.create_comparison_job` spawns
+`python -m just_dna_pipelines.lite_mcp.compare_worker`, which runs `compare_report.write_comparison` into
+`<user>/comparisons/` and owns `job.json` like the annotation worker, so `/api/jobs/{id}` and its events follow it
+(`JobView.kind`, `output_path`). A module version that differs fails the job with the mismatch as its error unless
+`allow_mismatch`. `GET .../comparisons` lists them newest first with their manifest's labels, samples and modules, and
+`GET .../comparisons/{name}` serves one. Immutable mode refuses every cohort change and every comparison (one shared
+`public` cohort file would be every visitor's, and a comparison holds a CPU for minutes); it still lists and serves the
+public user's comparisons written beforehand with `pipelines compare-report`. The UI's cohort panel sits below the
+sample list (`ui/src/components/CohortPanel.tsx`). Tests: `tests/test_api.py` (the worker's `run_comparison` in
+process with `build_report_context` patched, and the spawn path on two samples with empty `modules/`).
+
 ## MCP server (`just_dna_pipelines.lite_mcp`)
 
 `uv run pipelines mcp` (stdio) and `uv run pipelines mcp --transport http` expose samples, modules,

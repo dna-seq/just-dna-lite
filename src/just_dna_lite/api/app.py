@@ -7,6 +7,10 @@ refusals). A job started here is the MCP's job: the same ``job.json`` on disk, t
 process, visible through either door and in the Dagster UI. No route does annotation work in this
 process.
 
+A user's cohorts (``cohorts.json``, :mod:`just_dna_lite.api.cohorts`) are the sample panel's state, and a
+cohort's comparison (RM20) is a job of kind ``comparison``, rendered by its own spawned worker
+(``lite_mcp.compare_worker``) into the user's ``comparisons/`` folder.
+
 ``create_app()`` builds the app; ``app`` is the instance ``uvicorn just_dna_lite.api.app:app``
 serves. The OpenAPI schema is FastAPI's own, at ``/openapi.json``.
 """
@@ -30,11 +34,13 @@ from fastapi.staticfiles import StaticFiles
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
+from just_dna_lite.api import cohorts
+from just_dna_lite.api.cohorts import CohortState
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
 from just_dna_pipelines.lite_mcp import catalog, jobs, server
 from just_dna_pipelines.lite_mcp.catalog import InstallResult, ModuleSummary, SampleListing
-from just_dna_pipelines.lite_mcp.jobs import JobRecord
+from just_dna_pipelines.lite_mcp.jobs import ComparisonRequest, JobRecord
 from just_dna_pipelines.lite_mcp.server import JobView, SampleResult, ServerStatus
 from just_dna_pipelines.lite_mcp.validation import ValidationReport
 from just_dna_pipelines.module_config import is_immutable_mode
@@ -87,6 +93,36 @@ class ReportFile(BaseModel):
     size_bytes: int
     modified_at: str = Field(description="ISO-8601, UTC")
     url: str = Field(description="Path of the route that serves the file")
+
+
+class CohortMembers(BaseModel):
+    """The body of the cohort routes that set members: sample ids (user/sample), in order, no repeats."""
+
+    members: list[str] = Field(default_factory=list, description="Sample ids from /api/samples")
+
+
+class ComparisonStart(BaseModel):
+    """The body of ``POST /api/users/{user}/comparisons``: the samples of a cohort, compared in one report (RM20)."""
+
+    samples: list[str] = Field(min_length=2, description="Two or more sample ids (user/sample), each already annotated")
+    labels: Optional[list[str]] = Field(None, description="A name per sample, in order; default: each sample's name")
+    allow_mismatch: bool = Field(False, description="Compare even when a module's version differs, saying so in its section")
+
+
+class ComparisonFile(BaseModel):
+    """One written comparison, with what its manifest says was compared."""
+
+    name: str
+    size_bytes: int
+    modified_at: str = Field(description="ISO-8601, UTC")
+    url: str = Field(description="Path of the route that serves the file")
+    labels: list[str] = Field(default_factory=list)
+    samples: list[str] = Field(default_factory=list, description="Sample ids (user/sample) where the folder is a user's sample")
+    modules: list[str] = Field(default_factory=list, description="Modules compared")
+    not_compared: list[str] = Field(default_factory=list, description="Modules only some samples ran")
+    versions_differ: dict[str, dict[str, list[Optional[str]]]] = Field(
+        default_factory=dict, description="Per module whose version differed (allowed): label to [version, digest]"
+    )
 
 
 class VariantRows(BaseModel):
@@ -164,6 +200,105 @@ def resolve_report_file(user: str, sample: str, name: str) -> Path:
     # A link inside the reports directory must not lead out of it.
     if not path.resolve().is_relative_to(directory.resolve()):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"{name!r} is not a valid report name")
+    return path
+
+
+def parse_sample_id(value: str) -> tuple[str, str]:
+    """``(user, sample)`` of a ``user/sample`` id, each part a plain path component, or 400."""
+    parts = value.split("/")
+    if len(parts) != 2:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"{value!r} is not a sample id (user/sample)")
+    return safe_component(parts[0], "user"), safe_component(parts[1], "sample")
+
+
+def check_cohort_members(members: list[str]) -> list[str]:
+    """The members, if each is a listed sample and none repeats; else 400 naming the first that is not."""
+    for member in members:
+        parse_sample_id(member)
+    repeated = sorted({m for m in members if members.count(m) > 1})
+    if repeated:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Listed more than once: {', '.join(repeated)}")
+    known = {s.sample_id for s in catalog.list_samples().samples}
+    unknown = [m for m in members if m not in known]
+    if unknown:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Not a sample of this installation: {', '.join(unknown)}. See /api/samples.",
+        )
+    return members
+
+
+def annotated_sample_dir(sample_id: str) -> Path:
+    """A sample's output folder holding ``modules/`` from an annotation run, or 400 naming the sample."""
+    user, sample = parse_sample_id(sample_id)
+    directory = get_user_output_dir() / user / sample
+    if not (directory / "modules").is_dir():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"{sample_id} has no annotations to compare (no modules/ folder): annotate it first",
+        )
+    return directory
+
+
+def comparison_labels(sample_ids: list[str], labels: Optional[list[str]]) -> list[str]:
+    """The labels a comparison shows and names its file with: the given ones, checked, else each sample's name
+    (``user-sample`` where two users have a sample of one name)."""
+    if labels is None:
+        names = [parse_sample_id(s)[1] for s in sample_ids]
+        labels = [n if names.count(n) == 1 else s.replace("/", "-") for n, s in zip(names, sample_ids)]
+    if len(labels) != len(sample_ids):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Give one label per sample, in order")
+    for label in labels:
+        safe_component(label, "label")
+    if len(set(labels)) != len(labels):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Each sample needs a label of its own")
+    return labels
+
+
+def _sample_id_of(folder: str) -> str:
+    """``user/sample`` for a sample folder under the user output directory, else the folder as written."""
+    path = Path(folder)
+    root = get_user_output_dir()
+    return "/".join(path.relative_to(root).parts) if path.is_relative_to(root) else folder
+
+
+def list_comparison_files(user: str) -> list[ComparisonFile]:
+    """A user's written comparisons, newest first, each with its manifest's labels, samples and modules."""
+    _public_only(safe_component(user, "user"))
+    directory = cohorts.comparisons_dir(user)
+    if not directory.is_dir():
+        return []
+    stats = [(path, path.stat()) for path in directory.glob("*.html") if path.is_file()]
+    stats.sort(key=lambda item: (-item[1].st_mtime, item[0].name))
+    files: list[ComparisonFile] = []
+    for path, stat in stats:
+        manifest_path = path.with_suffix(".manifest.json")
+        manifest: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+        files.append(ComparisonFile(
+            name=path.name,
+            size_bytes=stat.st_size,
+            modified_at=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
+            url=f"/api/users/{user}/comparisons/{path.name}",
+            labels=manifest.get("labels", []),
+            samples=[_sample_id_of(d) for d in manifest.get("samples", [])],
+            modules=manifest.get("modules", []),
+            not_compared=manifest.get("not_compared", []),
+            versions_differ=manifest.get("versions_differ", {}),
+        ))
+    return files
+
+
+def resolve_comparison_file(user: str, name: str) -> Path:
+    """The comparison a URL names, or the HTTP error that says why not."""
+    _public_only(safe_component(user, "user"))
+    directory = cohorts.comparisons_dir(user)
+    if not safe_component(name, "comparison name").endswith(".html"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only HTML comparison files are served")
+    path = directory / name
+    if not path.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No comparison {name!r} for {user}")
+    if not path.resolve().is_relative_to(directory.resolve()):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"{name!r} is not a valid comparison name")
     return path
 
 
@@ -401,6 +536,95 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
             )
         except ToolError as exc:
             raise _bad_request(exc) from exc
+
+    @app.get("/api/users/{user}/cohorts", tags=["cohorts"], operation_id="getCohorts")
+    def get_cohorts(user: str) -> CohortState:
+        """The user's current cohort and the previous one (empty lists when none was saved)."""
+        _public_only(safe_component(user, "user"))
+        return cohorts.read_cohorts(user)
+
+    @app.put(
+        "/api/users/{user}/cohorts/current",
+        tags=["cohorts"],
+        operation_id="setCurrentCohort",
+        dependencies=[refuse_when_immutable("Changing a cohort")],
+    )
+    def set_current_cohort(user: str, body: CohortMembers) -> CohortState:
+        """Set the current cohort's members (adding or removing one is sending the list it becomes)."""
+        safe_component(user, "user")
+        return cohorts.set_current(user, check_cohort_members(body.members))
+
+    @app.post(
+        "/api/users/{user}/cohorts/new",
+        tags=["cohorts"],
+        operation_id="startNewCohort",
+        dependencies=[refuse_when_immutable("Changing a cohort")],
+    )
+    def start_new_cohort(user: str, body: CohortMembers) -> CohortState:
+        """Start a new current cohort (empty, or with the given members); the replaced one is kept as previous."""
+        safe_component(user, "user")
+        return cohorts.start_new(user, check_cohort_members(body.members))
+
+    @app.post(
+        "/api/users/{user}/cohorts/restore",
+        tags=["cohorts"],
+        operation_id="restorePreviousCohort",
+        dependencies=[refuse_when_immutable("Changing a cohort")],
+    )
+    def restore_previous_cohort(user: str) -> CohortState:
+        """Make the previous cohort current again; the current one becomes previous."""
+        safe_component(user, "user")
+        if not cohorts.read_cohorts(user).previous:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"{user} has no previous cohort")
+        return cohorts.restore_previous(user)
+
+    @app.post(
+        "/api/users/{user}/comparisons",
+        tags=["cohorts"],
+        operation_id="startComparison",
+        status_code=status.HTTP_202_ACCEPTED,
+        dependencies=[refuse_when_immutable("Comparing samples")],
+    )
+    def start_comparison(user: str, body: ComparisonStart, response: Response) -> JobView:
+        """Compare the samples in one report (RM20), in a worker process; answers at once with the job.
+
+        A module whose version differs between the samples ends the job as failed, naming the module and each
+        sample's version, unless ``allow_mismatch``.
+        """
+        safe_component(user, "user")
+        if len(set(body.samples)) != len(body.samples):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A sample is listed more than once")
+        sample_dirs = [annotated_sample_dir(s) for s in body.samples]
+        labels = comparison_labels(body.samples, body.labels)
+        record = jobs.create_comparison_job(
+            body.samples,
+            ComparisonRequest(
+                sample_dirs=[str(d) for d in sample_dirs],
+                labels=labels,
+                out_dir=str(cohorts.comparisons_dir(user)),
+                user=user,
+                allow_mismatch=body.allow_mismatch,
+            ),
+        )
+        log_message(message_type="api:comparison_started", job_id=record.job_id, samples=body.samples, labels=labels)
+        response.headers["Location"] = f"/api/jobs/{record.job_id}"
+        return server._view(record)
+
+    @app.get("/api/users/{user}/comparisons", tags=["cohorts"], operation_id="listComparisons")
+    def list_comparisons(user: str) -> list[ComparisonFile]:
+        """The user's written comparisons, newest first."""
+        return list_comparison_files(user)
+
+    @app.get(
+        "/api/users/{user}/comparisons/{name}",
+        tags=["cohorts"],
+        operation_id="getComparison",
+        response_class=FileResponse,
+        responses={200: {"content": {"text/html": {}}, "description": "The comparison as it was written"}},
+    )
+    def get_comparison(user: str, name: str) -> FileResponse:
+        """One comparison's HTML, byte for byte."""
+        return FileResponse(resolve_comparison_file(user, name), media_type="text/html")
 
     dist = ui_dist if ui_dist is not None else default_ui_dist()
     if (dist / "index.html").is_file():

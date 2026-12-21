@@ -1,5 +1,25 @@
-import { createResource, createSignal, For, Match, Show, Switch } from "solid-js";
-import { getStatus, listReports, listSamples, reportUrl, type ReportFile, type SampleInfo } from "../api/client";
+import { createMemo, createResource, createSignal, For, Match, Show, Switch } from "solid-js";
+import {
+  getCohorts,
+  getStatus,
+  listComparisons,
+  listReports,
+  listSamples,
+  reportUrl,
+  restorePreviousCohort,
+  setCurrentCohort,
+  startNewCohort,
+  type CohortState,
+  type ReportFile,
+  type SampleInfo,
+  type SampleListing,
+} from "../api/client";
+import CohortPanel from "./CohortPanel";
+
+// The one user directory a public demo serves (the API's PUBLIC_USER).
+const PUBLIC_USER = "public";
+// The user a local installation's samples go to when none is named (the MCP's and the CLI's default).
+const DEFAULT_USER = "local";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -47,14 +67,53 @@ function Reports(props: { sample: SampleInfo }) {
   );
 }
 
+/** The users whose samples are listed, sorted; the cohort belongs to one of them. */
+function usersOf(listing: SampleListing | undefined): string[] {
+  return [...new Set((listing?.samples ?? []).map((sample) => sample.user))].sort();
+}
+
 export default function SampleBrowser() {
   const [status] = createResource(getStatus);
   const [listing] = createResource(listSamples);
   const [selectedId, setSelectedId] = createSignal<string | null>(null);
   const selected = () => listing()?.samples.find((sample) => sample.sample_id === selectedId());
 
+  // The cohort is saved per user: the public user on the demo, else the one chosen (a single user is chosen for you).
+  const readOnly = () => status()?.immutable_mode === true;
+  const [chosenUser, setChosenUser] = createSignal<string | null>(null);
+  const users = createMemo(() => usersOf(listing.error ? undefined : listing()));
+  const cohortUser = (): string | null => {
+    if (status.loading || listing.loading) return null;
+    if (readOnly()) return PUBLIC_USER;
+    const chosen = chosenUser();
+    if (chosen !== null) return chosen;
+    return users().includes(DEFAULT_USER) || users().length === 0 ? DEFAULT_USER : users()[0];
+  };
+  const [cohorts, { mutate: setCohorts }] = createResource(cohortUser, getCohorts);
+  const [comparisons, { refetch: refetchComparisons }] = createResource(cohortUser, listComparisons);
+  const [busy, setBusy] = createSignal(false);
+  const [cohortError, setCohortError] = createSignal<string | null>(null);
+  const members = () => (cohorts.error ? [] : (cohorts()?.current ?? []));
+
+  const change = async (action: (user: string) => Promise<CohortState>) => {
+    const user = cohortUser();
+    if (user === null) return;
+    setBusy(true);
+    setCohortError(null);
+    try {
+      setCohorts(await action(user));
+    } catch (error) {
+      setCohortError(String((error as Error).message));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const add = (id: string) => change((user) => setCurrentCohort(user, [...members(), id]));
+  const remove = (id: string) => change((user) => setCurrentCohort(user, members().filter((member) => member !== id)));
+
   return (
     <div class="browser">
+      <div class="column">
       <section class="panel">
         <h2>Samples</h2>
         <Show when={status()?.immutable_mode}>
@@ -76,7 +135,7 @@ export default function SampleBrowser() {
             <ul class="rows">
               <For each={listing()?.samples}>
                 {(sample) => (
-                  <li>
+                  <li class="member">
                     <button
                       type="button"
                       class="row"
@@ -90,6 +149,18 @@ export default function SampleBrowser() {
                         <Show when={!sample.normalized}> · not analysed yet</Show>
                       </span>
                     </button>
+                    <Show when={!readOnly()}>
+                      <button
+                        type="button"
+                        class="icon-button"
+                        title={`Add ${sample.sample_id} to the cohort`}
+                        aria-label={`Add ${sample.sample_id} to the cohort`}
+                        disabled={busy() || members().includes(sample.sample_id)}
+                        onClick={() => add(sample.sample_id)}
+                      >
+                        +
+                      </button>
+                    </Show>
                   </li>
                 )}
               </For>
@@ -97,6 +168,34 @@ export default function SampleBrowser() {
           </Match>
         </Switch>
       </section>
+      <Show when={!readOnly() && users().length > 1}>
+        <label class="user-choice">
+          Cohort of user{" "}
+          <select value={cohortUser() ?? ""} onChange={(event) => setChosenUser(event.currentTarget.value)}>
+            <For each={users()}>{(user) => <option value={user}>{user}</option>}</For>
+          </select>
+        </label>
+      </Show>
+      <Show when={cohortError()}>
+        <p class="notice error">The cohort was not changed: {cohortError()}</p>
+      </Show>
+      <Show when={cohortUser()}>
+        {(user) => (
+          <CohortPanel
+            user={user()}
+            readOnly={readOnly()}
+            cohorts={cohorts}
+            comparisons={comparisons}
+            samples={listing()?.samples ?? []}
+            busy={busy()}
+            onRemove={remove}
+            onNew={() => change(startNewCohort)}
+            onRestore={() => change(restorePreviousCohort)}
+            onCompared={() => void refetchComparisons()}
+          />
+        )}
+      </Show>
+      </div>
       <Show when={selected()} fallback={<section class="panel placeholder">Choose a sample to see its reports.</section>}>
         {(sample) => <Reports sample={sample()} />}
       </Show>

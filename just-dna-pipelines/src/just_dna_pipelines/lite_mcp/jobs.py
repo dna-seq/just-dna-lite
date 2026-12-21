@@ -1,4 +1,4 @@
-"""Background annotation jobs that outlive the MCP session that started them.
+"""Background jobs (annotations, and comparisons of several samples) that outlive the session that started them.
 
 A job is a directory under ``data/interim/lite_mcp/jobs/{job_id}/`` holding ``job.json`` and the
 worker's log. The server writes ``job.json`` once, then spawns a worker process
@@ -33,6 +33,8 @@ JobStatus = Literal["queued", "running", "succeeded", "partial", "failed", "canc
 SampleStatus = Literal["queued", "preparing", "running", "succeeded", "failed", "canceled", "skipped"]
 ACTIVE: frozenset[str] = frozenset({"queued", "running"})
 WORKER_MODULE = "just_dna_pipelines.lite_mcp.worker"
+COMPARE_WORKER_MODULE = "just_dna_pipelines.lite_mcp.compare_worker"
+JobKind = Literal["annotation", "comparison"]
 
 
 class SampleRun(BaseModel):
@@ -56,9 +58,19 @@ class JobRequest(BaseModel):
     pgs_ids: list[str] = []
 
 
+class ComparisonRequest(BaseModel):
+    """What a comparison job renders (RM20, `compare_report.write_comparison`): sample folders, one label each."""
+
+    sample_dirs: list[str] = Field(min_length=2)
+    labels: list[str] = Field(min_length=2)
+    out_dir: str
+    user: str = Field(description="The user whose comparisons folder receives the report")
+    allow_mismatch: bool = False
+
+
 class JobRecord(BaseModel):
     job_id: str
-    kind: Literal["annotation"] = "annotation"
+    kind: JobKind = "annotation"
     status: JobStatus = "queued"
     request: JobRequest
     samples: list[SampleRun]
@@ -68,6 +80,8 @@ class JobRecord(BaseModel):
     pid: Optional[int] = None
     error: Optional[str] = None
     log_path: str
+    comparison: Optional[ComparisonRequest] = Field(None, description="Set on a comparison job")
+    output_path: Optional[str] = Field(None, description="A comparison job's report, once written")
 
 
 def utc_now() -> str:
@@ -177,23 +191,19 @@ def _detached_kwargs() -> dict[str, object]:
     return {"start_new_session": True}
 
 
-def create_job(request: JobRequest) -> JobRecord:
-    """Record the job and start its worker. Returns immediately."""
+def _new_job_dir() -> tuple[str, Path]:
     job_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     directory = job_dir(job_id)
     directory.mkdir(parents=True, exist_ok=False)
-    log_path = directory / "worker.log"
-    record = JobRecord(
-        job_id=job_id,
-        request=request,
-        samples=[SampleRun(requested=s, run_id=str(uuid.uuid4())) for s in request.samples],
-        created_at=utc_now(),
-        log_path=str(log_path),
-    )
-    save_job(record)
-    with log_path.open("ab") as log:
+    return job_id, directory
+
+
+def _spawn_worker(record: JobRecord, worker_module: str) -> JobRecord:
+    """Start ``python -m <worker_module> <job_dir>`` detached, logging to the job's log. Returns immediately."""
+    directory = job_dir(record.job_id)
+    with Path(record.log_path).open("ab") as log:
         proc = subprocess.Popen(
-            [sys.executable, "-m", WORKER_MODULE, str(directory)],
+            [sys.executable, "-m", worker_module, str(directory)],
             cwd=str(get_workspace_root()),
             stdin=subprocess.DEVNULL,
             stdout=log,
@@ -204,6 +214,41 @@ def create_job(request: JobRequest) -> JobRecord:
     # job.json belongs to the worker from here on; the pid goes in a file of its own.
     pid_file(directory).write_text(str(proc.pid))
     return record.model_copy(update={"pid": proc.pid})
+
+
+def create_job(request: JobRequest) -> JobRecord:
+    """Record the job and start its worker. Returns immediately."""
+    job_id, directory = _new_job_dir()
+    record = JobRecord(
+        job_id=job_id,
+        request=request,
+        samples=[SampleRun(requested=s, run_id=str(uuid.uuid4())) for s in request.samples],
+        created_at=utc_now(),
+        log_path=str(directory / "worker.log"),
+    )
+    save_job(record)
+    return _spawn_worker(record, WORKER_MODULE)
+
+
+def new_comparison_job(sample_ids: list[str], comparison: ComparisonRequest) -> JobRecord:
+    """Record a comparison job (one entry per sample, in order) without starting it."""
+    job_id, directory = _new_job_dir()
+    record = JobRecord(
+        job_id=job_id,
+        kind="comparison",
+        request=JobRequest(samples=sample_ids, modules=[], user=comparison.user),
+        samples=[SampleRun(requested=s, sample_id=s) for s in sample_ids],
+        created_at=utc_now(),
+        log_path=str(directory / "worker.log"),
+        comparison=comparison,
+    )
+    save_job(record)
+    return record
+
+
+def create_comparison_job(sample_ids: list[str], comparison: ComparisonRequest) -> JobRecord:
+    """Record a comparison job and start its worker (``lite_mcp.compare_worker``). Returns immediately."""
+    return _spawn_worker(new_comparison_job(sample_ids, comparison), COMPARE_WORKER_MODULE)
 
 
 def cancel_job(job_id: str) -> JobRecord:

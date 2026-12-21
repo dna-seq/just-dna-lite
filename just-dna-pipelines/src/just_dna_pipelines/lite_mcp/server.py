@@ -180,6 +180,7 @@ def uninstall_module(name: str) -> dict[str, Any]:
 
 class JobView(BaseModel):
     job_id: str
+    kind: str = Field("annotation", description="`annotation`, or `comparison` (a report for several samples, RM20)")
     status: str
     created_at: str
     started_at: Optional[str]
@@ -190,6 +191,7 @@ class JobView(BaseModel):
     log_path: str
     log_tail: list[str] = Field(default_factory=list)
     dagster_ui: str
+    output_path: Optional[str] = Field(None, description="A comparison job's report, once written")
 
 
 def _dagster_steps(instance: DagsterInstance, run_id: str) -> dict[str, Any]:
@@ -251,6 +253,7 @@ def _view(record: JobRecord, log_lines: int = 0) -> JobView:
         samples.append(row)
     return JobView(
         job_id=record.job_id,
+        kind=record.kind,
         status=record.status,
         created_at=record.created_at,
         started_at=record.started_at,
@@ -261,6 +264,7 @@ def _view(record: JobRecord, log_lines: int = 0) -> JobView:
         log_path=record.log_path,
         log_tail=_tail(Path(record.log_path), log_lines),
         dagster_ui=resolve_dagster_web_public_url(),
+        output_path=record.output_path,
     )
 
 

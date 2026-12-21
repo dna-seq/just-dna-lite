@@ -1,6 +1,6 @@
 // The part of the just-dna-lite API this UI reads. The types follow the API's OpenAPI schema
-// (`/openapi.json`: SampleInfo, PublicSample, SampleListing, ReportFile, ApiStatus) and are written
-// by hand while the UI reads four routes; a generated client replaces this file when it grows.
+// (`/openapi.json`: SampleInfo, PublicSample, SampleListing, ReportFile, ApiStatus, CohortState,
+// ComparisonFile, JobView) and are written by hand; a generated client replaces this file when it grows.
 
 export interface SampleInfo {
   sample_id: string;
@@ -53,8 +53,41 @@ export class ApiError extends Error {
   }
 }
 
-async function get<T>(path: string): Promise<T> {
-  const response = await fetch(path, { headers: { Accept: "application/json" } });
+export interface CohortState {
+  current: string[];
+  previous: string[];
+  updated_at: string | null;
+}
+
+export interface ComparisonFile {
+  name: string;
+  size_bytes: number;
+  modified_at: string;
+  url: string;
+  labels: string[];
+  samples: string[];
+  modules: string[];
+  not_compared: string[];
+  versions_differ: Record<string, Record<string, (string | null)[]>>;
+}
+
+export interface JobView {
+  job_id: string;
+  kind: string;
+  status: string;
+  error: string | null;
+  output_path: string | null;
+}
+
+/** The job states after which a job changes no more (`jobs.ACTIVE` is the other two). */
+export const finishedJob = (job: JobView): boolean => job.status !== "queued" && job.status !== "running";
+
+async function request<T>(path: string, init?: { method: string; body?: unknown }): Promise<T> {
+  const response = await fetch(path, {
+    method: init?.method ?? "GET",
+    headers: init?.body === undefined ? { Accept: "application/json" } : { Accept: "application/json", "Content-Type": "application/json" },
+    body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+  });
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
     const detail =
@@ -66,6 +99,8 @@ async function get<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+const get = <T>(path: string): Promise<T> => request<T>(path);
+
 export const getStatus = (): Promise<ApiStatus> => get("/api/status");
 
 export const listSamples = (): Promise<SampleListing> => get("/api/samples");
@@ -76,3 +111,46 @@ export const listReports = (sample: SampleInfo): Promise<ReportFile[]> =>
 /** Where a report opens: the API route, with each part of the path encoded. */
 export const reportUrl = (sample: SampleInfo, report: ReportFile): string =>
   `/api/reports/${encodeURIComponent(sample.user)}/${encodeURIComponent(sample.sample)}/${encodeURIComponent(report.name)}`;
+
+const userPath = (user: string): string => `/api/users/${encodeURIComponent(user)}`;
+
+export const getCohorts = (user: string): Promise<CohortState> => get(`${userPath(user)}/cohorts`);
+
+/** Set the current cohort's members (adding or removing one is sending the list it becomes). */
+export const setCurrentCohort = (user: string, members: string[]): Promise<CohortState> =>
+  request(`${userPath(user)}/cohorts/current`, { method: "PUT", body: { members } });
+
+/** Start a new, empty cohort; the current one is kept as the previous one. */
+export const startNewCohort = (user: string): Promise<CohortState> =>
+  request(`${userPath(user)}/cohorts/new`, { method: "POST", body: { members: [] } });
+
+/** Make the previous cohort current again (the current one becomes previous). */
+export const restorePreviousCohort = (user: string): Promise<CohortState> =>
+  request(`${userPath(user)}/cohorts/restore`, { method: "POST" });
+
+export const listComparisons = (user: string): Promise<ComparisonFile[]> => get(`${userPath(user)}/comparisons`);
+
+/** Start comparing the samples in one report; answers at once with the job. */
+export const startComparison = (user: string, samples: string[], allowMismatch: boolean): Promise<JobView> =>
+  request(`${userPath(user)}/comparisons`, { method: "POST", body: { samples, allow_mismatch: allowMismatch } });
+
+/** Where a comparison written by a job opens: the API route for the file the job names. */
+export const comparisonUrl = (user: string, outputPath: string): string =>
+  `${userPath(user)}/comparisons/${encodeURIComponent(outputPath.split(/[\\/]/).pop() ?? "")}`;
+
+/** Follow a job's event stream: `onJob` for each change, `onEnd` with the last state once it has finished. */
+export function followJob(jobId: string, onJob: (job: JobView) => void, onEnd: (job: JobView | null) => void): () => void {
+  const source = new EventSource(`/api/jobs/${encodeURIComponent(jobId)}/events`);
+  let last: JobView | null = null;
+  source.addEventListener("job", (event) => {
+    last = JSON.parse((event as MessageEvent<string>).data) as JobView;
+    onJob(last);
+  });
+  const finish = () => {
+    source.close();
+    onEnd(last);
+  };
+  source.addEventListener("end", finish);
+  source.addEventListener("error", finish);
+  return () => source.close();
+}
