@@ -35,7 +35,7 @@ from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
 from just_dna_lite.api import cohorts
-from just_dna_lite.api.cohorts import CohortState
+from just_dna_lite.api.cohorts import COHORT_ID_PATTERN, Cohort, CohortNotFound, CohortState, NoPreviousCohort
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
 from just_dna_pipelines.lite_mcp import catalog, jobs, server
@@ -109,6 +109,25 @@ class CohortName(BaseModel):
     """The body of ``PUT /api/users/{user}/cohorts/current/name``: the current cohort's name, empty to unname it."""
 
     name: str = Field(max_length=COHORT_NAME_MAX, description="Shown in place of the members' names; trimmed")
+
+
+COHORT_DESCRIPTION_MAX = 4000
+
+
+class CohortCreate(BaseModel):
+    """The body of ``POST /api/users/{user}/cohorts``: a new cohort, put first in the list."""
+
+    name: str = Field("", max_length=COHORT_NAME_MAX, description="The cohort's name, trimmed; empty leaves it unnamed")
+    description: str = Field("", max_length=COHORT_DESCRIPTION_MAX, description="About cohort's text, trimmed")
+    members: list[str] = Field(default_factory=list, description="Sample ids from /api/samples, in order, no repeats")
+
+
+class CohortChange(BaseModel):
+    """The body of ``PATCH /api/users/{user}/cohorts/{cohort_id}``: what is given changes, what is left out stays."""
+
+    name: Optional[str] = Field(None, max_length=COHORT_NAME_MAX, description="A new name, trimmed; empty unnames it")
+    description: Optional[str] = Field(None, max_length=COHORT_DESCRIPTION_MAX, description="About cohort's text")
+    members: Optional[list[str]] = Field(None, description="The member list it becomes (adding or removing one is sending it)")
 
 
 class ComparisonStart(BaseModel):
@@ -549,7 +568,8 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
 
     @app.get("/api/users/{user}/cohorts", tags=["cohorts"], operation_id="getCohorts")
     def get_cohorts(user: str) -> CohortState:
-        """The user's current cohort and the previous one (empty lists when none was saved)."""
+        """The user's cohorts, newest first, with the first two also as ``current`` and ``previous`` (empty when
+        none was saved)."""
         _public_only(safe_component(user, "user"))
         return cohorts.read_cohorts(user)
 
@@ -595,9 +615,80 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     def restore_previous_cohort(user: str) -> CohortState:
         """Make the previous cohort current again; the current one becomes previous."""
         safe_component(user, "user")
-        if not cohorts.read_cohorts(user).previous:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"{user} has no previous cohort")
-        return cohorts.restore_previous(user)
+        try:
+            return cohorts.restore_previous(user)
+        except NoPreviousCohort as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"{user} has no previous cohort") from exc
+
+    def _cohort_id(cohort_id: str) -> str:
+        """The id when it has the shape ``new_cohort_id`` gives, else 404 (no cohort can have it)."""
+        if not COHORT_ID_PATTERN.fullmatch(cohort_id):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No cohort {cohort_id!r}")
+        return cohort_id
+
+    def _not_found(exc: CohortNotFound) -> HTTPException:
+        return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No cohort {exc.args[0]!r}")
+
+    @app.post(
+        "/api/users/{user}/cohorts",
+        tags=["cohorts"],
+        operation_id="createCohort",
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[refuse_when_immutable("Changing a cohort")],
+    )
+    def create_cohort(user: str, body: CohortCreate, response: Response) -> Cohort:
+        """A new cohort, first in the list."""
+        safe_component(user, "user")
+        cohort = cohorts.create_cohort(user, body.name.strip(), check_cohort_members(body.members),
+                                       body.description.strip())
+        response.headers["Location"] = f"/api/users/{user}/cohorts/{cohort.cohort_id}"
+        return cohort
+
+    @app.get("/api/users/{user}/cohorts/{cohort_id}", tags=["cohorts"], operation_id="getCohort")
+    def get_cohort(user: str, cohort_id: str) -> Cohort:
+        """One cohort, or 404."""
+        _public_only(safe_component(user, "user"))
+        try:
+            return cohorts.get_cohort(user, _cohort_id(cohort_id))
+        except CohortNotFound as exc:
+            raise _not_found(exc) from exc
+
+    @app.patch(
+        "/api/users/{user}/cohorts/{cohort_id}",
+        tags=["cohorts"],
+        operation_id="changeCohort",
+        dependencies=[refuse_when_immutable("Changing a cohort")],
+    )
+    def change_cohort(user: str, cohort_id: str, body: CohortChange) -> Cohort:
+        """Rename a cohort, set its description or members; what the body leaves out stays."""
+        safe_component(user, "user")
+        _cohort_id(cohort_id)
+        members = None if body.members is None else check_cohort_members(body.members)
+        try:
+            return cohorts.update_cohort(
+                user, cohort_id,
+                name=None if body.name is None else body.name.strip(),
+                members=members,
+                description=None if body.description is None else body.description.strip(),
+            )
+        except CohortNotFound as exc:
+            raise _not_found(exc) from exc
+
+    @app.delete(
+        "/api/users/{user}/cohorts/{cohort_id}",
+        tags=["cohorts"],
+        operation_id="deleteCohort",
+        status_code=status.HTTP_204_NO_CONTENT,
+        dependencies=[refuse_when_immutable("Changing a cohort")],
+    )
+    def delete_cohort(user: str, cohort_id: str) -> Response:
+        """Remove a cohort from the list; the comparisons written for it stay."""
+        safe_component(user, "user")
+        try:
+            cohorts.delete_cohort(user, _cohort_id(cohort_id))
+        except CohortNotFound as exc:
+            raise _not_found(exc) from exc
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @app.post(
         "/api/users/{user}/comparisons",

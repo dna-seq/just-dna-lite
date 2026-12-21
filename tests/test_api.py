@@ -19,6 +19,7 @@ import sys
 import threading
 import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
@@ -65,6 +66,10 @@ EXPECTED_ROUTES = {
     ("PUT", "/api/users/{user}/cohorts/current/name"),
     ("POST", "/api/users/{user}/cohorts/new"),
     ("POST", "/api/users/{user}/cohorts/restore"),
+    ("POST", "/api/users/{user}/cohorts"),
+    ("GET", "/api/users/{user}/cohorts/{cohort_id}"),
+    ("PATCH", "/api/users/{user}/cohorts/{cohort_id}"),
+    ("DELETE", "/api/users/{user}/cohorts/{cohort_id}"),
     ("POST", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons/{name}"),
@@ -486,8 +491,9 @@ def _view_model(rsids_genotypes: list[tuple[str, list[str]]], version: str) -> d
 def test_a_cohort_round_trips_and_a_new_one_keeps_the_old_as_previous(client: TestClient, home: Path) -> None:
     for user, sample in (("alice", "s1"), ("alice", "s2"), ("bob", "s3")):
         add_sample(home, user, f"{sample}.vcf")
-    assert client.get("/api/users/alice/cohorts").json() == {"current": [], "previous": [], "current_name": "",
-                                                             "previous_name": "", "updated_at": None}
+    assert client.get("/api/users/alice/cohorts").json() == {"cohorts": [], "current": [], "previous": [],
+                                                             "current_name": "", "previous_name": "",
+                                                             "updated_at": None}
     assert not cohorts.cohorts_path("alice").exists()           # reading writes nothing
 
     members = ["bob/s3", "alice/s1", "alice/s2"]                # another user's sample may join; order is kept
@@ -495,7 +501,9 @@ def test_a_cohort_round_trips_and_a_new_one_keeps_the_old_as_previous(client: Te
     assert put.status_code == 200
     assert put.json()["current"] == members and put.json()["previous"] == []
     on_disk = json.loads(cohorts.cohorts_path("alice").read_text(encoding="utf-8"))
-    assert on_disk == put.json() == client.get("/api/users/alice/cohorts").json()
+    assert put.json() == client.get("/api/users/alice/cohorts").json()
+    assert on_disk == {k: put.json()[k] for k in ("cohorts", "updated_at")}    # current/previous are derived, not stored
+    assert [c["members"] for c in on_disk["cohorts"]] == [members]
     assert cohorts.cohorts_path("alice") == home / "output" / "alice" / "cohorts.json"
     assert client.get("/api/users/bob/cohorts").json()["current"] == []     # per user
 
@@ -532,6 +540,100 @@ def test_a_cohort_name_is_kept_with_its_members_through_new_and_restore(client: 
     before = cohorts.cohorts_path("alice").read_bytes()
     assert client.put("/api/users/alice/cohorts/current/name", json={"name": "x" * 81}).status_code == 422
     assert cohorts.cohorts_path("alice").read_bytes() == before
+
+
+def test_many_named_cohorts_are_created_read_changed_and_deleted_by_id(client: TestClient, home: Path) -> None:
+    """Anton, 2026-12-21: cohorts on the left, each opening with *About cohort* (name, description, members)."""
+    for sample in ("s1", "s2", "s3"):
+        add_sample(home, "alice", f"{sample}.vcf")
+    first = client.post("/api/users/alice/cohorts", json={"name": " Family ", "members": ["alice/s1", "alice/s2"],
+                                                          "description": " Parents and child "})
+    assert first.status_code == 201, first.text
+    family = first.json()
+    assert (family["name"], family["description"], family["members"]) == ("Family", "Parents and child",
+                                                                         ["alice/s1", "alice/s2"])
+    assert first.headers["Location"] == f"/api/users/alice/cohorts/{family['cohort_id']}"
+    second = client.post("/api/users/alice/cohorts", json={"name": "Friends"}).json()
+
+    listing = client.get("/api/users/alice/cohorts").json()
+    assert [c["cohort_id"] for c in listing["cohorts"]] == [second["cohort_id"], family["cohort_id"]]  # newest first
+    assert (listing["current_name"], listing["previous_name"]) == ("Friends", "Family")
+    assert client.get(f"/api/users/alice/cohorts/{family['cohort_id']}").json() == family
+
+    changed = client.patch(f"/api/users/alice/cohorts/{family['cohort_id']}",
+                           json={"members": ["alice/s3", "alice/s1"]}).json()
+    assert changed["members"] == ["alice/s3", "alice/s1"]
+    assert (changed["name"], changed["description"], changed["created_at"]) == ("Family", "Parents and child",
+                                                                                 family["created_at"])
+    renamed = client.patch(f"/api/users/alice/cohorts/{family['cohort_id']}",
+                           json={"name": "", "description": "Edited"}).json()
+    assert (renamed["name"], renamed["description"], renamed["members"]) == ("", "Edited", ["alice/s3", "alice/s1"])
+    assert [c["cohort_id"] for c in client.get("/api/users/alice/cohorts").json()["cohorts"]] == [
+        second["cohort_id"], family["cohort_id"]]                                    # an edit keeps the order
+
+    assert client.delete(f"/api/users/alice/cohorts/{second['cohort_id']}").status_code == 204
+    left = client.get("/api/users/alice/cohorts").json()
+    assert [c["cohort_id"] for c in left["cohorts"]] == [family["cohort_id"]]
+    assert (left["current"], left["previous"]) == (["alice/s3", "alice/s1"], [])
+    for method in ("GET", "PATCH", "DELETE"):
+        gone = client.request(method, f"/api/users/alice/cohorts/{second['cohort_id']}", json={"name": "x"})
+        assert gone.status_code == 404, (method, gone.text)
+
+
+@pytest.mark.parametrize("cohort_id", ["current", "c-XYZ", "c-0123abc", "..", "c-0123abcd0"])
+def test_a_cohort_id_of_another_shape_is_not_found_and_changes_nothing(client: TestClient, home: Path,
+                                                                        cohort_id: str) -> None:
+    add_sample(home, "alice", "s1.vcf")
+    client.post("/api/users/alice/cohorts", json={"name": "Kept", "members": ["alice/s1"]})
+    before = cohorts.cohorts_path("alice").read_bytes()
+    for method in ("GET", "PATCH", "DELETE"):
+        response = client.request(method, f"/api/users/alice/cohorts/{cohort_id}", json={"name": "x"})
+        assert response.status_code in (404, 405), (method, response.status_code)
+    assert cohorts.cohorts_path("alice").read_bytes() == before
+
+
+def test_a_change_with_a_bad_member_or_an_overlong_text_writes_nothing(client: TestClient, home: Path) -> None:
+    add_sample(home, "alice", "s1.vcf")
+    made = client.post("/api/users/alice/cohorts", json={"members": ["alice/s1"]}).json()
+    before = cohorts.cohorts_path("alice").read_bytes()
+    url = f"/api/users/alice/cohorts/{made['cohort_id']}"
+    assert client.patch(url, json={"members": ["alice/nope"]}).status_code == 400
+    assert client.patch(url, json={"members": ["alice/s1", "alice/s1"]}).status_code == 400
+    assert client.patch(url, json={"name": "x" * 81}).status_code == 422
+    assert client.patch(url, json={"description": "x" * 4001}).status_code == 422
+    assert client.post("/api/users/alice/cohorts", json={"members": ["bob/s9"]}).status_code == 400
+    assert cohorts.cohorts_path("alice").read_bytes() == before
+
+
+def test_a_file_of_the_first_shape_is_read_as_its_two_cohorts_and_keeps_their_ids(client: TestClient,
+                                                                                   home: Path) -> None:
+    for sample in ("s1", "s2"):
+        add_sample(home, "alice", f"{sample}.vcf")
+    path = cohorts.cohorts_path("alice")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"current": ["alice/s1"], "previous": ["alice/s2"], "current_name": "Now",
+                                "previous_name": "", "updated_at": "2026-12-21T10:00:00Z"}), encoding="utf-8")
+    first = client.get("/api/users/alice/cohorts").json()
+    assert [(c["name"], c["members"]) for c in first["cohorts"]] == [("Now", ["alice/s1"]), ("", ["alice/s2"])]
+    assert (first["current"], first["previous"], first["current_name"]) == (["alice/s1"], ["alice/s2"], "Now")
+    again = client.get("/api/users/alice/cohorts").json()
+    assert [c["cohort_id"] for c in again["cohorts"]] == [c["cohort_id"] for c in first["cohorts"]]
+    assert "cohorts" in json.loads(path.read_text(encoding="utf-8"))               # written once in the list shape
+
+
+def test_concurrent_changes_to_one_user_s_cohorts_all_land(home: Path) -> None:
+    """The API serves sync routes from a thread pool, so two edits can overlap; none may be lost."""
+    workers = 16
+    barrier = threading.Barrier(workers)
+
+    def make(index: int) -> str:
+        barrier.wait()
+        return cohorts.create_cohort("alice", f"c{index}", []).cohort_id
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        made = set(pool.map(make, range(workers)))
+    assert {c.cohort_id for c in cohorts.read_cohorts("alice").cohorts} == made
+    assert len(made) == workers
 
 
 @pytest.mark.parametrize(
@@ -709,6 +811,10 @@ def test_a_comparison_path_that_leaves_the_folder_is_refused(home: Path, name: s
         ("POST", "/api/users/public/cohorts/new", {"members": []}),
         ("POST", "/api/users/public/cohorts/restore", None),
         ("PUT", "/api/users/public/cohorts/current/name", {"name": "x"}),
+        ("POST", "/api/users/public/cohorts", {"name": "x"}),
+        ("PATCH", "/api/users/public/cohorts/c-0123abcd", {"name": "x"}),
+        ("DELETE", "/api/users/public/cohorts/c-0123abcd", None),
+        ("GET", "/api/users/alice/cohorts/c-0123abcd", None),
         ("POST", "/api/users/public/comparisons", {"samples": ["public/a", "public/b"]}),
         ("GET", "/api/users/alice/cohorts", None),
         ("GET", "/api/users/alice/comparisons", None),

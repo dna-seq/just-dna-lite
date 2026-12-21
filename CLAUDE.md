@@ -167,8 +167,16 @@ follows [docs/DESIGN.md](docs/DESIGN.md): top bar, teal sample cards, gradient b
 Tests: `tests/test_api.py`.
 
 **Cohorts** (the plan's "Cohorts in the sample panel", Anton 2026-12-21): a user's cohort is saved as
-`<user output dir>/<user>/cohorts.json` (`just_dna_lite.api.cohorts`, `CohortState`: `current` and `previous`, sample
-ids `user/sample` in order), so both UIs can read it. `GET /api/users/{user}/cohorts`, `PUT .../cohorts/current` (the
+`<user output dir>/<user>/cohorts.json` (`just_dna_lite.api.cohorts`), so both UIs can read it: a list of cohorts, newest
+first, each with an id (`c-` and 8 hex digits), a name, a description (*About cohort*'s text, at most 4000 characters)
+and members (sample ids `user/sample`, in order). `POST /api/users/{user}/cohorts` (201, `Location`), `GET`, `PATCH`
+(what the body leaves out stays) and `DELETE` (204) on `.../cohorts/{cohort_id}`; an id of another shape is a 404 (the
+lead, 2026-12-22, on Anton's "make sure the backend fits": the many-cohorts store of `ui-sidebar-cohorts`, without its
+layout). Every change is read, edit and atomic write under one process lock, since sync routes run in a thread pool
+(`test_concurrent_changes_to_one_user_s_cohorts_all_land` fails without it). A file of the first shape (`current` and
+`previous` keys) is read as its two cohorts and rewritten once, so their ids stay. `GET .../cohorts` (`CohortState`)
+also serves the first two cohorts as `current` and `previous` with their names, the shape the strip on main reads:
+`PUT .../cohorts/current` (the
 member list it becomes; each a listed sample, no repeats), `POST .../cohorts/new` (the replaced cohort becomes
 `previous`) and `POST .../cohorts/restore` (swaps the two). Each cohort may carry a name (`current_name`,
 `previous_name`; `PUT .../cohorts/current/name`, at most 80 characters, or `name` on `.../new`; Anton, 2026-12-21), which travels
