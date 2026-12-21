@@ -52,6 +52,7 @@ dev = [
 
 [project.scripts]
 start = "just_dna_lite.cli:_start_all_cli"
+start-next = "just_dna_lite.cli:_start_next_cli"
 ui = "webui.run:main"
 serve = "webui.run:serve"
 dagster-ui = "just_dna_lite.cli:_start_dagster_cli"

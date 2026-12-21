@@ -10,6 +10,10 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
 ### Running
 
 - `uv run start` from the repo root starts the full stack (`uv run dagster` for pipelines only).
+  **`uv run start-next`** starts the same Dagster and MCP with the new UI (`ui/`) served by the API on 3007
+  (`--port`): `just_dna_lite.ui_build.ensure_ui_build` runs `bun install` / `bun run build` only when `ui/` is newer
+  than `ui/dist`, and without bun it stops with the install command (Anton, 2026-12-21: "uv should do it for me and
+  tell me if something is missing"). Tests: `tests/test_ui_build.py`, `tests/test_cli_entrypoints.py`.
   `uv run serve` is the single-process server (demos, workshops, no hot reload); it owns the Granian
   workers and the compute pool, so it never `waitpid(-1)`s.
 - **Launchers never exec a uv console-script wrapper.** Locked-down Windows (AppLocker, Smart App
@@ -156,8 +160,8 @@ Stage 1 and the start of stage 2 of `docs/UI_REWRITE_PLAN.md` (built by a Fable 
 the MCP server's surface over HTTP: samples, modules, annotation jobs (`POST /api/annotations`, an event stream at
 `/api/jobs/{id}/events`), results, validation, report files. Routes call the MCP's own functions, so a job started
 here is the MCP's job on disk; nothing is annotated in the API process. Path components are checked
-(`safe_component`); immutable mode answers 403 on every mutating route and reads only the `public` user. Not wired into
-`uv run start` yet. `ui/` is Astro + Solid on bun (MitoAge's stack), built to `ui/dist` and served at `/` when present;
+(`safe_component`); immutable mode answers 403 on every mutating route and reads only the `public` user. `uv run start-next` starts it
+with the stack (see Running). `ui/` is Astro + Solid on bun (MitoAge's stack), built to `ui/dist` and served at `/` when present;
 it lists samples and opens their reports. Tests: `tests/test_api.py`.
 
 **Cohorts** (the plan's "Cohorts in the sample panel", Anton 2026-12-21): a user's cohort is saved as

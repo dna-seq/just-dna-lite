@@ -24,7 +24,7 @@ import just_dna_lite.cli
 import just_dna_lite.process
 import webui.run
 from just_dna_lite.cli import app as pipelines_app
-from just_dna_lite.process import dg_dev_argv, lite_mcp_http_argv, webui_dev_argv
+from just_dna_lite.process import api_argv, dg_dev_argv, lite_mcp_http_argv, webui_dev_argv
 from just_dna_pipelines.cli import app as library_app
 
 
@@ -89,6 +89,7 @@ def test_launcher_children_never_start_through_a_console_script_wrapper() -> Non
         webui_dev_argv(),
         dg_dev_argv(Path("definitions.py"), 3005, "127.0.0.1"),
         lite_mcp_http_argv("127.0.0.1", 3006),
+        api_argv("127.0.0.1", 3007),
     ):
         assert argv[:2] == [sys.executable, "-m"], argv
         assert importlib.util.find_spec(argv[2]) is not None, argv[2]
@@ -99,10 +100,11 @@ def test_launcher_children_never_start_through_a_console_script_wrapper() -> Non
     [
         ["just_dna_lite.dg", "dev", "--help"],
         ["just_dna_lite.cli", "start", "--help"],
+        ["just_dna_lite.cli", "start-next", "--help"],
         ["just_dna_pipelines.lite_mcp", "--help"],
         ["just_dna_lite.api", "--help"],
     ],
-    ids=["dg-shim", "start-without-wrapper", "mcp-server", "api-server"],
+    ids=["dg-shim", "start-without-wrapper", "start-next-without-wrapper", "mcp-server", "api-server"],
 )
 def test_the_wrapperless_entry_modules_answer_help(module_args: list[str]) -> None:
     """The `python -m` forms the launchers and the Windows `.bat` rely on really run."""

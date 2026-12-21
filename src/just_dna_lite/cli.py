@@ -19,12 +19,16 @@ load_env()  # this checkout's .env (or .env.template), never one above it
 with environ_guard():
     import just_dna_registry.client_cli  # noqa: F401
 
+from just_dna_lite.api.app import UI_DIST_ENV
+from just_dna_lite.api.cli import API_HOST_ENV, API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.api.cli import serve as api_serve
 from just_dna_lite.dagster_sqlite import DagsterDatabaseKeepalive
 from just_dna_lite.dagster_maintenance import human_bytes, prune_history, resolve_dagster_home
 from just_dna_lite.frontend_runtime import node_too_old_for_dev_server
+from just_dna_lite.ui_build import UiBuildError, ensure_ui_build
 from just_dna_lite.inotify import CHECKED_ENV as INOTIFY_CHECKED_ENV, inotify_budget, inotify_preflight
 from just_dna_lite.process import (
+    api_argv,
     install_default_modules_first,
     detached_popen_kwargs,
     dg_dev_argv,
@@ -553,6 +557,102 @@ def _ensembl_lane_dir(cache_dir: Optional[str]) -> Path:
     if cache_dir:
         return Path(cache_dir) / "ensembl_variations"
     return get_default_ensembl_cache_dir()
+
+
+@app.command("start-next")
+def start_next(
+    dagster_file: Annotated[
+        str, typer.Option("--dagster-file", "-f", help="The Dagster file to run.")
+    ] = "just-dna-pipelines/src/just_dna_pipelines/annotation/definitions.py",
+    dagster_port: Annotated[
+        Optional[int], typer.Option("--dagster-port", help="Port for the Dagster UI. Defaults to DAGSTER_PORT or 3005.")
+    ] = None,
+    dagster_host: Annotated[str, typer.Option("--dagster-host", help="Host for the Dagster webserver.")] = "",
+    port: Annotated[
+        Optional[int], typer.Option("--port", help=f"Port of the new UI and its API (default ${API_PORT_ENV} or {DEFAULT_API_PORT}).")
+    ] = None,
+    immutable: Annotated[bool, typer.Option("--immutable", help="Start in immutable (public demo) mode.")] = False,
+) -> None:
+    """Start the stack with the new UI (docs/UI_REWRITE_PLAN.md, "Two commands"): Dagster, the MCP server and the API
+    serving the new UI. uv does every step: the UI is built with bun when its sources changed, and a missing piece
+    is named with the command that installs it (Anton, 2026-12-21)."""
+    if immutable:
+        os.environ["JUST_DNA_IMMUTABLE_MODE"] = "true"
+    root = _find_workspace_root(Path.cwd()) or Path.cwd()
+    try:
+        dist = ensure_ui_build(root / "ui", echo=typer.echo)
+    except UiBuildError as error:
+        typer.secho(str(error), fg=typer.colors.RED, err=True)
+        raise typer.Exit(1)
+    os.environ[UI_DIST_ENV] = str(dist)
+
+    resolved_dagster_host = dagster_host or os.getenv("DAGSTER_HOST", "127.0.0.1")
+    resolved_dagster_port = _resolve_dagster_port(dagster_port)
+    api_host = os.getenv(API_HOST_ENV, "127.0.0.1")
+    api_port = resolve_api_port(port)
+    if find_port_listeners(api_port):
+        typer.secho(
+            f"Port {api_port} is already in use (another start-next?). Stop it, or pass --port.",
+            fg=typer.colors.RED, err=True,
+        )
+        raise typer.Exit(1)
+
+    dagster_home = os.getenv("DAGSTER_HOME", "data/interim/dagster")
+    if not Path(dagster_home).is_absolute():
+        dagster_home = str((root / dagster_home).resolve())
+    dagster_home_path = Path(dagster_home)
+    _ensure_dagster_config(dagster_home_path)
+    os.environ["DAGSTER_HOME"] = dagster_home
+
+    typer.secho("🏗️  Starting Just DNA Lite with the new UI...", fg=typer.colors.BRIGHT_MAGENTA, bold=True)
+    install_default_modules_first()
+    leftover = reap_dagster_instance(dagster_home_path)
+    if leftover:
+        typer.secho(f"🧹 Killed {len(leftover)} leftover Dagster process(es) from a previous session.", fg=typer.colors.YELLOW)
+
+    child_processes: list[subprocess.Popen] = []
+    exit_code = 0
+    keepalive = DagsterDatabaseKeepalive(dagster_home_path)
+
+    def _force(_signum: int, _frame: object) -> None:
+        shutdown_managed_processes(child_processes, dagster_home=dagster_home_path, workspace_root=root, force=True)
+        raise SystemExit(1)
+
+    def _first(_signum: int, _frame: object) -> None:
+        raise KeyboardInterrupt
+
+    install_launcher_signal_handlers(_first, _force)
+    try:
+        child_processes.append(subprocess.Popen(api_argv(api_host, api_port), cwd=root, **detached_popen_kwargs()))
+        mcp_url = _start_lite_mcp_http(child_processes, root)
+        ui_host = "localhost" if api_host in ("127.0.0.1", "0.0.0.0") else api_host
+        typer.echo("\n" + "═" * 65)
+        typer.secho("🚀 Just DNA Lite (new UI) is starting!", fg=typer.colors.GREEN, bold=True)
+        if os.getenv("JUST_DNA_IMMUTABLE_MODE", "").lower() in ("true", "1", "yes"):
+            typer.secho("🔒 IMMUTABLE MODE — public genomes only", fg=typer.colors.YELLOW, bold=True)
+        typer.echo(f"  • New UI:       http://{ui_host}:{api_port}  (open this)")
+        typer.echo(f"  • API docs:     http://{ui_host}:{api_port}/docs")
+        typer.echo(f"  • Pipelines UI: http://localhost:{resolved_dagster_port} (Dagster)")
+        if mcp_url:
+            typer.echo(f"  • MCP server:   {mcp_url}")
+        typer.echo("  The old UI is still `uv run start`.")
+        typer.echo("═" * 65 + "\n")
+        dagster_proc = subprocess.Popen(
+            dg_dev_argv(root / dagster_file, resolved_dagster_port, resolved_dagster_host),
+            cwd=root,
+            **detached_popen_kwargs(),
+        )
+        child_processes.append(dagster_proc)
+        exit_code = dagster_proc.wait()
+    except KeyboardInterrupt:
+        typer.secho("\nShutting down...", fg=typer.colors.YELLOW)
+        shutdown_managed_processes(child_processes, dagster_home=dagster_home_path, workspace_root=root)
+        return
+    finally:
+        shutdown_managed_processes(child_processes, dagster_home=dagster_home_path, workspace_root=root, force=True)
+        keepalive.close()
+    if exit_code != 0:
+        raise typer.Exit(exit_code)
 
 
 @app.command("prepare-caches")
@@ -1096,6 +1196,13 @@ def _start_all_cli() -> None:
     _start_app = typer.Typer(add_completion=False, invoke_without_command=True)
     _start_app.command()(start_all)
     _start_app()
+
+
+def _start_next_cli() -> None:
+    """Entry point for ``uv run start-next``: the new UI's stack."""
+    _next_app = typer.Typer(add_completion=False, invoke_without_command=True)
+    _next_app.command()(start_next)
+    _next_app()
 
 
 def _start_dagster_cli() -> None:

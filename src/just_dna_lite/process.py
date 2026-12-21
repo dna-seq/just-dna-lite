@@ -38,6 +38,7 @@ _IS_WINDOWS = sys.platform == "win32"
 DG_MODULE = "just_dna_lite.dg"
 WEBUI_RUN_MODULE = "webui.run"
 LITE_MCP_MODULE = "just_dna_pipelines.lite_mcp"
+API_MODULE = "just_dna_lite.api"
 
 DAGSTER_CMDLINE_MARKERS: tuple[str, ...] = (
     "dagster._daemon",
@@ -88,6 +89,11 @@ def dg_dev_argv(dagster_file: Path, port: int, host: str) -> list[str]:
 def webui_dev_argv() -> list[str]:
     """argv for the Reflex dev UI (``webui.run:main``), without the ``run`` wrapper."""
     return python_module_argv(WEBUI_RUN_MODULE)
+
+
+def api_argv(host: str, port: int) -> list[str]:
+    """argv for the HTTP API that serves the new UI (``python -m just_dna_lite.api``), without a wrapper."""
+    return python_module_argv(API_MODULE, "--host", host, "--port", str(port))
 
 
 def lite_mcp_http_argv(host: str, port: int) -> list[str]:
