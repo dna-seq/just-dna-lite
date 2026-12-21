@@ -188,10 +188,20 @@ with its members through new and restore and heads the cohort view. A cohort may
 `allow_mismatch`. `GET .../comparisons` lists them newest first with their manifest's labels, samples and modules, and
 `GET .../comparisons/{name}` serves one. Immutable mode refuses every cohort change and every comparison (one shared
 `public` cohort file would be every visitor's, and a comparison holds a CPU for minutes); it still lists and serves the
-public user's comparisons written beforehand with `pipelines compare-report`. The UI is a sidebar and a main area (D5): the sidebar holds the folder
-choice, the cohort (name chips, Open cohort, New, the previous cohort) and the samples grouped by folder with a search; the main area shows the selected
-sample's banner (its *New analysis* menu) and tabs (Reports first, Polygenic scores, Files: modules annotated; the look in docs/DESIGN.md, "The page and its tabs") or, with the cohort open, its comparison only, never a view per person (`ui/src/components/CohortPanel.tsx`:
-`CohortStrip`, `CohortView`; `SampleBrowser.tsx`). `?user=`, `&cohort=open` and `&sample=USER/SAMPLE` name a view in the address. Tests: `tests/test_api.py` (the worker's `run_comparison` in
+public user's comparisons written beforehand with `pipelines compare-report`. **The UI** (the layout Anton approved in
+`docs/ui_mockups/cohort_open.html`, built on his go, 653692725) is a sidebar and a main area: the sidebar holds the folder
+choice, New cohort, *My cohorts* and *Example cohorts* as cards (the open one teal, bridged to the panel; the example is the
+configured public genomes, built for now from the sample listing, a download icon on one not on this machine) and a *Sample
+editor* button at its foot, which opens every sample grouped by folder with a search in the main area (the long sample list
+left the sidebar). A sample opens on its banner (*New analysis*) and tabs (Reports first, Polygenic scores, Files; the look
+in docs/DESIGN.md, "The page and its tabs"). A cohort opens on the banner with *New analysis*, its members as chips, and
+three tabs: **About cohort first** (name and About text, the API's `description`, edited in place; who is in it and where
+each file is; Add samples; Delete; an example is read-only with *Make it my cohort*), Reports (the comparisons of exactly
+these people, then each person's own reports) and Polygenic scores. Each *New analysis* item names the tab it fills; while
+its run goes that tab carries a running badge and pulses, and the run opens it; a comparison started there heads each column
+with the person's name (`ui/src/components/CohortPanel.tsx`: `CohortCard`, `CohortView`; `SampleView.tsx`: `SampleView`,
+`NewAnalysisMenu`, `TabButton`; `SampleBrowser.tsx`: the shell, `SampleEditor`). `?user=`, `&cohort=ID`, `&example=KEY`,
+`&sample=USER/SAMPLE` and `&page=samples` name a view in the address. Tests: `tests/test_api.py` (the worker's `run_comparison` in
 process with `build_report_context` patched, and the spawn path on two samples with empty `modules/`).
 
 ## MCP server (`just_dna_pipelines.lite_mcp`)

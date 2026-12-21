@@ -1,5 +1,5 @@
 // The part of the just-dna-lite API this UI reads. The types follow the API's OpenAPI schema
-// (`/openapi.json`: SampleInfo, PublicSample, SampleListing, ReportFile, ApiStatus, CohortState,
+// (`/openapi.json`: SampleInfo, PublicSample, SampleListing, ReportFile, ApiStatus, Cohort, CohortList,
 // ComparisonFile, JobView) and are written by hand; a generated client replaces this file when it grows.
 
 export interface SampleInfo {
@@ -56,12 +56,26 @@ export class ApiError extends Error {
   }
 }
 
-export interface CohortState {
-  current: string[];
-  previous: string[];
-  current_name: string;
-  previous_name: string;
+/** One named group of samples (`just_dna_lite.api.cohorts.Cohort`). */
+export interface Cohort {
+  cohort_id: string;
+  name: string;
+  members: string[];
+  description: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CohortList {
+  cohorts: Cohort[];
   updated_at: string | null;
+}
+
+/** What a PATCH changes: each field given replaces the cohort's, the rest stay. */
+export interface CohortChange {
+  name?: string;
+  members?: string[];
+  description?: string;
 }
 
 export interface ComparisonFile {
@@ -101,6 +115,7 @@ async function request<T>(path: string, init?: { method: string; body?: unknown 
         : response.statusText;
     throw new ApiError(response.status, detail);
   }
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
@@ -119,29 +134,25 @@ export const reportUrl = (sample: SampleInfo, report: ReportFile): string =>
 
 const userPath = (user: string): string => `/api/users/${encodeURIComponent(user)}`;
 
-export const getCohorts = (user: string): Promise<CohortState> => get(`${userPath(user)}/cohorts`);
+export const listCohorts = (user: string): Promise<CohortList> => get(`${userPath(user)}/cohorts`);
 
-/** Set the current cohort's members (adding or removing one is sending the list it becomes). */
-export const setCurrentCohort = (user: string, members: string[]): Promise<CohortState> =>
-  request(`${userPath(user)}/cohorts/current`, { method: "PUT", body: { members } });
+/** A new cohort, put first in the list. */
+export const createCohort = (user: string, name: string, members: string[]): Promise<Cohort> =>
+  request(`${userPath(user)}/cohorts`, { method: "POST", body: { name, members } });
 
-/** Start a new, empty cohort; the current one is kept as the previous one. */
-export const startNewCohort = (user: string): Promise<CohortState> =>
-  request(`${userPath(user)}/cohorts/new`, { method: "POST", body: { members: [] } });
+/** Rename a cohort, set its members or its About text (`description`) (adding or removing a member is sending the list it becomes). */
+export const changeCohort = (user: string, cohortId: string, change: CohortChange): Promise<Cohort> =>
+  request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}`, { method: "PATCH", body: change });
 
-/** Name the current cohort; an empty name unnames it. */
-export const nameCurrentCohort = (user: string, name: string): Promise<CohortState> =>
-  request(`${userPath(user)}/cohorts/current/name`, { method: "PUT", body: { name } });
-
-/** Make the previous cohort current again (the current one becomes previous). */
-export const restorePreviousCohort = (user: string): Promise<CohortState> =>
-  request(`${userPath(user)}/cohorts/restore`, { method: "POST" });
+/** Remove a cohort from the list; its comparisons stay. */
+export const deleteCohort = (user: string, cohortId: string): Promise<void> =>
+  request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}`, { method: "DELETE" });
 
 export const listComparisons = (user: string): Promise<ComparisonFile[]> => get(`${userPath(user)}/comparisons`);
 
-/** Start comparing the samples in one report; answers at once with the job. */
-export const startComparison = (user: string, samples: string[], allowMismatch: boolean): Promise<JobView> =>
-  request(`${userPath(user)}/comparisons`, { method: "POST", body: { samples, allow_mismatch: allowMismatch } });
+/** Start comparing the samples in one report, each column headed by its label; answers at once with the job. */
+export const startComparison = (user: string, samples: string[], labels: string[], allowMismatch: boolean): Promise<JobView> =>
+  request(`${userPath(user)}/comparisons`, { method: "POST", body: { samples, labels, allow_mismatch: allowMismatch } });
 
 /** Where a comparison written by a job opens: the API route for the file the job names. */
 export const comparisonUrl = (user: string, outputPath: string): string =>

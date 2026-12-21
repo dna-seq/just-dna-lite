@@ -283,3 +283,77 @@ body { background: var(--tint); }
 .new-analysis-item:disabled { opacity: 0.55; cursor: default; }
 .new-analysis-item > .icon { font-size: 1.5rem; color: var(--teal); }
 .new-analysis-item small { display: block; color: #767676; margin-top: 2px; line-height: 1.35; font-size: 0.9rem; }
+
+/* The cohort sidebar (docs/ui_mockups/cohort_open.html; Anton's go, 2026-12-21): New cohort on top, My cohorts and
+   Example cohorts as cards, the Sample editor button at the foot. The open card joins the panel by the same teal
+   bridge as a selected sample: the sidebar's padding (16px), the shell's gap (20px) and the card's border (1px). */
+.cohort-sidebar { gap: 6px; min-height: calc(100vh - 124px); }
+.cohort-sidebar > .ui.message { margin: 0 0 6px; }
+.new-cohort.ui.button { width: 100%; margin: 0 0 8px; border-radius: var(--round); }
+.side-group { font-weight: 700; color: #767676; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; margin: 12px 0 4px; }
+.cohort-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: var(--round);
+  cursor: pointer;
+}
+.cohort-card:hover { background: #f7fafa; }
+.cohort-card:focus-visible { outline: 2px solid #2185d0; outline-offset: -2px; }
+.cohort-card > .icon { font-size: 1.3rem; color: var(--teal); margin: 0; }
+.cohort-card-text { flex: 1; min-width: 0; }
+.cohort-card-text b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cohort-card small { display: block; color: #767676; }
+.cohort-card .to-download { color: #f2711c; font-size: 1.25rem; }
+.cohort-card.selected { background: var(--teal); color: #fff; border-color: #009c95; }
+.cohort-card.selected > .icon, .cohort-card.selected small, .cohort-card.selected .to-download { color: rgba(255, 255, 255, 0.9); }
+@media (min-width: 901px) {
+  .cohort-card.selected { position: relative; border-radius: var(--round) 0 0 var(--round); }
+  .cohort-card.selected::after { content: ""; position: absolute; top: -1px; bottom: -1px; right: -37px; width: 37px; background: var(--teal); }
+}
+.side-spacer { flex: 1; min-height: 16px; }
+.side-editor { border-top: 1px solid #eee; padding-top: 12px; }
+.side-editor .ui.button { width: 100%; margin: 0; border-radius: var(--round); }
+.side-editor small { display: block; color: #767676; margin-top: 6px; text-align: center; }
+.editor-rows { margin-bottom: 0.5rem; }
+
+/* The cohort view: member chips open a sample; About cohort's two tables; Add samples; each person's reports. */
+.chip-button.ui.label { cursor: pointer; margin: 0; font: inherit; font-size: 0.857rem; }
+.about-table.ui.table { margin-top: 0; }
+.about-table.ui.definition.table td:first-child { width: 14rem; }
+.about-table textarea { width: 100%; }
+.members-table.ui.table td, .members-table.ui.table th { vertical-align: middle; }
+.file-cell { overflow-wrap: anywhere; font-size: 0.92rem; }
+.row-actions { white-space: nowrap; text-align: right; }
+.row-actions .ui.button { margin: 0 0 0 4px; }
+.actions .spacer { flex: 1; }
+.add-samples.ui.segment { border-radius: var(--round); margin-top: 12px; }
+.add-samples-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.add-samples-head > b { flex: 1; }
+.add-samples-head .ui.button { margin: 0; }
+.add-list { list-style: none; margin: 0; padding: 0; max-height: 22rem; overflow-y: auto; }
+.add-list li { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid #f0f0f0; }
+.add-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.add-list .ui.button { margin: 0; }
+.person-reports { margin-bottom: 12px; }
+.person-heading { font-weight: 600; margin: 8px 0 2px; }
+.person-heading .icon { color: var(--teal); }
+
+/* New analysis names the tab each run fills, and that tab pulses with a running badge until the result is there. */
+.new-analysis-item .lands-in.ui.label { margin: 6px 0 0; font-weight: 600; }
+.new-analysis-item .lands-in .icon { margin-right: 4px; font-size: 0.85em; color: inherit; }
+.ui.tabular.menu .item.tab-running { animation: tab-pulse 1.6s ease-in-out infinite; }
+.ui.tabular.menu .item .running-badge.ui.label { margin-left: 6px; }
+.ui.tabular.menu .item .running-badge .icon { margin: 0; color: #fff; font-size: 0.9rem; }
+@keyframes tab-pulse {
+  0%, 100% { box-shadow: inset 0 3px 0 var(--teal), 0 0 0 0 rgba(33, 133, 208, 0); }
+  50% { box-shadow: inset 0 3px 0 #2185d0, 0 0 0 4px rgba(33, 133, 208, 0.35); }
+}
+@media (prefers-reduced-motion: reduce) { .ui.tabular.menu .item.tab-running { animation: none; } }
