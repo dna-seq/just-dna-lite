@@ -420,54 +420,66 @@ def add_sample_form() -> rx.Component:
         # Compact form - 2 columns. key=form_key remounts every field after
         # upload so uncontrolled inputs and native <select>s return to defaults.
         rx.el.div(
-            # Row 1: Subject ID + Sex
-            rx.el.div(
-                rx.el.input(
-                    default_value=UploadState.new_sample_subject_id,
-                    on_change=UploadState.set_new_sample_subject_id,
-                    placeholder="Subject ID",
-                    style={"flex": "1", "padding": "6px 8px", "borderRadius": "4px", "border": "1px solid #ddd", "fontSize": "0.95rem"},
-                ),
-                rx.el.select(
-                    rx.foreach(UploadState.sex_options, lambda opt: rx.el.option(opt, value=opt)),
-                    value=UploadState.new_sample_sex,
-                    on_change=UploadState.set_new_sample_sex,
-                    style={"width": "80px", "padding": "6px", "borderRadius": "4px", "border": "1px solid #ddd", "fontSize": "0.95rem", "backgroundColor": "#fff"},
-                ),
-                style={"display": "flex", "gap": "6px", "marginBottom": "6px"},
+            # Only a name is asked for up front (Anton, 2026-12-21: the other fields "might confuse users unless made very
+            # optional"). The build is read from the file (normalization's facet), and only human samples are analysed,
+            # so species, build, sex, tissue and study sit in a closed fold with their defaults.
+            rx.el.input(
+                default_value=UploadState.new_sample_subject_id,
+                on_change=UploadState.set_new_sample_subject_id,
+                placeholder="Name for this sample (optional)",
+                style={"width": "100%", "padding": "6px 8px", "borderRadius": "4px", "border": "1px solid #ddd",
+                       "fontSize": "0.95rem", "marginBottom": "6px", "boxSizing": "border-box"},
             ),
-            # Row 2: Species + Reference Genome
-            rx.el.div(
-                rx.el.select(
-                    rx.foreach(UploadState.species_options, lambda opt: rx.el.option(opt, value=opt)),
-                    value=UploadState.new_sample_species,
-                    on_change=UploadState.set_new_sample_species,
-                    style={"flex": "1", "padding": "6px", "borderRadius": "4px", "border": "1px solid #ddd", "fontSize": "0.95rem", "backgroundColor": "#fff"},
+            rx.el.details(
+                rx.el.summary(
+                    "More about this sample (optional)",
+                    style={"cursor": "pointer", "color": "#555", "fontSize": "0.9rem", "marginBottom": "6px"},
                 ),
-                rx.el.select(
-                    rx.foreach(UploadState.new_sample_available_genomes, lambda opt: rx.el.option(opt, value=opt)),
-                    value=UploadState.new_sample_reference_genome,
-                    on_change=UploadState.set_new_sample_reference_genome,
-                    title="The map of human DNA your VCF was written against. Most current files use GRCh38.",
-                    style={"width": "100px", "padding": "6px", "borderRadius": "4px", "border": "1px solid #ddd", "fontSize": "0.95rem", "backgroundColor": "#fff"},
+                rx.el.p(
+                    "None of these are needed: the genome build is read from your file. The build here is used only "
+                    "when the file does not say.",
+                    style={"color": "#666", "fontSize": "0.85rem", "margin": "0 0 6px"},
                 ),
-                style={"display": "flex", "gap": "6px", "marginBottom": "6px"},
-            ),
-            # Row 3: Tissue + Study Name
-            rx.el.div(
-                rx.el.select(
-                    rx.foreach(UploadState.tissue_options, lambda opt: rx.el.option(opt, value=opt)),
-                    value=UploadState.new_sample_tissue,
-                    on_change=UploadState.set_new_sample_tissue,
-                    style={"flex": "1", "padding": "6px", "borderRadius": "4px", "border": "1px solid #ddd", "fontSize": "0.95rem", "backgroundColor": "#fff"},
+                rx.el.div(
+                    rx.el.select(
+                        rx.foreach(UploadState.sex_options, lambda opt: rx.el.option(opt, value=opt)),
+                        value=UploadState.new_sample_sex,
+                        on_change=UploadState.set_new_sample_sex,
+                        title="Sex, if you want it recorded",
+                        style={"flex": "1", "padding": "6px", "borderRadius": "4px", "border": "1px solid #ddd", "fontSize": "0.95rem", "backgroundColor": "#fff"},
+                    ),
+                    rx.el.select(
+                        rx.foreach(UploadState.new_sample_available_genomes, lambda opt: rx.el.option(opt, value=opt)),
+                        value=UploadState.new_sample_reference_genome,
+                        on_change=UploadState.set_new_sample_reference_genome,
+                        title="Used only when the file does not say which map of human DNA it was written against.",
+                        style={"flex": "1", "padding": "6px", "borderRadius": "4px", "border": "1px solid #ddd", "fontSize": "0.95rem", "backgroundColor": "#fff"},
+                    ),
+                    style={"display": "flex", "gap": "6px", "marginBottom": "6px"},
+                ),
+                rx.el.div(
+                    rx.el.select(
+                        rx.foreach(UploadState.species_options, lambda opt: rx.el.option(opt, value=opt)),
+                        value=UploadState.new_sample_species,
+                        on_change=UploadState.set_new_sample_species,
+                        style={"flex": "1", "padding": "6px", "borderRadius": "4px", "border": "1px solid #ddd", "fontSize": "0.95rem", "backgroundColor": "#fff"},
+                    ),
+                    rx.el.select(
+                        rx.foreach(UploadState.tissue_options, lambda opt: rx.el.option(opt, value=opt)),
+                        value=UploadState.new_sample_tissue,
+                        on_change=UploadState.set_new_sample_tissue,
+                        style={"flex": "1", "padding": "6px", "borderRadius": "4px", "border": "1px solid #ddd", "fontSize": "0.95rem", "backgroundColor": "#fff"},
+                    ),
+                    style={"display": "flex", "gap": "6px", "marginBottom": "6px"},
                 ),
                 rx.el.input(
                     default_value=UploadState.new_sample_study_name,
                     on_change=UploadState.set_new_sample_study_name,
                     placeholder="Study name",
-                    style={"flex": "1", "padding": "6px 8px", "borderRadius": "4px", "border": "1px solid #ddd", "fontSize": "0.95rem"},
+                    style={"width": "100%", "padding": "6px 8px", "borderRadius": "4px", "border": "1px solid #ddd",
+                           "fontSize": "0.95rem", "boxSizing": "border-box"},
                 ),
-                style={"display": "flex", "gap": "6px", "marginBottom": "8px"},
+                style={"marginBottom": "8px"},
             ),
             # Add button
             rx.el.button(
