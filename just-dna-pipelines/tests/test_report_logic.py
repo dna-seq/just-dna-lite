@@ -472,7 +472,7 @@ def test_report_identity_uses_the_curated_single_module_name():
 
 def test_multi_module_report_identity_is_neutral():
     modules = ["longevitymap", "coronary"]
-    assert report_title_for_modules(modules) == "Genomic Annotation Report"
+    assert report_title_for_modules(modules) == "Genomic Analysis Report"
     assert report_filename_stem(modules) == "report"
 
 

@@ -63,7 +63,7 @@ ANNOTATION_REPORT_COLUMNS: tuple[str, ...] = ("gene", "category", "phenotype")
 # How many rows a report table shows before the reader opens the rest. The template reads this
 # for both the pre-collapsed markup and the inline JS constant, so the two cannot drift apart.
 TABLE_PREVIEW_ROWS: int = 10
-GENERIC_REPORT_TITLE = "Genomic Annotation Report"
+GENERIC_REPORT_TITLE = "Genomic Analysis Report"
 # The privacy notice for an AI button lives in its tooltip, not beside it: an inline sentence dwarfs
 # a 28 px icon and wrecks the layout, and the notice belongs to the action, so hover and screen
 # readers (aria-label) carry it. The bottom "How to read this report" section explains it in full.
