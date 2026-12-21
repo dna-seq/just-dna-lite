@@ -7,7 +7,7 @@ before that day is carried as backlog. The lead seat keeps it (`docs/seats/LEAD.
 
 ## RM20 — A report for several people
 
-**State:** open; step 3 landed 2026-12-21 in the new UI (4164957, c12955e: a cohort strip above the samples, `cohorts.json` per user,
+**State:** building, claimed by report-ui-builder since 2026-12-21; step 3 landed 2026-12-21 in the new UI (4164957, c12955e: a cohort strip above the samples, `cohorts.json` per user,
 comparisons rendered by a spawned worker into `<user>/comparisons/` and listed there; refused in immutable mode, where a
 comparison written beforehand is still listed and served); left: a picker in the Reflex UI is not planned (the plan
 builds it in the new UI only), labels chosen in the UI, a live comparison on the demo (needs a visitor identity);
