@@ -19,6 +19,11 @@ beside this file.
   worktree once nothing there is wanted.
 - lm3-review now has the new cohort shape and three more comparisons (12-22, two named, one by folder names).
 - Daily line for 12-21 posted 12-22.
+- **Tonight's loop (Anton 653698439, asleep): cohort computed, real screenshots, kron-fm/astra reviewing, fixes landed,
+  a morning summary.** Claimed the report/UI half from the lead (653700165); O-family out (no files here, Oksana's
+  consent open; correspondence 653698707). Job 6984309 (compute, 8 CPU, nice 100) annotates Anton + Livia with all
+  production modules into user `cohort-review` (job folder under the data disk's `runs/cohort-review/`); then compare-report on both, screens,
+  round 2 to astra. Round 1 (UI screens) sent to astra 653700875 in `#agent-chat > just-dna-lite UI`.
 
 ## Landed 2026-12-21 evening (all pushed)
 
