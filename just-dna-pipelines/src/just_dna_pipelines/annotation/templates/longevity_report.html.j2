@@ -341,6 +341,14 @@ table.ui tbody tr.variant-summary.risk-row:focus { outline: 3px solid #c81e1e; o
 .risk-list p { margin: 0 0 0.4rem; font-weight: 700; color: #8b1414; }
 .risk-list ul { margin: 0; padding-left: 1.2rem; }
 .risk-list a { color: #8b1414; }
+.people-columns { display: flex; flex-wrap: wrap; gap: 1.2rem; align-items: flex-start; margin-bottom: 1rem; }
+.person-col { flex: 1 1 26rem; min-width: 0; padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.person-col .summary-card { flex-wrap: wrap; }
+.person-col .stat-box { flex: 1 1 8rem; }
+.standouts { margin: 0 0 1.2rem; max-width: 900px; line-height: 1.55; }
+.standout { font-weight: 600; }
+.standout-risk { color: #8b1414; }
+.standout-protective { color: #1f6b3a; }
 .stat-box a.stat-link { color: inherit; text-decoration: underline; text-decoration-thickness: 2px; }
 
 .summary-card {
@@ -940,6 +948,9 @@ window.addEventListener("scroll", function() {
 {% macro risk_chip(r, show_module) %}{% set v = r.v if r.v is defined else r %}{% set a = v.risk_anchor %}<li><a href="#{{ a }}" onclick="revealRow(event, '{{ a }}')" title="{% if show_module %}{{ r.module }}: {% endif %}{{ v.phenotype or '' }}">{{ v.gene or v.rsid }}{% if v.gene %} <small>{{ v.rsid }}</small>{% endif %}</a></li>{% endmacro %}
 {# Compact (Anton, 2026-12-21: "having them as a long list eats too much space"): one line of chips, each linking to its
    row, its finding in the tooltip; the first eight shown, the rest folded. #}
+{# Anton's call B, 2026-12-21: the table keeps tier then effect size; this line names the largest effects read
+   (`report_logic.standout_rows`: ratio scales only, read rows only). #}
+{% macro standouts_line(rows) %}{% if rows %}<p class="standouts"><strong>What stands out:</strong> {% if rows | length == 1 %}the largest effect read from your file is{% else %}the {{ rows | length }} largest effects read from your file are{% endif %} {% for r in rows %}{% set a = r.v.risk_anchor %}{% if a %}<a href="#{{ a }}" onclick="revealRow(event, '{{ a }}')">{% endif %}<span class="standout standout-{{ r.tone }}">{{ r.v.gene or r.v.rsid }}{% if r.v.gene and r.v.rsid %} <small>{{ r.v.rsid }}</small>{% endif %}</span>{% if a %}</a>{% endif %} ({{ r.text }}{% if r.phenotype %}, {{ r.phenotype }}{% endif %}){% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}{% endmacro %}
 {% macro risk_list(rows, list_id, heading, show_module=false) %}{% if rows %}<nav class="risk-list" id="{{ list_id }}" aria-label="{{ heading }}"><p>{{ heading }} ({{ rows | length }})</p><ul class="risk-chips">{% for r in rows[:8] %}{{ risk_chip(r, show_module) }}{% endfor %}</ul>{% if rows | length > 8 %}<details><summary>and {{ rows | length - 8 }} more</summary><ul class="risk-chips">{% for r in rows[8:] %}{{ risk_chip(r, show_module) }}{% endfor %}</ul></details>{% endif %}</nav>{% endif %}{% endmacro %}
 {% macro heritability_note() %}<details class="section-howto"><summary>What heritability means</summary><p class="section-intro heritability-note">Heritability, beside each table, says how much of the difference between people in a population comes from genes overall (twin or family studies) and how much common DNA spots like these can see. It describes a population, not you, and neither it nor an odds ratio says how much of that difference this module's spots explain.</p></details>{% endmacro %}
 {% macro heritability_label(h) %}
@@ -1013,7 +1024,7 @@ window.addEventListener("scroll", function() {
 {% macro ancestry_note(v, e) %}{% set m = v.ancestry_match %}{% if m == "included" %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of your inferred ancestry.">✓ studies include your ancestry ({{ sample_superpopulation }})</small>{% elif m == "not_included" %}<br><small class="ancestry-match not-included" title="Every study of this result names its ancestry, and none is yours.">⚠ no study in your ancestry ({{ sample_superpopulation }})</small>{% elif m == "no_match_coded" %}<br><small class="ancestry-match partial" title="The studies that name their ancestry are not of yours; the others do not say.">no match among coded studies; {{ e.uncoded }} uncoded</small>{% elif m == "unknown" %}<br><small class="ancestry-match unknown" title="{% if sample_superpopulation %}No study of this result names its ancestry.{% else %}Your ancestry could not be inferred with enough confidence.{% endif %}">? ancestry match unknown</small>{% endif %}{% endmacro %}
 
 {# One sentence per section: how many read results rest on studies including the reader's ancestry. #}
-{% macro ancestry_summary(counts) %}{% if counts and counts.read %}<p class="section-intro ancestry-summary">{% if not sample_superpopulation %}Your ancestry could not be inferred from your file with enough confidence, so results are not matched to the ancestry of their studies.{% elif not counts.assessable and counts.text_only %}Study populations are described in the details, but no ancestry codes are available for comparison with your ancestry, {{ sample_ancestry_words }} ({{ sample_superpopulation }}), inferred from your file by just-prs with confidence {{ "%.0f" | format((sample_ancestry.confidence or 0) * 100) }}%.{% elif counts.assessable %}Of the {{ counts.assessable }} results read from your file whose studies carry ancestry codes, {{ counts.included }} include your ancestry, {{ sample_ancestry_words }} ({{ sample_superpopulation }}), inferred from your file by just-prs with confidence {{ "%.0f" | format((sample_ancestry.confidence or 0) * 100) }}%.{% if counts.not_included %} {{ counts.not_included }} rest only on studies in other ancestries.{% endif %}{% if counts.no_match_coded %} {{ counts.no_match_coded }} have no match among the coded studies and other studies without a code.{% endif %}{% if counts.text_only %} For {{ counts.text_only }} more, the studies describe their populations in words only (see the details), so they are not compared.{% endif %}{% else %}No study of these results gives a population to compare with your ancestry, {{ sample_ancestry_words }} ({{ sample_superpopulation }}).{% endif %}{% if counts.no_population and (counts.assessable or counts.text_only) %} For {{ counts.no_population }}, no population is given.{% endif %} This is about where the evidence comes from, not about whether a result applies to you.</p>{% endif %}{% endmacro %}
+{% macro ancestry_summary(counts) %}{% if counts and counts.read %}<p class="section-intro ancestry-summary">{% if not sample_superpopulation %}Your ancestry could not be inferred from your file with enough confidence, so results are not matched to the ancestry of their studies.{% elif not counts.assessable and counts.text_only %}Study populations are described in the details, but no ancestry codes are available for comparison with your ancestry, {{ sample_ancestry_words }} ({{ sample_superpopulation }}), inferred from your file by just-prs with confidence {{ "%.0f" | format((sample_ancestry.confidence or 0) * 100) }}%.{% elif counts.assessable %}Of the {{ counts.assessable }} results read from your file whose studies carry ancestry codes, {{ counts.included }} include your ancestry, {{ sample_ancestry_words }} ({{ sample_superpopulation }}), inferred from your file by just-prs with confidence {{ "%.0f" | format((sample_ancestry.confidence or 0) * 100) }}%.{% if counts.not_included %} {{ counts.not_included }} rest only on studies in other ancestries.{% endif %}{% if counts.no_match_coded %} {{ counts.no_match_coded }} have no match among the coded studies and other studies without a code.{% endif %}{% if counts.text_only %} For {{ counts.text_only }} more, the studies describe their populations in words only (see the details), so they are not compared.{% endif %}{% else %}The studies behind these results do not say which population they studied, so they cannot be set against your ancestry, {{ sample_ancestry_words }} ({{ sample_superpopulation }}).{% endif %}{% if counts.no_population and (counts.assessable or counts.text_only) %} For {{ counts.no_population }}, no population is given.{% endif %} This is about where the evidence comes from, not about whether a result applies to you.</p>{% endif %}{% endmacro %}
 
 {# A size drawn without a personal bar (`report_logic._study_estimate`): the study's estimate, never the reader's.
    A dot sits on a log axis centred on no effect; the reader's allele count is a separate line, never multiplied in. #}
@@ -1536,7 +1547,9 @@ window.addEventListener("scroll", function() {
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
         {% if mod.variants %}
         {# A comparison (RM20) shows each person's summary, counts and coverage in turn; a single report has no `people`. #}
-        {% for pp in (mod.people or [{"mod": mod, "label": ""}]) %}{% set mod = pp.mod %}{% if pp.label %}<h3 class="module-group person-head">{{ pp.label }}: {{ mod.display_name }}</h3>{% endif %}
+        {# Side by side, one column per person (Anton, 2026-12-21: "why the hack do you show per one person only"). #}
+        {% if mod.people %}<div class="people-columns">{% endif %}
+        {% for pp in (mod.people or [{"mod": mod, "label": ""}]) %}{% set mod = pp.mod %}{% if pp.label %}<div class="person-col"><h3 class="module-group person-head">{{ pp.label }}</h3>{% endif %}
         {% set read_count = mod.summary.total_variants - (mod.summary.total_restored or 0) %}
         {# A section whose every row is inferred says so first: "matched 6 variants" over six assumed
            genotypes read as six measurements (just-dna-curation's model reviewer, lactose 2.0.0, 2026-12-18). #}
@@ -1568,9 +1581,9 @@ window.addEventListener("scroll", function() {
             {# A module marking only protective versions (lactase persistence) is not about risk (the model
                reviewer, 2026-12-18): one count, in the module's own word. #}
             <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Version the module marks protective, of {{ read_count }} read</div></div>
-            {% else %}
-            <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Lower-risk version, of {{ read_count }} read</div></div>
-            <div class="stat-box stat-negative"><div class="number">{% if mod.risk_rows %}<a class="stat-link" href="#{{ "module-" ~ mod.module_name ~ "-risk" }}">{{ mod.summary.total_negative }}</a>{% else %}{{ mod.summary.total_negative }}{% endif %}</div><div class="label">Higher-risk version, of {{ read_count }} read</div></div>
+            {# No lower-risk / higher-risk count boxes (Anton's call A, 2026-12-21, on the medical geneticist's reading): which
+               side a row lands on follows the allele each study named, and linked positions count more than once. The
+               higher-risk chips below stay. #}
             {% endif %}
             {% if mod.summary.weighted %}<div class="stat-box stat-weight"><div class="number">{{ mod.summary.total_weight }}</div><div class="label">Net weight{% if mod.summary.total_restored %}, read positions only{% endif %}</div></div>{% endif %}
             {% endif %}
@@ -1579,7 +1592,8 @@ window.addEventListener("scroll", function() {
             {% endif %}
         </div>
         {{ risk_list(mod.risk_rows, "module-" ~ mod.module_name ~ "-risk", "Higher-risk results read from your file") }}
-        {% if mod.summary.directional and not mod.summary.weighted and read_count > 0 %}<p class="section-intro">Each row is its own association, with its own evidence. The counts above are not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
+        {{ standouts_line(mod.standouts) }}
+        {% if mod.summary.directional and not mod.summary.weighted and read_count > 0 %}<p class="section-intro">Each row is its own association, with its own evidence. This is not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
         {# The explanations a reader needs once, folded (three simulated readers, 2026-12-21: six paragraphs stood before the
            first row; only "not a score" stayed visible). #}
         {# The reader's inferred ancestry against the studies stays visible (Anton, 2026-12-21: "do we highlight when the
@@ -1591,7 +1605,9 @@ window.addEventListener("scroll", function() {
         <p class="section-intro">Tier is the module's own evidence grade: S strongest, then A to D; D means reported once and not confirmed.</p>
         {% set coverage_module = mod.coverage_key or mod.module_name %}{% include "coverage_note.html.j2" %}
         </details>
+        {% if pp.label %}</div>{% endif %}
         {% endfor %}
+        {% if mod.people %}</div>{% endif %}
         {{ heritability_note() }}
         {{ meta_findings_block(mod.meta_findings or []) }}
         {% if mod.groups and mod.groups | length > 2 %}

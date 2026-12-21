@@ -1311,8 +1311,8 @@ def test_a_directional_module_without_weights_renders_no_net_weight() -> None:
     unweighted = _module_data([_build_variant(_trait_row("rs1", 0.0, "protective"), {}),
                                _build_variant(_trait_row("rs2", 0.0, "risk"), {})])
     html = _render(other_modules=[unweighted])
-    # Counted under neutral words: "Positive" read as a positive test (RM14).
-    assert '<div class="label">Lower-risk version, of' in html and '<div class="label">Higher-risk version, of' in html
+    # No lower-/higher-risk count boxes (Anton's call A, 2026-12-21); "Positive" read as a positive test (RM14).
+    assert "risk version, of" not in html and "Positive, of" not in html
     assert '<div class="label">Net weight</div>' not in html
     weighted = _module_data([_build_variant(_trait_row("rs1", 0.4, "risk"), {})])
     assert '<div class="label">Net weight</div>' in _render(other_modules=[weighted])
@@ -1342,7 +1342,8 @@ def test_a_module_marking_only_protective_versions_is_not_counted_in_risk_words(
     assert "Version the module marks protective, of 2 read" in html
     assert "risk version" not in html.lower()
     module["summary"]["risk_authored"] = True
-    assert "Higher-risk version, of 2 read" in _render(other_modules=[module])
+    # A module marking risk counts no sides either (Anton's call A, 2026-12-21).
+    assert "risk version, of" not in _render(other_modules=[module]).lower()
 
 
 def test_a_section_read_entirely_by_inference_says_so_first_and_counts_nothing_of_zero() -> None:
@@ -1357,7 +1358,7 @@ def test_a_section_read_entirely_by_inference_says_so_first_and_counts_nothing_o
     assert "matched 3" not in html and "of 0 read" not in html
     module["summary"]["total_restored"] = 1
     mixed = " ".join(_render(other_modules=[module]).split())
-    assert "has 2 results read from your file and 1 inferred, not read" in mixed and "of 2 read" in mixed
+    assert "has 2 results read from your file and 1 inferred, not read" in mixed
 
 
 def test_a_manifest_that_fails_validation_still_reports_its_stated_version(tmp_path) -> None:
@@ -2257,8 +2258,8 @@ def test_a_directional_weightless_module_counts_without_a_verdict() -> None:
     data = _module_data(variants)
     data["summary"] = {**data["summary"], "directional": True, "weighted": False}
     html = _render(other_modules=[data])
-    assert "Higher-risk version, of" in html and "Positive, of" not in html
-    assert "the rows are not added up" in html
+    assert "Higher-risk version, of" not in html and "Positive, of" not in html
+    assert "the rows are not added up" in html and "The counts above" not in html
     weighted = {**data, "summary": {**data["summary"], "weighted": True}}
     assert "Positive, of" in _render(other_modules=[weighted])
 
@@ -3258,7 +3259,8 @@ def test_every_counted_higher_risk_row_is_listed_linked_and_reachable_past_the_p
     assert html.count('<span class="risk-badge">Higher risk</span>') == n
     last = re.search(rf'<tr class="([^"]*)" id="{risky[-1]["risk_anchor"]}"', html).group(1)
     assert "preview-overflow" in last  # past the preview: only the script brings it into view
-    assert f'href="#module-synthetic-risk">{n}</a>' in html  # the summary card's count links to the list
+    # The list says its own count (the card's count boxes are gone: Anton's call A, 2026-12-21).
+    assert f'id="module-synthetic-risk" aria-label="Higher-risk results read from your file"><p>Higher-risk results read from your file ({n})</p>' in html
     script = next(s for s in re.findall(r"<script>(.*?)</script>", html, re.S) if "revealRow" in s)
     payload = json.dumps({"script": script, "id": risky[-1]["risk_anchor"], "classes": ["variant-summary", "risk-row", "preview-overflow"], "in_fold": True})
     run = subprocess.run(["node", "-e", _REVEAL_DOM_JS], input=payload, capture_output=True, text=True)
@@ -3502,3 +3504,78 @@ def test_the_section_shows_one_line_before_its_table_and_folds_the_rest() -> Non
 def test_big_five_flags_read_in_the_curators_words(flag, shown) -> None:
     """Every token the curated modules emit (the curator's census, 2026-12-21) has words; a malformed value none."""
     assert report_logic._axis_text("flags", [flag]) == shown
+
+
+def _bar_row(rsid: str, gene: str, kind: str, effect: float, tone: str = "risk", anchor: str = "",
+             trait: str = "Module") -> dict:
+    return {"rsid": rsid, "gene": gene, "trait_label": trait, "risk_anchor": anchor, "direction": tone,
+            "effect_bar": {"kind": kind, "effect": effect, "tone": tone, "text": f"{rsid} text"}}
+
+
+def _study_row(rsid: str, log: float, copies: object, restored: bool = False) -> dict:
+    return {"rsid": rsid, "gene": "", "trait_label": "Module", "direction": "risk", "restored": restored,
+            "effect_bar": None, "effect_copies": copies,
+            "effect_study": {"kind": "dot", "log": log, "number": "6.5", "words": "the odds", "per": "for allele",
+                             "allele": "A"}}
+
+
+def test_standout_rows_names_the_largest_ratio_effects_read() -> None:
+    """Anton's call B, 2026-12-21: the table keeps tier then effect size; one line names the largest read effects.
+    Ratios only (a beta's units differ by trait), a zero effect adds nothing, rows without a bar (inferred or unsized)
+    never stand out, ties keep the table's order, and a one-trait module's name is not repeated."""
+    rows = [
+        _bar_row("rs1", "A", "log-ratio", 0.10),
+        {"rsid": "rs2", "gene": "B", "effect_bar": None},          # inferred, or no per-copy model
+        _bar_row("rs3", "C", "beta", 5.0),                          # another scale: never compared
+        _bar_row("rs4", "D", "log-ratio", -0.70, tone="protective", trait="Stroke"),
+        _bar_row("rs5", "E", "log-ratio", 0.0),                     # no copy of the effect allele
+        _bar_row("rs6", "F", "log-ratio", 0.40, anchor="risk-m-1"),
+        _bar_row("rs7", "G", "log-ratio", -0.40),                   # ties rs6 on |effect|: table order keeps rs6 first
+    ]
+    out = report_logic.standout_rows(rows, "Module")
+    assert [r["v"]["rsid"] for r in out] == ["rs4", "rs6", "rs7"]
+    assert len(out) == report_logic.STANDOUT_ROWS
+    assert [r["phenotype"] for r in out] == ["Stroke", "", ""]
+    assert out[1]["v"]["risk_anchor"] == "risk-m-1" and out[0]["tone"] == "protective"
+    assert report_logic.standout_rows(rows, "Module", limit=10)[-1]["v"]["rsid"] == "rs1"
+    assert report_logic.standout_rows([rows[1], rows[2], rows[4]], "Module") == []
+
+    # Most modules state no per-copy model: a read row's study ratio stands out when the reader carries the allele.
+    studies = [_study_row("rs20", 1.9, 1), _study_row("rs21", 2.5, 0), _study_row("rs22", 2.6, 2, restored=True),
+               _study_row("rs23", 3.0, None), _study_row("rs24", 0.0, 1)]
+    out = report_logic.standout_rows(rows + studies, "Module")
+    assert [r["v"]["rsid"] for r in out] == ["rs20", "rs4", "rs6"]
+    assert out[0]["text"] == "study: 6.5× the odds for allele A, you carry 1"
+
+
+def test_the_standouts_line_renders_with_links_only_to_anchored_rows() -> None:
+    data = _module_data([_trait_row("rs1", 0.0, "risk")])
+    data["standouts"] = report_logic.standout_rows(
+        [_bar_row("rs9", "LPA", "log-ratio", 0.9, anchor="risk-m-1"), _bar_row("rs8", "", "log-ratio", 0.5)], "Module")
+    html = _render(other_modules=[data])
+    assert "What stands out:" in html and "the 2 largest effects read from your file are" in html
+    assert "revealRow(event, 'risk-m-1')" in html and "rs9 text" in html and "rs8 text" in html
+    assert html.count('class="standout standout-') == 2
+    data["standouts"][1]["v"]["gene"] = "APOE"  # a gene Ensembl names after the section was built still shows
+    assert '<span class="standout standout-risk">APOE <small>rs8</small>' in _render(other_modules=[data])
+    data["standouts"] = []
+    assert "What stands out" not in _render(other_modules=[data])
+
+
+def test_a_module_discovery_no_longer_knows_is_read_from_the_source_its_run_recorded(tmp_path) -> None:
+    """Longevity Map 3.0.1 from a review folder rendered with no studies ("No study of these results gives a
+    population" beside 690 studies coded EUR; Anton, 2026-12-21): the report now reads the run's own source."""
+    collection = tmp_path / "review"
+    (collection / "revmod").mkdir(parents=True)
+    pl.DataFrame({"rsid": ["rs1"], "genotype": ["A/G"], "weight": [0.1]}).write_parquet(collection / "revmod" / "weights.parquet")
+    known = ModuleInfo(name="known", repo_id="r", path=str(tmp_path), lead_url=str(tmp_path / "x.parquet"))
+    outputs = [ModuleOutputMapping(module="revmod", source_url=str(collection)),
+               ModuleOutputMapping(module="known", source_url=str(collection)),          # discovery's entry wins
+               ModuleOutputMapping(module="gone", source_url=str(tmp_path / "missing")),  # a folder no longer there
+               ModuleOutputMapping(module="remote", source_url="https://example.org/mods")]
+    manifest = AnnotationManifest(user_name="u", sample_name="s", source_vcf="v.vcf", modules=outputs)
+    merged = report_logic.with_run_sources({"known": known}, manifest)
+    assert set(merged) == {"known", "revmod"}
+    assert merged["known"] is known
+    assert report_logic.local_module_dir(merged["revmod"]) == collection / "revmod"
+    assert report_logic.with_run_sources({"known": known}, None) == {"known": known}

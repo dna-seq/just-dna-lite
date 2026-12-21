@@ -316,7 +316,8 @@ def _check_ancestry_summaries(root: Node) -> list[Finding]:
         included = sum("✓ studies include" in c for c in cells)
         coded = sum(("✓ studies include" in c) or ("⚠ no study" in c) or ("no match among coded" in c) for c in cells)
         bad = []
-        if ("No study of these results gives a population" in text or "no study names its ancestry" in text.lower()) \
+        if ("No study of these results gives a population" in text or "no study names its ancestry" in text.lower()
+                or "do not say which population they studied" in text) \
                 and named:
             bad.append(f"says no study gives a population or names its ancestry; {len(named)} rows name one")
         if "no ancestry codes are available" in text and coded:

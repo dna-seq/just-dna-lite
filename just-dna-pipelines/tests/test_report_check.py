@@ -100,10 +100,11 @@ def test_a_bar_on_a_row_without_a_per_copy_model_fails(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("sentence", [
     "No study of these results gives a population to compare with your ancestry.",
+    "The studies behind these results do not say which population they studied, so they cannot be set against your ancestry.",
     "1 of 4 results read from your file rest on studies that include your ancestry. For 1, no study names its ancestry.",
     "Of the 5 results read from your file whose studies carry ancestry codes, 1 include your ancestry.",
     "Of the 2 results read from your file whose studies carry ancestry codes, 2 include your ancestry.",
-], ids=["no-population", "old-wording", "wrong-denominator", "wrong-matches"])
+], ids=["no-population", "no-population-2026-12-21", "old-wording", "wrong-denominator", "wrong-matches"])
 def test_a_section_summary_contradicting_its_rows_fails(tmp_path: Path, sentence: str) -> None:
     """The model reviewer on 8bb9ea7: the old template's "no study names its ancestry" passed the check; the
     counts it states are now compared with the rows read directly."""

@@ -31,6 +31,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     ModuleOutputMapping,
     ModuleTable,
     discover_hf_modules,
+    discover_modules_from_source,
     has_pair_combiner,
     is_local_module_url,
     local_module_dir,
@@ -52,6 +53,7 @@ from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.sample_ancestry import ancestry_match, sample_ancestry, usable_superpopulation
 from just_dna_pipelines.module_config import (
     MODULES_CONFIG,
+    Source,
     build_display_names_dict,
     get_module_description,
     get_module_display_name,
@@ -2060,12 +2062,57 @@ def apply_effect_bars(variants: list[dict]) -> bool:
             "colour": _bar_colour(direction, offset),
             "text": _effect_bar_text(v, copies, per_copy, kind, model),
             "kind": kind,
+            # The reader's whole effect on the row's own scale (ln of a ratio, else the beta), for `standout_rows`.
+            "effect": effect,
             # `per_copy`: copies × the per-copy effect; `genotype`: the study's figure for the reader's genotype.
             "model": "genotype" if model is not None else "per_copy",
             "unit": short_unit(str(v.get("effect_unit") or "")) if kind != "log-ratio" else "",
             "ends": bar_ends(kind, str(v.get("effect_unit") or "")),
         }
     return bool(placed)
+
+
+STANDOUT_ROWS = 3
+
+
+def _standout_size(v: dict) -> Optional[tuple[float, str]]:
+    """|ln ratio| and words for a read row that stands out: the reader's own bar on a ratio scale, else the study's
+    ratio for an allele the reader carries (most modules state no per-copy model, so most rows draw no bar: coronary
+    and thrombophilia drew none). The study's figure is said as the study's, with the reader's copies."""
+    if v.get("restored"):
+        return None
+    bar = v.get("effect_bar")
+    if bar:
+        return (abs(bar["effect"]), bar["text"]) if bar["kind"] == "log-ratio" and bar["effect"] != 0.0 else None
+    study = v.get("effect_study")
+    copies = v.get("effect_copies")
+    if not study or study["kind"] != "dot" or study["log"] == 0 or not isinstance(copies, int) or copies < 1:
+        return None
+    return abs(study["log"]), f"study: {study['number']}× {study['words']} {study['per']} {study['allele']}, you carry {copies}"
+
+
+def standout_rows(variants: list[dict], module_label: str = "", limit: int = STANDOUT_ROWS) -> list[dict]:
+    """The largest effects read from the file, for a section's *What stands out* line (Anton's call B, 2026-12-21:
+    the table keeps tier then effect size; this line names the largest).
+
+    Ratio scales only (odds, hazard or risk ratios), since those compare across rows; a beta's units differ by
+    trait. Inferred rows never stand out, nor a row whose reader carries no copy of the effect allele
+    (`_standout_size`). Ranked by |ln ratio|, the table's order breaking ties. Each names its trait only where it
+    differs from ``module_label`` (a one-trait module's rows all say its name). Call it after `apply_effect_bars`
+    and `apply_trait_labels`.
+    """
+    sized = [(size, v) for v in variants if (size := _standout_size(v))]
+    sized.sort(key=lambda sv: -sv[0][0])
+    return [
+        # The row itself (`v`), not a copy of its gene: `apply_variant_biology` fills genes in later from Ensembl.
+        {
+            "v": v,
+            "text": text,
+            "tone": v.get("direction") if v.get("direction") in _SIGNED_DIRECTIONS else "neutral",
+            "phenotype": "" if (v.get("trait_label") or "") == module_label else (v.get("trait_label") or ""),
+        }
+        for (_, text), v in sized[:limit]
+    ]
 
 
 # The 1000 Genomes super-population codes the format's `ancestry` column uses, in words.
@@ -2728,6 +2775,7 @@ def build_module_report_data(
             "module_name": module_name,
             "meta_findings": meta_findings,
             "risk_rows": risk_rows,
+            "standouts": standout_rows(variants, get_module_display_name(module_name)),
             "groups": describe_groups(group_by_category(variants), local_module_dir(module_info)),
             # The one table's label; a grouped module labels each group instead (describe_groups).
             "heritability": heritability_for(
@@ -3968,6 +4016,28 @@ def _registry_id(name: str, info: Optional[ModuleInfo]) -> Optional[str]:
     return f"{info.manifest_namespace}/{name}@{info.manifest_version}" if info.manifest_version else f"{info.manifest_namespace}/{name}"
 
 
+def with_run_sources(module_infos: dict[str, ModuleInfo], manifest: Optional[AnnotationManifest]) -> dict[str, ModuleInfo]:
+    """Discovery's modules, plus each module of this run that discovery no longer knows, read from the local
+    source the run recorded (`ModuleOutputMapping.source_url`).
+
+    Without it, a run made against a review folder or a since-removed install renders its rows with no studies,
+    README or heritability: Longevity Map 3.0.1 from a review folder showed "No study of these results gives a
+    population" beside 690 studies coded EUR (Anton, 2026-12-21, in the comparison report). Discovery's own entry
+    always wins; a remote or missing source is left alone.
+    """
+    merged = dict(module_infos)
+    for out in (manifest.modules if manifest else []):
+        if out.module in merged or not out.source_url or not is_local_module_url(out.source_url):
+            continue
+        if not Path(out.source_url).is_dir():
+            continue
+        found = discover_modules_from_source(Source(url=out.source_url)).get(out.module)
+        if found is not None:
+            log_message(message_type="report_module_from_run_source", module=out.module, source_url=out.source_url)
+            merged[out.module] = found
+    return merged
+
+
 def build_report_context(
     modules_dir: Path,
     module_names: Optional[list[str]] = None,
@@ -3984,8 +4054,8 @@ def build_report_context(
     """
     with start_action(action_type="build_report_context", modules_dir=str(modules_dir)):
         # Discover module infos
-        module_infos = discover_hf_modules()
         manifest = _read_annotation_manifest(modules_dir)
+        module_infos = with_run_sources(discover_hf_modules(), manifest)
         module_outputs = {m.module: m for m in manifest.modules} if manifest else {}
         module_exclusions = build_module_exclusions(manifest)
         lead_tables = {name: m.lead_table for name, m in module_outputs.items()}
