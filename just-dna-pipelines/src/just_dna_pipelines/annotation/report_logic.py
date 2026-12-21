@@ -3240,6 +3240,23 @@ def hgnc_url(symbol: object) -> Optional[str]:
     return f"https://www.genenames.org/data/gene-symbol-report/#!/symbol/{symbol}"
 
 
+_ENSEMBL_GENE_ID = re.compile(r"^ENSG\d{11}$")
+
+
+def ensembl_gene_url(gene_id: object) -> Optional[str]:
+    """Ensembl's page for a human gene by its stable id (ENSG…). Checked 2026-12-21: the classic URL redirects to the
+    feature explorer page naming the gene; by symbol it is a 404, so a symbol never builds this link."""
+    if not isinstance(gene_id, str) or not _ENSEMBL_GENE_ID.match(gene_id):
+        return None
+    return f"https://www.ensembl.org/Homo_sapiens/Gene/Summary?g={gene_id}"
+
+
+def ensembl_variant_url(rsid: object) -> Optional[str]:
+    """Ensembl's page for a variant by rsID. Checked 2026-12-21: redirects to the feature explorer page naming it."""
+    return (f"https://www.ensembl.org/Homo_sapiens/Variation/Explore?v={rsid}"
+            if isinstance(rsid, str) and RSID_PATTERN.match(rsid) else None)
+
+
 def report_environment() -> jinja2.Environment:
     """The Jinja environment the report renders in, with every filter and global its templates use.
 
@@ -3254,6 +3271,8 @@ def report_environment() -> jinja2.Environment:
     env.filters["genotype_str"] = _genotype_str
     env.filters["dbsnp_url"] = dbsnp_url
     env.filters["hgnc_url"] = hgnc_url
+    env.filters["ensembl_gene_url"] = ensembl_gene_url
+    env.filters["ensembl_variant_url"] = ensembl_variant_url
     return env
 
 

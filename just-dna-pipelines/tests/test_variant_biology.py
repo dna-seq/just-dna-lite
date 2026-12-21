@@ -7,8 +7,8 @@ import polars as pl
 import pytest
 
 from just_dna_pipelines.annotation import variant_biology
-from just_dna_pipelines.annotation.report_logic import _build_variant, report_environment
-from just_dna_pipelines.annotation.variant_biology import apply_variant_biology, consequences_at
+from just_dna_pipelines.annotation.report_logic import _build_variant, ensembl_gene_url, ensembl_variant_url, report_environment
+from just_dna_pipelines.annotation.variant_biology import apply_variant_biology, consequences_at, region_of
 
 
 def _snapshot(root: Path, monkeypatch) -> Path:
@@ -67,7 +67,10 @@ def test_a_row_shows_its_label_collapsed_and_the_prediction_in_its_details(tmp_p
     html = report_environment().get_template("longevity_report.html.j2").render(
         report_title="T", user_name="u", sample_name="s", preview_row_limit=50, other_modules=[module])
     first_row = html.split('class="variant-summary')[1].split("</tr>")[0]
-    assert '<span class="consequence-badge protein"' in first_row and ">missense</span>" in first_row
+    # Coloured by where it lies (Anton, 2026-12-21): a missense change is in the coding region.
+    assert '<span class="consequence-badge region-coding protein"' in first_row and ">missense" in first_row
+    # The rsID keeps its dbSNP link and gains Ensembl's variant page.
+    assert 'href="https://www.ensembl.org/Homo_sapiens/Variation/Explore?v=rs1"' in first_row
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
     assert "What the variant is (prediction, Ensembl)" in text and "Protein change p.Arg46Trp" in text
     assert "SIFT: deleterious(0.01)" in text and "separate from the studies" in text
@@ -84,3 +87,21 @@ def test_known_variants_read_as_longevity_loci_surveyed_them() -> None:
     assert found[("1", 55039974, "T")]["label"] == "missense" and found[("1", 55039974, "T")]["gene"] == "PCSK9"
     assert found[("1", 154454494, "C")]["label"] == "missense" and found[("1", 154454494, "C")]["gene"] == "IL6R"
     assert found[("9", 22098575, "G")]["label"] == "intron"
+
+
+
+@pytest.mark.parametrize(("term", "region"), [
+    ("missense_variant", "coding"), ("splice_donor_variant", "splice"), ("3_prime_UTR_variant", "utr"),
+    ("intron_variant", "intron"), ("upstream_gene_variant", "near"), ("intergenic_variant", "between"),
+    ("non_coding_transcript_exon_variant", "noncoding"),
+])
+def test_each_consequence_lies_in_one_region(term, region) -> None:
+    assert region_of(term) == region
+
+
+def test_ensembl_links_are_built_only_from_well_formed_ids() -> None:
+    """Checked 2026-12-21: these two forms resolve to pages naming the id; a gene symbol 404s, so it builds nothing."""
+    assert ensembl_gene_url("ENSG00000130203") == "https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=ENSG00000130203"
+    assert ensembl_gene_url("APOE") is None and ensembl_gene_url(None) is None
+    assert ensembl_variant_url("rs7412") == "https://www.ensembl.org/Homo_sapiens/Variation/Explore?v=rs7412"
+    assert ensembl_variant_url("1:100:A") is None

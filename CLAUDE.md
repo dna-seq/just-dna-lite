@@ -634,7 +634,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   about the evidence, not whether a result applies to the reader. The section sentence counts matches out of
   the rows whose studies carry codes, and says apart when the studies describe populations only in words (never
   "no study names its ancestry" over a details table naming them). Tests: `tests/test_sample_ancestry.py`.
-- **Each row says what kind of variant it is, as Ensembl predicts** (`annotation/variant_biology.py`, RM19; Anton,
+- **Each row says what kind of variant it is and where it lies, as Ensembl predicts** (`annotation/variant_biology.py`, RM19; the badge is coloured by region, `region_of`: coding, splice, UTR, intron, non-coding RNA, near a gene, between genes, and names the exon or intron ("exon 3/4"), with the variant class and predicted impact in its tooltip; Anton, 2026-12-21. Anton,
   2026-12-14: "zero information what type of the mutation it is"). At report time, by the module's own position and
   allele (the effect allele when it is an ALT, else a single ALT; several ALTs and no effect allele: none), from the
   local snapshot's core plus its `consequence` and `predictors` groups (through `logic.ensembl_group_dirs`, never
@@ -801,9 +801,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   stretch was never read (APOE sits in a GC-rich stretch sequencing often misses). The badge inside
   More details alone left a definite-looking "You have two copies of ε3" on top of it.
 - **Only verified link targets.** `dbsnp_url` (rsIDs) and `hgnc_url` (gene symbols, human only) build a
-  link only for a well-formed identifier; PubMed uses its canonical `/{pmid}/` form. Positions get no
-  link: Ensembl's gene/location URLs now 404 or redirect into a JS browser, and UCSC sits behind a bot
-  check, so none could be verified; an rsID's dbSNP page states its GRCh38 position. GenAge was dropped
+  link only for a well-formed identifier; PubMed uses its canonical `/{pmid}/` form. Ensembl, checked 2026-12-21:
+  a variant by rsID (`ensembl_variant_url`, `Variation/Explore?v=`) and a gene by its stable id (`ensembl_gene_url`,
+  `ENSG…`, read from the snapshot's `gene_id`) redirect to feature-explorer pages naming them; a gene by symbol is a
+  404, so it falls back to HGNC. Positions get no link: UCSC sits behind a bot check; an rsID's dbSNP page states its GRCh38 position. GenAge was dropped
   because a gene it does not index renders a blank page. Before adding a target, fetch a seeded sample
   of rendered links and check each page names the identifier (JS pages via `google-chrome --dump-dom`;
   PubMed blocks scripts, so check PMIDs through E-utilities `esummary`).

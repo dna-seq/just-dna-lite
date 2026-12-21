@@ -117,6 +117,11 @@ def consequences_at(
                 "label": LABELS.get(worst, worst.replace("_variant", "").replace("_", " ")),
                 "protein_changing": worst in PROTEIN_CHANGING,
                 "gene": best.get("gene_symbol") or None,
+                "gene_id": best.get("gene_id") or None,
+                "region": region_of(worst),
+                "where": _where(best),
+                "impact": best.get("impact") or None,
+                "variant_class": best.get("variant_class") or None,
                 "hgvsp": best.get("hgvsp") or None,
                 "amino_acids": best.get("amino_acids") or None,
                 "protein_position": best.get("protein_position") or None,
@@ -127,6 +132,39 @@ def consequences_at(
                 "source": "prediction (Ensembl)",
             }
     return result
+
+
+# Where in or near a gene the most severe consequence lies, for the badge's colour (Anton, 2026-12-21: "a visual code
+# on where the mutation is (intron/exon/etc) and what type it is").
+_REGIONS: tuple[tuple[str, frozenset[str]], ...] = (
+    ("coding", frozenset({"stop_gained", "frameshift_variant", "stop_lost", "start_lost", "inframe_insertion",
+                          "inframe_deletion", "missense_variant", "protein_altering_variant", "synonymous_variant",
+                          "stop_retained_variant", "start_retained_variant", "incomplete_terminal_codon_variant",
+                          "coding_sequence_variant", "transcript_ablation", "transcript_amplification"})),
+    ("splice", frozenset({"splice_acceptor_variant", "splice_donor_variant", "splice_donor_5th_base_variant",
+                          "splice_region_variant", "splice_donor_region_variant", "splice_polypyrimidine_tract_variant"})),
+    ("utr", frozenset({"5_prime_UTR_variant", "3_prime_UTR_variant"})),
+    ("intron", frozenset({"intron_variant"})),
+    ("noncoding", frozenset({"non_coding_transcript_exon_variant", "non_coding_transcript_variant",
+                             "mature_miRNA_variant", "NMD_transcript_variant"})),
+    ("near", frozenset({"upstream_gene_variant", "downstream_gene_variant", "regulatory_region_variant",
+                        "TF_binding_site_variant"})),
+)
+
+
+def region_of(consequence: str) -> str:
+    """The region a consequence term lies in: coding, splice, utr, intron, noncoding, near, else between (genes)."""
+    return next((name for name, terms in _REGIONS if consequence in terms), "between")
+
+
+def _where(record: dict) -> Optional[str]:
+    """ "exon 3 of 4" or "intron 2 of 3" from the transcript's own numbering, else None."""
+    for part in ("exon", "intron"):
+        value = str(record.get(part) or "")
+        if "/" in value:
+            number, total = value.split("/", 1)
+            return f"{part} {number} of {total}"
+    return None
 
 
 def apply_variant_biology(variants: list[dict], ensembl_cache: Optional[Path] = None) -> int:
