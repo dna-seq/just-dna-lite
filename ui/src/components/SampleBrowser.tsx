@@ -1,65 +1,143 @@
 import { createMemo, createResource, createSignal, For, Match, Show, Switch } from "solid-js";
 import {
-  changeCohort,
-  createCohort,
-  deleteCohort,
+  getCohorts,
+  nameCurrentCohort,
   getStatus,
-  listCohorts,
   listComparisons,
+  listReports,
   listSamples,
-  type Cohort,
-  type CohortList as CohortListing,
+  reportUrl,
+  restorePreviousCohort,
+  setCurrentCohort,
+  startNewCohort,
+  type CohortState,
+  type ReportFile,
   type SampleInfo,
   type SampleListing,
 } from "../api/client";
-import { CohortList, CohortView, cohortTitle } from "./CohortPanel";
-import { Notice } from "./Fomantic";
-import { SampleView } from "./SampleView";
+import { CohortStrip, CohortView } from "./CohortPanel";
+import { Banner, Notice } from "./Fomantic";
 
 // The one user directory a public demo serves (the API's PUBLIC_USER).
 const PUBLIC_USER = "public";
 // The user a local installation's samples go to when none is named (the MCP's and the CLI's default).
 const DEFAULT_USER = "local";
 
-const DISCLAIMER =
-  "This tool is not a medical device. For research and educational purposes only. Do not use for diagnostic or medical decisions.";
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-/** What the main area shows: a sample, a cohort, one of the app's pages, or nothing yet. */
-type View =
-  | { kind: "sample"; id: string }
-  | { kind: "cohort"; id: string }
-  | { kind: "page"; page: "catalog" | "faq" }
-  | { kind: "none" };
-
-/** The view an address names: `?sample=USER/SAMPLE`, `?cohort=ID` or `?page=catalog|faq`. */
-function viewFromAddress(address: URLSearchParams | null): View {
-  const sample = address?.get("sample");
-  if (sample) return { kind: "sample", id: sample };
-  const cohort = address?.get("cohort");
-  if (cohort) return { kind: "cohort", id: cohort };
-  const page = address?.get("page");
-  if (page === "catalog" || page === "faq") return { kind: "page", page };
-  return { kind: "none" };
+function sampleTitle(sample: SampleInfo): string {
+  return sample.label ? `${sample.label} (${sample.sample})` : sample.sample;
 }
 
-/** A page of the app this interface does not have yet: what it is, and where it is today. */
-function PageView(props: { page: "catalog" | "faq" }) {
-  const title = () => (props.page === "catalog" ? "Module Catalog" : "Frequently asked questions");
+function reportSize(report: ReportFile): string {
+  return report.size_bytes >= 1e6 ? `${(report.size_bytes / 1e6).toFixed(1)} MB` : `${Math.ceil(report.size_bytes / 1e3)} kB`;
+}
+
+type SampleTab = "analysis" | "reports";
+
+/** The main area with one sample selected (D5): its tabs. Analysis lists the modules its latest run annotated;
+ * Reports lists the reports written for it. Polygenic scores and Predictions join as their API routes land. */
+function SampleView(props: { sample: SampleInfo }) {
+  const [tab, setTab] = createSignal<SampleTab>("analysis");
+  const [reports] = createResource(() => props.sample, listReports);
   return (
-    <section class="view">
-      <div class="banner">
-        <i class={`${props.page === "catalog" ? "book" : "help circle"} icon`} aria-hidden="true" />
-        <span><strong>{title()}</strong></span>
+    <section class="view" aria-live="polite">
+      <Banner icon="dna" lead="Results for" title={sampleTitle(props.sample)} />
+      <p class="view-meta">
+        <span class="ui basic label"><i class="folder icon" aria-hidden="true" />Folder {props.sample.user}</span>
+        <span class="ui basic label"><i class="dna icon" aria-hidden="true" />{props.sample.reference_genome}</span>
+        <Show when={props.sample.sex}>
+          <span class="ui basic label"><i class="user icon" aria-hidden="true" />{props.sample.sex}</span>
+        </Show>
+        <Show when={props.sample.license}>
+          <span class="ui teal label"><i class="balance scale icon" aria-hidden="true" />licence {props.sample.license}</span>
+        </Show>
+      </p>
+      <nav class="ui top attached tabular menu" role="tablist" aria-label="Sample views">
+        <button type="button" role="tab" class="item" classList={{ active: tab() === "analysis" }}
+                aria-selected={tab() === "analysis"} onClick={() => setTab("analysis")}>
+          <i class="stethoscope icon" aria-hidden="true" />
+          Analysis
+          <span class="ui mini circular teal label" title="Modules annotated">{props.sample.annotated_modules.length}</span>
+        </button>
+        <button type="button" role="tab" class="item" classList={{ active: tab() === "reports" }}
+                aria-selected={tab() === "reports"} onClick={() => setTab("reports")}>
+          <i class="file alternate outline icon" aria-hidden="true" />
+          Reports
+          <span class="ui mini circular pink label" title="Reports written">{props.sample.reports}</span>
+        </button>
+      </nav>
+      <div class="ui bottom attached segment tab-body">
+        <Switch>
+          <Match when={tab() === "analysis"}>
+            <Show when={!props.sample.normalized}>
+              <Notice icon="hourglass half" kind="warning">
+                <div class="header">Not read yet</div>
+                <p>This sample has not been read yet: it is analysed once its file is normalized.</p>
+              </Notice>
+            </Show>
+            <Show
+              when={props.sample.annotated_modules.length > 0}
+              fallback={
+                <Notice icon="info circle" kind="info">
+                  <div class="header">No analysis yet</div>
+                  <p>No module has been run on this sample yet.</p>
+                </Notice>
+              }
+            >
+              <h3 class="ui header">
+                <i class="tasks icon" aria-hidden="true" />
+                <div class="content">Modules annotated</div>
+              </h3>
+              <div class="ui middle aligned divided relaxed list module-list">
+                <For each={props.sample.annotated_modules}>
+                  {(module) => (
+                    <div class="item">
+                      <i class="large green check circle icon" aria-hidden="true" />
+                      <div class="content"><div class="header">{module}</div></div>
+                    </div>
+                  )}
+                </For>
+              </div>
+            </Show>
+          </Match>
+          <Match when={tab() === "reports"}>
+            <Switch>
+              <Match when={reports.error}>
+                <Notice icon="exclamation circle" kind="negative">
+                  <p>The reports could not be read: {String(reports.error.message)}</p>
+                </Notice>
+              </Match>
+              <Match when={reports.loading}>
+                <Notice icon="notched circle loading" kind="info"><p>Reading the reports…</p></Notice>
+              </Match>
+              <Match when={reports()?.length === 0}>
+                <Notice icon="file alternate outline" kind="info">
+                  <div class="header">No report yet</div>
+                  <p>This sample has no report yet. A report is written when an analysis finishes.</p>
+                </Notice>
+              </Match>
+              <Match when={reports()}>
+                <div class="ui divided relaxed selection list">
+                  <For each={reports()}>
+                    {(report) => (
+                      <a class="item" href={reportUrl(props.sample, report)} target="_blank" rel="noopener">
+                        <i class="large pink file alternate outline icon" aria-hidden="true" />
+                        <div class="content">
+                          <div class="header">{report.name}</div>
+                          <div class="description">
+                            {dateFormat.format(new Date(report.modified_at))} · {reportSize(report)}
+                          </div>
+                        </div>
+                      </a>
+                    )}
+                  </For>
+                </div>
+              </Match>
+            </Switch>
+          </Match>
+        </Switch>
       </div>
-      <Notice icon="hourglass half" kind="info">
-        <div class="header">Not in the new interface yet</div>
-        <p>
-          {props.page === "catalog"
-            ? "Browsing and installing modules from the module store opens here once the API serves it."
-            : "The questions and answers open here once the API serves them."}{" "}
-          Until then, open it in the classic app (<code>uv run start</code>).
-        </p>
-      </Notice>
     </section>
   );
 }
@@ -93,33 +171,29 @@ function usersOf(listing: SampleListing | undefined): string[] {
   return [...new Set((listing?.samples ?? []).map((sample) => sample.user))].sort();
 }
 
-/** The app's shell (Anton, 2026-12-21: "simply do not have upper tabs and have just right sidebar and content and no
- * upper menu"): a sidebar with the logo strip, the cohorts, the samples grouped by folder, and the Module Catalog and
- * FAQ at the bottom; a main area showing whichever of them was clicked. */
+/** The app's shell (D5): a sidebar with the cohort on top and the samples below, grouped by folder; a main area
+ * showing the selected sample's tabs, or the cohort's comparison once the cohort is opened. */
 export default function SampleBrowser() {
   const [status] = createResource(getStatus);
   const [listing] = createResource(listSamples);
-  const address = typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
-  const [view, setView] = createSignal<View>(viewFromAddress(address));
+  const [selectedId, setSelectedId] = createSignal<string | null>(
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("sample"),
+  );
+  const [cohortOpen, setCohortOpen] = createSignal(false);
   const samples = () => (listing.error ? [] : (listing()?.samples ?? []));
-  const open = (next: View) => {
-    setView(next);
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    for (const key of ["sample", "cohort", "page"]) params.delete(key);
-    if (next.kind === "sample") params.set("sample", next.id);
-    if (next.kind === "cohort") params.set("cohort", next.id);
-    if (next.kind === "page") params.set("page", next.page);
-    window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
-  };
-  const selectedSample = () => {
-    const current = view();
-    return current.kind === "sample" ? samples().find((sample) => sample.sample_id === current.id) : undefined;
+  const selected = () => samples().find((sample) => sample.sample_id === selectedId());
+  const select = (id: string) => {
+    setSelectedId(id);
+    setCohortOpen(false);
   };
 
-  // Cohorts are saved per user: the public user on the demo, else the one chosen (a single user is chosen for you).
+  // The cohort is saved per user: the public user on the demo, else the one chosen (a single user is chosen for you).
   const readOnly = () => status()?.immutable_mode === true;
+  // `?user=NAME` opens that user's cohort, `&cohort=open` opens it and `&sample=USER/SAMPLE` selects a sample, so a link (or a
+  // screenshot) can name a view.
+  const address = typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
   const [chosenUser, setChosenUser] = createSignal<string | null>(address?.get("user") ?? null);
+  if (address?.get("cohort") === "open") setCohortOpen(true);
   const users = createMemo(() => usersOf(listing.error ? undefined : listing()));
   const cohortUser = (): string | null => {
     if (status.loading || listing.loading) return null;
@@ -128,15 +202,11 @@ export default function SampleBrowser() {
     if (chosen !== null) return chosen;
     return users().includes(DEFAULT_USER) || users().length === 0 ? DEFAULT_USER : users()[0];
   };
-  const [cohorts, { mutate: setCohorts }] = createResource(cohortUser, listCohorts);
+  const [cohorts, { mutate: setCohorts }] = createResource(cohortUser, getCohorts);
   const [comparisons, { refetch: refetchComparisons }] = createResource(cohortUser, listComparisons);
   const [busy, setBusy] = createSignal(false);
   const [cohortError, setCohortError] = createSignal<string | null>(null);
-  const cohortList = () => (cohorts.error ? [] : (cohorts()?.cohorts ?? []));
-  const openCohort = (): Cohort | undefined => {
-    const current = view();
-    return current.kind === "cohort" ? cohortList().find((cohort) => cohort.cohort_id === current.id) : undefined;
-  };
+  const members = () => (cohorts.error ? [] : (cohorts()?.current ?? []));
   const [query, setQuery] = createSignal("");
 
   // Samples grouped by their folder (user), the cohort's folder first, each group in the listing's order.
@@ -151,70 +221,30 @@ export default function SampleBrowser() {
       .sort(([a], [b]) => (a === first ? -1 : b === first ? 1 : a.localeCompare(b)))
       .map(([user, list]) => ({ user, samples: list }));
   });
+  const addTitle = (sample: SampleInfo) => `Add ${sample.label ?? sample.sample} (${sample.user}) to the cohort`;
 
-  /** Run a cohort change, then put its answer into the list without reading the whole list again. */
-  const change = async (action: (user: string) => Promise<(list: CohortListing) => CohortListing>) => {
+  const change = async (action: (user: string) => Promise<CohortState>) => {
     const user = cohortUser();
     if (user === null) return;
     setBusy(true);
     setCohortError(null);
     try {
-      const update = await action(user);
-      setCohorts((list) => update(list ?? { cohorts: [], updated_at: null }));
+      setCohorts(await action(user));
     } catch (error) {
       setCohortError(String((error as Error).message));
     } finally {
       setBusy(false);
     }
   };
-  const replaceIn = (cohort: Cohort) => (list: CohortListing) => ({
-    ...list,
-    cohorts: list.cohorts.map((c) => (c.cohort_id === cohort.cohort_id ? cohort : c)),
-  });
-  const newCohort = () =>
-    change(async (user) => {
-      const cohort = await createCohort(user, "", []);
-      open({ kind: "cohort", id: cohort.cohort_id });
-      return (list) => ({ ...list, cohorts: [cohort, ...list.cohorts] });
-    });
-  const changeOpen = (patch: { name?: string; members?: string[] }) => {
-    const cohort = openCohort();
-    if (cohort) void change(async (user) => replaceIn(await changeCohort(user, cohort.cohort_id, patch)));
-  };
-  const deleteOpen = () => {
-    const cohort = openCohort();
-    if (!cohort) return;
-    void change(async (user) => {
-      await deleteCohort(user, cohort.cohort_id);
-      open({ kind: "none" });
-      return (list) => ({ ...list, cohorts: list.cohorts.filter((c) => c.cohort_id !== cohort.cohort_id) });
-    });
-  };
-  const addToOpen = (id: string) => {
-    const cohort = openCohort();
-    if (cohort && !cohort.members.includes(id)) changeOpen({ members: [...cohort.members, id] });
-  };
+  const add = (id: string) => change((user) => setCurrentCohort(user, [...members(), id]));
+  const remove = (id: string) => change((user) => setCurrentCohort(user, members().filter((member) => member !== id)));
 
   // Public genomes configured for this installation and not on this machine yet (the old app's "Try a public genome").
   const publicGenomes = () => (listing.error ? [] : (listing()?.public_not_downloaded ?? []));
-  const pageOpen = (page: "catalog" | "faq") => {
-    const current = view();
-    return current.kind === "page" && current.page === page;
-  };
 
   return (
     <div class="app-shell">
-      <aside class="sidebar" aria-label="Cohorts, samples and pages">
-        <div class="side-brand">
-          <a class="side-home" href="/" title="just-dna-lite">
-            <img src="/images/just_dna_seq.jpg" alt="" />
-            <span>just-dna-lite</span>
-          </a>
-          <span class="ui mini red label" title={DISCLAIMER}>RUO</span>
-          <Show when={readOnly()}>
-            <span class="ui mini yellow label" title="A public demo: it shows public genomes only.">Demo</span>
-          </Show>
-        </div>
+      <aside class="sidebar" aria-label="Cohort and samples">
         <Show when={!readOnly() && users().length > 1}>
           <label class="user-choice">
             <i class="folder open icon" aria-hidden="true" />
@@ -225,14 +255,18 @@ export default function SampleBrowser() {
           </label>
         </Show>
         {/* Always drawn, with its empty state, even before the samples answer or when there are none. */}
-        <CohortList
+        <CohortStrip
+          user={cohortUser() ?? ""}
           readOnly={readOnly()}
           cohorts={cohorts}
           samples={samples()}
           busy={busy() || cohortUser() === null}
-          openId={openCohort()?.cohort_id ?? null}
-          onOpen={(id) => open({ kind: "cohort", id })}
-          onNew={() => void newCohort()}
+          open={cohortOpen()}
+          onOpen={() => setCohortOpen(true)}
+          onRemove={remove}
+          onNew={() => change(startNewCohort)}
+          onRestore={() => change(restorePreviousCohort)}
+          onName={(name) => change((user) => nameCurrentCohort(user, name))}
         />
         <Show when={cohortError()}>
           <div class="ui negative message">The cohort was not changed: {cohortError()}</div>
@@ -287,10 +321,8 @@ export default function SampleBrowser() {
                     <ul class="rows">
                       <For each={group.samples}>
                         {(sample) => {
-                          const isSelected = () => selectedSample()?.sample_id === sample.sample_id;
-                          const inOpen = () => openCohort()?.members.includes(sample.sample_id) ?? false;
-                          const addTitle = () =>
-                            `Add ${sample.label ?? sample.sample} to ${openCohort() ? cohortTitle(samples(), openCohort() as Cohort) : "the cohort"}`;
+                          const isSelected = () => !cohortOpen() && sample.sample_id === selectedId();
+                          const inCohort = () => members().includes(sample.sample_id);
                           return (
                             <li class="sample-card" classList={{ selected: isSelected() }}>
                               <div class="sample-card-head">
@@ -298,29 +330,29 @@ export default function SampleBrowser() {
                                   type="button"
                                   class="sample-select"
                                   aria-pressed={isSelected()}
-                                  onClick={() => open({ kind: "sample", id: sample.sample_id })}
+                                  onClick={() => select(sample.sample_id)}
                                 >
                                   <i class={`${isSelected() ? "chevron down" : "chevron right"} icon`} aria-hidden="true" />
                                   <span class="sample-name">
                                     <span class="sample-title">{sample.label ?? sample.sample}</span>
                                     <span class="sample-sub">
                                       {sample.reports} {sample.reports === 1 ? "report" : "reports"}
-                                      <Show when={inOpen()}> · in cohort</Show>
+                                      <Show when={inCohort()}> · in the cohort</Show>
                                     </span>
                                   </span>
                                   <StatusLabel sample={sample} />
                                 </button>
-                                {/* With a cohort open, the plus adds the sample to it. */}
-                                <Show when={!readOnly() && openCohort()}>
+                                <Show when={!readOnly()}>
                                   <button
                                     type="button"
                                     class="ui small icon button add-button"
-                                    title={addTitle()}
-                                    aria-label={addTitle()}
-                                    disabled={busy() || inOpen()}
-                                    onClick={() => addToOpen(sample.sample_id)}
+                                    classList={{ inverted: isSelected() }}
+                                    title={addTitle(sample)}
+                                    aria-label={addTitle(sample)}
+                                    disabled={busy() || inCohort()}
+                                    onClick={() => add(sample.sample_id)}
                                   >
-                                    <i class={`${inOpen() ? "check" : "plus"} icon`} aria-hidden="true" />
+                                    <i class={`${inCohort() ? "check" : "plus"} icon`} aria-hidden="true" />
                                   </button>
                                 </Show>
                               </div>
@@ -387,18 +419,6 @@ export default function SampleBrowser() {
             </div>
           </Show>
         </section>
-        <nav class="side-pages" aria-label="Pages">
-          <button type="button" class="side-page" classList={{ active: pageOpen("catalog") }} aria-pressed={pageOpen("catalog")}
-                  onClick={() => open({ kind: "page", page: "catalog" })}>
-            <i class="book icon" aria-hidden="true" />
-            Module Catalog
-          </button>
-          <button type="button" class="side-page" classList={{ active: pageOpen("faq") }} aria-pressed={pageOpen("faq")}
-                  onClick={() => open({ kind: "page", page: "faq" })}>
-            <i class="help circle icon" aria-hidden="true" />
-            FAQ
-          </button>
-        </nav>
       </aside>
       <div class="main-area">
         <Switch
@@ -406,30 +426,25 @@ export default function SampleBrowser() {
             <section class="view">
               <div class="banner">
                 <i class="arrow left icon" aria-hidden="true" />
-                <span>Start in the left panel: open a cohort to compare its people, or choose a sample.</span>
+                <span>Start in the left panel: choose a sample, or open the cohort to compare its people.</span>
               </div>
             </section>
           }
         >
-          <Match when={openCohort()}>
-            {(cohort) => (
+          <Match when={cohortOpen() && cohortUser()}>
+            {(user) => (
               <CohortView
-                user={cohortUser() ?? ""}
-                cohort={cohort()}
+                user={user()}
+                name={cohorts.error ? "" : (cohorts()?.current_name ?? "")}
                 readOnly={readOnly()}
-                busy={busy()}
+                members={members()}
                 samples={samples()}
                 comparisons={comparisons}
                 onCompared={() => void refetchComparisons()}
-                onChange={changeOpen}
-                onDelete={deleteOpen}
               />
             )}
           </Match>
-          <Match when={selectedSample()}>{(sample) => <SampleView sample={sample()} />}</Match>
-          <Match when={view().kind === "page" ? (view() as { page: "catalog" | "faq" }).page : undefined}>
-            {(page) => <PageView page={page()} />}
-          </Match>
+          <Match when={selected()}>{(sample) => <SampleView sample={sample()} />}</Match>
         </Switch>
       </div>
     </div>

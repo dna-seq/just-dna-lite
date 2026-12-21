@@ -1,5 +1,5 @@
 // The part of the just-dna-lite API this UI reads. The types follow the API's OpenAPI schema
-// (`/openapi.json`: SampleInfo, PublicSample, SampleListing, ReportFile, ApiStatus, Cohort, CohortList,
+// (`/openapi.json`: SampleInfo, PublicSample, SampleListing, ReportFile, ApiStatus, CohortState,
 // ComparisonFile, JobView) and are written by hand; a generated client replaces this file when it grows.
 
 export interface SampleInfo {
@@ -56,16 +56,11 @@ export class ApiError extends Error {
   }
 }
 
-export interface Cohort {
-  cohort_id: string;
-  name: string;
-  members: string[];
-  created_at: string;
-  updated_at: string;
-}
-
-export interface CohortList {
-  cohorts: Cohort[];
+export interface CohortState {
+  current: string[];
+  previous: string[];
+  current_name: string;
+  previous_name: string;
   updated_at: string | null;
 }
 
@@ -124,31 +119,23 @@ export const reportUrl = (sample: SampleInfo, report: ReportFile): string =>
 
 const userPath = (user: string): string => `/api/users/${encodeURIComponent(user)}`;
 
-/** The user's cohorts, newest first. */
-export const listCohorts = (user: string): Promise<CohortList> => get(`${userPath(user)}/cohorts`);
+export const getCohorts = (user: string): Promise<CohortState> => get(`${userPath(user)}/cohorts`);
 
-const cohortPath = (user: string, id: string): string => `${userPath(user)}/cohorts/${encodeURIComponent(id)}`;
+/** Set the current cohort's members (adding or removing one is sending the list it becomes). */
+export const setCurrentCohort = (user: string, members: string[]): Promise<CohortState> =>
+  request(`${userPath(user)}/cohorts/current`, { method: "PUT", body: { members } });
 
-/** A new cohort, first in the list. */
-export const createCohort = (user: string, name: string, members: string[]): Promise<Cohort> =>
-  request(`${userPath(user)}/cohorts`, { method: "POST", body: { name, members } });
+/** Start a new, empty cohort; the current one is kept as the previous one. */
+export const startNewCohort = (user: string): Promise<CohortState> =>
+  request(`${userPath(user)}/cohorts/new`, { method: "POST", body: { members: [] } });
 
-/** Rename a cohort or set its members (adding or removing one is sending the list it becomes). */
-export const changeCohort = (user: string, id: string, change: { name?: string; members?: string[] }): Promise<Cohort> =>
-  request(cohortPath(user, id), { method: "PATCH", body: change });
+/** Name the current cohort; an empty name unnames it. */
+export const nameCurrentCohort = (user: string, name: string): Promise<CohortState> =>
+  request(`${userPath(user)}/cohorts/current/name`, { method: "PUT", body: { name } });
 
-/** Remove a cohort; the comparisons written for it stay. */
-export async function deleteCohort(user: string, id: string): Promise<void> {
-  const response = await fetch(cohortPath(user, id), { method: "DELETE" });
-  if (!response.ok) {
-    const body: unknown = await response.json().catch(() => null);
-    const detail =
-      typeof body === "object" && body !== null && "detail" in body && typeof body.detail === "string"
-        ? body.detail
-        : response.statusText;
-    throw new ApiError(response.status, detail);
-  }
-}
+/** Make the previous cohort current again (the current one becomes previous). */
+export const restorePreviousCohort = (user: string): Promise<CohortState> =>
+  request(`${userPath(user)}/cohorts/restore`, { method: "POST" });
 
 export const listComparisons = (user: string): Promise<ComparisonFile[]> => get(`${userPath(user)}/comparisons`);
 

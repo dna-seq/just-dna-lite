@@ -1,4 +1,5 @@
 ---
+import AppHeader from "../components/AppHeader";
 import SampleBrowser from "../components/SampleBrowser";
 import "../styles/global.css";
 ---
@@ -14,6 +15,7 @@ import "../styles/global.css";
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fomantic-ui@2.9.4/dist/semantic.min.css" />
   </head>
   <body>
+    <AppHeader client:only="solid-js" />
     <main class="page">
       <SampleBrowser client:only="solid-js" />
     </main>
