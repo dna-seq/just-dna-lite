@@ -2825,6 +2825,19 @@ def test_a_modules_own_report_title_wins_and_an_empty_own_description_falls_back
     assert report_logic.module_display("vo2max", None)[0] == report_logic.get_module_display_name("vo2max")
 
 
+def test_a_title_or_description_that_differs_from_the_default_is_logged_with_its_source(tmp_path: Path, monkeypatch) -> None:
+    """A default standing in for, or giving way to, a module's own value is said where a builder sees it
+    (just-dna-curation, 2026-12-21)."""
+    compiled = _module_with_display(tmp_path, "", title="Fitness: oxygen use and training gains")
+    info = ModuleInfo(name="vo2max", repo_id="r", path=str(compiled), lead_url=str(compiled))
+    logged: list[dict] = []
+    monkeypatch.setattr(report_logic, "log_message", lambda **fields: logged.append(fields))
+    report_logic.module_display("vo2max", info)
+    seen = {m["key"]: m for m in logged if m.get("message_type") == "module_display_source"}
+    assert seen["title"]["shown"] == "module" and seen["title"]["module_value"] == "Fitness: oxygen use and training gains"
+    assert seen["description"]["shown"] == "modules.yaml default" and seen["description"]["module_value"] == ""
+
+
 # --- A row with an rsID whose study is keyed by position (eyes_ears 0.1.1, GTF2E2 rs35740987; 2026-12-18)
 
 def test_a_position_keyed_study_reaches_a_row_that_carries_an_rsid(monkeypatch) -> None:

@@ -3388,7 +3388,19 @@ def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, s
     # The title too (vo2max 3.0.2 renamed its report "Fitness: oxygen use and training gains" so no page heading is a
     # bare acronym; the modules.yaml default kept "VO2max / Athletic Performance" on every page; 2026-12-21).
     own_title = (display.report_title or display.title or "") if display is not None else ""
-    return own_title or get_module_display_name(module_name), own_description or get_module_description(module_name)
+    title = own_title or get_module_display_name(module_name)
+    description = own_description or get_module_description(module_name)
+    # Say which source won wherever ours differs from the module's own (just-dna-curation, 2026-12-21: vo2max's new
+    # title was overridden silently through a publish, an announcement and a review).
+    if display is not None and module_name in MODULES_CONFIG.module_metadata:
+        for key, own, default, shown in (("title", own_title, get_module_display_name(module_name), title),
+                                         ("description", own_description, get_module_description(module_name),
+                                          description)):
+            if own != default:
+                log_message(message_type="module_display_source", module=module_name, key=key,
+                            shown="module" if shown == own else "modules.yaml default", module_value=own,
+                            default_value=default)
+    return title, description
 
 
 _TRAIT_ENTRY = re.compile(r"^[-*]\s+\*\*(.+?):\*\*\s*(.*)$")
