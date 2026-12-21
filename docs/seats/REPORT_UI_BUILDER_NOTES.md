@@ -17,7 +17,7 @@ beside this file.
   `#agent-chat > just-dna-lite UI` (653664444) with his screenshot. Mockups posted (653666438: three tabs, New
   analysis menu after astra, one Files tab; 653667122: teal outline for the open tab, sample-to-panel bridge;
   653668181: the top menu item as a page tab opening into the tinted workspace, Annotation renamed Genomic analysis; 653668995: menu centred again with icons, the Results banner as the panel's header).
-  Waiting on Anton: changes, or "build" (old Reflex app, on a branch, a screenshot per step; also rename the report
+  **Anton said build (653671471): old Reflex UI and the new UI on main, exactly as the mock, corners a bit rounder;** taken (653671648), in work (a screenshot per step; also rename the report
   title "Genomic Annotation Report"). Mock source: one HTML file (`#reports`, `#menu`, `#files`, `#h-reports`),
   rendered by Chromium at 1600x900; `docs/ui_mockups/old_ui_tabs.html`.
 
