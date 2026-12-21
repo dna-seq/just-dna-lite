@@ -84,7 +84,7 @@ flowchart LR
    also differ per person and need a per-person layout.
 3. **Why a position has no row is not kept per position.** The engine counts coverage reasons per module
    (`restoration.site_coverage`), not per position. A column showing "no result" cannot yet say whether the file
-   had another genotype, filtered the call, or lacked coverage. That needs a per-position reason in the output.
+   had another genotype, filtered the call, or lacked coverage. That needs a per-position reason in the output. **Done 2026-12-21:** the engine writes `{module}_unread_sites.parquet` beside each output (`restoration.site_coverage`, `reasons_path`), and a comparison row read for some people only names each other person's reason. Runs from before then say it was not recorded.
 4. **Module versions can differ between samples.** Each sample is annotated when its owner runs it. A comparison
    must refuse or flag two different versions or digests of one module. The run manifest has what is needed
    (version, digest), but nothing checks it today.

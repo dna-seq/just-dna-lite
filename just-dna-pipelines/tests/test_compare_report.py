@@ -10,6 +10,7 @@ import json
 import re
 from pathlib import Path
 
+import polars as pl
 import pytest
 
 from just_dna_pipelines.annotation import compare_report, report_logic
@@ -131,3 +132,24 @@ def test_effect_bars_share_one_scale_across_people() -> None:
     merged = compare_report.merge_module([_module(anton), _module(livia)], ["Anton", "Livia"])
     rs1 = [v for v in merged["variants"] if v["rsid"] == "rs1"]
     assert len(rs1) == 2 and rs1[0]["effect_bar"]["width"] == rs1[1]["effect_bar"]["width"] < 50
+
+
+def test_a_row_read_for_one_person_says_why_the_other_has_none(tmp_path) -> None:
+    """Blocker 3: the missing person's reason comes from their own run's per-position record, in the single report's
+    words; a run written before the record says it was not recorded, never guesses."""
+    def placed(rsid, start):
+        v = _row(rsid, ["A", "G"])
+        v.update(chrom="1", start=start)
+        return v
+    anton = _module([placed("rs1", 100), placed("rs2", 200)])
+    livia = _module([placed("rs1", 100)])
+    reasons = {("1", 200): "quality_filtered"}
+    merged = compare_report.merge_module([anton, livia], ["Anton", "Livia"], [{}, reasons])
+    label = next(v["compare_label"] for v in merged["variants"] if v["rsid"] == "rs2")
+    assert label == "Read for Anton only. Livia: " + report_logic.COVERAGE_REASON_TEXT["quality_filtered"]
+    old = compare_report.merge_module([_module([placed("rs2", 200)]), _module([])], ["Anton", "Livia"], [{}, None])
+    assert old["variants"][0]["compare_label"].endswith("Livia: not recorded why")
+    pl.DataFrame({"chrom": ["chr1"], "start": [200], "reason": ["no_nearby_call"]}).write_parquet(
+        tmp_path / "m_unread_sites.parquet")
+    assert compare_report.read_unread_sites(tmp_path, "m") == {("1", 200): "no_nearby_call"}
+    assert compare_report.read_unread_sites(tmp_path, "absent") is None

@@ -663,10 +663,19 @@ def _sites(lf: pl.LazyFrame) -> pl.LazyFrame:
     return lf.select("chrom", "start").unique()
 
 
+UNREAD_SITES_SUFFIX = "_unread_sites.parquet"
+
+
+def unread_sites_path(output_dir: Path, module_name: str) -> Path:
+    """Where a module's per-position reasons are written beside its output (`{module}_unread_sites.parquet`)."""
+    return output_dir / f"{module_name}{UNREAD_SITES_SUFFIX}"
+
+
 def site_coverage(
     lead_lf: pl.LazyFrame,
     output_lf: pl.LazyFrame,
     context: Optional[RestorationContext],
+    reasons_path: Optional[Path] = None,
 ) -> Optional[dict[str, int]]:
     """How many of a module's positions this run read, and why each other one has no row.
 
@@ -680,6 +689,10 @@ def site_coverage(
     ``output_lf`` is the written output. Counts are of distinct ``(chrom, start)``, never rows: a
     position carries one row per authored genotype. Returns ``None`` for a lead table without
     coordinates (an rsid join has no positions to count).
+
+    With ``reasons_path``, each position not read is also written there with its reason (``chrom``, ``start``,
+    ``reason``), so a comparison of several people can say why one of them has no row at a position
+    (MULTI_SAMPLE_REPORT blocker 3); the counts are the same positions, counted.
     """
     names = set(lead_lf.collect_schema().names())
     if not {"chrom", "start"}.issubset(names):
@@ -694,15 +707,27 @@ def site_coverage(
     remaining = sites.join(read, on=["chrom", "start"], how="anti")
     coverage = {"sites": sites.height, "read": sites.height - remaining.height}
     counts = dict.fromkeys(COVERAGE_REASONS, 0)
+    found: list[pl.DataFrame] = []
 
     def take(reason: str, hit: pl.DataFrame) -> None:
         nonlocal remaining
+        hit = hit.select("chrom", "start").unique()
         counts[reason] = hit.height
+        found.append(hit.with_columns(pl.lit(reason).alias("reason")))
         remaining = remaining.join(hit, on=["chrom", "start"], how="anti")
 
-    if context is None:
-        counts["unexplained"] = remaining.height
+    def done() -> dict[str, int]:
+        if remaining.height:
+            take("unexplained", remaining)
+        if reasons_path is not None:
+            reasons_path.parent.mkdir(parents=True, exist_ok=True)
+            frame = (pl.concat(found, how="vertical_relaxed") if found
+                     else sites.head(0).with_columns(pl.lit("", dtype=pl.String).alias("reason")))
+            frame.sort("chrom", "start").write_parquet(reasons_path)
         return {**coverage, **counts}
+
+    if context is None:
+        return done()
 
     take("other_genotype", remaining.join(context.called_sites, on=["chrom", "start"], how="semi"))
     # Positions the file has a passing call at, whatever its genotype: the read rows that were not inferred,
@@ -716,12 +741,12 @@ def site_coverage(
             context.filtered_out_sites.select("chrom", "start"), on=["chrom", "start"], how="semi"))
     if not context.enabled:
         take("restoration_off", remaining)
-        return {**coverage, **counts}
+        return done()
 
     at_remaining = placed.join(remaining.lazy(), on=["chrom", "start"], how="semi")
     if not {"ref", "genotype"}.issubset(names):
         take("no_reference_row", remaining)
-        return {**coverage, **counts}
+        return done()
     authored_hom_ref = _sites(at_remaining.filter(
         pl.col("ref").is_not_null()
         & (pl.col("genotype").list.len() > 0)
@@ -740,8 +765,7 @@ def site_coverage(
 
     reached = _sites(_with_flanking_distance(remaining.lazy(), context.called_sites, context.max_flank_bp)).collect()
     take("no_nearby_call", remaining.join(reached, on=["chrom", "start"], how="anti"))
-    counts["unexplained"] = remaining.height
-    return {**coverage, **counts}
+    return done()
 
 
 def absence_refusal(facet_path: Path) -> str:

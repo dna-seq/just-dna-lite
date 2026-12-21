@@ -132,3 +132,18 @@ def test_a_lead_table_without_coordinates_has_no_count(drop: list[str]) -> None:
 def test_a_lead_table_with_null_coordinates_has_no_count() -> None:
     lead = _lead().with_columns(pl.lit(None, dtype=pl.String).alias("chrom"))
     assert site_coverage(lead, _output(), _context()) is None
+
+
+@pytest.mark.parametrize("with_context", [True, False])
+def test_each_unread_position_is_written_with_its_own_reason(tmp_path, with_context) -> None:
+    """The per-position record a comparison reads (MULTI_SAMPLE_REPORT blocker 3): every position not read, once,
+    with the reason its count was given; nothing read is in it."""
+    path = tmp_path / "m_unread_sites.parquet"
+    coverage = site_coverage(_lead(), _output(), _context() if with_context else None, reasons_path=path)
+    written = pl.read_parquet(path)
+    assert written.height == written.select("chrom", "start").unique().height == coverage["sites"] - coverage["read"]
+    by_reason = dict(written.group_by("reason").len().iter_rows())
+    assert by_reason == {k: coverage[k] for k in COVERAGE_REASONS if coverage[k]}
+    if with_context:
+        assert {(s, r) for s, r in written.select("start", "reason").iter_rows()} == {
+            (p, r) for p, r in DESIGN.items() if r != "read"}

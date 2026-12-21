@@ -43,6 +43,7 @@ from just_dna_pipelines.annotation.restoration import (
     FILTERED_OUT_SITES_NAME,
     VCF_FACET_NAME,
     RestorationContext,
+    unread_sites_path,
     absence_refusal,
     build_restoration_context,
     restored_rows,
@@ -834,6 +835,7 @@ def annotate_vcf_with_all_modules(
                     _normalize_lead_genotype(scan_module_table(module_name, ModuleTable.LEAD, module_info=info)),
                     pl.scan_parquet(weights_path),
                     restoration,
+                    reasons_path=unread_sites_path(output_dir, module_name),
                 ),
             )
 

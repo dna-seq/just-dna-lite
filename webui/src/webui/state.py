@@ -34,6 +34,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     is_local_module_url,
     module_source,
 )
+from just_dna_pipelines.annotation.restoration import UNREAD_SITES_SUFFIX
 from just_dna_pipelines.annotation.resources import (
     get_user_output_dir, get_user_input_dir, get_generated_modules_dir,
     download_vcf_from_zenodo, ensure_vcf_in_user_input_dir,
@@ -2219,6 +2220,8 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         files: list[dict] = []
         if output_dir.exists():
             for f in output_dir.glob("*.parquet"):
+                if f.name.endswith(UNREAD_SITES_SUFFIX):
+                    continue  # the run's per-position record of why a position has no row, not an output to browse
                 if "_weights" in f.name:
                     file_type = "weights"
                 elif "_phenotypes" in f.name:

@@ -15,9 +15,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
+import polars as pl
 from eliot import start_action
+from just_dna_format.vrs import normalize_chrom
 
 from just_dna_pipelines.annotation import report_logic
+from just_dna_pipelines.annotation.restoration import unread_sites_path
 from just_dna_pipelines.annotation.run_manifest import report_code_revision
 
 # Pairs are ordered by what a reader compares first: a difference read from both files, then one resting on an
@@ -46,7 +49,29 @@ def compare_kind(rows: list[Optional[dict]], labels: list[str]) -> tuple[str, st
     return ("differ", "Different, all read") if all_read else ("differ-inf", "Different, one inferred")
 
 
-def merge_module(mods: list[dict], labels: list[str]) -> dict:
+Site = tuple[str, int]
+
+
+def read_unread_sites(modules_dir: Path, module_name: str) -> Optional[dict[Site, str]]:
+    """A sample's per-position reasons for one module (``restoration.site_coverage``), keyed by normalized contig and
+    start; ``None`` for a run written before the record existed, so nothing is claimed for it."""
+    path = unread_sites_path(modules_dir, module_name)
+    if not path.exists():
+        return None
+    return {(normalize_chrom(str(c)), int(s)): r for c, s, r in pl.read_parquet(path).iter_rows()}
+
+
+def _missing_words(row: dict, slot: int, label: str, unread: Optional[list[Optional[dict[Site, str]]]]) -> str:
+    """Why one person has no row at a position another person's row stands at, in the single report's words."""
+    reasons = unread[slot] if unread else None
+    if reasons is None or not row.get("chrom") or row.get("start") is None:
+        return f"{label}: not recorded why"
+    reason = reasons.get((normalize_chrom(str(row["chrom"])), int(row["start"])))
+    return f"{label}: {report_logic.COVERAGE_REASON_TEXT.get(reason, 'not recorded why')}"
+
+
+def merge_module(mods: list[dict], labels: list[str],
+                 unread: Optional[list[Optional[dict[Site, str]]]] = None) -> dict:
     """One module's section across people: rows grouped by position, each row labelled, groups ordered by how they
     compare (`COMPARE_ORDER`) and otherwise in the first person's order; groups rebuilt by category with each
     group's description and heritability carried over; per-person view models kept under ``people``."""
@@ -64,6 +89,11 @@ def merge_module(mods: list[dict], labels: list[str]) -> dict:
     for k in order:
         rows_each = [grouped.get(k, []) for grouped in by_person]
         kind, text = compare_kind([r[0] if r else None for r in rows_each], labels)
+        if kind == "one":
+            # Why the others have no row here (MULTI_SAMPLE_REPORT blocker 3), from their own run's record.
+            anchor = next(r[0] for r in rows_each if r)
+            text += ". " + "; ".join(_missing_words(anchor, slot, labels[slot], unread)
+                                      for slot, rows in enumerate(rows_each) if not rows)
         group = [(row, slot, labels[slot]) for slot, rows in enumerate(rows_each) for row in rows]
         inline = not all(row.get("restored") for row, _, _ in group)
         for n, (row, slot, label) in enumerate(group):
@@ -114,7 +144,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     names_each = [{m["module_name"] for m in c["other_modules"]} for c in ctxs]
     common = set.intersection(*names_each)
     first = {m["module_name"]: m for m in ctxs[0]["other_modules"]}
-    other = [merge_module([next(m for m in c["other_modules"] if m["module_name"] == name) for c in ctxs], labels)
+    other = [merge_module([next(m for m in c["other_modules"] if m["module_name"] == name) for c in ctxs], labels,
+                          [read_unread_sites(d / "modules", name) for d in sample_dirs])
              for name in first if name in common]
     for mod in other:
         if mod["module_name"] in mismatched:
