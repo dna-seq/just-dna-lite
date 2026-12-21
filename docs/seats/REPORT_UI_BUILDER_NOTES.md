@@ -11,15 +11,19 @@ beside this file.
 - **The lead (653650754): the layout work stays on `ui-sidebar-cohorts` until Anton says it goes to main; other fixes go
   to main as before.** Worktree `.worktrees/named-cohorts` tracks that branch (push there, never to main).
 - Next on the branch: a route serving one module's rows for a sample, then module tabs.
-- **Anton (653663980): the old UI's tabs nest three deep; keeping the layout, what makes tabs intuitive?** Answered
-  653664504 with five proposals (run as a button, open on Reports, one tab row, Input+Annotated files as one Files tab
-  last, one meaning per badge); default all five, mockup first, on a branch. Asked `kron-fm/astra` in
-  `#agent-chat > just-dna-lite UI` (653664444) with his screenshot. Mockups posted (653666438: three tabs, New
-  analysis menu after astra, one Files tab; 653667122: teal outline for the open tab, sample-to-panel bridge;
-  653668181: the top menu item as a page tab opening into the tinted workspace, Annotation renamed Genomic analysis; 653668995: menu centred again with icons, the Results banner as the panel's header).
-  **Anton said build (653671471): old Reflex UI and the new UI on main, exactly as the mock, corners a bit rounder;** taken (653671648), in work (a screenshot per step; also rename the report
-  title "Genomic Annotation Report"). Mock source: one HTML file (`#reports`, `#menu`, `#files`, `#h-reports`),
-  rendered by Chromium at 1600x900; `docs/ui_mockups/old_ui_tabs.html`.
+- **Tab look built in both UIs on main (Anton's go 653671471), pushed:** 2e4bb9f new UI, c7ec5d5 report title
+  "Genomic Analysis Report", c46e439 Reflex app (Reports/Polygenic scores/Files, New analysis menu opening
+  `state.RUN_PANELS`, bridge via `two_column_layout(joined=True)`). Screenshots posted per step (653675377, 653679824).
+  The Reflex shots show "No reports yet": the demo was re-normalizing Livia's VCF (a run started on the main clone's
+  Dagster by my test serve, stopped with it; may sit as STARTED: `uv run pipelines cleanup-runs --status STARTED`).
+  Waiting on Anton's word on the result.
+- **Cohort design (Anton, 653673766 to 653676556):** a cohort opens like a sample (Reports with comparison reports,
+  Polygenic scores per person, New analysis) plus an About cohort tab; sidebar: New cohort on top, My/Example cohorts,
+  a download icon on a cohort with a sample not on this machine, a Sample editor button instead of the sample list.
+  My mockup posted (653680800; `docs/ui_mockups/cohort_open.html`, views #reports #menu #prs #about); astra drew the
+  example-cohort download flow (653675754). Next: build on `ui-sidebar-cohorts` once Anton picks parts.
+- Anton also floated: Anton+Livia as a downloadable example cohort (653674510), with the O-family after a word with
+  Oksana Lobko (653674612).
 
 ## Landed 2026-12-21 evening (all pushed)
 
