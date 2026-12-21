@@ -3,6 +3,14 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## In work (usage limit hit 2026-12-21 ~19:40 CET)
+
+- **The new UI's app shell (D5):** branch `app-shell`, worktree `.worktrees/app-shell`, commit e5474bf (not merged,
+  not pushed). Sidebar: folder choice, cohort strip (chips, Open cohort, New, previous), samples grouped by folder
+  with search. Main: a sample's tabs (Analysis = modules annotated, Reports) or, with the cohort open, the comparison
+  view only (Anton: no per-person tabs). Type-checks and builds. Left: view it rendered (`?user=lm3-review` and
+  `&cohort=open`), run `tests/test_api.py`, rebase, push, post the screenshot under 653612892.
+
 ## Owned (moved from the lead, 9f69ca7, 2026-12-21)
 
 - **RM20, the comparison report:** step 2 done (07ef66c); the column-group layout landed (69d1e5b, pushed): one row
