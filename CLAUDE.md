@@ -182,7 +182,7 @@ with its members through new and restore and heads the cohort view. A cohort may
 `public` cohort file would be every visitor's, and a comparison holds a CPU for minutes); it still lists and serves the
 public user's comparisons written beforehand with `pipelines compare-report`. The UI is a sidebar and a main area (D5): the sidebar holds the folder
 choice, the cohort (name chips, Open cohort, New, the previous cohort) and the samples grouped by folder with a search; the main area shows the selected
-sample's tabs (Analysis: modules annotated; Reports) or, with the cohort open, its comparison only, never a view per person (`ui/src/components/CohortPanel.tsx`:
+sample's banner (its *New analysis* menu) and tabs (Reports first, Polygenic scores, Files: modules annotated; the look in docs/DESIGN.md, "The page and its tabs") or, with the cohort open, its comparison only, never a view per person (`ui/src/components/CohortPanel.tsx`:
 `CohortStrip`, `CohortView`; `SampleBrowser.tsx`). `?user=`, `&cohort=open` and `&sample=USER/SAMPLE` name a view in the address. Tests: `tests/test_api.py` (the worker's `run_comparison` in
 process with `build_report_context` patched, and the spawn path on two samples with empty `modules/`).
 

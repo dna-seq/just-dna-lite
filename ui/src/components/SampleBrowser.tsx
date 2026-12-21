@@ -33,16 +33,96 @@ function reportSize(report: ReportFile): string {
   return report.size_bytes >= 1e6 ? `${(report.size_bytes / 1e6).toFixed(1)} MB` : `${Math.ceil(report.size_bytes / 1e3)} kB`;
 }
 
-type SampleTab = "analysis" | "reports";
+type SampleTab = "reports" | "prs" | "files";
 
-/** The main area with one sample selected (D5): its tabs. Analysis lists the modules its latest run annotated;
- * Reports lists the reports written for it. Polygenic scores and Predictions join as their API routes land. */
-function SampleView(props: { sample: SampleInfo }) {
-  const [tab, setTab] = createSignal<SampleTab>("analysis");
+// Reports a prediction model wrote (predictions/report.py names them after the model), listed apart from the
+// genomic analysis reports.
+const PREDICTION_REPORT = /variant_effects/i;
+const CURRENT_APP = "uv run start";
+
+/** New analysis: the runs a sample can start, each with one line saying what it gives; a run this interface cannot
+ * start yet says where to start it, and on the public demo a prediction says why it is off. */
+function NewAnalysisMenu(props: { readOnly: boolean }) {
+  const [open, setOpen] = createSignal(false);
+  return (
+    <div class="new-analysis" onFocusOut={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
+    }}>
+      <button type="button" class="ui white button" aria-haspopup="menu" aria-expanded={open()} onClick={() => setOpen(!open())}>
+        <i class="plus icon" aria-hidden="true" />
+        New analysis
+        <i class="dropdown icon" aria-hidden="true" />
+      </button>
+      <Show when={open()}>
+        <div class="new-analysis-menu" role="menu">
+          <button type="button" role="menuitem" class="new-analysis-item" disabled>
+            <i class="tasks icon" aria-hidden="true" />
+            <span>
+              <b>Choose annotation modules</b>
+              <small>
+                {props.readOnly
+                  ? "Turned off on this public demo: its reports were written beforehand."
+                  : `Pick modules, run them, get a report. In the current app for now (${CURRENT_APP}).`}
+              </small>
+            </span>
+          </button>
+          <button type="button" role="menuitem" class="new-analysis-item" disabled>
+            <i class="microchip icon" aria-hidden="true" />
+            <span>
+              <b>Run a prediction</b>
+              <small>
+                {props.readOnly
+                  ? "Turned off on this public demo: a run holds a CPU for many minutes. Install locally to run one."
+                  : `Score variants with a genome model. In the current app for now (${CURRENT_APP}).`}
+              </small>
+            </span>
+          </button>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+function ReportItem(props: { sample: SampleInfo; report: ReportFile; prediction: boolean }) {
+  return (
+    <a class="item" href={reportUrl(props.sample, props.report)} target="_blank" rel="noopener">
+      <i class={`large ${props.prediction ? "teal microchip" : "pink file alternate outline"} icon`} aria-hidden="true" />
+      <div class="content">
+        <div class="header">{props.report.name}</div>
+        <div class="description">
+          {dateFormat.format(new Date(props.report.modified_at))} · {reportSize(props.report)}
+        </div>
+      </div>
+    </a>
+  );
+}
+
+/** The main area with one sample selected (D5): the "Results for" banner as its header, then three tabs, in the
+ * order people use them: Reports (what they came for, opened first), Polygenic scores, and Files (the technical
+ * view). Each badge counts what its tab lists. */
+function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
+  const [tab, setTab] = createSignal<SampleTab>("reports");
   const [reports] = createResource(() => props.sample, listReports);
+  const genomic = () => (reports() ?? []).filter((report) => !PREDICTION_REPORT.test(report.name));
+  const predictions = () => (reports() ?? []).filter((report) => PREDICTION_REPORT.test(report.name));
+  const tabButton = (id: SampleTab, icon: string, label: string, count: () => number | null, colour: string, title: string) => (
+    <button type="button" role="tab" class="item" classList={{ active: tab() === id }} aria-selected={tab() === id}
+            onClick={() => setTab(id)}>
+      <i class={`${icon} icon`} aria-hidden="true" />
+      {label}
+      <Show when={count() !== null}>
+        <span class={`ui mini circular ${colour} label`} title={title}>{count()}</span>
+      </Show>
+    </button>
+  );
   return (
     <section class="view" aria-live="polite">
-      <Banner icon="dna" lead="Results for" title={sampleTitle(props.sample)} />
+      <div class="banner">
+        <i class="dna icon" aria-hidden="true" />
+        <span>Results for <strong>{sampleTitle(props.sample)}</strong></span>
+        <span class="spacer" />
+        <NewAnalysisMenu readOnly={props.readOnly} />
+      </div>
       <p class="view-meta">
         <span class="ui basic label"><i class="folder icon" aria-hidden="true" />Folder {props.sample.user}</span>
         <span class="ui basic label"><i class="dna icon" aria-hidden="true" />{props.sample.reference_genome}</span>
@@ -53,23 +133,52 @@ function SampleView(props: { sample: SampleInfo }) {
           <span class="ui teal label"><i class="balance scale icon" aria-hidden="true" />licence {props.sample.license}</span>
         </Show>
       </p>
-      <nav class="ui top attached tabular menu" role="tablist" aria-label="Sample views">
-        <button type="button" role="tab" class="item" classList={{ active: tab() === "analysis" }}
-                aria-selected={tab() === "analysis"} onClick={() => setTab("analysis")}>
-          <i class="stethoscope icon" aria-hidden="true" />
-          Analysis
-          <span class="ui mini circular teal label" title="Modules annotated">{props.sample.annotated_modules.length}</span>
-        </button>
-        <button type="button" role="tab" class="item" classList={{ active: tab() === "reports" }}
-                aria-selected={tab() === "reports"} onClick={() => setTab("reports")}>
-          <i class="file alternate outline icon" aria-hidden="true" />
-          Reports
-          <span class="ui mini circular pink label" title="Reports written">{props.sample.reports}</span>
-        </button>
+      <nav class="ui top attached tabular menu sample-tabs" role="tablist" aria-label="Sample views">
+        {tabButton("reports", "file alternate outline", "Reports", () => props.sample.reports, "pink", "Reports written")}
+        {tabButton("prs", "chart bar", "Polygenic scores", () => null, "orange", "")}
+        {tabButton("files", "folder open outline", "Files", () => props.sample.annotated_modules.length, "grey", "Modules annotated")}
       </nav>
-      <div class="ui bottom attached segment tab-body">
+      <div class="ui bottom attached segment tab-body sample-tab-body">
         <Switch>
-          <Match when={tab() === "analysis"}>
+          <Match when={tab() === "reports"}>
+            <Switch>
+              <Match when={reports.error}>
+                <Notice icon="exclamation circle" kind="negative">
+                  <p>The reports could not be read: {String(reports.error.message)}</p>
+                </Notice>
+              </Match>
+              <Match when={reports.loading}>
+                <Notice icon="notched circle loading" kind="info"><p>Reading the reports…</p></Notice>
+              </Match>
+              <Match when={reports()?.length === 0}>
+                <Notice icon="file alternate outline" kind="info">
+                  <div class="header">No report yet</div>
+                  <p>This sample has no report yet. A report is written when an analysis finishes: start one with New analysis.</p>
+                </Notice>
+              </Match>
+              <Match when={reports()}>
+                <Show when={genomic().length > 0}>
+                  <div class="list-heading">Genomic analysis reports</div>
+                  <div class="ui divided relaxed selection list">
+                    <For each={genomic()}>{(report) => <ReportItem sample={props.sample} report={report} prediction={false} />}</For>
+                  </div>
+                </Show>
+                <Show when={predictions().length > 0}>
+                  <div class="list-heading">Prediction reports</div>
+                  <div class="ui divided relaxed selection list">
+                    <For each={predictions()}>{(report) => <ReportItem sample={props.sample} report={report} prediction={true} />}</For>
+                  </div>
+                </Show>
+              </Match>
+            </Switch>
+          </Match>
+          <Match when={tab() === "prs"}>
+            <Notice icon="chart bar" kind="info">
+              <div class="header">Polygenic scores are in the current app for now</div>
+              <p>Scores computed for this sample are shown in its reports and in the current app ({CURRENT_APP}).</p>
+            </Notice>
+          </Match>
+          <Match when={tab() === "files"}>
             <Show when={!props.sample.normalized}>
               <Notice icon="hourglass half" kind="warning">
                 <div class="header">Not read yet</div>
@@ -85,10 +194,7 @@ function SampleView(props: { sample: SampleInfo }) {
                 </Notice>
               }
             >
-              <h3 class="ui header">
-                <i class="tasks icon" aria-hidden="true" />
-                <div class="content">Modules annotated</div>
-              </h3>
+              <div class="list-heading">Annotated by these modules</div>
               <div class="ui middle aligned divided relaxed list module-list">
                 <For each={props.sample.annotated_modules}>
                   {(module) => (
@@ -100,41 +206,6 @@ function SampleView(props: { sample: SampleInfo }) {
                 </For>
               </div>
             </Show>
-          </Match>
-          <Match when={tab() === "reports"}>
-            <Switch>
-              <Match when={reports.error}>
-                <Notice icon="exclamation circle" kind="negative">
-                  <p>The reports could not be read: {String(reports.error.message)}</p>
-                </Notice>
-              </Match>
-              <Match when={reports.loading}>
-                <Notice icon="notched circle loading" kind="info"><p>Reading the reports…</p></Notice>
-              </Match>
-              <Match when={reports()?.length === 0}>
-                <Notice icon="file alternate outline" kind="info">
-                  <div class="header">No report yet</div>
-                  <p>This sample has no report yet. A report is written when an analysis finishes.</p>
-                </Notice>
-              </Match>
-              <Match when={reports()}>
-                <div class="ui divided relaxed selection list">
-                  <For each={reports()}>
-                    {(report) => (
-                      <a class="item" href={reportUrl(props.sample, report)} target="_blank" rel="noopener">
-                        <i class="large pink file alternate outline icon" aria-hidden="true" />
-                        <div class="content">
-                          <div class="header">{report.name}</div>
-                          <div class="description">
-                            {dateFormat.format(new Date(report.modified_at))} · {reportSize(report)}
-                          </div>
-                        </div>
-                      </a>
-                    )}
-                  </For>
-                </div>
-              </Match>
-            </Switch>
           </Match>
         </Switch>
       </div>
@@ -444,7 +515,7 @@ export default function SampleBrowser() {
               />
             )}
           </Match>
-          <Match when={selected()}>{(sample) => <SampleView sample={sample()} />}</Match>
+          <Match when={selected()}>{(sample) => <SampleView sample={sample()} readOnly={readOnly()} />}</Match>
         </Switch>
       </div>
     </div>

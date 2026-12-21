@@ -179,3 +179,107 @@ a.nav-tab:hover { background: #f0f0f0; color: #333; }
 .sample-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .user-choice .icon { margin: 0; color: #00b5ad; }
 .view-meta .ui.label > .icon { margin-right: 0.4em; }
+
+/* The tab look Anton approved (2026-12-21, docs/ui_mockups/old_ui_tabs.html, corners rounder than the mock): the
+   current page is a tab of the top bar that opens into the tinted workspace; the results panel starts with its
+   gradient banner; the chosen sample joins the panel by a teal bridge; the open tab and its content share one teal
+   outline while closed tabs stay grey and flat. */
+:root { --tint: #d3ede9; --tint-edge: #7fd3ce; --teal: #00b5ad; --round: 10px; }
+body { background: var(--tint); }
+.topbar { align-items: stretch; border-bottom: 2px solid var(--tint-edge); box-shadow: none; }
+.topbar-brand { align-self: center; }
+.topbar-nav { align-items: stretch; gap: 14px; }
+.nav-tab { border-radius: var(--round); align-self: center; }
+.nav-tab-active, a.nav-tab-active:hover {
+  align-self: stretch;
+  margin: 10px 0 -2px;
+  padding: 0 22px;
+  background: var(--tint);
+  color: #00695c;
+  border: 2px solid var(--tint-edge);
+  border-bottom: 2px solid var(--tint);
+  border-radius: var(--round) var(--round) 0 0;
+  box-shadow: inset 0 3px 0 var(--teal);
+}
+.sidebar { border-radius: var(--round); }
+.main-area { padding-top: 0; border-left: 5px solid var(--teal); border-radius: 0 var(--round) var(--round) 0; }
+.main-area > .view > .banner:first-child { margin: 0 -16px 16px; border-radius: 0 var(--round) 0 0; padding: 16px 20px; font-size: 1.2rem; }
+.banner { border-radius: var(--round); }
+.banner .spacer { flex: 1; }
+.sample-card { border-radius: var(--round); }
+/* The bridge: the selected card reaches across the gap to
+   the panel's teal edge: the Samples segment's padding and border (1em + 1px), the sidebar's padding (16px) and the
+   shell's gap (20px). Wide screens only, where sidebar and panel sit side by side. */
+@media (min-width: 901px) {
+  .sidebar { overflow: visible; position: static; max-height: none; }
+  .sample-card.selected { position: relative; overflow: visible; border-radius: var(--round) 0 0 var(--round); }
+  .sample-card.selected::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    right: calc(-1em - 37px);
+    width: calc(1em + 37px);
+    background: var(--teal);
+  }
+}
+.ui.tabular.menu.sample-tabs { border-bottom: 2px solid var(--teal); }
+.ui.tabular.menu.sample-tabs .item {
+  background: #f3f4f5;
+  margin-right: 4px;
+  border-radius: var(--round) var(--round) 0 0 !important;
+  color: #666;
+}
+.ui.tabular.menu.sample-tabs .active.item {
+  background: #fff;
+  color: #222;
+  border: 2px solid var(--teal) !important;
+  border-bottom: none !important;
+  margin-bottom: -2px;
+  padding-bottom: calc(0.92857143em + 2px);
+  box-shadow: inset 0 3px 0 var(--teal);
+}
+.ui.tabular.menu.sample-tabs .active.item .icon:not(.label) { color: var(--teal); }
+.ui.bottom.attached.segment.sample-tab-body {
+  border: 2px solid var(--teal);
+  border-top: none;
+  box-shadow: none;
+  border-radius: 0 0 var(--round) var(--round);
+}
+.list-heading { font-weight: 700; color: #555; margin: 4px 0 6px; font-size: 1.05rem; }
+.list-heading:not(:first-child) { margin-top: 18px; }
+
+/* New analysis: a menu in the banner, its runs explained in one line each. */
+.new-analysis { position: relative; }
+.new-analysis > .ui.button { margin: 0; background: #fff; color: #333; }
+.new-analysis-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 25rem;
+  max-width: 80vw;
+  padding: 6px;
+  background: #fff;
+  color: #333;
+  font-size: 1rem;
+  border-radius: var(--round);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  z-index: 20;
+}
+.new-analysis-item {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: none;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  border-radius: var(--round);
+  cursor: pointer;
+}
+.new-analysis-item:hover:not(:disabled), .new-analysis-item:focus-visible { background: #f3f4f5; }
+.new-analysis-item:disabled { opacity: 0.55; cursor: default; }
+.new-analysis-item > .icon { font-size: 1.5rem; color: var(--teal); }
+.new-analysis-item small { display: block; color: #767676; margin-top: 2px; line-height: 1.35; font-size: 0.9rem; }

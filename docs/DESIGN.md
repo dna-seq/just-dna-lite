@@ -6,6 +6,23 @@ This document defines the visual design language for **just-dna-lite** UI compon
 
 "Chunky & Tactile" feel. High affordance for non-professional users. Elements must look like physical objects with clear boundaries and solid fills.
 
+## The page and its tabs (Anton, 2026-12-21)
+
+Both UIs follow one look, approved from the mockup `docs/ui_mockups/old_ui_tabs.html` (its `#h-reports` view), with
+corners a little rounder (about 10px):
+
+- **The top menu is centred, with an icon per page.** The current page is a tab of the top bar: teal outline, the
+  workspace tint `#d3ede9`, a 3px teal line inside its top, no line under it, so it opens into the tinted workspace
+  below. The page where samples are analysed is called **Genomic analysis**.
+- **The results panel starts with its gradient "Results for" banner**, edge to edge, with no white strip above it.
+- **The chosen sample card joins its results**: a teal bridge from the card to a 5px teal left edge on the panel.
+- **Three tabs, in the order people use them**: Reports (opened first; genomic analysis reports, then prediction
+  reports), Polygenic scores, Files (the input and the annotated files, last). The open tab is white with a 2px teal
+  outline and no line under it, running into a content box with the same outline; closed tabs are grey and flat.
+  Each badge counts what its own tab lists.
+- **Running something is one menu, not a tab**: *New analysis* in the banner, holding *Choose annotation modules*
+  and *Run a prediction*, each with one line saying what it gives, or why it is off (a prediction on the public demo).
+
 ## 1. Component Styling
 
 - **Buttons:** `ui primary button`, `ui massive button`. Solid backgrounds only.

@@ -7,7 +7,8 @@ const DISCLAIMER =
 const NOT_YET = "Not in the new interface yet: open it in the current app (uv run start).";
 
 /** The top bar, as the current app draws it (webui `layout.topbar`): logo and name, the research-use label, the demo
- * label on a public demo, and the page menu with Annotation active. */
+ * label on a public demo, and the page menu centred: the current page is a tab that opens into the tinted workspace
+ * below it (docs/ui_mockups/old_ui_tabs.html, Anton 2026-12-21). */
 export default function AppHeader() {
   const [status] = createResource(getStatus);
   return (
@@ -25,7 +26,7 @@ export default function AppHeader() {
       <nav class="topbar-nav" aria-label="Pages">
         <a class="nav-tab nav-tab-active" href="/" aria-current="page">
           <i class="dna icon" aria-hidden="true" />
-          Annotation
+          Genomic analysis
         </a>
         <span class="nav-tab nav-tab-inactive" title={NOT_YET} aria-disabled="true">
           <i class="book icon" aria-hidden="true" />
