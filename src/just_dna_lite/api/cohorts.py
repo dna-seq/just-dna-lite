@@ -27,6 +27,8 @@ class CohortState(BaseModel):
 
     current: list[str] = Field(default_factory=list, description="Sample ids (user/sample) of the current cohort, in order")
     previous: list[str] = Field(default_factory=list, description="The cohort the current one replaced; empty when none")
+    current_name: str = Field("", description="The current cohort's name; empty when unnamed")
+    previous_name: str = Field("", description="The previous cohort's name; empty when unnamed")
     updated_at: Optional[str] = Field(None, description="ISO-8601, UTC; None before the first change")
 
 
@@ -62,13 +64,21 @@ def set_current(user: str, members: list[str]) -> CohortState:
     return save_cohorts(user, read_cohorts(user).model_copy(update={"current": members}))
 
 
-def start_new(user: str, members: list[str]) -> CohortState:
-    """Begin a new current cohort with *members*; the one it replaces becomes ``previous``."""
+def set_current_name(user: str, name: str) -> CohortState:
+    """Name the current cohort (Anton, 2026-12-21: "we can name cohort"); an empty name unnames it."""
+    return save_cohorts(user, read_cohorts(user).model_copy(update={"current_name": name}))
+
+
+def start_new(user: str, members: list[str], name: str = "") -> CohortState:
+    """Begin a new current cohort with *members*; the one it replaces, with its name, becomes ``previous``."""
     state = read_cohorts(user)
-    return save_cohorts(user, CohortState(current=members, previous=state.current))
+    return save_cohorts(user, CohortState(current=members, previous=state.current, current_name=name,
+                                          previous_name=state.current_name))
 
 
 def restore_previous(user: str) -> CohortState:
-    """Make the previous cohort current again; the one it replaces becomes ``previous`` (so a second restore undoes it)."""
+    """Make the previous cohort current again; the one it replaces becomes ``previous`` (so a second restore undoes it).
+    Names travel with their cohorts."""
     state = read_cohorts(user)
-    return save_cohorts(user, CohortState(current=state.previous, previous=state.current))
+    return save_cohorts(user, CohortState(current=state.previous, previous=state.current,
+                                          current_name=state.previous_name, previous_name=state.current_name))

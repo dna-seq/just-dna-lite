@@ -1,6 +1,7 @@
 import { createMemo, createResource, createSignal, For, Match, Show, Switch } from "solid-js";
 import {
   getCohorts,
+  nameCurrentCohort,
   getStatus,
   listComparisons,
   listReports,
@@ -179,11 +180,7 @@ export default function SampleBrowser() {
       .sort(([a], [b]) => (a === first ? -1 : b === first ? 1 : a.localeCompare(b)))
       .map(([user, list]) => ({ user, samples: list }));
   });
-  // A cohort holds one folder's samples: another folder's + says how to switch.
-  const addTitle = (sample: SampleInfo) =>
-    sample.user === cohortUser()
-      ? `Add ${sample.sample_id} to the cohort`
-      : `The cohort is of folder ${cohortUser()}; choose ${sample.user} above to add this sample`;
+  const addTitle = (sample: SampleInfo) => `Add ${sample.label ?? sample.sample} (${sample.user}) to the cohort`;
 
   const change = async (action: (user: string) => Promise<CohortState>) => {
     const user = cohortUser();
@@ -225,6 +222,7 @@ export default function SampleBrowser() {
               onRemove={remove}
               onNew={() => change(startNewCohort)}
               onRestore={() => change(restorePreviousCohort)}
+              onName={(name) => change((user) => nameCurrentCohort(user, name))}
             />
           )}
         </Show>
@@ -289,7 +287,7 @@ export default function SampleBrowser() {
                                 class="icon-button"
                                 title={addTitle(sample)}
                                 aria-label={addTitle(sample)}
-                                disabled={busy() || members().includes(sample.sample_id) || sample.user !== cohortUser()}
+                                disabled={busy() || members().includes(sample.sample_id)}
                                 onClick={() => add(sample.sample_id)}
                               >
                                 +
@@ -315,6 +313,7 @@ export default function SampleBrowser() {
             {(user) => (
               <CohortView
                 user={user()}
+                name={cohorts.error ? "" : (cohorts()?.current_name ?? "")}
                 readOnly={readOnly()}
                 members={members()}
                 samples={samples()}

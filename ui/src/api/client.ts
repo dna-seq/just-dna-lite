@@ -57,6 +57,8 @@ export class ApiError extends Error {
 export interface CohortState {
   current: string[];
   previous: string[];
+  current_name: string;
+  previous_name: string;
   updated_at: string | null;
 }
 
@@ -124,6 +126,10 @@ export const setCurrentCohort = (user: string, members: string[]): Promise<Cohor
 /** Start a new, empty cohort; the current one is kept as the previous one. */
 export const startNewCohort = (user: string): Promise<CohortState> =>
   request(`${userPath(user)}/cohorts/new`, { method: "POST", body: { members: [] } });
+
+/** Name the current cohort; an empty name unnames it. */
+export const nameCurrentCohort = (user: string, name: string): Promise<CohortState> =>
+  request(`${userPath(user)}/cohorts/current/name`, { method: "PUT", body: { name } });
 
 /** Make the previous cohort current again (the current one becomes previous). */
 export const restorePreviousCohort = (user: string): Promise<CohortState> =>

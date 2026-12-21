@@ -485,7 +485,8 @@ def _view_model(rsids_genotypes: list[tuple[str, list[str]]], version: str) -> d
 def test_a_cohort_round_trips_and_a_new_one_keeps_the_old_as_previous(client: TestClient, home: Path) -> None:
     for user, sample in (("alice", "s1"), ("alice", "s2"), ("bob", "s3")):
         add_sample(home, user, f"{sample}.vcf")
-    assert client.get("/api/users/alice/cohorts").json() == {"current": [], "previous": [], "updated_at": None}
+    assert client.get("/api/users/alice/cohorts").json() == {"current": [], "previous": [], "current_name": "",
+                                                             "previous_name": "", "updated_at": None}
     assert not cohorts.cohorts_path("alice").exists()           # reading writes nothing
 
     members = ["bob/s3", "alice/s1", "alice/s2"]                # another user's sample may join; order is kept
@@ -509,6 +510,27 @@ def test_a_cohort_round_trips_and_a_new_one_keeps_the_old_as_previous(client: Te
 
     assert client.post("/api/users/bob/cohorts/restore").status_code == 400                 # nothing to restore
     assert not cohorts.cohorts_path("bob").exists()
+
+
+def test_a_cohort_name_is_kept_with_its_members_through_new_and_restore(client: TestClient, home: Path) -> None:
+    """Anton, 2026-12-21: "we can name cohort". A name belongs to its cohort: New moves it to previous, restore
+    swaps both, and editing members keeps it."""
+    for sample in ("s1", "s2"):
+        add_sample(home, "alice", f"{sample}.vcf")
+    client.put("/api/users/alice/cohorts/current", json={"members": ["alice/s1", "alice/s2"]})
+    named = client.put("/api/users/alice/cohorts/current/name", json={"name": "  Our family  "}).json()
+    assert named["current_name"] == "Our family" and named["current"] == ["alice/s1", "alice/s2"]
+    edited = client.put("/api/users/alice/cohorts/current", json={"members": ["alice/s1"]}).json()
+    assert edited["current_name"] == "Our family"
+    fresh = client.post("/api/users/alice/cohorts/new", json={"members": ["alice/s2"], "name": "Second"}).json()
+    assert (fresh["current_name"], fresh["previous_name"]) == ("Second", "Our family")
+    restored = client.post("/api/users/alice/cohorts/restore").json()
+    assert (restored["current"], restored["current_name"]) == (["alice/s1"], "Our family")
+    assert (restored["previous"], restored["previous_name"]) == (["alice/s2"], "Second")
+    assert client.put("/api/users/alice/cohorts/current/name", json={"name": ""}).json()["current_name"] == ""
+    before = cohorts.cohorts_path("alice").read_bytes()
+    assert client.put("/api/users/alice/cohorts/current/name", json={"name": "x" * 81}).status_code == 422
+    assert cohorts.cohorts_path("alice").read_bytes() == before
 
 
 @pytest.mark.parametrize(
@@ -685,6 +707,7 @@ def test_a_comparison_path_that_leaves_the_folder_is_refused(home: Path, name: s
         ("PUT", "/api/users/public/cohorts/current", {"members": []}),
         ("POST", "/api/users/public/cohorts/new", {"members": []}),
         ("POST", "/api/users/public/cohorts/restore", None),
+        ("PUT", "/api/users/public/cohorts/current/name", {"name": "x"}),
         ("POST", "/api/users/public/comparisons", {"samples": ["public/a", "public/b"]}),
         ("GET", "/api/users/alice/cohorts", None),
         ("GET", "/api/users/alice/comparisons", None),

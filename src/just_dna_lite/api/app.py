@@ -95,10 +95,20 @@ class ReportFile(BaseModel):
     url: str = Field(description="Path of the route that serves the file")
 
 
+COHORT_NAME_MAX = 80
+
+
 class CohortMembers(BaseModel):
     """The body of the cohort routes that set members: sample ids (user/sample), in order, no repeats."""
 
     members: list[str] = Field(default_factory=list, description="Sample ids from /api/samples")
+    name: str = Field("", max_length=COHORT_NAME_MAX, description="A new cohort's name (POST .../cohorts/new only)")
+
+
+class CohortName(BaseModel):
+    """The body of ``PUT /api/users/{user}/cohorts/current/name``: the current cohort's name, empty to unname it."""
+
+    name: str = Field(max_length=COHORT_NAME_MAX, description="Shown in place of the members' names; trimmed")
 
 
 class ComparisonStart(BaseModel):
@@ -563,7 +573,18 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     def start_new_cohort(user: str, body: CohortMembers) -> CohortState:
         """Start a new current cohort (empty, or with the given members); the replaced one is kept as previous."""
         safe_component(user, "user")
-        return cohorts.start_new(user, check_cohort_members(body.members))
+        return cohorts.start_new(user, check_cohort_members(body.members), body.name.strip())
+
+    @app.put(
+        "/api/users/{user}/cohorts/current/name",
+        tags=["cohorts"],
+        operation_id="nameCurrentCohort",
+        dependencies=[refuse_when_immutable("Changing a cohort")],
+    )
+    def name_current_cohort(user: str, body: CohortName) -> CohortState:
+        """Name the current cohort (an empty name unnames it); its members stay as they are."""
+        safe_component(user, "user")
+        return cohorts.set_current_name(user, body.name.strip())
 
     @app.post(
         "/api/users/{user}/cohorts/restore",

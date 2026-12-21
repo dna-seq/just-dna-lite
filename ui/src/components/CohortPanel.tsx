@@ -33,6 +33,7 @@ interface StripProps {
   onRemove: (sampleId: string) => void;
   onNew: () => void;
   onRestore: () => void;
+  onName: (name: string) => void;
 }
 
 /** The cohort in the sidebar, above the samples (D5): its members as chips with a cross, Open cohort, a new cohort,
@@ -42,11 +43,31 @@ export function CohortStrip(props: StripProps) {
   const members = () => (props.cohorts.error ? [] : (props.cohorts()?.current ?? []));
   const previous = () => (props.cohorts.error ? [] : (props.cohorts()?.previous ?? []));
   const name = (id: string) => shortName(props.samples, id);
+  const cohortName = () => (props.cohorts.error ? "" : (props.cohorts()?.current_name ?? ""));
+  const previousName = () => (props.cohorts.error ? "" : (props.cohorts()?.previous_name ?? ""));
   return (
     <section class="side-section">
       <h2>
         Cohort <span class="heading-meta">· {members().length} {members().length === 1 ? "person" : "people"}</span>
       </h2>
+      <Show when={!props.readOnly && !props.cohorts.error}>
+        <input
+          class="search cohort-name"
+          type="text"
+          maxLength={80}
+          placeholder="Name this cohort (optional)"
+          aria-label="Cohort name"
+          value={cohortName()}
+          disabled={props.busy}
+          onChange={(event) => {
+            const value = event.currentTarget.value.trim();
+            if (value !== cohortName()) props.onName(value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          }}
+        />
+      </Show>
       <Switch>
         <Match when={props.cohorts.error}>
           <p class="notice error">The cohort could not be read: {String(props.cohorts.error.message)}</p>
@@ -88,7 +109,7 @@ export function CohortStrip(props: StripProps) {
       </div>
       <Show when={!props.readOnly && previous().length > 0}>
         <p class="row-meta previous">
-          Previous: {previous().map(name).join(", ")}{" "}
+          Previous: {previousName() || previous().map(name).join(", ")}{" "}
           <button type="button" class="link-button" disabled={props.busy} onClick={props.onRestore}>
             restore
           </button>
@@ -100,6 +121,7 @@ export function CohortStrip(props: StripProps) {
 
 interface ViewProps {
   user: string;
+  name: string;
   readOnly: boolean;
   members: string[];
   samples: SampleInfo[];
@@ -155,8 +177,11 @@ export function CohortView(props: ViewProps) {
     <section class="view">
       <header class="view-head">
         <h2>
-          {props.members.map(name).join(", ") || "Cohort"} <span class="mode-badge">Cohort</span>
+          {props.name || props.members.map(name).join(", ") || "Cohort"} <span class="mode-badge">Cohort</span>
         </h2>
+        <Show when={props.name}>
+          <p class="row-meta">{props.members.map(name).join(", ")}</p>
+        </Show>
         <p class="row-meta">One comparison across everyone in the cohort. Each person's own results are a click away in the sidebar.</p>
       </header>
       <nav class="tabs" aria-label="Cohort views">

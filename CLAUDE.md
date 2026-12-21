@@ -164,7 +164,9 @@ it lists samples and opens their reports. Tests: `tests/test_api.py`.
 `<user output dir>/<user>/cohorts.json` (`just_dna_lite.api.cohorts`, `CohortState`: `current` and `previous`, sample
 ids `user/sample` in order), so both UIs can read it. `GET /api/users/{user}/cohorts`, `PUT .../cohorts/current` (the
 member list it becomes; each a listed sample, no repeats), `POST .../cohorts/new` (the replaced cohort becomes
-`previous`) and `POST .../cohorts/restore` (swaps the two). `POST /api/users/{user}/comparisons` checks each sample has
+`previous`) and `POST .../cohorts/restore` (swaps the two). Each cohort may carry a name (`current_name`,
+`previous_name`; `PUT .../cohorts/current/name`, at most 80 characters, or `name` on `.../new`; Anton, 2026-12-21), which travels
+with its members through new and restore and heads the cohort view. A cohort may take samples of any folder. `POST /api/users/{user}/comparisons` checks each sample has
 `modules/` and starts a job of kind `comparison`: `jobs.create_comparison_job` spawns
 `python -m just_dna_pipelines.lite_mcp.compare_worker`, which runs `compare_report.write_comparison` into
 `<user>/comparisons/` and owns `job.json` like the annotation worker, so `/api/jobs/{id}` and its events follow it
