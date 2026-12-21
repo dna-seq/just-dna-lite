@@ -34,7 +34,8 @@ SampleStatus = Literal["queued", "preparing", "running", "succeeded", "failed", 
 ACTIVE: frozenset[str] = frozenset({"queued", "running"})
 WORKER_MODULE = "just_dna_pipelines.lite_mcp.worker"
 COMPARE_WORKER_MODULE = "just_dna_pipelines.lite_mcp.compare_worker"
-JobKind = Literal["annotation", "comparison"]
+DOWNLOAD_WORKER_MODULE = "just_dna_pipelines.lite_mcp.download_worker"
+JobKind = Literal["annotation", "comparison", "download"]
 
 
 class SampleRun(BaseModel):
@@ -68,6 +69,13 @@ class ComparisonRequest(BaseModel):
     allow_mismatch: bool = False
 
 
+class DownloadRequest(BaseModel):
+    """What a download job fetches: configured public genomes, each placed in ``user``'s input folder."""
+
+    user: str
+    aliases: list[str] = Field(min_length=1, description="One alias per genome (resources.default_sample_aliases)")
+
+
 class JobRecord(BaseModel):
     job_id: str
     kind: JobKind = "annotation"
@@ -81,6 +89,7 @@ class JobRecord(BaseModel):
     error: Optional[str] = None
     log_path: str
     comparison: Optional[ComparisonRequest] = Field(None, description="Set on a comparison job")
+    download: Optional[DownloadRequest] = Field(None, description="Set on a download job")
     output_path: Optional[str] = Field(None, description="A comparison job's report, once written")
 
 
@@ -249,6 +258,27 @@ def new_comparison_job(sample_ids: list[str], comparison: ComparisonRequest) -> 
 def create_comparison_job(sample_ids: list[str], comparison: ComparisonRequest) -> JobRecord:
     """Record a comparison job and start its worker (``lite_mcp.compare_worker``). Returns immediately."""
     return _spawn_worker(new_comparison_job(sample_ids, comparison), COMPARE_WORKER_MODULE)
+
+
+def new_download_job(sample_ids: list[str], download: DownloadRequest) -> JobRecord:
+    """Record a download job (one entry per genome, its future sample id, in order) without starting it."""
+    job_id, directory = _new_job_dir()
+    record = JobRecord(
+        job_id=job_id,
+        kind="download",
+        request=JobRequest(samples=sample_ids, modules=[], user=download.user),
+        samples=[SampleRun(requested=a, sample_id=s) for a, s in zip(download.aliases, sample_ids, strict=True)],
+        created_at=utc_now(),
+        log_path=str(directory / "worker.log"),
+        download=download,
+    )
+    save_job(record)
+    return record
+
+
+def create_download_job(sample_ids: list[str], download: DownloadRequest) -> JobRecord:
+    """Record a download job and start its worker (``lite_mcp.download_worker``). Returns immediately."""
+    return _spawn_worker(new_download_job(sample_ids, download), DOWNLOAD_WORKER_MODULE)
 
 
 def cancel_job(job_id: str) -> JobRecord:

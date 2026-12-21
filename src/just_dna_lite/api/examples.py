@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from just_dna_lite.api.cohorts import CohortState
 from just_dna_pipelines.annotation.annotation_runner import sample_name_from_vcf
-from just_dna_pipelines.annotation.resources import list_default_sample_alias_map
+from just_dna_pipelines.annotation.resources import default_sample_aliases, list_default_sample_alias_map
 from just_dna_pipelines.lite_mcp.catalog import SampleInfo
 from just_dna_pipelines.module_config import MODULES_CONFIG, DefaultSample, ExampleCohort, get_immutable_config
 
@@ -53,6 +53,13 @@ def future_sample_id(user: str, default: DefaultSample) -> str:
 
 def sample_name_from_vcf_name(filename: str) -> str:
     return sample_name_from_vcf(Path(filename))
+
+
+def alias_of(default: DefaultSample) -> str:
+    """The shortest alias that resolves to *default* and to no other genome (what ``resolve_default_sample`` takes)."""
+    resolving = list_default_sample_alias_map()
+    return sorted((a for a in default_sample_aliases(default) if resolving.get(a) == default),
+                  key=lambda a: (len(a), a))[0]
 
 
 def pending_public_samples(user: str, listed: list[SampleInfo]) -> dict[str, DefaultSample]:

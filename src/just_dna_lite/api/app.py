@@ -41,7 +41,7 @@ from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
 from just_dna_pipelines.lite_mcp import catalog, jobs, server
 from just_dna_pipelines.lite_mcp.catalog import InstallResult, ModuleSummary, SampleListing
-from just_dna_pipelines.lite_mcp.jobs import ComparisonRequest, JobRecord
+from just_dna_pipelines.lite_mcp.jobs import ComparisonRequest, DownloadRequest, JobRecord
 from just_dna_pipelines.lite_mcp.server import JobView, SampleResult, ServerStatus
 from just_dna_pipelines.lite_mcp.validation import ValidationReport
 from just_dna_pipelines.module_config import is_immutable_mode
@@ -129,6 +129,12 @@ class CohortChange(BaseModel):
     name: Optional[str] = Field(None, max_length=COHORT_NAME_MAX, description="A new name, trimmed; empty unnames it")
     description: Optional[str] = Field(None, max_length=COHORT_DESCRIPTION_MAX, description="About cohort's text")
     members: Optional[list[str]] = Field(None, description="The member list it becomes (adding or removing one is sending it)")
+
+
+class DownloadStart(BaseModel):
+    """The body of ``POST /api/users/{user}/downloads``: public genomes to fetch, by the ids they will get."""
+
+    samples: list[str] = Field(min_length=1, description="Sample ids from a cohort's not_downloaded (or an example's)")
 
 
 class ComparisonStart(BaseModel):
@@ -602,6 +608,32 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         cohort = cohorts.create_cohort(user, view.name, [m.sample_id for m in view.members], view.description)
         response.headers["Location"] = f"/api/users/{user}/cohorts/{cohort.cohort_id}"
         return _one_with_downloads(user, cohort)
+
+    @app.post(
+        "/api/users/{user}/downloads",
+        tags=["samples"],
+        operation_id="downloadPublicSamples",
+        status_code=status.HTTP_202_ACCEPTED,
+        dependencies=[refuse_when_immutable("Downloading a genome")],
+    )
+    def download_public_samples(user: str, body: DownloadStart, response: Response) -> JobView:
+        """Fetch public genomes *user* has not downloaded yet, in a worker process; answers at once with the job,
+        which ``/api/jobs/{id}`` and its events follow. Each id must be one a cohort lists as ``not_downloaded``."""
+        safe_component(user, "user")
+        if len(set(body.samples)) != len(body.samples):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A sample is listed more than once")
+        pending = examples.pending_public_samples(user, catalog.list_samples().samples)
+        unknown = [s for s in body.samples if s not in pending]
+        if unknown:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Not a public genome {user} lacks: {', '.join(unknown)}. See a cohort's not_downloaded.",
+            )
+        aliases = [examples.alias_of(pending[s]) for s in body.samples]
+        record = jobs.create_download_job(body.samples, DownloadRequest(user=user, aliases=aliases))
+        log_message(message_type="api:download_started", job_id=record.job_id, samples=body.samples)
+        response.headers["Location"] = f"/api/jobs/{record.job_id}"
+        return server._view(record)
 
     @app.get("/api/users/{user}/cohorts", tags=["cohorts"], operation_id="getCohorts")
     def get_cohorts(user: str) -> CohortState:

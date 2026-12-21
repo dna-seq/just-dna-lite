@@ -36,7 +36,8 @@ from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_po
 from just_dna_lite.cli import app as pipelines_app
 from just_dna_pipelines.annotation import hf_modules, report_logic
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
-from just_dna_pipelines.lite_mcp import catalog, compare_worker, jobs, server
+from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
+from just_dna_pipelines.lite_mcp import catalog, compare_worker, download_worker, jobs, server
 from just_dna_pipelines.module_config import get_immutable_config
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -72,6 +73,7 @@ EXPECTED_ROUTES = {
     ("DELETE", "/api/users/{user}/cohorts/{cohort_id}"),
     ("GET", "/api/users/{user}/example-cohorts"),
     ("POST", "/api/users/{user}/cohorts/from-example/{example_id}"),
+    ("POST", "/api/users/{user}/downloads"),
     ("POST", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons/{name}"),
@@ -670,6 +672,57 @@ def test_a_public_genome_not_downloaded_may_join_a_cohort_by_its_future_id_only(
     assert client.post("/api/users/alice/cohorts", json={"members": [elsewhere]}).status_code == 400
 
 
+def test_a_download_starts_one_job_for_the_genomes_a_cohort_lacks(client: TestClient, home: Path,
+                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    """Anton, 2026-12-21: clicking a cohort's warning downloads what it lacks. The job is recorded, not spawned."""
+    monkeypatch.setattr(jobs, "create_download_job", jobs.new_download_job)
+    defaults = _public_defaults()
+    cohort = client.post("/api/users/alice/cohorts/from-example/anton-livia").json()
+    assert len(cohort["not_downloaded"]) == len(defaults[:2])
+
+    started = client.post("/api/users/alice/downloads", json={"samples": cohort["not_downloaded"]})
+    assert started.status_code == 202, started.text
+    job = started.json()
+    assert job["kind"] == "download" and started.headers["Location"] == f"/api/jobs/{job['job_id']}"
+    record = jobs.read_job(job["job_id"])
+    by_alias = resolve_alias_map()
+    assert [by_alias[a].filename for a in record.download.aliases] == [d.filename for d in defaults[:2]]
+    assert [s.sample_id for s in record.samples] == cohort["not_downloaded"]
+
+    add_sample(home, "alice", "mine.vcf")
+    for bad in (["alice/mine"], ["alice/nope"], [cohort["not_downloaded"][0]] * 2):
+        assert client.post("/api/users/alice/downloads", json={"samples": bad}).status_code == 400, bad
+    assert client.post("/api/users/alice/downloads", json={"samples": []}).status_code == 422
+
+
+def test_the_download_worker_places_each_genome_and_names_the_one_that_failed(home: Path,
+                                                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    defaults = _public_defaults()[:2]
+    aliases = [examples.alias_of(d) for d in defaults]
+    ok_alias = aliases[0]
+
+    def fake_resolve(alias: str, user_name: str, log: object = None) -> dict:
+        if alias != ok_alias:
+            raise ValueError("Zenodo unreachable")
+        default = resolve_alias_map()[alias]
+        placed = home / "input" / user_name / default.filename
+        placed.parent.mkdir(parents=True, exist_ok=True)
+        placed.write_text("##fileformat=VCFv4.2\n", encoding="utf-8")
+        return {"path": placed}
+
+    monkeypatch.setattr(download_worker, "resolve_default_sample", fake_resolve)
+    ids = [examples.future_sample_id("alice", d) for d in defaults]
+    record = jobs.new_download_job(ids, jobs.DownloadRequest(user="alice", aliases=aliases))
+    done = download_worker.run_download(jobs.job_dir(record.job_id))
+
+    assert done.status == "partial"
+    assert [s.status for s in done.samples] == ["succeeded", "failed"]
+    assert "Zenodo unreachable" in done.samples[1].error
+    listed = {s.sample_id for s in catalog.list_samples().samples}
+    assert ids[0] in listed and ids[1] not in listed
+    assert examples.pending_public_samples("alice", catalog.list_samples().samples).keys() == {ids[1]}
+
+
 def test_concurrent_changes_to_one_user_s_cohorts_all_land(home: Path) -> None:
     """The API serves sync routes from a thread pool, so two edits can overlap; none may be lost."""
     workers = 16
@@ -866,6 +919,7 @@ def test_a_comparison_path_that_leaves_the_folder_is_refused(home: Path, name: s
         ("GET", "/api/users/alice/cohorts/c-0123abcd", None),
         ("POST", "/api/users/public/cohorts/from-example/anton-livia", None),
         ("GET", "/api/users/alice/example-cohorts", None),
+        ("POST", "/api/users/public/downloads", {"samples": ["public/x"]}),
         ("POST", "/api/users/public/comparisons", {"samples": ["public/a", "public/b"]}),
         ("GET", "/api/users/alice/cohorts", None),
         ("GET", "/api/users/alice/comparisons", None),

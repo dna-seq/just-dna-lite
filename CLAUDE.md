@@ -183,7 +183,12 @@ samples scheduled for download"): a configured public genome a user lacks may jo
 id, name, description, members by public-genome alias; Anton & Livia ships) are listed per user at `GET
 /api/users/{user}/example-cohorts` (each member's id and `on_this_machine`) and added in one call, `POST
 .../cohorts/from-example/{example_id}` (201): a member found on this machine is named by that sample (the user's own
-first), else by its future id. Older routes:
+first), else by its future id. **Downloading them**: `POST /api/users/{user}/downloads` {samples: future ids, each one
+the user lacks} answers 202 with a job of kind `download` (`jobs.create_download_job`, `DownloadRequest`: the user and
+one alias per genome, `examples.alias_of`, the shortest alias resolving to that genome alone), run by
+`python -m just_dna_pipelines.lite_mcp.download_worker` through `resources.resolve_default_sample` (Zenodo, cached,
+placed under its own name), one entry per genome, so one that fails names its reason and the job is `partial`.
+Tests: `tests/test_api.py` (the worker in process with the fetch patched). Older routes:
 `PUT .../cohorts/current` (the
 member list it becomes; each a listed sample, no repeats), `POST .../cohorts/new` (the replaced cohort becomes
 `previous`) and `POST .../cohorts/restore` (swaps the two). Each cohort may carry a name (`current_name`,
