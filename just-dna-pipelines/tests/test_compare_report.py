@@ -256,3 +256,19 @@ def test_the_evidence_cell_names_whose_ancestry_the_studies_include(monkeypatch,
     row = table.split('compare-row')[1]
     assert row.index('class="evidence-cell"') < row.index('class="genotype-cell')
     assert "your ancestry" not in html.split('class="ui variants compare-table"')[1].split("</table>")[0]
+
+
+def test_a_persons_effect_cell_names_them_not_you(monkeypatch, tmp_path) -> None:
+    """Each column group is about one named person: "Livia carries 2 of 2 G", never "You carry"."""
+    same = {"m": ("1.0.0", "sha256:aa")}
+    rows = []
+    for genotype in (["A", "G"], ["G", "G"]):
+        v = _row("rs1", genotype)
+        v.update(effect_allele="G", effect_size="1.3", effect_measure="OR", effect_copies=genotype.count("G"))
+        rows.append(v)
+    builts = iter([_built([_module([rows[0]])], same), _built([_module([rows[1]])], same)])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    html = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out").read_text()
+    table = html.split('class="ui variants compare-table"')[1].split("</table>")[0]
+    assert "Anton carries 1 of 2 G" in table and "Livia carries 2 of 2 G" in table
+    assert "You carry" not in table

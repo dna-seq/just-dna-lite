@@ -110,6 +110,12 @@ def merge_module(mods: list[dict], labels: list[str],
     # One effect scale across people (MULTI_SAMPLE_REPORT blocker 6): each person's bars were scaled to the largest
     # effect among their own rows, so equal bars in two columns could mean different sizes.
     report_logic.apply_effect_bars(merged)
+    # A row in a comparison is about a named person, never "you" (the genotype-model bar text, 2026-12-21).
+    for v in merged:
+        bar = v.get("effect_bar")
+        if bar and bar.get("text"):
+            bar["text"] = bar["text"].replace("You carry", f"{v['sample_label']} carries").replace(
+                ", like you", f", like {v['sample_label']}")
     # Each person's risk anchors were numbered in their own report, so two people shared ids; one anchor per position
     # now, the row every person's higher-risk chip at that position opens.
     positions = compare_positions(merged, len(labels))
