@@ -1,10 +1,12 @@
 import { createMemo, createResource, createSignal, For, Match, Show, Switch } from "solid-js";
 import {
+  addExampleCohort,
   changeCohort,
   createCohort,
   deleteCohort,
   getStatus,
   listCohorts,
+  listExampleCohorts,
   listComparisons,
   listSamples,
   type Cohort,
@@ -12,7 +14,7 @@ import {
   type SampleInfo,
   type SampleListing,
 } from "../api/client";
-import { CohortCard, cohortTitle, CohortView, type ExampleCohort } from "./CohortPanel";
+import { CohortCard, cohortTitle, CohortView } from "./CohortPanel";
 import { Notice } from "./Fomantic";
 import { SampleView } from "./SampleView";
 
@@ -20,7 +22,6 @@ import { SampleView } from "./SampleView";
 const PUBLIC_USER = "public";
 // The user a local installation's samples go to when none is named (the MCP's and the CLI's default).
 const DEFAULT_USER = "local";
-const EXAMPLE_KEY = "public-genomes";
 
 /** What the main area shows; `?cohort=ID`, `?example=KEY`, `?sample=USER/SAMPLE` and `?page=samples` name it. */
 type View =
@@ -69,21 +70,6 @@ function matches(sample: SampleInfo, query: string): boolean {
 /** The users whose samples are listed, sorted; the cohorts belong to one of them. */
 function usersOf(listing: SampleListing | undefined): string[] {
   return [...new Set((listing?.samples ?? []).map((sample) => sample.user))].sort();
-}
-
-/** The example cohort of the public genomes this installation is configured with: each one on this machine (the
- * copy in `user`'s folder first) and each still to download. None when no public genome is configured. */
-function exampleCohort(listing: SampleListing | undefined, user: string | null): ExampleCohort | null {
-  if (listing === undefined) return null;
-  const byLabel = new Map<string, SampleInfo>();
-  for (const sample of listing.samples) {
-    if (!sample.label) continue;
-    const seen = byLabel.get(sample.label);
-    if (seen === undefined || (sample.user === user && seen.user !== user)) byLabel.set(sample.label, sample);
-  }
-  const members = [...byLabel.values()].map((sample) => sample.sample_id);
-  if (members.length === 0 && listing.public_not_downloaded.length === 0) return null;
-  return { key: EXAMPLE_KEY, name: "Public genomes", members, missing: listing.public_not_downloaded };
 }
 
 /** The Sample editor: every sample on this machine, grouped by folder, with a search; a click opens a sample. It
@@ -155,7 +141,7 @@ function SampleEditor(props: { samples: SampleInfo[]; firstUser: string | null; 
  * cohort, a sample, or the Sample editor. */
 export default function SampleBrowser() {
   const [status] = createResource(getStatus);
-  const [listing] = createResource(listSamples);
+  const [listing, { refetch: refetchListing }] = createResource(listSamples);
   const address = typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
   const [view, setView] = createSignal<View>(viewFromAddress(address));
   const [chosenUser, setChosenUser] = createSignal<string | null>(address?.get("user") ?? null);
@@ -173,7 +159,26 @@ export default function SampleBrowser() {
   const [comparisons, { refetch: refetchComparisons }] = createResource(cohortUser, listComparisons);
   const [error, setError] = createSignal<string | null>(null);
   const myCohorts = () => (cohorts.error ? [] : (cohorts()?.cohorts ?? []));
-  const example = createMemo(() => exampleCohort(listing.error ? undefined : listing(), cohortUser()));
+  const [examples, { refetch: refetchExamples }] = createResource(cohortUser, listExampleCohorts);
+  const exampleList = () => (examples.error ? [] : (examples() ?? []));
+  const openExample = () => {
+    const v = view();
+    return v.kind === "example" ? exampleList().find((e) => e.example_id === v.key) : undefined;
+  };
+  const afterDownload = () => {
+    void refetchListing();
+    void refetchCohorts();
+    void refetchExamples();
+  };
+  const adopt = async (exampleId: string) => {
+    const user = cohortUser();
+    if (user === null) return;
+    const made = await guard(() => addExampleCohort(user, exampleId), "The example cohort was not added");
+    if (made) {
+      await refetchCohorts();
+      show({ kind: "cohort", id: made.cohort_id });
+    }
+  };
   const openCohort = () => {
     const v = view();
     return v.kind === "cohort" ? myCohorts().find((c) => c.cohort_id === v.id) : undefined;
@@ -236,7 +241,10 @@ export default function SampleBrowser() {
     }
   };
 
-  const toDownload = () => example()?.missing.length ?? 0;
+  const toDownload = () => new Set([
+    ...myCohorts().flatMap((c) => c.not_downloaded),
+    ...exampleList().flatMap((e) => e.members.filter((m) => !m.on_this_machine).map((m) => m.sample_id)),
+  ]).size;
   return (
     <div class="app-shell">
       <aside class="sidebar cohort-sidebar" aria-label="Cohorts and samples">
@@ -283,7 +291,7 @@ export default function SampleBrowser() {
                     subtitle={`${cohort.members.length} ${cohort.members.length === 1 ? "person" : "people"}`}
                     icon={cohort.members.length === 1 ? "user" : "users"}
                     selected={view().kind === "cohort" && (view() as { id: string }).id === cohort.cohort_id}
-                    toDownload={0}
+                    toDownload={cohort.not_downloaded.length}
                     onOpen={() => show({ kind: "cohort", id: cohort.cohort_id })}
                   />
                 )}
@@ -291,23 +299,20 @@ export default function SampleBrowser() {
             </Match>
           </Switch>
         </Show>
-        <Show when={example()}>
-          {(ex) => (
-            <>
-              <div class="side-group">Example cohorts</div>
+        <Show when={exampleList().length > 0}>
+          <div class="side-group">Example cohorts</div>
+          <For each={exampleList()}>
+            {(ex) => (
               <CohortCard
-                title={ex().name}
-                subtitle={`${ex().members.length + ex().missing.length} people · ${[...new Set([
-                  ...ex().members.map((id) => samples().find((s) => s.sample_id === id)?.license ?? ""),
-                  ...ex().missing.map((g) => g.license),
-                ].filter(Boolean))].join(" and ")}`}
+                title={ex.name}
+                subtitle={`${ex.members.length} people · ${[...new Set(ex.members.map((m) => m.license).filter(Boolean))].join(" and ")}`}
                 icon="users"
-                selected={view().kind === "example"}
-                toDownload={ex().missing.length}
-                onOpen={() => show({ kind: "example", key: ex().key })}
+                selected={view().kind === "example" && (view() as { key: string }).key === ex.example_id}
+                toDownload={ex.members.filter((m) => !m.on_this_machine).length}
+                onOpen={() => show({ kind: "example", key: ex.example_id })}
               />
-            </>
-          )}
+            )}
+          </For>
         </Show>
         <div class="side-spacer" />
         <div class="side-editor">
@@ -357,15 +362,16 @@ export default function SampleBrowser() {
                 onOpenSample={(id) => show({ kind: "sample", id })}
                 onCompared={() => void refetchComparisons()}
                 onAdopt={() => undefined}
+                onDownloaded={afterDownload}
               />
             )}
           </Match>
-          <Match when={view().kind === "example" && example()} keyed>
-            {(ex) => (
+          <Match when={openExample()?.example_id} keyed>
+            {(exampleId) => (
               <CohortView
                 user={cohortUser() ?? ""}
                 cohort={null}
-                example={ex}
+                example={openExample()}
                 readOnly={readOnly()}
                 samples={samples()}
                 comparisons={comparisons}
@@ -373,7 +379,8 @@ export default function SampleBrowser() {
                 onDelete={() => undefined}
                 onOpenSample={(id) => show({ kind: "sample", id })}
                 onCompared={() => void refetchComparisons()}
-                onAdopt={() => void newCohort(ex.name, ex.members)}
+                onAdopt={() => void adopt(exampleId)}
+                onDownloaded={afterDownload}
               />
             )}
           </Match>

@@ -5,11 +5,12 @@ import {
   followJob,
   listReports,
   startComparison,
+  startDownloads,
+  type ExampleCohort,
   type Cohort,
   type CohortChange,
   type ComparisonFile,
   type JobView,
-  type PublicSample,
   type ReportFile,
   type SampleInfo,
 } from "../api/client";
@@ -31,15 +32,6 @@ const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 /** The name a cohort shows: its own, else its members' names, else "Unnamed cohort". */
 export function cohortTitle(cohort: { name: string; members: string[] }, samples: SampleInfo[]): string {
   return cohort.name || cohort.members.map((id) => shortName(samples, id)).join(", ") || "Unnamed cohort";
-}
-
-/** An example cohort: the public genomes this installation is configured with, those on this machine and those
- * still to download from Zenodo. Built from the sample listing (`label` marks a configured public genome). */
-export interface ExampleCohort {
-  key: string;
-  name: string;
-  members: string[];
-  missing: PublicSample[];
 }
 
 /** A cohort card in the sidebar (docs/ui_mockups/cohort_open.html): name, how many people, and a download icon when
@@ -82,6 +74,8 @@ interface ViewProps {
   onOpenSample: (id: string) => void;
   onCompared: () => void;
   onAdopt: () => void;
+  /** After a download job ended: the samples and cohorts are read again. */
+  onDownloaded: () => void;
 }
 
 type CohortTab = "about" | "reports" | "prs";
@@ -96,7 +90,30 @@ async function memberReports(args: { ids: string[]; samples: SampleInfo[] }): Pr
  * tabs: About cohort first (who is in it, the name and notes, editable, with Add samples), Reports (the comparisons
  * of exactly these people, then each person's own) and Polygenic scores. Anton, 2026-12-21 (653692725). */
 export function CohortView(props: ViewProps) {
-  const members = () => props.cohort?.members ?? props.example?.members ?? [];
+  // Every member, then those not on this machine yet (public genomes to download), then those that are.
+  const allIds = () => props.cohort?.members ?? props.example?.members.map((m) => m.sample_id) ?? [];
+  const pending = () =>
+    props.cohort?.not_downloaded ?? props.example?.members.filter((m) => !m.on_this_machine).map((m) => m.sample_id) ?? [];
+  const members = () => allIds().filter((id) => !pending().includes(id));
+  const pendingLabel = (id: string) => props.example?.members.find((m) => m.sample_id === id)?.label ?? id.split("/").pop() ?? id;
+  const [download, setDownload] = createSignal<JobView | null>(null);
+  const downloading = () => {
+    const current = download();
+    return current !== null && !finishedJob(current);
+  };
+  const startDownload = async () => {
+    setStartError(null);
+    try {
+      const started = await startDownloads(props.user, pending());
+      setDownload(started);
+      followJob(started.job_id, setDownload, (last) => {
+        if (last !== null) setDownload(last);
+        props.onDownloaded();
+      });
+    } catch (error) {
+      setStartError(String((error as Error).message));
+    }
+  };
   const editable = () => !props.readOnly && props.cohort !== null;
   const [tab, setTab] = createSignal<string>("about");
   const [job, setJob] = createSignal<JobView | null>(null);
@@ -206,14 +223,14 @@ export function CohortView(props: ViewProps) {
             </button>
           )}
         </For>
-        <For each={props.example?.missing ?? []}>
-          {(genome) => (
-            <span class="ui basic orange label" title="Not on this machine yet">
-              <i class="cloud download icon" aria-hidden="true" />{genome.label}
+        <For each={pending()}>
+          {(id) => (
+            <span class="ui basic orange label" title="Not on this machine yet: Download on the About cohort tab">
+              <i class="cloud download icon" aria-hidden="true" />{pendingLabel(id)}
             </span>
           )}
         </For>
-        <Show when={members().length === 0 && !props.example}>
+        <Show when={allIds().length === 0}>
           <span class="muted">No one in this cohort yet: add samples on the About cohort tab.</span>
         </Show>
       </p>
@@ -228,7 +245,9 @@ export function CohortView(props: ViewProps) {
       <div class="ui bottom attached segment tab-body sample-tab-body">
         <Switch>
           <Match when={tab() === "about"}>
-            <AboutCohort {...props} members={members()} shared={shared()} editable={editable()} adding={adding()}
+            <AboutCohort {...props} members={members()} allIds={allIds()} pending={pending()} pendingLabel={pendingLabel}
+                         download={download()} downloading={downloading()} onDownload={() => void startDownload()}
+                         startError={startError()} shared={shared()} editable={editable()} adding={adding()}
                          onAdding={setAdding} />
           </Match>
           <Match when={tab() === "reports"}>
@@ -341,6 +360,13 @@ export function CohortView(props: ViewProps) {
 /** About cohort: the name and notes (editable), who is in it with where each file is, Add samples, and Delete. */
 function AboutCohort(props: ViewProps & {
   members: string[];
+  allIds: string[];
+  pending: string[];
+  pendingLabel: (id: string) => string;
+  download: JobView | null;
+  downloading: boolean;
+  onDownload: () => void;
+  startError: string | null;
   shared: string[];
   editable: boolean;
   adding: boolean;
@@ -359,7 +385,7 @@ function AboutCohort(props: ViewProps & {
     const q = query().trim().toLowerCase();
     return props.samples.filter(
       (sample) =>
-        !props.members.includes(sample.sample_id) &&
+        !props.allIds.includes(sample.sample_id) &&
         (!q || [sample.sample, sample.label ?? "", sample.user, ...sample.aliases].some((t) => t.toLowerCase().includes(q))),
     );
   };
@@ -388,7 +414,7 @@ function AboutCohort(props: ViewProps & {
             <td>Notes</td>
             <td>
               <Show when={props.editable}
-                    fallback={props.example ? "The public genomes this installation offers, published with open licences." : <span class="muted">None</span>}>
+                    fallback={props.example?.description || <span class="muted">None</span>}>
                 <div class="ui form">
                   <textarea rows={3} maxLength={NOTES_MAX} placeholder="Add a note about this cohort: who they are, why they are compared"
                             aria-label="Notes about the cohort" value={notes()} disabled={busy()}
@@ -411,7 +437,7 @@ function AboutCohort(props: ViewProps & {
       </table>
 
       <div class="list-heading">Who is in it</div>
-      <Show when={props.members.length > 0 || (props.example?.missing.length ?? 0) > 0}
+      <Show when={props.allIds.length > 0}
             fallback={<p class="muted">No one yet. Add samples to compare them.</p>}>
         <table class="ui very basic table members-table">
           <thead>
@@ -439,7 +465,7 @@ function AboutCohort(props: ViewProps & {
                       <Show when={props.editable}>
                         <button type="button" class="ui mini basic icon button" title={`Remove ${id} from the cohort`}
                                 aria-label={`Remove ${id} from the cohort`} disabled={busy()}
-                                onClick={() => void change({ members: props.members.filter((m) => m !== id) })}>
+                                onClick={() => void change({ members: props.allIds.filter((m) => m !== id) })}>
                           <i class="delete icon" aria-hidden="true" />
                         </button>
                       </Show>
@@ -448,18 +474,21 @@ function AboutCohort(props: ViewProps & {
                 );
               }}
             </For>
-            <For each={props.example?.missing ?? []}>
-              {(genome) => (
-                <tr>
-                  <td><b>{genome.label}</b></td>
-                  <td class="file-cell">{genome.filename}</td>
-                  <td>{genome.reference_genome}</td>
-                  <td>{genome.sex ?? ""}</td>
-                  <td>{genome.license}</td>
-                  <td>0</td>
+            <For each={props.pending}>
+              {(id) => (
+                <tr class="pending-row">
+                  <td><b>{props.pendingLabel(id)}</b></td>
+                  <td class="file-cell">{id.split("/").pop()} <span class="muted">({id.split("/")[0]})</span></td>
+                  <td colspan="4" class="muted">Known once downloaded</td>
                   <td><i class="orange cloud download icon" aria-hidden="true" />To download</td>
                   <td class="row-actions">
-                    <a class="ui mini basic button" href={genome.zenodo_url} target="_blank" rel="noopener">Zenodo</a>
+                    <Show when={props.editable}>
+                      <button type="button" class="ui mini basic icon button" title={`Remove ${id} from the cohort`}
+                              aria-label={`Remove ${id} from the cohort`} disabled={busy()}
+                              onClick={() => void change({ members: props.allIds.filter((m) => m !== id) })}>
+                        <i class="delete icon" aria-hidden="true" />
+                      </button>
+                    </Show>
                   </td>
                 </tr>
               )}
@@ -467,8 +496,35 @@ function AboutCohort(props: ViewProps & {
           </tbody>
         </table>
       </Show>
-      <Show when={props.example && (props.example?.missing.length ?? 0) > 0}>
-        <p class="muted">A genome not on this machine is imported in the current app ({CURRENT_APP}) for now.</p>
+      <Show when={props.pending.length > 0 || props.download}>
+        <div class="ui message download-strip" classList={{ warning: props.pending.length > 0 && !props.downloading }}>
+          <Switch>
+            <Match when={props.downloading}>
+              <i class="notched circle loading icon" aria-hidden="true" />
+              Downloading {props.pending.length === 1 ? "1 genome" : `${props.pending.length} genomes`} from Zenodo ({props.download?.status})…
+            </Match>
+            <Match when={props.download && props.download.status !== "succeeded" && props.download.error}>
+              <i class="exclamation circle icon" aria-hidden="true" />
+              The download {props.download?.status}: {props.download?.error}
+            </Match>
+            <Match when={props.pending.length === 0}>
+              <i class="green check icon" aria-hidden="true" />
+              Every genome of this cohort is on this machine now.
+            </Match>
+            <Match when={true}>
+              <i class="cloud download icon" aria-hidden="true" />
+              {props.pending.length === 1 ? "1 genome is" : `${props.pending.length} genomes are`} not on this machine yet.
+              <Show when={!props.readOnly}>
+                <button type="button" class="ui small orange button" onClick={() => props.onDownload()}>
+                  <i class="download icon" aria-hidden="true" />Download {props.pending.length === 1 ? "it" : "them"}
+                </button>
+              </Show>
+            </Match>
+          </Switch>
+        </div>
+      </Show>
+      <Show when={props.startError}>
+        <div class="ui negative message">{props.startError}</div>
       </Show>
 
       <div class="actions">
@@ -479,7 +535,7 @@ function AboutCohort(props: ViewProps & {
           </button>
         </Show>
         <Show when={props.cohort === null && !props.readOnly}>
-          <button type="button" class="ui teal button" disabled={props.members.length === 0} onClick={() => props.onAdopt()}>
+          <button type="button" class="ui teal button" disabled={props.allIds.length === 0} onClick={() => props.onAdopt()}>
             <i class="copy outline icon" aria-hidden="true" />
             Make it my cohort
           </button>
@@ -512,7 +568,7 @@ function AboutCohort(props: ViewProps & {
                   <li>
                     <span class="add-name"><b>{sample.label ?? sample.sample}</b> <span class="muted">{sample.user} · {sample.annotated_modules.length} modules</span></span>
                     <button type="button" class="ui mini teal button" disabled={busy()}
-                            onClick={() => void change({ members: [...props.members, sample.sample_id] })}>
+                            onClick={() => void change({ members: [...props.allIds, sample.sample_id] })}>
                       <i class="plus icon" aria-hidden="true" />Add
                     </button>
                   </li>

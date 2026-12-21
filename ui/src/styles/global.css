@@ -357,3 +357,8 @@ body { background: var(--tint); }
   50% { box-shadow: inset 0 3px 0 #2185d0, 0 0 0 4px rgba(33, 133, 208, 0.35); }
 }
 @media (prefers-reduced-motion: reduce) { .ui.tabular.menu .item.tab-running { animation: none; } }
+
+/* A cohort with public genomes not on this machine: one strip under its members, with the Download button. */
+.download-strip.ui.message { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; border-radius: var(--round); }
+.download-strip .ui.button { margin: 0 0 0 auto; }
+.pending-row td { color: #8a5a00; }

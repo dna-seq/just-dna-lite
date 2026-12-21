@@ -204,7 +204,7 @@ with its members through new and restore and heads the cohort view. A cohort may
 public user's comparisons written beforehand with `pipelines compare-report`. **The UI** (the layout Anton approved in
 `docs/ui_mockups/cohort_open.html`, built on his go, 653692725) is a sidebar and a main area: the sidebar holds the folder
 choice, New cohort, *My cohorts* and *Example cohorts* as cards (the open one teal, bridged to the panel; the example is the
-configured public genomes, built for now from the sample listing, a download icon on one not on this machine) and a *Sample
+configured example cohorts from `GET .../example-cohorts`, *Make it my cohort* posting `.../from-example/{id}`; a card counts its members not on this machine with a download icon, and About cohort offers *Download*, a `download` job it follows, then reads samples and cohorts again) and a *Sample
 editor* button at its foot, which opens every sample grouped by folder with a search in the main area (the long sample list
 left the sidebar). A sample opens on its banner (*New analysis*) and tabs (Reports first, Polygenic scores, Files; the look
 in docs/DESIGN.md, "The page and its tabs"). A cohort opens on the banner with *New analysis*, its members as chips, and

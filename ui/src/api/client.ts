@@ -64,6 +64,25 @@ export interface Cohort {
   description: string;
   created_at: string;
   updated_at: string;
+  /** Members that are public genomes not on this machine yet (set when served); `startDownloads` fetches them. */
+  not_downloaded: string[];
+}
+
+/** One public genome of an example cohort, as it stands for the user (`examples.ExampleMember`). */
+export interface ExampleMember {
+  label: string;
+  license: string;
+  sample_id: string;
+  on_this_machine: boolean;
+}
+
+/** An example cohort from `modules.yaml` `example_cohorts` (`examples.ExampleCohortView`). */
+export interface ExampleCohort {
+  example_id: string;
+  name: string;
+  description: string;
+  members: ExampleMember[];
+  all_on_this_machine: boolean;
 }
 
 export interface CohortList {
@@ -145,7 +164,17 @@ export const changeCohort = (user: string, cohortId: string, change: CohortChang
   request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}`, { method: "PATCH", body: change });
 
 /** Remove a cohort from the list; its comparisons stay. */
-export const deleteCohort = (user: string, cohortId: string): Promise<void> =>
+export const listExampleCohorts = (user: string): Promise<ExampleCohort[]> => get(`${userPath(user)}/example-cohorts`);
+
+/** Make an example cohort the user's own: a new cohort, first in the list. */
+export const addExampleCohort = (user: string, exampleId: string): Promise<Cohort> =>
+  request(`${userPath(user)}/cohorts/from-example/${encodeURIComponent(exampleId)}`, { method: "POST" });
+
+/** Fetch public genomes not on this machine yet (a cohort's `not_downloaded`); answers at once with the job. */
+export const startDownloads = (user: string, samples: string[]): Promise<JobView> =>
+  request(`${userPath(user)}/downloads`, { method: "POST", body: { samples } });
+
+export const deleteCohort =(user: string, cohortId: string): Promise<void> =>
   request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}`, { method: "DELETE" });
 
 export const listComparisons = (user: string): Promise<ComparisonFile[]> => get(`${userPath(user)}/comparisons`);
