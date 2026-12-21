@@ -2372,7 +2372,7 @@ def test_an_odds_ratio_bar_is_copies_times_log_or_scaled_to_the_largest_two_copy
     assert rows[0]["effect_bar"]["tone"] == "risk" and rows[3]["effect_bar"]["tone"] == "protective"
     assert rows[2]["effect_bar"]["width"] == 0 and rows[2]["effect_bar"]["tone"] == "neutral"
     assert rows[3]["effect_bar"]["offset"] < 0 < rows[0]["effect_bar"]["offset"]
-    assert "4× the odds for 2 copies" in rows[0]["effect_bar"]["text"] and "OR" not in rows[0]["effect_bar"]["text"]
+    assert "4× the odds, 2 copies (2× the odds each)" in rows[0]["effect_bar"]["text"] and "OR" not in rows[0]["effect_bar"]["text"]
     assert rows[2]["effect_bar"]["text"].startswith("None of your copies is the effect allele")
     assert "no change" not in rows[2]["effect_bar"]["text"]
 
@@ -2529,7 +2529,7 @@ def test_the_collapsed_row_shows_a_short_unit_and_the_key_names_it() -> None:
     apply_effect_bars([v])
     html = _render(other_modules=[_module_data([v])])
     row = html.split('class="variant-summary')[1].split("</tr>")[0]
-    assert "pmid-" not in row and "-0.024 for 1 copy" in row
+    assert "pmid-" not in row and "-0.024, 1 copy" in row
     key = html.split('class="effect-bar-key"')[1].split("</div>")[0]
     assert "personality trait score per copy of the effect allele" in key and "pmid-" not in key
 
@@ -2715,7 +2715,7 @@ def test_a_row_takes_the_unit_of_the_study_whose_estimate_it_carries() -> None:
     v = _build_variant(_effect_row("rs12913832", ["A", "A"], 0.74, "OR", allele="A", unit=None), {"rs12913832": studies})
     assert v["effect_unit"] == "odds ratio per copy for a low tan response"
     apply_effect_bars([v])
-    assert v["effect_bar"] is not None and "0.548× the odds for 2 copies" in v["effect_bar"]["text"]
+    assert v["effect_bar"] is not None and "0.548× the odds, 2 copies" in v["effect_bar"]["text"]
     w = _build_variant(_effect_row("rs1", ["A", "A"], 0.33, "OR", allele="A", unit=None), {"rs1": studies})
     assert w["effect_unit"] == ""  # no study carries 0.33 and the rest disagree: nothing taken
 
@@ -3467,3 +3467,20 @@ def test_tier_is_a_column_and_the_higher_risk_list_folds_past_eight() -> None:
     chips = html[html.index('class="risk-list"'):]
     chips = chips[:chips.index("</nav>")]
     assert chips.count("onclick=\"revealRow") == n and "and 3 more" in chips
+
+
+def test_the_section_shows_one_line_before_its_table_and_folds_the_rest() -> None:
+    """Three simulated readers (2026-12-21): six paragraphs stood before the first row. Only 'not a score' stays
+    visible; the explanations fold; a Phenotype column the same on every row is not shown; an effect is said once."""
+    variants = [_build_variant(_effect_row(f"rs{i}", ["C", "T"], 1.04 + i / 100, "OR"), {}) for i in range(3)]
+    variants[0]["restored"] = True
+    apply_effect_bars(variants)
+    module = _module_data(variants)
+    module["summary"].update(directional=True, weighted=False, total_restored=1)
+    html = _render(other_modules=[module])
+    section = html[html.index('id="module-synthetic"'):]
+    before_table = section[:section.index("<table")]
+    visible = re.sub(r"<details.*?</details>", "", before_table, flags=re.S)
+    assert "not a score" in visible and "Inferred means" not in visible and "How to read this section" in before_table
+    assert "<th title=\"The trait this result is about.\">Phenotype</th>" not in html
+    assert re.search(r"1\.\d+× the odds, 1 copy<", html) and "per copy)" not in html

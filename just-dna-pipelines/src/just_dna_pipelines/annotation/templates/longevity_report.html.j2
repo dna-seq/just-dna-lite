@@ -313,6 +313,8 @@ table.ui tbody tr.variant-summary.pair-first > td { border-top: 2px solid #9fb3c
 .compare-differ { background:#fdecd8; color:#8a3b00; } .compare-differ-inf { background:#fdf5ea; color:#8a5a20; }
 .compare-same { background:#e5f4ea; color:#1f6b3d; } .compare-one { background:#eef0f4; color:#4b5565; }
 .person-head { margin-top: 1.2rem; }
+.section-howto { max-width: 900px; margin: 0 0 1rem; }
+.section-howto > summary { cursor: pointer; color: var(--blue-dark); font-weight: 600; padding: 0.3rem 0; }
 .section-intro {
     max-width: 900px;
     margin: 0 0 1.4rem;
@@ -939,7 +941,7 @@ window.addEventListener("scroll", function() {
 {# Compact (Anton, 2026-12-21: "having them as a long list eats too much space"): one line of chips, each linking to its
    row, its finding in the tooltip; the first eight shown, the rest folded. #}
 {% macro risk_list(rows, list_id, heading, show_module=false) %}{% if rows %}<nav class="risk-list" id="{{ list_id }}" aria-label="{{ heading }}"><p>{{ heading }} ({{ rows | length }})</p><ul class="risk-chips">{% for r in rows[:8] %}{{ risk_chip(r, show_module) }}{% endfor %}</ul>{% if rows | length > 8 %}<details><summary>and {{ rows | length - 8 }} more</summary><ul class="risk-chips">{% for r in rows[8:] %}{{ risk_chip(r, show_module) }}{% endfor %}</ul></details>{% endif %}</nav>{% endif %}{% endmacro %}
-{% macro heritability_note() %}<p class="section-intro heritability-note">Heritability, beside each table, says how much of the difference between people in a population comes from genes overall (twin or family studies) and how much common DNA spots like these can see. It describes a population, not you, and neither it nor an odds ratio says how much of that difference this module's spots explain.</p>{% endmacro %}
+{% macro heritability_note() %}<details class="section-howto"><summary>What heritability means</summary><p class="section-intro heritability-note">Heritability, beside each table, says how much of the difference between people in a population comes from genes overall (twin or family studies) and how much common DNA spots like these can see. It describes a population, not you, and neither it nor an odds ratio says how much of that difference this module's spots explain.</p></details>{% endmacro %}
 {% macro heritability_label(h) %}
 {% if h and h.found %}<p class="heritability-label" data-heritability="found"><strong>Heritability:</strong> genes overall {{ h.genes }} · common DNA spots {{ h.spots }} · <span class="her-meaning">{{ h.meaning }}</span></p>
 {% else %}<p class="heritability-label" data-heritability="missing"><strong>Heritability:</strong> not yet found</p>{% endif %}
@@ -1016,7 +1018,7 @@ window.addEventListener("scroll", function() {
 {# A size drawn without a personal bar (`report_logic._study_estimate`): the study's estimate, never the reader's.
    A dot sits on a log axis centred on no effect; the reader's allele count is a separate line, never multiplied in. #}
 {% macro study_estimate(v) %}{% set e = v.effect_study %}<div class="study-estimate study-estimate-{{ e.kind }}" data-kind="{{ e.kind }}" title="No effect is drawn for you: {{ v.effect_missing }}.">{% if e.kind == "dot" %}<small class="study-dot-head">Study: <strong>{{ e.number }}×</strong> {{ e.words }} {{ e.per }} {{ e.allele }} · {{ e.side }}</small><span class="effect-dot-scale" role="img" aria-label="{{ e.label }}" title="{{ e.label }}: the study's estimate for one copy, not multiplied by yours"><span class="effect-bar-centre"></span><span class="effect-dot" style="left:{{ e.left }}%"></span></span><span class="effect-bar-ends"><span>{{ e.ends[0] }}</span><span>1 · no difference</span><span>{{ e.ends[1] }}</span></span>{% endif %}{% if e.text %}<small class="muted-note">{{ e.text }}</small>{% endif %}{% if e.kind != "unresolved" and v.effect_copies is not none and v.effect_allele %}<small class="muted-note">{% if v.restored %}Inferred, not read: {% else %}You carry {% endif %}{{ v.effect_copies }} of 2 {{ v.effect_allele }}</small>{% endif %}</div>{% endmacro %}
-{% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"><span class="effect-bar" role="img" aria-label="{{ bar.text }}" title="{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small></div>{% elif v.effect_study %}{{ study_estimate(v) }}{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing or 'no bar' }}.">{{ v.effect_reported }}</small>{% elif v.effect_missing and v.effect_missing.startswith("no estimate given") %}<small class="muted-note" title="The module gives no effect size for evidence it rates tier D on its own scale; the module's notes say what each tier means.">no estimate: evidence tier D</small>{% else %}<small class="muted-note">no measured size</small>{% endif %}{% endmacro %}
+{% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"><span class="effect-bar" role="img" aria-label="{{ bar.text }}" title="{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small></div>{% elif v.effect_study %}{{ study_estimate(v) }}{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing or 'no bar' }}.">{{ v.effect_reported }}</small>{% elif v.effect_missing and v.effect_missing.startswith("no estimate given") %}<small class="muted-note" title="The module gives no effect size for evidence it rates tier D on its own scale; the module's notes say what each tier means.">no estimate: evidence tier D</small>{% else %}<small class="muted-note" title="The module's data gives this row no effect size, even where its finding text quotes one.">no size in the module's data</small>{% endif %}{% endmacro %}
 
 {% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype, show_tier) %}
 <tbody id="{{ tbody_id }}">
@@ -1201,7 +1203,8 @@ window.addEventListener("scroll", function() {
 {% set show_result = variants | selectattr("phenotype") | list | length > 0 %}
 {% set show_bar = (variants | selectattr("effect_bar") | list | length > 0) or (variants | selectattr("effect_reported") | list | length > 0) or (variants | selectattr("effect_study") | list | length > 0) %}
 {% set show_evidence = variants | selectattr("evidence_summary") | list | length > 0 %}
-{% set show_phenotype = variants | selectattr("trait_label") | list | length > 0 %}
+{# The Phenotype column only when its rows name more than one trait (a constant column repeated on every row). #}
+{% set show_phenotype = variants | selectattr("trait_label") | map(attribute="trait_label") | unique | list | length > 1 %}
 {# Tier is its own column (Anton, 2026-12-21: "make tier a separate column"), shown where a row carries one. #}
 {% set show_tier = variants | selectattr("tier") | list | length > 0 %}
 {% if variants | selectattr("effect_bar") | list %}{{ effect_bar_key(variants) }}{% endif %}
@@ -1227,7 +1230,7 @@ window.addEventListener("scroll", function() {
    2026-12-14: "a shared key explaining the adjusted ... scale"). #}
 {% macro effect_bar_key(variants) %}
 {% set toned = variants | selectattr("effect_bar") | map(attribute="effect_bar.tone") | unique | list %}
-<div class="effect-bar-key">
+<details class="section-howto effect-key-fold"><summary>How to read the effect bars</summary><div class="effect-bar-key">
     <span class="effect-bar" aria-hidden="true"><span class="effect-bar-centre"></span></span>
     <p><strong>How to read the effect bars.</strong> The line in the middle is no effect. A bar shows what your
     copies of the allele the study measured add up to: the study's effect for one copy, times the copies you
@@ -1244,7 +1247,7 @@ window.addEventListener("scroll", function() {
     No bar where the study gave no size, where it states its effect neither per copy nor for your genotype (its
     figure is then shown as a dot or in words), where your genotype is inferred, or where the allele orientation
     is not confirmed.</p>
-</div>
+</div></details>
 {% endmacro %}
 
 {% macro variant_table_shell(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype, show_tier) %}
@@ -1549,7 +1552,6 @@ window.addEventListener("scroll", function() {
             The <strong>{{ mod.display_name }}</strong> module matched {{ mod.summary.total_variants }}
             variant{% if mod.summary.total_variants != 1 %}s{% endif %}, all read from your file.
             {% endif %}
-            Expand a row to inspect the conclusion, evidence, and any additional authored fields.
         </p>
         {% if not mod.summary.directional %}<p class="section-intro">These results describe traits rather than good or bad outcomes: the module marks none of them as protective or risky, so they are not counted as positive or negative and their weights are not coloured.</p>{% endif %}
         <div class="summary-card">
@@ -1577,11 +1579,17 @@ window.addEventListener("scroll", function() {
             {% endif %}
         </div>
         {{ risk_list(mod.risk_rows, "module-" ~ mod.module_name ~ "-risk", "Higher-risk results read from your file") }}
+        {% if mod.summary.directional and not mod.summary.weighted and read_count > 0 %}<p class="section-intro">Each row is its own association, with its own evidence. The counts above are not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
+        {# The explanations a reader needs once, folded (three simulated readers, 2026-12-21: six paragraphs stood before the
+           first row; only "not a score" stayed visible). #}
+        <details class="section-howto"><summary>How to read this section</summary>
         {# One plain sentence beside the count (the maintainer, 2026-12-14, of the skin_looks report). #}
         {{ ancestry_summary(mod.summary.ancestry_counts) }}
         {% if mod.summary.total_restored %}<p class="section-intro">Inferred means your file has no entry at that position, so the report assumes you carry the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from your DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
-        {% if mod.summary.directional and not mod.summary.weighted and read_count > 0 %}<p class="section-intro">Each row is its own association, with its own evidence. The counts above are not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
+
+        <p class="section-intro">Tier is the module's own evidence grade: S strongest, then A to D; D means reported once and not confirmed.</p>
         {% set coverage_module = mod.coverage_key or mod.module_name %}{% include "coverage_note.html.j2" %}
+        </details>
         {% endfor %}
         {{ heritability_note() }}
         {{ meta_findings_block(mod.meta_findings or []) }}

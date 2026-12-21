@@ -1788,7 +1788,10 @@ def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
         return f"{times(per_copy)} for {who}, like you"
     if copies == 0:
         return f"None of your copies is the effect allele ({times(per_copy)} per copy in the study)"
-    return f"{times(copies * per_copy)} for {copies} {plural} ({times(per_copy)} per copy)"
+    # The effect once (three simulated readers, 2026-12-21: "1.04× for 1 copy (1.04× per copy)" said it twice).
+    if copies == 1:
+        return f"{times(per_copy)}, 1 copy"
+    return f"{times(copies * per_copy)}, {copies} {plural} ({times(per_copy)} each)"
 
 
 def _reported_number(variant: dict) -> str:
@@ -1935,7 +1938,8 @@ def _disease_words(variant: dict) -> str:
 
 _STUDY_NOTES: dict[str, str] = {
     "unit": "The study did not specify how the effect changes with each copy. The dot shows the study estimate.",
-    "inferred": "Your genotype here is inferred, not read. The dot shows the study estimate.",
+    # The genotype cell already says "inferred"; the dot needs no second sentence (the readers, 2026-12-21).
+    "inferred": "",
     "dosage_model_poor": "The study's per-copy model fits poorly here. The dot shows its estimate for one copy.",
     "genotype": "The study's figure is for another genotype than yours. The dot shows the study estimate.",
 }
