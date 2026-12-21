@@ -593,7 +593,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   each output; the web UI's output list skips it); a run from before it says "not recorded why". Each
   person's summary, coverage, uncovered calls and At a glance show in turn (`people`, `opening_summaries`). A module
   whose version or digest differs is refused (`ModuleVersionMismatch`) unless `--allow-mismatch`, then said in its
-  section. A module only some samples ran, and Longevity Map's pathway layout, are named as not compared. It reads
+  section. A module only some samples ran is named as not compared; Longevity Map's pathway tables are joined like any
+  module, one group per pathway (`longevity_as_module`). It reads
   each sample's latest run. Written to `<user>/comparisons/` with a manifest. Tests: `tests/test_compare_report.py`.
 - **Each row opens on an effect bar where the module states a size** (`report_logic.apply_effect_bars`, after
   `apply_directionality`; the maintainer, 2026-12-14): copies of the effect allele × the per-copy effect (ln of

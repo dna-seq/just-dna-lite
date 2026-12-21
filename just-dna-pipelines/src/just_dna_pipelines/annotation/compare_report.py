@@ -5,7 +5,8 @@ Anton, 2026-12-20 ("can you work on blockers" of docs/MULTI_SAMPLE_REPORT.md). E
 row keeps its genotype, finding, effect, evidence, details and AI links. Rows of one module are joined on their
 position (`variant_key`, else rsID): each position shows one labelled row per person, and the first row of the group
 says how they compare. Per-person blocks (summary, coverage, uncovered calls, At a glance) are shown for each person
-in turn. A module whose version or digest differs between samples is refused, or flagged when asked.
+in turn. A module whose version or digest differs between samples is refused, or flagged when asked. Longevity
+Map's pathway tables are joined the same way, one group per pathway (`longevity_as_module`).
 """
 
 from __future__ import annotations
@@ -109,6 +110,7 @@ def merge_module(mods: list[dict], labels: list[str],
     old = {g.get("category") or g["title"]: g for m in mods for g in (m.get("groups") or [])}
     for g in groups or []:
         src = old.get(g.get("category") or g["title"], {})
+        g["title"] = src.get("title", g["title"])
         g["description"] = src.get("description", [])
         g["heritability"] = src.get("heritability", {"found": False})
     people = [{"label": label, "mod": {**m, "coverage_key": f"{m['module_name']}@{label}"}}
@@ -117,6 +119,34 @@ def merge_module(mods: list[dict], labels: list[str],
            for m, label in zip(mods, labels) for s in (m.get("pgs_scores") or [])]
     return {**mods[0], "variants": merged, "groups": groups, "people": people, "uncovered": None, "pgs_scores": pgs,
             "risk_rows": [v for v in merged if v.get("higher_risk")]}
+
+
+def longevity_as_module(longevity: dict, display_name: str) -> dict:
+    """Longevity Map's pathway view model in the shape of any other module's, so a comparison joins it the same way.
+
+    Its single report draws one table per pathway (`build_longevity_report_data`); here each pathway becomes a
+    category group with its own title and description, and every table keeps the module's one heritability label.
+    Rows keep the order and the higher-risk marks the pathway tables gave them.
+    """
+    cats = longevity["categories"]
+    variants = [v for c in cats.values() for v in c["variants"]]
+    groups = [{"category": key, "title": c["title"], "description": [c["description"]] if c.get("description") else [],
+               "heritability": longevity.get("heritability", {"found": False}), "variants": c["variants"]}
+              for key, c in cats.items() if c["variants"]]
+    summary = {**longevity["summary"], "risk_authored": any(v.get("direction") == "risk" for v in variants),
+               "clinvar_panel_positions": None}
+    return {**longevity, "display_name": display_name, "variants": variants, "groups": groups, "summary": summary,
+            "uncovered": None}
+
+
+def _other_modules(ctx: dict) -> list[dict]:
+    """A sample's modules in the generic shape, Longevity Map's pathway section included (RM20 step 2)."""
+    longevity = ctx.get("longevity")
+    if not longevity:
+        return list(ctx["other_modules"])
+    name = longevity["module_name"]
+    display = (ctx.get("module_display_names") or {}).get(name, "Longevity Variants")
+    return [longevity_as_module(longevity, display), *ctx["other_modules"]]
 
 
 def check_module_versions(builts: list[dict], labels: list[str]) -> dict[str, dict[str, tuple]]:
@@ -141,17 +171,18 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
             f"{name}: " + ", ".join(f"{label} {v or '?'} {(d or '')[:15]}" for label, (v, d) in per.items())
             for name, per in mismatched.items()))
     ctxs = [b["context"] for b in builts]
-    names_each = [{m["module_name"] for m in c["other_modules"]} for c in ctxs]
+    mods_each = [_other_modules(c) for c in ctxs]
+    names_each = [{m["module_name"] for m in mods} for mods in mods_each]
     common = set.intersection(*names_each)
-    first = {m["module_name"]: m for m in ctxs[0]["other_modules"]}
-    other = [merge_module([next(m for m in c["other_modules"] if m["module_name"] == name) for c in ctxs], labels,
+    first = {m["module_name"]: m for m in mods_each[0]}
+    other = [merge_module([next(m for m in mods if m["module_name"] == name) for mods in mods_each], labels,
                           [read_unread_sites(d / "modules", name) for d in sample_dirs])
              for name in first if name in common]
     for mod in other:
         if mod["module_name"] in mismatched:
             mod["version_note"] = "versions differ: " + ", ".join(
                 f"{label} {v}" for label, (v, _) in mismatched[mod["module_name"]].items())
-    not_compared = sorted(set.union(*names_each) - common) + (["longevitymap"] if any(c.get("longevity") for c in ctxs) else [])
+    not_compared = sorted(set.union(*names_each) - common)
     coverage = {f"{name}@{label}": note for c, label in zip(ctxs, labels)
                 for name, note in (c.get("coverage_notes") or {}).items()}
     phenotype = [{**p, "display_name": f"{p['display_name']} · {label}"}

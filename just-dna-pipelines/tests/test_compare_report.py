@@ -153,3 +153,45 @@ def test_a_row_read_for_one_person_says_why_the_other_has_none(tmp_path) -> None
         tmp_path / "m_unread_sites.parquet")
     assert compare_report.read_unread_sites(tmp_path, "m") == {("1", 200): "no_nearby_call"}
     assert compare_report.read_unread_sites(tmp_path, "absent") is None
+
+
+def _longevity(rows_by_pathway: dict[str, list[dict]]) -> dict:
+    """A Longevity Map section as `build_longevity_report_data` shapes it: one table per pathway."""
+    cats = {}
+    for key, meta in report_logic.LONGEVITY_CATEGORIES.items():
+        rows = rows_by_pathway.get(key, [])
+        for v in rows:
+            v["category"] = key
+        cats[key] = {"title": meta["title"], "description": meta["description"], "variants": rows,
+                     "positive_count": 0, "negative_count": 0, "total_count": len(rows)}
+    rows = [v for c in cats.values() for v in c["variants"]]
+    return {"categories": cats, "module_name": "longevitymap", "meta_findings": [], "risk_rows": [],
+            "heritability": {"found": False, "label": "Longevity"},
+            "summary": {"total_variants": len(rows), "directional": apply_directionality(rows), "weighted": False,
+                        "total_positive": 0, "total_negative": 0, "total_weight": 0.0, "total_restored": 0}}
+
+
+def test_longevity_maps_pathway_tables_are_compared_not_left_out(monkeypatch, tmp_path) -> None:
+    pathways = list(report_logic.LONGEVITY_CATEGORIES)
+    versions = {"longevitymap": ("3.0.1", "sha256:aa")}
+    a = _built([], versions)
+    a["context"]["longevity"] = _longevity({pathways[0]: [_row("rs1", ["A", "G"])], pathways[1]: [_row("rs2", ["C", "T"])]})
+    b = _built([], versions)
+    b["context"]["longevity"] = _longevity({pathways[0]: [_row("rs1", ["G", "G"])]})
+    for built in (a, b):
+        built["context"]["module_display_names"] = {"longevitymap": "Longevity Map"}
+    builts = iter([a, b])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    path = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out")
+    manifest = json.loads(path.with_suffix(".manifest.json").read_text())
+    assert manifest["modules"] == ["longevitymap"] and manifest["not_compared"] == []
+    assert manifest["counts"]["longevitymap"] == {"differ": 1, "differ-inf": 0, "one": 1, "same": 0}
+    html = path.read_text(encoding="utf-8")
+    assert "Not compared here" not in html
+    # Each pathway that holds a row keeps its own table, title and description; an empty one shows no table.
+    for key in pathways[:2]:
+        meta = report_logic.LONGEVITY_CATEGORIES[key]
+        assert meta["title"] in html and meta["description"][:60] in html
+    assert report_logic.LONGEVITY_CATEGORIES[pathways[2]]["title"] not in html
+    labels = re.findall(r'<span class="sample-label">(\w+)</span>', html)
+    assert sorted(labels) == ["Anton", "Anton", "Livia"]
