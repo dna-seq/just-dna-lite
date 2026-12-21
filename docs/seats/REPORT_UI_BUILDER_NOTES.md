@@ -3,20 +3,19 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-21 ~22:40 CET)
+## Open (2026-12-21 ~22:30 CET)
 
-- **Anton's new layout (653644412), mockup posted 653645250, default = build it unless he changes the pictures:** left =
-  list of named cohorts (+ New cohort) and a sample registry; right = a tabbed zone. A sample opens one tab per module,
-  a divider, then Analysis / Polygenic scores / Reports. A cohort opens Comparison, a divider, one tab per person (each
-  that person's own tabs) and Add a sample. Order: (1) API keeps a list of named cohorts (today `cohorts.json` holds
-  current + previous; `just_dna_lite.api.cohorts`), (2) an API route serving a module's rows for a sample (the run's
-  `{module}_weights` output or the report view model), (3) the UI. Post a screenshot per step (priming rule).
-  Mockup files: scratchpad `mock2/` (lost on reboot; the pictures are in the Zulip post).
-- **Anton, 653645180: no top menu at all** (he meant Annotation / Module Catalog / FAQ by "upper tabs"; "these tabs and then internal tab window makes things complex"). Agreed: sidebar + content only; logo and RUO label as a slim strip atop the sidebar; Module Catalog and FAQ as entries at the bottom of the sidebar that open in the content area. Fold into the layout build.
-- The no-tabs branch (60263f3) was dropped: Anton went the other way (more tabs, with a divider).
-- Styling pass landed (e44de48). Still waiting on Anton's screenshot for "I do not see cohort" (653638710).
-- Screenshots: Chromium `--proxy-server=$https_proxy --proxy-bypass-list="127.0.0.1;localhost"` (after `source
-  ~/.bashrc`) so the Fomantic CDN CSS loads. Real clicks: `scripts/ui_bench/bench.py drive` (reads `/ping`; adapt).
+- **Anton's layout (653644412, 653645180), building on the default; he has not answered the mockup.** Step 1 landed
+  c3a86fb (pushed): named cohorts in the API (list, POST, GET/PATCH/DELETE by id; the old current/previous file is
+  converted on read), no top bar, sidebar = logo strip + cohorts + samples + Catalog/FAQ, cohort view = name, members,
+  Delete, tabs Comparison | divider | one per person. Series posted 653649854.
+- **Next, step 2:** a route serving one module's rows for a sample (from its latest run's `modules/` output, paged),
+  then step 3: a sample opens one tab per module, a divider, then Analysis / Polygenic scores / Reports.
+- Still without API routes: Input, Polygenic scores, Annotated files; Edit / delete a sample; Zenodo import; Catalog and
+  FAQ pages (placeholders say "not in the new interface yet").
+- Screenshots with real clicks: a `uv run --script` with `playwright`, `executable_path` the Playwright cache's
+  chromium on the data disk, and the proxy flags from "Screenshots" below plus `--proxy-bypass-list` for the local API
+  (CDN CSS). Worth a home in `scripts/ui_bench/` (small item below).
 
 ## Landed 2026-12-21 evening (all pushed)
 
@@ -57,6 +56,7 @@ beside this file.
 
 ## Small items to file or fix (unattended)
 
+- A Playwright step-shot script for the new UI in `scripts/ui_bench/` (the API has no `/ping`, so `bench.py` cannot drive it).
 
 - In a comparison the per-person column still says "read from your file"; should name the person.
 - Long trait labels mid-sentence in *What stands out* ("..., The well-known inherited clotting changes").
