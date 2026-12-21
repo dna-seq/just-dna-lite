@@ -48,8 +48,11 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   commits and the diary.
 - **Sent to the twin 2026-12-15** (embassy, 650448013, no answer needed): the GTEx v8 probe for RM19 (just-dna-compiler S199/RM555, their desk #816), and the paper's two leftover lines naming polars-bio as the VCF reader (N5, the engine's methods line). Both taken by the twin the same evening: 1e4bccb (paper v0.7, T1 and N5) and 2558df0 (RM19 roadmap note). Done.
 - **Kit issue filed 2026-12-14:** #1270, a `git pull --no-rebase` merge commit goes in without the `Seat:` line (3099584). Merge with an explicit `-m` carrying it meanwhile.
-- **october is off on Fri 2026-12-18 from 08:20 CET** (power cuts; 650756919), until the person starts it after 15:00: everything
-  committed and pushed, no long job, by 08:15.
+- **october is off on Wed 2026-12-23 from 08:50 CET** (power cut 09:00-14:30; sysadmin 653545673): everything committed and
+  pushed, no long job, by 08:45.
+- **Integration pattern taken 2026-12-21** (agents-kit/builder, hand-1a1825f57cbc7bac41b1934b): priming ab64eaa, preview branch
+  `adopt/<package>-<version>` and ledger `docs/adoption/`, duty `adoption-ledger`. Starts with the next upstream preview
+  `correspondence-winternewt` hands; format 0.12.1 / registry 0.39.0 were adopted by the twin's correspondence (95d5a6e), no ledger here.
 - **Retros:** 2026-12-16/17's is desk epic #880. #881 and #882 were withdrawn 2026-12-19 as not questions (agents-kit/builder's
   D327 hand run, 652936434): both are this seat's own work. (a) the page bench: **done in ae0dd00 + 430313d** (a stall past the settle, ready text a prerendered page shows, no Chromium; the real PRS run on Anton's genome passed), residuals: none
   (`scripts/ui_bench/bench.py`, `docs/UI_BENCH.md`, `tests/test_ui_bench.py`; checked on the app served from a worktree). (b) the live check: **done in 34048b2 + 588c586
