@@ -250,4 +250,9 @@ def test_the_evidence_cell_names_whose_ancestry_the_studies_include(monkeypatch,
     html = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out").read_text()
     notes = re.findall(r'<small class="ancestry-match [a-z-]+" title="[^"]*">([^<]+)</small>', html)
     assert notes == expected
+    # Shared evidence sits before the people's column groups (Anton, 2026-12-21), in the header and in every row.
+    table = html.split('class="ui variants compare-table"')[1].split("</table>")[0]
+    assert table.index(">Evidence</th>") < table.index('class="person-group')
+    row = table.split('compare-row')[1]
+    assert row.index('class="evidence-cell"') < row.index('class="genotype-cell')
     assert "your ancestry" not in html.split('class="ui variants compare-table"')[1].split("</table>")[0]
