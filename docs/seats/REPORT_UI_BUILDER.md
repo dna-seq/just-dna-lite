@@ -49,6 +49,11 @@ It runs on the always-on server where the organisation's desk runs; the account'
   the pairs the change moves.
 - **A report or a page is looked at as rendered**, not only compiled (`CLAUDE.md`, "Verify UI changes"). One this
   machine cannot show is reported "built, not viewed", never done.
+- **Every UI change reaches the maintainer with screenshots, as a series of steps** (the maintainer, 2026-12-21, in
+  `#just-dna-lite > comparison report`: "You have to provide them to me regularly so I can get screenshots series on
+  steps"). Each landed UI change's report attaches one screenshot per step a person takes through it (open, click,
+  result), at one window width, beside the old UI's where one exists; work spanning several commits posts its series
+  as each step lands, not only at the end. A report without them is not sent. Agreed: nothing checks it.
 - **A module's text or a report template** follows `docs/REPORT_VOICE.md`, its two reviewer agents included.
 - **Reports go to model-reviewer by `send` to its account**, never as a reply in a channel thread, and people's own
   percentiles only privately until it passes the reports (`LEAD_NOTES.md`, 2026-12-16 and 12-19).
