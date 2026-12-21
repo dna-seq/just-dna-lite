@@ -1582,9 +1582,10 @@ window.addEventListener("scroll", function() {
         {% if mod.summary.directional and not mod.summary.weighted and read_count > 0 %}<p class="section-intro">Each row is its own association, with its own evidence. The counts above are not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
         {# The explanations a reader needs once, folded (three simulated readers, 2026-12-21: six paragraphs stood before the
            first row; only "not a score" stayed visible). #}
-        <details class="section-howto"><summary>How to read this section</summary>
-        {# One plain sentence beside the count (the maintainer, 2026-12-14, of the skin_looks report). #}
+        {# The reader's inferred ancestry against the studies stays visible (Anton, 2026-12-21: "do we highlight when the
+           users population matches"); 16a5ca9 had folded it. #}
         {{ ancestry_summary(mod.summary.ancestry_counts) }}
+        <details class="section-howto"><summary>How to read this section</summary>
         {% if mod.summary.total_restored %}<p class="section-intro">Inferred means your file has no entry at that position, so the report assumes you carry the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from your DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
 
         <p class="section-intro">Tier is the module's own evidence grade: S strongest, then A to D; D means reported once and not confirmed.</p>

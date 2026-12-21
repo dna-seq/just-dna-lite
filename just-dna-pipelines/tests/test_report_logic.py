@@ -1492,7 +1492,7 @@ def test_a_weightless_module_shows_no_row_weight(tmp_path: Path, builder: str, w
     ("flags", ["pleiotropic", "phased", "conditional"],
      "affects more than one trait; depends on which copy of the chromosome carries each allele; "
      "depends on another variant or condition"),
-    ("flags", ["tier:", "analysis:EUR-like"], ""),  # tokens not worded are never shown (2026-12-20)
+    ("flags", ["tier:", "analysis:Martian"], ""),  # tokens not worded are never shown (2026-12-20)
     ("flags", [], ""),
     ("trait_efo_id", ["EFO_0004784", "EFO_0007660"], "EFO_0004784, EFO_0007660"),
     ("flags", None, ""),
