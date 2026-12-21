@@ -3,23 +3,39 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## 2026-12-21 — first seating, on the always-on server
+## Owned (moved from the lead, 9f69ca7, 2026-12-21)
 
-- **Seated** on Anton's word (2026-12-21), as an overlay; the Zulip account joined from the desk's ticket.
-  The inbox was empty and no handoff waited.
-- **No roadmap item names this seat as owner yet.** `docs/ROADMAP.md` has RM20 (a report for several people;
-  step 3 is the web UI's sample picker), RM14, RM19 and RM17 all under the lead. Asked the lead in
-  `#just-dna-lite` which items move here; until it answers, work arrives from model-reviewer, the curator
-  or the maintainer.
-- **Review round:** none open. The lead's notes say the round closed on 2026-12-19 (coronary 2.4.1, lactose
-  2.0.1, eyes 0.1.1, lipid 3.0.3, gut 0.3.1, skin 0.4.2, statin_response 0.2.1 passed) and drug_response
-  0.1.0 cleared on 2026-12-20 (d90fe3c). Nothing promised to model-reviewer is open.
-- **UI stage:** stage 1 and the start of stage 2 of `docs/UI_REWRITE_PLAN.md` are on the trunk
-  (`just_dna_lite.api`, `ui/`); not wired into `uv run start`.
-- **The main clone holds uncommitted changes that are not mine** (hf_logic, restoration, compare_report,
-  test_site_coverage, test_compare_report, webui/state.py; the lead's RM20 work and others'). Two unseated
-  sessions also work here. Build only in my own worktrees (`.worktrees/`), commit by path.
-- **Viewing:** this machine has no Chromium (check-report's width check is `not_assessed` here), so a page
-  is "built, not viewed" until looked at elsewhere.
-- **Picture:** the new account wears a placeholder; to draw, `watchdog.py avatar report-ui-builder --roster`.
-- **Pushed:** nothing of mine is on the local `main`.
+- **RM20, the comparison report:** step 2 is done (07ef66c, Longevity Map joined; pushed, screenshot posted to
+  `#just-dna-lite > comparison report`, 653503083). Next: step 3, the web UI's sample picker and a home for the
+  report (the cohort idea in `docs/UI_REWRITE_PLAN.md`).
+- **RM14** (the report as its owner reads it) and **RM19** (variant biology; parked on just-dna-compiler S199).
+- **The UI rewrite stages:** stage 1 and the first page of stage 2 are on main; the API's tests are
+  `tests/test_api.py`.
+
+## Anton's standing asks (through the lead, 653429585)
+
+- A screenshot with every comparison or UI change, posted to the chat.
+- Two open calls of his on the report, in `#just-dna-lite > general chat`: drop the "62 lower / 78 higher" count
+  boxes (the lead's default: drop them), and a "What stands out" line. Not yet built; read his thread before
+  building either.
+- The curator is adding the LPA lipoprotein(a) blood-test line to coronary; render coronary when it arrives.
+- The three simulated readers' notes on Livia's coronary report are summarised in 16a5ca9's message.
+
+## How things work here
+
+- **Screenshots:** Chromium is under the data disk's `.cache/ms-playwright/` (`chromium-*/chrome-linux64/chrome`); the
+  repo has no Playwright package. `chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars
+  --virtual-time-budget=8000 --window-size=1366,2200 --screenshot=OUT.png "file://REPORT.html#SECTION-ID"`
+  works, and the hash opens the tab holding the section.
+- **Real comparisons:** `data/output/users/lm3-review/{antonkulaga,SIMHIFQTILQ.hard-filtered}` hold Longevity Map
+  3.0.1 runs; `curation-review/` holds the twelve curation modules. `uv run pipelines compare-report A B -l Anton -l
+  Livia --out-dir DIR` (with `HF_HUB_OFFLINE=1`, nice), about two minutes.
+- Longevity Map 3.0.1 puts all 163 rows in the "other" pathway, so its comparison shows one table.
+- Two `module-longevitymap-risk` ids appear in a comparison (one per person's risk list): the per-person risk
+  anchors repeat in every compared module. Not yet fixed; a link to the anchor opens the first person's list.
+- Worktrees go in `.worktrees/` (the kit's `bin/wt.sh`); a worktree needs its own `uv sync` before its tests.
+- Unseated sessions also work in the main clone; commit by path.
+
+## Pushed
+
+Everything of mine is on origin (07ef66c). No worktree is open.
