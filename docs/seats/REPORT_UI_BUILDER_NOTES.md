@@ -3,16 +3,19 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-21 ~22:20 CET)
+## Open (2026-12-21 ~22:40 CET)
 
-- Styling pass landed (e44de48): Fomantic CSS and icons, logo, cards, banner, tabs with counts; "Try a public genome" in
-  Samples; cohort strip always drawn. Series posted beside the old app (653641515). Waiting on Anton's screenshot for "I
-  do not see cohort" (asked 653638710; the strip was hidden before samples loaded, now fixed).
-- Next new-UI tabs need API routes first: Input (normalized parquet preview, paged), Polygenic scores (the PRS checkpoint),
-  Annotated files; Edit / delete a sample; import a public genome (Zenodo). Module Catalog and FAQ pages.
-- Screenshots: Chromium needs `--proxy-server=$https_proxy --proxy-bypass-list="127.0.0.1;localhost"` (after `source ~/.bashrc`)
-  for the CDN CSS (not `--no-proxy-server`). Real clicks: `scripts/ui_bench/bench.py drive URL --step click:TEXT --shot PNG`
-  (it reads `/ping`, which the API lacks; add a route or adapt). Every UI change goes out as a screenshot series (priming).
+- **Anton's new layout (653644412), mockup posted 653645250, default = build it unless he changes the pictures:** left =
+  list of named cohorts (+ New cohort) and a sample registry; right = a tabbed zone. A sample opens one tab per module,
+  a divider, then Analysis / Polygenic scores / Reports. A cohort opens Comparison, a divider, one tab per person (each
+  that person's own tabs) and Add a sample. Order: (1) API keeps a list of named cohorts (today `cohorts.json` holds
+  current + previous; `just_dna_lite.api.cohorts`), (2) an API route serving a module's rows for a sample (the run's
+  `{module}_weights` output or the report view model), (3) the UI. Post a screenshot per step (priming rule).
+  Mockup files: scratchpad `mock2/` (lost on reboot; the pictures are in the Zulip post).
+- The no-tabs branch (60263f3) was dropped: Anton went the other way (more tabs, with a divider).
+- Styling pass landed (e44de48). Still waiting on Anton's screenshot for "I do not see cohort" (653638710).
+- Screenshots: Chromium `--proxy-server=$https_proxy --proxy-bypass-list="127.0.0.1;localhost"` (after `source
+  ~/.bashrc`) so the Fomantic CDN CSS loads. Real clicks: `scripts/ui_bench/bench.py drive` (reads `/ping`; adapt).
 
 ## Landed 2026-12-21 evening (all pushed)
 
