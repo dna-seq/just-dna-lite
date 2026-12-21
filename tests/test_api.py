@@ -62,6 +62,7 @@ EXPECTED_ROUTES = {
     ("GET", "/api/jobs/{job_id}/modules/{module}/rows"),
     ("GET", "/api/users/{user}/cohorts"),
     ("PUT", "/api/users/{user}/cohorts/current"),
+    ("PUT", "/api/users/{user}/cohorts/current/name"),
     ("POST", "/api/users/{user}/cohorts/new"),
     ("POST", "/api/users/{user}/cohorts/restore"),
     ("POST", "/api/users/{user}/comparisons"),
