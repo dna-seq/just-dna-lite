@@ -214,3 +214,17 @@ was shown to that session and will not be shown again: its first work is repeate
 - **Watch: the lead's RM21 (dropping the legacy HuggingFace modules, 2026-12-20).** Paper v0.7 lines ~199 (Table 1
   caption) and ~218 (Section 3.1) say the platform reads `just-dna-seq/annotators` on HuggingFace by default. When RM21
   lands, read its commit and correct those sentences (an evidence-settled fact about the code).
+
+## Hand-over to correspondence, 2026-12-21 (seat retired on Anton's word, 7fbde7f)
+
+State of the paper (v0.7 masters, `docs/manuscript/v0.7/`):
+- RM21 (27b2a9c) is applied: 70d6c5b puts "reads by default" from `just-dna-seq/annotators` in the past tense ("until 20 December 2026") in the Table 1 caption, Section 3.1 (Longevity Map), and Data availability twice. Lint 159 segments, 0 errors. 70d6c5b and RECORD's 2026-12-21 entry are local, not pushed.
+- Table 1, Section 3.1 and S13/Figures 1b, 4 stay dated 13 December (Longevity Map 2.1.0). Desk #221 (Anton) decides whether to update them; default keeps the snapshot.
+- RECORD.md lists every module release since 13 Dec; none touches a worked example. eyes_ears 0.3.0 (air-puff) cleared by the model reviewer, not yet production-recorded.
+
+Open items:
+- Desk #63: Winter Newt's 71 suggestions in the v0.7 Google Doc (file id 1tdYc2Ng9yycUCUI6Zj_-m6PPcajPaRt0bA517kawudM). Read each against the master; bring Anton only those worth taking. Google Docs connector is back as of 2026-12-21; import into a scratch ledger with `--no-people`. Adding Georg and Livia to rev-marks.toml waits on Anton.
+- Desk #74: S11 vouching sentence (draft above) to be filled by co-authors before submission.
+- Desk #76 item 4: behaviour modules left out of Section 3.3; Big Five is in production.
+- Validation methods paragraph for Anton, numbers only from `docs/validation/production_2026-12-18.md`.
+- No manuscript-skills run without Anton's explicit word; only run 20261118T233751Z-7c381cd5 (untracked, never commit it) for `runs.py apply`.
