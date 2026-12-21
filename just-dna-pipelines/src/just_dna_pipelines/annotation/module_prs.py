@@ -36,6 +36,9 @@ REFERENCE_DISTRIBUTIONS = Path("percentiles") / "1000g_distributions.parquet"
 NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
 #: Scores a run asked for by id (`annotate --pgs`, the MCP's `start_annotation`), cached beside the sample.
 REQUESTED_PRS_FILENAME = "requested_prs.json"
+#: One file per score id beside the sample (`score_ids_cached`): a cohort's people each scored for the ids asked,
+#: kept apart so a second cohort asking other ids never overwrites the first's (RM20, the lead, 2026-12-22).
+PRS_SCORES_DIRNAME = "prs_scores"
 
 #: A scorer takes the normalized parquet, the PGS ids and the reference ancestry, and returns one row per id it
 #: scored: `pgs_id`, `percentile` (float or None), `percentile_reliable`, `percentile_caveat`, `match_rate`,
@@ -301,3 +304,46 @@ def requested_prs_rows(sample_dir: Path, pgs_ids: list[str], superpopulation: Op
         else:
             rows.append({**r, "percentile": _percentile_text(r.get("percentile"))})
     return rows
+
+
+def _score_cache_key(normalized: Path) -> dict:
+    return {"version": MODULE_PRS_VERSION, "source": _source_key(normalized), "reference": reference_key()}
+
+
+def cached_score(sample_dir: Path, pgs_id: str) -> Optional[dict]:
+    """The score's row cached for this sample by `score_ids_cached`, with the ancestry it was read against under
+    ``ancestry``; None when absent, or stale (another file, another just-prs or reference distributions)."""
+    normalized = sample_dir / NORMALIZED_PARQUET_NAME
+    cache = sample_dir / PRS_SCORES_DIRNAME / f"{pgs_id}.json"
+    if not cache.is_file() or not normalized.exists():
+        return None
+    record = json.loads(cache.read_text(encoding="utf-8"))
+    if record.get("key") != _score_cache_key(normalized):
+        return None
+    return {**record["row"], "ancestry": record["ancestry"]}
+
+
+def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
+                     scorer: Optional[Scorer] = None) -> dict[str, dict]:
+    """Each id's row for this sample, scoring in one batch only the ids not cached for this ancestry, and caching
+    each one in its own file. An id the scorer returned nothing for is left out. FileNotFoundError without a
+    normalized parquet (nothing to score)."""
+    normalized = sample_dir / NORMALIZED_PARQUET_NAME
+    if not normalized.exists():
+        raise FileNotFoundError(f"{sample_dir.name} has no normalized parquet: annotate it first")
+    ids = normalize_pgs_ids(pgs_ids)
+    found = {i: r for i in ids if (r := cached_score(sample_dir, i)) is not None and r["ancestry"] == ancestry}
+    missing = [i for i in ids if i not in found]
+    if missing:
+        with start_action(action_type="module_prs:score_ids", pgs_ids=missing, ancestry=ancestry):
+            rows = (scorer or just_prs_scorer)(normalized, missing, ancestry)
+        key = _score_cache_key(normalized)
+        folder = sample_dir / PRS_SCORES_DIRNAME
+        folder.mkdir(parents=True, exist_ok=True)
+        for row in rows:
+            cache = folder / f"{row['pgs_id']}.json"
+            tmp = cache.with_suffix(f".{os.getpid()}.tmp")
+            tmp.write_text(json.dumps({"key": key, "ancestry": ancestry, "row": row}, indent=1), encoding="utf-8")
+            tmp.replace(cache)
+            found[row["pgs_id"]] = {**row, "ancestry": ancestry}
+    return {i: found[i] for i in ids if i in found}

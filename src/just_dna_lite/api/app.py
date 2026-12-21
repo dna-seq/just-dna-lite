@@ -34,16 +34,17 @@ from fastapi.staticfiles import StaticFiles
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
-from just_dna_lite.api import cohorts, examples, samples
+from just_dna_lite.api import cohort_prs, cohorts, examples, samples
 from just_dna_lite.api.cohorts import COHORT_ID_PATTERN, Cohort, CohortNotFound, CohortState, NoPreviousCohort
 from just_dna_lite.api.examples import ExampleCohortView, UnknownExample
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
 from just_dna_pipelines.lite_mcp import catalog, jobs, server
 from just_dna_pipelines.lite_mcp.catalog import InstallResult, ModuleSummary, SampleInfo, SampleListing
-from just_dna_pipelines.lite_mcp.jobs import ComparisonRequest, DownloadRequest, JobRecord
+from just_dna_pipelines.lite_mcp.jobs import ComparisonRequest, DownloadRequest, JobRecord, PrsRequest
 from just_dna_pipelines.lite_mcp.server import JobView, SampleResult, ServerStatus
 from just_dna_pipelines.lite_mcp.validation import ValidationReport
+from just_dna_pipelines.prs_files import normalize_pgs_ids
 from just_dna_pipelines.module_config import is_immutable_mode
 
 # The one user directory a public demo serves; the web UI's `safe_user_id` in immutable mode.
@@ -129,6 +130,12 @@ class CohortChange(BaseModel):
     name: Optional[str] = Field(None, max_length=COHORT_NAME_MAX, description="A new name, trimmed; empty unnames it")
     description: Optional[str] = Field(None, max_length=COHORT_DESCRIPTION_MAX, description="About cohort's text")
     members: Optional[list[str]] = Field(None, description="The member list it becomes (adding or removing one is sending it)")
+
+
+class PrsStart(BaseModel):
+    """The body of ``POST /api/users/{user}/cohorts/{cohort_id}/prs``: PGS Catalog ids to score for every member."""
+
+    pgs_ids: list[str] = Field(min_length=1, max_length=50, description="PGS followed by six digits each")
 
 
 class DownloadStart(BaseModel):
@@ -790,6 +797,49 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         except CohortNotFound as exc:
             raise _not_found(exc) from exc
         return _one_with_downloads(user, changed)
+
+    @app.get("/api/users/{user}/cohorts/{cohort_id}/prs", tags=["cohorts"], operation_id="getCohortPrs")
+    def get_cohort_prs(user: str, cohort_id: str) -> cohort_prs.CohortPrs:
+        """Every polygenic score any member has, side by side: from a cohort PRS job, else from the old UI's PRS tab,
+        each cell saying which. Reading scores nothing."""
+        _public_only(safe_component(user, "user"))
+        try:
+            cohort = cohorts.get_cohort(user, _cohort_id(cohort_id))
+        except CohortNotFound as exc:
+            raise _not_found(exc) from exc
+        return cohort_prs.cohort_prs(cohort.members)
+
+    @app.post(
+        "/api/users/{user}/cohorts/{cohort_id}/prs",
+        tags=["cohorts"],
+        operation_id="scoreCohortPrs",
+        status_code=status.HTTP_202_ACCEPTED,
+        dependencies=[refuse_when_immutable("Scoring polygenic scores")],
+    )
+    def score_cohort_prs(user: str, cohort_id: str, body: PrsStart, response: Response) -> JobView:
+        """Score the ids for every member in a worker process (each against their own inferred ancestry, about 40 s
+        a score uncached); answers at once with the job. A member not prepared yet (not downloaded, not annotated)
+        is refused, naming it."""
+        safe_component(user, "user")
+        try:
+            cohort = cohorts.get_cohort(user, _cohort_id(cohort_id))
+        except CohortNotFound as exc:
+            raise _not_found(exc) from exc
+        try:
+            pgs_ids = normalize_pgs_ids(body.pgs_ids)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        if not cohort.members:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The cohort has no members")
+        unready = {m: r for m in cohort.members if (r := cohort_prs.not_ready_reason(m)) is not None}
+        if unready:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                                detail="; ".join(f"{m}: {r}" for m, r in unready.items()))
+        record = jobs.create_prs_job(cohort.members, PrsRequest(
+            user=user, pgs_ids=pgs_ids, sample_dirs=[str(cohort_prs.sample_dir(m)) for m in cohort.members]))
+        log_message(message_type="api:cohort_prs_started", job_id=record.job_id, cohort=cohort_id, pgs_ids=pgs_ids)
+        response.headers["Location"] = f"/api/jobs/{record.job_id}"
+        return server._view(record)
 
     @app.delete(
         "/api/users/{user}/cohorts/{cohort_id}",

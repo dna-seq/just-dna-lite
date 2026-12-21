@@ -194,7 +194,15 @@ the listed sample) writes `<input>/<user>/<name>` through a hidden temp name ren
 name's last component only, refuses a name not ending in `.vcf`/`.vcf.gz` (400) or one already there (409 unless
 `replace=true`), and registers the partition and a `user_vcf_source` materialization as `UploadState.handle_upload`
 does; `DELETE /api/samples/{user}/{sample}` (204) removes the VCF only, outputs and reports staying, and a cohort
-listing it names it under `missing` (served, never stored). `python-multipart` is declared for the form. Older routes:
+listing it names it under `missing` (served, never stored). `python-multipart` is declared for the form. **A cohort's
+polygenic scores** (`just_dna_lite.api.cohort_prs`): `POST .../cohorts/{cohort_id}/prs` {pgs_ids} answers 202 with a job
+of kind `prs` (`lite_mcp.prs_worker`), refusing a member with no normalized parquet (not downloaded or not annotated);
+each person is scored against their own inferred superpopulation (`sample_ancestry`, EUR when inconclusive) through
+`module_prs.score_ids_cached`, one cache file per score id under `<sample>/prs_scores/` (keyed on the normalized file,
+just-prs and its reference distributions; the ancestry is stored and must match), so a scored id is not scored again
+and two cohorts never overwrite each other (`requested_prs.json` is keyed on its whole id set). `GET
+.../cohorts/{cohort_id}/prs` lays every score any member has side by side, a cell from a cohort job first, else from
+the Reflex PRS tab's `prs_results.json`, each cell naming its `source`; reading scores nothing. Older routes:
 `PUT .../cohorts/current` (the
 member list it becomes; each a listed sample, no repeats), `POST .../cohorts/new` (the replaced cohort becomes
 `previous`) and `POST .../cohorts/restore` (swaps the two). Each cohort may carry a name (`current_name`,

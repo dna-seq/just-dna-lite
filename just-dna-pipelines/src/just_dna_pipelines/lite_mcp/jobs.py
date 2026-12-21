@@ -35,7 +35,8 @@ ACTIVE: frozenset[str] = frozenset({"queued", "running"})
 WORKER_MODULE = "just_dna_pipelines.lite_mcp.worker"
 COMPARE_WORKER_MODULE = "just_dna_pipelines.lite_mcp.compare_worker"
 DOWNLOAD_WORKER_MODULE = "just_dna_pipelines.lite_mcp.download_worker"
-JobKind = Literal["annotation", "comparison", "download"]
+PRS_WORKER_MODULE = "just_dna_pipelines.lite_mcp.prs_worker"
+JobKind = Literal["annotation", "comparison", "download", "prs"]
 
 
 class SampleRun(BaseModel):
@@ -76,6 +77,14 @@ class DownloadRequest(BaseModel):
     aliases: list[str] = Field(min_length=1, description="One alias per genome (resources.default_sample_aliases)")
 
 
+class PrsRequest(BaseModel):
+    """What a PRS job scores: PGS Catalog ids, for each sample folder (a cohort's people), in order."""
+
+    user: str
+    pgs_ids: list[str] = Field(min_length=1)
+    sample_dirs: list[str] = Field(min_length=1)
+
+
 class JobRecord(BaseModel):
     job_id: str
     kind: JobKind = "annotation"
@@ -90,6 +99,7 @@ class JobRecord(BaseModel):
     log_path: str
     comparison: Optional[ComparisonRequest] = Field(None, description="Set on a comparison job")
     download: Optional[DownloadRequest] = Field(None, description="Set on a download job")
+    prs: Optional[PrsRequest] = Field(None, description="Set on a PRS job")
     output_path: Optional[str] = Field(None, description="A comparison job's report, once written")
 
 
@@ -279,6 +289,27 @@ def new_download_job(sample_ids: list[str], download: DownloadRequest) -> JobRec
 def create_download_job(sample_ids: list[str], download: DownloadRequest) -> JobRecord:
     """Record a download job and start its worker (``lite_mcp.download_worker``). Returns immediately."""
     return _spawn_worker(new_download_job(sample_ids, download), DOWNLOAD_WORKER_MODULE)
+
+
+def new_prs_job(sample_ids: list[str], prs: PrsRequest) -> JobRecord:
+    """Record a PRS job (one entry per sample, in order) without starting it."""
+    job_id, directory = _new_job_dir()
+    record = JobRecord(
+        job_id=job_id,
+        kind="prs",
+        request=JobRequest(samples=sample_ids, modules=[], user=prs.user, pgs_ids=prs.pgs_ids),
+        samples=[SampleRun(requested=s, sample_id=s) for s in sample_ids],
+        created_at=utc_now(),
+        log_path=str(directory / "worker.log"),
+        prs=prs,
+    )
+    save_job(record)
+    return record
+
+
+def create_prs_job(sample_ids: list[str], prs: PrsRequest) -> JobRecord:
+    """Record a PRS job and start its worker (``lite_mcp.prs_worker``). Returns immediately."""
+    return _spawn_worker(new_prs_job(sample_ids, prs), PRS_WORKER_MODULE)
 
 
 def cancel_job(job_id: str) -> JobRecord:

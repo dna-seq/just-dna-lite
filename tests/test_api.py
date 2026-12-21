@@ -35,11 +35,11 @@ from just_dna_lite.api import cohorts, examples
 from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_comparison_file, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
-from just_dna_pipelines.annotation import hf_modules, report_logic
+from just_dna_pipelines.annotation import hf_modules, module_prs, report_logic
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
-from just_dna_pipelines.lite_mcp import catalog, compare_worker, download_worker, jobs, server
+from just_dna_pipelines.lite_mcp import catalog, compare_worker, download_worker, jobs, prs_worker, server
 from just_dna_pipelines.module_config import get_immutable_config
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -78,6 +78,8 @@ EXPECTED_ROUTES = {
     ("POST", "/api/users/{user}/downloads"),
     ("POST", "/api/users/{user}/samples"),
     ("DELETE", "/api/samples/{user}/{sample}"),
+    ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs"),
+    ("POST", "/api/users/{user}/cohorts/{cohort_id}/prs"),
     ("POST", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons/{name}"),
@@ -777,6 +779,86 @@ def test_a_deleted_sample_leaves_its_outputs_and_shows_as_missing_in_its_cohorts
     assert (home / "input" / "alice" / "s2.vcf").exists()
 
 
+def _prepared(home: Path, user: str, sample: str) -> Path:
+    """A listed sample with a normalized parquet (its bytes do not matter: the cache keys on size and time)."""
+    add_sample(home, user, f"{sample}.vcf")
+    folder = home / "output" / user / sample
+    (folder / "user_vcf_normalized.parquet").write_bytes(b"PAR1" + sample.encode() + b"PAR1")
+    return folder
+
+
+class _FakeScorer:
+    """Scores each id at a percentile derived from the id and the ancestry; counts what it was asked."""
+
+    def __init__(self) -> None:
+        self.asked: list[list[str]] = []
+
+    def __call__(self, normalized: Path, pgs_ids: list[str], ancestry: str) -> list[dict]:
+        self.asked.append(list(pgs_ids))
+        return [{"pgs_id": i, "percentile": float(int(i[-2:]) + len(ancestry)), "percentile_reliable": True,
+                 "percentile_caveat": "", "match_rate": 0.9, "trait_reported": f"trait {i}",
+                 "curation_status": "resolved", "higher_percentile_means": "higher risk"} for i in pgs_ids
+                if i != "PGS999999"]
+
+
+def test_scores_are_cached_one_file_per_id_and_scored_again_only_when_stale(home: Path) -> None:
+    folder = _prepared(home, "alice", "s1")
+    scorer = _FakeScorer()
+    first = module_prs.score_ids_cached(folder, ["PGS000018", "PGS000011"], "EUR", scorer)
+    assert set(first) == {"PGS000018", "PGS000011"} and scorer.asked == [["PGS000018", "PGS000011"]]
+    again = module_prs.score_ids_cached(folder, ["pgs000011", "PGS000013", "PGS999999"], "EUR", scorer)
+    assert scorer.asked[-1] == ["PGS000013", "PGS999999"]                 # only what was not cached
+    assert set(again) == {"PGS000011", "PGS000013"}                        # an unscored id is left out
+    assert again["PGS000011"] == first["PGS000011"]
+    module_prs.score_ids_cached(folder, ["PGS000011"], "AFR", scorer)      # another ancestry: scored again
+    assert scorer.asked[-1] == ["PGS000011"]
+    normalized = folder / "user_vcf_normalized.parquet"
+    normalized.write_bytes(normalized.read_bytes() + b"x")                  # the file changed: every cache is stale
+    assert module_prs.cached_score(folder, "PGS000018") is None
+    with pytest.raises(FileNotFoundError):
+        module_prs.score_ids_cached(home / "output" / "alice" / "absent", ["PGS000018"], "EUR", scorer)
+
+
+def test_a_cohort_prs_job_scores_each_person_and_the_table_shows_where_each_cell_came_from(
+        client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Anton, 2026-12-21: a cohort has the same parts as a sample, polygenic scores among them."""
+    monkeypatch.setattr(jobs, "create_prs_job", jobs.new_prs_job)
+    scorer = _FakeScorer()
+    monkeypatch.setattr(module_prs, "just_prs_scorer", scorer)
+    monkeypatch.setattr(prs_worker, "sample_ancestry", lambda folder: {"superpopulation": "EUR", "confidence": 0.95})
+    s1, s2 = _prepared(home, "alice", "s1"), _prepared(home, "alice", "s2")
+    add_sample(home, "alice", "raw.vcf")                                    # listed, never annotated
+    (s2 / "prs_results.json").write_text(json.dumps([{"pgs_id": "PGS000777", "percentile": 12.5,
+                                                      "trait_reported": "from the tab"}]), encoding="utf-8")
+    cohort = client.post("/api/users/alice/cohorts", json={"members": ["alice/s1", "alice/s2"]}).json()
+    url = f"/api/users/alice/cohorts/{cohort['cohort_id']}/prs"
+
+    assert client.post(url, json={"pgs_ids": ["PGS18"]}).status_code == 400
+    started = client.post(url, json={"pgs_ids": ["pgs000018", "PGS000018", "PGS999999"]})
+    assert started.status_code == 202, started.text
+    record = jobs.read_job(started.json()["job_id"])
+    assert record.kind == "prs" and record.prs.pgs_ids == ["PGS000018", "PGS999999"]
+    done = prs_worker.run_prs(jobs.job_dir(record.job_id))
+    assert done.status == "succeeded"
+    assert [s.error for s in done.samples] == ["not scored: PGS999999"] * 2
+
+    table = client.get(url).json()
+    assert table["members"] == ["alice/s1", "alice/s2"] and table["not_ready"] == {}
+    by_id = {row["pgs_id"]: row for row in table["scores"]}
+    assert set(by_id) == {"PGS000018", "PGS000777"}
+    assert [by_id["PGS000018"]["results"][m]["source"] for m in table["members"]] == ["cohort", "cohort"]
+    assert by_id["PGS000018"]["results"]["alice/s1"]["ancestry"] == "EUR"
+    assert by_id["PGS000018"]["higher_percentile_means"] == "higher risk"
+    assert by_id["PGS000777"]["results"]["alice/s1"] is None
+    assert by_id["PGS000777"]["results"]["alice/s2"]["source"] == "prs_tab"
+    assert by_id["PGS000777"]["results"]["alice/s2"]["percentile"] == 12.5
+
+    with_raw = client.post("/api/users/alice/cohorts", json={"members": ["alice/s1", "alice/raw"]}).json()
+    refused = client.post(f"/api/users/alice/cohorts/{with_raw['cohort_id']}/prs", json={"pgs_ids": ["PGS000018"]})
+    assert refused.status_code == 400 and "alice/raw" in refused.json()["detail"]
+    assert client.get(f"/api/users/alice/cohorts/{with_raw['cohort_id']}/prs").json()["not_ready"].keys() == {"alice/raw"}
+
+
 def test_concurrent_changes_to_one_user_s_cohorts_all_land(home: Path) -> None:
     """The API serves sync routes from a thread pool, so two edits can overlap; none may be lost."""
     workers = 16
@@ -975,6 +1057,7 @@ def test_a_comparison_path_that_leaves_the_folder_is_refused(home: Path, name: s
         ("GET", "/api/users/alice/example-cohorts", None),
         ("POST", "/api/users/public/downloads", {"samples": ["public/x"]}),
         ("DELETE", "/api/samples/public/s", None),
+        ("POST", "/api/users/public/cohorts/c-0123abcd/prs", {"pgs_ids": ["PGS000018"]}),
         ("POST", "/api/users/public/comparisons", {"samples": ["public/a", "public/b"]}),
         ("GET", "/api/users/alice/cohorts", None),
         ("GET", "/api/users/alice/comparisons", None),
