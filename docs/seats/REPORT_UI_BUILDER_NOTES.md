@@ -5,12 +5,10 @@ beside this file.
 
 ## Owned (moved from the lead, 9f69ca7, 2026-12-21)
 
-- **RM20, the comparison report:** step 2 done (07ef66c). **In work now: the column-group layout** Anton asked for
-  (653510094, "I assume we have column groups by anton and livia"; the lead's spec in `general chat` 653510173):
-  one row per position; Gene/rsID, Tier, Phenotype, Evidence once; a column group per person (genotype read/inferred,
-  finding, effect bar on the shared scale `compare_report.merge_module` already computes); the first cell says how
-  they compare (with the other person's reason, 982d8b6); the expanded row shows each person's details side by side.
-  Promised to Anton with a two-person screenshot, "about an hour" from 13:20 UTC. Then step 3 (web UI sample picker).
+- **RM20, the comparison report:** step 2 done (07ef66c); the column-group layout landed (69d1e5b, pushed): one row
+  per position, a column group per person, each person's details side by side; picture sent to Anton under 653510094
+  (653518479), his population note answered (653518525). The expanded row was checked by tests only, not viewed
+  (headless screenshot cannot click). Next: step 3 (web UI sample picker).
 - **RM14** (the report as its owner reads it) and **RM19** (variant biology; parked on just-dna-compiler S199).
 - **The UI rewrite stages:** stage 1 and the first page of stage 2 are on main; the API's tests are `tests/test_api.py`.
 
@@ -30,6 +28,8 @@ beside this file.
 2. vo2max 3.0.2 on the polygon (653511549): the pair on both genomes, to the thread and model-reviewer.
 
 ## Small items to file or fix (unattended)
+
+- In a comparison the effect cell says "You carry 1 of 2 G" under each person's column; should name the person.
 
 - In a comparison the per-person column still says "read from your file"; should name the person.
 - Long trait labels mid-sentence in *What stands out* ("..., The well-known inherited clotting changes").
@@ -56,9 +56,8 @@ beside this file.
   Gemini key); `test_load_env_bounded`'s foreign-dotenv pair fails only when two suites run at once.
 - No regression baseline exists on this machine (`data/interim/regression_baseline` absent), so
   `regression_snapshot.py compare` was not run for 1a5a726.
-- Worktrees in `.worktrees/` (the kit's `bin/wt.sh`); each needs its own `uv sync`. `report-standouts` is merged and
-  can be removed.
+- Worktrees in `.worktrees/` (the kit's `bin/wt.sh`); each needs its own `uv sync`. None open.
 
 ## Pushed
 
-Everything of mine is on origin (1a5a726), except this notes commit until pushed.
+Everything of mine is on origin (69d1e5b), except this notes commit until pushed.
