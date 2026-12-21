@@ -8,7 +8,7 @@ beside this file.
 - **RM20, the comparison report:** step 2 done (07ef66c); the column-group layout landed (69d1e5b, pushed): one row
   per position, a column group per person, each person's details side by side; picture sent to Anton under 653510094
   (653518479), his population note answered (653518525). The expanded row was checked by tests only, not viewed
-  (headless screenshot cannot click). Anton's follow-up (653527071, Evidence before the people) landed in 4d30ce1, pictured (653588295). Next: step 3 (web UI sample picker).
+  (headless screenshot cannot click). Anton's follow-up (653527071, Evidence before the people) landed in 4d30ce1, pictured (653588295). Step 3 landed (4164957, 7cadc3a): the cohort panel in the new UI, built by a subagent, reviewed and viewed by me; picture posted (653601056). RM20 left: UI labels, a live demo comparison (needs a visitor identity).
 - **RM14** (the report as its owner reads it) and **RM19** (variant biology; parked on just-dna-compiler S199).
 - **The UI rewrite stages:** stage 1 and the first page of stage 2 are on main; the API's tests are `tests/test_api.py`.
 
@@ -33,7 +33,6 @@ beside this file.
 
 ## Small items to file or fix (unattended)
 
-- In a comparison the effect cell says "You carry 1 of 2 G" under each person's column; should name the person.
 
 - In a comparison the per-person column still says "read from your file"; should name the person.
 - Long trait labels mid-sentence in *What stands out* ("..., The well-known inherited clotting changes").
@@ -64,4 +63,11 @@ beside this file.
 
 ## Pushed
 
-Everything of mine is on origin (3cc7d96), except this notes commit until pushed.
+Everything of mine is on origin (61d453d), except this notes commit until pushed.
+
+## Seeing the new UI on this machine
+
+`JUST_DNA_UI_DIST=<checkout>/ui/dist JUST_DNA_PIPELINES_ROOT=<main clone> JUST_DNA_API_PORT=3917 uv run python -m
+just_dna_lite.api` from a worktree (build first: `cd ui && bun run build`), then Chromium `--no-proxy-server` on
+`http://127.0.0.1:3917/?user=lm3-review`. No playwright in the venv, so no clicks: drive the flow through the API with
+`curl --noproxy '*'` (quote the star).
