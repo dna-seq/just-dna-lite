@@ -2156,8 +2156,8 @@ def test_an_empty_clinvar_panel_says_what_it_looked_for_and_what_it_cannot_see(m
     assert "reassuring" not in html
     assert "clear result at" not in html  # no coverage counted: no calls sentence, never a zero
     # A comparison speaks of each person's file, never "your file" (astra's review of the cohort report, 2026-12-22).
-    for labels, opening in ((["Anton", "Livia"], "Neither file (Anton and Livia) shows none"),
-                            (["Anton", "Livia", "Dad"], "None of the 3 files (Anton and Livia and Dad) shows none")):
+    for labels, opening in ((["Anton", "Livia"], "Neither file (Anton and Livia) shows any of the variants"),
+                            (["Anton", "Livia", "Dad"], "None of the 3 files (Anton and Livia and Dad) shows any of the variants")):
         compared = " ".join(_render(other_modules=[empty], comparison_labels=labels, sample_name=" and ".join(labels)).split())
         assert opening in compared
         # The panel's own sentences (How to read this report, written for one reader, is not this test's).

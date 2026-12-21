@@ -1744,7 +1744,7 @@ window.addEventListener("scroll", function() {
            finding none means, and what this kind of file cannot see. #}
         {% set n = mod.summary.clinvar_panel_positions %}
         {% set panel_cov = (coverage_notes | default({})).get(mod.module_name) %}
-        <p class="no-results">{% if comparison_labels %}{% if comparison_labels | length == 2 %}Neither file{% else %}None of the {{ comparison_labels | length }} files{% endif %} ({{ comparison_labels | join(" and ") }}) shows{% else %}Your file shows{% endif %} none of the variants this panel lists as disease-causing
+        <p class="no-results">{% if comparison_labels %}{% if comparison_labels | length == 2 %}Neither file{% else %}None of the {{ comparison_labels | length }} files{% endif %} ({{ comparison_labels | join(" and ") }}) shows any{% else %}Your file shows none{% endif %} of the variants this panel lists as disease-causing
             ({{ "{:,}".format(n) }} position{% if n != 1 %}s{% endif %} in the genome).</p>
         {# "That is reassuring" said more than a variant-only file proves (just-dna-curation's model
            reviewer, 2026-12-18): say how much was looked at instead. #}
