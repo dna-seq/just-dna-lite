@@ -7,7 +7,11 @@ before that day is carried as backlog. The lead seat keeps it (`docs/seats/LEAD.
 
 ## RM20 — A report for several people
 
-**State:** unattended: step 3 (the web UI's sample picker and a home for the report); step 2 landed 2026-12-21 (the
+**State:** step 3 landed 2026-12-21 in the new UI (4164957: a cohort panel below the samples, `cohorts.json` per user,
+comparisons rendered by a spawned worker into `<user>/comparisons/` and listed there; refused in immutable mode, where a
+comparison written beforehand is still listed and served); left: a picker in the Reflex UI is not planned (the plan
+builds it in the new UI only), labels chosen in the UI, a live comparison on the demo (needs a visitor identity);
+the column-group layout landed the same day (69d1e5b, 4d30ce1); step 2 landed 2026-12-21 (the
 shared effect scale, per-position coverage reasons, Longevity Map's pathway tables joined like any module); step 1
 landed 2026-12-20 (`pipelines compare-report`, the position join and the version check) ·
 **Owner:** report-ui-builder (from the lead, 2026-12-21)
