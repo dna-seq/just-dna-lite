@@ -21,8 +21,10 @@ export interface PublicSample {
   alias: string;
   label: string;
   zenodo_url: string;
+  filename: string;
   license: string;
   reference_genome: string;
+  sex: string | null;
 }
 
 export interface SampleListing {

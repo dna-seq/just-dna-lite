@@ -162,7 +162,9 @@ the MCP server's surface over HTTP: samples, modules, annotation jobs (`POST /ap
 here is the MCP's job on disk; nothing is annotated in the API process. Path components are checked
 (`safe_component`); immutable mode answers 403 on every mutating route and reads only the `public` user. `uv run start-next` starts it
 with the stack (see Running). `ui/` is Astro + Solid on bun (MitoAge's stack), built to `ui/dist` and served at `/` when present;
-it lists samples and opens their reports. Tests: `tests/test_api.py`.
+it lists samples and opens their reports. It loads the old app's Fomantic UI 2.9.4 CSS (with its icon font) and logo, and
+follows [docs/DESIGN.md](docs/DESIGN.md): top bar, teal sample cards, gradient banner, tabular menu with count labels.
+Tests: `tests/test_api.py`.
 
 **Cohorts** (the plan's "Cohorts in the sample panel", Anton 2026-12-21): a user's cohort is saved as
 `<user output dir>/<user>/cohorts.json` (`just_dna_lite.api.cohorts`, `CohortState`: `current` and `previous`, sample

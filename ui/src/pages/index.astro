@@ -1,4 +1,5 @@
 ---
+import AppHeader from "../components/AppHeader";
 import SampleBrowser from "../components/SampleBrowser";
 import "../styles/global.css";
 ---
@@ -9,13 +10,13 @@ import "../styles/global.css";
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Just DNA Lite</title>
+    <link rel="icon" href="/images/just_dna_seq.jpg" />
+    <!-- The current app's look (webui/rxconfig.py): Fomantic UI 2.9.4, whose CSS brings its icon font. -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fomantic-ui@2.9.4/dist/semantic.min.css" />
   </head>
   <body>
-    <header class="topbar">
-      <h1>Just DNA Lite</h1>
-      <p>Samples and their reports. Read-only preview of the new interface.</p>
-    </header>
-    <main>
+    <AppHeader client:only="solid-js" />
+    <main class="page">
       <SampleBrowser client:only="solid-js" />
     </main>
   </body>

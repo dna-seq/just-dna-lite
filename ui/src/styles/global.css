@@ -1,260 +1,181 @@
-/* "Chunky and tactile" (docs/DESIGN.md): large type, solid fills, clear boundaries. */
-:root {
-  --ink: #1b1c1d;
-  --muted: #5f6368;
-  --line: #d4d4d5;
-  --surface: #ffffff;
-  --page: #f3f4f5;
-  --accent: #2185d0;
-  --accent-ink: #ffffff;
-  --error: #db2828;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 18px;
-  color: var(--ink);
-}
-
-* {
-  box-sizing: border-box;
-}
+/* Fomantic UI (loaded in index.astro, as the current app loads it) draws the components: labels, buttons,
+   segments, menus, messages, icons. This file holds the layout (docs/DESIGN.md: flexbox, not Fomantic's grid)
+   and the few pieces the current app styles inline: its top bar, the gradient banner and the sample cards. */
 
 body {
   margin: 0;
-  background: var(--page);
+  background: #f5f6f7;
+  font-size: 16px;
 }
 
+.muted {
+  color: #767676;
+}
+
+/* The top bar (webui layout.topbar): logo and labels left, the page menu centred. */
 .topbar {
-  padding: 1rem 1.5rem;
-  background: var(--surface);
-  border-bottom: 2px solid var(--line);
-}
-
-.topbar h1 {
-  margin: 0;
-  font-size: 1.6rem;
-}
-
-.topbar p {
-  margin: 0.2rem 0 0;
-  color: var(--muted);
-}
-
-main {
-  padding: 1.5rem;
-}
-
-.browser {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
   display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 24px;
+  background: #fff;
+  border-bottom: 1px solid #e0e0e0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
-
-.panel {
-  flex: 1 1 22rem;
-  min-width: 0;
-  padding: 1.25rem;
-  background: var(--surface);
-  border: 2px solid var(--line);
-  border-radius: 0.5rem;
-}
-
-.panel h2 {
-  margin: 0 0 1rem;
-  font-size: 1.3rem;
-  overflow-wrap: anywhere;
-}
-
-.placeholder,
-.notice {
-  color: var(--muted);
-}
-
-.notice.error {
-  color: var(--error);
-}
-
-.rows {
+.topbar-brand { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.topbar-home { display: flex; align-items: center; margin-right: 6px; text-decoration: none; }
+.topbar-home img { height: 40px; width: auto; margin-right: 12px; }
+.topbar-home span { font-size: 1.4rem; font-weight: 700; color: #333; }
+.topbar-nav { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1 1 auto; }
+.topbar-spacer { flex: 0 0 80px; }
+.nav-tab {
   display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  width: 100%;
-  padding: 0.8rem 1rem;
-  font: inherit;
-  text-align: left;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 6px;
+  font-size: 1.08rem;
+  font-weight: 600;
+  color: #555;
   text-decoration: none;
-  color: var(--ink);
-  background: var(--page);
-  border: 2px solid var(--line);
-  border-radius: 0.4rem;
-  cursor: pointer;
 }
+.nav-tab .icon { font-size: 1.25rem; margin-right: 8px; }
+a.nav-tab:hover { background: #f0f0f0; color: #333; }
+.nav-tab-active, a.nav-tab-active:hover { background: #e8f5e9; color: #00897b; font-weight: 700; }
+.nav-tab-inactive { cursor: default; opacity: 0.75; }
 
-.row:hover,
-.row:focus-visible {
-  border-color: var(--accent);
-  outline: none;
-}
-
-.row[aria-pressed="true"] {
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-.row-title {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.row-meta {
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.row[aria-pressed="true"] .row-meta {
-  color: var(--accent-ink);
-}
-
-/* The left column: the sample list with the cohort below it. */
-.column {
-  flex: 1 1 22rem;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.column > .panel {
-  flex: 0 0 auto;
-}
-
-.panel h3 {
-  margin: 1.2rem 0 0.6rem;
-  font-size: 1.05rem;
-}
-
-/* A row with a control beside it: a sample with its +, a cohort member with its minus. */
-.member {
-  display: flex;
-  gap: 0.6rem;
-  align-items: stretch;
-}
-
-.member > .row {
-  flex: 1 1 auto;
-}
-
-.member-name {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.6rem 1rem;
-  background: var(--page);
-  border: 2px solid var(--line);
-  border-radius: 0.4rem;
-}
-
-.icon-button,
-.button {
-  font: inherit;
-  font-weight: 600;
-  color: var(--ink);
-  background: var(--surface);
-  border: 2px solid var(--line);
-  border-radius: 0.4rem;
-  cursor: pointer;
-}
-
-.icon-button {
-  flex: 0 0 3rem;
-  font-size: 1.5rem;
-  line-height: 1;
-}
-
-.button {
-  padding: 0.6rem 1.1rem;
-}
-
-.button.primary {
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-.icon-button:hover:not(:disabled),
-.button:hover:not(:disabled),
-.icon-button:focus-visible,
-.button:focus-visible {
-  border-color: var(--accent);
-  outline: none;
-}
-
-.icon-button:disabled,
-.button:disabled {
-  cursor: default;
-  opacity: 0.45;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-top: 1rem;
-}
-
-.user-choice {
-  color: var(--muted);
-}
-
-.user-choice select {
-  font: inherit;
-  padding: 0.2rem 0.4rem;
-}
-
-/* Layout A (Anton, 2026-12-21): the cohort as a strip of chips above the samples, samples grouped by folder. */
-.heading-meta { font-size: 0.9rem; font-weight: 400; color: var(--muted); }
-.chips { list-style: none; margin: 0 0 0.75rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.chip { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.4rem 0.3rem 0.8rem; border-radius: 999px;
-  background: #e9f2fb; border: 1px solid #b7d3ee; font-weight: 600; }
-.chip-warn { background: #fff6e0; border-color: #f0d58a; }
-.chip-remove { border: none; background: transparent; color: var(--muted); font-weight: 700; cursor: pointer; padding: 0 0.3rem; }
-.chip-remove:hover:not(:disabled) { color: var(--error); }
-.link-button { border: none; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
-.previous { margin-top: 0.6rem; }
-.search { width: 100%; box-sizing: border-box; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 6px;
-  font: inherit; margin-bottom: 0.5rem; }
-.folder { border-top: 1px solid var(--line); padding: 0.5rem 0; }
-.folder > summary { font-weight: 700; cursor: pointer; padding: 0.15rem 0; }
-.folder > .rows { margin-top: 0.5rem; }
+.page { padding: 20px; }
 
 /* The app shell (D5): a sidebar with the cohort and the samples, a main area with the selected view's tabs. */
-.app-shell { display: flex; gap: 1.5rem; align-items: flex-start; }
-.sidebar { flex: 0 0 24rem; max-width: 100%; display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 0;
-  max-height: 100vh; overflow-y: auto; padding: 1rem; background: var(--surface); border: 2px solid var(--line); border-radius: 0.5rem; }
-.side-section h2 { margin: 0 0 0.5rem; font-size: 1.2rem; }
-.main-area { flex: 1 1 30rem; min-width: 0; }
-.view { padding: 1.25rem 1.5rem; background: var(--surface); border: 2px solid var(--line); border-radius: 0.5rem; }
-.view.placeholder { color: var(--muted); }
-.view-head h2 { margin: 0; font-size: 1.5rem; }
-.mode-badge { display: inline-block; vertical-align: middle; margin-left: 0.5rem; padding: 0.1rem 0.6rem; border-radius: 0.3rem;
-  background: #e9f2fb; color: #1a5a92; font-size: 0.8rem; font-weight: 700; }
-.tabs { display: flex; gap: 0.3rem; margin: 1rem 0 0; border-bottom: 2px solid var(--line); }
-.tab { padding: 0.55rem 1rem; border: 2px solid var(--line); border-bottom: none; border-radius: 0.4rem 0.4rem 0 0;
-  background: var(--page); font: inherit; font-weight: 700; cursor: pointer; position: relative; top: 2px; }
-.tab.active { background: var(--surface); color: var(--accent); border-color: var(--accent); border-bottom: 2px solid var(--surface); }
-.tab-count { margin-left: 0.3rem; color: var(--muted); font-weight: 400; }
-.tab-body { padding-top: 1rem; }
-.module-row { display: flex; padding: 0.7rem 1rem; border: 2px solid var(--line); border-radius: 0.4rem; background: var(--page); }
-.button.big { font-size: 1.1rem; padding: 0.7rem 1.4rem; }
-@media (max-width: 900px) { .app-shell { flex-direction: column; } .sidebar { position: static; max-height: none; flex-basis: auto; width: 100%; } }
-.module-row > span { display: flex; flex-direction: column; gap: 0.15rem; }
+.app-shell { display: flex; gap: 20px; align-items: flex-start; }
+.sidebar {
+  flex: 0 0 25rem;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: sticky;
+  top: 84px;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+  padding: 16px;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+.sidebar > .ui.segment, .sidebar > .ui.message { margin: 0; }
+.side-header.ui.header { margin-bottom: 0.8rem; }
+.side-header .ui.circular.label { margin-left: 4px; vertical-align: middle; }
+.heading-meta { font-size: 0.85rem; font-weight: 400; color: #767676; }
+.user-choice { display: flex; align-items: center; gap: 6px; color: #555; font-weight: 600; }
+.main-area {
+  flex: 1 1 30rem;
+  min-width: 0;
+  padding: 16px;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+/* The gradient banner (green, teal, blue, from the logo), as the current app's "Results for" header. */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, #21ba45, #00b5ad, #2185d0);
+  color: #fff;
+  font-size: 1.15rem;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.banner .icon { font-size: 1.6rem; height: auto; margin: 0; }
+.banner strong { font-weight: 600; }
+.view-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
+.view-meta .ui.label { margin: 0; }
+
+/* Tabs: Fomantic's top attached tabular menu, drawn with buttons, so the buttons lose their own chrome. */
+.ui.tabular.menu button.item { font: inherit; background: none; cursor: pointer; }
+.ui.tabular.menu .item .icon { font-size: 1.2rem; }
+.ui.tabular.menu .item .ui.circular.label { margin-left: 6px; }
+.ui.tabular.menu .active.item .icon:not(.label) { color: #6435c9; }
+.tab-body.ui.segment { min-height: 12rem; }
+.module-list .item .header { overflow-wrap: anywhere; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
+.actions .ui.button { margin: 0; }
+
+/* The cohort strip: members as Fomantic labels, each with its own remove button. */
+.chips { list-style: none; margin: 0.6rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chips .ui.label { margin: 0; display: inline-flex; align-items: center; }
+.chip-remove { border: none; background: transparent; color: inherit; padding: 0 0 0 0.3rem; cursor: pointer; }
+.chip-remove:disabled { cursor: default; opacity: 0.5; }
+.chip-remove .icon { margin: 0; }
+.cohort-name { margin-bottom: 0.6rem; }
+.link-button { border: none; background: none; padding: 0; color: #4183c4; text-decoration: underline; cursor: pointer; font: inherit; }
+.previous { margin: 0.6rem 0 0; }
+
+/* Samples: grouped by folder, each a card, the selected one teal and open (webui annotate.file_item). */
+.search.ui.input { margin-bottom: 0.6rem; }
+.sample-folder { border-top: 1px solid #e0e0e0; padding: 0.5rem 0; }
+.sample-folder > summary { font-weight: 700; cursor: pointer; padding: 0.2rem 0; }
+.sample-folder > summary .icon { color: #00b5ad; }
+.rows { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sample-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 4px; overflow: hidden; }
+.sample-card.selected { background: #00b5ad; border-color: #009c95; color: #fff; }
+.sample-card-head { display: flex; align-items: center; gap: 6px; padding-right: 8px; }
+.sample-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 10px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.sample-select:focus-visible { outline: 2px solid #2185d0; outline-offset: -2px; }
+.sample-select > .icon { color: #888; flex-shrink: 0; }
+.selected .sample-select > .icon { color: #fff; }
+.sample-name { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.sample-title { font-size: 1.1rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sample-sub { font-size: 0.9rem; color: #999; }
+.selected .sample-sub { color: rgba(255, 255, 255, 0.75); }
+.sample-select .ui.label { flex-shrink: 0; margin: 0; }
+.add-button.ui.button { margin: 0; flex-shrink: 0; }
+.sample-card-body { padding: 0 12px 12px 30px; font-size: 0.92rem; }
+.sample-file { margin-bottom: 6px; color: rgba(255, 255, 255, 0.85); overflow-wrap: anywhere; }
+.meta-grid { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 2px 8px; margin-bottom: 8px; }
+.meta-key { color: rgba(255, 255, 255, 0.7); }
+
+/* Public genomes not on this machine yet (the current app's "Try a public genome"). */
+.public-genomes.ui.message { margin-top: 1rem; }
+.public-list { list-style: none; margin: 0.5rem 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.public-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.public-name { font-weight: 600; }
+.public-list .ui.label { margin: 0; }
+.public-genomes .muted { font-size: 0.85rem; margin: 0; }
+
+@media (max-width: 900px) {
+  .app-shell { flex-direction: column; }
+  .sidebar { position: static; max-height: none; flex-basis: auto; width: 100%; }
+  .topbar { height: auto; flex-wrap: wrap; padding: 8px 12px; }
+  .topbar-spacer { display: none; }
+}
+
+/* Sidebar headers at the current app's size: a strong label with its icon, not a page title. */
+.side-header.ui.header { font-size: 1.3rem; display: flex; align-items: center; }
+.side-header.ui.header > .icon { font-size: 1.6rem; }
+.sample-folder > summary .ui.circular.label { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; line-height: 1; margin-left: 4px; }
+.sample-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-choice .icon { margin: 0; color: #00b5ad; }
+.view-meta .ui.label > .icon { margin-right: 0.4em; }
