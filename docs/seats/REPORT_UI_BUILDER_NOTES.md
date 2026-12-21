@@ -8,7 +8,7 @@ beside this file.
 - **RM20, the comparison report:** step 2 done (07ef66c); the column-group layout landed (69d1e5b, pushed): one row
   per position, a column group per person, each person's details side by side; picture sent to Anton under 653510094
   (653518479), his population note answered (653518525). The expanded row was checked by tests only, not viewed
-  (headless screenshot cannot click). Anton's follow-up (653527071, Evidence before the people) landed in 4d30ce1, pictured (653588295). Step 3 landed (4164957, 7cadc3a): the cohort panel in the new UI, built by a subagent, reviewed and viewed by me; picture posted (653601056). RM20 left: UI labels, a live demo comparison (needs a visitor identity).
+  (headless screenshot cannot click). Anton's follow-up (653527071, Evidence before the people) landed in 4d30ce1, pictured (653588295). Step 3 landed (4164957, 7cadc3a): the cohort panel in the new UI, built by a subagent, reviewed and viewed by me; picture posted (653601056). Layout A (cohort above, samples by folder) landed c12955e on Anton's pick (653604196). RM20 left: UI labels, a live demo comparison (needs a visitor identity).
 - **RM14** (the report as its owner reads it) and **RM19** (variant biology; parked on just-dna-compiler S199).
 - **The UI rewrite stages:** stage 1 and the first page of stage 2 are on main; the API's tests are `tests/test_api.py`.
 
@@ -63,7 +63,7 @@ beside this file.
 
 ## Pushed
 
-Everything of mine is on origin (61d453d), except this notes commit until pushed.
+Everything of mine is on origin (c12955e), except this notes commit until pushed.
 
 ## Seeing the new UI on this machine
 
