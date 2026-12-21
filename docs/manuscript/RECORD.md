@@ -320,3 +320,8 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
   verified by it): eyes_ears adds hearing and balance (27 otosclerosis signals, six vertigo); drug_response is new,
   CYP2C19 and clopidogrel. Not re-read in the registry (quota held). Paper: no worked example uses them; Table 1 is
   desk #221's.
+
+## 2026-12-21
+
+- RM21 (27b2a9c, lead): the platform no longer reads `just-dna-seq/annotators` by default; it installs its default modules from the module registry. The paper said "reads by default" in four places (Table 1 caption, Section 3.1 Longevity Map, Data availability twice); each now reads "read by default until 20 December 2026" (segments C13b, P4, P6, V3 bumped). Table 1, Section 3.1 and S13 stay dated 13 December; desk #221 still decides whether to update them.
+- Model reviewer 653364305: eyes_ears 0.3.0 (air-puff section) cleared for rebuild. Not in production at this entry; no worked example uses eyes_ears, so no text changes until it is.
