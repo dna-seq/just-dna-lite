@@ -46,3 +46,13 @@ bureaucracy. Consider written solution as orally discussed and agreed by both pa
 do". The question was first raised 2026-11-18, in the seat-builder's session; the seat-builder's reading supplies the
 desk rule, and the kit records the twin design as its D362. Rejected: a decision that waits until the other owner has
 agreed, or a reconciliation step between the two leads, because both owners are too busy for that step.
+
+## D5 — The app's layout: samples and cohort in a sidebar, one comparison view for a cohort (2026-12-21)
+
+The new UI keeps the sidebar-plus-main shape of the current app. The sidebar holds the cohort on top (name chips,
+**Open cohort**) and the samples below, grouped by folder with a search. The main area shows the selected sample's
+analysis tabs; with a cohort open it shows the comparison across its members only. The maintainer, of the review with
+mockups in `#just-dna-lite > comparison report`: "I agree" to the cohort above the samples (layout A over B, three
+columns, which crowds below about 1,300 pixels), "you have cohort and samples as ... sidebar and analysis tabs as main
+area", and "I think it is overkill to generate each person separately everywhere". Rejected: per-person tabs (analysis,
+polygenic scores) inside the cohort view; a person's own analysis stays one click away in the sidebar.
