@@ -7,13 +7,7 @@ before that day is carried as backlog. The lead seat keeps it (`docs/seats/LEAD.
 
 ## RM20 — A report for several people
 
-**State:** building, claimed by report-ui-builder since 2026-12-21; next, the cohort UI's backend (Anton, 2026-12-21,
-653694612: "do we have everything on backend to make cohort work?"), in this order, each with HTTP tests: (a) the
-many-named-cohorts store (list, create, get, edit, delete by id) from `ui-sidebar-cohorts` (c3a86fb) to main, without
-its layout; (b) cohort metadata for *About cohort* and example cohorts defined in config, downloaded on demand (Anton &
-Livia first), a cohort with a sample not yet downloaded marked; (c) sample routes: upload, delete, edit metadata,
-download a public genome (today only the Reflex UI does these); (d) PRS for a cohort's people over HTTP; the cohort
-screens of `docs/ui_mockups/cohort_open.html` follow each part; step 3 landed 2026-12-21 in the new UI (4164957, c12955e: a cohort strip above the samples, `cohorts.json` per user,
+**State:** building, claimed by report-ui-builder since 2026-12-21; the cohort UI's backend (Anton, 2026-12-21, 653694612, built by the lead with HTTP tests, 2026-12-22): (a) many named cohorts by id with About text (223e275), (b) example cohorts and public genomes not downloaded (19fa99b, 24410db), (c) the download job (a8a7658) and sample upload and delete (31509c0), (d) a cohort's polygenic scores, scored per person and cached per score id (0f11601), all on main; left of it: editing a sample's details (sex, tissue, notes) over HTTP; the cohort screens of `docs/ui_mockups/cohort_open.html` are on main (07c58ae, b7177b9); step 3 landed 2026-12-21 in the new UI (4164957, c12955e: a cohort strip above the samples, `cohorts.json` per user,
 comparisons rendered by a spawned worker into `<user>/comparisons/` and listed there; refused in immutable mode, where a
 comparison written beforehand is still listed and served); left: a picker in the Reflex UI is not planned (the plan
 builds it in the new UI only), labels chosen in the UI, a live comparison on the demo (needs a visitor identity);

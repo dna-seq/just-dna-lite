@@ -815,7 +815,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `match_rate_floor` turns a score under it into *not assessed*, `training_ancestry` is set against the reader's
   inferred superpopulation, `research_tier` is said; the direction is just-prs's curation, `resolved` only. Scored
   rows are cached in `<sample>/module_prs/<module>.json`, keyed on the normalized file, the ids and the reference
-  ancestry. Anton's genome, PGS000018 (coronary): 43rd percentile, about 40 s uncached. Tests:
+  ancestry. Anton's genome, PGS000018 (coronary): 43rd percentile on 2026-12-16; on 2026-12-22 just-prs's reference
+  distributions give it no percentile ("no calibrated population percentile"), so the section shows that caveat. Tests:
   `tests/test_module_prs.py`.
 - **The Source cell never says "not published" of a local copy**: one whose manifest carries a registry's
   namespace and `published_at` names them (`_shareable_source`), any other reads *This computer (a local
