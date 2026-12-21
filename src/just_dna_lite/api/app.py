@@ -27,20 +27,20 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, Optional
 
 from eliot import log_message
-from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
-from just_dna_lite.api import cohorts, examples
+from just_dna_lite.api import cohorts, examples, samples
 from just_dna_lite.api.cohorts import COHORT_ID_PATTERN, Cohort, CohortNotFound, CohortState, NoPreviousCohort
 from just_dna_lite.api.examples import ExampleCohortView, UnknownExample
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
 from just_dna_pipelines.lite_mcp import catalog, jobs, server
-from just_dna_pipelines.lite_mcp.catalog import InstallResult, ModuleSummary, SampleListing
+from just_dna_pipelines.lite_mcp.catalog import InstallResult, ModuleSummary, SampleInfo, SampleListing
 from just_dna_pipelines.lite_mcp.jobs import ComparisonRequest, DownloadRequest, JobRecord
 from just_dna_pipelines.lite_mcp.server import JobView, SampleResult, ServerStatus
 from just_dna_pipelines.lite_mcp.validation import ValidationReport
@@ -577,7 +577,9 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
 
     def _with_downloads(user: str, state: CohortState) -> CohortState:
         """The state with each cohort's members that are public genomes not on this machine yet."""
-        return examples.with_download_state(state, examples.pending_public_samples(user, catalog.list_samples().samples))
+        listed = catalog.list_samples().samples
+        return examples.with_download_state(state, examples.pending_public_samples(user, listed),
+                                            {s.sample_id for s in listed})
 
     def _one_with_downloads(user: str, cohort: Cohort) -> Cohort:
         return _with_downloads(user, CohortState(cohorts=[cohort])).cohorts[0]
@@ -608,6 +610,51 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         cohort = cohorts.create_cohort(user, view.name, [m.sample_id for m in view.members], view.description)
         response.headers["Location"] = f"/api/users/{user}/cohorts/{cohort.cohort_id}"
         return _one_with_downloads(user, cohort)
+
+    @app.post(
+        "/api/users/{user}/samples",
+        tags=["samples"],
+        operation_id="uploadSample",
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[refuse_when_immutable("Uploading a genome")],
+    )
+    def upload_sample(user: str, response: Response, file: UploadFile = File(...),
+                      replace: bool = Query(False, description="Overwrite a sample of the same file name")) -> SampleInfo:
+        """Add a VCF (``.vcf`` or ``.vcf.gz``) to *user*'s samples, registered as the Reflex UI registers an upload;
+        409 when one of that name is there and ``replace`` is not set."""
+        safe_component(user, "user")
+        filename = safe_component(Path(file.filename or "").name, "file name")
+        try:
+            path = samples.store_upload(user, filename, file.file, replace=replace)
+        except samples.NotAVcf as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                                detail=f"{filename!r} is not a VCF: the name must end in .vcf or .vcf.gz") from exc
+        except samples.SampleExists as exc:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                                detail=f"{user} already has {filename}; send replace=true to overwrite it") from exc
+        partition_key = samples.register_source(user, path)
+        log_message(message_type="api:sample_uploaded", sample=partition_key, size_bytes=path.stat().st_size)
+        info = next(s for s in catalog.list_samples(user).samples if s.sample_id == partition_key)
+        response.headers["Location"] = f"/api/samples/{user}/{info.sample}/reports"
+        return info
+
+    @app.delete(
+        "/api/samples/{user}/{sample}",
+        tags=["samples"],
+        operation_id="deleteSample",
+        status_code=status.HTTP_204_NO_CONTENT,
+        dependencies=[refuse_when_immutable("Deleting a genome")],
+    )
+    def delete_sample(user: str, sample: str) -> Response:
+        """Remove a sample's VCF, as the Reflex UI does; its outputs and reports stay, and a cohort that lists it
+        names it under ``missing``."""
+        sample_id = f"{safe_component(user, 'user')}/{safe_component(sample, 'sample')}"
+        found = next((s for s in catalog.list_samples(user).samples if s.sample_id == sample_id), None)
+        if found is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No sample {sample_id!r}")
+        samples.delete_vcf(Path(found.vcf_path))
+        log_message(message_type="api:sample_deleted", sample=sample_id)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @app.post(
         "/api/users/{user}/downloads",

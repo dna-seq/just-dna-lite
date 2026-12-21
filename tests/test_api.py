@@ -23,6 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
+from dagster import AssetKey, DagsterInstance
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -37,6 +38,7 @@ from just_dna_lite.cli import app as pipelines_app
 from just_dna_pipelines.annotation import hf_modules, report_logic
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
+from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.lite_mcp import catalog, compare_worker, download_worker, jobs, server
 from just_dna_pipelines.module_config import get_immutable_config
 
@@ -74,6 +76,8 @@ EXPECTED_ROUTES = {
     ("GET", "/api/users/{user}/example-cohorts"),
     ("POST", "/api/users/{user}/cohorts/from-example/{example_id}"),
     ("POST", "/api/users/{user}/downloads"),
+    ("POST", "/api/users/{user}/samples"),
+    ("DELETE", "/api/samples/{user}/{sample}"),
     ("POST", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons/{name}"),
@@ -506,7 +510,7 @@ def test_a_cohort_round_trips_and_a_new_one_keeps_the_old_as_previous(client: Te
     assert put.json()["current"] == members and put.json()["previous"] == []
     on_disk = json.loads(cohorts.cohorts_path("alice").read_text(encoding="utf-8"))
     assert put.json() == client.get("/api/users/alice/cohorts").json()
-    served = [{k: v for k, v in c.items() if k != "not_downloaded"} for c in put.json()["cohorts"]]
+    served = [{k: v for k, v in c.items() if k not in ("not_downloaded", "missing")} for c in put.json()["cohorts"]]
     assert on_disk == {"cohorts": served, "updated_at": put.json()["updated_at"]}   # derived fields are not stored
     assert [c["members"] for c in on_disk["cohorts"]] == [members]
     assert cohorts.cohorts_path("alice") == home / "output" / "alice" / "cohorts.json"
@@ -724,6 +728,55 @@ def test_the_download_worker_places_each_genome_and_names_the_one_that_failed(ho
     assert examples.pending_public_samples("alice", catalog.list_samples().samples).keys() == {ids[1]}
 
 
+VCF_BYTES = b"##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n1\t100\trs1\tA\tG\t50\tPASS\t.\n"
+
+
+def test_an_uploaded_vcf_becomes_a_listed_sample_registered_as_the_reflex_ui_registers_it(client: TestClient,
+                                                                                       home: Path) -> None:
+    """Anton, 2026-12-21: the cohort UI needs sample management. The bytes land whole, under the file's own name."""
+    sent = client.post("/api/users/alice/samples", files={"file": ("../child.vcf", VCF_BYTES, "text/plain")})
+    assert sent.status_code == 201, sent.text
+    info = sent.json()
+    assert info["sample_id"] == "alice/child"                         # a path in the name is dropped, never followed
+    assert (home / "input" / "alice" / "child.vcf").read_bytes() == VCF_BYTES
+    assert not list((home / "input" / "alice").glob(".*"))           # no temp file left
+    assert "alice/child" in {s["sample_id"] for s in client.get("/api/samples").json()["samples"]}
+
+    with DagsterInstance.get() as instance:                          # the record the Reflex UI reads
+        assert "alice/child" in instance.get_dynamic_partitions(user_vcf_partitions.name)
+        events = instance.fetch_materializations(AssetKey("user_vcf_source"), limit=10).records
+        assert [e.asset_materialization.partition for e in events] == ["alice/child"]
+
+    again = client.post("/api/users/alice/samples", files={"file": ("child.vcf", b"other", "text/plain")})
+    assert again.status_code == 409
+    assert (home / "input" / "alice" / "child.vcf").read_bytes() == VCF_BYTES
+    replaced = client.post("/api/users/alice/samples?replace=true", files={"file": ("child.vcf", b"##new\n", "text/plain")})
+    assert replaced.status_code == 201
+    assert (home / "input" / "alice" / "child.vcf").read_bytes() == b"##new\n"
+    for name in ("notes.txt", "child.vcf.zip", ".hidden.vcf"):
+        assert client.post("/api/users/alice/samples", files={"file": (name, b"x", "text/plain")}).status_code == 400
+    assert sorted(p.name for p in (home / "input" / "alice").iterdir()) == ["child.vcf"]
+
+
+def test_a_deleted_sample_leaves_its_outputs_and_shows_as_missing_in_its_cohorts(client: TestClient,
+                                                                                 home: Path) -> None:
+    reports = add_sample(home, "alice", "s1.vcf", reports=("r.html",))
+    add_sample(home, "alice", "s2.vcf")
+    cohort = client.post("/api/users/alice/cohorts", json={"members": ["alice/s1", "alice/s2"]}).json()
+    assert cohort["missing"] == []
+
+    assert client.delete("/api/samples/alice/s1").status_code == 204
+    assert not (home / "input" / "alice" / "s1.vcf").exists()
+    assert (reports / "r.html").exists()                             # outputs stay, as in the Reflex UI
+    after = client.get(f"/api/users/alice/cohorts/{cohort['cohort_id']}").json()
+    assert (after["members"], after["missing"], after["not_downloaded"]) == (["alice/s1", "alice/s2"], ["alice/s1"], [])
+    stored = json.loads(cohorts.cohorts_path("alice").read_text(encoding="utf-8"))
+    assert all("missing" not in c for c in stored["cohorts"])
+    assert client.delete("/api/samples/alice/s1").status_code == 404
+    assert client.delete("/api/samples/alice/%2e%2e").status_code in (400, 404)
+    assert (home / "input" / "alice" / "s2.vcf").exists()
+
+
 def test_concurrent_changes_to_one_user_s_cohorts_all_land(home: Path) -> None:
     """The API serves sync routes from a thread pool, so two edits can overlap; none may be lost."""
     workers = 16
@@ -921,6 +974,7 @@ def test_a_comparison_path_that_leaves_the_folder_is_refused(home: Path, name: s
         ("POST", "/api/users/public/cohorts/from-example/anton-livia", None),
         ("GET", "/api/users/alice/example-cohorts", None),
         ("POST", "/api/users/public/downloads", {"samples": ["public/x"]}),
+        ("DELETE", "/api/samples/public/s", None),
         ("POST", "/api/users/public/comparisons", {"samples": ["public/a", "public/b"]}),
         ("GET", "/api/users/alice/cohorts", None),
         ("GET", "/api/users/alice/comparisons", None),

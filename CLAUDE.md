@@ -188,7 +188,13 @@ the user lacks} answers 202 with a job of kind `download` (`jobs.create_download
 one alias per genome, `examples.alias_of`, the shortest alias resolving to that genome alone), run by
 `python -m just_dna_pipelines.lite_mcp.download_worker` through `resources.resolve_default_sample` (Zenodo, cached,
 placed under its own name), one entry per genome, so one that fails names its reason and the job is `partial`.
-Tests: `tests/test_api.py` (the worker in process with the fetch patched). Older routes:
+Tests: `tests/test_api.py` (the worker in process with the fetch patched). **Samples over HTTP**
+(`just_dna_lite.api.samples`, as the Reflex UI does them): `POST /api/users/{user}/samples` (multipart `file`, 201 with
+the listed sample) writes `<input>/<user>/<name>` through a hidden temp name renamed when complete, takes the file
+name's last component only, refuses a name not ending in `.vcf`/`.vcf.gz` (400) or one already there (409 unless
+`replace=true`), and registers the partition and a `user_vcf_source` materialization as `UploadState.handle_upload`
+does; `DELETE /api/samples/{user}/{sample}` (204) removes the VCF only, outputs and reports staying, and a cohort
+listing it names it under `missing` (served, never stored). `python-multipart` is declared for the form. Older routes:
 `PUT .../cohorts/current` (the
 member list it becomes; each a listed sample, no repeats), `POST .../cohorts/new` (the replaced cohort becomes
 `previous`) and `POST .../cohorts/restore` (swaps the two). Each cohort may carry a name (`current_name`,

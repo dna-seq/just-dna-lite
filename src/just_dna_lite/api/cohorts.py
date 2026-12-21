@@ -53,6 +53,11 @@ class Cohort(BaseModel):
         default_factory=list,
         description="Members that are public genomes not on this machine yet (set when served, never stored)",
     )
+    missing: list[str] = Field(
+        default_factory=list,
+        description="Members that are no sample of this machine and no public genome to download, such as a deleted "
+                    "sample (set when served, never stored)",
+    )
 
 
 class CohortList(BaseModel):
@@ -132,7 +137,7 @@ def _from_current_and_previous(raw: dict[str, Any]) -> CohortList:
 
 def _stored(state: CohortList) -> dict[str, Any]:
     """What the file holds: the list without the download state, which is read from the machine each time."""
-    return state.model_dump(mode="json", exclude={"cohorts": {"__all__": {"not_downloaded"}}})
+    return state.model_dump(mode="json", exclude={"cohorts": {"__all__": {"not_downloaded", "missing"}}})
 
 
 def _read(user: str) -> CohortList:

@@ -25,6 +25,7 @@ dependencies = [
   # because the API has to outlive it (docs/UI_REWRITE_PLAN.md, stage 5).
   "fastapi>=0.141.1",
   "uvicorn>=0.38.0",
+  "python-multipart>=0.0.34",
 ]
 
 [project.optional-dependencies]

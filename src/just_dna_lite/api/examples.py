@@ -78,10 +78,15 @@ def pending_public_samples(user: str, listed: list[SampleInfo]) -> dict[str, Def
     return pending
 
 
-def with_download_state(state: CohortState, pending: dict[str, DefaultSample]) -> CohortState:
-    """The state with each cohort's members that are public genomes not downloaded yet."""
+def with_download_state(state: CohortState, pending: dict[str, DefaultSample], listed_ids: set[str]) -> CohortState:
+    """The state with each cohort's members that are public genomes not downloaded yet, and those that are neither
+    that nor a sample of this machine (a deleted sample)."""
     return state.model_copy(update={"cohorts": [
-        c.model_copy(update={"not_downloaded": [m for m in c.members if m in pending]}) for c in state.cohorts
+        c.model_copy(update={
+            "not_downloaded": [m for m in c.members if m in pending],
+            "missing": [m for m in c.members if m not in pending and m not in listed_ids],
+        })
+        for c in state.cohorts
     ]})
 
 
