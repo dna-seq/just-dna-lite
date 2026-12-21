@@ -341,6 +341,18 @@ table.ui tbody tr.variant-summary.risk-row:focus { outline: 3px solid #c81e1e; o
 .risk-list p { margin: 0 0 0.4rem; font-weight: 700; color: #8b1414; }
 .risk-list ul { margin: 0; padding-left: 1.2rem; }
 .risk-list a { color: #8b1414; }
+/* Two people's column groups need more than the text column: the table breaks out to the window's width. */
+.table-shell.compare-shell { width: min(96vw, 1900px); position: relative; left: 50%; transform: translateX(-50%); }
+table.compare-table { font-size: .88rem; }
+table.compare-table td.effect-column { min-width: 13rem; max-width: 18rem; }
+table.compare-table td.finding-cell { min-width: 9rem; }
+table.compare-table th.person-group { text-align:center; border-bottom: 2px solid var(--line); }
+table.compare-table .person-start { border-left: 2px solid #9fb3c8; }
+table.compare-table th.person-0, table.compare-table td.person-0 { background: #f4f7fe; }
+table.compare-table th.person-1, table.compare-table td.person-1 { background: #fdf8f1; }
+table.compare-table th.person-2, table.compare-table td.person-2 { background: #f3faf5; }
+table.compare-table tr.risk-row td.person-0, table.compare-table tr.risk-row td.person-1 { background: transparent; }
+.variant-detail .person-col .ai-explain-links { margin-top: .5rem; display:flex; gap:.3rem; align-items:center; flex-wrap:wrap; }
 .people-columns { display: flex; flex-wrap: wrap; gap: 1.2rem; align-items: flex-start; margin-bottom: 1rem; }
 .person-col { flex: 1 1 26rem; min-width: 0; padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
 .person-col .summary-card { flex-wrap: wrap; }
@@ -1031,53 +1043,7 @@ window.addEventListener("scroll", function() {
 {% macro study_estimate(v) %}{% set e = v.effect_study %}<div class="study-estimate study-estimate-{{ e.kind }}" data-kind="{{ e.kind }}" title="No effect is drawn for you: {{ v.effect_missing }}.">{% if e.kind == "dot" %}<small class="study-dot-head">Study: <strong>{{ e.number }}×</strong> {{ e.words }} {{ e.per }} {{ e.allele }} · {{ e.side }}</small><span class="effect-dot-scale" role="img" aria-label="{{ e.label }}" title="{{ e.label }}: the study's estimate for one copy, not multiplied by yours"><span class="effect-bar-centre"></span><span class="effect-dot" style="left:{{ e.left }}%"></span></span><span class="effect-bar-ends"><span>{{ e.ends[0] }}</span><span>1 · no difference</span><span>{{ e.ends[1] }}</span></span>{% endif %}{% if e.text %}<small class="muted-note">{{ e.text }}</small>{% endif %}{% if e.kind != "unresolved" and v.effect_copies is not none and v.effect_allele %}<small class="muted-note">{% if v.restored %}Inferred, not read: {% else %}You carry {% endif %}{{ v.effect_copies }} of 2 {{ v.effect_allele }}</small>{% endif %}</div>{% endmacro %}
 {% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"><span class="effect-bar" role="img" aria-label="{{ bar.text }}" title="{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small></div>{% elif v.effect_study %}{{ study_estimate(v) }}{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing or 'no bar' }}.">{{ v.effect_reported }}</small>{% elif v.effect_missing and v.effect_missing.startswith("no estimate given") %}<small class="muted-note" title="The module gives no effect size for evidence it rates tier D on its own scale; the module's notes say what each tier means.">no estimate: evidence tier D</small>{% else %}<small class="muted-note" title="The module's data gives this row no effect size, even where its finding text quotes one.">no size in the module's data</small>{% endif %}{% endmacro %}
 
-{% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype, show_tier) %}
-<tbody id="{{ tbody_id }}">
-    {% for v in variants %}
-    {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
-    {% set study_tbody_id = tbody_id ~ "Study" ~ loop.index %}
-    <tr class="variant-summary{% if v.higher_risk %} risk-row{% endif %}{% if v.pair_first %} pair-first{% endif %}{% if v.sample_label %} sample-{{ v.sample_slot }}{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if v.risk_anchor %} id="{{ v.risk_anchor }}" tabindex="-1"{% endif %} data-preview-row>
-        <td class="detail-column">
-            <button
-                type="button"
-                class="detail-toggle"
-                aria-controls="{{ detail_id }}"
-                aria-expanded="false"
-                title="Open variant details"
-                onclick="toggleVariantDetails(event, this)"
-            >+</button>
-        </td>
-        {# The shared column order (just-dna-curation docs/FORMATS.md, 2026-12-14). The rsID sits under the gene. #}
-        <td>{% if v.gene %}{# Ensembl's gene page where the snapshot names the gene's id, else HGNC (Anton, 2026-12-21). #}{% set ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none)|ensembl_gene_url %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else (ens or v.gene|hgnc_url) %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener" title="{{ 'Ensembl' if ens else 'HGNC' }}: {{ v.gene }}">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener" title="dbSNP: {{ v.rsid }}">{{ v.rsid }}</a> <a class="ensembl-link" href="{{ v.rsid|ensembl_variant_url }}" target="_blank" rel="noopener" title="{{ v.rsid }} in Ensembl">Ensembl</a>{% else %}{{ v.rsid }}{% endif %}</small>{% if v.compare_label %}<br><span class="compare-badge compare-{{ v.compare_kind }}">{{ v.compare_label }}</span>{% endif %}{% if v.biology %}<span class="consequence-badge region-{{ v.biology.region or 'between' }}{% if v.biology.protein_changing %} protein{% endif %}" title="Where and what the variant is, as Ensembl predicts it: {{ v.biology.consequence }}{% if v.biology.where %}, {{ v.biology.where }}{% endif %}{% if v.biology.variant_class %}, {{ v.biology.variant_class }}{% endif %}{% if v.biology.impact %}, predicted impact {{ v.biology.impact|lower }}{% endif %}. A prediction, not a study result.">{{ v.biology.label }}{% if v.biology.where %} · {{ v.biology.where.replace(" of ", "/") }}{% endif %}</span>{% endif %}</td>
-        {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
-        <td class="genotype-cell">{% if v.sample_label %}<span class="sample-label">{{ v.sample_label }}</span><br>{% endif %}{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
-        {% if show_phenotype %}<td>{{ v.trait_label }}</td>{% endif %}
-        {# The finding whole, never split; the outcome text stays beside the bar (the model reviewer, 2026-12-14). #}
-        {% if show_result %}<td class="finding-cell">{% if v.higher_risk %}<span class="risk-badge">Higher risk</span> {% endif %}{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
-        {% if show_bar %}<td class="effect-column">{{ effect_bar(v) }}</td>{% endif %}
-        {% if show_weight %}<td class="weight-cell" style="background-color:{{ v.weight_color }}">{% if v.weight_shown is not defined or v.weight_shown %}{{ v.weight }}{% endif %}</td>{% endif %}
-        {# Population, papers by distinct PubMed id (analyses apart) and the agreement label. The compiled module
-           carries no study roles, so the label is "single source" for one paper and "unknown" otherwise: same
-           direction, replicated, inconclusive and conflicting are never derived from signs. #}
-        {% if show_evidence %}<td class="evidence-cell">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label">{{ e.agreement }}</small>{{ ancestry_note(v, e) }}{% else %}–{% endif %}</td>{% endif %}
-        <td class="ai-explain-column">
-            {% if v.ai_explain_links %}
-            <div class="ai-explain-links" data-q="{{ v.ai_explain_links[0].q }}">
-                {% for link in v.ai_explain_links %}
-                <a
-                    class="ai-explain-link {{ link.provider }}"
-                    href="{{ link.base }}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="{{ link.label }}"
-                    title="{{ link.label }}"
-                >{{ ai_assistant_icon(link.provider) }}</a>
-                {% endfor %}
-            </div>
-            {% endif %}
-        </td>
-    </tr>
-    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="{{ 4 + (1 if show_tier else 0) + (1 if show_phenotype else 0) + (1 if show_result else 0) + (1 if show_bar else 0) + (1 if show_weight else 0) + (1 if show_evidence else 0) }}">
+{% macro variant_detail_table(v, study_tbody_id) %}
         <table class="ui detail-table">
         <tbody>
             {# The conclusion opens the expanded row (the maintainer, 2026-12-14); an inferred row's is the
@@ -1201,6 +1167,56 @@ window.addEventListener("scroll", function() {
                 </tbody></table>
             </details></td></tr>
         </tbody></table>
+{% endmacro %}
+
+{% macro variant_rows(variants, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype, show_tier) %}
+<tbody id="{{ tbody_id }}">
+    {% for v in variants %}
+    {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
+    {% set study_tbody_id = tbody_id ~ "Study" ~ loop.index %}
+    <tr class="variant-summary{% if v.higher_risk %} risk-row{% endif %}{% if v.pair_first %} pair-first{% endif %}{% if v.sample_label %} sample-{{ v.sample_slot }}{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if v.risk_anchor %} id="{{ v.risk_anchor }}" tabindex="-1"{% endif %} data-preview-row>
+        <td class="detail-column">
+            <button
+                type="button"
+                class="detail-toggle"
+                aria-controls="{{ detail_id }}"
+                aria-expanded="false"
+                title="Open variant details"
+                onclick="toggleVariantDetails(event, this)"
+            >+</button>
+        </td>
+        {# The shared column order (just-dna-curation docs/FORMATS.md, 2026-12-14). The rsID sits under the gene. #}
+        <td>{% if v.gene %}{# Ensembl's gene page where the snapshot names the gene's id, else HGNC (Anton, 2026-12-21). #}{% set ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none)|ensembl_gene_url %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else (ens or v.gene|hgnc_url) %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener" title="{{ 'Ensembl' if ens else 'HGNC' }}: {{ v.gene }}">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener" title="dbSNP: {{ v.rsid }}">{{ v.rsid }}</a> <a class="ensembl-link" href="{{ v.rsid|ensembl_variant_url }}" target="_blank" rel="noopener" title="{{ v.rsid }} in Ensembl">Ensembl</a>{% else %}{{ v.rsid }}{% endif %}</small>{% if v.compare_label %}<br><span class="compare-badge compare-{{ v.compare_kind }}">{{ v.compare_label }}</span>{% endif %}{% if v.biology %}<span class="consequence-badge region-{{ v.biology.region or 'between' }}{% if v.biology.protein_changing %} protein{% endif %}" title="Where and what the variant is, as Ensembl predicts it: {{ v.biology.consequence }}{% if v.biology.where %}, {{ v.biology.where }}{% endif %}{% if v.biology.variant_class %}, {{ v.biology.variant_class }}{% endif %}{% if v.biology.impact %}, predicted impact {{ v.biology.impact|lower }}{% endif %}. A prediction, not a study result.">{{ v.biology.label }}{% if v.biology.where %} · {{ v.biology.where.replace(" of ", "/") }}{% endif %}</span>{% endif %}</td>
+        {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
+        <td class="genotype-cell">{% if v.sample_label %}<span class="sample-label">{{ v.sample_label }}</span><br>{% endif %}{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
+        {% if show_phenotype %}<td>{{ v.trait_label }}</td>{% endif %}
+        {# The finding whole, never split; the outcome text stays beside the bar (the model reviewer, 2026-12-14). #}
+        {% if show_result %}<td class="finding-cell">{% if v.higher_risk %}<span class="risk-badge">Higher risk</span> {% endif %}{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
+        {% if show_bar %}<td class="effect-column">{{ effect_bar(v) }}</td>{% endif %}
+        {% if show_weight %}<td class="weight-cell" style="background-color:{{ v.weight_color }}">{% if v.weight_shown is not defined or v.weight_shown %}{{ v.weight }}{% endif %}</td>{% endif %}
+        {# Population, papers by distinct PubMed id (analyses apart) and the agreement label. The compiled module
+           carries no study roles, so the label is "single source" for one paper and "unknown" otherwise: same
+           direction, replicated, inconclusive and conflicting are never derived from signs. #}
+        {% if show_evidence %}<td class="evidence-cell">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label">{{ e.agreement }}</small>{{ ancestry_note(v, e) }}{% else %}–{% endif %}</td>{% endif %}
+        <td class="ai-explain-column">
+            {% if v.ai_explain_links %}
+            <div class="ai-explain-links" data-q="{{ v.ai_explain_links[0].q }}">
+                {% for link in v.ai_explain_links %}
+                <a
+                    class="ai-explain-link {{ link.provider }}"
+                    href="{{ link.base }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="{{ link.label }}"
+                    title="{{ link.label }}"
+                >{{ ai_assistant_icon(link.provider) }}</a>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </td>
+    </tr>
+    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="{{ 4 + (1 if show_tier else 0) + (1 if show_phenotype else 0) + (1 if show_result else 0) + (1 if show_bar else 0) + (1 if show_weight else 0) + (1 if show_evidence else 0) }}">
+        {{ variant_detail_table(v, study_tbody_id) }}
     </td></tr>
     {% endfor %}
 </tbody>
@@ -1235,6 +1251,98 @@ window.addEventListener("scroll", function() {
     {{ variant_table_shell(inferred, tbody_id ~ "Inferred", gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype, show_tier) }}
 </details>
 {% endif %}
+{% endmacro %}
+
+{# A comparison's table (RM20; the maintainer, 2026-12-21: "I assume we have column groups by anton and livia"): one row
+   per position, the shared columns once (Gene with how the people compare, Tier, Phenotype, Evidence), then a column
+   group per person (genotype, finding, effect bar on one scale). The expanded row shows each person's details side by
+   side. `positions` comes from `compare_report.compare_positions`. #}
+{% macro compare_genotype(v) %}{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}{% endmacro %}
+
+{% macro compare_rows(positions, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier) %}
+<tbody id="{{ tbody_id }}">
+    {% for pos in positions %}
+    {% set v = pos.lead %}
+    {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
+    <tr class="variant-summary compare-row{% if pos.higher_risk %} risk-row{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if pos.risk_anchor %} id="{{ pos.risk_anchor }}" tabindex="-1"{% endif %} data-preview-row>
+        <td class="detail-column"><button type="button" class="detail-toggle" aria-controls="{{ detail_id }}" aria-expanded="false" title="Open each person's details" onclick="toggleVariantDetails(event, this)">+</button></td>
+        <td>{% if v.gene %}{% set ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none)|ensembl_gene_url %}{% set gene_url = ens or v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener" title="{{ 'Ensembl' if ens else 'HGNC' }}: {{ v.gene }}">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener" title="dbSNP: {{ v.rsid }}">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small><br><span class="compare-badge compare-{{ pos.kind }}">{{ pos.label.split(". ")[0] }}</span>{% if v.biology %}<span class="consequence-badge region-{{ v.biology.region or 'between' }}{% if v.biology.protein_changing %} protein{% endif %}" title="Where and what the variant is, as Ensembl predicts it: {{ v.biology.consequence }}. A prediction, not a study result.">{{ v.biology.label }}{% if v.biology.where %} · {{ v.biology.where.replace(" of ", "/") }}{% endif %}</span>{% endif %}</td>
+        {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
+        {% if show_phenotype %}<td>{{ v.trait_label }}</td>{% endif %}
+        {% for c in pos.cells %}{% set slot = loop.index0 %}
+        {% if c %}
+        <td class="genotype-cell person-start person-{{ slot }}">{{ compare_genotype(c) }}</td>
+        {% if show_result %}<td class="finding-cell person-{{ slot }}">{% if c.higher_risk %}<span class="risk-badge">Higher risk</span> {% endif %}{% if c.restored and c.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ c.phenotype }}</td>{% endif %}
+        {% if show_bar %}<td class="effect-column person-{{ slot }}">{{ effect_bar(c) }}</td>{% endif %}
+        {% else %}
+        <td class="person-start person-{{ slot }} person-missing" colspan="{{ 1 + (1 if show_result else 0) + (1 if show_bar else 0) }}"><small class="muted-note">{{ pos.missing[slot] or ("No result for " ~ people[slot].label) }}</small></td>
+        {% endif %}
+        {% endfor %}
+        {% if show_evidence %}<td class="evidence-cell">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label">{{ e.agreement }}</small>{% set ns_anc = namespace(inc=[], sps=[], other=false) %}{% for c in pos.cells %}{% if c %}{% if c.ancestry_match == "included" %}{% set ns_anc.inc = ns_anc.inc + [people[loop.index0].label] %}{% set ns_anc.sps = ns_anc.sps + [people[loop.index0].superpopulation] %}{% else %}{% set ns_anc.other = true %}{% endif %}{% endif %}{% endfor %}{% if ns_anc.inc | length > 1 and not ns_anc.other and ns_anc.sps | unique | list | length == 1 %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of the inferred ancestry of {{ ns_anc.inc | join(' and ') }}.">✓ includes {{ ns_anc.inc | join(" and ") }}'s ancestry{% if ns_anc.sps[0] %} ({{ ns_anc.sps[0] }}){% endif %}</small>{% else %}{% for c in pos.cells %}{% if c %}{{ compare_ancestry_note(c, people[loop.index0]) }}{% endif %}{% endfor %}{% endif %}{% else %}–{% endif %}</td>{% endif %}
+    </tr>
+    <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="{{ 2 + (1 if show_tier else 0) + (1 if show_phenotype else 0) + people|length * (1 + (1 if show_result else 0) + (1 if show_bar else 0)) + (1 if show_evidence else 0) }}">
+        <div class="people-columns">
+        {% for c in pos.cells %}<div class="person-col"><h4 class="person-head">{{ people[loop.index0].label }}</h4>
+            {% if c %}{{ variant_detail_table(c, detail_id ~ "Study" ~ loop.index) }}
+            {% if c.ai_explain_links %}<div class="ai-explain-links" data-q="{{ c.ai_explain_links[0].q }}">Ask an AI about {{ people[loop.index0].label }}'s genotype: {% for link in c.ai_explain_links %}<a class="ai-explain-link {{ link.provider }}" href="{{ link.base }}" target="_blank" rel="noopener noreferrer" aria-label="{{ link.label }}" title="{{ link.label }}">{{ ai_assistant_icon(link.provider) }}</a>{% endfor %}</div>{% endif %}
+            {% else %}<p class="muted-note">{{ pos.label }}</p>{% endif %}
+        </div>{% endfor %}
+        </div>
+    </td></tr>
+    {% endfor %}
+</tbody>
+{% endmacro %}
+
+{# Whose ancestry the studies include, per person: "you" is wrong in a report for several people. #}
+{% macro compare_ancestry_note(v, person) %}{% set m = v.ancestry_match %}{% set sp = person.superpopulation %}{% if m == "included" %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of {{ person.label }}'s inferred ancestry.">✓ includes {{ person.label }}'s ancestry{% if sp %} ({{ sp }}){% endif %}</small>{% elif m == "not_included" %}<br><small class="ancestry-match not-included" title="Every study of this result names its ancestry, and none is {{ person.label }}'s.">⚠ no study in {{ person.label }}'s ancestry{% if sp %} ({{ sp }}){% endif %}</small>{% endif %}{% endmacro %}
+
+{% macro compare_table(positions, tbody_id, people) %}
+{% set rows = positions | map(attribute="cells") | sum(start=[]) | select | list %}
+{% set show_result = rows | selectattr("phenotype") | list | length > 0 %}
+{% set show_bar = (rows | selectattr("effect_bar") | list | length > 0) or (rows | selectattr("effect_reported") | list | length > 0) or (rows | selectattr("effect_study") | list | length > 0) %}
+{% set show_evidence = rows | selectattr("evidence_summary") | list | length > 0 %}
+{% set show_phenotype = rows | selectattr("trait_label") | map(attribute="trait_label") | unique | list | length > 1 %}
+{% set show_tier = rows | selectattr("tier") | list | length > 0 %}
+{% if rows | selectattr("effect_bar") | list %}{{ effect_bar_key(rows) }}{% endif %}
+{% set read = positions | rejectattr("all_inferred") | list %}
+{% set inferred = positions | selectattr("all_inferred") | list %}
+{% if read %}{{ compare_table_shell(read, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier) }}
+{% else %}<p class="empty-message">Nothing here was read from either file: every result below is inferred.</p>{% endif %}
+{% if inferred %}
+<details class="inferred-fold">
+    <summary>{{ inferred | length }} position{% if inferred | length != 1 %}s{% endif %} inferred for everyone: no file lists anything there, so the usual genotype is assumed</summary>
+    {{ compare_table_shell(inferred, tbody_id ~ "Inferred", people, show_result, show_bar, show_evidence, show_phenotype, show_tier) }}
+</details>
+{% endif %}
+{% endmacro %}
+
+{% macro compare_table_shell(positions, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier) %}
+{% set per = 1 + (1 if show_result else 0) + (1 if show_bar else 0) %}
+<div class="table-shell compare-shell">
+    <div class="table-scroll">
+        <table class="ui variants compare-table">
+            <thead>
+                <tr>
+                    <th class="detail-column" rowspan="2">Details</th>
+                    <th rowspan="2" title="Gene and rsID; the badge says how the people's genotypes compare here.">Gene</th>
+                    {% if show_tier %}<th rowspan="2" title="Evidence tier on this module's own scale (S strongest, then A to D).">Tier</th>{% endif %}
+                    {% if show_phenotype %}<th rowspan="2">Phenotype</th>{% endif %}
+                    {% for p in people %}<th class="person-group person-start person-{{ loop.index0 }}" colspan="{{ per }}">{{ p.label }}</th>{% endfor %}
+                    {% if show_evidence %}<th rowspan="2" title="The studies' population; papers counted by PubMed id; whether the evidence rests on one source; whose ancestry the studies include.">Evidence</th>{% endif %}
+                </tr>
+                <tr>
+                    {% for p in people %}
+                    <th class="person-start person-{{ loop.index0 }}" title="{{ p.label }}'s two alleles; bold is the allele the study counted.">Genotype</th>
+                    {% if show_result %}<th class="person-{{ loop.index0 }}">Finding</th>{% endif %}
+                    {% if show_bar %}<th class="person-{{ loop.index0 }}" title="The study's effect for {{ p.label }}'s copies of its effect allele; all bars share one scale.">Effect</th>{% endif %}
+                    {% endfor %}
+                </tr>
+            </thead>
+            {{ compare_rows(positions, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier) }}
+        </table>
+    </div>
+    {{ table_controls(tbody_id, positions | length, true) }}
+</div>
 {% endmacro %}
 
 {# One key per table with bars: what the centre, the length and the colours mean (the model reviewer,
@@ -1622,11 +1730,11 @@ window.addEventListener("scroll", function() {
         {# The trait in plain words, once, before its key, table or empty state (the maintainer, 2026-12-18). #}
         {{ heritability_label(g.heritability) }}
         {% for p in g.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
-        {{ variant_table(g.variants, mod.module_name ~ "Group" ~ loop.index ~ "TBody", none) }}
+        {% if mod.people and g.positions is defined %}{{ compare_table(g.positions, mod.module_name ~ "Group" ~ loop.index ~ "TBody", mod.people) }}{% else %}{{ variant_table(g.variants, mod.module_name ~ "Group" ~ loop.index ~ "TBody", none) }}{% endif %}
         {% endfor %}
         {% else %}
         {{ heritability_label(mod.heritability) }}
-        {{ variant_table(mod.variants, mod.module_name ~ "TBody", none) }}
+        {% if mod.people and mod.positions is defined %}{{ compare_table(mod.positions, mod.module_name ~ "TBody", mod.people) }}{% else %}{{ variant_table(mod.variants, mod.module_name ~ "TBody", none) }}{% endif %}
         {% endif %}
         {% for pp in (mod.people or [{"mod": mod, "label": ""}]) %}{% set mod = pp.mod %}{% if pp.label and mod.uncovered %}<p class="section-intro"><strong>{{ pp.label }}</strong></p>{% endif %}{% include "uncovered_calls.html.j2" %}{% endfor %}
         {% elif mod.meta_findings %}

@@ -90,22 +90,35 @@ def merge_module(mods: list[dict], labels: list[str],
     for k in order:
         rows_each = [grouped.get(k, []) for grouped in by_person]
         kind, text = compare_kind([r[0] if r else None for r in rows_each], labels)
+        missing: dict[int, str] = {}
         if kind == "one":
             # Why the others have no row here (MULTI_SAMPLE_REPORT blocker 3), from their own run's record.
             anchor = next(r[0] for r in rows_each if r)
-            text += ". " + "; ".join(_missing_words(anchor, slot, labels[slot], unread)
-                                      for slot, rows in enumerate(rows_each) if not rows)
+            missing = {slot: _missing_words(anchor, slot, labels[slot], unread)
+                       for slot, rows in enumerate(rows_each) if not rows}
+            text += ". " + "; ".join(missing.values())
         group = [(row, slot, labels[slot]) for slot, rows in enumerate(rows_each) for row in rows]
         inline = not all(row.get("restored") for row, _, _ in group)
+        line_of = {id(row): line for rows in rows_each for line, row in enumerate(rows)}
         for n, (row, slot, label) in enumerate(group):
             row.update(sample_label=label, sample_slot=slot, pair_inline=inline, pair_first=n == 0,
-                       compare_kind=kind, compare_label=text if n == 0 else "")
+                       compare_kind=kind, compare_label=text if n == 0 else "", compare_text=text,
+                       compare_key=f"{k}#{line_of[id(row)]}", compare_missing=missing)
         blocks.append((COMPARE_ORDER[kind], group))
     blocks.sort(key=lambda b: b[0])
     merged = [row for _, group in blocks for row, _, _ in group]
     # One effect scale across people (MULTI_SAMPLE_REPORT blocker 6): each person's bars were scaled to the largest
     # effect among their own rows, so equal bars in two columns could mean different sizes.
     report_logic.apply_effect_bars(merged)
+    # Each person's risk anchors were numbered in their own report, so two people shared ids; one anchor per position
+    # now, the row every person's higher-risk chip at that position opens.
+    positions = compare_positions(merged, len(labels))
+    module_slug = report_logic._SLUG_SAFE.sub("-", str(mods[0].get("module_name") or "m"))
+    for n, pos in enumerate(p for p in positions if p["higher_risk"]):
+        pos["risk_anchor"] = f"risk-{module_slug}-{n + 1}"
+        for cell in pos["cells"]:
+            if cell is not None and cell.get("higher_risk"):
+                cell["risk_anchor"] = pos["risk_anchor"]
     groups = report_logic.group_by_category(merged)
     old = {g.get("category") or g["title"]: g for m in mods for g in (m.get("groups") or [])}
     for g in groups or []:
@@ -113,12 +126,35 @@ def merge_module(mods: list[dict], labels: list[str],
         g["title"] = src.get("title", g["title"])
         g["description"] = src.get("description", [])
         g["heritability"] = src.get("heritability", {"found": False})
+        g["positions"] = compare_positions(g["variants"], len(labels))
     people = [{"label": label, "mod": {**m, "coverage_key": f"{m['module_name']}@{label}"}}
               for m, label in zip(mods, labels)]
     pgs = [{**s, "name": f"{s.get('name') or s.get('pgs_id')} · {label}"}
            for m, label in zip(mods, labels) for s in (m.get("pgs_scores") or [])]
-    return {**mods[0], "variants": merged, "groups": groups, "people": people, "uncovered": None, "pgs_scores": pgs,
-            "risk_rows": [v for v in merged if v.get("higher_risk")]}
+    return {**mods[0], "variants": merged, "positions": positions, "groups": groups, "people": people,
+            "uncovered": None, "pgs_scores": pgs, "risk_rows": [v for v in merged if v.get("higher_risk")]}
+
+
+def compare_positions(variants: list[dict], people: int) -> list[dict]:
+    """The merged rows as one record per position, a cell per person (``None`` where that person has no row), for the
+    comparison table: shared columns once, a column group per person (the maintainer, 2026-12-21: "I assume we have
+    column groups by anton and livia"). Keeps the rows' order; ``all_inferred`` says the position goes under the
+    inferred fold (every row there inferred), ``lead`` is the first person's row with one, for the shared columns."""
+    positions: dict[str, dict] = {}
+    for v in variants:
+        pos = positions.get(v["compare_key"])
+        if pos is None:
+            pos = positions[v["compare_key"]] = {"key": v["compare_key"], "cells": [None] * people, "lead": v,
+                                                 "kind": v["compare_kind"], "label": v["compare_text"],
+                                                 "missing": v.get("compare_missing") or {}}
+        pos["cells"][v["sample_slot"]] = v
+    for pos in positions.values():
+        present = [c for c in pos["cells"] if c is not None]
+        pos["lead"] = present[0]
+        pos["all_inferred"] = all(c.get("restored") for c in present)
+        pos["higher_risk"] = any(c.get("higher_risk") for c in present)
+        pos["risk_anchor"] = next((c["risk_anchor"] for c in present if c.get("risk_anchor")), None)
+    return list(positions.values())
 
 
 def longevity_as_module(longevity: dict, display_name: str) -> dict:
@@ -179,6 +215,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                           [read_unread_sites(d / "modules", name) for d in sample_dirs])
              for name in first if name in common]
     for mod in other:
+        for person, c in zip(mod["people"], ctxs):
+            person["superpopulation"] = c.get("sample_superpopulation")
         if mod["module_name"] in mismatched:
             mod["version_note"] = "versions differ: " + ", ".join(
                 f"{label} {v}" for label, (v, _) in mismatched[mod["module_name"]].items())
@@ -190,8 +228,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     pgx = [{**p, "module_name": f"{p['module_name']}-{slot}", "display_name": f"{p['display_name']} · {label}"}
            for slot, (c, label) in enumerate(zip(ctxs, labels)) for p in c.get("pgx_modules") or []]
     who = " and ".join([", ".join(labels[:-1]), labels[-1]]) if len(labels) > 2 else " and ".join(labels)
-    description = (f"Every module's results for {who}, side by side. Each position has one row per person, labelled, "
-                   "with that person's full details; the first row says how they compare.")
+    description = (f"Every module's results for {who}, side by side. Each position is one row, with a column group per "
+                   "person; the gene cell says how they compare, and opening the row shows each person's details.")
     if not_compared:
         description += f" Not compared here: {', '.join(not_compared)}."
     context = {**ctxs[0], "other_modules": other, "phenotype_modules": phenotype, "pgx_modules": pgx,

@@ -99,8 +99,7 @@ def test_the_comparison_renders_every_persons_row_and_writes_a_manifest(monkeypa
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
     path = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out")
     html = path.read_text(encoding="utf-8")
-    labels = re.findall(r'<span class="sample-label">(\w+)</span>', html)
-    assert sorted(labels) == ["Anton", "Anton", "Livia"]          # rs1 for both, rs2 for Anton only
+    _assert_column_groups(html)                                    # rs1 for both, rs2 for Anton only
     assert "Different, all read" in html and "Read for Anton only" in html
     assert "Not compared here: only_a." in html                    # a module one sample lacks is named, not dropped
     manifest = json.loads(path.with_suffix(".manifest.json").read_text())
@@ -193,5 +192,62 @@ def test_longevity_maps_pathway_tables_are_compared_not_left_out(monkeypatch, tm
         meta = report_logic.LONGEVITY_CATEGORIES[key]
         assert meta["title"] in html and meta["description"][:60] in html
     assert report_logic.LONGEVITY_CATEGORIES[pathways[2]]["title"] not in html
-    labels = re.findall(r'<span class="sample-label">(\w+)</span>', html)
-    assert sorted(labels) == ["Anton", "Anton", "Livia"]
+    _assert_column_groups(html)
+
+
+def _assert_column_groups(html: str) -> None:
+    """rs1 read for both people, rs2 for Anton only: one row per position, a column group per person (the maintainer,
+    2026-12-21), Livia's cell at rs2 saying why she has no result there, never a row of her own."""
+    assert re.findall(r'<th class="person-group person-start person-\d" colspan="\d">(\w+)</th>', html)[:2] == ["Anton", "Livia"]
+    heads = re.findall(r'<th class="person-group person-start person-\d" colspan="\d">(\w+)</th>', html)
+    assert heads == ["Anton", "Livia"] * (len(heads) // 2)         # one header pair per table
+    assert len(re.findall(r'<tr class="variant-summary compare-row', html)) == 2
+    cells = re.findall(r'<td class="genotype-cell person-start person-(\d)">', html)
+    assert sorted(cells) == ["0", "0", "1"]
+    missing = re.findall(r'person-1 person-missing" colspan="\d+"><small class="muted-note">([^<]+)</small>', html)
+    assert missing == ["Livia: not recorded why"]
+    # The expanded row holds one details column per person, in label order.
+    assert re.findall(r'<h4 class="person-head">(\w+)</h4>', html) == ["Anton", "Livia", "Anton", "Livia"]
+
+
+def test_positions_have_a_cell_per_person_and_one_risk_anchor_each() -> None:
+    """Each person's single report numbered its own higher-risk anchors from 1, so a comparison held two
+    "risk-m-1" ids; one anchor per position now, shared by every person's chip there."""
+    anton = _module([_row("rs1", ["A", "G"]), _row("rs2", ["C", "T"])])
+    livia = _module([_row("rs1", ["G", "G"]), _row("rs3", ["T", "T"])])
+    for m in (anton, livia):
+        for n, v in enumerate(m["variants"], 1):
+            v["higher_risk"], v["risk_anchor"] = True, f"risk-m-{n}"
+    merged = compare_report.merge_module([anton, livia], ["Anton", "Livia"])
+    positions = merged["positions"]
+    assert [p["lead"]["rsid"] for p in positions] == ["rs1", "rs2", "rs3"]
+    assert [[c["rsid"] if c else None for c in p["cells"]] for p in positions] == [
+        ["rs1", "rs1"], ["rs2", None], [None, "rs3"]]
+    anchors = [p["risk_anchor"] for p in positions]
+    assert len(set(anchors)) == len(anchors) == 3
+    assert {v["risk_anchor"] for v in merged["risk_rows"]} == set(anchors)
+    assert positions[1]["missing"] == {1: "Livia: not recorded why"} and positions[0]["missing"] == {}
+
+
+@pytest.mark.parametrize(("livia_match", "expected"), [
+    ("included", ["✓ includes Anton and Livia's ancestry (EUR)"]),
+    ("not_included", ["✓ includes Anton's ancestry (EUR)", "⚠ no study in Livia's ancestry (EUR)"]),
+])
+def test_the_evidence_cell_names_whose_ancestry_the_studies_include(monkeypatch, tmp_path, livia_match, expected) -> None:
+    """A comparison never says "your ancestry": it names the people, once when the studies include both."""
+    same = {"m": ("1.0.0", "sha256:aa")}
+    rows = []
+    for match in ("included", livia_match):
+        v = _row("rs1", ["A", "G"])
+        v["ancestry_match"] = match
+        v["evidence_summary"] = {"population": "European", "papers": 1, "analyses": 1, "agreement": "single source"}
+        rows.append(v)
+    a, b = _built([_module([rows[0]])], same), _built([_module([rows[1]])], same)
+    for built in (a, b):
+        built["context"]["sample_superpopulation"] = "EUR"
+    builts = iter([a, b])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    html = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out").read_text()
+    notes = re.findall(r'<small class="ancestry-match [a-z-]+" title="[^"]*">([^<]+)</small>', html)
+    assert notes == expected
+    assert "your ancestry" not in html.split('class="ui variants compare-table"')[1].split("</table>")[0]

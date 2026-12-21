@@ -588,9 +588,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   report is never tabbed. Tests: `tests/test_report_logic.py` (the tabs run in node).
 - **A report for several people** (RM20; Anton, 2026-12-20): `uv run pipelines compare-report SAMPLE_DIR... -l NAME
   ...` (`annotation/compare_report.py`). `report_logic.build_report_context` gives each sample's view model (the one its
-  single report renders, so no field is dropped); `merge_module` joins a module's rows on `variant_key` (else rsID), one
-  labelled row per person, the group's first row saying how they compare (`compare_kind`: different and all read, one
-  inferred, read for some only, same; ordered by `COMPARE_ORDER`), an inferred row kept beside its partner; the merged rows' effect bars are rescaled on one scale, so equal lengths mean
+  single report renders, so no field is dropped); `merge_module` joins a module's rows on `variant_key` (else rsID) and
+  `compare_positions` makes one row per position (Anton, 2026-12-21: "column groups by anton and livia"): Gene, Tier,
+  Phenotype and Evidence once, a column group per person (genotype, finding, effect), the gene cell saying how they compare
+  (`compare_kind`: different and all read, one inferred, read for some only, same; ordered by `COMPARE_ORDER`), the
+  expanded row each person's details side by side (`compare_table`, `variant_detail_table`); a position goes under the
+  inferred fold only when every person's row there is inferred; one risk anchor per position (each person's report
+  numbered its own from 1); Evidence names whose ancestry the studies include, once when it is everyone's; the merged rows' effect bars are rescaled on one scale, so equal lengths mean
   equal effects across people. A position read for some people only names why each other person has no row there, from
   their run's `{module}_unread_sites.parquet` (`restoration.site_coverage(..., reasons_path=)`, written by the engine beside
   each output; the web UI's output list skips it); a run from before it says "not recorded why". Each
