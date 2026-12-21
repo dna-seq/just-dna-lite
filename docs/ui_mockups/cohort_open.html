@@ -1,0 +1,107 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- An open cohort in the approved tab look (docs/ui_mockups/old_ui_tabs.html, #h-reports), for Anton's ask of
+     2026-12-21 (653676323, 653675403, 653675672, 653676556). Views: #reports, #prs, #about, #menu. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fomantic-ui@2.9.4/dist/semantic.min.css">
+<style>
+:root{--tint:#d3ede9;--edge:#7fd3ce;--teal:#00b5ad;--r:10px}
+body{margin:0;background:var(--tint);font-size:16px}
+.top{display:flex;align-items:stretch;height:62px;padding:0 24px;background:#fff;border-bottom:2px solid var(--edge);position:relative}
+.top img{height:36px;margin-right:10px;align-self:center}.brand{font-size:1.35rem;font-weight:700;color:#333;margin-right:10px;align-self:center}
+.top>.label{align-self:center}
+.links{position:absolute;left:50%;transform:translateX(-50%);top:0;bottom:0;display:flex;gap:14px;align-items:stretch}
+.links a{display:flex;align-items:center;padding:0 6px;color:#555;font-weight:600}.links a .icon{margin-right:8px}
+.links a.cur{border:2px solid var(--edge);border-bottom:2px solid var(--tint);border-radius:var(--r) var(--r) 0 0;background:var(--tint);color:#00695c;padding:0 18px;margin:10px 0 -2px;box-shadow:inset 0 3px 0 var(--teal)}
+.shell{display:flex;gap:20px;padding:20px;position:relative}
+.side{flex:0 0 24rem;background:#fff;border-radius:var(--r);padding:16px;box-shadow:0 1px 2px rgba(0,0,0,.1);display:flex;flex-direction:column;gap:6px;min-height:760px}
+.main{flex:1;background:#fff;border-left:5px solid var(--teal);border-radius:0 var(--r) var(--r) 0;padding:0 16px 16px;box-shadow:0 1px 2px rgba(0,0,0,.1);min-height:760px}
+.newc.ui.button{margin:0 0 8px;width:100%;border-radius:var(--r)}
+.grp{font-weight:700;color:#767676;font-size:.85rem;text-transform:uppercase;letter-spacing:.04em;margin:12px 0 4px}
+.card{border:1px solid #e0e0e0;border-radius:var(--r);padding:10px 12px;display:flex;align-items:center;gap:10px}
+.card .who{flex:1}.card small{display:block;color:#767676}
+.card.sel{background:var(--teal);color:#fff;border-color:#009c95;position:relative;border-radius:var(--r) 0 0 var(--r)}
+.card.sel small{color:rgba(255,255,255,.8)}
+.card.sel::after{content:"";position:absolute;top:-1px;bottom:-1px;right:-37px;width:37px;background:var(--teal)}
+.card .warn{color:#f2711c;font-size:1.25rem}.card.sel .warn{color:#fff}
+.spacer{flex:1}
+.editor{border-top:1px solid #eee;padding-top:12px}
+.editor .ui.button{width:100%;margin:0;border-radius:var(--r)}
+.editor small{display:block;color:#767676;margin-top:6px;text-align:center}
+.banner{display:flex;align-items:center;gap:12px;margin:0 -16px 16px;padding:16px 20px;background:linear-gradient(135deg,#21ba45,#00b5ad,#2185d0);color:#fff;font-size:1.2rem;border-radius:0 var(--r) 0 0}
+.banner .sp{flex:1}.banner .ui.button{margin:0;background:#fff;color:#333}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.menuwrap{position:relative}
+.drop{position:absolute;right:0;top:46px;width:26rem;background:#fff;color:#333;border-radius:var(--r);box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:5;padding:6px;font-size:1rem}
+.drop .it{display:flex;gap:12px;padding:12px;border-radius:var(--r)}.drop .it:hover{background:#f3f4f5}
+.drop .it .icon{font-size:1.5rem;color:var(--teal)}.drop small{display:block;color:#767676;margin-top:2px}
+.ui.tabular.menu{border-bottom:2px solid var(--teal)}
+.ui.tabular.menu .item{background:#f3f4f5;margin-right:4px;border-radius:var(--r) var(--r) 0 0!important;color:#666}
+.ui.tabular.menu .active.item{background:#fff;color:#222;border:2px solid var(--teal)!important;border-bottom:none!important;margin-bottom:-2px;padding-bottom:calc(.92857143em + 2px);box-shadow:inset 0 3px 0 var(--teal)}
+.ui.tabular.menu .active.item .icon{color:var(--teal)}
+.ui.bottom.attached.segment{border:2px solid var(--teal);border-top:none;box-shadow:none;border-radius:0 0 var(--r) var(--r)}
+.sub{font-weight:700;color:#555;margin:6px 0 6px;font-size:1.05rem}.sub:not(:first-child){margin-top:20px}
+.rep{display:flex;align-items:center;gap:14px;padding:12px 4px;border-bottom:1px solid #eee}.rep .icon{font-size:1.6rem}
+.rep .d{flex:1}.rep .d div{color:#767676}
+table.ui.table td,table.ui.table th{vertical-align:middle}
+.bar{display:inline-block;height:10px;border-radius:5px;background:#cfd8dc;vertical-align:middle}
+.note{background:#fff3cd;border:2px solid #f2711c;color:#7a3e00;border-radius:var(--r);padding:6px 10px;font-size:.92rem;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+#notes{position:absolute;left:440px;bottom:44px;width:34rem;display:flex;flex-direction:column;gap:8px}
+</style></head><body>
+<div class="top"><img src="https://raw.githubusercontent.com/dna-seq/just-dna-lite/main/webui/assets/images/just_dna_seq.jpg" onerror="this.style.display='none'"><span class="brand">just-dna-lite</span>
+<span class="ui small red label">Medical Disclaimer / RUO</span>
+<div class="links"><a class="cur"><i class="dna icon"></i>Genomic analysis</a><a><i class="book icon"></i>Module Catalog</a><a><i class="question circle icon"></i>FAQ</a></div></div>
+<div class="shell">
+<div class="side">
+<button class="ui teal button newc"><i class="plus icon"></i>New cohort</button>
+<div class="grp">My cohorts</div>
+<div class="card sel"><i class="users icon"></i><div class="who"><b>Anton and Livia</b><small>2 people · on this machine</small></div></div>
+<div class="card"><i class="users icon"></i><div class="who"><b>Longevity family</b><small>4 people · 1 to download</small></div><i class="cloud download icon warn" title="1 sample is not on this machine yet: it is downloaded when you open the cohort's analysis"></i></div>
+<div class="card"><i class="user icon"></i><div class="who"><b>Anton Kulaga</b><small>1 person</small></div></div>
+<div class="grp">Example cohorts</div>
+<div class="card"><i class="users icon"></i><div class="who"><b>Public genomes</b><small>2 people · CC0 and CC-BY-4.0</small></div><i class="cloud download icon warn" title="Not downloaded yet"></i></div>
+<div class="spacer"></div>
+<div class="editor"><button class="ui basic button"><i class="edit outline icon"></i>Sample editor</button><small>32 samples on this machine, 1 waiting to download</small></div>
+</div>
+<div class="main">
+<div class="banner"><i class="users icon"></i><span>Cohort <b>Anton and Livia</b></span><span class="sp"></span>
+<div class="menuwrap"><button class="ui button" id="nb"><i class="plus icon"></i>New analysis <i class="dropdown icon"></i></button>
+<div class="drop" id="drop" hidden>
+<div class="it"><i class="columns icon"></i><div><b>Compare everyone</b><small>Run modules on each person, then one report with a column for each. Longevity Map is ready for both.</small></div></div>
+<div class="it"><i class="chart bar icon"></i><div><b>Polygenic scores for everyone</b><small>The same scores for each person, side by side.</small></div></div>
+<div class="it"><i class="tasks icon"></i><div><b>Choose annotation modules</b><small>Pick modules and run them on every person in the cohort.</small></div></div>
+</div></div></div>
+<div class="chips"><span class="ui basic label"><i class="user icon"></i>Anton Kulaga</span><span class="ui basic label"><i class="user icon"></i>Livia Zaharia</span><span class="ui basic label"><i class="dna icon"></i>GRCh38</span></div>
+<div class="ui top attached tabular menu" id="tabs">
+<a class="item" data-t="reports"><i class="file alternate outline icon"></i>Reports <span class="ui mini circular pink label">3</span></a>
+<a class="item" data-t="prs"><i class="chart bar icon"></i>Polygenic scores <span class="ui mini circular orange label">12</span></a>
+<a class="item" data-t="about"><i class="info circle icon"></i>About cohort <span class="ui mini circular grey label">2</span></a>
+</div>
+<div class="ui bottom attached segment" id="body"></div>
+</div>
+<div id="notes"></div></div>
+<script>
+const st=location.hash.slice(1)||"reports";const t=st==="menu"?"reports":st;
+document.querySelectorAll("#tabs .item").forEach(e=>{if(e.dataset.t===t)e.classList.add("active")});
+if(st==="menu")document.getElementById("drop").hidden=false;
+const rep=(i,c,n,d,btn)=>`<div class="rep"><i class="${c} ${i} icon"></i><div class="d"><b>${n}</b><div>${d}</div></div><button class="ui small basic button">${btn||"Open"}</button></div>`;
+const B=document.getElementById("body");
+if(t==="reports"){B.innerHTML=`<div class="sub">Comparison reports</div>`+
+rep("columns","teal","Anton and Livia: Longevity Map","Dec 21, 18:50 · 1 module · a column for each person")+
+`<div class="sub">Each person's own reports</div>`+
+rep("file alternate","pink","Anton Kulaga: Genomic Analysis Report","Dec 21 · 4 modules")+
+rep("file alternate","pink","Livia Zaharia: Genomic Analysis Report","Dec 21 · 4 modules");}
+if(t==="prs"){B.innerHTML=`<div class="sub">The same scores for each person</div><table class="ui very basic table"><thead><tr><th>Score</th><th>Trait</th><th>Anton Kulaga</th><th>Livia Zaharia</th></tr></thead><tbody>`+
+[["PGS000018","Coronary artery disease"],["PGS000014","Type 2 diabetes"],["PGS002308","Height"],["PGS000337","Alzheimer's disease"]].map(([id,tr])=>`<tr><td>${id}</td><td>${tr}</td><td><span class="bar" style="width:90px"></span> percentile</td><td><span class="bar" style="width:90px"></span> percentile</td></tr>`).join("")+
+`</tbody></table><div style="color:#767676">Each person's column shows their percentile against the reference population, as in the sample view; the bars here are placeholders.</div>`;}
+if(t==="about"){B.innerHTML=`<div class="sub">Who is in it</div><table class="ui very basic table"><thead><tr><th>Person</th><th>File</th><th>Genome</th><th>Sex</th><th>Licence</th><th>Where</th><th></th></tr></thead><tbody>
+<tr><td><b>Anton Kulaga</b></td><td>antonkulaga.vcf</td><td>GRCh38</td><td>Male</td><td>CC0</td><td><i class="green check icon"></i>On this machine</td><td><button class="ui mini basic button">Open sample</button></td></tr>
+<tr><td><b>Livia Zaharia</b></td><td>SIMHIFQTILQ.hard-filtered.vcf.gz</td><td>GRCh38</td><td>Female</td><td>CC-BY-4.0</td><td><i class="green check icon"></i>On this machine</td><td><button class="ui mini basic button">Open sample</button></td></tr>
+</tbody></table><div class="sub">About this cohort</div><table class="ui very basic definition table"><tbody>
+<tr><td>Name</td><td>Anton and Livia</td></tr><tr><td>Made</td><td>Dec 21, 2026</td></tr>
+<tr><td>Modules run for everyone</td><td>Longevity Map 3.0.1</td></tr><tr><td>Notes</td><td><i style="color:#767676">Add a note about this cohort</i></td></tr>
+</tbody></table><button class="ui basic button"><i class="edit outline icon"></i>Change who is in it</button>`;}
+const notes={reports:["A cohort opens like a sample: banner, <b>New analysis</b>, Reports first.","Reports lists the comparison reports, then each person's own.","<b>About cohort</b> is the one extra tab: who is in it and the cohort's details.","A cohort with a sample not yet on this machine carries a download icon, and opens the same way."],
+menu:["New analysis for a cohort runs things for everyone: a comparison, scores side by side, or modules."],
+prs:["Polygenic scores: one row per score, a column per person."],
+about:["About cohort: members, where each file is, the cohort's details; a member opens as a sample."]}[st]||[];
+document.getElementById("notes").innerHTML=notes.map(x=>`<div class="note">${x}</div>`).join("");
+</script></body></html>
