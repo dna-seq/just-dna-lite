@@ -3,13 +3,22 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## In work (2026-12-21 ~21:50 CET)
+
+- **Styling pass on the new UI** (Anton 653632223, lead 653632628): a subagent in a `.claude/worktrees/agent-*` worktree loads
+  the old app's Fomantic CSS and icon font into `ui/` and restyles header, sample cards, banner, tabs with count badges, cohort
+  strip; plus "Try a public genome" inside Samples (`public_not_downloaded`, no import route in the API yet) and the cohort
+  strip shown before samples load (Anton 653638162: "I do not see cohort"; asked him for a screenshot, 653638710). When it
+  reports: review the diff, serve and screenshot it, run `tests/test_api.py`, rebase, push, post old/new side by side.
+
 ## Landed 2026-12-21 evening (all pushed)
 
-- 27a2369 new UI shell (D5): sidebar (cohort, samples by folder), main area (sample tabs, or the cohort's comparison).
-- 39f0ce6 + 30747e2 cohort names (API and UI); a cohort takes any folder's sample. 30747e2 fixed a test 39f0ce6 left red.
-- 72ed0a8 add-sample form: only a name up front, the rest folded (Reflex UI; viewed in a static export).
-- How to view the old app without a backend: `cd webui && REFLEX_SSR=true uv run reflex export --frontend-only --no-zip --ssr`,
+- deecc3b `uv run start-next` (bun handled by uv, `just_dna_lite.ui_build`); run here from a clean ui/dist.
+- 27a2369 new UI shell (D5); 39f0ce6 + 30747e2 cohort names; 72ed0a8 add-sample form folded.
+- View the old app without a backend: `cd webui && REFLEX_SSR=true uv run reflex export --frontend-only --no-zip --ssr`,
   serve `.web/build/client` with `uv run --no-project python -m http.server`, screenshot `/annotate/` (unstyled).
+- Push only my own commits: the shared clone's `main` often holds other seats' unpushed commits; cherry-pick onto
+  origin/main in a throwaway worktree and `git push origin HEAD:main`.
 
 ## Owned (moved from the lead, 9f69ca7, 2026-12-21)
 
