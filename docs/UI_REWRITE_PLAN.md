@@ -58,6 +58,15 @@ doing the same actions in each, and a separate command for each.
   over the panels a person reads, so a layout drift is seen, not only a wrong number (Anton, 2026-12-20).
 - **Retiring the old UI** waits until every journey passes in the new UI, under load, for a stretch of releases.
 
+## Cohorts in the sample panel
+
+Anton, 2026-12-21 (on the live demo's sample list): a cohort below the samples. Clicking a sample adds it to the
+current cohort, a minus removes it, and clicking the cohort opens its analysis as tabs (the comparison report of
+RM20, `pipelines compare-report`, is the same view). By default there is a current cohort and the previous one is
+kept. In the new UI this is the sample panel's state (a list of sample ids, saved with the user's data so both UIs
+see it); the comparison is computed by the API from the members' existing annotations, and refuses, or flags, a
+module whose version differs between members. It is built in the new UI, not in Reflex.
+
 ## A separate PRS UI library first?
 
 Recommendation: no separate library first. Build the PRS screens inside the new UI, as their own folder of
