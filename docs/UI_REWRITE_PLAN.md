@@ -114,7 +114,7 @@ doing the same actions in each, and a separate command for each.
 
 ## Cohorts in the sample panel
 
-Anton, 2026-12-21 (on the live demo's sample list): a cohort below the samples. Clicking a sample adds it to the
+Anton, 2026-12-21 (on the live demo's sample list): a cohort below the samples. Built the same day, then moved above the samples as a strip of chips, the samples grouped by folder (Anton's pick of layout A after a review with mockups, 2026-12-21: the cohort sat about 2,700 pixels down a 32-sample list). Clicking a sample adds it to the
 current cohort, a minus removes it, and clicking the cohort opens its analysis as tabs (the comparison report of
 RM20, `pipelines compare-report`, is the same view). By default there is a current cohort and the previous one is
 kept. In the new UI this is the sample panel's state (a list of sample ids, saved with the user's data so both UIs

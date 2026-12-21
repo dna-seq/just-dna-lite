@@ -220,3 +220,19 @@ main {
   font: inherit;
   padding: 0.2rem 0.4rem;
 }
+
+/* Layout A (Anton, 2026-12-21): the cohort as a strip of chips above the samples, samples grouped by folder. */
+.heading-meta { font-size: 0.9rem; font-weight: 400; color: var(--muted); }
+.chips { list-style: none; margin: 0 0 0.75rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chip { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.4rem 0.3rem 0.8rem; border-radius: 999px;
+  background: #e9f2fb; border: 1px solid #b7d3ee; font-weight: 600; }
+.chip-warn { background: #fff6e0; border-color: #f0d58a; }
+.chip-remove { border: none; background: transparent; color: var(--muted); font-weight: 700; cursor: pointer; padding: 0 0.3rem; }
+.chip-remove:hover:not(:disabled) { color: var(--error); }
+.link-button { border: none; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+.previous { margin-top: 0.6rem; }
+.search { width: 100%; box-sizing: border-box; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 6px;
+  font: inherit; margin-bottom: 0.5rem; }
+.folder { border-top: 1px solid var(--line); padding: 0.5rem 0; }
+.folder > summary { font-weight: 700; cursor: pointer; padding: 0.15rem 0; }
+.folder > .rows { margin-top: 0.5rem; }

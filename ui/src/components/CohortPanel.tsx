@@ -17,7 +17,6 @@ interface Props {
   user: string;
   readOnly: boolean;
   cohorts: Resource<CohortState>;
-  comparisons: Resource<ComparisonFile[]>;
   samples: SampleInfo[];
   busy: boolean;
   onRemove: (sampleId: string) => void;
@@ -26,9 +25,8 @@ interface Props {
   onCompared: () => void;
 }
 
-/** The cohort below the sample list (docs/UI_REWRITE_PLAN.md, "Cohorts in the sample panel"): its members, each with a
- * minus, a Compare button that runs the comparison report (RM20) and opens it, the previous cohort, and the
- * comparisons written so far. */
+/** The cohort above the sample list (Anton, 2026-12-21, layout A) (docs/UI_REWRITE_PLAN.md, "Cohorts in the sample panel"): its members as chips, each
+ * with a cross, a Compare button that runs the comparison report (RM20) and opens it, and the previous cohort. */
 export default function CohortPanel(props: Props) {
   const [job, setJob] = createSignal<JobView | null>(null);
   const [startError, setStartError] = createSignal<string | null>(null);
@@ -40,6 +38,8 @@ export default function CohortPanel(props: Props) {
     const sample = sampleOf(id);
     return sample?.label ? `${sample.label} (${sample.sample})` : id;
   };
+  // A chip names the person, the folder in its tooltip: the panel's heading already names the folder.
+  const shortName = (id: string) => sampleOf(id)?.label ?? sampleOf(id)?.sample ?? id;
   const notAnnotated = (id: string) => (sampleOf(id)?.annotated_modules.length ?? 0) === 0;
   // A resource read while it holds an error throws, so the error is checked first.
   const members = () => (props.cohorts.error ? [] : (props.cohorts()?.current ?? []));
@@ -71,11 +71,13 @@ export default function CohortPanel(props: Props) {
 
   return (
     <section class="panel">
-      <h2>Cohort</h2>
+      <h2>
+        Cohort <span class="heading-meta">· {members().length} {members().length === 1 ? "person" : "people"}, folder {props.user}</span>
+      </h2>
       <Switch>
         <Match when={props.readOnly}>
           <p class="notice">
-            Comparing samples is turned off on this public demo. Comparisons written beforehand are listed below.
+            Comparing samples is turned off on this public demo. Comparisons written beforehand are listed on the right.
           </p>
         </Match>
         <Match when={props.cohorts.error}>
@@ -85,37 +87,36 @@ export default function CohortPanel(props: Props) {
           <p class="notice">The cohort is empty. Add samples with the + beside each one, then compare them.</p>
         </Match>
         <Match when={members().length > 0}>
-          <ul class="rows">
+          <ul class="chips">
             <For each={members()}>
               {(id) => (
-                <li class="member">
-                  <span class="member-name">
-                    <span class="row-title">{nameOf(id)}</span>
-                    <Show when={notAnnotated(id)}>
-                      <span class="row-meta">not annotated yet, so it cannot be compared</span>
-                    </Show>
-                  </span>
+                <li class="chip" classList={{ "chip-warn": notAnnotated(id) }}
+                    title={notAnnotated(id) ? `${nameOf(id)}: not annotated yet, so it cannot be compared` : nameOf(id)}>
+                  <span>{shortName(id)}</span>
                   <button
                     type="button"
-                    class="icon-button"
+                    class="chip-remove"
                     title={`Remove ${id} from the cohort`}
                     aria-label={`Remove ${id} from the cohort`}
                     disabled={props.busy}
                     onClick={() => props.onRemove(id)}
                   >
-                    −
+                    ✕
                   </button>
                 </li>
               )}
             </For>
           </ul>
+          <Show when={members().some(notAnnotated)}>
+            <p class="row-meta">A member marked in orange is not annotated yet, so it cannot be compared.</p>
+          </Show>
         </Match>
       </Switch>
 
       <Show when={!props.readOnly}>
         <div class="actions">
           <button type="button" class="button primary" disabled={!canCompare()} onClick={() => compare(false)}>
-            {running() ? "Comparing…" : "Compare"}
+            {running() ? "Comparing…" : `Compare ${members().length >= 2 ? members().length + " people" : ""}`.trim()}
           </button>
           <button type="button" class="button" disabled={members().length === 0 || props.busy} onClick={props.onNew}>
             New cohort
@@ -159,15 +160,24 @@ export default function CohortPanel(props: Props) {
         </Show>
 
         <Show when={previous().length > 0}>
-          <h3>Previous cohort</h3>
-          <p class="row-meta">{previous().map(nameOf).join(", ")}</p>
-          <button type="button" class="button" disabled={props.busy} onClick={props.onRestore}>
-            Restore the previous cohort
-          </button>
+          <p class="row-meta previous">
+            Previous cohort: {previous().map(shortName).join(", ")}{" "}
+            <button type="button" class="link-button" disabled={props.busy} onClick={props.onRestore}>
+              restore
+            </button>
+          </p>
         </Show>
       </Show>
 
-      <h3>Comparisons</h3>
+    </section>
+  );
+}
+
+/** The comparisons written for the cohort's folder, newest first; in the right column beside a sample's reports. */
+export function ComparisonList(props: { comparisons: Resource<ComparisonFile[]> }) {
+  return (
+    <section class="panel">
+      <h2>Comparisons</h2>
       <Switch>
         <Match when={props.comparisons.error}>
           <p class="notice error">The comparisons could not be read: {String(props.comparisons.error.message)}</p>

@@ -9,6 +9,7 @@ export interface SampleInfo {
   vcf_size_mb: number | null;
   normalized: boolean;
   label: string | null;
+  aliases: string[];
   license: string | null;
   reference_genome: string;
   sex: string | null;

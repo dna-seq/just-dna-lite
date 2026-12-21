@@ -172,8 +172,9 @@ member list it becomes; each a listed sample, no repeats), `POST .../cohorts/new
 `allow_mismatch`. `GET .../comparisons` lists them newest first with their manifest's labels, samples and modules, and
 `GET .../comparisons/{name}` serves one. Immutable mode refuses every cohort change and every comparison (one shared
 `public` cohort file would be every visitor's, and a comparison holds a CPU for minutes); it still lists and serves the
-public user's comparisons written beforehand with `pipelines compare-report`. The UI's cohort panel sits below the
-sample list (`ui/src/components/CohortPanel.tsx`). Tests: `tests/test_api.py` (the worker's `run_comparison` in
+public user's comparisons written beforehand with `pipelines compare-report`. The UI's cohort is a strip of chips above the
+sample list, the samples grouped by folder with a search box, the comparisons in the right column under a sample's reports
+(Anton, 2026-12-21, layout A; `ui/src/components/CohortPanel.tsx`, `SampleBrowser.tsx`; `?user=` opens a folder's cohort). Tests: `tests/test_api.py` (the worker's `run_comparison` in
 process with `build_report_context` patched, and the spawn path on two samples with empty `modules/`).
 
 ## MCP server (`just_dna_pipelines.lite_mcp`)
