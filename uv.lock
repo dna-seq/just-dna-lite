@@ -2281,12 +2281,14 @@ version = "0.3.26"
 source = { editable = "." }
 dependencies = [
     { name = "dagster-dg-cli" },
+    { name = "fastapi" },
     { name = "just-dna-pipelines" },
     { name = "just-dna-registry" },
     { name = "just-prs" },
     { name = "pydantic" },
     { name = "pyyaml" },
     { name = "typer" },
+    { name = "uvicorn" },
     { name = "webui" },
 ]
 
@@ -2310,6 +2312,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "dagster-dg-cli", specifier = ">=1.13.28" },
+    { name = "fastapi", specifier = ">=0.141.1" },
     { name = "just-dna-pipelines", editable = "just-dna-pipelines" },
     { name = "just-dna-pipelines", extras = ["compat"], marker = "extra == 'compat'", editable = "just-dna-pipelines" },
     { name = "just-dna-registry", specifier = ">=0.38.0" },
@@ -2317,6 +2320,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.13.4" },
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "typer", specifier = ">=0.27.1" },
+    { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "webui", editable = "webui" },
 ]
 provides-extras = ["compat"]

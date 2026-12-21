@@ -31,7 +31,7 @@ from just_dna_pipelines.cli import app as library_app
 def test_the_installed_pipelines_entrypoint_answers_help() -> None:
     result = CliRunner().invoke(pipelines_app, ["--help"])
     assert result.exit_code == 0, result.output
-    for command in ("annotate", "module", "enrich", "registry", "prepare-caches", "mcp"):
+    for command in ("annotate", "module", "enrich", "registry", "prepare-caches", "mcp", "api"):
         assert command in result.output, command
 
 
@@ -100,8 +100,9 @@ def test_launcher_children_never_start_through_a_console_script_wrapper() -> Non
         ["just_dna_lite.dg", "dev", "--help"],
         ["just_dna_lite.cli", "start", "--help"],
         ["just_dna_pipelines.lite_mcp", "--help"],
+        ["just_dna_lite.api", "--help"],
     ],
-    ids=["dg-shim", "start-without-wrapper", "mcp-server"],
+    ids=["dg-shim", "start-without-wrapper", "mcp-server", "api-server"],
 )
 def test_the_wrapperless_entry_modules_answer_help(module_args: list[str]) -> None:
     """The `python -m` forms the launchers and the Windows `.bat` rely on really run."""

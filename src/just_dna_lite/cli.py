@@ -19,6 +19,7 @@ load_env()  # this checkout's .env (or .env.template), never one above it
 with environ_guard():
     import just_dna_registry.client_cli  # noqa: F401
 
+from just_dna_lite.api.cli import serve as api_serve
 from just_dna_lite.dagster_sqlite import DagsterDatabaseKeepalive
 from just_dna_lite.dagster_maintenance import human_bytes, prune_history, resolve_dagster_home
 from just_dna_lite.frontend_runtime import node_too_old_for_dev_server
@@ -97,6 +98,8 @@ app.command("annotate")(annotate_cmd)
 # The MCP server (samples, modules, annotation jobs, validation). stdio by default, which is what an
 # MCP client launches: `claude mcp add just-dna-lite -- uv run --project <checkout> pipelines mcp`.
 app.command("mcp")(mcp_serve)
+# The HTTP API over the same functions (docs/UI_REWRITE_PLAN.md, stage 1). Not started by `uv run start` yet.
+app.command("api")(api_serve)
 # The library's own commands. This app is the installed `pipelines`, so a command added to
 # `just_dna_pipelines.cli` has to be registered here too (tests/test_cli_entrypoints.py checks it).
 app.command("validate-module")(validate_module_command)

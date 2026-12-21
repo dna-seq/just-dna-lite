@@ -3,7 +3,7 @@
 Asked by Anton on 2026-12-20: Reflex costs us the extra complexity of Python compiled to React. This note proposes
 an alternative UI on bun and TypeScript, the stack of [MitoAge](https://github.com/dna-seq/mitoage) (Astro 7,
 SolidJS islands, d3, hyparquet reading Parquet in the browser, bun for scripts and builds), and a staged path to it.
-Nothing here is built yet.
+The first part of stage 1 is built (see "Built so far"); the rest is a plan.
 
 ## What differs from MitoAge
 
@@ -33,6 +33,47 @@ Each stage ships on its own and leaves the Reflex UI working.
    through stage 1's routes.
 5. **Reflex retired.** Once the new UI covers what people use, `webui/` and its pins (`reflex==0.12.0`,
    `granian<2.8.6`, the Reflex component packages) leave the workspace. The immutable demo serves the static build.
+
+## Built so far
+
+**Stage 1, the MCP server's surface over HTTP** (`just_dna_lite.api`, 2026-12-21). `uv run pipelines api` (or
+`python -m just_dna_lite.api`) serves it on `127.0.0.1:3007`; `JUST_DNA_API_PORT` and `JUST_DNA_API_HOST` or
+`--port` and `--host` move it. `uv run start` does not start it yet. The schema is at `/openapi.json`, with a page
+to try the routes at `/docs`.
+
+| Route | What it answers | MCP tool behind it |
+|-------|-----------------|--------------------|
+| `GET /api/status` | the checkout, its folders, counts, whether it is a public demo | `status` |
+| `GET /api/samples` | genomes, and public genomes not downloaded yet | `list_samples` |
+| `GET /api/samples/{user}/{sample}/reports` | a sample's HTML reports, newest first | none (files) |
+| `GET /api/reports/{user}/{sample}/{name}` | one report, byte for byte | none (files) |
+| `GET /api/modules` | discovered modules | `list_modules` |
+| `POST /api/modules/install` | copy a compiled module in | `install_module` |
+| `DELETE /api/modules/{name}` | remove such a copy | `uninstall_module` |
+| `POST /api/annotations` | start a job; 202 with the job | `start_annotation` |
+| `GET /api/jobs` | recent jobs | `list_jobs` |
+| `GET /api/jobs/{id}` | one job | `get_job` |
+| `GET /api/jobs/{id}/events` | the job as server-sent events until it ends | `wait_for_job` |
+| `POST /api/jobs/{id}/cancel` | stop a job | `cancel_job` |
+| `GET /api/jobs/{id}/results` | what each genome's run wrote | `get_results` |
+| `GET /api/jobs/{id}/modules/{module}/validation` | the module's checks over the job | `validate_module` |
+| `GET /api/jobs/{id}/modules/{module}/rows` | per-genome rows | `get_variant_rows` |
+
+- The routes call the MCP's own functions, so a job started over HTTP is the same `job.json` and worker process
+  as one started through the MCP. A refusal by the MCP (`ToolError`) is a 400 with its text; a job that does not
+  exist is a 404.
+- The event stream sends a `job` event (the body of `GET /api/jobs/{id}`) at the start and on every change, a
+  comment line on a poll with no change, and one `end` event when the job is no longer queued or running. It reads
+  the job file once a second.
+- In immutable (public demo) mode every route that changes something answers 403 with the reason: starting an
+  annotation, installing or removing a module, canceling a job, re-running discovery. Reading is limited to the
+  `public` user's samples and reports. **Starting an analysis of a public genome is refused too**, where the Reflex
+  UI allows it; stage 3 has to decide how the demo starts one (which samples, how many at once).
+- Report routes take plain path components only, and a link inside a reports folder that leads out of it is not
+  served. The report is served as written: the analytics tag and the "Local model" button that the Reflex backend
+  adds while serving are not added here yet.
+- Not built yet of stage 1: uploads and deletion of samples, run logs, output parquets, the registry, PRS, and the
+  generated TypeScript client. Tests: `tests/test_api.py`.
 
 ## Two UIs side by side, held to the same behaviour
 
