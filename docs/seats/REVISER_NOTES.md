@@ -228,3 +228,4 @@ Open items:
 - Desk #76 item 4: behaviour modules left out of Section 3.3; Big Five is in production.
 - Validation methods paragraph for Anton, numbers only from `docs/validation/production_2026-12-18.md`.
 - No manuscript-skills run without Anton's explicit word; only run 20261118T233751Z-7c381cd5 (untracked, never commit it) for `runs.py apply`.
+- **2026-12-21 20:33 CET (correspondence, holding the paper): desk #63 not started, no route to the Doc.** The claude.ai Google Docs connector answers "not connected" (read_doc), so does Google Drive (get_file_metadata), and `rclone lsd gdrive:` still finds no `gdrive` section (also desk #167). Reconnecting a claude.ai connector is Anton's step. Retry at a later wake; nothing extracted, nothing on disk.
