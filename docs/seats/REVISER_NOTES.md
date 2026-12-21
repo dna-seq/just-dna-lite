@@ -229,3 +229,24 @@ Open items:
 - Validation methods paragraph for Anton, numbers only from `docs/validation/production_2026-12-18.md`.
 - No manuscript-skills run without Anton's explicit word; only run 20261118T233751Z-7c381cd5 (untracked, never commit it) for `runs.py apply`.
 - **2026-12-21 20:33 CET (correspondence, holding the paper): desk #63 not started, no route to the Doc.** The claude.ai Google Docs connector answers "not connected" (read_doc), so does Google Drive (get_file_metadata), and `rclone lsd gdrive:` still finds no `gdrive` section (also desk #167). Reconnecting a claude.ai connector is Anton's step. Retry at a later wake; nothing extracted, nothing on disk.
+- **2026-12-21: validation methods paragraph drafted (proposal, not in the master).** Numbers recomputed from
+  `docs/validation/production_2026-12-18.md` (totals per check over its Results table; they equal CLAIMS rows V5 to V7).
+  Proposed place: a new 4.5 after 4.4, or the end of 2.2. Text for Anton:
+  > **Module validation.** We checked the 27 modules the production registry served on 18 December 2026, each
+  > downloaded and verified against its digest, with three checks built into the platform (`pipelines
+  > validate-module`). *Known-answer genomes* (V7): every placed genotype a module authors is written into synthetic
+  > genomes and annotated through the same engine as a user's file; each must come back matched to its own row. Of
+  > 897,066 genotypes in 22 modules, all did (0 disagreements); the other five modules lead with haplotype or drug
+  > tables this check does not cover. *Direction against the PGS Catalog* (V6): where a PGS Catalog score shares a
+  > module row's trait identifier, the sign of the module's effect is compared with the score's weight for the same
+  > allele, oriented by just-prs's curated score direction. 1,341 of 1,385 comparisons agreed, in the six modules that
+  > had any; most rows have no score for their trait. *Replication in cohorts* (V5): the same comparison against
+  > genome-wide summary statistics. In FinnGen release 12, independent of the source studies, only the sleep module
+  > had comparable traits: 64 of 80 agreed. In Pan-UKB, which overlaps most source studies and so is not an
+  > independent test, 1,228 of 1,255 agreed in four modules. Every comparison and each disagreement is listed in the
+  > committed results (`docs/validation/production_2026-12-18.json`).
+  Checks before it goes in: the module count and date match the table; "27" includes modules outside the default 19
+  (other namespaces), so Table 1's set and this one differ, which the text says by naming the registry, not Table 1.
+  V8 (IrisPlex on PGP genomes) is not run and is not mentioned. New text, so CLAIMS rows V5 to V7 move to "placed" only
+  when Anton places it.
+
