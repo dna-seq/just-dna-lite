@@ -3,13 +3,16 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## In work (2026-12-21 ~21:50 CET)
+## Open (2026-12-21 ~22:20 CET)
 
-- **Styling pass on the new UI** (Anton 653632223, lead 653632628): a subagent in a `.claude/worktrees/agent-*` worktree loads
-  the old app's Fomantic CSS and icon font into `ui/` and restyles header, sample cards, banner, tabs with count badges, cohort
-  strip; plus "Try a public genome" inside Samples (`public_not_downloaded`, no import route in the API yet) and the cohort
-  strip shown before samples load (Anton 653638162: "I do not see cohort"; asked him for a screenshot, 653638710). When it
-  reports: review the diff, serve and screenshot it, run `tests/test_api.py`, rebase, push, post old/new side by side.
+- Styling pass landed (e44de48): Fomantic CSS and icons, logo, cards, banner, tabs with counts; "Try a public genome" in
+  Samples; cohort strip always drawn. Series posted beside the old app (653641515). Waiting on Anton's screenshot for "I
+  do not see cohort" (asked 653638710; the strip was hidden before samples loaded, now fixed).
+- Next new-UI tabs need API routes first: Input (normalized parquet preview, paged), Polygenic scores (the PRS checkpoint),
+  Annotated files; Edit / delete a sample; import a public genome (Zenodo). Module Catalog and FAQ pages.
+- Screenshots: Chromium needs `--proxy-server=$https_proxy --proxy-bypass-list="127.0.0.1;localhost"` (after `source ~/.bashrc`)
+  for the CDN CSS (not `--no-proxy-server`). Real clicks: `scripts/ui_bench/bench.py drive URL --step click:TEXT --shot PNG`
+  (it reads `/ping`, which the API lacks; add a route or adapt). Every UI change goes out as a screenshot series (priming).
 
 ## Landed 2026-12-21 evening (all pushed)
 
