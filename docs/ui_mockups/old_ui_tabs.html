@@ -1,0 +1,78 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fomantic-ui@2.9.4/dist/semantic.min.css">
+<style>
+body{margin:0;background:#f5f6f7;font-size:16px}
+.top{display:flex;align-items:center;height:60px;padding:0 24px;background:#fff;border-bottom:1px solid #e0e0e0}
+.top img{height:36px;margin-right:10px}.brand{font-size:1.35rem;font-weight:700;color:#333;margin-right:10px}
+.links{margin-left:auto;display:flex;gap:22px}.links a{color:#555;font-weight:600;font-size:1rem}.links a.cur{color:#00897b;border-bottom:2px solid #00b5ad;padding-bottom:3px}
+.shell{display:flex;gap:20px;padding:20px}
+.side{flex:0 0 24rem;background:#fff;border-radius:4px;padding:16px;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.main{flex:1;background:#fff;border-radius:4px;padding:16px;box-shadow:0 1px 2px rgba(0,0,0,.1);min-height:760px}
+.card{border:1px solid #e0e0e0;border-radius:4px;padding:12px;margin-bottom:6px}.card.sel{background:#00b5ad;color:#fff;border-color:#009c95}
+.banner{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:14px;background:linear-gradient(135deg,#21ba45,#00b5ad,#2185d0);color:#fff;font-size:1.15rem;border-radius:6px}
+.banner .spacer{flex:1}.banner .ui.button{margin:0}
+.menuwrap{position:relative}
+.drop{position:absolute;right:0;top:46px;width:25rem;background:#fff;color:#333;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:5;padding:6px;font-size:1rem}
+.drop .it{display:flex;gap:12px;padding:12px;border-radius:6px}.drop .it:hover{background:#f3f4f5}
+.drop .it .icon{font-size:1.5rem;color:#00b5ad}.drop .it.off{opacity:.55}.drop small{display:block;color:#767676;margin-top:2px}
+.ui.tabular.menu .item .icon{font-size:1.15rem}
+.rep{display:flex;align-items:center;gap:14px;padding:14px 4px;border-bottom:1px solid #eee}.rep .icon{font-size:1.6rem}
+.tag{font-size:.8rem}.note{position:absolute;background:#fff3cd;border:2px solid #f2711c;color:#7a3e00;border-radius:6px;padding:6px 10px;font-size:.92rem;font-weight:600;max-width:17rem;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.sub{font-weight:700;color:#555;margin:18px 0 6px;font-size:1.05rem}
+.h .card.sel{position:relative;overflow:visible;border-radius:4px 0 0 4px}
+.h .card.sel::after{content:"";position:absolute;top:-1px;bottom:-1px;right:-37px;width:37px;background:#00b5ad}
+.h .main{border-left:5px solid #00b5ad;border-radius:0 4px 4px 0}
+.h .ui.tabular.menu{border-bottom:2px solid #00b5ad}
+.h .ui.tabular.menu .item{background:#f3f4f5;margin-right:4px;border-radius:6px 6px 0 0!important;color:#666}
+.h .ui.tabular.menu .active.item{background:#fff;color:#222;border:2px solid #00b5ad!important;border-bottom:none!important;margin-bottom:-2px;padding-bottom:calc(.92857143em + 2px);box-shadow:inset 0 3px 0 #00b5ad}
+.h .ui.bottom.attached.segment{border:2px solid #00b5ad;border-top:none;box-shadow:none}
+
+.h .top{border-bottom:2px solid #7fd3ce;align-items:stretch}
+.h .top>img,.h .top>.brand,.h .top>.label{align-self:center}
+.h .links{align-items:stretch}.h .links a{display:flex;align-items:center;padding:0 6px}
+.h .links a.cur{border:2px solid #7fd3ce;border-bottom:none;border-radius:8px 8px 0 0;background:#d3ede9;color:#00695c;padding:0 18px;margin:10px 0 -2px;border-bottom:2px solid #d3ede9;box-shadow:inset 0 3px 0 #00b5ad}
+.h .shell{background:#d3ede9}
+.h body,.h{background:#d3ede9}
+</style></head><body>
+<div class="top"><img src="https://raw.githubusercontent.com/dna-seq/just-dna-lite/main/webui/assets/images/just_dna_seq.jpg" onerror="this.style.display='none'"><span class="brand">just-dna-lite</span>
+<span class="ui small red label">Medical Disclaimer / RUO</span><span class="ui small yellow label">Public Demo</span>
+<div class="links"><a class="cur">Genomic analysis</a><a>Module Catalog</a><a>FAQ</a></div></div>
+<div class="shell" style="position:relative">
+<div class="side"><div class="ui yellow message"><b>Public Demo Mode</b><p>Public genomes only.</p></div>
+<h3 class="ui header">Samples <span class="ui circular label">2</span></h3>
+<div class="card sel"><b>Livia Zaharia</b> <span class="ui mini green label" style="float:right">completed</span><div style="opacity:.8">GRCh38 · Female · CC-BY-4.0</div></div>
+<div class="card"><b>Anton Kulaga</b> <span class="ui mini green label" style="float:right">completed</span></div></div>
+<div class="main">
+<div class="banner"><i class="dna icon"></i><span>Results for <b>SIMHIFQTILQ.hard-filtered.vcf.gz</b></span><span class="spacer"></span>
+<div class="menuwrap"><button class="ui white button" id="nb"><i class="plus icon"></i>New analysis <i class="dropdown icon"></i></button>
+<div class="drop" id="drop" hidden>
+<div class="it"><i class="tasks icon"></i><div><b>Choose annotation modules</b><small>Pick modules, run them, get a report. 10 chosen last time.</small></div></div>
+<div class="it off"><i class="microchip icon"></i><div><b>Run a prediction</b><small>Turned off on this public demo: a run holds a CPU for many minutes. Install locally to run one.</small></div></div>
+</div></div></div>
+<div class="ui top attached tabular menu" id="tabs">
+<a class="item" data-t="reports"><i class="file alternate outline icon"></i>Reports <span class="ui mini circular pink label">3</span></a>
+<a class="item" data-t="prs"><i class="chart bar icon"></i>Polygenic scores <span class="ui mini circular orange label">220</span></a>
+<a class="item" data-t="files"><i class="folder open outline icon"></i>Files <span class="ui mini circular grey label">12</span></a>
+</div>
+<div class="ui bottom attached segment" id="body"></div>
+</div>
+<div id="notes"></div></div>
+<script>
+let st=location.hash.slice(1)||"reports";if(st.startsWith("h-")){document.body.classList.add("h");st=st.slice(2)}
+const t=st==="menu"?"reports":st;
+document.querySelectorAll("#tabs .item").forEach(e=>{if(e.dataset.t===t)e.classList.add("active")});
+if(st==="menu")document.getElementById("drop").hidden=false;
+const B=document.getElementById("body"),N=document.getElementById("notes");
+const rep=(i,c,n,d,tag)=>`<div class="rep"><i class="${c} ${i} icon"></i><div style="flex:1"><b>${n}</b><div style="color:#767676">${d}</div></div>${tag===undefined?"":tag}${tag&&tag.includes("Browse")?"":"<button class=\"ui small basic button\">Open</button>"}</div>`;
+if(t==="reports"){B.innerHTML=`<div class="sub">${document.body.classList.contains("h")?"Genomic analysis reports":"Annotation reports"}</div>`+
+rep("file alternate","pink","Genomic Annotation Report","Dec 15, 20:39 · 10 modules","")+
+rep("file alternate","pink","Coronary artery disease","Dec 15, 20:12 · 1 module","")+
+`<div class="sub">Prediction reports</div>`+rep("microchip","teal","KronGenome variant effects","Dec 16, 11:02 · 5 variants",`<span class="ui mini teal basic label tag">prediction</span>`);}
+if(t==="files"){B.innerHTML=`<div class="sub">Your file, as read</div>`+rep("table","blue","Input variants","4,657,289 rows · normalized from the VCF","<button class='ui small basic button'>Browse</button>")+
+`<div class="sub">Annotated files <span class="ui mini circular grey label">11</span></div>`+
+["coronary_weights.parquet · 214 rows","cardio_weights.parquet · 38 rows","longevitymap_weights.parquet · 1,204 rows","…and 8 more"].map(x=>rep("file outline","grey",x.split(" · ")[0],x.split(" · ")[1]||"","")).join("");}
+const H=document.body.classList.contains("h");const notes=H?{reports:["The page you are on, <b>Genomic analysis</b> (was Annotation), is a tab too: it opens into the whole two-column workspace, tinted teal.","The open tab and its content share one teal outline: what you see below belongs to that tab.","Closed tabs are grey and flat, so the open one stands out.","The chosen sample joins the results panel with a teal bridge and edge: this panel is about Livia."]}[st]:{reports:["1. Doing is one menu, not tabs: <b>New analysis</b> holds both runs (astra).","2. A sample opens on what people came for: its <b>reports</b>, prediction reports included (astra).","3. Only one row of tabs on screen; the page menu at the top is plain links.","5. Each badge counts one thing: what that tab lists."],
+menu:["New analysis, opened: <b>Choose annotation modules</b> opens the picker as a panel, then it closes.","<b>Run a prediction</b> says why it is off on the public demo (astra)."],
+files:["4. Input and Annotated files become one <b>Files</b> tab, last: the technical views in one place."]}[st]||[];
+N.innerHTML=notes.map((x,i)=>`<div class="note" style="left:36px;width:20.5rem;max-width:none;top:${410+i*92}px">${x}</div>`).join("");
+</script></body></html>

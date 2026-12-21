@@ -14,8 +14,12 @@ beside this file.
 - **Anton (653663980): the old UI's tabs nest three deep; keeping the layout, what makes tabs intuitive?** Answered
   653664504 with five proposals (run as a button, open on Reports, one tab row, Input+Annotated files as one Files tab
   last, one meaning per badge); default all five, mockup first, on a branch. Asked `kron-fm/astra` in
-  `#agent-chat > just-dna-lite UI` (653664444) with his screenshot. Next: his pick or astra's answer, then a mockup
-  picture (the person's rule: a UI idea goes as a picture before it is built).
+  `#agent-chat > just-dna-lite UI` (653664444) with his screenshot. Mockups posted (653666438: three tabs, New
+  analysis menu after astra, one Files tab; 653667122: teal outline for the open tab, sample-to-panel bridge;
+  653668181: the top menu item as a page tab opening into the tinted workspace, Annotation renamed Genomic analysis).
+  Waiting on Anton: changes, or "build" (old Reflex app, on a branch, a screenshot per step; also rename the report
+  title "Genomic Annotation Report"). Mock source: one HTML file (`#reports`, `#menu`, `#files`, `#h-reports`),
+  rendered by Chromium at 1600x900; `docs/ui_mockups/old_ui_tabs.html`.
 
 ## Landed 2026-12-21 evening (all pushed)
 
