@@ -3,13 +3,13 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## In work (usage limit hit 2026-12-21 ~19:40 CET)
+## Landed 2026-12-21 evening (all pushed)
 
-- **The new UI's app shell (D5):** branch `app-shell`, worktree `.worktrees/app-shell`, commit e5474bf (not merged,
-  not pushed). Sidebar: folder choice, cohort strip (chips, Open cohort, New, previous), samples grouped by folder
-  with search. Main: a sample's tabs (Analysis = modules annotated, Reports) or, with the cohort open, the comparison
-  view only (Anton: no per-person tabs). Type-checks and builds. Left: view it rendered (`?user=lm3-review` and
-  `&cohort=open`), run `tests/test_api.py`, rebase, push, post the screenshot under 653612892.
+- 27a2369 new UI shell (D5): sidebar (cohort, samples by folder), main area (sample tabs, or the cohort's comparison).
+- 39f0ce6 + 30747e2 cohort names (API and UI); a cohort takes any folder's sample. 30747e2 fixed a test 39f0ce6 left red.
+- 72ed0a8 add-sample form: only a name up front, the rest folded (Reflex UI; viewed in a static export).
+- How to view the old app without a backend: `cd webui && REFLEX_SSR=true uv run reflex export --frontend-only --no-zip --ssr`,
+  serve `.web/build/client` with `uv run --no-project python -m http.server`, screenshot `/annotate/` (unstyled).
 
 ## Owned (moved from the lead, 9f69ca7, 2026-12-21)
 
