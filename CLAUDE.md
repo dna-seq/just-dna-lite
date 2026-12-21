@@ -147,6 +147,17 @@ Modules are always auto-discovered; unlisted ones get generated defaults.
 - Key files: `module_config.py` (models, loader, helpers), `annotation/hf_modules.py` (discovery,
   `MODULE_INFOS`, `DISCOVERED_MODULES`).
 
+## HTTP API (`just_dna_lite.api`) and the new UI (`ui/`)
+
+Stage 1 and the start of stage 2 of `docs/UI_REWRITE_PLAN.md` (built by a Fable subagent, reviewed by the lead,
+2026-12-21). `uv run pipelines api` (or `python -m just_dna_lite.api`) serves on 127.0.0.1:3007 (`JUST_DNA_API_PORT`)
+the MCP server's surface over HTTP: samples, modules, annotation jobs (`POST /api/annotations`, an event stream at
+`/api/jobs/{id}/events`), results, validation, report files. Routes call the MCP's own functions, so a job started
+here is the MCP's job on disk; nothing is annotated in the API process. Path components are checked
+(`safe_component`); immutable mode answers 403 on every mutating route and reads only the `public` user. Not wired into
+`uv run start` yet. `ui/` is Astro + Solid on bun (MitoAge's stack), built to `ui/dist` and served at `/` when present;
+it lists samples and opens their reports. Tests: `tests/test_api.py`.
+
 ## MCP server (`just_dna_pipelines.lite_mcp`)
 
 `uv run pipelines mcp` (stdio) and `uv run pipelines mcp --transport http` expose samples, modules,
