@@ -1,6 +1,7 @@
 /* Fomantic UI (loaded in index.astro, as the current app loads it) draws the components: labels, buttons,
    segments, menus, messages, icons. This file holds the layout (docs/DESIGN.md: flexbox, not Fomantic's grid)
-   and the few pieces the current app styles inline: its top bar, the gradient banner and the sample cards. */
+   and the few pieces the current app styles inline: the gradient banner and the sample cards. There is no top bar
+   (Anton, 2026-12-21): the logo and the pages sit in the sidebar. */
 
 body {
   margin: 0;
@@ -11,42 +12,6 @@ body {
 .muted {
   color: #767676;
 }
-
-/* The top bar (webui layout.topbar): logo and labels left, the page menu centred. */
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 64px;
-  padding: 0 24px;
-  background: #fff;
-  border-bottom: 1px solid #e0e0e0;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-.topbar-brand { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
-.topbar-home { display: flex; align-items: center; margin-right: 6px; text-decoration: none; }
-.topbar-home img { height: 40px; width: auto; margin-right: 12px; }
-.topbar-home span { font-size: 1.4rem; font-weight: 700; color: #333; }
-.topbar-nav { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1 1 auto; }
-.topbar-spacer { flex: 0 0 80px; }
-.nav-tab {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 10px 20px;
-  border-radius: 6px;
-  font-size: 1.08rem;
-  font-weight: 600;
-  color: #555;
-  text-decoration: none;
-}
-.nav-tab .icon { font-size: 1.25rem; margin-right: 8px; }
-a.nav-tab:hover { background: #f0f0f0; color: #333; }
-.nav-tab-active, a.nav-tab-active:hover { background: #e8f5e9; color: #00897b; font-weight: 700; }
-.nav-tab-inactive { cursor: default; opacity: 0.75; }
 
 .page { padding: 20px; }
 
@@ -59,8 +24,8 @@ a.nav-tab:hover { background: #f0f0f0; color: #333; }
   flex-direction: column;
   gap: 14px;
   position: sticky;
-  top: 84px;
-  max-height: calc(100vh - 104px);
+  top: 20px;
+  max-height: calc(100vh - 40px);
   overflow-y: auto;
   padding: 16px;
   background: #fff;
@@ -168,8 +133,6 @@ a.nav-tab:hover { background: #f0f0f0; color: #333; }
 @media (max-width: 900px) {
   .app-shell { flex-direction: column; }
   .sidebar { position: static; max-height: none; flex-basis: auto; width: 100%; }
-  .topbar { height: auto; flex-wrap: wrap; padding: 8px 12px; }
-  .topbar-spacer { display: none; }
 }
 
 /* Sidebar headers at the current app's size: a strong label with its icon, not a page title. */
@@ -179,3 +142,30 @@ a.nav-tab:hover { background: #f0f0f0; color: #333; }
 .sample-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .user-choice .icon { margin: 0; color: #00b5ad; }
 .view-meta .ui.label > .icon { margin-right: 0.4em; }
+
+/* The sidebar's top: the logo, the name and the research-use label, in one slim strip. */
+.side-brand { display: flex; align-items: center; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid #e0e0e0; }
+.side-home { display: flex; align-items: center; gap: 8px; margin-right: auto; text-decoration: none; }
+.side-home img { height: 32px; width: auto; }
+.side-home span { font-size: 1.2rem; font-weight: 700; color: #333; }
+.side-brand .ui.label { margin: 0; }
+
+/* The app's pages, at the bottom of the sidebar: Module Catalog and FAQ open in the main area. */
+.side-pages { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid #e0e0e0; padding-top: 10px; }
+.side-page {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: none; border-radius: 6px;
+  background: none; font: inherit; font-size: 1.05rem; font-weight: 600; color: #555; text-align: left; cursor: pointer;
+}
+.side-page .icon { font-size: 1.25rem; margin: 0; color: #00b5ad; }
+.side-page:hover { background: #f0f0f0; color: #333; }
+.side-page.active { background: #e8f5e9; color: #00897b; }
+
+/* An open cohort: its name and Delete on one row; members as chips with Add a sample beside them. */
+.cohort-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.cohort-edit .cohort-name { flex: 1 1 18rem; margin: 0; }
+.cohort-edit .ui.button { margin: 0; }
+.view-meta .chips { margin: 0; }
+.add-member.ui.dropdown { min-width: 14rem; }
+/* The divider between a cohort's Comparison tab and its people's tabs. */
+.tab-divider { align-self: stretch; width: 2px; margin: 6px 8px; background: #d4d4d5; }
+.tab-body .view-meta:first-child { margin-top: 0; }

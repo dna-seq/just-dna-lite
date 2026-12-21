@@ -166,13 +166,13 @@ it lists samples and opens their reports. It loads the old app's Fomantic UI 2.9
 follows [docs/DESIGN.md](docs/DESIGN.md): top bar, teal sample cards, gradient banner, tabular menu with count labels.
 Tests: `tests/test_api.py`.
 
-**Cohorts** (the plan's "Cohorts in the sample panel", Anton 2026-12-21): a user's cohort is saved as
-`<user output dir>/<user>/cohorts.json` (`just_dna_lite.api.cohorts`, `CohortState`: `current` and `previous`, sample
-ids `user/sample` in order), so both UIs can read it. `GET /api/users/{user}/cohorts`, `PUT .../cohorts/current` (the
-member list it becomes; each a listed sample, no repeats), `POST .../cohorts/new` (the replaced cohort becomes
-`previous`) and `POST .../cohorts/restore` (swaps the two). Each cohort may carry a name (`current_name`,
-`previous_name`; `PUT .../cohorts/current/name`, at most 80 characters, or `name` on `.../new`; Anton, 2026-12-21), which travels
-with its members through new and restore and heads the cohort view. A cohort may take samples of any folder. `POST /api/users/{user}/comparisons` checks each sample has
+**Cohorts** (the plan's "Cohorts in the sample panel"; a named list on Anton's layout, 2026-12-21): a user's cohorts are
+saved as `<user output dir>/<user>/cohorts.json` (`just_dna_lite.api.cohorts`, `CohortList` of `Cohort`: `cohort_id`, `name`
+(at most 80 characters, may be empty), `members` as sample ids `user/sample` in order; newest first), so both UIs can read
+them. `GET /api/users/{user}/cohorts`, `POST` there (201, a new cohort put first), and `GET`/`PATCH`/`DELETE
+.../cohorts/{cohort_id}` (a `PATCH` changes what it names, `name` and/or `members`, each member a listed sample, no
+repeats; a change keeps the cohort's place; a delete leaves its comparisons). A file of the first shape (`current` and
+`previous`, 2026-12-21 only) is read as those two cohorts and written back once, so the ids it was given stay. A cohort may take samples of any folder. `POST /api/users/{user}/comparisons` checks each sample has
 `modules/` and starts a job of kind `comparison`: `jobs.create_comparison_job` spawns
 `python -m just_dna_pipelines.lite_mcp.compare_worker`, which runs `compare_report.write_comparison` into
 `<user>/comparisons/` and owns `job.json` like the annotation worker, so `/api/jobs/{id}` and its events follow it
@@ -180,10 +180,14 @@ with its members through new and restore and heads the cohort view. A cohort may
 `allow_mismatch`. `GET .../comparisons` lists them newest first with their manifest's labels, samples and modules, and
 `GET .../comparisons/{name}` serves one. Immutable mode refuses every cohort change and every comparison (one shared
 `public` cohort file would be every visitor's, and a comparison holds a CPU for minutes); it still lists and serves the
-public user's comparisons written beforehand with `pipelines compare-report`. The UI is a sidebar and a main area (D5): the sidebar holds the folder
-choice, the cohort (name chips, Open cohort, New, the previous cohort) and the samples grouped by folder with a search; the main area shows the selected
-sample's tabs (Analysis: modules annotated; Reports) or, with the cohort open, its comparison only, never a view per person (`ui/src/components/CohortPanel.tsx`:
-`CohortStrip`, `CohortView`; `SampleBrowser.tsx`). `?user=`, `&cohort=open` and `&sample=USER/SAMPLE` name a view in the address. Tests: `tests/test_api.py` (the worker's `run_comparison` in
+public user's comparisons written beforehand with `pipelines compare-report`. The UI has no top bar (Anton, 2026-12-21: "simply do not have upper tabs and have just right sidebar and content and no
+upper menu"): the sidebar holds a slim logo strip, the folder choice, the cohorts as a list with New cohort, the samples
+grouped by folder with a search, and Module Catalog and FAQ at its bottom; a click opens any of them in the main area.
+An open cohort shows its name, its members (removed by their cross, added from "Add a sample" or the plus beside a
+sample) and Delete, then its tabs: Comparison (with only the comparisons of exactly these people), a divider, and one
+tab per person showing that person's own views (`ui/src/components/CohortPanel.tsx`: `CohortList`, `CohortView`;
+`SampleView.tsx`; `SampleBrowser.tsx`). `?user=`, `&cohort=ID`, `&sample=USER/SAMPLE` and `&page=catalog|faq` name a
+view in the address. Tests: `tests/test_api.py` (the worker's `run_comparison` in
 process with `build_report_context` patched, and the spawn path on two samples with empty `modules/`).
 
 ## MCP server (`just_dna_pipelines.lite_mcp`)
