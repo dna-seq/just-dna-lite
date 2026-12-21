@@ -20,12 +20,12 @@ beside this file.
   comparison said "no study gives a population" (Longevity Map rows had lost every study).
 - Comparison: per-person summaries in two columns (`people-columns`); posted (653509709).
 
-## Queued requests (answered "queued", 2026-12-21)
+## Requests answered 2026-12-21
 
-1. lipidmetabolism 3.0.7 republished on the polygon (653509066): render its collapsed view and the
-   lipoprotein(a) section header on one genome, grep the page for `Lp(a)` (vocab.yaml headline templates are the
-   suspect; the curator fixed them in 13bd3d96), answer in the thread.
-2. vo2max 3.0.2 on the polygon (653511549): the pair on both genomes, to the thread and model-reviewer.
+1. lipidmetabolism 3.0.7 (653509066): 0 `Lp(a)` on the rendered page (Anton); the README still has two, and the section says
+   "21 spots" over a 20-row header; answered 653519620.
+2. vo2max 3.0.2 (653511549): pair on both genomes (`users/vo2max302-review`), rows equal to the 12-20 render, check-report 0
+   failed; sent to model-reviewer (653520818). Its new title was hidden by our modules.yaml default: fixed in 783d0c5.
 
 ## Small items to file or fix (unattended)
 
@@ -60,4 +60,4 @@ beside this file.
 
 ## Pushed
 
-Everything of mine is on origin (69d1e5b), except this notes commit until pushed.
+Everything of mine is on origin (783d0c5), except this notes commit until pushed.
