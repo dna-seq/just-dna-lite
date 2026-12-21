@@ -3484,3 +3484,21 @@ def test_the_section_shows_one_line_before_its_table_and_folds_the_rest() -> Non
     assert "not a score" in visible and "Inferred means" not in visible and "How to read this section" in before_table
     assert "<th title=\"The trait this result is about.\">Phenotype</th>" not in html
     assert re.search(r"1\.\d+× the odds, 1 copy<", html) and "per copy)" not in html
+
+
+
+@pytest.mark.parametrize(("flag", "shown"), [
+    ("analysis:EUR-like", "measured in people of mainly European ancestry"),
+    ("analysis:Transancestry", "measured in people of several ancestries together"),
+    ("analysis:Martian", ""),
+    ("replicated_earlier", "an earlier study reported this spot too, but the two studies share some of the same "
+                           "people, so it is not an independent confirmation"),
+    ("in_lead_set:neuroticism/rs111273167", "part of a group of nearby spots the study counted together for "
+                                            "neuroticism; the group's lead spot is rs111273167"),
+    ("in_lead_set:neuroticism", ""),
+    ("source_table_missing:turley2018_supplement", "we could not reach the table that would confirm this spot's "
+     "earlier result (turley2018 supplement), so it is unconfirmed rather than contradicted"),
+])
+def test_big_five_flags_read_in_the_curators_words(flag, shown) -> None:
+    """Every token the curated modules emit (the curator's census, 2026-12-21) has words; a malformed value none."""
+    assert report_logic._axis_text("flags", [flag]) == shown

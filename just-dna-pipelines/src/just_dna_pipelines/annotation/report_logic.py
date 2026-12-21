@@ -1174,6 +1174,17 @@ _FLAG_WORDS: dict[str, str] = {
     "selection_on_same_data": "the same people were used to select the variant and estimate its effect, so the "
                               "estimate may be too large",
     "overlapping_signal": "nearby variants may reflect the same signal, so do not add their effects",
+    # Big Five's, in just-dna-curation's curator's words (2026-12-21), written from what each marks in the rows.
+    "replicated_earlier": "an earlier study reported this spot too, but the two studies share some of the same "
+                          "people, so it is not an independent confirmation",
+    "legacy_affective": "carried over from an earlier version of this module, where it was reported for worry, "
+                        "loneliness, wellbeing or mood instability",
+}
+# `analysis:<value>` says whose data the number comes from (the curator, 2026-12-21); an unknown value is not worded.
+_ANALYSIS_WORDS: dict[str, str] = {
+    "EUR-like": "people of mainly European ancestry",
+    "Transancestry": "people of several ancestries together",
+    "AFR-like": "people of mainly African ancestry",
 }
 _FLAG_PREFIX_WORDS: dict[str, str] = {
     "tier:": "evidence tier {} (module's scale)",
@@ -1203,6 +1214,16 @@ def _flag_text(tag: str) -> str:
     for prefix, words in _FLAG_PREFIX_WORDS.items():
         if tag.startswith(prefix) and len(tag) > len(prefix):
             return words.format(_flag_target(tag[len(prefix):]))
+    prefix, _, value = tag.partition(":")
+    if prefix == "analysis" and value in _ANALYSIS_WORDS:
+        return f"measured in {_ANALYSIS_WORDS[value]}"
+    if prefix == "in_lead_set" and value.count("/") == 1 and all(value.split("/")):
+        trait, lead = value.split("/")
+        return (f"part of a group of nearby spots the study counted together for {trait.replace('_', ' ')}; "
+                f"the group's lead spot is {lead}")
+    if prefix == "source_table_missing" and value:
+        return (f"we could not reach the table that would confirm this spot's earlier result "
+                f"({value.replace('_', ' ')}), so it is unconfirmed rather than contradicted")
     log_message(message_type="report:flag_not_worded", flag=tag)
     return ""
 
