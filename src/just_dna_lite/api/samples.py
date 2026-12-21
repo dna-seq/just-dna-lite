@@ -12,15 +12,48 @@ from __future__ import annotations
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO, Optional
 
-from dagster import AssetMaterialization, DagsterInstance
+from dagster import AssetKey, AssetMaterialization, AssetRecordsFilter, DagsterInstance, MetadataValue
+from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home, sample_name_from_vcf
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.resources import get_user_input_dir
 
 VCF_SUFFIXES = (".vcf", ".vcf.gz")
+DETAIL_TEXT_MAX = 200
+NOTES_MAX = 4000
+
+#: The details a person edits, under the keys the Reflex UI writes to ``user_vcf_source`` (`_build_dagster_metadata`;
+#: ``notes`` is stored as ``description``, custom fields as ``custom_metadata`` plus one ``custom/<key>`` each).
+DETAIL_KEYS = ("species", "reference_genome", "subject_id", "sex", "tissue", "study_name")
+
+
+class SampleDetails(BaseModel):
+    """What the Reflex UI's sample form edits; an empty string is a field not given."""
+
+    species: str = Field("", max_length=DETAIL_TEXT_MAX)
+    reference_genome: str = Field("", max_length=DETAIL_TEXT_MAX)
+    subject_id: str = Field("", max_length=DETAIL_TEXT_MAX)
+    sex: str = Field("", max_length=DETAIL_TEXT_MAX)
+    tissue: str = Field("", max_length=DETAIL_TEXT_MAX)
+    study_name: str = Field("", max_length=DETAIL_TEXT_MAX)
+    notes: str = Field("", max_length=NOTES_MAX)
+    custom_fields: dict[str, str] = Field(default_factory=dict)
+
+
+class SampleDetailsChange(BaseModel):
+    """A change to a sample's details: what is given replaces, what is left out stays."""
+
+    species: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
+    reference_genome: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
+    subject_id: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
+    sex: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
+    tissue: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
+    study_name: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
+    notes: Optional[str] = Field(None, max_length=NOTES_MAX)
+    custom_fields: Optional[dict[str, str]] = None
 COPY_CHUNK_BYTES = 8 * 1024 * 1024
 
 
@@ -74,3 +107,61 @@ def register_source(user: str, path: Path) -> str:
 def delete_vcf(path: Path) -> None:
     """Remove the sample's VCF; its outputs stay, as in the Reflex UI."""
     path.unlink()
+
+
+def _plain(value: Any) -> Any:
+    return value.value if hasattr(value, "value") else value
+
+
+def _latest_source_metadata(instance: DagsterInstance, partition_key: str) -> dict[str, Any]:
+    records = instance.fetch_materializations(
+        records_filter=AssetRecordsFilter(asset_key=AssetKey("user_vcf_source"), asset_partitions=[partition_key]),
+        limit=1,
+    ).records
+    mat = records[0].asset_materialization if records else None
+    return {k: _plain(v) for k, v in (mat.metadata if mat and mat.metadata else {}).items()}
+
+
+def _details_of(metadata: dict[str, Any]) -> SampleDetails:
+    custom = metadata.get("custom_metadata")
+    if not isinstance(custom, dict):
+        custom = {k[len("custom/"):]: v for k, v in metadata.items() if k.startswith("custom/")}
+    return SampleDetails(
+        **{k: str(metadata.get(k) or "") for k in DETAIL_KEYS},
+        notes=str(metadata.get("description") or ""),
+        custom_fields={str(k): str(v) for k, v in custom.items()},
+    )
+
+
+def read_details(partition_key: str) -> SampleDetails:
+    """The sample's details as last saved by either UI; empty fields when never saved."""
+    ensure_dagster_home()
+    with DagsterInstance.get() as instance:
+        return _details_of(_latest_source_metadata(instance, partition_key))
+
+
+def write_details(partition_key: str, change: SampleDetailsChange) -> SampleDetails:
+    """Save a change as the Reflex UI saves its form: a new ``user_vcf_source`` materialization holding the last
+    one's metadata with the changed fields replaced, so neither UI loses what the other wrote."""
+    ensure_dagster_home()
+    with DagsterInstance.get() as instance:
+        metadata = _latest_source_metadata(instance, partition_key)
+        for key in DETAIL_KEYS:
+            value = getattr(change, key)
+            if value is not None:
+                metadata[key] = value.strip()
+        if change.notes is not None:
+            metadata["description"] = change.notes.strip()
+        if change.custom_fields is not None:
+            metadata = {k: v for k, v in metadata.items() if not k.startswith("custom/")}
+            metadata["custom_metadata"] = MetadataValue.json(dict(change.custom_fields))
+            for key, value in change.custom_fields.items():
+                safe_key = "".join(c if c.isalnum() or c == "_" else "_" for c in key)
+                metadata[f"custom/{safe_key}"] = str(value)
+        metadata = {k: v for k, v in metadata.items() if v != ""}
+        metadata["saved_from"] = "api"
+        if partition_key not in instance.get_dynamic_partitions(user_vcf_partitions.name):
+            instance.add_dynamic_partitions(user_vcf_partitions.name, [partition_key])
+        instance.report_runless_asset_event(
+            AssetMaterialization(asset_key="user_vcf_source", partition=partition_key, metadata=metadata))
+        return _details_of(_latest_source_metadata(instance, partition_key))

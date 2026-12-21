@@ -194,7 +194,12 @@ the listed sample) writes `<input>/<user>/<name>` through a hidden temp name ren
 name's last component only, refuses a name not ending in `.vcf`/`.vcf.gz` (400) or one already there (409 unless
 `replace=true`), and registers the partition and a `user_vcf_source` materialization as `UploadState.handle_upload`
 does; `DELETE /api/samples/{user}/{sample}` (204) removes the VCF only, outputs and reports staying, and a cohort
-listing it names it under `missing` (served, never stored). `python-multipart` is declared for the form. **A cohort's
+listing it names it under `missing` (served, never stored). `python-multipart` is declared for the form. `GET` and
+`PATCH /api/samples/{user}/{sample}/details` (`samples.SampleDetails`: species, build, subject, sex, tissue, study,
+notes, custom fields) read and write the Reflex form's record, the latest `user_vcf_source` materialization: a change
+writes a new one holding the last one's metadata with only the given fields replaced (`notes` stored as
+`description`), so neither UI loses what the other wrote; the test reads it back through
+`webui.dagster_reads.file_info_from_metadata`. **A cohort's
 polygenic scores** (`just_dna_lite.api.cohort_prs`): `POST .../cohorts/{cohort_id}/prs` {pgs_ids} answers 202 with a job
 of kind `prs` (`lite_mcp.prs_worker`), refusing a member with no normalized parquet (not downloaded or not annotated);
 each person is scored against their own inferred superpopulation (`sample_ancestry`, EUR when inconclusive) through

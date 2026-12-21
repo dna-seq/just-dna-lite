@@ -663,6 +663,30 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         log_message(message_type="api:sample_deleted", sample=sample_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
+    def _listed_sample(user: str, sample: str) -> SampleInfo:
+        sample_id = f"{safe_component(user, 'user')}/{safe_component(sample, 'sample')}"
+        found = next((s for s in catalog.list_samples(user).samples if s.sample_id == sample_id), None)
+        if found is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No sample {sample_id!r}")
+        return found
+
+    @app.get("/api/samples/{user}/{sample}/details", tags=["samples"], operation_id="getSampleDetails")
+    def get_sample_details(user: str, sample: str) -> samples.SampleDetails:
+        """A sample's details (species, build, subject, sex, tissue, study, notes, custom fields) as either UI last
+        saved them."""
+        _public_only(safe_component(user, "user"))
+        return samples.read_details(_listed_sample(user, sample).sample_id)
+
+    @app.patch(
+        "/api/samples/{user}/{sample}/details",
+        tags=["samples"],
+        operation_id="changeSampleDetails",
+        dependencies=[refuse_when_immutable("Changing a sample's details")],
+    )
+    def change_sample_details(user: str, sample: str, body: samples.SampleDetailsChange) -> samples.SampleDetails:
+        """Change some of a sample's details; what the body leaves out stays, including what the Reflex UI wrote."""
+        return samples.write_details(_listed_sample(user, sample).sample_id, body)
+
     @app.post(
         "/api/users/{user}/downloads",
         tags=["samples"],

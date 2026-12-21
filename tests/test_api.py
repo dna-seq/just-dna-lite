@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
-from dagster import AssetKey, DagsterInstance
+from dagster import AssetKey, AssetMaterialization, DagsterInstance, MetadataValue
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -41,6 +41,7 @@ from just_dna_pipelines.annotation.resources import list_default_sample_alias_ma
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.lite_mcp import catalog, compare_worker, download_worker, jobs, prs_worker, server
 from just_dna_pipelines.module_config import get_immutable_config
+from webui.dagster_reads import file_info_from_metadata
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MODULE = "hfe_compound_het"
@@ -80,6 +81,8 @@ EXPECTED_ROUTES = {
     ("DELETE", "/api/samples/{user}/{sample}"),
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs"),
     ("POST", "/api/users/{user}/cohorts/{cohort_id}/prs"),
+    ("GET", "/api/samples/{user}/{sample}/details"),
+    ("PATCH", "/api/samples/{user}/{sample}/details"),
     ("POST", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons/{name}"),
@@ -859,6 +862,35 @@ def test_a_cohort_prs_job_scores_each_person_and_the_table_shows_where_each_cell
     assert client.get(f"/api/users/alice/cohorts/{with_raw['cohort_id']}/prs").json()["not_ready"].keys() == {"alice/raw"}
 
 
+def test_sample_details_changed_over_http_keep_what_the_reflex_ui_wrote_and_it_reads_them_back(
+        client: TestClient, home: Path) -> None:
+    """Both UIs share one record (`user_vcf_source`): a change to some fields must keep the rest, either side's."""
+    client.post("/api/users/alice/samples", files={"file": ("s1.vcf", VCF_BYTES, "text/plain")})
+    with DagsterInstance.get() as instance:                          # a save from the Reflex form, as it writes one
+        uploaded = instance.fetch_materializations(AssetKey("user_vcf_source"), limit=1).records[0]
+        kept_path = uploaded.asset_materialization.metadata["path"].value
+        instance.report_runless_asset_event(AssetMaterialization(asset_key="user_vcf_source", partition="alice/s1",
+            metadata={"path": MetadataValue.path(kept_path), "sex": MetadataValue.text("Female"),
+                      "tissue": MetadataValue.text("Blood"), "custom_metadata": MetadataValue.json({"cohort": "A"}),
+                      "custom/cohort": MetadataValue.text("A"), "saved_from": MetadataValue.text("webui")}))
+    assert client.get("/api/samples/alice/s1/details").json() == {
+        "species": "", "reference_genome": "", "subject_id": "", "sex": "Female", "tissue": "Blood", "study_name": "",
+        "notes": "", "custom_fields": {"cohort": "A"}}
+
+    changed = client.patch("/api/samples/alice/s1/details", json={"notes": " Twin of s2 ", "tissue": "Saliva"}).json()
+    assert (changed["sex"], changed["tissue"], changed["notes"], changed["custom_fields"]) == (
+        "Female", "Saliva", "Twin of s2", {"cohort": "A"})
+    with DagsterInstance.get() as instance:                          # what the Reflex UI reads on its next load
+        latest = instance.fetch_materializations(AssetKey("user_vcf_source"), limit=1).records[0].asset_materialization
+    seen = file_info_from_metadata(latest.metadata)
+    assert (seen["sex"], seen["tissue"], seen["notes"], seen["path"], seen["custom_fields"]) == (
+        "Female", "Saliva", "Twin of s2", kept_path, {"cohort": "A"})
+
+    assert client.patch("/api/samples/alice/s1/details", json={"sex": "x" * 201}).status_code == 422
+    assert client.get("/api/samples/alice/nope/details").status_code == 404
+    assert client.patch("/api/samples/alice/nope/details", json={"notes": "x"}).status_code == 404
+
+
 def test_concurrent_changes_to_one_user_s_cohorts_all_land(home: Path) -> None:
     """The API serves sync routes from a thread pool, so two edits can overlap; none may be lost."""
     workers = 16
@@ -1058,6 +1090,7 @@ def test_a_comparison_path_that_leaves_the_folder_is_refused(home: Path, name: s
         ("POST", "/api/users/public/downloads", {"samples": ["public/x"]}),
         ("DELETE", "/api/samples/public/s", None),
         ("POST", "/api/users/public/cohorts/c-0123abcd/prs", {"pgs_ids": ["PGS000018"]}),
+        ("PATCH", "/api/samples/public/s/details", {"notes": "x"}),
         ("POST", "/api/users/public/comparisons", {"samples": ["public/a", "public/b"]}),
         ("GET", "/api/users/alice/cohorts", None),
         ("GET", "/api/users/alice/comparisons", None),
