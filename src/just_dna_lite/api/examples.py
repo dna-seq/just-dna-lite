@@ -7,7 +7,7 @@ sample id it will get there, ``<user>/<file stem>``: placing it (``resources.res
 under its own file name. So a cohort may name it before it is downloaded, and every cohort read says which of its
 members are such genomes (``Cohort.not_downloaded``). Example cohorts (``modules.yaml`` ``example_cohorts``) list
 public genomes by alias; added for a user, each member becomes a sample of that user's, or of another user's when
-only another one has it, else the id it will get.
+only another one has it (the public demo's first), else the id it will get.
 """
 
 from __future__ import annotations
@@ -21,6 +21,9 @@ from just_dna_pipelines.annotation.annotation_runner import sample_name_from_vcf
 from just_dna_pipelines.annotation.resources import default_sample_aliases, list_default_sample_alias_map
 from just_dna_pipelines.lite_mcp.catalog import SampleInfo
 from just_dna_pipelines.module_config import MODULES_CONFIG, DefaultSample, ExampleCohort, get_immutable_config
+
+
+PUBLIC_USER = "public"
 
 
 class ExampleMember(BaseModel):
@@ -84,9 +87,9 @@ def with_download_state(state: CohortState, pending: dict[str, DefaultSample]) -
 
 def _member_for(user: str, default: DefaultSample, listed: list[SampleInfo]) -> ExampleMember:
     stem = sample_name_from_vcf_name(default.filename)
-    own = next((s for s in listed if s.user == user and s.sample == stem), None)
-    other = next((s for s in listed if s.sample == stem), None)
-    found = own or other
+    holders = [s for s in listed if s.sample == stem]
+    # The user's own copy, else the public demo's, else any other folder's (review folders hold copies too).
+    found = min(holders, key=lambda s: (s.user != user, s.user != PUBLIC_USER, s.user), default=None)
     return ExampleMember(
         label=default.label,
         license=default.license,

@@ -638,11 +638,12 @@ def test_an_example_cohort_names_each_public_genome_by_the_id_it_has_or_will_get
     assert len(defaults) >= 2
     first, second = defaults[0], defaults[1]
     stem = lambda d: examples.sample_name_from_vcf_name(d.filename)   # noqa: E731
-    add_sample(home, "bob", first.filename)                          # another user has the first one
+    add_sample(home, "bob", first.filename)                          # other users have the first one:
+    add_sample(home, "public", first.filename)                       # the public demo's copy is preferred
 
     examples_listed = client.get("/api/users/alice/example-cohorts").json()
     example = next(e for e in examples_listed if e["example_id"] == "anton-livia")
-    assert [m["sample_id"] for m in example["members"]] == [f"bob/{stem(first)}", f"alice/{stem(second)}"]
+    assert [m["sample_id"] for m in example["members"]] == [f"public/{stem(first)}", f"alice/{stem(second)}"]
     assert [m["on_this_machine"] for m in example["members"]] == [True, False]
     assert example["all_on_this_machine"] is False
 
