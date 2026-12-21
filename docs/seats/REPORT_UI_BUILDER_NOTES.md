@@ -12,6 +12,7 @@ beside this file.
   current + previous; `just_dna_lite.api.cohorts`), (2) an API route serving a module's rows for a sample (the run's
   `{module}_weights` output or the report view model), (3) the UI. Post a screenshot per step (priming rule).
   Mockup files: scratchpad `mock2/` (lost on reboot; the pictures are in the Zulip post).
+- **Anton, 653645180: no top menu at all** (he meant Annotation / Module Catalog / FAQ by "upper tabs"; "these tabs and then internal tab window makes things complex"). Agreed: sidebar + content only; logo and RUO label as a slim strip atop the sidebar; Module Catalog and FAQ as entries at the bottom of the sidebar that open in the content area. Fold into the layout build.
 - The no-tabs branch (60263f3) was dropped: Anton went the other way (more tabs, with a divider).
 - Styling pass landed (e44de48). Still waiting on Anton's screenshot for "I do not see cohort" (653638710).
 - Screenshots: Chromium `--proxy-server=$https_proxy --proxy-bypass-list="127.0.0.1;localhost"` (after `source
