@@ -80,7 +80,9 @@ export default function SampleBrowser() {
 
   // The cohort is saved per user: the public user on the demo, else the one chosen (a single user is chosen for you).
   const readOnly = () => status()?.immutable_mode === true;
-  const [chosenUser, setChosenUser] = createSignal<string | null>(null);
+  // `?user=NAME` opens that user's cohort, so a link (or a screenshot) can name it.
+  const userFromAddress = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("user");
+  const [chosenUser, setChosenUser] = createSignal<string | null>(userFromAddress);
   const users = createMemo(() => usersOf(listing.error ? undefined : listing()));
   const cohortUser = (): string | null => {
     if (status.loading || listing.loading) return null;
