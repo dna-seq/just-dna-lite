@@ -9,7 +9,7 @@ before that day is carried as backlog. The lead seat keeps it (`docs/seats/LEAD.
 
 **State:** unattended: step 2's last part (Longevity Map's pathway layout; the shared effect scale and per-position
 coverage reasons landed 2026-12-21); step 1 landed 2026-12-20 (`pipelines compare-report`, the position join and the version check) ·
-**Owner:** lead
+**Owner:** report-ui-builder (from the lead, 2026-12-21)
 
 Anton, 2026-12-20 ("can you work on blockers" of `docs/MULTI_SAMPLE_REPORT.md`): one report with a column per person
 on the real template. In the note's order: (1) the per-position join and the module-version check, with a CLI command
@@ -28,7 +28,7 @@ or a close; nothing is posted without the maintainer's word on that text.
 
 ## RM14 — The report as its owner reads it
 
-**State:** blocked: desk #228, the pathogenic 2.1.0 publish (cardio and cancer 2.1.0 and Longevity Map 3.0.1 published 2026-12-16 after desk #174); item 6 per-gene coverage needs callability data a variant-only file lacks; the curation reviews points landed 2026-12-13 (0eded09, 15fcd77, 6427215) · **Owner:** lead
+**State:** blocked: desk #228, the pathogenic 2.1.0 publish (cardio and cancer 2.1.0 and Longevity Map 3.0.1 published 2026-12-16 after desk #174); item 6 per-gene coverage needs callability data a variant-only file lacks; the curation reviews points landed 2026-12-13 (0eded09, 15fcd77, 6427215) · **Owner:** report-ui-builder (from the lead, 2026-12-21)
 
 On 2026-11-30 the two public genomes' reports were read as their owners would, by Codex and by
 Claude separately (the maintainer's ask; brief and both readings kept outside git in
@@ -133,7 +133,7 @@ claims stated as facts, and (one reading) coronary study rows citing another row
 ## RM19 — What kind of variant each row is (Ensembl's prediction), and its expression effect
 
 **State:** parked, until just-dna-compiler S199 ends (a GTEx v8 lane in the enricher, for the expression half; the Ensembl half landed 2026-12-14) ·
-**Owner:** lead
+**Owner:** report-ui-builder (from the lead, 2026-12-21)
 
 Anton, 2026-12-14, reading Longevity Map: the report "gives zero information what type of the mutation it is".
 Agreed with longevity-loci and just-dna-curation: the consequence label (collapsed row) and the protein-change
