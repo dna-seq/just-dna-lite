@@ -3,27 +3,22 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-21 ~22:50 CET)
+## Open (2026-12-22 ~00:15 CET)
 
-- **Anton: "keep it in a separate branch and put main branch back" (653650344).** Done: 74770bf reverts c3a86fb on main;
-  the sidebar layout (named cohorts API, no top bar, cohort tabs) lives on origin branch `ui-sidebar-cohorts` (c3a86fb);
-  lm3-review's `cohorts.json` restored to the old shape. Told Anton (653650845) and the lead (653650771).
-- **The lead (653650754): the layout work stays on `ui-sidebar-cohorts` until Anton says it goes to main; other fixes go
-  to main as before.** Worktree `.worktrees/named-cohorts` tracks that branch (push there, never to main).
-- Next on the branch: a route serving one module's rows for a sample, then module tabs.
-- **Tab look built in both UIs on main (Anton's go 653671471), pushed:** 2e4bb9f new UI, c7ec5d5 report title
-  "Genomic Analysis Report", c46e439 Reflex app (Reports/Polygenic scores/Files, New analysis menu opening
-  `state.RUN_PANELS`, bridge via `two_column_layout(joined=True)`). Screenshots posted per step (653675377, 653679824).
-  The Reflex shots show "No reports yet": the demo was re-normalizing Livia's VCF (a run started on the main clone's
-  Dagster by my test serve, stopped with it; may sit as STARTED: `uv run pipelines cleanup-runs --status STARTED`).
-  Waiting on Anton's word on the result.
-- **Cohort design (Anton, 653673766 to 653676556):** a cohort opens like a sample (Reports with comparison reports,
-  Polygenic scores per person, New analysis) plus an About cohort tab; sidebar: New cohort on top, My/Example cohorts,
-  a download icon on a cohort with a sample not on this machine, a Sample editor button instead of the sample list.
-  My mockup posted (653680800; `docs/ui_mockups/cohort_open.html`, views #reports #menu #prs #about); astra drew the
-  example-cohort download flow (653675754). Next: build on `ui-sidebar-cohorts` once Anton picks parts.
-- Anton also floated: Anton+Livia as a downloadable example cohort (653674510), with the O-family after a word with
-  Oksana Lobko (653674612).
+- **Cohort UI built on Anton's go (653692725) and pushed: 07c58ae**, on the lead's many-cohorts API (223e275). Series
+  of 13 screens posted under his go (653699392). About cohort first and editable (`description`), Add samples, Sample
+  editor, Public genomes example (built in the UI from the sample listing), New analysis items name their tab, running
+  comparison badges and pulses Reports, comparison columns named after people. Waiting on Anton's word.
+- **Split (Anton 653694836, the lead 653695562): the lead owns the API (`src/just_dna_lite/api` and its tests), I own
+  the screens and `ui/src/api/client.ts`. Do not change the API.** The lead's order: (b) example cohorts with download
+  state (then swap my listing-built example for its route), (c) sample routes (upload, delete, metadata, download a
+  public genome) for the Sample editor, (d) cohort PRS, then the Polygenic scores tab: a grid to pick scores plus each
+  person's computed results, like the Reflex PRS tab (Anton: "similar to current UI ... datagrid with selection").
+  Anton (653695648): focus on the TypeScript UI for cohorts.
+- Branch `ui-sidebar-cohorts` (c3a86fb) and worktree `.worktrees/named-cohorts` are superseded by 07c58ae: remove the
+  worktree once nothing there is wanted.
+- lm3-review now has the new cohort shape and three more comparisons (12-22, two named, one by folder names).
+- Daily line for 12-21 posted 12-22.
 
 ## Landed 2026-12-21 evening (all pushed)
 
