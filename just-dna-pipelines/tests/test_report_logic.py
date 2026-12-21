@@ -2813,12 +2813,16 @@ def test_a_modules_own_description_wins_over_a_modules_yaml_default(tmp_path: Pa
     assert report_logic.module_display(name, None)[1] == report_logic.get_module_description(name)
 
 
-def test_a_configured_title_is_kept_and_an_empty_own_description_falls_back(tmp_path: Path) -> None:
-    compiled = _module_with_display(tmp_path, "")
-    info = ModuleInfo(name="lipidmetabolism", repo_id="r", path=str(compiled), lead_url=str(compiled))
-    title, description = report_logic.module_display("lipidmetabolism", info)
-    assert title == report_logic.get_module_display_name("lipidmetabolism")
-    assert description == report_logic.get_module_description("lipidmetabolism") != ""
+def test_a_modules_own_report_title_wins_and_an_empty_own_description_falls_back(tmp_path: Path) -> None:
+    """vo2max 3.0.2 retitled its report so no heading is a bare acronym; the modules.yaml default
+    ("VO2max / Athletic Performance") kept the old one on every page (2026-12-21). With no local manifest the
+    configured title still holds."""
+    compiled = _module_with_display(tmp_path, "", title="Fitness: oxygen use and training gains")
+    info = ModuleInfo(name="vo2max", repo_id="r", path=str(compiled), lead_url=str(compiled))
+    title, description = report_logic.module_display("vo2max", info)
+    assert title == "Fitness: oxygen use and training gains" != report_logic.get_module_display_name("vo2max")
+    assert description == report_logic.get_module_description("vo2max") != ""
+    assert report_logic.module_display("vo2max", None)[0] == report_logic.get_module_display_name("vo2max")
 
 
 # --- A row with an rsID whose study is keyed by position (eyes_ears 0.1.1, GTF2E2 rs35740987; 2026-12-18)

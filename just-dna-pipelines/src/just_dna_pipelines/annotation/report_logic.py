@@ -3371,7 +3371,7 @@ def phenotype_members(genes: list[dict]) -> list[dict]:
 
 
 def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, str]:
-    """A module's title and description for the report: modules.yaml first, then the module's own manifest.
+    """A module's title and description for the report: the module's own manifest first, then modules.yaml.
 
     modules.yaml only knows the modules someone configured. An installed module states its own
     ``display.title`` / ``display.description`` in ``manifest.json``, and without this fallback the
@@ -3385,9 +3385,10 @@ def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, s
     # modules.yaml entry is a default written for an older build ("Lipid metabolism and cardiovascular risk
     # variants" over lipidmetabolism 3.0.1's overlap warning; the model reviewer, 2026-12-18). It wins.
     own_description = (display.description or "") if display is not None else ""
-    if module_name not in MODULES_CONFIG.module_metadata and display is not None and display.title:
-        return display.report_title or display.title, own_description
-    return get_module_display_name(module_name), own_description or get_module_description(module_name)
+    # The title too (vo2max 3.0.2 renamed its report "Fitness: oxygen use and training gains" so no page heading is a
+    # bare acronym; the modules.yaml default kept "VO2max / Athletic Performance" on every page; 2026-12-21).
+    own_title = (display.report_title or display.title or "") if display is not None else ""
+    return own_title or get_module_display_name(module_name), own_description or get_module_description(module_name)
 
 
 _TRAIT_ENTRY = re.compile(r"^[-*]\s+\*\*(.+?):\*\*\s*(.*)$")
@@ -4156,10 +4157,11 @@ def build_report_context(
         report_title = report_title_for_modules(reported_modules)
         report_description = report_description_for_modules(reported_modules)
         if len(reported_modules) == 1:
-            # The page header says what the module's section says: its own manifest's description first
+            # The page header says what the module's section says: its own manifest's title and description first
             # ("Annotation module: gut_liver_teeth" headed a module describing itself; the model reviewer, 2026-12-18).
-            report_description = module_display(reported_modules[0], module_infos.get(reported_modules[0]))[1] \
-                or report_description
+            own_title, own_description = module_display(reported_modules[0], module_infos.get(reported_modules[0]))
+            report_title = own_title or report_title
+            report_description = own_description or report_description
         # A single phenotype module names itself from its own manifest when modules.yaml does not
         # know it (module_display), and the page header should say the same as the section would.
         if len(reported_modules) == 1 and len(phenotype_modules) == 1:
