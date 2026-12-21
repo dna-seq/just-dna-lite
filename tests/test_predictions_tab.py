@@ -1,4 +1,4 @@
-"""The Predictions tab: its form helpers, its place among the tabs, and that its components build.
+"""The Predictions panel: its form helpers, its place in the New analysis menu, and that its components build.
 
 The run itself (job, config, scores, report) is tested in just-dna-pipelines/tests/test_predictions.py.
 """
@@ -13,17 +13,41 @@ from just_dna_pipelines.predictions.run_config import (
     VARIANT_SET_ANNOTATED,
     VARIANT_SET_REGION,
 )
-from webui.pages.annotate import _right_panel_tab_menu
+from webui.pages.annotate import _new_analysis_menu, _right_panel_tab_menu
 from webui.pages.predictions import predictions_tab_content
 from webui.predictions_state import MAX_VARIANTS_LIMIT, clamp_max_variants, model_option_rows, region_problem
-from webui.state import DEFAULT_TAB_ORDER
+from webui.state import DEFAULT_TAB_ORDER, PREDICTION_MODELS as STATE_MODELS, RUN_PANELS, UploadState, is_prediction_report
 
 
-def test_predictions_is_a_tab_in_the_menu() -> None:
-    assert "predictions" in DEFAULT_TAB_ORDER
-    assert len(DEFAULT_TAB_ORDER) == len(set(DEFAULT_TAB_ORDER))
-    menu = str(_right_panel_tab_menu().render())
-    assert "Predictions" in menu
+def test_running_is_a_menu_and_the_tabs_list_results() -> None:
+    """Anton's tab look (2026-12-21): three tabs that list results; a prediction opens from New analysis."""
+    assert DEFAULT_TAB_ORDER == ["reports", "prs", "files"]
+    assert set(RUN_PANELS) == {"analysis", "predictions"}
+    assert not set(RUN_PANELS) & set(DEFAULT_TAB_ORDER)
+    tabs = str(_right_panel_tab_menu().render())
+    assert "Predictions" not in tabs
+    menu = str(_new_analysis_menu().render())
+    assert "Run a prediction" in menu and "Choose annotation modules" in menu
+
+
+@pytest.mark.parametrize(("panel", "opened"), [("predictions", "predictions"), ("analysis", "analysis"), ("files", "reports")])
+def test_the_menu_opens_only_its_panels_and_closing_returns_to_reports(panel: str, opened: str) -> None:
+    state = UploadState(_reflex_internal_init=True)
+    state.new_analysis_menu_open = True
+    state.open_run_panel(panel)
+    assert state.right_panel_active_tab == opened
+    assert state.new_analysis_menu_open is False
+    state.close_run_panel()
+    assert state.right_panel_active_tab == "reports"
+
+
+def test_a_report_is_a_prediction_report_only_when_a_model_wrote_it() -> None:
+    assert STATE_MODELS is PREDICTION_MODELS
+    for model in PREDICTION_MODELS.values():
+        assert is_prediction_report(f"{model.output_stem}_20261216_110200.html")
+        assert not is_prediction_report(f"report_{model.output_stem}.html")
+    assert not is_prediction_report("report_20261215_203900.html")
+    assert not is_prediction_report("coronary_artery_disease_20261215_201200.html")
 
 
 def test_the_tab_builds_and_offers_every_registered_model() -> None:

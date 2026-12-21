@@ -23,6 +23,12 @@ corners a little rounder (about 10px):
 - **Running something is one menu, not a tab**: *New analysis* in the banner, holding *Choose annotation modules*
   and *Run a prediction*, each with one line saying what it gives, or why it is off (a prediction on the public demo).
 
+Where it lives: the new UI in `ui/src/styles/global.css` and `SampleBrowser.tsx`; the Reflex app in
+`webui/components/layout.py` (`_TAB_LOOK_CSS`, `topbar`, `two_column_layout(..., joined=True)`, whose left scroller
+reaches across the gap so the bridge it draws is clipped at the panel's edge) and `webui/pages/annotate.py`
+(`right_panel_run_view`, `_new_analysis_menu`; the module picker and Predictions are `state.RUN_PANELS`, opened in
+the tab content's place and closed back to Reports).
+
 ## 1. Component Styling
 
 - **Buttons:** `ui primary button`, `ui massive button`. Solid backgrounds only.

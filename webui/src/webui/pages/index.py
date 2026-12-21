@@ -31,6 +31,7 @@ def index_page() -> rx.Component:
         two_column_layout(
             left=file_column_content(),
             right=right_panel_run_view(),
+            joined=True,
         ),
         
         # Polling component (hidden)

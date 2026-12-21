@@ -784,7 +784,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   column `show_weight` and the Evidence column `show_evidence`).
 - Title and filename derive from the module: single-module runs use its `report_title` (the module's own manifest
   `display.report_title` first, then `modules.yaml`'s, as for its description: `module_display`) and a slug
-  (`report_title_for_modules` / `report_filename_stem`), multi-module runs `Genomic Annotation Report` /
+  (`report_title_for_modules` / `report_filename_stem`), multi-module runs `Genomic Analysis Report` (the page is Genomic analysis) /
   `report`. **Glob reports as `*.html` and pick by mtime.**
 - Each rsID row has four AI prompt links (`_build_variant_ai_links`); clicking sends that genotype to a
   third party, never automatically. The question is written once per row, URL-encoded, as `data-q` on
@@ -1279,12 +1279,12 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
   63 s / 86 s, but 5.7 GB peak against 3.3 GB, hence one row per call). About 1.5 minutes per SNV keeps the
   default cap near ten minutes. Tests: `just-dna-pipelines/tests/test_predictions.py` (the real-model test is
   `slow` and skips without the cached model).
-- **Web UI**: the right-panel **Predictions** tab (`webui/pages/predictions.py`, `webui/predictions_state.py`):
+- **Web UI**: the **Run a prediction** panel, opened from the banner's *New analysis* menu (`state.RUN_PANELS`), never a tab (`webui/pages/predictions.py`, `webui/predictions_state.py`):
   model cards from the registry, variant set (analysis matches or a region), cap, Run. The run goes through
   Start Analysis's path (`create_webui_run` and `submit_or_discard_run` in a worker, then `execute_job_with_run_discovery`) and `UploadState`'s
   run list, so `selected_file_is_running` blocks a second run on the file either way. A sample whose parquet
   is not on GRCh38 is refused (`selected_build_unsupported`, `builds.build_refusal`); in immutable mode the Run control is hidden (a run holds a CPU for
-  many minutes). Its reports are linked in the tab and listed in the Reports tab.
+  many minutes). Its reports are linked in the panel and listed in the Reports tab under *Prediction reports* (`state.is_prediction_report`).
 - Research model, not a clinical tool: the report says so, and that its scores are predictions.
 
 ## PRS (`just-prs>=0.12.2`, `prs-ui>=0.5.2`)
@@ -1300,7 +1300,7 @@ analysed on is **its parquet's** (`annotation.builds`: `read_parquet_build` read
 before normalization or when just-vcf could not label the file. `builds.build_refusal` is the one verdict:
 the web UI keeps each file's record in `UploadState.parquet_builds` (read in a compute worker on page load
 and after each normalization, never written back as the declared build) and asks it for Start Analysis,
-both run handlers, the PRS set-up, the comparison peers (`analysed_build`) and the Predictions tab; every
+both run handlers, the PRS set-up, the comparison peers (`analysed_build`) and the Predictions panel; every
 engine (`annotate_vcf_with_all_modules`, both Ensembl functions) calls `builds.require_analysable` before
 reading the parquet, so the CLI and the MCP worker refuse the same samples, and records the analysed build
 (plus `lifted_from`) as `reference_genome`. A declared GRCh37 file waits for normalization, named as the
@@ -1375,7 +1375,7 @@ annotation.
   its own search box, so it passes `trait_selector(..., show_search=False)`.
   `PRSTraitState.load_traits` passes `eager_value_options_row_limit=0`, like prs-ui.
 - Pass `normalizing=False` to the workbench, **never** `UploadState.vcf_preview_loading` (it locks the
-  grids while the Input tab pages). The By PRS extract comes from the mixin; don't reimplement it.
+  grids while the Files tab's input preview pages). The By PRS extract comes from the mixin; don't reimplement it.
 
 ## Tests
 

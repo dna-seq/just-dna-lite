@@ -39,7 +39,7 @@ def test_latest_run_output_targets_selected_module_parquet() -> None:
 
     events = state.view_run_in_results("run-latest")
 
-    assert state.right_panel_active_tab == "annotated_files"
+    assert state.right_panel_active_tab == "files"
     assert state.focused_output_path == "/outputs/vo2max_weights.parquet"
     assert state.latest_run_output_path == "/outputs/vo2max_weights.parquet"
     assert events is not None

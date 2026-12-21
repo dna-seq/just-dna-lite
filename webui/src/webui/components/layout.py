@@ -128,7 +128,7 @@ def _nav_tab(label: str, icon_name: str, href: str, is_active: rx.Var) -> rx.Com
         "display": "flex",
         "alignItems": "center",
         "padding": "10px 20px",
-        "borderRadius": "6px",
+        "borderRadius": "10px",
         "fontSize": "1.08rem",
         "fontWeight": "600",
         "textDecoration": "none",
@@ -164,13 +164,19 @@ def _immutable_topbar_badge() -> list[rx.Component]:
 
 
 def topbar() -> rx.Component:
-    """Top navigation bar with page tabs."""
+    """Top navigation bar, the page menu centred: the current page is a tab that opens into the tinted workspace
+    below it (docs/DESIGN.md, "The page and its tabs")."""
     current_path = rx.State.router.page.path
     nav_tab_css = rx.el.style(
         """
-        .nav-tab { color: #555; }
+        .nav-tab { color: #555; align-self: center; }
         .nav-tab:hover { background-color: #f0f0f0; color: #333; }
-        .nav-tab-active { background-color: #e8f5e9 !important; color: #00897b !important; font-weight: 700 !important; }
+        .nav-tab-active, .nav-tab-active:hover {
+            align-self: stretch; margin: 10px 0 -2px; padding: 0 22px !important;
+            background-color: #d3ede9 !important; color: #00695c !important; font-weight: 700 !important;
+            border: 2px solid #7fd3ce; border-bottom: 2px solid #d3ede9; border-radius: 10px 10px 0 0 !important;
+            box-shadow: inset 0 3px 0 #00b5ad;
+        }
         """
     )
     return rx.el.div(
@@ -196,16 +202,16 @@ def topbar() -> rx.Component:
             title="This tool is not a medical device. For research and educational purposes only. Do not use for diagnostic or medical decisions.",
         ),
         *(_immutable_topbar_badge() if _check_immutable() else []),
-        style={"display": "flex", "alignItems": "center", "flex": "0 0 auto"},
+        style={"display": "flex", "alignItems": "center", "flex": "0 0 auto", "alignSelf": "center"},
         ),
         # Center: Navigation tabs
         rx.el.div(
-            _nav_tab("Annotation", "dna", "/", (current_path != "/modules") & (current_path != "/registry") & (current_path != "/faq")),
+            _nav_tab("Genomic analysis", "dna", "/", (current_path != "/modules") & (current_path != "/registry") & (current_path != "/faq")),
             *([_nav_tab("Module Manager", "boxes", "/modules", current_path == "/modules")]
               if module_creator_available() else []),
             _nav_tab("Module Catalog", "book", "/registry", current_path == "/registry"),
             _nav_tab("FAQ", "help circle", "/faq", current_path == "/faq"),
-            style={"display": "flex", "alignItems": "center", "gap": "8px", "flex": "1 1 auto", "justifyContent": "center"},
+            style={"display": "flex", "alignItems": "stretch", "gap": "14px", "flex": "1 1 auto", "justifyContent": "center"},
         ),
         # Right: Spacer for GitHub corner
         rx.el.div(
@@ -218,10 +224,9 @@ def topbar() -> rx.Component:
             "right": "0",
             "height": "64px",
             "backgroundColor": "#ffffff",
-            "borderBottom": "1px solid #e0e0e0",
-            "boxShadow": "0 1px 3px rgba(0,0,0,0.08)",
+            "borderBottom": "2px solid #7fd3ce",
             "display": "flex",
-            "alignItems": "center",
+            "alignItems": "stretch",
             "justifyContent": "space-between",
             "padding": "0 24px",
             "zIndex": "1000",
@@ -424,12 +429,65 @@ body,
 """
 
 
+WORKSPACE_TINT = "#d3ede9"
+
+# The tab look Anton approved (2026-12-21, docs/ui_mockups/old_ui_tabs.html, corners rounder than the mock):
+# the results panel starts with its gradient banner, which holds New analysis; the chosen sample card joins the panel
+# by a teal bridge; the open tab and its content share one teal outline while closed tabs stay grey and flat.
+_TAB_LOOK_CSS = """
+#layout-right-column.joined { border-left: 5px solid #00b5ad; border-radius: 0 10px 10px 0 !important; padding-top: 0 !important; }
+.results-banner {
+    display: flex; align-items: center; gap: 12px; padding: 16px 20px; margin: 0 -16px 16px;
+    background: linear-gradient(135deg, #21ba45, #00b5ad, #2185d0); color: #fff; border-radius: 0 10px 0 0;
+    position: sticky; top: 0; z-index: 30;
+}
+/* The bridge: drawn long and clipped by the samples scroller, whose box ends at the panel's teal edge. */
+#layout-left-column .sample-card.selected { position: relative; overflow: visible !important; border-radius: 10px 0 0 10px !important; }
+#layout-left-column .sample-card.selected::after {
+    content: ""; position: absolute; top: -1px; bottom: -1px; left: 100%; width: 400px; background: #00b5ad;
+}
+#layout-left-column .sample-card { border-radius: 10px !important; }
+.ui.tabular.menu.sample-tabs { border-bottom: 2px solid #00b5ad; }
+.ui.tabular.menu.sample-tabs .item {
+    background: #f3f4f5; margin-right: 4px; border-radius: 10px 10px 0 0 !important; color: #666 !important;
+}
+.ui.tabular.menu.sample-tabs .active.item {
+    background: #fff; color: #222 !important; border: 2px solid #00b5ad !important; border-bottom: none !important;
+    margin-bottom: -2px; box-shadow: inset 0 3px 0 #00b5ad;
+}
+.ui.tabular.menu.sample-tabs .item .icon { color: #888; }
+.ui.tabular.menu.sample-tabs .active.item .icon { color: #00b5ad; }
+.ui.bottom.attached.segment.sample-tab-body {
+    border: 2px solid #00b5ad; border-top: none; box-shadow: none; border-radius: 0 0 10px 10px;
+}
+.list-heading { font-weight: 700; color: #555; margin: 4px 0 8px; font-size: 1.05rem; }
+.list-heading:not(:first-child) { margin-top: 18px; }
+.new-analysis { position: relative; flex-shrink: 0; }
+.new-analysis .new-analysis-button.ui.button {
+    margin: 0; background: #fff; color: #333; display: inline-flex; align-items: center; gap: 6px;
+}
+.new-analysis-menu {
+    position: absolute; right: 0; top: calc(100% + 8px); width: 25rem; max-width: 70vw; padding: 6px;
+    background: #fff; color: #333; font-size: 1rem; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.25);
+    z-index: 40;
+}
+.new-analysis-item {
+    display: flex; gap: 12px; width: 100%; padding: 12px; border: none; background: none; text-align: left;
+    font: inherit; color: inherit; border-radius: 10px; cursor: pointer;
+}
+.new-analysis-item:hover:not(:disabled), .new-analysis-item:focus-visible { background: #f3f4f5; }
+.new-analysis-item:disabled { opacity: .55; cursor: default; }
+.new-analysis-item small { display: block; color: #767676; margin-top: 2px; line-height: 1.35; font-size: .9rem; }
+"""
+
+
 def template(*children: rx.Component) -> rx.Component:
     """Main page template with Fomantic UI styling."""
     return rx.el.div(
         # Load Fomantic UI directly
         fomantic_stylesheets(),
         rx.el.style(_LIGHT_MODE_CSS),
+        rx.el.style(_TAB_LOOK_CSS),
         # Auto-reload on WebSocket disconnect
         ws_watchdog(),
         # GitHub corner ribbon (top-right)
@@ -446,7 +504,7 @@ def template(*children: rx.Component) -> rx.Component:
                 "height": "calc(100vh - 64px)",
                 "boxSizing": "border-box",
                 "overflow": "hidden",
-                "backgroundColor": "#f5f7fa",
+                "backgroundColor": WORKSPACE_TINT,
             },
         ),
         style={
@@ -462,54 +520,55 @@ def template(*children: rx.Component) -> rx.Component:
 def two_column_layout(
     left: rx.Component,
     right: rx.Component,
+    joined: bool = False,
 ) -> rx.Component:
     """
     Two-column layout with independently scrollable columns.
-    
+
     Left column is narrow (files), right column is wide (tabbed content).
-    Uses flexbox for reliable horizontal layout.
+    Uses flexbox for reliable horizontal layout. ``joined`` (the Genomic analysis page) gives the right column a teal
+    left edge that the chosen sample card's bridge meets: the left column's scroller then reaches across the gap, so
+    the bridge it draws is clipped exactly at the right column.
     """
     # 64px header + 20px padding top + 20px padding bottom
     column_height = "calc(100vh - 104px)"
-    
-    # Common column styles
-    column_base = {
+    gap = 20
+
+    column_card = {
         "height": column_height,
+        "backgroundColor": "#ffffff",
+        "borderRadius": "10px",
+        "boxShadow": "0 1px 2px rgba(0,0,0,0.1)",
+        "boxSizing": "border-box",
+    }
+    scroller = {
+        "height": "100%",
         "overflowY": "auto",
         "overflowX": "hidden",
-        "padding": "16px",
-        "backgroundColor": "#ffffff",
-        "borderRadius": "4px",
-        "boxShadow": "0 1px 2px rgba(0,0,0,0.1)",
+        "boxSizing": "border-box",
+        "padding": f"16px {16 + gap}px 16px 16px" if joined else "16px",
+        "marginRight": f"-{gap}px" if joined else "0",
     }
-    
-    # Divider style
-    divider_style = {
-        "width": "1px",
-        "backgroundColor": "#e0e0e0",
-        "margin": "0 12px",
-        "flexShrink": "0",
-    }
-    
+
     return rx.el.div(
         # Left Column (width: ~30%) - slightly wider for metadata fields
         rx.el.div(
-            left,
-            style={**column_base, "flex": "0 0 30%", "minWidth": "320px", "maxWidth": "420px"},
+            rx.el.div(left, style=scroller, id="layout-left-scroller"),
+            style={**column_card, "flex": "0 0 30%", "minWidth": "320px", "maxWidth": "420px"},
             id="layout-left-column",
         ),
-        # Divider
-        rx.el.div(style=divider_style),
         # Right Column (width: ~70%, flexible)
         rx.el.div(
             right,
-            style={**column_base, "flex": "1 1 70%", "minWidth": "500px"},
+            style={**column_card, "flex": "1 1 70%", "minWidth": "500px", "overflowY": "auto",
+                   "overflowX": "hidden", "padding": "16px"},
             id="layout-right-column",
+            class_name="joined" if joined else "",
         ),
         style={
             "display": "flex",
             "flexDirection": "row",
-            "gap": "0",
+            "gap": f"{gap}px",
             "width": "100%",
             "alignItems": "stretch",
         },

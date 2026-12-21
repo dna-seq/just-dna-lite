@@ -22,6 +22,7 @@ import polars as pl
 import reflex as rx
 from reflex.event import EventSpec
 from dagster import MetadataValue
+from just_dna_pipelines.predictions.models import PREDICTION_MODELS
 from just_dna_pipelines.agents.module_creator import read_spec_meta
 from just_dna_pipelines.annotation.annotation_runner import REUSE_NORMALIZED_JOB
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
@@ -420,9 +421,18 @@ def _prs_result_cache_key(row: dict) -> str:
     return pgs_id
 
 
-# Canonical tab order — single source of truth used both as the default for the
-# tab_order state var and as the validation set in move_tab.
-DEFAULT_TAB_ORDER: list[str] = ["input", "prs", "annotated_files", "reports", "analysis", "predictions"]
+# The right panel's tabs, in the order people use them (Anton, 2026-12-21, docs/ui_mockups/old_ui_tabs.html): their
+# reports first, then polygenic scores, then the files (the input as read and the annotated files). The default of
+# the drag-reorderable tab_order. Running something is not a tab: "analysis" (the module picker) and "predictions"
+# open from the banner's New analysis menu as panels in the same place.
+DEFAULT_TAB_ORDER: list[str] = ["reports", "prs", "files"]
+# Panels the New analysis menu opens where the tab content sits; they close back to Reports.
+RUN_PANELS: tuple[str, ...] = ("analysis", "predictions")
+
+
+def is_prediction_report(name: str) -> bool:
+    """Was this report written by a prediction model (its file named after the model's output, not a module run)?"""
+    return any(name.startswith(f"{model.output_stem}_") for model in PREDICTION_MODELS.values())
 
 
 class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
@@ -1399,7 +1409,8 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
     outputs_expanded: bool = True  # Whether the outputs section is expanded
     run_history_expanded: bool = True  # Whether the run history section is expanded
     new_analysis_expanded: bool = True  # Whether the new analysis section is expanded
-    right_panel_active_tab: str = "input"  # "input", "prs", "annotated_files", "reports", "analysis", "predictions"
+    right_panel_active_tab: str = "reports"  # a DEFAULT_TAB_ORDER tab, or a RUN_PANELS panel
+    new_analysis_menu_open: bool = False
     tab_order: list[str] = DEFAULT_TAB_ORDER  # drag-reorderable tab list
     _drag_tab_id: str = ""  # internal: id of the tab being dragged (cleared after drop)
     show_input_tab_info: bool = True
@@ -2055,7 +2066,8 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         self.outputs_expanded = True
         self.run_history_expanded = True
         self.new_analysis_expanded = True
-        self.right_panel_active_tab = "input"
+        self.right_panel_active_tab = "reports"
+        self.new_analysis_menu_open = False
 
         # Drop the previous genome's rows and output lists immediately.
         # Annotations and reports live under {user}/{sample}/; leaving the
@@ -2321,6 +2333,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
                     "needs_materialization": False,
                     "run_id": report_run_id,
                     "run_short": report_run_id[:8] if report_run_id else "",
+                    "prediction": is_prediction_report(f.name),
                 })
         
         self.report_files = sort_files(reports, self.report_files_sort)
@@ -2330,6 +2343,16 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
     def output_files_sort_options(self) -> List[Dict[str, str]]:
         """The Data Files sort selector's options."""
         return [{"value": v, "label": label} for v, label in OUTPUT_FILE_SORTS]
+
+    @rx.var
+    def genomic_report_files(self) -> List[Dict[str, Any]]:
+        """The Reports tab's first list: reports of a genomic analysis, in the chosen order."""
+        return [report for report in self.report_files if not report.get("prediction")]
+
+    @rx.var
+    def prediction_report_files(self) -> List[Dict[str, Any]]:
+        """The Reports tab's second list: reports a prediction model wrote, in the chosen order."""
+        return [report for report in self.report_files if report.get("prediction")]
 
     @rx.var
     def report_files_sort_options(self) -> List[Dict[str, str]]:
@@ -3030,25 +3053,36 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         """Switch between top-level tabs in the right panel."""
         self.right_panel_active_tab = tab_name
 
-    def switch_to_input_tab(self):
-        """Switch the right panel to the input preview tab."""
-        self.right_panel_active_tab = "input"
+    def switch_to_files_tab(self):
+        """Switch the right panel to the Files tab: the input as read and the annotated files."""
+        self.right_panel_active_tab = "files"
 
     def switch_to_prs_tab(self):
         """Switch the right panel to the PRS tab."""
         self.right_panel_active_tab = "prs"
 
-    def switch_to_annotated_files_tab(self):
-        """Switch the right panel to the annotated files tab."""
-        self.right_panel_active_tab = "annotated_files"
-
     def switch_to_reports_tab(self):
         """Switch the right panel to the reports tab."""
         self.right_panel_active_tab = "reports"
 
-    def switch_to_analysis_tab(self):
-        """Switch the right panel to the new analysis tab."""
-        self.right_panel_active_tab = "analysis"
+    def toggle_new_analysis_menu(self):
+        """Open or close the banner's New analysis menu."""
+        self.new_analysis_menu_open = not self.new_analysis_menu_open
+
+    def close_new_analysis_menu(self):
+        """Close the New analysis menu without choosing."""
+        self.new_analysis_menu_open = False
+
+    def open_run_panel(self, panel: str):
+        """Open a New analysis panel (the module picker, or Predictions) where the tab content sits."""
+        if panel in RUN_PANELS:
+            self.right_panel_active_tab = panel
+            self.new_analysis_expanded = True
+        self.new_analysis_menu_open = False
+
+    def close_run_panel(self):
+        """Close a New analysis panel, back to the Reports tab."""
+        self.right_panel_active_tab = "reports"
 
     def drag_tab_start(self, tab_id: str):
         """Record which tab the user started dragging."""
@@ -3081,12 +3115,11 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
 
     def close_right_panel_tab_info(self, tab_name: str):
         """Hide the explanatory message for one right-panel tab."""
-        if tab_name == "input":
+        if tab_name == "files":
             self.show_input_tab_info = False
+            self.show_annotated_files_tab_info = False
         elif tab_name == "prs":
             self.show_prs_tab_info = False
-        elif tab_name == "annotated_files":
-            self.show_annotated_files_tab_info = False
         elif tab_name == "reports":
             self.show_reports_tab_info = False
         elif tab_name == "analysis":
@@ -3145,7 +3178,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
 
     def view_run_in_results(self, run_id: str = "") -> list[EventSpec] | None:
         """Switch to, focus, and preload the annotation parquet for ``run_id``."""
-        self.right_panel_active_tab = "annotated_files"
+        self.right_panel_active_tab = "files"
         self.outputs_expanded = True
         self.focused_output_path = self._output_path_for_run(run_id)
 
@@ -3229,7 +3262,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             yield event
 
     def modify_and_run(self):
-        """Pre-select modules from last run and switch the right panel to the Analysis tab."""
+        """Pre-select modules from last run and open the module picker panel."""
         last_run = self.last_run_for_file
         if last_run and last_run.get("modules"):
             self.selected_modules = last_run["modules"].copy()

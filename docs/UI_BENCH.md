@@ -7,7 +7,7 @@ loaded; this version refuses to report anything once the page has not loaded.
 
 ## Two ways to run it
 
-Starting `serve` from a worktree, opening a sample and its Polygenic Risk Scores tab, then stopping it. This is the
+Starting `serve` from a worktree, opening a sample and its Polygenic scores tab, then stopping it. This is the
 run of 2026-12-19, on Anton Kulaga's public genome, normalized and analysed in an earlier stack run whose data
 folder and Dagster home it reuses (ready after 10 s, every step shown, the slowest ping 0.6 s on opening the sample):
 
@@ -16,7 +16,7 @@ uv run python scripts/ui_bench/bench.py run .worktrees/NAME --name prs \
   --data OUT --dagster-home OUT/dagster \
   --ready "completed" \
   --step "click:2026-12-19 06:28" --step "until:Normalized VCF Preview:60" \
-  --step "click:Polygenic Risk Scores" --step "wait:60" \
+  --step "click:Polygenic scores" --step "wait:60" \
   --shot prs.png --json prs.json
 ```
 

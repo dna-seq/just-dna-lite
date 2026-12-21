@@ -17,7 +17,7 @@ Two halves, both run unless `--gates-only`:
 2. **The page.** A fresh copy of a data folder (BASE: `output/USER/SAMPLE/` with its normalized parquet, `input/users/`,
    and its Dagster home, default `BASE/dagster`), FILE put beside the sample's parquet and indexed by a `prs_results`
    event carrying TAG, written and read back by TREE's own code. Then `serve` from TREE pinned to its first `--cpus`
-   cores, and the page bench: open the sample (`--open`, the text to click), its Polygenic Risk Scores tab, wait for
+   cores, and the page bench: open the sample (`--open`, the text to click), its Polygenic scores tab, wait for
    "Restored N PRS result(s)", then for text only the built results grid shows (the restore message comes before the
    grid and the summary are built), until "Preparing the summary" is gone, and watch 60 s more. The server's cores
    are read back while it runs. A step fails when its slowest `/ping` answer took longer than
@@ -280,7 +280,7 @@ def page_steps(open_text: str, rows: int, expect: list[str]) -> list[Step]:
     """Open the sample and its PRS tab, wait for the restore, then for text only the built views show: the restore
     message is set before the table and the summary are built, so it shows on a build whose views never come."""
     return [Step.parse(f"click:{open_text}"), Step.parse("until:Normalized VCF Preview:120"),
-            Step.parse("click:Polygenic Risk Scores"), Step.parse(f"until:Restored {rows} PRS result:120"),
+            Step.parse("click:Polygenic scores"), Step.parse(f"until:Restored {rows} PRS result:120"),
             *(Step.parse(f"until:{text}:180") for text in expect), Step.parse(f"gone:{SUMMARY_BUILDING_TEXT}:180"),
             Step.parse(f"wait:{PAGE_WATCH_SEC}")]
 

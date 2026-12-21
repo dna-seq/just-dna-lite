@@ -921,6 +921,7 @@ def file_item(filename: rx.Var[str]) -> rx.Component:
         ),
         
         id=rx.Var.create("file-item-") + filename.to(str),
+        class_name=rx.cond(is_selected, "sample-card selected", "sample-card"),
         style={
             "marginBottom": "4px",
             "backgroundColor": rx.cond(is_selected, "#00b5ad", "#fff"),
@@ -1914,7 +1915,22 @@ def _reports_content() -> rx.Component:
                 UploadState.report_files_sort,
                 UploadState.set_report_files_sort,
             ),
-            rx.foreach(UploadState.report_files, report_file_card),
+            rx.cond(
+                UploadState.genomic_report_files.length() > 0,
+                rx.el.div(
+                    rx.el.div("Genomic analysis reports", class_name="list-heading"),
+                    rx.foreach(UploadState.genomic_report_files, report_file_card),
+                ),
+                rx.fragment(),
+            ),
+            rx.cond(
+                UploadState.prediction_report_files.length() > 0,
+                rx.el.div(
+                    rx.el.div("Prediction reports", class_name="list-heading"),
+                    rx.foreach(UploadState.prediction_report_files, report_file_card),
+                ),
+                rx.fragment(),
+            ),
         ),
         rx.el.div(
             fomantic_icon("file-text", size=30, color="#ccc"),
@@ -2928,173 +2944,69 @@ TAB_DRAG_JS = """
 """
 
 
-def _tab_item(tab_id: rx.Var[str]) -> rx.Component:
-    """Render one draggable tab <div> matched from tab_id.
+def _tab(tab_id: str, icon_name: str, label: str, badge: rx.Component, switch: rx.EventHandler) -> rx.Component:
+    """One draggable tab: grey and flat while closed, white with the teal outline when open (docs/DESIGN.md)."""
+    return draggable_div(
+        fomantic_icon(icon_name, size=16),
+        f" {label}",
+        badge,
+        class_name=rx.cond(UploadState.right_panel_active_tab == tab_id, "active item", "item"),
+        on_click=switch,
+        on_drag_start=UploadState.drag_tab_start(tab_id),
+        on_drag_over=rx.prevent_default,
+        on_drop=UploadState.drop_tab_onto(tab_id),
+        draggable=True,
+        style={**RIGHT_PANEL_TAB_STYLE, "WebkitUserDrag": "element"},
+        data_tab_id=tab_id,
+    )
 
-    All five tab variants are inlined here via rx.match so Reflex can
-    evaluate the conditional at render time against the reactive var.
+
+def _tab_item(tab_id: rx.Var[str]) -> rx.Component:
+    """Render one tab of ``UploadState.tab_order``: Reports, Polygenic scores or Files.
+
+    Each badge counts what its own tab lists (Anton, 2026-12-21).
     """
-    drag_style = {
-        **RIGHT_PANEL_TAB_STYLE,
-        "WebkitUserDrag": "element",
-    }
     return rx.match(
         tab_id,
         (
-            "input",
-            draggable_div(
-                fomantic_icon(
-                    "database",
-                    size=16,
-                    color=rx.cond(UploadState.right_panel_active_tab == "input", "#6435c9", "#888"),
-                ),
-                " Input",
+            "reports",
+            _tab(
+                "reports",
+                "file alternate outline",
+                "Reports",
                 rx.cond(
-                    UploadState.vcf_preview_row_count > 0,
-                    rx.el.span(
-                        UploadState.vcf_preview_row_count,
-                        " rows",
-                        class_name="ui mini circular violet label",
-                        style=RIGHT_PANEL_TAB_BADGE_STYLE,
-                    ),
+                    UploadState.has_report_files,
+                    rx.el.span(UploadState.report_file_count, class_name="ui mini circular pink label",
+                               style=RIGHT_PANEL_TAB_BADGE_STYLE, title="Reports written"),
                     rx.fragment(),
                 ),
-                class_name=rx.cond(UploadState.right_panel_active_tab == "input", "active item", "item"),
-                on_click=UploadState.switch_to_input_tab,
-                on_drag_start=UploadState.drag_tab_start("input"),
-                on_drag_over=rx.prevent_default,
-                on_drop=UploadState.drop_tab_onto("input"),
-                draggable=True,
-                style=drag_style,
-                data_tab_id="input",
+                UploadState.switch_to_reports_tab,
             ),
         ),
         (
             "prs",
-            draggable_div(
-                fomantic_icon(
-                    "chart bar",
-                    size=16,
-                    color=rx.cond(UploadState.right_panel_active_tab == "prs", "#6435c9", "#888"),
-                ),
-                " Polygenic Risk Scores",
+            _tab(
+                "prs",
+                "chart bar",
+                "Polygenic scores",
                 rx.cond(
                     PRSState.prs_results.length() > 0,
-                    rx.el.span(
-                        PRSState.prs_results.length(),
-                        class_name="ui mini circular orange label",
-                        style=RIGHT_PANEL_TAB_BADGE_STYLE,
-                    ),
+                    rx.el.span(PRSState.prs_results.length(), class_name="ui mini circular orange label",
+                               style=RIGHT_PANEL_TAB_BADGE_STYLE, title="Scores computed"),
                     rx.fragment(),
                 ),
-                class_name=rx.cond(UploadState.right_panel_active_tab == "prs", "active item", "item"),
-                on_click=UploadState.switch_to_prs_tab,
-                on_drag_start=UploadState.drag_tab_start("prs"),
-                on_drag_over=rx.prevent_default,
-                on_drop=UploadState.drop_tab_onto("prs"),
-                draggable=True,
-                style=drag_style,
-                data_tab_id="prs",
+                UploadState.switch_to_prs_tab,
             ),
         ),
         (
-            "annotated_files",
-            draggable_div(
-                fomantic_icon(
-                    "file code outline",
-                    size=16,
-                    color=rx.cond(UploadState.right_panel_active_tab == "annotated_files", "#6435c9", "#888"),
-                ),
-                " Annotated Files",
-                rx.el.span(
-                    UploadState.output_file_count,
-                    class_name="ui mini circular teal label",
-                    style=RIGHT_PANEL_TAB_BADGE_STYLE,
-                ),
-                class_name=rx.cond(UploadState.right_panel_active_tab == "annotated_files", "active item", "item"),
-                on_click=UploadState.switch_to_annotated_files_tab,
-                on_drag_start=UploadState.drag_tab_start("annotated_files"),
-                on_drag_over=rx.prevent_default,
-                on_drop=UploadState.drop_tab_onto("annotated_files"),
-                draggable=True,
-                style=drag_style,
-                data_tab_id="annotated_files",
-            ),
-        ),
-        (
-            "reports",
-            draggable_div(
-                fomantic_icon(
-                    "file alternate outline",
-                    size=16,
-                    color=rx.cond(UploadState.right_panel_active_tab == "reports", "#6435c9", "#888"),
-                ),
-                " Reports",
-                rx.cond(
-                    UploadState.has_report_files,
-                    rx.el.span(
-                        UploadState.report_file_count,
-                        class_name="ui mini circular pink label",
-                        style=RIGHT_PANEL_TAB_BADGE_STYLE,
-                    ),
-                    rx.fragment(),
-                ),
-                class_name=rx.cond(UploadState.right_panel_active_tab == "reports", "active item", "item"),
-                on_click=UploadState.switch_to_reports_tab,
-                on_drag_start=UploadState.drag_tab_start("reports"),
-                on_drag_over=rx.prevent_default,
-                on_drop=UploadState.drop_tab_onto("reports"),
-                draggable=True,
-                style=drag_style,
-                data_tab_id="reports",
-            ),
-        ),
-        (
-            "analysis",
-            draggable_div(
-                fomantic_icon(
-                    "stethoscope",
-                    size=16,
-                    color=rx.cond(UploadState.right_panel_active_tab == "analysis", "#6435c9", "#888"),
-                ),
-                " Analysis Tools",
-                rx.cond(
-                    UploadState.selected_modules.length() > 0,
-                    rx.el.span(
-                        UploadState.selected_modules.length(),
-                        " selected",
-                        class_name="ui mini circular blue label",
-                        style=RIGHT_PANEL_TAB_BADGE_STYLE,
-                    ),
-                    rx.fragment(),
-                ),
-                class_name=rx.cond(UploadState.right_panel_active_tab == "analysis", "active item", "item"),
-                on_click=UploadState.switch_to_analysis_tab,
-                on_drag_start=UploadState.drag_tab_start("analysis"),
-                on_drag_over=rx.prevent_default,
-                on_drop=UploadState.drop_tab_onto("analysis"),
-                draggable=True,
-                style=drag_style,
-                data_tab_id="analysis",
-            ),
-        ),
-        (
-            "predictions",
-            draggable_div(
-                fomantic_icon(
-                    "chart line",
-                    size=16,
-                    color=rx.cond(UploadState.right_panel_active_tab == "predictions", "#6435c9", "#888"),
-                ),
-                " Predictions",
-                class_name=rx.cond(UploadState.right_panel_active_tab == "predictions", "active item", "item"),
-                on_click=UploadState.switch_right_panel_tab("predictions"),
-                on_drag_start=UploadState.drag_tab_start("predictions"),
-                on_drag_over=rx.prevent_default,
-                on_drop=UploadState.drop_tab_onto("predictions"),
-                draggable=True,
-                style=drag_style,
-                data_tab_id="predictions",
+            "files",
+            _tab(
+                "files",
+                "folder open outline",
+                "Files",
+                rx.el.span(UploadState.output_file_count + 1, class_name="ui mini circular grey label",
+                           style=RIGHT_PANEL_TAB_BADGE_STYLE, title="Your file and the annotated files"),
+                UploadState.switch_to_files_tab,
             ),
         ),
         rx.fragment(),  # default / unknown tab id
@@ -3111,7 +3023,7 @@ def _right_panel_tab_menu() -> rx.Component:
         rx.el.style(TAB_DRAG_CSS),
         rx.script(TAB_DRAG_JS),
         rx.foreach(UploadState.tab_order, _tab_item),
-        class_name="ui top attached tabular menu",
+        class_name="ui top attached tabular menu sample-tabs",
         style={"marginBottom": "0"},
         id="right-panel-tab-menu",
     )
@@ -3151,8 +3063,9 @@ def _tab_info_message(
 
 
 def _input_tab_content() -> rx.Component:
-    """Content for the Input tab: the normalized VCF preview."""
+    """The Files tab's first part: the normalized VCF preview."""
     return rx.el.div(
+        rx.el.div("Your file, as read", class_name="list-heading"),
         _tab_info_message(
             UploadState.show_input_tab_info,
             UploadState.close_input_tab_info,
@@ -3634,8 +3547,13 @@ def _prs_tab_content() -> rx.Component:
 
 
 def _annotated_files_tab_content() -> rx.Component:
-    """Content for the Annotated Files tab: output data cards and inline preview."""
+    """The Files tab's second part: output data cards and inline preview."""
     return rx.el.div(
+        rx.el.div(
+            "Annotated files ",
+            rx.el.span(UploadState.output_file_count, class_name="ui mini circular grey label"),
+            class_name="list-heading",
+        ),
         _tab_info_message(
             UploadState.show_annotated_files_tab_info,
             UploadState.close_annotated_files_tab_info,
@@ -3647,6 +3565,11 @@ def _annotated_files_tab_content() -> rx.Component:
         _output_preview_grid(),
         id="segment-annotated-files",
     )
+
+
+def _files_tab_content() -> rx.Component:
+    """The Files tab: the technical views in one place, the input as read, then the annotated files."""
+    return rx.el.div(_input_tab_content(), _annotated_files_tab_content())
 
 
 def _reports_tab_content() -> rx.Component:
@@ -3760,13 +3683,90 @@ def _analysis_tab_content() -> rx.Component:
     )
 
 
+def _new_analysis_item(icon_name: str, title: str, detail: rx.Var | str, on_click, disabled: rx.Var | bool) -> rx.Component:
+    """One run in the New analysis menu, with one line saying what it gives or why it is off."""
+    return rx.el.button(
+        fomantic_icon(icon_name, size=22, color="#00b5ad"),
+        rx.el.span(rx.el.b(title), rx.el.small(detail)),
+        type="button",
+        role="menuitem",
+        class_name="new-analysis-item",
+        disabled=disabled,
+        on_click=on_click,
+    )
+
+
+def _new_analysis_menu() -> rx.Component:
+    """New analysis, in the banner: running something is one menu, not a tab (Anton, 2026-12-21)."""
+    return rx.el.div(
+        rx.el.button(
+            fomantic_icon("plus", size=14),
+            " New analysis ",
+            fomantic_icon("chevron-down", size=12),
+            type="button",
+            class_name="ui button new-analysis-button",
+            aria_haspopup="menu",
+            aria_expanded=UploadState.new_analysis_menu_open,
+            on_click=UploadState.toggle_new_analysis_menu,
+        ),
+        rx.cond(
+            UploadState.new_analysis_menu_open,
+            rx.el.div(
+                _new_analysis_item(
+                    "tasks",
+                    "Choose annotation modules",
+                    "Pick modules, run them, get a report. "
+                    + UploadState.selected_modules.length().to(str)
+                    + " chosen.",
+                    UploadState.open_run_panel("analysis"),
+                    False,
+                ),
+                _new_analysis_item(
+                    "microchip",
+                    "Run a prediction",
+                    rx.cond(
+                        UploadState.is_immutable_mode,
+                        "Turned off on this public demo: a run holds a CPU for many minutes. Install locally to run one.",
+                        "Score variants with a genome model; the report is listed under Reports.",
+                    ),
+                    UploadState.open_run_panel("predictions"),
+                    UploadState.is_immutable_mode,
+                ),
+                class_name="new-analysis-menu",
+                role="menu",
+            ),
+            rx.fragment(),
+        ),
+        class_name="new-analysis",
+    )
+
+
+def _run_panel(title: str, content: rx.Component) -> rx.Component:
+    """A New analysis panel in the tab content's place, with its name and a way back to the reports."""
+    return rx.el.div(
+        rx.el.div(
+            rx.el.span(title, style={"fontWeight": "700", "fontSize": "1.1rem", "flex": "1"}),
+            rx.el.button(
+                fomantic_icon("x", size=12),
+                " Close",
+                type="button",
+                class_name="ui small basic button",
+                on_click=UploadState.close_run_panel,
+            ),
+            style={"display": "flex", "alignItems": "center", "marginBottom": "12px"},
+        ),
+        content,
+    )
+
+
 def right_panel_run_view() -> rx.Component:
     """
-    Run-centric right panel organized as flat horizontal tabs:
-    Input | PRS | Annotated Files | Reports | New Analysis.
+    Run-centric right panel: the "Results for" banner as its header (with New analysis), then the tabs
+    Reports | Polygenic scores | Files (drag-reorderable). The module picker and Predictions open from New analysis in
+    the tab content's place (docs/DESIGN.md, "The page and its tabs").
     """
     return rx.el.div(
-        # Header – DNA gradient banner (green -> teal -> blue from logo)
+        # Header – DNA gradient banner (green -> teal -> blue from logo), edge to edge
         rx.el.div(
             rx.cond(
                 UploadState.has_selected_file,
@@ -3774,10 +3774,10 @@ def right_panel_run_view() -> rx.Component:
                     fomantic_icon("dna", size=22, color="#fff"),
                     rx.el.span(
                         " Results for ",
-                        rx.el.strong(UploadState.selected_file, style={"fontWeight": "600"}),
-                        style={"fontSize": "1.1rem", "marginLeft": "8px", "color": "#fff"},
+                        rx.el.strong(UploadState.selected_file, style={"fontWeight": "700"}),
+                        style={"fontSize": "1.2rem", "marginLeft": "8px", "color": "#fff"},
                     ),
-                    style={"display": "inline-flex", "alignItems": "center"},
+                    style={"display": "inline-flex", "alignItems": "center", "flex": "1", "minWidth": "0"},
                 ),
                 # No file selected: animated arrow pointing at the left panel,
                 # right where the user has to act (better than a CTA buried at
@@ -3788,21 +3788,14 @@ def right_panel_run_view() -> rx.Component:
                         class_name="jd-left-nudge",
                     ),
                     rx.el.span(
-                        " Start in the left panel \u2014 add or select a sample to begin",
+                        " Start in the left panel: add or select a sample to begin",
                         style={"fontSize": "1.1rem", "marginLeft": "10px", "color": "#fff", "fontWeight": "600"},
                     ),
                     style={"display": "inline-flex", "alignItems": "center"},
                 ),
             ),
-            style={
-                "display": "flex",
-                "alignItems": "center",
-                "padding": "14px 16px",
-                "marginBottom": "16px",
-                "background": "linear-gradient(135deg, #21ba45, #00b5ad, #2185d0)",
-                "color": "#fff",
-                "borderRadius": "6px",
-            },
+            rx.cond(UploadState.has_selected_file, _new_analysis_menu(), rx.fragment()),
+            class_name="results-banner",
             id="right-column-header",
         ),
         # One React tree per sample.  Partitioned work (VCF, PRS, reports)
@@ -3814,15 +3807,14 @@ def right_panel_run_view() -> rx.Component:
                 rx.el.div(
                     rx.match(
                         UploadState.right_panel_active_tab,
-                        ("input", _input_tab_content()),
                         ("prs", _prs_tab_content()),
-                        ("annotated_files", _annotated_files_tab_content()),
+                        ("files", _files_tab_content()),
                         ("reports", _reports_tab_content()),
-                        ("analysis", _analysis_tab_content()),
-                        ("predictions", predictions_tab_content()),
-                        _input_tab_content(),
+                        ("analysis", _run_panel("Choose annotation modules", _analysis_tab_content())),
+                        ("predictions", _run_panel("Run a prediction", predictions_tab_content())),
+                        _reports_tab_content(),
                     ),
-                    class_name="ui bottom attached segment",
+                    class_name="ui bottom attached segment sample-tab-body",
                     style={"padding": "16px"},
                     id="right-panel-tab-content",
                 ),
@@ -3872,6 +3864,7 @@ def annotate_page() -> rx.Component:
         two_column_layout(
             left=file_column_content(),
             right=right_panel_run_view(),
+            joined=True,
         ),
         
         # Polling component (hidden)
