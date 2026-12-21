@@ -29,7 +29,7 @@ from fsspec.implementations.local import LocalFileSystem
 from just_dna_compiler.compiler import compile_module
 from typer.testing import CliRunner
 
-from just_dna_lite.api.app import create_app, resolve_report_file
+from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
 from just_dna_pipelines.annotation import hf_modules
@@ -78,7 +78,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture
 def client(home: Path) -> Iterator[TestClient]:
-    with TestClient(create_app(poll_seconds=POLL_SECONDS)) as test_client:
+    with TestClient(create_app(poll_seconds=POLL_SECONDS, ui_dist=home / "no-ui-build")) as test_client:
         yield test_client
 
 
@@ -499,6 +499,33 @@ def test_the_same_requests_are_not_refused_outside_the_demo(client: TestClient, 
     assert client.get("/api/samples/alice/s1/reports").status_code == 200
     assert client.get("/api/reports/alice/s1/report.html").status_code == 200
     assert client.post("/api/modules/install", json={"compiled_dir": "/somewhere"}).status_code == 400
+
+
+# --- The built UI -----------------------------------------------------------------------------------------
+
+
+def test_a_built_ui_is_served_beside_the_api(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    dist = home / "dist"
+    (dist / "_astro").mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><title>Just DNA Lite</title>", encoding="utf-8")
+    (dist / "_astro" / "app.js").write_text("console.log('ui')", encoding="utf-8")
+    (home / "secret.html").write_text("SECRET", encoding="utf-8")
+    monkeypatch.setenv(UI_DIST_ENV, str(dist))
+    assert default_ui_dist() == dist
+
+    with TestClient(create_app()) as with_ui:
+        assert with_ui.get("/").content == (dist / "index.html").read_bytes()
+        assert with_ui.get("/_astro/app.js").content == (dist / "_astro" / "app.js").read_bytes()
+        assert with_ui.get("/api/status").json()["immutable_mode"] is False      # the routes still win
+        assert with_ui.get("/openapi.json").status_code == 200
+        assert with_ui.get("/api/no-such-route").status_code == 404
+        escaped = with_ui.get("/%2e%2e/secret.html")
+        assert escaped.status_code == 404 and "SECRET" not in escaped.text
+
+
+def test_without_a_build_the_api_serves_no_pages(client: TestClient) -> None:
+    assert client.get("/").status_code == 404
+    assert client.get("/api/status").status_code == 200
 
 
 # --- The launcher -----------------------------------------------------------------------------------------

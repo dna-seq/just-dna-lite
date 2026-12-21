@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -25,11 +26,12 @@ from eliot import log_message
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
-from just_dna_pipelines.annotation.resources import get_user_output_dir
+from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
 from just_dna_pipelines.lite_mcp import catalog, jobs, server
 from just_dna_pipelines.lite_mcp.catalog import InstallResult, ModuleSummary, SampleListing
 from just_dna_pipelines.lite_mcp.jobs import JobRecord
@@ -40,6 +42,8 @@ from just_dna_pipelines.module_config import is_immutable_mode
 # The one user directory a public demo serves; the web UI's `safe_user_id` in immutable mode.
 PUBLIC_USER = "public"
 DEFAULT_POLL_SECONDS = 1.0
+# The built UI (`bun run build` in `ui/`), served at `/` when it is there.
+UI_DIST_ENV = "JUST_DNA_UI_DIST"
 # A comment line, which an EventSource ignores: it keeps proxies from closing a quiet stream.
 SSE_KEEPALIVE = ": keepalive\n\n"
 
@@ -207,8 +211,15 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS) -> FastAPI:
-    """Build the API. *poll_seconds* is how often the event stream re-reads a job's file."""
+def default_ui_dist() -> Path:
+    """Where the built UI is looked for: ``$JUST_DNA_UI_DIST``, else ``ui/dist`` of the checkout."""
+    configured = os.getenv(UI_DIST_ENV)
+    return Path(configured) if configured else get_workspace_root() / "ui" / "dist"
+
+
+def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Path] = None) -> FastAPI:
+    """Build the API. *poll_seconds* is how often the event stream re-reads a job's file; *ui_dist*
+    is the built UI to serve at ``/`` (default :func:`default_ui_dist`; without a build there, the API alone)."""
     app = FastAPI(
         title="just-dna-lite API",
         summary="Samples, modules, annotation jobs and reports of one just-dna-lite installation.",
@@ -391,6 +402,10 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS) -> FastAPI:
         except ToolError as exc:
             raise _bad_request(exc) from exc
 
+    dist = ui_dist if ui_dist is not None else default_ui_dist()
+    if (dist / "index.html").is_file():
+        # Mounted last, so every route above (and /docs, /openapi.json) is matched before the files.
+        app.mount("/", StaticFiles(directory=dist, html=True), name="ui")
     return app
 
 

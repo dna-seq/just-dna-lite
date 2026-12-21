@@ -1,0 +1,125 @@
+/* "Chunky and tactile" (docs/DESIGN.md): large type, solid fills, clear boundaries. */
+:root {
+  --ink: #1b1c1d;
+  --muted: #5f6368;
+  --line: #d4d4d5;
+  --surface: #ffffff;
+  --page: #f3f4f5;
+  --accent: #2185d0;
+  --accent-ink: #ffffff;
+  --error: #db2828;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 18px;
+  color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+}
+
+.topbar {
+  padding: 1rem 1.5rem;
+  background: var(--surface);
+  border-bottom: 2px solid var(--line);
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.topbar p {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+}
+
+main {
+  padding: 1.5rem;
+}
+
+.browser {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: flex-start;
+}
+
+.panel {
+  flex: 1 1 22rem;
+  min-width: 0;
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.panel h2 {
+  margin: 0 0 1rem;
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+.placeholder,
+.notice {
+  color: var(--muted);
+}
+
+.notice.error {
+  color: var(--error);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  width: 100%;
+  padding: 0.8rem 1rem;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--page);
+  border: 2px solid var(--line);
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+
+.row:hover,
+.row:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.row[aria-pressed="true"] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.row-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.row-meta {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.row[aria-pressed="true"] .row-meta {
+  color: var(--accent-ink);
+}

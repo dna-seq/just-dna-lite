@@ -1,0 +1,19 @@
+{
+  "name": "just-dna-lite-ui",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@astrojs/solid-js": "^7.1.5",
+    "astro": "^7.4.11",
+    "solid-js": "^1.9.19"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

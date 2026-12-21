@@ -75,6 +75,19 @@ to try the routes at `/docs`.
 - Not built yet of stage 1: uploads and deletion of samples, run logs, output parquets, the registry, PRS, and the
   generated TypeScript client. Tests: `tests/test_api.py`.
 
+**Stage 2, a first read-only page** (`ui/`, 2026-12-21): Astro 7 with one SolidJS island, bun, TypeScript 7, as in
+MitoAge. It lists the samples and, for the chosen one, its reports, each opening in a new tab from the API.
+
+- Develop: `uv run pipelines api` in one terminal, `bun install` and `bun run dev` in `ui/` in another; the dev
+  server passes `/api` on to the API (`JUST_DNA_API_PORT` if it was moved). `bun run check` is `tsc --noEmit`
+  (`astro check` does not run on TypeScript 7), so `.astro` files are not type-checked.
+- Build: `bun run build` writes `ui/dist/` (not committed). The API serves a build at `/` when it finds one there
+  or at `$JUST_DNA_UI_DIST`; without one it serves the routes alone.
+- The API types in `ui/src/api/client.ts` are written by hand for the four routes the page reads; generating them
+  from `/openapi.json` is still to do.
+- Not checked in a browser: the cluster it was built on has none. The build, the type check, and the built page's
+  files and requests against a running API were checked.
+
 ## Two UIs side by side, held to the same behaviour
 
 Anton, 2026-12-20: keep both UIs running in parallel for a while, with feature parity checked by a headless browser

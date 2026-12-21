@@ -1,0 +1,22 @@
+---
+import SampleBrowser from "../components/SampleBrowser";
+import "../styles/global.css";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Just DNA Lite</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>Just DNA Lite</h1>
+      <p>Samples and their reports. Read-only preview of the new interface.</p>
+    </header>
+    <main>
+      <SampleBrowser client:only="solid-js" />
+    </main>
+  </body>
+</html>
