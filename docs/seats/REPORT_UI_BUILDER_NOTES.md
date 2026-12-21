@@ -8,7 +8,7 @@ beside this file.
 - **RM20, the comparison report:** step 2 done (07ef66c); the column-group layout landed (69d1e5b, pushed): one row
   per position, a column group per person, each person's details side by side; picture sent to Anton under 653510094
   (653518479), his population note answered (653518525). The expanded row was checked by tests only, not viewed
-  (headless screenshot cannot click). Next: step 3 (web UI sample picker).
+  (headless screenshot cannot click). Anton's follow-up (653527071, Evidence before the people) landed in 4d30ce1, pictured (653588295). Next: step 3 (web UI sample picker).
 - **RM14** (the report as its owner reads it) and **RM19** (variant biology; parked on just-dna-compiler S199).
 - **The UI rewrite stages:** stage 1 and the first page of stage 2 are on main; the API's tests are `tests/test_api.py`.
 
@@ -25,7 +25,11 @@ beside this file.
 1. lipidmetabolism 3.0.7 (653509066): 0 `Lp(a)` on the rendered page (Anton); the README still has two, and the section says
    "21 spots" over a 20-row header; answered 653519620.
 2. vo2max 3.0.2 (653511549): pair on both genomes (`users/vo2max302-review`), rows equal to the 12-20 render, check-report 0
-   failed; sent to model-reviewer (653520818). Its new title was hidden by our modules.yaml default: fixed in 783d0c5.
+   failed; sent to model-reviewer (653520818). Its new title was hidden by our modules.yaml default: fixed in 783d0c5;
+   3cc7d96 logs `module_display_source` where our default differs (curation's ask). Catalog card title/icon/color still
+   come from modules.yaml (told the curation lead, 653588567).
+3. coronary 2.4.3 (653516470): pair in `users/coronary243-review`, rows equal to 2.4.2, check-report 0 failed, 0 `Lp(a)`;
+   answered 653592257, sent to model-reviewer 653592324.
 
 ## Small items to file or fix (unattended)
 
@@ -60,4 +64,4 @@ beside this file.
 
 ## Pushed
 
-Everything of mine is on origin (783d0c5), except this notes commit until pushed.
+Everything of mine is on origin (3cc7d96), except this notes commit until pushed.
