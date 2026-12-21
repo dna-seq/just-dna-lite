@@ -30,6 +30,13 @@ immutable_mode:
     species: "Homo sapiens"
     reference_genome: "GRCh38"
     license: "CC-BY-4.0"
+# Cohorts of the public genomes above that a user adds in one step; each one not on this machine yet is
+# downloaded on demand. `members` name default_samples by an alias (label, first name, subject id).
+example_cohorts:
+- example_id: anton-livia
+  name: "Anton & Livia"
+  description: "Two public genomes, shared under open licences for research use: Anton Kulaga (CC0) and Livia Zaharia (CC-BY-4.0)."
+  members: ["anton", "livia"]
 # Module registry servers the Catalog can browse, install from and publish to.
 # `prod` is the public registry; `polygon` is the testing ground, which answers "mode": "test"
 # on /api/v1/version and exists so a namespace claim or a publish can be rehearsed without

@@ -30,7 +30,7 @@ from fsspec.implementations.local import LocalFileSystem
 from just_dna_compiler.compiler import compile_module
 from typer.testing import CliRunner
 
-from just_dna_lite.api import cohorts
+from just_dna_lite.api import cohorts, examples
 from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_comparison_file, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
@@ -70,6 +70,8 @@ EXPECTED_ROUTES = {
     ("GET", "/api/users/{user}/cohorts/{cohort_id}"),
     ("PATCH", "/api/users/{user}/cohorts/{cohort_id}"),
     ("DELETE", "/api/users/{user}/cohorts/{cohort_id}"),
+    ("GET", "/api/users/{user}/example-cohorts"),
+    ("POST", "/api/users/{user}/cohorts/from-example/{example_id}"),
     ("POST", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons/{name}"),
@@ -502,7 +504,8 @@ def test_a_cohort_round_trips_and_a_new_one_keeps_the_old_as_previous(client: Te
     assert put.json()["current"] == members and put.json()["previous"] == []
     on_disk = json.loads(cohorts.cohorts_path("alice").read_text(encoding="utf-8"))
     assert put.json() == client.get("/api/users/alice/cohorts").json()
-    assert on_disk == {k: put.json()[k] for k in ("cohorts", "updated_at")}    # current/previous are derived, not stored
+    served = [{k: v for k, v in c.items() if k != "not_downloaded"} for c in put.json()["cohorts"]]
+    assert on_disk == {"cohorts": served, "updated_at": put.json()["updated_at"]}   # derived fields are not stored
     assert [c["members"] for c in on_disk["cohorts"]] == [members]
     assert cohorts.cohorts_path("alice") == home / "output" / "alice" / "cohorts.json"
     assert client.get("/api/users/bob/cohorts").json()["current"] == []     # per user
@@ -619,6 +622,52 @@ def test_a_file_of_the_first_shape_is_read_as_its_two_cohorts_and_keeps_their_id
     again = client.get("/api/users/alice/cohorts").json()
     assert [c["cohort_id"] for c in again["cohorts"]] == [c["cohort_id"] for c in first["cohorts"]]
     assert "cohorts" in json.loads(path.read_text(encoding="utf-8"))               # written once in the list shape
+
+
+def _public_defaults() -> list:
+    return [d for d in get_immutable_config().default_samples if d.filename]
+
+
+def test_an_example_cohort_names_each_public_genome_by_the_id_it_has_or_will_get(client: TestClient,
+                                                                                  home: Path) -> None:
+    """Anton, 2026-12-21: Anton & Livia as a downloadable example cohort; a cohort with a genome not on this machine
+    says so. The ids are derived from the configuration, so the test holds whatever genomes it names."""
+    defaults = _public_defaults()
+    assert len(defaults) >= 2
+    first, second = defaults[0], defaults[1]
+    stem = lambda d: examples.sample_name_from_vcf_name(d.filename)   # noqa: E731
+    add_sample(home, "bob", first.filename)                          # another user has the first one
+
+    examples_listed = client.get("/api/users/alice/example-cohorts").json()
+    example = next(e for e in examples_listed if e["example_id"] == "anton-livia")
+    assert [m["sample_id"] for m in example["members"]] == [f"bob/{stem(first)}", f"alice/{stem(second)}"]
+    assert [m["on_this_machine"] for m in example["members"]] == [True, False]
+    assert example["all_on_this_machine"] is False
+
+    made = client.post("/api/users/alice/cohorts/from-example/anton-livia")
+    assert made.status_code == 201, made.text
+    cohort = made.json()
+    assert (cohort["name"], cohort["members"]) == (example["name"], [m["sample_id"] for m in example["members"]])
+    assert cohort["not_downloaded"] == [f"alice/{stem(second)}"]
+    listed = client.get("/api/users/alice/cohorts").json()
+    assert listed["cohorts"][0]["not_downloaded"] == [f"alice/{stem(second)}"]
+    stored = json.loads(cohorts.cohorts_path("alice").read_text(encoding="utf-8"))
+    assert all("not_downloaded" not in c for c in stored["cohorts"])  # read from the machine, never stored
+
+    add_sample(home, "alice", second.filename)                      # downloaded meanwhile
+    assert client.get(f"/api/users/alice/cohorts/{cohort['cohort_id']}").json()["not_downloaded"] == []
+    assert client.post("/api/users/alice/cohorts/from-example/nope").status_code == 404
+
+
+def test_a_public_genome_not_downloaded_may_join_a_cohort_by_its_future_id_only(client: TestClient,
+                                                                               home: Path) -> None:
+    default = _public_defaults()[0]
+    future = f"alice/{examples.sample_name_from_vcf_name(default.filename)}"
+    made = client.post("/api/users/alice/cohorts", json={"members": [future]})
+    assert made.status_code == 201, made.text
+    assert made.json()["not_downloaded"] == [future]
+    elsewhere = f"bob/{examples.sample_name_from_vcf_name(default.filename)}"   # bob's future id is not alice's
+    assert client.post("/api/users/alice/cohorts", json={"members": [elsewhere]}).status_code == 400
 
 
 def test_concurrent_changes_to_one_user_s_cohorts_all_land(home: Path) -> None:
@@ -815,6 +864,8 @@ def test_a_comparison_path_that_leaves_the_folder_is_refused(home: Path, name: s
         ("PATCH", "/api/users/public/cohorts/c-0123abcd", {"name": "x"}),
         ("DELETE", "/api/users/public/cohorts/c-0123abcd", None),
         ("GET", "/api/users/alice/cohorts/c-0123abcd", None),
+        ("POST", "/api/users/public/cohorts/from-example/anton-livia", None),
+        ("GET", "/api/users/alice/example-cohorts", None),
         ("POST", "/api/users/public/comparisons", {"samples": ["public/a", "public/b"]}),
         ("GET", "/api/users/alice/cohorts", None),
         ("GET", "/api/users/alice/comparisons", None),

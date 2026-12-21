@@ -34,8 +34,9 @@ from fastapi.staticfiles import StaticFiles
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
-from just_dna_lite.api import cohorts
+from just_dna_lite.api import cohorts, examples
 from just_dna_lite.api.cohorts import COHORT_ID_PATTERN, Cohort, CohortNotFound, CohortState, NoPreviousCohort
+from just_dna_lite.api.examples import ExampleCohortView, UnknownExample
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
 from just_dna_pipelines.lite_mcp import catalog, jobs, server
@@ -240,14 +241,16 @@ def parse_sample_id(value: str) -> tuple[str, str]:
     return safe_component(parts[0], "user"), safe_component(parts[1], "sample")
 
 
-def check_cohort_members(members: list[str]) -> list[str]:
-    """The members, if each is a listed sample and none repeats; else 400 naming the first that is not."""
+def check_cohort_members(members: list[str], user: str) -> list[str]:
+    """The members, if each is a listed sample, or a public genome *user* has not downloaded yet named by the id it
+    will get, and none repeats; else 400 naming the first that is not."""
     for member in members:
         parse_sample_id(member)
     repeated = sorted({m for m in members if members.count(m) > 1})
     if repeated:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Listed more than once: {', '.join(repeated)}")
-    known = {s.sample_id for s in catalog.list_samples().samples}
+    listed = catalog.list_samples().samples
+    known = {s.sample_id for s in listed} | set(examples.pending_public_samples(user, listed))
     unknown = [m for m in members if m not in known]
     if unknown:
         raise HTTPException(
@@ -566,12 +569,46 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         except ToolError as exc:
             raise _bad_request(exc) from exc
 
+    def _with_downloads(user: str, state: CohortState) -> CohortState:
+        """The state with each cohort's members that are public genomes not on this machine yet."""
+        return examples.with_download_state(state, examples.pending_public_samples(user, catalog.list_samples().samples))
+
+    def _one_with_downloads(user: str, cohort: Cohort) -> Cohort:
+        return _with_downloads(user, CohortState(cohorts=[cohort])).cohorts[0]
+
+    @app.get("/api/users/{user}/example-cohorts", tags=["cohorts"], operation_id="listExampleCohorts")
+    def list_example_cohorts(user: str) -> list[ExampleCohortView]:
+        """The configured example cohorts of public genomes, each member as it stands for *user*: on this machine
+        (its sample id) or not downloaded yet (the id it will get)."""
+        _public_only(safe_component(user, "user"))
+        return examples.example_cohorts(user, catalog.list_samples().samples)
+
+    @app.post(
+        "/api/users/{user}/cohorts/from-example/{example_id}",
+        tags=["cohorts"],
+        operation_id="addExampleCohort",
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[refuse_when_immutable("Changing a cohort")],
+    )
+    def add_example_cohort(user: str, example_id: str, response: Response) -> Cohort:
+        """A new cohort, first in the list, made from an example: its name, description and members, each a sample
+        of this machine or a public genome to download."""
+        safe_component(user, "user")
+        try:
+            examples.find_example(example_id)
+        except UnknownExample as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No example cohort {example_id!r}") from exc
+        view = next(v for v in examples.example_cohorts(user, catalog.list_samples().samples) if v.example_id == example_id)
+        cohort = cohorts.create_cohort(user, view.name, [m.sample_id for m in view.members], view.description)
+        response.headers["Location"] = f"/api/users/{user}/cohorts/{cohort.cohort_id}"
+        return _one_with_downloads(user, cohort)
+
     @app.get("/api/users/{user}/cohorts", tags=["cohorts"], operation_id="getCohorts")
     def get_cohorts(user: str) -> CohortState:
         """The user's cohorts, newest first, with the first two also as ``current`` and ``previous`` (empty when
         none was saved)."""
         _public_only(safe_component(user, "user"))
-        return cohorts.read_cohorts(user)
+        return _with_downloads(user, cohorts.read_cohorts(user))
 
     @app.put(
         "/api/users/{user}/cohorts/current",
@@ -582,7 +619,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     def set_current_cohort(user: str, body: CohortMembers) -> CohortState:
         """Set the current cohort's members (adding or removing one is sending the list it becomes)."""
         safe_component(user, "user")
-        return cohorts.set_current(user, check_cohort_members(body.members))
+        return _with_downloads(user, cohorts.set_current(user, check_cohort_members(body.members, user)))
 
     @app.post(
         "/api/users/{user}/cohorts/new",
@@ -593,7 +630,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     def start_new_cohort(user: str, body: CohortMembers) -> CohortState:
         """Start a new current cohort (empty, or with the given members); the replaced one is kept as previous."""
         safe_component(user, "user")
-        return cohorts.start_new(user, check_cohort_members(body.members), body.name.strip())
+        return _with_downloads(user, cohorts.start_new(user, check_cohort_members(body.members, user), body.name.strip()))
 
     @app.put(
         "/api/users/{user}/cohorts/current/name",
@@ -604,7 +641,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     def name_current_cohort(user: str, body: CohortName) -> CohortState:
         """Name the current cohort (an empty name unnames it); its members stay as they are."""
         safe_component(user, "user")
-        return cohorts.set_current_name(user, body.name.strip())
+        return _with_downloads(user, cohorts.set_current_name(user, body.name.strip()))
 
     @app.post(
         "/api/users/{user}/cohorts/restore",
@@ -616,7 +653,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         """Make the previous cohort current again; the current one becomes previous."""
         safe_component(user, "user")
         try:
-            return cohorts.restore_previous(user)
+            return _with_downloads(user, cohorts.restore_previous(user))
         except NoPreviousCohort as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"{user} has no previous cohort") from exc
 
@@ -639,17 +676,17 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     def create_cohort(user: str, body: CohortCreate, response: Response) -> Cohort:
         """A new cohort, first in the list."""
         safe_component(user, "user")
-        cohort = cohorts.create_cohort(user, body.name.strip(), check_cohort_members(body.members),
+        cohort = cohorts.create_cohort(user, body.name.strip(), check_cohort_members(body.members, user),
                                        body.description.strip())
         response.headers["Location"] = f"/api/users/{user}/cohorts/{cohort.cohort_id}"
-        return cohort
+        return _one_with_downloads(user, cohort)
 
     @app.get("/api/users/{user}/cohorts/{cohort_id}", tags=["cohorts"], operation_id="getCohort")
     def get_cohort(user: str, cohort_id: str) -> Cohort:
         """One cohort, or 404."""
         _public_only(safe_component(user, "user"))
         try:
-            return cohorts.get_cohort(user, _cohort_id(cohort_id))
+            return _one_with_downloads(user, cohorts.get_cohort(user, _cohort_id(cohort_id)))
         except CohortNotFound as exc:
             raise _not_found(exc) from exc
 
@@ -663,9 +700,9 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         """Rename a cohort, set its description or members; what the body leaves out stays."""
         safe_component(user, "user")
         _cohort_id(cohort_id)
-        members = None if body.members is None else check_cohort_members(body.members)
+        members = None if body.members is None else check_cohort_members(body.members, user)
         try:
-            return cohorts.update_cohort(
+            changed = cohorts.update_cohort(
                 user, cohort_id,
                 name=None if body.name is None else body.name.strip(),
                 members=members,
@@ -673,6 +710,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
             )
         except CohortNotFound as exc:
             raise _not_found(exc) from exc
+        return _one_with_downloads(user, changed)
 
     @app.delete(
         "/api/users/{user}/cohorts/{cohort_id}",

@@ -297,6 +297,16 @@ class ImmutableModeConfig(BaseModel):
     default_samples: list[DefaultSample] = []
 
 
+class ExampleCohort(BaseModel):
+    """A cohort of public genomes a user can add in one step (Anton, 2026-12-21: "anton+livia ... as downloadable
+    example cohort"). ``members`` name ``immutable_mode.default_samples`` by any of their aliases (label, first name,
+    subject id, file stem; ``resources.default_sample_aliases``)."""
+    example_id: str
+    name: str
+    description: str = ""
+    members: list[str]
+
+
 class ModulesConfig(BaseModel):
     """Top-level configuration from modules.yaml."""
     # The legacy HuggingFace collection (`just-dna-seq/annotators`) is no longer a default source (RM21); a user who
@@ -307,6 +317,7 @@ class ModulesConfig(BaseModel):
     module_metadata: dict[str, ModuleMetadata] = {}
     quality_filters: QualityFilters = QualityFilters()
     immutable_mode: ImmutableModeConfig = ImmutableModeConfig()
+    example_cohorts: list[ExampleCohort] = []
     registries: list[RegistryStore] = [
         RegistryStore(
             key="prod",

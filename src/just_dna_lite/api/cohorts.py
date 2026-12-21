@@ -49,6 +49,10 @@ class Cohort(BaseModel):
     members: list[str] = Field(default_factory=list, description="Sample ids (user/sample), in the order they were added")
     created_at: str = Field(description="ISO-8601, UTC")
     updated_at: str = Field(description="ISO-8601, UTC")
+    not_downloaded: list[str] = Field(
+        default_factory=list,
+        description="Members that are public genomes not on this machine yet (set when served, never stored)",
+    )
 
 
 class CohortList(BaseModel):
@@ -126,6 +130,11 @@ def _from_current_and_previous(raw: dict[str, Any]) -> CohortList:
     return CohortList(cohorts=found, updated_at=raw.get("updated_at"))
 
 
+def _stored(state: CohortList) -> dict[str, Any]:
+    """What the file holds: the list without the download state, which is read from the machine each time."""
+    return state.model_dump(mode="json", exclude={"cohorts": {"__all__": {"not_downloaded"}}})
+
+
 def _read(user: str) -> CohortList:
     path = cohorts_path(user)
     if not path.is_file():
@@ -133,7 +142,7 @@ def _read(user: str) -> CohortList:
     raw = json.loads(path.read_text(encoding="utf-8"))
     if "cohorts" not in raw and ("current" in raw or "previous" in raw):
         converted = _from_current_and_previous(raw)
-        write_json(path, converted.model_dump(mode="json"))
+        write_json(path, _stored(converted))
         return converted
     return CohortList.model_validate(raw)
 
@@ -149,7 +158,7 @@ def _change(user: str, edit: Callable[[list[Cohort]], list[Cohort]]) -> CohortSt
     with _WRITE_LOCK:
         state = _read(user)
         stored = CohortList(cohorts=edit(list(state.cohorts)), updated_at=utc_now())
-        write_json(cohorts_path(user), stored.model_dump(mode="json"))
+        write_json(cohorts_path(user), _stored(stored))
         return CohortState.model_validate(stored.model_dump())
 
 

@@ -175,7 +175,15 @@ lead, 2026-12-22, on Anton's "make sure the backend fits": the many-cohorts stor
 layout). Every change is read, edit and atomic write under one process lock, since sync routes run in a thread pool
 (`test_concurrent_changes_to_one_user_s_cohorts_all_land` fails without it). A file of the first shape (`current` and
 `previous` keys) is read as its two cohorts and rewritten once, so their ids stay. `GET .../cohorts` (`CohortState`)
-also serves the first two cohorts as `current` and `previous` with their names, the shape the strip on main reads:
+also serves the first two cohorts as `current` and `previous` with their names, the shape the strip on main reads.
+**Public genomes not downloaded yet** (`just_dna_lite.api.examples`; Anton, 2026-12-21: "samples on this machine and
+samples scheduled for download"): a configured public genome a user lacks may join a cohort under the id it will get,
+`<user>/<file stem>` (placing copies the VCF under its own name), and every cohort served lists such members in
+`not_downloaded` (computed per read, never stored), the UI's warning. `modules.yaml` `example_cohorts` (`ExampleCohort`:
+id, name, description, members by public-genome alias; Anton & Livia ships) are listed per user at `GET
+/api/users/{user}/example-cohorts` (each member's id and `on_this_machine`) and added in one call, `POST
+.../cohorts/from-example/{example_id}` (201): a member found on this machine is named by that sample (the user's own
+first), else by its future id. Older routes:
 `PUT .../cohorts/current` (the
 member list it becomes; each a listed sample, no repeats), `POST .../cohorts/new` (the replaced cohort becomes
 `previous`) and `POST .../cohorts/restore` (swaps the two). Each cohort may carry a name (`current_name`,
