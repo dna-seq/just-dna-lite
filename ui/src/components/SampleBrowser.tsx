@@ -4,6 +4,10 @@ import {
   changeCohort,
   createCohort,
   deleteCohort,
+  deleteSample,
+  listModules,
+  uploadSample,
+  ApiError,
   getStatus,
   listCohorts,
   listExampleCohorts,
@@ -14,7 +18,7 @@ import {
   type SampleInfo,
   type SampleListing,
 } from "../api/client";
-import { CohortCard, cohortTitle, CohortView } from "./CohortPanel";
+import { CohortCard, cohortTitle, CohortView, samplesWord } from "./CohortPanel";
 import { Notice } from "./Fomantic";
 import { SampleView } from "./SampleView";
 
@@ -74,8 +78,52 @@ function usersOf(listing: SampleListing | undefined): string[] {
 
 /** The Sample editor: every sample on this machine, grouped by folder, with a search; a click opens a sample. It
  * replaces the long sample list the sidebar held (docs/ui_mockups/cohort_open.html). */
-function SampleEditor(props: { samples: SampleInfo[]; firstUser: string | null; onOpen: (id: string) => void }) {
+function SampleEditor(props: {
+  samples: SampleInfo[];
+  firstUser: string | null;
+  readOnly: boolean;
+  onOpen: (id: string) => void;
+  onChanged: () => void;
+}) {
   const [query, setQuery] = createSignal("");
+  const [busy, setBusy] = createSignal<string | null>(null);
+  const [note, setNote] = createSignal<{ kind: "positive" | "negative"; text: string } | null>(null);
+  // An upload goes to the folder chosen in the sidebar (`local` on a fresh installation).
+  const folder = () => props.firstUser ?? "local";
+  const upload = async (file: File) => {
+    setNote(null);
+    setBusy(file.name);
+    try {
+      let placed: SampleInfo;
+      try {
+        placed = await uploadSample(folder(), file, false);
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 409)) throw error;
+        if (!window.confirm(`${folder()} already has a sample named ${file.name}. Replace it?`)) return;
+        placed = await uploadSample(folder(), file, true);
+      }
+      setNote({ kind: "positive", text: `Added ${placed.sample} to ${placed.user} (${placed.vcf_size_mb ?? "?"} MB). It is read before its first analysis.` });
+      props.onChanged();
+    } catch (error) {
+      setNote({ kind: "negative", text: `${file.name} was not added: ${String((error as Error).message)}` });
+    } finally {
+      setBusy(null);
+    }
+  };
+  const remove = async (sample: SampleInfo) => {
+    if (!window.confirm(`Remove ${sample.label ?? sample.sample} (${sample.user}) from this machine? Its reports and results stay; a cohort that names it shows it as not here any more.`)) return;
+    setNote(null);
+    setBusy(sample.sample_id);
+    try {
+      await deleteSample(sample);
+      setNote({ kind: "positive", text: `Removed ${sample.sample} from ${sample.user}. Its reports stay in its folder.` });
+      props.onChanged();
+    } catch (error) {
+      setNote({ kind: "negative", text: `${sample.sample} was not removed: ${String((error as Error).message)}` });
+    } finally {
+      setBusy(null);
+    }
+  };
   const groups = createMemo(() => {
     const byUser = new Map<string, SampleInfo[]>();
     for (const sample of props.samples) {
@@ -92,7 +140,22 @@ function SampleEditor(props: { samples: SampleInfo[]; firstUser: string | null; 
       <div class="banner">
         <i class="database icon" aria-hidden="true" />
         <span>Samples on this machine <strong>{props.samples.length}</strong></span>
+        <span class="spacer" />
+        <Show when={!props.readOnly}>
+          <label class="ui white button upload-button" classList={{ loading: busy() !== null && !busy()?.includes("/") }}>
+            <i class="upload icon" aria-hidden="true" />Upload a VCF to {folder()}
+            <input type="file" accept=".vcf,.vcf.gz,.gz" hidden
+                   onChange={(event) => {
+                     const file = event.currentTarget.files?.[0];
+                     event.currentTarget.value = "";
+                     if (file) void upload(file);
+                   }} />
+          </label>
+        </Show>
       </div>
+      <Show when={note()}>
+        {(n) => <div class={`ui ${n().kind} message`}>{n().text}</div>}
+      </Show>
       <div class="ui fluid icon input search">
         <input type="search" placeholder="Search a name or folder" aria-label="Search the samples" value={query()}
                onInput={(event) => setQuery(event.currentTarget.value)} />
@@ -121,6 +184,14 @@ function SampleEditor(props: { samples: SampleInfo[]; firstUser: string | null; 
                         </span>
                         <StatusLabel sample={sample} />
                       </button>
+                      <Show when={!props.readOnly}>
+                        <button type="button" class="ui mini basic icon button editor-delete" disabled={busy() !== null}
+                                classList={{ loading: busy() === sample.sample_id }}
+                                title={`Remove ${sample.sample} from this machine`} aria-label={`Remove ${sample.sample} from this machine`}
+                                onClick={() => void remove(sample)}>
+                          <i class="trash alternate outline icon" aria-hidden="true" />
+                        </button>
+                      </Show>
                     </div>
                   </li>
                 )}
@@ -165,6 +236,8 @@ export default function SampleBrowser() {
     const v = view();
     return v.kind === "example" ? exampleList().find((e) => e.example_id === v.key) : undefined;
   };
+  const [modules] = createResource(listModules);
+  const moduleTitle = (name: string) => (modules.error ? undefined : modules()?.find((m) => m.name === name)?.title) ?? name;
   const afterDownload = () => {
     void refetchListing();
     void refetchCohorts();
@@ -288,7 +361,7 @@ export default function SampleBrowser() {
                 {(cohort) => (
                   <CohortCard
                     title={cohortTitle(cohort, samples())}
-                    subtitle={`${cohort.members.length} ${cohort.members.length === 1 ? "person" : "people"}`}
+                    subtitle={samplesWord(cohort.members.length)}
                     icon={cohort.members.length === 1 ? "user" : "users"}
                     selected={view().kind === "cohort" && (view() as { id: string }).id === cohort.cohort_id}
                     toDownload={cohort.not_downloaded.length}
@@ -305,7 +378,7 @@ export default function SampleBrowser() {
             {(ex) => (
               <CohortCard
                 title={ex.name}
-                subtitle={`${ex.members.length} people · ${[...new Set(ex.members.map((m) => m.license).filter(Boolean))].join(" and ")}`}
+                subtitle={`Example · ${samplesWord(ex.members.length)} · ${ex.all_on_this_machine ? "on this machine" : `${ex.members.filter((m) => !m.on_this_machine).length} to download`}`}
                 icon="users"
                 selected={view().kind === "example" && (view() as { key: string }).key === ex.example_id}
                 toDownload={ex.members.filter((m) => !m.on_this_machine).length}
@@ -344,7 +417,8 @@ export default function SampleBrowser() {
           }
         >
           <Match when={view().kind === "editor"}>
-            <SampleEditor samples={samples()} firstUser={cohortUser()} onOpen={(id) => show({ kind: "sample", id })} />
+            <SampleEditor samples={samples()} firstUser={cohortUser()} readOnly={readOnly()} onOpen={(id) => show({ kind: "sample", id })}
+                          onChanged={afterDownload} />
           </Match>
           <Match when={openSample()} keyed>
             {(sample) => <SampleView sample={sample} readOnly={readOnly()} />}
@@ -363,6 +437,7 @@ export default function SampleBrowser() {
                 onCompared={() => void refetchComparisons()}
                 onAdopt={() => undefined}
                 onDownloaded={afterDownload}
+                moduleTitle={moduleTitle}
               />
             )}
           </Match>
@@ -381,6 +456,7 @@ export default function SampleBrowser() {
                 onCompared={() => void refetchComparisons()}
                 onAdopt={() => void adopt(exampleId)}
                 onDownloaded={afterDownload}
+                moduleTitle={moduleTitle}
               />
             )}
           </Match>

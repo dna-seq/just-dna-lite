@@ -362,3 +362,25 @@ body { background: var(--tint); }
 .download-strip.ui.message { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; border-radius: var(--round); }
 .download-strip .ui.button { margin: 0 0 0 auto; }
 .pending-row td { color: #8a5a00; }
+
+/* Astra's round 1 (653706197): the folder on a repeated name, save notes, undo, repeats, the result made findable. */
+.chip-folder { margin-left: 6px; padding: 0 5px; border-radius: 4px; background: #eef7f6; color: #00695c; font-size: 0.8em; }
+.field-with-note { display: flex; align-items: flex-start; gap: 10px; }
+.field-with-note > :first-child { flex: 1; }
+.save-note { white-space: nowrap; font-size: 0.9rem; padding-top: 0.6em; }
+.save-note.saved { color: #1a7f37; }
+.save-note.failed { color: #b03a2e; }
+.undo-strip.ui.message { margin: 0 0 8px; padding: 8px 12px; border-radius: var(--round); }
+.add-samples-head { position: sticky; top: 0; z-index: 2; background: #fff; padding-bottom: 8px; }
+.add-list li.add-repeat { background: #fff8ec; }
+.repeat-note { display: block; color: #8a5a00; font-size: 0.88rem; margin-top: 2px; }
+.gone-row td { color: #767676; }
+.reports-summary { color: #555; font-weight: 600; margin: 14px 0 4px; }
+.comparison-ready.ui.message { display: flex; align-items: center; gap: 12px; border-radius: var(--round); }
+.comparison-ready.ui.message > .content { flex: 1; }
+.comparison-ready .ui.button { margin: 0; }
+.report-item.item { display: flex !important; align-items: center; gap: 4px; }
+.report-item.item > .content { flex: 1; }
+.report-item .report-open.ui.button { margin: 0; pointer-events: none; }
+.upload-button.ui.button { margin: 0; background: #fff; color: #333; }
+.editor-delete.ui.button { margin: 0; flex-shrink: 0; }

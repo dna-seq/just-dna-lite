@@ -66,6 +66,15 @@ export interface Cohort {
   updated_at: string;
   /** Members that are public genomes not on this machine yet (set when served); `startDownloads` fetches them. */
   not_downloaded: string[];
+  /** Members that are neither a sample here nor a public genome to download (a sample since deleted). */
+  missing: string[];
+}
+
+/** An annotation module this installation discovers (`catalog.ModuleSummary`, the part the UI reads). */
+export interface ModuleSummary {
+  name: string;
+  title: string | null;
+  version: string | null;
 }
 
 /** One public genome of an example cohort, as it stands for the user (`examples.ExampleMember`). */
@@ -143,6 +152,30 @@ const get = <T>(path: string): Promise<T> => request<T>(path);
 export const getStatus = (): Promise<ApiStatus> => get("/api/status");
 
 export const listSamples = (): Promise<SampleListing> => get("/api/samples");
+
+export const listModules = (): Promise<ModuleSummary[]> => get("/api/modules");
+
+/** Upload a VCF into a user's folder; a 409 means a sample of that file name is there (send again with replace). */
+export async function uploadSample(user: string, file: File, replace: boolean): Promise<SampleInfo> {
+  const body = new FormData();
+  body.append("file", file);
+  const response = await fetch(`/api/users/${encodeURIComponent(user)}/samples${replace ? "?replace=true" : ""}`, {
+    method: "POST",
+    headers: { Accept: "application/json" },
+    body,
+  });
+  const answer: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = typeof answer === "object" && answer !== null && "detail" in answer && typeof answer.detail === "string"
+      ? answer.detail : response.statusText;
+    throw new ApiError(response.status, detail);
+  }
+  return answer as SampleInfo;
+}
+
+/** Remove a sample's VCF; its outputs and reports stay. */
+export const deleteSample = (sample: SampleInfo): Promise<void> =>
+  request(`/api/samples/${encodeURIComponent(sample.user)}/${encodeURIComponent(sample.sample)}`, { method: "DELETE" });
 
 export const listReports = (sample: SampleInfo): Promise<ReportFile[]> =>
   get(`/api/samples/${encodeURIComponent(sample.user)}/${encodeURIComponent(sample.sample)}/reports`);

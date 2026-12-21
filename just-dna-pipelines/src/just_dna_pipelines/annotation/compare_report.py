@@ -242,6 +242,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "longevity": None, "coverage_notes": coverage,
                "opening_summaries": [{"label": label, "s": c.get("opening_summary")} for c, label in zip(ctxs, labels)],
                "sample_name": who, "report_title": f"{who}, side by side", "report_description": description,
+               # The people compared, so shared text speaks of their files, never of "your file" (astra's round 2).
+               "comparison_labels": labels,
                "module_exclusions": [e for c in ctxs for e in c.get("module_exclusions") or []]}
     return {"context": context, "labels": labels, "mismatched": mismatched, "not_compared": not_compared,
             "modules": [m["module_name"] for m in other],

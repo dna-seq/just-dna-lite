@@ -1408,7 +1408,7 @@ window.addEventListener("scroll", function() {
         </p>
         {% if user_name or sample_name %}
         <div class="subject-line">
-            {% if sample_name %}<span><strong>Sample</strong>{{ sample_name }}</span>{% endif %}
+            {% if sample_name %}<span><strong>{% if comparison_labels %}Samples{% else %}Sample{% endif %}</strong>{{ sample_name }}</span>{% endif %}
             {% if user_name %}<span><strong>User</strong>{{ user_name }}</span>{% endif %}
         </div>
         {% endif %}
@@ -1744,7 +1744,7 @@ window.addEventListener("scroll", function() {
            finding none means, and what this kind of file cannot see. #}
         {% set n = mod.summary.clinvar_panel_positions %}
         {% set panel_cov = (coverage_notes | default({})).get(mod.module_name) %}
-        <p class="no-results">Your file shows none of the variants this panel lists as disease-causing
+        <p class="no-results">{% if comparison_labels %}{% if comparison_labels | length == 2 %}Neither file{% else %}None of the {{ comparison_labels | length }} files{% endif %} ({{ comparison_labels | join(" and ") }}) shows{% else %}Your file shows{% endif %} none of the variants this panel lists as disease-causing
             ({{ "{:,}".format(n) }} position{% if n != 1 %}s{% endif %} in the genome).</p>
         {# "That is reassuring" said more than a variant-only file proves (just-dna-curation's model
            reviewer, 2026-12-18): say how much was looked at instead. #}
@@ -1755,10 +1755,10 @@ window.addEventListener("scroll", function() {
             disease-causing. At the other {{ "{:,}".format(panel_cov.sites - panel_cov.called) }} it has no
             entry, or none clear enough to trust.</p>
         {% endif %}
-        <p class="section-intro">This is not a clean bill of health. A file that lists only where your DNA
+        <p class="section-intro">This is not a clean bill of health{% if comparison_labels %} for anyone here{% endif %}. A file that lists only where {% if comparison_labels %}a person's{% else %}your{% endif %} DNA
             differs from the reference cannot show whether a position without an entry was read at all,
             and sequencing of this kind often misses larger deletions, duplications and repeat changes,
-            which cause some of these conditions. If these conditions run in your family, a doctor or
+            which cause some of these conditions. If these conditions run in {% if comparison_labels %}someone's{% else %}your{% endif %} family, a doctor or
             genetic counsellor can say whether a clinical test is worth doing, whatever this section shows.</p>
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% else %}

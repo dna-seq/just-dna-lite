@@ -6,10 +6,10 @@ import {
   listReports,
   startComparison,
   startDownloads,
-  type ExampleCohort,
   type Cohort,
   type CohortChange,
   type ComparisonFile,
+  type ExampleCohort,
   type JobView,
   type ReportFile,
   type SampleInfo,
@@ -24,17 +24,18 @@ const NOTES_MAX = 4000;
 /** A member's short name: its label, else the sample's folder name. */
 export function shortName(samples: SampleInfo[], id: string): string {
   const sample = samples.find((s) => s.sample_id === id);
-  return sample?.label ?? sample?.sample ?? id;
+  return sample?.label ?? sample?.sample ?? id.split("/").pop() ?? id;
 }
 
-const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+/** "1 sample", "3 samples": a cohort counts samples, since one person may be in it twice (astra, 653706197). */
+export const samplesWord = (n: number) => `${n} ${n === 1 ? "sample" : "samples"}`;
 
 /** The name a cohort shows: its own, else its members' names, else "Unnamed cohort". */
 export function cohortTitle(cohort: { name: string; members: string[] }, samples: SampleInfo[]): string {
   return cohort.name || cohort.members.map((id) => shortName(samples, id)).join(", ") || "Unnamed cohort";
 }
 
-/** A cohort card in the sidebar (docs/ui_mockups/cohort_open.html): name, how many people, and a download icon when
+/** A cohort card in the sidebar (docs/ui_mockups/cohort_open.html): name, how many samples, and a download icon when
  * a member is not on this machine yet. The open one is teal and joins the panel by the bridge. */
 export function CohortCard(props: {
   title: string;
@@ -54,7 +55,7 @@ export function CohortCard(props: {
       </span>
       <Show when={props.toDownload > 0}>
         <i class="cloud download icon to-download"
-           title={`${people(props.toDownload)} not on this machine yet: downloaded from Zenodo once imported`}
+           title={`${samplesWord(props.toDownload)} not on this machine yet: Download on its About cohort tab`}
            aria-label={`${props.toDownload} to download`} />
       </Show>
     </button>
@@ -69,6 +70,8 @@ interface ViewProps {
   readOnly: boolean;
   samples: SampleInfo[];
   comparisons: Resource<ComparisonFile[]>;
+  /** A module's title (`/api/modules`), else its name. */
+  moduleTitle: (name: string) => string;
   onChange: (change: CohortChange) => Promise<boolean>;
   onDelete: () => void;
   onOpenSample: (id: string) => void;
@@ -78,7 +81,15 @@ interface ViewProps {
   onDownloaded: () => void;
 }
 
-type CohortTab = "about" | "reports" | "prs";
+/** A comparison started here, bound to the samples it was started for, so a member list changed meanwhile never
+ * makes an old run read as the current one (astra, 653706197, item 2). */
+interface ComparisonRun {
+  job: JobView;
+  ids: string[];
+  labels: string[];
+}
+
+const sameSet = (a: string[], b: string[]) => [...a].sort().join("\n") === [...b].sort().join("\n");
 
 /** Each member's own reports, newest first, read once per member list. */
 async function memberReports(args: { ids: string[]; samples: SampleInfo[] }): Promise<{ sample: SampleInfo; reports: ReportFile[] }[]> {
@@ -87,20 +98,72 @@ async function memberReports(args: { ids: string[]; samples: SampleInfo[] }): Pr
 }
 
 /** The main area with a cohort open: the banner with New analysis as its header, the members as chips, then three
- * tabs: About cohort first (who is in it, the name and notes, editable, with Add samples), Reports (the comparisons
- * of exactly these people, then each person's own) and Polygenic scores. Anton, 2026-12-21 (653692725). */
+ * tabs: About cohort first (who is in it, the name and About text, editable, with Add samples), Reports (the
+ * comparisons of exactly these samples, then each sample's own) and Polygenic scores. Anton, 2026-12-21 (653692725). */
 export function CohortView(props: ViewProps) {
-  // Every member, then those not on this machine yet (public genomes to download), then those that are.
+  // Every member; those not on this machine yet (public genomes to download); those gone (a sample deleted); the rest.
   const allIds = () => props.cohort?.members ?? props.example?.members.map((m) => m.sample_id) ?? [];
   const pending = () =>
     props.cohort?.not_downloaded ?? props.example?.members.filter((m) => !m.on_this_machine).map((m) => m.sample_id) ?? [];
-  const members = () => allIds().filter((id) => !pending().includes(id));
-  const pendingLabel = (id: string) => props.example?.members.find((m) => m.sample_id === id)?.label ?? id.split("/").pop() ?? id;
+  const gone = () => props.cohort?.missing ?? [];
+  const members = () => allIds().filter((id) => !pending().includes(id) && !gone().includes(id));
+  const memberLabel = (id: string) => props.example?.members.find((m) => m.sample_id === id)?.label ?? shortName(props.samples, id);
+
+  const editable = () => !props.readOnly && props.cohort !== null;
+  const [tab, setTab] = createSignal<string>("about");
+  const [run, setRun] = createSignal<ComparisonRun | null>(null);
   const [download, setDownload] = createSignal<JobView | null>(null);
+  const [startError, setStartError] = createSignal<string | null>(null);
+  const [adding, setAdding] = createSignal(false);
+  let stopFollowing: (() => void) | null = null;
+  onCleanup(() => stopFollowing?.());
+
+  const sampleOf = (id: string) => props.samples.find((s) => s.sample_id === id);
+  const modulesOf = (id: string) => sampleOf(id)?.annotated_modules ?? [];
+  const shared = createMemo(() => {
+    const ids = members();
+    if (ids.length === 0) return [];
+    return modulesOf(ids[0]).filter((module) => ids.every((id) => modulesOf(id).includes(module))).sort();
+  });
+  const running = () => {
+    const current = run();
+    return current !== null && !finishedJob(current.job);
+  };
   const downloading = () => {
     const current = download();
     return current !== null && !finishedJob(current);
   };
+  const ownComparisons = () =>
+    (props.comparisons.error ? [] : (props.comparisons() ?? [])).filter((comparison) => sameSet(comparison.samples, members()));
+  const [reports] = createResource(() => ({ ids: members(), samples: props.samples }), memberReports);
+  const ownReportCount = () => (reports.error ? 0 : (reports() ?? []).reduce((n, r) => n + r.reports.length, 0));
+
+  // Each sample's name heads its column; a name two members share gets its folder, since the API wants each label
+  // once and a path-safe one ("/" is the only separator a label may not carry here).
+  const columnLabels = (ids: string[]) => {
+    const names = ids.map((id) => memberLabel(id).replaceAll("/", "-"));
+    return names.map((n, i) => (names.indexOf(n) === names.lastIndexOf(n) ? n : `${n} (${ids[i].split("/")[0]})`));
+  };
+
+  const compare = async (allowMismatch: boolean, ids: string[] = members()) => {
+    setStartError(null);
+    stopFollowing?.();
+    setTab("reports");
+    const labels = columnLabels(ids);
+    try {
+      const started = await startComparison(props.user, ids, labels, allowMismatch);
+      setRun({ job: started, ids, labels });
+      // The run's own state only; the tab stays where the reader is when it ends (the badge says it ended).
+      stopFollowing = followJob(started.job_id, (job) => setRun({ job, ids, labels }), (last) => {
+        if (last === null) return;
+        setRun({ job: last, ids, labels });
+        if (last.status === "succeeded") props.onCompared();
+      });
+    } catch (error) {
+      setStartError(String((error as Error).message));
+    }
+  };
+
   const startDownload = async () => {
     setStartError(null);
     try {
@@ -114,68 +177,13 @@ export function CohortView(props: ViewProps) {
       setStartError(String((error as Error).message));
     }
   };
-  const editable = () => !props.readOnly && props.cohort !== null;
-  const [tab, setTab] = createSignal<string>("about");
-  const [job, setJob] = createSignal<JobView | null>(null);
-  const [startError, setStartError] = createSignal<string | null>(null);
-  const [adding, setAdding] = createSignal(false);
-  let stopFollowing: (() => void) | null = null;
-  onCleanup(() => stopFollowing?.());
 
-  const sampleOf = (id: string) => props.samples.find((s) => s.sample_id === id);
-  const name = (id: string) => shortName(props.samples, id);
-  const modulesOf = (id: string) => sampleOf(id)?.annotated_modules ?? [];
-  const shared = createMemo(() => {
-    const ids = members();
-    if (ids.length === 0) return [];
-    return modulesOf(ids[0]).filter((module) => ids.every((id) => modulesOf(id).includes(module))).sort();
-  });
-  const running = () => {
-    const current = job();
-    return current !== null && !finishedJob(current);
-  };
-  // The comparisons of exactly these people, in any order.
-  const ownComparisons = () => {
-    const wanted = [...members()].sort().join("\n");
-    return (props.comparisons.error ? [] : (props.comparisons() ?? [])).filter(
-      (comparison) => [...comparison.samples].sort().join("\n") === wanted,
-    );
-  };
-  const [reports] = createResource(() => ({ ids: members(), samples: props.samples }), memberReports);
-  const ownReportCount = () => (reports.error ? 0 : (reports() ?? []).reduce((n, r) => n + r.reports.length, 0));
-
-  // Each person's name heads their column; a name two members share gets its folder, since the API wants each
-  // label once and a path-safe one ("/" is the only separator a label may not carry here).
-  const columnLabels = () => {
-    const names = members().map((id) => name(id).replaceAll("/", "-"));
-    return names.map((n, i) => (names.indexOf(n) === names.lastIndexOf(n) ? n : `${n} (${members()[i].split("/")[0]})`));
-  };
-
-  const compare = async (allowMismatch: boolean) => {
-    setStartError(null);
-    stopFollowing?.();
-    setTab("reports");
-    try {
-      const started = await startComparison(props.user, members(), columnLabels(), allowMismatch);
-      setJob(started);
-      stopFollowing = followJob(started.job_id, setJob, (last) => {
-        if (last === null) return;
-        setJob(last);
-        if (last.status === "succeeded") {
-          props.onCompared();
-          setTab("reports");
-        }
-      });
-    } catch (error) {
-      setStartError(String((error as Error).message));
-    }
-  };
-
+  const sharedTitles = () => shared().map(props.moduleTitle).join(", ");
   const compareBlocker = (): string | undefined => {
     if (props.readOnly) return "Turned off on this public demo: a comparison holds a CPU for minutes.";
-    if (props.cohort === null) return "Make this example your own cohort first (About cohort).";
-    if (members().length < 2) return "Add at least two people to compare them (About cohort, Add samples).";
-    if (shared().length === 0) return "No module was run for everyone yet, so there is nothing to compare.";
+    if (props.cohort === null) return "Make this example your own cohort first (About cohort), then compare.";
+    if (members().length < 2) return "Add at least two samples on this machine to compare them (About cohort, Add samples).";
+    if (shared().length === 0) return "No module was run on every sample yet: a comparison needs one they all have.";
     if (running()) return "A comparison is running: its progress is on the Reports tab.";
     return undefined;
   };
@@ -183,7 +191,7 @@ export function CohortView(props: ViewProps) {
     {
       icon: "columns",
       title: "Compare everyone",
-      description: `One report with a column for each person, over ${shared().join(", ") || "the modules run for everyone"}.`,
+      description: `One report with a column for each sample, over ${sharedTitles() || "the modules every sample has"}.`,
       tab: "Reports",
       disabled: compareBlocker(),
       run: () => void compare(false),
@@ -191,22 +199,23 @@ export function CohortView(props: ViewProps) {
     {
       icon: "chart bar",
       title: "Polygenic scores for everyone",
-      description: "The same scores for each person, side by side.",
+      description: "The same scores for each sample, side by side.",
       tab: "Polygenic scores",
-      disabled: "Coming next in this interface; scores are computed per sample in the current app for now.",
+      disabled: `Coming next here; scores are computed per sample in ${CURRENT_APP} for now.`,
     },
     {
       icon: "tasks",
       title: "Choose annotation modules",
-      description: "Pick modules and run them on every person in the cohort.",
+      description: "Pick modules and run them on every sample in the cohort.",
       tab: "Reports",
       disabled: props.readOnly
         ? "Turned off on this public demo: its reports were written beforehand."
-        : `Run modules on each sample in the current app for now (${CURRENT_APP}).`,
+        : `Modules are run per sample in ${CURRENT_APP} for now.`,
     },
   ];
 
   const title = () => (props.cohort ? cohortTitle(props.cohort, props.samples) : (props.example?.name ?? ""));
+  const latestName = () => ownComparisons()[0]?.name;
   return (
     <section class="view">
       <div class="banner">
@@ -219,74 +228,101 @@ export function CohortView(props: ViewProps) {
         <For each={members()}>
           {(id) => (
             <button type="button" class="ui basic label chip-button" title={`Open ${id}`} onClick={() => props.onOpenSample(id)}>
-              <i class="user icon" aria-hidden="true" />{name(id)}
+              <i class="user icon" aria-hidden="true" />{memberLabel(id)}
+              <Show when={members().filter((m) => memberLabel(m) === memberLabel(id)).length > 1}>
+                <span class="chip-folder">{id.split("/")[0]}</span>
+              </Show>
             </button>
           )}
         </For>
         <For each={pending()}>
           {(id) => (
             <span class="ui basic orange label" title="Not on this machine yet: Download on the About cohort tab">
-              <i class="cloud download icon" aria-hidden="true" />{pendingLabel(id)}
+              <i class="cloud download icon" aria-hidden="true" />{memberLabel(id)}
+            </span>
+          )}
+        </For>
+        <For each={gone()}>
+          {(id) => (
+            <span class="ui basic grey label" title="This sample was removed from this machine">
+              <i class="ban icon" aria-hidden="true" />{id}
             </span>
           )}
         </For>
         <Show when={allIds().length === 0}>
-          <span class="muted">No one in this cohort yet: add samples on the About cohort tab.</span>
+          <span class="muted">No sample in this cohort yet: add samples on the About cohort tab.</span>
         </Show>
       </p>
       <nav class="ui top attached tabular menu sample-tabs" role="tablist" aria-label="Cohort views">
         <TabButton id="about" current={tab()} onSelect={setTab} icon="info circle" label="About cohort"
-                   count={members().length} colour="grey" title="People in the cohort" />
+                   count={allIds().length} colour="grey" title="Samples in the cohort" />
         <TabButton id="reports" current={tab()} onSelect={setTab} icon="file alternate outline" label="Reports"
-                   count={ownComparisons().length + ownReportCount()} colour="pink" title="Comparisons and each person's reports"
+                   count={ownComparisons().length + ownReportCount()} colour="pink" title="Comparisons and each sample's reports"
                    running={running()} />
         <TabButton id="prs" current={tab()} onSelect={setTab} icon="chart bar" label="Polygenic scores" colour="orange" />
       </nav>
       <div class="ui bottom attached segment tab-body sample-tab-body">
         <Switch>
           <Match when={tab() === "about"}>
-            <AboutCohort {...props} members={members()} allIds={allIds()} pending={pending()} pendingLabel={pendingLabel}
-                         download={download()} downloading={downloading()} onDownload={() => void startDownload()}
-                         startError={startError()} shared={shared()} editable={editable()} adding={adding()}
-                         onAdding={setAdding} />
+            <AboutCohort {...props} members={members()} allIds={allIds()} pending={pending()} gone={gone()}
+                         memberLabel={memberLabel} download={download()} downloading={downloading()}
+                         onDownload={() => void startDownload()} startError={startError()} shared={shared()}
+                         editable={editable()} adding={adding()} onAdding={setAdding} />
           </Match>
           <Match when={tab() === "reports"}>
             <Show when={startError()}>
               <Notice icon="exclamation circle" kind="negative"><p>The comparison did not start: {startError()}</p></Notice>
             </Show>
-            <Show when={job()}>
-              {(current) => (
-                <div aria-live="polite">
-                  <Switch>
-                    <Match when={!finishedJob(current())}>
-                      <Notice icon="notched circle loading" kind="info">
-                        <div class="header">Comparing {people(members().length)}</div>
-                        <p>New analysis started a comparison ({current().status}). It appears below when it is written, up to a few minutes on whole genomes.</p>
-                      </Notice>
-                    </Match>
-                    <Match when={current().status === "succeeded" && current().output_path}>
-                      <Notice icon="check circle" kind="positive">
-                        <p>
-                          The comparison is ready:{" "}
-                          <a href={comparisonUrl(props.user, current().output_path ?? "")} target="_blank" rel="noopener">open it</a>.
-                        </p>
-                      </Notice>
-                    </Match>
-                    <Match when={finishedJob(current())}>
-                      <Notice icon="exclamation circle" kind="negative">
-                        <p>The comparison {current().status}: {current().error ?? "no reason was given"}</p>
-                      </Notice>
-                      <Show when={(current().error ?? "").startsWith(MISMATCH)}>
-                        <button type="button" class="ui orange button" onClick={() => void compare(true)}>
-                          <i class="exclamation triangle icon" aria-hidden="true" />
-                          Compare anyway, noting the versions in each module
-                        </button>
-                      </Show>
-                    </Match>
-                  </Switch>
-                </div>
-              )}
+            <Show when={run()}>
+              {(current) => {
+                const stale = () => !sameSet(current().ids, members());
+                const who = () => current().labels.join(" and ");
+                return (
+                  <div aria-live="polite">
+                    <Switch>
+                      <Match when={!finishedJob(current().job)}>
+                        <Notice icon="notched circle loading" kind="info">
+                          <div class="header">Comparing {who()}</div>
+                          <p>
+                            New analysis started a comparison of {samplesWord(current().ids.length)} ({current().job.status}).
+                            It appears below when it is written, up to a few minutes on whole genomes.
+                            <Show when={stale()}> The cohort changed since: this run keeps the samples it started with.</Show>
+                          </p>
+                        </Notice>
+                      </Match>
+                      <Match when={current().job.status === "succeeded" && current().job.output_path}>
+                        <div class="ui positive icon message comparison-ready">
+                          <i class="check circle icon" aria-hidden="true" />
+                          <div class="content">
+                            <div class="header">The comparison of {who()} is ready</div>
+                            <Show when={stale()}><p>It was started before the cohort changed, for those samples only.</p></Show>
+                          </div>
+                          <a class="ui teal button" href={comparisonUrl(props.user, current().job.output_path ?? "")}
+                             target="_blank" rel="noopener">
+                            <i class="external alternate icon" aria-hidden="true" />Open comparison
+                          </a>
+                        </div>
+                      </Match>
+                      <Match when={finishedJob(current().job)}>
+                        <Notice icon="exclamation circle" kind="negative">
+                          <p>The comparison of {who()} {current().job.status}: {current().job.error ?? "no reason was given"}</p>
+                        </Notice>
+                        <Show when={(current().job.error ?? "").startsWith(MISMATCH)}>
+                          <button type="button" class="ui orange button" onClick={() => void compare(true, current().ids)}>
+                            <i class="exclamation triangle icon" aria-hidden="true" />
+                            Compare anyway, noting the versions in each module
+                          </button>
+                        </Show>
+                      </Match>
+                    </Switch>
+                  </div>
+                );
+              }}
             </Show>
+            <p class="reports-summary">
+              {ownComparisons().length} {ownComparisons().length === 1 ? "comparison" : "comparisons"} ·{" "}
+              {ownReportCount()} individual {ownReportCount() === 1 ? "report" : "reports"}
+            </p>
             <div class="list-heading">Comparison reports</div>
             <Switch>
               <Match when={props.comparisons.error}>
@@ -295,7 +331,7 @@ export function CohortView(props: ViewProps) {
                 </Notice>
               </Match>
               <Match when={ownComparisons().length === 0}>
-                <p class="muted">No comparison of these people yet. <b>New analysis → Compare everyone</b> writes one here.</p>
+                <p class="muted">No comparison of these samples yet. <b>New analysis → Compare everyone</b> writes one here.</p>
               </Match>
               <Match when={true}>
                 <div class="ui divided relaxed selection list">
@@ -304,10 +340,13 @@ export function CohortView(props: ViewProps) {
                       <ReportItem
                         href={comparison.url}
                         icon="teal columns"
-                        name={`${comparison.labels.join(" and ") || comparison.name}: ${comparison.modules.join(", ") || "no module"}`}
+                        name={`${comparison.labels.join(" and ") || comparison.name}: ${comparison.modules.length > 3 ? `${comparison.modules.length} modules` : comparison.modules.map(props.moduleTitle).join(", ") || "no module"}`}
+                        fileName={`${comparison.name}\n${comparison.modules.map(props.moduleTitle).join(", ")}`}
+                        latest={comparison.name === latestName()}
+                        action="Open comparison"
                         when={dateFormat.format(new Date(comparison.modified_at))}
                         extra={<>
-                          {" "}· a column for each person
+                          {" "}· a column for each sample
                           <Show when={Object.keys(comparison.versions_differ).length > 0}>
                             {" "}<span class="ui mini orange label">versions differ</span>
                           </Show>
@@ -318,7 +357,7 @@ export function CohortView(props: ViewProps) {
                 </div>
               </Match>
             </Switch>
-            <div class="list-heading">Each person's own reports</div>
+            <div class="list-heading">Each sample's own reports</div>
             <Switch>
               <Match when={reports.error}>
                 <Notice icon="exclamation circle" kind="negative"><p>The reports could not be read: {String(reports.error.message)}</p></Notice>
@@ -330,7 +369,10 @@ export function CohortView(props: ViewProps) {
                 <For each={reports() ?? []}>
                   {(entry) => (
                     <div class="person-reports">
-                      <div class="person-heading"><i class="user icon" aria-hidden="true" />{entry.sample.label ?? entry.sample.sample}</div>
+                      <div class="person-heading">
+                        <i class="user icon" aria-hidden="true" />{entry.sample.label ?? entry.sample.sample}
+                        <span class="muted"> ({entry.sample.user})</span>
+                      </div>
                       <Show when={entry.reports.length > 0} fallback={<p class="muted">No report yet.</p>}>
                         <div class="ui divided relaxed selection list">
                           <For each={entry.reports}>{(report) => sampleReportItem(entry.sample, report)}</For>
@@ -346,8 +388,8 @@ export function CohortView(props: ViewProps) {
             <Notice icon="chart bar" kind="info">
               <div class="header">Polygenic scores for the cohort come next</div>
               <p>
-                A table to choose scores and each person's computed results side by side is the next step of this
-                interface. Scores are computed per sample in the current app for now ({CURRENT_APP}).
+                A table to choose scores, and each sample's computed results side by side, is the next step here.
+                Scores are computed per sample in {CURRENT_APP} for now.
               </p>
             </Notice>
           </Match>
@@ -357,12 +399,32 @@ export function CohortView(props: ViewProps) {
   );
 }
 
-/** About cohort: the name and notes (editable), who is in it with where each file is, Add samples, and Delete. */
+type SaveState = "idle" | "saving" | "saved" | "failed";
+
+/** Saving… / Saved / Not saved, beside a field saved on change (astra, 653706197, item 4). */
+function SaveNote(props: { state: SaveState; onRetry: () => void }) {
+  return (
+    <Switch>
+      <Match when={props.state === "saving"}><span class="save-note muted"><i class="notched circle loading icon" />Saving…</span></Match>
+      <Match when={props.state === "saved"}><span class="save-note saved"><i class="check icon" />Saved</span></Match>
+      <Match when={props.state === "failed"}>
+        <span class="save-note failed">
+          <i class="exclamation triangle icon" />Not saved{" "}
+          <button type="button" class="link-button" onClick={() => props.onRetry()}>retry</button>
+        </span>
+      </Match>
+    </Switch>
+  );
+}
+
+/** About cohort: the name and About text (editable, each saying when it is saved), who is in it with where each file
+ * is, Download for genomes not here yet, Add samples, Remove with Undo, and Delete. */
 function AboutCohort(props: ViewProps & {
   members: string[];
   allIds: string[];
   pending: string[];
-  pendingLabel: (id: string) => string;
+  gone: string[];
+  memberLabel: (id: string) => string;
   download: JobView | null;
   downloading: boolean;
   onDownload: () => void;
@@ -374,13 +436,49 @@ function AboutCohort(props: ViewProps & {
 }) {
   const [query, setQuery] = createSignal("");
   const [busy, setBusy] = createSignal(false);
-  const [notes, setNotes] = createSignal(props.cohort?.description ?? "");
+  const [name, setName] = createSignal(props.cohort?.name ?? "");
+  const [about, setAbout] = createSignal(props.cohort?.description ?? "");
+  const [nameState, setNameState] = createSignal<SaveState>("idle");
+  const [aboutState, setAboutState] = createSignal<SaveState>("idle");
+  const [undo, setUndo] = createSignal<{ label: string; members: string[] } | null>(null);
+  let picker: HTMLDivElement | undefined;
+  let search: HTMLInputElement | undefined;
   const sampleOf = (id: string) => props.samples.find((s) => s.sample_id === id);
-  const change = async (c: CohortChange) => {
+
+  const change = async (c: CohortChange): Promise<boolean> => {
     setBusy(true);
-    await props.onChange(c);
+    const ok = await props.onChange(c);
     setBusy(false);
+    return ok;
   };
+  const save = async (c: CohortChange, setState: (s: SaveState) => void) => {
+    setState("saving");
+    setState((await change(c)) ? "saved" : "failed");
+  };
+  const saveName = () => {
+    const value = name().trim();
+    if (value !== (props.cohort?.name ?? "")) void save({ name: value }, setNameState);
+  };
+  const saveAbout = () => {
+    if (about().trim() !== (props.cohort?.description ?? "")) void save({ description: about() }, setAboutState);
+  };
+  const remove = async (id: string) => {
+    const before = props.allIds;
+    if (await change({ members: before.filter((m) => m !== id) })) setUndo({ label: props.memberLabel(id), members: before });
+  };
+  const add = async (id: string) => {
+    setUndo(null);
+    await change({ members: [...props.allIds, id] });
+  };
+  const openPicker = () => {
+    props.onAdding(!props.adding);
+    // Into view and ready to type once drawn (it opened below the fold at 1600×900).
+    queueMicrotask(() => requestAnimationFrame(() => {
+      picker?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      search?.focus();
+    }));
+  };
+
   const candidates = () => {
     const q = query().trim().toLowerCase();
     return props.samples.filter(
@@ -389,6 +487,14 @@ function AboutCohort(props: ViewProps & {
         (!q || [sample.sample, sample.label ?? "", sample.user, ...sample.aliases].some((t) => t.toLowerCase().includes(q))),
     );
   };
+  // A candidate that looks like a sample already in the cohort: the same label (a public genome's person) or the same
+  // file name in another folder. Adding it stays possible, as a deliberate second analysis of one person.
+  const repeats = (sample: SampleInfo) => {
+    const label = sample.label ?? sample.sample;
+    return props.allIds.find((id) => props.memberLabel(id) === label || id.split("/").pop() === sample.sample);
+  };
+  const sharesWith = (sample: SampleInfo) => props.shared.filter((m) => sample.annotated_modules.includes(m));
+
   return (
     <div class="about-cohort">
       <div class="list-heading">About this cohort</div>
@@ -398,28 +504,30 @@ function AboutCohort(props: ViewProps & {
             <td>Name</td>
             <td>
               <Show when={props.editable} fallback={props.cohort?.name || props.example?.name || <span class="muted">Unnamed</span>}>
-                <div class="ui fluid input">
-                  <input type="text" maxLength={NAME_MAX} placeholder="Name this cohort" aria-label="Cohort name"
-                         value={props.cohort?.name ?? ""} disabled={busy()}
-                         onChange={(event) => {
-                           const value = event.currentTarget.value.trim();
-                           if (value !== props.cohort?.name) void change({ name: value });
-                         }}
-                         onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
+                <div class="field-with-note">
+                  <div class="ui fluid input">
+                    <input type="text" maxLength={NAME_MAX} placeholder="Name this cohort" aria-label="Cohort name"
+                           value={name()} onInput={(event) => { setName(event.currentTarget.value); setNameState("idle"); }}
+                           onChange={saveName}
+                           onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
+                  </div>
+                  <SaveNote state={nameState()} onRetry={saveName} />
                 </div>
               </Show>
             </td>
           </tr>
           <tr>
-            <td>Notes</td>
+            <td>About</td>
             <td>
-              <Show when={props.editable}
-                    fallback={props.example?.description || <span class="muted">None</span>}>
-                <div class="ui form">
-                  <textarea rows={3} maxLength={NOTES_MAX} placeholder="Add a note about this cohort: who they are, why they are compared"
-                            aria-label="Notes about the cohort" value={notes()} disabled={busy()}
-                            onInput={(event) => setNotes(event.currentTarget.value)}
-                            onBlur={() => { if (notes().trim() !== (props.cohort?.description ?? "")) void change({ description: notes() }); }} />
+              <Show when={props.editable} fallback={props.example?.description || <span class="muted">None</span>}>
+                <div class="field-with-note">
+                  <div class="ui form">
+                    <textarea rows={3} maxLength={NOTES_MAX} placeholder="Who is in this cohort and why they are compared"
+                              aria-label="About the cohort" value={about()}
+                              onInput={(event) => { setAbout(event.currentTarget.value); setAboutState("idle"); }}
+                              onBlur={saveAbout} />
+                  </div>
+                  <SaveNote state={aboutState()} onRetry={saveAbout} />
                 </div>
               </Show>
             </td>
@@ -430,18 +538,41 @@ function AboutCohort(props: ViewProps & {
             )}
           </Show>
           <tr>
-            <td>Modules run for everyone</td>
-            <td>{props.shared.join(", ") || <span class="muted">None yet</span>}</td>
+            <td>Modules run on every sample</td>
+            <td>
+              <Show when={props.shared.length > 0}
+                    fallback={
+                      <span class="muted">
+                        {props.members.length < 2
+                          ? "Add at least two samples to compare them."
+                          : "None yet: a comparison needs a module every sample was annotated with. Run one in " +
+                            `${CURRENT_APP} on the samples that lack it.`}
+                      </span>
+                    }>
+                {props.shared.map(props.moduleTitle).join(", ")}
+              </Show>
+            </td>
           </tr>
         </tbody>
       </table>
+      <Show when={props.example}>
+        <p class="muted">An example is read-only. <b>Make it my cohort</b> copies it into My cohorts, where you can rename it and add or remove samples.</p>
+      </Show>
 
-      <div class="list-heading">Who is in it</div>
-      <Show when={props.allIds.length > 0}
-            fallback={<p class="muted">No one yet. Add samples to compare them.</p>}>
+      <div class="list-heading">Who is in it <span class="muted">({samplesWord(props.allIds.length)})</span></div>
+      <Show when={undo()}>
+        {(last) => (
+          <div class="ui message undo-strip">
+            Removed {last().label} from the cohort.{" "}
+            <button type="button" class="link-button" disabled={busy()}
+                    onClick={async () => { if (await change({ members: last().members })) setUndo(null); }}>Undo</button>
+          </div>
+        )}
+      </Show>
+      <Show when={props.allIds.length > 0} fallback={<p class="muted">No sample yet. Add samples to compare them.</p>}>
         <table class="ui very basic table members-table">
           <thead>
-            <tr><th>Person</th><th>File</th><th>Genome</th><th>Sex</th><th>Licence</th><th>Modules</th><th>Where</th><th /></tr>
+            <tr><th>Sample</th><th>File</th><th>Genome</th><th>Sex</th><th>Licence</th><th>Modules</th><th>Where</th><th /></tr>
           </thead>
           <tbody>
             <For each={props.members}>
@@ -449,24 +580,18 @@ function AboutCohort(props: ViewProps & {
                 const sample = () => sampleOf(id);
                 return (
                   <tr>
-                    <td><b>{sample()?.label ?? sample()?.sample ?? id}</b></td>
-                    <td class="file-cell">{sample()?.sample ?? id.split("/").pop()} <span class="muted">({sample()?.user ?? id.split("/")[0]})</span></td>
+                    <td><b>{props.memberLabel(id)}</b></td>
+                    <td class="file-cell">{sample()?.sample ?? id.split("/").pop()} <span class="muted">({id.split("/")[0]})</span></td>
                     <td>{sample()?.reference_genome ?? "?"}</td>
                     <td>{sample()?.sex ?? ""}</td>
                     <td>{sample()?.license ?? ""}</td>
                     <td>{sample()?.annotated_modules.length ?? 0}</td>
-                    <td>
-                      <Show when={sample()} fallback={<span><i class="red question circle icon" aria-hidden="true" />Not found</span>}>
-                        <i class="green check icon" aria-hidden="true" />On this machine
-                      </Show>
-                    </td>
+                    <td><i class="green check icon" aria-hidden="true" />On this machine</td>
                     <td class="row-actions">
                       <button type="button" class="ui mini basic button" onClick={() => props.onOpenSample(id)}>Open sample</button>
                       <Show when={props.editable}>
-                        <button type="button" class="ui mini basic icon button" title={`Remove ${id} from the cohort`}
-                                aria-label={`Remove ${id} from the cohort`} disabled={busy()}
-                                onClick={() => void change({ members: props.allIds.filter((m) => m !== id) })}>
-                          <i class="delete icon" aria-hidden="true" />
+                        <button type="button" class="ui mini basic button" disabled={busy()} onClick={() => void remove(id)}>
+                          <i class="delete icon" aria-hidden="true" />Remove from cohort
                         </button>
                       </Show>
                     </td>
@@ -474,24 +599,29 @@ function AboutCohort(props: ViewProps & {
                 );
               }}
             </For>
-            <For each={props.pending}>
-              {(id) => (
-                <tr class="pending-row">
-                  <td><b>{props.pendingLabel(id)}</b></td>
-                  <td class="file-cell">{id.split("/").pop()} <span class="muted">({id.split("/")[0]})</span></td>
-                  <td colspan="4" class="muted">Known once downloaded</td>
-                  <td><i class="orange cloud download icon" aria-hidden="true" />To download</td>
-                  <td class="row-actions">
-                    <Show when={props.editable}>
-                      <button type="button" class="ui mini basic icon button" title={`Remove ${id} from the cohort`}
-                              aria-label={`Remove ${id} from the cohort`} disabled={busy()}
-                              onClick={() => void change({ members: props.allIds.filter((m) => m !== id) })}>
-                        <i class="delete icon" aria-hidden="true" />
-                      </button>
-                    </Show>
-                  </td>
-                </tr>
-              )}
+            <For each={[...props.pending, ...props.gone]}>
+              {(id) => {
+                const gone = () => props.gone.includes(id);
+                return (
+                  <tr class="pending-row" classList={{ "gone-row": gone() }}>
+                    <td><b>{props.memberLabel(id)}</b></td>
+                    <td class="file-cell">{id.split("/").pop()} <span class="muted">({id.split("/")[0]})</span></td>
+                    <td colspan="4" class="muted">{gone() ? "This sample was removed from this machine" : "Known once downloaded"}</td>
+                    <td>
+                      <Show when={gone()} fallback={<><i class="orange cloud download icon" aria-hidden="true" />To download</>}>
+                        <i class="grey ban icon" aria-hidden="true" />Not here any more
+                      </Show>
+                    </td>
+                    <td class="row-actions">
+                      <Show when={props.editable}>
+                        <button type="button" class="ui mini basic button" disabled={busy()} onClick={() => void remove(id)}>
+                          <i class="delete icon" aria-hidden="true" />Remove from cohort
+                        </button>
+                      </Show>
+                    </td>
+                  </tr>
+                );
+              }}
             </For>
           </tbody>
         </table>
@@ -529,7 +659,7 @@ function AboutCohort(props: ViewProps & {
 
       <div class="actions">
         <Show when={props.editable}>
-          <button type="button" class="ui teal button" aria-expanded={props.adding} onClick={() => props.onAdding(!props.adding)}>
+          <button type="button" class="ui teal button" aria-expanded={props.adding} onClick={openPicker}>
             <i class="plus icon" aria-hidden="true" />
             Add samples
           </button>
@@ -551,11 +681,11 @@ function AboutCohort(props: ViewProps & {
       </div>
 
       <Show when={props.editable && props.adding}>
-        <div class="ui segment add-samples">
+        <div class="ui segment add-samples" ref={picker}>
           <div class="add-samples-head">
             <b>Add samples to the cohort</b>
             <div class="ui small icon input">
-              <input type="search" placeholder="Search a name or folder" aria-label="Search the samples to add"
+              <input ref={search} type="search" placeholder="Search a name or folder" aria-label="Search the samples to add"
                      value={query()} onInput={(event) => setQuery(event.currentTarget.value)} />
               <i class="search icon" aria-hidden="true" />
             </div>
@@ -564,15 +694,37 @@ function AboutCohort(props: ViewProps & {
           <Show when={candidates().length > 0} fallback={<p class="muted">No other sample{query() ? ` matches “${query()}”` : " on this machine"}.</p>}>
             <ul class="add-list">
               <For each={candidates()}>
-                {(sample) => (
-                  <li>
-                    <span class="add-name"><b>{sample.label ?? sample.sample}</b> <span class="muted">{sample.user} · {sample.annotated_modules.length} modules</span></span>
-                    <button type="button" class="ui mini teal button" disabled={busy()}
-                            onClick={() => void change({ members: [...props.allIds, sample.sample_id] })}>
-                      <i class="plus icon" aria-hidden="true" />Add
-                    </button>
-                  </li>
-                )}
+                {(sample) => {
+                  const repeat = () => repeats(sample);
+                  return (
+                    <li classList={{ "add-repeat": repeat() !== undefined }}>
+                      <span class="add-name">
+                        <b>{sample.label ?? sample.sample}</b>{" "}
+                        <span class="ui mini basic label"><i class="folder icon" aria-hidden="true" />{sample.user}</span>{" "}
+                        <span class="muted">
+                          {sample.annotated_modules.length} modules
+                          <Show when={props.shared.length > 0}>
+                            {" "}· {sharesWith(sample).length > 0
+                              ? `has ${sharesWith(sample).map(props.moduleTitle).join(", ")}`
+                              : "has none of the modules every sample here has"}
+                          </Show>
+                        </span>
+                        <Show when={repeat()}>
+                          {(same) => (
+                            <span class="repeat-note">
+                              <i class="exclamation triangle icon" aria-hidden="true" />
+                              Looks like {props.memberLabel(same())} ({same().split("/")[0]}), already in the cohort: add it only for a second analysis of the same person.
+                            </span>
+                          )}
+                        </Show>
+                      </span>
+                      <button type="button" class="ui mini button" classList={{ teal: !repeat(), orange: repeat() !== undefined }}
+                              disabled={busy()} onClick={() => void add(sample.sample_id)}>
+                        <i class="plus icon" aria-hidden="true" />{repeat() ? "Add anyway" : "Add"}
+                      </button>
+                    </li>
+                  );
+                }}
               </For>
             </ul>
           </Show>

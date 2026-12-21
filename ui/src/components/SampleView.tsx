@@ -3,7 +3,17 @@ import { listReports, reportUrl, type ReportFile, type SampleInfo } from "../api
 import { Notice } from "./Fomantic";
 
 export const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-export const CURRENT_APP = "uv run start";
+/** Where a run this interface cannot start yet is started; the command itself lives in the setup help. */
+export const CURRENT_APP = "the current app";
+
+/** A report's file name as a reader's title: the timestamp and extension dropped, words spaced, first capitalised
+ * ("longevity_variants_20261214_160505.html" reads "Longevity variants"). The file name stays as its tooltip. */
+export function reportTitle(fileName: string): string {
+  const stem = fileName.replace(/\.html$/i, "").replace(/_\d{8}_\d{6}$/, "").replace(/[_-]+/g, " ").trim();
+  // A run of several modules is written as `report_<time>.html`: the report's own title says what it is.
+  if (stem.toLowerCase() === "report") return "Genomic Analysis Report";
+  return stem ? stem.charAt(0).toUpperCase() + stem.slice(1) : fileName;
+}
 // Reports a prediction model wrote (predictions/report.py names them after the model), listed apart from the
 // genomic analysis reports.
 export const PREDICTION_REPORT = /variant_effects/i;
@@ -61,18 +71,34 @@ export function NewAnalysisMenu(props: { items: AnalysisItem[] }) {
   );
 }
 
-export function ReportItem(props: { href: string; name: string; when: string; size?: string; icon: string; extra?: JSX.Element }) {
+export function ReportItem(props: {
+  href: string;
+  name: string;
+  when: string;
+  size?: string;
+  icon: string;
+  extra?: JSX.Element;
+  fileName?: string;
+  latest?: boolean;
+  action?: string;
+}) {
   return (
-    <a class="item" href={props.href} target="_blank" rel="noopener">
+    <a class="item report-item" href={props.href} target="_blank" rel="noopener" title={props.fileName}>
       <i class={`large ${props.icon} icon`} aria-hidden="true" />
       <div class="content">
-        <div class="header">{props.name}</div>
+        <div class="header">
+          {props.name}
+          <Show when={props.latest}> <span class="ui mini teal label">Latest</span></Show>
+        </div>
         <div class="description">
           {props.when}
           <Show when={props.size}> · {props.size}</Show>
           {props.extra}
         </div>
       </div>
+      <Show when={props.action}>
+        <span class="ui small basic teal button report-open">{props.action}</span>
+      </Show>
     </a>
   );
 }
@@ -80,7 +106,8 @@ export function ReportItem(props: { href: string; name: string; when: string; si
 export const sampleReportItem = (sample: SampleInfo, report: ReportFile) => (
   <ReportItem
     href={reportUrl(sample, report)}
-    name={report.name}
+    name={reportTitle(report.name)}
+    fileName={report.name}
     when={dateFormat.format(new Date(report.modified_at))}
     size={reportSize(report)}
     icon={PREDICTION_REPORT.test(report.name) ? "teal microchip" : "pink file alternate outline"}
@@ -138,7 +165,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
       tab: "Reports",
       disabled: props.readOnly
         ? "Turned off on this public demo: its reports were written beforehand."
-        : `Pick modules, run them, get a report. In the current app for now (${CURRENT_APP}).`,
+        : `Pick modules, run them, get a report. In ${CURRENT_APP} for now.`,
     },
     {
       icon: "microchip",
@@ -147,7 +174,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
       tab: "Reports",
       disabled: props.readOnly
         ? "Turned off on this public demo: a run holds a CPU for many minutes. Install locally to run one."
-        : `Score variants with a genome model. In the current app for now (${CURRENT_APP}).`,
+        : `Score variants with a genome model. In ${CURRENT_APP} for now.`,
     },
   ];
   return (
@@ -212,7 +239,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
           <Match when={tab() === "prs"}>
             <Notice icon="chart bar" kind="info">
               <div class="header">Polygenic scores are in the current app for now</div>
-              <p>Scores computed for this sample are shown in its reports and in the current app ({CURRENT_APP}).</p>
+              <p>Scores computed for this sample are shown in its reports and in {CURRENT_APP}.</p>
             </Notice>
           </Match>
           <Match when={tab() === "files"}>

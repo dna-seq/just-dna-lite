@@ -2155,7 +2155,17 @@ def test_an_empty_clinvar_panel_says_what_it_looked_for_and_what_it_cannot_see(m
     # "That is reassuring" said more than a variant-only file proves (model reviewer, 2026-12-18).
     assert "reassuring" not in html
     assert "clear result at" not in html  # no coverage counted: no calls sentence, never a zero
-    coverage = {"sites": 57_643, "read": 2, "other_genotype": 31, "called": 31}
+    # A comparison speaks of each person's file, never "your file" (astra's review of the cohort report, 2026-12-22).
+    for labels, opening in ((["Anton", "Livia"], "Neither file (Anton and Livia) shows none"),
+                            (["Anton", "Livia", "Dad"], "None of the 3 files (Anton and Livia and Dad) shows none")):
+        compared = " ".join(_render(other_modules=[empty], comparison_labels=labels, sample_name=" and ".join(labels)).split())
+        assert opening in compared
+        # The panel's own sentences (How to read this report, written for one reader, is not this test's).
+        for yours in ("Your file shows none", "lists only where your DNA", "run in your family"):
+            assert yours not in compared, yours
+        assert "not a clean bill of health for anyone here" in compared and "<strong>Samples</strong>" in compared
+    assert "<strong>Sample</strong>" in _render(other_modules=[empty], sample_name="Anton")
+    coverage ={"sites": 57_643, "read": 2, "other_genotype": 31, "called": 31}
     notes = report_logic.module_coverage_notes([{"name": "cancer", "coverage": coverage}])
     counted = _render(other_modules=[empty], coverage_notes=notes)
     assert "gives a clear result at 31 of the panel&#39;s 57,643" in counted or \
