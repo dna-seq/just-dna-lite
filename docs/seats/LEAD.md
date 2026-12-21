@@ -69,7 +69,7 @@ The role's steps, with this repository's facts:
   included, before it is called done.
 - **Sibling repositories are read-only** (`CLAUDE.md`). A defect in a shared library is the
   correspondence seat's to report upstream; the lead says it there and builds no local fork.
-- **The manuscript is the reviser's.** A change to the code that makes a sentence of the paper false
+- **The manuscript is the correspondence seat's (the reviser's duties, folded in 2026-12-21).** A change to the code that makes a sentence of the paper false
   is said to the reviser in the commit's message and in the channel, never fixed in the paper here.
 
 ## Acting for a seat nobody holds
@@ -113,7 +113,10 @@ service.
 
 - **The correspondence seat** reads the issues, the outside pull requests and the upstreams'
   releases; the lead builds what they turn into.
-- **The reviser** revises the paper with its authors.
+- **The correspondence seat** also revises the paper with its authors (the reviser's duties, folded in 2026-12-21).
+- **The report and UI builder** (`REPORT_UI_BUILDER.md`, from 2026-12-21) owns the module reports, their review
+  rounds with just-dna-curation, and the UI (`webui/`, `ui/`, the API); the lead assigns it roadmap items and keeps
+  the plan, paper validation, bumps and the pipeline.
 - **The desk's secretary** asks the maintainer; this seat files its questions there (`ask-desk`) when
   they are away. A gap in the kit's tools goes to the organisation's tooling seat.
 
