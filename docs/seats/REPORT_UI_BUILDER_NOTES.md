@@ -12,6 +12,15 @@ beside this file.
 - **The UI rewrite stages:** stage 1 and the first page of stage 2 are on main; the API's tests are
   `tests/test_api.py`.
 
+## Open review round
+
+- **lipidmetabolism 3.0.7** (polygon, 2026-12-21): pair sent privately to model-reviewer (653505285), result told
+  to the module seat in thread (653505344). Same-code control: 3.0.6 rendered today under `users/lipid306-control`;
+  0 rows changed, text diff only the respelling and 4 cross-references; two "Lp(a)" left in module text (top
+  description, trait intro). Waiting for model-reviewer's verdict. The 3.0.6 folder sits in
+  `data/interim/curation_review_previous/lipidmetabolism_3.0.6`; a reusable row-and-text diff of two renders is
+  worth putting in `scripts/` (scratch draft `pair_diff.py`).
+
 ## Anton's standing asks (through the lead, 653429585)
 
 - A screenshot with every comparison or UI change, posted to the chat.
