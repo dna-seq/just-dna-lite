@@ -32,8 +32,10 @@ beside this file.
   scores tab exists (CohortPrs.tsx); a datagrid with selection like the Reflex PRS tab is Anton's wish (653695648).
 - **O-family: results and screens to Anton by direct message only, never a channel, astra or `public`, until Oksana
   agrees** (lead and correspondence). Annotated in `ofamily-private` (job 6984381).
-- Small, unattended: the search box scrolls under the sticky report tab bar; `revealRow` leaves the table status at
-  "Showing first 10" though it opened row 12; adding a new custom field in Details is not built.
+- Small, unattended: done in db53905 (02:xx CET 12-22, pushed), the search box kept in view (it slid under the tab bar,
+  and ran off the window's foot) and `revealRow` recounting the table status; pictured 653738698, residuals: none.
+  Left: adding a new custom field in Details is not built. A wake at 02:45 found the desk in line (only #233 waits on
+  Anton); job 6984848 still PENDING (AssocGrpCpuLimit).
 - Test servers: API on 127.0.0.1:3917 from `.worktrees/cohort-ui` (stopped); start with `JUST_DNA_UI_DIST=<wt>/ui/dist
   JUST_DNA_PIPELINES_ROOT=<main clone> JUST_DNA_API_PORT=3917 nice -n 15 uv run python -m just_dna_lite.api`, run in
   the background as a task and stop it by TaskStop. A fresh machine: add `JUST_DNA_PIPELINES_INPUT_DIR` /
