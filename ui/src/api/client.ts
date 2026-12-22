@@ -222,6 +222,30 @@ export interface CohortPrs {
   scores: CohortPrsScore[];
 }
 
+/** One score of the PGS Catalog as just-prs lists it (`prs_catalog.PrsScoreRow`). */
+export interface PrsScoreRow {
+  pgs_id: string;
+  name: string;
+  trait: string;
+  trait_efo: string;
+  concept: string;
+  n_variants: number | null;
+  quality_label: string;
+  curation_status: string;
+  higher_percentile_means: string;
+  /** False: scoring gives only a match rate, no population percentile (PGS000018 today). */
+  percentile_available: boolean;
+}
+
+export interface PrsScorePage {
+  total: number;
+  scores: PrsScoreRow[];
+}
+
+/** Search the score catalog the way the current app's trait search does (names, trait, EFO, concept labels, aliases). */
+export const searchPrsScores = (query: string, limit: number, offset: number): Promise<PrsScorePage> =>
+  get(`/api/prs/scores?${new URLSearchParams({ query, limit: String(limit), offset: String(offset) })}`);
+
 /** The polygenic scores computed for a cohort's members, read only (computing nothing). */
 export const getCohortPrs = (user: string, cohortId: string): Promise<CohortPrs> =>
   get(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs`);

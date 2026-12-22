@@ -3,8 +3,10 @@ import {
   finishedJob,
   followJob,
   getCohortPrs,
+  searchPrsScores,
   startCohortPrs,
   type CohortPrsScore,
+  type PrsScoreRow,
   type JobView,
   type PrsCell,
 } from "../api/client";
@@ -78,6 +80,7 @@ export function CohortPrsTab(props: {
   const [query, setQuery] = createSignal("");
   const [job, setJob] = createSignal<JobView | null>(null);
   const [error, setError] = createSignal<string | null>(null);
+  const [picking, setPicking] = createSignal(false);
   let stop: (() => void) | null = null;
   onCleanup(() => stop?.());
 
@@ -130,8 +133,15 @@ export function CohortPrsTab(props: {
               <i class="calculator icon" aria-hidden="true" />Score for everyone
             </button>
           </div>
-          <a class="muted" href="https://www.pgscatalog.org/browse/scores/" target="_blank" rel="noopener">Find scores in the PGS Catalog</a>
+          <button type="button" class="ui basic teal button" aria-expanded={picking() || (prs()?.scores.length ?? 0) === 0}
+                  onClick={() => setPicking(!picking())}>
+            <i class="list icon" aria-hidden="true" />Choose from the catalog
+          </button>
         </div>
+        <Show when={picking() || (prs() !== undefined && prs()?.scores.length === 0)}>
+          <ScorePicker scored={new Set((prs()?.scores ?? []).map((s) => s.pgs_id))} running={running()}
+                       onScore={(ids) => { setPicking(false); void run(ids); }} />
+        </Show>
         <Show when={parsed().bad.length > 0}>
           <p class="prs-bad">Not a PGS Catalog id: {parsed().bad.join(", ")} (ids look like PGS000018).</p>
         </Show>
@@ -173,7 +183,7 @@ export function CohortPrsTab(props: {
         <Match when={(prs()?.scores.length ?? 0) === 0}>
           <Notice icon="chart bar" kind="info">
             <div class="header">No polygenic score for this cohort yet</div>
-            <p>Add a score by its PGS Catalog id above: it is computed for every sample, each against their own inferred ancestry.</p>
+            <p>Choose scores in the catalog above, or type their PGS Catalog ids: each is computed for every sample, against that sample's own inferred ancestry.</p>
           </Notice>
         </Match>
         <Match when={true}>
@@ -238,6 +248,111 @@ export function CohortPrsTab(props: {
           </div>
         </Match>
       </Switch>
+    </div>
+  );
+}
+
+const PAGE = 50;
+
+/** Choose scores from the PGS Catalog, as the current app's grid does (Anton, 653692725: "datagrid with selection"): a
+ * search over names, traits and just-prs's curated concepts (the lead's `/api/prs/scores`, 4d7b47f), a tick per row,
+ * curated scores first. A score that gives no population percentile today says so before it is chosen. */
+export function ScorePicker(props: { scored: Set<string>; running: boolean; onScore: (ids: string[]) => void }) {
+  const [typed, setTyped] = createSignal("");
+  const [query, setQuery] = createSignal("");
+  const [limit, setLimit] = createSignal(PAGE);
+  const [chosen, setChosen] = createSignal<Map<string, string>>(new Map());
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(timer));
+  const [page] = createResource(() => ({ q: query(), limit: limit() }), (k) => searchPrsScores(k.q, k.limit, 0));
+  const rows = () => (page.error ? [] : (page()?.scores ?? []));
+  const toggle = (row: PrsScoreRow) => {
+    const next = new Map(chosen());
+    if (next.has(row.pgs_id)) next.delete(row.pgs_id); else next.set(row.pgs_id, row.concept || row.trait || row.name);
+    setChosen(next);
+  };
+  return (
+    <div class="ui segment score-picker">
+      <div class="picker-head">
+        <b>Choose scores</b>
+        <div class="ui small icon input">
+          <input type="search" placeholder="Search a trait, e.g. height, coronary, night owl" aria-label="Search the score catalog"
+                 value={typed()} onInput={(event) => {
+                   const value = event.currentTarget.value;
+                   setTyped(value);
+                   clearTimeout(timer);
+                   timer = setTimeout(() => { setQuery(value.trim()); setLimit(PAGE); }, 300);
+                 }} />
+          <i class="search icon" aria-hidden="true" />
+        </div>
+        <span class="muted">
+          <Show when={page()} fallback="Reading the catalog…">{page()?.total.toLocaleString()} scores{query() ? ` match “${query()}”` : ""}</Show>
+        </span>
+        <span class="spacer" />
+        <button type="button" class="ui teal button" disabled={chosen().size === 0 || props.running}
+                onClick={() => { props.onScore([...chosen().keys()]); setChosen(new Map()); }}>
+          <i class="calculator icon" aria-hidden="true" />Score {chosen().size || ""} chosen for everyone
+        </button>
+      </div>
+      <Show when={chosen().size > 0}>
+        <div class="picker-chosen">
+          <For each={[...chosen().entries()]}>
+            {([id, label]) => (
+              <span class="ui small teal label">{label || id} <small>{id}</small>
+                <i class="delete icon" role="button" aria-label={`Unchoose ${id}`}
+                   onClick={() => { const next = new Map(chosen()); next.delete(id); setChosen(next); }} />
+              </span>
+            )}
+          </For>
+        </div>
+      </Show>
+      <Show when={page.error}>
+        <Notice icon="exclamation circle" kind="negative"><p>The score catalog could not be read: {String(page.error?.message)}</p></Notice>
+      </Show>
+      <div class="picker-table-wrap">
+        <table class="ui very basic compact selectable table picker-table">
+          <thead>
+            <tr><th class="tick" /><th>Trait</th><th>Score</th><th>Variants</th><th>Quality</th><th>Higher score means</th></tr>
+          </thead>
+          <tbody>
+            <For each={rows()}>
+              {(row) => (
+                <tr classList={{ ticked: chosen().has(row.pgs_id) }} onClick={() => toggle(row)}>
+                  <td class="tick">
+                    <input type="checkbox" aria-label={`Choose ${row.pgs_id}`} checked={chosen().has(row.pgs_id)}
+                           onClick={(event) => event.stopPropagation()} onChange={() => toggle(row)} />
+                  </td>
+                  <td>
+                    <b>{row.concept || row.trait || row.name}</b>
+                    <Show when={row.concept && row.trait && row.trait !== row.concept}><br /><small class="muted">{row.trait}</small></Show>
+                    <Show when={props.scored.has(row.pgs_id)}> <span class="ui mini basic teal label">scored</span></Show>
+                  </td>
+                  <td>
+                    <a href={`https://www.pgscatalog.org/score/${row.pgs_id}/`} target="_blank" rel="noopener"
+                       onClick={(event) => event.stopPropagation()}>{row.pgs_id}</a>
+                    <Show when={!row.percentile_available}>
+                      <br /><small class="prs-caveat" title="Scoring gives a match rate only: no reference distribution to place a person in">
+                        <i class="info circle icon" aria-hidden="true" />no percentile yet</small>
+                    </Show>
+                  </td>
+                  <td>{row.n_variants?.toLocaleString() ?? ""}</td>
+                  <td><small>{row.quality_label}</small></td>
+                  <td>
+                    <Show when={row.higher_percentile_means} fallback={<small class="muted">Not reviewed yet</small>}>
+                      <small>{row.higher_percentile_means}</small>
+                    </Show>
+                  </td>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
+      </div>
+      <Show when={(page()?.total ?? 0) > rows().length}>
+        <button type="button" class="ui small basic button" disabled={page.loading} onClick={() => setLimit(limit() + PAGE)}>
+          Show {Math.min(PAGE, (page()?.total ?? 0) - rows().length)} more
+        </button>
+      </Show>
     </div>
   );
 }

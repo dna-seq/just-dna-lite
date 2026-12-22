@@ -402,3 +402,12 @@ body { background: var(--tint); }
 .prs-caveat { color: #8a5a00; }
 .prs-caveat .prs-why { display: none; }
 .prs-caveat:hover .prs-why, .prs-caveat:focus-within .prs-why { display: block; color: #767676; font-size: 0.85em; max-width: 22rem; }
+.score-picker.ui.segment { border-radius: var(--round); margin: 0 0 12px; }
+.picker-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.picker-head .spacer { flex: 1; }
+.picker-head .ui.button { margin: 0; }
+.picker-chosen { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.picker-chosen .ui.label { margin: 0; }
+.picker-table-wrap { max-height: 26rem; overflow-y: auto; }
+.picker-table tr { cursor: pointer; }
+.picker-table tr.ticked td { background: #eef7f6; }
