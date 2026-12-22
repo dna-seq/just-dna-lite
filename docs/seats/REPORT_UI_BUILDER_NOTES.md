@@ -37,9 +37,9 @@ click-through against the old UI (654037196); the builds are mine. **Every check
 - **Module Catalog with the store: page built on the lead's shapes (654050181), this commit; the routes are not on
   the server yet.** `ModuleCatalog.tsx`: store cards (Install, Update, Remove, search, pages, store choice), then the
   machine's modules. Clicked through by `runs/editor/catalog.py BASE OUT` with the store answered in the browser.
-  **When the lead says the routes landed: restart 3917, run the page against the real store (install one module,
-  remove it), screenshot, post to Anton.** Until then the page says the store could not be read and lists the
-  machine's modules.
+  **Routes landed (the lead's 7a9c392); tried on the real store through the page** (`runs/editor/catalog_real.py BASE
+  OUT antonkulaga/smell`: installed, 20 modules, removed, 19; search; Polygon), posted 654055223. `/api/jobs` now 21 ms;
+  the chart 422 landed (75f9546). The report's tab bar: a long tab wraps (98a6382, `runs/phone/tabs.py`).
 - **Scores tab (Anton, 654047816: far behind the old one).** Asked the lead for `GET /api/prs/traits` and a per-trait
   summary (654051839). Build on them: the trait table for choosing (concept, synonyms, select filtered), and the trait
   report (median percentile, most reliable model, models, spread, chart, per-model table, Ask AI). FAQ now follows
