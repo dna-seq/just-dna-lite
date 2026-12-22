@@ -3461,6 +3461,24 @@ def test_the_tabs_open_on_the_overview_and_a_risk_link_opens_its_modules_tab() -
     assert out["afterReveal"] == ["module-beta"]          # a link to a row opens that module's tab
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run the report's script")
+def test_sections_of_one_label_share_one_tab() -> None:
+    """A comparison writes Drug Response once per person, each section with its person's heading and the shared tab
+    label: one tab opens all of them, not one tab each (the seven-person cohort, 2026-12-22)."""
+    html = _two_module_report()
+    script = next(s for s in re.findall(r"<script>(.*?)</script>", html, re.S) if "setupReportTabs" in s)
+    sections = [{"attrs": {"id": "summary", "data-tab": "overview"}},
+                {"attrs": {"id": "module-alpha", "data-tab-label": "Alpha"}},
+                {"attrs": {"id": "module-pgx-0", "data-tab-label": "Drug Response"}},
+                {"attrs": {"id": "module-pgx-1", "data-tab-label": "Drug Response"}, "rows": ["risk-pgx-1"]}]
+    payload = json.dumps({"script": script, "sections": sections, "row": "risk-pgx-1"})
+    run = subprocess.run(["node", "-e", _TABS_DOM_JS], input=payload, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr[-2000:]
+    out = json.loads(run.stdout)
+    assert out["tabs"] == ["Overview", "Alpha", "Drug Response"]
+    assert out["afterReveal"] == ["module-pgx-0", "module-pgx-1"]    # a row in the second opens both, as one tab
+
+
 @pytest.mark.parametrize(("flags", "shown"), [
     (["tier:B", "also_in:gut_liver_teeth"], f"evidence tier B (module's scale); also in the module {report_logic.get_module_display_name('gut_liver_teeth')}"),
     (["locus_overlap:rs34232196"], "shares its stretch of DNA with the variant rs34232196"),

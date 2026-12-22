@@ -738,7 +738,8 @@ function reportTabSections(main) {
 }
 
 function reportTabKey(section) {
-    return section.getAttribute("data-tab") === "overview" ? "overview" : section.id;
+    if (section.getAttribute("data-tab") === "overview") return "overview";
+    return section.getAttribute("data-tab-key") || section.id;
 }
 
 function activateReportTab(key) {
@@ -765,7 +766,15 @@ function setupReportTabs() {
     const main = document.querySelector("main.report-main[data-tabbed]");
     if (!main) return;
     const sections = reportTabSections(main);
-    const modules = sections.filter(function(s) { return s.hasAttribute("data-tab-label"); });
+    // Sections of one label share one tab, keyed by the first of them: a comparison's Drug Response sections, one per
+    // person, read as one tab, not seven (the seven-person cohort, 2026-12-22).
+    const firstOfLabel = {};
+    const modules = [];
+    sections.filter(function(s) { return s.hasAttribute("data-tab-label"); }).forEach(function(s) {
+        const label = s.getAttribute("data-tab-label");
+        if (firstOfLabel[label] === undefined) { firstOfLabel[label] = s.id; modules.push(s); }
+        else s.setAttribute("data-tab-key", firstOfLabel[label]);
+    });
     if (modules.length < 2) return;
     const bar = document.createElement("div");
     bar.className = "report-tabs";
@@ -1770,7 +1779,7 @@ window.addEventListener("scroll", function() {
     {% endfor %}
 
     {% for mod in pgx_modules %}
-    <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.display_name }}">
+    <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.tab_label or mod.display_name }}">
         <p class="section-kicker">Pharmacogenomics</p>
         <h2>{{ mod.display_name }}</h2>
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
