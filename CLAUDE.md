@@ -253,7 +253,17 @@ with the person's name (`ui/src/components/CohortPanel.tsx`: `CohortCard`, `Coho
 person, each measure in plain words with its term beneath and what it means and what is usual on hover; a value the file does
 not state reads "not recorded", a member not normalized "Not read yet". On the sample's Files tab (once normalized) and at the
 foot of About cohort for the members on this machine. *Choose from the catalog* (`ScorePicker`, on `GET /api/prs/scores`) searches names, traits and curated concepts, ticks rows (curated first, *Show 50 more*), marks a score already scored and one that gives no percentile today, and scores the chosen for everyone. `?user=`, `&cohort=ID`, `&example=KEY`,
-`&sample=USER/SAMPLE` and `&page=samples` name a view in the address. Tests: `tests/test_api.py` (the worker's `run_comparison` in
+`&sample=USER/SAMPLE` and `&page=samples` name a view in the address. **What the old app had and this one now has too** (Anton, 2026-12-22, after cloning main: dead top-bar tabs, an empty
+start page, no runs, no module choice): the top bar's three pages are links (`AppHeader.tsx`: `/`, `/catalog/` listing
+`GET /api/modules` in `ModuleCatalog.tsx`, `/faq/` being `docs/FAQ.md` written in at build, `pages/faq.astro`); with
+nothing open the main area is the old start page (`StartView.tsx`, its two diagrams in `journey.ts`, extracted from
+`webui/pages/annotate.py`; the pills of step 1 open the Sample editor and the example cohort); a sample and a cohort
+have an **Analysis runs** tab (`Runs.tsx` on `GET /api/jobs`: a sample lists every run touching it, a cohort the runs of
+its own people; kind, status, times, samples, modules, error, log tail, each annotation sample's run at
+`${dagster_ui}/runs/${run_id}`; read again every 3 s while a run is active, never two reads at once); and *New analysis
+→ Choose annotation modules* opens `ModulePicker.tsx` (a tick per module, all ticked, `POST /api/annotations` for the
+sample or every member, then the runs tab). **A UI change is checked by clicking every control in a browser** (his
+rule the same day): scripts beside the seat's notes click the top bar, the start page, the runs tab and the picker. Tests: `tests/test_api.py` (the worker's `run_comparison` in
 process with `build_report_context` patched, and the spawn path on two samples with empty `modules/`).
 
 ## MCP server (`just_dna_pipelines.lite_mcp`)
