@@ -2292,8 +2292,8 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         vcf_dir = get_user_output_dir() / self.safe_user_id / sample_name / "vcf_exports"
         if vcf_dir.exists():
             for f in vcf_dir.iterdir():
-                if not f.is_file():
-                    continue
+                if not f.is_file() or f.name.startswith("."):
+                    continue  # a dot name is an export still being written (`vcf_export_logic.PARTIAL_PREFIX`)
                 if not (f.name.endswith(".vcf") or f.name.endswith(".vcf.gz") or f.name.endswith(".vcf.bgz")):
                     continue
                 module = f.stem.replace("_annotated", "").replace(".vcf", "")

@@ -6,8 +6,11 @@ INFO field definitions so that annotation columns are written natively into
 the VCF INFO column.
 """
 
+import os
+import uuid
+from collections.abc import Callable
 from pathlib import Path
-from typing import Optional
+from typing import NamedTuple, Optional
 
 import polars as pl
 import polars_bio as pb
@@ -262,3 +265,79 @@ def export_combined_vcf(
             info_fields=len(ann_cols),
         )
         return vcf_path, len(df)
+
+
+#: The file name endings an exported VCF may have, by `vcf_extension`'s compression.
+VCF_EXTENSIONS: tuple[str, ...] = (".vcf", ".vcf.gz", ".vcf.bgz")
+#: A sample's export folder, beside its ``modules/``.
+VCF_EXPORTS_DIRNAME = "vcf_exports"
+#: Prefix of an export still being written; listings skip it (it starts with a dot).
+PARTIAL_PREFIX = ".partial-"
+
+
+class ExportedVcf(NamedTuple):
+    name: str
+    rows: int
+
+
+def vcf_extension(compression: str) -> str:
+    """The file extension of a VCF written with *compression* (``gz``, ``gzip``, ``bgz`` or none)."""
+    if compression == "bgz":
+        return ".vcf.bgz"
+    if compression in ("gz", "gzip"):
+        return ".vcf.gz"
+    return ".vcf"
+
+
+def _write_atomically(export_dir: Path, name: str, write: Callable[[Path], tuple[Path, int]]) -> ExportedVcf:
+    """Write *name* under a partial name, then move it into place: a reader never sees half a VCF, and two
+    exports of one sample never interleave in one file."""
+    partial = export_dir / f"{PARTIAL_PREFIX}{uuid.uuid4().hex}-{name}"
+    try:
+        _, rows = write(partial)
+        os.replace(partial, export_dir / name)
+    finally:
+        partial.unlink(missing_ok=True)
+    return ExportedVcf(name, rows)
+
+
+def export_sample_vcfs(
+    modules_dir: Path,
+    sample_dir: Path,
+    export_dir: Path,
+    normalized_parquet: Path | None = None,
+    modules: list[str] | None = None,
+    compression: str = "gz",
+    combined: bool = True,
+) -> list[ExportedVcf]:
+    """Export one sample's annotations as VCFs into *export_dir*: ``{module}_annotated`` for each
+    ``*_weights.parquet`` in *modules_dir* (only *modules* when given), ``ensembl_annotated`` when the
+    sample has a ``*_ensembl_annotated.parquet``, and, when *combined* and the normalized parquet exists,
+    ``all_annotations`` (every call of the sample with each module's columns joined in; reads the whole
+    genome). The ``user_vcf_exports`` asset and the HTTP API both call this."""
+    ext = vcf_extension(compression)
+    export_dir.mkdir(parents=True, exist_ok=True)
+    weight_files = sorted(modules_dir.glob("*_weights.parquet")) if modules_dir.is_dir() else []
+    if modules is not None:
+        allowed = set(modules)
+        weight_files = [f for f in weight_files if f.stem.removesuffix("_weights") in allowed]
+
+    exported: list[ExportedVcf] = []
+    module_parquets: dict[str, Path] = {}
+    for weights in weight_files:
+        module_name = weights.stem.removesuffix("_weights")
+        exported.append(_write_atomically(
+            export_dir, f"{module_name}_annotated{ext}", lambda out, src=weights: export_parquet_to_vcf(src, out)))
+        module_parquets[module_name] = weights
+
+    ensembl_candidates = sorted(sample_dir.glob("*_ensembl_annotated.parquet"))
+    ensembl_parquet = ensembl_candidates[0] if ensembl_candidates else None
+    if ensembl_parquet is not None:
+        exported.append(_write_atomically(
+            export_dir, f"ensembl_annotated{ext}", lambda out: export_parquet_to_vcf(ensembl_parquet, out)))
+
+    if combined and normalized_parquet is not None and normalized_parquet.exists() and module_parquets:
+        exported.append(_write_atomically(
+            export_dir, f"all_annotations{ext}",
+            lambda out: export_combined_vcf(normalized_parquet, module_parquets, out, ensembl_parquet)))
+    return exported

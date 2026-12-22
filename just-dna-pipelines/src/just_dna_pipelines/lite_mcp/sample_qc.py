@@ -110,7 +110,7 @@ def _ratio(numerator: int, denominator: int) -> Optional[float]:
     return numerator / denominator if denominator else None
 
 
-def _normalization_record(partition_key: str) -> dict[str, Any]:
+def normalization_record(partition_key: str) -> dict[str, Any]:
     ensure_dagster_home()
     with DagsterInstance.get() as instance:
         records = instance.fetch_materializations(
@@ -184,7 +184,7 @@ def compute_qc(sample_id: str, folder: Path) -> SampleQc:
                                          FLANK_BP)
     facet_path = folder / VCF_FACET_NAME
     facet = json.loads(facet_path.read_text(encoding="utf-8")) if facet_path.is_file() else {}
-    record = _normalization_record(sample_id)
+    record = normalization_record(sample_id)
     ancestry, confidence = _cached_ancestry(folder, key)
     before, after = record.get("rows_before_filter"), record.get("rows_after_filter", record.get("row_count"))
     return SampleQc(

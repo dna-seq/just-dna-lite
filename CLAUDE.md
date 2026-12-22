@@ -276,6 +276,21 @@ sample or every member, then the runs tab). **A UI change is checked by clicking
 rule the same day): scripts beside the seat's notes click the top bar, the start page, the runs tab and the picker. Tests: `tests/test_api.py` (the worker's `run_comparison` in
 process with `build_report_context` patched, and the spawn path on two samples with empty `modules/`).
 
+**A sample's files** (`just_dna_lite.api.sample_files`; the Reflex Files tab's features for the new UI, 2026-12-22):
+`GET /api/samples/{user}/{sample}/outputs` lists what the old tab lists (each module's parquets in `modules/` without
+`*_unread_sites.parquet`, the `*_ensembl_annotated.parquet`, `vcf_exports/`; a dot name is an export being written),
+newest first, each with kind, module, size, download and table URLs; `.../outputs/{name}` downloads one (attachment) and
+`.../outputs/{name}/table?offset&limit&sort&descending` pages a parquet (columns with dtypes, rows, total; at most
+`MAX_PAGE_ROWS`). A name is served only when the listing holds it and it resolves inside the sample's folder. Pages are
+O(page): a sorted page is cut from a copy sorted once (nulls last, ties in file order) under
+`<interim>/lite_mcp/table_sort_cache/`, keyed on path, size, mtime and sort, the 32 latest kept. `POST
+.../vcf-exports` {modules?, compression, combined} writes the `user_vcf_exports` asset's files through the same
+`vcf_export_logic.export_sample_vcfs` (each written under a `.partial-` name, then moved), in the request's thread, one
+export per sample (409 for a second); it records no Dagster materialization. `GET .../input` pages
+`user_vcf_normalized.parquet` with normalization's counts (`sample_qc.normalization_record`) and how many positions the
+filter dropped, `.../input/filtered-out` pages them; `GET /api/reports/{user}/{sample}/{name}/download` is a report as
+an attachment. Reads are the public user's alone in immutable mode; an export is refused there. Tests: `tests/test_api.py`.
+
 ## MCP server (`just_dna_pipelines.lite_mcp`)
 
 `uv run pipelines mcp` (stdio) and `uv run pipelines mcp --transport http` expose samples, modules,

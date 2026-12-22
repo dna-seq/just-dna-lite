@@ -56,6 +56,16 @@ from just_dna_pipelines.lite_mcp.server import JobView, SampleResult, ServerStat
 from just_dna_pipelines.lite_mcp.validation import ValidationReport
 from just_dna_pipelines.module_config import is_immutable_mode
 from just_dna_lite.api import store as store_api
+from just_dna_lite.api import sample_files
+from just_dna_lite.api.sample_files import (
+    DEFAULT_PAGE_ROWS,
+    MAX_PAGE_ROWS,
+    InputPreview,
+    OutputFile,
+    TablePage,
+    VcfExportRequest,
+    VcfExportResult,
+)
 
 # The one user directory a public demo serves; the web UI's `safe_user_id` in immutable mode.
 PUBLIC_USER = "public"
@@ -245,6 +255,31 @@ def ops_errors(invalid_status: int = status.HTTP_400_BAD_REQUEST) -> Iterator[No
         raise HTTPException(status_code=invalid_status, detail=str(exc)) from exc
 
 
+@contextmanager
+def file_errors() -> Iterator[None]:
+    """`sample_files`' refusals as HTTP: 404 no such file, 400 a request it cannot meet, 409 an export running."""
+    try:
+        yield
+    except sample_files.NotFound as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except sample_files.Invalid as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except sample_files.Busy as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+def sample_parts(user: str, sample: str) -> tuple[str, str]:
+    """*user* and *sample* as two plain path components a reader may read (the public user alone on a demo)."""
+    _public_only(safe_component(user, "user"))
+    return user, safe_component(sample, "sample")
+
+
+PageOffset = Annotated[int, Query(ge=0, description="First row of the page")]
+PageLimit = Annotated[int, Query(ge=1, le=MAX_PAGE_ROWS, description="Rows in the page")]
+PageSort = Annotated[str | None, Query(description="Column to sort by (nulls last, ties in file order)")]
+PageDescending = Annotated[bool, Query(description="Sort descending")]
+
+
 def resolve_comparison_file(user: str, name: str) -> Path:
     """The comparison a URL names, or the HTTP error that says why not."""
     _public_only(safe_component(user, "user"))
@@ -349,6 +384,85 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     def get_report(user: str, sample: str, name: str) -> FileResponse:
         """One report's HTML, byte for byte."""
         return FileResponse(resolve_report_file(user, sample, name), media_type="text/html")
+
+    @app.get(
+        "/api/reports/{user}/{sample}/{name}/download",
+        tags=["reports"],
+        operation_id="downloadReport",
+        response_class=FileResponse,
+        responses={200: {"content": {"text/html": {}}, "description": "The report, as an attachment"}},
+    )
+    def download_report(user: str, sample: str, name: str) -> FileResponse:
+        """One report's HTML as a file to save (``Content-Disposition: attachment``), byte for byte."""
+        return FileResponse(resolve_report_file(user, sample, name), media_type="text/html", filename=name)
+
+    @app.get("/api/samples/{user}/{sample}/outputs", tags=["files"], operation_id="listOutputFiles")
+    def list_output_files(user: str, sample: str) -> list[OutputFile]:
+        """A sample's data files, newest first: each module's parquets (``modules/``, without the run's
+        ``*_unread_sites.parquet``), the Ensembl annotation and the VCF exports, as the Reflex UI's Files tab
+        lists them."""
+        return sample_files.list_outputs(*sample_parts(user, sample))
+
+    @app.get(
+        "/api/samples/{user}/{sample}/outputs/{name}",
+        tags=["files"],
+        operation_id="downloadOutputFile",
+        response_class=FileResponse,
+        responses={200: {"content": {"application/octet-stream": {}}, "description": "The file, as an attachment"}},
+    )
+    def download_output_file(user: str, sample: str, name: str) -> FileResponse:
+        """One listed data file, byte for byte, as an attachment; any name the listing does not hold is a 404."""
+        user, sample = sample_parts(user, sample)
+        with file_errors():
+            path = sample_files.resolve_output(user, sample, safe_component(name, "file name"))
+        return FileResponse(path, media_type="application/octet-stream", filename=name)
+
+    @app.get("/api/samples/{user}/{sample}/outputs/{name}/table", tags=["files"], operation_id="getOutputTable")
+    def get_output_table(user: str, sample: str, name: str, offset: PageOffset = 0,
+                         limit: PageLimit = DEFAULT_PAGE_ROWS, sort: PageSort = None,
+                         descending: PageDescending = False) -> TablePage:
+        """A page of a listed parquet file: its columns and dtypes, the rows, and the table's row count. A sorted
+        page is cut from a sorted copy made once per file version and sort, so paging stays O(page)."""
+        user, sample = sample_parts(user, sample)
+        with file_errors():
+            path = sample_files.resolve_output(user, sample, safe_component(name, "file name"))
+            return sample_files.table_page(path, offset, limit, sort, descending)
+
+    @app.post(
+        "/api/samples/{user}/{sample}/vcf-exports",
+        tags=["files"],
+        operation_id="exportVcf",
+        dependencies=[refuse_when_immutable("Exporting to VCF")],
+    )
+    def export_vcf(user: str, sample: str, body: VcfExportRequest) -> VcfExportResult:
+        """Write the sample's annotations as VCFs into its ``vcf_exports/`` (the Reflex UI's export, the
+        ``user_vcf_exports`` asset's files): ``{module}_annotated``, ``ensembl_annotated`` when there is an Ensembl
+        annotation, and ``all_annotations``. Answers when they are written; 409 while another export of the sample
+        runs, 404 when it has no module results."""
+        user, sample = sample_parts(user, sample)
+        with file_errors():
+            result = sample_files.export_vcfs(user, sample, body)
+        log_message(message_type="api:vcf_exported", sample=f"{user}/{sample}", files=list(result.rows))
+        return result
+
+    @app.get("/api/samples/{user}/{sample}/input", tags=["files"], operation_id="getInputPreview")
+    def get_input_preview(user: str, sample: str, offset: PageOffset = 0, limit: PageLimit = DEFAULT_PAGE_ROWS,
+                          sort: PageSort = None, descending: PageDescending = False) -> InputPreview:
+        """A page of the sample's normalized genome (``user_vcf_normalized.parquet``, what every annotation reads),
+        normalization's counts (records before and after the quality filter) and how many positions the filter
+        dropped; ``status: not_normalized`` before normalization."""
+        user, sample = sample_parts(user, sample)
+        with file_errors():
+            return sample_files.input_preview(user, sample, offset, limit, sort, descending)
+
+    @app.get("/api/samples/{user}/{sample}/input/filtered-out", tags=["files"], operation_id="getFilteredOutSites")
+    def get_filtered_out_sites(user: str, sample: str, offset: PageOffset = 0, limit: PageLimit = DEFAULT_PAGE_ROWS,
+                               sort: PageSort = None, descending: PageDescending = False) -> TablePage:
+        """A page of the positions whose records the quality filter dropped (``chrom``, ``start``); 404 for a
+        normalized file that predates the record."""
+        user, sample = sample_parts(user, sample)
+        with file_errors():
+            return sample_files.filtered_out_page(user, sample, offset, limit, sort, descending)
 
     @app.get("/api/modules", tags=["modules"], operation_id="listModules")
     def list_modules(

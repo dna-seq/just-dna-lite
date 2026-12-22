@@ -12,6 +12,7 @@ it ends at once) and follows it through the event stream.
 from __future__ import annotations
 
 import asyncio
+import gzip
 import json
 import os
 import shutil
@@ -39,6 +40,7 @@ from just_dna_compiler.compiler import compile_module
 from typer.testing import CliRunner
 
 from just_dna_pipelines.lite_mcp import cohort_prs, cohorts, examples, prs_catalog, sample_qc
+from just_dna_lite.api import sample_files
 from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_comparison_file, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
@@ -63,6 +65,13 @@ EXPECTED_ROUTES = {
     ("GET", "/api/samples"),
     ("GET", "/api/samples/{user}/{sample}/reports"),
     ("GET", "/api/reports/{user}/{sample}/{name}"),
+    ("GET", "/api/reports/{user}/{sample}/{name}/download"),
+    ("GET", "/api/samples/{user}/{sample}/outputs"),
+    ("GET", "/api/samples/{user}/{sample}/outputs/{name}"),
+    ("GET", "/api/samples/{user}/{sample}/outputs/{name}/table"),
+    ("POST", "/api/samples/{user}/{sample}/vcf-exports"),
+    ("GET", "/api/samples/{user}/{sample}/input"),
+    ("GET", "/api/samples/{user}/{sample}/input/filtered-out"),
     ("GET", "/api/modules"),
     ("POST", "/api/modules/install"),
     ("DELETE", "/api/modules/{name}"),
@@ -1311,6 +1320,13 @@ def test_a_comparison_path_that_leaves_the_folder_is_refused(home: Path, name: s
         ("GET", "/api/users/alice/cohorts", None),
         ("GET", "/api/users/alice/comparisons", None),
         ("GET", "/api/users/alice/comparisons/c.html", None),
+        ("GET", "/api/reports/alice/s1/report.html/download", None),
+        ("GET", "/api/samples/alice/s1/outputs", None),
+        ("GET", "/api/samples/alice/s1/outputs/m_weights.parquet", None),
+        ("GET", "/api/samples/alice/s1/outputs/m_weights.parquet/table", None),
+        ("GET", "/api/samples/alice/s1/input", None),
+        ("GET", "/api/samples/alice/s1/input/filtered-out", None),
+        ("POST", "/api/samples/public/s/vcf-exports", {}),
     ],
 )
 def test_the_public_demo_refuses_with_the_reason(
@@ -1691,3 +1707,278 @@ def test_the_public_demo_browses_the_store_but_never_installs_or_removes(
     assert client.post("/api/store/modules/just-dna-seq/lactose_tolerance/install", json={}).status_code == 403
     assert client.delete("/api/store/modules/just-dna-seq/lactose_tolerance").status_code == 403
     assert not any(store_home.iterdir())
+
+
+# --- A sample's files: outputs, table pages, VCF export, the input preview ---------------------------------
+
+# Each listed file and its kind and module, as the Reflex UI's Files tab reads its name.
+LISTED_OUTPUTS = {
+    "modules/m_weights.parquet": ("weights", "m"),
+    "modules/m_annotations.parquet": ("annotations", "m"),
+    "modules/m_studies.parquet": ("studies", "m"),
+    "modules/apoe_phenotypes.parquet": ("phenotypes", "apoe"),
+    "modules/extra.parquet": ("data", "extra"),
+    "s1_ensembl_annotated.parquet": ("ensembl", "ensembl"),
+    "vcf_exports/m_annotated.vcf.gz": ("vcf_export", "m"),
+    "vcf_exports/all_annotations.vcf.gz": ("vcf_export", "all"),
+}
+# Beside them and never listed: the run's record of unread positions, an export being written, other files.
+UNLISTED_OUTPUTS = ("modules/m_unread_sites.parquet", "modules/.hidden.parquet", "vcf_exports/.partial-x-m_annotated.vcf.gz",
+                    "vcf_exports/notes.txt", "user_vcf_normalized.parquet", "modules/readme.txt")
+
+
+def _table(rows: int) -> pl.DataFrame:
+    """A table with ties, nulls, NaN, unicode and binary, so order and serialization are both tested."""
+    return pl.DataFrame({
+        "chrom": [None if i % 17 == 0 else ["1", "2", "X", "MT"][(i * 7) % 4] for i in range(rows)],
+        "start": [(i * 7919) % 50 for i in range(rows)],                       # many ties
+        "weight": [None if i % 11 == 0 else (float("nan") if i % 23 == 0 else ((i * 37) % 101) / 10 - 5)
+                   for i in range(rows)],
+        "gene": [f"gène{(i * 13) % 29}" for i in range(rows)],
+        "raw": [bytes([i % 256]) for i in range(rows)],
+        "alleles": [[i, i + 1] for i in range(rows)],
+    }, schema={"chrom": pl.String, "start": pl.UInt32, "weight": pl.Float64, "gene": pl.String, "raw": pl.Binary,
+               "alleles": pl.List(pl.Int64)})
+
+
+def _as_json(frame: pl.DataFrame) -> list[dict]:
+    if "raw" in frame.columns:
+        frame = frame.with_columns(pl.col("raw").bin.encode("hex"))
+    return json.loads(frame.write_json())
+
+
+def add_outputs(home: Path, user: str = "alice", sample: str = "s1") -> Path:
+    """Every file of LISTED_OUTPUTS and UNLISTED_OUTPUTS in the sample's folder; the first listed is the newest."""
+    folder = home / "output" / user / sample
+    for age, relative in enumerate([*LISTED_OUTPUTS, *UNLISTED_OUTPUTS]):
+        path = folder / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.suffix == ".parquet":
+            _table(5 + age).write_parquet(path)
+        else:
+            path.write_bytes(f"file {relative}".encode())
+        os.utime(path, (1_800_000_000 - age * 60, 1_800_000_000 - age * 60))
+    return folder
+
+
+def test_a_sample_s_outputs_are_listed_newest_first_and_downloaded_byte_for_byte(client: TestClient, home: Path) -> None:
+    folder = add_outputs(home)
+    listed = client.get("/api/samples/alice/s1/outputs").json()
+    assert [f["name"] for f in listed] == [Path(r).name for r in LISTED_OUTPUTS]
+    for item, (relative, (kind, module)) in zip(listed, LISTED_OUTPUTS.items()):
+        assert (item["kind"], item["module"]) == (kind, module)
+        top = Path(relative).parts[0]
+        assert item["folder"] == (top if top in ("modules", "vcf_exports") else "sample")
+        served = client.get(item["url"])
+        assert served.status_code == 200
+        assert served.content == (folder / relative).read_bytes() and item["size_bytes"] == len(served.content)
+        assert served.headers["content-disposition"].startswith("attachment")
+        assert (item["table_url"] is not None) == relative.endswith(".parquet")
+    for relative in UNLISTED_OUTPUTS:
+        assert client.get(f"/api/samples/alice/s1/outputs/{Path(relative).name}").status_code in (400, 404)
+    assert client.get("/api/samples/alice/never_ran/outputs").json() == []
+
+
+def test_a_report_downloads_as_an_attachment_of_the_same_bytes(client: TestClient, home: Path) -> None:
+    reports_dir = add_sample(home, "alice", "s1.vcf", reports=("report.html",))
+    saved = client.get("/api/reports/alice/s1/report.html/download")
+    assert saved.status_code == 200
+    assert saved.content == (reports_dir / "report.html").read_bytes()
+    assert saved.content == client.get("/api/reports/alice/s1/report.html").content
+    disposition = saved.headers["content-disposition"]
+    assert disposition.startswith("attachment") and "report.html" in disposition
+    assert client.get("/api/reports/alice/s1/absent.html/download").status_code == 404
+
+
+def test_table_pages_are_the_parquet_s_rows_in_file_order_and_in_any_column_s_sort(client: TestClient,
+                                                                                   home: Path) -> None:
+    folder = home / "output" / "alice" / "s1" / "modules"
+    folder.mkdir(parents=True)
+    table = _table(257)
+    table.write_parquet(folder / "m_weights.parquet")
+    url = "/api/samples/alice/s1/outputs/m_weights.parquet/table"
+
+    first = client.get(url, params={"limit": 50}).json()
+    assert first["total"] == table.height
+    assert [(c["name"], c["dtype"]) for c in first["columns"]] == [(n, str(d)) for n, d in table.schema.items()]
+    pages = [client.get(url, params={"offset": offset, "limit": 50}).json() for offset in range(0, 300, 50)]
+    assert [row for page in pages for row in page["rows"]] == _as_json(table)        # pages tile the file, in order
+    assert all(page["total"] == table.height for page in pages)
+    assert client.get(url, params={"offset": 1000}).json()["rows"] == []
+
+    for column in ("start", "weight", "chrom", "gene"):
+        for descending in (False, True):
+            expected = table.sort(column, descending=descending, nulls_last=True, maintain_order=True)
+            got = [row for offset in range(0, table.height, 100) for row in client.get(
+                url, params={"offset": offset, "limit": 100, "sort": column, "descending": descending}).json()["rows"]]
+            assert got == _as_json(expected), (column, descending)
+
+    assert client.get(url, params={"sort": "nope"}).status_code == 400
+    assert client.get(url, params={"sort": "alleles"}).status_code == 400              # a list has no order
+    assert client.get(url, params={"limit": sample_files.MAX_PAGE_ROWS + 1}).status_code == 422
+    assert client.get(url, params={"offset": -1}).status_code == 422
+    vcf = home / "output" / "alice" / "s1" / "vcf_exports" / "m_annotated.vcf"
+    vcf.parent.mkdir()
+    vcf.write_text("##fileformat=VCFv4.3\n", encoding="utf-8")
+    assert client.get("/api/samples/alice/s1/outputs/m_annotated.vcf/table").status_code == 400
+
+
+def test_a_sorted_page_is_cut_from_one_sorted_copy_made_again_only_when_the_file_changes(client: TestClient,
+                                                                                        home: Path) -> None:
+    folder = home / "output" / "alice" / "s1" / "modules"
+    folder.mkdir(parents=True)
+    path = folder / "m_weights.parquet"
+    _table(120).write_parquet(path)
+    url = "/api/samples/alice/s1/outputs/m_weights.parquet/table"
+    cache = home / "interim" / "lite_mcp" / sample_files.SORT_CACHE_DIRNAME
+
+    def copies() -> set[str]:
+        return {p.name for p in cache.glob("*.parquet")} if cache.is_dir() else set()
+
+    client.get(url)                                                     # unsorted: no copy
+    assert copies() == set()
+    for offset in (0, 40, 80):
+        client.get(url, params={"sort": "start", "offset": offset, "limit": 40})
+    assert len(copies()) == 1
+    client.get(url, params={"sort": "start", "descending": True})
+    assert len(copies()) == 2
+    before = copies()
+    changed = _table(60).reverse()
+    changed.write_parquet(path)
+    os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 10**9))
+    page = client.get(url, params={"sort": "start", "limit": 1000}).json()
+    assert page["total"] == 60 and len(copies() - before) == 1           # a new file version, a new copy
+    assert page["rows"] == _as_json(changed.sort("start", nulls_last=True, maintain_order=True))
+
+
+def test_a_vcf_export_writes_the_files_the_old_ui_wrote_and_lists_them(client: TestClient, home: Path) -> None:
+    folder = home / "output" / "alice" / "s1"
+    (folder / "modules").mkdir(parents=True)
+    normalized = pl.DataFrame(
+        {"chrom": ["1", "1", "2", "X"], "start": [100, 200, 300, 400], "ref": ["A", "C", "G", "T"],
+         "alt": ["G", "T", "A", "C"], "id": ["rs1", None, "rs3", None], "GT": ["0/1", "1/1", "0/1", "0/1"]},
+        schema_overrides={"start": pl.UInt32})
+    normalized.write_parquet(folder / "user_vcf_normalized.parquet")
+    weights = {
+        "m": pl.DataFrame({"chrom": ["1", "2"], "start": [100, 300], "ref": ["A", "G"], "alt": ["G", "A"],
+                           "rsid": ["rs1", "rs3"], "genotype": ["A/G", "A/G"], "weight": [0.5, -1.0],
+                           "phenotype": ["tastes bitter; ünïcode", None]}, schema_overrides={"start": pl.UInt32}),
+        "n": pl.DataFrame({"chrom": ["X"], "start": [400], "ref": ["T"], "alt": ["C"], "rsid": ["rs4"],
+                           "genotype": ["T/C"], "weight": [1.0]}, schema_overrides={"start": pl.UInt32}),
+    }
+    for name, frame in weights.items():
+        frame.write_parquet(folder / "modules" / f"{name}_weights.parquet")
+    url = "/api/samples/alice/s1/vcf-exports"
+
+    only_m = client.post(url, json={"modules": ["m"], "combined": False}).json()
+    assert only_m["rows"] == {"m_annotated.vcf.gz": weights["m"].height}
+
+    result = client.post(url, json={}).json()
+    expected_rows = {"m_annotated.vcf.gz": weights["m"].height, "n_annotated.vcf.gz": weights["n"].height,
+                     "all_annotations.vcf.gz": normalized.height}
+    assert result["rows"] == expected_rows
+    assert {f["name"] for f in result["exported"]} == set(expected_rows)
+    listed = {f["name"]: f for f in client.get("/api/samples/alice/s1/outputs").json() if f["kind"] == "vcf_export"}
+    assert set(listed) == set(expected_rows)
+    assert not [p for p in (folder / "vcf_exports").iterdir() if p.name.startswith(".")]   # no partial left behind
+    for name, rows in expected_rows.items():
+        text = gzip.decompress(client.get(listed[name]["url"]).content).decode()
+        assert len([line for line in text.splitlines() if line and not line.startswith("#")]) == rows
+    combined = gzip.decompress(client.get(listed["all_annotations.vcf.gz"]["url"]).content).decode()
+    assert "m_weight=0.5" in combined and "n_weight=1" in combined      # each module's columns, by module
+
+    assert client.post(url, json={"modules": ["absent"]}).status_code == 400
+    assert client.post("/api/samples/alice/never_ran/vcf-exports", json={}).status_code == 404
+    assert client.post("/api/samples/alice/%2e%2e/vcf-exports", json={}).status_code in (400, 404)
+
+
+def test_a_second_export_of_one_sample_while_one_runs_is_a_409(client: TestClient, home: Path) -> None:
+    folder = home / "output" / "alice" / "s1" / "modules"
+    folder.mkdir(parents=True)
+    _table(3).write_parquet(folder / "m_weights.parquet")
+    with sample_files._lock_for(f"export:{folder.parent}"):
+        response = client.post("/api/samples/alice/s1/vcf-exports", json={})
+    assert response.status_code == 409 and "already being written" in response.json()["detail"]
+    assert not (folder.parent / "vcf_exports").exists()
+
+
+def test_the_input_preview_pages_the_normalized_genome_with_normalization_s_counts(client: TestClient,
+                                                                                 home: Path) -> None:
+    add_sample(home, "alice", "s1.vcf")
+    url = "/api/samples/alice/s1/input"
+    assert client.get(url).json() == sample_files.InputPreview(
+        sample_id="alice/s1", status="not_normalized").model_dump(mode="json")
+    folder = home / "output" / "alice" / "s1"
+    genome = _table(140).drop("raw", "alleles")
+    genome.write_parquet(folder / "user_vcf_normalized.parquet")
+
+    unrecorded = client.get(url, params={"limit": 1000}).json()
+    assert unrecorded["status"] == "ready"
+    assert unrecorded["filtered_out_sites"] is None and unrecorded["filtered_out_url"] is None  # predates the record
+    assert unrecorded["normalization"]["rows_before_filter"] is None                        # never materialized
+    assert unrecorded["table"]["rows"] == _as_json(genome)
+    assert client.get(f"{url}/filtered-out").status_code == 404
+
+    dropped = pl.DataFrame({"chrom": ["1", "2", "2"], "start": [5, 9, 3]}, schema_overrides={"start": pl.UInt32})
+    dropped.write_parquet(folder / restoration.FILTERED_OUT_SITES_NAME)
+    with DagsterInstance.get() as instance:
+        instance.report_runless_asset_event(AssetMaterialization(
+            asset_key="user_vcf_normalized", partition="alice/s1",
+            metadata={"rows_before_filter": MetadataValue.int(genome.height + dropped.height),
+                      "rows_after_filter": MetadataValue.int(genome.height),
+                      "rows_removed": MetadataValue.int(dropped.height),
+                      "quality_filters_hash": MetadataValue.text("abc"),
+                      "normalization_version": MetadataValue.int(5)}))
+    page = client.get(url, params={"offset": 20, "limit": 30, "sort": "start", "descending": True}).json()
+    counts = page["normalization"]
+    assert counts["rows_before_filter"] - counts["rows_after_filter"] == counts["rows_removed"] == page["filtered_out_sites"]
+    assert counts["rows_after_filter"] == page["table"]["total"] == genome.height
+    assert (counts["quality_filters_hash"], counts["normalization_version"]) == ("abc", 5)
+    assert page["table"]["rows"] == _as_json(
+        genome.sort("start", descending=True, nulls_last=True, maintain_order=True).slice(20, 30))
+    sites = client.get(page["filtered_out_url"], params={"sort": "start"}).json()
+    assert sites["rows"] == dropped.sort("start", maintain_order=True).to_dicts() and sites["total"] == dropped.height
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "/api/samples/alice/s1/outputs/..%2F..%2Fsecret.parquet",
+        "/api/samples/alice/s1/outputs/%2e%2e",
+        "/api/samples/alice/s1/outputs/..%5Csecret.parquet",
+        "/api/samples/alice/%2e%2e/outputs/secret.parquet",
+        "/api/samples/%2e%2e/s1/outputs",
+        "/api/samples/alice/s1/outputs/link_weights.parquet",
+        "/api/samples/alice/s1/outputs/link_weights.parquet/table",
+        "/api/samples/alice/s1/outputs/secret.parquet",
+        "/api/samples/alice/s1/outputs/secret.parquet/table",
+        "/api/samples/alice/s1/outputs/user_vcf_normalized.parquet/table",
+        "/api/samples/alice/%2e%2e/input",
+        "/api/samples/alice/s1%2F..%2Fs2/input",
+    ],
+)
+def test_no_url_reads_a_file_outside_the_sample_s_outputs(client: TestClient, home: Path, url: str) -> None:
+    folder = add_outputs(home)
+    secret = pl.DataFrame({"SECRET": ["SECRET"]})
+    for place in (home / "output", home / "output" / "alice", folder, home):
+        secret.write_parquet(place / "secret.parquet")
+    (folder / "modules" / "link_weights.parquet").symlink_to(home / "secret.parquet")
+    response = client.get(url)
+    assert response.status_code in (400, 404)
+    assert "SECRET" not in response.text
+    assert "link_weights.parquet" not in {f["name"] for f in client.get("/api/samples/alice/s1/outputs").json()}
+
+
+@pytest.mark.usefixtures("immutable")
+def test_the_public_demo_serves_the_public_user_s_files_and_writes_no_export(client: TestClient, home: Path) -> None:
+    folder = add_outputs(home, user="public", sample="open")
+    _table(9).drop("raw", "alleles").write_parquet(folder / "user_vcf_normalized.parquet")
+    listed = client.get("/api/samples/public/open/outputs").json()
+    assert [f["name"] for f in listed] == [Path(r).name for r in LISTED_OUTPUTS]
+    assert client.get(listed[0]["table_url"]).json()["total"] == 5
+    assert client.get(listed[0]["url"]).status_code == 200
+    assert client.get("/api/samples/public/open/input").json()["table"]["total"] == 9
+    before = sorted(p.name for p in (folder / "vcf_exports").iterdir())
+    refused = client.post("/api/samples/public/open/vcf-exports", json={})
+    assert refused.status_code == 403
+    assert sorted(p.name for p in (folder / "vcf_exports").iterdir()) == before

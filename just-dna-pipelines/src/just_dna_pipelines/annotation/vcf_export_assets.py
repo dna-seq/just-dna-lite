@@ -8,30 +8,21 @@ VCF with all annotations packed into INFO fields.
 from pathlib import Path
 
 from dagster import (
-    asset,
     AssetExecutionContext,
     AssetIn,
-    Output,
     MetadataValue,
+    Output,
+    asset,
 )
 
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.configs import VcfExportConfig
-from just_dna_pipelines.annotation.vcf_export_logic import (
-    export_parquet_to_vcf,
-    export_combined_vcf,
-)
 from just_dna_pipelines.annotation.resources import get_user_output_dir
+from just_dna_pipelines.annotation.vcf_export_logic import (
+    VCF_EXPORTS_DIRNAME,
+    export_sample_vcfs,
+)
 from just_dna_pipelines.runtime import resource_tracker
-
-
-def _vcf_extension(compression: str) -> str:
-    """Return file extension based on compression setting."""
-    if compression == "bgz":
-        return ".vcf.bgz"
-    if compression in ("gz", "gzip"):
-        return ".vcf.gz"
-    return ".vcf"
 
 
 @asset(
@@ -83,14 +74,12 @@ def user_vcf_exports(
     user_name = config.user_name or user_name
     sample_name = config.sample_name or sample_name
 
-    ext = _vcf_extension(config.compression)
-
     modules_dir = user_hf_module_annotations
     if not modules_dir.is_dir():
         modules_dir = modules_dir.parent
 
-    export_dir = get_user_output_dir() / partition_key / "vcf_exports"
-    export_dir.mkdir(parents=True, exist_ok=True)
+    sample_dir = get_user_output_dir() / partition_key
+    export_dir = sample_dir / VCF_EXPORTS_DIRNAME
 
     normalized_path = user_vcf_normalized
     if normalized_path.is_dir():
@@ -99,52 +88,20 @@ def user_vcf_exports(
             normalized_path = candidates[0]
 
     with resource_tracker("VCF Export", context=context):
-        module_parquets: dict[str, Path] = {}
-        exported_files: list[str] = []
-        total_rows = 0
-
-        weight_files = sorted(modules_dir.glob("*_weights.parquet"))
-        if config.modules:
-            allowed = set(config.modules)
-            weight_files = [f for f in weight_files if f.stem.replace("_weights", "") in allowed]
-
-        for wf in weight_files:
-            module_name = wf.stem.replace("_weights", "")
-            vcf_out = export_dir / f"{module_name}_annotated{ext}"
-
-            logger.info(f"Exporting module '{module_name}' -> {vcf_out.name}")
-            _, rows = export_parquet_to_vcf(wf, vcf_out)
-            module_parquets[module_name] = wf
-            exported_files.append(vcf_out.name)
-            total_rows += rows
-            logger.info(f"  {module_name}: {rows} variants")
-
-        ensembl_parquet: Path | None = None
-        sample_dir = get_user_output_dir() / partition_key
-        ensembl_candidates = list(sample_dir.glob("*_ensembl_annotated.parquet"))
-        if ensembl_candidates:
-            ensembl_parquet = ensembl_candidates[0]
-            vcf_out = export_dir / f"ensembl_annotated{ext}"
-            logger.info(f"Exporting Ensembl annotations -> {vcf_out.name}")
-            _, rows = export_parquet_to_vcf(ensembl_parquet, vcf_out)
-            exported_files.append(vcf_out.name)
-            total_rows += rows
-            logger.info(f"  ensembl: {rows} variants")
-
-        if normalized_path.exists() and module_parquets:
-            combined_vcf = export_dir / f"all_annotations{ext}"
-            logger.info(f"Building combined VCF -> {combined_vcf.name}")
-            _, rows = export_combined_vcf(
-                normalized_parquet=normalized_path,
-                module_parquets=module_parquets,
-                vcf_path=combined_vcf,
-                ensembl_parquet=ensembl_parquet,
-            )
-            exported_files.append(combined_vcf.name)
-            logger.info(f"  combined: {rows} variants")
+        exported = export_sample_vcfs(
+            modules_dir,
+            sample_dir,
+            export_dir,
+            normalized_parquet=normalized_path,
+            modules=config.modules or None,
+            compression=config.compression,
+        )
+        for item in exported:
+            logger.info(f"  {item.name}: {item.rows} variants")
+        exported_files = [item.name for item in exported]
 
     total_size_mb = sum(
-        f.stat().st_size for f in export_dir.iterdir() if f.is_file()
+        f.stat().st_size for f in export_dir.iterdir() if f.is_file() and not f.name.startswith(".")
     ) / (1024 * 1024)
 
     metadata_dict = {
