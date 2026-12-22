@@ -34,7 +34,7 @@ from fastapi.staticfiles import StaticFiles
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
-from just_dna_lite.api import cohort_prs, cohorts, examples, prs_catalog, samples
+from just_dna_lite.api import cohort_prs, cohorts, examples, prs_catalog, sample_qc, samples
 from just_dna_lite.api.cohorts import COHORT_ID_PATTERN, Cohort, CohortNotFound, CohortState, NoPreviousCohort
 from just_dna_lite.api.examples import ExampleCohortView, UnknownExample
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
@@ -694,6 +694,16 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         saved them."""
         _public_only(safe_component(user, "user"))
         return samples.read_details(_listed_sample(user, sample).sample_id)
+
+    @app.get("/api/samples/{user}/{sample}/qc", tags=["samples"], operation_id="getSampleQc")
+    def get_sample_qc(user: str, sample: str) -> sample_qc.SampleQc:
+        """The sample's sequencing quality as normalization left it: records kept and dropped, SNVs and indels,
+        het/hom and Ti/Tv, depth and GQ spread, callset scope, calls per chromosome, chrX heterozygosity, phasing,
+        inferred ancestry. Computed once per normalized file (about 10 s for a genome) and cached beside it;
+        ``status: not_normalized`` before normalization. A null field is one the file does not state."""
+        _public_only(safe_component(user, "user"))
+        sample_id = _listed_sample(user, sample).sample_id
+        return sample_qc.sample_qc(sample_id, cohort_prs.sample_dir(sample_id))
 
     @app.patch(
         "/api/samples/{user}/{sample}/details",

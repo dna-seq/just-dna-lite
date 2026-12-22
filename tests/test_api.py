@@ -32,7 +32,7 @@ from fsspec.implementations.local import LocalFileSystem
 from just_dna_compiler.compiler import compile_module
 from typer.testing import CliRunner
 
-from just_dna_lite.api import cohort_prs, cohorts, examples, prs_catalog
+from just_dna_lite.api import cohort_prs, cohorts, examples, prs_catalog, sample_qc
 from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_comparison_file, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
@@ -86,6 +86,7 @@ EXPECTED_ROUTES = {
     ("GET", "/api/samples/{user}/{sample}/prs"),
     ("GET", "/api/samples/{user}/{sample}/prs/chart"),
     ("GET", "/api/samples/{user}/{sample}/details"),
+    ("GET", "/api/samples/{user}/{sample}/qc"),
     ("PATCH", "/api/samples/{user}/{sample}/details"),
     ("GET", "/api/prs/scores"),
     ("POST", "/api/users/{user}/comparisons"),
@@ -1326,3 +1327,53 @@ def test_the_served_api_answers_over_a_real_socket(home: Path) -> None:
     finally:
         proc.terminate()
         proc.wait(timeout=30)
+
+
+#: (chrom, start, ref, alt, GT, DP, GQ) and what each row is, the expected counts below summed from these words.
+QC_ROWS = [
+    ("1", 100, "A", "G", "0/1", 10, 30),        # SNV, transition, het
+    ("1", 200, "A", "C", "1/1", 20, 40),        # SNV, transversion, hom-alt
+    ("1", 300, "AT", "A", "0|1", None, 50),     # indel, het, phased; no depth stated
+    ("2", 400, "G", "A|T", "1/2", 40, 60),      # multi-allelic SNV, het, not in Ti/Tv
+    ("X", 500, "C", "T", "1/1", 30, None),      # SNV, transition, hom-alt on X
+    ("X", 600, "C", "T", "0/1", 30, None),      # SNV, transition, het on X
+    ("MT", 700, "A", "G", "1", 50, None),       # haploid: a call, neither het nor hom-alt
+    ("Y", 800, "A", "<*>", "./.", None, None),  # symbolic, no call
+]
+
+
+def test_a_sample_s_sequencing_quality_is_read_from_its_normalized_file_once(
+        client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Anton, 2026-12-22: "if it did normalization it should also provide technical info on sample: depth, number of
+    variants and so on. Imagine what geneticists might need"."""
+    add_sample(home, "alice", "s1.vcf")
+    assert client.get("/api/samples/alice/s1/qc").json()["status"] == "not_normalized"
+    folder = home / "output" / "alice" / "s1"
+    pl.DataFrame(QC_ROWS, schema={"chrom": pl.String, "start": pl.UInt32, "ref": pl.String, "alt": pl.String,
+                                  "GT": pl.String, "DP": pl.Int32, "GQ": pl.Int32}, orient="row"
+                 ).write_parquet(folder / "user_vcf_normalized.parquet")
+    computed: list[str] = []
+    real = sample_qc.compute_qc
+    monkeypatch.setattr(sample_qc, "compute_qc", lambda sid, f: computed.append(sid) or real(sid, f))
+
+    qc = client.get("/api/samples/alice/s1/qc").json()
+    assert qc["status"] == "ready" and computed == ["alice/s1"]
+    assert (qc["calls"], qc["snvs"], qc["indels"], qc["other_variants"], qc["multiallelic_sites"]) == (8, 6, 1, 1, 1)
+    assert (qc["heterozygous"], qc["homozygous_alt"], qc["het_hom_ratio"]) == (4, 2, 2.0)
+    assert qc["ti_tv"] == 4.0                                     # rows 1, 5, 6, 7 against row 2
+    assert qc["phased_share"] == pytest.approx(1 / 6)             # one phased among six two-allele calls
+    assert (qc["depth"]["median"], qc["depth"]["stated"]) == (30.0, 6)          # row 3 and row 8 state none
+    assert qc["depth"]["p10"] <= qc["depth"]["median"] <= qc["depth"]["p90"]
+    assert qc["genotype_quality"]["stated"] == 4 and qc["genotype_quality"]["median"] == 45.0
+    assert qc["calls_per_chromosome"] == {"1": 3, "2": 1, "X": 2, "Y": 1, "MT": 1}
+    assert list(qc["calls_per_chromosome"]) == ["1", "2", "X", "Y", "MT"]
+    assert (qc["chrx_het_share"], qc["chry_calls"], qc["mt_calls"]) == (0.5, 1, 1)
+    assert qc["callset_scope"] == "targeted" and "below" in qc["callset_scope_reason"]
+    assert qc["records_in_vcf"] is None and qc["build"] is None and qc["ancestry"] is None  # not stated: null
+
+    assert client.get("/api/samples/alice/s1/qc").json() == qc and computed == ["alice/s1"]   # from the cache
+    normalized = folder / "user_vcf_normalized.parquet"
+    os.utime(normalized, ns=(normalized.stat().st_atime_ns, normalized.stat().st_mtime_ns + 10**9))
+    client.get("/api/samples/alice/s1/qc")
+    assert computed == ["alice/s1", "alice/s1"]                     # a new normalized file is read again
+    assert client.get("/api/samples/alice/nope/qc").status_code == 404
