@@ -295,9 +295,9 @@ items:
   where: 1.1 Background and Significance
   line: 45
   status: addressed
-  now: 'Consumers face the same barrier: in a survey of 1,137 customers recruited through social media, 89% had
-    downloaded their raw data and 94% of those had used at least one third-party interpretation tool (Nelson et
-    al., 2019; O''Daniel et al., 2025).'
+  now: 'Many of those surveyed turned to outside tools: in a survey of 1,137 customers recruited through social
+    media, 89% had downloaded their raw data and 94% of those had used at least one third-party interpretation tool
+    (Nelson et al., 2019).'
   why: Livia's link between the researchers' and the consumers' sentences, in plainer words; Georg's C50 asks for
     the same.
   category: Story and structure
@@ -322,9 +322,9 @@ items:
   where: 1.1 Background and Significance
   line: 48
   status: addressed
-  now: 'Consumers face the same barrier: in a survey of 1,137 customers recruited through social media, 89% had
-    downloaded their raw data and 94% of those had used at least one third-party interpretation tool (Nelson et
-    al., 2019; O''Daniel et al., 2025).'
+  now: 'Many of those surveyed turned to outside tools: in a survey of 1,137 customers recruited through social
+    media, 89% had downloaded their raw data and 94% of those had used at least one third-party interpretation tool
+    (Nelson et al., 2019).'
   why: 'The consumers'' sentence now opens with the link: they face the same barrier. Applied by the reviser.'
   category: Writing and clarity
   severity: minor
@@ -406,9 +406,10 @@ items:
   where: 1.1 Background and Significance
   line: 55
   status: addressed
-  now: Open-source projects between these extremes each cover part of the task, such as local annotation with installable
+  now: Open-source projects between the two each cover part of the task, such as local annotation with installable
     modules (OpenCRAVAT; Pagel et al., 2020), ancestry-normalized scoring of models from the PGS Catalog, the open
-    database of published polygenic scores (pgsc_calc, Lambert et al.
+    database of published polygenic scores (pgsc_calc, Lambert et al., 2024; GenoPred, Pain et al., 2024), or access
+    to a genome from an AI assistant (GeneChat MCP; Costello, 2026).
   why: Filled with one tool per part of the task, from Table S7, with Table S7's citations; Lambert et al. 2024,
     Pain et al. 2024 and Costello 2026 added to the bibliography.
   category: References
@@ -459,7 +460,7 @@ items:
   where: 1.1 Background and Significance
   line: 55
   status: addressed
-  now: Open-source projects between these extremes each cover part of the task, such as local annotation with installable
+  now: Open-source projects between the two each cover part of the task, such as local annotation with installable
     modules (OpenCRAVAT; Pagel et al., 2020), ancestry-normalized scoring of models from the PGS Catalog, the open
     database of published polygenic scores (pgsc_calc, Lambert et al., 2024; GenoPred, Pain et al., 2024), or access
     to a genome from an AI assistant (GeneChat MCP; Costello, 2026).
@@ -855,11 +856,12 @@ items:
   where: 1.2 Overview of Just-DNA-Lite
   line: 100
   status: addressed
-  now: '- **Three ways in.** The same operations are available from a web interface; from AI assistants (Claude
-    Code, Codex, Cursor and other MCP clients) through two MCP servers (the Just-DNA-Lite server for samples, modules,
-    annotation jobs and results, and just-prs-mcp for polygenic scores; Section 3.2.1) and installable plugin skills;
-    and from Python libraries and command-line tools published on PyPI (just-prs, prs-ui, just-dna-format, just-dna-compiler
-    and the just-dna-registry client).'
+  now: '- **Three ways in.** The same operations are available in three ways. The first is the web interface. The
+    second is an AI assistant, such as Claude Code, Codex, Cursor or another MCP client. It reaches them through
+    installable plugin skills and two MCP servers: the Just-DNA-Lite server for samples, modules, annotation jobs
+    and results, and just-prs-mcp for polygenic scores. Section 3.2.1 says for which clients each documents its
+    set-up. The third is the Python libraries and command-line tools published on PyPI (just-prs, prs-ui, just-dna-format,
+    just-dna-compiler and the just-dna-registry client).'
   why: The Key features name the two servers and point to Section 3.2.1. Applied by the reviser.
   category: Writing and clarity
   severity: minor
@@ -893,10 +895,11 @@ items:
   now: '**Figure 2. How Just-DNA-Lite reads a genome.** The user''s VCF is quality-filtered and written as a Parquet
     file (Section 2.1). The annotation engine joins it with each selected module''s lead table, and optionally with
     Ensembl Variation, and writes a report in which each matched variant links to its sources (Sections 2.1 and
-    2.2). just-prs scores the same file against the prepared PGS Catalog and reports each score''s percentile in
-    the matching reference population, its coverage and its quality label (Section 3.2). The web interface, the
-    MCP servers and the Python libraries and command-line tools start the same runs (dotted arrows); the legend
-    in the drawing gives the fills, outlines and other arrows. Drawn for this paper from the text.'
+    2.2). just-prs scores the same file against the prepared PGS Catalog and reports each score''s coverage and
+    quality label and, for a score whose reference distribution passed the audit, its percentile in the matching
+    reference population (Section 3.2). The web interface, the MCP servers and the Python libraries and command-line
+    tools start the same runs (dotted arrows); the legend in the drawing gives the fills, outlines and other arrows.
+    Drawn for this paper from the text.'
   why: 'A system overview diagram opens Section 2 as Figure 2. Drafted by the reviser under desk #75''s default,
     open for veto; the old Figures 2 and 3 are now 4 and 5. The diagrams are plain Graphviz drafts (figures/*.dot)
     and may need redrawing before submission.'
@@ -953,8 +956,8 @@ items:
   where: 2.1 Annotation Pipeline
   line: 124
   status: addressed
-  now: 'A differently written indel is therefore missed rather than mismatched: an empty disease-predisposition
-    section does not show that the genome carries none of the module''s indels, since a real carrier can go unreported.'
+  now: 'A differently written indel is therefore missed rather than mismatched: an empty report section for a disease-predisposition
+    module does not show that the genome carries none of the module''s indels, since a real carrier can go unreported.'
   why: 'The sentence says what it costs: a differently written indel is missed, so a real carrier can go unreported,
     never a false match. The ledger''s earlier suggestion to cite a re-anchoring step is not taken: that step is
     retired in the code. Applied by the reviser.'
@@ -985,8 +988,8 @@ items:
   where: 2.1 Annotation Pipeline
   line: 124
   status: addressed
-  now: 'A differently written indel is therefore missed rather than mismatched: an empty disease-predisposition
-    section does not show that the genome carries none of the module''s indels, since a real carrier can go unreported.'
+  now: 'A differently written indel is therefore missed rather than mismatched: an empty report section for a disease-predisposition
+    module does not show that the genome carries none of the module''s indels, since a real carrier can go unreported.'
   why: The inference is spelled out in the same sentence. Applied by the reviser.
   category: Writing and clarity
   severity: minor
@@ -1013,7 +1016,7 @@ items:
   where: 2.1 Annotation Pipeline
   line: 129
   status: partly
-  now: '† These authors contributed equally. \* Co-supervising authors. Corresponding author: Robi Tacutu.'
+  now: '† These authors contributed equally. \* Corresponding author: Robi Tacutu.'
   why: Robi Tacutu is now the corresponding author (Anton Kulaga, 2026-12-13; RECORD.md), and Georg Fuellen carries
     no author mark (S1, C45).
   next: 'Two things are left. The footnote still reads ''* Co-supervising authors'' in the plural while only Robi
@@ -1249,7 +1252,7 @@ items:
   where: 3.1 Longevity Variants Module (example)
   line: 202
   status: addressed
-  now: Version 2.1.0 authors no weights and forms no summed score. Each locus is graded by the evidence for its
+  now: Version 2.1.0 carries no weights and gives no summed score. Each locus is graded by the evidence for its
     lead variant.
   why: Longevity Map 2.1.0, published 2026-12-13, replaced the weighted 1.2.0 port; Section 3.1 now gives its tier
     rule (A to D, from the module's requirements) and its counts, read from the module files (run changes 0103-0104).
@@ -1284,7 +1287,7 @@ items:
   where: 3.1 Longevity Variants Module (example)
   line: 206
   status: addressed
-  now: Version 2.1.0 authors no weights and forms no summed score.
+  now: Version 2.1.0 carries no weights and gives no summed score.
   why: The formula was first set as a display equation with each term defined after it; since Longevity Map 2.1.0
     (published 2026-12-13) has no weights, Section 3.1 no longer has a formula, and its tier rule is given one tier
     per sentence.
@@ -1548,11 +1551,11 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 230
   status: addressed
-  now: 'The metadata are cleaned: the nine ways the Catalog spells the genome build a score was developed on (such
-    as GRCh37 and hg19) are mapped to the three builds they name, GRCh37, GRCh38 and NCBI36, or to "not reported",
-    and performance metrics that the Catalog publishes as text, such as "1.55 [1.52,1.58]", are parsed into estimates,
-    confidence intervals and standard errors for odds ratios, hazard ratios, betas, the area under the receiver
-    operating characteristic curve (AUROC) and C-index.'
+  now: The Catalog names the genome build a score was developed on in nine spellings. These spellings, such as GRCh37
+    and hg19, are mapped to the three builds they name, GRCh37, GRCh38 and NCBI36, or to "not reported". Performance
+    metrics that the Catalog publishes as text, such as "1.55 [1.52,1.58]", are parsed into estimates, confidence
+    intervals and standard errors. This covers odds ratios, hazard ratios, betas, the area under the receiver operating
+    characteristic curve (AUROC) and C-index.
   why: The sentence says what the nine labels are (spellings of the build) and names the three builds. Applied by
     the reviser.
   category: Writing and clarity
@@ -1822,11 +1825,12 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 251
   status: addressed
-  now: The summary cards give the median, over the 94 models rated High or Moderate quality, of the genome's percentile
-    in each model's reference distribution (a percentile of the score, not of risk), the percentile of the model
-    the interface calls most reliable (the one ranked first by the numeric quality score of Section 3.2), the number
-    of these models (94; the chart's title counts all 101), absolute risk (shown only when such a model has risk
-    data; none here) and the spread of their percentiles, as a standard deviation in percentile points.
+  now: The first summary card gives the median, over the 94 models rated High or Moderate quality, of the genome's
+    percentile in each model's reference distribution (a percentile of the score, not of risk). The others give
+    the percentile of the model the interface calls most reliable (the one ranked first by the numeric quality score
+    of Section 3.2), the number of these models (94; the chart's title counts all 101), absolute risk (shown only
+    when such a model has risk data; none here) and the spread of their percentiles, as a standard deviation in
+    percentile points.
   why: 'The caption says what the median is of: the genome''s percentile in each model''s reference distribution,
     a percentile of the score, not of risk. Applied by the reviser.'
   category: Figures and tables
@@ -2234,16 +2238,13 @@ items:
   where: 3.4 Growing the Module Ecosystem
   line: 286
   status: addressed
-  now: Because modules are data and versioned, new modules and new versions of a module reach users through configured
-    repositories or `just-dna-registry` without changes to the annotation engine or a new application release, while
-    evidence review and scientific curation stay with module contributors. Rather than embedding its own assistant,
-    the platform exposes its operations to the AI assistants users already use. Modules can be drafted in such an
-    assistant through the just-module-creator plugin (github.com/dna-seq/just-module-creator); the result is the
-    same kind of artifact, validated and compiled the same way. Its manifest can mark it as AI-generated through
-    its authorship entries, which tag each contributor as human or AI. These entries are declared by whoever builds
-    the module and are not verified, so an AI draft left unmarked reads as a human-curated module (Section 5.5).
-    Through the platform's MCP server, the assistant can then install the draft, annotate a genome with it and inspect
-    the result (Section 3.2.1).
+  now: Rather than embedding its own assistant, the platform exposes its operations to the AI assistants users already
+    use. Modules can be drafted in such an assistant through the just-module-creator plugin (github.com/dna-seq/just-module-creator);
+    the result is the same kind of artifact, validated and compiled the same way. Its manifest can mark it as AI-generated
+    through its authorship entries, which tag each contributor as human or AI. These entries are declared by whoever
+    builds the module and are not verified, so an AI draft left unmarked reads as a human-curated module (Section
+    5.4). Through the platform's MCP server, the assistant can then install the draft, annotate a genome with it
+    and inspect the result (Section 3.2.1).
   why: The co-author's suggested edit, applied by the reviser on 2026-11-19 while the maintainer was away, open
     for his veto.
   category: Writing and clarity
@@ -2267,7 +2268,7 @@ items:
   line: 286
   status: addressed
   now: These entries are declared by whoever builds the module and are not verified, so an AI draft left unmarked
-    reads as a human-curated module (Section 5.5).
+    reads as a human-curated module (Section 5.4).
   why: 'Section 3.4 now says what happens when a draft is not marked: the entries are not verified, so an unmarked
     AI draft reads as human-curated (Section 5.5).'
   category: Claims and evidence
@@ -2841,11 +2842,11 @@ items:
   where: 4.3 PGS Catalog Coverage
   line: 394
   status: partly
-  now: 'For 847 of the withheld scores, at least four of the seven test genomes fell in the outermost 1% of the
-    reference distribution (all seven, for 783) and the scale check failed: on these scores the test genomes landed
-    far outside the reference distribution, so a genome''s percentile would likely mean nothing. The other 13 were
-    withheld because too few of their variants matched the reference panel (12) or their reference distribution
-    had undefined spread (1).'
+  now: For 847 of the withheld scores, at least four of the seven test genomes fell in the outermost 1% of the reference
+    distribution (all seven, for 783) and the scale check failed. A genome's score on such a model is likely not
+    on the reference scale, so its percentile is withheld (Section 3.2). The other 13 were withheld because too
+    few of their variants matched the reference panel (12) or their reference distribution had undefined spread
+    (1).
   why: 'The opaque sentence now says what the failed check means: a real genome would land far outside the reference
     distribution, so its percentile would mean nothing.'
   next: 'The sentence itself is answered. Left for the authors: say who vouches for what. One form every venue accepts
@@ -2879,9 +2880,9 @@ items:
   line: 400
   status: addressed
   now: It is likely an optimistic estimate for real use, which was not tested. The test classified panel members
-    whose genotypes were all known, while a user's genome is projected onto the panel's components on its own (with
-    FRAPOSA), with every model position its VCF does not list assumed to carry the reference allele, so its accuracy
-    may be lower.
+    whose genotypes were all known. A user's genome is instead projected onto the panel's components on its own
+    (with FRAPOSA), with every model position its VCF does not list assumed to carry the reference allele, so its
+    accuracy may be lower.
   why: The untested route is explained in plain words. Testing it would be new work. Applied by the reviser.
   category: Writing and clarity
   severity: minor
@@ -3047,9 +3048,9 @@ items:
   where: 5.4 Limitations
   line: 439
   status: addressed
-  now: A file whose header does not show its build is read as GRCh38; a GRCh37 file read so would match few module
-    rows, since almost every position differs between the two builds, so its results would be unusable rather than
-    slightly off; users should check their file's build.
+  now: A file whose header does not show its build is read as GRCh38. A GRCh37 file read so would match few module
+    rows, since almost every position differs between the two builds, and its results would be unusable rather than
+    slightly off. Users should check their file's build.
   why: 'The sentence says how bad a build mismatch is (results unusable, not slightly off) and is updated to the
     code: since commit 5e31431 the web interface refuses a sample that names another build. Applied by the reviser.'
   category: Claims and evidence
@@ -3099,8 +3100,8 @@ items:
   line: 439
   status: addressed
   now: These benchmarks describe computational performance. Agreement with PLINK2 shows only that, on one genome,
-    just-prs computes the additive weighted sum over the variants both tools can place as an established tool does.
-    The benchmarks do not establish predictive accuracy or agreement in rankings across individuals.
+    the two tools produced close totals under their own matching rules, with absent loci not counted. The benchmarks
+    do not establish predictive accuracy or agreement in rankings across individuals.
   why: 'As C96: 5.4 says agreement with PLINK2 checks the arithmetic only. Applied by the reviser.'
   category: Claims and evidence
   severity: major
@@ -3546,12 +3547,13 @@ items:
   where: 1.1 Background and Significance
   line: 52
   status: addressed
-  now: 'That raw variant data now mostly come from whole-genome DNA sequencing: several companies offer direct-to-consumer
-    sequencing services (O''Daniel et al., 2025). While the National Human Genome Research Institute (NHGRI) estimates
-    that the first human genome cost US$500 million to US$1 billion (NHGRI, 2021), by 2025, manufacturers advertised
-    the sequencing of a human genome for US$80 to US$200 (Illumina, 2023; Ultima Genomics, 2025). Clinical laboratory
-    studies report higher costs after including labour, computing and analysis, with estimates depending on the
-    workflow and costing scope (Mordaunt et al., 2024; Ehman et al., 2025).'
+  now: 'Raw variant data come from genotyping arrays or from sequencing: some direct-to-consumer companies offer
+    exome or genome sequencing, some of them as a data file without interpretation (O''Daniel et al., 2025). While
+    the National Human Genome Research Institute (NHGRI) estimates that the first human genome cost US$500 million
+    to US$1 billion (NHGRI, 2021), by 2025, manufacturers advertised the sequencing of a human genome for US$80
+    to US$200 (Illumina, 2023; Ultima Genomics, 2025). Clinical laboratory studies report higher costs after including
+    labour, computing and analysis, with estimates depending on the workflow and costing scope (Mordaunt et al.,
+    2024; Ehman et al., 2025).'
   why: Accepted in the v0.7 Doc; carried into the master on 2026-11-19 (0eb68c5), signed as the co-authors' edit.
   category: Claims and evidence
   severity: minor
@@ -3586,12 +3588,13 @@ items:
   where: 1.1 Background and Significance
   line: 52
   status: addressed
-  now: 'That raw variant data now mostly come from whole-genome DNA sequencing: several companies offer direct-to-consumer
-    sequencing services (O''Daniel et al., 2025). While the National Human Genome Research Institute (NHGRI) estimates
-    that the first human genome cost US$500 million to US$1 billion (NHGRI, 2021), by 2025, manufacturers advertised
-    the sequencing of a human genome for US$80 to US$200 (Illumina, 2023; Ultima Genomics, 2025). Clinical laboratory
-    studies report higher costs after including labour, computing and analysis, with estimates depending on the
-    workflow and costing scope (Mordaunt et al., 2024; Ehman et al., 2025).'
+  now: 'Raw variant data come from genotyping arrays or from sequencing: some direct-to-consumer companies offer
+    exome or genome sequencing, some of them as a data file without interpretation (O''Daniel et al., 2025). While
+    the National Human Genome Research Institute (NHGRI) estimates that the first human genome cost US$500 million
+    to US$1 billion (NHGRI, 2021), by 2025, manufacturers advertised the sequencing of a human genome for US$80
+    to US$200 (Illumina, 2023; Ultima Genomics, 2025). Clinical laboratory studies report higher costs after including
+    labour, computing and analysis, with estimates depending on the workflow and costing scope (Mordaunt et al.,
+    2024; Ehman et al., 2025).'
   why: Accepted in the v0.7 Doc; carried into the master on 2026-11-19 (0eb68c5), signed as the co-authors' edit.
   category: Writing and clarity
   severity: minor
