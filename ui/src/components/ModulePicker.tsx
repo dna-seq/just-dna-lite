@@ -15,6 +15,11 @@ export function ModulePicker(props: {
   const [off, setOff] = createSignal<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
+  const [ensembl, setEnsembl] = createSignal(false);
+  const [scores, setScores] = createSignal("");
+  // PGS Catalog ids as typed, separated by spaces or commas; each must be PGS and six digits, as the API checks.
+  const scoreIds = () => scores().split(/[\s,;]+/).map((id) => id.trim().toUpperCase()).filter(Boolean);
+  const badScores = () => scoreIds().filter((id) => !/^PGS\d{6}$/.test(id));
   const all = () => [...(modules() ?? [])].sort((a, b) => (a.title ?? a.name).localeCompare(b.title ?? b.name));
   const chosen = () => all().filter((m) => !off().has(m.name)).map((m) => m.name);
   const toggle = (name: string) => {
@@ -26,7 +31,7 @@ export function ModulePicker(props: {
     setBusy(true);
     setError(null);
     try {
-      props.onStarted(await startAnnotation(props.sampleIds, chosen(), props.user));
+      props.onStarted(await startAnnotation(props.sampleIds, chosen(), props.user, { ensembl: ensembl(), pgsIds: scoreIds() }));
     } catch (problem) {
       setError(String((problem as Error).message));
     } finally {
@@ -66,12 +71,26 @@ export function ModulePicker(props: {
           </div>
         </Match>
       </Switch>
+      <div class="module-picker-options">
+        <label class="module-option" title="Adds Ensembl's consequence, clinical, predictor and frequency columns for every variant of the file. Slow, and it needs the Ensembl data on this machine.">
+          <input type="checkbox" checked={ensembl()} onChange={(event) => setEnsembl(event.currentTarget.checked)} />
+          <span>Also annotate every variant with Ensembl <small class="muted">(slow; needs the Ensembl data)</small></span>
+        </label>
+        <label class="module-option">
+          <span>Polygenic scores for the report <small class="muted">(PGS Catalog ids, optional)</small></span>
+          <input type="text" placeholder="PGS000018 PGS000004" value={scores()} aria-invalid={badScores().length > 0}
+                 onInput={(event) => setScores(event.currentTarget.value)} />
+        </label>
+        <Show when={badScores().length > 0}>
+          <small class="module-option-problem">Not a PGS Catalog id: {badScores().join(", ")}. An id is PGS and six digits.</small>
+        </Show>
+      </div>
       <Show when={error()}>
         <div class="ui negative message">The annotation did not start: {error()}</div>
       </Show>
       <div class="module-picker-foot">
         <button type="button" class="ui teal button" classList={{ loading: busy() }}
-                disabled={busy() || chosen().length === 0 || props.sampleIds.length === 0} onClick={() => void run()}>
+                disabled={busy() || chosen().length === 0 || props.sampleIds.length === 0 || badScores().length > 0} onClick={() => void run()}>
           <i class="play icon" aria-hidden="true" />
           Run {chosen().length} {chosen().length === 1 ? "module" : "modules"} on {props.who}
         </button>

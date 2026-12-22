@@ -169,8 +169,9 @@ export interface JobView {
 }
 
 /** Start annotating the samples with the modules (`POST /api/annotations`); answers at once with the job. */
-export const startAnnotation = (samples: string[], modules: string[], user: string): Promise<JobView> =>
-  request("/api/annotations", { method: "POST", body: { samples, modules, user } });
+export const startAnnotation = (samples: string[], modules: string[], user: string,
+                                options: { ensembl?: boolean; pgsIds?: string[] } = {}): Promise<JobView> =>
+  request("/api/annotations", { method: "POST", body: { samples, modules, user, ensembl: options.ensembl ?? false, pgs_ids: options.pgsIds ?? [] } });
 
 /** The latest jobs of this installation, newest first (`GET /api/jobs`, at most 100). */
 export const listJobs = (limit = 100): Promise<JobView[]> => get(`/api/jobs?limit=${limit}`);

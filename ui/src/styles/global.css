@@ -531,3 +531,9 @@ body { background: var(--tint); }
 .module-choice span { flex: 1; min-width: 0; }
 .module-picker-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
 .module-picker-foot .ui.button { margin: 0; }
+.module-picker-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 12px; }
+.module-option { display: flex; align-items: center; gap: 8px; }
+.module-option input[type="checkbox"] { width: 1.1rem; height: 1.1rem; }
+.module-option input[type="text"] { min-width: 16rem; padding: 6px 8px; border: 1px solid #c8c8c8; border-radius: 4px; }
+.module-option input[aria-invalid="true"] { border-color: #db2828; }
+.module-option-problem { flex: 1 1 100%; color: #db2828; }
