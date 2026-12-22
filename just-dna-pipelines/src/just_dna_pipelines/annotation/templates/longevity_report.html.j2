@@ -970,9 +970,11 @@ document.addEventListener("DOMContentLoaded", setupReportTabs);
    changes. */
 function measureCompareScroll(box) {
     const table = box.querySelector("table.compare-table");
-    const first = table && table.querySelector("thead th.detail-column");
-    if (!table || !first || box.clientWidth === 0) return;
-    table.style.setProperty("--compare-gene-left", first.getBoundingClientRect().width + "px");
+    const gene = table && table.querySelector("thead th.gene-head");
+    if (!table || !gene || box.clientWidth === 0) return;
+    // Where Gene's header starts in the table, borders included: the Details header's own width left a sliver of the
+    // scrolled columns showing between the two (seven people, 2026-12-22).
+    table.style.setProperty("--compare-gene-left", gene.offsetLeft + "px");
     const shell = box.closest(".compare-shell");
     const hint = shell && shell.previousElementSibling;
     if (hint && hint.classList.contains("compare-scroll-hint")) hint.hidden = box.scrollWidth <= box.clientWidth + 1;
@@ -1689,7 +1691,7 @@ window.addEventListener("scroll", function() {
         <table class="ui summary-panels compare-overview">
             <thead>
                 <tr><th rowspan="2">Section</th><th rowspan="2">Positions</th><th colspan="4" class="person-group">How they compare</th><th colspan="{{ co.people | length }}" class="person-group">Read from each file (+ inferred)</th></tr>
-                <tr><th>Different, all read</th><th>Different, one inferred</th><th>Some people only</th><th>Same</th>{% for pp in co.people %}<th>{{ pp.label }}</th>{% endfor %}</tr>
+                <tr><th>Different, all read</th><th>Different, {{ "one" if co.people | length == 2 else "some" }} inferred</th><th>Some people only</th><th>Same</th>{% for pp in co.people %}<th>{{ pp.label }}</th>{% endfor %}</tr>
             </thead>
             <tbody>
                 {% for sec in co.sections %}

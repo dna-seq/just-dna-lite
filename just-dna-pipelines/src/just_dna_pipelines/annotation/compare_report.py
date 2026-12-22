@@ -49,7 +49,9 @@ def compare_kind(rows: list[Optional[dict]], labels: list[str]) -> tuple[str, st
     all_read = not any(r.get("restored") for r, _ in present)
     if len(genotypes) == 1:
         return "same", "Same genotype" + ("" if all_read else " (inferred for at least one)")
-    return ("differ", "Different, all read") if all_read else ("differ-inf", "Different, one inferred")
+    # With more than two people, more than one genotype may be the inferred one.
+    inferred = "Different, one inferred" if len(rows) == 2 else "Different, some inferred"
+    return ("differ", "Different, all read") if all_read else ("differ-inf", inferred)
 
 
 Site = tuple[str, int]

@@ -651,3 +651,13 @@ def test_a_person_without_a_row_is_shown_with_their_own_file_at_that_position(tm
         1: {"genotype_str": "G/G", "restored": False, "status": "called"}}
     assert by_rsid["rs2"]["kind"] == "one" and by_rsid["rs2"]["filled"] == {}
     assert by_rsid["rs2"]["missing"] == {1: "Livia: " + report_logic.COVERAGE_REASON_TEXT["restoration_off"]}
+
+
+@pytest.mark.parametrize(("rows", "words"), [
+    ([{"genotype_str": "A/G"}, {"genotype_str": "G/G", "restored": True}], "Different, one inferred"),
+    ([{"genotype_str": "A/G"}, {"genotype_str": "G/G", "restored": True}, {"genotype_str": "G/G", "restored": True}],
+     "Different, some inferred"),
+])
+def test_an_inferred_difference_is_one_for_two_people_and_some_for_more(rows, words) -> None:
+    """Seven people, 2026-12-22: "one inferred" read wrong where several of them were."""
+    assert compare_report.compare_kind(rows, ["Anton", "Livia", "Mia"][:len(rows)]) == ("differ-inf", words)
