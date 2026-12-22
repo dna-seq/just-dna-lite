@@ -154,8 +154,8 @@ function TraitChart(props: { pgsIds: string[]; chart: (pgsIds: string[]) => Prom
         <Match when={spec.error}>
           <Notice icon="info circle" kind="info">
             <p title={String(spec.error?.message)}>No distribution chart for this trait yet: just-prs has no population
-              reference to draw for {props.pgsIds.length === 1 ? "its score" : "its scores"} ({props.pgsIds.join(", ")}), so
-              no percentile can be placed on a curve.</p>
+              reference to draw for {props.pgsIds.length === 1 ? `its score (${props.pgsIds[0]})` : `its ${props.pgsIds.length} scores`}, so
+              no percentile can be placed on a curve. The By score view lists each one.</p>
           </Notice>
         </Match>
         <Match when={spec.loading}>
