@@ -3,7 +3,26 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~14:20 CET, Anton back since ~13:45)
+## Open (2026-12-22 ~19:30 CET)
+
+- **Anton's round of 653962264 ("ready for main?", sample editor, builds, species) and astra's review (653966560).**
+  Landed: b58a39a (every table a card on a phone, `docs/REPORT_LAYOUT.md`; 0 boxes past 360/390 px on the pair and
+  Anton's single report, 113 before), 6e15006 (site_genotypes by the module's ref, `conflicting_calls`; compare_kind by
+  sorted alleles), 0e1afa1 (editor drafts by sample id, `draftAfterSave`; build/lift/species from the listing). Posted
+  653973230 (after), 653973355 (before), 653973423. Waiting: the lead's `analysed_build`, `lifted_from`,
+  `declared_build`, `species` on `SampleInfo` (653966769), and a lifted GRCh37 sample from the lead's liftover job
+  6993344, for the editor screenshot. Species registry and supported builds on the server: the lead's plan.
+  Scripts: `runs/phone/phone.py REPORT WIDTHS` (boxes past the window), `shots.py`, `patch.py`; `runs/editor/repro.py BASE OUT`.
+- **Rerun on today's 19 module versions (installed = registry latest, checked), job 6993406** (`runs/rerun/job.sbatch`,
+  ~1 h): Anton and Livia into `cohort-review`, the O-family into `ofamily-private`, then the pair and the seven-person
+  comparisons. Then: measure both at 390 px, post both to `#just-dna-lite > comparison report` and tell the curation
+  lead (653973550; their model reviewer reads at phone width).
+- **O-family pictures may be posted in `#just-dna-lite > comparison report`** (Anton, 653965945: "It is ok to have
+  screenshots with o-family here"); this replaces the direct-message-only rule below for that topic.
+- Open from astra: on a phone a seven-person variant card fills about two screens; astra suggests choosing two people
+  to compare while keeping the family available. Not built; ask Anton with the pictures after the rerun.
+
+## Earlier (2026-12-22 ~14:20 CET, Anton back since ~13:45)
 
 - **Sideways scrolling in comparisons (Anton, 653873058): done in bd4946a + d70eb74.** Box at most a window high, so its
   bar shows; sticky header, Details and Gene; a hint while wider than the box; "includes everyone's ancestry" for 3+.
