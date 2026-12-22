@@ -574,3 +574,29 @@ body:has(.faq-page) { background: #f9fafb; }
 .installed-list li { display: flex; flex-direction: column; padding: 7px 2px; border-top: 1px solid #eee; }
 .installed-name { font-weight: 700; }
 .catalog-url { font-size: 0.9rem; opacity: 0.9; }
+
+/* The Files tab's data: filter counts, the list of data files, and a table file a page at a time. */
+.sample-files { margin: 14px 0; }
+.filter-stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.filter-stats .ui.label { margin: 0; }
+.files-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.files-actions .ui.button, .files-heading .ui.button { margin: 0; }
+.files-heading { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
+.files-heading .spacer { flex: 1; }
+.file-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.file-row { padding: 8px 2px; border-top: 1px solid #eee; }
+.file-row-top { display: flex; align-items: center; gap: 10px; }
+.file-row-top .ui.button { margin: 0; flex: 0 0 auto; }
+.file-name { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.paged-table { margin: 8px 0 4px; }
+.paged-table-scroll { max-height: 420px; overflow: auto; border: 1px solid #e3e3e3; border-radius: 6px; }
+.paged-table-scroll.loading { opacity: 0.6; }
+.paged-table-scroll table.ui.table { margin: 0; border: 0; }
+.paged-table-scroll th { position: sticky; top: 0; background: #f3f6f8; white-space: nowrap; }
+.paged-table-scroll td { max-width: 22rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sort-button { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; cursor: pointer; }
+.paged-table-foot { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; }
+.report-row { display: flex; align-items: center; gap: 8px; border-top: 1px solid rgba(34, 36, 38, 0.1); }
+.report-row:first-child { border-top: 0; }
+.report-row > .report-item.item { flex: 1; min-width: 0; border-top: 0 !important; }
+.report-row > .report-download.ui.button { margin: 0 6px 0 0; }

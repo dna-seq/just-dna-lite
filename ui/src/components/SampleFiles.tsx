@@ -1,0 +1,214 @@
+import { createResource, createSignal, For, Match, Show, Switch } from "solid-js";
+import {
+  ApiError,
+  exportVcf,
+  inputPreview,
+  listOutputs,
+  tablePage,
+  type OutputFile,
+  type SampleInfo,
+  type TableAsk,
+  type TablePage,
+} from "../api/client";
+
+const PAGE = 25;
+const whenFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const size = (bytes: number): string => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.ceil(bytes / 1e3))} kB`);
+const count = (n: number | null | undefined): string => (n === null || n === undefined ? "not recorded" : n.toLocaleString());
+
+function cellText(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (Array.isArray(value)) return value.map(cellText).join(", ");
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+/** A table file, a page at a time: click a column to sort by it (the server sorts), Previous and Next to page. */
+export function PagedTable(props: { load: (ask: TableAsk) => Promise<TablePage>; label: string }) {
+  const [ask, setAsk] = createSignal<TableAsk>({ offset: 0, limit: PAGE, sort: null, descending: false });
+  const [page] = createResource(ask, props.load);
+  const shown = () => (page.error ? undefined : page.latest);
+  const sortBy = (column: string) => {
+    const now = ask();
+    setAsk({ ...now, offset: 0, sort: column, descending: now.sort === column ? !now.descending : false });
+  };
+  return (
+    <div class="paged-table" aria-label={props.label}>
+      <Switch>
+        <Match when={page.error}>
+          <div class="ui negative message">The table could not be read: {String(page.error?.message)}</div>
+        </Match>
+        <Match when={shown() === undefined}>
+          <p class="muted"><i class="notched circle loading icon" />Reading the table…</p>
+        </Match>
+        <Match when={shown()}>
+          {(t) => (
+            <>
+              <div class="paged-table-scroll" classList={{ loading: page.loading }}>
+                <table class="ui very basic compact small table">
+                  <thead>
+                    <tr>
+                      <For each={t().columns}>
+                        {(column) => (
+                          <th title={column.dtype}>
+                            <button type="button" class="sort-button" onClick={() => sortBy(column.name)}>
+                              {column.name}
+                              <Show when={ask().sort === column.name}>
+                                <i class={`caret ${ask().descending ? "down" : "up"} icon`} aria-hidden="true" />
+                              </Show>
+                            </button>
+                          </th>
+                        )}
+                      </For>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <For each={t().rows}>
+                      {(row) => <tr><For each={t().columns}>{(column) => <td title={cellText(row[column.name])}>{cellText(row[column.name])}</td>}</For></tr>}
+                    </For>
+                  </tbody>
+                </table>
+              </div>
+              <div class="paged-table-foot">
+                <button type="button" class="ui mini basic button" disabled={t().offset === 0 || page.loading}
+                        onClick={() => setAsk({ ...ask(), offset: Math.max(0, t().offset - PAGE) })}>Previous</button>
+                <span class="muted">
+                  Rows {t().total === 0 ? 0 : (t().offset + 1).toLocaleString()} to {(t().offset + t().rows.length).toLocaleString()} of {t().total.toLocaleString()}
+                </span>
+                <button type="button" class="ui mini basic button" disabled={t().offset + t().rows.length >= t().total || page.loading}
+                        onClick={() => setAsk({ ...ask(), offset: t().offset + PAGE })}>Next</button>
+              </div>
+            </>
+          )}
+        </Match>
+      </Switch>
+    </div>
+  );
+}
+
+/** The Files tab's data: the input file as it was read, with what the quality filter kept and dropped, then every
+ * data file the runs wrote, each to download or look into, and the export to VCF (Anton, 2026-12-22: the old app's
+ * data files, table preview, VCF export and input preview were missing here). */
+export function SampleFiles(props: { sample: SampleInfo; readOnly: boolean }) {
+  const [outputs, { refetch }] = createResource(() => props.sample, listOutputs);
+  const files = () => (outputs.error ? undefined : outputs.latest);
+  const [open, setOpen] = createSignal<string | null>(null);
+  const [showInput, setShowInput] = createSignal(false);
+  const [showDropped, setShowDropped] = createSignal(false);
+  const [summary] = createResource(() => props.sample, (sample) => inputPreview(sample, { offset: 0, limit: 1, sort: null, descending: false }));
+  const input = () => (summary.error ? undefined : summary.latest);
+  const [exporting, setExporting] = createSignal(false);
+  const [note, setNote] = createSignal<{ kind: "positive" | "negative"; text: string } | null>(null);
+  // Only the per-module export is offered: the combined one ran at 48 GB inside the API process (told to the lead,
+  // 2026-12-22); it comes back when it runs as a job.
+  const doExport = async (combined: boolean) => {
+    setExporting(true);
+    setNote(null);
+    try {
+      const done = await exportVcf(props.sample, "gz", combined);
+      const rows = Object.values(done.rows).reduce((sum, n) => sum + n, 0);
+      setNote({ kind: "positive", text: `Wrote ${done.exported.length} VCF ${done.exported.length === 1 ? "file" : "files"} (${rows.toLocaleString()} rows in all). ${done.exported.length === 1 ? "It is" : "They are"} in the list below.` });
+      await refetch();
+    } catch (problem) {
+      setNote({ kind: "negative", text: `The export did not run: ${problem instanceof ApiError ? problem.message : String((problem as Error).message)}` });
+    } finally {
+      setExporting(false);
+    }
+  };
+  return (
+    <div class="sample-files">
+      <div class="list-heading">Your file, as it was read</div>
+      <Switch>
+        <Match when={summary.error}>
+          <div class="ui negative message">The input could not be read: {String(summary.error?.message)}</div>
+        </Match>
+        <Match when={input() === undefined}>
+          <p class="muted"><i class="notched circle loading icon" />Reading the input…</p>
+        </Match>
+        <Match when={input()}>
+          {(i) => (
+            <>
+              <div class="filter-stats">
+                <span class="ui basic label">In the file<div class="detail">{count(i().normalization?.rows_before_filter)}</div></span>
+                <span class="ui green label">Kept<div class="detail">{count(i().normalization?.rows_after_filter)}</div></span>
+                <span class="ui orange label" title="Records the quality filter left out: not PASS, too shallow or of low quality">
+                  Dropped by the quality filter<div class="detail">{count(i().normalization?.rows_removed)}</div>
+                </span>
+              </div>
+              <div class="files-actions">
+                <button type="button" class="ui small basic button" aria-expanded={showInput()} onClick={() => setShowInput(!showInput())}>
+                  <i class="table icon" aria-hidden="true" />{showInput() ? "Hide the kept records" : "Look at the kept records"}
+                </button>
+                <Show when={i().filtered_out_url}>
+                  <button type="button" class="ui small basic button" aria-expanded={showDropped()} onClick={() => setShowDropped(!showDropped())}>
+                    <i class="filter icon" aria-hidden="true" />{showDropped() ? "Hide the dropped positions" : "Look at the dropped positions"}
+                  </button>
+                </Show>
+              </div>
+              <Show when={showInput()}>
+                <PagedTable label="Kept records" load={(ask) => inputPreview(props.sample, ask).then((p) => p.table ?? { columns: [], rows: [], total: 0, offset: 0, limit: ask.limit, sort: null, descending: false })} />
+              </Show>
+              <Show when={showDropped() && i().filtered_out_url}>
+                <PagedTable label="Dropped positions" load={(ask) => tablePage(i().filtered_out_url ?? "", ask)} />
+              </Show>
+            </>
+          )}
+        </Match>
+      </Switch>
+
+      <div class="list-heading files-heading">
+        Data files <Show when={files()}>{(list) => <span class="ui mini circular label">{list().length}</span>}</Show>
+        <span class="spacer" />
+        <Show when={!props.readOnly && (files()?.length ?? 0) > 0}>
+          <button type="button" class="ui small basic button" classList={{ loading: exporting() }} disabled={exporting()}
+                  title="One VCF per module, with the module's columns in INFO" onClick={() => void doExport(false)}>
+            <i class="file export icon" aria-hidden="true" />Export to VCF, one per module
+          </button>
+        </Show>
+      </div>
+      <Show when={note()}>{(n) => <div class={`ui ${n().kind} message`}>{n().text}</div>}</Show>
+      <Switch>
+        <Match when={outputs.error}>
+          <div class="ui negative message">The data files could not be read: {String(outputs.error?.message)}</div>
+        </Match>
+        <Match when={files() === undefined}>
+          <p class="muted"><i class="notched circle loading icon" />Reading the data files…</p>
+        </Match>
+        <Match when={files()?.length === 0}>
+          <p class="muted">No data file yet: an analysis writes one per module.</p>
+        </Match>
+        <Match when={files()}>
+          {(list) => (
+            <ul class="file-list">
+              <For each={list()}>
+                {(file: OutputFile) => (
+                  <li class="file-row">
+                    <div class="file-row-top">
+                      <i class={`large ${file.name.includes(".vcf") ? "teal dna" : "blue table"} icon`} aria-hidden="true" />
+                      <div class="file-name">
+                        <b>{file.name}</b>
+                        <small class="muted">{file.kind}{file.module ? ` · ${file.module}` : ""} · {size(file.size_bytes)} · {whenFormat.format(new Date(file.modified_at))}</small>
+                      </div>
+                      <Show when={file.table_url}>
+                        <button type="button" class="ui mini basic button" aria-expanded={open() === file.name}
+                                onClick={() => setOpen(open() === file.name ? null : file.name)}>
+                          <i class="table icon" aria-hidden="true" />{open() === file.name ? "Hide" : "Look inside"}
+                        </button>
+                      </Show>
+                      <a class="ui mini basic teal button" href={file.url} download={file.name}>
+                        <i class="download icon" aria-hidden="true" />Download
+                      </a>
+                    </div>
+                    <Show when={open() === file.name && file.table_url}>
+                      <PagedTable label={file.name} load={(ask) => tablePage(file.table_url ?? "", ask)} />
+                    </Show>
+                  </li>
+                )}
+              </For>
+            </ul>
+          )}
+        </Match>
+      </Switch>
+    </div>
+  );
+}

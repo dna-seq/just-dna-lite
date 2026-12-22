@@ -1,8 +1,9 @@
 import { createResource, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
-import { getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, buildText, type ReportFile, type SampleInfo } from "../api/client";
+import { getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, reportDownloadUrl, buildText, type ReportFile, type SampleInfo } from "../api/client";
 import { CohortPrsTab } from "./CohortPrs";
 import { ModulePicker } from "./ModulePicker";
 import { RunsTab } from "./Runs";
+import { SampleFiles } from "./SampleFiles";
 import { Notice } from "./Fomantic";
 import { SampleQualityTable } from "./SampleQuality";
 
@@ -116,15 +117,23 @@ export function ReportItem(props: {
   );
 }
 
+/** A report in a list: opens it in a new tab, with a button beside it that saves it as a file (the old app's
+ * download button; `.../download`). */
 export const sampleReportItem = (sample: SampleInfo, report: ReportFile) => (
-  <ReportItem
-    href={reportUrl(sample, report)}
-    name={reportTitle(report.name)}
-    fileName={report.name}
-    when={dateFormat.format(new Date(report.modified_at))}
-    size={reportSize(report)}
-    icon={PREDICTION_REPORT.test(report.name) ? "teal microchip" : "pink file alternate outline"}
-  />
+  <div class="report-row">
+    <ReportItem
+      href={reportUrl(sample, report)}
+      name={reportTitle(report.name)}
+      fileName={report.name}
+      when={dateFormat.format(new Date(report.modified_at))}
+      size={reportSize(report)}
+      icon={PREDICTION_REPORT.test(report.name) ? "teal microchip" : "pink file alternate outline"}
+    />
+    <a class="ui mini basic teal icon button report-download" href={reportDownloadUrl(sample, report)} download={report.name}
+       title={`Download ${report.name}`} aria-label={`Download ${report.name}`}>
+      <i class="download icon" aria-hidden="true" />
+    </a>
+  </div>
 );
 
 export type TabId = string;
@@ -295,6 +304,9 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
                 <div class="header">Not read yet</div>
                 <p>This sample has not been read yet: it is analysed once its file is normalized.</p>
               </Notice>
+            </Show>
+            <Show when={props.sample.normalized}>
+              <SampleFiles sample={props.sample} readOnly={props.readOnly} />
             </Show>
             <Show
               when={props.sample.annotated_modules.length > 0}

@@ -304,6 +304,67 @@ export const listReports = (sample: SampleInfo): Promise<ReportFile[]> =>
 export const reportUrl = (sample: SampleInfo, report: ReportFile): string =>
   `/api/reports/${encodeURIComponent(sample.user)}/${encodeURIComponent(sample.sample)}/${encodeURIComponent(report.name)}`;
 
+/** The report as a file to keep (`.../download`), as the old app's download button gives it. */
+export const reportDownloadUrl = (sample: SampleInfo, report: ReportFile): string => `${reportUrl(sample, report)}/download`;
+
+/** One data file of a sample's runs (`GET /api/samples/{user}/{sample}/outputs`). */
+export interface OutputFile {
+  name: string;
+  kind: string;
+  module: string | null;
+  folder: string;
+  size_bytes: number;
+  modified_at: string;
+  url: string;
+  table_url: string | null;
+}
+
+/** A page of a table file (`.../table`, `.../input`'s `table`, `.../input/filtered-out`). */
+export interface TablePage {
+  columns: { name: string; dtype: string }[];
+  rows: Record<string, unknown>[];
+  total: number;
+  offset: number;
+  limit: number;
+  sort: string | null;
+  descending: boolean;
+}
+
+/** The input VCF as it was read (`GET /api/samples/{user}/{sample}/input`): what the quality filter kept and dropped. */
+export interface InputPreview {
+  sample_id: string;
+  status: string;
+  normalization: {
+    rows_before_filter: number | null;
+    rows_after_filter: number | null;
+    rows_removed: number | null;
+    kept_depth_unstated?: number | null;
+    kept_qual_unstated?: number | null;
+  } | null;
+  filtered_out_sites: number | null;
+  filtered_out_url: string | null;
+  table: TablePage | null;
+}
+
+export interface TableAsk { offset: number; limit: number; sort: string | null; descending: boolean }
+
+const tableQuery = (ask: TableAsk): string =>
+  new URLSearchParams({ offset: String(ask.offset), limit: String(ask.limit), ...(ask.sort ? { sort: ask.sort, descending: String(ask.descending) } : {}) }).toString();
+
+const sampleApi = (sample: { user: string; sample: string }): string =>
+  `/api/samples/${encodeURIComponent(sample.user)}/${encodeURIComponent(sample.sample)}`;
+
+export const listOutputs = (sample: SampleInfo): Promise<OutputFile[]> => get(`${sampleApi(sample)}/outputs`);
+
+/** A page of any table address the API hands out (`OutputFile.table_url`, `InputPreview.filtered_out_url`). */
+export const tablePage = (tableUrl: string, ask: TableAsk): Promise<TablePage> => get(`${tableUrl}?${tableQuery(ask)}`);
+
+export const inputPreview = (sample: SampleInfo, ask: TableAsk): Promise<InputPreview> => get(`${sampleApi(sample)}/input?${tableQuery(ask)}`);
+
+/** Write the annotated results as VCF files (one per module, or one combined); 409 while another export runs. */
+export const exportVcf = (sample: SampleInfo, compression: "gz" | "bgz" | "none", combined: boolean): Promise<{ exported: OutputFile[]; rows: Record<string, number> }> =>
+  request(`${sampleApi(sample)}/vcf-exports`, { method: "POST", body: { compression, combined } });
+
 const userPath = (user: string): string => `/api/users/${encodeURIComponent(user)}`;
 
 export const listCohorts = (user: string): Promise<CohortList> => get(`${userPath(user)}/cohorts`);

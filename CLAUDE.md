@@ -282,7 +282,7 @@ have an **Analysis runs** tab (`Runs.tsx` on `GET /api/jobs`: a sample lists eve
 its own people; kind, status, times, samples, modules, error, log tail, each annotation sample's run at
 `${dagster_ui}/runs/${run_id}`; read again every 3 s while a run is active, never two reads at once); and *New analysis
 → Choose annotation modules* opens `ModulePicker.tsx` (a tick per module, all ticked, `POST /api/annotations` for the
-sample or every member, then the runs tab). **A UI change is checked by clicking every control in a browser** (his
+sample or every member, then the runs tab). The Module Catalog page takes the app's two-column shell: the left panel has the store choice, the search and the modules on this machine, the main area the store's cards with Install, Update and Remove (`/api/store/...`). A sample's Files tab shows the input as it was read (counts kept and dropped, both tables), every data file with *Look inside* (`PagedTable`: server-side sort and paging), Download and the per-module VCF export (`SampleFiles.tsx`; the combined export is not offered until it runs as a job: it took 48 GB in the API process), and each report has a download button. **A UI change is checked by clicking every control in a browser** (his
 rule the same day): scripts beside the seat's notes click the top bar, the start page, the runs tab and the picker. Tests: `tests/test_api.py` (the worker's `run_comparison` in
 process with `build_report_context` patched, and the spawn path on two samples with empty `modules/`).
 

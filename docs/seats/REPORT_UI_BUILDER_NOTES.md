@@ -40,6 +40,11 @@ click-through against the old UI (654037196); the builds are mine. **Every check
   **Routes landed (the lead's 7a9c392); tried on the real store through the page** (`runs/editor/catalog_real.py BASE
   OUT antonkulaga/smell`: installed, 20 modules, removed, 19; search; Polygon), posted 654055223. `/api/jobs` now 21 ms;
   the chart 422 landed (75f9546). The report's tab bar: a long tab wraps (98a6382, `runs/phone/tabs.py`).
+- **Files tab's data and report download: done on the lead's 582a350** (this commit): `SampleFiles.tsx` (`PagedTable`,
+  input counts and both input tables, data files with Look inside, sort, paging, Download, per-module VCF export) and a
+  download button beside each report. Clicked through on the real server (`runs/editor/files.py`, `repdl.py`).
+  **The combined VCF export is not offered**: it ran at 48 GB inside the API process on the login node (told the lead,
+  654059145; the test server needed SIGKILL). The catalog uses the left panel (306a5e9, Anton 654055390).
 - **Scores tab (Anton, 654047816: far behind the old one).** Asked the lead for `GET /api/prs/traits` and a per-trait
   summary (654051839). Build on them: the trait table for choosing (concept, synonyms, select filtered), and the trait
   report (median percentile, most reliable model, models, spread, chart, per-model table, Ask AI). FAQ now follows
