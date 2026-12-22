@@ -94,3 +94,19 @@ served on 2026-12-18, each verified against its digest; report code 14eaf79), to
 | A module's effect directions agree with the PGS Catalog weights for the same trait (V6) | 4.5, Table 4 (written 2026-12-22; totals from `docs/validation/production_2026-12-18.md`) | `validation/pgs_direction.py` (b012b9f; scores oriented by just-prs's curated direction since b78031b) | done: 1,341 of 1,385 comparisons agree in the 6 modules with any; Big Five 3.2.6 1,005 of 1,018, Longevity Map 3.0.1 16 of 17, skin 0.4.0 64 of 64; most rows have no score for their trait (unknown) | PGS Catalog scores sharing the trait's EFO id; clumped and genome-wide counted apart |
 | A module's effect directions replicate in cohort summary statistics (V5) | 4.5, Table 4 (written 2026-12-22; totals from `docs/validation/production_2026-12-18.md`) | `validation/replication.py` (b78031b): sign agreement, Wilson 95% | done: FinnGen R12 (independent) only sleep 1.0.7 compares, 64 of 80 (insomnia 39 of 55, restless legs 25 of 25); Pan-UKB (overlaps the source studies) 1,228 of 1,255 in 4 modules; most modules have no public cohort for their traits | FinnGen R12; Pan-UKB not independent |
 | Eye colour predicted from open PGP genomes matches the donors' stated eye colour (V8) | not yet in the paper | IrisPlex inputs on PGP genomes (RM17) | not run: waits on eye colour in skin_looks (bd2e372) | IrisPlex |
+
+### Reports for several people and cohorts, RM20 (entered 2026-12-22; nothing in v0.7 claims these yet)
+
+Planned claims, held out of the master while the feature is in work: `docs/ROADMAP.md` gives RM20 the state "building",
+and the maintainer asked for layout changes to the comparison on 2026-12-22 (messages 653891477 and 653892465: an
+overview that compares the people, one outer-joined table instead of a per-person list of positions not read). The
+behaviour below is what the tests fence at 72334ce; the page's layout is not described until it settles.
+
+| Claim | Where | Evaluation | State | Baseline |
+|---|---|---|---|---|
+| `pipelines compare-report` writes one report for two or more annotated samples: a module's rows are joined by variant, one row per position with a column group per person, positions where the people differ first | 2.3 or 3.3 (planned) | `just-dna-pipelines/tests/test_compare_report.py` (72334ce): the join, the ordering, a cell per person | tests pass on synthetic rows; no figure or count from the two public genomes read yet; text not started | each person's single report |
+| A comparison is refused when a module's version or digest differs between the samples, unless explicitly allowed, and then says so in that module's section | same | `test_a_module_version_that_differs_is_refused_or_flagged` | done as a test; text not started | none |
+| A position read for one person and not the other names the reason the other has no row, from that person's run | same | `test_a_row_read_for_one_person_says_why_the_other_has_none` | done as a test; the presentation is being changed (653892465) | none |
+| Effect bars in a comparison share one scale, so equal lengths mean equal effects across people | same | `test_effect_bars_share_one_scale_across_people` | done as a test | none |
+| A user can save named cohorts of samples and start a comparison for one from the second web interface | 2.3 (planned) | `tests/test_api.py` (cohort and comparison routes) | built in the second interface only, which is not the default (`uv run start` serves the Reflex interface); not to be written before it is | none |
+| What a comparison of two genomes shows a reader that two single reports do not | not planned | none | not measured: no usability evaluation; the paper may describe the feature, never its benefit | none |
