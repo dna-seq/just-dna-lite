@@ -1,0 +1,137 @@
+"""One person's genotype at positions their own run left without a row, for a comparison of several people.
+
+A comparison is an outer join over positions (Anton, 2026-12-22: "if at least one person has it than you show outer
+join in table for two and for the second person we have inferred value"). Where one person's module row stands at a
+position and another person has none, this reads the other person's own file there:
+
+* a passing call at the position is their genotype, read directly, whatever it is (the module may simply have no
+  entry for it);
+* no record there, on a callset where an absence may be read as the reference (restoration's own gates:
+  `restoration.restorable_sites`, so the mask, the quality-filtered sites and the flank are the engine's), is the
+  reference genotype, inferred. The module's row is not needed for that: ClinVar panels author no reference rows, and
+  restoration refuses a pathogenic one, so the reference allele comes from the position's own `ref`;
+* anything else is no reading, with the reason in `restoration.COVERAGE_REASONS`' words.
+
+Nothing here writes a finding: the genotype is only what the file says or what restoration would infer.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Optional
+
+import polars as pl
+from just_dna_format.vrs import normalize_chrom
+
+from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
+from just_dna_pipelines.annotation.hard_regions import IN_HARD_REGION, mark_hard_regions
+from just_dna_pipelines.annotation.restoration import (
+    FILTERED_OUT_SITES_NAME,
+    VCF_FACET_NAME,
+    RestorationContext,
+    absence_refusal,
+    build_restoration_context,
+    restorable_sites,
+)
+
+NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
+HAPLOID_CONTIGS = frozenset({"Y", "MT"})
+
+Site = tuple[str, int]
+
+
+@dataclass(frozen=True)
+class SiteGenotype:
+    """What one person's file says at one position: ``status`` is ``called``, ``inferred`` or ``none``."""
+
+    status: str
+    genotype_str: str = ""
+    reason: str = ""
+
+
+def _with_module_contigs(lf: pl.LazyFrame) -> pl.LazyFrame:
+    """Contigs spelled as a module spells them (`normalize_chrom`, mapped over the distinct ones, as the engine does)."""
+    contigs = lf.select(pl.col("chrom").unique()).collect().get_column("chrom").to_list()
+    mapping = {c: normalize_chrom(str(c)) for c in contigs if c is not None}
+    return lf.with_columns(pl.col("chrom").replace(mapping))
+
+
+def _called_genotype(alleles: Optional[list[str]], gt: Optional[str]) -> str:
+    """The call's letters, unphased ones sorted as the report sorts a sample's genotype."""
+    letters = [a for a in (alleles or []) if a is not None]
+    if not letters:
+        return ""
+    phased = bool(gt) and "|" in str(gt)
+    return "|".join(letters) if phased else "/".join(sorted(letters))
+
+
+def site_genotypes(sample_dir: Path, sites: dict[Site, str],
+                   max_flank_bp: Optional[int] = None) -> dict[Site, SiteGenotype]:
+    """Each of ``sites`` (``(chrom, start)`` to its reference allele) as ``sample_dir``'s own file has it.
+
+    One restoration context is built per call (the sorted call set of a genome), so ask for every site a person needs
+    at once. A sample without a normalized parquet has no reading anywhere.
+    """
+    if not sites:
+        return {}
+    parquet = sample_dir / NORMALIZED_PARQUET_NAME
+    if not parquet.exists():
+        return {s: SiteGenotype("none", reason="not_normalized") for s in sites}
+    flank = (max_flank_bp if max_flank_bp is not None
+             else HfModuleAnnotationConfig.model_fields["restoration_max_flank_bp"].default)
+    vcf_lf = _with_module_contigs(pl.scan_parquet(parquet))
+    wanted = pl.DataFrame({"chrom": [c for c, _ in sites], "start": [s for _, s in sites]},
+                          schema={"chrom": pl.String, "start": pl.Int64})
+    schema = vcf_lf.collect_schema()
+    wanted_cast = wanted.with_columns(pl.col("start").cast(schema["start"]))
+    calls = (vcf_lf.join(wanted_cast.lazy(), on=["chrom", "start"], how="semi")
+             .select("chrom", "start", "genotype", "GT").collect())
+    out: dict[Site, SiteGenotype] = {}
+    for chrom, start, alleles, gt in calls.iter_rows():
+        letters = _called_genotype(alleles, gt)
+        if letters and (chrom, int(start)) not in out:
+            out[(chrom, int(start))] = SiteGenotype("called", letters)
+    absent = {s: ref for s, ref in sites.items() if s not in out}
+    if not absent:
+        return out
+    filtered_path = parquet.with_name(FILTERED_OUT_SITES_NAME)
+    filtered_lf = _with_module_contigs(pl.scan_parquet(filtered_path)) if filtered_path.exists() else None
+    context = build_restoration_context(
+        vcf_lf, flank, filtered_lf,
+        "" if filtered_lf is not None else f"no {FILTERED_OUT_SITES_NAME} beside the normalized parquet",
+        absence_refusal(parquet.with_name(VCF_FACET_NAME)))
+    out.update(_absent_genotypes(absent, wanted_cast.schema["start"], context))
+    return out
+
+
+def _absent_genotypes(absent: dict[Site, str], start_type: pl.DataType,
+                      context: RestorationContext) -> dict[Site, SiteGenotype]:
+    """Sites the file emitted no passing call at: the reference, inferred, where restoration's gates allow it."""
+    frame = pl.DataFrame({"chrom": [c for c, _ in absent], "start": [s for _, s in absent]},
+                         schema={"chrom": pl.String, "start": pl.Int64}).with_columns(pl.col("start").cast(start_type))
+    if not context.enabled:
+        return {s: SiteGenotype("none", reason="restoration_off") for s in absent}
+    filtered = set()
+    if context.filtered_out_sites is not None and context.filtered_out_sites.height:
+        filtered = {(c, int(s)) for c, s in frame.join(context.filtered_out_sites.select("chrom", "start"),
+                                                       on=["chrom", "start"], how="semi").iter_rows()}
+    restorable = {(c, int(s)) for c, s in
+                  restorable_sites(frame.lazy(), context.called_sites, context).select("chrom", "start").collect().iter_rows()}
+    hard = set()
+    if context.hard_regions is not None:
+        hard = {(c, int(s)) for c, s, inside in
+                mark_hard_regions(frame.lazy(), context.hard_regions).select("chrom", "start", IN_HARD_REGION).collect().iter_rows()
+                if inside}
+    out: dict[Site, SiteGenotype] = {}
+    for site, ref in absent.items():
+        if site in filtered:
+            out[site] = SiteGenotype("none", reason="quality_filtered")
+        elif site in restorable and ref:
+            copies = 1 if site[0] in HAPLOID_CONTIGS else 2
+            out[site] = SiteGenotype("inferred", "/".join([ref] * copies))
+        elif site in hard:
+            out[site] = SiteGenotype("none", reason="hard_region")
+        else:
+            out[site] = SiteGenotype("none", reason="no_nearby_call")
+    return out

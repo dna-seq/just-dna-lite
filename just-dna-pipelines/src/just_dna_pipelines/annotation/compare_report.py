@@ -24,6 +24,7 @@ from just_dna_pipelines.annotation import report_logic
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
 from just_dna_pipelines.annotation.restoration import unread_sites_path
 from just_dna_pipelines.annotation.run_manifest import report_code_revision
+from just_dna_pipelines.annotation.site_genotypes import SiteGenotype, site_genotypes
 
 # Pairs are ordered by what a reader compares first: a difference read from both files, then one resting on an
 # inferred genotype, then a position read for only some people, then agreement.
@@ -72,6 +73,34 @@ def _missing_words(row: dict, slot: int, label: str, unread: Optional[list[Optio
     return f"{label}: {report_logic.COVERAGE_REASON_TEXT.get(reason, 'not recorded why')}"
 
 
+def _site(row: dict) -> Optional[Site]:
+    """A row's position as a module spells it, or ``None`` for a row without coordinates."""
+    if not row.get("chrom") or row.get("start") is None:
+        return None
+    return normalize_chrom(str(row["chrom"])), int(row["start"])
+
+
+def sites_without_rows(mods_by_module: list[list[dict]], people: int) -> list[dict[Site, str]]:
+    """Per person, the positions another person's row stands at in a module and theirs does not, each with its
+    reference allele: what `site_genotypes` reads from that person's file for the outer join."""
+    wanted: list[dict[Site, str]] = [{} for _ in range(people)]
+    for mods in mods_by_module:
+        keyed = [{} for _ in mods]
+        for slot, m in enumerate(mods):
+            for v in m["variants"]:
+                keyed[slot].setdefault(_key(v), v)
+        for k in dict.fromkeys(k for kd in keyed for k in kd):
+            have = [kd.get(k) for kd in keyed]
+            site = _site(next(v for v in have if v is not None))
+            if site is None:
+                continue
+            ref = next((v.get("ref") for v in have if v is not None and v.get("ref")), "")
+            for slot, v in enumerate(have):
+                if v is None:
+                    wanted[slot][site] = ref
+    return wanted
+
+
 def _name_in_ai_links(links: list[dict] | None, label: str) -> None:
     """A comparison row's AI links send that person's letters: their tooltips say whose, never "your DNA letters"."""
     for link in links or []:
@@ -99,7 +128,8 @@ def _with_person_anchors(value: object, renames: dict[str, str]) -> object:
 
 
 def merge_module(mods: list[dict], labels: list[str],
-                 unread: Optional[list[Optional[dict[Site, str]]]] = None) -> dict:
+                 unread: Optional[list[Optional[dict[Site, str]]]] = None,
+                 fills: Optional[list[dict[Site, SiteGenotype]]] = None) -> dict:
     """One module's section across people: rows grouped by position, each row labelled, groups ordered by how they
     compare (`COMPARE_ORDER`) and otherwise in the first person's order; groups rebuilt by category with each
     group's description and heritability carried over; per-person view models kept under ``people``."""
@@ -116,13 +146,29 @@ def merge_module(mods: list[dict], labels: list[str],
     blocks = []
     for k in order:
         rows_each = [grouped.get(k, []) for grouped in by_person]
-        kind, text = compare_kind([r[0] if r else None for r in rows_each], labels)
+        anchor = next(r[0] for r in rows_each if r)
+        # The outer join (Anton, 2026-12-22): a person without a row here gets what their own file says at the
+        # position, read or inferred (`site_genotypes`), and is compared on it; only a position their file gives no
+        # reading at stays "read for some only".
+        site = _site(anchor)
+        filled: dict[int, dict] = {}
+        no_reading: dict[int, str] = {}
+        for slot, rows in enumerate(rows_each):
+            if rows or not fills or site is None or site not in fills[slot]:
+                continue
+            g = fills[slot][site]
+            if g.status == "none":
+                no_reading[slot] = g.reason
+            else:
+                filled[slot] = {"genotype_str": g.genotype_str, "restored": g.status == "inferred", "status": g.status}
+        kind, text = compare_kind([r[0] if r else filled.get(slot) for slot, r in enumerate(rows_each)], labels)
         missing: dict[int, str] = {}
         if kind == "one":
-            # Why the others have no row here (MULTI_SAMPLE_REPORT blocker 3), from their own run's record.
-            anchor = next(r[0] for r in rows_each if r)
-            missing = {slot: _missing_words(anchor, slot, labels[slot], unread)
-                       for slot, rows in enumerate(rows_each) if not rows}
+            # Why the others have no reading here (MULTI_SAMPLE_REPORT blocker 3): their file's own answer where it
+            # was read, else their run's record.
+            missing = {slot: (f"{labels[slot]}: {report_logic.COVERAGE_REASON_TEXT.get(no_reading[slot], 'not recorded why')}"
+                              if slot in no_reading else _missing_words(anchor, slot, labels[slot], unread))
+                       for slot, rows in enumerate(rows_each) if not rows and slot not in filled}
             text += ". " + "; ".join(missing.values())
         group = [(row, slot, labels[slot]) for slot, rows in enumerate(rows_each) for row in rows]
         inline = not all(row.get("restored") for row, _, _ in group)
@@ -130,7 +176,7 @@ def merge_module(mods: list[dict], labels: list[str],
         for n, (row, slot, label) in enumerate(group):
             row.update(sample_label=label, sample_slot=slot, pair_inline=inline, pair_first=n == 0,
                        compare_kind=kind, compare_label=text if n == 0 else "", compare_text=text,
-                       compare_key=f"{k}#{line_of[id(row)]}", compare_missing=missing)
+                       compare_key=f"{k}#{line_of[id(row)]}", compare_missing=missing, compare_filled=filled)
         blocks.append((COMPARE_ORDER[kind], group))
     blocks.sort(key=lambda b: b[0])
     merged = [row for _, group in blocks for row, _, _ in group]
@@ -180,7 +226,8 @@ def compare_positions(variants: list[dict], people: int) -> list[dict]:
         if pos is None:
             pos = positions[v["compare_key"]] = {"key": v["compare_key"], "cells": [None] * people, "lead": v,
                                                  "kind": v["compare_kind"], "label": v["compare_text"],
-                                                 "missing": v.get("compare_missing") or {}}
+                                                 "missing": v.get("compare_missing") or {},
+                                                 "filled": v.get("compare_filled") or {}}
         pos["cells"][v["sample_slot"]] = v
     for pos in positions.values():
         present = [c for c in pos["cells"] if c is not None]
@@ -279,9 +326,12 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     names_each = [{m["module_name"] for m in mods} for mods in mods_each]
     common = set.intersection(*names_each)
     first = {m["module_name"]: m for m in mods_each[0]}
-    other = [merge_module([next(m for m in mods if m["module_name"] == name) for mods in mods_each], labels,
-                          [read_unread_sites(d / "modules", name) for d in sample_dirs])
-             for name in first if name in common]
+    names = [name for name in first if name in common]
+    mods_by_module = [[next(m for m in mods if m["module_name"] == name) for mods in mods_each] for name in names]
+    # Each person's own file at the positions only others have a row at, read once per person for every module.
+    fills = [site_genotypes(d, wanted) for d, wanted in zip(sample_dirs, sites_without_rows(mods_by_module, len(labels)))]
+    other = [merge_module(mods, labels, [read_unread_sites(d / "modules", name) for d in sample_dirs], fills)
+             for name, mods in zip(names, mods_by_module)]
     for mod in other:
         for person, c in zip(mod["people"], ctxs):
             person["superpopulation"] = c.get("sample_superpopulation")

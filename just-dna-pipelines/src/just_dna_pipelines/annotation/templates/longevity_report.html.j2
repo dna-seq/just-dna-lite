@@ -1503,6 +1503,12 @@ window.addEventListener("scroll", function() {
         <td class="genotype-cell person-start person-{{ slot }}" data-label="{{ people[slot].label }}">{{ compare_genotype(c) }}</td>
         {% if show_result %}<td class="finding-cell person-{{ slot }}" data-label="Finding">{% if c.higher_risk %}<span class="risk-badge">Higher risk</span> {% endif %}{% if c.restored and c.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ c.phenotype }}</td>{% endif %}
         {% if show_bar %}<td class="effect-column person-{{ slot }}" data-label="Effect">{{ effect_bar(c) }}</td>{% endif %}
+        {% elif pos.filled[slot] %}{% set f = pos.filled[slot] %}
+        {# The outer join (Anton, 2026-12-22): this person's own file at the position, read or inferred, though the
+           module has no entry for that genotype, so no finding and no effect. #}
+        <td class="genotype-cell person-start person-{{ slot }}" data-label="{{ people[slot].label }}">{{ f.genotype_str }}<br>{% if f.restored %}<span class="restored-badge" title="No variant is listed here in {{ people[slot].label }}'s file, and the file reads the DNA around it, so the usual (reference) version is assumed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
+        {% if show_result %}<td class="finding-cell person-{{ slot }} filled-finding" data-label="Finding"><small class="muted-note">{% if f.restored %}The usual version; the module gives no result for it{% else %}A version the module gives no result for{% endif %}</small></td>{% endif %}
+        {% if show_bar %}<td class="effect-column person-{{ slot }}" data-label="Effect"></td>{% endif %}
         {% else %}
         <td class="person-start person-{{ slot }} person-missing" data-label="{{ people[slot].label }}" colspan="{{ 1 + (1 if show_result else 0) + (1 if show_bar else 0) }}"><small class="muted-note">{{ pos.missing[slot] or ("No result for " ~ people[slot].label) }}</small></td>
         {% endif %}
@@ -1513,6 +1519,7 @@ window.addEventListener("scroll", function() {
         {% for c in pos.cells %}<div class="person-col"><h4 class="person-head">{{ people[loop.index0].label }}</h4>
             {% if c %}{{ variant_detail_table(c, detail_id ~ "Study" ~ loop.index) }}
             {% if c.ai_explain_links %}<div class="ai-explain-links" data-q="{{ c.ai_explain_links[0].q }}">Ask an AI about {{ people[loop.index0].label }}'s genotype: {% for link in c.ai_explain_links %}<a class="ai-explain-link {{ link.provider }}" href="{{ link.base }}" target="_blank" rel="noopener noreferrer" aria-label="{{ link.label }}" title="{{ link.label }}">{{ ai_assistant_icon(link.provider) }}</a>{% endfor %}</div>{% endif %}
+            {% elif pos.filled[loop.index0] %}{% set f = pos.filled[loop.index0] %}<p>{{ people[loop.index0].label }}'s file: <strong>{{ f.genotype_str }}</strong>, {% if f.restored %}inferred: no variant is listed here and the file reads the DNA around it, so the usual (reference) version is assumed{% else %}read directly{% endif %}. The module has no entry for this genotype, so it gives no result.</p>
             {% else %}<p class="muted-note">{{ pos.label }}</p>{% endif %}
         </div>{% endfor %}
         </div>
@@ -2016,7 +2023,9 @@ window.addEventListener("scroll", function() {
         {{ heritability_label(mod.heritability) }}
         {% if mod.people and mod.positions is defined %}{{ compare_table(mod.positions, mod.module_name ~ "TBody", mod.people) }}{% else %}{{ variant_table(mod.variants, mod.module_name ~ "TBody", none) }}{% endif %}
         {% endif %}
-        {% for pp in (mod.people or [{"mod": mod, "label": ""}]) %}{% set mod = pp.mod %}{% set whose = (pp.label ~ "'s") if pp.label else "your" %}{% if pp.label and mod.uncovered %}<p class="section-intro"><strong>{{ pp.label }}</strong></p>{% endif %}{% include "uncovered_calls.html.j2" %}{% endfor %}
+        {# A comparison lists no per-person "genotypes the module does not cover" (Anton, 2026-12-22, of 180 such rows under
+           the ClinVar table: "disgraceful"); its table already shows each person's own genotype where another has a row. #}
+        {% if not mod.people %}{% set whose = "your" %}{% include "uncovered_calls.html.j2" %}{% endif %}
         {% elif mod.meta_findings %}
         {{ meta_findings_block(mod.meta_findings) }}
         {% elif mod.summary.clinvar_panel_positions %}

@@ -617,3 +617,37 @@ def test_the_overview_opens_on_who_is_compared_and_how_their_sections_compare(mo
     glance = html.split('class="people-columns glance-columns" data-tab="overview"')[1]
     assert glance.index('id="summaryAnton"') < glance.index('id="summaryLivia"')
     assert "What each section read" not in html
+
+
+def _placed(rsid: str, genotype: list[str], chrom: str, start: int, ref: str) -> dict:
+    v = _build_variant({"rsid": rsid, "gene": "G", "genotype": genotype, "module": "m", "weight": 0.0,
+                        "state": "significant", "direction": "risk", "phenotype": f"{rsid} result",
+                        "chrom": chrom, "start": start, "ref": ref}, {})
+    v["restored"] = False
+    return v
+
+
+def test_a_person_without_a_row_is_shown_with_their_own_file_at_that_position(tmp_path) -> None:
+    """Anton, 2026-12-22, of the ClinVar tab: "if at least one person has it than you show outer join in table for two
+    and for the second person we have inferred value". Livia's file has a call at Anton's first position, of a genotype
+    the module has no entry for: it is her genotype, read directly, and the two are compared on it. At the second her
+    file has no call, and a callset this small cannot have an absence read as the reference: no reading, with why."""
+    livia_dir = tmp_path / "livia"
+    livia_dir.mkdir()
+    pl.DataFrame({"chrom": ["1"], "start": [100], "ref": ["C"], "alt": ["G"], "GT": ["1/1"],
+                  "genotype": [["G", "G"]]},
+                 schema={"chrom": pl.String, "start": pl.UInt32, "ref": pl.String, "alt": pl.String, "GT": pl.String,
+                         "genotype": pl.List(pl.String)}).write_parquet(livia_dir / "user_vcf_normalized.parquet")
+    anton = _module([_placed("rs1", ["C", "T"], "1", 100, "C"), _placed("rs2", ["A", "T"], "2", 200, "A")])
+    livia = _module([])
+    wanted = compare_report.sites_without_rows([[anton, livia]], 2)
+    assert wanted == [{}, {("1", 100): "C", ("2", 200): "A"}]
+    fills = [{}, compare_report.site_genotypes(livia_dir, wanted[1])]
+    assert fills[1][("1", 100)].status == "called" and fills[1][("1", 100)].genotype_str == "G/G"
+    assert fills[1][("2", 200)].status == "none" and fills[1][("2", 200)].reason == "restoration_off"
+    merged = compare_report.merge_module([anton, livia], ["Anton", "Livia"], None, fills)
+    by_rsid = {p["lead"]["rsid"]: p for p in merged["positions"]}
+    assert by_rsid["rs1"]["kind"] == "differ" and by_rsid["rs1"]["filled"] == {
+        1: {"genotype_str": "G/G", "restored": False, "status": "called"}}
+    assert by_rsid["rs2"]["kind"] == "one" and by_rsid["rs2"]["filled"] == {}
+    assert by_rsid["rs2"]["missing"] == {1: "Livia: " + report_logic.COVERAGE_REASON_TEXT["restoration_off"]}
