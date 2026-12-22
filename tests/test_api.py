@@ -46,6 +46,7 @@ from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, reso
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
 from just_dna_pipelines.annotation import hf_modules, module_prs, report_logic, restoration
+from just_dna_pipelines.annotation.deferred_rows import restore_rows
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
@@ -1307,7 +1308,9 @@ def test_a_comparison_job_writes_the_report_the_api_lists_and_serves(
     served = client.get(listed[0]["url"])
     assert served.status_code == 200 and served.headers["content-type"].startswith("text/html")
     assert served.content == written.read_bytes() and listed[0]["size_bytes"] == len(served.content)
-    assert "Different, all read" in served.text and "Read for Anton only" in served.text
+    # The rows are in the page's compressed block, which its grid draws from.
+    rows = restore_rows(served.text)
+    assert "Different, all read" in rows and "Read for Anton only" in rows and "Different, all read" not in served.text
     assert client.get("/api/users/bob/comparisons").json() == []
     assert client.get(f"/api/users/alice/comparisons/{written.with_suffix('.manifest.json').name}").status_code == 400
     assert client.get("/api/users/alice/comparisons/absent.html").status_code == 404
