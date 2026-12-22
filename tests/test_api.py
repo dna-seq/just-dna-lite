@@ -1641,6 +1641,8 @@ async def _list_cohorts_over(url: str, user: str) -> object:
 STORE_CARDS = [
     {"namespace": "just-dna-seq", "name": "lactose_tolerance", "title": "Lactose", "description": "long",
      "short_description": "short", "icon": "glass", "color": "#fff", "latest_version": "2.0.2",
+     "created_at": "2026-12-15T23:44:44Z", "updated_at": "2026-12-21T15:33:01Z", "license": "CC0-1.0",
+     "owner": "just-dna-seq",
      "logo_url": "/api/v1/modules/just-dna-seq/lactose_tolerance/versions/2.0.2/files/logo.png"},
     {"namespace": "someone", "name": "élan_ünïcode", "title": None, "description": None, "icon": None,
      "color": None, "latest_version": "0.1.0", "logo_url": None},
@@ -1716,6 +1718,9 @@ def test_the_store_lists_its_modules_with_what_is_installed_here_and_which_are_d
     assert lactose["description"] == "short"  # the short description first, as the card shows
     assert lactose["logo_url"] == default["url"] + STORE_CARDS[0]["logo_url"]
     assert other["logo_url"] is None and other["description"] is None
+    assert (lactose["first_released"], lactose["last_updated"], lactose["license"], lactose["owner"]) == (
+        STORE_CARDS[0]["created_at"], STORE_CARDS[0]["updated_at"], "CC0-1.0", "just-dna-seq")   # the store's own dates
+    assert (other["first_released"], other["last_updated"], other["license"]) == (None, None, None)
     defaults = {"/".join(module_store.parse_default(e)[:2]) for e in MODULES_CONFIG.default_modules}
     assert [i["is_default"] for i in before["items"]] == [
         f"{c['namespace']}/{c['name']}" in defaults for c in STORE_CARDS]

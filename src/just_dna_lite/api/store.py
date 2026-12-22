@@ -16,7 +16,7 @@ from typing import Optional
 
 from eliot import log_message
 from fastapi import HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from just_dna_pipelines.lite_mcp import catalog
 from just_dna_pipelines.module_config import (
@@ -52,6 +52,10 @@ class StoreModule(BaseModel):
     color: Optional[str]
     logo_url: Optional[str]
     latest_version: Optional[str]
+    first_released: Optional[str] = Field(description="When the store first published the module (its created_at)")
+    last_updated: Optional[str] = Field(description="When the store last changed it (its updated_at)")
+    license: Optional[str]
+    owner: Optional[str]
     installed_version: Optional[str]
     is_default: bool
     local_key: str
@@ -144,6 +148,8 @@ def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
             icon=card.get("icon"), color=card.get("color"),
             logo_url=f"{store.base_url}{logo}" if logo and logo.startswith("/") else logo,
             latest_version=card.get("latest_version"),
+            first_released=card.get("created_at"), last_updated=card.get("updated_at"),
+            license=card.get("license"), owner=card.get("owner"),
             installed_version=installed_version(ns, name, modules_dir),
             is_default=f"{ns}/{name}" in defaults, local_key=local_key(ns, name),
         ))
