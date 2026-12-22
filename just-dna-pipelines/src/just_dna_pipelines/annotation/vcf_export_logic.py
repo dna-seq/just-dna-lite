@@ -6,11 +6,16 @@ INFO field definitions so that annotation columns are written natively into
 the VCF INFO column.
 """
 
+import gzip
+import io
 import os
+import struct
+import tempfile
 import uuid
+import zlib
 from collections.abc import Callable
 from pathlib import Path
-from typing import NamedTuple, Optional
+from typing import BinaryIO, NamedTuple, Optional
 
 import polars as pl
 import polars_bio as pb
@@ -251,20 +256,91 @@ def export_combined_vcf(
                         annotation_cols=list(ens_rename.values()),
                     )
 
-        df = base_lf.collect()
-        ann_cols = _detect_annotation_columns(df.schema)
-        df = _prepare_for_write_vcf(df, ann_cols)
-
+        ann_cols = _detect_annotation_columns(base_lf.collect_schema())
         vcf_path.parent.mkdir(parents=True, exist_ok=True)
-        pb.write_vcf(df, str(vcf_path))
-
+        rows = _write_by_chromosome(base_lf, ann_cols, normalized_parquet, vcf_path)
         action.log(
             message_type="info",
             step="combined_write_vcf_complete",
-            rows=len(df),
+            rows=rows,
             info_fields=len(ann_cols),
         )
-        return vcf_path, len(df)
+        return vcf_path, rows
+
+
+def _write_by_chromosome(base_lf: pl.LazyFrame, ann_cols: list[str], normalized_parquet: Path, vcf_path: Path) -> int:
+    """Write the joined frame one chromosome at a time, so memory holds one chromosome, never the genome (a whole
+    genome with every module's columns took 48 GB, 2026-12-22). Each chunk is written by polars-bio as plain VCF;
+    the first chunk's header is kept, the others' dropped, and the text is compressed by *vcf_path*'s extension."""
+    chroms = (pl.scan_parquet(normalized_parquet).select("chrom").unique(maintain_order=True).collect()["chrom"]
+              .to_list())
+    rows = 0
+    header_written = False
+    with tempfile.TemporaryDirectory(dir=vcf_path.parent, prefix=".chunks-") as tmp, _open_vcf_output(vcf_path) as out:
+        for index, chrom in enumerate(chroms):
+            chunk = base_lf.filter(pl.col("chrom") == chrom).sort("start", maintain_order=True).collect()
+            if chunk.is_empty():
+                continue
+            rows += chunk.height
+            part = Path(tmp) / f"{index}.vcf"
+            pb.write_vcf(_prepare_for_write_vcf(chunk, ann_cols), str(part))
+            del chunk
+            with part.open("rb") as text:
+                for line in text:
+                    if line.startswith(b"#") and header_written:
+                        continue
+                    out.write(line)
+            header_written = True
+            part.unlink()
+    return rows
+
+
+_BGZF_BLOCK_INPUT = 0xFF00  # bgzip's own input size per block: the compressed block must fit 64 KiB
+_BGZF_EOF = bytes.fromhex("1f8b08040000000000ff0600424302001b0003000000000000000000")
+
+
+class _BgzfWriter(io.RawIOBase):
+    """BGZF (blocked gzip, what tabix indexes), written with zlib: no htslib or Biopython in the environment."""
+
+    def __init__(self, path: Path) -> None:
+        self._file = path.open("wb")
+        self._pending = bytearray()
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, data: bytes) -> int:  # type: ignore[override]
+        self._pending += data
+        while len(self._pending) >= _BGZF_BLOCK_INPUT:
+            self._block(bytes(self._pending[:_BGZF_BLOCK_INPUT]))
+            del self._pending[:_BGZF_BLOCK_INPUT]
+        return len(data)
+
+    def _block(self, raw: bytes) -> None:
+        deflate = zlib.compressobj(6, zlib.DEFLATED, -15)
+        body = deflate.compress(raw) + deflate.flush()
+        size = len(body) + 25  # header 18, trailer 8, minus one
+        header = b"\x1f\x8b\x08\x04\x00\x00\x00\x00\x00\xff\x06\x00BC\x02\x00" + struct.pack("<H", size)
+        self._file.write(header + body + struct.pack("<II", zlib.crc32(raw) & 0xFFFFFFFF, len(raw)))
+
+    def close(self) -> None:
+        if not self.closed:
+            if self._pending:
+                self._block(bytes(self._pending))
+            self._file.write(_BGZF_EOF)
+            self._file.close()
+        super().close()
+
+
+def _open_vcf_output(vcf_path: Path) -> BinaryIO:
+    """A binary writer for *vcf_path*, compressed as its name says (`.gz` gzip, `.bgz` BGZF, else plain). A
+    partial name keeps the real name after its prefix, so the ending decides."""
+    name = vcf_path.name
+    if name.endswith(".bgz"):
+        return io.BufferedWriter(_BgzfWriter(vcf_path))  # type: ignore[return-value]
+    if name.endswith(".gz"):
+        return gzip.open(vcf_path, "wb")  # type: ignore[return-value]
+    return vcf_path.open("wb")
 
 
 #: The file name endings an exported VCF may have, by `vcf_extension`'s compression.

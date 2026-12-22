@@ -295,8 +295,11 @@ newest first, each with kind, module, size, download and table URLs; `.../output
 O(page): a sorted page is cut from a copy sorted once (nulls last, ties in file order) under
 `<interim>/lite_mcp/table_sort_cache/`, keyed on path, size, mtime and sort, the 32 latest kept. `POST
 .../vcf-exports` {modules?, compression, combined} writes the `user_vcf_exports` asset's files through the same
-`vcf_export_logic.export_sample_vcfs` (each written under a `.partial-` name, then moved), in the request's thread, one
-export per sample (409 for a second); it records no Dagster materialization. `GET .../input` pages
+`vcf_export_logic.export_sample_vcfs` (each written under a `.partial-` name, then moved) in a job of kind `vcf_export`
+(`lite_mcp.vcf_export_worker`, 202; `output_path` is the folder), never in the API: the combined export of Anton's genome
+held 48 GB and three minutes there (2026-12-22). The combined file is written one chromosome at a time
+(`_write_by_chromosome`, one header kept; `.bgz` by a zlib BGZF writer, there being no htslib here), so memory holds one
+chromosome. One export per sample (409 for a second while one is active); it records no Dagster materialization. `GET .../input` pages
 `user_vcf_normalized.parquet` with normalization's counts (`sample_qc.normalization_record`) and how many positions the
 filter dropped, `.../input/filtered-out` pages them; `GET /api/reports/{user}/{sample}/{name}/download` is a report as
 an attachment. Reads are the public user's alone in immutable mode; an export is refused there. Tests: `tests/test_api.py`.

@@ -49,6 +49,7 @@ from just_dna_pipelines.annotation.report_logic import _build_variant, apply_dir
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.lite_mcp import catalog, compare_worker, download_worker, jobs, prs_worker, server
+from just_dna_pipelines.lite_mcp import vcf_export_worker
 from just_dna_pipelines import module_store
 from just_dna_pipelines.module_config import MODULES_CONFIG, get_immutable_config, get_registry_stores
 from just_dna_lite.api import store as store_api
@@ -1900,7 +1901,21 @@ def test_a_sorted_page_is_cut_from_one_sorted_copy_made_again_only_when_the_file
     assert page["rows"] == _as_json(changed.sort("start", nulls_last=True, maintain_order=True))
 
 
-def test_a_vcf_export_writes_the_files_the_old_ui_wrote_and_lists_them(client: TestClient, home: Path) -> None:
+def _run_export(client: TestClient, url: str, body: dict) -> dict:
+    """Start an export through the API (its worker not spawned) and run the worker in this process."""
+    response = client.post(url, json=body)
+    assert response.status_code == 202, response.text
+    view = response.json()
+    assert view["kind"] == "vcf_export" and response.headers["Location"] == f"/api/jobs/{view['job_id']}"
+    done = vcf_export_worker.run_export(jobs.job_dir(view["job_id"]))
+    assert done.status == "succeeded", done.error
+    return client.get(f"/api/jobs/{view['job_id']}").json()
+
+
+def test_a_vcf_export_writes_the_files_the_old_ui_wrote_and_lists_them(
+        client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An export is a job in its own worker: the combined export of a genome held 48 GB inside the API (2026-12-22)."""
+    monkeypatch.setattr(jobs, "_spawn_worker", lambda record, module: record)
     folder = home / "output" / "alice" / "s1"
     (folder / "modules").mkdir(parents=True)
     normalized = pl.DataFrame(
@@ -1919,14 +1934,13 @@ def test_a_vcf_export_writes_the_files_the_old_ui_wrote_and_lists_them(client: T
         frame.write_parquet(folder / "modules" / f"{name}_weights.parquet")
     url = "/api/samples/alice/s1/vcf-exports"
 
-    only_m = client.post(url, json={"modules": ["m"], "combined": False}).json()
-    assert only_m["rows"] == {"m_annotated.vcf.gz": weights["m"].height}
+    _run_export(client, url, {"modules": ["m"], "combined": False})
+    assert sorted(p.name for p in (folder / "vcf_exports").iterdir()) == ["m_annotated.vcf.gz"]
 
-    result = client.post(url, json={}).json()
+    job = _run_export(client, url, {})
+    assert job["output_path"] == str(folder / "vcf_exports") and job["status"] == "succeeded"
     expected_rows = {"m_annotated.vcf.gz": weights["m"].height, "n_annotated.vcf.gz": weights["n"].height,
                      "all_annotations.vcf.gz": normalized.height}
-    assert result["rows"] == expected_rows
-    assert {f["name"] for f in result["exported"]} == set(expected_rows)
     listed = {f["name"]: f for f in client.get("/api/samples/alice/s1/outputs").json() if f["kind"] == "vcf_export"}
     assert set(listed) == set(expected_rows)
     assert not [p for p in (folder / "vcf_exports").iterdir() if p.name.startswith(".")]   # no partial left behind
@@ -1935,18 +1949,28 @@ def test_a_vcf_export_writes_the_files_the_old_ui_wrote_and_lists_them(client: T
         assert len([line for line in text.splitlines() if line and not line.startswith("#")]) == rows
     combined = gzip.decompress(client.get(listed["all_annotations.vcf.gz"]["url"]).content).decode()
     assert "m_weight=0.5" in combined and "n_weight=1" in combined      # each module's columns, by module
+    body = [line.split("\t")[:2] for line in combined.splitlines() if line and not line.startswith("#")]
+    assert body == [[c, str(p)] for c, p in normalized.select("chrom", "start").iter_rows()]   # written by chromosome
+    assert combined.count("#CHROM") == 1                                 # one header, however many chromosomes
+
+    _run_export(client, url, {"compression": "bgz"})                    # BGZF: gzip members carrying their size
+    bgz = (folder / "vcf_exports" / "all_annotations.vcf.bgz").read_bytes()
+    assert bgz[12:14] == b"BC" and gzip.decompress(bgz).decode() == combined
 
     assert client.post(url, json={"modules": ["absent"]}).status_code == 400
     assert client.post("/api/samples/alice/never_ran/vcf-exports", json={}).status_code == 404
     assert client.post("/api/samples/alice/%2e%2e/vcf-exports", json={}).status_code in (400, 404)
 
 
-def test_a_second_export_of_one_sample_while_one_runs_is_a_409(client: TestClient, home: Path) -> None:
+def test_a_second_export_of_one_sample_while_one_runs_is_a_409(
+        client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(jobs, "_spawn_worker", lambda record, module: record)
     folder = home / "output" / "alice" / "s1" / "modules"
     folder.mkdir(parents=True)
     _table(3).write_parquet(folder / "m_weights.parquet")
-    with sample_files._lock_for(f"export:{folder.parent}"):
-        response = client.post("/api/samples/alice/s1/vcf-exports", json={})
+    first = client.post("/api/samples/alice/s1/vcf-exports", json={})
+    assert first.status_code == 202                                     # queued, its worker not started here
+    response = client.post("/api/samples/alice/s1/vcf-exports", json={})
     assert response.status_code == 409 and "already being written" in response.json()["detail"]
     assert not (folder.parent / "vcf_exports").exists()
 

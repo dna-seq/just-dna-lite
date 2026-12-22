@@ -65,7 +65,6 @@ from just_dna_lite.api.sample_files import (
     OutputFile,
     TablePage,
     VcfExportRequest,
-    VcfExportResult,
 )
 from just_dna_lite.api import local_model, own_modules, predictions, registry
 from just_dna_lite.api.guards import immutable_refusal, refuse_when_immutable, safe_component
@@ -413,18 +412,21 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         "/api/samples/{user}/{sample}/vcf-exports",
         tags=["files"],
         operation_id="exportVcf",
+        status_code=status.HTTP_202_ACCEPTED,
         dependencies=[refuse_when_immutable("Exporting to VCF")],
     )
-    def export_vcf(user: str, sample: str, body: VcfExportRequest) -> VcfExportResult:
-        """Write the sample's annotations as VCFs into its ``vcf_exports/`` (the Reflex UI's export, the
+    def export_vcf(user: str, sample: str, body: VcfExportRequest, response: Response) -> JobView:
+        """Start writing the sample's annotations as VCFs into its ``vcf_exports/`` (the Reflex UI's export, the
         ``user_vcf_exports`` asset's files): ``{module}_annotated``, ``ensembl_annotated`` when there is an Ensembl
-        annotation, and ``all_annotations``. Answers when they are written; 409 while another export of the sample
-        runs, 404 when it has no module results."""
+        annotation, and ``all_annotations``. A job of kind ``vcf_export`` in its own worker, never in the API (the
+        combined export of a genome held 48 GB here); its ``output_path`` is the folder once written. 409 while
+        another export of the sample is active, 404 when it has no module results."""
         user, sample = sample_parts(user, sample)
         with file_errors():
-            result = sample_files.export_vcfs(user, sample, body)
-        log_message(message_type="api:vcf_exported", sample=f"{user}/{sample}", files=list(result.rows))
-        return result
+            record = sample_files.export_vcfs(user, sample, body)
+        log_message(message_type="api:vcf_export_started", sample=f"{user}/{sample}", job_id=record.job_id)
+        response.headers["Location"] = f"/api/jobs/{record.job_id}"
+        return server._view(record)
 
     @app.get("/api/samples/{user}/{sample}/input", tags=["files"], operation_id="getInputPreview")
     def get_input_preview(user: str, sample: str, offset: PageOffset = 0, limit: PageLimit = DEFAULT_PAGE_ROWS,

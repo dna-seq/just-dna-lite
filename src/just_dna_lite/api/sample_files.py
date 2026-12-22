@@ -31,9 +31,10 @@ from just_dna_pipelines.annotation.restoration import (
 from just_dna_pipelines.annotation.vcf_export_logic import (
     VCF_EXPORTS_DIRNAME,
     VCF_EXTENSIONS,
-    export_sample_vcfs,
 )
+from just_dna_pipelines.lite_mcp import jobs
 from just_dna_pipelines.lite_mcp.catalog import lite_mcp_dir
+from just_dna_pipelines.lite_mcp.jobs import JobRecord
 from just_dna_pipelines.lite_mcp.sample_qc import normalization_record
 from pydantic import BaseModel, Field
 
@@ -129,11 +130,6 @@ class VcfExportRequest(BaseModel):
     compression: Literal["gz", "bgz", "none"] = "gz"
     combined: bool = Field(True, description="Also all_annotations: every call of the genome with each module's "
                                              "columns joined in (reads the whole genome: slow on a WGS)")
-
-
-class VcfExportResult(BaseModel):
-    exported: list[OutputFile] = Field(description="The files this export wrote, in the order written")
-    rows: dict[str, int] = Field(description="Variants written, per file name")
 
 
 def _lock_for(key: str) -> threading.Lock:
@@ -312,9 +308,10 @@ def filtered_out_page(user: str, sample: str, offset: int, limit: int, sort: str
     return table_page(filtered, offset, limit, sort, descending)
 
 
-def export_vcfs(user: str, sample: str, request: VcfExportRequest) -> VcfExportResult:
-    """Write the sample's VCF exports as the ``user_vcf_exports`` asset writes them (one export per sample at a
-    time); NotFound when the sample has no module results."""
+def export_vcfs(user: str, sample: str, request: VcfExportRequest) -> JobRecord:
+    """Start a job writing the sample's VCF exports as the ``user_vcf_exports`` asset writes them, in a worker
+    (``lite_mcp.vcf_export_worker``), never in the API: the combined export of a genome held 48 GB here
+    (2026-12-22). NotFound when the sample has no module results; Busy while another export of it is active."""
     folder = sample_dir(user, sample)
     modules_dir = folder / MODULES_DIRNAME
     available = {p.name.removesuffix("_weights.parquet") for p in modules_dir.glob("*_weights.parquet")} \
@@ -324,16 +321,11 @@ def export_vcfs(user: str, sample: str, request: VcfExportRequest) -> VcfExportR
     missing = sorted(set(request.modules or ()) - available)
     if missing:
         raise Invalid(f"{user}/{sample} has no results for {', '.join(missing)}; it has {', '.join(sorted(available))}")
-    lock = _lock_for(f"export:{folder}")
-    if not lock.acquire(blocking=False):
-        raise Busy(f"An export of {user}/{sample} is already being written")
-    try:
-        written = export_sample_vcfs(
-            modules_dir, folder, folder / VCF_EXPORTS_DIRNAME, normalized_parquet=folder / NORMALIZED_PARQUET_NAME,
-            modules=request.modules, compression=request.compression, combined=request.combined,
-        )
-    finally:
-        lock.release()
-    by_name = {f.name: f for f in list_outputs(user, sample)}
-    return VcfExportResult(exported=[by_name[item.name] for item in written if item.name in by_name],
-                           rows={item.name: item.rows for item in written})
+    sample_id = f"{user}/{sample}"
+    with _lock_for(f"export:{folder}"):
+        if any(r.kind == "vcf_export" and r.vcf_export is not None and r.vcf_export.sample_id == sample_id
+               for r in jobs.active_jobs()):
+            raise Busy(f"An export of {sample_id} is already being written")
+        return jobs.create_vcf_export_job(jobs.VcfExportRequest(
+            user=user, sample_id=sample_id, modules=request.modules, compression=request.compression,
+            combined=request.combined))
