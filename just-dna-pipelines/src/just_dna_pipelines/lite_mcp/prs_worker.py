@@ -61,7 +61,8 @@ def run_prs(job_dir: Path) -> JobRecord:
 
     outcomes = {s.status for s in record.samples}
     if outcomes == {"succeeded"}:
-        record.status = "succeeded"
+        # A requested score that could not be computed makes the job partial, not a success (the review, 2026-12-22).
+        record.status = "partial" if any(s.error for s in record.samples) else "succeeded"
     elif "succeeded" in outcomes:
         record.status = "partial"
     elif "canceled" in outcomes:

@@ -924,7 +924,7 @@ def test_a_cohort_prs_job_scores_each_person_and_the_table_shows_where_each_cell
     record = jobs.read_job(started.json()["job_id"])
     assert record.kind == "prs" and record.prs.pgs_ids == ["PGS000018", "PGS999999"]
     done = prs_worker.run_prs(jobs.job_dir(record.job_id))
-    assert done.status == "succeeded"
+    assert done.status == "partial"                                      # one requested id could not be scored
     assert [s.error for s in done.samples] == ["not scored: PGS999999 (the scorer returned no result for it)"] * 2
 
     table = client.get(url).json()
