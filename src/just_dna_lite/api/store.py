@@ -1,0 +1,183 @@
+"""The module store over HTTP: browse a registry, install a module from it, remove one (Anton, 2026-12-22).
+
+The old UI's Catalog installs and removes store modules; the new UI reaches the same functions here.
+Installs go through `module_store.install_registry_module` (the Catalog's own path, into
+`CUSTOM_MODULES_DIR/{namespace}__{name}`); removal through `unregister_custom_module`, and a removed default
+module is recorded with `decline_if_default` so the next start does not reinstall it (RM21).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Callable
+from pathlib import Path
+from typing import Optional
+
+from eliot import log_message
+from fastapi import HTTPException, status
+from pydantic import BaseModel
+
+from just_dna_pipelines.lite_mcp import catalog
+from just_dna_pipelines.module_config import (
+    MODULES_CONFIG,
+    RegistryStore,
+    default_registry_store,
+    get_registry_store,
+    get_registry_stores,
+)
+from just_dna_pipelines.module_registry import CUSTOM_MODULES_DIR, unregister_custom_module
+from just_dna_pipelines.module_store import decline_if_default, install_registry_module, local_key, parse_default
+from just_dna_pipelines.runtime import environ_guard
+
+with environ_guard():
+    from just_dna_registry.client import RegistryClient, RegistryError
+
+ClientFactory = Callable[[str, Optional[str]], RegistryClient]
+
+
+class StoreInfo(BaseModel):
+    key: str
+    url: str
+    label: str
+    default: bool
+
+
+class StoreModule(BaseModel):
+    namespace: str
+    name: str
+    title: Optional[str]
+    description: Optional[str]
+    icon: Optional[str]
+    color: Optional[str]
+    logo_url: Optional[str]
+    latest_version: Optional[str]
+    installed_version: Optional[str]
+    is_default: bool
+    local_key: str
+
+
+class StorePage(BaseModel):
+    store: str
+    url: str
+    total: int
+    page: int
+    per_page: int
+    items: list[StoreModule]
+
+
+class StoreInstall(BaseModel):
+    version: Optional[str] = None
+    store: Optional[str] = None
+
+
+class StoreInstalled(BaseModel):
+    namespace: str
+    name: str
+    version: str
+    local_key: str
+    store: str
+
+
+class StoreRemoval(BaseModel):
+    namespace: str
+    name: str
+    local_key: str
+    removed: bool
+    declined_default: bool
+
+
+def list_stores() -> list[StoreInfo]:
+    default = default_registry_store().key
+    return [StoreInfo(key=s.key, url=s.base_url, label=s.label, default=s.key == default) for s in get_registry_stores()]
+
+
+def resolve_store(key: Optional[str]) -> RegistryStore:
+    """The store a request names, else the default; an unknown key is a 404."""
+    if key is None:
+        return default_registry_store()
+    store = get_registry_store(key)
+    if store is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No module store named {key!r}")
+    return store
+
+
+def _token(store: RegistryStore) -> Optional[str]:
+    return os.environ.get(store.token_env) or None if store.token_env else None
+
+
+def default_ids() -> set[str]:
+    return {"/".join(parse_default(entry)[:2]) for entry in MODULES_CONFIG.default_modules}
+
+
+def installed_version(namespace: str, name: str, modules_dir: Optional[Path] = None) -> Optional[str]:
+    """The version of a store module installed here, read from its manifest, or None."""
+    manifest = (modules_dir or CUSTOM_MODULES_DIR) / local_key(namespace, name) / "manifest.json"
+    if not manifest.is_file():
+        return None
+    identity = json.loads(manifest.read_text(encoding="utf-8")).get("identity") or {}
+    return identity.get("version")
+
+
+def _registry_failure(store: RegistryStore, exc: RegistryError) -> HTTPException:
+    code = status.HTTP_404_NOT_FOUND if exc.status_code == 404 else status.HTTP_502_BAD_GATEWAY
+    return HTTPException(status_code=code, detail=f"Module store {store.base_url} answered: {exc}")
+
+
+def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
+           client: Optional[ClientFactory] = None, modules_dir: Optional[Path] = None) -> StorePage:
+    store = resolve_store(store_key)
+    client = client or RegistryClient
+    defaults = default_ids()
+    try:
+        with client(store.base_url, _token(store)) as c:
+            found = c.list_modules(q=q or None, page=page, per_page=per_page)
+    except RegistryError as exc:
+        raise _registry_failure(store, exc) from exc
+    items = []
+    for card in found.get("items", []):
+        ns, name = card["namespace"], card["name"]
+        logo = card.get("logo_url")
+        items.append(StoreModule(
+            namespace=ns, name=name, title=card.get("title"),
+            description=card.get("short_description") or card.get("description"),
+            icon=card.get("icon"), color=card.get("color"),
+            logo_url=f"{store.base_url}{logo}" if logo and logo.startswith("/") else logo,
+            latest_version=card.get("latest_version"),
+            installed_version=installed_version(ns, name, modules_dir),
+            is_default=f"{ns}/{name}" in defaults, local_key=local_key(ns, name),
+        ))
+    return StorePage(store=store.key, url=store.base_url, total=int(found.get("total", len(items))),
+                     page=int(found.get("page", page)), per_page=int(found.get("per_page", per_page)), items=items)
+
+
+def install(namespace: str, name: str, body: StoreInstall, client: Optional[ClientFactory] = None,
+            installer: Optional[Callable[..., Path]] = None) -> StoreInstalled:
+    store = resolve_store(body.store)
+    client = client or RegistryClient
+    installer = installer or install_registry_module
+    token = _token(store)
+    try:
+        version = body.version
+        if version is None:
+            with client(store.base_url, token) as c:
+                version = c.get_module(namespace, name).get("latest_version")
+            if not version:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                                    detail=f"{namespace}/{name} has no published version on {store.base_url}")
+        installer(namespace, name, version, store.base_url, token)
+    except RegistryError as exc:
+        raise _registry_failure(store, exc) from exc
+    catalog.refresh()
+    log_message(message_type="api:store_install", module=f"{namespace}/{name}", version=version, store=store.key)
+    return StoreInstalled(namespace=namespace, name=name, version=version, local_key=local_key(namespace, name),
+                          store=store.key)
+
+
+def remove(namespace: str, name: str) -> StoreRemoval:
+    key = local_key(namespace, name)
+    removed = unregister_custom_module(key)
+    declined = decline_if_default(key)
+    catalog.refresh()
+    log_message(message_type="api:store_remove", module=f"{namespace}/{name}", removed=removed, declined=declined)
+    return StoreRemoval(namespace=namespace, name=name, local_key=key, removed=removed, declined_default=declined)

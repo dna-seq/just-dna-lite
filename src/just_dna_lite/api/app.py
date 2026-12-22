@@ -55,6 +55,7 @@ from just_dna_pipelines.lite_mcp.jobs import JobRecord
 from just_dna_pipelines.lite_mcp.server import JobView, SampleResult, ServerStatus
 from just_dna_pipelines.lite_mcp.validation import ValidationReport
 from just_dna_pipelines.module_config import is_immutable_mode
+from just_dna_lite.api import store as store_api
 
 # The one user directory a public demo serves; the web UI's `safe_user_id` in immutable mode.
 PUBLIC_USER = "public"
@@ -384,6 +385,42 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
             return ModuleRemoval(**server.uninstall_module(safe_component(name, "module name")))
         except ToolError as exc:
             raise _bad_request(exc) from exc
+
+    @app.get("/api/store/stores", tags=["store"], operation_id="listStores")
+    def list_stores() -> list[store_api.StoreInfo]:
+        """The module stores (registries) this installation knows, the default one marked."""
+        return store_api.list_stores()
+
+    @app.get("/api/store/modules", tags=["store"], operation_id="browseStore")
+    def browse_store(
+        store: Annotated[Optional[str], Query(description="A store key from /api/store/stores; the default if absent")] = None,
+        q: Annotated[Optional[str], Query(description="Search text")] = None,
+        page: Annotated[int, Query(ge=1)] = 1,
+        per_page: Annotated[int, Query(ge=1, le=100)] = 50,
+    ) -> store_api.StorePage:
+        """A page of the store's modules, each with the version installed here (or null) and whether it is a default."""
+        return store_api.browse(store, q, page, per_page)
+
+    @app.post(
+        "/api/store/modules/{namespace}/{name}/install",
+        tags=["store"],
+        operation_id="installStoreModule",
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[refuse_when_immutable("Installing a module")],
+    )
+    def install_store_module(namespace: str, name: str, body: store_api.StoreInstall) -> store_api.StoreInstalled:
+        """Install a store module (its latest version unless one is named), replacing an older install."""
+        return store_api.install(safe_component(namespace, "namespace"), safe_component(name, "module name"), body)
+
+    @app.delete(
+        "/api/store/modules/{namespace}/{name}",
+        tags=["store"],
+        operation_id="removeStoreModule",
+        dependencies=[refuse_when_immutable("Removing a module")],
+    )
+    def remove_store_module(namespace: str, name: str) -> store_api.StoreRemoval:
+        """Remove an installed store module; a default module stays removed on the next start."""
+        return store_api.remove(safe_component(namespace, "namespace"), safe_component(name, "module name"))
 
     @app.post(
         "/api/annotations",

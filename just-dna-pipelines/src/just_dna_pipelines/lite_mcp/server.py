@@ -243,8 +243,9 @@ def _tail(path: Path, lines: int) -> list[str]:
     return path.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:]
 
 
-def _view(record: JobRecord, log_lines: int = 0) -> JobView:
-    instance = DagsterInstance.get()
+def _view(record: JobRecord, log_lines: int = 0, instance: Optional[DagsterInstance] = None) -> JobView:
+    """A job as clients see it. Dagster is opened only for a genome still running (about a second each time),
+    so a listing of finished jobs reads no Dagster at all; `list_jobs` shares one instance across its jobs."""
     samples: list[dict[str, Any]] = []
     for s in record.samples:
         row: dict[str, Any] = {
@@ -255,6 +256,7 @@ def _view(record: JobRecord, log_lines: int = 0) -> JobView:
             "error": s.error,
         }
         if s.status == "running" and s.run_id:
+            instance = instance or DagsterInstance.get()
             row.update(_dagster_steps(instance, s.run_id))
         if s.outcome is not None:
             row.update({
@@ -335,7 +337,10 @@ def get_job(
 @mcp.tool(annotations=READ_ONLY)
 def list_jobs(limit: Annotated[int, Field(ge=1, le=100)] = 10) -> list[JobView]:
     """Recent jobs, newest first."""
-    return [_view(r) for r in jobs.list_jobs(limit)]
+    records = jobs.list_jobs(limit)
+    running = any(s.status == "running" and s.run_id for r in records for s in r.samples)
+    instance = DagsterInstance.get() if running else None
+    return [_view(r, instance=instance) for r in records]
 
 
 @mcp.tool(annotations=READ_ONLY)

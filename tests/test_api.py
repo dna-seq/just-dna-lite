@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -46,7 +47,9 @@ from just_dna_pipelines.annotation.report_logic import _build_variant, apply_dir
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.lite_mcp import catalog, compare_worker, download_worker, jobs, prs_worker, server
-from just_dna_pipelines.module_config import get_immutable_config
+from just_dna_pipelines import module_store
+from just_dna_pipelines.module_config import MODULES_CONFIG, get_immutable_config, get_registry_stores
+from just_dna_lite.api import store as store_api
 from webui.dagster_reads import file_info_from_metadata
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -63,6 +66,10 @@ EXPECTED_ROUTES = {
     ("GET", "/api/modules"),
     ("POST", "/api/modules/install"),
     ("DELETE", "/api/modules/{name}"),
+    ("GET", "/api/store/stores"),
+    ("GET", "/api/store/modules"),
+    ("POST", "/api/store/modules/{namespace}/{name}/install"),
+    ("DELETE", "/api/store/modules/{namespace}/{name}"),
     ("POST", "/api/annotations"),
     ("GET", "/api/jobs"),
     ("GET", "/api/jobs/{job_id}"),
@@ -359,6 +366,18 @@ def test_jobs_are_listed_newest_first(client: TestClient, home: Path) -> None:
     assert [j["job_id"] for j in client.get("/api/jobs").json()] == ids[::-1]
     assert [j["job_id"] for j in client.get("/api/jobs", params={"limit": 1}).json()] == ids[-1:]
     assert client.get("/api/jobs", params={"limit": 0}).status_code == 422
+
+
+def test_listing_finished_jobs_opens_no_dagster(client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Opening Dagster costs about a second; the UI polls this list while a run goes (9 s for 17 jobs before)."""
+    for day in (1, 2, 3):
+        write_job(home, status="succeeded", job_id=f"2026092{day}T000000Z-0000000{day}")
+
+    def refuse() -> None:
+        raise AssertionError("a listing of finished jobs opened Dagster")
+
+    monkeypatch.setattr(server.DagsterInstance, "get", staticmethod(refuse))
+    assert len(client.get("/api/jobs").json()) == 3
 
 
 def test_a_finished_jobs_event_stream_gives_its_terminal_state_and_ends(client: TestClient, home: Path) -> None:
@@ -1543,3 +1562,126 @@ def test_the_http_mcp_serves_clients_that_hold_no_session(home: Path) -> None:
 async def _list_cohorts_over(url: str, user: str) -> object:
     async with Client(url) as mcp_client:
         return (await mcp_client.call_tool("list_cohorts", {"user": user})).structured_content
+
+
+# --- The module store (`/api/store/...`, just_dna_lite.api.store) --------------------------------------------------
+
+STORE_CARDS = [
+    {"namespace": "just-dna-seq", "name": "lactose_tolerance", "title": "Lactose", "description": "long",
+     "short_description": "short", "icon": "glass", "color": "#fff", "latest_version": "2.0.2",
+     "logo_url": "/api/v1/modules/just-dna-seq/lactose_tolerance/versions/2.0.2/files/logo.png"},
+    {"namespace": "someone", "name": "élan_ünïcode", "title": None, "description": None, "icon": None,
+     "color": None, "latest_version": "0.1.0", "logo_url": None},
+]
+
+
+class FakeRegistry:
+    """The registry client's two read calls, over a fixed catalogue; records what was asked."""
+
+    asked: list[tuple] = []
+
+    def __init__(self, url: str, token: str | None) -> None:
+        self.url, self.token = url, token
+
+    def __enter__(self) -> "FakeRegistry":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def list_modules(self, *, q: str | None = None, page: int = 1, per_page: int = 20) -> dict:
+        FakeRegistry.asked.append(("list", self.url, q, page, per_page))
+        items = [c for c in STORE_CARDS if q is None or q in c["name"]]
+        return {"items": items, "total": len(items), "page": page, "per_page": per_page}
+
+    def get_module(self, namespace: str, name: str) -> dict:
+        from_card = [c for c in STORE_CARDS if (c["namespace"], c["name"]) == (namespace, name)]
+        if not from_card:
+            raise store_api.RegistryError(404, "no such module")
+        return {"latest_version": from_card[0]["latest_version"]}
+
+
+@pytest.fixture
+def store_home(home: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The store's install folder in the test's own directory; discovery refresh skipped; a fake registry."""
+    modules = home / "custom_modules"
+    modules.mkdir()
+    monkeypatch.setattr(store_api, "CUSTOM_MODULES_DIR", modules)
+    monkeypatch.setattr(module_store, "CUSTOM_MODULES_DIR", modules)
+    monkeypatch.setattr(store_api.catalog, "refresh", lambda: [])
+    monkeypatch.setattr(store_api, "RegistryClient", FakeRegistry)
+    FakeRegistry.asked = []
+
+    def fake_install(namespace: str, name: str, version: str, url: str, token: str | None) -> Path:
+        dest = modules / module_store.local_key(namespace, name)
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / "manifest.json").write_text(json.dumps({"identity": {"version": version}}), encoding="utf-8")
+        return dest
+
+    def fake_unregister(key: str) -> bool:
+        dest = modules / key
+        if not dest.exists():
+            return False
+        shutil.rmtree(dest)
+        return True
+
+    monkeypatch.setattr(store_api, "install_registry_module", fake_install)
+    monkeypatch.setattr(store_api, "unregister_custom_module", fake_unregister)
+    return modules
+
+
+def test_the_store_lists_its_modules_with_what_is_installed_here_and_which_are_defaults(
+        client: TestClient, store_home: Path) -> None:
+    stores = client.get("/api/store/stores").json()
+    assert [s["key"] for s in stores] == [s.key for s in get_registry_stores()]
+    assert sum(s["default"] for s in stores) == 1
+    default = next(s for s in stores if s["default"])
+
+    before = client.get("/api/store/modules").json()
+    assert (before["store"], before["total"]) == (default["key"], len(STORE_CARDS))
+    assert [i["installed_version"] for i in before["items"]] == [None, None]
+    lactose, other = before["items"]
+    assert lactose["description"] == "short"  # the short description first, as the card shows
+    assert lactose["logo_url"] == default["url"] + STORE_CARDS[0]["logo_url"]
+    assert other["logo_url"] is None and other["description"] is None
+    defaults = {"/".join(module_store.parse_default(e)[:2]) for e in MODULES_CONFIG.default_modules}
+    assert [i["is_default"] for i in before["items"]] == [
+        f"{c['namespace']}/{c['name']}" in defaults for c in STORE_CARDS]
+
+    installed = client.post("/api/store/modules/just-dna-seq/lactose_tolerance/install", json={})
+    assert installed.status_code == 201
+    assert installed.json() == {"namespace": "just-dna-seq", "name": "lactose_tolerance", "version": "2.0.2",
+                                "local_key": "just_dna_seq__lactose_tolerance", "store": default["key"]}
+    pinned = client.post("/api/store/modules/someone/élan_ünïcode/install", json={"version": "0.0.9"})
+    assert pinned.json()["version"] == "0.0.9"
+    after = client.get("/api/store/modules", params={"page": 2, "per_page": 7}).json()
+    assert [i["installed_version"] for i in after["items"]] == ["2.0.2", "0.0.9"]
+    assert FakeRegistry.asked[-1] == ("list", default["url"], None, 2, 7)
+
+
+def test_store_install_and_removal_refuse_what_they_cannot_do(
+        client: TestClient, store_home: Path) -> None:
+    assert client.get("/api/store/modules", params={"store": "no-such-store"}).status_code == 404
+    assert client.post("/api/store/modules/nobody/nothing/install", json={}).status_code == 404
+    assert client.post("/api/store/modules/a/b/install", json={"store": "no-such-store"}).status_code == 404
+    assert client.post("/api/store/modules/..hidden/x/install", json={}).status_code == 400
+    assert not any(store_home.iterdir())
+
+
+def test_removing_a_default_store_module_keeps_it_removed(client: TestClient, store_home: Path) -> None:
+    namespace, name, _ = module_store.parse_default(MODULES_CONFIG.default_modules[0])
+    client.post(f"/api/store/modules/{namespace}/{name}/install", json={"version": "1.0.0"})
+    gone = client.delete(f"/api/store/modules/{namespace}/{name}").json()
+    assert gone == {"namespace": namespace, "name": name, "local_key": module_store.local_key(namespace, name),
+                    "removed": True, "declined_default": True}
+    assert f"{namespace}/{name}" in json.loads((store_home / ".default_modules.json").read_text())["declined"]
+    again = client.delete(f"/api/store/modules/{namespace}/{name}").json()
+    assert again["removed"] is False
+
+
+def test_the_public_demo_browses_the_store_but_never_installs_or_removes(
+        client: TestClient, store_home: Path, immutable: None) -> None:
+    assert client.get("/api/store/modules").status_code == 200
+    assert client.post("/api/store/modules/just-dna-seq/lactose_tolerance/install", json={}).status_code == 403
+    assert client.delete("/api/store/modules/just-dna-seq/lactose_tolerance").status_code == 403
+    assert not any(store_home.iterdir())

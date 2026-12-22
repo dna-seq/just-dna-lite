@@ -167,6 +167,16 @@ it lists samples and opens their reports. It loads the old app's Fomantic UI 2.9
 follows [docs/DESIGN.md](docs/DESIGN.md): top bar, teal sample cards, gradient banner, tabular menu with count labels.
 Tests: `tests/test_api.py`.
 
+**The module store** (`just_dna_lite.api.store`; Anton, 2026-12-22: the new Module Catalog must install and remove as
+the old one does): `GET /api/store/stores` (`get_registry_stores`, the default marked), `GET /api/store/modules?store=&q=&page=&per_page=`
+(the registry's cards, each with the version installed here read from its manifest, or null, and whether `default_modules`
+lists it; `logo_url` made absolute), `POST /api/store/modules/{namespace}/{name}/install` (201; latest unless a version is
+given; `module_store.install_registry_module`, the Catalog's own path) and `DELETE /api/store/modules/{namespace}/{name}`
+(`unregister_custom_module`, then `decline_if_default`, so a removed default stays removed). Immutable mode browses only.
+A registry 404 is a 404, any other registry failure a 502 naming the server. **`GET /api/jobs` opens Dagster only when a
+listed genome is still running** (`server.list_jobs`, one instance shared): opening it costs about a second, and a listing
+of 17 finished jobs took 9 s while the UI polled it. Tests: `tests/test_api.py` (a fake registry client).
+
 **Cohorts** (the plan's "Cohorts in the sample panel", Anton 2026-12-21): a user's cohort is saved as
 `<user output dir>/<user>/cohorts.json` (`just_dna_pipelines.lite_mcp.cohorts`), so both UIs can read it: a list of cohorts, newest
 first, each with an id (`c-` and 8 hex digits), a name, a description (*About cohort*'s text, at most 4000 characters)
