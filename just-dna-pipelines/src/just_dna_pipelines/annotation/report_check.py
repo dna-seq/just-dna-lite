@@ -27,6 +27,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Optional
 
+from just_dna_pipelines.annotation.deferred_rows import restore_rows
 from just_dna_pipelines.annotation.run_manifest import run_manifest_path
 
 LAYOUT_WIDTHS = (1366, 1500, 1920)
@@ -418,8 +419,9 @@ def _check_layout(html: str) -> list[Finding]:
 
 
 def check_report(report: Path, layout: bool = True) -> list[Finding]:
-    """Every finding for one rendered report and the manifest beside it."""
-    html = report.read_text(encoding="utf-8")
+    """Every finding for one rendered report and the manifest beside it, read as rendered: rows a large report
+    keeps compressed (``deferred_rows``) are put back first."""
+    html = restore_rows(report.read_text(encoding="utf-8"))
     manifest_file = run_manifest_path(report)
     manifest = json.loads(manifest_file.read_text(encoding="utf-8")) if manifest_file.exists() else None
     findings: list[Finding] = []

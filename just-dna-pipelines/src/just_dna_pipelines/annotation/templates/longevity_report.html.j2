@@ -706,10 +706,57 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
    pre-collapsed and what the toolbar first says; this decides what the toggle does. */
 const TABLE_PREVIEW_ROWS = {{ preview_row_limit }};
 
+/* A large report (a comparison of several people) keeps each table's rows past its preview and each row's details
+   in a compressed block, `<tbodyId>Deferred` (`deferred_rows.py`). A table's block is decoded the first time
+   something needs it; a table without one runs every step at once, as before. */
+const deferredLoads = {};
+const deferredDetails = {};
+
+function deferredIndex() {
+    const el = document.getElementById("deferredIndex");
+    return el ? JSON.parse(el.textContent) : {};
+}
+
+async function decodeDeferred(el) {
+    const bytes = Uint8Array.from(atob(el.textContent.trim()), function(c) { return c.charCodeAt(0); });
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return JSON.parse(await new Response(stream).text());
+}
+
+function withTableLoaded(tbodyId, then) {
+    const block = document.getElementById(tbodyId + "Deferred");
+    if (!block && !deferredLoads[tbodyId]) { then(); return; }
+    if (!deferredLoads[tbodyId]) {
+        deferredLoads[tbodyId] = decodeDeferred(block).then(function(part) {
+            const tbody = document.getElementById(tbodyId);
+            if (part.tail) tbody.insertAdjacentHTML("beforeend", part.tail);
+            deferredDetails[tbodyId] = part.details;
+            block.remove();
+        });
+    }
+    deferredLoads[tbodyId].then(then);
+}
+
+function deferredDetailText(detailRow) {
+    if (!detailRow.hasAttribute("data-deferred") || detailRow.hasAttribute("data-filled")) return detailRow.textContent;
+    const tbody = detailRow.closest("tbody");
+    const html = tbody && deferredDetails[tbody.id] ? deferredDetails[tbody.id][detailRow.id] || "" : "";
+    return html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+}
+
 function setVariantDetails(button, expanded) {
     const summaryRow = button.closest("tr");
     const detailRow = summaryRow ? summaryRow.nextElementSibling : null;
     if (!detailRow || !detailRow.classList.contains("variant-detail")) return;
+    if (expanded && detailRow.hasAttribute("data-deferred") && !detailRow.hasAttribute("data-filled")) {
+        const tbody = detailRow.closest("tbody");
+        withTableLoaded(tbody.id, function() {
+            detailRow.innerHTML = (deferredDetails[tbody.id] || {})[detailRow.id] || "";
+            detailRow.setAttribute("data-filled", "");
+            setVariantDetails(button, true);
+        });
+        return;
+    }
     detailRow.hidden = !expanded;
     button.setAttribute("aria-expanded", expanded ? "true" : "false");
     button.textContent = expanded ? "−" : "+";
@@ -799,6 +846,8 @@ function setupReportTabs() {
     main.classList.add("tabs-on");
     const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
     if (target) activateTabFor(target); else activateReportTab("overview");
+    const deferredTable = !target && location.hash ? deferredIndex()[location.hash.slice(1)] : null;
+    if (deferredTable) revealRow({preventDefault: function() {}}, location.hash.slice(1));
     window.addEventListener("hashchange", function() {
         const el = document.getElementById(location.hash.slice(1));
         if (el) { activateTabFor(el); el.scrollIntoView(); }
@@ -814,9 +863,15 @@ function setupReportTabs() {
 
 document.addEventListener("DOMContentLoaded", setupReportTabs);
 
-function revealRow(event, id) {
+function revealRow(event, id, loaded) {
     const row = document.getElementById(id);
-    if (!row) return;
+    if (!row) {
+        const tbodyId = loaded ? null : deferredIndex()[id];
+        if (!tbodyId) return;
+        event.preventDefault();
+        withTableLoaded(tbodyId, function() { revealRow({preventDefault: function() {}}, id, true); });
+        return;
+    }
     event.preventDefault();
     activateTabFor(row);
     row.classList.remove("preview-overflow");
@@ -831,6 +886,10 @@ function revealRow(event, id) {
 }
 
 function toggleTableRows(button, tbodyId) {
+    withTableLoaded(tbodyId, function() { toggleLoadedTableRows(button, tbodyId); });
+}
+
+function toggleLoadedTableRows(button, tbodyId) {
     const tbody = document.getElementById(tbodyId);
     if (!tbody) return;
 
@@ -861,6 +920,10 @@ function setTableStatus(tbodyId, total, openAll) {
 /* A non-empty query shows every matching row, preview limit aside, and hides the toggle; clearing it
    puts back whatever the toggle last showed. A row matches on its own text or its detail row's. */
 function filterTableRows(input, tbodyId) {
+    withTableLoaded(tbodyId, function() { filterLoadedTableRows(input, tbodyId); });
+}
+
+function filterLoadedTableRows(input, tbodyId) {
     const tbody = document.getElementById(tbodyId);
     if (!tbody) return;
     const query = input.value.trim().toLowerCase();
@@ -872,7 +935,7 @@ function filterTableRows(input, tbodyId) {
     rows.forEach(function(row, index) {
         let text = row.textContent;
         const detail = row.nextElementSibling;
-        if (detail && detail.classList.contains("variant-detail")) text += " " + detail.textContent;
+        if (detail && detail.classList.contains("variant-detail")) text += " " + deferredDetailText(detail);
         const hit = query === "" || text.toLowerCase().indexOf(query) !== -1;
         if (hit) matched += 1;
         row.classList.toggle("search-miss", !hit);

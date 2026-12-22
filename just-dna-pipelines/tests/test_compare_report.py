@@ -14,7 +14,13 @@ import polars as pl
 import pytest
 
 from just_dna_pipelines.annotation import compare_report, report_logic
+from just_dna_pipelines.annotation.deferred_rows import restore_rows
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
+
+
+def _page(path: Path) -> str:
+    """The comparison as a browser shows it once every row is opened: its compressed rows put back."""
+    return restore_rows(path.read_text(encoding="utf-8"))
 
 
 def _row(rsid: str, genotype: list[str], restored: bool = False) -> dict:
@@ -98,7 +104,7 @@ def test_the_comparison_renders_every_persons_row_and_writes_a_manifest(monkeypa
     builts = iter([a, b])
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
     path = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out")
-    html = path.read_text(encoding="utf-8")
+    html = _page(path)
     _assert_column_groups(html)                                    # rs1 for both, rs2 for Anton only
     assert "Different, all read" in html and "Read for Anton only" in html
     assert "Not compared here: only_a." in html                    # a module one sample lacks is named, not dropped
@@ -185,7 +191,7 @@ def test_longevity_maps_pathway_tables_are_compared_not_left_out(monkeypatch, tm
     manifest = json.loads(path.with_suffix(".manifest.json").read_text())
     assert manifest["modules"] == ["longevitymap"] and manifest["not_compared"] == []
     assert manifest["counts"]["longevitymap"] == {"differ": 1, "differ-inf": 0, "one": 1, "same": 0}
-    html = path.read_text(encoding="utf-8")
+    html = _page(path)
     assert "Not compared here" not in html
     # Each pathway that holds a row keeps its own table, title and description; an empty one shows no table.
     for key in pathways[:2]:
@@ -247,7 +253,7 @@ def test_the_evidence_cell_names_whose_ancestry_the_studies_include(monkeypatch,
         built["context"]["sample_superpopulation"] = "EUR"
     builts = iter([a, b])
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
-    html = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out").read_text()
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
     notes = re.findall(r'<small class="ancestry-match [a-z-]+" title="[^"]*">([^<]+)</small>', html)
     assert notes == expected
     # Shared evidence sits before the people's column groups (Anton, 2026-12-21), in the header and in every row.
@@ -268,7 +274,7 @@ def test_a_persons_effect_cell_names_them_not_you(monkeypatch, tmp_path) -> None
         rows.append(v)
     builts = iter([_built([_module([rows[0]])], same), _built([_module([rows[1]])], same)])
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
-    html = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out").read_text()
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
     table = html.split('class="ui variants compare-table"')[1].split("</table>")[0]
     assert "Anton carries 1 of 2 G" in table and "Livia carries 2 of 2 G" in table
     assert "You carry" not in table
@@ -291,7 +297,7 @@ def test_each_persons_block_names_them_and_reads_their_own_ancestry(monkeypatch,
         builts.append(built)
     feed = iter(builts)
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
-    html = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out").read_text()
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
     blocks = html.split('class="person-col"><h3 class="module-group person-head">')[1:]
     anton = next(b for b in blocks if b.startswith("Anton")).split('class="section-howto"')[0]
     livia = next(b for b in blocks if b.startswith("Livia")).split('class="section-howto"')[0]
@@ -302,3 +308,124 @@ def test_each_persons_block_names_them_and_reads_their_own_ancestry(monkeypatch,
     assert "eas words (EAS)" in flat(livia) and "91%" in flat(livia) and "(EUR)" not in flat(livia)
     for block in (anton, livia):
         assert "your file" not in flat(block) and "your ancestry" not in flat(block)
+
+
+# --- Rows written once, compressed, filled in on demand (the 367 MB comparison, 2026-12-22) ------------------
+
+import shutil
+import subprocess
+
+from just_dna_pipelines.annotation import deferred_rows
+
+
+def _write_long_comparison(monkeypatch, tmp_path, n: int) -> tuple[Path, list[str]]:
+    """A comparison of ``n`` positions (more than a table's preview), and the page the template rendered for it."""
+    rows_a = [_row(f"rs{i}", ["A", "G"]) for i in range(n)]
+    rows_a[n - 1]["phenotype"] = "Ω café résumé"                       # unicode reaches the block and back
+    for i, v in enumerate(rows_a):                                     # as apply_risk_order marks them
+        v.update(higher_risk=True, risk_anchor=f"risk-m-{i}")
+    rows_b = [_row(f"rs{i}", ["G", "G"]) for i in range(n)]
+    versions = {"m": ("1.0.0", "sha256:aa")}
+    builts = iter([_built([_module(rows_a)], versions), _built([_module(rows_b)], versions)])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    rendered: list[str] = []
+
+    def recording_defer(html: str) -> str:
+        rendered.append(html)
+        return deferred_rows.defer_rows(html)
+
+    monkeypatch.setattr(compare_report, "defer_rows", recording_defer)
+    path = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out")
+    return path, rendered
+
+
+def test_a_long_comparison_keeps_its_preview_in_the_page_and_the_rest_compressed(monkeypatch, tmp_path) -> None:
+    limit = report_logic.TABLE_PREVIEW_ROWS
+    n = limit + 15
+    path, rendered = _write_long_comparison(monkeypatch, tmp_path, n)
+    written = path.read_text(encoding="utf-8")
+    assert restore_rows(written) == rendered[0]                     # byte for byte what the template rendered
+    page = re.sub(r'<script type="application/octet-stream".*?</script>', "", written, flags=re.S)
+    assert len(re.findall(r'<tr class="variant-summary', page)) == limit
+    assert len(re.findall(r'<tr class="variant-summary', rendered[0])) == n
+    assert page.count(" data-deferred></tr>") == limit              # each preview row keeps its empty detail row
+    assert "Ω café résumé" not in page and "Ω café résumé" in restore_rows(written)
+    anchors = re.findall(r'<tr class="[^"]*" id="(risk-[^"]+)"', rendered[0])
+    index = json.loads(re.search(r'id="deferredIndex">([^<]*)</script>', written).group(1))
+    shown = set(re.findall(r'id="(risk-[^"]+)"', page))
+    assert {a for a in anchors if a not in shown} <= set(index)    # every anchor that left the page can be found
+    assert len(anchors) == n and len(shown) == limit
+    assert len(written) < len(rendered[0])
+
+
+def test_a_page_with_nothing_to_defer_is_unchanged_and_bad_pages_are_refused() -> None:
+    plain = "<html><body><table><tbody id=\"t\"><tr class=\"variant-summary\"><td>x</td></tr></tbody></table></body></html>"
+    assert deferred_rows.defer_rows(plain) == plain and deferred_rows.restore_rows(plain) == plain
+    detail = '<html><body><table><tbody id="t"><tr class="variant-detail" id="d" hidden><td>é</td></tr></tbody></table></body></html>'
+    once = deferred_rows.defer_rows(detail)
+    assert once != detail and deferred_rows.restore_rows(once) == detail
+    with pytest.raises(ValueError, match="already"):
+        deferred_rows.defer_rows(once)
+    with pytest.raises(ValueError, match="unclosed"):
+        deferred_rows.defer_rows(detail.replace("</tr>", ""))
+    with pytest.raises(ValueError, match="outside a table"):
+        deferred_rows.defer_rows(detail.replace('<tbody id="t">', "<tbody>"))
+
+
+# A DOM just large enough for the loading path: elements by id, a tbody that takes inserted rows (registering the
+# ids in them), a detail row filled through innerHTML, and focus. The script and the blocks are the written page's.
+_DEFERRED_DOM_JS = r"""
+const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const byId = {};
+function element(id, extra) {
+    const el = Object.assign({ id: id, attrs: {}, hidden: false, childElementCount: 0, textContent: "",
+        classList: { remove: () => {}, contains: () => false, toggle: () => {} },
+        hasAttribute(a) { return a in this.attrs; }, getAttribute(a) { return this.attrs[a]; },
+        setAttribute(a, v) { this.attrs[a] = v; }, closest: () => null, scrollIntoView: () => {},
+        focus() { focused = this.id; }, remove() { delete byId[this.id]; } }, extra || {});
+    byId[id] = el;
+    return el;
+}
+let focused = null, inserted = "";
+const tbody = element(input.tbody, { insertAdjacentHTML(where, html) {
+    inserted += html;
+    for (const m of html.matchAll(/<tr class="([^"]*)" id="([^"]+)"/g)) element(m[2], { classList: { remove: () => {} } });
+} });
+element(input.tbody + "Deferred", { textContent: input.block });
+element("deferredIndex", { textContent: input.index });
+const detail = element(input.detail_id, { attrs: { "data-deferred": "" }, classList: { contains: c => c === "variant-detail" },
+    closest: s => s === "tbody" ? tbody : null, innerHTML: "" });
+const summary = { nextElementSibling: detail };
+const button = { attrs: {}, closest: () => summary, setAttribute(a, v) { this.attrs[a] = v; }, getAttribute(a) { return this.attrs[a]; } };
+global.window = { addEventListener: () => {}, scrollY: 0 };
+global.history = { replaceState: () => {} };
+global.document = { addEventListener: () => {}, getElementById: id => byId[id] || null, querySelector: () => null };
+eval(input.script);
+setVariantDetails(button, true);
+setTimeout(function() {
+    const opened = { filled: detail.innerHTML === input.detail_html, shown: !detail.hidden,
+                     block_gone: !byId[input.tbody + "Deferred"], tail: inserted === input.tail };
+    revealRow({ preventDefault: () => {} }, input.reveal);
+    setTimeout(function() { console.log(JSON.stringify(Object.assign(opened, { revealed: focused === input.reveal }))); }, 50);
+}, 200);
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run the report's script")
+def test_the_page_fills_an_opened_row_and_reveals_a_deferred_one_from_its_own_blocks(monkeypatch, tmp_path) -> None:
+    n = report_logic.TABLE_PREVIEW_ROWS + 5
+    path, _ = _write_long_comparison(monkeypatch, tmp_path, n)
+    written = path.read_text(encoding="utf-8")
+    tbody, blob = re.search(r'<script type="application/octet-stream" id="([^"]+)Deferred">([^<]*)</script>', written).groups()
+    part = deferred_rows._unpack(blob)
+    detail_id = next(iter(part["details"]))
+    index = json.loads(re.search(r'id="deferredIndex">([^<]*)</script>', written).group(1))
+    reveal = next(k for k, t in index.items() if t == tbody and k.startswith("risk-"))
+    script = next(s for s in re.findall(r"<script>(.*?)</script>", written, re.S) if "withTableLoaded" in s)
+    payload = json.dumps({"script": script, "tbody": tbody, "block": blob, "index": json.dumps(index),
+                          "detail_id": detail_id, "detail_html": part["details"][detail_id], "tail": part["tail"],
+                          "reveal": reveal})
+    run = subprocess.run(["node", "-e", _DEFERRED_DOM_JS], input=payload, capture_output=True, text=True,
+                         timeout=60)
+    assert run.returncode == 0, run.stderr[-2000:]
+    assert json.loads(run.stdout) == {"filled": True, "shown": True, "block_gone": True, "tail": True, "revealed": True}

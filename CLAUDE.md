@@ -684,7 +684,14 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   whose version or digest differs is refused (`ModuleVersionMismatch`) unless `--allow-mismatch`, then said in its
   section. A module only some samples ran is named as not compared; Longevity Map's pathway tables are joined like any
   module, one group per pathway (`longevity_as_module`). It reads
-  each sample's latest run. Written to `<user>/comparisons/` with a manifest. Tests: `tests/test_compare_report.py`.
+  each sample's latest run. Written to `<user>/comparisons/` with a manifest. **Its hidden rows are written once,
+  compressed** (`annotation/deferred_rows.py`, Anton's desk question on the 367 MB seven-person page, 2026-12-22): each
+  detail row's contents and each table's rows past its preview go into a gzip block per table (`<tbodyId>Deferred`,
+  base64 in a `<script>`), an index (`deferredIndex`) names the table of every id that left the page, and the script
+  decodes a table's block when one of its rows is opened, *Open all* or a search is used, or a link points into it
+  (`withTableLoaded`; a table without a block runs as before). 367 MB became 29 MB, Anton and Livia's 113 MB 12 MB (opened
+  in 0.8 s instead of 7.2 s in headless Chromium). `restore_rows` puts the page back byte for byte: check-report and tests
+  read comparisons through it. Tests: `tests/test_compare_report.py`.
 - **Each row opens on an effect bar where the module states a size** (`report_logic.apply_effect_bars`, after
   `apply_directionality`; the maintainer, 2026-12-14): copies of the effect allele × the per-copy effect (ln of
   a ratio measure, a `beta` or `log(OR)` as written, read through the format's `EFFECT_MEASURE_NULLS`), divided

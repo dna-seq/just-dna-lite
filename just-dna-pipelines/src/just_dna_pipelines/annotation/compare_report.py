@@ -21,6 +21,7 @@ from eliot import start_action
 from just_dna_format.vrs import normalize_chrom
 
 from just_dna_pipelines.annotation import report_logic
+from just_dna_pipelines.annotation.deferred_rows import defer_rows
 from just_dna_pipelines.annotation.restoration import unread_sites_path
 from just_dna_pipelines.annotation.run_manifest import report_code_revision
 
@@ -267,7 +268,9 @@ def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, 
         out_dir.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         path = out_dir / f"comparison_{'_'.join(labels)}_{stamp}.html"
-        path.write_text(report_logic.strip_indentation(html), encoding="utf-8")
+        # Each row's details and each table's rows past its preview go into compressed blocks the page decodes on
+        # demand: seven people's comparison was 367 MB and over 30 s to open, 29 MB with this (2026-12-22).
+        path.write_text(defer_rows(report_logic.strip_indentation(html)), encoding="utf-8")
         manifest = {"kind": "comparison", "samples": [str(d) for d in sample_dirs], "labels": labels,
                     "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "report_code": report_code_revision(),
