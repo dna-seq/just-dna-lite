@@ -15,7 +15,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from just_dna_pipelines.runtime import find_workspace_root
 
 RUN_MANIFEST_SUFFIX = ".manifest.json"
 RUN_MANIFEST_VERSION = 1
@@ -33,7 +32,17 @@ def report_code_revision() -> dict[str, Optional[str]]:
         version = importlib.metadata.version("just-dna-pipelines")
     except importlib.metadata.PackageNotFoundError:
         version = None
-    return {"package_version": version, "commit": _checkout_commit(find_workspace_root())}
+    return {"package_version": version, "commit": _checkout_commit(_code_checkout())}
+
+
+def _code_checkout(start: Optional[Path] = None) -> Optional[Path]:
+    """The checkout this module's own code runs from: the nearest folder above it holding `.git`, else ``None`` (an
+    installed wheel). Never the workspace root, which `$JUST_DNA_PIPELINES_ROOT` may point at another checkout: a
+    worktree's renders were recorded under the main clone's commit (2026-12-22)."""
+    for folder in (start or Path(__file__).resolve()).parents:
+        if (folder / ".git").exists():
+            return folder
+    return None
 
 
 def _checkout_commit(root: Optional[Path]) -> Optional[str]:

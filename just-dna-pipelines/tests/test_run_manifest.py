@@ -125,3 +125,16 @@ def test_a_worktree_reads_its_branch_through_the_common_directory(tmp_path: Path
 def test_no_checkout_means_no_commit(tmp_path: Path) -> None:
     assert run_manifest._checkout_commit(tmp_path) is None
     assert run_manifest._checkout_commit(None) is None
+
+
+def test_the_commit_is_the_checkout_the_code_runs_from_not_the_workspace_root(tmp_path: Path, monkeypatch) -> None:
+    """A worktree's renders were recorded under the main clone's commit, since `$JUST_DNA_PIPELINES_ROOT` named the
+    main clone (2026-12-22). The checkout is found above the running code's own file."""
+    code = tmp_path / "wt" / "pkg" / "src" / "module.py"
+    code.parent.mkdir(parents=True)
+    code.write_text("")
+    _git(tmp_path / "wt", packed=False)
+    assert run_manifest._code_checkout(code) == tmp_path / "wt"
+    monkeypatch.setenv("JUST_DNA_PIPELINES_ROOT", str(tmp_path / "elsewhere"))
+    here = run_manifest._code_checkout()
+    assert here is not None and Path(run_manifest.__file__).resolve().is_relative_to(here)
