@@ -44,6 +44,8 @@ export function RunsTab(props: {
   moduleTitle?: (name: string) => string;
   onActive?: (active: boolean) => void;
   onOpenReport?: (url: string, title: string) => void;
+  /** A run that was active has ended: the view reads its reports and files again. */
+  onFinished?: () => void;
   /** A cohort lists the runs of its own people only (every sample of the run is a member); a sample lists every run
    * that touched it. */
   within?: boolean;
@@ -59,7 +61,13 @@ export function RunsTab(props: {
     });
   };
   const active = () => mine().some((job) => !finishedJob(job));
-  createEffect(() => props.onActive?.(active()));
+  let wasActive = false;
+  createEffect(() => {
+    const now = active();
+    props.onActive?.(now);
+    if (wasActive && !now) props.onFinished?.();
+    wasActive = now;
+  });
   const timer = setInterval(() => {
     setNow(Date.now());
     if (active() && !jobs.loading) void refetch();

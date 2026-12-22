@@ -183,7 +183,7 @@ type SampleTab = "reports" | "prs" | "files";
 /** The main area with one sample selected (D5): the "Results for" banner as its header, then three tabs, in the
  * order people use them: Reports (what they came for, opened first), Polygenic scores, and Files (the technical
  * view). Each badge counts what its tab lists. */
-export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
+export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onChanged?: () => void }) {
   const [tab, setTab] = createSignal<string>("reports");
   const [runsActive, setRunsActive] = createSignal(false);
   const [picking, setPicking] = createSignal(false);
@@ -248,6 +248,12 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
                    running={runsActive()} />
       </nav>
       <div class="ui bottom attached segment tab-body sample-tab-body">
+        {/* Always mounted, shown on its tab: it watches the runs, so a run that ends while another tab is open still
+            refreshes the reports and the badge. */}
+        <div hidden={tab() !== "runs"}>
+            <RunsTab sampleIds={[props.sample.sample_id]} user={props.sample.user} label={() => sampleTitle(props.sample)}
+                     onActive={setRunsActive} onFinished={() => props.onChanged?.()} />
+        </div>
         <Switch>
           <Match when={tab() === "reports"}>
             <Switch>
@@ -280,10 +286,6 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
                 </Show>
               </Match>
             </Switch>
-          </Match>
-          <Match when={tab() === "runs"}>
-            <RunsTab sampleIds={[props.sample.sample_id]} user={props.sample.user} label={() => sampleTitle(props.sample)}
-                     onActive={setRunsActive} />
           </Match>
           <Match when={tab() === "prs"}>
             <CohortPrsTab sourceKey={props.sample.sample_id} members={[props.sample.sample_id]}

@@ -314,6 +314,12 @@ export function CohortView(props: ViewProps) {
                    running={runsActive()} />
       </nav>
       <div class="ui bottom attached segment tab-body sample-tab-body">
+        <div hidden={tab() !== "runs"}>
+            <RunsTab sampleIds={members()} user={props.user} within label={memberLabel} moduleTitle={props.moduleTitle}
+                     onActive={setRunsActive}
+                     onFinished={() => { props.onCompared(); props.onDownloaded(); }}
+                     onOpenReport={(url, title) => { setViewing({ url, title }); setTab("reports"); }} />
+        </div>
         <Switch>
           <Match when={tab() === "about"}>
             <AboutCohort {...props} members={members()} allIds={allIds()} pending={pending()} gone={gone()}
@@ -460,11 +466,6 @@ export function CohortView(props: ViewProps) {
               </Match>
             </Switch>
             </Show>
-          </Match>
-          <Match when={tab() === "runs"}>
-            <RunsTab sampleIds={members()} user={props.user} within label={memberLabel} moduleTitle={props.moduleTitle}
-                     onActive={setRunsActive}
-                     onOpenReport={(url, title) => { setViewing({ url, title }); setTab("reports"); }} />
           </Match>
           <Match when={tab() === "prs"}>
             <Show when={props.cohort} fallback={

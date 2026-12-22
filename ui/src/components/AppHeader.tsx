@@ -20,12 +20,22 @@ const currentPage = (): string => {
 /** The top bar, as the current app draws it (webui `layout.topbar`): logo and name, the research-use label, the demo
  * label on a public demo, and the page menu centred: the current page is a tab that opens into the tinted workspace
  * below it (docs/ui_mockups/old_ui_tabs.html, Anton 2026-12-21). */
+/** The app's address with the folder kept (`?user=`), so the logo never throws a person back to the first folder. */
+const home = (): string => {
+  if (typeof window === "undefined") return "/";
+  const user = new URLSearchParams(window.location.search).get("user") ?? window.sessionStorage.getItem("jdl-user");
+  return user ? `/?user=${encodeURIComponent(user)}` : "/";
+};
+
+// The folder can change after the header is drawn, so a link home takes its address again as it is reached.
+const freshHome = (event: Event) => { (event.currentTarget as HTMLAnchorElement).href = home(); };
+
 export default function AppHeader() {
   const [status] = createResource(getStatus);
   return (
     <header class="topbar">
       <div class="topbar-brand">
-        <a class="topbar-home" href="/">
+        <a class="topbar-home" href={home()} onPointerDown={freshHome} onFocus={freshHome}>
           <img src="/images/just_dna_seq.jpg" alt="" />
           <span>just-dna-lite</span>
         </a>
@@ -37,7 +47,8 @@ export default function AppHeader() {
       <nav class="topbar-nav" aria-label="Pages">
         <For each={PAGES}>
           {(page) => (
-            <a class={`nav-tab ${page.href === currentPage() ? "nav-tab-active" : "nav-tab-inactive"}`} href={page.href}
+            <a class={`nav-tab ${page.href === currentPage() ? "nav-tab-active" : "nav-tab-inactive"}`} href={page.href === "/" ? home() : page.href}
+               onPointerDown={page.href === "/" ? freshHome : undefined} onFocus={page.href === "/" ? freshHome : undefined}
                aria-current={page.href === currentPage() ? "page" : undefined}>
               <i class={`${page.icon} icon`} aria-hidden="true" />
               {page.label}

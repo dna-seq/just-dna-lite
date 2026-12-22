@@ -304,6 +304,7 @@ export default function SampleBrowser() {
     const params = new URLSearchParams();
     const user = chosenUser();
     if (user) params.set("user", user);
+    if (user) window.sessionStorage.setItem("jdl-user", user);
     if (next.kind === "cohort") params.set("cohort", next.id);
     if (next.kind === "example") params.set("example", next.key);
     if (next.kind === "sample") params.set("sample", next.id);
@@ -371,7 +372,13 @@ export default function SampleBrowser() {
           <label class="user-choice">
             <i class="folder open icon" aria-hidden="true" />
             Folder{" "}
-            <select class="ui compact dropdown" value={cohortUser() ?? ""} onChange={(event) => setChosenUser(event.currentTarget.value)}>
+            <select class="ui compact dropdown" value={cohortUser() ?? ""}
+                    onChange={(event) => {
+                      // Another folder has other cohorts and samples: the open one is closed, so the address never
+                      // names a cohort of the folder just left (the review, 2026-12-22).
+                      setChosenUser(event.currentTarget.value);
+                      show({ kind: "none" });
+                    }}>
               <For each={users()}>{(user) => <option value={user}>{user}</option>}</For>
             </select>
           </label>
@@ -460,8 +467,10 @@ export default function SampleBrowser() {
             <SampleEditor samples={samples()} firstUser={cohortUser()} readOnly={readOnly()} onOpen={(id) => show({ kind: "sample", id })}
                           onChanged={afterDownload} />
           </Match>
-          <Match when={openSample()} keyed>
-            {(sample) => <SampleView sample={sample} readOnly={readOnly()} />}
+          {/* Keyed on the sample's id, never the object: a list read again after a run gives new objects, and the view
+              must stay as it is (its tab, its open panels) while its reports and files are read again. */}
+          <Match when={openSample()?.sample_id} keyed>
+            {(_id) => <SampleView sample={openSample() as SampleInfo} readOnly={readOnly()} onChanged={() => void refetchListing()} />}
           </Match>
           <Match when={openCohort()?.cohort_id} keyed>
             {(_id) => (

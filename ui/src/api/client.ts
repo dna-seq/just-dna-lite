@@ -287,7 +287,9 @@ async function request<T>(path: string, init?: { method: string; body?: unknown 
 
 const get = <T>(path: string): Promise<T> => request<T>(path);
 
-export const getStatus = (): Promise<ApiStatus> => get("/api/status");
+// Asked once per page: the header and the app both read it (the review, 2026-12-22: two calls per page).
+let statusOnce: Promise<ApiStatus> | undefined;
+export const getStatus = (): Promise<ApiStatus> => (statusOnce ??= get<ApiStatus>("/api/status"));
 
 export const listSamples = (): Promise<SampleListing> => get("/api/samples");
 
@@ -595,11 +597,30 @@ export function followJob(jobId: string, onJob: (job: JobView) => void, onEnd: (
     last = JSON.parse((event as MessageEvent<string>).data) as JobView;
     onJob(last);
   });
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const finish = () => {
+    stopped = true;
     source.close();
+    clearTimeout(timer);
     onEnd(last);
   };
+  // A stream that breaks (a proxy that cuts it, a server restart) is not the job's end: the job is then asked for
+  // every few seconds until it has finished (the review, 2026-12-22: a cohort said "running" until a reload).
+  const poll = () => {
+    if (stopped) return;
+    get<JobView>(`/api/jobs/${encodeURIComponent(jobId)}`).then((job) => {
+      if (stopped) return;
+      last = job;
+      onJob(job);
+      if (finishedJob(job)) finish(); else timer = setTimeout(poll, 3000);
+    }, () => { if (!stopped) timer = setTimeout(poll, 5000); });
+  };
   source.addEventListener("end", finish);
-  source.addEventListener("error", finish);
-  return () => source.close();
+  source.addEventListener("error", () => {
+    if (stopped) return;
+    source.close();
+    if (last && finishedJob(last)) finish(); else poll();
+  });
+  return () => { stopped = true; source.close(); clearTimeout(timer); };
 }
