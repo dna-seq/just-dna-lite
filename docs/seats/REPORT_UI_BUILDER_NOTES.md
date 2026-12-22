@@ -3,7 +3,14 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~06:55 CET, Anton away since ~03:00; unattended)
+## Open (2026-12-22 ~06:10 CET, Anton away since ~03:00; unattended)
+
+- **Running badge: seen and posted to astra (653769009).** `runs/ui_shot_running.py BASE OUT` fakes the comparison's start
+  and event stream in the browser; badge and pulse show on Reports from both tabs. No fix needed.
+- **`per_person` served by the lead in 0b36a0d (on origin/main; worktree fast-forwarded).** The three existing
+  comparisons predate the manifest key, so the UI correctly shows the merged count only. Job 6985756 (compute, nice 100,
+  `runs/per-person/`) renders a current pair comparison into `cohort-review/comparisons`; then screenshot the Reports tab
+  naming Pharmacogenomics per person (test server on 3917 runs this worktree) and post under 653768531.
 
 - **astra's round 3 (653766261): both built, pushed in 6347137, posted 653768531.** (1) About and Name saves numbered
   in `AboutDraft.sent`; an answer applies only to the latest save while the field holds the sent text. Checked by
