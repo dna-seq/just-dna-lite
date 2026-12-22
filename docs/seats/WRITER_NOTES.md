@@ -17,19 +17,22 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
 
 1. Section 3.1 and Table 1 against today's registry: blocked on desk 221
    (https://github.com/longevity-genie/desk/issues/221), default keeps the 13 December snapshot.
-2. Reports for several people (`pipelines compare-report`, RM20) and cohorts: new claims, to enter `CLAIMS.md` first;
-   evidence is `tests/test_compare_report.py` and the two public genomes. Not started.
+2. Reports for several people (`pipelines compare-report`, RM20) and cohorts: entered in `CLAIMS.md` as planned claims
+   (a58054b), held out of the master while RM20 is "building" and Anton asks for layout changes (2026-12-22).
+   The test file is `just-dna-pipelines/tests/test_compare_report.py`.
 3. The second web interface (`ui/`, `start-next`): not the default yet; nothing to write until it replaces Reflex.
 4. Ensembl-on runtime and memory with the column groups (benchmark a3 predates 6815a4c): not measured; the lead's.
 
 ## Open items carried over
 
-- Desk 63: Winter Newt's 71 suggestions in the v0.7 Google Doc (file id 1tdYc2Ng9yycUCUI6Zj_-m6PPcajPaRt0bA517kawudM),
-  an agent's proposals. Read each against the master, bring Anton only those worth taking. **Unblocked 2026-12-22
-  15:20 CET:** the Drive connector's `get_file_metadata` answers for this file (Doc last modified 2026-11-02, so the
-  71 are still as posted). Next step: read the Doc with its suggestions (Google Docs `read_doc`, else a .docx export
-  through Drive and `comments.py import` into a scratch ledger with `--no-people`). Not started: this is the first
-  work of the next session.
+- Desk 63: Winter Newt's suggestions are read (2026-12-22): 69 open, triaged in
+  `docs/manuscript/v0.7/winter-newt-suggestions-triage.md`. Four proposals worth taking (ClinVar 2025 citation;
+  portability citations for 5.4; privacy citations for 1.1; BioContextAI with a competing-interest line), the rest
+  declined with reasons. Nothing applied: waits on Anton's answer in #just-dna-lite > paper. Before any citation
+  enters, read that its source supports the sentence (identities are checked in PubMed, support is not).
+  The Doc also holds 25 open suggestions and 93 open comments by G Fue and Livia Zaharia (extraction in the
+  session scratchpad, gone after a reboot; re-read the Doc with `read_doc`, suggestions inline): are they all in
+  `comments.yaml`? Not checked.
 - Desk 221 is this seat's since 2026-12-22 (relabelled, https://github.com/longevity-genie/desk/issues/221#issuecomment-7953479607).
 - Desk 167 (the `gdrive` rclone remote): post **Done:** there once `rclone lsd gdrive:` works; not checked today.
 - Desk 74: the S11 vouching sentence (draft in `REVISER_NOTES.md`, 2026-12-20) for the co-authors before submission.
