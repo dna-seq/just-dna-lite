@@ -839,6 +839,22 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
     .table-scroll { overflow: visible; }
     table.ui { font-size: 8pt; }
 }
+.compare-people td { white-space: normal; overflow-wrap: anywhere; }
+.compare-people .closest { margin-top: .35rem; }
+.population-help { margin-top: .4rem; }
+.population-help summary { color: var(--blue-dark); cursor: pointer; font-weight: 600; width: fit-content; padding: .3rem 0; }
+.population-help summary span { display: inline-block; border: 1.5px solid currentColor; border-radius: 50%; text-align: center; width: 1.2em; line-height: 1em; font-family: serif; }
+.population-help summary:focus-visible { outline: 2px solid var(--blue-dark); outline-offset: 2px; }
+.population-help .explanation { margin-top: .3rem; padding: .8rem; background: var(--soft-blue); line-height: 1.5; border-radius: .5rem; }
+.population-help .explanation p { margin: 0 0 .45rem; }
+.population-help .explanation p:last-child { margin-bottom: 0; }
+@media (max-width: 680px) {
+    table.ui.compare-people, .compare-people tbody, .compare-people tr, .compare-people td { display: block; min-width: 0; width: 100%; }
+    .compare-people thead { display: none; }
+    .compare-people td:nth-child(2)::before { content: "Sample file · "; color: var(--muted); }
+    .compare-people td:nth-child(3)::before { content: "Broad group · "; color: var(--muted); }
+    .compare-people tr + tr { border-top: 2px solid var(--line-strong); }
+}
 </style>
 
 <script>
@@ -1835,11 +1851,54 @@ window.addEventListener("scroll", function() {
             <tbody>
                 {% for pp in co.people %}
                 <tr><td><strong>{{ pp.label }}</strong></td><td>{{ pp.sample }}</td>
-                    <td>{% if pp.superpopulation %}{{ pp.words }} ({{ pp.superpopulation }}), confidence {{ "%.0f" | format(pp.confidence * 100) }}%{% else %}not inferred with enough confidence{% endif %}</td></tr>
+                    <td>{% if pp.superpopulation %}{{ pp.words }} ({{ pp.superpopulation }}), confidence {{ "%.0f" | format(pp.confidence * 100) }}%
+                        <div class="closest">Closest reference group: <strong>{{ pp.fine_label or "unavailable" }}</strong>{% if pp.fine_confidence is not none %} · score {{ "%.2f" | format(pp.fine_confidence) }}{% endif %}</div>
+                        {% else %}not inferred with enough confidence{% endif %}
+                        <details class="population-help">
+                            <summary aria-label="How ancestry was estimated for {{ pp.label }}"><span aria-hidden="true">i</span> How was this estimated?</summary>
+                            <div class="explanation">
+                                {% if pp.fine_description %}<p><strong>{{ pp.fine_label }}</strong> refers to {{ pp.fine_description }}.</p>{% endif %}
+                                <p>The software compares DNA markers with reference samples. It estimates the broad group separately, then picks the closest group in one dataset.</p>
+                                {% if pp.fine_label %}<p>Reference dataset: {{ pp.fine_panel or "not recorded" }}.{% if pp.fine_confidence is not none %} The score measures how closely the markers match. It does not measure a share of ancestry.{% endif %}</p>{% endif %}
+                                <p>Only groups in the dataset can appear. A match cannot establish ethnicity or rule out Slavic ancestry, for example.</p>
+                            </div>
+                        </details>
+                    </td></tr>
                 {% endfor %}
             </tbody>
         </table>
         </div></div>
+        <script>
+        document.querySelectorAll('.population-help').forEach(help => {
+            const trigger = help.querySelector('summary');
+            let preview = false;
+            function showPreview() {
+                if (!help.open) {
+                    preview = true;
+                    help.open = true;
+                }
+            }
+            trigger.addEventListener('pointerenter', event => {
+                if (event.pointerType === 'mouse') showPreview();
+            });
+            trigger.addEventListener('focus', () => {
+                if (trigger.matches(':focus-visible')) showPreview();
+            });
+            trigger.addEventListener('click', event => {
+                if (preview && event.detail) event.preventDefault();
+                preview = false;
+            });
+            help.addEventListener('pointerleave', () => {
+                if (preview && !trigger.matches(':focus-visible')) help.open = preview = false;
+            });
+            trigger.addEventListener('blur', () => {
+                if (preview) help.open = preview = false;
+            });
+            trigger.addEventListener('keydown', event => {
+                if (event.key === 'Escape') help.open = preview = false;
+            });
+        });
+        </script>
         <h2 class="how-head">How they compare, section by section</h2>
         <p class="section-intro how-intro">Each module's positions with a result for at least one person, counted once per position: where the genotypes differ (read from every file, or with one inferred), where only some people have a result, and where they are the same. Then each person's results read from their file, with inferred ones after the plus. Sections shown separately for each person have no shared positions to compare.</p>
         <div class="table-shell how-table"><div class="table-scroll">

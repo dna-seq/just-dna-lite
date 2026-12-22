@@ -135,3 +135,16 @@ def test_a_section_whose_studies_name_populations_only_in_words_says_so() -> Non
     text = _render_counts(rows, counts)
     assert "Study populations are described in the details, but no ancestry codes are available" in text
     assert "no study names its ancestry" not in text.lower()
+
+
+def test_cache_saves_panel_with_fine_match(monkeypatch, tmp_path) -> None:
+    from types import SimpleNamespace
+    from just_dna_pipelines import sample_ancestry as module
+
+    result = SimpleNamespace(superpopulation="EUR", confidence=.97, fine_population="CEU",
+                             fine_confidence=.75, fine_panel="hgdp_1kg")
+    monkeypatch.setattr(module, "PRSCatalog", lambda **kwargs: SimpleNamespace(infer_sample_ancestry=lambda **kw: result))
+    pl.DataFrame({"start": [1]}).write_parquet(tmp_path / NORMALIZED_PARQUET_NAME)
+    record = sample_ancestry(tmp_path)
+    assert record["fine_panel"] == "hgdp_1kg"
+    assert json.loads((tmp_path / SAMPLE_ANCESTRY_FILENAME).read_text())["fine_confidence"] == .75

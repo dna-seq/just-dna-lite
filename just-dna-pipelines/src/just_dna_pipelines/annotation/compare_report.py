@@ -19,6 +19,7 @@ from typing import Optional
 import polars as pl
 from eliot import start_action
 from just_dna_format.vrs import normalize_chrom
+from just_prs.viz import FINE_POPULATION_LABELS, fine_population_label
 
 from just_dna_pipelines.annotation import report_logic
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
@@ -298,9 +299,20 @@ def comparison_overview(other: list[dict], summaries: list[dict], ctxs: list[dic
     people = []
     for d, c, label in zip(sample_dirs, ctxs, labels):
         record = c.get("sample_ancestry")
-        confidence = record.get("confidence") if isinstance(record, dict) else getattr(record, "confidence", None)
-        people.append({"label": label, "sample": d.name, "superpopulation": c.get("sample_superpopulation"),
-                       "words": c.get("sample_ancestry_words") or "", "confidence": confidence or 0})
+
+        def field(name):
+            return record.get(name) if isinstance(record, dict) else getattr(record, name, None)
+
+        broad = c.get("sample_superpopulation")
+        fine = field("fine_population") if broad else None
+        panel = field("fine_panel")
+        panel_names = {"1000g": "1000 Genomes", "hgdp_1kg": "HGDP + 1000 Genomes", "aadr_ho": "AADR Human Origins"}
+        people.append({"label": label, "sample": d.name, "superpopulation": broad,
+                       "words": c.get("sample_ancestry_words") or "", "confidence": field("confidence") or 0,
+                       "fine_label": fine_population_label(fine) if fine else None,
+                       "fine_description": FINE_POPULATION_LABELS.get(fine, (None, None))[1],
+                       "fine_confidence": field("fine_confidence") if fine else None,
+                       "fine_panel": panel_names.get(panel, panel) if fine else None})
     panels_each = [{p["display_name"]: p for p in (s.get("s") or {}).get("panels") or []} for s in summaries]
     sections = []
     for m in other:

@@ -27,7 +27,8 @@ NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
 MIN_ANCESTRY_CONFIDENCE = 0.8
 # Raise it when just-prs would now answer differently for the same file. 2: just-prs 0.12.1 makes no call from
 # a file that does not cover the genome, where it once named an ancestry with confidence.
-SAMPLE_ANCESTRY_VERSION = 2
+# Version 3 keeps the source panel for the finer match.
+SAMPLE_ANCESTRY_VERSION = 3
 
 Inferrer = Callable[[pl.LazyFrame], Optional[dict]]
 
@@ -42,6 +43,7 @@ def _just_prs_inferrer(genotypes_lf: pl.LazyFrame) -> Optional[dict]:
     return {
         "superpopulation": result.superpopulation,
         "confidence": float(result.confidence or 0.0),
+        "fine_panel": result.fine_panel or None,
         "fine_population": result.fine_population or None,
         "fine_confidence": float(result.fine_confidence) if result.fine_confidence is not None else None,
     }
@@ -88,6 +90,7 @@ def sample_ancestry(sample_dir: Path, inferrer: Optional[Inferrer] = None) -> Op
         "computed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "superpopulation": None,
         "confidence": None,
+        "fine_panel": None,
         "fine_population": None,
         "fine_confidence": None,
         **(inferred or {}),

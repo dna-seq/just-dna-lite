@@ -602,12 +602,21 @@ def test_the_overview_opens_on_who_is_compared_and_how_their_sections_compare(mo
         return built
     anton = person([_row("rs1", ["A", "G"]), _row("rs2", ["C", "T"]), _row("rs4", ["T", "T"])], [_row("rs3", ["A", "A"])], 3, 0)
     livia = person([_row("rs1", ["G", "G"]), _row("rs4", ["T", "T"], restored=True)], [_row("rs3", ["A", "A"])], 1, 1)
+    anton["context"].update(sample_superpopulation="EUR", sample_ancestry_words="European",
+                            sample_ancestry={"confidence": .98, "fine_population": "CEU",
+                                             "fine_confidence": .75, "fine_panel": "1000g"})
+    livia["context"].update(sample_superpopulation=None, sample_ancestry={"confidence": .4, "fine_population": "IBS"})
     builts = iter([anton, livia])
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
     html = _page(compare_report.write_comparison([tmp_path / "anton.vcf", tmp_path / "livia.vcf"], ["Anton", "Livia"],
                                                  tmp_path / "out"))
     overview = html.split('id="comparison-overview"')[1].split("</section>")[0]
     people = overview.split('class="ui summary-panels compare-people"')[1].split("</table>")[0]
+    assert people.count("<td>") == 6
+    assert "European (EUR), confidence 98%" in people
+    assert "Utah residents" in people and "score 0.75" in people and "1000 Genomes" in people
+    assert people.count('class="population-help"') == 2 and "Slavic ancestry" in people
+    assert "IBS" not in people and "not inferred with enough confidence" in people
     assert re.findall(r"<td><strong>([^<]+)</strong></td><td>([^<]+)</td>", people) == [
         ("Anton", "anton.vcf"), ("Livia", "livia.vcf")]
     table = overview.split('class="ui summary-panels compare-overview"')[1].split("</table>")[0]
@@ -698,3 +707,13 @@ def test_two_genotypes_are_the_same_when_their_alleles_are_whatever_the_phase(a,
     """astra's review, 2026-12-22: "Different, all read" for A/T beside A|T. Order and phase do not make a difference;
     the alleles and how many there are do."""
     assert compare_report.compare_kind([{"genotype_str": a}, {"genotype_str": b}], ["Anton", "Livia"])[0] == kind
+
+def test_comparison_supports_legacy_and_missing_fine_matches() -> None:
+    from types import SimpleNamespace
+
+    contexts = [{"sample_superpopulation": "EUR", "sample_ancestry": SimpleNamespace(fine_population="IBS")},
+                {"sample_superpopulation": "EUR", "sample_ancestry": {"confidence": .95}}]
+    first, second = compare_report.comparison_overview([], [{}, {}], contexts, ["A", "B"],
+                                                      [Path("a"), Path("b")])["people"]
+    assert "IBS" in first["fine_label"] and first["fine_panel"] is None and first["fine_confidence"] is None
+    assert second["fine_label"] is None and second["fine_panel"] is None
