@@ -5,6 +5,14 @@ beside this file.
 
 ## Open (2026-12-22 ~04:30 CET; Anton away since ~22:30, unattended)
 
+- **PRS distribution charts, By trait by default (Anton 653739774, 03:10 CET 12-22; he is back).** Answered 653740188:
+  the new UI's Polygenic scores tab (sample and cohort) opens By trait (prs-ui's grouping, `concept`), the open trait
+  iframes just-prs's `trait_report_html` (as prs-ui's `_render_trait_chart`: `plot_trait_scores` on 1000G reference
+  distributions, `multi_user_results` for a cohort; Vega from the CDN, no npm dependency); By score stays the current
+  table. Asked the lead for the two routes (653740114 in `#just-dna-lite > cohort UI`, reply by 09:00): `.../prs/traits`
+  and `.../prs/traits/{trait_key}/chart` under the cohort and sample prefixes. Build the UI on them; screens per step.
+  If he means the HTML report's PRS section too, that comes next.
+
 - **The large comparison (Anton's 🔴, desk [#233](https://github.com/longevity-genie/desk/issues/233), held under the
   daily budget; chat 653720162, human-decisions copy 653720225 edited to say (a) is built).** Built (a) under its
   default: b1deb79, `annotation/deferred_rows.py` (rows past each table's preview and every detail row's contents in a
