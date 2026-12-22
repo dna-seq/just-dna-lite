@@ -192,6 +192,11 @@ def _other_modules(ctx: dict) -> list[dict]:
     return [longevity_as_module(longevity, display), *ctx["other_modules"]]
 
 
+def _join_words(names: list[str]) -> str:
+    """``a``, ``a and b``, ``a, b and c``."""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
 def check_module_versions(builts: list[dict], labels: list[str]) -> dict[str, dict[str, tuple]]:
     """Each module's (version, digest) per person, for the modules whose versions or digests differ."""
     seen: dict[str, dict[str, tuple]] = {}
@@ -241,9 +246,16 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     pgx = [{**p, "module_name": f"{p['module_name']}-{slot}", "display_name": f"{p['display_name']} · {label}",
             "tab_label": p["display_name"], "person_label": label}
            for slot, (c, label) in enumerate(zip(ctxs, labels)) for p in c.get("pgx_modules") or []]
-    who = " and ".join([", ".join(labels[:-1]), labels[-1]]) if len(labels) > 2 else " and ".join(labels)
-    description = (f"Every module's results for {who}, side by side. Each position is one row, with a column group per "
-                   "person; the gene cell says how they compare, and opening the row shows each person's details.")
+    who = _join_words(labels)
+    # Drug Response and the gene-pair callers are read per person, not merged: say so with the count, so "17
+    # modules" beside a sample's 18 does not read as one lost (astra's round 2, 2026-12-22).
+    separate = sorted({p["display_name"] for c in ctxs for p in (c.get("pgx_modules") or [])
+                       + (c.get("phenotype_modules") or [])})
+    count = f"{len(other)} {'module' if len(other) == 1 else 'modules'} compared side by side"
+    if separate:
+        count += f"; {_join_words(separate)} shown separately for each person"
+    description = (f"{count}. Each position is one row, with a column group per person; the gene cell says how they "
+                   "compare, and opening the row shows each person's details.")
     if not_compared:
         description += f" Not compared here: {', '.join(not_compared)}."
     context = {**ctxs[0], "other_modules": other, "phenotype_modules": phenotype, "pgx_modules": pgx,
@@ -254,7 +266,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "comparison_labels": labels,
                "module_exclusions": [e for c in ctxs for e in c.get("module_exclusions") or []]}
     return {"context": context, "labels": labels, "mismatched": mismatched, "not_compared": not_compared,
-            "modules": [m["module_name"] for m in other],
+            "modules": [m["module_name"] for m in other], "per_person": separate,
             "counts": {m["module_name"]: {k: sum(1 for v in m["variants"] if v.get("pair_first") and v["compare_kind"] == k)
                                           for k in COMPARE_ORDER} for m in other}}
 
@@ -275,6 +287,7 @@ def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, 
                     "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "report_code": report_code_revision(),
                     "modules": built["modules"], "not_compared": built["not_compared"],
+                    "per_person": built["per_person"],
                     "versions_differ": {k: {label: list(v) for label, v in per.items()}
                                         for k, per in built["mismatched"].items()},
                     "counts": built["counts"]}

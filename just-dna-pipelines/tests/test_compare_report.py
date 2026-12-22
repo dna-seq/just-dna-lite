@@ -114,6 +114,24 @@ def test_the_comparison_renders_every_persons_row_and_writes_a_manifest(monkeypa
     assert manifest["not_compared"] == ["only_a"] and manifest["versions_differ"] == {}
 
 
+@pytest.mark.parametrize("separate", [[], ["Drug Response"]])
+def test_the_description_counts_the_compared_modules_and_names_those_shown_per_person(monkeypatch, tmp_path,
+                                                                                       separate) -> None:
+    versions = {"m": ("1.0.0", "sha256:aa"), "n": ("1.0.0", "sha256:bb")}
+    builts = []
+    for _ in range(2):
+        built = _built([_module([_row("rs1", ["A", "G"])]), _module([_row("rs2", ["A", "G"])], "n")], versions)
+        built["context"]["pgx_modules"] = [{"module_name": "pharmgkb", "display_name": name} for name in separate]
+        builts.append(built)
+    it = iter(builts)
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(it))
+    built = compare_report.build_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"])
+    description = built["context"]["report_description"]
+    assert description.startswith(f"{len(built['modules'])} modules compared side by side")
+    assert built["per_person"] == separate
+    assert ("Drug Response shown separately for each person" in description) == bool(separate)
+
+
 def test_a_comparison_needs_two_samples_with_a_label_each(tmp_path) -> None:
     with pytest.raises(ValueError):
         compare_report.build_comparison([tmp_path], ["Anton"])

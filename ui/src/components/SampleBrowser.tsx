@@ -258,6 +258,10 @@ export default function SampleBrowser() {
   };
   const [modules] = createResource(listModules);
   const moduleTitle = (name: string) => (modules.error ? undefined : modules()?.find((m) => m.name === name)?.title) ?? name;
+  // A comparison merges a module led by weights into one table; Drug Response and the gene-pair callers stay per person.
+  // A module the listing does not know is counted as merged, as the report reads a run's weights file.
+  const moduleMerged = (name: string) =>
+    ((modules.error ? undefined : modules()?.find((m) => m.name === name)?.lead_table) ?? "weights") === "weights";
   const afterDownload = () => {
     void refetchListing();
     void refetchCohorts();
@@ -459,6 +463,7 @@ export default function SampleBrowser() {
                 onAdopt={() => undefined}
                 onDownloaded={afterDownload}
                 moduleTitle={moduleTitle}
+                moduleMerged={moduleMerged}
               />
             )}
           </Match>
@@ -478,6 +483,7 @@ export default function SampleBrowser() {
                 onAdopt={() => void adopt(exampleId)}
                 onDownloaded={afterDownload}
                 moduleTitle={moduleTitle}
+                moduleMerged={moduleMerged}
               />
             )}
           </Match>

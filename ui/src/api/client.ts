@@ -74,6 +74,8 @@ export interface Cohort {
 export interface ModuleSummary {
   name: string;
   title: string | null;
+  /** The family that leads the module (`weights`, `pharm_variants`, ...): a comparison merges `weights` modules only. */
+  lead_table: string;
   version: string | null;
 }
 

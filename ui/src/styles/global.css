@@ -437,3 +437,7 @@ body { background: var(--tint); }
 .prs-trait-body { padding: 4px 12px 12px; border-top: 1px solid #e6ecf0; }
 .prs-chart { width: 100%; min-height: 320px; }
 .prs-chart .vega-embed { width: 100%; }
+
+/* About cohort: the modules every member ran, counted the way the comparison counts them, the names one click away. */
+.shared-modules > summary { cursor: pointer; font-weight: 600; }
+.shared-modules > ul { columns: 2 16em; margin: 6px 0 0; padding-left: 1.2em; }

@@ -78,6 +78,8 @@ interface ViewProps {
   comparisons: Resource<ComparisonFile[]>;
   /** A module's title (`/api/modules`), else its name. */
   moduleTitle: (name: string) => string;
+  /** Whether a comparison merges this module into one table (led by weights) or shows it for each person. */
+  moduleMerged: (name: string) => boolean;
   onChange: (change: CohortChange) => Promise<boolean>;
   onDelete: () => void;
   onOpenSample: (id: string) => void;
@@ -146,6 +148,11 @@ export function CohortView(props: ViewProps) {
   const ownComparisons = () =>
     (props.comparisons.error ? [] : (props.comparisons() ?? [])).filter((comparison) => sameSet(comparison.samples, members()));
   const [reports] = createResource(() => ({ ids: members(), samples: props.samples }), memberReports);
+  // Modules every member ran that the comparison did not merge are the ones it shows per person (Drug Response).
+  const comparisonWords = (comparison: ComparisonFile) =>
+    comparedWords(comparison.modules.length, shared()
+      .filter((m) => !comparison.modules.includes(m) && !comparison.not_compared.includes(m))
+      .map(props.moduleTitle)) || "no module";
   const ownReportCount = () => (reports.error ? 0 : (reports() ?? []).reduce((n, r) => n + r.reports.length, 0));
 
   // Each sample's name heads its column; a name two members share gets its folder, since the API wants each label
@@ -188,7 +195,8 @@ export function CohortView(props: ViewProps) {
     }
   };
 
-  const sharedTitles = () => shared().map(props.moduleTitle).join(", ");
+  const sharedWords = () => comparedWords(shared().filter(props.moduleMerged).length,
+                                         shared().filter((m) => !props.moduleMerged(m)).map(props.moduleTitle));
   const compareBlocker = (): string | undefined => {
     if (props.readOnly) return "Turned off on this public demo: a comparison holds a CPU for minutes.";
     if (props.cohort === null) return "Make this example your own cohort first (About cohort), then compare.";
@@ -201,7 +209,7 @@ export function CohortView(props: ViewProps) {
     {
       icon: "columns",
       title: "Compare everyone",
-      description: `One report with a column for each sample, over ${sharedTitles() || "the modules every sample has"}.`,
+      description: `One report with a column for each sample: ${sharedWords() || "the modules every sample has"}.`,
       tab: "Reports",
       disabled: compareBlocker(),
       run: () => void compare(false),
@@ -356,7 +364,7 @@ export function CohortView(props: ViewProps) {
                       <ReportItem
                         href={comparison.url}
                         icon="teal columns"
-                        name={`${comparison.labels.join(" and ") || comparison.name}: ${comparison.modules.length > 3 ? `${comparison.modules.length} modules` : comparison.modules.map(props.moduleTitle).join(", ") || "no module"}`}
+                        name={`${comparison.labels.join(" and ") || comparison.name}: ${comparisonWords(comparison)}`}
                         fileName={`${comparison.name}\n${comparison.modules.map(props.moduleTitle).join(", ")}`}
                         latest={comparison.name === latestName()}
                         action="Open comparison"
@@ -441,6 +449,14 @@ export function SaveNote(props: { state: SaveState; onRetry: () => void }) {
 
 /** About cohort: the name and About text (editable, each saying when it is saved), who is in it with where each file
  * is, Download for genomes not here yet, Add samples, Remove with Undo, and Delete. */
+/** "17 modules compared side by side; Drug Response shown separately for each sample", the report's own count. */
+export function comparedWords(compared: number, separate: string[]): string {
+  if (compared === 0 && separate.length === 0) return "";
+  const names = separate.length < 2 ? separate.join("") : `${separate.slice(0, -1).join(", ")} and ${separate.at(-1)}`;
+  const count = `${compared} ${compared === 1 ? "module" : "modules"} compared side by side`;
+  return separate.length ? `${count}; ${names} shown separately for each sample` : count;
+}
+
 function AboutCohort(props: ViewProps & {
   members: string[];
   allIds: string[];
@@ -571,7 +587,17 @@ function AboutCohort(props: ViewProps & {
                             `${CURRENT_APP} on the samples that lack it.`}
                       </span>
                     }>
-                {props.shared.map(props.moduleTitle).join(", ")}
+                <details class="shared-modules">
+                  <summary>
+                    {comparedWords(props.shared.filter(props.moduleMerged).length,
+                                   props.shared.filter((m) => !props.moduleMerged(m)).map(props.moduleTitle))}
+                  </summary>
+                  <ul>
+                    <For each={props.shared.map(props.moduleTitle).sort((x, y) => x.localeCompare(y))}>
+                      {(title) => <li>{title}</li>}
+                    </For>
+                  </ul>
+                </details>
               </Show>
             </td>
           </tr>
