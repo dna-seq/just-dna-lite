@@ -10,6 +10,7 @@ import {
   type JobView,
   type JobSample,
   type PrsCell,
+  type PrsPersonSummary,
 } from "../api/client";
 import { Notice } from "./Fomantic";
 import { PrsByTrait } from "./PrsByTrait";
@@ -92,6 +93,7 @@ export function CohortPrsTab(props: {
   readOnly: boolean;
   load: () => Promise<CohortPrs>;
   chart: (pgsIds: string[]) => Promise<VegaLiteSpec>;
+  summary?: (pgsIds: string[]) => Promise<{ people: PrsPersonSummary[] }>;
   score?: (pgsIds: string[]) => Promise<JobView>;
   /** What to say where nothing is scored yet and this tab cannot score. */
   emptyHint?: string;
@@ -268,7 +270,7 @@ export function CohortPrsTab(props: {
             </Show>
           </div>
           <Show when={view() === "traits"}>
-            <PrsByTrait prs={prs()!} query={query()} label={props.label} ordinal={ordinal} chart={props.chart} />
+            <PrsByTrait prs={prs()!} query={query()} label={props.label} ordinal={ordinal} chart={props.chart} summary={props.summary} />
           </Show>
           <Show when={view() === "scores"}>
           <div class="prs-table-wrap">

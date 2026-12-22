@@ -1,5 +1,5 @@
 import { createEffect, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
-import type { CohortPrs, CohortPrsScore, VegaLiteSpec } from "../api/client";
+import type { CohortPrs, CohortPrsScore, PrsPersonSummary, VegaLiteSpec } from "../api/client";
 import { Notice } from "./Fomantic";
 
 /** The three scripts just-prs's own HTML reports load (`just_prs.viz`, vega 6, vega-lite 6, vega-embed 7): drawn
@@ -90,6 +90,8 @@ export function PrsByTrait(props: {
   label: (id: string) => string;
   ordinal: (n: number) => string;
   chart: (pgsIds: string[]) => Promise<VegaLiteSpec>;
+  /** Each person's summary of a trait's scores (the old report's cards); absent where the server cannot give it. */
+  summary?: (pgsIds: string[]) => Promise<{ people: PrsPersonSummary[] }>;
 }) {
   const byId = () => new Map(props.prs.scores.map((s) => [s.pgs_id, s]));
   const traits = () => {
@@ -133,6 +135,9 @@ export function PrsByTrait(props: {
                 </For>
               </button>
               <Show when={isOpen()}>
+                <Show when={props.summary}>
+                  {(summary) => <TraitSummary pgsIds={trait.pgs_ids} summary={summary()} label={props.label} ordinal={props.ordinal} />}
+                </Show>
                 <TraitChart pgsIds={trait.pgs_ids} chart={props.chart} />
               </Show>
             </div>
@@ -143,6 +148,55 @@ export function PrsByTrait(props: {
         <p class="muted">No trait matches the filter.</p>
       </Show>
     </div>
+  );
+}
+
+/** The old PRS report's cards for one trait, a row per person: median percentile over the models that count, the
+ * most reliable model, how many models, how far they spread, and the absolute risk or why there is none. */
+function TraitSummary(props: {
+  pgsIds: string[];
+  summary: (pgsIds: string[]) => Promise<{ people: PrsPersonSummary[] }>;
+  label: (id: string) => string;
+  ordinal: (n: number) => string;
+}) {
+  const [data] = createResource(() => props.pgsIds.join(","), () => props.summary(props.pgsIds));
+  const people = () => (data.error ? [] : (data.latest?.people ?? []));
+  const pct = (value: number | null) => (value === null ? "none" : props.ordinal(Math.trunc(value)));
+  return (
+    <Show when={people().length > 0}>
+      <div class="trait-summary">
+        <For each={people()}>
+          {(person) => (
+            <div class="trait-summary-row">
+              <div class="trait-summary-who">
+                <b>{props.label(person.member)}</b>
+                <Show when={person.ancestry}><small class="muted">compared with {person.ancestry}</small></Show>
+              </div>
+              <div class="summary-card">
+                <small>Median percentile</small>
+                <b>{pct(person.median_percentile)}</b>
+                <span class="muted">over {person.n_counted} of {person.n_models} {person.n_models === 1 ? "model" : "models"}</span>
+              </div>
+              <div class="summary-card">
+                <small>Most reliable model</small>
+                <b>{person.most_reliable ?? "none"}</b>
+                <span class="muted">{person.most_reliable_percentile === null ? "no percentile for it" : `${pct(person.most_reliable_percentile)} percentile`}</span>
+              </div>
+              <div class="summary-card">
+                <small>Models agree?</small>
+                <b>{person.consistency ?? "not said"}</b>
+                <span class="muted">{person.spread === null ? "spread not computed" : `spread ${person.spread.toFixed(1)} percentile points`}</span>
+              </div>
+              <div class="summary-card">
+                <small>Overall</small>
+                <b>{person.signal ?? "not said"}</b>
+                <span class="muted">{person.absolute_risk ? `absolute risk: ${person.absolute_risk}` : ""}</span>
+              </div>
+            </div>
+          )}
+        </For>
+      </div>
+    </Show>
   );
 }
 

@@ -4,6 +4,7 @@ import {
   getCohortPrsChart,
   startCohortPrs,
   comparisonUrl,
+  getPrsSummary,
   finishedJob,
   followJob,
   listReports,
@@ -476,6 +477,7 @@ export function CohortView(props: ViewProps) {
                               readOnly={props.readOnly} onRunning={setPrsRunning}
                               load={() => getCohortPrs(props.user, cohort().cohort_id)}
                               chart={(ids) => getCohortPrsChart(props.user, cohort().cohort_id, ids, seriesNames(cohort().members, memberLabel))}
+                              summary={(ids) => getPrsSummary(`/api/users/${encodeURIComponent(props.user)}/cohorts/${cohort().cohort_id}`, ids)}
                               score={(ids) => startCohortPrs(props.user, cohort().cohort_id, ids)} />
               )}
             </Show>

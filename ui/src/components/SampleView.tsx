@@ -1,5 +1,5 @@
 import { createResource, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
-import { getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, reportDownloadUrl, buildText, type ReportFile, type SampleInfo } from "../api/client";
+import { getPrsSummary, getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, reportDownloadUrl, buildText, type ReportFile, type SampleInfo } from "../api/client";
 import { CohortPrsTab } from "./CohortPrs";
 import { ModulePicker } from "./ModulePicker";
 import { RunsTab } from "./Runs";
@@ -290,6 +290,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
                           label={() => sampleTitle(props.sample)} readOnly={props.readOnly || !props.sample.normalized}
                           load={() => getSamplePrs(props.sample)}
                           chart={(ids) => getSamplePrsChart(props.sample, ids, sampleTitle(props.sample))}
+                          summary={(ids) => getPrsSummary(`/api/samples/${encodeURIComponent(props.sample.user)}/${encodeURIComponent(props.sample.sample)}`, ids)}
                           score={(ids) => startSamplePrs(props.sample, ids)}
                           emptyHint={props.sample.normalized
                             ? "No score has been computed for this sample yet."

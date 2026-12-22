@@ -606,3 +606,12 @@ body:has(.faq-page) { background: #f9fafb; }
 .trait-picker-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .trait-picker-tools .ui.button, .trait-picker-tools .ui.buttons { margin: 0; }
 .trait-picker .also-known { max-width: 46rem; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* A trait's summary cards, a row per person (the old PRS report's cards). */
+.trait-summary { display: flex; flex-direction: column; gap: 8px; margin: 10px 12px 4px; }
+.trait-summary-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.trait-summary-who { flex: 0 0 11rem; display: flex; flex-direction: column; justify-content: center; }
+.summary-card { flex: 1 1 11rem; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid #dedede; border-radius: 6px; background: #fff; }
+.summary-card small { color: #767676; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.72rem; }
+.summary-card b { font-size: 1.25rem; }
+.summary-card span { font-size: 0.85rem; }

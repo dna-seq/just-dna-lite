@@ -53,8 +53,13 @@ click-through against the old UI (654037196); the builds are mine. **Every check
   `vcf_export` job; **the UI still calls it as if it answered at once: change `exportVcf` to follow the job, then
   offer the combined file again once the lead posts its measured memory**). Store cards show first release and last
   update once the lead passes `created_at` / `updated_at` (asked, Anton 654066247).
-- **Build order now:** scores tab (trait table on `/api/prs/traits`, trait report on `.../prs/summary`), VCF export as a
-  job, predictions panel, local model settings, store token and publish, upload your own module.
+- **Scores tab done on the lead's routes**: the trait picker (1b7a31a, `PrsTraitPicker.tsx`, `runs/editor/traits.py`)
+  and each person's summary cards on an open trait (this commit, `TraitSummary` in `PrsByTrait.tsx`,
+  `runs/editor/summary.py`). Not there yet from the old report: the per-model table and the Ask AI buttons.
+- **Build order now:** VCF export as a job (`exportVcf` must follow the 202's job), predictions panel
+  (`/api/predictions/models`, `POST .../predictions`), local model settings (`/api/settings/local-model`), store token
+  and publish (`/api/registry/...`), upload your own module (`POST /api/modules/uploads`), store card dates when the
+  lead passes them.
 - **Scores tab (Anton, 654047816: far behind the old one).** Asked the lead for `GET /api/prs/traits` and a per-trait
   summary (654051839). Build on them: the trait table for choosing (concept, synonyms, select filtered), and the trait
   report (median percentile, most reliable model, models, spread, chart, per-model table, Ask AI). FAQ now follows
