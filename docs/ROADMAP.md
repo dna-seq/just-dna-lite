@@ -21,6 +21,19 @@ on the real template. In the note's order: (1) the per-position join and the mod
 writing a comparison from N samples' existing annotations; (2) a shared effect scale and per-position coverage reasons;
 (3) the web UI's sample picker and a home for the report. The prototype that showed the shape is in the note.
 
+## RM22 — Other species, and builds other than GRCh38
+
+**State:** unattended: design only, nothing built · **Owner:** lead
+
+Anton, 2026-12-22 (653962264): "the arechiture should allow adding more species, for example in the future cats and
+dogs will be added", and a sample on T2T or lifted from an old build must say so. Today each sample stores a free-text
+species (`samples.SampleDetails`) and the API serves its build and lift (`sample_qc`), but every analysis path is human
+on GRCh38: `builds.build_refusal` refuses T2T and any non-human build, modules carry no species, and the PRS catalog is
+human. The design names where a species enters: the sample's details as a checked value, the module manifest (a module
+says which species and assembly it is for), discovery and the module picker filtering by it, the reference store per
+species and assembly, and PRS and restoration staying human-only with the reason said. No species is added before the
+design is agreed.
+
 ## RM6 — The open issues, sorted into plan or answered
 
 **State:** unattended: the rest of the open issues; #7, #10 and #11 answered and closed and #17 answered on 2026-11-20 (desk #68), #19 and #20 planned as RM10 · **Owner:** correspondence
