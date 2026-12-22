@@ -31,7 +31,7 @@ from fsspec.implementations.local import LocalFileSystem
 from just_dna_compiler.compiler import compile_module
 from typer.testing import CliRunner
 
-from just_dna_lite.api import cohorts, examples
+from just_dna_lite.api import cohorts, examples, prs_catalog
 from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_comparison_file, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
@@ -83,6 +83,7 @@ EXPECTED_ROUTES = {
     ("POST", "/api/users/{user}/cohorts/{cohort_id}/prs"),
     ("GET", "/api/samples/{user}/{sample}/details"),
     ("PATCH", "/api/samples/{user}/{sample}/details"),
+    ("GET", "/api/prs/scores"),
     ("POST", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons/{name}"),
@@ -889,6 +890,30 @@ def test_sample_details_changed_over_http_keep_what_the_reflex_ui_wrote_and_it_r
     assert client.patch("/api/samples/alice/s1/details", json={"sex": "x" * 201}).status_code == 422
     assert client.get("/api/samples/alice/nope/details").status_code == 404
     assert client.patch("/api/samples/alice/nope/details", json={"notes": "x"}).status_code == 404
+
+
+def test_the_score_picker_searches_the_catalog_as_the_prs_tab_does(client: TestClient) -> None:
+    """Expected sets come from just-prs's own search on the same catalog, never from counts read off the data."""
+    prs, with_reference = prs_catalog.catalog()
+    expected = set(prs.search("coronary", genome_build=prs_catalog.GENOME_BUILD).select("pgs_id").collect()["pgs_id"])
+    if not expected:
+        pytest.skip("no PGS Catalog metadata in this cache")
+    first = client.get("/api/prs/scores", params={"query": "coronary", "limit": 5}).json()
+    assert first["total"] == len(expected) and len(first["scores"]) == min(5, len(expected))
+    rest = client.get("/api/prs/scores", params={"query": "coronary", "limit": 500, "offset": 5}).json()
+    paged = [r["pgs_id"] for r in first["scores"] + rest["scores"]]
+    assert sorted(paged) == sorted(expected) and len(paged) == len(set(paged))          # pages tile the result
+    rows = first["scores"] + rest["scores"]
+    resolved = [r["curation_status"] == "resolved" for r in rows]
+    assert resolved == sorted(resolved, reverse=True)                                   # curated ones first
+    assert all(r["percentile_available"] == (r["pgs_id"] in with_reference) for r in rows)
+    assert all(r["higher_percentile_means"] == "" for r in rows if r["curation_status"] != "resolved")
+    listed = set(prs.scores(genome_build=prs_catalog.GENOME_BUILD).select("pgs_id").collect()["pgs_id"])
+    synonym = prs.search_pgs_ids("night owl") & listed                                  # quarantined ones are not listed
+    if synonym:                                                                         # a concept alias finds it
+        found = {r["pgs_id"] for r in client.get("/api/prs/scores", params={"query": "night owl", "limit": 500}).json()["scores"]}
+        assert synonym <= found
+    assert client.get("/api/prs/scores", params={"limit": 0}).status_code == 422
 
 
 def test_concurrent_changes_to_one_user_s_cohorts_all_land(home: Path) -> None:

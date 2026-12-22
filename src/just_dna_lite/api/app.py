@@ -34,7 +34,7 @@ from fastapi.staticfiles import StaticFiles
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
-from just_dna_lite.api import cohort_prs, cohorts, examples, samples
+from just_dna_lite.api import cohort_prs, cohorts, examples, prs_catalog, samples
 from just_dna_lite.api.cohorts import COHORT_ID_PATTERN, Cohort, CohortNotFound, CohortState, NoPreviousCohort
 from just_dna_lite.api.examples import ExampleCohortView, UnknownExample
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
@@ -821,6 +821,16 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         except CohortNotFound as exc:
             raise _not_found(exc) from exc
         return _one_with_downloads(user, changed)
+
+    @app.get("/api/prs/scores", tags=["prs"], operation_id="searchPrsScores")
+    def search_prs_scores(
+        query: str = Query("", max_length=200, description="Words to find in a score's names, trait or concept"),
+        limit: int = Query(50, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+    ) -> prs_catalog.PrsScorePage:
+        """PGS Catalog scores to choose from (GRCh38, quarantined ones left out), searched as the Reflex PRS tab
+        searches: curated ones first, each saying whether it gives a percentile."""
+        return prs_catalog.search_scores(query, limit, offset)
 
     @app.get("/api/users/{user}/cohorts/{cohort_id}/prs", tags=["cohorts"], operation_id="getCohortPrs")
     def get_cohort_prs(user: str, cohort_id: str) -> cohort_prs.CohortPrs:

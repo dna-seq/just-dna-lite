@@ -207,7 +207,11 @@ each person is scored against their own inferred superpopulation (`sample_ancest
 just-prs and its reference distributions; the ancestry is stored and must match), so a scored id is not scored again
 and two cohorts never overwrite each other (`requested_prs.json` is keyed on its whole id set). `GET
 .../cohorts/{cohort_id}/prs` lays every score any member has side by side, a cell from a cohort job first, else from
-the Reflex PRS tab's `prs_results.json`, each cell naming its `source`; reading scores nothing. Older routes:
+the Reflex PRS tab's `prs_results.json`, each cell naming its `source`; reading scores nothing. `GET /api/prs/scores`
+(`query`, `limit`, `offset`; `just_dna_lite.api.prs_catalog`) is the score picker: one `PRSCatalog` per process (about
+2 s to build, then milliseconds), searched as the Reflex trait search does (names, trait, EFO, concept labels and
+aliases), quarantined scores left out, curated ones first, each row's `percentile_available` saying whether the score
+has a reference distribution (PGS000018 has none today). Older routes:
 `PUT .../cohorts/current` (the
 member list it becomes; each a listed sample, no repeats), `POST .../cohorts/new` (the replaced cohort becomes
 `previous`) and `POST .../cohorts/restore` (swaps the two). Each cohort may carry a name (`current_name`,
