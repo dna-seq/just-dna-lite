@@ -167,6 +167,16 @@ it lists samples and opens their reports. It loads the old app's Fomantic UI 2.9
 follows [docs/DESIGN.md](docs/DESIGN.md): top bar, teal sample cards, gradient banner, tabular menu with count labels.
 Tests: `tests/test_api.py`.
 
+**Scores by trait** (Anton, 2026-12-22: the old PRS tab let him pick scores by trait with a chart and summary cards):
+`GET /api/prs/traits?query=&group_by=concept|ontology|reported&limit=&offset=` groups the catalog as the PRS tab's By trait
+table does (`prs_catalog.search_traits`: the curated concept, else the EFO term, else the reported trait; rebuilt from
+`prs_ui.mixin.trait_group_label_expr` so the API loads no Reflex; aliases from `just_prs.trait_search.group_aliases`; a
+group kept whole when its label or any of its scores matches), largest first, each with `n_with_percentile`.
+`GET .../prs/summary?pgs_ids=` (a sample's or a cohort's) gives each person's cards from
+`just_prs.trait_summary.summarize_trait_rows` over the High and Moderate models: median percentile, spread, most reliable
+model, absolute risk, signal, consistency and the models not counted with why. A chart whose scores have no panel in the
+drawn ancestry is a 422 (it was a 500 on Anton's machine). Tests: `tests/test_api.py`.
+
 **The module store** (`just_dna_lite.api.store`; Anton, 2026-12-22: the new Module Catalog must install and remove as
 the old one does): `GET /api/store/stores` (`get_registry_stores`, the default marked), `GET /api/store/modules?store=&q=&page=&per_page=`
 (the registry's cards, each with the version installed here read from its manifest, or null, and whether `default_modules`

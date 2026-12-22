@@ -852,6 +852,42 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         searches: curated ones first, each saying whether it gives a percentile."""
         return prs_catalog.search_scores(query, limit, offset)
 
+    @app.get("/api/prs/traits", tags=["prs"], operation_id="searchPrsTraits")
+    def search_prs_traits(
+        query: str = Query("", max_length=200, description="Words to find in a trait's label or any of its scores"),
+        group_by: prs_catalog.TraitGroupBy = Query("concept", description="concept (the PRS tab's default), ontology or reported"),
+        limit: int = Query(50, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+    ) -> prs_catalog.PrsTraitPage:
+        """The catalog's traits, each with its scores, as the Reflex PRS tab's By trait table groups them, largest
+        first; a trait is kept whole when its label or any of its scores matches."""
+        return prs_catalog.search_traits(query, group_by, limit, offset)
+
+    @app.get("/api/users/{user}/cohorts/{cohort_id}/prs/summary", tags=["cohorts"], operation_id="getCohortPrsSummary")
+    def get_cohort_prs_summary(
+        user: str,
+        cohort_id: str,
+        pgs_ids: Annotated[str, Query(description="Comma-separated PGS Catalog ids, usually one trait's")],
+        names: Annotated[Optional[list[str]], Query(description="One name per member, in order")] = None,
+    ) -> cohort_prs.TraitSummary:
+        """Each member's summary cards for these scores (the PRS tab's trait report): median percentile over the High
+        and Moderate models, spread, most reliable model, absolute risk or why there is none."""
+        _public_only(safe_component(user, "user"))
+        with ops_errors(status.HTTP_422_UNPROCESSABLE_CONTENT):
+            return cohort_ops.cohort_summary(user, cohort_id, pgs_ids.split(","), names)
+
+    @app.get("/api/samples/{user}/{sample}/prs/summary", tags=["samples"], operation_id="getSamplePrsSummary")
+    def get_sample_prs_summary(
+        user: str,
+        sample: str,
+        pgs_ids: Annotated[str, Query(description="Comma-separated PGS Catalog ids, usually one trait's")],
+        names: Annotated[Optional[list[str]], Query(description="The sample's name")] = None,
+    ) -> cohort_prs.TraitSummary:
+        """This sample's summary cards for these scores, as for a cohort's."""
+        _public_only(safe_component(user, "user"))
+        with ops_errors(status.HTTP_422_UNPROCESSABLE_CONTENT):
+            return cohort_ops.sample_summary(user, sample, pgs_ids.split(","), names)
+
     @app.get("/api/users/{user}/cohorts/{cohort_id}/prs", tags=["cohorts"], operation_id="getCohortPrs")
     def get_cohort_prs(user: str, cohort_id: str) -> cohort_prs.CohortPrs:
         """Every polygenic score any member has, side by side: from a cohort PRS job, else from the old UI's PRS tab,

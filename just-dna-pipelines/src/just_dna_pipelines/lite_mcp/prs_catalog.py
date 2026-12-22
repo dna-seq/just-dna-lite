@@ -11,11 +11,12 @@ distribution), since a score without one is scored with a match rate and a cavea
 from __future__ import annotations
 
 import threading
-from typing import Optional
+from typing import Literal, Optional
 
 import polars as pl
 from just_prs import resolve_cache_dir
 from just_prs.prs_catalog import PRSCatalog
+from just_prs.trait_search import group_aliases
 from pydantic import BaseModel, Field
 
 GENOME_BUILD = "GRCh38"
@@ -96,3 +97,68 @@ def search_scores(query: str, limit: int, offset: int) -> PrsScorePage:
             percentile_available=r["pgs_id"] in with_reference,
         ))
     return PrsScorePage(total=frame.height, scores=rows)
+
+
+TraitGroupBy = Literal["concept", "ontology", "reported"]
+_TRAIT_GROUPS: dict[str, pl.DataFrame] = {}
+
+
+class PrsTrait(BaseModel):
+    trait: str = Field(description="The group's label: the curated concept, else the mapped ontology term, else the "
+                                   "reported trait (by `group_by`)")
+    also_known_as: str = Field(description="Other names of the group's scores, a short selection")
+    pgs_ids: list[str]
+    n_scores: int
+    n_with_percentile: int = Field(description="Scores with a reference distribution, so a percentile can be given")
+
+
+class PrsTraitPage(BaseModel):
+    total: int
+    traits: list[PrsTrait]
+
+
+def _trait_label(group_by: TraitGroupBy) -> pl.Expr:
+    """The PRS tab's group label (`prs_ui.mixin.trait_group_label_expr`), rebuilt here so the API needs no Reflex."""
+    reported = pl.col("trait_reported").fill_null("").cast(pl.String)
+    efo = pl.col("trait_efo").fill_null("").cast(pl.String)
+    if group_by == "reported":
+        return pl.when(reported != "").then(reported).otherwise(efo).alias("trait")
+    ontology = pl.when(efo != "").then(efo).otherwise(reported)
+    if group_by == "concept":
+        concept = pl.col("concept_label").fill_null("").cast(pl.String)
+        return pl.when(concept != "").then(concept).otherwise(ontology).alias("trait")
+    return ontology.alias("trait")
+
+
+def _trait_groups(group_by: TraitGroupBy) -> pl.DataFrame:
+    """Every trait group of the catalog, largest first, built once per grouping."""
+    prs, with_reference = catalog()
+    with _LOCK:
+        if group_by not in _TRAIT_GROUPS:
+            scores = prs.search("", genome_build=GENOME_BUILD).with_columns(_trait_label(group_by)).collect()
+            scores = scores.filter(pl.col("trait") != "")
+            grouped = (scores.group_by("trait")
+                       .agg(pl.col("pgs_id").sort().alias("pgs_ids"),
+                            pl.col("pgs_id").is_in(list(with_reference)).sum().cast(pl.Int64).alias("n_with_percentile"))
+                       .with_columns(pl.col("pgs_ids").list.len().alias("n_scores")))
+            aliases = group_aliases(prs.search_terms(), scores.select("pgs_id", "trait"))
+            _TRAIT_GROUPS[group_by] = (grouped.join(aliases, on="trait", how="left")
+                                       .with_columns(pl.col("also_known_as").fill_null(""))
+                                       .sort(["n_scores", "trait"], descending=[True, False]))
+        return _TRAIT_GROUPS[group_by]
+
+
+def search_traits(query: str, group_by: TraitGroupBy, limit: int, offset: int) -> PrsTraitPage:
+    """Trait groups as the PRS tab's By trait table lists them: a group is kept whole when its label or any of its
+    scores matches the query (the score search, synonyms included)."""
+    groups = _trait_groups(group_by)
+    term = query.strip()
+    if term:
+        prs, _ = catalog()
+        ids = prs.search(term, genome_build=GENOME_BUILD).select("pgs_id").collect()["pgs_id"]
+        groups = groups.filter(pl.col("trait").str.to_lowercase().str.contains(term.lower(), literal=True)
+                               | pl.col("pgs_ids").list.eval(pl.element().is_in(ids.implode())).list.any())
+    page = groups.slice(offset, limit)
+    return PrsTraitPage(total=groups.height, traits=[
+        PrsTrait(trait=r["trait"], also_known_as=r["also_known_as"], pgs_ids=r["pgs_ids"], n_scores=r["n_scores"],
+                 n_with_percentile=r["n_with_percentile"]) for r in page.iter_rows(named=True)])

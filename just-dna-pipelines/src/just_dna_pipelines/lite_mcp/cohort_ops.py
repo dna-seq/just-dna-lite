@@ -277,6 +277,20 @@ def sample_chart(user: str, sample: str, pgs_ids: list[str], names: Optional[lis
     return score_chart([listed_sample(user, sample).sample_id], pgs_ids, names)
 
 
+def score_summary(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None) -> cohort_prs.TraitSummary:
+    return cohort_prs.trait_summary(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS), _series_names(members, names))
+
+
+def cohort_summary(user: str, cohort_id: str, pgs_ids: list[str], names: Optional[list[str]] = None
+                   ) -> cohort_prs.TraitSummary:
+    return score_summary(_stored_cohort(user, cohort_id).members, pgs_ids, names)
+
+
+def sample_summary(user: str, sample: str, pgs_ids: list[str], names: Optional[list[str]] = None
+                   ) -> cohort_prs.TraitSummary:
+    return score_summary([listed_sample(user, sample).sample_id], pgs_ids, names)
+
+
 def _start_scoring(user: str, members: list[str], pgs_ids: list[str]) -> JobRecord:
     """A job scoring the ids for each member (each against their own inferred ancestry); a member not prepared
     yet (not downloaded, not annotated) is refused, naming it."""

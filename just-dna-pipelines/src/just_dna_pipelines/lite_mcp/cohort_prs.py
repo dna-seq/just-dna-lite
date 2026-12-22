@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Literal, Optional
 
 import polars as pl
+from just_prs.trait_summary import summarize_trait_rows
 from just_prs.viz import plot_trait_scores
 from pydantic import BaseModel, Field
 
@@ -203,3 +204,48 @@ def prs_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]]
         else None, sample_name=first, pgs_ids=sorted(wanted),
     )
     return _container_width(chart.to_dict())
+
+
+class PersonTraitSummary(BaseModel):
+    """One person's summary cards for one trait's scores, as the PRS tab's trait report shows them
+    (`just_prs.trait_summary.summarize_trait_rows` over the High and Moderate models)."""
+    member: str
+    label: str
+    ancestry: str
+    n_models: int = Field(description="Models of the trait this person has a score for")
+    n_counted: int = Field(description="High or Moderate models with a percentile, the ones the median is over")
+    median_percentile: Optional[float]
+    spread: Optional[float] = Field(description="Standard deviation of the counted percentiles, in percentile points")
+    most_reliable: Optional[str] = Field(description="The PGS id ranked first by quality")
+    most_reliable_percentile: Optional[float]
+    absolute_risk: str
+    signal: str
+    consistency: str
+    not_counted: list[dict[str, str]] = Field(default_factory=list, description="Models listed but not counted, with why")
+
+
+class TraitSummary(BaseModel):
+    pgs_ids: list[str]
+    people: list[PersonTraitSummary]
+
+
+def trait_summary(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None) -> TraitSummary:
+    """Each member's summary of these scores (usually one trait's), from the rows the chart draws."""
+    labels = dict(zip(members, names)) if names is not None else member_labels(members)
+    rows = _member_rows(members)
+    wanted = set(pgs_ids)
+    people = []
+    for member in members:
+        scored = [dict(row) for i, (row, _) in sorted(rows[member].items()) if i in wanted]
+        ancestry = Counter(a for r in scored if (a := _ancestry(r))).most_common(1)
+        primary = ancestry[0][0] if ancestry else "EUR"
+        stats = summarize_trait_rows(scored, model_scope="high_moderate", selected_ancestry=primary)
+        best = stats.best_row or {}
+        people.append(PersonTraitSummary(
+            member=member, label=labels[member], ancestry=primary, n_models=len(scored),
+            n_counted=stats.n_counted or stats.n_usable, median_percentile=stats.median_pct, spread=stats.std_pct,
+            most_reliable=best.get("pgs_id"), most_reliable_percentile=stats.best_model_pctl,
+            absolute_risk=stats.absolute_risk, signal=stats.overall_signal, consistency=stats.consistency,
+            not_counted=stats.not_counted,
+        ))
+    return TraitSummary(pgs_ids=sorted(wanted), people=people)

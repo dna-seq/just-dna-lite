@@ -75,6 +75,9 @@ EXPECTED_ROUTES = {
     ("GET", "/api/modules"),
     ("POST", "/api/modules/install"),
     ("DELETE", "/api/modules/{name}"),
+    ("GET", "/api/prs/traits"),
+    ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs/summary"),
+    ("GET", "/api/samples/{user}/{sample}/prs/summary"),
     ("GET", "/api/store/stores"),
     ("GET", "/api/store/modules"),
     ("POST", "/api/store/modules/{namespace}/{name}/install"),
@@ -996,6 +999,11 @@ def test_a_cohort_s_scores_come_grouped_by_trait_and_chart_as_the_prs_tab_draws_
         (s, i) for s in ("s1", "s2") for i in ("PGS000010", "PGS000018")}
     assert {p["sample"]: round(p["z_score"], 6) for p in points} == {"s1": 2.5, "s2": -1.5}
 
+    summary = client.get(f"{url}/summary", params={"pgs_ids": "PGS000010,PGS000018"}).json()
+    assert [p["member"] for p in summary["people"]] == ["alice/s1", "alice/s2"]
+    assert all((p["n_models"], p["median_percentile"]) == (2, 50.0) for p in summary["people"])
+    assert all(p["most_reliable"] in {"PGS000010", "PGS000018"} for p in summary["people"])
+    assert client.get(f"{url}/summary", params={"pgs_ids": "PGS18"}).status_code == 422
     nothing = client.get(f"{url}/chart", params={"pgs_ids": "PGS000004"})     # scored, but no reference panel
     assert nothing.status_code == 422 and "PGS000004" in nothing.json()["detail"]
     # A panel for other ancestries only: just-prs raises for the drawn one; a 422, never a 500 (Anton's machine).
@@ -1106,6 +1114,35 @@ def test_the_score_picker_searches_the_catalog_as_the_prs_tab_does(client: TestC
     named = [("height" in (r["trait"] + " " + r["concept"]).lower()) for r in height]
     assert named == sorted(named, reverse=True)         # a "height" search opened on BMI scores, matched by other terms
     assert client.get("/api/prs/scores", params={"limit": 0}).status_code == 422
+
+
+def test_the_trait_picker_groups_the_catalog_as_the_prs_tab_does(client: TestClient) -> None:
+    """Anton, 2026-12-22: the old tab let him pick scores by trait. Expected groups are rebuilt from just-prs's rows."""
+    prs, with_reference = prs_catalog.catalog()
+    scores = prs.search("", genome_build=prs_catalog.GENOME_BUILD).collect()
+    if scores.is_empty():
+        pytest.skip("no PGS Catalog metadata in this cache")
+    page = client.get("/api/prs/traits", params={"limit": 500}).json()
+    everything = page["traits"] + [t for off in range(500, page["total"], 500) for t in
+                                   client.get("/api/prs/traits", params={"limit": 500, "offset": off}).json()["traits"]]
+    assert len(everything) == page["total"] == len({t["trait"] for t in everything})
+    grouped = [i for t in everything for i in t["pgs_ids"]]
+    assert sorted(grouped) == sorted(scores["pgs_id"].to_list())          # every score in exactly one group
+    for row in scores.head(50).iter_rows(named=True):                    # the concept, else EFO, else reported
+        label = row["concept_label"] or row["trait_efo"] or row["trait_reported"]
+        assert row["pgs_id"] in next(t["pgs_ids"] for t in everything if t["trait"] == label)
+    assert [t["n_scores"] for t in everything] == sorted((t["n_scores"] for t in everything), reverse=True)
+    assert all(t["n_scores"] == len(t["pgs_ids"]) for t in everything)
+    assert all(t["n_with_percentile"] == len(set(t["pgs_ids"]) & with_reference) for t in everything)
+    matched = set(prs.search("night owl", genome_build=prs_catalog.GENOME_BUILD).select("pgs_id").collect()["pgs_id"])
+    found = client.get("/api/prs/traits", params={"query": "night owl", "limit": 500}).json()["traits"]
+    assert {t["trait"] for t in found} == {t["trait"] for t in everything if matched & set(t["pgs_ids"])
+                                           or "night owl" in t["trait"].lower()}
+    reported = client.get("/api/prs/traits", params={"group_by": "reported", "limit": 1}).json()
+    assert reported["total"] == scores.with_columns(
+        pl.when(pl.col("trait_reported").fill_null("") != "").then(pl.col("trait_reported"))
+        .otherwise(pl.col("trait_efo")).alias("t")).filter(pl.col("t").fill_null("") != "")["t"].n_unique()
+    assert client.get("/api/prs/traits", params={"group_by": "nonsense"}).status_code == 422
 
 
 def test_concurrent_changes_to_one_user_s_cohorts_all_land(home: Path) -> None:
