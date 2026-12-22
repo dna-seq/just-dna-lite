@@ -20,10 +20,16 @@ beside this file.
 - lm3-review now has the new cohort shape and three more comparisons (12-22, two named, one by folder names).
 - Daily line for 12-21 posted 12-22.
 - **Tonight's loop (Anton 653698439, asleep): cohort computed, real screenshots, kron-fm/astra reviewing, fixes landed,
-  a morning summary.** Claimed the report/UI half from the lead (653700165); O-family out (no files here, Oksana's
-  consent open; correspondence 653698707). Job 6984309 (compute, 8 CPU, nice 100) annotates Anton + Livia with all
-  production modules into user `cohort-review` (job folder under the data disk's `runs/cohort-review/`); then compare-report on both, screens,
-  round 2 to astra. Round 1 (UI screens) sent to astra 653700875 in `#agent-chat > just-dna-lite UI`.
+  a morning summary.** Split agreed with the lead (653702690): API theirs, compute/screens/astra/report+UI fixes mine.
+  Job 6984381 (compute, 25 min) annotated Anton + Livia into `cohort-review` and the five O-family genomes (Anton's
+  word through correspondence, 653701286) into `ofamily-private`, all production modules. O-family: results and
+  screens to Anton by direct message only, never in a channel or `public`, until Oksana agrees.
+  Landed tonight: b7177b9 (example cohorts, downloads), 61722df (astra round 1: six fixes; Sample editor upload and
+  remove; comparison wording "Neither file"), 2ffb86d (double negative), 63ad2b3 (Polygenic scores tab). Round 2 sent
+  to astra (653711493, public pair, comparison report included); waiting for its answer. Asked the lead for a score
+  list route so the PRS tab can pick from a searchable catalog (653711659). Private seven-person comparison
+  (cohort `c-a7c628d6` in `ofamily-private`) running as job 20261221T235700Z-3a82bd81; screens of it go to Anton by
+  DM. Then: astra round 2 fixes, the morning summary in `#just-dna-lite > comparison report`.
 
 ## Landed 2026-12-21 evening (all pushed)
 
