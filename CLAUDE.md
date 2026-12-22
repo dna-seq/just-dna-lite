@@ -183,7 +183,7 @@ processes, and `catalog.write_json` names each temporary file per call (one shar
 two writers); a file that does not parse is `CohortFileBroken`, a 409 naming it, never written over. A comparison whose
 manifest names sample folders under another output directory (the data moved) is mapped by their last two parts, and an
 unreadable manifest no longer hides the list. The local-model test sends the saved key only to the saved address. A
-store that cannot be reached is a 502 naming it. `POST /api/annotations` checks `user` like every route. Tests:
+store that cannot be reached is a 502 naming it. On the public demo `/api/status` names no folders, `/api/jobs*` lists and serves no job, and `?sort=` is a 403 (a sorted page is cut from a sorted copy of the whole file). `POST /api/annotations` checks `user` like every route. Tests:
 `tests/test_api.py` (`test_two_processes_changing_one_user_s_cohorts_lose_nothing` runs three writer processes),
 `tests/test_api_settings_and_runs.py`.
 

@@ -1439,8 +1439,8 @@ def test_the_public_demo_still_reads_the_public_genomes(client: TestClient, home
     assert [r["name"] for r in client.get("/api/samples/public/open/reports").json()] == ["report.html"]
     assert client.get("/api/reports/public/open/report.html").status_code == 200
     assert module in [m["name"] for m in client.get("/api/modules").json()]
-    assert client.get(f"/api/jobs/{JOB_ID}").json()["status"] == "succeeded"
-    assert read_events(client.get(f"/api/jobs/{JOB_ID}/events"))[-1][0] == "end"
+    assert client.get(f"/api/jobs/{JOB_ID}").status_code == 404           # the demo starts none and shows none
+    assert client.get(f"/api/jobs/{JOB_ID}/events").status_code == 404
     # A comparison written beforehand (`pipelines compare-report`) is listed and served; the cohort reads empty.
     folder = cohorts.comparisons_dir("public")
     folder.mkdir(parents=True)
@@ -2111,3 +2111,21 @@ def test_the_public_demo_serves_the_public_user_s_files_and_writes_no_export(cli
     refused = client.post("/api/samples/public/open/vcf-exports", json={})
     assert refused.status_code == 403
     assert sorted(p.name for p in (folder / "vcf_exports").iterdir()) == before
+
+
+def test_the_public_demo_shows_no_folders_jobs_or_sorted_copies(client: TestClient, home: Path, immutable: None) -> None:
+    """The review, 2026-12-22: status named this machine's folders, jobs their logs, and any visitor's ?sort= wrote
+    a sorted copy of a whole genome."""
+    write_job(home, status="succeeded")
+    status_now = client.get("/api/status").json()
+    assert status_now["immutable_mode"] is True
+    assert all(status_now[k] == "" for k in ("workspace_root", "dagster_home", "input_dir", "output_dir"))
+    assert client.get("/api/jobs").json() == []
+    assert client.get(f"/api/jobs/{JOB_ID}").status_code == 404
+    folder = add_outputs(home, user="public", sample="open")
+    _table(9).drop("raw", "alleles").write_parquet(folder / "user_vcf_normalized.parquet")
+    table_url = client.get("/api/samples/public/open/outputs").json()[0]["table_url"]
+    assert client.get(table_url).status_code == 200                      # paging in file order stays
+    for url in (table_url, "/api/samples/public/open/input"):
+        assert client.get(url, params={"sort": "chrom"}).status_code == 403
+    assert not (home / "interim" / "lite_mcp" / "table_sort_cache").exists()

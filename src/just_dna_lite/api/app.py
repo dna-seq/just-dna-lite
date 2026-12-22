@@ -277,8 +277,17 @@ def resolve_comparison_file(user: str, name: str) -> Path:
     return path
 
 
+def _no_sort_on_demo(sort: Optional[str]) -> None:
+    """A sorted page is cut from a sorted copy of the whole file: on the public demo any visitor's ?sort= would write
+    one per file and column (the review, 2026-12-22). Paging in file order stays."""
+    if sort is not None and is_immutable_mode():
+        raise immutable_refusal("Sorting a table")
+
+
 def read_job_record(job_id: str) -> JobRecord:
     """The job, reconciled with its worker as the MCP does it; 404 when there is none."""
+    if is_immutable_mode():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No job {job_id!r}")
     try:
         return jobs.reconcile(jobs.read_job(job_id))
     except KeyError as exc:
@@ -340,7 +349,10 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     @app.get("/api/status", tags=["status"], operation_id="getStatus")
     def get_status() -> ApiStatus:
         """Which checkout this is and what it holds."""
-        return ApiStatus(**server.status().model_dump(), immutable_mode=is_immutable_mode())
+        found = server.status().model_dump()
+        if is_immutable_mode():  # this machine's folders are no visitor's business (the review, 2026-12-22)
+            found.update(workspace_root="", dagster_home="", input_dir="", output_dir="", active_jobs=[])
+        return ApiStatus(**found, immutable_mode=is_immutable_mode())
 
     @app.get("/api/samples", tags=["samples"], operation_id="listSamples")
     def list_samples(
@@ -407,6 +419,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         """A page of a listed parquet file: its columns and dtypes, the rows, and the table's row count. A sorted
         page is cut from a sorted copy made once per file version and sort, so paging stays O(page)."""
         user, sample = sample_parts(user, sample)
+        _no_sort_on_demo(sort)
         with file_errors():
             path = sample_files.resolve_output(user, sample, safe_component(name, "file name"))
             return sample_files.table_page(path, offset, limit, sort, descending)
@@ -438,6 +451,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         normalization's counts (records before and after the quality filter) and how many positions the filter
         dropped; ``status: not_normalized`` before normalization."""
         user, sample = sample_parts(user, sample)
+        _no_sort_on_demo(sort)
         with file_errors():
             return sample_files.input_preview(user, sample, offset, limit, sort, descending)
 
@@ -447,6 +461,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         """A page of the positions whose records the quality filter dropped (``chrom``, ``start``); 404 for a
         normalized file that predates the record."""
         user, sample = sample_parts(user, sample)
+        _no_sort_on_demo(sort)
         with file_errors():
             return sample_files.filtered_out_page(user, sample, offset, limit, sort, descending)
 
@@ -548,7 +563,10 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
 
     @app.get("/api/jobs", tags=["jobs"], operation_id="listJobs")
     def list_jobs(limit: Annotated[int, Query(ge=1, le=100)] = 10) -> list[JobView]:
-        """Recent jobs, newest first."""
+        """Recent jobs, newest first. None on the public demo, which starts none and whose job records name this
+        machine's folders and logs."""
+        if is_immutable_mode():
+            return []
         return server.list_jobs(limit=limit)
 
     @app.get("/api/jobs/{job_id}", tags=["jobs"], operation_id="getJob")
