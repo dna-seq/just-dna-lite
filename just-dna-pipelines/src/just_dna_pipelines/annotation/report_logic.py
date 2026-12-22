@@ -2818,6 +2818,11 @@ def build_pharmacogenomics_report_data(
         variants = [
             _build_variant(row, studies_by_rsid) for row in annotated.iter_rows(named=True)
         ]
+        # A drug-response module weighs nothing and states no direction: every row showed "Weight 0.0" and its AI
+        # prompt "Module weight: 0.0" and "Direction: unknown" (just-dna-curation's lead, 2026-12-22, on 433 rows of the
+        # pair). The variant sections' rules apply here too: no weight column or prompt line, no placeholder direction.
+        apply_weight_visibility(variants, module_authors_weights(module_name, module_info))
+        apply_directionality(variants, module_is_directional(module_name, module_info))
 
         drugs: dict[str, dict] = {}
         for variant in variants:

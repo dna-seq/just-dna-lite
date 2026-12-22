@@ -47,6 +47,7 @@ def test_annotated_rows_unchanged_for_weighted_modules():
 
 
 import pytest
+from urllib.parse import unquote
 
 from just_dna_pipelines.annotation.report_logic import (
     _variant_color,
@@ -925,6 +926,13 @@ def test_pharmacogenomics_report_groups_by_drug_and_ranks_by_evidence(tmp_path):
     best_in_source = max(_evidence_rank(x) for x in matched["evidence_level"].to_list())
     assert _evidence_rank(data["drugs"][0]["best_evidence"]) == best_in_source
 
+    # it weighs nothing and states no direction, so no row shows "Weight 0.0" and no AI prompt is told "Module weight:
+    # 0.0" or "Direction: unknown" (just-dna-curation's lead, 2026-12-22: all 433 Drug Response rows of the pair did)
+    rows = [v for d in data["drugs"] for v in d["variants"]]
+    assert rows and all(v.get("weight_shown") is False for v in rows)
+    prompts = [unquote(link["url"]) for v in rows for link in v.get("ai_explain_links") or []]
+    assert prompts and not any("Module weight" in q or "Direction: unknown" in q for q in prompts)
+
 
 @pytestmark_v1
 def test_pharmacogenomics_variants_survive_the_0_4_genotype_string(tmp_path):
@@ -1058,6 +1066,25 @@ def test_pharmgkb_on_a_real_genome_produces_a_drug_keyed_section(tmp_path):
     assert ranks == sorted(ranks, reverse=True)
     # a real PGx result names genes, not just rsids
     assert any(d["genes"] for d in data["drugs"])
+
+
+from just_dna_pipelines.annotation.hf_modules import MODULE_INFOS
+from just_dna_pipelines.annotation.resources import get_user_output_dir
+
+_PAIR_PHARMGKB = get_user_output_dir() / "cohort-review" / "antonkulaga" / "modules" / "just_dna_seq__pharmgkb_weights.parquet"
+
+
+@pytest.mark.skipif(not _PAIR_PHARMGKB.exists() or "just_dna_seq__pharmgkb" not in MODULE_INFOS,
+                    reason="no run of the installed pharmgkb module on Anton's public genome on this machine")
+def test_a_drug_response_section_shows_no_weight_and_no_placeholder_direction() -> None:
+    """just-dna-curation's lead, 2026-12-22: every Drug Response row of the Anton and Livia pair showed "Weight 0.0",
+    and its AI prompt said "Module weight: 0.0" and "Direction: unknown", 433 of 433. The module weighs nothing and states
+    no direction; the variant sections' rules (no weight, no placeholder direction) now apply to it too."""
+    data = build_pharmacogenomics_report_data(_PAIR_PHARMGKB, "just_dna_seq__pharmgkb", MODULE_INFOS["just_dna_seq__pharmgkb"])
+    rows = [v for d in data["drugs"] for v in d["variants"]]
+    assert rows and all(v.get("weight_shown") is False for v in rows)
+    prompts = [unquote(link["url"]) for v in rows for link in v.get("ai_explain_links") or []]
+    assert prompts and not any("Module weight" in q or "Direction: unknown" in q for q in prompts)
 
 
 # ============================================================================
