@@ -4010,6 +4010,58 @@ items:
     miss_reason: skill-did-not-look
     owner: manuscript-policy-fit
     note: 'Same framing in Section 1.2: researchers, including citizen scientists, instead of people.'
+- id: C148
+  kind: comment
+  author: Livia Zaharia
+  date: '2026-11-01T22:13:55Z'
+  key: paper1-just-dna-lite.md|Livia Zaharia|2026-11-01T22:13:55Z|why box? i mean what i wrong with table?
+  master: paper1-just-dna-lite.md
+  anchor: Box 1
+  comment: why box? i mean what i wrong with table? is it a special kind of table?
+  where: 1.2 Overview of Just-DNA-Lite
+  status: open
+  why: Posted after the round's last pull (2026-11-01T22:10Z) and found on 2026-12-22, when the writer read the Doc
+    through the Google Docs connector. Not answered yet. Box 1 is still a box in the master; whether it becomes a numbered
+    table is a choice for the authors, and the venue's rules on boxes decide part of it.
+  category: Writing and clarity
+  severity: minor
+  stage: writing
+- id: C149
+  kind: comment
+  author: Livia Zaharia
+  date: '2026-11-01T22:12:21Z'
+  key: paper1-just-dna-lite.md|Livia Zaharia|2026-11-01T22:12:21Z|i also think section 4 should be made mo
+  master: paper1-just-dna-lite.md
+  anchor: and the scale check failed, so a real genome’s score would not have been on the reference scale
+  comment: i also think section 4 should be made more accessible and part of it moved out
+  where: 4.3 PGS Catalog Coverage
+  status: open
+  why: A reply under Georg Fuellen's C108, posted after the round's last pull and found on 2026-12-22. Not answered yet.
+    Section 4 has since gained 4.5 (module validation), so it is longer than when she wrote this; what moves to the
+    supplement is a choice for the authors.
+  category: Structure
+  severity: major
+  stage: writing
+- id: S30
+  kind: suggestion
+  author: Livia Zaharia
+  date: '2026-11-01T22:16:26Z'
+  key: paper1-just-dna-lite.md|Livia Zaharia|2026-11-01T22:16:26Z|and citizen scientists or just genomic
+  master: paper1-just-dna-lite.md
+  anchor: Just-DNA-Lite gives people and researchers a local way to read a genome against published evidence.
+  comment: 'Suggested edits: insert “ and citizen scientists or just genomic enhusiats”.'
+  edits:
+  - inserted: ' and citizen scientists or just genomic enhusiats'
+  where: 5.6 Conclusion
+  status: partly
+  now: Just-DNA-Lite gives researchers, including citizen scientists, a local way to read a genome against published
+    evidence.
+  why: Posted after the round's last pull and found on 2026-12-22. The sentence already names citizen scientists, from
+    Georg Fuellen's edits carried in on 2026-11-19 (S7). "Genomic enthusiasts" is not in it; Livia's C-comment on Box 1
+    asks for the same group, and the two co-authors differ on the word.
+  category: Writing and clarity
+  severity: minor
+  stage: writing
 gap_run: 20261028T165906Z-154d8220
 gap_matched_by: Claude (Opus 5.5) on 1 and 2 November 2026, after Georg Fuellen's and Livia Zaharia's comments arrived,
   from the run's dashboard
