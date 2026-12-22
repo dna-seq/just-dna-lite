@@ -15,14 +15,13 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
 
 ## To write next, in order of evidence
 
-1. Table 1 and Sections 3, 3.3, 3.4 against today's registry: decided by Anton on 2026-12-22 (653958020, "describe real
-   situation with modules now"; desk 221 item 1 answered, item 2, the worked example, keeps its default). Counts are in
-   `docs/manuscript/v0.7/module-counts-2026-12-22.md` (33 modules, 19 default, counted from installed files). The curator
-   of just-dna-curation is asked (653958583, `#agent-chat > modules in the paper`) which reports passed review, which
-   legacy versions were dropped, and whether the 18 December validation still holds. Write on its answer. Watch: most
-   default modules now declare AI authorship in their manifests, so "curated by experts" and Table 1's Curator column
-   must change; Longevity Map 3.0.2 has 171 variants where 3.1 describes 528 (2.1.0); the speed benchmark ran on the ten
-   modules of 10 October and must say so once Table 1 no longer lists ten; Table S4 covers the ten only.
+1. Table 1 and Sections 3, 3.3, 3.4 are rewritten to the registry of 2026-12-22 (19 default modules; counts in
+   `docs/manuscript/v0.7/module-counts-2026-12-22.md`; the rewrite script's logic is in RECORD.md). Left to do there:
+   Supplementary Table S4 still covers only the ten modules until 13 December (the caption says so); the worked
+   example in 3.1 and S13 stays on Longevity Map 2.1.0 (desk 221 item 2, default); the curator did not say which
+   module reports passed its review, so the paper says nothing about review; Anton asked curation to fix trait
+   identifiers and heritability (653959868), which may move versions again; the co-authors have not seen any of it.
+   No docx build was run after the rewrite.
 2. Reports for several people (`pipelines compare-report`, RM20) and cohorts: entered in `CLAIMS.md` as planned claims
    (a58054b), held out of the master while RM20 is "building" and Anton asks for layout changes (2026-12-22).
    The test file is `just-dna-pipelines/tests/test_compare_report.py`.
