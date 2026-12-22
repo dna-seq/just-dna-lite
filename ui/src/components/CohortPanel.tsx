@@ -17,7 +17,7 @@ import {
   type ReportFile,
   type SampleInfo,
 } from "../api/client";
-import { CohortPrsTab } from "./CohortPrs";
+import { CohortPrsTab, seriesNames } from "./CohortPrs";
 import { Notice } from "./Fomantic";
 import { CURRENT_APP, dateFormat, NewAnalysisMenu, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
 
@@ -431,7 +431,7 @@ export function CohortView(props: ViewProps) {
                 <CohortPrsTab sourceKey={`${props.user}/${cohort().cohort_id}`} members={members()} label={memberLabel}
                               readOnly={props.readOnly} onRunning={setPrsRunning}
                               load={() => getCohortPrs(props.user, cohort().cohort_id)}
-                              chart={(ids) => getCohortPrsChart(props.user, cohort().cohort_id, ids)}
+                              chart={(ids) => getCohortPrsChart(props.user, cohort().cohort_id, ids, seriesNames(cohort().members, memberLabel))}
                               score={(ids) => startCohortPrs(props.user, cohort().cohort_id, ids)} />
               )}
             </Show>

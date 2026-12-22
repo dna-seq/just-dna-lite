@@ -120,12 +120,21 @@ export interface ComparisonFile {
   versions_differ: Record<string, Record<string, (string | null)[]>>;
 }
 
+/** One sample's part of a job; `error` may be set on a succeeded entry (a PRS job names the ids it could not score). */
+export interface JobSample {
+  sample_id: string | null;
+  requested: string;
+  status: string;
+  error: string | null;
+}
+
 export interface JobView {
   job_id: string;
   kind: string;
   status: string;
   error: string | null;
   output_path: string | null;
+  samples?: JobSample[];
 }
 
 /** The job states after which a job changes no more (`jobs.ACTIVE` is the other two). */
@@ -289,16 +298,28 @@ export const searchPrsScores = (query: string, limit: number, offset: number): P
 export const getCohortPrs = (user: string, cohortId: string): Promise<CohortPrs> =>
   get(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs`);
 
-/** just-prs's distribution chart of these scores for the cohort, each member a series; a 422 says why there is none. */
-export const getCohortPrsChart = (user: string, cohortId: string, pgsIds: string[]): Promise<VegaLiteSpec> =>
-  get(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs/chart?${new URLSearchParams({ pgs_ids: pgsIds.join(",") })}`);
+/** A chart's query: the score ids, and the series' names when given (one per stored member, in order, all distinct). */
+const chartQuery = (pgsIds: string[], names?: string[]): string => {
+  const query = new URLSearchParams({ pgs_ids: pgsIds.join(",") });
+  for (const name of names ?? []) query.append("names", name);
+  return query.toString();
+};
+
+/** just-prs's distribution chart of these scores for the cohort, each member a series named as the UI names them
+ * (`names`, one per stored member in order); a 422 says why there is none. */
+export const getCohortPrsChart = (user: string, cohortId: string, pgsIds: string[], names?: string[]): Promise<VegaLiteSpec> =>
+  get(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs/chart?${chartQuery(pgsIds, names)}`);
 
 /** One sample's polygenic scores, as a cohort of one (read only). */
 export const getSamplePrs = (sample: SampleInfo): Promise<CohortPrs> => get(`${samplePath(sample)}/prs`);
 
 /** The distribution chart of these scores for one sample. */
-export const getSamplePrsChart = (sample: SampleInfo, pgsIds: string[]): Promise<VegaLiteSpec> =>
-  get(`${samplePath(sample)}/prs/chart?${new URLSearchParams({ pgs_ids: pgsIds.join(",") })}`);
+export const getSamplePrsChart = (sample: SampleInfo, pgsIds: string[], name?: string): Promise<VegaLiteSpec> =>
+  get(`${samplePath(sample)}/prs/chart?${chartQuery(pgsIds, name === undefined ? undefined : [name])}`);
+
+/** Score PGS Catalog ids for one sample, against its own inferred ancestry; answers at once with the job. */
+export const startSamplePrs = (sample: SampleInfo, pgsIds: string[]): Promise<JobView> =>
+  request(`${samplePath(sample)}/prs`, { method: "POST", body: { pgs_ids: pgsIds } });
 
 /** Score PGS Catalog ids for every member, each against their own inferred ancestry; answers at once with the job. */
 export const startCohortPrs = (user: string, cohortId: string, pgsIds: string[]): Promise<JobView> =>

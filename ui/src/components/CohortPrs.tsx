@@ -8,6 +8,7 @@ import {
   type VegaLiteSpec,
   type PrsScoreRow,
   type JobView,
+  type JobSample,
   type PrsCell,
 } from "../api/client";
 import { Notice } from "./Fomantic";
@@ -21,6 +22,16 @@ export function ordinal(n: number): string {
   const teen = v % 100 >= 11 && v % 100 <= 13;
   const suffix = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[v % 10] ?? "th";
   return `${v}${suffix}`;
+}
+
+/** A worker's text as the start of a sentence. */
+const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** A chart's series names, one per stored member in order, as the UI labels them: the API wants them distinct and at
+ * most 80 characters, so a label two members share gets its sample id after it. */
+export function seriesNames(ids: string[], label: (id: string) => string): string[] {
+  const labels = ids.map((id) => label(id).trim() || id);
+  return labels.map((l, i) => (labels.indexOf(l) !== labels.lastIndexOf(l) ? `${l} (${ids[i]})` : l).slice(0, 80));
 }
 
 /** PGS Catalog ids typed by a person: any separators, upper-cased, checked against the catalog's form. */
@@ -69,7 +80,8 @@ type PrsView = "traits" | "scores";
  * score** is the table (Anton, 653692725: "datagrid with selection as well as computed results"): one row per score,
  * a column per sample with each person's percentile, a tick per row to score it again for everyone. Scores are added by
  * PGS Catalog id or from the catalog; scoring is the lead's cohort PRS job (0f11601), each person against their own
- * inferred ancestry, and only where `score` is given (a sample alone has no scoring route); reading computes nothing. */
+ * inferred ancestry, and only where `score` is given (a sample alone is scored as a cohort of one, the lead's eacd959);
+ * reading computes nothing. */
 export function CohortPrsTab(props: {
   /** What identifies the scores read (the cohort, or the sample): a change reads them again. */
   sourceKey: string;
@@ -86,6 +98,8 @@ export function CohortPrsTab(props: {
   const [prs, { refetch }] = createResource(() => `${props.sourceKey}|${props.members.join("|")}`, () => props.load());
   const [view, setView] = createSignal<PrsView>("traits");
   const canScore = () => !props.readOnly && props.score !== undefined;
+  /** Whom a score is computed for, in the buttons' words: a sample alone is "this sample". */
+  const everyone = () => (props.members.length === 1 ? "this sample" : "everyone");
   const [selected, setSelected] = createSignal<Set<string>>(new Set());
   const [typed, setTyped] = createSignal("");
   const [query, setQuery] = createSignal("");
@@ -95,6 +109,8 @@ export function CohortPrsTab(props: {
   let stop: (() => void) | null = null;
   onCleanup(() => stop?.());
 
+  /** The people a finished job left something unscored for: the worker marks them succeeded with the ids in `error`. */
+  const unscored = (current: JobView): JobSample[] => (current.samples ?? []).filter((s) => s.error);
   const running = () => {
     const current = job();
     return current !== null && !finishedJob(current);
@@ -136,12 +152,12 @@ export function CohortPrsTab(props: {
         <div class="prs-add">
           <div class="ui action input prs-add-input">
             <input type="text" placeholder="Add scores by PGS Catalog id, e.g. PGS000018 PGS002308"
-                   aria-label="PGS Catalog ids to score for everyone" value={typed()}
+                   aria-label={`PGS Catalog ids to score for ${everyone()}`} value={typed()}
                    onInput={(event) => setTyped(event.currentTarget.value)}
                    onKeyDown={(event) => { if (event.key === "Enter" && parsed().ids.length && !running()) void run(parsed().ids); }} />
             <button type="button" class="ui teal button" disabled={parsed().ids.length === 0 || running()}
                     onClick={() => void run(parsed().ids)}>
-              <i class="calculator icon" aria-hidden="true" />Score for everyone
+              <i class="calculator icon" aria-hidden="true" />Score for {everyone()}
             </button>
           </div>
           <button type="button" class="ui basic teal button" aria-expanded={picking() || (prs()?.scores.length ?? 0) === 0}
@@ -150,7 +166,7 @@ export function CohortPrsTab(props: {
           </button>
         </div>
         <Show when={picking() || (prs() !== undefined && prs()?.scores.length === 0)}>
-          <ScorePicker scored={new Set((prs()?.scores ?? []).map((s) => s.pgs_id))} running={running()}
+          <ScorePicker scored={new Set((prs()?.scores ?? []).map((s) => s.pgs_id))} running={running()} who={everyone()}
                        onScore={(ids) => { setPicking(false); void run(ids); }} />
         </Show>
         <Show when={parsed().bad.length > 0}>
@@ -165,7 +181,15 @@ export function CohortPrsTab(props: {
           <Switch>
             <Match when={!finishedJob(current())}>
               <Notice icon="notched circle loading" kind="info">
-                <p>Scoring for {props.members.length} samples ({current().status}): about 40 seconds a score for each sample, less when cached.</p>
+                <p>Scoring for {props.members.length === 1 ? "this sample" : `${props.members.length} samples`} ({current().status}): about 40 seconds a score{props.members.length === 1 ? "" : " for each sample"}, less when cached.</p>
+              </Notice>
+            </Match>
+            <Match when={current().status === "succeeded" && unscored(current()).length > 0}>
+              <Notice icon="exclamation triangle" kind="warning">
+                <div class="header">Not everything was scored</div>
+                <For each={unscored(current())}>
+                  {(s) => <p>{props.members.length === 1 ? "" : `${props.label(s.sample_id ?? s.requested)}: `}{sentence(s.error ?? "")}. Its row stays out of the table; the reason is in the job's log.</p>}
+                </For>
               </Notice>
             </Match>
             <Match when={current().status === "succeeded"}>
@@ -193,9 +217,11 @@ export function CohortPrsTab(props: {
         </Match>
         <Match when={(prs()?.scores.length ?? 0) === 0}>
           <Notice icon="chart bar" kind="info">
-            <div class="header">No polygenic score for this cohort yet</div>
+            <div class="header">No polygenic score for {props.members.length === 1 ? "this sample" : "this cohort"} yet</div>
             <p>{canScore()
-              ? "Choose scores in the catalog above, or type their PGS Catalog ids: each is computed for every sample, against that sample's own inferred ancestry."
+              ? (props.members.length === 1
+                ? "Choose scores in the catalog above, or type their PGS Catalog ids: each is computed against this sample's own inferred ancestry."
+                : "Choose scores in the catalog above, or type their PGS Catalog ids: each is computed for every sample, against that sample's own inferred ancestry.")
               : (props.emptyHint ?? "No score has been computed here yet.")}</p>
           </Notice>
         </Match>
@@ -224,7 +250,7 @@ export function CohortPrsTab(props: {
             <Show when={canScore() && view() === "scores"}>
               <button type="button" class="ui small basic teal button" disabled={selected().size === 0 || running()}
                       onClick={() => void run([...selected()])}>
-                <i class="redo icon" aria-hidden="true" />Score {selected().size || ""} ticked again for everyone
+                <i class="redo icon" aria-hidden="true" />Score {selected().size || ""} ticked again{props.members.length === 1 ? "" : " for everyone"}
               </button>
             </Show>
           </div>
@@ -288,7 +314,7 @@ const PAGE = 50;
 /** Choose scores from the PGS Catalog, as the current app's grid does (Anton, 653692725: "datagrid with selection"): a
  * search over names, traits and just-prs's curated concepts (the lead's `/api/prs/scores`, 4d7b47f), a tick per row,
  * curated scores first. A score that gives no population percentile today says so before it is chosen. */
-export function ScorePicker(props: { scored: Set<string>; running: boolean; onScore: (ids: string[]) => void }) {
+export function ScorePicker(props: { scored: Set<string>; running: boolean; who?: string; onScore: (ids: string[]) => void }) {
   const [typed, setTyped] = createSignal("");
   const [query, setQuery] = createSignal("");
   const [limit, setLimit] = createSignal(PAGE);
@@ -322,7 +348,7 @@ export function ScorePicker(props: { scored: Set<string>; running: boolean; onSc
         <span class="spacer" />
         <button type="button" class="ui teal button" disabled={chosen().size === 0 || props.running}
                 onClick={() => { props.onScore([...chosen().keys()]); setChosen(new Map()); }}>
-          <i class="calculator icon" aria-hidden="true" />Score {chosen().size || ""} chosen for everyone
+          <i class="calculator icon" aria-hidden="true" />Score {chosen().size || ""} chosen for {props.who ?? "everyone"}
         </button>
       </div>
       <Show when={chosen().size > 0}>

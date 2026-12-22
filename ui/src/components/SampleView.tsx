@@ -1,5 +1,5 @@
 import { createResource, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
-import { getSamplePrs, getSamplePrsChart, listReports, reportUrl, type ReportFile, type SampleInfo } from "../api/client";
+import { getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, type ReportFile, type SampleInfo } from "../api/client";
 import { CohortPrsTab } from "./CohortPrs";
 import { Notice } from "./Fomantic";
 
@@ -250,9 +250,13 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
           </Match>
           <Match when={tab() === "prs"}>
             <CohortPrsTab sourceKey={props.sample.sample_id} members={[props.sample.sample_id]}
-                          label={() => sampleTitle(props.sample)} readOnly={true}
-                          load={() => getSamplePrs(props.sample)} chart={(ids) => getSamplePrsChart(props.sample, ids)}
-                          emptyHint={`Scores are computed in a cohort that holds this sample (its Polygenic scores tab), or in ${CURRENT_APP}.`} />
+                          label={() => sampleTitle(props.sample)} readOnly={props.readOnly || !props.sample.normalized}
+                          load={() => getSamplePrs(props.sample)}
+                          chart={(ids) => getSamplePrsChart(props.sample, ids, sampleTitle(props.sample))}
+                          score={(ids) => startSamplePrs(props.sample, ids)}
+                          emptyHint={props.sample.normalized
+                            ? "No score has been computed for this sample yet."
+                            : "Scores are computed once this sample's file has been read (normalized)."} />
           </Match>
           <Match when={tab() === "files"}>
             <Show when={!props.sample.normalized}>
