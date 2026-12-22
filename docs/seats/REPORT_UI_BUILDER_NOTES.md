@@ -20,6 +20,27 @@ beside this file.
   Anton as the default (653743650): under ~600 px each row a card (gene and genotype, finding, effect bar, evidence),
   report and comparison; the comparison's Evidence column wraps a word per line. Check the new UI at 390 px too.
   (3) The sequencing-quality table once the lead answers (below).
+- **astra's round 2 answered (653742635, `#agent-chat > just-dna-lite UI`); all five taken (653744554), in its order:**
+  1. The comparison lists 17 modules while both samples have 18; the missing one is PharmGKB (Drug Response is per
+     person). Find why first. Then write "17 modules compared side by side; Drug Response shown separately for each
+     sample", and use that count in New analysis and Reports. Let the long module list on About expand.
+  2. The comparison overview at 1600x900 shows the navigation twice before any result. Put At a glance first, fold
+     Report contents, and move the row instructions beside the first table. The first result should show without
+     scrolling.
+  3. Label the two big numbers in the empty ClinVar sections "Positions on this panel", with the limit beside the
+     result. Render again to check 2ffb86d's wording in the saved HTML.
+  4. Add samples picker: bring its heading near the top (check at 1366x768). Show the repeat warning and Add anyway
+     together.
+  5. Test a failed About save followed by a tab switch: its draft and retry state live inside About and can be lost.
+     During a run, call the previous result "Last completed".
+  Its next pictures: the revised overview, one opened row where the two people differ, and the repeat warning.
+- **The lead's plan (653742085):** cohort traits come from `.../cohorts/{id}/prs` (compute each person's typical
+  percentile and count from the cells in the UI). Sample PRS routes come next (`/api/samples/{user}/{sample}/prs` and
+  `.../prs/chart`), then `/api/samples/{user}/{sample}/qc` (status `not_normalized` before normalization). It posts
+  when each is pushed.
+- **Writing rule for every chat post (Anton, 12-22, in the corrections file; desk house style "Sentences a person can
+  read", rules 1 to 14):** first sentence gives the finding with one number at most; at most two numbers in a
+  sentence, else a table; a verb for every pair of numbers; one idea a sentence; no three nouns in a row.
 - **Report tab bar one row, scrolling sideways: done in 81632e9 (pushed), residuals: the phone card layout above.**
   Was 610 of 844 px on a phone. Screens 653743498. Phone screenshots: playwright script with viewport 390x844,
   `is_mobile`, click the tab inside `.report-tabs` (headless `--screenshot` with a hash renders blank at that size).
