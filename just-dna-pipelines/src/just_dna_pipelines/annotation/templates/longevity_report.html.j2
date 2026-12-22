@@ -386,9 +386,16 @@ table.compare-table tr.risk-row td.person-0, table.compare-table tr.risk-row td.
 .person-col .summary-card { flex-wrap: wrap; }
 .person-col .stat-box { flex: 1 1 8rem; }
 /* Each person's At a glance in a column of its own, side by side. */
-.glance-columns { margin-bottom: 1.5rem; }
-.glance-columns { margin-top: 2.6rem; }
-.glance-columns > .person-col { flex: 1 1 30rem; margin: 0; padding-top: 0.8rem; }
+/* A comparison's At a glance: one table, a kind of result per row and a person per column, columns of equal width. */
+table.ui.glance-table { table-layout: fixed; width: 100%; }
+table.ui.glance-table th:first-child { width: 13rem; }
+table.ui.glance-table thead th { font-size: 0.95rem; }
+table.ui.glance-table tbody th { background: #f4f7fa; color: #243b53; font-weight: 700; text-align: left; vertical-align: top; }
+table.ui.glance-table td { vertical-align: top; overflow-wrap: anywhere; }
+table.ui.glance-table .summary-list { margin: 0; padding-left: 1.1rem; }
+table.ui.glance-table .summary-list li { margin-bottom: 0.5rem; }
+table.ui.glance-table .summary-drugs { margin: 0; }
+table.ui.glance-table .muted { color: var(--muted); }
 #comparison-overview h2 + .table-shell + h2, #comparison-overview .table-shell + h2 { margin-top: 2.2rem; }
 table.compare-overview td.muted-cell { color: var(--muted, #52606d); font-style: italic; }
 table.compare-overview .small-link { font-size: 0.8rem; }
@@ -801,6 +808,10 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
     table.phone-cards > tbody > tr > [data-label]:not(:first-child)::before { content: attr(data-label); float: left;
         width: 8.6rem; margin-left: -9.15rem; color: var(--muted); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em;
         text-transform: uppercase; overflow-wrap: anywhere; }
+    /* At a glance on a phone: the person's name above their text, not beside it (a paragraph in a 9.6rem-indented
+       column was a ribbon of words). */
+    table.glance-table.phone-cards > tbody > tr > td { padding-left: 0.45rem; }
+    table.glance-table.phone-cards > tbody > tr > td[data-label]::before { float: none; display: block; width: auto; margin: 0.4rem 0 0.15rem; color: #243b53; font-size: 0.9rem; text-transform: none; letter-spacing: 0; }
     .table-toolbar { flex-wrap: wrap; gap: 0.5rem; }
     .table-search { flex: 1 1 100%; }
 }
@@ -1727,6 +1738,62 @@ window.addEventListener("scroll", function() {
 </div>
 {% endmacro %}
 
+{# At a glance, one list per kind of result: the single report shows them under headings, a comparison puts each
+   person's list in that person's column of one table (Anton, 2026-12-22). #}
+{% macro glance_clinvar(s, os_, whose, whom, whom_is) %}
+        <ul class="summary-list">
+            {% for f in s.clinvar %}
+            <li>
+                <strong>{{ f.gene or f.rsid }}</strong> ({{ f.rsid }}, {{ f.genotype_str }}):
+                {% if f.zygosity == "hom" %}two copies{% else %}one copy{% endif %} of a variant ClinVar lists as
+                {{ f.clin_sig_label | lower }}{% if f.conditions %}, for {{ f.conditions[:3] | join("; ") }}{% if f.conditions | length > 3 %} and {{ f.conditions | length - 3 }} more{% endif %}{% endif %}.
+                {% if f.review %}ClinVar's review: {{ clinvar_stars(f.review) }}{% if f.review.stars == 1 %}, one lab's call not yet confirmed by another{% endif %}.{% endif %}
+                {% if f.one_copy %}If the condition is recessive, one copy usually means {{ whom_is }} a carrier without the condition; if it is dominant, one copy can be enough. A genetic counsellor or doctor can tell which applies.{% endif %}
+                <span class="summary-where">In {% for m in f.modules %}<a href="#{{ m.anchor }}">{{ m.display_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</span>
+            </li>
+            {% endfor %}
+        </ul>
+{% endmacro %}
+{% macro glance_strong(s, os_, whose, whom, whom_is) %}
+        <ul class="summary-list">
+            {% for f in s.strong %}
+            <li>
+                <strong>{{ f.gene or f.rsid }}</strong> ({{ f.rsid }}, {{ f.genotype_str }}, {% if f.direction == "risk" %}raises risk{% else %}protective{% endif %}):
+                {{ f.sentence }}
+                <span class="summary-where">In {% for m in f.modules %}<a href="#{{ m.anchor }}">{{ m.display_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</span>
+            </li>
+            {% endfor %}
+        </ul>
+{% endmacro %}
+{% macro glance_phenotype_calls(s, os_, whose, whom, whom_is) %}
+        <ul class="summary-list">
+            {% for f in s.phenotype_calls %}
+            <li>
+                <strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.assumed %} (some positions assumed, not read){% endif %}.{% if f.sentence %} {{ f.sentence }}{% endif %}
+                <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
+            </li>
+            {% endfor %}
+        </ul>
+{% endmacro %}
+{% macro glance_phenotype_undecided(s, os_, whose, whom, whom_is) %}
+        <ul class="summary-list">
+            {% for f in s.phenotype_undecided %}
+            <li>
+                <strong>{{ f.gene }}</strong>: {% if f.status == "unknown" %}function unknown, as {{ whose }} file lists none of the {{ f.positions }} position{% if f.positions != 1 %}s{% endif %} this result reads{% elif f.status == "ambiguous" %}more than one result fits {{ whose }} file{% else %}{{ whose }} file has no information at the positions this result depends on{% endif %},
+                so whether a prescribing guideline applies to {{ whom }} cannot be said from it.
+                <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
+            </li>
+            {% endfor %}
+        </ul>
+{% endmacro %}
+{% macro glance_drugs(s, os_, whose, whom, whom_is) %}
+        <p class="summary-drugs">
+            {% for d in s.drugs %}<a href="#{{ d.anchor }}">{{ d.drug }}</a>{% if d.genes %} ({{ d.genes | join(", ") }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.
+            A guideline (ClinPGx level 1A or 1B) exists for these drug and gene pairs; whether it changes anything
+            for {{ whom }} depends on the genotype, and any change to a medicine is {% if os_.label %}{{ whose }}{% else %}your{% endif %} prescriber's decision.
+        </p>
+{% endmacro %}
+
 {{ ai_assistant_icon_defs() }}
 <div class="top-rule"></div>
 <header class="report-header">
@@ -1794,9 +1861,45 @@ window.addEventListener("scroll", function() {
         </table>
         </div></div>
     </section>
-    <div class="people-columns glance-columns" data-tab="overview">
+    {# One At a glance table, a column per person (Anton, 2026-12-22: "maybe we can make just at a glance table with
+       Anton and Livia columns?"): each kind of result is a row, so the same kind reads across people. #}
+    {% if opening_summaries %}
+    <section class="report-section" id="glance" data-tab="overview">
+        <p class="section-kicker">Summary</p>
+        <h2>At a glance</h2>
+        <p class="section-intro">
+            The results read directly from each person's file that the modules rate best supported, a column per person.
+            Each links to its section, where its evidence and its limits are given. Results inferred from a missing
+            entry are not listed here.
+        </p>
+        <div class="table-shell"><div class="table-scroll">
+        <table class="ui glance-table">
+            <thead><tr><th>Kind of result</th>{% for os_ in opening_summaries %}<th id="summary{{ os_.label }}">{{ os_.label }}</th>{% endfor %}</tr></thead>
+            <tbody>
+                {% for key, heading in [("clinvar", "Variants ClinVar lists as disease-causing"), ("strong", "Results in a module's top evidence tier"), ("phenotype_calls", "Combined results"), ("phenotype_undecided", "Not decided from the file"), ("drugs", "Drugs with a prescribing guideline for a genotype read in the file")] %}
+                {% if opening_summaries | map(attribute="s") | selectattr(key) | list %}
+                <tr>
+                    <th scope="row">{{ heading }}</th>
+                    {% for os_ in opening_summaries %}{% set s = os_.s %}{% set whose = os_.label ~ "'s" %}{% set whom = os_.label %}{% set whom_is = os_.label ~ " is" %}
+                    <td data-person="{{ os_.label }}" data-kind="{{ key }}">
+                        {% if not s[key] %}<span class="muted">None read from {{ whose }} file.</span>
+                        {% elif key == "clinvar" %}{{ glance_clinvar(s, os_, whose, whom, whom_is) }}
+                        {% elif key == "strong" %}{{ glance_strong(s, os_, whose, whom, whom_is) }}
+                        {% elif key == "phenotype_calls" %}{{ glance_phenotype_calls(s, os_, whose, whom, whom_is) }}
+                        {% elif key == "phenotype_undecided" %}{{ glance_phenotype_undecided(s, os_, whose, whom, whom_is) }}
+                        {% else %}{{ glance_drugs(s, os_, whose, whom, whom_is) }}{% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+        </div></div>
+    </section>
     {% endif %}
-    {% for os_ in (opening_summaries or [{"label": "", "s": opening_summary}]) %}{% set opening_summary = os_.s %}{% set whose = (os_.label ~ "'s") if os_.label else "your" %}{% set whom = os_.label or "you" %}{% set whom_is = (os_.label ~ " is") if os_.label else "you are" %}
+    {% endif %}
+    {% for os_ in ([] if (comparison_overview and opening_summaries) else (opening_summaries or [{"label": "", "s": opening_summary}])) %}{% set opening_summary = os_.s %}{% set whose = (os_.label ~ "'s") if os_.label else "your" %}{% set whom = os_.label or "you" %}{% set whom_is = (os_.label ~ " is") if os_.label else "you are" %}
     {% if multi_section and opening_summary %}
     {# The first screen (RM14 item 1): only results read from the file, never inferred ones, then every
        section's status, so a section with nothing to show still reads as one that ran. #}
@@ -1813,61 +1916,23 @@ window.addEventListener("scroll", function() {
         </p>
         {% if s.clinvar %}
         <h3 class="summary-heading">Variants ClinVar lists as disease-causing</h3>
-        <ul class="summary-list">
-            {% for f in s.clinvar %}
-            <li>
-                <strong>{{ f.gene or f.rsid }}</strong> ({{ f.rsid }}, {{ f.genotype_str }}):
-                {% if f.zygosity == "hom" %}two copies{% else %}one copy{% endif %} of a variant ClinVar lists as
-                {{ f.clin_sig_label | lower }}{% if f.conditions %}, for {{ f.conditions[:3] | join("; ") }}{% if f.conditions | length > 3 %} and {{ f.conditions | length - 3 }} more{% endif %}{% endif %}.
-                {% if f.review %}ClinVar's review: {{ clinvar_stars(f.review) }}{% if f.review.stars == 1 %}, one lab's call not yet confirmed by another{% endif %}.{% endif %}
-                {% if f.one_copy %}If the condition is recessive, one copy usually means {{ whom_is }} a carrier without the condition; if it is dominant, one copy can be enough. A genetic counsellor or doctor can tell which applies.{% endif %}
-                <span class="summary-where">In {% for m in f.modules %}<a href="#{{ m.anchor }}">{{ m.display_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</span>
-            </li>
-            {% endfor %}
-        </ul>
+        {{ glance_clinvar(s, os_, whose, whom, whom_is) }}
         {% endif %}
         {% if s.strong %}
         <h3 class="summary-heading">Results in a module's top evidence tier</h3>
-        <ul class="summary-list">
-            {% for f in s.strong %}
-            <li>
-                <strong>{{ f.gene or f.rsid }}</strong> ({{ f.rsid }}, {{ f.genotype_str }}, {% if f.direction == "risk" %}raises risk{% else %}protective{% endif %}):
-                {{ f.sentence }}
-                <span class="summary-where">In {% for m in f.modules %}<a href="#{{ m.anchor }}">{{ m.display_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</span>
-            </li>
-            {% endfor %}
-        </ul>
+        {{ glance_strong(s, os_, whose, whom, whom_is) }}
         {% endif %}
         {% if s.phenotype_calls %}
         <h3 class="summary-heading">Combined results</h3>
-        <ul class="summary-list">
-            {% for f in s.phenotype_calls %}
-            <li>
-                <strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.assumed %} (some positions assumed, not read){% endif %}.{% if f.sentence %} {{ f.sentence }}{% endif %}
-                <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
-            </li>
-            {% endfor %}
-        </ul>
+        {{ glance_phenotype_calls(s, os_, whose, whom, whom_is) }}
         {% endif %}
         {% if s.phenotype_undecided %}
         <h3 class="summary-heading">Not decided from {{ whose }} file</h3>
-        <ul class="summary-list">
-            {% for f in s.phenotype_undecided %}
-            <li>
-                <strong>{{ f.gene }}</strong>: {% if f.status == "unknown" %}function unknown, as {{ whose }} file lists none of the {{ f.positions }} position{% if f.positions != 1 %}s{% endif %} this result reads{% elif f.status == "ambiguous" %}more than one result fits {{ whose }} file{% else %}{{ whose }} file has no information at the positions this result depends on{% endif %},
-                so whether a prescribing guideline applies to {{ whom }} cannot be said from it.
-                <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
-            </li>
-            {% endfor %}
-        </ul>
+        {{ glance_phenotype_undecided(s, os_, whose, whom, whom_is) }}
         {% endif %}
         {% if s.drugs %}
         <h3 class="summary-heading">Drugs with a prescribing guideline for a genotype read in {{ whose }} file</h3>
-        <p class="summary-drugs">
-            {% for d in s.drugs %}<a href="#{{ d.anchor }}">{{ d.drug }}</a>{% if d.genes %} ({{ d.genes | join(", ") }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.
-            A guideline (ClinPGx level 1A or 1B) exists for these drug and gene pairs; whether it changes anything
-            for {{ whom }} depends on the genotype, and any change to a medicine is {% if os_.label %}{{ whose }}{% else %}your{% endif %} prescriber's decision.
-        </p>
+        {{ glance_drugs(s, os_, whose, whom, whom_is) }}
         {% endif %}
         {% else %}
         <p class="section-intro">
@@ -1906,7 +1971,6 @@ window.addEventListener("scroll", function() {
     </section>
     {% endif %}
     {% endfor %}
-    {% if multi_section and comparison_overview %}</div>{% endif %}
     {% set ns_risk = namespace(rows=[]) %}
     {% if longevity %}{% for v in longevity.risk_rows or [] %}{% set ns_risk.rows = ns_risk.rows + [{"v": v, "module": "Longevity Map"}] %}{% endfor %}{% endif %}
     {% for mod in other_modules %}{% for v in mod.risk_rows or [] %}{% set ns_risk.rows = ns_risk.rows + [{"v": v, "module": mod.display_name}] %}{% endfor %}{% endfor %}

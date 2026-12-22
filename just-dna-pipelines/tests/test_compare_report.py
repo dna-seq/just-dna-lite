@@ -371,15 +371,17 @@ def test_each_persons_summary_standouts_and_gene_pairs_name_them(monkeypatch, tm
     html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
     flat = " ".join(html.replace("&#39;", "'").split())
     for slot, (name, copies) in enumerate((("Anton", 1), ("Livia", 2))):
-        glance = flat.split(f"At a glance: {name}")[1].split("</section>")[0]
-        assert f"Not decided from {name}'s file" in glance and f"as {name}'s file lists none" in glance
+        # one At a glance table, a column per person (Anton, 2026-12-22): this person's cell of the "Not decided" row
+        glance = flat.split(f'<td data-person="{name}" data-kind="phenotype_undecided">')[1].split("</td>")[0]
+        assert f"as {name}'s file lists none" in glance and f"applies to {name} cannot be said" in glance
         assert f'href="#module-pgx-{slot}"' in glance and f'id="module-pgx-{slot}"' in flat
         assert f"{name} carries {copies}" in flat
         pairs = flat.split(f'id="module-pgx-{slot}"')[1].split("</article>")[0]
         assert f"{name}'s file lists none of the 1 position" in pairs and f"so {name}'s CYP2C19 result" in pairs
         assert f'id="phenotype-CYP2C19-{slot}"' in pairs and f"{name}'s letters" in flat
     assert 'href="#module-pgx"' not in flat and 'id="phenotype-CYP2C19"' not in flat
-    people_part = flat.split("At a glance: Anton")[1].split('id="about"')[0]
+    assert flat.count("<h2>At a glance</h2>") == 1 and "Not decided from the file" in flat
+    people_part = flat.split("<h2>At a glance</h2>")[1].split('id="about"')[0]
     assert "containing Livia's DNA letters" in people_part  # the AI links' tooltips, on the row and the gene pair
     ids = re.findall(r'id="([^"]+)"', html)
     assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})  # each person's tables their own
@@ -615,8 +617,8 @@ def test_the_overview_opens_on_who_is_compared_and_how_their_sections_compare(mo
     # kinds, then each person's counts as their own report gives them.
     assert rows["M"] == ["3", "1", "0", "1", "1", "3", "1 + 1"]
     assert rows["N"] == ["1", "0", "0", "0", "1", "1", "1"]
-    glance = html.split('class="people-columns glance-columns" data-tab="overview"')[1]
-    assert glance.index('id="summaryAnton"') < glance.index('id="summaryLivia"')
+    glance = html.split('<table class="ui glance-table">')[1].split("</table>")[0]
+    assert glance.index('<th id="summaryAnton">Anton</th>') < glance.index('<th id="summaryLivia">Livia</th>')
     assert "What each section read" not in html
 
 
