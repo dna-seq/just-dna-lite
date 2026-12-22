@@ -1,7 +1,8 @@
-import { createResource, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import {
   ApiError,
   exportVcf,
+  followJob,
   inputPreview,
   listOutputs,
   tablePage,
@@ -99,20 +100,27 @@ export function SampleFiles(props: { sample: SampleInfo; readOnly: boolean }) {
   const input = () => (summary.error ? undefined : summary.latest);
   const [exporting, setExporting] = createSignal(false);
   const [note, setNote] = createSignal<{ kind: "positive" | "negative"; text: string } | null>(null);
-  // Only the per-module export is offered: the combined one ran at 48 GB inside the API process (told to the lead,
-  // 2026-12-22); it comes back when it runs as a job.
+  // The export is a job in a worker (the lead's 595fbd4, after the combined file took 48 GB inside the API): it is
+  // started, followed to its end, and the list read again. The combined file takes a few minutes on a whole genome.
+  let stopFollowing: (() => void) | undefined;
+  onCleanup(() => stopFollowing?.());
   const doExport = async (combined: boolean) => {
     setExporting(true);
-    setNote(null);
+    setNote({ kind: "positive", text: combined ? "Writing one combined VCF: a few minutes on a whole genome. It shows in the list when it is written, and on the Analysis runs tab meanwhile." : "Writing a VCF per module…" });
     try {
-      const done = await exportVcf(props.sample, "gz", combined);
-      const rows = Object.values(done.rows).reduce((sum, n) => sum + n, 0);
-      setNote({ kind: "positive", text: `Wrote ${done.exported.length} VCF ${done.exported.length === 1 ? "file" : "files"} (${rows.toLocaleString()} rows in all). ${done.exported.length === 1 ? "It is" : "They are"} in the list below.` });
-      await refetch();
+      const job = await exportVcf(props.sample, "gz", combined);
+      stopFollowing = followJob(job.job_id, () => undefined, (last) => {
+        setExporting(false);
+        if (last?.status === "succeeded") {
+          setNote({ kind: "positive", text: `The VCF export is written. ${combined ? "The combined file is" : "The files are"} in the list below.` });
+          void refetch();
+        } else {
+          setNote({ kind: "negative", text: `The export ${last?.status ?? "stopped"}: ${last?.error ?? "no reason was given"}` });
+        }
+      });
     } catch (problem) {
-      setNote({ kind: "negative", text: `The export did not run: ${problem instanceof ApiError ? problem.message : String((problem as Error).message)}` });
-    } finally {
       setExporting(false);
+      setNote({ kind: "negative", text: `The export did not start: ${problem instanceof ApiError ? problem.message : String((problem as Error).message)}` });
     }
   };
   return (
@@ -163,6 +171,10 @@ export function SampleFiles(props: { sample: SampleInfo; readOnly: boolean }) {
           <button type="button" class="ui small basic button" classList={{ loading: exporting() }} disabled={exporting()}
                   title="One VCF per module, with the module's columns in INFO" onClick={() => void doExport(false)}>
             <i class="file export icon" aria-hidden="true" />Export to VCF, one per module
+          </button>
+          <button type="button" class="ui small basic button" disabled={exporting()}
+                  title="One VCF holding every record of the file with every module's columns; a few minutes on a whole genome" onClick={() => void doExport(true)}>
+            <i class="file export icon" aria-hidden="true" />Export one combined VCF
           </button>
         </Show>
       </div>

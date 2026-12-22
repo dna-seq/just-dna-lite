@@ -16,6 +16,9 @@ const KIND: Record<string, { words: string; icon: string }> = {
   comparison: { words: "Comparison report", icon: "columns" },
   prs: { words: "Polygenic scores", icon: "chart bar" },
   download: { words: "Download of public genomes", icon: "download" },
+  vcf_export: { words: "Export to VCF", icon: "file export" },
+  prediction: { words: "Prediction", icon: "microchip" },
+  module_build: { words: "Module build", icon: "cubes" },
 };
 
 const STATUS_COLOUR: Record<string, string> = {

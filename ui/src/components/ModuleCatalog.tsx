@@ -153,11 +153,11 @@ export default function ModuleCatalog() {
                             </div>
                           </div>
                           <p class="store-card-text">{m.description ?? "No description."}</p>
-                          <Show when={m.created_at || m.updated_at || m.license}>
+                          <Show when={m.first_released || m.last_updated || m.license}>
                             <small class="muted store-card-dates">
-                              <Show when={m.created_at}>First released {day(m.created_at)}</Show>
-                              <Show when={m.created_at && m.updated_at}> · </Show>
-                              <Show when={m.updated_at}>updated {day(m.updated_at)}</Show>
+                              <Show when={m.first_released}>First released {day(m.first_released)}</Show>
+                              <Show when={m.first_released && m.last_updated}> · </Show>
+                              <Show when={m.last_updated}>updated {day(m.last_updated)}</Show>
                               <Show when={m.license}> · {m.license}</Show>
                             </small>
                           </Show>

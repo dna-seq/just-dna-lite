@@ -225,8 +225,8 @@ export interface StoreModule {
   is_default: boolean;
   local_key: string;
   /** When the module was first released in the store and last updated there; absent from a server that does not say. */
-  created_at?: string | null;
-  updated_at?: string | null;
+  first_released?: string | null;
+  last_updated?: string | null;
   license?: string | null;
   owner?: string | null;
 }
@@ -400,8 +400,9 @@ export const tablePage = (tableUrl: string, ask: TableAsk): Promise<TablePage> =
 
 export const inputPreview = (sample: SampleInfo, ask: TableAsk): Promise<InputPreview> => get(`${sampleApi(sample)}/input?${tableQuery(ask)}`);
 
-/** Write the annotated results as VCF files (one per module, or one combined); 409 while another export runs. */
-export const exportVcf = (sample: SampleInfo, compression: "gz" | "bgz" | "none", combined: boolean): Promise<{ exported: OutputFile[]; rows: Record<string, number> }> =>
+/** Start writing the annotated results as VCF files (one per module, or one combined): answers at once with a job of
+ * kind `vcf_export`, to follow like a comparison; 409 while another export of the sample runs. */
+export const exportVcf = (sample: SampleInfo, compression: "gz" | "bgz" | "none", combined: boolean): Promise<JobView> =>
   request(`${sampleApi(sample)}/vcf-exports`, { method: "POST", body: { compression, combined } });
 
 const userPath = (user: string): string => `/api/users/${encodeURIComponent(user)}`;
