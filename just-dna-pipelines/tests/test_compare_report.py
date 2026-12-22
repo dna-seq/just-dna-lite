@@ -287,7 +287,7 @@ def test_the_evidence_cell_names_whose_ancestry_the_studies_include(monkeypatch,
     # Many people scroll sideways (Anton, 2026-12-22): Gene's header sticks beside Details, and the hint, hidden until
     # the page measures the table wider than its box, counts the people.
     assert 'class="gene-head"' in table and table.count('class="gene-cell"') == 1
-    assert f"see all {len(labels)} people" in html and 'class="compare-scroll-hint" hidden' in html
+    assert ("see both people" if len(labels) == 2 else f"see all {len(labels)} people") in html and 'class="compare-scroll-hint" hidden' in html
 
 
 def test_a_persons_effect_cell_names_them_not_you(monkeypatch, tmp_path) -> None:

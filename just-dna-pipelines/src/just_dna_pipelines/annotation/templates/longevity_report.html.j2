@@ -392,8 +392,8 @@ table.compare-table tr.risk-row td.person-0, table.compare-table tr.risk-row td.
     table.compare-table > tbody > tr.compare-row > td.gene-cell { position: sticky; left: var(--compare-gene-left, 58px); z-index: 2; box-shadow: 2px 0 0 #9fb3c8; }
     table.compare-table > thead th.detail-column,
     table.compare-table > thead th.gene-head { z-index: 4; }
-    table.compare-table > tbody > tr.compare-row > td.detail-column,
-    table.compare-table > tbody > tr.compare-row > td.gene-cell { background: var(--paper, #fff); }
+    table.compare-table > tbody > tr.compare-row:not(.risk-row) > td.detail-column,
+    table.compare-table > tbody > tr.compare-row:not(.risk-row) > td.gene-cell { background: var(--paper, #fff); }
 }
 .standouts { margin: 0 0 1.2rem; max-width: 900px; line-height: 1.55; }
 .standout { font-weight: 600; }
@@ -1536,7 +1536,7 @@ window.addEventListener("scroll", function() {
 {% set per = 1 + (1 if show_result else 0) + (1 if show_bar else 0) %}
 {# How to read the table, beside it rather than in the page's header (astra's round 2, 2026-12-22). #}
 <p class="compare-help">One row per position, with a column group per person; the badge under the gene says how they compare. Open a row to see each person's details side by side.</p>
-<p class="compare-scroll-hint" hidden>This table is wider than the window: scroll it sideways to see all {{ people | length }} people (the bar is at the bottom of the table, or hold Shift while turning the mouse wheel). Gene stays on the left.</p>
+<p class="compare-scroll-hint" hidden>This table is wider than the window: scroll it sideways to see {{ 'both' if people | length == 2 else 'all ' ~ (people | length) }} people (the bar is at the bottom of the table, or hold Shift while turning the mouse wheel). Gene stays on the left.</p>
 <div class="table-shell compare-shell">
     <div class="table-scroll">
         <table class="ui variants compare-table">
