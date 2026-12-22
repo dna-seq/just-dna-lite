@@ -25,8 +25,13 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
 ## Open items carried over
 
 - Desk 63: Winter Newt's 71 suggestions in the v0.7 Google Doc (file id 1tdYc2Ng9yycUCUI6Zj_-m6PPcajPaRt0bA517kawudM),
-  an agent's proposals. Read each against the master, bring Anton only those worth taking. The Docs and Drive connectors
-  answered "not connected" on 2026-12-21; not retried today. Import into a scratch ledger with `--no-people`.
+  an agent's proposals. Read each against the master, bring Anton only those worth taking. **Unblocked 2026-12-22
+  15:20 CET:** the Drive connector's `get_file_metadata` answers for this file (Doc last modified 2026-11-02, so the
+  71 are still as posted). Next step: read the Doc with its suggestions (Google Docs `read_doc`, else a .docx export
+  through Drive and `comments.py import` into a scratch ledger with `--no-people`). Not started: this is the first
+  work of the next session.
+- Desk 221 is this seat's since 2026-12-22 (relabelled, https://github.com/longevity-genie/desk/issues/221#issuecomment-7953479607).
+- Desk 167 (the `gdrive` rclone remote): post **Done:** there once `rclone lsd gdrive:` works; not checked today.
 - Desk 74: the S11 vouching sentence (draft in `REVISER_NOTES.md`, 2026-12-20) for the co-authors before submission.
 - Desk 76 item 4: behaviour modules are out of 3.3; Big Five is in production (waits on desk 221).
 - Adding Georg Fuellen and Livia Zaharia to `rev-marks.toml` `humans` waits on Anton's own word.
