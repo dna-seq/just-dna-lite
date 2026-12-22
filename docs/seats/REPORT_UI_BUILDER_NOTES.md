@@ -42,6 +42,10 @@ the curation lead and model reviewer (654076228). Comparisons rendering at 75c5c
 family uploads to that topic at the terminal). Small wording left: a person with nothing undecided reads "None read from
 X's file" in the *Not decided* row; say "Nothing undecided" there. Authored module sentences still say "you carry"
 in a named person's cell (module text, known).
+**astra's closest-reference-group patch is on main (a6f20ff; `SAMPLE_ANCESTRY_VERSION` 3), and both comparisons are
+rendering from it: job 6995686 (`runs/rerun/compare-6995686.log`). First thing after a reset: check them on a
+phone (`runs/phone/phone.py`, `tabs.py`), look at Who is compared, zip (`runs/rerun/`), post pair and family to
+`#just-dna-lite > comparison report`, and tell astra under 654081427 (it asked to verify the integrated revision).**
 **Next, in the review's order: 13 (the app at 390 px: tab bar and banner wrap), 2 (predictions panel), 3 (local model
 settings and Explain), 4 (public genome row, Zenodo import), then 5 to 11 and 14.**
 
