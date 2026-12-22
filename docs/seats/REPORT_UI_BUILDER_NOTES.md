@@ -13,6 +13,13 @@ beside this file.
   and `.../prs/traits/{trait_key}/chart` under the cohort and sample prefixes. Build the UI on them; screens per step.
   If he means the HTML report's PRS section too, that comes next.
 
+- **Sequencing quality per sample (Anton 653740031, 12-22: "technical info on sample: depth, number of variants ...
+  what geneticists might need").** Taken (653741199, field list there): a table in *About cohort* (a column per person)
+  and in the sample view. Asked the lead for `GET .../samples/{sample}/qc`, cached beside the parquet (653741246, reply
+  by 12:00). Build the table on it, screens per step.
+- **PRS charts: the lead serves just-prs's Vega-Lite spec** (`.../cohorts/{id}/prs/chart?pgs_ids=`, 653740191); I draw
+  it with vega-embed from the CDN (no npm dependency), told the lead 653741246; the HTML chart route ask is superseded.
+- Compression explained to Anton (653741152): no parquet, gzip+base64 blocks in the HTML, `DecompressionStream`.
 - **The large comparison (Anton's 🔴, desk [#233](https://github.com/longevity-genie/desk/issues/233), held under the
   daily budget; chat 653720162, human-decisions copy 653720225 edited to say (a) is built).** Built (a) under its
   default: b1deb79, `annotation/deferred_rows.py` (rows past each table's preview and every detail row's contents in a
