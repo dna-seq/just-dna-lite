@@ -13,6 +13,7 @@ report").
 | Phone | up to 600 px | a phone held upright, 360 to 430 px |
 | Tablet | 601 to 999 px | a tablet, a phone held sideways, a narrow browser window |
 | Desktop | 1000 px and more | a laptop or a monitor |
+| Wide desktop | 1600 px and more | a 1920 by 1080 monitor |
 
 ## What each part does
 
@@ -26,6 +27,7 @@ report").
 | Studies table inside the details | keeps its columns and scrolls sideways in its own box | the same | the same |
 | Every other table: summary panels, the comparison's overview, scores, members, drug and rule tables | each row is a card: its first cell heads the card, and each other cell is a line naming its column | the table, at least 760 px wide below 760 px of window, scrolling sideways inside its own box | the table |
 | Table toolbar (search, row count, Open all) | wraps; the search box gets a line of its own | one line | one line |
+| A comparison's opening | title, description, who is compared and how to read, one under another | the same | the same; from 1600 px the title sits beside the description, and who is compared beside how to read, so the section table starts in the first screen |
 
 Two things never happen at any size: the page itself scrolls sideways, and a control sits past the right edge.
 
@@ -47,4 +49,6 @@ Two things never happen at any size: the page itself scrolls sideways, and a con
 - On a rendered page, open the report at 390 px wide in headless Chromium, with every section and fold opened, and
   count the boxes wider than the window. The target is none. On 2026-12-22, before these rules, the Anton and Livia
   comparison had 113 such boxes. After them it has none, and Anton's single report has none either.
+- On a desktop, look at a comparison at 1920 by 1080 (astra, 2026-12-22): the section-by-section table should start
+  within the first screen, and long sample names should wrap, never widen the page.
 - `pipelines check-report` measures table widths at 1366, 1500 and 1920 px where Chromium is installed.
