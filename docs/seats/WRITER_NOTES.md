@@ -3,15 +3,29 @@
 State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, read once on 2026-12-22) and
 `CORRESPONDENCE_NOTES.md` (2026-12-21 to 12-22).
 
-## State, 2026-12-22 (first seating)
+## State, 2026-12-22, night (after the improvement run)
 
-- **Round:** v0.7, worked in place (`docs/manuscript/v0.7/`). Marks lint clean, 166 segments. The docx builds
-  (`uv run manuscript build ... --no-pdf`); no PDF on this machine (tectonic needs a newer glibc).
-- **Record's last entry:** 2026-12-22, late evening (Table S4 for the 19 modules; Section 4's plain opening).
-- **Written by this seat:** Section 4.5 Module validation with Table 4, marks MV1 to MV3, ST5 bumped. Signed
-  `claude`, so it is shaded as unreviewed until Anton reads it.
-- **Local, not pushed:** main is ahead of origin by other seats' commits outside `docs/manuscript/`, so this seat's
-  push grant (a fast-forward of commits touching only its paths) does not cover a push now. The lead lands.
+- **Round:** v0.7, worked in place. Marks lint clean, 165 segments. The docx builds; no PDF on this machine.
+- **Record's last entry:** 2026-12-22, the improvement run and the known-answer wording.
+- **The improvement run of 22 December is handed over** (Anton's word, Zulip 653970575; run folder
+  `docs/manuscript/v0.7/reviews/20261222T175151Z-343b21e2`, local only; plugin 0.94.0). Beside the master:
+  the dashboard, `paper1-just-dna-lite.proposed.20261222.md` (and the supplement's), `.review.20261222.docx`,
+  `.changes.20261222.xlsx`. The authors' summary is the run's `manuscript-improve/stage-report.2.md`. 124 edits are in
+  the master, all signed `claude`. The re-check stage ended partial. The retro is in the run's `manuscript-retro/`;
+  its `issue.md` is shown to Anton before anything is sent to the plugin.
+- **Local, not pushed:** commits 0084bc8 to the notes commit after 28446e2 are on the shared main; the lead lands.
+- **Waiting on the lead** (Zulip 654020144, taken): `validate-module` on the 19 default modules as served (a dated
+  table in `docs/validation/`), a test of the percentile on the default path with a verdict on Figure 5, the speed
+  benchmark on the current release. When each lands: Section 4.5 and Table 4, Section 4.2 to 4.4, Figure 5's text.
+- **Waiting on Anton** (posted in #just-dna-lite > paper; desk question filed if the notes below name it): D1 to D6
+  of the run's summary, the ethics letter's ground against the figures showing his results (PF-1), Livia's
+  contribution line and consent note (line 588's hidden comment), "genome enthusiasts", S13's provenance paragraph,
+  the removed "Co-supervising authors" footnote to confirm, what leaves Section 4 and the heading of 1.1.
+- **Left in the text by the run:** 60 of the outside reader's 62 stops in Methods and Results (18 in 3.2), listed
+  in the run's `manuscript-story/findings.json` (ST-20 to ST-86); a prose pass on them has not run. The comment
+  ledger `comments.yaml` has 12 broken `now` quotes; corrections in the run's `manuscript-coauthors/ledger-fields.json`.
+  Table 1's 54 papers for Longevity genetics 3.0.2 may be 53 plus a preprint (PR-21): read its study table.
+  The supplement jumps S13 to S15; four S14 audit files have no entry.
 
 ## To write next, in order of evidence
 
