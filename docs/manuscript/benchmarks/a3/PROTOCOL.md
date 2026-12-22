@@ -6,7 +6,11 @@ in the order it was taken, with the command that carried it out. Commands run th
 machine-readable line in [`protocol.jsonl`](protocol.jsonl). Step numbers below are those `NNN`.
 
 Large data (inputs, OakVar home, Dagster homes, outputs) lives outside the repo under
-`/data/a3-bench/`; only scripts, logs and result tables are committed.
+`/data/a3-bench/`; only scripts, logs and result tables are committed. **Since 2026-12-21 the raw series is archived**:
+october's `/data/a3-bench/series` (86 GB, 91,289,087,971 bytes) is two zstd archives in `~/data/a3-bench/`,
+`series-logs.tar.zst` (the 126 OakVar `cli.log` files) and `series-rest.tar.zst` (the other 2,476 files), checked against
+the file list and byte total before the folder was deleted. The `/data/a3-bench/series/...` paths below and in the logs
+name a file's path inside them: `tar -I zstd -xf series-rest.tar.zst series/<path>`.
 
 ## Decisions before the run (2026-10-10)
 
