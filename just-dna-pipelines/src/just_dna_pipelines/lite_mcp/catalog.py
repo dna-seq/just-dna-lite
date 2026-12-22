@@ -20,6 +20,8 @@ from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation import hf_modules
 from just_dna_pipelines.annotation.annotation_runner import sample_name_from_vcf
+from just_dna_pipelines.annotation.builds import read_parquet_build
+from just_dna_pipelines.lite_mcp.samples import read_details_many
 from just_dna_pipelines.annotation.hf_modules import (
     ModuleInfo,
     ModuleTable,
@@ -61,7 +63,11 @@ class SampleInfo(BaseModel):
     label: Optional[str] = None
     aliases: list[str] = Field(default_factory=list)
     license: Optional[str] = None
-    reference_genome: str = "GRCh38"
+    reference_genome: str = Field("GRCh38", description="analysed_build, else declared_build, else GRCh38")
+    analysed_build: Optional[str] = Field(None, description="The build the normalized parquet is on; null before normalization")
+    lifted_from: Optional[str] = Field(None, description="The build normalization lifted the file from, when it did")
+    declared_build: Optional[str] = Field(None, description="The build the sample form, else the public genome's config, names")
+    species: Optional[str] = Field(None, description="The sample form's species; null when never given")
     sex: Optional[str] = None
     annotated_modules: list[str] = Field(default_factory=list, description="Modules with output from an earlier run")
     reports: int = 0
@@ -105,38 +111,47 @@ def list_samples(user: Optional[str] = None) -> SampleListing:
 
     samples: list[SampleInfo] = []
     matched_defaults: set[str] = set()
-    for user_name in users:
-        for vcf in _vcf_files(input_root / user_name):
-            sample = sample_name_from_vcf(vcf)
-            out = output_root / user_name / sample
-            modules_dir = out / "modules"
-            annotated = sorted(
-                p.name[: -len("_weights.parquet")]
-                for p in modules_dir.glob("*_weights.parquet")
-            ) if modules_dir.is_dir() else []
-            default = next(
-                (d for d in defaults if d.filename and d.filename == vcf.name),
-                None,
+    found = [(user_name, vcf) for user_name in users for vcf in _vcf_files(input_root / user_name)]
+    details = read_details_many([f"{u}/{sample_name_from_vcf(v)}" for u, v in found])
+    for user_name, vcf in found:
+        sample = sample_name_from_vcf(vcf)
+        given = details[f"{user_name}/{sample}"]
+        out = output_root / user_name / sample
+        parquet_build = read_parquet_build(out)
+        modules_dir = out / "modules"
+        annotated = sorted(
+            p.name[: -len("_weights.parquet")]
+            for p in modules_dir.glob("*_weights.parquet")
+        ) if modules_dir.is_dir() else []
+        default = next(
+            (d for d in defaults if d.filename and d.filename == vcf.name),
+            None,
+        )
+        if default is not None:
+            matched_defaults.add(default.zenodo_url)
+        declared = given.reference_genome or (default.reference_genome if default else None) or None
+        analysed = parquet_build.assembly_label if parquet_build else None
+        samples.append(
+            SampleInfo(
+                sample_id=f"{user_name}/{sample}",
+                user=user_name,
+                sample=sample,
+                vcf_path=str(vcf),
+                vcf_size_mb=round(vcf.stat().st_size / 1e6, 1),
+                normalized=(out / "user_vcf_normalized.parquet").exists(),
+                label=default.label if default else None,
+                aliases=sorted(default_sample_aliases(default)) if default else [],
+                license=default.license or None if default else None,
+                reference_genome=analysed or declared or "GRCh38",
+                analysed_build=analysed,
+                lifted_from=parquet_build.lifted_from if parquet_build else None,
+                declared_build=declared,
+                species=given.species or None,
+                sex=_clean_sex(given.sex or (default.sex if default else None)),
+                annotated_modules=annotated,
+                reports=len(list((out / "reports").glob("*.html"))) if (out / "reports").is_dir() else 0,
             )
-            if default is not None:
-                matched_defaults.add(default.zenodo_url)
-            samples.append(
-                SampleInfo(
-                    sample_id=f"{user_name}/{sample}",
-                    user=user_name,
-                    sample=sample,
-                    vcf_path=str(vcf),
-                    vcf_size_mb=round(vcf.stat().st_size / 1e6, 1),
-                    normalized=(out / "user_vcf_normalized.parquet").exists(),
-                    label=default.label if default else None,
-                    aliases=sorted(default_sample_aliases(default)) if default else [],
-                    license=default.license or None if default else None,
-                    reference_genome=default.reference_genome if default else "GRCh38",
-                    sex=_clean_sex(default.sex) if default else None,
-                    annotated_modules=annotated,
-                    reports=len(list((out / "reports").glob("*.html"))) if (out / "reports").is_dir() else 0,
-                )
-            )
+        )
 
     public = [
         PublicSample(

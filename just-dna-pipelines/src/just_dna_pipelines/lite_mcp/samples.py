@@ -135,9 +135,16 @@ def _details_of(metadata: dict[str, Any]) -> SampleDetails:
 
 def read_details(partition_key: str) -> SampleDetails:
     """The sample's details as last saved by either UI; empty fields when never saved."""
+    return read_details_many([partition_key])[partition_key]
+
+
+def read_details_many(partition_keys: list[str]) -> dict[str, SampleDetails]:
+    """Each sample's details, read through one Dagster instance (the sample listing asks for every sample)."""
+    if not partition_keys:
+        return {}
     ensure_dagster_home()
     with DagsterInstance.get() as instance:
-        return _details_of(_latest_source_metadata(instance, partition_key))
+        return {key: _details_of(_latest_source_metadata(instance, key)) for key in partition_keys}
 
 
 def write_details(partition_key: str, change: SampleDetailsChange) -> SampleDetails:

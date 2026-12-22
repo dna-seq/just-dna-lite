@@ -195,7 +195,12 @@ the listed sample) writes `<input>/<user>/<name>` through a hidden temp name ren
 name's last component only, refuses a name not ending in `.vcf`/`.vcf.gz` (400) or one already there (409 unless
 `replace=true`), and registers the partition and a `user_vcf_source` materialization as `UploadState.handle_upload`
 does; `DELETE /api/samples/{user}/{sample}` (204) removes the VCF only, outputs and reports staying, and a cohort
-listing it names it under `missing` (served, never stored). `python-multipart` is declared for the form. `GET` and
+listing it names it under `missing` (served, never stored). `python-multipart` is declared for the form. The listing
+(`catalog.SampleInfo`; Anton, 2026-12-22: a lifted file must show as lifted) gives each file `analysed_build` and
+`lifted_from` from the facet record beside its parquet (`builds.read_parquet_build`, null before normalization),
+`declared_build` (the details' `reference_genome`, else the public genome's config) and `species` (the details', else
+null); `reference_genome` is the analysed build, else the declared one, else GRCh38. The details of every sample are read
+through one Dagster instance (`samples.read_details_many`). `GET` and
 `PATCH /api/samples/{user}/{sample}/details` (`samples.SampleDetails`: species, build, subject, sex, tissue, study,
 notes, custom fields) read and write the Reflex form's record, the latest `user_vcf_source` materialization: a change
 writes a new one holding the last one's metadata with only the given fields replaced (`notes` stored as

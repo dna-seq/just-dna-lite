@@ -41,7 +41,7 @@ from just_dna_pipelines.lite_mcp import cohort_prs, cohorts, examples, prs_catal
 from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_comparison_file, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
-from just_dna_pipelines.annotation import hf_modules, module_prs, report_logic
+from just_dna_pipelines.annotation import hf_modules, module_prs, report_logic, restoration
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
@@ -1017,6 +1017,34 @@ def test_sample_details_changed_over_http_keep_what_the_reflex_ui_wrote_and_it_r
     assert client.patch("/api/samples/alice/s1/details", json={"sex": "x" * 201}).status_code == 422
     assert client.get("/api/samples/alice/nope/details").status_code == 404
     assert client.patch("/api/samples/alice/nope/details", json={"notes": "x"}).status_code == 404
+
+
+def test_the_sample_listing_names_each_file_s_analysed_and_declared_build_its_lift_and_its_species(
+        client: TestClient, home: Path) -> None:
+    """Anton, 2026-12-22: the editor must show a lifted file as lifted; the listing said GRCh38 for every upload."""
+    for name in ("old.vcf", "plain.vcf"):
+        client.post("/api/users/alice/samples", files={"file": (name, VCF_BYTES, "text/plain")})
+
+    def listed() -> dict[str, dict]:
+        return {s["sample"]: s for s in client.get("/api/samples", params={"user": "alice"}).json()["samples"]}
+
+    before = listed()                                                # nothing declared, nothing normalized
+    assert {k: before["old"][k] for k in ("analysed_build", "lifted_from", "declared_build", "species")} == dict.fromkeys(
+        ("analysed_build", "lifted_from", "declared_build", "species"))
+    assert before["old"]["reference_genome"] == "GRCh38"
+
+    client.patch("/api/samples/alice/old/details", json={"reference_genome": "GRCh37", "species": "Homo sapiens"})
+    declared = listed()["old"]                                       # declared, not yet normalized: the declared build
+    assert (declared["declared_build"], declared["analysed_build"], declared["reference_genome"], declared["species"]) == (
+        "GRCh37", None, "GRCh37", "Homo sapiens")
+
+    folder = home / "output" / "alice" / "old"                      # normalization lifted it, as its facet record says
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / restoration.VCF_FACET_NAME).write_text(json.dumps({"assembly_label": "GRCh38", "lifted_from": "GRCh37"}))
+    lifted = listed()
+    assert (lifted["old"]["analysed_build"], lifted["old"]["lifted_from"], lifted["old"]["declared_build"],
+            lifted["old"]["reference_genome"]) == ("GRCh38", "GRCh37", "GRCh37", "GRCh38")
+    assert (lifted["plain"]["lifted_from"], lifted["plain"]["species"]) == (None, None)   # one sample's record is its own
 
 
 def test_the_score_picker_searches_the_catalog_as_the_prs_tab_does(client: TestClient) -> None:
