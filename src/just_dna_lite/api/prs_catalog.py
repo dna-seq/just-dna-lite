@@ -60,11 +60,17 @@ def _text(value: object) -> str:
 
 
 def search_scores(query: str, limit: int, offset: int) -> PrsScorePage:
-    """Scores matching *query* (all when empty), curated ones first, then by id; one page of them."""
+    """Scores matching *query* (all when empty), one page of them: those whose reported trait or curated concept
+    names the query first (a "height" search once opened on BMI scores matched through other terms), then curated
+    ones, then by id."""
     prs, with_reference = catalog()
+    term = query.strip().lower()
+    named = (pl.col("trait_reported").str.to_lowercase().str.contains(term, literal=True).fill_null(False)
+             | pl.col("concept_label").str.to_lowercase().str.contains(term, literal=True).fill_null(False))
     frame = (prs.search(query, genome_build=GENOME_BUILD)
-             .with_columns(pl.col("curation_status").eq("resolved").fill_null(False).alias("_resolved"))
-             .sort(["_resolved", "pgs_id"], descending=[True, False])
+             .with_columns((named if term else pl.lit(False)).alias("_named"),
+                           pl.col("curation_status").eq("resolved").fill_null(False).alias("_resolved"))
+             .sort(["_named", "_resolved", "pgs_id"], descending=[True, True, False])
              .collect())
     page = frame.slice(offset, limit)
     rows = []

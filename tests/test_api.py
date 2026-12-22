@@ -904,8 +904,8 @@ def test_the_score_picker_searches_the_catalog_as_the_prs_tab_does(client: TestC
     paged = [r["pgs_id"] for r in first["scores"] + rest["scores"]]
     assert sorted(paged) == sorted(expected) and len(paged) == len(set(paged))          # pages tile the result
     rows = first["scores"] + rest["scores"]
-    resolved = [r["curation_status"] == "resolved" for r in rows]
-    assert resolved == sorted(resolved, reverse=True)                                   # curated ones first
+    rank = [("coronary" in (r["trait"] + " " + r["concept"]).lower(), r["curation_status"] == "resolved") for r in rows]
+    assert rank == sorted(rank, reverse=True)           # named by trait or concept first, then curated ones
     assert all(r["percentile_available"] == (r["pgs_id"] in with_reference) for r in rows)
     assert all(r["higher_percentile_means"] == "" for r in rows if r["curation_status"] != "resolved")
     listed = set(prs.scores(genome_build=prs_catalog.GENOME_BUILD).select("pgs_id").collect()["pgs_id"])
@@ -913,6 +913,9 @@ def test_the_score_picker_searches_the_catalog_as_the_prs_tab_does(client: TestC
     if synonym:                                                                         # a concept alias finds it
         found = {r["pgs_id"] for r in client.get("/api/prs/scores", params={"query": "night owl", "limit": 500}).json()["scores"]}
         assert synonym <= found
+    height = client.get("/api/prs/scores", params={"query": "height", "limit": 500}).json()["scores"]
+    named = [("height" in (r["trait"] + " " + r["concept"]).lower()) for r in height]
+    assert named == sorted(named, reverse=True)         # a "height" search opened on BMI scores, matched by other terms
     assert client.get("/api/prs/scores", params={"limit": 0}).status_code == 422
 
 

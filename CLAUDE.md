@@ -210,7 +210,7 @@ and two cohorts never overwrite each other (`requested_prs.json` is keyed on its
 the Reflex PRS tab's `prs_results.json`, each cell naming its `source`; reading scores nothing. `GET /api/prs/scores`
 (`query`, `limit`, `offset`; `just_dna_lite.api.prs_catalog`) is the score picker: one `PRSCatalog` per process (about
 2 s to build, then milliseconds), searched as the Reflex trait search does (names, trait, EFO, concept labels and
-aliases), quarantined scores left out, curated ones first, each row's `percentile_available` saying whether the score
+aliases), quarantined scores left out, those whose trait or concept names the query first, then curated ones, each row's `percentile_available` saying whether the score
 has a reference distribution (PGS000018 has none today). Older routes:
 `PUT .../cohorts/current` (the
 member list it becomes; each a listed sample, no repeats), `POST .../cohorts/new` (the replaced cohort becomes
