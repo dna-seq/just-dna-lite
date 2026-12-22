@@ -384,3 +384,21 @@ body { background: var(--tint); }
 .report-item .report-open.ui.button { margin: 0; pointer-events: none; }
 .upload-button.ui.button { margin: 0; background: #fff; color: #333; }
 .editor-delete.ui.button { margin: 0; flex-shrink: 0; }
+
+/* The cohort's Polygenic scores tab: add by id, filter, tick to rerun, one column per sample with a percentile bar. */
+.prs-add { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.prs-add-input.ui.input { flex: 1; min-width: 24rem; }
+.prs-bad { color: #b03a2e; margin: 0 0 8px; }
+.prs-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
+.prs-tools .spacer { flex: 1; }
+.prs-tools .ui.button { margin: 0; }
+.prs-table-wrap { overflow-x: auto; }
+.prs-table.ui.table th.tick, .prs-table.ui.table td.tick { width: 2.2rem; }
+.prs-table tr.ticked td { background: #eef7f6; }
+.prs-person { white-space: nowrap; }
+.prs-cell { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.prs-bar { display: inline-block; width: 5.5rem; height: 0.6rem; border-radius: 0.3rem; background: #e0e6ea; overflow: hidden; }
+.prs-bar-fill { display: block; height: 100%; background: #5f9ea0; border-radius: 0.3rem; }
+.prs-caveat { color: #8a5a00; }
+.prs-caveat .prs-why { display: none; }
+.prs-caveat:hover .prs-why, .prs-caveat:focus-within .prs-why { display: block; color: #767676; font-size: 0.85em; max-width: 22rem; }

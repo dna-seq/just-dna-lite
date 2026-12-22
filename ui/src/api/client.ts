@@ -197,6 +197,39 @@ export const changeCohort = (user: string, cohortId: string, change: CohortChang
   request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}`, { method: "PATCH", body: change });
 
 /** Remove a cohort from the list; its comparisons stay. */
+/** One person's result for one score in a cohort (`cohort_prs.PrsCell`). */
+export interface PrsCell {
+  percentile: number | null;
+  reliable: boolean | null;
+  caveat: string;
+  match_rate: number | null;
+  ancestry: string;
+  source: string;
+}
+
+/** One score across a cohort's members (`cohort_prs.CohortPrsScore`); a member's result is null when not scored. */
+export interface CohortPrsScore {
+  pgs_id: string;
+  trait: string;
+  higher_percentile_means: string;
+  curation_status: string;
+  results: Record<string, PrsCell | null>;
+}
+
+export interface CohortPrs {
+  members: string[];
+  not_ready: Record<string, string>;
+  scores: CohortPrsScore[];
+}
+
+/** The polygenic scores computed for a cohort's members, read only (computing nothing). */
+export const getCohortPrs = (user: string, cohortId: string): Promise<CohortPrs> =>
+  get(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs`);
+
+/** Score PGS Catalog ids for every member, each against their own inferred ancestry; answers at once with the job. */
+export const startCohortPrs = (user: string, cohortId: string, pgsIds: string[]): Promise<JobView> =>
+  request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs`, { method: "POST", body: { pgs_ids: pgsIds } });
+
 export const listExampleCohorts = (user: string): Promise<ExampleCohort[]> => get(`${userPath(user)}/example-cohorts`);
 
 /** Make an example cohort the user's own: a new cohort, first in the list. */
@@ -207,7 +240,7 @@ export const addExampleCohort = (user: string, exampleId: string): Promise<Cohor
 export const startDownloads = (user: string, samples: string[]): Promise<JobView> =>
   request(`${userPath(user)}/downloads`, { method: "POST", body: { samples } });
 
-export const deleteCohort =(user: string, cohortId: string): Promise<void> =>
+export const deleteCohort = (user: string, cohortId: string): Promise<void> =>
   request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}`, { method: "DELETE" });
 
 export const listComparisons = (user: string): Promise<ComparisonFile[]> => get(`${userPath(user)}/comparisons`);

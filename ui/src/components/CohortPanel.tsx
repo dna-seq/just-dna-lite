@@ -14,6 +14,7 @@ import {
   type ReportFile,
   type SampleInfo,
 } from "../api/client";
+import { CohortPrsTab } from "./CohortPrs";
 import { Notice } from "./Fomantic";
 import { CURRENT_APP, dateFormat, NewAnalysisMenu, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
 
@@ -115,6 +116,7 @@ export function CohortView(props: ViewProps) {
   const [download, setDownload] = createSignal<JobView | null>(null);
   const [startError, setStartError] = createSignal<string | null>(null);
   const [adding, setAdding] = createSignal(false);
+  const [prsRunning, setPrsRunning] = createSignal(false);
   let stopFollowing: (() => void) | null = null;
   onCleanup(() => stopFollowing?.());
 
@@ -201,7 +203,12 @@ export function CohortView(props: ViewProps) {
       title: "Polygenic scores for everyone",
       description: "The same scores for each sample, side by side.",
       tab: "Polygenic scores",
-      disabled: `Coming next here; scores are computed per sample in ${CURRENT_APP} for now.`,
+      disabled: props.cohort === null ? "Make this example your own cohort first (About cohort), then score it."
+        : members().length === 0 ? "Add samples first (About cohort, Add samples)." : undefined,
+      run: () => {
+        setTab("prs");
+        requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".prs-add-input input")?.focus());
+      },
     },
     {
       icon: "tasks",
@@ -259,7 +266,8 @@ export function CohortView(props: ViewProps) {
         <TabButton id="reports" current={tab()} onSelect={setTab} icon="file alternate outline" label="Reports"
                    count={ownComparisons().length + ownReportCount()} colour="pink" title="Comparisons and each sample's reports"
                    running={running()} />
-        <TabButton id="prs" current={tab()} onSelect={setTab} icon="chart bar" label="Polygenic scores" colour="orange" />
+        <TabButton id="prs" current={tab()} onSelect={setTab} icon="chart bar" label="Polygenic scores" colour="orange"
+                   running={prsRunning()} />
       </nav>
       <div class="ui bottom attached segment tab-body sample-tab-body">
         <Switch>
@@ -385,13 +393,16 @@ export function CohortView(props: ViewProps) {
             </Switch>
           </Match>
           <Match when={tab() === "prs"}>
-            <Notice icon="chart bar" kind="info">
-              <div class="header">Polygenic scores for the cohort come next</div>
-              <p>
-                A table to choose scores, and each sample's computed results side by side, is the next step here.
-                Scores are computed per sample in {CURRENT_APP} for now.
-              </p>
-            </Notice>
+            <Show when={props.cohort} fallback={
+              <Notice icon="chart bar" kind="info">
+                <p>An example is read-only: <b>Make it my cohort</b> (About cohort) to score it.</p>
+              </Notice>
+            }>
+              {(cohort) => (
+                <CohortPrsTab user={props.user} cohortId={cohort().cohort_id} members={members()} label={memberLabel}
+                              readOnly={props.readOnly} onRunning={setPrsRunning} />
+              )}
+            </Show>
           </Match>
         </Switch>
       </div>
