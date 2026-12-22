@@ -1,0 +1,168 @@
+import { createEffect, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import type { CohortPrs, CohortPrsScore, VegaLiteSpec } from "../api/client";
+import { Notice } from "./Fomantic";
+
+/** The three scripts just-prs's own HTML reports load (`just_prs.viz`, vega 6, vega-lite 6, vega-embed 7): drawn
+ * from the CDN as the old app's PRS tab does, so the UI adds no npm dependency for one chart. */
+const VEGA_SCRIPTS = [
+  "https://cdn.jsdelivr.net/npm/vega@6",
+  "https://cdn.jsdelivr.net/npm/vega-lite@6",
+  "https://cdn.jsdelivr.net/npm/vega-embed@7",
+];
+
+type VegaEmbed = (el: HTMLElement, spec: VegaLiteSpec, options: Record<string, unknown>) => Promise<{ finalize: () => void }>;
+
+let vegaLoading: Promise<VegaEmbed> | null = null;
+
+function loadScript(src: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error(`${src} could not be loaded (is this computer offline?)`));
+    document.head.appendChild(script);
+  });
+}
+
+/** Vega's three scripts, loaded once per page, in order (each needs the one before). */
+function loadVega(): Promise<VegaEmbed> {
+  const ready = (window as unknown as { vegaEmbed?: VegaEmbed }).vegaEmbed;
+  if (ready) return Promise.resolve(ready);
+  vegaLoading ??= VEGA_SCRIPTS.reduce((chain, src) => chain.then(() => loadScript(src)), Promise.resolve())
+    .then(() => (window as unknown as { vegaEmbed: VegaEmbed }).vegaEmbed)
+    .catch((failure: unknown) => {
+      vegaLoading = null;
+      throw failure;
+    });
+  return vegaLoading;
+}
+
+/** One Vega-Lite spec, drawn at its container's width (the API sets `width: "container"`). */
+export function VegaChart(props: { spec: VegaLiteSpec }) {
+  let el!: HTMLDivElement;
+  const [error, setError] = createSignal<string | null>(null);
+  let view: { finalize: () => void } | null = null;
+  createEffect(() => {
+    const spec = props.spec;
+    setError(null);
+    loadVega()
+      .then((embed) => embed(el, spec, { actions: { export: true, source: false, compiled: false, editor: false }, renderer: "svg" }))
+      .then((result) => {
+        view?.finalize();
+        view = result;
+      })
+      .catch((failure: unknown) => setError(String((failure as Error).message ?? failure)));
+  });
+  onCleanup(() => view?.finalize());
+  return (
+    <>
+      <Show when={error()}>
+        <Notice icon="exclamation circle" kind="negative"><p>The chart could not be drawn: {error()}</p></Notice>
+      </Show>
+      <div class="prs-chart" ref={el} />
+    </>
+  );
+}
+
+/** The middle of a list of numbers; null for none. */
+export function median(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/** What a trait row says of one person: the middle of their percentiles over the trait's scores, and how many scores
+ * gave one. Computed here from the cells (the lead, 653742085), never sent by the API. */
+export function personSummary(scores: CohortPrsScore[], member: string): { typical: number | null; withPercentile: number; scored: number } {
+  const cells = scores.map((s) => s.results[member]).filter((c) => c !== null && c !== undefined);
+  const percentiles = cells.map((c) => c!.percentile).filter((p): p is number => p !== null);
+  return { typical: median(percentiles), withPercentile: percentiles.length, scored: cells.length };
+}
+
+/** The Polygenic scores tab's By trait view (Anton, 653739774: "proper distribution charts like it did with just prs
+ * ui and vega, with by trait distribution by default"): one row per trait, each person's typical percentile beside it,
+ * the open row showing just-prs's distribution chart of its scores with every person as a series. The first trait is
+ * open at first. */
+export function PrsByTrait(props: {
+  prs: CohortPrs;
+  query: string;
+  label: (id: string) => string;
+  ordinal: (n: number) => string;
+  chart: (pgsIds: string[]) => Promise<VegaLiteSpec>;
+}) {
+  const byId = () => new Map(props.prs.scores.map((s) => [s.pgs_id, s]));
+  const traits = () => {
+    const q = props.query.trim().toLowerCase();
+    return props.prs.traits.filter((t) => !q || t.label.toLowerCase().includes(q) || t.pgs_ids.some((id) => {
+      const s = byId().get(id);
+      return id.toLowerCase().includes(q) || (s?.trait ?? "").toLowerCase().includes(q);
+    }));
+  };
+  const [open, setOpen] = createSignal<string | null>(props.prs.traits[0]?.label ?? null);
+  return (
+    <div class="prs-traits" role="list">
+      <For each={traits()}>
+        {(trait) => {
+          const scores = () => trait.pgs_ids.map((id) => byId().get(id)).filter((s): s is CohortPrsScore => s !== undefined);
+          const isOpen = () => open() === trait.label;
+          const direction = () => [...new Set(scores().map((s) => s.higher_percentile_means).filter(Boolean))];
+          return (
+            <div class="prs-trait" classList={{ open: isOpen() }} role="listitem">
+              <button type="button" class="prs-trait-head" aria-expanded={isOpen()} onClick={() => setOpen(isOpen() ? null : trait.label)}>
+                <i class={`${isOpen() ? "caret down" : "caret right"} icon`} aria-hidden="true" />
+                <span class="prs-trait-name">
+                  <b>{trait.label}</b>
+                  <small class="muted">{trait.pgs_ids.length === 1 ? "1 score" : `${trait.pgs_ids.length} scores`}
+                    <Show when={direction().length === 1}> · {direction()[0]}</Show></small>
+                </span>
+                <For each={props.prs.members}>
+                  {(member) => {
+                    const sum = () => personSummary(scores(), member);
+                    return (
+                      <span class="prs-trait-person" title={`${props.label(member)}: the middle of ${sum().withPercentile} percentile(s) over this trait's scores`}>
+                        <small class="muted">{props.label(member)}</small>
+                        <Show when={sum().typical !== null} fallback={
+                          <small class="muted">{sum().scored ? "no percentile yet" : "not scored"}</small>}>
+                          <span class="prs-bar"><span class="prs-bar-fill" style={{ width: `${Math.max(2, Math.min(100, sum().typical ?? 0))}%` }} /></span>
+                          <b>{props.ordinal(sum().typical ?? 0)}</b>
+                        </Show>
+                      </span>
+                    );
+                  }}
+                </For>
+              </button>
+              <Show when={isOpen()}>
+                <TraitChart pgsIds={trait.pgs_ids} chart={props.chart} />
+              </Show>
+            </div>
+          );
+        }}
+      </For>
+      <Show when={traits().length === 0}>
+        <p class="muted">No trait matches the filter.</p>
+      </Show>
+    </div>
+  );
+}
+
+function TraitChart(props: { pgsIds: string[]; chart: (pgsIds: string[]) => Promise<VegaLiteSpec> }) {
+  const [spec] = createResource(() => props.pgsIds.join(","), () => props.chart(props.pgsIds));
+  return (
+    <div class="prs-trait-body">
+      <Switch>
+        <Match when={spec.error}>
+          <Notice icon="info circle" kind="info">
+            <p title={String(spec.error?.message)}>No distribution chart for this trait yet: just-prs has no population
+              reference to draw for {props.pgsIds.length === 1 ? "its score" : "its scores"} ({props.pgsIds.join(", ")}), so
+              no percentile can be placed on a curve.</p>
+          </Notice>
+        </Match>
+        <Match when={spec.loading}>
+          <Notice icon="notched circle loading" kind="info"><p>Drawing the distribution…</p></Notice>
+        </Match>
+        <Match when={spec()}>{(s) => <VegaChart spec={s()} />}</Match>
+      </Switch>
+    </div>
+  );
+}

@@ -2,15 +2,16 @@ import { createMemo, createResource, createSignal, For, Match, onCleanup, Show, 
 import {
   finishedJob,
   followJob,
-  getCohortPrs,
   searchPrsScores,
-  startCohortPrs,
+  type CohortPrs,
   type CohortPrsScore,
+  type VegaLiteSpec,
   type PrsScoreRow,
   type JobView,
   type PrsCell,
 } from "../api/client";
 import { Notice } from "./Fomantic";
+import { PrsByTrait } from "./PrsByTrait";
 
 const PGS_ID = /^PGS\d{6}$/;
 
@@ -61,20 +62,30 @@ function PrsResult(props: { cell: PrsCell | null | undefined; notReady?: string 
   );
 }
 
-/** The cohort's Polygenic scores tab (Anton, 653692725: "similar to current UI ... datagrid with selection as well as
- * computed results"): a table of scores, one column per sample with each person's percentile, a tick per row to score
- * it again for everyone, and a box to add scores by PGS Catalog id. Scoring is the lead's cohort PRS job (0f11601),
- * each person against their own inferred ancestry; reading computes nothing. */
+type PrsView = "traits" | "scores";
+
+/** The Polygenic scores tab of a cohort, or of one sample as a cohort of one. It opens **By trait** (Anton, 653739774:
+ * "by trait distribution by default"): a row per trait, the open one showing just-prs's distribution chart. **By
+ * score** is the table (Anton, 653692725: "datagrid with selection as well as computed results"): one row per score,
+ * a column per sample with each person's percentile, a tick per row to score it again for everyone. Scores are added by
+ * PGS Catalog id or from the catalog; scoring is the lead's cohort PRS job (0f11601), each person against their own
+ * inferred ancestry, and only where `score` is given (a sample alone has no scoring route); reading computes nothing. */
 export function CohortPrsTab(props: {
-  user: string;
-  cohortId: string;
+  /** What identifies the scores read (the cohort, or the sample): a change reads them again. */
+  sourceKey: string;
   members: string[];
   label: (id: string) => string;
   readOnly: boolean;
-  onRunning: (running: boolean) => void;
+  load: () => Promise<CohortPrs>;
+  chart: (pgsIds: string[]) => Promise<VegaLiteSpec>;
+  score?: (pgsIds: string[]) => Promise<JobView>;
+  /** What to say where nothing is scored yet and this tab cannot score. */
+  emptyHint?: string;
+  onRunning?: (running: boolean) => void;
 }) {
-  const [prs, { refetch }] = createResource(() => ({ user: props.user, id: props.cohortId, n: props.members.join("|") }),
-                                            (k) => getCohortPrs(k.user, k.id));
+  const [prs, { refetch }] = createResource(() => `${props.sourceKey}|${props.members.join("|")}`, () => props.load());
+  const [view, setView] = createSignal<PrsView>("traits");
+  const canScore = () => !props.readOnly && props.score !== undefined;
   const [selected, setSelected] = createSignal<Set<string>>(new Set());
   const [typed, setTyped] = createSignal("");
   const [query, setQuery] = createSignal("");
@@ -105,12 +116,12 @@ export function CohortPrsTab(props: {
     setError(null);
     stop?.();
     try {
-      const started = await startCohortPrs(props.user, props.cohortId, ids);
+      const started = await props.score!(ids);
       setJob(started);
-      props.onRunning(true);
+      props.onRunning?.(true);
       stop = followJob(started.job_id, setJob, (last) => {
         if (last !== null) setJob(last);
-        props.onRunning(false);
+        props.onRunning?.(false);
         void refetch();
       });
       setTyped("");
@@ -121,7 +132,7 @@ export function CohortPrsTab(props: {
 
   return (
     <div class="cohort-prs">
-      <Show when={!props.readOnly}>
+      <Show when={canScore()}>
         <div class="prs-add">
           <div class="ui action input prs-add-input">
             <input type="text" placeholder="Add scores by PGS Catalog id, e.g. PGS000018 PGS002308"
@@ -183,30 +194,49 @@ export function CohortPrsTab(props: {
         <Match when={(prs()?.scores.length ?? 0) === 0}>
           <Notice icon="chart bar" kind="info">
             <div class="header">No polygenic score for this cohort yet</div>
-            <p>Choose scores in the catalog above, or type their PGS Catalog ids: each is computed for every sample, against that sample's own inferred ancestry.</p>
+            <p>{canScore()
+              ? "Choose scores in the catalog above, or type their PGS Catalog ids: each is computed for every sample, against that sample's own inferred ancestry."
+              : (props.emptyHint ?? "No score has been computed here yet.")}</p>
           </Notice>
         </Match>
         <Match when={true}>
           <div class="prs-tools">
+            <div class="ui small buttons prs-view" role="group" aria-label="Show the scores">
+              <button type="button" class="ui button" classList={{ active: view() === "traits", teal: view() === "traits" }}
+                      aria-pressed={view() === "traits"} onClick={() => setView("traits")}>
+                <i class="chart area icon" aria-hidden="true" />By trait
+              </button>
+              <button type="button" class="ui button" classList={{ active: view() === "scores", teal: view() === "scores" }}
+                      aria-pressed={view() === "scores"} onClick={() => setView("scores")}>
+                <i class="table icon" aria-hidden="true" />By score
+              </button>
+            </div>
             <div class="ui small icon input">
               <input type="search" placeholder="Filter by trait or id" aria-label="Filter the scores" value={query()}
                      onInput={(event) => setQuery(event.currentTarget.value)} />
               <i class="search icon" aria-hidden="true" />
             </div>
-            <span class="muted">{scores().length} of {prs()?.scores.length} scores · percentile within each person's reference group</span>
+            <span class="muted">
+              <Show when={view() === "traits"} fallback={<>{scores().length} of {prs()?.scores.length} scores</>}>
+                {prs()?.traits.length} traits, {prs()?.scores.length} scores
+              </Show> · percentile within each person's reference group</span>
             <span class="spacer" />
-            <Show when={!props.readOnly}>
+            <Show when={canScore() && view() === "scores"}>
               <button type="button" class="ui small basic teal button" disabled={selected().size === 0 || running()}
                       onClick={() => void run([...selected()])}>
                 <i class="redo icon" aria-hidden="true" />Score {selected().size || ""} ticked again for everyone
               </button>
             </Show>
           </div>
+          <Show when={view() === "traits"}>
+            <PrsByTrait prs={prs()!} query={query()} label={props.label} ordinal={ordinal} chart={props.chart} />
+          </Show>
+          <Show when={view() === "scores"}>
           <div class="prs-table-wrap">
             <table class="ui very basic compact table prs-table">
               <thead>
                 <tr>
-                  <Show when={!props.readOnly}>
+                  <Show when={canScore()}>
                     <th class="tick">
                       <input type="checkbox" aria-label="Tick every score shown" checked={allTicked()}
                              onChange={() => setSelected(allTicked() ? new Set() : new Set(scores().map((s) => s.pgs_id)))} />
@@ -221,7 +251,7 @@ export function CohortPrsTab(props: {
                 <For each={scores()}>
                   {(score) => (
                     <tr classList={{ ticked: selected().has(score.pgs_id) }}>
-                      <Show when={!props.readOnly}>
+                      <Show when={canScore()}>
                         <td class="tick">
                           <input type="checkbox" aria-label={`Tick ${score.pgs_id}`} checked={selected().has(score.pgs_id)}
                                  onChange={() => toggle(score.pgs_id)} />
@@ -246,6 +276,7 @@ export function CohortPrsTab(props: {
               </tbody>
             </table>
           </div>
+          </Show>
         </Match>
       </Switch>
     </div>

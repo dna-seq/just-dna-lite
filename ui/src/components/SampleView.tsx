@@ -1,5 +1,6 @@
 import { createResource, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
-import { listReports, reportUrl, type ReportFile, type SampleInfo } from "../api/client";
+import { getSamplePrs, getSamplePrsChart, listReports, reportUrl, type ReportFile, type SampleInfo } from "../api/client";
+import { CohortPrsTab } from "./CohortPrs";
 import { Notice } from "./Fomantic";
 
 export const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -237,10 +238,10 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
             </Switch>
           </Match>
           <Match when={tab() === "prs"}>
-            <Notice icon="chart bar" kind="info">
-              <div class="header">Polygenic scores are in the current app for now</div>
-              <p>Scores computed for this sample are shown in its reports and in {CURRENT_APP}.</p>
-            </Notice>
+            <CohortPrsTab sourceKey={props.sample.sample_id} members={[props.sample.sample_id]}
+                          label={() => sampleTitle(props.sample)} readOnly={true}
+                          load={() => getSamplePrs(props.sample)} chart={(ids) => getSamplePrsChart(props.sample, ids)}
+                          emptyHint={`Scores are computed in a cohort that holds this sample (its Polygenic scores tab), or in ${CURRENT_APP}.`} />
           </Match>
           <Match when={tab() === "files"}>
             <Show when={!props.sample.normalized}>

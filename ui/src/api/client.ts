@@ -217,7 +217,6 @@ export const createCohort = (user: string, name: string, members: string[]): Pro
 export const changeCohort = (user: string, cohortId: string, change: CohortChange): Promise<Cohort> =>
   request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}`, { method: "PATCH", body: change });
 
-/** Remove a cohort from the list; its comparisons stay. */
 /** One person's result for one score in a cohort (`cohort_prs.PrsCell`). */
 export interface PrsCell {
   percentile: number | null;
@@ -226,22 +225,39 @@ export interface PrsCell {
   match_rate: number | null;
   ancestry: string;
   source: string;
+  /** The raw score, its distance from the reference group's mean in standard deviations, and just-prs's quality. */
+  score: number | null;
+  z_score: number | null;
+  quality_label: string;
 }
 
 /** One score across a cohort's members (`cohort_prs.CohortPrsScore`); a member's result is null when not scored. */
 export interface CohortPrsScore {
   pgs_id: string;
   trait: string;
+  /** just-prs's curated concept; empty when the score is not curated. */
+  concept: string;
   higher_percentile_means: string;
   curation_status: string;
   results: Record<string, PrsCell | null>;
+}
+
+/** The scores of one trait, what one distribution chart shows (`cohort_prs.CohortPrsTrait`). */
+export interface CohortPrsTrait {
+  label: string;
+  pgs_ids: string[];
 }
 
 export interface CohortPrs {
   members: string[];
   not_ready: Record<string, string>;
   scores: CohortPrsScore[];
+  /** The scores grouped by trait (curated concept, else reported trait), sorted by label. */
+  traits: CohortPrsTrait[];
 }
+
+/** A Vega-Lite spec, drawn as it comes (just-prs's `plot_trait_scores`). */
+export type VegaLiteSpec = Record<string, unknown>;
 
 /** One score of the PGS Catalog as just-prs lists it (`prs_catalog.PrsScoreRow`). */
 export interface PrsScoreRow {
@@ -271,6 +287,17 @@ export const searchPrsScores = (query: string, limit: number, offset: number): P
 export const getCohortPrs = (user: string, cohortId: string): Promise<CohortPrs> =>
   get(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs`);
 
+/** just-prs's distribution chart of these scores for the cohort, each member a series; a 422 says why there is none. */
+export const getCohortPrsChart = (user: string, cohortId: string, pgsIds: string[]): Promise<VegaLiteSpec> =>
+  get(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs/chart?${new URLSearchParams({ pgs_ids: pgsIds.join(",") })}`);
+
+/** One sample's polygenic scores, as a cohort of one (read only). */
+export const getSamplePrs = (sample: SampleInfo): Promise<CohortPrs> => get(`${samplePath(sample)}/prs`);
+
+/** The distribution chart of these scores for one sample. */
+export const getSamplePrsChart = (sample: SampleInfo, pgsIds: string[]): Promise<VegaLiteSpec> =>
+  get(`${samplePath(sample)}/prs/chart?${new URLSearchParams({ pgs_ids: pgsIds.join(",") })}`);
+
 /** Score PGS Catalog ids for every member, each against their own inferred ancestry; answers at once with the job. */
 export const startCohortPrs = (user: string, cohortId: string, pgsIds: string[]): Promise<JobView> =>
   request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs`, { method: "POST", body: { pgs_ids: pgsIds } });
@@ -285,6 +312,7 @@ export const addExampleCohort = (user: string, exampleId: string): Promise<Cohor
 export const startDownloads = (user: string, samples: string[]): Promise<JobView> =>
   request(`${userPath(user)}/downloads`, { method: "POST", body: { samples } });
 
+/** Remove a cohort from the list; its comparisons stay. */
 export const deleteCohort = (user: string, cohortId: string): Promise<void> =>
   request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}`, { method: "DELETE" });
 

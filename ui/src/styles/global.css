@@ -421,3 +421,19 @@ body { background: var(--tint); }
 .ui.form .details-grid input, .sample-details textarea { box-sizing: border-box; width: 100%; }
 .ui.form .details-grid > .field small { display: block; margin-top: 0.25rem; font-size: 0.85rem; line-height: 1.3; }
 .sample-details .details-actions { display: flex; align-items: center; gap: 0.8rem; }
+
+/* Polygenic scores, By trait: a row per trait, the open one holding just-prs's distribution chart. */
+.prs-view.ui.buttons .button { margin: 0; }
+.prs-traits { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.prs-trait { border: 1px solid #d9e2ec; border-radius: 6px; background: #fff; }
+.prs-trait.open { border-color: #5f9ea0; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06); }
+.prs-trait-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; width: 100%; padding: 10px 12px;
+  background: none; border: 0; text-align: left; cursor: pointer; font: inherit; }
+.prs-trait-head:hover { background: #f4f9f9; }
+.prs-trait-head:focus-visible { outline: 2px solid #5f9ea0; outline-offset: -2px; }
+.prs-trait-name { display: flex; flex-direction: column; flex: 1 1 16rem; min-width: 12rem; }
+.prs-trait-person { display: inline-flex; flex-direction: column; gap: 2px; min-width: 8rem; }
+.prs-trait-person .prs-bar { width: 6rem; }
+.prs-trait-body { padding: 4px 12px 12px; border-top: 1px solid #e6ecf0; }
+.prs-chart { width: 100%; min-height: 320px; }
+.prs-chart .vega-embed { width: 100%; }

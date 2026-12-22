@@ -1,5 +1,8 @@
 import { createMemo, createResource, createSignal, For, Match, onCleanup, Show, Switch, type Resource } from "solid-js";
 import {
+  getCohortPrs,
+  getCohortPrsChart,
+  startCohortPrs,
   comparisonUrl,
   finishedJob,
   followJob,
@@ -404,8 +407,11 @@ export function CohortView(props: ViewProps) {
               </Notice>
             }>
               {(cohort) => (
-                <CohortPrsTab user={props.user} cohortId={cohort().cohort_id} members={members()} label={memberLabel}
-                              readOnly={props.readOnly} onRunning={setPrsRunning} />
+                <CohortPrsTab sourceKey={`${props.user}/${cohort().cohort_id}`} members={members()} label={memberLabel}
+                              readOnly={props.readOnly} onRunning={setPrsRunning}
+                              load={() => getCohortPrs(props.user, cohort().cohort_id)}
+                              chart={(ids) => getCohortPrsChart(props.user, cohort().cohort_id, ids)}
+                              score={(ids) => startCohortPrs(props.user, cohort().cohort_id, ids)} />
               )}
             </Show>
           </Match>
