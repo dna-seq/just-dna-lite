@@ -180,7 +180,6 @@ beside this file.
 
 - `users/public` and `users/prod-review` runs used the retired HuggingFace coronary 2.0.0 (no genes, no studies):
   never use them for screenshots.
-- The scratch row-and-text diff script (`pair_diff.py`) deserves a home in `scripts/`.
 
 ## How things work here
 
