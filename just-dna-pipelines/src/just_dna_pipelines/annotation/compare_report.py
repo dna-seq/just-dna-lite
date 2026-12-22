@@ -238,7 +238,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                  for c, label in zip(ctxs, labels) for p in c.get("phenotype_modules") or []]
     # One Drug Response tab for everyone: each person's section keeps its heading, the tab label is shared.
     pgx = [{**p, "module_name": f"{p['module_name']}-{slot}", "display_name": f"{p['display_name']} · {label}",
-            "tab_label": p["display_name"]}
+            "tab_label": p["display_name"], "person_label": label}
            for slot, (c, label) in enumerate(zip(ctxs, labels)) for p in c.get("pgx_modules") or []]
     who = " and ".join([", ".join(labels[:-1]), labels[-1]]) if len(labels) > 2 else " and ".join(labels)
     description = (f"Every module's results for {who}, side by side. Each position is one row, with a column group per "

@@ -1743,6 +1743,11 @@ def test_drug_response_counts_read_positions_and_lists_read_drugs_first(tmp_path
     html = _render(pgx_modules=[{**data, "display_name": "PGx"}])
     assert "1 of the 3 drugs below have inferred results only" in html
     assert '<div class="number">2</div><div class="label">Inferred positions</div>' in html
+    assert "Nothing here was read from your file" in html           # warfarin: inferred only
+    # A comparison writes this section once per person, and the sentence names them (the seven-person cohort, 2026-12-22).
+    named = _render(pgx_modules=[{**data, "display_name": "PGx · Dad", "person_label": "Dad"}])
+    assert "Nothing here was read from Dad&#39;s file" in named or "Nothing here was read from Dad's file" in named
+    assert "Nothing here was read from your file" not in named
 
 
 @pytest.mark.parametrize(("clin_sig", "genotype", "evidence", "said"), [

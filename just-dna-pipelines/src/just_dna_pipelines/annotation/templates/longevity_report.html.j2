@@ -1231,7 +1231,7 @@ window.addEventListener("scroll", function() {
 </tbody>
 {% endmacro %}
 
-{% macro variant_table(variants, tbody_id, gene_href_base) %}
+{% macro variant_table(variants, tbody_id, gene_href_base, whose="your") %}
 {# A module that authors no weights gets no Weight column at all: an empty column on every row read as
    missing data (RM14). `weight_shown` is set by `report_logic.apply_weight_visibility`. Both column
    choices are made over every row, so the read table and the inferred fold have the same columns. #}
@@ -1252,7 +1252,7 @@ window.addEventListener("scroll", function() {
 {% if read %}
 {{ variant_table_shell(read, tbody_id, gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype, show_tier) }}
 {% else %}
-<p class="empty-message">Nothing here was read from your file: every result below is inferred.</p>
+<p class="empty-message">Nothing here was read from {{ whose }} file: every result below is inferred.</p>
 {% endif %}
 {% if inferred %}
 <details class="inferred-fold">
@@ -1814,7 +1814,7 @@ window.addEventListener("scroll", function() {
                     {% for g in d.genes %}{% if g|hgnc_url %}<a href="{{ g|hgnc_url }}" target="_blank" rel="noopener">{{ g }}</a>{% else %}{{ g }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
                 </p>
                 {% endif %}
-                {{ variant_table(d.variants, mod.module_name ~ loop.index ~ "TBody", none) }}
+                {{ variant_table(d.variants, mod.module_name ~ loop.index ~ "TBody", none, (mod.person_label ~ "'s") if mod.person_label else "your") }}
             </div>
         </article>
         {% endfor %}
