@@ -52,6 +52,11 @@ class ComparisonFile(BaseModel):
     samples: list[str] = Field(default_factory=list, description="Sample ids (user/sample) where the folder is a user's sample")
     modules: list[str] = Field(default_factory=list, description="Modules compared")
     not_compared: list[str] = Field(default_factory=list, description="Modules only some samples ran")
+    per_person: Optional[list[str]] = Field(
+        default=None,
+        description="Sections the page shows separately for each person; None for a comparison written before "
+                    "its manifest recorded them",
+    )
     versions_differ: dict[str, dict[str, list[Optional[str]]]] = Field(
         default_factory=dict, description="Per module whose version differed (allowed): label to [version, digest]"
     )
@@ -363,6 +368,7 @@ def list_comparisons(user: str) -> list[ComparisonFile]:
             samples=[_sample_id_of(d) for d in manifest.get("samples", [])],
             modules=manifest.get("modules", []),
             not_compared=manifest.get("not_compared", []),
+            per_person=manifest.get("per_person"),
             versions_differ=manifest.get("versions_differ", {}),
         ))
     return files

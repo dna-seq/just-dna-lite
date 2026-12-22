@@ -867,7 +867,7 @@ def test_a_cohort_prs_job_scores_each_person_and_the_table_shows_where_each_cell
     scorer = _FakeScorer()
     monkeypatch.setattr(module_prs, "just_prs_scorer", scorer)
     monkeypatch.setattr(prs_worker, "sample_ancestry", lambda folder: {"superpopulation": "EUR", "confidence": 0.95})
-    s1, s2 = _prepared(home, "alice", "s1"), _prepared(home, "alice", "s2")
+    _, s2 = _prepared(home, "alice", "s1"), _prepared(home, "alice", "s2")
     add_sample(home, "alice", "raw.vcf")                                    # listed, never annotated
     (s2 / "prs_results.json").write_text(json.dumps([{"pgs_id": "PGS000777", "percentile": 12.5,
                                                       "trait_reported": "from the tab"}]), encoding="utf-8")
@@ -1144,6 +1144,7 @@ def test_a_comparison_job_writes_the_report_the_api_lists_and_serves(
     assert listed[0]["samples"] == ["alice/s1", "bob/s2"]           # folders read back as the sample ids compared
     assert listed[0]["modules"] == manifest["modules"] == ["m"]
     assert listed[0]["versions_differ"] == {}
+    assert listed[0]["per_person"] == manifest["per_person"] == []    # recorded, and empty: no module shown apart
     served = client.get(listed[0]["url"])
     assert served.status_code == 200 and served.headers["content-type"].startswith("text/html")
     assert served.content == written.read_bytes() and listed[0]["size_bytes"] == len(served.content)
@@ -1151,6 +1152,13 @@ def test_a_comparison_job_writes_the_report_the_api_lists_and_serves(
     assert client.get("/api/users/bob/comparisons").json() == []
     assert client.get(f"/api/users/alice/comparisons/{written.with_suffix('.manifest.json').name}").status_code == 400
     assert client.get("/api/users/alice/comparisons/absent.html").status_code == 404
+
+    # A comparison written before its manifest recorded the sections shown per person says it does not know.
+    manifest_path = written.with_suffix(".manifest.json")
+    manifest_path.write_text(json.dumps({k: v for k, v in manifest.items() if k != "per_person"}), encoding="utf-8")
+    assert client.get("/api/users/alice/comparisons").json()[0]["per_person"] is None
+    manifest_path.write_text(json.dumps({**manifest, "per_person": ["Drug response"]}), encoding="utf-8")
+    assert client.get("/api/users/alice/comparisons").json()[0]["per_person"] == ["Drug response"]
 
 
 def test_a_module_version_that_differs_fails_the_job_with_the_versions(
