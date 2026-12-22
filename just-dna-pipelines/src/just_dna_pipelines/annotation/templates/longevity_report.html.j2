@@ -2033,7 +2033,9 @@ window.addEventListener("scroll", function() {
     {% set ns_risk = namespace(rows=[]) %}
     {% if longevity %}{% for v in longevity.risk_rows or [] %}{% set ns_risk.rows = ns_risk.rows + [{"v": v, "module": "Longevity Map"}] %}{% endfor %}{% endif %}
     {% for mod in other_modules %}{% for v in mod.risk_rows or [] %}{% set ns_risk.rows = ns_risk.rows + [{"v": v, "module": mod.display_name}] %}{% endfor %}{% endfor %}
-    {% if multi_section and ns_risk.rows %}
+    {# A comparison has no such list (Anton, 2026-12-22, of the seven-person page's 581 chips: "huge red list
+       non-connected to person. Drop?"): each section's own table marks the higher-risk rows per person. #}
+    {% if multi_section and ns_risk.rows and not comparison_overview %}
     <section class="report-section" id="higher-risk" data-tab="overview">
         <p class="section-kicker">Summary</p>
         <h2>Higher-risk results</h2>

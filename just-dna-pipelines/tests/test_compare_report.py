@@ -629,6 +629,8 @@ def test_the_overview_opens_on_who_is_compared_and_how_their_sections_compare(mo
     glance = html.split('<table class="ui glance-table">')[1].split("</table>")[0]
     assert glance.index('<th id="summaryAnton">Anton</th>') < glance.index('<th id="summaryLivia">Livia</th>')
     assert "What each section read" not in html
+    # no page-wide list of higher-risk chips in a comparison (Anton, 2026-12-22: 581 chips tied to no person)
+    assert 'id="higher-risk"' not in html and "Higher-risk results" not in html
 
 
 def _placed(rsid: str, genotype: list[str], chrom: str, start: int, ref: str) -> dict:

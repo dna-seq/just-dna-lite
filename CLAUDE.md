@@ -757,7 +757,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   (`_variant_sign` < 0), so every counted row is marked; it sorts higher-risk, then lower-risk, then the rest, each by
   `priority` (high first), stably, after read before inferred; inferred rows are never marked. Each marked row gets an
   anchor (`risk_anchor`, `tabindex=-1`), a red tint and a *Higher risk* badge; the section lists them under its summary
-  card (whose count links there), a multi-section report lists all of them at the top, and `revealRow` opens a row past
+  card (whose count links there), a multi-section report lists all of them at the top (a comparison does not: 581 chips tied to no person on the seven-person page, Anton, 2026-12-22; its sections' own tables mark them per person), and `revealRow` opens a row past
   the preview or in a fold and focuses it. Tests: `tests/test_report_logic.py` (the reveal runs in node).
 - **A report of several sections is tabbed** (Anton, 2026-12-20: "a tabbed report instead of a long html one, where
   the first page is stats and the list of what was run and the others are a tab per module"). `<main>` carries
