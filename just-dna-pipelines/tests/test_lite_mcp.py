@@ -291,7 +291,7 @@ EXPECTED_TOOLS = {
     # cohorts and samples, the HTTP API's functions (`cohort_ops`)
     "list_cohorts", "get_cohort", "create_cohort", "change_cohort", "delete_cohort", "list_example_cohorts",
     "add_example_cohort", "download_public_samples", "search_prs_scores", "get_cohort_scores", "get_sample_scores",
-    "score_cohort", "get_score_chart", "start_comparison", "list_comparisons", "get_sample_quality",
+    "score_cohort", "score_sample", "get_score_chart", "start_comparison", "list_comparisons", "get_sample_quality",
     "get_sample_details", "change_sample_details",
 }
 

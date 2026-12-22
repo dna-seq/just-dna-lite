@@ -739,12 +739,24 @@ def score_cohort(
         return _view(cohort_ops.start_cohort_scoring(user, cohort_id, pgs_ids))
 
 
+@mcp.tool(annotations={"openWorldHint": False})
+def score_sample(
+    user: USER,
+    sample: str,
+    pgs_ids: Annotated[list[str], Field(description="PGS Catalog ids, from search_prs_scores", min_length=1, max_length=cohort_ops.PRS_JOB_MAX_IDS)],
+) -> JobView:
+    """Score the ids for one genome in a worker process, as score_cohort does for a cohort; returns the job."""
+    with _ops():
+        return _view(cohort_ops.start_sample_scoring(user, sample, pgs_ids))
+
+
 @mcp.tool(annotations=READ_ONLY)
 def get_score_chart(
     user: USER,
     pgs_ids: Annotated[list[str], Field(description="Usually one trait's ids, from `traits` of get_cohort_scores", min_length=1)],
     cohort_id: Annotated[Optional[str], Field(description="Chart this cohort's members")] = None,
     sample: Annotated[Optional[str], Field(description="Or chart this one genome of the user")] = None,
+    names: Annotated[Optional[list[str]], Field(description="The series' names, one per member in order; default each sample's name")] = None,
 ) -> dict[str, Any]:
     """just-prs's distribution chart as a Vega-Lite spec: the reference populations' curves with each person's
     position on each score, the chart the web UI draws. Give a cohort_id or a sample."""
@@ -752,8 +764,8 @@ def get_score_chart(
         raise _fail("Give a cohort_id or a sample, not both")
     with _ops():
         if cohort_id is not None:
-            return cohort_ops.cohort_chart(user, cohort_id, pgs_ids)
-        return cohort_ops.sample_chart(user, sample or "", pgs_ids)
+            return cohort_ops.cohort_chart(user, cohort_id, pgs_ids, names)
+        return cohort_ops.sample_chart(user, sample or "", pgs_ids, names)
 
 
 @mcp.tool(annotations={"openWorldHint": False})

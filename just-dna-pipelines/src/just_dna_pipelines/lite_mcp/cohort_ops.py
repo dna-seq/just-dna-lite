@@ -242,34 +242,58 @@ def _pgs_ids(pgs_ids: list[str], limit: int) -> list[str]:
     return ids
 
 
-def score_chart(members: list[str], pgs_ids: list[str]) -> dict[str, Any]:
-    """just-prs's distribution chart (Vega-Lite) of these scores, one series per member."""
+def _series_names(members: list[str], names: Optional[list[str]]) -> Optional[list[str]]:
+    if names is None:
+        return None
+    names = [n.strip() for n in names]
+    if len(names) != len(members):
+        raise Invalid(f"Give one name per member, in order: {len(members)} members, {len(names)} names")
+    if any(not n or len(n) > COHORT_NAME_MAX for n in names):
+        raise Invalid(f"Each name needs 1 to {COHORT_NAME_MAX} characters")
+    if len(set(names)) != len(names):
+        raise Invalid("Each member needs a name of its own")
+    return names
+
+
+def score_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None) -> dict[str, Any]:
+    """just-prs's distribution chart (Vega-Lite) of these scores, one series per member, named by *names* (one per
+    member, in order) or else by each sample's name."""
     try:
-        return cohort_prs.prs_chart(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS))
+        return cohort_prs.prs_chart(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS), _series_names(members, names))
     except cohort_prs.NothingToChart as exc:
         raise Invalid(str(exc)) from exc
 
 
-def cohort_chart(user: str, cohort_id: str, pgs_ids: list[str]) -> dict[str, Any]:
-    return score_chart(_stored_cohort(user, cohort_id).members, pgs_ids)
+def cohort_chart(user: str, cohort_id: str, pgs_ids: list[str], names: Optional[list[str]] = None) -> dict[str, Any]:
+    return score_chart(_stored_cohort(user, cohort_id).members, pgs_ids, names)
 
 
-def sample_chart(user: str, sample: str, pgs_ids: list[str]) -> dict[str, Any]:
-    return score_chart([listed_sample(user, sample).sample_id], pgs_ids)
+def sample_chart(user: str, sample: str, pgs_ids: list[str], names: Optional[list[str]] = None) -> dict[str, Any]:
+    return score_chart([listed_sample(user, sample).sample_id], pgs_ids, names)
+
+
+def _start_scoring(user: str, members: list[str], pgs_ids: list[str]) -> JobRecord:
+    """A job scoring the ids for each member (each against their own inferred ancestry); a member not prepared
+    yet (not downloaded, not annotated) is refused, naming it."""
+    ids = _pgs_ids(pgs_ids, PRS_JOB_MAX_IDS)
+    if not members:
+        raise Invalid("The cohort has no members")
+    unready = {m: r for m in members if (r := cohort_prs.not_ready_reason(m)) is not None}
+    if unready:
+        raise Invalid("; ".join(f"{m}: {r}" for m, r in unready.items()))
+    return jobs.create_prs_job(members, PrsRequest(
+        user=user, pgs_ids=ids, sample_dirs=[str(cohort_prs.sample_dir(m)) for m in members]))
 
 
 def start_cohort_scoring(user: str, cohort_id: str, pgs_ids: list[str]) -> JobRecord:
-    """A job scoring the ids for every member (each against their own inferred ancestry); a member not prepared
-    yet (not downloaded, not annotated) is refused, naming it."""
-    cohort = _stored_cohort(user, cohort_id)
-    ids = _pgs_ids(pgs_ids, PRS_JOB_MAX_IDS)
-    if not cohort.members:
-        raise Invalid("The cohort has no members")
-    unready = {m: r for m in cohort.members if (r := cohort_prs.not_ready_reason(m)) is not None}
-    if unready:
-        raise Invalid("; ".join(f"{m}: {r}" for m, r in unready.items()))
-    return jobs.create_prs_job(cohort.members, PrsRequest(
-        user=user, pgs_ids=ids, sample_dirs=[str(cohort_prs.sample_dir(m)) for m in cohort.members]))
+    """A job scoring the ids for every member of the cohort."""
+    return _start_scoring(user, _stored_cohort(user, cohort_id).members, pgs_ids)
+
+
+def start_sample_scoring(user: str, sample: str, pgs_ids: list[str]) -> JobRecord:
+    """A job scoring the ids for one genome, as a cohort of one (report-ui-builder, 2026-12-22: the sample tab
+    could read scores but not compute them)."""
+    return _start_scoring(user, [listed_sample(user, sample).sample_id], pgs_ids)
 
 
 def annotated_sample_dir(sample_id: str) -> Path:

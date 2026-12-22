@@ -89,6 +89,7 @@ EXPECTED_ROUTES = {
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs/chart"),
     ("GET", "/api/samples/{user}/{sample}/prs"),
     ("GET", "/api/samples/{user}/{sample}/prs/chart"),
+    ("POST", "/api/samples/{user}/{sample}/prs"),
     ("GET", "/api/samples/{user}/{sample}/details"),
     ("GET", "/api/samples/{user}/{sample}/qc"),
     ("PATCH", "/api/samples/{user}/{sample}/details"),
@@ -866,6 +867,13 @@ def test_a_cohort_prs_job_scores_each_person_and_the_table_shows_where_each_cell
     assert by_id["PGS000777"]["results"]["alice/s2"]["source"] == "prs_tab"
     assert by_id["PGS000777"]["results"]["alice/s2"]["percentile"] == 12.5
 
+    add_sample(home, "alice", "s1.vcf")                                    # one genome alone, as a cohort of one
+    alone = client.post("/api/samples/alice/s1/prs", json={"pgs_ids": ["PGS000011"]})
+    assert alone.status_code == 202, alone.text
+    assert prs_worker.run_prs(jobs.job_dir(alone.json()["job_id"])).status == "succeeded"
+    assert "PGS000011" in {r["pgs_id"] for r in client.get("/api/samples/alice/s1/prs").json()["scores"]}
+    assert client.post("/api/samples/alice/raw/prs", json={"pgs_ids": ["PGS000011"]}).status_code == 400
+
     with_raw = client.post("/api/users/alice/cohorts", json={"members": ["alice/s1", "alice/raw"]}).json()
     refused = client.post(f"/api/users/alice/cohorts/{with_raw['cohort_id']}/prs", json={"pgs_ids": ["PGS000018"]})
     assert refused.status_code == 400 and "alice/raw" in refused.json()["detail"]
@@ -946,6 +954,13 @@ def test_a_cohort_s_scores_come_grouped_by_trait_and_chart_as_the_prs_tab_draws_
     assert one.status_code == 200, one.text
     assert {p["z_score"] for p in _chart_points(one.json()) if p.get("pgs_id") == "PGS000010" and "z_score" in p} == {2.5}
     assert client.get("/api/samples/alice/nope/prs").status_code == 404
+
+    named = client.get(f"{url}/chart", params={"pgs_ids": "PGS000010", "names": ["Alice", "Bob"]})
+    assert named.status_code == 200, named.text                 # the names the UI shows, in member order
+    assert {p["sample"] for p in _chart_points(named.json()) if p.get("pgs_id") == "PGS000010" and "sample" in p} == {
+        "Alice", "Bob"}
+    for names in (["Alice"], ["Alice", "Alice"], ["Alice", " "]):
+        assert client.get(f"{url}/chart", params={"pgs_ids": "PGS000010", "names": names}).status_code == 422
 
 
 def test_sample_details_changed_over_http_keep_what_the_reflex_ui_wrote_and_it_reads_them_back(

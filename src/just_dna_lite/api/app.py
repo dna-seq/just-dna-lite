@@ -714,13 +714,14 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         user: str,
         cohort_id: str,
         pgs_ids: Annotated[str, Query(description="Comma-separated PGS Catalog ids, usually one trait's")],
+        names: Annotated[Optional[list[str]], Query(description="The series' names, one per member in order (repeat the parameter); default each sample's name")] = None,
     ) -> dict[str, Any]:
         """just-prs's distribution chart (a Vega-Lite spec, the PRS tab's chart) of these scores, each member's
         results as their own series; a trait's ids from ``GET .../prs`` ``traits`` make its By trait chart. 422 when
         no member has one of them scored against a reference distribution."""
         _public_only(safe_component(user, "user"))
         with ops_errors(status.HTTP_422_UNPROCESSABLE_CONTENT):
-            return cohort_ops.cohort_chart(user, cohort_id, pgs_ids.split(","))
+            return cohort_ops.cohort_chart(user, cohort_id, pgs_ids.split(","), names)
 
     @app.get("/api/samples/{user}/{sample}/prs", tags=["samples"], operation_id="getSamplePrs")
     def get_sample_prs(user: str, sample: str) -> cohort_prs.CohortPrs:
@@ -735,11 +736,12 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         user: str,
         sample: str,
         pgs_ids: Annotated[str, Query(description="Comma-separated PGS Catalog ids, usually one trait's")],
+        names: Annotated[Optional[list[str]], Query(description="The series' names, one per member in order (repeat the parameter); default each sample's name")] = None,
     ) -> dict[str, Any]:
         """just-prs's distribution chart (Vega-Lite) of these scores for this sample; 422 as for a cohort's."""
         _public_only(safe_component(user, "user"))
         with ops_errors(status.HTTP_422_UNPROCESSABLE_CONTENT):
-            return cohort_ops.sample_chart(user, sample, pgs_ids.split(","))
+            return cohort_ops.sample_chart(user, sample, pgs_ids.split(","), names)
 
     @app.post(
         "/api/users/{user}/cohorts/{cohort_id}/prs",
@@ -756,6 +758,20 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
             record = cohort_ops.start_cohort_scoring(safe_component(user, "user"), cohort_id, body.pgs_ids)
         log_message(message_type="api:cohort_prs_started", job_id=record.job_id, cohort=cohort_id,
                     pgs_ids=record.prs.pgs_ids if record.prs else [])
+        response.headers["Location"] = f"/api/jobs/{record.job_id}"
+        return server._view(record)
+
+    @app.post(
+        "/api/samples/{user}/{sample}/prs",
+        tags=["samples"],
+        operation_id="scoreSamplePrs",
+        status_code=status.HTTP_202_ACCEPTED,
+        dependencies=[refuse_when_immutable("Scoring polygenic scores")],
+    )
+    def score_sample_prs(user: str, sample: str, body: PrsStart, response: Response) -> JobView:
+        """Score the ids for this genome in a worker process, as a cohort of one; answers at once with the job."""
+        with ops_errors():
+            record = cohort_ops.start_sample_scoring(safe_component(user, "user"), sample, body.pgs_ids)
         response.headers["Location"] = f"/api/jobs/{record.job_id}"
         return server._view(record)
 

@@ -99,7 +99,7 @@ cohort made here shows in the web UI at once, and a refusal reads the same words
 | `list_example_cohorts` / `add_example_cohort` | The configured cohorts of public genomes, and copying one into a user's list. |
 | `download_public_samples` | A job that fetches the public genomes a cohort lists as not downloaded. |
 | `search_prs_scores` | PGS Catalog scores by name, trait or curated concept, each saying whether it gives a population percentile. |
-| `score_cohort` | A job that scores PGS ids for every member, each against their own inferred ancestry. |
+| `score_cohort` / `score_sample` | A job that scores PGS ids for every member (or one genome), each against their own inferred ancestry. |
 | `get_cohort_scores` / `get_sample_scores` | The scores already computed, side by side and grouped by trait. Reading scores nothing. |
 | `get_score_chart` | just-prs's distribution chart as a Vega-Lite spec, one series per person. |
 | `start_comparison` / `list_comparisons` | A job writing one report for several genomes, and the reports written. |

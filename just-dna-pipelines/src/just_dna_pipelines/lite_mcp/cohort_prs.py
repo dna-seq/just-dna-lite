@@ -171,12 +171,13 @@ def _container_width(spec: dict[str, Any]) -> dict[str, Any]:
     return spec
 
 
-def prs_chart(members: list[str], pgs_ids: list[str]) -> dict[str, Any]:
+def prs_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None) -> dict[str, Any]:
     """just-prs's distribution chart of *pgs_ids* with each member's scores as their own series: the reference
     population's curves, then every scored person's position on each model. The superpopulation most members were
-    read against is the one drawn first. NothingToChart when there is nothing to draw."""
+    read against is the one drawn first. Each series is named by *names* (one per member, in order: the names the
+    UI shows), else by `member_labels`. NothingToChart when there is nothing to draw."""
     rows = _member_rows(members)
-    labels = member_labels(members)
+    labels = dict(zip(members, names)) if names is not None else member_labels(members)
     wanted = set(pgs_ids)
     per_person = {labels[m]: [{**row, "trait_reported": row.get("trait_reported") or row.get("trait") or ""}
                               for i, (row, _) in sorted(rows[m].items())
