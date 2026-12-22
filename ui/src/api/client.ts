@@ -146,6 +146,8 @@ export interface JobSample {
   requested: string;
   status: string;
   error: string | null;
+  /** The Dagster run of an annotation job's sample; null for a comparison, scores or a download (worker processes). */
+  run_id?: string | null;
 }
 
 export interface JobView {
@@ -155,7 +157,19 @@ export interface JobView {
   error: string | null;
   output_path: string | null;
   samples?: JobSample[];
+  created_at?: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+  /** The modules an annotation job runs; empty for the other kinds. */
+  modules?: string[];
+  /** The last lines of the worker's log. */
+  log_tail?: string[];
+  /** Dagster's address on this machine; a sample's run is `${dagster_ui}/runs/${run_id}`. */
+  dagster_ui?: string;
 }
+
+/** The latest jobs of this installation, newest first (`GET /api/jobs`, at most 100). */
+export const listJobs = (limit = 100): Promise<JobView[]> => get(`/api/jobs?limit=${limit}`);
 
 /** The job states after which a job changes no more (`jobs.ACTIVE` is the other two). */
 export const finishedJob = (job: JobView): boolean => job.status !== "queued" && job.status !== "running";

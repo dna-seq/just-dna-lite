@@ -16,7 +16,10 @@ click-through against the old UI (654037196); the builds are mine. **Every check
   (`StartView.tsx`, `journey.ts` extracted from `webui/pages/annotate.py`; the two pills open the Sample editor and the
   example cohort). Not yet: `ui_build.ensure_ui_build` does not see a change to `docs/FAQ.md` (the lead's file).
 - **Next, in order, not started:**
-  1. **Runs tab** on a sample and a cohort: `GET /api/jobs?limit=100`, filtered by the sample ids, polled while one is
+  1. **Runs tab, half built**: `ui/src/components/Runs.tsx` (`RunsTab`, type-checks, committed, NOT wired in and never
+     run in a browser; no CSS yet for `.runs`, `.run-card`, `.run-row`, `.run-log`). Left: add a `runs` TabButton and
+     Match in `SampleView.tsx` and `CohortPanel.tsx`, make `compare` open it, style it, click through it, screenshot.
+     The plan was: on a sample and a cohort: `GET /api/jobs?limit=100`, filtered by the sample ids, polled while one is
      active; per job its kind, status, times, samples, modules, error, `log_tail`, and for an annotation job a link
      `${dagster_ui}/runs/${run_id}` (`JobView` has `created_at`, `started_at`, `finished_at`, `modules`, `log_tail`,
      `dagster_ui`; each sample entry has `run_id`; add them to the TS type). Comparison and PRS jobs are worker

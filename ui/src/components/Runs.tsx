@@ -1,0 +1,154 @@
+import { createEffect, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { comparisonUrl, finishedJob, listJobs, type JobView } from "../api/client";
+
+const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
+
+const KIND: Record<string, { words: string; icon: string }> = {
+  annotation: { words: "Annotation", icon: "tasks" },
+  comparison: { words: "Comparison report", icon: "columns" },
+  prs: { words: "Polygenic scores", icon: "chart bar" },
+  download: { words: "Download of public genomes", icon: "download" },
+};
+
+const STATUS_COLOUR: Record<string, string> = {
+  queued: "grey", running: "blue", succeeded: "green", partial: "orange", failed: "red", cancelled: "grey",
+};
+
+function took(job: JobView, now: number): string {
+  if (!job.started_at) return "not started yet";
+  const end = job.finished_at ? Date.parse(job.finished_at) : now;
+  const seconds = Math.max(0, Math.round((end - Date.parse(job.started_at)) / 1000));
+  const words = seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+  return job.finished_at ? `took ${words}` : `running for ${words}`;
+}
+
+/** Every analysis run that touches the given samples (Anton, 2026-12-22: "why I do not have a tab on Analysis runs
+ * ... where the dagster link and status are"): its kind, status, times, samples, modules, error, the end of its log,
+ * and for an annotation each sample's run in Dagster. Read from `GET /api/jobs` and read again every few seconds
+ * while a run is queued or running. `onActive` tells the tab whether to show its running badge. */
+export function RunsTab(props: {
+  sampleIds: string[];
+  user: string;
+  label: (sampleId: string) => string;
+  moduleTitle?: (name: string) => string;
+  onActive?: (active: boolean) => void;
+  onOpenReport?: (url: string, title: string) => void;
+}) {
+  const [jobs, { refetch }] = createResource(() => listJobs());
+  const [now, setNow] = createSignal(Date.now());
+  const mine = (): JobView[] => {
+    const wanted = new Set(props.sampleIds);
+    return (jobs.latest ?? []).filter((job) => (job.samples ?? []).some((s) => wanted.has(s.sample_id ?? s.requested)));
+  };
+  const active = () => mine().some((job) => !finishedJob(job));
+  createEffect(() => props.onActive?.(active()));
+  const timer = setInterval(() => {
+    setNow(Date.now());
+    if (active()) void refetch();
+  }, 3000);
+  onCleanup(() => clearInterval(timer));
+  const title = (name: string) => props.moduleTitle?.(name) ?? name;
+  return (
+    <div class="runs">
+      <div class="runs-head">
+        <span class="list-heading">Analysis runs</span>
+        <button type="button" class="ui mini basic button" onClick={() => void refetch()}>
+          <i class="sync alternate icon" classList={{ loading: jobs.loading }} aria-hidden="true" />Refresh
+        </button>
+      </div>
+      <Switch>
+        <Match when={jobs.error}>
+          <div class="ui negative message">The runs could not be read: {String(jobs.error?.message)}</div>
+        </Match>
+        <Match when={jobs.latest === undefined}>
+          <p class="muted"><i class="notched circle loading icon" />Reading the runs…</p>
+        </Match>
+        <Match when={mine().length === 0}>
+          <p class="muted">No run yet for {props.sampleIds.length === 1 ? "this sample" : "these samples"}. <b>New analysis</b> starts one, and it shows here while it runs.</p>
+        </Match>
+        <Match when={true}>
+          <ul class="run-list">
+            <For each={mine()}>
+              {(job) => {
+                const kind = () => KIND[job.kind] ?? { words: job.kind, icon: "cog" };
+                const dagsterRuns = () => (job.samples ?? []).filter((s) => s.run_id);
+                return (
+                  <li class="run-card" classList={{ "run-active": !finishedJob(job) }}>
+                    <div class="run-top">
+                      <i class={`large ${kind().icon} icon`} aria-hidden="true" />
+                      <span class="run-title">{kind().words}</span>
+                      <span class={`ui small ${STATUS_COLOUR[job.status] ?? "grey"} label`}>
+                        <Show when={!finishedJob(job)}><i class="sync alternate loading icon" aria-hidden="true" /></Show>
+                        {job.status}
+                      </span>
+                      <span class="spacer" />
+                      <Show when={job.kind === "comparison" && job.status === "succeeded" && job.output_path}>
+                        <a class="ui small teal button" href={comparisonUrl(props.user, job.output_path ?? "")} target="_blank" rel="noopener"
+                           onClick={(event) => {
+                             if (!props.onOpenReport || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                             event.preventDefault();
+                             props.onOpenReport(comparisonUrl(props.user, job.output_path ?? ""), "Comparison report");
+                           }}>
+                          <i class="columns icon" aria-hidden="true" />Open report
+                        </a>
+                      </Show>
+                    </div>
+                    <div class="run-meta">
+                      {job.created_at ? `Started ${when.format(new Date(job.created_at))}` : "Start time not recorded"} · {took(job, now())}
+                      <span class="muted"> · run {job.job_id}</span>
+                    </div>
+                    <div class="run-row">
+                      <b>Samples</b>
+                      <For each={job.samples ?? []}>
+                        {(sample) => (
+                          <span class="ui basic label" title={sample.error ?? undefined} classList={{ red: sample.status === "failed" }}>
+                            {props.label(sample.sample_id ?? sample.requested)}
+                            <Show when={sample.status !== job.status}><span class="detail">{sample.status}</span></Show>
+                          </span>
+                        )}
+                      </For>
+                    </div>
+                    <div class="run-row">
+                      <b>Modules</b>
+                      <Show when={(job.modules ?? []).length > 0}
+                            fallback={<span class="muted">{job.kind === "comparison" ? "the modules of each sample's latest annotation" : "none: this run reads no modules"}</span>}>
+                        <For each={job.modules ?? []}>{(name) => <span class="ui basic label" title={name}>{title(name)}</span>}</For>
+                      </Show>
+                    </div>
+                    <div class="run-row">
+                      <b>Dagster</b>
+                      <Show when={dagsterRuns().length > 0}
+                            fallback={
+                              <span class="muted">
+                                {job.kind === "annotation" ? "its run has not been created yet" : "runs as a background worker, not as a Dagster run; its log is below"}
+                                <Show when={job.dagster_ui}>{" "}· <a href={job.dagster_ui} target="_blank" rel="noopener">open Dagster</a></Show>
+                              </span>
+                            }>
+                        <For each={dagsterRuns()}>
+                          {(sample) => (
+                            <a class="ui small basic blue button" href={`${job.dagster_ui}/runs/${sample.run_id}`} target="_blank" rel="noopener">
+                              <i class="external alternate icon" aria-hidden="true" />{props.label(sample.sample_id ?? sample.requested)} in Dagster
+                            </a>
+                          )}
+                        </For>
+                      </Show>
+                    </div>
+                    <Show when={job.error}>
+                      <div class="ui negative message run-error">{job.error}</div>
+                    </Show>
+                    <Show when={(job.log_tail ?? []).length > 0}>
+                      <details class="run-log" open={!finishedJob(job) || job.status === "failed"}>
+                        <summary>Log, last {(job.log_tail ?? []).length} lines</summary>
+                        <pre>{(job.log_tail ?? []).join("\n")}</pre>
+                      </details>
+                    </Show>
+                  </li>
+                );
+              }}
+            </For>
+          </ul>
+        </Match>
+      </Switch>
+    </div>
+  );
+}
