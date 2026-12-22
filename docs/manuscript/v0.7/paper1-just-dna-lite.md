@@ -310,8 +310,8 @@ In the registry, a researcher claims a namespace and publishes a compiled module
 
 ## **4. Benchmarking and Validation**
 
-<!-- @rev ST5 rounds=5 by=claude:2026-10-27,claude:2026-10-28,claude:2026-11-20,claude:2026-12-13,claude:2026-12-13 -->
-The benchmarks in this section measure how fast the platform annotates a genome and computes polygenic scores, how much memory it uses, and how closely its scoring engines agree with each other and with an external tool. Two audits count how many PGS Catalog scores just-prs can score and place on a reference distribution (Section 4.3), and a leave-one-out test measures how well the ancestry classifier separates the reference superpopulations (Section 4.4). Agreement with PLINK2 shows only that, on one genome and 100 scores, just-prs computes the additive weighted sum over the variants both tools can place as an established tool does. None of these tests checks whether the annotations themselves are correct or how well a score predicts its trait.
+<!-- @rev ST5 rounds=6 by=claude:2026-10-27,claude:2026-10-28,claude:2026-11-20,claude:2026-12-13,claude:2026-12-13,claude:2026-12-22 -->
+The benchmarks in this section measure how fast the platform annotates a genome and computes polygenic scores, how much memory it uses, and how closely its scoring engines agree with each other and with an external tool. Two audits count how many PGS Catalog scores just-prs can score and place on a reference distribution (Section 4.3), and a leave-one-out test measures how well the ancestry classifier separates the reference superpopulations (Section 4.4). Agreement with PLINK2 shows only that, on one genome and 100 scores, just-prs computes the additive weighted sum over the variants both tools can place as an established tool does. Section 4.5 reports three checks of the annotation modules: whether the engine returns every genotype a module lists, and whether the modules' effect directions agree with PGS Catalog weights and with cohort summary statistics. None of these tests measures how well an annotation or a score predicts a person's trait.
 <!-- @/rev ST5 -->
 
 ### **4.1 Annotation Speed**
@@ -419,6 +419,30 @@ The ancestry classifier of Section 3.2.2 has no separate test set. In leave-one-
 
 This measures how well the five groups separate within the panel. It is likely an optimistic estimate for real use, which was not tested. The test classified panel members whose genotypes were all known, while a user's genome is projected onto the panel's components on its own (with FRAPOSA), with every model position its VCF does not list assumed to carry the reference allele, so its accuracy may be lower. Accuracy on admixed genomes and on populations the panel does not sample was not measured (Section 5.4).
 <!-- @/rev F7 -->
+
+
+<!-- @rev MV1 rounds=1 by=claude:2026-12-22 -->
+### **4.5 Module Validation**
+
+The platform carries three checks of an annotation module (`pipelines validate-module`). We ran them on the 27 modules that the production registry served on 18 December 2026, each downloaded and verified against its digest. These are the registry's modules, published under five namespaces, so the set differs from the one in Table 1. Table 4 gives the totals, and the committed results list every comparison per module (`docs/validation/production_2026-12-18.md` and the JSON file beside it).
+
+*Known-answer genomes.* Every genotype a module lists at a placed position is written into synthetic callsets and annotated through the same engine that reads a user's file. Each genotype must come back matched to its own row. All 897,066 genotypes in 22 modules did. The other five modules lead with haplotype or drug tables, which this check does not cover. The check compares the engine with the modules' own tables, so it shows that the engine applies a module as written, not that the module's content is right.
+
+*Direction against the PGS Catalog.* Where a PGS Catalog score is mapped to the same trait identifier as a module row and carries the same variant, the sign of the module's effect is compared with the sign of the score's weight for the same allele, after the score is oriented by the curated direction that just-prs publishes for it. Six modules had any such comparison, and 1,341 of 1,385 comparisons agreed (96.8%).
+
+*Direction in cohort summary statistics.* The same comparison is made against genome-wide association results from FinnGen release 12 (Kurki et al., 2023) and from the Pan-UK Biobank (Karczewski et al., 2025). FinnGen is a separate cohort from the UK Biobank, which contributed to most of the studies the modules cite, so we read agreement in FinnGen as replication. Only the sleep module had traits with a FinnGen phenotype, and 64 of its 80 comparisons agreed (95% Wilson interval 70.0 to 87.3%): 25 of 25 for restless legs syndrome and 39 of 55 for insomnia. Agreement in the Pan-UK Biobank (1,228 of 1,255 comparisons in four modules) is not an independent test, for the same reason, and is reported apart.
+
+**Table 4.** Module validation on the 27 production modules of 18 December 2026. A comparison is made only where a module row can be compared; most rows have no PGS Catalog score or public cohort result for their trait and are not assessed.
+
+| Check | Modules with a comparison | Comparisons | Agreeing | Compared with |
+| :--- | ---: | ---: | ---: | :--- |
+| Known-answer genomes | 22 | 897,066 | 897,066 | the module's own table |
+| Direction against PGS Catalog weights | 6 | 1,385 | 1,341 | published scores, which may rest on the same studies |
+| Direction in FinnGen release 12 | 1 | 80 | 64 | a cohort separate from the UK Biobank |
+| Direction in the Pan-UK Biobank | 4 | 1,255 | 1,228 | a cohort most source studies used |
+
+The two direction checks compare only the sign of an effect, and only for the minority of rows whose trait has a public score or cohort result. They do not test the size of an effect, and none of the three checks tests what a result means for one person.
+<!-- @/rev MV1 -->
 
 
 ## **5. Discussion**
@@ -597,6 +621,10 @@ Dyer, S. C., et al. (2025). Ensembl 2025. *Nucleic Acids Research*, 53(D1), D948
 [dataset] just-dna-seq (2026d). prs-percentiles. HuggingFace. https://huggingface.co/datasets/just-dna-seq/prs-percentiles.
 
 <!-- @/rev JA3 -->
+<!-- @rev MV2 rounds=1 by=claude:2026-12-22 -->
+Karczewski, K. J., et al. (2025). Pan-UK Biobank genome-wide association analyses enhance discovery and resolution of ancestry-enriched effects. *Nature Genetics*, 57(10), 2408–2417. https://doi.org/10.1038/s41588-025-02335-7
+
+<!-- @/rev MV2 -->
 <!-- @rev V5 rounds=1 by=claude:2026-10-19 -->
 [dataset] Kulaga, A. (2026). Anton Kulaga genome. Zenodo. https://doi.org/10.5281/zenodo.18370498.
 
@@ -605,6 +633,10 @@ Dyer, S. C., et al. (2025). Ensembl 2025. *Nucleic Acids Research*, 53(D1), D948
 Kulaga, A., et al. (2024). Just-DNA-Seq, open-source personal genomics platform: longevity science for everyone. *arXiv*:2403.19087. https://arxiv.org/abs/2403.19087
 <!-- @/rev I7 -->
 
+<!-- @rev MV3 rounds=1 by=claude:2026-12-22 -->
+Kurki, M. I., et al. (2023). FinnGen provides genetic insights from a well-phenotyped isolated population. *Nature*, 613(7944), 508–518. https://doi.org/10.1038/s41586-022-05473-8
+
+<!-- @/rev MV3 -->
 <!-- @rev I8 rounds=1 by=codex:2026-10-19 -->
 Lambert, S. A., et al. (2021). The Polygenic Score Catalog as an open database for reproducibility and systematic evaluation. *Nature Genetics*, 53(4), 420–425. https://doi.org/10.1038/s41588-021-00783-5
 <!-- @/rev I8 -->

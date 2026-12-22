@@ -1,3 +1,37 @@
 # Writer notes
 
-Not yet run (2026-12-22). The paper's history before this seat: `REVISER_NOTES.md` (the reviser, to 2026-12-21) and `CORRESPONDENCE_NOTES.md` (2026-12-21 to 12-22).
+State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, read once on 2026-12-22) and
+`CORRESPONDENCE_NOTES.md` (2026-12-21 to 12-22).
+
+## State, 2026-12-22 (first seating)
+
+- **Round:** v0.7, worked in place (`docs/manuscript/v0.7/`). Marks lint clean, 162 segments. The docx builds
+  (`uv run manuscript build ... --no-pdf`); no PDF on this machine (tectonic needs a newer glibc).
+- **Record's last entry:** 2026-12-22 (Section 4.5 written; the second web interface in work; Big Five published).
+- **Written by this seat:** Section 4.5 Module validation with Table 4, marks MV1 to MV3, ST5 bumped. Signed
+  `claude`, so it is shaded as unreviewed until Anton reads it.
+- **Local, not pushed:** main is ahead of origin by other seats' commits outside `docs/manuscript/`, so this seat's
+  push grant (a fast-forward of commits touching only its paths) does not cover a push now. The lead lands.
+
+## To write next, in order of evidence
+
+1. Section 3.1 and Table 1 against today's registry: blocked on desk 221
+   (https://github.com/longevity-genie/desk/issues/221), default keeps the 13 December snapshot.
+2. Reports for several people (`pipelines compare-report`, RM20) and cohorts: new claims, to enter `CLAIMS.md` first;
+   evidence is `tests/test_compare_report.py` and the two public genomes. Not started.
+3. The second web interface (`ui/`, `start-next`): not the default yet; nothing to write until it replaces Reflex.
+4. Ensembl-on runtime and memory with the column groups (benchmark a3 predates 6815a4c): not measured; the lead's.
+
+## Open items carried over
+
+- Desk 63: Winter Newt's 71 suggestions in the v0.7 Google Doc (file id 1tdYc2Ng9yycUCUI6Zj_-m6PPcajPaRt0bA517kawudM),
+  an agent's proposals. Read each against the master, bring Anton only those worth taking. The Docs and Drive connectors
+  answered "not connected" on 2026-12-21; not retried today. Import into a scratch ledger with `--no-people`.
+- Desk 74: the S11 vouching sentence (draft in `REVISER_NOTES.md`, 2026-12-20) for the co-authors before submission.
+- Desk 76 item 4: behaviour modules are out of 3.3; Big Five is in production (waits on desk 221).
+- Adding Georg Fuellen and Livia Zaharia to `rev-marks.toml` `humans` waits on Anton's own word.
+- V8 (IrisPlex on PGP genomes) is not run; it is not in 4.5.
+
+## Runs waiting on the maintainer's word
+
+None asked. No `manuscript-improve`, referee panel, other-models or dashboard run without his word for that run.
