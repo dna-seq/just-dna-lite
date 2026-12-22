@@ -223,6 +223,11 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     for mod in other:
         for person, c in zip(mod["people"], ctxs):
             person["superpopulation"] = c.get("sample_superpopulation")
+            # Each person's block reads their own ancestry, never the first person's (the report-wide one).
+            record = c.get("sample_ancestry")
+            confidence = record.get("confidence") if isinstance(record, dict) else getattr(record, "confidence", None)
+            person["ancestry"] = {"superpopulation": c.get("sample_superpopulation"),
+                                  "words": c.get("sample_ancestry_words") or "", "confidence": confidence or 0}
         if mod["module_name"] in mismatched:
             mod["version_note"] = "versions differ: " + ", ".join(
                 f"{label} {v}" for label, (v, _) in mismatched[mod["module_name"]].items())

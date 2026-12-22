@@ -272,3 +272,33 @@ def test_a_persons_effect_cell_names_them_not_you(monkeypatch, tmp_path) -> None
     table = html.split('class="ui variants compare-table"')[1].split("</table>")[0]
     assert "Anton carries 1 of 2 G" in table and "Livia carries 2 of 2 G" in table
     assert "You carry" not in table
+
+
+def test_each_persons_block_names_them_and_reads_their_own_ancestry(monkeypatch, tmp_path) -> None:
+    """A comparison's per-person block is that person's: "read from Livia's file", Livia's inferred ancestry, never the
+    first person's (the report-wide one) and never "your file" (the seven-person cohort, 2026-12-22)."""
+    same = {"m": ("1.0.0", "sha256:aa")}
+    builts = []
+    for sp, conf in (("EUR", 0.98), ("EAS", 0.91)):
+        v = _row("rs1", ["A", "G"])
+        v["ancestry_match"] = "included"
+        module = _module([v])
+        module["summary"]["ancestry_counts"] = {"read": 1, "assessable": 1, "included": 1, "not_included": 0,
+                                                "no_match_coded": 0, "text_only": 0, "no_population": 0}
+        built = _built([module], same)
+        built["context"].update(sample_superpopulation=sp, sample_ancestry_words=sp.lower() + " words",
+                                sample_ancestry={"confidence": conf})
+        builts.append(built)
+    feed = iter(builts)
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
+    html = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out").read_text()
+    blocks = html.split('class="person-col"><h3 class="module-group person-head">')[1:]
+    anton = next(b for b in blocks if b.startswith("Anton")).split('class="section-howto"')[0]
+    livia = next(b for b in blocks if b.startswith("Livia")).split('class="section-howto"')[0]
+    flat = lambda text: " ".join(text.split())
+    assert "read from Anton&#39;s file" in flat(anton) or "read from Anton's file" in flat(anton)
+    assert "read from Livia&#39;s file" in flat(livia) or "read from Livia's file" in flat(livia)
+    assert "eur words (EUR)" in flat(anton) and "98%" in flat(anton)
+    assert "eas words (EAS)" in flat(livia) and "91%" in flat(livia) and "(EUR)" not in flat(livia)
+    for block in (anton, livia):
+        assert "your file" not in flat(block) and "your ancestry" not in flat(block)
