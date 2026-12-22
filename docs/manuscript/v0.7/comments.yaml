@@ -1340,9 +1340,9 @@ items:
   where: 3.1 Longevity Variants Module (example)
   line: 211
   status: addressed
-  now: 'The row carries no weight, and its tier is not a predicted change in lifespan: the module''s own notes mark
+  now: The row carries no weight, and its tier is not a predicted change in lifespan. The module's own notes mark
     five of the six study rows as nominal and not genome-wide significant (the healthspan row only one-sided; its
-    two-sided p is 0.060), and the sixth is the multivariate analysis.'
+    two-sided p is 0.060), and the sixth is the multivariate analysis.
   why: With Longevity Map 2.1.0 the row carries no weight, so the sentence on the weight is gone; the passage now
     says what the row's tier is (a grade of the evidence for the locus) and what it is not (a predicted change in
     lifespan).
@@ -1405,8 +1405,9 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 222
   status: addressed
-  now: 'Each published score is a model: one PGS Catalog scoring file, which lists one variant per row with its
-    position, effect allele and weight.'
+  now: 'Each published score is a model: one scoring file of the PGS Catalog, the open database of published polygenic
+    scores (PGS, another name for PRS). The file lists one variant per row with its position, effect allele and
+    weight.'
   why: The PRS definition now opens Section 3.2, before the paragraph on traits with several models, and defines
     a model as one PGS Catalog scoring file. Applied by the reviser.
   category: Story and structure
@@ -1435,8 +1436,9 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 226
   status: addressed
-  now: 'Each published score is a model: one PGS Catalog scoring file, which lists one variant per row with its
-    position, effect allele and weight.'
+  now: 'Each published score is a model: one scoring file of the PGS Catalog, the open database of published polygenic
+    scores (PGS, another name for PRS). The file lists one variant per row with its position, effect allele and
+    weight.'
   why: 'A row is defined where scoring files first appear: one variant per row, with its position, effect allele
     and weight. Applied by the reviser.'
   category: Writing and clarity
@@ -1460,10 +1462,12 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 226
   status: addressed
-  now: 'A file-level audit reads each harmonized GRCh38 scoring file in full and classifies it by whether just-prs
-    can place and match its rows: “as specified”, “approximated” (for example, when rows that cannot be placed or
-    matched carry 10% or more of the file''s total absolute weight, the sum of the absolute weights of all its rows,
-    or when dominant or recessive terms are scored additively) or “cannot be scored” (Table S5).'
+  now: A file-level audit reads each harmonized GRCh38 scoring file in full and classifies it by whether just-prs
+    can place its rows (each has a harmonized position) and match them (the effect allele is a nucleotide string
+    that a VCF allele can equal). A file is “as specified”, “approximated” or “cannot be scored” (Table S5). It
+    is approximated, for example, when rows that cannot be placed or matched carry 10% or more of the file's total
+    absolute weight, the sum of the absolute weights of all its rows, or when dominant or recessive terms are scored
+    additively. It cannot be scored when no scorable row with nonzero weight is left.
   why: 'The sentence names the whole: the file''s total absolute weight, the sum over all its rows. Applied by the
     reviser.'
   category: Writing and clarity
@@ -1761,7 +1765,8 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 239
   status: addressed
-  now: PLINK2 is not part of just-prs; it served only as an external comparator in the benchmark (Section 4.2).
+  now: 'Neither engine uses PLINK2: it is not part of just-prs and served only as an external comparator in the
+    benchmark (Section 4.2).'
   why: Reworded so it cannot be misread. Applied by the reviser.
   category: Writing and clarity
   severity: minor
@@ -1787,11 +1792,11 @@ items:
   line: 243
   status: addressed
   now: For variant-only whole-genome VCFs, just-prs can count scoring loci absent from the file as homozygous reference,
-    which raises coverage on the assumption that those loci were callable; the web interface does so by default
-    for a whole-genome sample, and the user can turn it off. For consumer arrays, the library can estimate untyped
-    scoring variants from typed ones with linkage disequilibrium (LD) proxy tables, which the web upload does not
-    yet use (Section 5.4). Supplementary S15 gives the rules for both. Coverage, and the assumption used to recover
-    each missing locus, remain part of the result's interpretation.
+    which raises coverage, the share of a score's variants matched in the genome, on the assumption that those loci
+    were callable; the web interface does so by default for a whole-genome sample, and the user can turn it off.
+    For consumer arrays, the library can estimate untyped scoring variants from typed ones with linkage disequilibrium
+    (LD) proxy tables, which the web upload does not yet use (Section 5.4). Supplementary S15 gives the rules for
+    both. Coverage, and the assumption used to recover each missing locus, remain part of the result's interpretation.
   why: 'Moved to the supplement, leaving a plain summary in the main text: Section 2.1''s restoration rules (to
     S12), Section 3.2''s quality-label and ranking rules and the two ways of recovering absent loci (new S15), Section
     3.2.2''s classifier detail (new S16), Section 4.1''s memory figures and the machine''s use during runs (S10,
