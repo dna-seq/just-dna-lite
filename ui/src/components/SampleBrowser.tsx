@@ -321,12 +321,22 @@ export default function SampleBrowser() {
       show({ kind: "cohort", id: made.cohort_id });
     }
   };
-  const change = async (cohort: Cohort, c: CohortChange): Promise<boolean> => {
+  const send = async (cohort: Cohort, c: CohortChange): Promise<boolean> => {
     const user = cohortUser();
     if (user === null) return false;
     const changed = await guard(() => changeCohort(user, cohort.cohort_id, c), "The cohort was not changed");
     if (changed) replace(changed);
     return changed !== null;
+  };
+  // A cohort's changes go one after another, so their answers replace the cohort in the order they were sent (astra,
+  // round 4: a late answer for an older name put it back on the card while the field kept the newer one).
+  const queued = new Map<string, Promise<boolean>>();
+  const change = (cohort: Cohort, c: CohortChange): Promise<boolean> => {
+    const id = cohort.cohort_id;
+    const next = (queued.get(id) ?? Promise.resolve(true)).then(() => send(cohort, c));
+    queued.set(id, next);
+    void next.then(() => { if (queued.get(id) === next) queued.delete(id); });
+    return next;
   };
   const remove = async (cohort: Cohort) => {
     const user = cohortUser();

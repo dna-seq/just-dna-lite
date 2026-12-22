@@ -517,8 +517,9 @@ function AboutCohort(props: ViewProps & {
   };
   // Each field's saves are numbered; an answer is applied only to the save it belongs to, and only while the field
   // still holds the text that was sent (astra, round 3: an answer for the first draft marked a second, unsent one
-  // "Saved"). Edited meanwhile, the field stays unsaved and its own blur sends it.
-  const sent = { name: 0, about: 0 };
+  // "Saved"). Edited meanwhile, the field stays unsaved and its own blur sends it. The count is the cohort view's, not
+  // About's: a fresh count after a tab switch let the first draft's late answer clear the second's "Not saved" (round 4).
+  const sent = props.draft.sent;
   const save = async (field: keyof typeof sent, c: CohortChange, current: () => string, value: string,
                       setState: (s: SaveState) => void) => {
     const revision = ++sent[field];
