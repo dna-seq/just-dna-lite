@@ -679,7 +679,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the first page is stats and the list of what was run and the others are a tab per module"). `<main>` carries
   `data-tabbed` when `multi_section`; each section says its tab, `data-tab="overview"` (contents, higher-risk list, At a
   glance, how to read, modules not read, technical details) or `data-tab-label` (each module, Combined results,
-  Polygenic scores). `setupReportTabs` builds the bar and only hides sections, so every id still resolves; the sticky bar is one row that scrolls sideways, the open tab brought into it (`showTabInBar`), never wrapped (wrapped, it took 610 px of a phone's 844 and 180 of a 900 px window: Anton, 2026-12-22, "super narrow by height sections"); a link, a
+  Polygenic scores). `setupReportTabs` builds the bar and only hides sections, so every id still resolves; the bar wraps and never scrolls sideways (Anton, 2026-12-22: "the tabs must not horizonscroll, they can wrap however"), its tabs small so a 19-module report takes two rows on a wide window, and it sticks to the top only on a window at least 1000 by 700 px (wrapped and sticky it took 610 px of a phone's 844 and 180 of a 900 px window: "super narrow by height sections", the same day); the page is `min(2000px, 100% - 32px)` wide, not 1,180 px ("so much space wasted!"); a link, a
   hash or `revealRow` opens the tab holding its target. Without the script the page reads as one. A single-section
   report is never tabbed. Tests: `tests/test_report_logic.py` (the tabs run in node).
 - **A report for several people** (RM20; Anton, 2026-12-20): `uv run pipelines compare-report SAMPLE_DIR... -l NAME
@@ -693,7 +693,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   numbered its own from 1); Evidence names whose ancestry the studies include, once when it is everyone's; the merged rows' effect bars are rescaled on one scale, so equal lengths mean
   equal effects across people. A position read for some people only names why each other person has no row there, from
   their run's `{module}_unread_sites.parquet` (`restoration.site_coverage(..., reasons_path=)`, written by the engine beside
-  each output; the web UI's output list skips it); a run from before it says "not recorded why". Each
+  each output; the web UI's output list skips it); a run from before it says "not recorded why". **Its Overview opens on the comparison** (`comparison_overview`; Anton, 2026-12-22: "it should mention which samples
+  went to report and how do they compare"): who is compared (sample file, inferred ancestry), then per section its
+  positions counted by how they compare and each person's read + inferred counts side by side; each person's At a glance
+  follows in columns, without its own per-section table. Each
   person's summary, coverage, uncovered calls and At a glance show in turn (`people`, `opening_summaries`); sections of one tab label share one tab (`setupReportTabs`), so each person's Drug Response section sits under one Drug Response tab. Each person's At a glance, What stands out (`standout_rows` keeps the copies apart from the words, `copies`) and gene pairs in Combined results name that person, never "your file" or "you carry"; their gene-pair and Drug Response ids carry the person's slot, and their At a glance links follow (`_person_renames`). A module
   whose version or digest differs is refused (`ModuleVersionMismatch`) unless `--allow-mismatch`, then said in its
   section. A module only some samples ran is named as not compared; Longevity Map's pathway tables are joined like any
