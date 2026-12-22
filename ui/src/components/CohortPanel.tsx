@@ -68,6 +68,8 @@ interface ViewProps {
   /** The saved cohort, or null for an example cohort (read-only until it is made the user's own). */
   cohort: Cohort | null;
   example?: ExampleCohort;
+  /** A person's name for a sample id the configured example cohorts list (a genome not downloaded yet has no label). */
+  knownLabel?: (id: string) => string | undefined;
   readOnly: boolean;
   samples: SampleInfo[];
   comparisons: Resource<ComparisonFile[]>;
@@ -108,7 +110,10 @@ export function CohortView(props: ViewProps) {
     props.cohort?.not_downloaded ?? props.example?.members.filter((m) => !m.on_this_machine).map((m) => m.sample_id) ?? [];
   const gone = () => props.cohort?.missing ?? [];
   const members = () => allIds().filter((id) => !pending().includes(id) && !gone().includes(id));
-  const memberLabel = (id: string) => props.example?.members.find((m) => m.sample_id === id)?.label ?? shortName(props.samples, id);
+  const memberLabel = (id: string) =>
+    props.example?.members.find((m) => m.sample_id === id)?.label ??
+    (props.samples.some((s) => s.sample_id === id) ? undefined : props.knownLabel?.(id)) ??
+    shortName(props.samples, id);
 
   const editable = () => !props.readOnly && props.cohort !== null;
   const [tab, setTab] = createSignal<string>("about");

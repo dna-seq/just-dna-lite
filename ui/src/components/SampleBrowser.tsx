@@ -448,6 +448,7 @@ export default function SampleBrowser() {
               <CohortView
                 user={cohortUser() ?? ""}
                 cohort={openCohort() ?? null}
+                knownLabel={(id) => exampleList().flatMap((e) => e.members).find((m) => m.sample_id === id)?.label}
                 readOnly={readOnly()}
                 samples={samples()}
                 comparisons={comparisons}
