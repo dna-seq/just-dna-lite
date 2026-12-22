@@ -190,6 +190,11 @@ export interface StoreModule {
   installed_version: string | null;
   is_default: boolean;
   local_key: string;
+  /** When the module was first released in the store and last updated there; absent from a server that does not say. */
+  created_at?: string | null;
+  updated_at?: string | null;
+  license?: string | null;
+  owner?: string | null;
 }
 
 export interface StorePage {

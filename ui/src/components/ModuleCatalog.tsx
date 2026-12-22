@@ -20,6 +20,8 @@ const KIND_WORDS: Record<string, string> = {
 };
 
 const PER_PAGE = 50;
+const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const day = (iso: string | null | undefined): string => (iso ? dayFormat.format(new Date(iso)) : "");
 
 /** The Module Catalog page (Anton, 2026-12-22: "why I cannot install any modules and see which installed. In the old
  * ui I had installation and removal"): the modules of the chosen store, each saying what is installed here, with
@@ -151,6 +153,14 @@ export default function ModuleCatalog() {
                             </div>
                           </div>
                           <p class="store-card-text">{m.description ?? "No description."}</p>
+                          <Show when={m.created_at || m.updated_at || m.license}>
+                            <small class="muted store-card-dates">
+                              <Show when={m.created_at}>First released {day(m.created_at)}</Show>
+                              <Show when={m.created_at && m.updated_at}> · </Show>
+                              <Show when={m.updated_at}>updated {day(m.updated_at)}</Show>
+                              <Show when={m.license}> · {m.license}</Show>
+                            </small>
+                          </Show>
                           <div class="store-card-foot">
                             <span class="ui mini basic label">latest {m.latest_version ?? "not stated"}</span>
                             <Show when={m.installed_version}>

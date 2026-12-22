@@ -45,6 +45,16 @@ click-through against the old UI (654037196); the builds are mine. **Every check
   download button beside each report. Clicked through on the real server (`runs/editor/files.py`, `repdl.py`).
   **The combined VCF export is not offered**: it ran at 48 GB inside the API process on the login node (told the lead,
   654059145; the test server needed SIGKILL). The catalog uses the left panel (306a5e9, Anton 654055390).
+- **Both comparisons re-rendered at f8700b7 and posted** (654067970 pair, 654068061 the seven-person family; the
+  person approved the family upload at the terminal, 2026-12-22 ~23:05): no Weight 0.0, tabs wrap, 0 boxes past
+  320/360/390 px. Zips in `runs/rerun/`.
+- **All the lead's routes are on main (654059490)**: scores traits and summary (220b1ef), predictions, local model
+  settings, store token and publish, upload of your own module (0dbaf3b), VCF export as a job (595fbd4: 202 and a
+  `vcf_export` job; **the UI still calls it as if it answered at once: change `exportVcf` to follow the job, then
+  offer the combined file again once the lead posts its measured memory**). Store cards show first release and last
+  update once the lead passes `created_at` / `updated_at` (asked, Anton 654066247).
+- **Build order now:** scores tab (trait table on `/api/prs/traits`, trait report on `.../prs/summary`), VCF export as a
+  job, predictions panel, local model settings, store token and publish, upload your own module.
 - **Scores tab (Anton, 654047816: far behind the old one).** Asked the lead for `GET /api/prs/traits` and a per-trait
   summary (654051839). Build on them: the trait table for choosing (concept, synonyms, select filtered), and the trait
   report (median percentile, most reliable model, models, spread, chart, per-model table, Ask AI). FAQ now follows
