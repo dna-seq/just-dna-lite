@@ -132,6 +132,10 @@ class CohortChange(BaseModel):
     members: Optional[list[str]] = Field(None, description="The member list it becomes (adding or removing one is sending it)")
 
 
+#: A chart's ids: one trait's scores, however many the cohort has scored over time (height had 279 in the catalog).
+CHART_MAX_PGS_IDS = 300
+
+
 class PrsStart(BaseModel):
     """The body of ``POST /api/users/{user}/cohorts/{cohort_id}/prs``: PGS Catalog ids to score for every member."""
 
@@ -842,6 +846,31 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         except CohortNotFound as exc:
             raise _not_found(exc) from exc
         return cohort_prs.cohort_prs(cohort.members)
+
+    @app.get("/api/users/{user}/cohorts/{cohort_id}/prs/chart", tags=["cohorts"], operation_id="getCohortPrsChart")
+    def get_cohort_prs_chart(
+        user: str,
+        cohort_id: str,
+        pgs_ids: Annotated[str, Query(description="Comma-separated PGS Catalog ids, usually one trait's")],
+    ) -> dict[str, Any]:
+        """just-prs's distribution chart (a Vega-Lite spec, the PRS tab's chart) of these scores, each member's
+        results as their own series; a trait's ids from ``GET .../prs`` ``traits`` make its By trait chart. 422 when
+        no member has one of them scored against a reference distribution."""
+        _public_only(safe_component(user, "user"))
+        try:
+            cohort = cohorts.get_cohort(user, _cohort_id(cohort_id))
+        except CohortNotFound as exc:
+            raise _not_found(exc) from exc
+        try:
+            ids = normalize_pgs_ids([i for i in pgs_ids.split(",") if i.strip()])
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if not ids or len(ids) > CHART_MAX_PGS_IDS:
+            raise HTTPException(status_code=422, detail=f"name 1 to {CHART_MAX_PGS_IDS} PGS ids")
+        try:
+            return cohort_prs.prs_chart(cohort.members, ids)
+        except cohort_prs.NothingToChart as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.post(
         "/api/users/{user}/cohorts/{cohort_id}/prs",

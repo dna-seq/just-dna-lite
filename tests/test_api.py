@@ -24,6 +24,7 @@ from pathlib import Path
 
 import httpx
 from dagster import AssetKey, AssetMaterialization, DagsterInstance, MetadataValue
+import polars as pl
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -31,7 +32,7 @@ from fsspec.implementations.local import LocalFileSystem
 from just_dna_compiler.compiler import compile_module
 from typer.testing import CliRunner
 
-from just_dna_lite.api import cohorts, examples, prs_catalog
+from just_dna_lite.api import cohort_prs, cohorts, examples, prs_catalog
 from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_comparison_file, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
@@ -81,6 +82,7 @@ EXPECTED_ROUTES = {
     ("DELETE", "/api/samples/{user}/{sample}"),
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs"),
     ("POST", "/api/users/{user}/cohorts/{cohort_id}/prs"),
+    ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs/chart"),
     ("GET", "/api/samples/{user}/{sample}/details"),
     ("PATCH", "/api/samples/{user}/{sample}/details"),
     ("GET", "/api/prs/scores"),
@@ -861,6 +863,74 @@ def test_a_cohort_prs_job_scores_each_person_and_the_table_shows_where_each_cell
     refused = client.post(f"/api/users/alice/cohorts/{with_raw['cohort_id']}/prs", json={"pgs_ids": ["PGS000018"]})
     assert refused.status_code == 400 and "alice/raw" in refused.json()["detail"]
     assert client.get(f"/api/users/alice/cohorts/{with_raw['cohort_id']}/prs").json()["not_ready"].keys() == {"alice/raw"}
+
+
+def _distributions(pgs_ids: list[str]) -> pl.DataFrame:
+    """A reference panel as just-prs serves it, for the given ids: each superpopulation at mean 0, sd 1."""
+    rows = [{"pgs_id": i, "superpopulation": sp, "mean": 0.0, "std": 1.0, "name": f"model {i}",
+             "trait_reported": "Coronary artery disease", "n_variants": 100, "auroc_estimate": 0.6}
+            for i in pgs_ids for sp in ("AFR", "AMR", "EAS", "EUR", "SAS")]
+    return pl.DataFrame(rows)
+
+
+def _chart_points(spec: dict) -> list[dict]:
+    """Every inline data row of a Vega-Lite spec, at any depth."""
+    found: list[dict] = []
+
+    def walk(node: object) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "values" and isinstance(value, list):
+                    found.extend(v for v in value if isinstance(v, dict))
+                else:
+                    walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+    walk(spec)
+    walk(spec.get("datasets", {}))
+    return found
+
+
+def test_a_cohort_s_scores_come_grouped_by_trait_and_chart_as_the_prs_tab_draws_them(
+        client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Anton, 2026-12-22: "The prs must render with proper distribution charts like it did with just prs ui and vega,
+    with by trait distribution by default"."""
+    def scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list[dict]:
+        person = normalized.parent.name
+        return [{"pgs_id": i, "percentile": 50.0, "percentile_reliable": True, "percentile_caveat": "",
+                 "match_rate": 0.9, "trait_reported": f"reported {i}", "curation_status": "resolved",
+                 "higher_percentile_means": "higher risk", "quality_label": "Moderate",
+                 "score": 2.5 if person == "s1" else -1.5, "z_score": 2.5 if person == "s1" else -1.5,
+                 "concept_label": "Coronary artery disease" if i != "PGS000004" else "Breast cancer"}
+                for i in pgs_ids]
+    monkeypatch.setattr(cohort_prs, "distributions", lambda: _distributions(["PGS000010", "PGS000018"]))
+    for sample in ("s1", "s2"):
+        module_prs.score_ids_cached(_prepared(home, "alice", sample), ["PGS000004", "PGS000010", "PGS000018"],
+                                    "EUR", scorer)
+    cohort = client.post("/api/users/alice/cohorts", json={"members": ["alice/s1", "alice/s2"]}).json()
+    url = f"/api/users/alice/cohorts/{cohort['cohort_id']}/prs"
+
+    table = client.get(url).json()
+    assert table["traits"] == [{"label": "Breast cancer", "pgs_ids": ["PGS000004"]},
+                               {"label": "Coronary artery disease", "pgs_ids": ["PGS000010", "PGS000018"]}]
+    cell = {r["pgs_id"]: r for r in table["scores"]}["PGS000010"]["results"]["alice/s1"]
+    assert (cell["score"], cell["z_score"], cell["quality_label"]) == (2.5, 2.5, "Moderate")
+
+    chart = client.get(f"{url}/chart", params={"pgs_ids": "PGS000010,pgs000018"})
+    assert chart.status_code == 200, chart.text
+    spec = chart.json()
+    assert spec["$schema"].startswith("https://vega.github.io/schema/vega-lite/") and spec["width"] == "container"
+    points = [p for p in _chart_points(spec) if p.get("pgs_id") in {"PGS000010", "PGS000018"} and "sample" in p]
+    assert {(p["sample"], p["pgs_id"]) for p in points} == {
+        (s, i) for s in ("s1", "s2") for i in ("PGS000010", "PGS000018")}
+    assert {p["sample"]: round(p["z_score"], 6) for p in points} == {"s1": 2.5, "s2": -1.5}
+
+    nothing = client.get(f"{url}/chart", params={"pgs_ids": "PGS000004"})     # scored, but no reference panel
+    assert nothing.status_code == 422 and "PGS000004" in nothing.json()["detail"]
+    assert client.get(f"{url}/chart", params={"pgs_ids": "PGS18"}).status_code == 422
+    assert client.get(f"{url}/chart", params={"pgs_ids": ","}).status_code == 422
+    assert client.get("/api/users/alice/cohorts/c-00000000/prs/chart", params={"pgs_ids": "PGS000010"}).status_code == 404
 
 
 def test_sample_details_changed_over_http_keep_what_the_reflex_ui_wrote_and_it_reads_them_back(

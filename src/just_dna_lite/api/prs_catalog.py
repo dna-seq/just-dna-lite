@@ -24,6 +24,7 @@ REFERENCE_PANEL = "1000g"
 _LOCK = threading.Lock()
 _CATALOG: Optional[PRSCatalog] = None
 _WITH_REFERENCE: Optional[frozenset[str]] = None
+_DISTRIBUTIONS: Optional[pl.DataFrame] = None
 
 
 class PrsScoreRow(BaseModel):
@@ -53,6 +54,17 @@ def catalog() -> tuple[PRSCatalog, frozenset[str]]:
             ids = built.reference_distributions(REFERENCE_PANEL, allow_network=False).select("pgs_id").unique().collect()
             _CATALOG, _WITH_REFERENCE = built, frozenset(ids["pgs_id"].to_list())
         return _CATALOG, _WITH_REFERENCE
+
+
+def distributions() -> pl.DataFrame:
+    """The reference panel's distribution per score and superpopulation, what a chart draws its curves from (the
+    PRS tab reads the same frame, `prs_ui.mixin._chart_distributions`); collected once per process."""
+    global _DISTRIBUTIONS
+    prs, _ = catalog()
+    with _LOCK:
+        if _DISTRIBUTIONS is None:
+            _DISTRIBUTIONS = prs.reference_distributions(REFERENCE_PANEL, allow_network=False).collect()
+        return _DISTRIBUTIONS
 
 
 def _text(value: object) -> str:

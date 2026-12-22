@@ -6,17 +6,31 @@ Scores come from two places beside each person's sample folder: the ones a PRS j
 inferred superpopulation) and, for an id none of those holds, the row the Reflex UI's PRS tab saved
 (``prs_results.json``). Each cell says which, so a reader never mixes a cohort scoring with an older one unawares.
 Reading scores nothing: a missing cell stays empty until a job scores it.
+
+Anton, 2026-12-22: "The prs must render with proper distribution charts like it did with just prs ui and vega, with by
+trait distribution by default". So each cell carries what just-prs's chart draws (score, z-score, quality), the answer groups its scores by trait (``traits``: the curated concept, else the reported
+trait), and `prs_chart` returns just-prs's own Vega-Lite spec for some of them (`just_prs.viz.plot_trait_scores`, the
+PRS tab's chart), one series per person.
 """
 
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
+from just_prs.viz import plot_trait_scores
 from pydantic import BaseModel, Field
 
-from just_dna_pipelines.annotation.module_prs import NORMALIZED_PARQUET_NAME, PRS_SCORES_DIRNAME, cached_score
+from just_dna_lite.api.prs_catalog import distributions
+
+from just_dna_pipelines.annotation.module_prs import (
+    NORMALIZED_PARQUET_NAME,
+    PRS_SCORES_DIRNAME,
+    SUPERPOPULATIONS,
+    cached_score,
+)
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.prs_files import PGS_ID_PATTERN, PRS_CHECKPOINT_FILENAME
 
@@ -30,6 +44,9 @@ class PrsCell(BaseModel):
     match_rate: Optional[float] = Field(None, description="Share of the score's variants found in the file")
     ancestry: str = Field("", description="The reference group it was read against")
     source: Literal["cohort", "prs_tab"] = Field(description="A cohort PRS job, or the old UI's PRS tab")
+    score: Optional[float] = Field(None, description="The raw polygenic score; None from a scoring before it was kept")
+    z_score: Optional[float] = Field(None, description="Standard deviations from the reference group's mean")
+    quality_label: str = Field("", description="just-prs's model quality for this person's file")
 
 
 class CohortPrsScore(BaseModel):
@@ -37,15 +54,24 @@ class CohortPrsScore(BaseModel):
 
     pgs_id: str
     trait: str = ""
+    concept: str = Field("", description="just-prs's curated concept label; empty when not curated")
     higher_percentile_means: str = Field("", description="just-prs's curated reading; empty unless resolved")
     curation_status: str = ""
     results: dict[str, Optional[PrsCell]] = Field(description="Per member sample id; None when not scored")
+
+
+class CohortPrsTrait(BaseModel):
+    """The scores of one trait, what one chart shows (the PRS tab's By trait view)."""
+
+    label: str = Field(description="The curated concept, else the reported trait")
+    pgs_ids: list[str]
 
 
 class CohortPrs(BaseModel):
     members: list[str]
     not_ready: dict[str, str] = Field(default_factory=dict, description="Member → why it cannot be scored yet")
     scores: list[CohortPrsScore]
+    traits: list[CohortPrsTrait] = Field(default_factory=list, description="The scores grouped by trait, by label")
 
 
 def sample_dir(sample_id: str) -> Path:
@@ -74,43 +100,100 @@ def _number(value: object) -> Optional[float]:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
+def _ancestry(row: dict) -> str:
+    return str(row.get("ancestry") or row.get("reference_panel_ancestry") or "")
+
+
 def _cell(row: dict, source: Literal["cohort", "prs_tab"]) -> PrsCell:
     reliable = row.get("percentile_reliable")
     return PrsCell(percentile=_number(row.get("percentile")), reliable=reliable if isinstance(reliable, bool) else None,
                    caveat=str(row.get("percentile_caveat") or ""), match_rate=_number(row.get("match_rate")),
-                   ancestry=str(row.get("ancestry") or row.get("reference_panel_ancestry") or ""), source=source)
+                   ancestry=_ancestry(row), source=source, score=_number(row.get("score")),
+                   z_score=_number(row.get("z_score")), quality_label=str(row.get("quality_label") or ""))
+
+
+def _member_rows(members: list[str]) -> dict[str, dict[str, tuple[dict, Literal["cohort", "prs_tab"]]]]:
+    """Per member, each score id's row and where it came from: a cohort job's first, else the PRS tab's."""
+    found: dict[str, dict[str, tuple[dict, Literal["cohort", "prs_tab"]]]] = {}
+    for member in members:
+        folder = sample_dir(member)
+        rows: dict[str, tuple[dict, Literal["cohort", "prs_tab"]]] = {
+            i: (r, "prs_tab") for i, r in _checkpoint_rows(folder).items() if PGS_ID_PATTERN.match(i)}
+        scored_ids = [p.stem for p in (folder / PRS_SCORES_DIRNAME).glob("PGS*.json") if PGS_ID_PATTERN.match(p.stem)]
+        rows.update({i: (r, "cohort") for i in scored_ids if (r := cached_score(folder, i)) is not None})
+        found[member] = rows
+    return found
 
 
 def cohort_prs(members: list[str]) -> CohortPrs:
     """Every score any member has, each member's cell from a cohort job first, else from the PRS tab."""
-    cohort_rows: dict[str, dict[str, dict]] = {}
-    tab_rows: dict[str, dict[str, dict]] = {}
-    ids: set[str] = set()
-    for member in members:
-        folder = sample_dir(member)
-        scored_ids = [p.stem for p in (folder / PRS_SCORES_DIRNAME).glob("PGS*.json") if PGS_ID_PATTERN.match(p.stem)]
-        cohort_rows[member] = {i: r for i in scored_ids if (r := cached_score(folder, i)) is not None}
-        tab_rows[member] = {i: r for i, r in _checkpoint_rows(folder).items() if PGS_ID_PATTERN.match(i)}
-        ids |= set(cohort_rows[member]) | set(tab_rows[member])
-
+    rows = _member_rows(members)
+    ids = sorted({i for member_rows in rows.values() for i in member_rows})
     scores = []
-    for pgs_id in sorted(ids):
-        described = next((rows[pgs_id] for rows in (*cohort_rows.values(), *tab_rows.values()) if pgs_id in rows), {})
-        results: dict[str, Optional[PrsCell]] = {}
-        for member in members:
-            if pgs_id in cohort_rows[member]:
-                results[member] = _cell(cohort_rows[member][pgs_id], "cohort")
-            elif pgs_id in tab_rows[member]:
-                results[member] = _cell(tab_rows[member][pgs_id], "prs_tab")
-            else:
-                results[member] = None
+    for pgs_id in ids:
+        described = next((r[pgs_id][0] for r in rows.values() if pgs_id in r and r[pgs_id][1] == "cohort"),
+                         next((r[pgs_id][0] for r in rows.values() if pgs_id in r), {}))
+        concept = next((str(r[pgs_id][0].get("concept_label")) for r in rows.values()
+                        if pgs_id in r and r[pgs_id][0].get("concept_label")), "")
         status = str(described.get("curation_status") or "")
         scores.append(CohortPrsScore(
             pgs_id=pgs_id,
             trait=str(described.get("trait_reported") or described.get("trait") or ""),
+            concept=concept,
             higher_percentile_means=str(described.get("higher_percentile_means") or "") if status == "resolved" else "",
             curation_status=status,
-            results=results,
+            results={m: _cell(*rows[m][pgs_id]) if pgs_id in rows[m] else None for m in members},
         ))
+    groups: dict[str, list[str]] = {}
+    for score in scores:
+        groups.setdefault(score.concept or score.trait or score.pgs_id, []).append(score.pgs_id)
+    traits = [CohortPrsTrait(label=label, pgs_ids=ids) for label, ids in sorted(groups.items(), key=lambda kv: kv[0].lower())]
     not_ready = {m: r for m in members if (r := not_ready_reason(m)) is not None}
-    return CohortPrs(members=members, not_ready=not_ready, scores=scores)
+    return CohortPrs(members=members, not_ready=not_ready, scores=scores, traits=traits)
+
+
+class NothingToChart(ValueError):
+    """No member has a score among the ids asked, or none of those ids has a reference distribution."""
+
+
+def member_labels(members: list[str]) -> dict[str, str]:
+    """Each member's name in a chart: its sample name, or its whole id where two members share one."""
+    names = Counter(m.split("/", 1)[-1] for m in members)
+    return {m: m.split("/", 1)[-1] if names[m.split("/", 1)[-1]] == 1 else m for m in members}
+
+
+def _container_width(spec: dict[str, Any]) -> dict[str, Any]:
+    """Let the chart take its container's width, as the PRS tab does (`prs_ui.mixin._set_container_width`)."""
+    spec["width"] = "container"
+    for key in ("vconcat", "hconcat"):
+        for sub in spec.get(key, []):
+            sub["width"] = "container"
+    return spec
+
+
+def prs_chart(members: list[str], pgs_ids: list[str]) -> dict[str, Any]:
+    """just-prs's distribution chart of *pgs_ids* with each member's scores as their own series: the reference
+    population's curves, then every scored person's position on each model. The superpopulation most members were
+    read against is the one drawn first. NothingToChart when there is nothing to draw."""
+    rows = _member_rows(members)
+    labels = member_labels(members)
+    wanted = set(pgs_ids)
+    per_person = {labels[m]: [{**row, "trait_reported": row.get("trait_reported") or row.get("trait") or ""}
+                              for i, (row, _) in sorted(rows[m].items())
+                              if i in wanted and _number(row.get("score")) is not None]
+                  for m in members}
+    per_person = {name: scored for name, scored in per_person.items() if scored}
+    dist = distributions()
+    if not per_person or not set(dist.filter(dist["pgs_id"].is_in(list(wanted)))["pgs_id"].to_list()):
+        raise NothingToChart(f"nothing to draw for {', '.join(sorted(wanted))}: no member scored with a reference "
+                             "distribution")
+    ancestries = Counter(_ancestry(r) for scored in per_person.values() for r in scored if _ancestry(r))
+    primary = ancestries.most_common(1)[0][0] if ancestries else "EUR"
+    first = next(iter(per_person))
+    chart = plot_trait_scores(
+        "", dist, user_results=per_person[first], ancestry=primary, ancestries=list(SUPERPOPULATIONS),
+        default_visible_ancestries=sorted(set(ancestries) or {primary}), width=560, height=300, show_table=False,
+        max_scores=max(25, len(wanted)), model_scope="usable", multi_user_results=per_person if len(per_person) > 1
+        else None, sample_name=first, pgs_ids=sorted(wanted),
+    )
+    return _container_width(chart.to_dict())

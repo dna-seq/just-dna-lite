@@ -29,7 +29,11 @@ from just_prs.prs_catalog import PRSCatalog
 from just_dna_pipelines.prs_files import normalize_pgs_ids
 
 MODULE_PRS_DIRNAME = "module_prs"
-MODULE_PRS_VERSION = 2
+#: 3 keeps what a distribution chart draws (score, z-score, quality, each population's percentile, the concept):
+#: Anton, 2026-12-22, "The prs must render with proper distribution charts like it did with just prs ui and vega".
+MODULE_PRS_VERSION = 3
+#: The superpopulations just-prs gives a percentile against (`EnrichedPRSResult.pct_<code>`).
+SUPERPOPULATIONS = ("AFR", "AMR", "EAS", "EUR", "SAS")
 #: just-prs's reference distributions under its cache; a change to them (a score quarantined, a panel redone)
 #: changes every percentile without a just-prs release, so the cache key reads the file too.
 REFERENCE_DISTRIBUTIONS = Path("percentiles") / "1000g_distributions.parquet"
@@ -147,6 +151,14 @@ def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list
             "trait_reported": enriched.trait_reported or enriched.trait or "",
             "curation_status": str(direction.get("curation_status") or ""),
             "higher_percentile_means": str(direction.get("higher_percentile_means") or ""),
+            "score": result.score,
+            "z_score": enriched.z_score,
+            "quality_label": enriched.quality_label or "",
+            "synthetic_quality": enriched.synthetic_quality,
+            "weight_mass_coverage": enriched.weight_mass_coverage,
+            "concept_label": enriched.concept_label or "",
+            "trait_efo": enriched.trait_efo or "",
+            **{f"pct_{code}": getattr(enriched, f"pct_{code}") for code in SUPERPOPULATIONS},
         })
     return rows
 

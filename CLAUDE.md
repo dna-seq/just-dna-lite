@@ -207,7 +207,14 @@ each person is scored against their own inferred superpopulation (`sample_ancest
 just-prs and its reference distributions; the ancestry is stored and must match), so a scored id is not scored again
 and two cohorts never overwrite each other (`requested_prs.json` is keyed on its whole id set). `GET
 .../cohorts/{cohort_id}/prs` lays every score any member has side by side, a cell from a cohort job first, else from
-the Reflex PRS tab's `prs_results.json`, each cell naming its `source`; reading scores nothing. `GET /api/prs/scores`
+the Reflex PRS tab's `prs_results.json`, each cell naming its `source`; reading scores nothing. **Distribution charts** (Anton, 2026-12-22: "proper
+distribution charts like it did with just prs ui and vega, with by trait distribution by default"): each cell carries
+`score`, `z_score` and `quality_label` (`MODULE_PRS_VERSION` 3 keeps them, so older caches are scored again), the
+answer's `traits` group the score ids by curated concept, else reported trait, and `GET .../prs/chart?pgs_ids=A,B`
+returns just-prs's own Vega-Lite spec (`just_prs.viz.plot_trait_scores`, the PRS tab's chart, width `container`), one
+series per member named by sample, the reference curves from `prs_catalog.distributions`; 422 when no member has one
+of the ids scored against a reference distribution. Not served: just-prs's `pct_<population>`, which skips the
+coverage adjustment of the headline percentile (Anton's PGS000004: 8.15 against EUR, `pct_EUR` 0.5). `GET /api/prs/scores`
 (`query`, `limit`, `offset`; `just_dna_lite.api.prs_catalog`) is the score picker: one `PRSCatalog` per process (about
 2 s to build, then milliseconds), searched as the Reflex trait search does (names, trait, EFO, concept labels and
 aliases), quarantined scores left out, those whose trait or concept names the query first, then curated ones, each row's `percentile_available` saying whether the score
