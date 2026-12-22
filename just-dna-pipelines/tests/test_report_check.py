@@ -278,7 +278,7 @@ def test_an_unresolved_allele_marked_or_counted_on_the_page_fails(tmp_path: Path
     html = report.read_text(encoding="utf-8")
     assert [f.outcome for f in check_report(report, layout=False) if f.check == "study" and "rs2" in f.where] == ["passed"]
     if inject == "mark":
-        html = html.replace('<td class="genotype-cell">T/T<br>', '<td class="genotype-cell"><strong class="effect-allele">T</strong>/T<br>', 1)
+        html = html.replace('<td class="genotype-cell" data-label="Your genotype">T/T<br>', '<td class="genotype-cell" data-label="Your genotype"><strong class="effect-allele">T</strong>/T<br>', 1)
     else:
         start = html.index('class="variant-detail', html.index('data-kind="unresolved"'))
         cut = html.index("<tr>", start)

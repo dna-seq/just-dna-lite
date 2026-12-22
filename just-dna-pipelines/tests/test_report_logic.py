@@ -1609,7 +1609,7 @@ def test_the_module_result_for_a_genotype_is_a_column_and_reaches_the_prompt(phe
     html = _render(other_modules=[_module_data([variant])])
     assert ("<th>Finding</th>" in html) is stated
     if stated:
-        assert f'<td class="finding-cell">{phenotype}</td>' in html
+        assert f'<td class="finding-cell" data-label="Finding">{phenotype}</td>' in html
     header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
     detail = re.search(r'<tr class="variant-detail"[^>]*><td colspan="(\d+)"', html).group(1)
     assert int(detail) == header.count("<th")
@@ -1941,7 +1941,7 @@ def test_the_variant_table_counts_copies_of_the_effect_allele() -> None:
     assert ">same</span>" not in html and ">different</span>" not in html
     assert ">Copies of the effect allele</th>" in html
     # The effect allele stands out in the genotype cell (the maintainer: "a color (or bold)").
-    assert '<td class="genotype-cell">A/<strong class="effect-allele"' in html and ">T</strong>" in html
+    assert '<td class="genotype-cell" data-label="Your genotype">A/<strong class="effect-allele"' in html and ">T</strong>" in html
     assert variants[3]["genotype_marks"] == []  # no effect allele named: the genotype as it is
 
 
@@ -2470,7 +2470,7 @@ def test_the_evidence_cell_counts_papers_and_analyses_and_never_guesses_a_popula
         {"pmid": "1", "population": "", "conclusion": "", "study_design": "", "ancestry": ["EUR"]},
         {"pmid": "1", "population": "", "conclusion": "", "study_design": "", "ancestry": []}]})
     html = _render(other_modules=[_module_data([v])])
-    cell = re.search(r'<td class="evidence-cell">(.*?)</td>', html, re.S).group(1)
+    cell = re.search(r'<td class="evidence-cell" data-label="Evidence">(.*?)</td>', html, re.S).group(1)
     assert "1 paper, 2 analyses" in cell and "European" in cell
 
 
@@ -2689,7 +2689,7 @@ def test_a_variant_table_lets_headers_wrap_and_gives_finding_room() -> None:
     html = _render(other_modules=[_module_data([v])])
     assert "table.ui.variants thead th { white-space: normal; }" in html
     assert re.search(r"\.effect-scale \{[^}]*max-width: 13rem;[^}]*white-space: normal", html)
-    assert '<td class="finding-cell">Eye colour: 1 T' in html
+    assert '<td class="finding-cell" data-label="Finding">Eye colour: 1 T' in html
 
 
 @pytest.mark.parametrize(("category", "words"), [
@@ -2905,7 +2905,7 @@ def test_an_unresolved_allele_shows_no_effect_and_a_dosage_unknown_beta_says_its
     assert "dot" not in unknown["effect_study"]["text"]
     assert "mirror letters" in unresolved["effect_study"]["text"]  # C/G: why the match is unresolved
     html = _render(other_modules=[_module_data([unresolved, unknown])])
-    cells = " ".join(c.split("</td>")[0] for c in html.split('<td class="effect-column">')[1:])
+    cells = " ".join(c.split("</td>")[0] for c in html.split('<td class="effect-column" data-label="Effect">')[1:])
     assert cells and "as reported" not in cells and "0.064" not in cells
     assert 'data-kind="unresolved"' in html and "cannot be matched to yours" in html
     assert html.count('class="study-estimate-raw"') == 2 and "beta -0.064; SD of the coded hair colour scale" in html
@@ -3406,7 +3406,7 @@ def test_a_long_genotype_wraps_in_its_cell() -> None:
     v = _build_variant({"rsid": "rs71900142", "gene": "G", "genotype": ["ACGTACGTACGTACGTACGT", "ACGTACGTACGTACGTACGT"],
                         "module": "m"}, {})
     html = _render(other_modules=[_module_data([v])])
-    assert '<td class="genotype-cell">' in html and "td.genotype-cell { white-space: normal; overflow-wrap: anywhere; }" in html
+    assert '<td class="genotype-cell" data-label="Your genotype">' in html and "td.genotype-cell { white-space: normal; overflow-wrap: anywhere; }" in html
 
 
 # --- A report of several sections is tabbed (Anton, 2026-12-20) ---------------------------------------------------

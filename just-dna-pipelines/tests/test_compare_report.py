@@ -226,9 +226,9 @@ def _assert_column_groups(html: str) -> None:
     heads = re.findall(r'<th class="person-group person-start person-\d" colspan="\d">(\w+)</th>', html)
     assert heads == ["Anton", "Livia"] * (len(heads) // 2)         # one header pair per table
     assert len(re.findall(r'<tr class="variant-summary compare-row', html)) == 2
-    cells = re.findall(r'<td class="genotype-cell person-start person-(\d)">', html)
+    cells = re.findall(r'<td class="genotype-cell person-start person-(\d)"[^>]*>', html)
     assert sorted(cells) == ["0", "0", "1"]
-    missing = re.findall(r'person-1 person-missing" colspan="\d+"><small class="muted-note">([^<]+)</small>', html)
+    missing = re.findall(r'person-1 person-missing"[^>]*><small class="muted-note">([^<]+)</small>', html)
     assert missing == ["Livia: not recorded why"]
     # The expanded row holds one details column per person, in label order.
     assert re.findall(r'<h4 class="person-head">(\w+)</h4>', html) == ["Anton", "Livia", "Anton", "Livia"]

@@ -702,7 +702,14 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   decodes a table's block when one of its rows is opened, *Open all* or a search is used, or a link points into it
   (`withTableLoaded`; a table without a block runs as before). 367 MB became 29 MB, Anton and Livia's 113 MB 12 MB (opened
   in 0.8 s instead of 7.2 s in headless Chromium). `restore_rows` puts the page back byte for byte: check-report and tests
-  read comparisons through it. Tests: `tests/test_compare_report.py`.
+  read comparisons through it. Tests: `tests/test_compare_report.py`. **A comparison's table fits a 1366 px window and up** (its column widths are written `table.ui.variants.compare-table`
+  so they outrank the single-person table's: Finding at 14rem made a pair 1,443 px wide, scrolling sideways in its box at
+  1500 px and hiding the second person's effect); at 1280 px a table with a Phenotype column still scrolls a little. Each
+  person's opened details keep to their card (fixed layout, the studies table scrolling in its own box).
+- **Under 600 px every variant row is a card** (a report and a comparison alike, CSS only): gene and tier, then the genotype,
+  the finding, the effect and the evidence, each cell naming itself from its `data-label` since the header is hidden; in a
+  comparison each person's cells follow their name, the shared Evidence last, and the opened details stack each label over
+  its text. Tests match these cells with their `data-label`.
 - **Each row opens on an effect bar where the module states a size** (`report_logic.apply_effect_bars`, after
   `apply_directionality`; the maintainer, 2026-12-14): copies of the effect allele × the per-copy effect (ln of
   a ratio measure, a `beta` or `log(OR)` as written, read through the format's `EFFECT_MEASURE_NULLS`), divided
