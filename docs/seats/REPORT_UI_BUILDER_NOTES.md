@@ -8,8 +8,9 @@ beside this file.
 **The lead's independent review of main at f8700b7 (654071911): these are mine, most severe first; none started unless
 marked.** Its screenshots: the main clone's `.claude/worktrees/agent-a081a453ac8aef170/review_scratch/shots/`.
 
-1. A finished run's report shows only after a reload: Reports and Files are keyed on the `sample` object
-   (`SampleView.tsx` `createResource(() => props.sample, ...)`, `SampleBrowser.tsx` listing refetch).
+1. **Done b88c358** (with 12, 15, 16): the view is keyed on the sample's id, the runs watcher stays mounted, a run that
+   ends reads listing, reports and files again; `followJob` polls after a stream error; the folder change closes the
+   cohort; one `/api/status`. Check: `runs/editor/stale.py BASE`.
 2. "Run a prediction" is always disabled though `GET /api/predictions/models` and `POST .../predictions` exist.
 3. No local-model Explain and no settings form (`/api/settings/local-model`: GET, PUT, POST .../test).
 4. No Zenodo import, no "Try a public genome" row; `public_not_downloaded` is never read.
@@ -36,9 +37,13 @@ VCF export as a job with the combined file back (f8700b7, a19ec5b); scores by tr
 (1b7a31a, 588c987); the report's tab wrap (98a6382); **At a glance as one table, a column per person (b63a61d)**;
 **inheritance labels and results from absent positions shown, D6 and D7 in `docs/DECISIONS.md` (75c5c59)**, told to
 the curation lead and model reviewer (654076228). Comparisons rendering at 75c5c59: job 6995620
-(`runs/rerun/compare.sbatch`); **when done: phone and tab checks (`runs/phone/phone.py`, `tabs.py`), look at Livia's
-APOE and SLCO1B1 in the pair, zip, post pair and family to `#just-dna-lite > comparison report`** (the person approved
-family uploads there at the terminal). Context was at 60 % at 22:17 CET: a reset with a handoff is due soon.
+(`runs/rerun/compare.sbatch`); **done and posted** (pair 654078119 with the At a glance picture and 654078203, family 654080016; Livia's APOE is
+ε3/ε3 and her SLCO1B1 Normal Function, each saying its positions are absent from the file; the person approved
+family uploads to that topic at the terminal). Small wording left: a person with nothing undecided reads "None read from
+X's file" in the *Not decided* row; say "Nothing undecided" there. Authored module sentences still say "you carry"
+in a named person's cell (module text, known).
+**Next, in the review's order: 13 (the app at 390 px: tab bar and banner wrap), 2 (predictions panel), 3 (local model
+settings and Explain), 4 (public genome row, Zenodo import), then 5 to 11 and 14.**
 
 ## Earlier (2026-12-22 ~22:00 CET): Anton cloned main and found the new UI missing what the old one has
 
