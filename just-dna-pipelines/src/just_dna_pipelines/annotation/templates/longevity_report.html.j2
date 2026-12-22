@@ -1137,7 +1137,7 @@ window.addEventListener("scroll", function() {
    row, its finding in the tooltip; the first eight shown, the rest folded. #}
 {# Anton's call B, 2026-12-21: the table keeps tier then effect size; this line names the largest effects read
    (`report_logic.standout_rows`: ratio scales only, read rows only). #}
-{% macro standouts_line(rows, whose="your") %}{% if rows %}<p class="standouts"><strong>What stands out:</strong> {% if rows | length == 1 %}the largest effect read from {{ whose }} file is{% else %}the {{ rows | length }} largest effects read from {{ whose }} file are{% endif %} {% for r in rows %}{% set a = r.v.risk_anchor %}{% if a %}<a href="#{{ a }}" onclick="revealRow(event, '{{ a }}')">{% endif %}<span class="standout standout-{{ r.tone }}">{{ r.v.gene or r.v.rsid }}{% if r.v.gene and r.v.rsid %} <small>{{ r.v.rsid }}</small>{% endif %}</span>{% if a %}</a>{% endif %} ({{ r.text }}{% if r.phenotype %}, {{ r.phenotype }}{% endif %}){% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}{% endmacro %}
+{% macro standouts_line(rows, whose="your", whom="you") %}{% if rows %}<p class="standouts"><strong>What stands out:</strong> {% if rows | length == 1 %}the largest effect read from {{ whose }} file is{% else %}the {{ rows | length }} largest effects read from {{ whose }} file are{% endif %} {% for r in rows %}{% set a = r.v.risk_anchor %}{% if a %}<a href="#{{ a }}" onclick="revealRow(event, '{{ a }}')">{% endif %}<span class="standout standout-{{ r.tone }}">{{ r.v.gene or r.v.rsid }}{% if r.v.gene and r.v.rsid %} <small>{{ r.v.rsid }}</small>{% endif %}</span>{% if a %}</a>{% endif %} ({{ r.text }}{% if r.copies %}, {% if whom == "you" %}you carry{% else %}{{ whom }} carries{% endif %} {{ r.copies }}{% endif %}{% if r.phenotype %}, {{ r.phenotype }}{% endif %}){% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}{% endmacro %}
 {% macro risk_list(rows, list_id, heading, show_module=false) %}{% if rows %}<nav class="risk-list" id="{{ list_id }}" aria-label="{{ heading }}"><p>{{ heading }} ({{ rows | length }})</p><ul class="risk-chips">{% for r in rows[:8] %}{{ risk_chip(r, show_module) }}{% endfor %}</ul>{% if rows | length > 8 %}<details><summary>and {{ rows | length - 8 }} more</summary><ul class="risk-chips">{% for r in rows[8:] %}{{ risk_chip(r, show_module) }}{% endfor %}</ul></details>{% endif %}</nav>{% endif %}{% endmacro %}
 {% macro heritability_note() %}<details class="section-howto"><summary>What heritability means</summary><p class="section-intro heritability-note">Heritability, beside each table, says how much of the difference between people in a population comes from genes overall (twin or family studies) and how much common DNA spots like these can see. It describes a population, not you, and neither it nor an odds ratio says how much of that difference this module's spots explain.</p></details>{% endmacro %}
 {% macro heritability_label(h) %}
@@ -1602,7 +1602,7 @@ window.addEventListener("scroll", function() {
 <main class="report-main"{% if multi_section %} data-tabbed{% endif %}>
 
 
-    {% for os_ in (opening_summaries or [{"label": "", "s": opening_summary}]) %}{% set opening_summary = os_.s %}
+    {% for os_ in (opening_summaries or [{"label": "", "s": opening_summary}]) %}{% set opening_summary = os_.s %}{% set whose = (os_.label ~ "'s") if os_.label else "your" %}{% set whom = os_.label or "you" %}{% set whom_is = (os_.label ~ " is") if os_.label else "you are" %}
     {% if multi_section and opening_summary %}
     {# The first screen (RM14 item 1): only results read from the file, never inferred ones, then every
        section's status, so a section with nothing to show still reads as one that ran. #}
@@ -1613,7 +1613,7 @@ window.addEventListener("scroll", function() {
         <h2>At a glance{% if os_.label %}: {{ os_.label }}{% endif %}</h2>
         {% if s.clinvar or s.strong or s.drugs or s.phenotype_calls or s.phenotype_undecided %}
         <p class="section-intro">
-            These are the results read directly from your file that the modules rate best supported. Each
+            These are the results read directly from {{ whose }} file that the modules rate best supported. Each
             links to its section, where its evidence and its limits are given. Results inferred from a
             missing entry are not listed here.
         </p>
@@ -1626,7 +1626,7 @@ window.addEventListener("scroll", function() {
                 {% if f.zygosity == "hom" %}two copies{% else %}one copy{% endif %} of a variant ClinVar lists as
                 {{ f.clin_sig_label | lower }}{% if f.conditions %}, for {{ f.conditions[:3] | join("; ") }}{% if f.conditions | length > 3 %} and {{ f.conditions | length - 3 }} more{% endif %}{% endif %}.
                 {% if f.review %}ClinVar's review: {{ clinvar_stars(f.review) }}{% if f.review.stars == 1 %}, one lab's call not yet confirmed by another{% endif %}.{% endif %}
-                {% if f.one_copy %}If the condition is recessive, one copy usually means you are a carrier without the condition; if it is dominant, one copy can be enough. A genetic counsellor or doctor can tell which applies.{% endif %}
+                {% if f.one_copy %}If the condition is recessive, one copy usually means {{ whom_is }} a carrier without the condition; if it is dominant, one copy can be enough. A genetic counsellor or doctor can tell which applies.{% endif %}
                 <span class="summary-where">In {% for m in f.modules %}<a href="#{{ m.anchor }}">{{ m.display_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</span>
             </li>
             {% endfor %}
@@ -1656,28 +1656,28 @@ window.addEventListener("scroll", function() {
         </ul>
         {% endif %}
         {% if s.phenotype_undecided %}
-        <h3 class="summary-heading">Not decided from your file</h3>
+        <h3 class="summary-heading">Not decided from {{ whose }} file</h3>
         <ul class="summary-list">
             {% for f in s.phenotype_undecided %}
             <li>
-                <strong>{{ f.gene }}</strong>: {% if f.status == "unknown" %}function unknown, as your file lists none of the {{ f.positions }} position{% if f.positions != 1 %}s{% endif %} this result reads{% elif f.status == "ambiguous" %}more than one result fits your file{% else %}your file has no information at the positions this result depends on{% endif %},
-                so whether a prescribing guideline applies to you cannot be said from it.
+                <strong>{{ f.gene }}</strong>: {% if f.status == "unknown" %}function unknown, as {{ whose }} file lists none of the {{ f.positions }} position{% if f.positions != 1 %}s{% endif %} this result reads{% elif f.status == "ambiguous" %}more than one result fits {{ whose }} file{% else %}{{ whose }} file has no information at the positions this result depends on{% endif %},
+                so whether a prescribing guideline applies to {{ whom }} cannot be said from it.
                 <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
             </li>
             {% endfor %}
         </ul>
         {% endif %}
         {% if s.drugs %}
-        <h3 class="summary-heading">Drugs with a prescribing guideline for a genotype read in your file</h3>
+        <h3 class="summary-heading">Drugs with a prescribing guideline for a genotype read in {{ whose }} file</h3>
         <p class="summary-drugs">
             {% for d in s.drugs %}<a href="#{{ d.anchor }}">{{ d.drug }}</a>{% if d.genes %} ({{ d.genes | join(", ") }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.
             A guideline (ClinPGx level 1A or 1B) exists for these drug and gene pairs; whether it changes anything
-            for you depends on the genotype, and any change to a medicine is your prescriber's decision.
+            for {{ whom }} depends on the genotype, and any change to a medicine is {% if os_.label %}{{ whose }}{% else %}your{% endif %} prescriber's decision.
         </p>
         {% endif %}
         {% else %}
         <p class="section-intro">
-            No module found a result read from your file that it rates in its top evidence tier, no variant
+            No module found a result read from {{ whose }} file that it rates in its top evidence tier, no variant
             ClinVar lists as disease-causing, and no drug with a prescribing guideline. The sections below
             list everything that was matched.
         </p>
@@ -1685,7 +1685,7 @@ window.addEventListener("scroll", function() {
         <h3 class="summary-heading">What each section read</h3>
         <div class="table-shell"><div class="table-scroll">
         <table class="ui summary-panels">
-            <thead><tr><th>Section</th><th>Read from your file</th><th>Inferred</th>{% if counted %}<th>Module positions read</th>{% endif %}</tr></thead>
+            <thead><tr><th>Section</th><th>Read from {{ whose }} file</th><th>Inferred</th>{% if counted %}<th>Module positions read</th>{% endif %}</tr></thead>
             <tbody>
                 {% for p in s.panels %}
                 <tr>
@@ -1717,8 +1717,9 @@ window.addEventListener("scroll", function() {
     <section class="report-section" id="higher-risk" data-tab="overview">
         <p class="section-kicker">Summary</p>
         <h2>Higher-risk results</h2>
-        <p class="section-intro">Results read from your file that a module marks as the higher-risk version, in the order of the sections below. Each links to its row, shown in red in its table. Inferred results are never listed here, and nothing is added up.</p>
-        {{ risk_list(ns_risk.rows, "higher-risk-list", "Read from your file", true) }}
+        {% set files_of = ("the files of " ~ comparison_labels | join(" and ")) if comparison_labels else "your file" %}
+        <p class="section-intro">Results read from {{ files_of }} that a module marks as the higher-risk version, in the order of the sections below. Each links to its row, shown in red in its table. Inferred results are never listed here, and nothing is added up.</p>
+        {{ risk_list(ns_risk.rows, "higher-risk-list", "Read from " ~ files_of, true) }}
     </section>
     {% endif %}
     {% if multi_section %}
@@ -1745,7 +1746,7 @@ window.addEventListener("scroll", function() {
                 <a href="#phenotypes">Combined results</a>
                 {% if phenotype_modules|length > 1 %}
                 <ul>
-                    {% for mod in phenotype_modules %}<li><a href="#module-{{ mod.module_name }}">{{ mod.display_name }}</a></li>{% endfor %}
+                    {% for mod in phenotype_modules %}<li><a href="#{{ mod.anchor or ("module-" ~ mod.module_name) }}">{{ mod.display_name }}</a></li>{% endfor %}
                 </ul>
                 {% endif %}
             </li>
@@ -1881,7 +1882,7 @@ window.addEventListener("scroll", function() {
             {% endif %}
         </div>
         {{ risk_list(mod.risk_rows, "module-" ~ mod.module_name ~ "-risk", "Higher-risk results read from " ~ whose ~ " file") }}
-        {{ standouts_line(mod.standouts, whose) }}
+        {{ standouts_line(mod.standouts, whose, whom) }}
         {% if mod.summary.directional and not mod.summary.weighted and read_count > 0 %}<p class="section-intro">Each row is its own association, with its own evidence. This is not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
         {# The explanations a reader needs once, folded (three simulated readers, 2026-12-21: six paragraphs stood before the
            first row; only "not a score" stayed visible). #}

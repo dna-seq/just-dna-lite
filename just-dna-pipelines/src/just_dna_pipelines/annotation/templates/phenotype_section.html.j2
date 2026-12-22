@@ -19,6 +19,9 @@
     report_logic.build_phenotype_report_data.
 -#}
 
+{#- The words for whose file a block speaks of: the reader's ("your file") in a report for one, a named person's in a
+    comparison (built per module below). -#}
+{% set YOU = {"file": "your file", "File": "Your file", "DNA": "Your DNA", "you": "you", "your": "your", "yours": "yours", "Yours_letters": "Your letters", "results": "Your results", "id": ""} %}
 {% macro rsid_link(rsid) -%}
     {%- set url = rsid|dbsnp_url -%}
     {%- if url %}<a href="{{ url }}" target="_blank" rel="noopener" title="{{ rsid }} in dbSNP">{{ rsid }}</a>{% else %}{{ rsid }}{% endif -%}
@@ -38,14 +41,14 @@
     {%- else -%}{{ gene.topic }}: a combination this module does not list{%- endif -%}
 {%- endmacro %}
 
-{% macro site_reading(site) -%}
+{% macro site_reading(site, who=YOU) -%}
     {%- if site.evidence == "called" -%}
-        Read from your file{% if site.matched_by == "rsid" %}, found by its rsID{% elif site.matched_by == "indel_window" %}. Your file writes this insertion or deletion at a nearby position, which is a common and equivalent spelling; it is shown here in the module's spelling{% endif %}.
+        Read from {{ who.file }}{% if site.matched_by == "rsid" %}, found by its rsID{% elif site.matched_by == "indel_window" %}. {{ who.File }} writes this insertion or deletion at a nearby position, which is a common and equivalent spelling; it is shown here in the module's spelling{% endif %}.
         {%- if site.phase_set is not none %} Phased: the letters sit on the two chromosome copies as {{ site.phased_alleles|join(" | ") }} (phase set {{ site.phase_set }}).{% endif %}
     {%- elif site.evidence == "restored_hom_ref" -%}
-        Not in your file. Read as matching the reference because a variant {{ site.restored_flank_bp }} bp away was read, which suggests this stretch was sequenced. It can also mean this position was not covered.
+        Not in {{ who.file }}. Read as matching the reference because a variant {{ site.restored_flank_bp }} bp away was read, which suggests this stretch was sequenced. It can also mean this position was not covered.
     {%- else -%}
-        No information in your file, and not inferred: either the module requires proof that this position was read, or nothing nearby was.
+        No information in {{ who.file }}, and not inferred: either the module requires proof that this position was read, or nothing nearby was.
     {%- endif -%}
 {%- endmacro %}
 
@@ -63,7 +66,7 @@
     </li>
 {% endmacro %}
 
-{% macro more_details(gene) %}
+{% macro more_details(gene, who=YOU) %}
 <details class="trait-details">
     <summary>More details</summary>
     <div class="trait-details-body">
@@ -72,11 +75,11 @@
             This result comes from the pair of gene versions below, the only
             {%- if (gene.pair_lines or gene.candidates)|length > 1 %} result{% else %} pair{% endif %} the module lists that fits every position we read.
             {% elif gene.status == "ambiguous" %}
-            Every pair of gene versions below fits what your file shows, and they do not all give the same result.
+            Every pair of gene versions below fits what {{ who.file }} shows, and they do not all give the same result.
             {% elif gene.status == "unknown" %}
-            No position this result reads is listed in your file, so no pair of gene versions is shown for you.
+            No position this result reads is listed in {{ who.file }}, so no pair of gene versions is shown for {{ who.you }}.
             {% elif gene.status == "not_assessable" and gene.undecided_sites %}
-            No pair of gene versions is shown: the answer depends on {{ gene.undecided_sites|join(", ") }}, which the module requires to be read and your file does not list.
+            No pair of gene versions is shown: the answer depends on {{ gene.undecided_sites|join(", ") }}, which the module requires to be read and {{ who.file }} does not list.
             {% elif gene.status == "not_assessable" %}
             The pairs below would fit, but at least one depends on something this file cannot show.
             {% else %}
@@ -88,13 +91,13 @@
         <p>
             {% endif %}
             {% if gene.phased_sites %}
-            Your file records which letters sit together on the same chromosome copy (phase) at
+            {{ who.File }} records which letters sit together on the same chromosome copy (phase) at
             {{ gene.phased_sites }} of these {{ gene.sites|length }} positions.
             {% elif gene.status == "ambiguous" and gene.phase_would_decide %}
-            These positions are not phased together in your file, so it cannot say which letters were
+            These positions are not phased together in {{ who.file }}, so it cannot say which letters were
             inherited together from the same parent. That is exactly what would decide between the pairs.
             {% endif %}
-            What your file shows at each position is in the table at the end of this trait.
+            What {{ who.file }} shows at each position is in the table at the end of this trait.
         </p>
         {% if gene.candidates %}
         <ul class="trait-pairs">
@@ -156,7 +159,7 @@
         <ul class="trait-pairs">
             {% for s in gene.structural_evidence %}
             <li><code>{{ s.haplotype }}</code> removes chr{{ s.chrom }}:{{ "{:,}".format(s.start) }}&ndash;{{ "{:,}".format(s.end) }}.
-                Your file has {{ s.calls_in_span }} position{% if s.calls_in_span != 1 %}s{% endif %} inside it.
+                {{ who.File }} has {{ s.calls_in_span }} position{% if s.calls_in_span != 1 %}s{% endif %} inside it.
                 {% if s.reading == "copy_present" %}At least one copy is there.{% elif s.reading == "both_deleted" %}Read as missing on both copies.{% else %}Not settled.{% endif %}
                 <span class="trait-meta">{{ s.reason }}</span></li>
             {% endfor %}
@@ -174,8 +177,8 @@
 </details>
 {% endmacro %}
 
-{% macro trait_result(gene) %}
-<article class="trait-result trait-{{ gene.status }}" id="phenotype-{{ gene.gene }}">
+{% macro trait_result(gene, who=YOU) %}
+<article class="trait-result trait-{{ gene.status }}" id="phenotype-{{ gene.gene }}{{ who.id }}">
     <header class="trait-head">
         <h4>{{ result_headline(gene) }}</h4>
         <span class="gene-tag">{{ gene_link(gene.gene, " gene") }}</span>
@@ -184,13 +187,13 @@
     {% if gene.status == "unknown" %}
     {#- No position read directly: unknown, with no personal result (`report_logic.withhold_unread_call`). -#}
         <p class="trait-text trait-unknown">
-            Your file lists none of the {{ gene.sites|length }} position{% if gene.sites|length != 1 %}s{% endif %} this result reads.
+            {{ who.File }} lists none of the {{ gene.sites|length }} position{% if gene.sites|length != 1 %}s{% endif %} this result reads.
             DNA close by was read, so the usual letters are likely there, but a result needs positions read directly,
-            so your {{ gene.gene }} result is unknown from this file. A routine lab test settles it.
+            so {{ who.your }} {{ gene.gene }} result is unknown from this file. A routine lab test settles it.
         </p>
     {% elif gene.status == "called" %}
         {% if gene.tested_change_found is sameas false %}
-        <p class="trait-text">None of the changes this test uses to tell {{ gene.gene }} versions apart is in your file. It
+        <p class="trait-text">None of the changes this test uses to tell {{ gene.gene }} versions apart is in {{ who.file }}. It
             reads {{ gene.sites|length }} position{% if gene.sites|length != 1 %}s{% endif %} and knows {{ gene.alleles_considered|length }} versions of the gene;
             others exist that it cannot see, so this does not prove the gene is fully normal. The guideline's term for
             this result is <em>{{ gene.phenotype }}</em>.</p>
@@ -204,22 +207,22 @@
         {% set parts = gene.conclusion_parts or {"lead": [], "own": gene.called_conclusions, "tail": []} %}
         {% for c in parts.lead + parts.own + parts.tail %}<p class="trait-text">{{ c }}</p>{% endfor %}
         {% for s in gene.structural_evidence if s.reading == "both_deleted" %}
-        <p class="trait-text"><span class="ui mini blue label">inferred</span> Your file has no
+        <p class="trait-text"><span class="ui mini blue label">inferred</span> {{ who.File }} has no
             positions at all across the stretch of DNA this result depends on, while the positions on
             either side of it are there. We read that as the stretch being missing on both copies. A lab
             test confirms it.</p>
         {% endfor %}
     {% elif gene.status == "ambiguous" %}
         <p class="trait-text">
-            Your DNA fits more than one result here, so we list each of them instead of picking one.
+            {{ who.DNA }} fits more than one result here, so we list each of them instead of picking one.
             {% if gene.phase_would_decide %}
-            Your file does not record which of these DNA letters you inherited together from the same
+            {{ who.File }} does not record which of these DNA letters {{ who.you }} inherited together from the same
             parent, and that is exactly what would decide it.
             {% else %}
-            Some of the positions that would decide it have no information in your file. That is common
-            in some parts of the genome and does not mean your file is faulty.
+            Some of the positions that would decide it have no information in {{ who.file }}. That is common
+            in some parts of the genome and does not mean {{ who.file }} is faulty.
             {% endif %}
-            Each possibility below is written as if it were yours; only one of them is.
+            Each possibility below is written as if it were {{ who.yours }}; only one of them is.
         </p>
         <ul class="trait-readings">
             {% for r in gene.readings %}{{ phenotype_reading(r) }}{% endfor %}
@@ -228,27 +231,27 @@
     {% elif gene.status == "not_assessable" %}
         <p class="trait-text">
             {% if gene.alleles_not_assessable %}
-            One of the possible results comes from a whole stretch of DNA being missing. Your DNA file
+            One of the possible results comes from a whole stretch of DNA being missing. {{ who.DNA }} file
             lists only small differences from the reference genome, so it never names a missing stretch
-            directly{% if gene.structural_evidence %}; we can only read it from where your file has
+            directly{% if gene.structural_evidence %}; we can only read it from where {{ who.file }} has
             positions and where it has none, and here that does not settle it{% endif %}. We do not guess.
             {% elif gene.undecided_sites %}
-            Your file has no reading at {{ gene.undecided_sites|join(", ") }}, a position this result must read, and the
+            {{ who.File }} has no reading at {{ gene.undecided_sites|join(", ") }}, a position this result must read, and the
             answer depends on it, so no result, gene-version pair or drug advice is given. We do not guess.
             {% if gene.markers_seen %}</p>
-        <p class="trait-text">What your file does show, read directly: {% for m in gene.markers_seen %}{{ m }}{% if not loop.last %}; {% endif %}{% endfor %}.
+        <p class="trait-text">What {{ who.file }} does show, read directly: {% for m in gene.markers_seen %}{{ m }}{% if not loop.last %}; {% endif %}{% endfor %}.
             A change that marks one version shows that version is on at least that many copies; a change several versions
             carry shows none of them on its own.{% endif %}
             {% else %}
-            Your file has no information at the positions this result depends on, so we do not guess.
-            That is common in some parts of the genome and does not mean your file is faulty.
+            {{ who.File }} has no information at the positions this result depends on, so we do not guess.
+            That is common in some parts of the genome and does not mean {{ who.file }} is faulty.
             {% endif %}
             A routine lab test settles it.
         </p>
         {% if gene.readings %}
         <details class="trait-possible">
             <summary>What each possible result would mean</summary>
-            <p class="trait-text">Each possibility is written as if it were yours; only one of them is.</p>
+            <p class="trait-text">Each possibility is written as if it were {{ who.yours }}; only one of them is.</p>
             <ul class="trait-readings">
                 {% for r in gene.readings %}{{ phenotype_reading(r) }}{% endfor %}
             </ul>
@@ -257,7 +260,7 @@
         {% endif %}
     {% else %}
         <p class="trait-text">
-            Your DNA shows a combination at these positions that this module does not list. It may be a
+            {{ who.DNA }} shows a combination at these positions that this module does not list. It may be a
             rarer version of the gene that the module does not cover. What was read at each position is
             under More details.
         </p>
@@ -269,7 +272,7 @@
     {% set assumed = gene.sites|selectattr("evidence", "equalto", "restored_hom_ref")|list|length %}
     {% if assumed and gene.status in ("called", "ambiguous") %}
     <p class="trait-text trait-assumed">
-        {% if assumed == gene.sites|length %}Your file does not list {% if assumed == 1 %}the position{% else %}any of the {{ assumed }} positions{% endif %} this result reads{% else %}Your file does not list {{ assumed }} of the {{ gene.sites|length }} positions this result reads{% endif %}.
+        {% if assumed == gene.sites|length %}{{ who.File }} does not list {% if assumed == 1 %}the position{% else %}any of the {{ assumed }} positions{% endif %} this result reads{% else %}{{ who.File }} does not list {{ assumed }} of the {{ gene.sites|length }} positions this result reads{% endif %}.
         We read {% if assumed == 1 %}it{% else %}them{% endif %} as the usual letters because DNA close by was read, which is very likely right but not certain: a missing entry can also mean that stretch was not read at all. A lab test can confirm the result.
     </p>
     {% endif %}
@@ -299,16 +302,16 @@
     </div>
     {% endif %}
 
-    {{ more_details(gene) }}
+    {{ more_details(gene, who) }}
 </article>
 {% endmacro %}
 
-{% macro members_table(mod) %}
+{% macro members_table(mod, who=YOU) %}
 {% set tbody_id = mod.module_name ~ "MembersTBody" %}
 <div class="table-shell trait-members">
     <div class="table-scroll">
         <table class="ui">
-            <thead><tr><th>Gene</th><th>Variant</th><th>Position (GRCh38)</th><th>Reference</th><th>Your letters</th><th>Marks the version</th><th>How it was read</th></tr></thead>
+            <thead><tr><th>Gene</th><th>Variant</th><th>Position (GRCh38)</th><th>Reference</th><th>{{ who.Yours_letters }}</th><th>Marks the version</th><th>How it was read</th></tr></thead>
             <tbody id="{{ tbody_id }}">
             {% for site in mod.members %}
                 <tr data-preview-row{% if loop.index > preview_row_limit %} class="preview-overflow"{% endif %}>
@@ -320,7 +323,7 @@
                     <td class="cell-wrap">{% if site.marks %}{{ site.marks|join(", ") }}{% else %}reference in every version{% endif %}</td>
                     <td class="cell-wrap">
                         <span class="evidence evidence-{{ site.evidence }}">{% if site.evidence == "called" %}read{% elif site.evidence == "restored_hom_ref" %}assumed{% else %}no data{% endif %}</span>
-                        {{ site_reading(site) }}
+                        {{ site_reading(site, who) }}
                     </td>
                 </tr>
             {% endfor %}
@@ -338,14 +341,16 @@
     <h2>Combined results</h2>
     {% endif %}
     <p class="section-intro">
-        Some traits are not read from one place in your DNA but from several read together. A blood
-        group is the familiar case: you carry two versions of the gene, one from each parent, and the
-        pair decides the result. For each trait below, we name a result only when your DNA points to one
-        answer. When it fits more than one, we list them all, and when your file cannot tell, we say so
+        Some traits are not read from one place in {% if comparison_labels %}a person's{% else %}your{% endif %} DNA but from several read together. A blood
+        group is the familiar case: {% if comparison_labels %}everyone carries{% else %}you carry{% endif %} two versions of the gene, one from each parent, and the
+        pair decides the result. For each trait below, we name a result only when {% if comparison_labels %}a person's{% else %}your{% endif %} DNA points to one
+        answer. When it fits more than one, we list them all, and when {% if comparison_labels %}their{% else %}your{% endif %} file cannot tell, we say so
         instead of guessing. Each trait ends with a table of the DNA positions it reads.
     </p>
 
-    {% for mod in phenotype_modules %}
+    {% for mod in phenotype_modules %}{% set pl = mod.person_label %}
+    {#- In a comparison each module's block is one named person's (their file, their DNA), never "you". -#}
+    {% set who = {"file": (pl ~ "'s file") if pl else "your file", "File": (pl ~ "'s file") if pl else "Your file", "DNA": (pl ~ "'s DNA") if pl else "Your DNA", "you": pl or "you", "your": (pl ~ "'s") if pl else "your", "yours": (pl ~ "'s") if pl else "yours", "Yours_letters": (pl ~ "'s letters") if pl else "Your letters", "results": (pl ~ "'s results") if pl else "Your results", "id": ("-" ~ mod.person_slot) if pl else ""} %}
     <article class="trait-module" id="{{ mod.anchor or ("module-" ~ mod.module_name) }}">
         {% if multi_section %}
         <h3>{{ mod.display_name }}</h3>
@@ -355,15 +360,15 @@
 
         {% if mod.genes|length > 1 %}
         <div class="trait-glance">
-            <p class="trait-glance-title">Your results</p>
+            <p class="trait-glance-title">{{ who.results }}</p>
             <ul>
-                {% for gene in mod.genes %}<li><a href="#phenotype-{{ gene.gene }}">{{ result_headline(gene) }}</a></li>{% endfor %}
+                {% for gene in mod.genes %}<li><a href="#phenotype-{{ gene.gene }}{{ who.id }}">{{ result_headline(gene) }}</a></li>{% endfor %}
             </ul>
         </div>
         {% endif %}
 
         {% for gene in mod.genes %}
-        {{ trait_result(gene) }}
+        {{ trait_result(gene, who) }}
         {% endfor %}
 
         {#- After the results and closed: each result already explains its own terms (it is often read
@@ -378,7 +383,7 @@
 
         {% if mod.members %}
         <p class="trait-glance-title">The DNA positions this trait reads</p>
-        {{ members_table(mod) }}
+        {{ members_table(mod, who) }}
         {% endif %}
     </article>
     {% endfor %}

@@ -72,6 +72,26 @@ def _missing_words(row: dict, slot: int, label: str, unread: Optional[list[Optio
     return f"{label}: {report_logic.COVERAGE_REASON_TEXT.get(reason, 'not recorded why')}"
 
 
+def _person_renames(ctx: dict, slot: int) -> dict[str, str]:
+    """The anchors of a person's own sections, which a comparison suffixes with their slot (Drug Response and the gene
+    pairs are shown per person): old id to new, so their At a glance links still reach their own section."""
+    renames = {f"module-{p['module_name']}": f"module-{p['module_name']}-{slot}" for p in ctx.get("pgx_modules") or []}
+    for p in ctx.get("phenotype_modules") or []:
+        old = p.get("anchor") or f"module-{p['module_name']}"
+        renames[old] = f"{old}-{slot}"
+    return renames
+
+
+def _with_person_anchors(value: object, renames: dict[str, str]) -> object:
+    """A copy of ``value`` with every ``anchor`` that ``renames`` names replaced."""
+    if isinstance(value, dict):
+        return {k: (renames.get(v, v) if k == "anchor" and isinstance(v, str) else _with_person_anchors(v, renames))
+                for k, v in value.items()}
+    if isinstance(value, list):
+        return [_with_person_anchors(v, renames) for v in value]
+    return value
+
+
 def merge_module(mods: list[dict], labels: list[str],
                  unread: Optional[list[Optional[dict[Site, str]]]] = None) -> dict:
     """One module's section across people: rows grouped by position, each row labelled, groups ordered by how they
@@ -240,8 +260,11 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     not_compared = sorted(set.union(*names_each) - common)
     coverage = {f"{name}@{label}": note for c, label in zip(ctxs, labels)
                 for name, note in (c.get("coverage_notes") or {}).items()}
-    phenotype = [{**p, "display_name": f"{p['display_name']} · {label}"}
-                 for c, label in zip(ctxs, labels) for p in c.get("phenotype_modules") or []]
+    # Each person's gene pairs speak of that person's file, and their result anchors carry the person's slot so two
+    # people's APOE results are two ids (`phenotype_section.html.j2`).
+    phenotype = [{**p, "display_name": f"{p['display_name']} · {label}", "person_label": label, "person_slot": slot,
+                  "anchor": f"{p.get('anchor') or 'module-' + p['module_name']}-{slot}"}
+                 for slot, (c, label) in enumerate(zip(ctxs, labels)) for p in c.get("phenotype_modules") or []]
     # One Drug Response tab for everyone: each person's section keeps its heading, the tab label is shared.
     pgx = [{**p, "module_name": f"{p['module_name']}-{slot}", "display_name": f"{p['display_name']} · {label}",
             "tab_label": p["display_name"], "person_label": label}
@@ -263,7 +286,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
         description += f" Not compared here: {', '.join(not_compared)}."
     context = {**ctxs[0], "other_modules": other, "phenotype_modules": phenotype, "pgx_modules": pgx,
                "longevity": None, "coverage_notes": coverage,
-               "opening_summaries": [{"label": label, "s": c.get("opening_summary")} for c, label in zip(ctxs, labels)],
+               "opening_summaries": [{"label": label, "s": _with_person_anchors(c.get("opening_summary"), _person_renames(c, slot))}
+                                     for slot, (c, label) in enumerate(zip(ctxs, labels))],
                "sample_name": who, "report_title": f"{who}, side by side", "report_description": description,
                # The people compared, so shared text speaks of their files, never of "your file" (astra's round 2).
                "comparison_labels": labels,

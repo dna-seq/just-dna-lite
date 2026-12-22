@@ -3611,7 +3611,8 @@ def test_standout_rows_names_the_largest_ratio_effects_read() -> None:
                _study_row("rs23", 3.0, None), _study_row("rs24", 0.0, 1)]
     out = report_logic.standout_rows(rows + studies, "Module")
     assert [r["v"]["rsid"] for r in out] == ["rs20", "rs4", "rs6"]
-    assert out[0]["text"] == "study: 6.5× the odds for allele A, you carry 1"
+    assert out[0]["text"] == "study: 6.5× the odds for allele A" and out[0]["copies"] == 1
+    assert out[1]["copies"] is None  # a drawn bar's text already says the reader's copies
 
 
 def test_the_standouts_line_renders_with_links_only_to_anchored_rows() -> None:
@@ -3621,6 +3622,9 @@ def test_the_standouts_line_renders_with_links_only_to_anchored_rows() -> None:
     html = _render(other_modules=[data])
     assert "What stands out:" in html and "the 2 largest effects read from your file are" in html
     assert "revealRow(event, 'risk-m-1')" in html and "rs9 text" in html and "rs8 text" in html
+    data["standouts"][0]["copies"] = 2  # a study's figure: the template says whose copies, here the reader's
+    assert "rs9 text, you carry 2" in _render(other_modules=[data])
+    data["standouts"][0]["copies"] = None
     assert html.count('class="standout standout-') == 2
     data["standouts"][1]["v"]["gene"] = "APOE"  # a gene Ensembl names after the section was built still shows
     assert '<span class="standout standout-risk">APOE <small>rs8</small>' in _render(other_modules=[data])

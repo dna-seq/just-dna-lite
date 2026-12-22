@@ -328,6 +328,52 @@ def test_each_persons_block_names_them_and_reads_their_own_ancestry(monkeypatch,
         assert "your file" not in flat(block) and "your ancestry" not in flat(block)
 
 
+
+def _unknown_gene_module(name: str) -> dict:
+    """A gene-pair module whose one gene the file lists no position of (status unknown)."""
+    site = {"gene": "CYP2C19", "rsid": "rs1", "chrom": "10", "start": 1, "ref": "G", "observed": [], "marks": [],
+            "evidence": "restored_hom_ref", "restored_flank_bp": 40}
+    gene = {"gene": "CYP2C19", "topic": "CYP2C19", "status": "unknown", "phenotype": "", "sites": [site],
+            "candidates": [], "drug_rows": [], "ai_explain_links": [], "structural_evidence": [], "rules": {}}
+    return {"module_name": name, "display_name": name.upper(), "genes": [gene], "members": [site]}
+
+
+def test_each_persons_summary_standouts_and_gene_pairs_name_them(monkeypatch, tmp_path) -> None:
+    """At a glance, What stands out and Combined results are each person's own in a comparison: they name the person,
+    never "your file" or "you carry" (the pair rendered 2026-12-22 still spoke to "you" there), and each person's At a
+    glance links reach that person's own gene-pair section, whose ids no longer repeat across people."""
+    same = {"m": ("1.0.0", "sha256:aa")}
+    builts = []
+    for genotype in (["A", "G"], ["G", "G"]):
+        v = _row("rs1", genotype)
+        module = _module([v])
+        module["standouts"] = [{"v": v, "text": "study: 2× the odds for allele G", "copies": genotype.count("G"),
+                                "tone": "risk", "phenotype": ""}]
+        built = _built([module], same)
+        summary = {"clinvar": [], "strong": [], "drugs": [], "phenotype_calls": [], "panels": [],
+                   "phenotype_undecided": [{"gene": "CYP2C19", "display_name": "PGX", "anchor": "module-pgx",
+                                            "status": "unknown", "positions": 1}]}
+        built["context"].update(opening_summary=summary, phenotype_modules=[_unknown_gene_module("pgx")])
+        builts.append(built)
+    feed = iter(builts)
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
+    flat = " ".join(html.replace("&#39;", "'").split())
+    for slot, (name, copies) in enumerate((("Anton", 1), ("Livia", 2))):
+        glance = flat.split(f"At a glance: {name}")[1].split("</section>")[0]
+        assert f"Not decided from {name}'s file" in glance and f"as {name}'s file lists none" in glance
+        assert f'href="#module-pgx-{slot}"' in glance and f'id="module-pgx-{slot}"' in flat
+        assert f"{name} carries {copies}" in flat
+        pairs = flat.split(f'id="module-pgx-{slot}"')[1].split("</article>")[0]
+        assert f"{name}'s file lists none of the 1 position" in pairs and f"so {name}'s CYP2C19 result" in pairs
+        assert f'id="phenotype-CYP2C19-{slot}"' in pairs and f"{name}'s letters" in flat
+    assert 'href="#module-pgx"' not in flat and 'id="phenotype-CYP2C19"' not in flat
+    # Visible text only: the AI links' tooltips are written per row in Python and still say "your DNA letters".
+    people_part = re.sub(r"<[^>]*>", " ", flat.split("At a glance: Anton")[1].split('id="about"')[0])
+    for gone in ("your file", "you carry", "Your file", "your DNA", "Your DNA", "Your letters", "Your results"):
+        assert gone not in people_part, gone
+
+
 # --- Rows written once, compressed, filled in on demand (the 367 MB comparison, 2026-12-22) ------------------
 
 import shutil

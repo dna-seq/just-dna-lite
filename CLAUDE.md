@@ -694,7 +694,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   equal effects across people. A position read for some people only names why each other person has no row there, from
   their run's `{module}_unread_sites.parquet` (`restoration.site_coverage(..., reasons_path=)`, written by the engine beside
   each output; the web UI's output list skips it); a run from before it says "not recorded why". Each
-  person's summary, coverage, uncovered calls and At a glance show in turn (`people`, `opening_summaries`); sections of one tab label share one tab (`setupReportTabs`), so each person's Drug Response section sits under one Drug Response tab. A module
+  person's summary, coverage, uncovered calls and At a glance show in turn (`people`, `opening_summaries`); sections of one tab label share one tab (`setupReportTabs`), so each person's Drug Response section sits under one Drug Response tab. Each person's At a glance, What stands out (`standout_rows` keeps the copies apart from the words, `copies`) and gene pairs in Combined results name that person, never "your file" or "you carry"; their gene-pair and Drug Response ids carry the person's slot, and their At a glance links follow (`_person_renames`). A module
   whose version or digest differs is refused (`ModuleVersionMismatch`) unless `--allow-mismatch`, then said in its
   section. A module only some samples ran is named as not compared; Longevity Map's pathway tables are joined like any
   module, one group per pathway (`longevity_as_module`). It reads

@@ -2075,20 +2075,21 @@ def apply_effect_bars(variants: list[dict]) -> bool:
 STANDOUT_ROWS = 3
 
 
-def _standout_size(v: dict) -> Optional[tuple[float, str]]:
+def _standout_size(v: dict) -> Optional[tuple[float, str, Optional[int]]]:
     """|ln ratio| and words for a read row that stands out: the reader's own bar on a ratio scale, else the study's
     ratio for an allele the reader carries (most modules state no per-copy model, so most rows draw no bar: coronary
-    and thrombophilia drew none). The study's figure is said as the study's, with the reader's copies."""
+    and thrombophilia drew none). The study's figure is said as the study's; the reader's copies are returned apart,
+    so the template says whose they are ("you carry 1", or a named person's in a comparison)."""
     if v.get("restored"):
         return None
     bar = v.get("effect_bar")
     if bar:
-        return (abs(bar["effect"]), bar["text"]) if bar["kind"] == "log-ratio" and bar["effect"] != 0.0 else None
+        return (abs(bar["effect"]), bar["text"], None) if bar["kind"] == "log-ratio" and bar["effect"] != 0.0 else None
     study = v.get("effect_study")
     copies = v.get("effect_copies")
     if not study or study["kind"] != "dot" or study["log"] == 0 or not isinstance(copies, int) or copies < 1:
         return None
-    return abs(study["log"]), f"study: {study['number']}× {study['words']} {study['per']} {study['allele']}, you carry {copies}"
+    return abs(study["log"]), f"study: {study['number']}× {study['words']} {study['per']} {study['allele']}", copies
 
 
 def standout_rows(variants: list[dict], module_label: str = "", limit: int = STANDOUT_ROWS) -> list[dict]:
@@ -2108,10 +2109,11 @@ def standout_rows(variants: list[dict], module_label: str = "", limit: int = STA
         {
             "v": v,
             "text": text,
+            "copies": copies,
             "tone": v.get("direction") if v.get("direction") in _SIGNED_DIRECTIONS else "neutral",
             "phenotype": "" if (v.get("trait_label") or "") == module_label else (v.get("trait_label") or ""),
         }
-        for (_, text), v in sized[:limit]
+        for (_, text, copies), v in sized[:limit]
     ]
 
 
