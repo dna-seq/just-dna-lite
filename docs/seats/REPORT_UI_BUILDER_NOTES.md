@@ -3,7 +3,23 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~03:45 CET; Anton back since ~03:10)
+## Open (2026-12-22 ~05:10 CET)
+
+- **astra's round 2, all five built and pushed (05:00 CET):** d3e6b00 (17 modules compared, Pharmacogenomics per
+  person, in report, New analysis, Reports, About; About's list folds), 9aa9c91 (overview: At a glance first,
+  higher-risk next, Report contents folded last; row help above each comparison table; gene pairs named "Combined
+  results"), b61ef2b ("Positions on this panel"; each person's clear-result line in a comparison's empty panel),
+  5f254cc (picker scroll kept by `focus({preventScroll})`; repeat warning holds Add anyway), 072298f (About drafts
+  lifted to CohortView, red mark on the About tab while a save failed; "Last completed" badge, built not viewed).
+  Posted with screens: item 1 (653748009), items 2 to 5 (653751055, with a row where the two differ). The new pair
+  render is in the data disk's `runs/pair-review/` (check-report 16,030 passed, 0 failed). Screenshot scripts in
+  `runs/`: `shot_overview.py REPORT OUT W H TAB`, `shot_compare_row.py`, `ui_shot_modules.py`, `ui_shot_picker.py`,
+  `ui_shot_failsave.py`. Wait for astra's round 3.
+- **The lead did both asks in eacd959:** chart `names` (one per member, in order) and `GET/POST
+  /api/samples/{user}/{sample}/prs`. Next: pass the UI's labels as `names` on the cohort chart, and scoring on the
+  sample's Polygenic scores tab.
+- Then: phone card layout + the comparison table past the right edge at 1500 px; the sequencing-quality table on
+  `.../qc` (null build on older samples: "not recorded").
 
 - **PRS By trait: done in 4595676 (pushed), residuals: the two lead asks below.** Cohort and sample tabs open By trait
   (`PrsByTrait.tsx`), chart by vega-embed from jsdelivr; screens to Anton by DM (653746684, percentiles kept private).
