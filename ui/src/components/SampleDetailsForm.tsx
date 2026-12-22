@@ -1,0 +1,115 @@
+import { createResource, createSignal, For, Show } from "solid-js";
+import { changeSampleDetails, getSampleDetails, type SampleDetails, type SampleInfo } from "../api/client";
+import { SaveNote, type SaveState } from "./CohortPanel";
+
+// The suggestions the Reflex sample form offers (webui/src/webui/state.py: SPECIES_OPTIONS, REFERENCE_GENOMES,
+// SEX_OPTIONS, TISSUE_OPTIONS). Each field stays free text, as the API stores it; these only fill the input's list.
+const SPECIES = ["Homo sapiens", "Mus musculus", "Rattus norvegicus", "Canis lupus familiaris", "Felis catus", "Danio rerio", "Other"];
+const BUILDS = ["GRCh38", "T2T-CHM13v2.0", "GRCh37", "GRCm39", "GRCm38", "mRatBN7.2", "Rnor_6.0", "ROS_Cfam_1.0", "CanFam3.1",
+                "Felis_catus_9.0", "Felis_catus_8.0", "GRCz11", "GRCz10", "custom"];
+const SEXES = ["N/A", "Male", "Female", "Other"];
+const TISSUES = ["Sample tissue", "Saliva", "Blood", "Buccal swab", "Skin", "Hair follicle", "Muscle", "Liver", "Brain", "Tumor",
+                 "Cell line", "Other"];
+
+type TextField = Exclude<keyof SampleDetails, "custom_fields" | "notes">;
+
+const FIELDS: { key: TextField; label: string; options?: string[]; hint?: string }[] = [
+  { key: "subject_id", label: "Person or subject" },
+  { key: "sex", label: "Sex", options: SEXES },
+  { key: "species", label: "Species", options: SPECIES },
+  { key: "reference_genome", label: "Genome build, as the file declares it", options: BUILDS,
+    hint: "Once the file is read, the build it was read on is the one used." },
+  { key: "tissue", label: "Sample taken from", options: TISSUES },
+  { key: "study_name", label: "Study" },
+];
+
+/** A sample's details, the record the Reflex sample form edits (`GET`/`PATCH .../details`): read when opened, and
+ * saved by Save, which sends only the fields that changed, so a field the other UI wrote meanwhile stays. */
+export function SampleDetailsForm(props: { sample: SampleInfo; readOnly: boolean; justSaved?: boolean; onSaved?: () => void }) {
+  const [stored, { mutate }] = createResource(() => props.sample, getSampleDetails);
+  const [edits, setEdits] = createSignal<Partial<SampleDetails>>({});
+  // A save refreshes the sample list, which builds this form again: the editor says it was just saved.
+  const [state, setState] = createSignal<SaveState>(props.justSaved ? "saved" : "idle");
+  const value = (key: TextField | "notes"): string => (edits()[key] as string | undefined) ?? stored()?.[key] ?? "";
+  const set = (key: TextField | "notes", text: string) => {
+    setState("idle");
+    setEdits({ ...edits(), [key]: text });
+  };
+  const setCustom = (key: string, text: string) => {
+    setState("idle");
+    const custom = { ...(stored()?.custom_fields ?? {}), ...(edits().custom_fields ?? {}), [key]: text };
+    setEdits({ ...edits(), custom_fields: custom });
+  };
+  const changed = (): Partial<SampleDetails> => {
+    const now = stored();
+    if (!now) return {};
+    const out: Partial<SampleDetails> = {};
+    for (const [key, text] of Object.entries(edits()) as [keyof SampleDetails, unknown][]) {
+      if (JSON.stringify(text) !== JSON.stringify(now[key])) Object.assign(out, { [key]: text });
+    }
+    return out;
+  };
+  const save = async () => {
+    const change = changed();
+    if (Object.keys(change).length === 0) return;
+    setState("saving");
+    try {
+      mutate(await changeSampleDetails(props.sample, change));
+      setEdits({});
+      setState("saved");
+      props.onSaved?.();
+    } catch {
+      setState("failed");
+    }
+  };
+  const id = (key: string) => `${props.sample.sample_id}-${key}`.replace(/[^A-Za-z0-9_-]/g, "_");
+  return (
+    <div class="sample-details">
+      <Show when={!stored.loading} fallback={<p class="muted"><i class="notched circle loading icon" />Reading the details…</p>}>
+        <Show when={!stored.error} fallback={<p class="muted">The details could not be read: {String(stored.error?.message ?? stored.error)}</p>}>
+          <form class="ui small form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+            <div class="details-grid">
+              <For each={FIELDS}>
+                {(field) => (
+                  <div class="field">
+                    <label for={id(field.key)}>{field.label}</label>
+                    <input id={id(field.key)} type="text" value={value(field.key)} readOnly={props.readOnly}
+                           list={field.options ? id(`${field.key}-options`) : undefined}
+                           onInput={(event) => set(field.key, event.currentTarget.value)} />
+                    <Show when={field.options}>
+                      {(options) => <datalist id={id(`${field.key}-options`)}><For each={options()}>{(o) => <option value={o} />}</For></datalist>}
+                    </Show>
+                    <Show when={field.hint}><small class="muted">{field.hint}</small></Show>
+                  </div>
+                )}
+              </For>
+              <For each={Object.keys(stored()?.custom_fields ?? {}).sort()}>
+                {(key) => (
+                  <div class="field">
+                    <label for={id(`custom-${key}`)}>{key}</label>
+                    <input id={id(`custom-${key}`)} type="text" readOnly={props.readOnly}
+                           value={edits().custom_fields?.[key] ?? stored()?.custom_fields[key] ?? ""}
+                           onInput={(event) => setCustom(key, event.currentTarget.value)} />
+                  </div>
+                )}
+              </For>
+            </div>
+            <div class="field">
+              <label for={id("notes")}>Notes</label>
+              <textarea id={id("notes")} rows={3} value={value("notes")} readOnly={props.readOnly}
+                        onInput={(event) => set("notes", event.currentTarget.value)} />
+            </div>
+            <Show when={!props.readOnly}>
+              <div class="details-actions">
+                <button type="submit" class="ui small primary button" disabled={Object.keys(changed()).length === 0 || state() === "saving"}>
+                  Save details
+                </button>
+                <SaveNote state={state()} onRetry={() => void save()} />
+              </div>
+            </Show>
+          </form>
+        </Show>
+      </Show>
+    </div>
+  );
+}

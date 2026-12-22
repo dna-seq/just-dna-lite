@@ -177,6 +177,27 @@ export async function uploadSample(user: string, file: File, replace: boolean): 
 export const deleteSample = (sample: SampleInfo): Promise<void> =>
   request(`/api/samples/${encodeURIComponent(sample.user)}/${encodeURIComponent(sample.sample)}`, { method: "DELETE" });
 
+/** What the sample form holds (`just_dna_lite.api.samples.SampleDetails`); an empty string is a field not given. */
+export interface SampleDetails {
+  species: string;
+  reference_genome: string;
+  subject_id: string;
+  sex: string;
+  tissue: string;
+  study_name: string;
+  notes: string;
+  custom_fields: Record<string, string>;
+}
+
+const samplePath = (sample: SampleInfo): string =>
+  `/api/samples/${encodeURIComponent(sample.user)}/${encodeURIComponent(sample.sample)}`;
+
+export const getSampleDetails = (sample: SampleInfo): Promise<SampleDetails> => get(`${samplePath(sample)}/details`);
+
+/** Each field given replaces the stored one, the rest stay; the answer is the record as stored. */
+export const changeSampleDetails = (sample: SampleInfo, change: Partial<SampleDetails>): Promise<SampleDetails> =>
+  request(`${samplePath(sample)}/details`, { method: "PATCH", body: change });
+
 export const listReports = (sample: SampleInfo): Promise<ReportFile[]> =>
   get(`/api/samples/${encodeURIComponent(sample.user)}/${encodeURIComponent(sample.sample)}/reports`);
 

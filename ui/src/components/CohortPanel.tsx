@@ -410,10 +410,10 @@ export function CohortView(props: ViewProps) {
   );
 }
 
-type SaveState = "idle" | "saving" | "saved" | "failed";
+export type SaveState = "idle" | "saving" | "saved" | "failed";
 
 /** Saving… / Saved / Not saved, beside a field saved on change (astra, 653706197, item 4). */
-function SaveNote(props: { state: SaveState; onRetry: () => void }) {
+export function SaveNote(props: { state: SaveState; onRetry: () => void }) {
   return (
     <Switch>
       <Match when={props.state === "saving"}><span class="save-note muted"><i class="notched circle loading icon" />Saving…</span></Match>

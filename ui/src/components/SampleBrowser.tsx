@@ -20,6 +20,7 @@ import {
 } from "../api/client";
 import { CohortCard, cohortTitle, CohortView, samplesWord } from "./CohortPanel";
 import { Notice } from "./Fomantic";
+import { SampleDetailsForm } from "./SampleDetailsForm";
 import { SampleView } from "./SampleView";
 
 // The one user directory a public demo serves (the API's PUBLIC_USER).
@@ -88,6 +89,13 @@ function SampleEditor(props: {
   const [query, setQuery] = createSignal("");
   const [busy, setBusy] = createSignal<string | null>(null);
   const [note, setNote] = createSignal<{ kind: "positive" | "negative"; text: string } | null>(null);
+  const [detailsOpen, setDetailsOpen] = createSignal<ReadonlySet<string>>(new Set());
+  const [detailsSaved, setDetailsSaved] = createSignal<string | null>(null);
+  const toggleDetails = (id: string) => {
+    const next = new Set(detailsOpen());
+    if (!next.delete(id)) next.add(id);
+    setDetailsOpen(next);
+  };
   // An upload goes to the folder chosen in the sidebar (`local` on a fresh installation).
   const folder = () => props.firstUser ?? "local";
   const upload = async (file: File) => {
@@ -184,6 +192,13 @@ function SampleEditor(props: {
                         </span>
                         <StatusLabel sample={sample} />
                       </button>
+                      <button type="button" class="ui mini basic button editor-details"
+                              classList={{ active: detailsOpen().has(sample.sample_id) }}
+                              aria-expanded={detailsOpen().has(sample.sample_id)}
+                              title={`Who ${sample.sample} is from, and how it was taken`}
+                              onClick={() => toggleDetails(sample.sample_id)}>
+                        <i class="id card outline icon" aria-hidden="true" />Details
+                      </button>
                       <Show when={!props.readOnly}>
                         <button type="button" class="ui mini basic icon button editor-delete" disabled={busy() !== null}
                                 classList={{ loading: busy() === sample.sample_id }}
@@ -193,6 +208,11 @@ function SampleEditor(props: {
                         </button>
                       </Show>
                     </div>
+                    <Show when={detailsOpen().has(sample.sample_id)}>
+                      <SampleDetailsForm sample={sample} readOnly={props.readOnly}
+                                         justSaved={detailsSaved() === sample.sample_id}
+                                         onSaved={() => { setDetailsSaved(sample.sample_id); props.onChanged(); }} />
+                    </Show>
                   </li>
                 )}
               </For>
