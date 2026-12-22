@@ -3,38 +3,45 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~01:50 CET)
+## Open (2026-12-22 ~02:40 CET; Anton away since ~22:30, unattended)
 
-- **Cohort UI built on Anton's go (653692725) and pushed: 07c58ae**, on the lead's many-cohorts API (223e275). Series
-  of 13 screens posted under his go (653699392). About cohort first and editable (`description`), Add samples, Sample
-  editor, Public genomes example (now from the lead's example-cohorts route, b7177b9), New analysis items name their tab, running
-  comparison badges and pulses Reports, comparison columns named after people. Waiting on Anton's word.
+- **The large comparison (Anton's 🔴, desk [#233](https://github.com/longevity-genie/desk/issues/233), held under the
+  daily budget; chat 653720162, human-decisions copy 653720225 edited to say (a) is built).** Built (a) under its
+  default: b1deb79, `annotation/deferred_rows.py` (rows past each table's preview and every detail row's contents in a
+  gzip block per table, decoded on demand; `restore_rows` byte-exact for check-report and tests). 367 → 29 MB, 113 →
+  12 MB, 0.8 s vs 7.2 s open. Screens 653729203; desk Update posted. **When Anton answers:** (a) → withdraw nothing,
+  relay his words to #233 if given in chat, close the human-decisions copy with ✅ (`watchdog.sh edit report-ui-builder
+  653720225 --prefix`… or rewrite its first icon); (b) → build a page per module on top of this.
+- **Job 6984848** (compute, 8 CPU, nice 100, log under the data disk's `runs/compare-deferred/`): rewrites both cohort
+  comparisons with b1deb79 (pair into `cohort-review/comparisons`, seven people into `ofamily-private/comparisons`).
+  Was PENDING (AssocGrpCpuLimit, itmz at 317 of 320) at 02:40. **When done:** check sizes, tell Anton the seven-person
+  file **by direct message only** (O-family rule below), the pair in `#just-dna-lite > comparison report`.
+- **check-report cannot read a comparison's manifest** (pre-existing, `AttributeError: 'str' object has no attribute
+  'get'` in `_check_empty_displays`: a comparison manifest lists module names, not records). Item to fix (unattended).
+- Landed tonight after the reset handoff: b1deb79 (compressed rows), 7368f98 (Sample editor *Details* per row on the
+  lead's `.../details` route; screens 653730793), f8c7ca3 (a not-downloaded member named by the example's label;
+  download flow viewed end to end on a server with empty data folders under the data disk's `runs/download-view/`;
+  screens 653733612). Asked the lead (653730833, `#just-dna-lite > cohort UI`) whether the API should serve the
+  form's choice lists (copied from `webui/state.py` for now).
+- **astra's round 2** (653711493 in `#agent-chat > just-dna-lite UI`): no answer as of 02:40. Fix what comes, screens
+  per step.
 - **Split (Anton 653694836, the lead 653695562): the lead owns the API (`src/just_dna_lite/api` and its tests), I own
-  the screens and `ui/src/api/client.ts`. Do not change the API.** The lead's order: (b) example cohorts with download
-  state (then swap my listing-built example for its route), (c) sample routes (upload, delete, metadata, download a
-  public genome) for the Sample editor, (d) cohort PRS, then the Polygenic scores tab: a grid to pick scores plus each
-  person's computed results, like the Reflex PRS tab (Anton: "similar to current UI ... datagrid with selection").
-  Anton (653695648): focus on the TypeScript UI for cohorts.
-- Branch `ui-sidebar-cohorts` (c3a86fb) and worktree `.worktrees/named-cohorts` are superseded by 07c58ae: remove the
-  worktree once nothing there is wanted.
-- lm3-review now has the new cohort shape and three more comparisons (12-22, two named, one by folder names).
-- Daily line for 12-21 posted 12-22.
-- **Tonight's cohort loop, done to the morning summary (653720162, 2026-12-22 ~01:45 CET).** Split with the lead
-  (653702690): API theirs, compute/screens/astra/report+UI fixes mine. Annotated (job 6984381): Anton + Livia in
-  `cohort-review`, the five O-family genomes in `ofamily-private`. **O-family: results and screens to Anton by direct
-  message only, never a channel, astra or `public`, until Oksana agrees** (lead and correspondence). Landed: b7177b9,
-  61722df, 2ffb86d, 63ad2b3, 43caff4, 2308bf3, 4e43179, 4995f7a (examples/downloads, astra round 1, PRS tab, score
-  picker, per-person names and ancestry, one Drug Response tab, drug sections name the person).
-  **Open:** (1) 🔴 Anton's go on the 367 MB comparison (653720162, copy 653720225 in `human decisions`): (a) one file,
-  details once, rows on demand, default; (b) a page per module. Build (a) once he is back unless he says otherwise;
-  close the human-decisions copy with the outcome. (2) astra's round 2 (653711493, public pair + report): no answer
-  yet; fix what comes, screens per step. (3) Sample details (lead's d6c37ef `GET/PATCH .../details`) not in the
-  Sample editor. (4) The Download state of an example cohort is built but never viewed (every folder here has both
-  public genomes).
-- Test server: my API on 127.0.0.1:3917 from `.worktrees/cohort-ui` (stopped at reset); start with
-  `JUST_DNA_UI_DIST=<wt>/ui/dist JUST_DNA_PIPELINES_ROOT=<main clone> JUST_DNA_API_PORT=3917 nice -n 15 uv run python -m
-  just_dna_lite.api`; stop it only by the pid whose environ names this worktree (never `pkill -f`). Screens: playwright
-  via `uv run --script`, chromium under the data disk's ms-playwright cache, proxy bypass for 127.0.0.1.
+  the screens and `ui/src/api/client.ts`. Do not change the API.** Left of the lead's order: (d) the cohort Polygenic
+  scores tab exists (CohortPrs.tsx); a datagrid with selection like the Reflex PRS tab is Anton's wish (653695648).
+- **O-family: results and screens to Anton by direct message only, never a channel, astra or `public`, until Oksana
+  agrees** (lead and correspondence). Annotated in `ofamily-private` (job 6984381).
+- Small, unattended: the search box scrolls under the sticky report tab bar; `revealRow` leaves the table status at
+  "Showing first 10" though it opened row 12; adding a new custom field in Details is not built.
+- Test servers: API on 127.0.0.1:3917 from `.worktrees/cohort-ui` (stopped); start with `JUST_DNA_UI_DIST=<wt>/ui/dist
+  JUST_DNA_PIPELINES_ROOT=<main clone> JUST_DNA_API_PORT=3917 nice -n 15 uv run python -m just_dna_lite.api`, run in
+  the background as a task and stop it by TaskStop. A fresh machine: add `JUST_DNA_PIPELINES_INPUT_DIR` /
+  `JUST_DNA_PIPELINES_OUTPUT_DIR` pointing at empty folders (port 3918). **Screens: Chromium with `--proxy-server` set
+  to the shell's `$https_proxy` (after `source ~/.bashrc`) and `--proxy-bypass-list=127.0.0.1;localhost`**: with
+  `--no-proxy-server` the Fomantic CSS (a CDN) never loads and every screen is unstyled. Scripts:
+  playwright by `uv run --script`, chromium-1259 under the data disk's ms-playwright cache.
+- A desk question is filed with `classes/desk/ask.py`; desk is `longevity-genie/desk` (`~/desk`); updates through
+  `classes/desk/post.py longevity-genie/desk --issue N --from just-dna-lite/report-ui-builder FILE`. `watchdog.sh send`
+  must run from inside the repository.
 
 ## Landed 2026-12-21 evening (all pushed)
 
