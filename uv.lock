@@ -2245,7 +2245,7 @@ wheels = [
 
 [[package]]
 name = "just-dna-enricher"
-version = "0.12.1"
+version = "0.12.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "duckdb" },
@@ -2259,9 +2259,9 @@ dependencies = [
     { name = "tenacity" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a2/24/5e2d5111383539f535261962aea0af6417451364bc65720ec068b68ed523/just_dna_enricher-0.12.1.tar.gz", hash = "sha256:372d82151b907b18616f78af1116715f282b8961d2d17dc55784ae95e42e69f5", size = 1247662, upload-time = "2026-12-21T00:59:30.626Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6b/22/7ffef371af48e4d88329bccac2669e20ba0a5a7913596832ae1268554b92/just_dna_enricher-0.12.2.tar.gz", hash = "sha256:d17c87d3022f720391777e0f744320a93f17a02176a9b2ad34299d74a963ba8c", size = 1248212, upload-time = "2026-12-22T04:51:37.787Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/79/e0/f17f0bd86b741f4c1d6b3acc31149380baa650cf2b78787549f019687e0b/just_dna_enricher-0.12.1-py3-none-any.whl", hash = "sha256:850d0024a0dcb0b45ccd5ca05d3ecbf205874c2baf84ed70d78b0d18d875a6b0", size = 1358743, upload-time = "2026-12-21T00:59:29.079Z" },
+    { url = "https://files.pythonhosted.org/packages/ab/5e/f015abac283975d92de8581a51f05440b6d398f2de58eb043388a98f0bb5/just_dna_enricher-0.12.2-py3-none-any.whl", hash = "sha256:5967a26df615084a318db19b1c3887fb6738dc0973dacf737b56b46895badd68", size = 1359277, upload-time = "2026-12-22T04:51:36.398Z" },
 ]
 
 [[package]]
