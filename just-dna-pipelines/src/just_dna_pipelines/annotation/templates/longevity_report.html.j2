@@ -90,9 +90,11 @@ code {
         linear-gradient(115deg, rgba(33, 133, 208, 0.08), transparent 48%),
         var(--paper);
 }
+/* The page uses the window's width, with a small margin (Anton, 2026-12-22: "why the fuck padding on left and riht
+   is so huge, so much space wasted!"; at 1920 px the text column was 1,180 px). Running text keeps its own measure. */
 .header-inner,
 .report-main {
-    width: min(1180px, calc(100% - 40px));
+    width: min(2000px, calc(100% - 32px));
     margin: 0 auto;
 }
 .header-inner { padding: 3.2rem 0 2.6rem; }
@@ -310,11 +312,15 @@ main.tabs-on .report-section, main.tabs-on .table-toolbar, main.tabs-on .table-s
     scroll-margin-top: calc(var(--tabbar-h, 3.5rem) + 0.75rem);
 }
 .table-search { scroll-margin-bottom: 1rem; }
-/* One row that scrolls sideways, never wrapped: wrapped, the sticky bar of a 19-module report took 180 px of a 900 px
-   window and 610 of a phone's 844 (695 for a comparison), leaving the page a strip to read through (Anton,
-   2026-12-22: "super narrow by height sections"). */
-.report-tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; gap: 0.35rem; padding: 0.6rem 0; margin-bottom: 1rem; background: var(--canvas, #f5f7fa); border-bottom: 1px solid #d9e2ec; }
-.report-tab { flex: 0 0 auto; white-space: nowrap; border: 1px solid #b8c7d6; background: #fff; color: #243b53; border-radius: 6px; padding: 0.35rem 0.75rem; cursor: pointer; font: inherit; font-size: 0.9rem; }
+/* The tabs wrap and never scroll sideways (Anton, 2026-12-22: "the tabs must not horizonscroll, they can wrap
+   however"). They are small, so a 19-module report takes two rows on a wide window. The bar sticks to the top only on
+   a window wide and tall enough to spare it: wrapped and sticky, it took 180 px of a 900 px window and 610 of a phone's
+   844 ("super narrow by height sections", the same day). */
+.report-tabs { display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0.5rem 0; margin-bottom: 1rem; background: var(--canvas, #f5f7fa); border-bottom: 1px solid #d9e2ec; }
+@media screen and (min-width: 1000px) and (min-height: 700px) {
+    .report-tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; }
+}
+.report-tab { flex: 0 0 auto; white-space: nowrap; border: 1px solid #b8c7d6; background: #fff; color: #243b53; border-radius: 5px; padding: 0.2rem 0.55rem; cursor: pointer; font: inherit; font-size: 0.82rem; line-height: 1.35; }
 main.tabs-on > [hidden] { display: none !important; }
 .report-tab[aria-selected="true"] { background: #1667a8; border-color: #1667a8; color: #fff; }
 .report-tab:focus-visible { outline: 3px solid #6435c9; outline-offset: 2px; }
@@ -377,6 +383,12 @@ table.compare-table tr.risk-row td.person-0, table.compare-table tr.risk-row td.
 .person-col .nested-table-shell { overflow-x: auto; }
 .person-col .summary-card { flex-wrap: wrap; }
 .person-col .stat-box { flex: 1 1 8rem; }
+/* Each person's At a glance in a column of its own, side by side. */
+.glance-columns { margin-bottom: 1.5rem; }
+.glance-columns > .person-col { flex: 1 1 30rem; margin: 0; }
+table.compare-overview td.muted-cell { color: var(--muted, #52606d); font-style: italic; }
+table.compare-overview .small-link { font-size: 0.8rem; }
+table.compare-overview th.person-group { text-align: center; }
 /* Many people scroll sideways where the bar can be seen (Anton, 2026-12-22: "if we have many samples in the comparative
    reports there should be horizontal scrolling"). The table did scroll in its box, but the bar sat under the last row,
    off the screen for a long table. The box is now at most a window high, so its bar stays in view; the header stays on
@@ -1644,13 +1656,54 @@ window.addEventListener("scroll", function() {
 <main class="report-main"{% if multi_section %} data-tabbed{% endif %}>
 
 
+    {% if multi_section and comparison_overview %}{% set co = comparison_overview %}
+    {# A comparison opens on the comparison: who is in it, and per section how they compare with each person's counts
+       side by side (Anton, 2026-12-22: "it should mention which samples went to report and how do they compare while
+       you give anton kulaga stats with no Livia"). Each person's At a glance follows, in columns. #}
+    <section class="report-section" id="comparison-overview" data-tab="overview">
+        <p class="section-kicker">Comparison</p>
+        <h2>Who is compared</h2>
+        <div class="table-shell"><div class="table-scroll">
+        <table class="ui summary-panels compare-people">
+            <thead><tr><th>Person</th><th>Sample file</th><th>Ancestry inferred from the file</th></tr></thead>
+            <tbody>
+                {% for pp in co.people %}
+                <tr><td><strong>{{ pp.label }}</strong></td><td>{{ pp.sample }}</td>
+                    <td>{% if pp.superpopulation %}{{ pp.words }} ({{ pp.superpopulation }}), confidence {{ "%.0f" | format(pp.confidence * 100) }}%{% else %}not inferred with enough confidence{% endif %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div></div>
+        <h2>How they compare, section by section</h2>
+        <p class="section-intro">Each module's positions with a result for at least one person, counted once per position: where the genotypes differ (read from every file, or with one inferred), where only some people have a result, and where they are the same. Then each person's results read from their file, with inferred ones after the plus. Sections shown separately for each person have no shared positions to compare.</p>
+        <div class="table-shell"><div class="table-scroll">
+        <table class="ui summary-panels compare-overview">
+            <thead>
+                <tr><th rowspan="2">Section</th><th rowspan="2">Positions</th><th colspan="4" class="person-group">How they compare</th><th colspan="{{ co.people | length }}" class="person-group">Read from each file (+ inferred)</th></tr>
+                <tr><th>Different, all read</th><th>Different, one inferred</th><th>Some people only</th><th>Same</th>{% for pp in co.people %}<th>{{ pp.label }}</th>{% endfor %}</tr>
+            </thead>
+            <tbody>
+                {% for sec in co.sections %}
+                <tr>
+                    <td><a href="#{{ sec.anchor }}">{{ sec.display_name }}</a></td>
+                    {% if sec.kinds %}<td>{{ sec.positions }}</td><td>{{ sec.kinds["differ"] }}</td><td>{{ sec.kinds["differ-inf"] }}</td><td>{{ sec.kinds["one"] }}</td><td>{{ sec.kinds["same"] }}</td>
+                    {% else %}<td colspan="5" class="muted-cell">shown separately for each person</td>{% endif %}
+                    {% for cell in sec.people %}<td>{% if cell %}{{ cell.read }}{% if cell.inferred %} + {{ cell.inferred }}{% endif %}{% if not sec.kinds %} <a class="small-link" href="#{{ cell.anchor }}">open</a>{% endif %}{% else %}&ndash;{% endif %}</td>{% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div></div>
+    </section>
+    <div class="people-columns glance-columns" data-tab="overview">
+    {% endif %}
     {% for os_ in (opening_summaries or [{"label": "", "s": opening_summary}]) %}{% set opening_summary = os_.s %}{% set whose = (os_.label ~ "'s") if os_.label else "your" %}{% set whom = os_.label or "you" %}{% set whom_is = (os_.label ~ " is") if os_.label else "you are" %}
     {% if multi_section and opening_summary %}
     {# The first screen (RM14 item 1): only results read from the file, never inferred ones, then every
        section's status, so a section with nothing to show still reads as one that ran. #}
     {% set s = opening_summary %}
     {% set counted = s.panels | selectattr("sites") | list | length > 0 %}
-    <section class="report-section" id="summary{{ os_.label }}" data-tab="overview">
+    <section class="report-section{% if comparison_overview %} person-col{% endif %}" id="summary{{ os_.label }}"{% if not comparison_overview %} data-tab="overview"{% endif %}>
         <p class="section-kicker">Summary</p>
         <h2>At a glance{% if os_.label %}: {{ os_.label }}{% endif %}</h2>
         {% if s.clinvar or s.strong or s.drugs or s.phenotype_calls or s.phenotype_undecided %}
@@ -1724,6 +1777,7 @@ window.addEventListener("scroll", function() {
             list everything that was matched.
         </p>
         {% endif %}
+        {% if not comparison_overview %}
         <h3 class="summary-heading">What each section read</h3>
         <div class="table-shell"><div class="table-scroll">
         <table class="ui summary-panels">
@@ -1749,9 +1803,11 @@ window.addEventListener("scroll", function() {
             </tbody>
         </table>
         </div></div>
+        {% endif %}
     </section>
     {% endif %}
     {% endfor %}
+    {% if multi_section and comparison_overview %}</div>{% endif %}
     {% set ns_risk = namespace(rows=[]) %}
     {% if longevity %}{% for v in longevity.risk_rows or [] %}{% set ns_risk.rows = ns_risk.rows + [{"v": v, "module": "Longevity Map"}] %}{% endfor %}{% endif %}
     {% for mod in other_modules %}{% for v in mod.risk_rows or [] %}{% set ns_risk.rows = ns_risk.rows + [{"v": v, "module": mod.display_name}] %}{% endfor %}{% endfor %}

@@ -580,3 +580,40 @@ def test_one_persons_studies_table_short_of_the_evidence_cell_fails_naming_them(
     report.write_text(html[:row_start] + html[row_end:], encoding="utf-8")
     failed = [f for f in check_report(report, layout=False) if f.outcome == "failed"]
     assert [(f.check, f.where) for f in failed] == [("evidence", "rs2 C/T (Livia)")], failed
+
+
+def test_the_overview_opens_on_who_is_compared_and_how_their_sections_compare(monkeypatch, tmp_path) -> None:
+    """Anton, 2026-12-22: the first tab "should mention which samples went to report and how do they compare while you
+    give anton kulaga stats with no Livia". It names each person's sample file, counts each module's positions by how
+    they compare (once per position), and sets each person's own read and inferred counts side by side; each person's
+    At a glance follows in a column, and no per-person "What each section read" table is left."""
+    same = {"m": ("1.0.0", "sha256:aa"), "n": ("1.0.0", "sha256:bb")}
+    def person(m_rows: list[dict], n_rows: list[dict], read_m: int, inferred_m: int) -> dict:
+        built = _built([_module(m_rows, "m"), _module(n_rows, "n")], same)
+        built["context"]["opening_summary"] = {"clinvar": [], "strong": [], "drugs": [], "phenotype_calls": [],
+                                               "phenotype_undecided": [], "panels": [
+            {"display_name": "M", "anchor": "module-m", "read": read_m, "inferred": inferred_m, "sites": None,
+             "sites_read": None, "unit": "results"},
+            {"display_name": "N", "anchor": "module-n", "read": 1, "inferred": 0, "sites": None, "sites_read": None,
+             "unit": "results"}]}
+        return built
+    anton = person([_row("rs1", ["A", "G"]), _row("rs2", ["C", "T"]), _row("rs4", ["T", "T"])], [_row("rs3", ["A", "A"])], 3, 0)
+    livia = person([_row("rs1", ["G", "G"]), _row("rs4", ["T", "T"], restored=True)], [_row("rs3", ["A", "A"])], 1, 1)
+    builts = iter([anton, livia])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    html = _page(compare_report.write_comparison([tmp_path / "anton.vcf", tmp_path / "livia.vcf"], ["Anton", "Livia"],
+                                                 tmp_path / "out"))
+    overview = html.split('id="comparison-overview"')[1].split("</section>")[0]
+    people = overview.split('class="ui summary-panels compare-people"')[1].split("</table>")[0]
+    assert re.findall(r"<td><strong>([^<]+)</strong></td><td>([^<]+)</td>", people) == [
+        ("Anton", "anton.vcf"), ("Livia", "livia.vcf")]
+    table = overview.split('class="ui summary-panels compare-overview"')[1].split("</table>")[0]
+    rows = {re.search(r'<a href="#[^"]+">([^<]+)</a>', r).group(1): re.findall(r"<td>([^<]*)</td>", r)
+            for r in table.split("<tbody>")[1].split("</tr>") if "<a href" in r}
+    # M: rs1 differs (both read), rs2 is Anton's only, rs4 is the same (inferred for Livia); positions, then the four
+    # kinds, then each person's counts as their own report gives them.
+    assert rows["M"] == ["3", "1", "0", "1", "1", "3", "1 + 1"]
+    assert rows["N"] == ["1", "0", "0", "0", "1", "1", "1"]
+    glance = html.split('class="people-columns glance-columns" data-tab="overview"')[1]
+    assert glance.index('id="summaryAnton"') < glance.index('id="summaryLivia"')
+    assert "What each section read" not in html

@@ -233,6 +233,35 @@ def check_module_versions(builts: list[dict], labels: list[str]) -> dict[str, di
     return {name: per for name, per in seen.items() if len(set(per.values())) > 1}
 
 
+def comparison_overview(other: list[dict], summaries: list[dict], ctxs: list[dict], labels: list[str],
+                        sample_dirs: list[Path]) -> dict:
+    """The comparison's first screen (Anton, 2026-12-22: "it should mention which samples went to report and how do
+    they compare while you give anton kulaga stats with no Livia"): who is compared, from which file and with which
+    inferred ancestry; then per section how the positions compare (``COMPARE_ORDER``'s kinds, counted once per
+    position) beside each person's read and inferred counts, the numbers each person's single report gives. A section
+    shown per person (Drug Response, gene pairs) has no merged positions, so its kinds are ``None``."""
+    people = []
+    for d, c, label in zip(sample_dirs, ctxs, labels):
+        record = c.get("sample_ancestry")
+        confidence = record.get("confidence") if isinstance(record, dict) else getattr(record, "confidence", None)
+        people.append({"label": label, "sample": d.name, "superpopulation": c.get("sample_superpopulation"),
+                       "words": c.get("sample_ancestry_words") or "", "confidence": confidence or 0})
+    panels_each = [{p["display_name"]: p for p in (s.get("s") or {}).get("panels") or []} for s in summaries]
+    sections = []
+    for m in other:
+        kinds = {k: sum(1 for pos in m["positions"] if pos["kind"] == k) for k in COMPARE_ORDER}
+        sections.append({"display_name": m["display_name"], "anchor": f"module-{m['module_name']}",
+                         "positions": len(m["positions"]), "kinds": kinds,
+                         "people": [panels.get(m["display_name"]) for panels in panels_each]})
+    merged = {m["display_name"] for m in other}
+    for name in dict.fromkeys(n for panels in panels_each for n in panels if n not in merged):
+        cells = [panels.get(name) for panels in panels_each]
+        first = next(c for c in cells if c)
+        sections.append({"display_name": name, "anchor": first["anchor"], "positions": None, "kinds": None,
+                         "people": cells})
+    return {"people": people, "sections": sections}
+
+
 def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str = "",
                      allow_mismatch: bool = False) -> dict:
     """The template context for a comparison of ``sample_dirs`` (each holding ``modules/``), plus what was compared."""
@@ -295,10 +324,12 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     description = f"{count}."
     if not_compared:
         description += f" Not compared here: {', '.join(not_compared)}."
+    summaries = [{"label": label, "s": _with_person_anchors(c.get("opening_summary"), _person_renames(c, slot))}
+                 for slot, (c, label) in enumerate(zip(ctxs, labels))]
     context = {**ctxs[0], "other_modules": other, "phenotype_modules": phenotype, "pgx_modules": pgx,
                "longevity": None, "coverage_notes": coverage,
-               "opening_summaries": [{"label": label, "s": _with_person_anchors(c.get("opening_summary"), _person_renames(c, slot))}
-                                     for slot, (c, label) in enumerate(zip(ctxs, labels))],
+               "opening_summaries": summaries,
+               "comparison_overview": comparison_overview(other, summaries, ctxs, labels, sample_dirs),
                "sample_name": who, "report_title": f"{who}, side by side", "report_description": description,
                # The people compared, so shared text speaks of their files, never of "your file" (astra's round 2).
                "comparison_labels": labels,
