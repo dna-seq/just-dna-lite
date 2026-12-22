@@ -707,7 +707,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   in 0.8 s instead of 7.2 s in headless Chromium). `restore_rows` puts the page back byte for byte: check-report and tests
   read comparisons through it. Tests: `tests/test_compare_report.py`. **A comparison's table fits a 1366 px window and up** (its column widths are written `table.ui.variants.compare-table`
   so they outrank the single-person table's: Finding at 14rem made a pair 1,443 px wide, scrolling sideways in its box at
-  1500 px and hiding the second person's effect); at 1280 px a table with a Phenotype column still scrolls a little. Each
+  1500 px and hiding the second person's effect); at 1280 px a table with a Phenotype column still scrolls a little. **More people scroll sideways in view** (Anton,
+  2026-12-22: "if we have many samples in the comparative reports there should be horizontal scrolling"; seven people
+  made a 4,100 px table whose scroll bar sat under its last row): on screens over 600 px the table's box is at most a
+  window high, so its bar stays in view, the header sticks to its top, Details and Gene stick to its left
+  (`setupCompareScroll` sets Gene's offset from the Details header and shows `.compare-scroll-hint` only while the table is
+  wider than its box), and three or more people who all share the studies' ancestry read "✓ includes everyone's
+  ancestry" (check-report counts that as naming each). Each
   person's opened details keep to their card (fixed layout, the studies table scrolling in its own box).
 - **Under 600 px every variant row is a card** (a report and a comparison alike, CSS only): gene and tier, then the genotype,
   the finding, the effect and the evidence, each cell naming itself from its `data-label` since the header is hidden; in a

@@ -253,25 +253,29 @@ def test_positions_have_a_cell_per_person_and_one_risk_anchor_each() -> None:
     assert positions[1]["missing"] == {1: "Livia: not recorded why"} and positions[0]["missing"] == {}
 
 
-@pytest.mark.parametrize(("livia_match", "expected"), [
-    ("included", ["✓ includes Anton and Livia's ancestry (EUR)"]),
-    ("not_included", ["✓ includes Anton's ancestry (EUR)", "⚠ no study in Livia's ancestry (EUR)"]),
+@pytest.mark.parametrize(("matches", "expected"), [
+    (["included", "included"], ["✓ includes Anton and Livia's ancestry (EUR)"]),
+    (["included", "not_included"], ["✓ includes Anton's ancestry (EUR)", "⚠ no study in Livia's ancestry (EUR)"]),
+    # Three or more who all share it are "everyone": seven names made the Evidence column a word per line.
+    (["included", "included", "included"], ["✓ includes everyone's ancestry (EUR)"]),
+    (["included", "included", "not_included"],
+     ["✓ includes Anton's ancestry (EUR)", "✓ includes Livia's ancestry (EUR)", "⚠ no study in Mia's ancestry (EUR)"]),
 ])
-def test_the_evidence_cell_names_whose_ancestry_the_studies_include(monkeypatch, tmp_path, livia_match, expected) -> None:
-    """A comparison never says "your ancestry": it names the people, once when the studies include both."""
+def test_the_evidence_cell_names_whose_ancestry_the_studies_include(monkeypatch, tmp_path, matches, expected) -> None:
+    """A comparison never says "your ancestry": it names the people, once when the studies include them all."""
     same = {"m": ("1.0.0", "sha256:aa")}
-    rows = []
-    for match in ("included", livia_match):
+    labels = ["Anton", "Livia", "Mia"][:len(matches)]
+    builts_list = []
+    for match in matches:
         v = _row("rs1", ["A", "G"])
         v["ancestry_match"] = match
         v["evidence_summary"] = {"population": "European", "papers": 1, "analyses": 1, "agreement": "single source"}
-        rows.append(v)
-    a, b = _built([_module([rows[0]])], same), _built([_module([rows[1]])], same)
-    for built in (a, b):
+        built = _built([_module([v])], same)
         built["context"]["sample_superpopulation"] = "EUR"
-    builts = iter([a, b])
+        builts_list.append(built)
+    builts = iter(builts_list)
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
-    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
+    html = _page(compare_report.write_comparison([tmp_path / name for name in labels], labels, tmp_path / "out"))
     notes = re.findall(r'<small class="ancestry-match [a-z-]+" title="[^"]*">([^<]+)</small>', html)
     assert notes == expected
     # Shared evidence sits before the people's column groups (Anton, 2026-12-21), in the header and in every row.
@@ -280,6 +284,10 @@ def test_the_evidence_cell_names_whose_ancestry_the_studies_include(monkeypatch,
     row = table.split('compare-row')[1]
     assert row.index('class="evidence-cell"') < row.index('class="genotype-cell')
     assert "your ancestry" not in html.split('class="ui variants compare-table"')[1].split("</table>")[0]
+    # Many people scroll sideways (Anton, 2026-12-22): Gene's header sticks beside Details, and the hint, hidden until
+    # the page measures the table wider than its box, counts the people.
+    assert 'class="gene-head"' in table and table.count('class="gene-cell"') == 1
+    assert f"see all {len(labels)} people" in html and 'class="compare-scroll-hint" hidden' in html
 
 
 def test_a_persons_effect_cell_names_them_not_you(monkeypatch, tmp_path) -> None:

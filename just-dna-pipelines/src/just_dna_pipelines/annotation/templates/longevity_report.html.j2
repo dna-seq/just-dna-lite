@@ -377,6 +377,24 @@ table.compare-table tr.risk-row td.person-0, table.compare-table tr.risk-row td.
 .person-col .nested-table-shell { overflow-x: auto; }
 .person-col .summary-card { flex-wrap: wrap; }
 .person-col .stat-box { flex: 1 1 8rem; }
+/* Many people scroll sideways where the bar can be seen (Anton, 2026-12-22: "if we have many samples in the comparative
+   reports there should be horizontal scrolling"). The table did scroll in its box, but the bar sat under the last row,
+   off the screen for a long table. The box is now at most a window high, so its bar stays in view; the header stays on
+   top and Details and Gene stay on the left while the people move. `setupCompareScroll` sets the Gene column's offset
+   and shows the hint when the table is wider than its box. Screens only: phones read rows as cards, print shows all. */
+.compare-scroll-hint { margin: 0.2rem 0 0.4rem; color: #243b53; font-size: 0.9rem; font-weight: 600; }
+@media screen and (min-width: 601px) {
+    .compare-shell .table-scroll { max-height: calc(100vh - 4rem); overflow: auto; overscroll-behavior-x: contain; scrollbar-width: auto; }
+    table.compare-table > thead { position: sticky; top: 0; z-index: 3; }
+    table.compare-table > thead th.detail-column,
+    table.compare-table > tbody > tr.compare-row > td.detail-column { position: sticky; left: 0; z-index: 2; }
+    table.compare-table > thead th.gene-head,
+    table.compare-table > tbody > tr.compare-row > td.gene-cell { position: sticky; left: var(--compare-gene-left, 58px); z-index: 2; box-shadow: 2px 0 0 #9fb3c8; }
+    table.compare-table > thead th.detail-column,
+    table.compare-table > thead th.gene-head { z-index: 4; }
+    table.compare-table > tbody > tr.compare-row > td.detail-column,
+    table.compare-table > tbody > tr.compare-row > td.gene-cell { background: var(--paper, #fff); }
+}
 .standouts { margin: 0 0 1.2rem; max-width: 900px; line-height: 1.55; }
 .standout { font-weight: 600; }
 .standout-risk { color: #8b1414; }
@@ -933,6 +951,28 @@ function setupReportTabs() {
 
 document.addEventListener("DOMContentLoaded", setupReportTabs);
 
+/* A comparison's table: Gene sticks just right of Details, and the hint shows only while the table is wider than its
+   box. A ResizeObserver measures again when a hidden tab opens (a hidden table measures 0) and when the window
+   changes. */
+function measureCompareScroll(box) {
+    const table = box.querySelector("table.compare-table");
+    const first = table && table.querySelector("thead th.detail-column");
+    if (!table || !first || box.clientWidth === 0) return;
+    table.style.setProperty("--compare-gene-left", first.getBoundingClientRect().width + "px");
+    const shell = box.closest(".compare-shell");
+    const hint = shell && shell.previousElementSibling;
+    if (hint && hint.classList.contains("compare-scroll-hint")) hint.hidden = box.scrollWidth <= box.clientWidth + 1;
+}
+
+function setupCompareScroll() {
+    const boxes = document.querySelectorAll(".compare-shell .table-scroll");
+    if (!boxes.length) return;
+    if (typeof ResizeObserver === "undefined") { boxes.forEach(measureCompareScroll); return; }
+    const observer = new ResizeObserver(entries => entries.forEach(entry => measureCompareScroll(entry.target)));
+    boxes.forEach(box => observer.observe(box));
+}
+document.addEventListener("DOMContentLoaded", setupCompareScroll);
+
 function revealRow(event, id, loaded) {
     const row = document.getElementById(id);
     if (!row) {
@@ -1445,7 +1485,7 @@ window.addEventListener("scroll", function() {
         <td class="gene-cell">{% if v.gene %}{% set ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none)|ensembl_gene_url %}{% set gene_url = ens or v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener" title="{{ 'Ensembl' if ens else 'HGNC' }}: {{ v.gene }}">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener" title="dbSNP: {{ v.rsid }}">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small><br><span class="compare-badge compare-{{ pos.kind }}">{{ pos.label.split(". ")[0] }}</span>{% if v.biology %}<span class="consequence-badge region-{{ v.biology.region or 'between' }}{% if v.biology.protein_changing %} protein{% endif %}" title="Where and what the variant is, as Ensembl predicts it: {{ v.biology.consequence }}. A prediction, not a study result.">{{ v.biology.label }}{% if v.biology.where %} · {{ v.biology.where.replace(" of ", "/") }}{% endif %}</span>{% endif %}</td>
         {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
         {% if show_phenotype %}<td data-label="Phenotype">{{ v.trait_label }}</td>{% endif %}
-        {% if show_evidence %}<td class="evidence-cell" data-label="Evidence">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label">{{ e.agreement }}</small>{% set ns_anc = namespace(inc=[], sps=[], other=false) %}{% for c in pos.cells %}{% if c %}{% if c.ancestry_match == "included" %}{% set ns_anc.inc = ns_anc.inc + [people[loop.index0].label] %}{% set ns_anc.sps = ns_anc.sps + [people[loop.index0].superpopulation] %}{% else %}{% set ns_anc.other = true %}{% endif %}{% endif %}{% endfor %}{% if ns_anc.inc | length > 1 and not ns_anc.other and ns_anc.sps | unique | list | length == 1 %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of the inferred ancestry of {{ ns_anc.inc | join(' and ') }}.">✓ includes {{ ns_anc.inc | join(" and ") }}'s ancestry{% if ns_anc.sps[0] %} ({{ ns_anc.sps[0] }}){% endif %}</small>{% else %}{% for c in pos.cells %}{% if c %}{{ compare_ancestry_note(c, people[loop.index0]) }}{% endif %}{% endfor %}{% endif %}{% else %}–{% endif %}</td>{% endif %}
+        {% if show_evidence %}<td class="evidence-cell" data-label="Evidence">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label">{{ e.agreement }}</small>{% set ns_anc = namespace(inc=[], sps=[], other=false) %}{% for c in pos.cells %}{% if c %}{% if c.ancestry_match == "included" %}{% set ns_anc.inc = ns_anc.inc + [people[loop.index0].label] %}{% set ns_anc.sps = ns_anc.sps + [people[loop.index0].superpopulation] %}{% else %}{% set ns_anc.other = true %}{% endif %}{% endif %}{% endfor %}{% if ns_anc.inc | length > 1 and not ns_anc.other and ns_anc.sps | unique | list | length == 1 %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of the inferred ancestry of {{ ns_anc.inc | join(' and ') }}.">✓ includes {{ "everyone" if (people | length > 2 and ns_anc.inc | length == people | length) else ns_anc.inc | join(" and ") }}'s ancestry{% if ns_anc.sps[0] %} ({{ ns_anc.sps[0] }}){% endif %}</small>{% else %}{% for c in pos.cells %}{% if c %}{{ compare_ancestry_note(c, people[loop.index0]) }}{% endif %}{% endfor %}{% endif %}{% else %}–{% endif %}</td>{% endif %}
         {% for c in pos.cells %}{% set slot = loop.index0 %}
         {% if c %}
         <td class="genotype-cell person-start person-{{ slot }}" data-label="{{ people[slot].label }}">{{ compare_genotype(c) }}</td>
@@ -1496,13 +1536,14 @@ window.addEventListener("scroll", function() {
 {% set per = 1 + (1 if show_result else 0) + (1 if show_bar else 0) %}
 {# How to read the table, beside it rather than in the page's header (astra's round 2, 2026-12-22). #}
 <p class="compare-help">One row per position, with a column group per person; the badge under the gene says how they compare. Open a row to see each person's details side by side.</p>
+<p class="compare-scroll-hint" hidden>This table is wider than the window: scroll it sideways to see all {{ people | length }} people (the bar is at the bottom of the table, or hold Shift while turning the mouse wheel). Gene stays on the left.</p>
 <div class="table-shell compare-shell">
     <div class="table-scroll">
         <table class="ui variants compare-table">
             <thead>
                 <tr>
                     <th class="detail-column" rowspan="2">Details</th>
-                    <th rowspan="2" title="Gene and rsID; the badge says how the people's genotypes compare here.">Gene</th>
+                    <th class="gene-head" rowspan="2" title="Gene and rsID; the badge says how the people's genotypes compare here.">Gene</th>
                     {% if show_tier %}<th rowspan="2" title="Evidence tier on this module's own scale (S strongest, then A to D).">Tier</th>{% endif %}
                     {% if show_phenotype %}<th rowspan="2">Phenotype</th>{% endif %}
                     {% if show_evidence %}<th rowspan="2" title="The studies' population; papers counted by PubMed id; whether the evidence rests on one source; whose ancestry the studies include.">Evidence</th>{% endif %}

@@ -360,7 +360,11 @@ def _person_marks(rows: list[Node], label: str, slot: int) -> tuple[int, int]:
         if not own or "inferred" in _squash(own[0].text()).lower():
             continue
         marks = [_squash(m.text()) for c in tr.find_all("td", "evidence-cell") for m in c.find_all("small", "ancestry-match")]
-        included += any(label in _names_in(m, "✓ includes ", "'s ancestry") for m in marks)
+        # Three or more people who all share it read "✓ includes everyone's ancestry" (seven names made the column
+        # a word per line).
+        included += any(
+            label in names or names == ["everyone"] for names in (_names_in(m, "✓ includes ", "'s ancestry") for m in marks)
+        )
         not_included += any(label in _names_in(m, "⚠ no study in ", "'s ancestry") for m in marks)
     return included, not_included
 
