@@ -4,13 +4,13 @@
 {% if mod.uncovered %}
 {% set n = mod.uncovered | length %}
 <details class="appendix uncovered-calls">
-    <summary>{{ n }} genotype{% if n != 1 %}s{% endif %} called in your file that this module does not cover</summary>
-    <p class="section-intro">Your file has a call at {% if n == 1 %}this position{% else %}these positions{% endif %}, but not one of the
+    <summary>{{ n }} genotype{% if n != 1 %}s{% endif %} called in {{ whose or 'your' }} file that this module does not cover</summary>
+    <p class="section-intro">{% if whose and whose != "your" %}{{ whose }}{% else %}Your{% endif %} file has a call at {% if n == 1 %}this position{% else %}these positions{% endif %}, but not one of the
         genotypes the module describes there, so the module says nothing about {% if n == 1 %}it{% else %}them{% endif %}. This is
-        not a result about you, and the report does not read {% if n == 1 %}it{% else %}them{% endif %} as the nearest genotype the module does describe.</p>
+        not a result about {% if whose and whose != 'your' %}{{ whose[:-2] }}{% else %}you{% endif %}, and the report does not read {% if n == 1 %}it{% else %}them{% endif %} as the nearest genotype the module does describe.</p>
     <div class="table-shell"><div class="table-scroll">
     <table class="ui">
-        <thead><tr><th>Gene</th><th>rsID</th><th>Position (GRCh38)</th><th>Your genotype</th><th>Genotypes the module describes</th></tr></thead>
+        <thead><tr><th>Gene</th><th>rsID</th><th>Position (GRCh38)</th><th>{% if whose and whose != 'your' %}{{ whose }} genotype{% else %}Your genotype{% endif %}</th><th>Genotypes the module describes</th></tr></thead>
         <tbody>
             {% for u in mod.uncovered %}
             <tr>

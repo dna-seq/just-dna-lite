@@ -1422,7 +1422,7 @@ window.addEventListener("scroll", function() {
 {% endif %}
 {% if inferred %}
 <details class="inferred-fold">
-    <summary>{{ inferred | length }} inferred result{% if inferred | length != 1 %}s{% endif %}: your file lists nothing at {% if inferred | length == 1 %}this position{% else %}these positions{% endif %}, so the usual genotype is assumed</summary>
+    <summary>{{ inferred | length }} inferred result{% if inferred | length != 1 %}s{% endif %}: {{ whose }} file lists nothing at {% if inferred | length == 1 %}this position{% else %}these positions{% endif %}, so the usual genotype is assumed</summary>
     {{ variant_table_shell(inferred, tbody_id ~ "Inferred", gene_href_base, show_weight, show_result, show_bar, show_evidence, show_phenotype, show_tier) }}
 </details>
 {% endif %}
@@ -1839,7 +1839,7 @@ window.addEventListener("scroll", function() {
         {# A comparison (RM20) shows each person's summary, counts and coverage in turn; a single report has no `people`. #}
         {# Side by side, one column per person (Anton, 2026-12-21: "why the hack do you show per one person only"). #}
         {% if mod.people %}<div class="people-columns">{% endif %}
-        {% for pp in (mod.people or [{"mod": mod, "label": ""}]) %}{% set mod = pp.mod %}{% if pp.label %}<div class="person-col"><h3 class="module-group person-head">{{ pp.label }}</h3>{% endif %}{# In a comparison each block is one named person's: their file, their ancestry (astra and Anton, 2026-12-22). #}{% set whose = (pp.label ~ "'s") if pp.label else "your" %}{% set whom = pp.label or "you" %}
+        {% for pp in (mod.people or [{"mod": mod, "label": ""}]) %}{% set mod = pp.mod %}{% if pp.label %}<div class="person-col"><h3 class="module-group person-head">{{ pp.label }}</h3>{% endif %}{# In a comparison each block is one named person's: their file, their ancestry (astra and Anton, 2026-12-22). #}{% set whose = (pp.label ~ "'s") if pp.label else "your" %}{% set whom = pp.label or "you" %}{% set risk_id = "module-" ~ mod.module_name ~ "-risk" ~ (("-" ~ loop.index0) if pp.label else "") %}
         {% set read_count = mod.summary.total_variants - (mod.summary.total_restored or 0) %}
         {# A section whose every row is inferred says so first: "matched 6 variants" over six assumed
            genotypes read as six measurements (just-dna-curation's model reviewer, lactose 2.0.0, 2026-12-18). #}
@@ -1866,7 +1866,7 @@ window.addEventListener("scroll", function() {
                pair invited a net verdict (just-dna-curation's review of coronary 2.3.6, RM14). #}
             {% if mod.summary.weighted %}
             <div class="stat-box stat-positive"><div class="number">{{ mod.summary.total_positive }}</div><div class="label">Positive, of {{ read_count }} read</div></div>
-            <div class="stat-box stat-negative"><div class="number">{% if mod.risk_rows %}<a class="stat-link" href="#{{ "module-" ~ mod.module_name ~ "-risk" }}">{{ mod.summary.total_negative }}</a>{% else %}{{ mod.summary.total_negative }}{% endif %}</div><div class="label">Negative, of {{ read_count }} read</div></div>
+            <div class="stat-box stat-negative"><div class="number">{% if mod.risk_rows %}<a class="stat-link" href="#{{ risk_id }}">{{ mod.summary.total_negative }}</a>{% else %}{{ mod.summary.total_negative }}{% endif %}</div><div class="label">Negative, of {{ read_count }} read</div></div>
             {% elif mod.summary.risk_authored is sameas false %}
             {# A module marking only protective versions (lactase persistence) is not about risk (the model
                reviewer, 2026-12-18): one count, in the module's own word. #}
@@ -1881,7 +1881,7 @@ window.addEventListener("scroll", function() {
             <div class="stat-box stat-inferred"><div class="number">{{ mod.summary.total_restored }}</div><div class="label">Inferred, not read</div></div>
             {% endif %}
         </div>
-        {{ risk_list(mod.risk_rows, "module-" ~ mod.module_name ~ "-risk", "Higher-risk results read from " ~ whose ~ " file") }}
+        {{ risk_list(mod.risk_rows, risk_id, "Higher-risk results read from " ~ whose ~ " file") }}
         {{ standouts_line(mod.standouts, whose, whom) }}
         {% if mod.summary.directional and not mod.summary.weighted and read_count > 0 %}<p class="section-intro">Each row is its own association, with its own evidence. This is not a score: the rows are not added up, and many small associations do not make one large one.</p>{% endif %}
         {# The explanations a reader needs once, folded (three simulated readers, 2026-12-21: six paragraphs stood before the
@@ -1918,7 +1918,7 @@ window.addEventListener("scroll", function() {
         {{ heritability_label(mod.heritability) }}
         {% if mod.people and mod.positions is defined %}{{ compare_table(mod.positions, mod.module_name ~ "TBody", mod.people) }}{% else %}{{ variant_table(mod.variants, mod.module_name ~ "TBody", none) }}{% endif %}
         {% endif %}
-        {% for pp in (mod.people or [{"mod": mod, "label": ""}]) %}{% set mod = pp.mod %}{% if pp.label and mod.uncovered %}<p class="section-intro"><strong>{{ pp.label }}</strong></p>{% endif %}{% include "uncovered_calls.html.j2" %}{% endfor %}
+        {% for pp in (mod.people or [{"mod": mod, "label": ""}]) %}{% set mod = pp.mod %}{% set whose = (pp.label ~ "'s") if pp.label else "your" %}{% if pp.label and mod.uncovered %}<p class="section-intro"><strong>{{ pp.label }}</strong></p>{% endif %}{% include "uncovered_calls.html.j2" %}{% endfor %}
         {% elif mod.meta_findings %}
         {{ meta_findings_block(mod.meta_findings) }}
         {% elif mod.summary.clinvar_panel_positions %}

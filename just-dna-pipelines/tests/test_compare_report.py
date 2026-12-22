@@ -372,6 +372,8 @@ def test_each_persons_summary_standouts_and_gene_pairs_name_them(monkeypatch, tm
     assert 'href="#module-pgx"' not in flat and 'id="phenotype-CYP2C19"' not in flat
     people_part = flat.split("At a glance: Anton")[1].split('id="about"')[0]
     assert "containing Livia's DNA letters" in people_part  # the AI links' tooltips, on the row and the gene pair
+    ids = re.findall(r'id="([^"]+)"', html)
+    assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})  # each person's tables their own
     for gone in ("your file", "you carry", "Your file", "your DNA", "Your DNA", "Your letters", "Your results"):
         assert gone not in people_part, gone
 

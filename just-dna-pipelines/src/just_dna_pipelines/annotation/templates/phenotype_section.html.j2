@@ -307,7 +307,7 @@
 {% endmacro %}
 
 {% macro members_table(mod, who=YOU) %}
-{% set tbody_id = mod.module_name ~ "MembersTBody" %}
+{% set tbody_id = mod.module_name ~ "MembersTBody" ~ who.id %}
 <div class="table-shell trait-members">
     <div class="table-scroll">
         <table class="ui">
