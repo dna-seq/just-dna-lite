@@ -15,7 +15,9 @@ beside this file.
   Tabs wrap (sticky only >= 1000x700), page `min(2000px, 100% - 32px)`, Overview opens on `comparison_overview`
   (who, per-section kinds, each person's counts), At a glance in columns, outer join via `site_genotypes.py`
   (called, else reference inferred through `restorable_sites`, else no reading), per-person uncovered list dropped.
-  Not yet seen: the seven-person family page with these (render ~10 min; private, check locally only).
+  Seven-person family page checked locally at 7c91ede (job 6990617, 19.5 min, 30 MB, opens in 2 s): overview,
+  50 filled ClinVar cells, no uncovered lists, "everyone's ancestry", tables 3,400 px scrolling with the hint;
+  fixed after it: 'some inferred' for 3+ (7c91ede), Gene sliver (db55750). `runs/hscroll/job7.sbatch`, private.
 - **astra round 4 (653775974): done in 62dbcd6**, posted 653877042. `runs/round4/repro.py BASE OUT name|about fail|ok`.
 
 - **Running badge: seen and posted to astra (653769009).** `runs/ui_shot_running.py BASE OUT` fakes the comparison's start
