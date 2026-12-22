@@ -286,3 +286,18 @@ def test_an_unresolved_allele_marked_or_counted_on_the_page_fails(tmp_path: Path
     report.write_text(html, encoding="utf-8")
     failed = [f for f in check_report(report, layout=False) if f.outcome == "failed" and f.check == "study"]
     assert failed and said in failed[0].detail, failed
+
+
+# --- A comparison's manifest (compare_report.write_comparison) lists module names and no rows
+
+def test_a_comparison_manifest_is_read_as_one_not_a_run_manifest(tmp_path: Path) -> None:
+    """A comparison page beside its own manifest crashed `_check_empty_displays` (its `modules` are names, not
+    records). Its page checks still run; checks against the run's rows are said not assessed, never passed."""
+    report = _render_empty_panel(tmp_path)
+    run_manifest_path(report).write_text(json.dumps(
+        {"kind": "comparison", "samples": ["a", "b"], "labels": ["A", "B"], "modules": ["cancer"],
+         "not_compared": [], "versions_differ": {}, "counts": {}}), encoding="utf-8")
+    findings = check_report(report, layout=False)
+    assert ("manifest", "not_assessed") in {(f.check, f.outcome) for f in findings}
+    assert any("comparison" in f.detail for f in findings if f.check == "manifest")
+    assert [(f.outcome, f.where) for f in findings if f.check == "empty"] == [("passed", "empty section cancer")]

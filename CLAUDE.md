@@ -796,7 +796,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   or the manifest, no all-clear word, its clear-result count the run's own: `_check_empty_displays`), and table widths at 1366/1500/1920 px
   through headless Chromium (`not_assessed` where none is installed; there is none on the cluster). Every finding
   names its row; exit 0 pass, 1 fail, 4 not assessed. It parses with the standard library's `html.parser`, so it
-  needs no new dependency. Tests: `tests/test_report_check.py`, each tampering of a rendered fixture caught.
+  needs no new dependency. **A comparison is read per person**: its manifest (`kind: comparison`) records no rows, so
+  checks against a run's rows are `not_assessed`; each person's studies table is set against the shared Evidence cell,
+  each bar against the ends in its own cell, and each person's ancestry sentence against the marks naming them on rows
+  their genotype was read (never "your"). Before this a comparison crashed it, then gave 5,652 false failures on the
+  Anton and Livia pair. Tests: `tests/test_report_check.py`, each tampering of a rendered fixture caught, and
+  `tests/test_compare_report.py` (the comparison's).
 - **Every report has a run manifest beside it** (`annotation/run_manifest.py`, `<report stem>.manifest.json`,
   RM17): per module its registry id, version, digest and source; the report code's package version and checkout
   commit (read from `.git`, worktrees included, no subprocess); per shown row and uncovered call its variant key,

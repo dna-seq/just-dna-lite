@@ -116,8 +116,11 @@ def _row_key(cells: list[Node]) -> tuple[str, str]:
         small = cells[1].find_all("small")
         rsid = _squash(small[0].text()) if small else ""
     genotype = ""
-    if len(cells) > 2:
-        m = re.match(r"\s*([A-Za-z*\-]+(?:[/|][A-Za-z*\-]+)?)", cells[2].text())
+    # A comparison's row has a genotype cell per person after the shared Evidence: the row is named by the first.
+    marked = [c for c in cells if "genotype-cell" in c.classes()]
+    cell = marked[0] if marked else (cells[2] if len(cells) > 2 else None)
+    if cell is not None:
+        m = re.match(r"\s*([A-Za-z*\-]+(?:[/|][A-Za-z*\-]+)?)", cell.text())
         genotype = m.group(1) if m else ""
         genotype = re.sub(r"(read|inferred)$", "", genotype)
     return rsid, genotype
@@ -139,6 +142,35 @@ def _studies(detail: Node) -> list[dict]:
             if len(tds) > max(pi, po):
                 found.append({"pmid": _squash(tds[pi].text()), "population": _squash(tds[po].text())})
     return found
+
+
+def _person_cols(node: Node) -> list[Node]:
+    """A comparison's blocks of one named person (`div.person-col`, headed by `.person-head`), outermost only."""
+    found = []
+    for el in node.elements():
+        if el.tag == "div" and "person-col" in el.classes():
+            found.append(el)
+        else:
+            found.extend(_person_cols(el))
+    return found
+
+
+def _person_label(col: Node) -> str:
+    heads = [h for h in col.elements() if "person-head" in h.classes()]
+    return _squash(heads[0].text()) if heads else ""
+
+
+def _studies_by_person(detail: Optional[Node]) -> list[tuple[str, list[dict]]]:
+    """The studies table a row's Evidence cell counts: the expanded row's, or in a comparison each person's own (the
+    same studies written once per person). A person with no row there shows no table and is not counted; when no
+    person shows one, the cell is held to an empty table."""
+    if detail is None:
+        return [("", [])]
+    cols = _person_cols(detail)
+    if not cols:
+        return [("", _studies(detail))]
+    each = [(f" ({_person_label(c)})", _studies(c)) for c in cols]
+    return [(who, s) for who, s in each if s] or [("", [])]
 
 
 def _check_evidence(where: str, cell: Node, studies: list[dict]) -> list[Finding]:
@@ -182,13 +214,16 @@ def _check_bar(where: str, row: Node, record: Optional[dict]) -> list[Finding]:
         # `genotype`: a carrier estimate drawn for the reader's own genotype (issue 47), never multiplied.
         out.append(Finding("bars", "passed" if model in ("per_copy", "genotype") else "failed", where,
                            f"bar drawn; manifest model {model!r}"))
-    ends = row.find_all("span", "effect-bar-ends")
-    labels = [_squash(s.text()) for s in ends[0].elements()] if ends else []
-    raw = [s.text() for s in ends[0].elements()] if ends else []
-    ok = (len(labels) == 2 and labels[0].startswith("−") and labels[1].startswith("+")
-          and all(" " in r[:3] for r in raw))
-    out.append(Finding("bars", "passed" if ok else "failed", where,
-                       f"ends {labels!r}{'' if ok else ' (need − and + labels, each sign held by a no-break space)'}"))
+    # Each bar's ends are the ones in its own cell: a comparison row holds one effect cell per person, and a
+    # study dot's numbered axis beside another person's bar is not that bar's.
+    for cell in row.find_all("div", "effect-bar-cell"):
+        ends = cell.find_all("span", "effect-bar-ends")
+        labels = [_squash(s.text()) for s in ends[0].elements()] if ends else []
+        raw = [s.text() for s in ends[0].elements()] if ends else []
+        ok = (len(labels) == 2 and labels[0].startswith("−") and labels[1].startswith("+")
+              and all(" " in r[:3] for r in raw))
+        out.append(Finding("bars", "passed" if ok else "failed", where,
+                           f"ends {labels!r}{'' if ok else ' (need − and + labels, each sign held by a no-break space)'}"))
     return out
 
 
@@ -298,9 +333,42 @@ def _check_columns(module_rows: list[dict], tables: list[Node]) -> list[Finding]
     return out
 
 
+def _enclosing_person(node: Node) -> Optional[str]:
+    """The label of the comparison person-block holding a node, or None outside one."""
+    up = node.parent
+    while up is not None:
+        if up.tag == "div" and "person-col" in up.classes():
+            return _person_label(up)
+        up = up.parent
+    return None
+
+
+def _names_in(mark: str, lead: str, tail: str) -> list[str]:
+    """The people a comparison's ancestry mark names: "✓ includes Anton and Livia's ancestry (EUR)" → both."""
+    if not mark.startswith(lead) or tail not in mark:
+        return []
+    return mark[len(lead):mark.index(tail)].split(" and ")
+
+
+def _person_marks(rows: list[Node], label: str, slot: int) -> tuple[int, int]:
+    """In a comparison, how many rows read for `label` (their genotype cell, `person-<slot>`, not inferred) mark the
+    studies as including that person's ancestry, and how many as not. A comparison shows only those two marks per
+    person (`compare_ancestry_note`), and its sentence counts the person's read rows only."""
+    included = not_included = 0
+    for tr in rows:
+        own = [c for c in tr.find_all("td", "genotype-cell") if f"person-{slot}" in c.classes()]
+        if not own or "inferred" in _squash(own[0].text()).lower():
+            continue
+        marks = [_squash(m.text()) for c in tr.find_all("td", "evidence-cell") for m in c.find_all("small", "ancestry-match")]
+        included += any(label in _names_in(m, "✓ includes ", "'s ancestry") for m in marks)
+        not_included += any(label in _names_in(m, "⚠ no study in ", "'s ancestry") for m in marks)
+    return included, not_included
+
+
 def _check_ancestry_summaries(root: Node) -> list[Finding]:
     """A section's ancestry sentence agrees with its rows (the model reviewer, 2026-12-14): it never says no
-    population is given, or that no codes exist, while a row of the section shows a population or a mark."""
+    population is given, or that no codes exist, while a row of the section shows a population or a mark. In a
+    comparison each person's sentence is held to the marks that name that person."""
     out = []
     for i, summary in enumerate(root.find_all("p", "ancestry-summary"), 1):
         section = summary.parent
@@ -311,11 +379,21 @@ def _check_ancestry_summaries(root: Node) -> list[Finding]:
         # Read rows only: the inferred fold's rows are never counted in the sentence.
         read_rows = [tr for tr in section.find_all("tr", "variant-summary")
                      if not any("Inferred" in (a.parent.attrs.get("id") or "") for a in [tr] if a.parent)]
-        cells = [_squash(c.text()) for tr in read_rows for c in tr.find_all("td", "evidence-cell")]
+        cell_nodes = [c for tr in read_rows for c in tr.find_all("td", "evidence-cell")]
+        cells = [_squash(c.text()) for c in cell_nodes]
         text = _squash(summary.text())
+        person = _enclosing_person(summary)
+        where = f"section summary {i}" + (f" ({person})" if person else "")
         named = [c for c in cells if c not in ("", "–") and "Population not specified" not in c]
-        included = sum("✓ studies include" in c for c in cells)
-        coded = sum(("✓ studies include" in c) or ("⚠ no study" in c) or ("no match among coded" in c) for c in cells)
+        if person:
+            labels = [_person_label(c) for c in _person_cols(section)]
+            slot = labels.index(person) if person in labels else -1
+            included, not_included = _person_marks(read_rows, person, slot)
+            coded = included + not_included  # a lower bound: "no match among coded studies" is not shown per person
+        else:
+            included = sum("✓ studies include" in c for c in cells)
+            coded = sum(("✓ studies include" in c) or ("⚠ no study" in c) or ("no match among coded" in c)
+                        for c in cells)
         bad = []
         if ("No study of these results gives a population" in text or "no study names its ancestry" in text.lower()
                 or "do not say which population they studied" in text) \
@@ -323,12 +401,17 @@ def _check_ancestry_summaries(root: Node) -> list[Finding]:
             bad.append(f"says no study gives a population or names its ancestry; {len(named)} rows name one")
         if "no ancestry codes are available" in text and coded:
             bad.append(f"says no codes are available; {coded} rows are matched")
-        stated = re.search(r"Of the (\d+) results read from your file whose studies carry ancestry codes, (\d+) include",
-                           text)
-        if stated and (int(stated.group(1)), int(stated.group(2))) != (coded, included):
-            bad.append(f"says {stated.group(2)} of {stated.group(1)}; the rows show {included} of {coded}")
-        out.append(Finding("ancestry", "failed" if bad else "passed", f"section summary {i}",
-                           "; ".join(bad) or "agrees with its rows"))
+        stated = re.search(r"Of the (\d+) results read from (?:your|.+?'s) file whose studies carry ancestry codes, "
+                           r"(\d+) include", text)
+        if stated:
+            said = (int(stated.group(1)), int(stated.group(2)))
+            if person and (said[1] != included or coded > said[0]):
+                bad.append(f"says {said[1]} of {said[0]}; the rows mark {included} included, {not_included} not")
+            elif not person and said != (coded, included):
+                bad.append(f"says {said[1]} of {said[0]}; the rows show {included} of {coded}")
+        if person and re.search(r"\byour (file|ancestry)\b", text):
+            bad.append("a comparison's sentence says 'your' instead of naming the person")
+        out.append(Finding("ancestry", "failed" if bad else "passed", where, "; ".join(bad) or "agrees with its rows"))
     return out
 
 
@@ -425,7 +508,13 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
     manifest_file = run_manifest_path(report)
     manifest = json.loads(manifest_file.read_text(encoding="utf-8")) if manifest_file.exists() else None
     findings: list[Finding] = []
-    if manifest is None:
+    if manifest is not None and manifest.get("kind") == "comparison":
+        # A comparison's manifest names its people and modules, never rows or coverage: the page is checked by
+        # itself, and every check against a run's records is said not assessed.
+        findings.append(Finding("manifest", "not_assessed", str(report.name),
+                                "a comparison's manifest records no rows; checks against a run's rows not run"))
+        manifest = None
+    elif manifest is None:
         findings.append(Finding("manifest", "not_assessed", str(report.name), "no run manifest beside the report"))
     rows = (manifest or {}).get("rows") or []
     by_key = {(r.get("rsid") or "", r.get("genotype") or ""): r for r in rows}
@@ -438,10 +527,11 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
             where = f"{rsid} {genotype}"
             record = by_key.get((rsid, genotype))
             detail = tr.parent.elements()[tr.parent.elements().index(tr) + 1] if tr.parent else None
-            studies = _studies(detail) if detail is not None and "variant-detail" in detail.classes() else []
+            detail = detail if detail is not None and "variant-detail" in detail.classes() else None
             evidence = [c for c in cells if "evidence-cell" in c.classes()]
             if evidence:
-                findings.extend(_check_evidence(where, evidence[0], studies))
+                for who, studies in _studies_by_person(detail):
+                    findings.extend(_check_evidence(f"{where}{who}", evidence[0], studies))
                 findings.extend(_check_ancestry(where, evidence[0], record))
             findings.extend(_check_bar(where, tr, record))
             findings.extend(_check_per_copy_agreement(where, record))

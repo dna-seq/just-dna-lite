@@ -429,3 +429,78 @@ def test_the_page_fills_an_opened_row_and_reveals_a_deferred_one_from_its_own_bl
                          timeout=60)
     assert run.returncode == 0, run.stderr[-2000:]
     assert json.loads(run.stdout) == {"filled": True, "shown": True, "block_gone": True, "tail": True, "revealed": True}
+
+
+# --- check-report on a comparison: each person's block read as theirs (2026-12-22: 5,652 false failures) --------
+
+from just_dna_pipelines.annotation.report_check import check_report, exit_code
+from just_dna_pipelines.annotation.report_logic import apply_ancestry_match, apply_effect_bars, apply_trait_labels
+
+
+def _checked_comparison(monkeypatch, tmp_path, anton_rs2_inferred: bool = False) -> Path:
+    """Anton reads rs1 with a per-copy bar and rs2 as a study dot; Livia reads both with bars. Their studies are the
+    same, written once in each person's expanded block; Anton's ancestry is EUR, Livia's EAS."""
+    same = {"m": ("1.0.0", "sha256:aa")}
+    studies = {"rs1": [{"pmid": "1", "population": "", "conclusion": "c", "study_design": "gwas", "ancestry": ["EUR"]}],
+               "rs2": [{"pmid": "2", "population": "", "conclusion": "c", "study_design": "gwas", "ancestry": ["EUR"]},
+                       {"pmid": "3", "population": "", "conclusion": "c", "study_design": "gwas", "ancestry": ["EUR"]}]}
+    builts = []
+    for superpopulation, rs2_unit in (("EUR", "model not stated"), ("EAS", "per copy of the effect allele")):
+        rows = [_build_variant({"rsid": rsid, "gene": "G", "genotype": ["C", "T"], "module": "m", "weight": 0.0,
+                                "state": "significant", "direction": "risk", "effect_size": 1.3, "effect_measure": "OR",
+                                "effect_allele": "T", "trait_efo_id": "MONDO_1", "effect_unit": unit,
+                                "phenotype": f"{rsid} finding"}, studies)
+                for rsid, unit in (("rs1", "per copy of the effect allele"), ("rs2", rs2_unit))]
+        if anton_rs2_inferred and superpopulation == "EUR":
+            rows[1]["restored"] = True
+        module = _module(rows)
+        apply_effect_bars(rows)
+        apply_trait_labels(rows, "M")
+        module["summary"]["ancestry_counts"] = apply_ancestry_match(rows, superpopulation)
+        built = _built([module], same)
+        built["context"].update(sample_superpopulation=superpopulation, sample_ancestry_words=superpopulation.lower(),
+                                sample_ancestry={"confidence": 0.95})
+        builts.append(built)
+    feed = iter(builts)
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
+    return compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out")
+
+
+@pytest.mark.parametrize("anton_rs2_inferred", [False, True], ids=["both-read", "one-cell-inferred"])
+def test_check_report_reads_a_comparison_per_person(monkeypatch, tmp_path, anton_rs2_inferred) -> None:
+    """A person's sentence counts their read rows: a shared mark beside their inferred cell is not theirs to count."""
+    findings = check_report(_checked_comparison(monkeypatch, tmp_path, anton_rs2_inferred), layout=False)
+    failed = [f for f in findings if f.outcome == "failed"]
+    assert failed == [], failed
+    summaries = {f.where for f in findings if f.check == "ancestry" and f.where.startswith("section summary")}
+    assert {w.split("(")[-1].rstrip(")") for w in summaries} == {"Anton", "Livia"}
+    # Every person's studies table is set against the shared Evidence cell, both rows.
+    assert {f.where for f in findings if f.check == "evidence"} == {
+        f"rs{n} C/T ({p})" for n in (1, 2) for p in ("Anton", "Livia")}
+    assert exit_code(findings) == 4  # the comparison's manifest has no rows: not assessed, never passed
+
+
+@pytest.mark.parametrize(("old", "new", "check", "said"), [
+    ("read from Livia's file", "read from your file", "ancestry", "says 'your'"),
+    ("Of the 2 results read from Livia's file whose studies carry ancestry codes, 0 include",
+     "Of the 2 results read from Livia's file whose studies carry ancestry codes, 2 include", "ancestry", "says 2 of 2"),
+    ("✓ includes Anton's ancestry", "✓ includes Livia's ancestry", "ancestry", "the rows mark"),
+], ids=["your-in-a-comparison", "count-not-the-person's", "mark-moved-to-another-person"])
+def test_each_comparison_tampering_is_caught_naming_the_person(monkeypatch, tmp_path, old, new, check, said) -> None:
+    report = _checked_comparison(monkeypatch, tmp_path)
+    html = restore_rows(report.read_text(encoding="utf-8")).replace("&#39;", "'")
+    assert old in html, old
+    report.write_text(html.replace(old, new), encoding="utf-8")
+    failed = [f for f in check_report(report, layout=False) if f.outcome == "failed"]
+    assert failed and all(f.check == check for f in failed) and any(said in f.detail for f in failed), failed
+
+
+def test_one_persons_studies_table_short_of_the_evidence_cell_fails_naming_them(monkeypatch, tmp_path) -> None:
+    report = _checked_comparison(monkeypatch, tmp_path)
+    html = restore_rows(report.read_text(encoding="utf-8"))
+    livia = html.rindex('person-head">Livia')
+    pmid = html.index('/3/"', livia)  # rs2's second study, in Livia's expanded block only
+    row_start, row_end = html.rindex("<tr", 0, pmid), html.index("</tr>", pmid) + len("</tr>")
+    report.write_text(html[:row_start] + html[row_end:], encoding="utf-8")
+    failed = [f for f in check_report(report, layout=False) if f.outcome == "failed"]
+    assert [(f.check, f.where) for f in failed] == [("evidence", "rs2 C/T (Livia)")], failed
