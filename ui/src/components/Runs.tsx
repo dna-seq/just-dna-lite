@@ -1,6 +1,14 @@
 import { createEffect, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { comparisonUrl, finishedJob, listJobs, type JobView } from "../api/client";
 
+/** A comparison's address from its output path: the report lies in the folder of the user who ran it
+ * (`.../users/<user>/comparisons/<file>`), which need not be the folder open now. */
+function reportAddress(job: JobView, fallbackUser: string): string {
+  const parts = (job.output_path ?? "").split(/[\\/]/);
+  const at = parts.lastIndexOf("comparisons");
+  return comparisonUrl(at > 0 ? parts[at - 1] : fallbackUser, job.output_path ?? "");
+}
+
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
 
 const KIND: Record<string, { words: string; icon: string }> = {
@@ -33,18 +41,25 @@ export function RunsTab(props: {
   moduleTitle?: (name: string) => string;
   onActive?: (active: boolean) => void;
   onOpenReport?: (url: string, title: string) => void;
+  /** A cohort lists the runs of its own people only (every sample of the run is a member); a sample lists every run
+   * that touched it. */
+  within?: boolean;
 }) {
   const [jobs, { refetch }] = createResource(() => listJobs());
   const [now, setNow] = createSignal(Date.now());
   const mine = (): JobView[] => {
     const wanted = new Set(props.sampleIds);
-    return (jobs.latest ?? []).filter((job) => (job.samples ?? []).some((s) => wanted.has(s.sample_id ?? s.requested)));
+    const has = (s: { sample_id: string | null; requested: string }) => wanted.has(s.sample_id ?? s.requested);
+    return (jobs.latest ?? []).filter((job) => {
+      const samples = job.samples ?? [];
+      return samples.length > 0 && (props.within ? samples.every(has) : samples.some(has));
+    });
   };
   const active = () => mine().some((job) => !finishedJob(job));
   createEffect(() => props.onActive?.(active()));
   const timer = setInterval(() => {
     setNow(Date.now());
-    if (active()) void refetch();
+    if (active() && !jobs.loading) void refetch();
   }, 3000);
   onCleanup(() => clearInterval(timer));
   const title = (name: string) => props.moduleTitle?.(name) ?? name;
@@ -83,11 +98,11 @@ export function RunsTab(props: {
                       </span>
                       <span class="spacer" />
                       <Show when={job.kind === "comparison" && job.status === "succeeded" && job.output_path}>
-                        <a class="ui small teal button" href={comparisonUrl(props.user, job.output_path ?? "")} target="_blank" rel="noopener"
+                        <a class="ui small teal button" href={reportAddress(job, props.user)} target="_blank" rel="noopener"
                            onClick={(event) => {
                              if (!props.onOpenReport || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
                              event.preventDefault();
-                             props.onOpenReport(comparisonUrl(props.user, job.output_path ?? ""), "Comparison report");
+                             props.onOpenReport(reportAddress(job, props.user), "Comparison report");
                            }}>
                           <i class="columns icon" aria-hidden="true" />Open report
                         </a>

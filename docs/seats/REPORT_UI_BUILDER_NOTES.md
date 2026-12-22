@@ -16,15 +16,11 @@ click-through against the old UI (654037196); the builds are mine. **Every check
   (`StartView.tsx`, `journey.ts` extracted from `webui/pages/annotate.py`; the two pills open the Sample editor and the
   example cohort). Not yet: `ui_build.ensure_ui_build` does not see a change to `docs/FAQ.md` (the lead's file).
 - **Next, in order, not started:**
-  1. **Runs tab, half built**: `ui/src/components/Runs.tsx` (`RunsTab`, type-checks, committed, NOT wired in and never
-     run in a browser; no CSS yet for `.runs`, `.run-card`, `.run-row`, `.run-log`). Left: add a `runs` TabButton and
-     Match in `SampleView.tsx` and `CohortPanel.tsx`, make `compare` open it, style it, click through it, screenshot.
-     The plan was: on a sample and a cohort: `GET /api/jobs?limit=100`, filtered by the sample ids, polled while one is
-     active; per job its kind, status, times, samples, modules, error, `log_tail`, and for an annotation job a link
-     `${dagster_ui}/runs/${run_id}` (`JobView` has `created_at`, `started_at`, `finished_at`, `modules`, `log_tail`,
-     `dagster_ui`; each sample entry has `run_id`; add them to the TS type). Comparison and PRS jobs are worker
-     processes, not Dagster runs: say so and show the log. New analysis opens this tab (`CohortPanel.tsx` `compare`
-     sets `reports` today).
+  1. **Runs tab: done** (this commit): `Runs.tsx` on a sample (every run touching it) and a cohort (runs of its own
+     people only), status, times, samples, modules, log, each annotation sample's Dagster run; `compare` opens it; a
+     finished comparison's *Open report* shows it in the Reports frame. Clicked through by `runs/editor/runs.py BASE OUT`
+     (its running card is a fabricated job answered in the browser). **`GET /api/jobs?limit=100` takes 9 s for 17 jobs**:
+     told the lead; the tab shows "Reading the runs" meanwhile and never overlaps two polls.
   2. **Choose modules for a run**: a sample's New analysis item "Choose annotation modules" is disabled ("in the
      current app for now"); build a picker on `GET /api/modules` posting `POST /api/annotations`. For a cohort:
      annotate every member with the chosen modules, then compare. A comparison's module list while it runs needs the

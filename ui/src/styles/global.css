@@ -487,3 +487,21 @@ body { background: var(--tint); }
 .faq-text pre { overflow-x: auto; padding: 10px; background: #f6f8fa; border-radius: 6px; }
 .faq-text table { border-collapse: collapse; }
 .faq-text td, .faq-text th { padding: 4px 8px; border: 1px solid #ddd; }
+
+/* Analysis runs: a card per run, the active one edged blue. */
+.runs-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.run-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.run-card { padding: 12px 14px; border: 1px solid #dedede; border-left: 4px solid #c7c7c7; border-radius: 6px; background: #fff; }
+.run-card.run-active { border-left-color: #2185d0; background: #f7fbff; }
+.run-top { display: flex; align-items: center; gap: 8px; }
+.run-top .spacer { flex: 1; }
+.run-top .ui.button { margin: 0; }
+.run-title { font-size: 1.1rem; font-weight: 700; }
+.run-meta { margin: 4px 0 8px; color: #666; font-size: 0.92rem; }
+.run-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 5px 0; }
+.run-row > b { flex: 0 0 5.5rem; color: #555; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.03em; }
+.run-row .ui.label, .run-row .ui.button { margin: 0; }
+.run-error.ui.message { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.run-log { margin-top: 8px; }
+.run-log summary { cursor: pointer; color: #2185d0; }
+.run-log pre { max-height: 260px; overflow: auto; margin: 6px 0 0; padding: 10px; background: #1b1c1d; color: #e8e8e8; border-radius: 6px; font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; }

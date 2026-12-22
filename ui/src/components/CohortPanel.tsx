@@ -21,6 +21,7 @@ import {
 import { CohortPrsTab, seriesNames } from "./CohortPrs";
 import { Notice } from "./Fomantic";
 import { SampleQualityTable } from "./SampleQuality";
+import { RunsTab } from "./Runs";
 import { CURRENT_APP, dateFormat, NewAnalysisMenu, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
 
 const MISMATCH = "Module versions differ between samples";
@@ -179,7 +180,7 @@ export function CohortView(props: ViewProps) {
   const compare = async (allowMismatch: boolean, ids: string[] = members()) => {
     setStartError(null);
     stopFollowing?.();
-    setTab("reports");
+    setTab("runs");
     const labels = columnLabels(ids);
     try {
       const started = await startComparison(props.user, ids, labels, allowMismatch);
@@ -216,7 +217,7 @@ export function CohortView(props: ViewProps) {
     if (props.cohort === null) return "Make this example your own cohort first (About cohort), then compare.";
     if (members().length < 2) return "Add at least two samples on this machine to compare them (About cohort, Add samples).";
     if (shared().length === 0) return "No module was run on every sample yet: a comparison needs one they all have.";
-    if (running()) return "A comparison is running: its progress is on the Reports tab.";
+    if (running()) return "A comparison is running: its progress is on the Analysis runs tab.";
     return undefined;
   };
   const items = (): AnalysisItem[] => [
@@ -255,6 +256,7 @@ export function CohortView(props: ViewProps) {
   const latestName = () => ownComparisons()[0]?.name;
   // The comparison shown inside the cohort view (Anton, 2026-12-22: "it is fine to use the panel"); null shows the list.
   const [viewing, setViewing] = createSignal<{ url: string; title: string } | null>(null);
+  const [runsActive, setRunsActive] = createSignal(false);
   return (
     <section class="view">
       <div class="banner">
@@ -300,6 +302,8 @@ export function CohortView(props: ViewProps) {
                    running={running()} />
         <TabButton id="prs" current={tab()} onSelect={setTab} icon="chart bar" label="Polygenic scores" colour="orange"
                    running={prsRunning()} />
+        <TabButton id="runs" current={tab()} onSelect={setTab} icon="history" label="Analysis runs" colour="blue"
+                   running={runsActive()} />
       </nav>
       <div class="ui bottom attached segment tab-body sample-tab-body">
         <Switch>
@@ -448,6 +452,11 @@ export function CohortView(props: ViewProps) {
               </Match>
             </Switch>
             </Show>
+          </Match>
+          <Match when={tab() === "runs"}>
+            <RunsTab sampleIds={members()} user={props.user} within label={memberLabel} moduleTitle={props.moduleTitle}
+                     onActive={setRunsActive}
+                     onOpenReport={(url, title) => { setViewing({ url, title }); setTab("reports"); }} />
           </Match>
           <Match when={tab() === "prs"}>
             <Show when={props.cohort} fallback={

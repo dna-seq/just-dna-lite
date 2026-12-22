@@ -1,6 +1,7 @@
 import { createResource, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
 import { getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, buildText, type ReportFile, type SampleInfo } from "../api/client";
 import { CohortPrsTab } from "./CohortPrs";
+import { RunsTab } from "./Runs";
 import { Notice } from "./Fomantic";
 import { SampleQualityTable } from "./SampleQuality";
 
@@ -174,6 +175,7 @@ type SampleTab = "reports" | "prs" | "files";
  * view). Each badge counts what its tab lists. */
 export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
   const [tab, setTab] = createSignal<string>("reports");
+  const [runsActive, setRunsActive] = createSignal(false);
   const [reports] = createResource(() => props.sample, listReports);
   const genomic = () => (reports() ?? []).filter((report) => !PREDICTION_REPORT.test(report.name));
   const predictions = () => (reports() ?? []).filter((report) => PREDICTION_REPORT.test(report.name));
@@ -227,6 +229,8 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
         <TabButton id="prs" current={tab()} onSelect={setTab} icon="chart bar" label="Polygenic scores" colour="orange" />
         <TabButton id="files" current={tab()} onSelect={setTab} icon="folder open outline" label="Files"
                    count={props.sample.annotated_modules.length} colour="grey" title="Modules annotated" />
+        <TabButton id="runs" current={tab()} onSelect={setTab} icon="history" label="Analysis runs" colour="blue"
+                   running={runsActive()} />
       </nav>
       <div class="ui bottom attached segment tab-body sample-tab-body">
         <Switch>
@@ -261,6 +265,10 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
                 </Show>
               </Match>
             </Switch>
+          </Match>
+          <Match when={tab() === "runs"}>
+            <RunsTab sampleIds={[props.sample.sample_id]} user={props.sample.user} label={() => sampleTitle(props.sample)}
+                     onActive={setRunsActive} />
           </Match>
           <Match when={tab() === "prs"}>
             <CohortPrsTab sourceKey={props.sample.sample_id} members={[props.sample.sample_id]}
