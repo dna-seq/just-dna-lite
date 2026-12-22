@@ -4019,10 +4019,12 @@ items:
   anchor: Box 1
   comment: why box? i mean what i wrong with table? is it a special kind of table?
   where: 1.2 Overview of Just-DNA-Lite
-  status: open
+  status: declined
   why: Posted after the round's last pull (2026-11-01T22:10Z) and found on 2026-12-22, when the writer read the Doc
-    through the Google Docs connector. Not answered yet. Box 1 is still a box in the master; whether it becomes a numbered
-    table is a choice for the authors, and the venue's rules on boxes decide part of it.
+    through the Google Docs connector. Kept as a box (writer, 2026-12-22). It has the form of a table, but it is a guide
+    for the reader and holds no data, and the name keeps it apart from the four numbered tables of results. As a numbered
+    table it would become Table 1 and every later table and its mentions would be renumbered.
+  next: If the chosen journal does not print boxes, the venue stage turns it into a numbered table.
   category: Writing and clarity
   severity: minor
   stage: writing
@@ -4035,10 +4037,19 @@ items:
   anchor: and the scale check failed, so a real genome’s score would not have been on the reference scale
   comment: i also think section 4 should be made more accessible and part of it moved out
   where: 4.3 PGS Catalog Coverage
-  status: open
-  why: A reply under Georg Fuellen's C108, posted after the round's last pull and found on 2026-12-22. Not answered yet.
-    Section 4 has since gained 4.5 (module validation), so it is longer than when she wrote this; what moves to the
-    supplement is a choice for the authors.
+  status: partly
+  now: 'This section reports five tests, each answering one question about the software. *How fast is annotation?* A whole
+    genome was annotated with ten modules in about half a minute to a minute, where the Generation I system needed more
+    than an hour and a half on the same workstation (Section 4.1). ...'
+  why: A reply under Georg Fuellen's C108, posted after the round's last pull and found on 2026-12-22. Answered in part
+    on 2026-12-22 (segments ST5, T5, A3b, A3h). Section 4 now opens with its five questions, each with the finding in
+    plain words and the limit of what it shows; 4.3 opens by saying what it counts; 4.2 no longer repeats the build of
+    PLINK2's input, which Supplementary S3 already gives. No number changed.
+  next: 'Nothing else was moved out. The run modes of 4.1 are needed to read Table 2, and the supplement does not hold
+    them. For the authors: whether a whole part goes to the supplement, for example the comparison against a whole-genome
+    database in 4.1 with its rows of Table 2, or the Pan-UK Biobank row of 4.5. Referees look for validation in the main
+    text; the paper before its bibliography, tables included, counts about 14,400 words, and Frontiers in Bioinformatics
+    allows 12,000.'
   category: Structure
   severity: major
   stage: writing

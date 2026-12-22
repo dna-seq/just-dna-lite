@@ -5,9 +5,9 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
 
 ## State, 2026-12-22 (first seating)
 
-- **Round:** v0.7, worked in place (`docs/manuscript/v0.7/`). Marks lint clean, 168 segments. The docx builds
+- **Round:** v0.7, worked in place (`docs/manuscript/v0.7/`). Marks lint clean, 166 segments. The docx builds
   (`uv run manuscript build ... --no-pdf`); no PDF on this machine (tectonic needs a newer glibc).
-- **Record's last entry:** 2026-12-22 (Section 4.5 written; the second web interface in work; Big Five published).
+- **Record's last entry:** 2026-12-22, late evening (Table S4 for the 19 modules; Section 4's plain opening).
 - **Written by this seat:** Section 4.5 Module validation with Table 4, marks MV1 to MV3, ST5 bumped. Signed
   `claude`, so it is shaded as unreviewed until Anton reads it.
 - **Local, not pushed:** main is ahead of origin by other seats' commits outside `docs/manuscript/`, so this seat's
@@ -15,13 +15,19 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
 
 ## To write next, in order of evidence
 
-1. Table 1 and Sections 3, 3.3, 3.4 are rewritten to the registry of 2026-12-22 (19 default modules; counts in
-   `docs/manuscript/v0.7/module-counts-2026-12-22.md`; the rewrite script's logic is in RECORD.md). Left to do there:
-   Supplementary Table S4 still covers only the ten modules until 13 December (the caption says so); the worked
-   example in 3.1 and S13 stays on Longevity Map 2.1.0 (desk 221 item 2, default); the curator did not say which
-   module reports passed its review, so the paper says nothing about review; Anton asked curation to fix trait
-   identifiers and heritability (653959868), which may move versions again; the co-authors have not seen any of it.
-   No docx build was run after the rewrite.
+1. Table 1, Sections 3, 3.3, 3.4 and Supplementary Table S4 describe the registry of 2026-12-22 (19 default modules;
+   counts in `docs/manuscript/v0.7/module-counts-2026-12-22.md`; S4 rendered on the snapshot in
+   the folder `s4-work-20261222` on the server's data disk, outside the repository, with the lead's generator 071927f, which this shared checkout does not hold yet:
+   run it as `PYTHONPATH=<git archive of origin/main src>/src uv run --no-sync python -m just_dna_lite.manuscript.cli
+   s4 render ...` until main carries it). If curation ships new versions (trait identifiers, heritability; the
+   curator's plan is Zulip 653964481), take a new snapshot (`manuscript s4 snapshot DIR --no-mirror`), render, and
+   recount Table 1; `S4_curation.yaml` restates each module's README and needs a re-read then. Left: the worked
+   example in 3.1 and S13 stays on Longevity Map 2.1.0 (desk 221 item 2, default); the paper says nothing about which
+   module reports passed review; the S4 Google Doc is not rebuilt (`manuscript build
+   supplementary/S4_module_sources.md --no-pdf` at the next release); the co-authors have not seen any of it.
+   Section 4 was reworked for Livia's C149 (opening as five questions; no number changed): Anton has not read it.
+   For the authors, asked in #just-dna-lite > paper on 2026-12-22: whether a whole part of Section 4 moves to the
+   supplement (default: nothing more moves), and C128's heading (default: stays until the venue is chosen).
 2. Reports for several people (`pipelines compare-report`, RM20) and cohorts: entered in `CLAIMS.md` as planned claims
    (a58054b), held out of the master while RM20 is "building" and Anton asks for layout changes (2026-12-22).
    The test file is `just-dna-pipelines/tests/test_compare_report.py`.
