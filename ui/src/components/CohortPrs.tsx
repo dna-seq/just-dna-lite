@@ -16,9 +16,10 @@ import { PrsByTrait } from "./PrsByTrait";
 
 const PGS_ID = /^PGS\d{6}$/;
 
-/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st: a percentile as people say it. */
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st: a percentile as people say it, cut to its whole number as
+ * just-prs's chart labels it (33.91 is "33rd" there), so a row and the chart under it never differ by one. */
 export function ordinal(n: number): string {
-  const v = Math.round(n);
+  const v = Math.floor(n);
   const teen = v % 100 >= 11 && v % 100 <= 13;
   const suffix = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[v % 10] ?? "th";
   return `${v}${suffix}`;
