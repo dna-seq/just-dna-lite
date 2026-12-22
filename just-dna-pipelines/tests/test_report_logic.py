@@ -2155,7 +2155,7 @@ def test_an_empty_clinvar_panel_says_what_it_looked_for_and_what_it_cannot_see(m
     empty["summary"]["clinvar_panel_positions"] = 3
     html = _render(other_modules=[empty])
     assert "Your file shows none of the variants this panel lists as disease-causing" in html
-    assert "(3 positions in the genome)" in html and "not a clean bill of health" in html
+    assert "Positions on this panel: 3." in html and "not a clean bill of health" in html
     assert "No annotated variants were found for this module." not in html
     # "That is reassuring" said more than a variant-only file proves (model reviewer, 2026-12-18).
     assert "reassuring" not in html
@@ -2169,6 +2169,12 @@ def test_an_empty_clinvar_panel_says_what_it_looked_for_and_what_it_cannot_see(m
         for yours in ("Your file shows none", "lists only where your DNA", "run in your family"):
             assert yours not in compared, yours
         assert "not a clean bill of health for anyone here" in compared and "<strong>Samples</strong>" in compared
+    # Each person's clear-result count, read from coverage keyed by person; one without coverage says nothing.
+    coverage = {"cancer@Anton": {"called": 2, "sites": 3}}
+    compared = " ".join(_render(other_modules=[empty], comparison_labels=["Anton", "Livia"], coverage_notes=coverage,
+                                sample_name="Anton and Livia").split())
+    assert "Anton&#39;s file gives a clear result at 2 of the panel&#39;s 3 positions" in compared.replace("'", "&#39;")
+    assert "Livia's file gives" not in compared and "Your file gives" not in compared
     assert "<strong>Sample</strong>" in _render(other_modules=[empty], sample_name="Anton")
     coverage ={"sites": 57_643, "read": 2, "other_genotype": 31, "called": 31}
     notes = report_logic.module_coverage_notes([{"name": "cancer", "coverage": coverage}])

@@ -1883,18 +1883,21 @@ window.addEventListener("scroll", function() {
         {# RM14 item 6: "No annotated variants" read as an all-clear. Say what was looked for, what
            finding none means, and what this kind of file cannot see. #}
         {% set n = mod.summary.clinvar_panel_positions %}
-        {% set panel_cov = (coverage_notes | default({})).get(mod.module_name) %}
-        <p class="no-results">{% if comparison_labels %}{% if comparison_labels | length == 2 %}Neither file{% else %}None of the {{ comparison_labels | length }} files{% endif %} ({{ comparison_labels | join(" and ") }}) shows any{% else %}Your file shows none{% endif %} of the variants this panel lists as disease-causing
-            ({{ "{:,}".format(n) }} position{% if n != 1 %}s{% endif %} in the genome).</p>
+        <p class="no-results">{% if comparison_labels %}{% if comparison_labels | length == 2 %}Neither file{% else %}None of the {{ comparison_labels | length }} files{% endif %} ({{ comparison_labels | join(" and ") }}) shows any{% else %}Your file shows none{% endif %} of the variants this panel lists as disease-causing.
+            {# Labelled, so the panel's size never reads as positions found or read (astra's round 2, 2026-12-22). #}
+            <span class="panel-size">Positions on this panel: {{ "{:,}".format(n) }}.</span></p>
         {# "That is reassuring" said more than a variant-only file proves (just-dna-curation's model
-           reviewer, 2026-12-18): say how much was looked at instead. #}
+           reviewer, 2026-12-18): say how much was looked at instead. A comparison keys coverage by person. #}
+        {% for who_label in (comparison_labels or [""]) %}
+        {% set panel_cov = (coverage_notes | default({})).get(mod.module_name ~ ("@" ~ who_label if who_label else "")) %}
         {% if panel_cov and panel_cov.called is not none %}
-        <p class="section-intro panel-calls" data-called="{{ panel_cov.called }}" data-sites="{{ panel_cov.sites }}">Your file
+        <p class="section-intro panel-calls" data-called="{{ panel_cov.called }}" data-sites="{{ panel_cov.sites }}"{% if who_label %} data-person="{{ who_label }}"{% endif %}>{% if who_label %}{{ who_label }}'s file{% else %}Your file{% endif %}
             gives a clear result at {{ "{:,}".format(panel_cov.called) }} of the panel's {{ "{:,}".format(panel_cov.sites) }}
             position{% if panel_cov.sites != 1 %}s{% endif %}, and none of those is a version the panel lists as
             disease-causing. At the other {{ "{:,}".format(panel_cov.sites - panel_cov.called) }} it has no
             entry, or none clear enough to trust.</p>
         {% endif %}
+        {% endfor %}
         <p class="section-intro">This is not a clean bill of health{% if comparison_labels %} for anyone here{% endif %}. A file that lists only where {% if comparison_labels %}a person's{% else %}your{% endif %} DNA
             differs from the reference cannot show whether a position without an entry was read at all,
             and sequencing of this kind often misses larger deletions, duplications and repeat changes,
