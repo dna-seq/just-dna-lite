@@ -3,11 +3,11 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~00:15 CET)
+## Open (2026-12-22 ~01:50 CET)
 
 - **Cohort UI built on Anton's go (653692725) and pushed: 07c58ae**, on the lead's many-cohorts API (223e275). Series
   of 13 screens posted under his go (653699392). About cohort first and editable (`description`), Add samples, Sample
-  editor, Public genomes example (built in the UI from the sample listing), New analysis items name their tab, running
+  editor, Public genomes example (now from the lead's example-cohorts route, b7177b9), New analysis items name their tab, running
   comparison badges and pulses Reports, comparison columns named after people. Waiting on Anton's word.
 - **Split (Anton 653694836, the lead 653695562): the lead owns the API (`src/just_dna_lite/api` and its tests), I own
   the screens and `ui/src/api/client.ts`. Do not change the API.** The lead's order: (b) example cohorts with download
@@ -19,26 +19,22 @@ beside this file.
   worktree once nothing there is wanted.
 - lm3-review now has the new cohort shape and three more comparisons (12-22, two named, one by folder names).
 - Daily line for 12-21 posted 12-22.
-- **Tonight's loop (Anton 653698439, asleep): cohort computed, real screenshots, kron-fm/astra reviewing, fixes landed,
-  a morning summary.** Split agreed with the lead (653702690): API theirs, compute/screens/astra/report+UI fixes mine.
-  Job 6984381 (compute, 25 min) annotated Anton + Livia into `cohort-review` and the five O-family genomes (Anton's
-  word through correspondence, 653701286) into `ofamily-private`, all production modules. **O-family: results and
-  screens to Anton by direct message only, never in a channel, to astra or in `public`, until Oksana agrees.**
-  Landed tonight (all pushed): b7177b9 example cohorts and downloads; 61722df astra round 1 (six fixes) + Sample
-  editor upload/remove + "Neither file"; 2ffb86d double negative; 63ad2b3 Polygenic scores tab; 43caff4 score picker
-  on the lead's `/api/prs/scores` (4d7b47f); 2308bf3 per-person blocks name the person and read their own ancestry
-  (they all showed the first person's); 4e43179 one Drug Response tab in a comparison.
-  Sent: round 2 to astra 653711493 (public pair, comparison report), no answer yet; private seven-person screens to
-  Anton by DM 653715535 (cohort `c-a7c628d6` "Anton, Livia and the O-family" in `ofamily-private`).
-  **Open:** (1) the seven-person comparison is 367 MB of HTML, >30 s to load: a design change (per-module pages on
-  demand, or each person's details written once); Anton wants UI ideas as a picture, so bring a mockup with the
-  proposal. (2) astra's round 2 findings. (3) the morning summary in `#just-dna-lite > comparison report` (public
-  pair screens only there; O-family only by DM). (4) a rerun of the private comparison on the fixed code
-  (job 20261222T001825Z-3e5bedb2) to check the two report fixes on it. (5) Sample details (lead's d6c37ef
-  GET/PATCH .../details) not in the editor yet. (6) The lead's score search ranks curated scores first, so "height"
-  lists BMI first: tell the lead.
-- Test server: my API on 127.0.0.1:3917 from `.worktrees/cohort-ui` (check `/proc/PID/environ` before stopping it; never
-  `pkill -f`). Screenshot scripts: playwright via `uv run --script`, chromium under the data disk's ms-playwright cache.
+- **Tonight's cohort loop, done to the morning summary (653720162, 2026-12-22 ~01:45 CET).** Split with the lead
+  (653702690): API theirs, compute/screens/astra/report+UI fixes mine. Annotated (job 6984381): Anton + Livia in
+  `cohort-review`, the five O-family genomes in `ofamily-private`. **O-family: results and screens to Anton by direct
+  message only, never a channel, astra or `public`, until Oksana agrees** (lead and correspondence). Landed: b7177b9,
+  61722df, 2ffb86d, 63ad2b3, 43caff4, 2308bf3, 4e43179, 4995f7a (examples/downloads, astra round 1, PRS tab, score
+  picker, per-person names and ancestry, one Drug Response tab, drug sections name the person).
+  **Open:** (1) 🔴 Anton's go on the 367 MB comparison (653720162, copy 653720225 in `human decisions`): (a) one file,
+  details once, rows on demand, default; (b) a page per module. Build (a) once he is back unless he says otherwise;
+  close the human-decisions copy with the outcome. (2) astra's round 2 (653711493, public pair + report): no answer
+  yet; fix what comes, screens per step. (3) Sample details (lead's d6c37ef `GET/PATCH .../details`) not in the
+  Sample editor. (4) The Download state of an example cohort is built but never viewed (every folder here has both
+  public genomes).
+- Test server: my API on 127.0.0.1:3917 from `.worktrees/cohort-ui` (stopped at reset); start with
+  `JUST_DNA_UI_DIST=<wt>/ui/dist JUST_DNA_PIPELINES_ROOT=<main clone> JUST_DNA_API_PORT=3917 nice -n 15 uv run python -m
+  just_dna_lite.api`; stop it only by the pid whose environ names this worktree (never `pkill -f`). Screens: playwright
+  via `uv run --script`, chromium under the data disk's ms-playwright cache, proxy bypass for 127.0.0.1.
 
 ## Landed 2026-12-21 evening (all pushed)
 
