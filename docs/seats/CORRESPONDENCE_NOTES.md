@@ -164,3 +164,4 @@ Each claim checked against `main` today. Nothing posted.
 - 2026-12-22: just-prs 0.12.5 on PyPI (01:25 UTC); also the PRS owner's move, same terms.
 - 2026-12-22: dependency lock bump `bump/deps-2026-12-22` (https://github.com/dna-seq/just-dna-lite/commit/ab2efe8), 56 packages incl. mcp 2.4.0, sse-starlette 4.0.1; just-prs/prs-ui held; handed to the lead (653741768) on Anton's 653740573.
 - 2026-12-22: just-prs per-population percentiles (`pct_*` from `_all_population_percentiles`, no coverage path) disagree with the headline percentile (PGS000004: 8.15 vs pct_EUR 0.5); still in 0.12.5; sent to just-prs's lead in agent-chat at the lead's request (653741747). just-dna-lite serves neither field (914da84).
+- 2026-12-22: just-dna-enricher 0.12.2 (04:51 UTC) added to `bump/deps-2026-12-22` as https://github.com/dna-seq/just-dna-lite/commit/9fea091, lock only; handed to the lead.
