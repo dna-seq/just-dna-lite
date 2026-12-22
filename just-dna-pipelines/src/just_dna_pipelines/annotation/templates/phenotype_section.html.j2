@@ -185,7 +185,8 @@
     </header>
 
     {% if gene.status == "unknown" %}
-    {#- No position read directly: unknown, with no personal result (`report_logic.withhold_unread_call`). -#}
+    {#- A gene the caller could not read at all. A call read from assumed positions alone is no longer made unknown
+        (Anton, 2026-12-22): it shows its result with the assumed-positions sentence below. -#}
         <p class="trait-text trait-unknown">
             {{ who.File }} lists none of the {{ gene.sites|length }} position{% if gene.sites|length != 1 %}s{% endif %} this result reads.
             DNA close by was read, so the usual letters are likely there, but a result needs positions read directly,

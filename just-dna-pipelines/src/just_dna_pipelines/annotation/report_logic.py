@@ -2327,12 +2327,16 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "clin_sig": clin_sig,
         "clin_sig_label": _clin_sig_label(clin_sig),
         # One read copy of a (likely) pathogenic variant: carrier status when the condition is recessive,
-        # possibly enough when it is dominant. The format carries no mode of inheritance, so the report
-        # says both and names who decides (RM14 item 3; raw ClinVar text read as a disease finding).
+        # possibly enough when it is dominant. The format carries no mode-of-inheritance field; the condition
+        # names often say it, and the row states that (`inheritance`), never both branches (Anton, 2026-12-22).
         "one_copy_pathogenic": (
             clin_sig in _PATHOGENIC_CLIN_SIG and _zygosity(genotype) == "het"
             and row.get(EVIDENCE_COLUMN) != EVIDENCE_RESTORED
         ),
+        # What the row's own condition names say of inheritance, with the copies read (`inheritance_label`).
+        "inheritance": inheritance_label(
+            inheritance_of(_conditions({"phenotype": row.get("phenotype") if isinstance(row.get("phenotype"), str) else ""})),
+            _zygosity(genotype)),
         # Format 0.7 (RM130): whether the clinical authorities consulted agree with each other about
         # this subject. Only `discordant` is a badge; `concordant`/`single`/`none`/`unchecked` and a
         # module with no concordance table all render nothing — an authority that could not be
@@ -3146,21 +3150,6 @@ def clinical_context_words(code: Optional[str]) -> str:
 _PHENOTYPE_STATUS_ORDER = {"called": 0, "ambiguous": 1, "no_match": 2, "unknown": 3, "not_assessable": 4}
 
 
-def withhold_unread_call(gene: dict) -> None:
-    """A call none of whose positions the file lists becomes ``unknown``: no diplotype, conclusion, risk or drug text.
-
-    The caller reads such a call from restored reference genotypes alone. statin_response's REQUIREMENTS (lines
-    36-37) ask for "unknown" when the panel is incomplete, and the model reviewer (2026-12-19) held 0.2.1 over a
-    definitive "SLCO1B1 *1/*1: Normal Function" read from 0 of 35 positions. A call with one position read stays.
-    """
-    sites = gene.get("sites") or []
-    if gene["status"] != "called" or not sites or any(s.get("evidence") == EVIDENCE_CALLED for s in sites):
-        return
-    # A deletion read from coverage (RHD's whole-gene deletion) is evidence from the file itself, not an assumption.
-    if gene.get("structural_evidence"):
-        return
-    gene.update(status="unknown", phenotype="", candidates=[], called_conclusions=[], drug_rows=[], readings=[],
-                shared_explanation=[], structural_evidence=[])
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
 
 
@@ -3268,7 +3257,6 @@ def build_phenotype_report_data(
                 d["context_words"] = clinical_context_words(d.get("clinical_context"))
             gene["shared_explanation"] = factor_shared_sentences(gene["readings"])
             gene["topic"] = phenotype_topic(gene["readings"], gene["gene"])
-            withhold_unread_call(gene)
         # Firm results first, then partial ones, then what the file could not read: a reader should
         # meet what their DNA does say before the caveats. Gene symbol breaks ties so the order is
         # stable across runs (the caller's order is not).
@@ -3784,6 +3772,51 @@ def _conditions(variant: dict) -> list[str]:
     return [name for name in names if name and name.lower() not in ("not provided", "not specified")]
 
 
+_INHERITANCE_HINTS = {
+    "recessive": "Recessive: the condition usually appears only when both copies of the gene carry such a variant. "
+                 "A person with one copy is usually a carrier: not expected to have the condition, and able to pass "
+                 "the variant on. A child would have it only if each parent passed on a copy.",
+    "dominant": "Dominant: one copy of the variant can be enough for the condition to appear.",
+    "x_linked": "X-linked: the gene is on the X chromosome. Males have one X, so one copy can be enough for them; "
+                "females have two, and one copy more often makes a carrier.",
+    "mixed": "ClinVar lists both a recessive and a dominant form for these conditions, so which pattern applies "
+             "depends on the condition.",
+    "unknown": "ClinVar's names for these conditions do not say whether one copy can be enough (dominant) or two are "
+               "needed (recessive).",
+}
+
+
+def inheritance_of(conditions: list[str]) -> str:
+    """How a ClinVar finding's conditions are inherited, read from their own names ("Autosomal recessive
+    OCA2-related disorders"): ``recessive``, ``dominant``, ``x_linked``, ``mixed`` when the names give both, else
+    ``unknown``. The module carries no mode-of-inheritance field, but the names often say it, and printing "if the
+    condition is recessive ... if it is dominant" under a condition called recessive withheld what the page already
+    showed (Anton, 2026-12-22)."""
+    text = " ".join(conditions).lower()
+    if "x-linked" in text or "x linked" in text:
+        return "x_linked"
+    recessive, dominant = "recessive" in text, "dominant" in text
+    if recessive and dominant:
+        return "mixed"
+    return "recessive" if recessive else "dominant" if dominant else "unknown"
+
+
+def inheritance_label(inheritance: str, zygosity: str) -> dict[str, str]:
+    """The label a ClinVar finding shows for its inheritance and copy count, with the plain explanation behind it
+    (the label's tooltip). One definite statement where the names say the mode; where they do not, the label says so
+    and names no adviser as a stand-in for the answer."""
+    two = zygosity == "hom"
+    copies = "two copies" if two else "one copy"
+    label = {
+        "recessive": "Recessive condition, two copies" if two else "Carrier: recessive condition, one copy",
+        "dominant": f"Dominant condition, {copies}: one is enough",
+        "x_linked": f"X-linked condition, {copies}",
+        "mixed": f"Recessive and dominant forms listed, {copies}",
+        "unknown": f"{copies.capitalize()}; inheritance not stated by ClinVar",
+    }[inheritance]
+    return {"label": label, "hint": _INHERITANCE_HINTS[inheritance], "kind": inheritance}
+
+
 def medical_sections_first(modules: list[dict]) -> list[dict]:
     """Clinical sections first, then those with a direction (risk or protective), then trait sections.
 
@@ -3853,6 +3886,7 @@ def build_opening_summary(
                     "gene": v["gene"], "rsid": v["rsid"], "genotype_str": v["genotype_str"],
                     "clin_sig_label": v["clin_sig_label"], "one_copy": v["one_copy_pathogenic"],
                     "zygosity": v["zygosity"], "conditions": _conditions(v), "modules": [],
+                    "inheritance": inheritance_label(inheritance_of(_conditions(v)), v["zygosity"]),
                     "review": None,
                 })
                 entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
@@ -3915,11 +3949,15 @@ def build_opening_summary(
                 "sentence": g.get("concise") or next((t for t in (_first_sentence(c) for c in g.get("called_conclusions") or [])
                                                       if t and t != g["phenotype"]), ""),
                 "assumed": any(s.get("evidence") == EVIDENCE_RESTORED for s in g["sites"]),
+                # None of its positions is listed in the file: on a whole-genome file they are read as the usual
+                # letters (restoration's gates), and the result stands with that said (Anton, 2026-12-22: "it is
+                # full-genome sequencing and the stuff is known"; D-entry in docs/DECISIONS.md). It was hidden as
+                # "function unknown" from 2026-12-19.
+                "all_assumed": bool(g["sites"]) and all(s.get("evidence") == EVIDENCE_RESTORED for s in g["sites"]),
                 "positions": len(g["sites"])}
 
-    # A call none of whose positions the file lists arrives here as "unknown" (`withhold_unread_call`; the model
-    # reviewer, statin 0.2.0/0.2.1, 2026-12-19). It and every gene the file could not decide are said, so the
-    # summary never falls back to "no drug with a prescribing guideline" over an undecided pharmacogene.
+    # Every gene the file could not decide is said, so the summary never falls back to "no drug with a prescribing
+    # guideline" over an undecided pharmacogene (the model reviewer, statin 0.2.0/0.2.1, 2026-12-19).
     phenotype_calls, phenotype_undecided = [], []
     for mod in phenotype_modules:
         for g in mod["genes"]:

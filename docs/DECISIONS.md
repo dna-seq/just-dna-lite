@@ -56,3 +56,40 @@ mockups in `#just-dna-lite > comparison report`: "I agree" to the cohort above t
 columns, which crowds below about 1,300 pixels), "you have cohort and samples as ... sidebar and analysis tabs as main
 area", and "I think it is overkill to generate each person separately everywhere". Rejected: per-person tabs (analysis,
 polygenic scores) inside the cohort view; a person's own analysis stays one click away in the sidebar.
+
+## D6 — A result whose positions are all absent from a whole-genome file is shown, not "function unknown" (2026-12-22)
+
+Anton, of Livia's comparison, where APOE and SLCO1B1 read "function unknown, as Livia Zaharia's file lists none of
+the 35 positions this result reads": "How the fuck we do not know APOE for Livia, it is full genome sequencing, we
+should fuckign know the value", and "it is a code bu 'function unknown', I mean it is full-genome sequencing and the
+stuf fis known".
+
+Decided: a combined result read only from positions the file does not list is shown as its result, when restoration's
+gates allowed those positions to be read as the usual letters (a variant-only whole-genome file with a read close
+by). The summary says that all its positions are absent from the file and read as the usual letters, and the result's
+own text keeps the sentence that a missing entry can also mean the stretch was not read. `withhold_unread_call` is
+removed.
+
+Why: on a whole-genome file an absent position is, by the rule the rest of the report already uses, the reference;
+hiding the result told a reader their sequencing could not answer a question it does answer.
+
+Rejected: the rule of 2026-12-19, from just-dna-curation's model reviewer on statin_response 0.2.0 and 0.2.1, which
+made such a call "unknown" because the module's requirements ask for it when the panel is incomplete. That reviewer
+and the module's curator are told; a module that needs proof a position was read marks it `requires_callable`, which
+still withholds the call.
+
+## D7 — A ClinVar finding states the inheritance its condition names give, with no both-ways sentence (2026-12-22)
+
+Anton, of "Autosomal recessive OCA2-related disorders ... If the condition is recessive, one copy usually means Livia
+Zaharia is a carrier without the condition; if it is dominant, one copy can be enough. A genetic counsellor or doctor
+can tell which applies": "it is fucking written 'RECESSIVE' already", and "Do not fucking put this text but actually
+give nice labels: dominant, receccive and so on and if the user hovers over terms we can give basic info".
+
+Decided: the mode of inheritance is read from the condition names ClinVar gives (recessive, dominant, X-linked, both,
+or not stated) and shown as one label with the copies read ("Carrier: recessive condition, one copy"), its plain
+meaning on hover and in the row's details. Where the names say neither, the label says "inheritance not stated by
+ClinVar". The sentence offering both branches and an adviser is gone.
+
+Rejected: keeping the both-ways sentence wherever the format has no mode-of-inheritance field (RM14 item 3); the
+names carry it for most findings, and a hedge printed over a known answer teaches readers to discount it.
+

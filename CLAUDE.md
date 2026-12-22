@@ -706,13 +706,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   none. On Anton's genome Big Five 3.0.0 reads 1,519 of 1,569 (2, 8, 30, 10, 0 unexplained). Tests:
   `just-dna-pipelines/tests/test_site_coverage.py`.
 - **A multi-section report opens on *At a glance*** (`build_opening_summary`, RM14 item 1): read rows only, never
-  inferred ones, that ClinVar lists as (likely) pathogenic (conditions from the row's `phenotype`, one copy
-  explained), rows in a module's `tier:S` with a risk or protective direction (the conclusion's first sentence),
-  drugs with a read 1A/1B result, called phenotype results (a call none of whose positions the file lists, read from restored genotypes alone, becomes
-  `unknown` in `withhold_unread_call`: "<gene> function unknown", no diplotype, conclusion, drug rows, candidate pairs or AI
-  prompt; a deletion read from coverage keeps its call. It and every ambiguous or unread gene are listed as *Not decided
-  from your file*, so the summary never falls back to "no drug with a prescribing guideline" over it: the model reviewer,
-  statin 0.2.0/0.2.1, 2026-12-19), then each section's read and inferred counts. One
+  inferred ones, that ClinVar lists as (likely) pathogenic (conditions from the row's `phenotype`, with an inheritance label read from those names, `inheritance_of` / `inheritance_label`: "Carrier: recessive condition, one copy", its meaning on hover, and "inheritance not stated by ClinVar" where the names say neither; never both branches with "a genetic counsellor can tell which applies": Anton, 2026-12-22, D7), rows in a module's `tier:S` with a risk or protective direction (the conclusion's first sentence),
+  drugs with a read 1A/1B result, called phenotype results (a call none of whose positions the file lists is shown too, saying all its positions are absent from the file and read as the usual letters: Anton, 2026-12-22, D6, "it is full-genome sequencing and the stuff is known"; from 2026-12-19 it was hidden as "function unknown" on the model reviewer's statin review. Every ambiguous or unread gene is listed as *Not decided from your file*, so the summary never falls back to "no drug with a prescribing guideline" over it), then each section's read and inferred counts. One
   variant in several modules is named once. Sections order clinical (a row with `clin_sig`), then directional,
   then trait (`medical_sections_first`). Tests: `tests/test_report_logic.py`.
 - **An empty ClinVar panel says what it looked for** (`clinvar_panel_positions`: distinct positions its lead

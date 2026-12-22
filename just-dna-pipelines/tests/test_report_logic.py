@@ -1795,7 +1795,8 @@ def test_one_read_copy_of_a_pathogenic_variant_explains_carrier_status(
                               "weight": None, "state": "risk", "clin_sig": clin_sig, "genotype_evidence": evidence,
                               "restored_flank_bp": 50 if evidence != "called" else None}, {})
     html = _render(other_modules=[_module_data([variant])])
-    assert ("<tr><th>One copy</th>" in html) is said
+    assert ("<tr><th>Inheritance</th>" in html) is said
+    assert "If the condition needs two copies" not in html and "genetic counsellor can say" not in html
     prompt = report_logic._build_variant_ai_prompt(variant)
     assert ("I carry one copy of this variant." in prompt) is said
 
@@ -1881,8 +1882,30 @@ def test_the_opening_summary_names_only_read_results_in_the_top_tier_or_pathogen
     html = _render(other_modules=[clinical, thrombo, other], opening_summary=s)
     assert html.index('id="summary"') < html.index('id="module-pathogenic"')
     assert "one copy of a variant ClinVar lists as\n                pathogenic, for autosomal recessive" in html
-    assert "you are a carrier without the condition" in html
+    # the condition is named recessive, so the summary says carrier outright, never both branches (Anton, 2026-12-22)
+    assert "Carrier: recessive condition, one copy</span>" in html
+    assert "If the condition is recessive" not in html and "can tell which applies" not in html
     assert "INFP" not in html.split('id="module-pathogenic"')[0]
+
+
+@pytest.mark.parametrize(("conditions", "zygosity", "kind", "label"), [
+    (["Autosomal recessive OCA2-related disorders", "Albinism"], "het", "recessive", "Carrier: recessive condition, one copy"),
+    (["autosomal recessive ABCA4-related retinopathy"], "hom", "recessive", "Recessive condition, two copies"),
+    (["Autosomal dominant polycystic kidney disease"], "het", "dominant", "Dominant condition, one copy: one is enough"),
+    (["X-linked recessive ichthyosis"], "het", "x_linked", "X-linked condition, one copy"),
+    (["Autosomal recessive deafness", "Autosomal dominant deafness"], "het", "mixed", "Recessive and dominant forms listed, one copy"),
+    (["Leprosy, susceptibility to, 1", "Hepatitis C virus, susceptibility to"], "het", "unknown", "One copy; inheritance not stated by ClinVar"),
+    ([], "het", "unknown", "One copy; inheritance not stated by ClinVar"),
+])
+def test_a_clinvar_finding_states_the_inheritance_its_condition_names_give(conditions, zygosity, kind, label) -> None:
+    """Anton, 2026-12-22, of "Autosomal recessive OCA2-related disorders ... If the condition is recessive, one copy
+    usually means ... if it is dominant ... A genetic counsellor or doctor can tell which applies": the name says
+    recessive and the report knows the copies, so it gives one label, its meaning on hover; where the names say
+    neither, the label says that."""
+    assert report_logic.inheritance_of(conditions) == kind
+    shown = report_logic.inheritance_label(kind, zygosity)
+    assert shown["label"] == label and shown["kind"] == kind and shown["hint"]
+    assert "counsellor" not in shown["hint"] and "doctor" not in shown["hint"]
 
 
 def test_an_opening_summary_with_no_finding_says_so_and_still_lists_every_section() -> None:
@@ -3106,7 +3129,7 @@ def _slco(status: str, evidences: list[str], phenotype: str = "Normal Function")
 
 @pytest.mark.parametrize(("status", "evidences", "where"), [
     ("called", [EVIDENCE_CALLED, EVIDENCE_RESTORED], "phenotype_calls"),          # partly read: a read result
-    ("unknown", [EVIDENCE_RESTORED] * 35, "phenotype_undecided"),                 # SIMHIFQTILQ: none listed
+    ("called", [EVIDENCE_RESTORED] * 35, "phenotype_calls"),                      # SIMHIFQTILQ: none listed, all assumed
     ("ambiguous", [EVIDENCE_CALLED, EVIDENCE_RESTORED], "phenotype_undecided"),   # Anton, the partial control
     ("not_assessable", ["no_call"] * 35, "phenotype_undecided"),                  # the missing control
 ], ids=["partly-read", "all-assumed", "ambiguous", "nothing-read"])
@@ -3119,37 +3142,13 @@ def test_a_combined_result_lands_in_the_summary_by_what_was_read(status, evidenc
     html = " ".join(_render(opening_summary=summary, other_modules=two).split())
     assert "At a glance" in html
     assert "and no drug with a prescribing guideline" not in html
-    if status == "unknown":
-        assert "SLCO1B1</strong>: function unknown, as your file lists none of the 35 positions" in html
-        assert "some positions assumed" not in html and "Normal Function" not in html.split("Combined results")[0]
+    if evidences == [EVIDENCE_RESTORED] * 35:
+        # Anton, 2026-12-22: on a whole-genome file the result is known and shown, with how it was read; it was hidden
+        # as "function unknown" from 2026-12-19
+        assert "all 35 positions are absent from the file and read as the usual letters, not read directly" in html
+        assert "function unknown" not in html and "Normal Function" in html
     if where == "phenotype_undecided":
         assert "whether a prescribing guideline applies to you cannot be said from it" in html
-
-
-@pytest.mark.parametrize(("evidences", "unknown"), [
-    ([EVIDENCE_RESTORED] * 35, True),                 # SIMHIFQTILQ, statin 0.2.1: 0 of 35 read
-    ([EVIDENCE_CALLED] + [EVIDENCE_RESTORED] * 34, False),
-    ([], False),                                      # a call with no positions listed is left alone
-], ids=["none-read", "one-read", "no-sites"])
-def test_a_call_with_no_position_read_is_unknown_in_heading_body_details_and_prompt(evidences, unknown) -> None:
-    """The model reviewer, 2026-12-19: "SLCO1B1 function unknown" for zero directly read sites, no personal
-    diplotype, risk or drug text, and no AI prompt carrying it (statin_response REQUIREMENTS lines 36-37)."""
-    gene = {**_slco("called", evidences, "Normal Function")["genes"][0], "gene": "SLCO1B1",
-            "candidates": [{"haplotype_a": "*1", "haplotype_b": "*1"}], "readings": [], "structural_evidence": [],
-            "drug_rows": [{"drug": "simvastatin"}], "topic": "SLCO1B1", "phased_sites": 0}
-    report_logic.withhold_unread_call(gene)
-    assert (gene["status"] == "unknown") is unknown
-    if not unknown:
-        return
-    assert gene["phenotype"] == "" and gene["candidates"] == [] and gene["drug_rows"] == []
-    assert gene["called_conclusions"] == []
-    m = report_environment().get_template("phenotype_section.html.j2").module
-    gene["ai_explain_links"] = []
-    text = " ".join(str(m.trait_result(gene)).split()) + " ".join(str(m.more_details(gene)).split())
-    assert "<h4>SLCO1B1 function unknown</h4>" in text and "is unknown from this file" in text
-    assert "Normal Function" not in text and "*1" not in text and "simvastatin" not in text
-    assert "ai-explain-links" not in text
-
 
 
 def test_a_strand_unconfirmed_row_marks_and_counts_nothing_on_the_readers_genotype() -> None:
@@ -3163,14 +3162,6 @@ def test_a_strand_unconfirmed_row_marks_and_counts_nothing_on_the_readers_genoty
     html = _render(other_modules=[_module_data([v])])
     assert 'class="effect-allele"' not in html.split("<style>")[0] + html.split("</style>")[-1]
     assert "Copies of the effect allele" not in html
-
-
-def test_a_call_read_from_coverage_is_not_made_unknown() -> None:
-    """RHD's deletion is read from coverage across its span, so its sites are all restored yet the call is the file's."""
-    gene = {**_slco("called", [EVIDENCE_RESTORED] * 3, "RhD positive")["genes"][0], "gene": "RHD",
-            "candidates": [], "readings": [], "drug_rows": [], "structural_evidence": [{"reading": "one_present"}]}
-    report_logic.withhold_unread_call(gene)
-    assert gene["status"] == "called" and gene["phenotype"] == "RhD positive"
 
 
 # --- Heritability beside every table (issue 44; the maintainer, 2026-12-20) ------------------------

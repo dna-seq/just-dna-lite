@@ -232,6 +232,10 @@ h3.summary-heading { margin: 1.4rem 0 0.4rem; color: #102a43; font-size: 1.05rem
 .summary-list { margin: 0 0 0.6rem 1.2rem; padding: 0; line-height: 1.5; }
 .summary-list li { margin-bottom: 0.5rem; }
 .summary-where { color: var(--muted); font-size: 0.9em; }
+/* How a ClinVar finding is inherited, as its condition names say: a label, its meaning on hover or focus. */
+.inherit-badge { display: inline-block; margin: 0 0.25rem; padding: 0.05rem 0.5rem; border-radius: 999px; border: 1px solid #9fb3c8; background: #f0f4f8; color: #243b53; font-size: 0.82rem; font-weight: 700; cursor: help; }
+.inherit-recessive { border-color: #2f855a; background: #e6f4ea; color: #1f5a3c; }
+.inherit-dominant, .inherit-x_linked { border-color: #c05621; background: #fdf0e3; color: #8a3b00; }
 .summary-drugs { line-height: 1.6; }
 /* One module per section: a rule between sections so two modules never read as one. */
 .report-section + .report-section { padding-top: 2.6rem; border-top: 1px solid var(--line); }
@@ -1401,11 +1405,7 @@ window.addEventListener("scroll", function() {
             <tr><th>ClinVar review</th><td>{{ clinvar_stars(v.clinvar_review) }}{% if v.clinvar_review.review_status %} (ClinVar: {{ v.clinvar_review.review_status }}){% endif %}{% if v.clinvar_review.stars == 1 %}. One lab's call, not yet confirmed by another.{% endif %}</td></tr>
             {% endif %}
             {% if v.one_copy_pathogenic %}
-            <tr><th>One copy</th><td>You carry one copy of this variant. If the condition needs two copies
-                (recessive), one copy usually makes you a carrier: you are not expected to have it, and a
-                child would have it only if each parent passed on a copy. If one copy is enough
-                (dominant), it can matter for you. This report does not know which applies here; a doctor
-                or genetic counsellor can say.</td></tr>
+            <tr><th>Inheritance</th><td><span class="inherit-badge inherit-{{ v.inheritance.kind }}" title="{{ v.inheritance.hint }}" tabindex="0">{{ v.inheritance.label }}</span> {{ v.inheritance.hint }}</td></tr>
             {% endif %}
             {# Format 0.7 `clin_sig_concordance`: the authorities consulted disagree with each other
                about this call. Rendered only for `discordant`; nothing resolves the split. #}
@@ -1748,7 +1748,7 @@ window.addEventListener("scroll", function() {
                 {% if f.zygosity == "hom" %}two copies{% else %}one copy{% endif %} of a variant ClinVar lists as
                 {{ f.clin_sig_label | lower }}{% if f.conditions %}, for {{ f.conditions[:3] | join("; ") }}{% if f.conditions | length > 3 %} and {{ f.conditions | length - 3 }} more{% endif %}{% endif %}.
                 {% if f.review %}ClinVar's review: {{ clinvar_stars(f.review) }}{% if f.review.stars == 1 %}, one lab's call not yet confirmed by another{% endif %}.{% endif %}
-                {% if f.one_copy %}If the condition is recessive, one copy usually means {{ whom_is }} a carrier without the condition; if it is dominant, one copy can be enough. A genetic counsellor or doctor can tell which applies.{% endif %}
+                {% if f.inheritance %}<span class="inherit-badge inherit-{{ f.inheritance.kind }}" title="{{ f.inheritance.hint }}" tabindex="0">{{ f.inheritance.label }}</span>{% endif %}
                 <span class="summary-where">In {% for m in f.modules %}<a href="#{{ m.anchor }}">{{ m.display_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</span>
             </li>
             {% endfor %}
@@ -1769,7 +1769,7 @@ window.addEventListener("scroll", function() {
         <ul class="summary-list">
             {% for f in s.phenotype_calls %}
             <li>
-                <strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.assumed %} (some positions assumed, not read){% endif %}.{% if f.sentence %} {{ f.sentence }}{% endif %}
+                <strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.all_assumed %} ({% if f.positions == 1 %}its position is{% else %}all {{ f.positions }} positions are{% endif %} absent from the file and read as the usual letters, not read directly){% elif f.assumed %} (some positions assumed, not read){% endif %}.{% if f.sentence %} {{ f.sentence }}{% endif %}
                 <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
             </li>
             {% endfor %}
