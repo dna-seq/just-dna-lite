@@ -732,6 +732,25 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
     .detail-table { min-width: 560px !important; }
 }
 
+/* A wide screen opens a comparison on its numbers (astra, 2026-12-22, at 1920 x 1080: the tall title and the stacked
+   introduction left no row of the section table in view). The title sits beside the description, and who is
+   compared sits beside how to read the table, which keeps the full width below them. */
+@media screen and (min-width: 1600px) {
+    .header-inner.compact-head { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 6px 40px; padding: 24px 0; align-items: center; }
+    .header-inner.compact-head h1 { grid-column: 1; grid-row: 2; max-width: none; font-size: 2.8rem; text-wrap: balance; overflow-wrap: anywhere; }
+    .header-inner.compact-head .eyebrow { grid-column: 1; grid-row: 1; margin: 0; }
+    .header-inner.compact-head .report-description { grid-column: 2; grid-row: 1 / 3; max-width: none; margin: 0; padding: 6px 0 6px 24px; border-left: 3px solid #008980; }
+    .header-inner.compact-head .subject-line { grid-column: 1 / -1; margin: 4px 0 0; }
+    #comparison-overview:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; row-gap: 12px; margin-top: 0; padding-top: 12px; }
+    #comparison-overview .section-kicker { grid-column: 1 / -1; grid-row: 1; margin: 0; }
+    #comparison-overview h2 { margin: 0 !important; font-size: 1.9rem; }
+    #comparison-overview .who-head { grid-column: 1; grid-row: 2; }
+    #comparison-overview .who-table { grid-column: 1; grid-row: 3; margin: 0; align-self: start; }
+    #comparison-overview .how-head { grid-column: 2; grid-row: 2; }
+    #comparison-overview .how-intro { grid-column: 2; grid-row: 3; max-width: 90ch; margin: 0; line-height: 1.6; }
+    #comparison-overview .how-table { grid-column: 1 / -1; grid-row: 4; margin: 8px 0 0; }
+}
+
 /* A phone: each variant row becomes a card (gene and genotype first, then the finding, the effect and the evidence),
    for a report and a comparison alike; a cell names itself from its data-label, since the header is hidden. */
 @media (max-width: 600px) {
@@ -1709,7 +1728,7 @@ window.addEventListener("scroll", function() {
 {{ ai_assistant_icon_defs() }}
 <div class="top-rule"></div>
 <header class="report-header">
-    <div class="header-inner">
+    <div class="header-inner{% if comparison_overview %} compact-head{% endif %}">
         <p class="eyebrow">Just DNA · Genomic annotation</p>
         <h1>{{ document_title }}</h1>
         <p class="report-description">
@@ -1740,8 +1759,8 @@ window.addEventListener("scroll", function() {
        you give anton kulaga stats with no Livia"). Each person's At a glance follows, in columns. #}
     <section class="report-section" id="comparison-overview" data-tab="overview">
         <p class="section-kicker">Comparison</p>
-        <h2>Who is compared</h2>
-        <div class="table-shell"><div class="table-scroll">
+        <h2 class="who-head">Who is compared</h2>
+        <div class="table-shell who-table"><div class="table-scroll">
         <table class="ui summary-panels compare-people">
             <thead><tr><th>Person</th><th>Sample file</th><th>Ancestry inferred from the file</th></tr></thead>
             <tbody>
@@ -1752,9 +1771,9 @@ window.addEventListener("scroll", function() {
             </tbody>
         </table>
         </div></div>
-        <h2>How they compare, section by section</h2>
-        <p class="section-intro">Each module's positions with a result for at least one person, counted once per position: where the genotypes differ (read from every file, or with one inferred), where only some people have a result, and where they are the same. Then each person's results read from their file, with inferred ones after the plus. Sections shown separately for each person have no shared positions to compare.</p>
-        <div class="table-shell"><div class="table-scroll">
+        <h2 class="how-head">How they compare, section by section</h2>
+        <p class="section-intro how-intro">Each module's positions with a result for at least one person, counted once per position: where the genotypes differ (read from every file, or with one inferred), where only some people have a result, and where they are the same. Then each person's results read from their file, with inferred ones after the plus. Sections shown separately for each person have no shared positions to compare.</p>
+        <div class="table-shell how-table"><div class="table-scroll">
         <table class="ui summary-panels compare-overview">
             <thead>
                 <tr><th rowspan="2">Section</th><th rowspan="2">Positions</th><th colspan="4" class="person-group">How they compare</th><th colspan="{{ co.people | length }}" class="person-group">Read from each file (+ inferred)</th></tr>
