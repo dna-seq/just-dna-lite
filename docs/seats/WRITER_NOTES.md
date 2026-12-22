@@ -20,9 +20,7 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
 - **These commits are local on the shared main**; the lead is asked to land them.
 - **The retro is done** (23 plugin defects; the five that matter sent to manuscript-skills/lead, Zulip 654035026). The generated `issue.md` is sent only on Anton's word.
 - **Desk:** 238 (ethics) is answered by Anton, "Ethics was on rogen and other private data, Anton and Livia is public data": the statement stays, the finding is closed (record, 780a870). 239 (which part of Section 4 moves to the supplement) is held under the desk's budget; default: nothing moves.
-- **Waiting on the lead** (Zulip 654020144, taken): `validate-module` on the 19 default modules as served (a dated
-  table in `docs/validation/`), a test of the percentile on the default path with a verdict on Figure 5, the speed
-  benchmark on the current release. When each lands: Section 4.5 and Table 4, Section 4.2 to 4.4, Figure 5's text.
+- **Section 4.5 and Table 4 are on the lead's run of the 19 default modules** (881d9b3; written 8695b49, 2026-12-22 night). **Still waiting on the lead** (Zulip 654060476: tomorrow): a test of the percentile on the default path with a verdict on Figure 5, and the speed benchmark on the current release. When each lands: Figure 5's text and 3.2; 4.1 to 4.4.
 - **Waiting on Anton** (posted in #just-dna-lite > paper; desk question filed if the notes below name it): D1 to D6
   of the run's summary, the ethics letter's ground against the figures showing his results (PF-1), Livia's
   contribution line and consent note (line 588's hidden comment), "genome enthusiasts", S13's provenance paragraph,
