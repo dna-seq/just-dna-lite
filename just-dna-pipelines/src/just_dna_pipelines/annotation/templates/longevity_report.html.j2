@@ -972,9 +972,9 @@ function measureCompareScroll(box) {
     const table = box.querySelector("table.compare-table");
     const gene = table && table.querySelector("thead th.gene-head");
     if (!table || !gene || box.clientWidth === 0) return;
-    // Where Gene's header starts in the table, borders included: the Details header's own width left a sliver of the
-    // scrolled columns showing between the two (seven people, 2026-12-22).
-    table.style.setProperty("--compare-gene-left", gene.offsetLeft + "px");
+    // Where Gene's header starts in the table, one pixel over Details: the Details header's width (a fraction of a
+    // pixel short) left a sliver of the scrolled columns showing between the two (seven people, 2026-12-22).
+    table.style.setProperty("--compare-gene-left", Math.max(0, gene.offsetLeft - 1) + "px");
     const shell = box.closest(".compare-shell");
     const hint = shell && shell.previousElementSibling;
     if (hint && hint.classList.contains("compare-scroll-hint")) hint.hidden = box.scrollWidth <= box.clientWidth + 1;
