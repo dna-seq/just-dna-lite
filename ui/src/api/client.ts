@@ -313,6 +313,55 @@ export const getCohortPrsChart = (user: string, cohortId: string, pgsIds: string
 /** One sample's polygenic scores, as a cohort of one (read only). */
 export const getSamplePrs = (sample: SampleInfo): Promise<CohortPrs> => get(`${samplePath(sample)}/prs`);
 
+/** A per-call value's spread over the passing calls that state it (`Spread`). */
+export interface QcSpread {
+  median: number | null;
+  p10: number | null;
+  p90: number | null;
+  stated: number;
+}
+
+/** A sample's sequencing quality (`SampleQc`, `GET /api/samples/{user}/{sample}/qc`): null where the file or its
+ * normalization record does not state a value. */
+export interface SampleQc {
+  sample_id: string;
+  status: "ready" | "not_normalized";
+  build: string | null;
+  lifted_from: string | null;
+  ancestry: string | null;
+  ancestry_confidence: number | null;
+  records_in_vcf: number | null;
+  records_passing: number | null;
+  records_dropped: number | null;
+  normalization_version: number | null;
+  kept_depth_unstated: number | null;
+  kept_qual_unstated: number | null;
+  calls: number;
+  snvs: number;
+  indels: number;
+  other_variants: number;
+  multiallelic_sites: number;
+  heterozygous: number;
+  homozygous_alt: number;
+  het_hom_ratio: number | null;
+  ti_tv: number | null;
+  phased_share: number | null;
+  depth: QcSpread;
+  genotype_quality: QcSpread;
+  callset_scope: string | null;
+  callset_scope_reason: string;
+  calls_per_chromosome: Record<string, number>;
+  chrx_het_share: number | null;
+  chry_calls: number;
+  mt_calls: number;
+}
+
+/** A sample's sequencing quality, by its id (`user/sample`); the first read of a genome takes about ten seconds. */
+export const getSampleQc = (sampleId: string): Promise<SampleQc> => {
+  const [user, ...rest] = sampleId.split("/");
+  return get(`/api/samples/${encodeURIComponent(user)}/${encodeURIComponent(rest.join("/"))}/qc`);
+};
+
 /** The distribution chart of these scores for one sample. */
 export const getSamplePrsChart = (sample: SampleInfo, pgsIds: string[], name?: string): Promise<VegaLiteSpec> =>
   get(`${samplePath(sample)}/prs/chart?${chartQuery(pgsIds, name === undefined ? undefined : [name])}`);

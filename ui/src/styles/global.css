@@ -445,3 +445,10 @@ body { background: var(--tint); }
 /* About cohort: the modules every member ran, counted the way the comparison counts them, the names one click away. */
 .shared-modules > summary { cursor: pointer; font-weight: 600; }
 .shared-modules > ul { columns: 2 16em; margin: 6px 0 0; padding-left: 1.2em; }
+
+/* Sequencing quality: a row per measure, a column per person; the measure column names it in words, its term below. */
+.sample-quality { margin-top: 1.5rem; }
+.table-scroll-x { overflow-x: auto; }
+.quality-table.ui.definition.table td:first-child { width: 17rem; cursor: help; }
+.quality-table.ui.table td { vertical-align: top; }
+.quality-note { margin-top: 0.4rem; font-size: 0.9rem; }

@@ -19,6 +19,7 @@ import {
 } from "../api/client";
 import { CohortPrsTab, seriesNames } from "./CohortPrs";
 import { Notice } from "./Fomantic";
+import { SampleQualityTable } from "./SampleQuality";
 import { CURRENT_APP, dateFormat, NewAnalysisMenu, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
 
 const MISMATCH = "Module versions differ between samples";
@@ -810,6 +811,9 @@ function AboutCohort(props: ViewProps & {
             </ul>
           </Show>
         </div>
+      </Show>
+      <Show when={props.members.length > 0}>
+        <SampleQualityTable members={props.members.map((id) => ({ id, label: props.memberLabel(id) }))} />
       </Show>
     </div>
   );

@@ -2,6 +2,7 @@ import { createResource, createSignal, For, Match, Show, Switch, type JSX } from
 import { getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, type ReportFile, type SampleInfo } from "../api/client";
 import { CohortPrsTab } from "./CohortPrs";
 import { Notice } from "./Fomantic";
+import { SampleQualityTable } from "./SampleQuality";
 
 export const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 /** Where a run this interface cannot start yet is started; the command itself lives in the setup help. */
@@ -259,6 +260,9 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
                             : "Scores are computed once this sample's file has been read (normalized)."} />
           </Match>
           <Match when={tab() === "files"}>
+            <Show when={props.sample.normalized}>
+              <SampleQualityTable members={[{ id: props.sample.sample_id, label: sampleTitle(props.sample) }]} />
+            </Show>
             <Show when={!props.sample.normalized}>
               <Notice icon="hourglass half" kind="warning">
                 <div class="header">Not read yet</div>
