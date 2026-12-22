@@ -13,6 +13,18 @@ beside this file.
   and `.../prs/traits/{trait_key}/chart` under the cohort and sample prefixes. Build the UI on them; screens per step.
   If he means the HTML report's PRS section too, that comes next.
 
+- **Next to build (12-22 ~04:00 CET, in this order):** (1) the Polygenic scores tab By trait on the lead's 914da84
+  (`.../cohorts/{id}/prs` has `traits: [{label, pgs_ids}]`, first open by default; `.../prs/chart?pgs_ids=` is a
+  Vega-Lite spec, width "container", 422 with a reason when no reference distribution; vega-embed from the CDN;
+  stale cached cells come back empty until POST `.../prs` again). (2) Phone layout of variant tables, announced to
+  Anton as the default (653743650): under ~600 px each row a card (gene and genotype, finding, effect bar, evidence),
+  report and comparison; the comparison's Evidence column wraps a word per line. Check the new UI at 390 px too.
+  (3) The sequencing-quality table once the lead answers (below).
+- **Report tab bar one row, scrolling sideways: done in 81632e9 (pushed), residuals: the phone card layout above.**
+  Was 610 of 844 px on a phone. Screens 653743498. Phone screenshots: playwright script with viewport 390x844,
+  `is_mobile`, click the tab inside `.report-tabs` (headless `--screenshot` with a hash renders blank at that size).
+- Anton's MCP points (653740573, 653740741: cohort tools in the MCP, one set of functions for MCP and REST, the
+  stateless default) passed to the lead (653743839, reply by 12:00); deps done by correspondence (ab2efe8).
 - **Sequencing quality per sample (Anton 653740031, 12-22: "technical info on sample: depth, number of variants ...
   what geneticists might need").** Taken (653741199, field list there): a table in *About cohort* (a column per person)
   and in the sample view. Asked the lead for `GET .../samples/{sample}/qc`, cached beside the parquet (653741246, reply
