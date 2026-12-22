@@ -75,3 +75,4 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
 ## Runs waiting on the maintainer's word
 
 None asked. No `manuscript-improve`, referee panel, other-models or dashboard run without his word for that run.
+- **Plugin 0.97.1 is out** (manuscript-skills/lead, Zulip 654048286, 2026-12-22): `runs.py apply` now refuses an edit that would drop a segment's marks and asks to split it. Reload the plugin before the next apply; the lint and the diff of mark lines after an apply stay worth doing once.
