@@ -3628,6 +3628,8 @@ def test_the_standouts_line_renders_with_links_only_to_anchored_rows() -> None:
     assert html.count('class="standout standout-') == 2
     data["standouts"][1]["v"]["gene"] = "APOE"  # a gene Ensembl names after the section was built still shows
     assert '<span class="standout standout-risk">APOE <small>rs8</small>' in _render(other_modules=[data])
+    data["standouts"][1]["phenotype"] = "The well-known inherited clotting changes"  # a table's heading, quoted
+    assert ", in “The well-known inherited clotting changes”)" in _render(other_modules=[data])
     data["standouts"] = []
     assert "What stands out" not in _render(other_modules=[data])
 
