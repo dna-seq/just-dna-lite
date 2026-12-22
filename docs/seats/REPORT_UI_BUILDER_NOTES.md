@@ -27,7 +27,16 @@ click-through against the old UI (654037196); the builds are mine. **Every check
      annotation was never started from the UI here** (the API spawns its worker on the login node), so the first real
      run is Anton's or a compute-node check. Left: a comparison's module list while it runs (the lead's backend), and
      choosing modules for a comparison (it takes each sample's latest annotation).
-  3. Screens of each to Anton, each control clicked.
+  3. **Done since** (all pushed, each clicked through and pictured to Anton): FAQ pictures, contents column, card
+     (ef6dbaf; `ui/scripts/copy-doc-images.mjs` runs before `astro build`; `runs/editor/faq.py`); Ensembl tick and PGS ids
+     in the run panel (57fc5ef). The full old-against-new gap list is posted (654048059).
+- **Waiting on the lead** (`#just-dna-lite > cohort UI`): store routes for the Module Catalog's install and remove
+  (654047071; I offered to write them myself from 22:40, 654049xxx); `GET /api/jobs` takes 9 s (654044925);
+  `prs/chart` 500 with a stack when just-prs has no distribution (Anton's machine, 654049038); routes for a run's data
+  files, report download, VCF preview, predictions, custom modules, local model settings.
+- **Mine next:** module logos and descriptions in the picker (needs them on `ModuleSummary`), choosing modules for a
+  comparison, then each page as its route lands. Pair without "Weight 0.0": job 6994727 queued behind the CPU cap; post
+  it when written.
 - Quota: the account's 5-hour window was at 98 % at 21:46 CET; work stopped there may need picking up from this list.
 
 ## Earlier (2026-12-22 ~21:30 CET, Anton away since ~19:20; unattended)
