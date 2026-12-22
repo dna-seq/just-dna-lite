@@ -279,6 +279,10 @@ Users who only want polygenic scores can run just-prs on its own, through its Py
 Just-DNA-Lite also has its own MCP server for the full workflow (samples, modules, annotation jobs and their results), while `just-prs-mcp` covers PRS alone; both let AI assistants call the software through typed tools. The PRS tools cover catalogue search, model metadata, genome-build and ancestry detection, scoring, reference-population comparison and result-quality assessment. Both servers document their setup for Claude Code and Cursor, and just-prs-mcp also for Codex (docs/MCP_SERVER.md; the just-prs README). Other clients that speak MCP use the same protocol; the clients were not compared. The just-module-creator plugin adds module-authoring skills for Claude Code and Codex (Section 3.4).
 <!-- @/rev J11 -->
 
+<!-- @rev WN7 rounds=1 by=claude:2026-12-22 -->
+`just-prs-mcp` is listed in the BioContextAI registry, a community catalogue of MCP servers for biomedical research (Kuehl et al., 2025).
+<!-- @/rev WN7 -->
+
 <!-- @rev R14 rounds=6 by=robi:2026-09-25,claude:2026-10-19,claude:2026-10-26,claude:2026-10-27,claude:2026-10-27,claude:2026-10-28 -->
 The tools return PGS IDs, variant-match rates, quality labels, reference populations, percentiles and agreement or disagreement among models for a trait. These fields give the assistant computational context, but they do not ensure that the assistant will explain them correctly. Both servers run locally, but a remotely hosted assistant may receive tool outputs containing genomic results. Whether scoring is local and whether the conversation is private are therefore separate questions (Section 5.2).
 <!-- @/rev R14 -->
@@ -551,6 +555,9 @@ The two personal genomes used in the benchmarks and examples are public on Zenod
 ## **Competing Interests**
 
 - Anton Kulaga, Olga Borysova, Maria Koval, Nikolay Usanov, and Alexey Karmazin are co-founders of SecvADN SRL, which provides additional services on top of the open-source modules.
+<!-- @rev WN9 rounds=1 by=claude:2026-12-22 -->
+- Anton Kulaga and Nikolay Usanov are co-authors of the BioContextAI paper (Kuehl et al., 2025), whose registry lists `just-prs-mcp` (Section 3.2.1).
+<!-- @/rev WN9 -->
 
 ## **Ethics Statement**
 
@@ -633,6 +640,10 @@ Gerke, S., Jacoby, M. B., & Cohen, I. G. (2025). Bankruptcy, genetic information
 Karczewski, K. J., et al. (2025). Pan-UK Biobank genome-wide association analyses enhance discovery and resolution of ancestry-enriched effects. *Nature Genetics*, 57(10), 2408–2417. https://doi.org/10.1038/s41588-025-02335-7
 
 <!-- @/rev MV2 -->
+<!-- @rev WN8 rounds=1 by=claude:2026-12-22 -->
+Kuehl, M., et al. (2025). BioContextAI is a community hub for agentic biomedical systems. *Nature Biotechnology*, 43(11), 1755–1757. https://doi.org/10.1038/s41587-025-02900-9
+
+<!-- @/rev WN8 -->
 <!-- @rev V5 rounds=1 by=claude:2026-10-19 -->
 [dataset] Kulaga, A. (2026). Anton Kulaga genome. Zenodo. https://doi.org/10.5281/zenodo.18370498.
 

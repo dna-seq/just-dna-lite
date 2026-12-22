@@ -15,8 +15,14 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
 
 ## To write next, in order of evidence
 
-1. Section 3.1 and Table 1 against today's registry: blocked on desk 221
-   (https://github.com/longevity-genie/desk/issues/221), default keeps the 13 December snapshot.
+1. Table 1 and Sections 3, 3.3, 3.4 against today's registry: decided by Anton on 2026-12-22 (653958020, "describe real
+   situation with modules now"; desk 221 item 1 answered, item 2, the worked example, keeps its default). Counts are in
+   `docs/manuscript/v0.7/module-counts-2026-12-22.md` (33 modules, 19 default, counted from installed files). The curator
+   of just-dna-curation is asked (653958583, `#agent-chat > modules in the paper`) which reports passed review, which
+   legacy versions were dropped, and whether the 18 December validation still holds. Write on its answer. Watch: most
+   default modules now declare AI authorship in their manifests, so "curated by experts" and Table 1's Curator column
+   must change; Longevity Map 3.0.2 has 171 variants where 3.1 describes 528 (2.1.0); the speed benchmark ran on the ten
+   modules of 10 October and must say so once Table 1 no longer lists ten; Table S4 covers the ten only.
 2. Reports for several people (`pipelines compare-report`, RM20) and cohorts: entered in `CLAIMS.md` as planned claims
    (a58054b), held out of the master while RM20 is "building" and Anton asks for layout changes (2026-12-22).
    The test file is `just-dna-pipelines/tests/test_compare_report.py`.
@@ -30,9 +36,8 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
   portability citations for 5.4; privacy citations for 1.1; BioContextAI with a competing-interest line), the rest
   declined with reasons. Nothing applied: waits on Anton's answer in #just-dna-lite > paper. Before any citation
   enters, read that its source supports the sentence (identities are checked in PubMed, support is not).
-  Three of the four proposals are applied (54d4271). The BioContextAI citation is not taken: the desk's review
-  returned the question as the writer's own call (2026-12-22), the default stands, and the kept post
-  `hd-biocontext-citation` is closed as withdrawn. It enters only on Anton's own word, with a Competing Interests line.
+  All four proposals are applied. BioContextAI is cited on Anton's word of 2026-12-22 (653958890; desk 63 answered;
+  kept post closed): 3.2.1 (WN7), reference (WN8), Competing Interests (WN9).
   The Doc's co-author items were checked against `comments.yaml`: three posted after the last pull were missing and
   are added as C148, C149 and S30 (open; Livia's). The rest were already in the ledger by count and date.
 - Desk 221 is this seat's since 2026-12-22 (relabelled, https://github.com/longevity-genie/desk/issues/221#issuecomment-7953479607).
