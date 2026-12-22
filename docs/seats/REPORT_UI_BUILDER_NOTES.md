@@ -3,7 +3,20 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~19:30 CET)
+## Open (2026-12-22 ~21:30 CET, Anton away since ~19:20; unattended)
+
+- **Rerun done**: both comparisons rendered at 15020ac (manifests now name the worktree's commit: 15020ac fixed
+  `report_code_revision`, which read `$JUST_DNA_PIPELINES_ROOT`'s main clone). Pair posted (653988788, 0 boxes past
+  390 px, 11 overview rows in the first 1920x1080 screen). **The seven-person family report was not posted: the auto
+  mode classifier refused uploading it** (sensitive data), Anton's chat permission notwithstanding; told him
+  (653989021). Zip: `runs/rerun/seven.zip`, picture `runs/phone/seven-1920.png`. Needs his approval at the terminal.
+- **Comparison inside the cohort view: 926d522** (frame, All reports, Full screen), default of desk
+  [#236](https://github.com/longevity-genie/desk/issues/236) (held under the budget), posted 654006610.
+- **Wide screens: 097e8fc** (astra's compact.css on classes), `docs/REPORT_LAYOUT.md` has the 1600 px row (ba323b0).
+- The lead's listing fields landed; test server on 3917 restarted on them (log `runs/api3917.log`). Still waiting: a
+  lifted GRCh37 sample from the lead for the editor screenshot.
+
+## Earlier (2026-12-22 ~19:30 CET)
 
 - **Anton's round of 653962264 ("ready for main?", sample editor, builds, species) and astra's review (653966560).**
   Landed: b58a39a (every table a card on a phone, `docs/REPORT_LAYOUT.md`; 0 boxes past 360/390 px on the pair and
