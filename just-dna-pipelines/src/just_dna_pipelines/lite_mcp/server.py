@@ -196,7 +196,7 @@ def uninstall_module(name: str) -> dict[str, Any]:
 
 class JobView(BaseModel):
     job_id: str
-    kind: str = Field("annotation", description="`annotation`, `comparison` (a report for several samples, RM20), `prs` (scores for a cohort) or `download` (public genomes)")
+    kind: str = Field("annotation", description="`annotation`, `comparison` (a report for several samples, RM20), `prs` (scores for a cohort), `download` (public genomes), `prediction` (a prediction model's report for one sample) or `module_build` (an uploaded module spec, compiled and registered)")
     status: str
     created_at: str
     started_at: Optional[str]
@@ -207,7 +207,8 @@ class JobView(BaseModel):
     log_path: str
     log_tail: list[str] = Field(default_factory=list)
     dagster_ui: str
-    output_path: Optional[str] = Field(None, description="A comparison job's report, once written")
+    output_path: Optional[str] = Field(
+        None, description="A comparison's or a prediction's report, or a built module's directory, once written")
 
 
 def _dagster_steps(instance: DagsterInstance, run_id: str) -> dict[str, Any]:

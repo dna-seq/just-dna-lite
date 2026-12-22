@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, Optional
 
 from eliot import log_message
-from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile, status
+from fastapi import FastAPI, File, HTTPException, Query, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -42,6 +42,7 @@ from just_dna_pipelines.lite_mcp import (
     cohort_prs,
     cohorts,
     jobs,
+    prediction_ops,
     prs_catalog,
     sample_qc,
     samples,
@@ -66,6 +67,8 @@ from just_dna_lite.api.sample_files import (
     VcfExportRequest,
     VcfExportResult,
 )
+from just_dna_lite.api import local_model, own_modules, predictions, registry
+from just_dna_lite.api.guards import immutable_refusal, refuse_when_immutable, safe_component
 
 # The one user directory a public demo serves; the web UI's `safe_user_id` in immutable mode.
 PUBLIC_USER = "public"
@@ -115,6 +118,8 @@ class ReportFile(BaseModel):
     size_bytes: int
     modified_at: str = Field(description="ISO-8601, UTC")
     url: str = Field(description="Path of the route that serves the file")
+    kind: Literal["annotation", "prediction"] = Field(
+        "annotation", description="`prediction`: written by a prediction model (POST .../predictions), not a module run")
 
 
 class CohortMembers(BaseModel):
@@ -172,33 +177,8 @@ class VariantRows(BaseModel):
     rows: list[dict[str, Any]]
 
 
-def immutable_refusal(action: str) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail=f"{action} is turned off on this public demo (immutable mode). Install just-dna-lite locally to do it.",
-    )
-
-
-def refuse_when_immutable(action: str) -> Any:
-    """A route dependency: 403 with the reason while the installation is a public demo."""
-
-    def check() -> None:
-        if is_immutable_mode():
-            log_message(message_type="api:immutable_refusal", action=action)
-            raise immutable_refusal(action)
-
-    return Depends(check)
-
-
 def _bad_request(exc: Exception) -> HTTPException:
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-
-
-def safe_component(value: str, what: str) -> str:
-    """A single path component, or 400: no separators, no parent or hidden names, nothing empty."""
-    if not value or value.startswith(".") or ".." in value or "/" in value or "\\" in value or "\x00" in value:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"{value!r} is not a valid {what}")
-    return value
 
 
 def _public_only(user: str) -> None:
@@ -225,6 +205,7 @@ def list_report_files(user: str, sample: str) -> list[ReportFile]:
             size_bytes=stat.st_size,
             modified_at=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
             url=f"/api/reports/{user}/{sample}/{path.name}",
+            kind="prediction" if prediction_ops.is_prediction_report(path.name) else "annotation",
         )
         for path, stat in stats
     ]
@@ -1012,6 +993,11 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     def get_comparison(user: str, name: str) -> FileResponse:
         """One comparison's HTML, byte for byte."""
         return FileResponse(resolve_comparison_file(user, name), media_type="text/html")
+
+    app.include_router(predictions.router)
+    app.include_router(local_model.router)
+    app.include_router(registry.router)
+    app.include_router(own_modules.router)
 
     dist = ui_dist if ui_dist is not None else default_ui_dist()
     if (dist / "index.html").is_file():

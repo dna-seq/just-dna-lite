@@ -301,6 +301,27 @@ export per sample (409 for a second); it records no Dagster materialization. `GE
 filter dropped, `.../input/filtered-out` pages them; `GET /api/reports/{user}/{sample}/{name}/download` is a report as
 an attachment. Reads are the public user's alone in immutable mode; an export is refused there. Tests: `tests/test_api.py`.
 
+**The old panels' routes** (route modules beside `app.py`, sharing `api/guards.py`: `refuse_when_immutable`,
+`safe_component`). *Predictions* (`api/predictions.py`, checks in `lite_mcp.prediction_ops`, the old panel's in its
+order: `build_refusal` on the parquet's record, prepared, analysis matches or a region of at most `MAX_REGION_BP`, cap
+1 to 200, 409 while another prediction of the sample is active): `GET /api/predictions/models`, `POST
+/api/samples/{user}/{sample}/predictions` (202, a job of kind `prediction`; `lite_mcp.predict_worker` executes
+`predict_variant_effects_job` under the job's run id, waiting its turn like the annotation worker, and keeps the
+report as `output_path`); `ReportFile.kind` marks a prediction report. *Local model* (`api/local_model.py`): GET, PUT
+and `POST .../test` on `/api/settings/local-model`, the old form's three variables through `set_env_var`; the key is
+write-only (`api_key_set`), `null` keeps it, `clear_api_key` drops it; the test is bounded by `TEST_TIMEOUT_S`; on a
+public demo GET says `available: false`. *Store account and publishing* (`api/registry.py`, under `/api/registry/`, apart
+from the lead's `/api/store/` install routes): stores with `token_set` and the account last seen (no network); `PUT
+.../stores/{key}/token` asks `whoami`, refuses a token the store rejects, keeps an unchecked one as `verified: false`,
+and writes that store's slot and `token_env` only; `POST .../stores/{key}/publish` sends a registered module's spec
+with the slot's token, in the request's thread (minutes for a large module: a job would put the token in `job.json`),
+wording failures with `describe_contract_mismatch` / `report_registry_failure`. *Your own module* (`api/own_modules.py`,
+`POST /api/modules/uploads`, a zip): extracted entry by entry under size, entry and unpacked limits (absolute, `..`, link
+and device entries refused); a spec is validated now (422 with the findings, nothing kept) and compiled by
+`register_custom_module` in a `module_build` job (`lite_mcp.module_build_worker`, so the Ensembl provisioning and the
+compile never run in the API; the API sees it after `GET /api/modules?refresh=true`); a compiled module is installed by
+`catalog.install_module` (201). No answer carries a secret. Tests: `tests/test_api_settings_and_runs.py`.
+
 ## MCP server (`just_dna_pipelines.lite_mcp`)
 
 `uv run pipelines mcp` (stdio) and `uv run pipelines mcp --transport http` expose samples, modules,

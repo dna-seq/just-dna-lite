@@ -1,0 +1,691 @@
+"""The API routes the old UI's panels had and the new UI lacked: prediction runs, the local model settings, the
+module store account and publishing, and uploading your own module.
+
+Against real files in a temporary installation, as `test_api.py`. Patched only where the real thing would leave
+the machine or start a process: the registry client (its server), the worker spawn (a job is recorded, not run),
+and ``set_env_var`` (it writes the checkout's ``.env``). The local model test talks to a real OpenAI-compatible
+server on localhost (`fake_openai`). Every route that takes a secret is checked never to send it back.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import shutil
+import socket
+import stat
+import zipfile
+from collections.abc import Iterator
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, Self
+
+import httpx
+import pytest
+from fake_openai import FakeUpstream, free_port, upstream  # noqa: F401 - fixtures by name
+from fastapi.testclient import TestClient
+from just_dna_compiler.compiler import compile_module
+from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
+from just_dna_pipelines.lite_mcp import catalog, jobs
+from just_dna_pipelines.lite_mcp.catalog import InstallResult
+from just_dna_pipelines.module_config import default_registry_store, get_registry_stores
+from just_dna_pipelines.module_registry import copy_spec_files
+from just_dna_pipelines.predictions.download import model_files_present
+from just_dna_pipelines.predictions.models import PREDICTION_MODELS
+from just_dna_pipelines.predictions.run_config import MAX_REGION_BP
+from just_dna_registry.client import VersionMismatchError
+from just_dna_registry.version import VersionInfo
+from webui.registry_errors import describe_contract_mismatch
+
+from just_dna_lite.api import local_model, own_modules, registry
+from just_dna_lite.api.app import create_app
+from webui import local_llm, registry_identity
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+MODULE = "hfe_compound_het"
+MODULE_SPEC = REPO_ROOT / "just-dna-pipelines" / "tests" / "fixtures" / "phenotypes" / MODULE
+SECRET = "sk-test-0123456789abcdef-never-shown"
+PROXY_VARS = ("http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")
+
+NEW_ROUTES = {
+    ("GET", "/api/predictions/models"),
+    ("POST", "/api/samples/{user}/{sample}/predictions"),
+    ("GET", "/api/settings/local-model"),
+    ("PUT", "/api/settings/local-model"),
+    ("POST", "/api/settings/local-model/test"),
+    ("GET", "/api/registry/stores"),
+    ("PUT", "/api/registry/stores/{key}/token"),
+    ("GET", "/api/registry/local-modules"),
+    ("POST", "/api/registry/stores/{key}/publish"),
+    ("POST", "/api/modules/uploads"),
+}
+
+
+@pytest.fixture
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An empty installation (as in test_api.py), with no local model configured and no proxy to localhost."""
+    for name, folder in (
+        ("JUST_DNA_PIPELINES_INTERIM_DIR", "interim"),
+        ("JUST_DNA_PIPELINES_OUTPUT_DIR", "output"),
+        ("JUST_DNA_PIPELINES_INPUT_DIR", "input"),
+        ("DAGSTER_HOME", "dagster"),
+    ):
+        (tmp_path / folder).mkdir()
+        monkeypatch.setenv(name, str(tmp_path / folder))
+    monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "false")
+    for name in (local_llm.BASE_URL_ENV, local_llm.MODEL_ENV, local_llm.API_KEY_ENV, *PROXY_VARS):
+        monkeypatch.delenv(name, raising=False)
+    for store in get_registry_stores():
+        if store.token_env:
+            monkeypatch.delenv(store.token_env, raising=False)
+    monkeypatch.setattr(registry_identity, "identity_path", lambda: tmp_path / "interim" / "registry_identity.json")
+    return tmp_path
+
+
+@pytest.fixture
+def client(home: Path) -> Iterator[TestClient]:
+    with TestClient(create_app(poll_seconds=0.05, ui_dist=home / "no-ui-build")) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def immutable(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "true")
+
+
+@pytest.fixture
+def env_writes(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
+    """`set_env_var` without touching the checkout's `.env`: records each write and sets os.environ."""
+    written: list[tuple[str, str]] = []
+
+    def record(name: str, value: str) -> None:
+        written.append((name, value))
+        monkeypatch.setenv(name, value)
+
+    monkeypatch.setattr(local_model, "set_env_var", record)
+    monkeypatch.setattr(registry, "set_env_var", record)
+    return written
+
+
+@pytest.fixture
+def no_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Jobs are recorded exactly as the routes record them, but no worker process starts."""
+    monkeypatch.setattr(jobs, "create_prediction_job", jobs.new_prediction_job)
+    monkeypatch.setattr(jobs, "create_module_build_job", jobs.new_module_build_job)
+
+
+def job_dirs(home: Path) -> list[Path]:
+    root = home / "interim" / "lite_mcp" / "jobs"
+    return sorted(root.iterdir()) if root.is_dir() else []
+
+
+def add_prepared_sample(home: Path, user: str, sample: str, build: str | None = "GRCh38",
+                        annotated: bool = True) -> Path:
+    """A VCF, its normalized parquet (empty: nothing here reads it), the build record and an analysis manifest."""
+    vcf = home / "input" / user / f"{sample}.vcf"
+    vcf.parent.mkdir(parents=True, exist_ok=True)
+    vcf.write_text("##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n", encoding="utf-8")
+    out = home / "output" / user / sample
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "user_vcf_normalized.parquet").write_bytes(b"")
+    if build is not None:
+        (out / VCF_FACET_NAME).write_text(json.dumps({"assembly_label": build}), encoding="utf-8")
+    if annotated:
+        (out / "modules").mkdir(exist_ok=True)
+        (out / "modules" / "manifest.json").write_text("{}", encoding="utf-8")
+    return out
+
+
+# --- The surface ------------------------------------------------------------------------------------------
+
+
+def test_the_schema_lists_the_new_routes_once_each(client: TestClient) -> None:
+    schema = client.get("/openapi.json").json()
+    routes = {(method.upper(), path) for path, item in schema["paths"].items() for method in item}
+    assert NEW_ROUTES <= routes
+    operation_ids = [op["operationId"] for item in schema["paths"].values() for op in item.values()]
+    assert len(set(operation_ids)) == len(operation_ids)
+
+
+@pytest.mark.usefixtures("immutable")
+@pytest.mark.parametrize(
+    ("method", "url", "body"),
+    [
+        ("POST", "/api/samples/public/s/predictions", {}),
+        ("PUT", "/api/settings/local-model", {"base_url": "http://127.0.0.1:1/v1"}),
+        ("POST", "/api/settings/local-model/test", {}),
+        ("PUT", "/api/registry/stores/prod/token", {"token": SECRET}),
+        ("POST", "/api/registry/stores/prod/publish", {"module": MODULE, "namespace": "ns"}),
+    ],
+)
+def test_the_public_demo_refuses_every_change(client: TestClient, home: Path, env_writes: list,
+                                              method: str, url: str, body: dict) -> None:
+    add_prepared_sample(home, "public", "s")
+    response = client.request(method, url, json=body)
+    assert response.status_code == 403
+    assert "turned off on this public demo" in response.json()["detail"]
+    assert env_writes == []
+    assert job_dirs(home) == []
+    assert not registry_identity.identity_path().exists()
+
+
+@pytest.mark.usefixtures("immutable")
+def test_the_public_demo_refuses_a_module_upload(client: TestClient, home: Path) -> None:
+    response = client.post("/api/modules/uploads", files={"file": ("m.zip", spec_zip(MODULE_SPEC), "application/zip")})
+    assert response.status_code == 403
+    assert not own_modules.uploads_dir().exists()
+
+
+@pytest.mark.usefixtures("immutable")
+def test_the_public_demo_hides_the_settings_and_any_account(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(local_llm.BASE_URL_ENV, "http://127.0.0.1:11434/v1")
+    monkeypatch.setenv(local_llm.API_KEY_ENV, SECRET)
+    store = default_registry_store()
+    registry_identity.save_store_identity(store.key, {"token": SECRET, "account": "alice", "namespaces": ["a"]})
+
+    settings = client.get("/api/settings/local-model")
+    assert settings.json() == {"available": False, "base_url": "", "model": "", "api_key_set": False,
+                               "configured": False}
+    stores = client.get("/api/registry/stores")
+    assert all(not s["token_set"] and not s["account"] and not s["namespaces"] for s in stores.json()["stores"])
+    assert SECRET not in settings.text + stores.text
+
+
+# --- Prediction runs --------------------------------------------------------------------------------------
+
+
+def test_the_models_are_the_registry_s_with_their_limits(client: TestClient) -> None:
+    listing = client.get("/api/predictions/models").json()
+    assert [m["id"] for m in listing["models"]] == list(PREDICTION_MODELS)
+    for card in listing["models"]:
+        model = PREDICTION_MODELS[card["id"]]
+        assert card["title"] == model.title and card["licence"] == model.licence
+        assert card["card_url"] == model.model_card_url
+        assert card["cached"] is model_files_present(model)
+    assert listing["default_model"] in PREDICTION_MODELS
+    assert listing["max_region_bp"] == MAX_REGION_BP
+    assert 1 <= listing["default_max_variants"] <= listing["max_variants_limit"]
+
+
+@pytest.mark.usefixtures("no_spawn")
+def test_a_prediction_is_a_job_of_its_own_kind_with_what_was_asked(client: TestClient, home: Path) -> None:
+    add_prepared_sample(home, "alice", "s1")
+    body = {"model_id": "krongenome_f", "variant_set": "region", "region": "chr7:117,559,000-117,560,000",
+            "max_variants": 7}
+    response = client.post("/api/samples/alice/s1/predictions", json=body)
+    assert response.status_code == 202, response.text
+    view = response.json()
+    assert view["kind"] == "prediction" and view["status"] == "queued"
+    assert response.headers["Location"] == f"/api/jobs/{view['job_id']}"
+    assert [s["sample_id"] for s in view["samples"]] == ["alice/s1"]
+
+    record = jobs.read_job(view["job_id"])
+    assert record.prediction is not None
+    assert record.prediction.model_dump(exclude={"user", "sample_id"}) == body
+    assert (record.prediction.user, record.prediction.sample_id) == ("alice", "alice/s1")
+    assert client.get(f"/api/jobs/{view['job_id']}").json()["kind"] == "prediction"
+    assert view["job_id"] in [j["job_id"] for j in client.get("/api/jobs").json()]
+
+    # A second run of the same sample waits for the first, as the old panel's per-file running state did.
+    again = client.post("/api/samples/alice/s1/predictions", json=body)
+    assert again.status_code == 409 and view["job_id"] in again.json()["detail"]
+    assert len(job_dirs(home)) == 1
+
+
+@pytest.mark.usefixtures("no_spawn")
+@pytest.mark.parametrize(
+    ("build", "annotated", "body", "needle"),
+    [
+        ("GRCh37", True, {}, "GRCh37"),                                     # prepared before the lift
+        ("CHM13", True, {}, "CHM13"),                                       # a build the app does not convert
+        ("GRCh38", False, {}, "Run an analysis first"),                    # the annotated set needs an analysis
+        ("GRCh38", False, {"variant_set": "region"}, "Give a region"),
+        ("GRCh38", False, {"variant_set": "region", "region": f"1:1-{MAX_REGION_BP + 1}"}, "the limit is"),
+        ("GRCh38", False, {"variant_set": "region", "region": "nonsense"}, "not of the form"),
+        ("GRCh38", True, {"model_id": "no_such_model"}, "Unknown prediction model"),
+    ],
+)
+def test_a_sample_that_cannot_be_predicted_is_refused_with_the_reason(
+    client: TestClient, home: Path, build: str, annotated: bool, body: dict, needle: str
+) -> None:
+    add_prepared_sample(home, "alice", "s1", build=build, annotated=annotated)
+    response = client.post("/api/samples/alice/s1/predictions", json=body)
+    assert response.status_code == 400
+    assert needle in response.json()["detail"]
+    assert job_dirs(home) == []
+
+
+@pytest.mark.usefixtures("no_spawn")
+def test_a_prediction_needs_a_prepared_listed_sample_and_a_cap_in_range(client: TestClient, home: Path) -> None:
+    assert client.post("/api/samples/alice/nobody/predictions", json={}).status_code == 404
+    out = add_prepared_sample(home, "alice", "s1")
+    (out / "user_vcf_normalized.parquet").unlink()
+    response = client.post("/api/samples/alice/s1/predictions", json={})
+    assert response.status_code == 400 and "not prepared" in response.json()["detail"]
+    for cap in (0, 201):
+        assert client.post("/api/samples/alice/s1/predictions", json={"max_variants": cap}).status_code == 422
+    assert client.post("/api/samples/alice/..%2Fx/predictions", json={}).status_code in (400, 404)
+    assert job_dirs(home) == []
+
+
+def test_a_prediction_report_is_listed_with_the_sample_s_reports_as_one(client: TestClient, home: Path) -> None:
+    out = add_prepared_sample(home, "alice", "s1")
+    reports = out / "reports"
+    reports.mkdir()
+    stem = PREDICTION_MODELS["krongenome_f"].output_stem
+    names = {f"{stem}_20261222_120000.html": "prediction", "longevity_report_20261222.html": "annotation"}
+    for name in names:
+        (reports / name).write_text("<html></html>", encoding="utf-8")
+    listed = client.get("/api/samples/alice/s1/reports").json()
+    assert {r["name"]: r["kind"] for r in listed} == names
+
+
+# --- The local model settings -----------------------------------------------------------------------------
+
+
+def test_saving_the_local_model_writes_the_old_form_s_variables_and_never_returns_the_key(
+    client: TestClient, env_writes: list[tuple[str, str]]
+) -> None:
+    assert client.get("/api/settings/local-model").json() == {
+        "available": True, "base_url": "", "model": "", "api_key_set": False, "configured": False}
+
+    saved = client.put("/api/settings/local-model",
+                       json={"base_url": " http://127.0.0.1:11434/v1/ ", "model": "llama3.2", "api_key": SECRET})
+    assert saved.status_code == 200
+    assert saved.json() == {"available": True, "base_url": "http://127.0.0.1:11434/v1", "model": "llama3.2",
+                            "api_key_set": True, "configured": True}
+    assert dict(env_writes) == {local_llm.BASE_URL_ENV: "http://127.0.0.1:11434/v1", local_llm.MODEL_ENV: "llama3.2",
+                                local_llm.API_KEY_ENV: SECRET}
+    assert local_llm.local_llm_config() == local_llm.LocalLlmConfig(
+        base_url="http://127.0.0.1:11434/v1", model="llama3.2", api_key=SECRET)
+
+    # Leaving the key out keeps it; clearing it removes it; neither answer carries it.
+    env_writes.clear()
+    kept = client.put("/api/settings/local-model", json={"base_url": "http://127.0.0.1:11434/v1"})
+    assert kept.json()["api_key_set"] is True and local_llm.API_KEY_ENV not in dict(env_writes)
+    cleared = client.put("/api/settings/local-model", json={"base_url": "", "clear_api_key": True})
+    assert cleared.json() == {"available": True, "base_url": "", "model": "", "api_key_set": False,
+                              "configured": False}
+    for response in (saved, kept, cleared, client.get("/api/settings/local-model")):
+        assert SECRET not in response.text
+
+
+def test_an_address_that_is_not_a_url_is_refused_and_nothing_is_written(
+    client: TestClient, env_writes: list[tuple[str, str]]
+) -> None:
+    for bad in ("ftp://host/v1", "localhost:11434", "http://"):
+        response = client.put("/api/settings/local-model", json={"base_url": bad, "api_key": SECRET})
+        assert response.status_code == 400 and SECRET not in response.text
+        response = client.post("/api/settings/local-model/test", json={"base_url": bad})
+        assert response.status_code == 400
+    assert env_writes == []
+
+
+@pytest.mark.parametrize(("model", "ok", "needle"), [("", True, "fake-small"), ("nope", False, "does not list 'nope'")])
+def test_test_connection_says_what_the_server_lists(client: TestClient, upstream: FakeUpstream,  # noqa: F811
+                                                    model: str, ok: bool, needle: str) -> None:
+    response = client.post("/api/settings/local-model/test",
+                           json={"base_url": upstream.base_url, "model": model, "api_key": SECRET})
+    assert response.status_code == 200
+    assert response.json()["ok"] is ok
+    assert needle in response.json()["message"] and upstream.base_url in response.json()["message"]
+    assert SECRET not in response.text
+
+
+def test_test_connection_uses_the_saved_settings_and_names_a_dead_server(
+    client: TestClient, env_writes: list, upstream: FakeUpstream  # noqa: F811
+) -> None:
+    client.put("/api/settings/local-model", json={"base_url": upstream.base_url})
+    assert client.post("/api/settings/local-model/test", json={}).json()["ok"] is True
+    dead = f"http://127.0.0.1:{free_port()}/v1"
+    answer = client.post("/api/settings/local-model/test", json={"base_url": dead}).json()
+    assert answer["ok"] is False and dead in answer["message"]
+
+
+def test_test_connection_gives_up_after_its_bound(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A server that accepts the connection and never answers holds the test for the bound, not the SDK's 300 s."""
+    monkeypatch.setattr(local_model, "TEST_TIMEOUT_S", 0.5)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as silent:
+        silent.bind(("127.0.0.1", 0))
+        silent.listen(8)
+        url = f"http://127.0.0.1:{silent.getsockname()[1]}/v1"
+        answer = client.post("/api/settings/local-model/test", json={"base_url": url}).json()
+    assert answer["ok"] is False
+    assert url in answer["message"] and "did not list its models within 0.5 seconds" in answer["message"]
+
+
+# --- The module store account and publishing --------------------------------------------------------------
+
+
+class FakeRegistry:
+    """Stands in for the registry server: what it was asked, and what it answers."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, Any]] = []
+        self.whoami_answer: dict | Exception = {"account": "alice-1a2b3c", "namespaces": ["alice"],
+                                                "display_name": "Alice"}
+        self.publish_answer: Any = SimpleNamespace(artifact=SimpleNamespace(digest="sha256:server"))
+
+    def client(self, url: str, token: str | None, timeout: float = 600.0) -> FakeRegistry:
+        self.calls.append(("client", (url, token)))
+        return self
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def whoami(self) -> dict:
+        self.calls.append(("whoami", None))
+        if isinstance(self.whoami_answer, Exception):
+            raise self.whoami_answer
+        return self.whoami_answer
+
+    def publish(self, namespace: str, name: str, version: str, spec_dir: Path, changelog: str = "",
+                pack: bool = False) -> Any:
+        self.calls.append(("publish", (namespace, name, version, Path(spec_dir), changelog, pack)))
+        if isinstance(self.publish_answer, Exception):
+            raise self.publish_answer
+        return self.publish_answer
+
+
+@pytest.fixture
+def fake_registry(monkeypatch: pytest.MonkeyPatch) -> FakeRegistry:
+    fake = FakeRegistry()
+    monkeypatch.setattr(registry, "registry_client", fake.client)
+    return fake
+
+
+@pytest.fixture(scope="module")
+def compiled_with_spec(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The vendored module compiled, with its spec beside it, as `register_custom_module` leaves it."""
+    out = tmp_path_factory.mktemp("compiled") / MODULE
+    out.mkdir()
+    compile_module(MODULE_SPEC, out, resolve_with_ensembl=True, ensembl_cache=None)
+    copy_spec_files(MODULE_SPEC, out)
+    return out
+
+
+@pytest.fixture
+def local_modules(home: Path, compiled_with_spec: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    folder = home / "registered_modules"
+    shutil.copytree(compiled_with_spec, folder / MODULE)
+    monkeypatch.setattr(registry, "CUSTOM_MODULES_DIR", folder)
+    return folder
+
+
+def test_the_stores_are_the_configured_ones_with_no_token_yet(client: TestClient) -> None:
+    listing = client.get("/api/registry/stores").json()
+    assert [s["key"] for s in listing["stores"]] == [s.key for s in get_registry_stores()]
+    assert listing["selected"] == default_registry_store().key
+    assert [s["key"] for s in listing["stores"] if s["is_default"]] == [listing["selected"]]
+    assert not any(s["token_set"] for s in listing["stores"])
+
+
+def test_a_token_goes_to_its_store_s_slot_and_variable_only_and_never_comes_back(
+    client: TestClient, fake_registry: FakeRegistry, env_writes: list[tuple[str, str]]
+) -> None:
+    stores = get_registry_stores()
+    target = next(s for s in stores if s.token_env)
+    response = client.put(f"/api/registry/stores/{target.key}/token", json={"token": f"  {SECRET} "})
+    assert response.status_code == 200, response.text
+    saved = response.json()
+    assert saved["verified"] is True and saved["store"]["token_set"] is True
+    assert saved["store"]["account"] == "alice-1a2b3c" and saved["store"]["namespaces"] == ["alice"]
+    assert fake_registry.calls[0] == ("client", (target.base_url, SECRET))
+
+    assert env_writes == [(target.token_env, SECRET)]                      # this store's variable, nobody else's
+    assert registry_identity.load_store_identity(target.key)["token"] == SECRET
+    for other in stores:
+        if other.key != target.key:
+            assert registry_identity.load_store_identity(other.key) == {}
+    listing = client.get("/api/registry/stores")
+    assert {s["key"]: s["token_set"] for s in listing.json()["stores"]} == {s.key: s.key == target.key for s in stores}
+    assert SECRET not in response.text + listing.text
+
+
+def test_a_token_the_store_refuses_is_not_kept(client: TestClient, fake_registry: FakeRegistry,
+                                              env_writes: list) -> None:
+    fake_registry.whoami_answer = registry.RegistryError(401, "invalid token")
+    store = default_registry_store()
+    response = client.put(f"/api/registry/stores/{store.key}/token", json={"token": SECRET})
+    assert response.status_code == 400 and "nothing was saved" in response.json()["detail"]
+    assert SECRET not in response.text
+    assert env_writes == [] and registry_identity.load_store_identity(store.key) == {}
+
+
+def test_a_token_for_a_store_out_of_reach_is_kept_unverified_naming_the_server(
+    client: TestClient, fake_registry: FakeRegistry, env_writes: list
+) -> None:
+    fake_registry.whoami_answer = httpx.ConnectError("connection refused")
+    store = default_registry_store()
+    saved = client.put(f"/api/registry/stores/{store.key}/token", json={"token": SECRET}).json()
+    assert saved["verified"] is False and saved["store"]["token_set"] is True
+    assert store.base_url in saved["message"] and SECRET not in json.dumps(saved)
+
+
+def test_an_unknown_store_is_not_found(client: TestClient, fake_registry: FakeRegistry, env_writes: list) -> None:
+    assert client.put("/api/registry/stores/nowhere/token", json={"token": SECRET}).status_code == 404
+    assert client.post("/api/registry/stores/nowhere/publish",
+                       json={"module": MODULE, "namespace": "alice"}).status_code == 404
+    assert fake_registry.calls == [] and env_writes == []
+
+
+def test_the_publishable_modules_are_the_registered_ones_with_their_spec_version(
+    client: TestClient, local_modules: Path
+) -> None:
+    (local_modules / "not_a_module").mkdir()
+    listed = client.get("/api/registry/local-modules").json()
+    assert [m["name"] for m in listed] == [MODULE]
+    assert listed[0]["has_spec"] is True and listed[0]["version"] == "1.1.0"
+
+
+def test_publishing_sends_the_module_s_spec_with_the_store_s_token(
+    client: TestClient, local_modules: Path, fake_registry: FakeRegistry
+) -> None:
+    store = default_registry_store()
+    no_token = client.post(f"/api/registry/stores/{store.key}/publish", json={"module": MODULE, "namespace": "alice"})
+    assert no_token.status_code == 400 and "No token" in no_token.json()["detail"]
+    assert fake_registry.calls == []
+
+    registry_identity.save_store_identity(store.key, {"token": SECRET})
+    response = client.post(f"/api/registry/stores/{store.key}/publish",
+                           json={"module": MODULE, "namespace": "alice", "changelog": "first"})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert (result["store"], result["namespace"], result["name"], result["version"]) == (
+        store.key, "alice", MODULE, "1.1.0")
+    assert result["digest"] == "sha256:server" and result["recompiled"] is True     # the local digest differs
+    assert ("client", (store.base_url, SECRET)) in fake_registry.calls
+    published = [args for call, args in fake_registry.calls if call == "publish"]
+    assert published == [("alice", MODULE, "1.1.0", local_modules / MODULE, "first", False)]
+    assert SECRET not in response.text
+
+
+@pytest.mark.parametrize(
+    ("answer", "code", "needle"),
+    [
+        (registry.RegistryError(409, "duplicate_content: same data as x/y@1.0.0"), 409, "Not published"),
+        (registry.RegistryError(409, "version_exists"), 409, "bump the version"),
+        (registry.RegistryError(403, "insufficient_capability"), 502, "may not own the namespace"),
+        (httpx.ConnectError("Name or service not known"), 502, "Could not publish"),
+    ],
+)
+def test_a_refused_publish_says_why_naming_the_server(
+    client: TestClient, local_modules: Path, fake_registry: FakeRegistry, answer: Exception, code: int, needle: str
+) -> None:
+    store = default_registry_store()
+    registry_identity.save_store_identity(store.key, {"token": SECRET})
+    fake_registry.publish_answer = answer
+    response = client.post(f"/api/registry/stores/{store.key}/publish", json={"module": MODULE, "namespace": "alice"})
+    assert response.status_code == code
+    assert needle in response.json()["detail"] and SECRET not in response.text
+    if code == 502:
+        assert store.base_url in response.json()["detail"]
+
+
+def test_a_contract_mismatch_says_which_side_is_behind(
+    client: TestClient, local_modules: Path, fake_registry: FakeRegistry
+) -> None:
+    store = default_registry_store()
+    registry_identity.save_store_identity(store.key, {"token": SECRET})
+    local = VersionInfo.local()
+    server = local.model_copy(update={"api": "v0"})
+    fake_registry.publish_answer = VersionMismatchError("mismatch", server=server, client=local)
+    response = client.post(f"/api/registry/stores/{store.key}/publish", json={"module": MODULE, "namespace": "alice"})
+    assert response.status_code == 409
+    assert response.json()["detail"] == describe_contract_mismatch(store.base_url, server, local)
+    assert "server is behind" in response.json()["detail"]
+
+
+def test_a_module_without_a_spec_cannot_be_published(
+    client: TestClient, local_modules: Path, fake_registry: FakeRegistry
+) -> None:
+    (local_modules / MODULE / "module_spec.yaml").unlink()
+    store = default_registry_store()
+    registry_identity.save_store_identity(store.key, {"token": SECRET})
+    response = client.post(f"/api/registry/stores/{store.key}/publish", json={"module": MODULE, "namespace": "alice"})
+    assert response.status_code == 400 and "no spec files" in response.json()["detail"]
+    assert client.post(f"/api/registry/stores/{store.key}/publish",
+                       json={"module": "missing", "namespace": "alice"}).status_code == 404
+    assert [c for c, _ in fake_registry.calls if c == "publish"] == []
+
+
+# --- Your own module --------------------------------------------------------------------------------------
+
+
+def spec_zip(folder: Path, wrap: str | None = MODULE, extra: dict[str, bytes] | None = None) -> bytes:
+    """A zip of a folder's files (in a folder named *wrap*, or at the top), plus any extra entries."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as bundle:
+        for path in sorted(folder.rglob("*")):
+            if path.is_file():
+                relative = path.relative_to(folder).as_posix()
+                bundle.write(path, f"{wrap}/{relative}" if wrap else relative)
+        for name, data in (extra or {}).items():
+            bundle.writestr(name, data)
+    return buffer.getvalue()
+
+
+def upload(client: TestClient, data: bytes, filename: str = "module.zip", **params: Any) -> httpx.Response:
+    return client.post("/api/modules/uploads", params=params, files={"file": (filename, data, "application/zip")})
+
+
+@pytest.mark.usefixtures("no_spawn")
+@pytest.mark.parametrize("wrap", [MODULE, None])
+def test_a_valid_spec_comes_back_with_its_findings_and_a_build_job(client: TestClient, home: Path,
+                                                                   wrap: str | None) -> None:
+    response = upload(client, spec_zip(MODULE_SPEC, wrap=wrap, extra={"__MACOSX/._x": b"junk"}))
+    assert response.status_code == 202, response.text
+    answer = response.json()
+    assert answer["kind"] == "spec" and answer["module_name"] == MODULE
+    assert answer["validation"]["valid"] is True and answer["validation"]["errors"] == []
+    assert answer["validation"]["stats"]["module_name"] == MODULE
+    assert answer["job"]["kind"] == "module_build" and answer["job"]["modules"] == [MODULE]
+    assert response.headers["Location"] == f"/api/jobs/{answer['job']['job_id']}"
+
+    record = jobs.read_job(answer["job"]["job_id"])
+    assert record.module_build is not None and record.module_build.module_name == MODULE
+    spec_dir = Path(record.module_build.spec_dir)
+    assert spec_dir.parent == jobs.job_dir(record.job_id)
+    uploaded = {p.relative_to(MODULE_SPEC).as_posix() for p in MODULE_SPEC.rglob("*") if p.is_file()}
+    assert {p.relative_to(spec_dir).as_posix() for p in spec_dir.rglob("*") if p.is_file()} == uploaded
+    assert list(own_modules.uploads_dir().iterdir()) == []                 # the staging folder is gone
+
+
+@pytest.mark.usefixtures("no_spawn")
+def test_an_invalid_spec_comes_back_with_its_errors_and_nothing_is_kept(client: TestClient, home: Path,
+                                                                       tmp_path: Path) -> None:
+    broken = tmp_path / "broken"
+    shutil.copytree(MODULE_SPEC, broken)
+    (broken / "diplotypes.csv").write_text("nonsense,cols\n1,2\n", encoding="utf-8")
+    response = upload(client, spec_zip(broken))
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert detail["validation"]["valid"] is False
+    assert any("diplotypes.csv" in e for e in detail["validation"]["errors"])
+    assert job_dirs(home) == [] and list(own_modules.uploads_dir().iterdir()) == []
+
+
+def raw_zip(entries: list[tuple[zipfile.ZipInfo | str, bytes]]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as bundle:
+        for info, data in entries:
+            bundle.writestr(info, data)
+    return buffer.getvalue()
+
+
+def _link(name: str) -> zipfile.ZipInfo:
+    info = zipfile.ZipInfo(name)
+    info.external_attr = (stat.S_IFLNK | 0o777) << 16
+    return info
+
+
+@pytest.mark.usefixtures("no_spawn")
+@pytest.mark.parametrize(
+    ("data", "needle"),
+    [
+        (raw_zip([("../evil.txt", b"x"), ("module_spec.yaml", b"")]), "leads out"),
+        (raw_zip([("a/../../evil.txt", b"x")]), "leads out"),
+        (raw_zip([("/etc/evil.txt", b"x")]), "absolute or unsafe"),
+        (raw_zip([("C:/evil.txt", b"x")]), "absolute or unsafe"),
+        (raw_zip([(_link("module_spec.yaml"), b"/etc/passwd")]), "link or a device"),
+        (b"this is not a zip", "not a zip"),
+        (raw_zip([("readme.txt", b"hello")]), "Neither a module spec"),
+        (raw_zip([("module_spec.yaml", b"schema_version: '1.0'\n")]), "no lead table"),
+    ],
+)
+def test_an_unsafe_or_unusable_archive_is_refused_before_anything_is_kept(
+    client: TestClient, home: Path, data: bytes, needle: str
+) -> None:
+    response = upload(client, data)
+    assert response.status_code == 400
+    assert needle in response.json()["detail"]
+    assert job_dirs(home) == [] and list(own_modules.uploads_dir().iterdir()) == []
+    assert not (home / "evil.txt").exists() and not (home / "interim" / "lite_mcp" / "evil.txt").exists()
+
+
+@pytest.mark.usefixtures("no_spawn")
+def test_an_archive_over_the_limits_is_refused(client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    data = spec_zip(MODULE_SPEC)
+    monkeypatch.setattr(own_modules, "MAX_UPLOAD_BYTES", len(data) - 1)
+    assert upload(client, data).status_code == 413
+    monkeypatch.setattr(own_modules, "MAX_UPLOAD_BYTES", len(data))
+    monkeypatch.setattr(own_modules, "MAX_ENTRIES", 2)
+    response = upload(client, data)
+    assert response.status_code == 400 and "entries" in response.json()["detail"]
+    monkeypatch.setattr(own_modules, "MAX_ENTRIES", 10_000)
+    monkeypatch.setattr(own_modules, "MAX_UNPACKED_BYTES", 100)
+    response = upload(client, data)
+    assert response.status_code == 400 and "unpacks to more than" in response.json()["detail"]
+    assert job_dirs(home) == []
+
+
+def test_a_compiled_module_is_installed_by_the_mcp_s_install(client: TestClient, home: Path,
+                                                            compiled_with_spec: Path,
+                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    """The install itself is `catalog.install_module`'s (tested with the MCP); here, what it is handed."""
+    seen: list[tuple[str, set[str], bool]] = []
+
+    def install(folder: Path, name: str | None = None, replace: bool = True) -> InstallResult:
+        seen.append((name or "", {p.name for p in folder.iterdir()}, replace))
+        return InstallResult(name=name or "", installed_dir=str(home / "registered_modules" / (name or "")),
+                             replaced_previous=False, lead_table="diplotypes", discovered=True)
+
+    monkeypatch.setattr(catalog, "install_module", install)
+    compiled_only = home / "compiled_only"
+    shutil.copytree(compiled_with_spec, compiled_only)
+    (compiled_only / "module_spec.yaml").unlink()                       # a compiled module, not a spec
+
+    wrapped = upload(client, spec_zip(compiled_only, wrap="my_hfe"))
+    assert wrapped.status_code == 201, wrapped.text
+    assert wrapped.json()["kind"] == "compiled" and wrapped.json()["install"]["name"] == "my_hfe"
+    at_top = upload(client, spec_zip(compiled_only, wrap=None), filename="iron.zip", replace="false")
+    assert at_top.status_code == 201 and at_top.json()["module_name"] == "iron"
+    named = upload(client, spec_zip(compiled_only), name="chosen")
+    assert named.json()["module_name"] == "chosen"
+    expected = {p.name for p in compiled_only.iterdir()}
+    assert seen == [("my_hfe", expected, True), ("iron", expected, False), ("chosen", expected, True)]
+    assert upload(client, spec_zip(compiled_only), name="../up").status_code == 400
+    assert list(own_modules.uploads_dir().iterdir()) == []

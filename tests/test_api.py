@@ -117,6 +117,18 @@ EXPECTED_ROUTES = {
     ("POST", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons"),
     ("GET", "/api/users/{user}/comparisons/{name}"),
+    # Prediction runs, local model settings, the store account and publishing, your own module
+    # (tests/test_api_settings_and_runs.py).
+    ("GET", "/api/predictions/models"),
+    ("POST", "/api/samples/{user}/{sample}/predictions"),
+    ("GET", "/api/settings/local-model"),
+    ("PUT", "/api/settings/local-model"),
+    ("POST", "/api/settings/local-model/test"),
+    ("GET", "/api/registry/stores"),
+    ("PUT", "/api/registry/stores/{key}/token"),
+    ("GET", "/api/registry/local-modules"),
+    ("POST", "/api/registry/stores/{key}/publish"),
+    ("POST", "/api/modules/uploads"),
 }
 
 

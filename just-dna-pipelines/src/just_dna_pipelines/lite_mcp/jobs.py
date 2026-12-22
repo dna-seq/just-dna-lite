@@ -1,4 +1,5 @@
-"""Background jobs (annotations, and comparisons of several samples) that outlive the session that started them.
+"""Background jobs (annotations, comparisons, downloads, scores, predictions, module builds) that outlive the
+session that started them.
 
 A job is a directory under ``data/interim/lite_mcp/jobs/{job_id}/`` holding ``job.json`` and the
 worker's log. The server writes ``job.json`` once, then spawns a worker process
@@ -15,6 +16,7 @@ a console-script wrapper (locked-down Windows refuses to execute those).
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import uuid
@@ -36,7 +38,9 @@ WORKER_MODULE = "just_dna_pipelines.lite_mcp.worker"
 COMPARE_WORKER_MODULE = "just_dna_pipelines.lite_mcp.compare_worker"
 DOWNLOAD_WORKER_MODULE = "just_dna_pipelines.lite_mcp.download_worker"
 PRS_WORKER_MODULE = "just_dna_pipelines.lite_mcp.prs_worker"
-JobKind = Literal["annotation", "comparison", "download", "prs"]
+PREDICTION_WORKER_MODULE = "just_dna_pipelines.lite_mcp.predict_worker"
+MODULE_BUILD_WORKER_MODULE = "just_dna_pipelines.lite_mcp.module_build_worker"
+JobKind = Literal["annotation", "comparison", "download", "prs", "prediction", "module_build"]
 
 
 class SampleRun(BaseModel):
@@ -85,6 +89,24 @@ class PrsRequest(BaseModel):
     sample_dirs: list[str] = Field(min_length=1)
 
 
+class PredictionRequest(BaseModel):
+    """What a prediction job runs: ``predict_variant_effects_job`` for one sample (``predictions.run_config``)."""
+
+    user: str
+    sample_id: str = Field(description="user/sample, the Dagster partition")
+    model_id: str
+    variant_set: Literal["annotated", "region"] = "annotated"
+    region: Optional[str] = None
+    max_variants: int = Field(ge=1)
+
+
+class ModuleBuildRequest(BaseModel):
+    """What a module build job compiles and registers (``module_registry.register_custom_module``)."""
+
+    spec_dir: str = Field(description="The uploaded spec, extracted under the job's own directory")
+    module_name: str
+
+
 class JobRecord(BaseModel):
     job_id: str
     kind: JobKind = "annotation"
@@ -100,7 +122,10 @@ class JobRecord(BaseModel):
     comparison: Optional[ComparisonRequest] = Field(None, description="Set on a comparison job")
     download: Optional[DownloadRequest] = Field(None, description="Set on a download job")
     prs: Optional[PrsRequest] = Field(None, description="Set on a PRS job")
-    output_path: Optional[str] = Field(None, description="A comparison job's report, once written")
+    prediction: Optional[PredictionRequest] = Field(None, description="Set on a prediction job")
+    module_build: Optional[ModuleBuildRequest] = Field(None, description="Set on a module build job")
+    output_path: Optional[str] = Field(
+        None, description="A comparison's or a prediction's report, or a built module's directory, once written")
 
 
 def utc_now() -> str:
@@ -310,6 +335,51 @@ def new_prs_job(sample_ids: list[str], prs: PrsRequest) -> JobRecord:
 def create_prs_job(sample_ids: list[str], prs: PrsRequest) -> JobRecord:
     """Record a PRS job and start its worker (``lite_mcp.prs_worker``). Returns immediately."""
     return _spawn_worker(new_prs_job(sample_ids, prs), PRS_WORKER_MODULE)
+
+
+def new_prediction_job(prediction: PredictionRequest) -> JobRecord:
+    """Record a prediction job (one entry, its sample) without starting it."""
+    job_id, directory = _new_job_dir()
+    record = JobRecord(
+        job_id=job_id,
+        kind="prediction",
+        request=JobRequest(samples=[prediction.sample_id], modules=[prediction.model_id], user=prediction.user),
+        samples=[SampleRun(requested=prediction.sample_id, sample_id=prediction.sample_id, run_id=str(uuid.uuid4()))],
+        created_at=utc_now(),
+        log_path=str(directory / "worker.log"),
+        prediction=prediction,
+    )
+    save_job(record)
+    return record
+
+
+def create_prediction_job(prediction: PredictionRequest) -> JobRecord:
+    """Record a prediction job and start its worker (``lite_mcp.predict_worker``). Returns immediately."""
+    return _spawn_worker(new_prediction_job(prediction), PREDICTION_WORKER_MODULE)
+
+
+def new_module_build_job(module_name: str, spec_source: Path) -> JobRecord:
+    """Record a module build job without starting it, moving the uploaded spec folder into the job's directory
+    (``spec/``), where the worker compiles it from."""
+    job_id, directory = _new_job_dir()
+    spec_dir = directory / "spec"
+    shutil.move(str(spec_source), str(spec_dir))
+    record = JobRecord(
+        job_id=job_id,
+        kind="module_build",
+        request=JobRequest(samples=[], modules=[module_name]),
+        samples=[],
+        created_at=utc_now(),
+        log_path=str(directory / "worker.log"),
+        module_build=ModuleBuildRequest(spec_dir=str(spec_dir), module_name=module_name),
+    )
+    save_job(record)
+    return record
+
+
+def create_module_build_job(module_name: str, spec_source: Path) -> JobRecord:
+    """Record a module build job and start its worker (``lite_mcp.module_build_worker``). Returns immediately."""
+    return _spawn_worker(new_module_build_job(module_name, spec_source), MODULE_BUILD_WORKER_MODULE)
 
 
 def cancel_job(job_id: str) -> JobRecord:
