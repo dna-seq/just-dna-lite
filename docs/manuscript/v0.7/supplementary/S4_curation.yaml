@@ -1,35 +1,134 @@
-# How each literature-curated module chose its variants: the one part of Table S4 that no module file
-# records. Hand-written, every note cites a key under `references`. Rendered by `manuscript s4 render`
-# as each module's "Curation" line and a References section. Database-derived modules need no entry:
-# their selection is the build filter S4 already prints.
+# How each literature-curated module chose its variants: the one part of Table S4 that no table of a
+# module records. Hand-written, every note cites a key under `references`. Rendered by
+# `manuscript s4 render` as each module's "Curation" line and a References section. The ClinVar and
+# ClinPGx modules need no entry: their selection is the build filter S4 already prints.
+#
+# Rewritten on 2026-12-22 for the 19 default modules of the registry snapshot of that day. Each note
+# restates the README the module ships (`ModuleReadme`), or, for a module without one, the
+# description in its manifest (`ModuleManifest`). Nothing here was checked against the papers.
 modules:
-  coronary:
-    selection: >-
-      Curated by hand in Generation I: SNPs chosen by p-values from meta-analyses and the number of
-      studies across populations, with risk and protective alleles, gene function and health effects
-      added from PubMed, SNPedia and GeneCards
-    references: [Kulaga2024]
-  lipidmetabolism:
-    selection: >-
-      Curated by hand in Generation I with the same inclusion criteria as the coronary artery disease
-      module
-    references: [Kulaga2024]
-  thrombophilia:
-    selection: >-
-      Curated by hand in Generation I with the same inclusion criteria as the coronary artery disease
-      module
-    references: [Kulaga2024]
   longevitymap:
     selection: >-
-      Variants from the LongevityMap database, filtered for significant associations and expanded with
-      meta-analyses published after 2017, then weighted by study evidence in Generation I
-    references: [Tacutu2017, Kulaga2024]
+      A re-curation by an AI agent of the Generation I module, which drew on the LongevityMap database.
+      Each variant linked to lifespan or healthy ageing is graded by evidence tier: A, genome-wide
+      significant and independently replicated; B, genome-wide significant with replication missing or
+      partial; C, suggestive, or replicated only in small studies, or a preprint; D, a candidate finding
+      with no adequate replication, or contradicted. The module authors no weights. It ships no README,
+      so the rule by which variants entered is not stated in the artifact
+    references: [ModuleManifest, Tacutu2017, Kulaga2024]
+  coronary:
+    selection: >-
+      Began as 27 variants curated by hand in Generation I (Olga Borysova), chosen by p-values from
+      meta-analyses and the number of studies across populations. Rebuilt in 2026 with an AI agent
+      under a stated inclusion rule: every conditionally independent genome-wide significant signal of
+      Aragam et al. 2022 (PMID 36474045), each new locus of Tcheandjieu et al. 2022 (PMID 35915156)
+      lying more than 500 kb from those and from each other, and two rare functional variants (APOB
+      R3527Q, APOC3 R19X). A candidate whose effect allele could not be established was left out. The
+      27 original variants were kept and most were later re-read against their own studies. The README
+      states that no human has reviewed the new rows
+    references: [ModuleReadme, Kulaga2024]
+  lipidmetabolism:
+    selection: >-
+      Began as a hand-curated Generation I module (Olga Borysova) and was rebuilt in 2026 by AI agents.
+      The main block is the lead variants for LDL cholesterol, triglycerides and HDL cholesterol in
+      Supplementary Table 5 of Graham et al. 2021 (PMID 34887591). Beside it are variants of the LPA
+      gene from Sinnott-Armstrong et al. 2021 (PMID 33462484) and a few rare changes with large effects
+      in PCSK9, APOC3, LPA and CETP. Every row was re-read against its source and rests on a quote of the
+      paper. One variant whose alleles in the study's table did not fit the public record was left out
+    references: [ModuleReadme, Kulaga2024]
+  thrombophilia:
+    selection: >-
+      Began as a hand-curated Generation I module (Olga Borysova) and was rebuilt in 2026 by AI agents.
+      It holds the well-known inherited clotting changes with their odds ratios by genotype from a
+      pooled analysis (Simone et al. 2013, PMID 23900608), 72 rare variants of the antithrombin,
+      protein C and protein S genes that ClinVar lists as pathogenic or likely pathogenic with two or
+      more stars (read on 2026-12-16), the lead variants of two genome-wide studies of venous clots
+      (Ghouse et al. 2023, PMID 36658437; Thibord et al. 2022, PMID 36154123), and four variants still
+      sold in test panels that show no proven effect on clots. One variant whose risk allele no readable
+      source names was dropped
+    references: [ModuleReadme, Kulaga2024]
   vo2max:
     selection: >-
-      Curated by hand in Generation I from published studies of the oxygen-uptake (VO2max) response to
-      exercise training, mostly candidate-gene and cohort studies; the inclusion criteria were not
-      recorded, and the papers are those listed below
-    references: []
+      Began as a hand-curated Generation I module (Olga Borysova) and was rebuilt in 2026 by AI agents.
+      It holds the 14 lead variants for fitness of Cai et al. 2023 (PMID 37400433), 123 variants the
+      same study found through resting heart rate, and the training-response variants of Bouchard et
+      al. 2011 (PMID 21183627) and smaller training studies, with two athlete-status variants read
+      from meta-analyses. The README says that 137 of the 152 variants rest on weak evidence, and each
+      such row is flagged
+    references: [ModuleReadme]
+  bodybuilding:
+    selection: >-
+      Created by an AI module creator and re-curated from its sources by an AI agent in December 2026.
+      It holds every variant for lean mass of the arms and legs in Pei et al. 2020 (PMID 33097823)
+      that is genome-wide significant in men and in women alike, has an rsID and is a single-base
+      change; grip-strength variants from Tikkanen et al. 2018 (PMID 29691431) and Schoeler et al. 2025
+      (PMID 40374629); and three power-athlete variants read from meta-analyses. Insertions, deletions
+      and variants significant in one sex only are left out
+    references: [ModuleReadme]
+  big_five_personality_snps:
+    selection: >-
+      Built on the lead variants of Schwaba et al. 2026 (PMID 42686911, its Supplementary Tables 6 to
+      10) for the five personality traits. Each variant of the earlier module, which came from the GWAS
+      Catalog and covered mostly neuroticism and related mood traits, was re-read against that study or
+      its own genome-wide study. A lead the study marks as replicated is tier A, a new lead tier B, and
+      a variant significant only in its own earlier study tier C. Twelve earlier variants whose study
+      table could not be reached carry no direction
+    references: [ModuleReadme]
+  skin_looks:
+    selection: >-
+      For each trait, the lead variants of one source study, read from the study's own tables: eye
+      colour (Simcoe et al. 2021, PMID 33692100), hair colour (Hysi et al. 2018, PMID 29662168), red
+      hair, tanning response, skin colour in Europeans and skin lightness in East Asians, atopic
+      dermatitis, acne, hand eczema and melanoma. Rows are graded tier A or B; for eye colour, tier A
+      means the lead replicated in the paper's own independent sample
+    references: [ModuleReadme]
+  sleep_rhythm_quirks:
+    selection: >-
+      For each trait, the genome-wide significant independent lead variants (P < 5e-8) of the largest
+      study of that trait, read from the study's own tables: daytime napping, insomnia symptoms,
+      restless legs, walking pace, keeping time to a musical beat, handedness and the variability of
+      reaction time. A lead that replicated in an independent sample is tier A, a lead significant in
+      its source study only tier B, and a suggestive lead the study lists tier C
+    references: [ModuleReadme]
+  eyes_ears:
+    selection: >-
+      For each trait, the genome-wide significant lead variants of one source study: open-angle
+      glaucoma (Gharahkhani et al. 2021, PMID 33627673), corneal thickness, keratoconus, Fuchs corneal
+      dystrophy, otosclerosis, vertigo and the cornea's response to an air puff. Sixteen
+      corneal-thickness variants are second signals that the study's conditional analysis found near a
+      lead. A variant confirmed in an independent sample is tier A, any other tier B, and tier S marks
+      a confirmed variant that at least doubles the odds
+    references: [ModuleReadme]
+  gut_liver_teeth:
+    selection: >-
+      For each of 18 traits of the gut, gullet, liver and teeth, the genome-wide significant lead
+      variants of one source study, from diverticular disease (Wu et al. 2023, PMID 37492107) and
+      gallstones (Fairfield et al. 2022, PMID 34651315) to tooth decay (Shungin et al. 2019, PMID
+      31235808). A variant confirmed in an independent sample, same allele and direction, is tier A,
+      any other tier B. Three lower-confidence groups are tier C, shown in sections of their own
+    references: [ModuleReadme]
+  lactose_tolerance:
+    selection: >-
+      Six variants of lactase persistence: the European persistence variant rs4988235 and its
+      marker rs182549, and four persistence variants found mainly in East Africa and Arabia, each from
+      the functional and population studies the README names. Every claim rests on a quote of its
+      paper
+    references: [ModuleReadme]
+  statin_response:
+    selection: >-
+      Nine variants in three sections (muscle symptoms, statin blood levels, LDL lowering). Three sit
+      in a gene and statin pair on which the CPIC guideline acts (PMID 35152405), five are exploratory
+      findings with no guideline behind them, and one (KIF6) is carried as a settled negative result.
+      Beside them the module carries CPIC's SLCO1B1 star-allele tables as published
+    references: [ModuleReadme]
+  drug_response:
+    selection: >-
+      One gene and one medicine: five positions of CYP2C19 that tell apart the versions *1, *2, *3, *4
+      and *17, with the result for each pair taken from the 2022 update of the CPIC guideline for
+      CYP2C19 and clopidogrel (PMID 35034351). The definitions of the gene versions and the tables from
+      pair to result are CPIC's and PharmVar's as published. No finding in the module is this
+      project's own measurement
+    references: [ModuleReadme]
   superhuman:
     selection: >-
       Rare protective and enhancing alleles taken from the Church laboratory's Protective and Enhancing
@@ -37,6 +136,11 @@ modules:
       revision (the papers listed below)
     references: [Church2026, JustSuperhumanGenI]
 references:
+  ModuleReadme: >-
+    The README.md the module ships in the registry, in the version this table lists. Read from the
+    installed module on 22 December 2026.
+  ModuleManifest: >-
+    The description in the module's manifest.json, in the version this table lists.
   Kulaga2024: >-
     Kulaga, A., et al. (2024). Just-DNA-Seq, open-source personal genomics platform: longevity science
     for everyone. arXiv:2403.19087.
