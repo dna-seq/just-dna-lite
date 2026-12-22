@@ -3500,6 +3500,47 @@ def test_sections_of_one_label_share_one_tab() -> None:
     assert out["afterReveal"] == ["module-pgx-0", "module-pgx-1"]    # a row in the second opens both, as one tab
 
 
+_PHONE_TABLES_JS = r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const cell = (c) => { const attrs = {}; return {colSpan: c.span || 1, rowSpan: c.rows || 1, textContent: c.text || '', attrs,
+  hasAttribute: (k) => k in attrs, setAttribute: (k, v) => { attrs[k] = v; }}; };
+const tables = input.tables.map(t => { const classes = new Set(t.classes);
+  return {classes, classList: {add: (c) => classes.add(c)},
+    tHead: t.head ? {rows: t.head.map(r => ({cells: r.map(cell)}))} : null,
+    tBodies: [{rows: t.body.map(r => ({cells: r.map(cell)}))}]}; });
+global.document = {addEventListener: () => {}, getElementById: () => null,
+  querySelectorAll: (sel) => sel.startsWith('table.ui:not') ? tables.filter(t => t.classes.has('ui') && !t.classes.has('variants') && !t.classes.has('detail-table')) : []};
+global.window = {addEventListener: () => {}, location: {hash: ''}};
+eval(input.script);
+labelPhoneTables();
+console.log(JSON.stringify(tables.map(t => ({cards: t.classes.has('phone-cards'),
+  labels: t.tBodies[0].rows.map(r => r.cells.map(c => c.attrs['data-label'] ?? null))}))));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run the report's script")
+def test_on_a_phone_every_other_table_names_each_cell_after_its_column() -> None:
+    """Below 600 px a table that is not a variant table reads as cards, each cell labelled from its header: the summary
+    panels and the comparison's overview were 760 to 1,100 px wide on a 390 px phone (Anton, 2026-12-22)."""
+    html = _two_module_report()
+    script = next(s for s in re.findall(r"<script>(.*?)</script>", html, re.S) if "labelPhoneTables" in s)
+    tables = [
+        {"classes": ["ui", "summary-panels"],
+         "head": [[{"text": "Section", "rows": 2}, {"text": "Read", "span": 2}], [{"text": " Anton "}, {"text": "Livia"}]],
+         "body": [[{"text": "Coronary"}, {"text": "3"}, {"text": "4"}], [{"text": "note", "span": 3}]]},
+        {"classes": ["ui", "variants"], "head": [[{"text": "Gene"}]], "body": [[{"text": "APOE"}]]},
+        {"classes": ["ui", "plain"], "head": None, "body": [[{"text": "x"}]]},
+    ]
+    payload = json.dumps({"script": script, "tables": tables})
+    run = subprocess.run(["node", "-e", _PHONE_TABLES_JS], input=payload, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr[-2000:]
+    summary, variants, headless = json.loads(run.stdout)
+    # the lowest header cell over each column, merged cells counted; a full-width cell keeps none
+    assert summary == {"cards": True, "labels": [["Section", "Anton", "Livia"], [None]]}
+    assert variants == {"cards": False, "labels": [[None]]}                               # variant tables have their own cards
+    assert headless == {"cards": False, "labels": [[None]]}
+
+
 @pytest.mark.parametrize(("flags", "shown"), [
     (["tier:B", "also_in:gut_liver_teeth"], f"evidence tier B (module's scale); also in the module {report_logic.get_module_display_name('gut_liver_teeth')}"),
     (["locus_overlap:rs34232196"], "shares its stretch of DNA with the variant rs34232196"),

@@ -726,7 +726,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
 - **Under 600 px every variant row is a card** (a report and a comparison alike, CSS only): gene and tier, then the genotype,
   the finding, the effect and the evidence, each cell naming itself from its `data-label` since the header is hidden; in a
   comparison each person's cells follow their name, the shared Evidence last, and the opened details stack each label over
-  its text. Tests match these cells with their `data-label`.
+  its text. Tests match these cells with their `data-label`. Every other table (summary panels, the comparison's overview, score, members and trait tables) is a card per row too: `labelPhoneTables` copies the lowest header cell over each column (merged cells counted) into its cells' `data-label`, labels floated beside the value, a cell spanning the row keeps none, and rows a deferred block adds are labelled when it loads; the table toolbar wraps, its search on a line of its own (Anton, 2026-12-22: "html reports must have a way to be read on phone"); the rule per screen size is [docs/REPORT_LAYOUT.md](docs/REPORT_LAYOUT.md). Test: `test_on_a_phone_every_other_table_names_each_cell_after_its_column`.
 - **Each row opens on an effect bar where the module states a size** (`report_logic.apply_effect_bars`, after
   `apply_directionality`; the maintainer, 2026-12-14): copies of the effect allele × the per-copy effect (ln of
   a ratio measure, a `beta` or `log(OR)` as written, read through the format's `EFFECT_MEASURE_NULLS`), divided

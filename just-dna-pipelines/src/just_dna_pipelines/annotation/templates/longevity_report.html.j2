@@ -764,6 +764,24 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
     table.detail-table > tbody > tr > th,
     .person-col table.detail-table > tbody > tr > th { width: auto; padding-bottom: 0.15rem; }
     .nested-table-shell { overflow-x: auto; }
+    /* Every other table (the summary panels, the comparison's overview, score and members tables) is a card per row
+       too: its first cell heads the card, each other cell a line naming its column (`labelPhoneTables` copies the
+       header into data-label), so nothing on a phone needs a sideways drag (Anton, 2026-12-22). */
+    table.phone-cards { display: block; min-width: 0 !important; width: 100%; }
+    table.phone-cards > thead { display: none; }
+    table.phone-cards > tbody { display: block; }
+    table.phone-cards > tbody > tr { display: block; padding: 0.45rem 0.2rem; border-top: 2px solid var(--line-strong); }
+    table.phone-cards > tbody > tr > td,
+    table.phone-cards > tbody > tr > th { display: flow-root; width: auto !important; max-width: none;
+        padding: 0.15rem 0.45rem 0.15rem 9.6rem; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+    table.phone-cards > tbody > tr > :first-child,
+    table.phone-cards > tbody > tr > td[colspan] { padding-left: 0.45rem; font-weight: 700; }
+    table.phone-cards > tbody > tr > td[colspan] { font-weight: inherit; }
+    table.phone-cards > tbody > tr > [data-label]:not(:first-child)::before { content: attr(data-label); float: left;
+        width: 8.6rem; margin-left: -9.15rem; color: var(--muted); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em;
+        text-transform: uppercase; overflow-wrap: anywhere; }
+    .table-toolbar { flex-wrap: wrap; gap: 0.5rem; }
+    .table-search { flex: 1 1 100%; }
 }
 
 @media print {
@@ -816,6 +834,8 @@ function withTableLoaded(tbodyId, then) {
         deferredLoads[tbodyId] = decodeDeferred(block).then(function(part) {
             const tbody = document.getElementById(tbodyId);
             if (part.tail) tbody.insertAdjacentHTML("beforeend", part.tail);
+            const table = part.tail ? tbody.closest("table") : null;
+            if (table && table.matches(PHONE_CARD_TABLES)) labelPhoneTable(table);
             deferredDetails[tbodyId] = part.details;
             block.remove();
         });
@@ -988,6 +1008,53 @@ function setupCompareScroll() {
     boxes.forEach(box => observer.observe(box));
 }
 document.addEventListener("DOMContentLoaded", setupCompareScroll);
+
+/* On a phone every table that is not a variant table reads as cards (CSS `phone-cards`): each body cell takes its
+   column's header text as data-label, counting colspans; a cell spanning the whole row keeps none. */
+const PHONE_CARD_TABLES = "table.ui:not(.variants):not(.detail-table), table.trait-table";
+
+function labelPhoneTables() {
+    document.querySelectorAll(PHONE_CARD_TABLES).forEach(labelPhoneTable);
+}
+
+function labelPhoneTable(table) {
+    const headRows = table.tHead ? Array.from(table.tHead.rows) : [];
+    if (!headRows.length) return;
+    // The header as a grid, merged cells counted: a column's label is the lowest header cell over it ("Livia", not the
+    // group above it, which made each label four lines on a phone).
+    const grid = headRows.map(function() { return []; });
+    headRows.forEach(function(row, r) {
+        let col = 0;
+        Array.from(row.cells).forEach(function(th) {
+            while (grid[r][col] !== undefined) col++;
+            const text = th.textContent.trim().replace(/\s+/g, " ");
+            for (let dr = 0; dr < (th.rowSpan || 1) && r + dr < grid.length; dr++) {
+                for (let dc = 0; dc < (th.colSpan || 1); dc++) grid[r + dr][col + dc] = { cell: th, text: text };
+            }
+            col += th.colSpan || 1;
+        });
+    });
+    const width = Math.max.apply(null, grid.map(function(row) { return row.length; }));
+    const heads = [];
+    for (let c = 0; c < width; c++) {
+        let text = "";
+        grid.forEach(function(row) { if (row[c] && row[c].text) text = row[c].text; });
+        heads.push(text);
+    }
+    Array.from(table.tBodies).forEach(function(body) {
+        Array.from(body.rows).forEach(function(row) {
+            let col = 0;
+            Array.from(row.cells).forEach(function(cell) {
+                if (!cell.hasAttribute("data-label") && (cell.colSpan || 1) < heads.length && heads[col]) {
+                    cell.setAttribute("data-label", heads[col]);
+                }
+                col += cell.colSpan || 1;
+            });
+        });
+    });
+    table.classList.add("phone-cards");
+}
+document.addEventListener("DOMContentLoaded", labelPhoneTables);
 
 function revealRow(event, id, loaded) {
     const row = document.getElementById(id);
