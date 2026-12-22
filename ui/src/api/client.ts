@@ -118,6 +118,9 @@ export interface ComparisonFile {
   modules: string[];
   not_compared: string[];
   versions_differ: Record<string, Record<string, (string | null)[]>>;
+  /** The modules each person's report showed apart (Drug Response), from the comparison's own manifest; absent or
+   * null for a file written before the manifest kept them, or a server that does not pass them yet. */
+  per_person?: string[] | null;
 }
 
 /** One sample's part of a job; `error` may be set on a succeeded entry (a PRS job names the ids it could not score). */

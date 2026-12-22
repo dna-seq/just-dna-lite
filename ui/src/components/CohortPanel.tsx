@@ -135,6 +135,7 @@ export function CohortView(props: ViewProps) {
     about: createSignal(props.cohort?.description ?? ""),
     nameState: createSignal<SaveState>("idle"),
     aboutState: createSignal<SaveState>("idle"),
+    sent: { name: 0, about: 0 },
   };
   const unsaved = () =>
     draft.nameState[0]() === "failed" || draft.aboutState[0]() === "failed"
@@ -161,11 +162,10 @@ export function CohortView(props: ViewProps) {
   const ownComparisons = () =>
     (props.comparisons.error ? [] : (props.comparisons() ?? [])).filter((comparison) => sameSet(comparison.samples, members()));
   const [reports] = createResource(() => ({ ids: members(), samples: props.samples }), memberReports);
-  // Modules every member ran that the comparison did not merge are the ones it shows per person (Drug Response).
+  // A comparison is described by its own manifest, never by today's samples (astra, round 3: an older report read as
+  // showing apart a module it had merged). Without the saved list, only the merged count is known.
   const comparisonWords = (comparison: ComparisonFile) =>
-    comparedWords(comparison.modules.length, shared()
-      .filter((m) => !comparison.modules.includes(m) && !comparison.not_compared.includes(m))
-      .map(props.moduleTitle)) || "no module";
+    comparedWords(comparison.modules.length, (comparison.per_person ?? []).map(props.moduleTitle)) || "no module";
   const ownReportCount = () => (reports.error ? 0 : (reports() ?? []).reduce((n, r) => n + r.reports.length, 0));
 
   // Each sample's name heads its column; a name two members share gets its folder, since the API wants each label
@@ -451,6 +451,9 @@ export interface AboutDraft {
   about: Signal<string>;
   nameState: Signal<SaveState>;
   aboutState: Signal<SaveState>;
+  /** How many saves each field has sent; kept here, not in About, so an answer arriving after a tab switch is still
+   * matched against the latest save. */
+  sent: { name: number; about: number };
 }
 
 /** Saving… / Saved / Not saved, beside a field saved on change (astra, 653706197, item 4). */
@@ -512,16 +515,28 @@ function AboutCohort(props: ViewProps & {
     setBusy(false);
     return ok;
   };
-  const save = async (c: CohortChange, setState: (s: SaveState) => void) => {
+  // Each field's saves are numbered; an answer is applied only to the save it belongs to, and only while the field
+  // still holds the text that was sent (astra, round 3: an answer for the first draft marked a second, unsent one
+  // "Saved"). Edited meanwhile, the field stays unsaved and its own blur sends it.
+  const sent = { name: 0, about: 0 };
+  const save = async (field: keyof typeof sent, c: CohortChange, current: () => string, value: string,
+                      setState: (s: SaveState) => void) => {
+    const revision = ++sent[field];
     setState("saving");
-    setState((await change(c)) ? "saved" : "failed");
+    const ok = await change(c);
+    if (revision !== sent[field]) return;
+    if (current() !== value) setState("idle");
+    else setState(ok ? "saved" : "failed");
   };
   const saveName = () => {
     const value = name().trim();
-    if (value !== (props.cohort?.name ?? "")) void save({ name: value }, setNameState);
+    if (value !== (props.cohort?.name ?? "")) void save("name", { name: value }, () => name().trim(), value, setNameState);
   };
   const saveAbout = () => {
-    if (about().trim() !== (props.cohort?.description ?? "")) void save({ description: about() }, setAboutState);
+    const value = about();
+    if (value.trim() !== (props.cohort?.description ?? "")) {
+      void save("about", { description: value }, about, value, setAboutState);
+    }
   };
   const remove = async (id: string) => {
     const before = props.allIds;
