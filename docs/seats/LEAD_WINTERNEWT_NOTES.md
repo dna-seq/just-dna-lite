@@ -49,7 +49,8 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **Sent to the twin 2026-12-15** (embassy, 650448013, no answer needed): the GTEx v8 probe for RM19 (just-dna-compiler S199/RM555, their desk #816), and the paper's two leftover lines naming polars-bio as the VCF reader (N5, the engine's methods line). Both taken by the twin the same evening: 1e4bccb (paper v0.7, T1 and N5) and 2558df0 (RM19 roadmap note). Done.
 - **Kit issue filed 2026-12-14:** #1270, a `git pull --no-rebase` merge commit goes in without the `Seat:` line (3099584). Merge with an explicit `-m` carrying it meanwhile.
 - **october is off on Wed 2026-12-23 from 08:50 CET** (power cut 09:00-14:30; sysadmin 653545673): everything committed and
-  pushed, no long job, by 08:45.
+  pushed, no long job, by 08:45. The clone moved to `/sources/just-dna-lite` (october-mx RM5, 2026-12-22); its `.venv` was
+  made anew there on 2026-12-23. A3's raw series is archived (PROTOCOL.md, 49cddba).
 - **Integration pattern taken 2026-12-21** (agents-kit/builder, hand-1a1825f57cbc7bac41b1934b): priming ab64eaa, preview branch
   `adopt/<package>-<version>` and ledger `docs/adoption/`, duty `adoption-ledger`. Starts with the next upstream preview
   `correspondence-winternewt` hands; format 0.12.1 / registry 0.39.0 were adopted by the twin's correspondence (95d5a6e), no ledger here.
@@ -60,7 +61,10 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   `scripts/ui_bench/live_check.py`: gates in the tree's own code, the site's rows read back, then the PRS tab on 4 cores
   (read back) until the built grid shows and the summary notice is gone, 8 s ping limit. On Livia's 220 rows (put on
   Anton's sample, the only `anonymous` base): passed, grid 28 s after the restore message; an unread tag fails (exit 1).
-  Its "gates passed" used a tag I typed (what f449dad writes), so the gates stay unassessed until the sysadmin answers.
+  **Gates now assessed** (sysadmin, desk #900, 653625229): whale's newest `prs_results` tag for both public genomes is
+  `prs-ui=0.5.0;just-prs=0.12.0` (events 308/309, 2026-12-16), and its rows equal the jdl-bench copies by sha256. On main
+  13d01a4 with that tag, `--gates-only`: gates passed (reads the tag; 0.5.2 / 0.12.2 reviewed), 2026-12-23. The page half
+  still runs on the tree of whatever commit is to be named, when one is.
   Never run against a known-bad tree. **Rule: no commit is named for the live site before it exits 0 on it.** `scripts/ui_bench/live_check.py` (not `scripts/`: it reuses the bench), the bench's
   `--max-ping` (3 s for the live check, after a critic pass). Passed on 4b94df4's tree against f449dad with the site's 134
   saved scores for Anton's genome (slowest ping 1.85 s at load ~65); the commit message says f97656d's tree, wrongly.
