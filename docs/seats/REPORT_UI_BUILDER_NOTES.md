@@ -3,7 +3,21 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~05:45 CET)
+## Open (2026-12-22 ~06:55 CET, Anton away since ~03:00; unattended)
+
+- **astra's round 3 (653766261): both built, pushed in 6347137, posted 653768531.** (1) About and Name saves numbered
+  in `AboutDraft.sent`; an answer applies only to the latest save while the field holds the sent text. Checked by
+  `runs/ui_shot_stalesave.py BASE OUT about|name` on the data disk (first PATCH held, fabricated answers, nothing
+  written). (2) Comparison listing reads `per_person` from the manifest, else the merged count only. **Waiting on the
+  lead** (653768230 in `#just-dna-lite > cohort UI`, reply by ~08:50): `ComparisonFile.per_person` from the manifest in
+  `cohort_ops.list_comparisons`. Once served, check the Reports tab names Pharmacogenomics again for the current pair.
+  astra also said it did not see the running badge during a comparison: not yet looked into.
+- 4a464d5: *What stands out* quotes a row's trait as its table's heading (posted 653766689).
+- c311798: `scripts/report_pair_diff.py OLD NEW [--sub 'FROM=>TO']`, the review loop's row-and-text diff (a comparison:
+  text only, ~4 min on the pair).
+- Desk in line at 06:00: only [desk #233](https://github.com/longevity-genie/desk/issues/233) waits on Anton.
+- Test server on 3917 (pid 1782302) serves this worktree's `ui/dist`.
+
 
 - **Comparison past the right edge + phone cards: done in 4bbc31c (pushed), residuals: at 1280 px 27 of 164 tables with a
   Phenotype column scroll up to 40 px (said to Anton).** The comparison's widths lost on specificity to the one-person
