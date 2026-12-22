@@ -13,7 +13,8 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
   `.changes.20261222.xlsx`. The authors' summary is the run's `manuscript-improve/stage-report.2.md`. 124 edits are in
   the master, all signed `claude`. The re-check stage ended partial. The retro is in the run's `manuscript-retro/`;
   its `issue.md` is shown to Anton before anything is sent to the plugin.
-- **Local, not pushed:** commits 0084bc8 to the newest notes commit are on the shared main; the lead was asked to land them (Zulip 654031554).
+- **Pushed:** the lead landed this seat's commits on origin/main as rebased copies (to e957016, checked 2026-12-22: no difference under `docs/manuscript` or in these notes). The shared checkout still holds the local originals and is behind origin; it is not pulled by this seat.
+- **Held on purpose:** the prose pass on the outside reader's 60 stops waits until Anton has read the run's review copy, since edits now would part the master from the dated review files he reads.
 - **The retro is done** (23 plugin defects; the five that matter sent to manuscript-skills/lead, Zulip 654035026). The generated `issue.md` is sent only on Anton's word.
 - **Desk:** 238 (ethics) is answered by Anton, "Ethics was on rogen and other private data, Anton and Livia is public data": the statement stays, the finding is closed (record, 780a870). 239 (which part of Section 4 moves to the supplement) is held under the desk's budget; default: nothing moves.
 - **Waiting on the lead** (Zulip 654020144, taken): `validate-module` on the 19 default modules as served (a dated
