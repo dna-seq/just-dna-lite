@@ -26,7 +26,6 @@ import yaml
 from just_dna_enricher.eutils import EutilsClient, EutilsSettings, is_missing
 from just_dna_enricher.literature import bibliographic
 from just_dna_format.manifest import ModuleManifest, read_manifest
-from just_dna_format.spec import Defaults
 from just_dna_pipelines.module_config import find_lead_table
 from pydantic import BaseModel, ConfigDict
 
@@ -45,6 +44,12 @@ BIBLIOGRAPHY_JSON = "S4_bibliography.json"
 # literature module chose its variants). Kept beside the output and rendered as each module's Curation line.
 CURATION_YAML = "S4_curation.yaml"
 DATABASE_LAYER = "annotation"
+# A module is drafted from a database only when its rows are that database's own records: a ClinVar aggregate
+# (its method says so) or rows taken from an aggregator's records (ClinVar, ClinPGx). A literature module that
+# consults the GWAS Catalog or CPIC on its annotation layer is still literature (the writer, 2026-12-22: Big
+# Five, Muscle and strength and Statin response lost their paper lists).
+AGGREGATE_METHODS = frozenset({"clinvar-aggregate"})
+AGGREGATE_SOURCES = frozenset({"clinvar", "clinpgx"})
 _LOG_SCALAR_RE = re.compile(r"^(?P<key>[a-z][a-z0-9_]*): (?P<value>\S.*)$")
 _PMID_RE = re.compile(r"^[0-9]+$")
 
@@ -84,6 +89,8 @@ class ModuleSources(BaseModel):
     curator: str
     method: str
     authorship_kinds: list[str]
+    authorship_declared: list[str]
+    drafted_from: list[str]
     curator_type: str
     curator_type_basis: str
     lead_table: str
@@ -97,7 +104,7 @@ class ModuleSources(BaseModel):
 
     @property
     def database_derived(self) -> bool:
-        return any(row.layer == DATABASE_LAYER for row in self.sources)
+        return bool(self.drafted_from)
 
 
 class Bibliography(BaseModel):
@@ -209,25 +216,43 @@ def read_citations(module_dir: Path, lead_table: str) -> list[Citation]:
     return [Citation(pmid=pmid, doi=doi_by_pmid.get(pmid), rows=int(n)) for pmid, n in rows]
 
 
+def drafted_from_database(manifest: ModuleManifest, sources: list[SourceRow]) -> list[str]:
+    """The databases whose own records the module's rows were drafted from; empty for a literature module."""
+    annotation = [row for row in sources if row.layer == DATABASE_LAYER]
+    if manifest.method in AGGREGATE_METHODS or any(row.source in AGGREGATE_SOURCES for row in annotation):
+        return sorted({row.name for row in annotation})
+    return []
+
+
+def declared_authorship(manifest: ModuleManifest) -> list[str]:
+    """Each authorship entry as the manifest states it: who, role, kinds."""
+    return [f"{entry.who} ({entry.role}; {', '.join(entry.kind)})" for entry in manifest.authorship]
+
+
 def classify_curator(manifest: ModuleManifest, sources: list[SourceRow]) -> tuple[str, str]:
     """A curator *type* and the evidence for it, from the module's own provenance; never guessed.
 
-    A database feeding the annotation layer outranks the manifest's `curator`/`method`, because those
-    two fall back to the format's defaults when a spec states none, and a default is not a statement.
+    A module drafted from a database's records is database-derived whatever its manifest says. Otherwise the
+    method and the authorship decide: `expert-curated` is an expert's selection, rebuilt by an AI agent when an
+    authorship entry is an AI's; every entry an AI's is AI-generated; no entry is "Authorship not stated".
     """
-    defaults = Defaults()
     stated = f"manifest curator `{manifest.curator}`, method `{manifest.method}`"
-    databases = sorted({row.name for row in sources if row.layer == DATABASE_LAYER})
-    is_default = manifest.curator == defaults.curator and manifest.method == defaults.method
-    if databases:
-        note = " (the format's defaults, not a statement)" if is_default else ""
-        return f"Database-derived ({', '.join(databases)})", f"licence sidecar: {', '.join(databases)} feeds the annotation layer; {stated}{note}"
+    kinds = sorted({kind for entry in manifest.authorship for kind in entry.kind})
+    basis = f"{stated}; authorship kinds {kinds or 'none'}"
+    consulted = sorted({row.name for row in sources if row.layer == DATABASE_LAYER})
+    if consulted:
+        basis += f"; annotation layer from {', '.join(consulted)}"
+    drafted = drafted_from_database(manifest, sources)
+    if drafted:
+        return f"Database-derived ({', '.join(drafted)})", f"rows drafted from {', '.join(drafted)}; {basis}"
+    by_ai = [any(kind == "ai" for kind in entry.kind) for entry in manifest.authorship]
     if manifest.method == "expert-curated":
-        return "Expert", stated
-    kinds = {kind for entry in manifest.authorship for kind in entry.kind}
-    if not is_default and kinds == {"ai"}:
-        return "AI-generated", f"{stated}; authorship kinds {sorted(kinds)}"
-    return "Undetermined", f"{stated}; authorship kinds {sorted(kinds) or 'none'}"
+        return ("Expert selection, rebuilt by an AI agent" if any(by_ai) else "Expert"), basis
+    if by_ai and all(by_ai):
+        return "AI-generated", basis
+    if not by_ai:
+        return "Authorship not stated", basis
+    return "Undetermined", basis
 
 
 def read_module_sources(module_dir: Path) -> ModuleSources:
@@ -253,6 +278,8 @@ def read_module_sources(module_dir: Path) -> ModuleSources:
         curator=manifest.curator,
         method=manifest.method,
         authorship_kinds=sorted({kind for entry in manifest.authorship for kind in entry.kind}),
+        authorship_declared=declared_authorship(manifest),
+        drafted_from=drafted_from_database(manifest, sources),
         curator_type=curator_type,
         curator_type_basis=basis,
         lead_table=lead_table,
@@ -313,10 +340,14 @@ def _fmt_time(value: Optional[str]) -> str:
     return datetime.fromisoformat(value.replace("Z", "+00:00")).strftime("%Y-%m-%d %H:%M UTC")
 
 
+def _release(row: SourceRow) -> str:
+    return f"{row.name} `{row.dataset}`" if row.dataset else f"{row.name} (release not stated)"
+
+
 def _databases(module: ModuleSources) -> str:
     parts = []
     for row in module.sources:
-        release = f", release `{row.dataset}`" if row.dataset else ""
+        release = f", release `{row.dataset}`" if row.dataset else ", release not stated"
         parts.append(f"{row.name} ({row.layer} layer, {row.license or 'licence not stated'}{release})")
     return "; ".join(parts) or "none recorded"
 
@@ -402,14 +433,17 @@ def render_markdown(
         "publication time, digest), `sources.parquet` (the source databases, with their release where the build "
         "recorded one), `studies.parquet` and the lead table (the PubMed IDs each row cites), `literature.parquet` "
         "(the DOI PubMed gives for each PMID) and the build log shipped with the module. First author and year come "
-        "from PubMed (esummary) and are given for the literature-curated modules. For the database-derived modules "
-        "the curated source is the database release; the papers that database links to are counted here and "
+        "from PubMed (esummary) and are given for every module except the database-derived ones. For those the "
+        "curated source is the database release; the papers that database links to are counted here and "
         f"listed in `{CITATIONS_CSV}`.",
         "",
-        "Curator types: **Expert**, the manifest states method `expert-curated` (literature modules curated by hand "
-        "in Generation I and ported to the current format); **Database-derived**, the licence sidecar names a "
-        "database feeding the annotation layer, and the rows were drafted mechanically from that release. "
-        "Ensembl and ClinVar entries on the *resolution* layer only place an rsID on GRCh38; they are not evidence.",
+        "Curator types, read from each manifest's method and authorship: **Expert**, method `expert-curated`, "
+        "variants chosen by a human expert; **Expert selection, rebuilt by an AI agent**, the same, with an "
+        "authorship entry stating an AI agent rebuilt the evidence; **AI-generated**, every authorship entry is an "
+        "AI's; **Authorship not stated**, the manifest names no author; **Database-derived**, the rows were drafted "
+        "from a database's own records (ClinVar, ClinPGx). A literature module may still name a database such as the "
+        "GWAS Catalog or CPIC on its annotation layer. Ensembl and ClinVar entries on the *resolution* layer only "
+        "place an rsID on GRCh38; they are not evidence.",
         "",
     ]
     if snapshot and any(m.mirror_version is not None and (m.mirror_version != m.latest_version or m.mirror_digest != m.artifact_digest) for m in snapshot.modules):
@@ -426,13 +460,14 @@ def render_markdown(
     lines += [
         "## Summary",
         "",
-        "| Module | Version | Published | Curator type | Source database (release) | Lead rows | Study rows | Cited papers |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Module | Version | Published | Curator type | Authorship declared | Source database (release) | Lead rows | Study rows | Cited papers |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for m in modules:
-        dbs = "; ".join(f"{r.name} `{r.dataset}`" for r in m.sources if r.layer == DATABASE_LAYER) or "none (literature curation)"
+        dbs = "; ".join(_release(r) for r in m.sources if r.layer == DATABASE_LAYER) or "none (literature curation)"
+        authors = "; ".join(m.authorship_declared) or "none stated"
         lines.append(
-            f"| {m.title} (`{m.name}`) | {m.version} | {_fmt_time(m.published_at)[:10]} | {m.curator_type} | {dbs} | "
+            f"| {m.title} (`{m.name}`) | {m.version} | {_fmt_time(m.published_at)[:10]} | {m.curator_type} | {authors} | {dbs} | "
             f"{m.lead_rows:,} | {m.study_rows:,} | {len(m.citations):,} |"
         )
     lines.append("")
@@ -445,6 +480,7 @@ def render_markdown(
         lines += [
             f"- **Version** {m.version}, published {_fmt_time(m.published_at)}; artifact `{m.artifact_digest}`.",
             f"- **Curator type** {m.curator_type} ({m.curator_type_basis}).",
+            f"- **Authorship declared** {'; '.join(m.authorship_declared) or 'none stated'}.",
             f"- **Built from** {_built_from(m)}.",
             f"- **Databases by layer** {_databases(m)}.",
         ]
@@ -499,7 +535,7 @@ def _common_columns(snapshot: Optional[Snapshot], as_of: Optional[datetime]) -> 
 def write_modules_csv(path: Path, modules: list[ModuleSources], snapshot: Optional[Snapshot], as_of: Optional[datetime]) -> None:
     common = _common_columns(snapshot, as_of)
     fields = [*common, "module", "title", "version", "published_at", "artifact_digest", "content_signature", "curator",
-              "method", "authorship_kinds", "curator_type", "curator_type_basis", "built_from", "source_databases",
+              "method", "authorship_kinds", "authorship_declared", "curator_type", "curator_type_basis", "built_from", "source_databases",
               "lead_table", "lead_rows", "variant_count", "gene_count", "study_rows", "cited_papers", "cited_papers_with_doi"]
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
@@ -508,7 +544,8 @@ def write_modules_csv(path: Path, modules: list[ModuleSources], snapshot: Option
             writer.writerow({
                 **common, "module": m.name, "title": m.title, "version": m.version, "published_at": m.published_at or "",
                 "artifact_digest": m.artifact_digest, "content_signature": m.content_signature or "", "curator": m.curator,
-                "method": m.method, "authorship_kinds": ";".join(m.authorship_kinds), "curator_type": m.curator_type,
+                "method": m.method, "authorship_kinds": ";".join(m.authorship_kinds),
+                "authorship_declared": "; ".join(m.authorship_declared), "curator_type": m.curator_type,
                 "curator_type_basis": m.curator_type_basis, "built_from": _built_from(m), "source_databases": _databases(m),
                 "lead_table": m.lead_table, "lead_rows": m.lead_rows, "variant_count": m.variant_count or "",
                 "gene_count": m.gene_count or "", "study_rows": m.study_rows, "cited_papers": len(m.citations),

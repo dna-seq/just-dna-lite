@@ -108,7 +108,7 @@ def test_curator_type_reads_provenance_and_refuses_defaults(modules: list[Module
     manifest = read_manifest(V1_PORT / expert.name / "manifest.json")
     defaults = Defaults()
     unstated = manifest.model_copy(update={"curator": defaults.curator, "method": defaults.method, "authorship": []})
-    assert classify_curator(unstated, [])[0] == "Undetermined"
+    assert classify_curator(unstated, [])[0] == "Authorship not stated"
     ai_only = manifest.model_copy(
         update={"method": "ai-draft", "authorship": [Contribution(who="some-model", role="created", kind=["ai"])]}
     )
