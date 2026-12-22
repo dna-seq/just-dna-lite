@@ -15,6 +15,23 @@ export interface SampleInfo {
   sex: string | null;
   annotated_modules: string[];
   reports: number;
+  /** The build the normalized file is on (null before it is read); absent from a server that does not say. */
+  analysed_build?: string | null;
+  /** The build a lifted file came from (GRCh37), else null. */
+  lifted_from?: string | null;
+  /** The build the file or the sample form declares. */
+  declared_build?: string | null;
+  species?: string | null;
+}
+
+/** The build a sample is on, as a person reads it: the one it was analysed on, saying when it was lifted, else the
+ * one it declares, marked as not read yet. */
+export function buildText(sample: SampleInfo): string {
+  const analysed = sample.analysed_build;
+  if (analysed) return sample.lifted_from ? `${analysed}, lifted from ${sample.lifted_from}` : analysed;
+  const declared = sample.declared_build ?? sample.reference_genome;
+  if (sample.analysed_build === null && declared) return `${declared} (declared, not read yet)`;
+  return declared;
 }
 
 export interface PublicSample {

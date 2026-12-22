@@ -13,6 +13,7 @@ import {
   type CohortChange,
   type ComparisonFile,
   type ExampleCohort,
+  buildText,
   type JobView,
   type ReportFile,
   type SampleInfo,
@@ -672,7 +673,7 @@ function AboutCohort(props: ViewProps & {
                   <tr>
                     <td><b>{props.memberLabel(id)}</b></td>
                     <td class="file-cell">{sample()?.sample ?? id.split("/").pop()} <span class="muted">({id.split("/")[0]})</span></td>
-                    <td>{sample()?.reference_genome ?? "?"}</td>
+                    <td>{(() => { const s = sample(); return s ? buildText(s) : "?"; })()}</td>
                     <td>{sample()?.sex ?? ""}</td>
                     <td>{sample()?.license ?? ""}</td>
                     <td>{sample()?.annotated_modules.length ?? 0}</td>

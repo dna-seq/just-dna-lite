@@ -23,11 +23,29 @@ const FIELDS: { key: TextField; label: string; options?: string[]; hint?: string
   { key: "study_name", label: "Study" },
 ];
 
+/** What a person typed into a sample's details and has not saved; held by the list above the form, by sample id, so a
+ * search that rebuilds the list or the refresh a save causes never drops it (astra's review, 2026-12-22). */
+export type DetailsDraft = Partial<SampleDetails>;
+
+/** The draft left once a save of `sent` succeeded: a field still holding the text that was sent is saved; a field
+ * typed again while the save was on its way keeps the newer text. */
+export function draftAfterSave(draft: DetailsDraft, sent: DetailsDraft): DetailsDraft {
+  const left: DetailsDraft = {};
+  for (const [key, text] of Object.entries(draft) as [keyof SampleDetails, unknown][]) {
+    if (!(key in sent) || JSON.stringify(text) !== JSON.stringify(sent[key])) Object.assign(left, { [key]: text });
+  }
+  return left;
+}
+
 /** A sample's details, the record the Reflex sample form edits (`GET`/`PATCH .../details`): read when opened, and
  * saved by Save, which sends only the fields that changed, so a field the other UI wrote meanwhile stays. */
-export function SampleDetailsForm(props: { sample: SampleInfo; readOnly: boolean; justSaved?: boolean; onSaved?: () => void }) {
-  const [stored, { mutate }] = createResource(() => props.sample, getSampleDetails);
-  const [edits, setEdits] = createSignal<Partial<SampleDetails>>({});
+export function SampleDetailsForm(props: {
+  sample: SampleInfo; readOnly: boolean; justSaved?: boolean; onSaved?: () => void;
+  draft: DetailsDraft; onDraft: (draft: DetailsDraft) => void;
+}) {
+  const [stored, { mutate }] = createResource(() => props.sample.sample_id, () => getSampleDetails(props.sample));
+  const edits = () => props.draft;
+  const setEdits = (draft: DetailsDraft) => props.onDraft(draft);
   // A save refreshes the sample list, which builds this form again: the editor says it was just saved.
   const [state, setState] = createSignal<SaveState>(props.justSaved ? "saved" : "idle");
   const value = (key: TextField | "notes"): string => (edits()[key] as string | undefined) ?? stored()?.[key] ?? "";
@@ -55,8 +73,9 @@ export function SampleDetailsForm(props: { sample: SampleInfo; readOnly: boolean
     setState("saving");
     try {
       mutate(await changeSampleDetails(props.sample, change));
-      setEdits({});
-      setState("saved");
+      const left = draftAfterSave(edits(), change);
+      setEdits(left);
+      setState(Object.keys(left).length === 0 ? "saved" : "idle");
       props.onSaved?.();
     } catch {
       setState("failed");

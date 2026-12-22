@@ -1,5 +1,5 @@
 import { createResource, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
-import { getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, type ReportFile, type SampleInfo } from "../api/client";
+import { getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, buildText, type ReportFile, type SampleInfo } from "../api/client";
 import { CohortPrsTab } from "./CohortPrs";
 import { Notice } from "./Fomantic";
 import { SampleQualityTable } from "./SampleQuality";
@@ -200,7 +200,13 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
       </div>
       <p class="view-meta">
         <span class="ui basic label"><i class="folder icon" aria-hidden="true" />Folder {props.sample.user}</span>
-        <span class="ui basic label"><i class="dna icon" aria-hidden="true" />{props.sample.reference_genome}</span>
+        <Show when={props.sample.species}>
+          <span class="ui basic label"><i class="paw icon" aria-hidden="true" />{props.sample.species}</span>
+        </Show>
+        <span class="ui basic label" classList={{ orange: Boolean(props.sample.lifted_from) }}
+              title={props.sample.lifted_from ? `The file was written on ${props.sample.lifted_from} and lifted to ${props.sample.analysed_build} when it was read; positions the chain could not carry are left out.` : undefined}>
+          <i class="dna icon" aria-hidden="true" />{buildText(props.sample)}
+        </span>
         <Show when={props.sample.sex}>
           <span class="ui basic label"><i class="user icon" aria-hidden="true" />{props.sample.sex}</span>
         </Show>

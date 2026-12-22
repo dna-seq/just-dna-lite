@@ -17,10 +17,11 @@ import {
   type CohortChange,
   type SampleInfo,
   type SampleListing,
+  buildText,
 } from "../api/client";
 import { CohortCard, cohortTitle, CohortView, samplesWord } from "./CohortPanel";
 import { Notice } from "./Fomantic";
-import { SampleDetailsForm } from "./SampleDetailsForm";
+import { SampleDetailsForm, type DetailsDraft } from "./SampleDetailsForm";
 import { SampleView } from "./SampleView";
 
 // The one user directory a public demo serves (the API's PUBLIC_USER).
@@ -91,6 +92,14 @@ function SampleEditor(props: {
   const [note, setNote] = createSignal<{ kind: "positive" | "negative"; text: string } | null>(null);
   const [detailsOpen, setDetailsOpen] = createSignal<ReadonlySet<string>>(new Set());
   const [detailsSaved, setDetailsSaved] = createSignal<string | null>(null);
+  // Unsaved details by sample id, kept here so a search or a list refresh that rebuilds a row keeps what was typed.
+  const [drafts, setDrafts] = createSignal<ReadonlyMap<string, DetailsDraft>>(new Map());
+  const draftOf = (id: string): DetailsDraft => drafts().get(id) ?? {};
+  const setDraft = (id: string, draft: DetailsDraft) => {
+    const next = new Map(drafts());
+    if (Object.keys(draft).length === 0) next.delete(id); else next.set(id, draft);
+    setDrafts(next);
+  };
   const toggleDetails = (id: string) => {
     const next = new Set(detailsOpen());
     if (!next.delete(id)) next.add(id);
@@ -187,7 +196,7 @@ function SampleEditor(props: {
                         <span class="sample-name">
                           <span class="sample-title">{sample.label ?? sample.sample}</span>
                           <span class="sample-sub">
-                            {sample.sample} · {sample.reference_genome} · {sample.reports} {sample.reports === 1 ? "report" : "reports"}
+                            {sample.sample} · {sample.species ? `${sample.species} · ` : ""}{buildText(sample)} · {sample.reports} {sample.reports === 1 ? "report" : "reports"}
                           </span>
                         </span>
                         <StatusLabel sample={sample} />
@@ -210,7 +219,9 @@ function SampleEditor(props: {
                     </div>
                     <Show when={detailsOpen().has(sample.sample_id)}>
                       <SampleDetailsForm sample={sample} readOnly={props.readOnly}
-                                         justSaved={detailsSaved() === sample.sample_id}
+                                         justSaved={detailsSaved() === sample.sample_id && !drafts().has(sample.sample_id)}
+                                         draft={draftOf(sample.sample_id)}
+                                         onDraft={(draft) => { setDraft(sample.sample_id, draft); if (Object.keys(draft).length) setDetailsSaved(null); }}
                                          onSaved={() => { setDetailsSaved(sample.sample_id); props.onChanged(); }} />
                     </Show>
                   </li>
