@@ -300,6 +300,12 @@ h2 {
     font-weight: 500;
     line-height: 1.2;
 }
+/* The sticky tab bar covers the top of the window: anything scrolled to stops below it (`--tabbar-h`, set by
+   setupReportTabs). */
+main.tabs-on .report-section, main.tabs-on .table-toolbar, main.tabs-on .table-search, main.tabs-on tr[id] {
+    scroll-margin-top: calc(var(--tabbar-h, 3.5rem) + 0.75rem);
+}
+.table-search { scroll-margin-bottom: 1rem; }
 .report-tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.6rem 0; margin-bottom: 1rem; background: var(--canvas, #f5f7fa); border-bottom: 1px solid #d9e2ec; }
 .report-tab { border: 1px solid #b8c7d6; background: #fff; color: #243b53; border-radius: 6px; padding: 0.35rem 0.75rem; cursor: pointer; font: inherit; font-size: 0.9rem; }
 main.tabs-on > [hidden] { display: none !important; }
@@ -844,6 +850,11 @@ function setupReportTabs() {
     });
     main.insertBefore(bar, main.firstChild);
     main.classList.add("tabs-on");
+    const measureBar = function() {
+        main.style.setProperty("--tabbar-h", bar.offsetHeight + "px");
+    };
+    measureBar();
+    window.addEventListener("resize", measureBar);
     const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
     if (target) activateTabFor(target); else activateReportTab("overview");
     const deferredTable = !target && location.hash ? deferredIndex()[location.hash.slice(1)] : null;
@@ -874,7 +885,9 @@ function revealRow(event, id, loaded) {
     }
     event.preventDefault();
     activateTabFor(row);
+    const wasHidden = row.classList.contains("preview-overflow");
     row.classList.remove("preview-overflow");
+    if (wasHidden) countShownRows(row.parentElement);
     let fold = row.closest("details");
     while (fold) {
         fold.open = true;
@@ -906,6 +919,20 @@ function toggleLoadedTableRows(button, tbodyId) {
     button.setAttribute("aria-expanded", openAll ? "true" : "false");
     button.textContent = openAll ? "Close" : "Open all";
     setTableStatus(tbodyId, rows.length, openAll);
+}
+
+/* A row opened past the preview (from a link) joins the rows shown: the status counts what is visible. */
+function countShownRows(tbody) {
+    if (!tbody || !tbody.id) return;
+    const status = document.getElementById(tbody.id + "Status");
+    if (!status) return;
+    const rows = directPreviewRows(tbody);
+    const shown = rows.filter(function(row) {
+        return !row.classList.contains("preview-overflow") && !row.classList.contains("search-miss");
+    }).length;
+    status.innerHTML = shown === rows.length
+        ? "Showing all <strong>" + rows.length + "</strong> rows"
+        : "Showing <strong>" + shown + "</strong> of " + rows.length + " rows";
 }
 
 function setTableStatus(tbodyId, total, openAll) {
@@ -953,6 +980,23 @@ function filterLoadedTableRows(input, tbodyId) {
     if (status) {
         status.innerHTML = "<strong>" + matched + "</strong> of " + rows.length + " rows match";
     }
+    keepInView(input);
+}
+
+/* The search box sits under its table, so a query moves it while the reader types: one that hides rows lifts it toward
+   the sticky tab bar, one that matches rows past the preview pushes it thousands of pixels below the window. Scroll it
+   back into view, below the bar (scroll-margin-top) or above the window's foot. Done on the next frame and at once: the
+   browser's own scroll after a keystroke cancelled a smooth scroll started in the input event. */
+function keepInView(input) {
+    if (!input || !input.scrollIntoView) return;
+    window.requestAnimationFrame(function() {
+        const box = input.getBoundingClientRect();
+        const bar = document.querySelector(".report-tabs");
+        const barBottom = bar ? bar.getBoundingClientRect().bottom : 0;
+        if (box.top < barBottom || box.bottom > window.innerHeight) {
+            input.scrollIntoView({block: "nearest", behavior: "instant"});
+        }
+    });
 }
 
 /* Each row's question is written once, on its `.ai-explain-links` container (`data-q`, already URL-encoded),

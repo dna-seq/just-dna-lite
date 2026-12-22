@@ -3258,18 +3258,26 @@ def test_a_trait_module_marks_nothing() -> None:
 
 _REVEAL_DOM_JS = r"""
 const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
-const classes = new Set(input.classes);
 const fold = { open: false, parentElement: null };
 fold.closest = () => null;
-const row = { classList: { remove: c => classes.delete(c) }, closest: s => input.in_fold ? fold : null,
-              scrollIntoView: () => {}, focused: false, focus: function() { this.focused = true; } };
+function previewRow(cls) { const c = new Set(cls); return { hasAttribute: a => a === "data-preview-row",
+    classList: { remove: x => c.delete(x), contains: x => c.has(x) } }; }
+const row = previewRow(input.classes);
+Object.assign(row, { closest: s => input.in_fold ? fold : null,
+              scrollIntoView: () => {}, focused: false, focus: function() { this.focused = true; } });
+// The table: one row in the preview, one still past it, then the row the link opens.
+const tbody = { id: "t", children: [previewRow([]), previewRow(["preview-overflow"]), row] };
+row.parentElement = tbody;
+const status = { innerHTML: "Showing first 1 of 3 rows" };
 global.window = { addEventListener: () => {} };
 global.history = { replaceState: () => {} };
-global.document = { addEventListener: () => {}, getElementById: id => id === input.id ? row : null, querySelector: () => null };
+global.document = { addEventListener: () => {}, querySelector: () => null,
+    getElementById: id => id === input.id ? row : id === "tStatus" ? status : null };
 eval(input.script);
 let prevented = false;
 revealRow({ preventDefault: () => { prevented = true; } }, input.id);
-console.log(JSON.stringify({ hidden: classes.has("preview-overflow"), open: fold.open, focused: row.focused, prevented }));
+console.log(JSON.stringify({ hidden: row.classList.contains("preview-overflow"), open: fold.open, focused: row.focused,
+                             prevented, status: status.innerHTML }));
 """
 
 
@@ -3297,7 +3305,9 @@ def test_every_counted_higher_risk_row_is_listed_linked_and_reachable_past_the_p
     payload = json.dumps({"script": script, "id": risky[-1]["risk_anchor"], "classes": ["variant-summary", "risk-row", "preview-overflow"], "in_fold": True})
     run = subprocess.run(["node", "-e", _REVEAL_DOM_JS], input=payload, capture_output=True, text=True)
     assert run.returncode == 0, run.stderr[-2000:]
-    assert json.loads(run.stdout) == {"hidden": False, "open": True, "focused": True, "prevented": True}
+    # The table's status counts the opened row: it said "Showing first 10" over row 12.
+    assert json.loads(run.stdout) == {"hidden": False, "open": True, "focused": True, "prevented": True,
+                                      "status": "Showing <strong>2</strong> of 3 rows"}
 
 
 # --- A carrier estimate is drawn for the reader's own genotype, in words (issue 47; the maintainer, 2026-12-20) ---
@@ -3421,7 +3431,7 @@ function el(tag, attrs) {
         appendChild(c) { c.parent = this; this.children.push(c); }, insertBefore(c) { c.parent = this; this.children.unshift(c); },
         contains(x) { while (x) { if (x === this) return true; x = x.parent; } return false; },
         querySelectorAll(sel) { const out = []; const walk = n => n.children.forEach(c => { if (c.className === "report-tab") out.push(c); walk(c); }); walk(this); return out; },
-        offsetTop: 0};
+        offsetTop: 0, offsetHeight: 40, style: {setProperty() {}}};
     return e;
 }
 const main = el("main", {"data-tabbed": ""});
@@ -3442,7 +3452,7 @@ eval(input.script);
 setupReportTabs();
 const shown = () => main.children.filter(c => c.tagName === "section" && !c.hidden).map(c => c.id);
 const out = {tabs: main.children[0].children.map(b => b.textContent), first: shown()};
-const row = ids[input.row]; row.classList = {remove: () => {}}; row.closest = () => null; row.scrollIntoView = () => {}; row.focus = () => {};
+const row = ids[input.row]; row.classList = {remove: () => {}, contains: () => false}; row.closest = () => null; row.scrollIntoView = () => {}; row.focus = () => {};
 revealRow({preventDefault: () => {}}, input.row);
 out.afterReveal = shown();
 console.log(JSON.stringify(out));

@@ -389,7 +389,7 @@ function element(id, extra) {
 let focused = null, inserted = "";
 const tbody = element(input.tbody, { insertAdjacentHTML(where, html) {
     inserted += html;
-    for (const m of html.matchAll(/<tr class="([^"]*)" id="([^"]+)"/g)) element(m[2], { classList: { remove: () => {} } });
+    for (const m of html.matchAll(/<tr class="([^"]*)" id="([^"]+)"/g)) element(m[2], { classList: { remove: () => {}, contains: () => false } });
 } });
 element(input.tbody + "Deferred", { textContent: input.block });
 element("deferredIndex", { textContent: input.index });
