@@ -512,8 +512,11 @@ function AboutCohort(props: ViewProps & {
     props.onAdding(!props.adding);
     // Into view and ready to type once drawn (it opened below the fold at 1600×900).
     queueMicrotask(() => requestAnimationFrame(() => {
-      picker?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      search?.focus();
+      // Its heading near the top, so the first candidates show below the search (astra: at 1366×768 the frame ended
+      // before the first one).
+      picker?.scrollIntoView({ behavior: "smooth", block: "start" });
+      // Without preventScroll the focus jumps to the input at once and cancels the smooth scroll halfway.
+      search?.focus({ preventScroll: true });
     }));
   };
 
@@ -757,19 +760,27 @@ function AboutCohort(props: ViewProps & {
                               : "has none of the modules every sample here has"}
                           </Show>
                         </span>
+                        {/* The warning and its Add anyway in one box, read together (astra's round 2, item 4). */}
                         <Show when={repeat()}>
                           {(same) => (
                             <span class="repeat-note">
-                              <i class="exclamation triangle icon" aria-hidden="true" />
-                              Looks like {props.memberLabel(same())} ({same().split("/")[0]}), already in the cohort: add it only for a second analysis of the same person.
+                              <span>
+                                <i class="exclamation triangle icon" aria-hidden="true" />
+                                Looks like {props.memberLabel(same())} ({same().split("/")[0]}), already in the cohort: add it only for a second analysis of the same person.
+                              </span>
+                              <button type="button" class="ui mini orange button" disabled={busy()}
+                                      onClick={() => void add(sample.sample_id)}>
+                                <i class="plus icon" aria-hidden="true" />Add anyway
+                              </button>
                             </span>
                           )}
                         </Show>
                       </span>
-                      <button type="button" class="ui mini button" classList={{ teal: !repeat(), orange: repeat() !== undefined }}
-                              disabled={busy()} onClick={() => void add(sample.sample_id)}>
-                        <i class="plus icon" aria-hidden="true" />{repeat() ? "Add anyway" : "Add"}
-                      </button>
+                      <Show when={repeat() === undefined}>
+                        <button type="button" class="ui mini teal button" disabled={busy()} onClick={() => void add(sample.sample_id)}>
+                          <i class="plus icon" aria-hidden="true" />Add
+                        </button>
+                      </Show>
                     </li>
                   );
                 }}
