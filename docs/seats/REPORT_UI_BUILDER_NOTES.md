@@ -22,14 +22,23 @@ beside this file.
 - **Tonight's loop (Anton 653698439, asleep): cohort computed, real screenshots, kron-fm/astra reviewing, fixes landed,
   a morning summary.** Split agreed with the lead (653702690): API theirs, compute/screens/astra/report+UI fixes mine.
   Job 6984381 (compute, 25 min) annotated Anton + Livia into `cohort-review` and the five O-family genomes (Anton's
-  word through correspondence, 653701286) into `ofamily-private`, all production modules. O-family: results and
-  screens to Anton by direct message only, never in a channel or `public`, until Oksana agrees.
-  Landed tonight: b7177b9 (example cohorts, downloads), 61722df (astra round 1: six fixes; Sample editor upload and
-  remove; comparison wording "Neither file"), 2ffb86d (double negative), 63ad2b3 (Polygenic scores tab). Round 2 sent
-  to astra (653711493, public pair, comparison report included); waiting for its answer. Asked the lead for a score
-  list route so the PRS tab can pick from a searchable catalog (653711659). Private seven-person comparison
-  (cohort `c-a7c628d6` in `ofamily-private`) running as job 20261221T235700Z-3a82bd81; screens of it go to Anton by
-  DM. Then: astra round 2 fixes, the morning summary in `#just-dna-lite > comparison report`.
+  word through correspondence, 653701286) into `ofamily-private`, all production modules. **O-family: results and
+  screens to Anton by direct message only, never in a channel, to astra or in `public`, until Oksana agrees.**
+  Landed tonight (all pushed): b7177b9 example cohorts and downloads; 61722df astra round 1 (six fixes) + Sample
+  editor upload/remove + "Neither file"; 2ffb86d double negative; 63ad2b3 Polygenic scores tab; 43caff4 score picker
+  on the lead's `/api/prs/scores` (4d7b47f); 2308bf3 per-person blocks name the person and read their own ancestry
+  (they all showed the first person's); 4e43179 one Drug Response tab in a comparison.
+  Sent: round 2 to astra 653711493 (public pair, comparison report), no answer yet; private seven-person screens to
+  Anton by DM 653715535 (cohort `c-a7c628d6` "Anton, Livia and the O-family" in `ofamily-private`).
+  **Open:** (1) the seven-person comparison is 367 MB of HTML, >30 s to load: a design change (per-module pages on
+  demand, or each person's details written once); Anton wants UI ideas as a picture, so bring a mockup with the
+  proposal. (2) astra's round 2 findings. (3) the morning summary in `#just-dna-lite > comparison report` (public
+  pair screens only there; O-family only by DM). (4) a rerun of the private comparison on the fixed code
+  (job 20261222T001825Z-3e5bedb2) to check the two report fixes on it. (5) Sample details (lead's d6c37ef
+  GET/PATCH .../details) not in the editor yet. (6) The lead's score search ranks curated scores first, so "height"
+  lists BMI first: tell the lead.
+- Test server: my API on 127.0.0.1:3917 from `.worktrees/cohort-ui` (check `/proc/PID/environ` before stopping it; never
+  `pkill -f`). Screenshot scripts: playwright via `uv run --script`, chromium under the data disk's ms-playwright cache.
 
 ## Landed 2026-12-21 evening (all pushed)
 
