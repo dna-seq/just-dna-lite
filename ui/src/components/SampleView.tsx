@@ -85,9 +85,16 @@ export function ReportItem(props: {
   /** The badge's word for the latest item: "Last completed" while a newer run goes (astra's round 2, item 5). */
   latestWord?: string;
   action?: string;
+  /** Opens the report in the app instead (a plain click); a middle click or Ctrl+click still opens it in a new tab. */
+  onOpen?: () => void;
 }) {
+  const click = (event: MouseEvent) => {
+    if (!props.onOpen || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    props.onOpen();
+  };
   return (
-    <a class="item report-item" href={props.href} target="_blank" rel="noopener" title={props.fileName}>
+    <a class="item report-item" href={props.href} target="_blank" rel="noopener" title={props.fileName} onClick={click}>
       <i class={`large ${props.icon} icon`} aria-hidden="true" />
       <div class="content">
         <div class="header">

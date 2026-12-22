@@ -253,6 +253,8 @@ export function CohortView(props: ViewProps) {
 
   const title = () => (props.cohort ? cohortTitle(props.cohort, props.samples) : (props.example?.name ?? ""));
   const latestName = () => ownComparisons()[0]?.name;
+  // The comparison shown inside the cohort view (Anton, 2026-12-22: "it is fine to use the panel"); null shows the list.
+  const [viewing, setViewing] = createSignal<{ url: string; title: string } | null>(null);
   return (
     <section class="view">
       <div class="banner">
@@ -336,8 +338,13 @@ export function CohortView(props: ViewProps) {
                             <Show when={stale()}><p>It was started before the cohort changed, for those samples only.</p></Show>
                           </div>
                           <a class="ui teal button" href={comparisonUrl(props.user, current().job.output_path ?? "")}
-                             target="_blank" rel="noopener">
-                            <i class="external alternate icon" aria-hidden="true" />Open comparison
+                             target="_blank" rel="noopener"
+                             onClick={(event) => {
+                               if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                               event.preventDefault();
+                               setViewing({ url: comparisonUrl(props.user, current().job.output_path ?? ""), title: `The comparison of ${who()}` });
+                             }}>
+                            <i class="columns icon" aria-hidden="true" />Open comparison
                           </a>
                         </div>
                       </Match>
@@ -357,6 +364,23 @@ export function CohortView(props: ViewProps) {
                 );
               }}
             </Show>
+            <Show when={viewing()}>
+              {(shown) => (
+                <div class="report-viewer">
+                  <div class="report-viewer-bar">
+                    <button type="button" class="ui small basic button" onClick={() => setViewing(null)}>
+                      <i class="arrow left icon" aria-hidden="true" />All reports
+                    </button>
+                    <span class="report-viewer-title">{shown().title}</span>
+                    <a class="ui small basic teal button" href={shown().url} target="_blank" rel="noopener">
+                      <i class="expand icon" aria-hidden="true" />Full screen
+                    </a>
+                  </div>
+                  <iframe class="report-frame" src={shown().url} title={shown().title} />
+                </div>
+              )}
+            </Show>
+            <Show when={!viewing()}>
             <p class="reports-summary">
               {ownComparisons().length} {ownComparisons().length === 1 ? "comparison" : "comparisons"} ·{" "}
               {ownReportCount()} individual {ownReportCount() === 1 ? "report" : "reports"}
@@ -383,6 +407,7 @@ export function CohortView(props: ViewProps) {
                         latest={comparison.name === latestName()}
                         latestWord={running() ? "Last completed" : undefined}
                         action="Open comparison"
+                        onOpen={() => setViewing({ url: comparison.url, title: `${comparison.labels.join(" and ") || comparison.name}: ${comparisonWords(comparison)}` })}
                         when={dateFormat.format(new Date(comparison.modified_at))}
                         extra={<>
                           {" "}· a column for each sample
@@ -422,6 +447,7 @@ export function CohortView(props: ViewProps) {
                 </For>
               </Match>
             </Switch>
+            </Show>
           </Match>
           <Match when={tab() === "prs"}>
             <Show when={props.cohort} fallback={

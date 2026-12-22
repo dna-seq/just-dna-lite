@@ -452,3 +452,11 @@ body { background: var(--tint); }
 .quality-table.ui.definition.table td:first-child { width: 17rem; cursor: help; }
 .quality-table.ui.table td { vertical-align: top; }
 .quality-note { margin-top: 0.4rem; font-size: 0.9rem; }
+
+/* A comparison read inside the cohort view (Anton, 2026-12-22: "fine to use the panel"): a bar to go back or open it
+   full screen, and the report in a frame a window high, so its own tables keep their sideways scroll. */
+.report-viewer { display: flex; flex-direction: column; gap: 8px; }
+.report-viewer-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.report-viewer-bar .ui.button { margin: 0; }
+.report-viewer-title { flex: 1 1 auto; min-width: 0; font-weight: 700; color: #243b53; overflow-wrap: anywhere; }
+.report-frame { width: 100%; height: calc(100vh - 140px); min-height: 480px; border: 1px solid #d4d4d5; border-radius: 6px; background: white; }
