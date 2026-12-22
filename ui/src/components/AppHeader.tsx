@@ -1,10 +1,21 @@
-import { createResource, Show } from "solid-js";
+import { createResource, For, Show } from "solid-js";
 import { getStatus } from "../api/client";
 
 const DISCLAIMER =
   "This tool is not a medical device. For research and educational purposes only. Do not use for diagnostic or medical decisions.";
-// The pages the current (Reflex) app has and this interface does not have yet.
-const NOT_YET = "Not in the new interface yet: open it in the current app (uv run start).";
+// The three pages, each its own address: the app, the modules installed here, the FAQ (Anton, 2026-12-22: the last two
+// were placeholders that did nothing when clicked).
+const PAGES = [
+  { href: "/", icon: "dna", label: "Genomic analysis" },
+  { href: "/catalog/", icon: "book", label: "Module Catalog" },
+  { href: "/faq/", icon: "help circle", label: "FAQ" },
+];
+
+const currentPage = (): string => {
+  if (typeof window === "undefined") return "/";
+  const path = window.location.pathname.replace(/\/?$/, "/");
+  return PAGES.find((page) => page.href !== "/" && path.startsWith(page.href))?.href ?? "/";
+};
 
 /** The top bar, as the current app draws it (webui `layout.topbar`): logo and name, the research-use label, the demo
  * label on a public demo, and the page menu centred: the current page is a tab that opens into the tinted workspace
@@ -24,18 +35,15 @@ export default function AppHeader() {
         </Show>
       </div>
       <nav class="topbar-nav" aria-label="Pages">
-        <a class="nav-tab nav-tab-active" href="/" aria-current="page">
-          <i class="dna icon" aria-hidden="true" />
-          Genomic analysis
-        </a>
-        <span class="nav-tab nav-tab-inactive" title={NOT_YET} aria-disabled="true">
-          <i class="book icon" aria-hidden="true" />
-          Module Catalog
-        </span>
-        <span class="nav-tab nav-tab-inactive" title={NOT_YET} aria-disabled="true">
-          <i class="help circle icon" aria-hidden="true" />
-          FAQ
-        </span>
+        <For each={PAGES}>
+          {(page) => (
+            <a class={`nav-tab ${page.href === currentPage() ? "nav-tab-active" : "nav-tab-inactive"}`} href={page.href}
+               aria-current={page.href === currentPage() ? "page" : undefined}>
+              <i class={`${page.icon} icon`} aria-hidden="true" />
+              {page.label}
+            </a>
+          )}
+        </For>
       </nav>
       <div class="topbar-spacer" />
     </header>

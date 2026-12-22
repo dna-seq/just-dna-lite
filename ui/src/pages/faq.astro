@@ -1,0 +1,23 @@
+---
+// The FAQ the current app shows at /faq (docs/FAQ.md), written into the page when the UI is built.
+import AppHeader from "../components/AppHeader";
+import { Content } from "../../../docs/FAQ.md";
+import "../styles/global.css";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FAQ · Just DNA Lite</title>
+    <link rel="icon" href="/images/just_dna_seq.jpg" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fomantic-ui@2.9.4/dist/semantic.min.css" />
+  </head>
+  <body>
+    <AppHeader client:only="solid-js" />
+    <main class="page page-single">
+      <article class="view faq-text"><Content /></article>
+    </main>
+  </body>
+</html>

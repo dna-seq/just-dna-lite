@@ -3,7 +3,33 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~21:30 CET, Anton away since ~19:20; unattended)
+## Open (2026-12-22 ~22:00 CET): Anton cloned main and found the new UI missing what the old one has
+
+His words (654033054 to 654036169, `#just-dna-lite > comparison report` and one in paper): dead Module Catalog and FAQ
+tabs, an empty start page, no Analysis runs tab, no status or Dagster link while a run goes, no list of the modules in a
+run, no way to choose modules for a run; "nothing in the UI was reviewed properly". The lead takes the code review and a
+click-through against the old UI (654037196); the builds are mine. **Every check of mine now clicks every control**
+(`runs/editor/nav.py BASE OUT` clicks the top bar and the start page).
+
+- **Done, pushed (this commit's parent): the top bar's pages are real** (`/catalog/` lists `GET /api/modules`,
+  `/faq/` is `docs/FAQ.md` written in at build), **and the start page shows the old app's two diagrams**
+  (`StartView.tsx`, `journey.ts` extracted from `webui/pages/annotate.py`; the two pills open the Sample editor and the
+  example cohort). Not yet: `ui_build.ensure_ui_build` does not see a change to `docs/FAQ.md` (the lead's file).
+- **Next, in order, not started:**
+  1. **Runs tab** on a sample and a cohort: `GET /api/jobs?limit=100`, filtered by the sample ids, polled while one is
+     active; per job its kind, status, times, samples, modules, error, `log_tail`, and for an annotation job a link
+     `${dagster_ui}/runs/${run_id}` (`JobView` has `created_at`, `started_at`, `finished_at`, `modules`, `log_tail`,
+     `dagster_ui`; each sample entry has `run_id`; add them to the TS type). Comparison and PRS jobs are worker
+     processes, not Dagster runs: say so and show the log. New analysis opens this tab (`CohortPanel.tsx` `compare`
+     sets `reports` today).
+  2. **Choose modules for a run**: a sample's New analysis item "Choose annotation modules" is disabled ("in the
+     current app for now"); build a picker on `GET /api/modules` posting `POST /api/annotations`. For a cohort:
+     annotate every member with the chosen modules, then compare. A comparison's module list while it runs needs the
+     lead's backend (he took it).
+  3. Screens of each to Anton, each control clicked.
+- Quota: the account's 5-hour window was at 98 % at 21:46 CET; work stopped there may need picking up from this list.
+
+## Earlier (2026-12-22 ~21:30 CET, Anton away since ~19:20; unattended)
 
 - **Rerun done**: both comparisons rendered at 15020ac (manifests now name the worktree's commit: 15020ac fixed
   `report_code_revision`, which read `$JUST_DNA_PIPELINES_ROOT`'s main clone). Pair posted (653988788, 0 boxes past

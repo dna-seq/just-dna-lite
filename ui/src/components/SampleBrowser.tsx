@@ -23,6 +23,7 @@ import { CohortCard, cohortTitle, CohortView, samplesWord } from "./CohortPanel"
 import { Notice } from "./Fomantic";
 import { SampleDetailsForm, type DetailsDraft } from "./SampleDetailsForm";
 import { SampleView } from "./SampleView";
+import { StartView } from "./StartView";
 
 // The one user directory a public demo serves (the API's PUBLIC_USER).
 const PUBLIC_USER = "public";
@@ -448,17 +449,11 @@ export default function SampleBrowser() {
       <div class="main-area">
         <Switch
           fallback={
-            <section class="view">
-              <div class="banner">
-                <i class="arrow left icon" aria-hidden="true" />
-                <span>Start in the left panel: open a cohort, start a new one, or open the Sample editor.</span>
-              </div>
-              <Show when={listing.error}>
-                <Notice icon="plug" kind="negative">
-                  <p>The API did not answer: {String(listing.error?.message)}. Start it with <code>uv run pipelines api</code>.</p>
-                </Notice>
-              </Show>
-            </section>
+            <StartView
+              onUpload={() => show({ kind: "editor" })}
+              onExample={exampleList().length ? () => show({ kind: "example", key: exampleList()[0].example_id }) : null}
+              apiError={listing.error ? String(listing.error?.message) : undefined}
+            />
           }
         >
           <Match when={view().kind === "editor"}>

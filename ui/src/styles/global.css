@@ -46,7 +46,7 @@ body {
 .nav-tab .icon { font-size: 1.25rem; margin-right: 8px; }
 a.nav-tab:hover { background: #f0f0f0; color: #333; }
 .nav-tab-active, a.nav-tab-active:hover { background: #e8f5e9; color: #00897b; font-weight: 700; }
-.nav-tab-inactive { cursor: default; opacity: 0.75; }
+.nav-tab-inactive { cursor: pointer; }
 
 .page { padding: 20px; }
 
@@ -460,3 +460,30 @@ body { background: var(--tint); }
 .report-viewer-bar .ui.button { margin: 0; }
 .report-viewer-title { flex: 1 1 auto; min-width: 0; font-weight: 700; color: #243b53; overflow-wrap: anywhere; }
 .report-frame { width: 100%; height: calc(100vh - 140px); min-height: 480px; border: 1px solid #d4d4d5; border-radius: 6px; background: white; }
+
+/* The start page, as the old app draws it (webui pages/annotate.py): title, disclaimer, where a VCF comes from, and
+   the steps inside the app in a dashed box. */
+.start-body { max-width: 1180px; margin: 0 auto; padding: 18px 8px 40px; text-align: center; }
+.start-title { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 8px 0 4px; font-size: 2rem; }
+.start-title .icon { color: #00b5ad; font-size: 1.4rem; }
+.start-lead { font-size: 1.15rem; margin: 0 0 14px; }
+.start-disclaimer.ui.message { max-width: 840px; margin: 0 auto 18px; text-align: left; }
+.start-text { max-width: 820px; margin: 0 auto 14px; color: #555; }
+.start-diagram svg { width: 100%; height: auto; }
+.start-steps { margin-top: -3px; padding: 22px 24px 24px; border: 2px dashed #00b5ad; border-radius: 12px; background: #f6fffd; }
+.start-steps-title { display: flex; justify-content: center; align-items: center; gap: 6px; margin-bottom: 6px; color: #00756f; font-size: 1.3rem; font-weight: 800; }
+.start-steps-note { margin: 0 0 14px; color: #7aa8a4; font-size: 0.9rem; }
+.start-steps svg { width: 100%; height: auto; }
+.start-steps .jd-svg-click { cursor: pointer; }
+.start-steps .jd-svg-click:hover rect, .start-steps .jd-svg-click:focus rect { stroke-width: 2.5; fill: #f2faf7; }
+
+/* The Module Catalog and FAQ pages: one column, the app's card look. */
+.page-single { max-width: 1180px; margin: 0 auto; }
+.catalog-note { margin: 12px 0; color: #555; }
+.catalog-table td, .catalog-table th { vertical-align: top; }
+.faq-text { padding: 24px 32px; line-height: 1.6; }
+.faq-text h1 { font-size: 1.9rem; }
+.faq-text h2 { margin-top: 1.6em; font-size: 1.35rem; }
+.faq-text pre { overflow-x: auto; padding: 10px; background: #f6f8fa; border-radius: 6px; }
+.faq-text table { border-collapse: collapse; }
+.faq-text td, .faq-text th { padding: 4px 8px; border: 1px solid #ddd; }

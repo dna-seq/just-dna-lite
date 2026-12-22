@@ -1,0 +1,22 @@
+---
+import AppHeader from "../components/AppHeader";
+import ModuleCatalog from "../components/ModuleCatalog";
+import "../styles/global.css";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Module Catalog · Just DNA Lite</title>
+    <link rel="icon" href="/images/just_dna_seq.jpg" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fomantic-ui@2.9.4/dist/semantic.min.css" />
+  </head>
+  <body>
+    <AppHeader client:only="solid-js" />
+    <main class="page page-single">
+      <ModuleCatalog client:only="solid-js" />
+    </main>
+  </body>
+</html>
