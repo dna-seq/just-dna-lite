@@ -258,6 +258,10 @@ details.appendix h3 { margin: 1.6rem 0 0.4rem; color: #102a43; font-size: 1.1rem
     border-radius: 8px;
     background: var(--paper);
 }
+.contents-fold { margin: 1.5rem 0 0; }
+.contents-fold > summary.contents-title { cursor: pointer; margin: 0; }
+.contents-fold .contents { margin-top: 0.6rem; }
+.compare-help { margin: 0.2rem 0 0.5rem; color: var(--muted, #52606d); font-size: 0.92rem; }
 .contents-title {
     margin: 0 0 0.65rem;
     color: #334e68;
@@ -1448,6 +1452,8 @@ window.addEventListener("scroll", function() {
 
 {% macro compare_table_shell(positions, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier) %}
 {% set per = 1 + (1 if show_result else 0) + (1 if show_bar else 0) %}
+{# How to read the table, beside it rather than in the page's header (astra's round 2, 2026-12-22). #}
+<p class="compare-help">One row per position, with a column group per person; the badge under the gene says how they compare. Open a row to see each person's details side by side.</p>
 <div class="table-shell compare-shell">
     <div class="table-scroll">
         <table class="ui variants compare-table">
@@ -1554,57 +1560,7 @@ window.addEventListener("scroll", function() {
    tab it belongs to; `setupReportTabs` builds the bar. Without the script every section stays on one page. #}
 <main class="report-main"{% if multi_section %} data-tabbed{% endif %}>
 
-    {% if multi_section %}
-    <nav class="contents" aria-label="Report contents" data-tab="overview">
-        <p class="contents-title">Report contents</p>
-        <ul>
-            {% if opening_summary %}
-            <li><a href="#summary">At a glance</a></li>
-            {% endif %}
-            {% if longevity %}
-            <li><a href="#variants">Longevity variants</a></li>
-            {% endif %}
-            {% for mod in other_modules %}
-            <li><a href="#module-{{ mod.module_name }}">{{ mod.display_name }}</a></li>
-            {% endfor %}
-            {% for mod in pgx_modules %}
-            <li><a href="#module-{{ mod.module_name }}">{{ mod.display_name }}</a></li>
-            {% endfor %}
-            {% if phenotype_modules %}
-            <li class="contents-group">
-                <a href="#phenotypes">Combined results</a>
-                {% if phenotype_modules|length > 1 %}
-                <ul>
-                    {% for mod in phenotype_modules %}<li><a href="#module-{{ mod.module_name }}">{{ mod.display_name }}</a></li>{% endfor %}
-                </ul>
-                {% endif %}
-            </li>
-            {% endif %}
-            {% if prs_traits %}
-            <li><a href="#polygenic-scores">Polygenic scores</a></li>
-            {% endif %}
-            <li><a href="#about">How to read this report</a></li>
-            {% if module_exclusions %}
-            <li><a href="#modules-not-read">Modules not read</a></li>
-            {% endif %}
-            {% if module_provenance or credits %}
-            <li><a href="#technical">Technical details</a></li>
-            {% endif %}
-        </ul>
-    </nav>
-    {% endif %}
 
-    {% set ns_risk = namespace(rows=[]) %}
-    {% if longevity %}{% for v in longevity.risk_rows or [] %}{% set ns_risk.rows = ns_risk.rows + [{"v": v, "module": "Longevity Map"}] %}{% endfor %}{% endif %}
-    {% for mod in other_modules %}{% for v in mod.risk_rows or [] %}{% set ns_risk.rows = ns_risk.rows + [{"v": v, "module": mod.display_name}] %}{% endfor %}{% endfor %}
-    {% if multi_section and ns_risk.rows %}
-    <section class="report-section" id="higher-risk" data-tab="overview">
-        <p class="section-kicker">Summary</p>
-        <h2>Higher-risk results</h2>
-        <p class="section-intro">Results read from your file that a module marks as the higher-risk version, in the order of the sections below. Each links to its row, shown in red in its table. Inferred results are never listed here, and nothing is added up.</p>
-        {{ risk_list(ns_risk.rows, "higher-risk-list", "Read from your file", true) }}
-    </section>
-    {% endif %}
     {% for os_ in (opening_summaries or [{"label": "", "s": opening_summary}]) %}{% set opening_summary = os_.s %}
     {% if multi_section and opening_summary %}
     {# The first screen (RM14 item 1): only results read from the file, never inferred ones, then every
@@ -1713,6 +1669,60 @@ window.addEventListener("scroll", function() {
     </section>
     {% endif %}
     {% endfor %}
+    {% set ns_risk = namespace(rows=[]) %}
+    {% if longevity %}{% for v in longevity.risk_rows or [] %}{% set ns_risk.rows = ns_risk.rows + [{"v": v, "module": "Longevity Map"}] %}{% endfor %}{% endif %}
+    {% for mod in other_modules %}{% for v in mod.risk_rows or [] %}{% set ns_risk.rows = ns_risk.rows + [{"v": v, "module": mod.display_name}] %}{% endfor %}{% endfor %}
+    {% if multi_section and ns_risk.rows %}
+    <section class="report-section" id="higher-risk" data-tab="overview">
+        <p class="section-kicker">Summary</p>
+        <h2>Higher-risk results</h2>
+        <p class="section-intro">Results read from your file that a module marks as the higher-risk version, in the order of the sections below. Each links to its row, shown in red in its table. Inferred results are never listed here, and nothing is added up.</p>
+        {{ risk_list(ns_risk.rows, "higher-risk-list", "Read from your file", true) }}
+    </section>
+    {% endif %}
+    {% if multi_section %}
+    {# Folded and after the results: the tab bar above already lists every section, so an open copy of it pushed
+       At a glance below the first screen (astra's round 2, 2026-12-22). #}
+    <details class="contents-fold" data-tab="overview">
+    <summary class="contents-title">Report contents</summary>
+    <nav class="contents" aria-label="Report contents">
+        <ul>
+            {% if opening_summary %}
+            <li><a href="#summary{{ opening_summaries[0].label if opening_summaries else '' }}">At a glance</a></li>
+            {% endif %}
+            {% if longevity %}
+            <li><a href="#variants">Longevity variants</a></li>
+            {% endif %}
+            {% for mod in other_modules %}
+            <li><a href="#module-{{ mod.module_name }}">{{ mod.display_name }}</a></li>
+            {% endfor %}
+            {% for mod in pgx_modules %}
+            <li><a href="#module-{{ mod.module_name }}">{{ mod.display_name }}</a></li>
+            {% endfor %}
+            {% if phenotype_modules %}
+            <li class="contents-group">
+                <a href="#phenotypes">Combined results</a>
+                {% if phenotype_modules|length > 1 %}
+                <ul>
+                    {% for mod in phenotype_modules %}<li><a href="#module-{{ mod.module_name }}">{{ mod.display_name }}</a></li>{% endfor %}
+                </ul>
+                {% endif %}
+            </li>
+            {% endif %}
+            {% if prs_traits %}
+            <li><a href="#polygenic-scores">Polygenic scores</a></li>
+            {% endif %}
+            <li><a href="#about">How to read this report</a></li>
+            {% if module_exclusions %}
+            <li><a href="#modules-not-read">Modules not read</a></li>
+            {% endif %}
+            {% if module_provenance or credits %}
+            <li><a href="#technical">Technical details</a></li>
+            {% endif %}
+        </ul>
+    </nav>
+    </details>
+    {% endif %}
 
 
 

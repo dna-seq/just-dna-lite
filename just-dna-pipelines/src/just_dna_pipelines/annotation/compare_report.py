@@ -249,13 +249,16 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     who = _join_words(labels)
     # Drug Response and the gene-pair callers are read per person, not merged: say so with the count, so "17
     # modules" beside a sample's 18 does not read as one lost (astra's round 2, 2026-12-22).
-    separate = sorted({p["display_name"] for c in ctxs for p in (c.get("pgx_modules") or [])
-                       + (c.get("phenotype_modules") or [])})
+    # A module's gene pairs (Combined results) are per person too, though its variant table may be merged, so they
+    # are named as one item, never as the module.
+    separate = sorted({p["display_name"] for c in ctxs for p in c.get("pgx_modules") or []})
+    if any(c.get("phenotype_modules") for c in ctxs):
+        separate.append("Combined results")
     count = f"{len(other)} {'module' if len(other) == 1 else 'modules'} compared side by side"
     if separate:
         count += f"; {_join_words(separate)} shown separately for each person"
-    description = (f"{count}. Each position is one row, with a column group per person; the gene cell says how they "
-                   "compare, and opening the row shows each person's details.")
+    # How to read a row sits beside each table (`compare_table_shell`), so the header stays one line.
+    description = f"{count}."
     if not_compared:
         description += f" Not compared here: {', '.join(not_compared)}."
     context = {**ctxs[0], "other_modules": other, "phenotype_modules": phenotype, "pgx_modules": pgx,
