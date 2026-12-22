@@ -3,7 +3,7 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~05:25 CET)
+## Open (2026-12-22 ~05:45 CET)
 
 - **Chart names and sample scoring (the lead's eacd959): done in 36009c7 and 31f8d72 (pushed), residuals: the lead's
   answer below.** The cohort chart passes `names` (`seriesNames` over the stored members); the sample tab scores
@@ -11,9 +11,8 @@ beside this file.
   instead of "Scored"; percentiles are cut to the whole number as just-prs's chart labels them (33.91 was 34th in
   the row and 33rd in the chart). Screens to Anton by DM (653753272, 653753519). Script:
   `runs/ui_shot_sample_score.py BASE OUT PGS_ID` on the data disk.
-- **Asked the lead** (653753316, `#just-dna-lite > cohort UI`, reply by 12:00): PGS000027 on antonkulaga ended
-  `succeeded` with only "not scored: PGS000027"; the worker log ends on EBI's development-ancestry metadata. Asked for
-  each unscored id's reason in the sample entry; the UI shows whatever text is there.
+- **Unscored reasons: done by the lead in e56d9f3** ("not scored: ID (reason)"; a failure is never cached). PGS000027
+  scored on a retry (the first failure was passing); answered 653754895.
 - **Next:** (2) the comparison table past the right edge at 1500 px plus the phone card layout; (3) the
   sequencing-quality table on `.../qc`; (4) "your file" / "you carry" in a comparison's At a glance.
 - Test server on 3917 left running from `.worktrees/cohort-ui` (log `runs/api3917.log`).
