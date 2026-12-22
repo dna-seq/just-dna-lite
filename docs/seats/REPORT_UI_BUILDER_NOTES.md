@@ -21,10 +21,12 @@ click-through against the old UI (654037196); the builds are mine. **Every check
      finished comparison's *Open report* shows it in the Reports frame. Clicked through by `runs/editor/runs.py BASE OUT`
      (its running card is a fabricated job answered in the browser). **`GET /api/jobs?limit=100` takes 9 s for 17 jobs**:
      told the lead; the tab shows "Reading the runs" meanwhile and never overlaps two polls.
-  2. **Choose modules for a run**: a sample's New analysis item "Choose annotation modules" is disabled ("in the
-     current app for now"); build a picker on `GET /api/modules` posting `POST /api/annotations`. For a cohort:
-     annotate every member with the chosen modules, then compare. A comparison's module list while it runs needs the
-     lead's backend (he took it).
+  2. **Choose modules for a run: done** (this commit): `ModulePicker.tsx`, opened by New analysis > Choose annotation
+     modules on a sample and a cohort (every member), all ticked at first, `POST /api/annotations`, then the Analysis
+     runs tab. Clicked through by `runs/editor/picker.py BASE OUT` with the POST answered in the browser: **a real
+     annotation was never started from the UI here** (the API spawns its worker on the login node), so the first real
+     run is Anton's or a compute-node check. Left: a comparison's module list while it runs (the lead's backend), and
+     choosing modules for a comparison (it takes each sample's latest annotation).
   3. Screens of each to Anton, each control clicked.
 - Quota: the account's 5-hour window was at 98 % at 21:46 CET; work stopped there may need picking up from this list.
 

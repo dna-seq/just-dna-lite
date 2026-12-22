@@ -505,3 +505,16 @@ body { background: var(--tint); }
 .run-log { margin-top: 8px; }
 .run-log summary { cursor: pointer; color: #2185d0; }
 .run-log pre { max-height: 260px; overflow: auto; margin: 6px 0 0; padding: 10px; background: #1b1c1d; color: #e8e8e8; border-radius: 6px; font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Choosing modules for a run: a panel under the banner, a tick per module. */
+.module-picker { margin: 10px 0 14px; padding: 12px 14px; border: 2px solid #00b5ad; border-radius: 8px; background: #f6fffd; }
+.module-picker-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.module-picker-head .spacer { flex: 1; }
+.module-picker-head .ui.button { margin: 0; }
+.module-picker-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 12px; }
+.module-choice { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid #dedede; border-radius: 6px; background: #fff; cursor: pointer; }
+.module-choice.chosen { border-color: #00b5ad; }
+.module-choice input { width: 1.1rem; height: 1.1rem; }
+.module-choice span { flex: 1; min-width: 0; }
+.module-picker-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.module-picker-foot .ui.button { margin: 0; }

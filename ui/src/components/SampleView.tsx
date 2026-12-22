@@ -1,6 +1,7 @@
 import { createResource, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
 import { getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, buildText, type ReportFile, type SampleInfo } from "../api/client";
 import { CohortPrsTab } from "./CohortPrs";
+import { ModulePicker } from "./ModulePicker";
 import { RunsTab } from "./Runs";
 import { Notice } from "./Fomantic";
 import { SampleQualityTable } from "./SampleQuality";
@@ -176,6 +177,7 @@ type SampleTab = "reports" | "prs" | "files";
 export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
   const [tab, setTab] = createSignal<string>("reports");
   const [runsActive, setRunsActive] = createSignal(false);
+  const [picking, setPicking] = createSignal(false);
   const [reports] = createResource(() => props.sample, listReports);
   const genomic = () => (reports() ?? []).filter((report) => !PREDICTION_REPORT.test(report.name));
   const predictions = () => (reports() ?? []).filter((report) => PREDICTION_REPORT.test(report.name));
@@ -184,10 +186,9 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
       icon: "tasks",
       title: "Choose annotation modules",
       description: "Pick modules, run them, get a report.",
-      tab: "Reports",
-      disabled: props.readOnly
-        ? "Turned off on this public demo: its reports were written beforehand."
-        : `Pick modules, run them, get a report. In ${CURRENT_APP} for now.`,
+      tab: "Analysis runs",
+      disabled: props.readOnly ? "Turned off on this public demo: its reports were written beforehand." : undefined,
+      run: () => setPicking(true),
     },
     {
       icon: "microchip",
@@ -223,6 +224,11 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean }) {
           <span class="ui teal label"><i class="balance scale icon" aria-hidden="true" />licence {props.sample.license}</span>
         </Show>
       </p>
+      <Show when={picking()}>
+        <ModulePicker sampleIds={[props.sample.sample_id]} user={props.sample.user} who={sampleTitle(props.sample)}
+                      onClose={() => setPicking(false)}
+                      onStarted={() => { setPicking(false); setRunsActive(true); setTab("runs"); }} />
+      </Show>
       <nav class="ui top attached tabular menu sample-tabs" role="tablist" aria-label="Sample views">
         <TabButton id="reports" current={tab()} onSelect={setTab} icon="file alternate outline" label="Reports"
                    count={props.sample.reports} colour="pink" title="Reports written" />

@@ -21,6 +21,7 @@ import {
 import { CohortPrsTab, seriesNames } from "./CohortPrs";
 import { Notice } from "./Fomantic";
 import { SampleQualityTable } from "./SampleQuality";
+import { ModulePicker } from "./ModulePicker";
 import { RunsTab } from "./Runs";
 import { CURRENT_APP, dateFormat, NewAnalysisMenu, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
 
@@ -245,10 +246,10 @@ export function CohortView(props: ViewProps) {
       icon: "tasks",
       title: "Choose annotation modules",
       description: "Pick modules and run them on every sample in the cohort.",
-      tab: "Reports",
-      disabled: props.readOnly
-        ? "Turned off on this public demo: its reports were written beforehand."
-        : `Modules are run per sample in ${CURRENT_APP} for now.`,
+      tab: "Analysis runs",
+      disabled: props.readOnly ? "Turned off on this public demo: its reports were written beforehand."
+        : members().length === 0 ? "Add samples first (About cohort, Add samples)." : undefined,
+      run: () => setPicking(true),
     },
   ];
 
@@ -257,6 +258,7 @@ export function CohortView(props: ViewProps) {
   // The comparison shown inside the cohort view (Anton, 2026-12-22: "it is fine to use the panel"); null shows the list.
   const [viewing, setViewing] = createSignal<{ url: string; title: string } | null>(null);
   const [runsActive, setRunsActive] = createSignal(false);
+  const [picking, setPicking] = createSignal(false);
   return (
     <section class="view">
       <div class="banner">
@@ -294,6 +296,11 @@ export function CohortView(props: ViewProps) {
           <span class="muted">No sample in this cohort yet: add samples on the About cohort tab.</span>
         </Show>
       </p>
+      <Show when={picking()}>
+        <ModulePicker sampleIds={members()} user={props.user} who={samplesWord(members().length)}
+                      onClose={() => setPicking(false)}
+                      onStarted={() => { setPicking(false); setRunsActive(true); setTab("runs"); }} />
+      </Show>
       <nav class="ui top attached tabular menu sample-tabs" role="tablist" aria-label="Cohort views">
         <TabButton id="about" current={tab()} onSelect={setTab} icon="info circle" label="About cohort"
                    count={allIds().length} colour="grey" title="Samples in the cohort" warning={unsaved()} />
