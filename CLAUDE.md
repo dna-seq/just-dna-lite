@@ -174,8 +174,9 @@ table does (`prs_catalog.search_traits`: the curated concept, else the EFO term,
 group kept whole when its label or any of its scores matches), largest first, each with `n_with_percentile`.
 `GET .../prs/summary?pgs_ids=` (a sample's or a cohort's) gives each person's cards from
 `just_prs.trait_summary.summarize_trait_rows` over the High and Moderate models: median percentile, spread, most reliable
-model, absolute risk, signal, consistency and the models not counted with why. A chart whose scores have no panel in the
-drawn ancestry is a 422 (it was a 500 on Anton's machine). Tests: `tests/test_api.py`.
+model, absolute risk, signal, consistency and the models not counted with why. A chart draws the scores that have a curve in the drawn ancestry and leaves the rest out (an audit-withheld
+score has none); none at all is a 422 (it was a 500 on Anton's machine). A row's panel may be written as a code or a
+name ("European"); `cohort_prs._ancestry` turns it into the code the distributions are keyed by. Tests: `tests/test_api.py`.
 
 **Shared files and secrets** (the independent review, 2026-12-22): `cohorts.json` is changed under this process's lock
 and a file lock beside it (`cohorts._locked`, filelock), since `uv run start` runs the MCP server and the API as separate

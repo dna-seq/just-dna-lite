@@ -1027,6 +1027,20 @@ def test_a_cohort_s_scores_come_grouped_by_trait_and_chart_as_the_prs_tab_draws_
     elsewhere = client.get(f"{url}/chart", params={"pgs_ids": "PGS000010"})
     assert elsewhere.status_code == 422 and "EUR" in elsewhere.json()["detail"]
     monkeypatch.setattr(cohort_prs, "distributions", lambda: _distributions(["PGS000010", "PGS000018"]))
+    # A row naming its panel "European" (just-prs writes either) is drawn on EUR; an id with no curve is left out
+    # of the chart, never the whole chart failing for it (just-dna-curation, 2026-12-23: PGS002847).
+    named_panel = {"PGS000010": "European", "PGS000018": "European"}
+    real_rows = cohort_prs._member_rows
+    monkeypatch.setattr(cohort_prs, "_member_rows", lambda members, real=real_rows: {
+        m: {i: ({**row, "reference_panel_ancestry": named_panel.get(i, "European"), "ancestry": None}, src)
+            for i, (row, src) in rows.items()} for m, rows in real(members).items()})
+    monkeypatch.setattr(cohort_prs, "distributions", lambda: _distributions(["PGS000010"]))
+    partial_chart = client.get(f"{url}/chart", params={"pgs_ids": "PGS000010,PGS000018"})
+    assert partial_chart.status_code == 200, partial_chart.text
+    drawn = {p["pgs_id"] for p in _chart_points(partial_chart.json()) if "sample" in p and p.get("pgs_id")}
+    assert drawn == {"PGS000010"}
+    monkeypatch.setattr(cohort_prs, "_member_rows", real_rows)
+    monkeypatch.setattr(cohort_prs, "distributions", lambda: _distributions(["PGS000010", "PGS000018"]))
     assert client.get(f"{url}/chart", params={"pgs_ids": "PGS18"}).status_code == 422
     assert client.get(f"{url}/chart", params={"pgs_ids": ","}).status_code == 422
     assert client.get("/api/users/alice/cohorts/c-00000000/prs/chart", params={"pgs_ids": "PGS000010"}).status_code == 404

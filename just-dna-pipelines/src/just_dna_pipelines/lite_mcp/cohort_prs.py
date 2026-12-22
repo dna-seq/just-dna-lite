@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Literal, Optional
 
 import polars as pl
+from just_prs.enrich import SUPERPOPULATION_LABELS
 from just_prs.trait_summary import summarize_trait_rows
 from just_prs.viz import plot_trait_scores
 from pydantic import BaseModel, Field
@@ -102,8 +103,15 @@ def _number(value: object) -> Optional[float]:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
+#: just-prs writes a row's panel either as a superpopulation code or by its name ("European"); the reference
+#: distributions are keyed by code, so a name looked up as written found nothing (just-dna-curation, 2026-12-23).
+_CODE_OF_LABEL: dict[str, str] = {label.lower(): code for code, label in SUPERPOPULATION_LABELS.items()}
+
+
 def _ancestry(row: dict) -> str:
-    return str(row.get("ancestry") or row.get("reference_panel_ancestry") or "")
+    """A row's reference superpopulation as its code (`EUR`), whichever way the row wrote it."""
+    value = str(row.get("ancestry") or row.get("reference_panel_ancestry") or "").strip()
+    return _CODE_OF_LABEL.get(value.lower(), value.upper() if value.upper() in SUPERPOPULATION_LABELS else value)
 
 
 def _cell(row: dict, source: Literal["cohort", "prs_tab"]) -> PrsCell:
@@ -181,7 +189,7 @@ def prs_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]]
     rows = _member_rows(members)
     labels = dict(zip(members, names)) if names is not None else member_labels(members)
     wanted = set(pgs_ids)
-    per_person = {labels[m]: [{**row, "trait_reported": row.get("trait_reported") or row.get("trait") or ""}
+    per_person = {labels[m]: [{**row, "pgs_id": i, "trait_reported": row.get("trait_reported") or row.get("trait") or ""}
                               for i, (row, _) in sorted(rows[m].items())
                               if i in wanted and _number(row.get("score")) is not None]
                   for m in members}
@@ -191,11 +199,19 @@ def prs_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]]
         raise NothingToChart(f"nothing to draw for {', '.join(sorted(wanted))}: no member has a score")
     ancestries = Counter(_ancestry(r) for scored in per_person.values() for r in scored if _ancestry(r))
     primary = ancestries.most_common(1)[0][0] if ancestries else "EUR"
-    # just-prs draws the curves of the primary ancestry only, and raises when the scores have none there
-    # (Anton's machine, 2026-12-22: a 500 for a trait of 115 scores with no European distribution).
-    if dist.filter(pl.col("pgs_id").is_in(list(wanted)) & (pl.col("superpopulation") == primary)).height == 0:
+    # just-prs draws the curves of the primary ancestry only, and raises for the whole chart when any requested id
+    # has none there; a score the audit withheld (PGS002847) has none. Chart the ids that have one; none at all is
+    # NothingToChart (Anton's machine, 2026-12-22: a 500 for a trait of 115 scores).
+    drawn = set(dist.filter(pl.col("pgs_id").is_in(list(wanted)) & (pl.col("superpopulation") == primary))["pgs_id"])
+    if not drawn:
         raise NothingToChart(f"nothing to draw for {', '.join(sorted(wanted))}: no reference distribution for "
                              f"{primary}")
+    per_person = {name: [r for r in scored if r.get("pgs_id") in drawn] for name, scored in per_person.items()}
+    per_person = {name: scored for name, scored in per_person.items() if scored}
+    if not per_person:
+        raise NothingToChart(f"nothing to draw for {', '.join(sorted(wanted))}: no member has a score with a "
+                             f"reference distribution for {primary}")
+    wanted = drawn
     first = next(iter(per_person))
     chart = plot_trait_scores(
         "", dist, user_results=per_person[first], ancestry=primary, ancestries=list(SUPERPOPULATIONS),
