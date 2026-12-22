@@ -1,0 +1,5753 @@
+[
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__big_five_personality_snps",
+  "n": 4704,
+  "agreeing": 4704,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9992,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__big_five_personality_snps",
+  "n": 1018,
+  "agreeing": 1005,
+  "disagreeing": 13,
+  "unknown": 2120,
+  "not_assessed": {
+   "row: no effect allele": 960,
+   "comparison: score names no other allele at a multi-allelic site": 100,
+   "effect: trait has no PGS Catalog score": 547,
+   "effect: variant in none of the trait's scores": 512,
+   "effect: listed, but no score could be compared": 1
+  },
+  "wilson_95": [
+   0.9783,
+   0.9925
+  ],
+  "disagreements": [
+   {
+    "rsid": "rs1296025",
+    "chrom": "8",
+    "start": 11837141,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS002213",
+    "pgs_name": "portability-ldpred2_neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 950183,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -0.000109293275197319
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1296025",
+    "chrom": "8",
+    "start": 11837141,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS002342",
+    "pgs_name": "mental_NEUROTICISM.BOLT-LMM",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more neuroticism score",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1109311,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 6.76669e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7462014",
+    "chrom": "8",
+    "start": 11049541,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS002342",
+    "pgs_name": "mental_NEUROTICISM.BOLT-LMM",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more neuroticism score",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1109311,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "C",
+      "weight": 3.2517e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs34277109",
+    "chrom": "19",
+    "start": 19376493,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS002708",
+    "pgs_name": "mental_NEUROTICISM.SBayesR",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more neuroticism score",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 989963,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -1.1e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1296025",
+    "chrom": "8",
+    "start": 11837141,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS003565",
+    "pgs_name": "cont-decay-neuroticism",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 979739,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -0.00012369308908327003
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1296025",
+    "chrom": "8",
+    "start": 11837141,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS004430",
+    "pgs_name": "X20127.score",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1059939,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": null,
+      "weight": -0.000102308638726279
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10494363",
+    "chrom": "1",
+    "start": 149937602,
+    "effect_allele": "G",
+    "site_alleles": "G/A",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS004430",
+    "pgs_name": "X20127.score",
+    "pgs_trait": "Neuroticism score",
+    "coding_source": "higher score = more neuroticism score (UKB 20127)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1059939,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": null,
+      "weight": 9.58264601256566e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1296025",
+    "chrom": "8",
+    "start": 11837141,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -1.441971e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1827603",
+    "chrom": "11",
+    "start": 88542148,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 5.197841e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2236950",
+    "chrom": "3",
+    "start": 50383123,
+    "effect_allele": "C",
+    "site_alleles": "C/A/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "C",
+      "weight": -6.00229e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2686206",
+    "chrom": "8",
+    "start": 11762806,
+    "effect_allele": "T",
+    "site_alleles": "T/A/C/G",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 5.746054e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4380187",
+    "chrom": "2",
+    "start": 184947213,
+    "effect_allele": "A",
+    "site_alleles": "A/C/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": 1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": 5.80777e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs12507027",
+    "chrom": "4",
+    "start": 100792599,
+    "effect_allele": "A",
+    "site_alleles": "A/G/T",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "pgs_id": "PGS004608",
+    "pgs_name": "neuroticism",
+    "pgs_trait": "Neuroticism",
+    "coding_source": "higher score = more genetic predisposition to neuroticism",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1000537,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 6.290557e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   }
+  ],
+  "effects": 1248,
+  "effects_compared": 188,
+  "effects_all_agree": 179,
+  "effects_all_disagree": 1,
+  "effects_mixed": 8,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 30,
+    "n": 30
+   },
+   "genome-wide": {
+    "agreeing": 975,
+    "n": 988
+   }
+  },
+  "effects_against_every_score": [
+   {
+    "rsid": "rs1296025",
+    "chrom": "8",
+    "start": 11837141,
+    "effect_allele": "C",
+    "trait_efo_id": "EFO_0007660",
+    "module_sign": -1,
+    "scores": 5
+   }
+  ],
+  "scores_read": [
+   "PGS001996",
+   "PGS002213",
+   "PGS002342",
+   "PGS002561",
+   "PGS002610",
+   "PGS002708",
+   "PGS003565",
+   "PGS004430",
+   "PGS004608"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__big_five_personality_snps",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 866,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 319,
+   "effect: no public cohort for the trait (Agreeableness)": 37,
+   "effect: no public cohort for the trait (Conscientiousness)": 129,
+   "effect: no public cohort for the trait (Extraversion)": 258,
+   "effect: no public cohort for the trait (Openness)": 123
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 1249,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__big_five_personality_snps",
+  "n": 701,
+  "agreeing": 701,
+  "disagreeing": 0,
+  "unknown": 867,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 319,
+   "comparison: no liftover to GRCh37": 1,
+   "effect: no public cohort for the trait (Agreeableness)": 37,
+   "effect: no public cohort for the trait (Conscientiousness)": 129,
+   "effect: no public cohort for the trait (Extraversion)": 258,
+   "effect: no public cohort for the trait (Openness)": 123
+  },
+  "wilson_95": [
+   0.9945,
+   1.0
+  ],
+  "disagreements": [],
+  "effects": 1249,
+  "by_trait": [
+   {
+    "trait": "Neuroticism",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-20127-both_sexes-irnt",
+    "independent": false,
+    "found": 701,
+    "same_direction": 701,
+    "same_direction_p05": 678,
+    "statuses": {
+     "no liftover to GRCh37": 1
+    },
+    "wilson_95": [
+     0.9945,
+     1.0
+    ],
+    "sign_test_p": 9.5054578314758e-212
+   }
+  ],
+  "sign_test_p": 9.5054578314758e-212
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__bodybuilding",
+  "n": 732,
+  "agreeing": 732,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9948,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__bodybuilding",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 262,
+  "not_assessed": {
+   "row: no trait EFO id": 9,
+   "comparison: score direction not resolved in just-prs curation (not curated)": 10,
+   "comparison: score names no other allele at a multi-allelic site": 2,
+   "effect: trait has no PGS Catalog score": 237,
+   "effect: variant in none of the trait's scores": 1,
+   "effect: listed, but no score could be compared": 3
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 241,
+  "effects_compared": 0,
+  "effects_all_agree": 0,
+  "effects_all_disagree": 0,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 0,
+    "n": 0
+   },
+   "genome-wide": {
+    "agreeing": 0,
+    "n": 0
+   }
+  },
+  "effects_against_every_score": [],
+  "scores_read": [
+   "PGS001119",
+   "PGS001120",
+   "PGS001927",
+   "PGS002143",
+   "PGS003513",
+   "PGS004428",
+   "PGS004429"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__bodybuilding",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 244,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 1,
+   "effect: no public cohort for the trait (Grip strength)": 4,
+   "effect: no public cohort for the trait (Lean mass)": 237,
+   "effect: no public cohort for the trait (Power athletes (weak evidence))": 2
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 243,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__bodybuilding",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 244,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 1,
+   "effect: no public cohort for the trait (Grip strength)": 4,
+   "effect: no public cohort for the trait (Lean mass)": 237,
+   "effect: no public cohort for the trait (Power athletes (weak evidence))": 2
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 243,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__cancer",
+  "n": 145664,
+  "agreeing": 145664,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   1.0,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__cancer",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 145664,
+  "not_assessed": {
+   "row: no trait EFO id": 145664
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__cancer",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 72832,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 72832
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__cancer",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 72832,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 72832
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__cardio",
+  "n": 123398,
+  "agreeing": 123398,
+  "disagreeing": 0,
+  "unknown": 129,
+  "not_assessed": {
+   "not a diploid genotype": 129
+  },
+  "wilson_95": [
+   1.0,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__cardio",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 123527,
+  "not_assessed": {
+   "row: no trait EFO id": 123527
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__cardio",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 61828,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 61828
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__cardio",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 61828,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 61828
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__coronary",
+  "n": 1026,
+  "agreeing": 1026,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9963,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__coronary",
+  "n": 3271,
+  "agreeing": 3164,
+  "disagreeing": 107,
+  "unknown": 638,
+  "not_assessed": {
+   "row: no effect allele": 78,
+   "comparison: score names no other allele at a multi-allelic site": 371,
+   "comparison: zero weight": 1,
+   "comparison: score direction not resolved in just-prs curation (in_review)": 161,
+   "comparison: score lists the variant twice, both ways": 1,
+   "effect: variant in none of the trait's scores": 26
+  },
+  "wilson_95": [
+   0.9606,
+   0.9729
+  ],
+  "disagreements": [
+   {
+    "rsid": "rs56195640",
+    "chrom": "6",
+    "start": 160299715,
+    "effect_allele": "A",
+    "site_alleles": "G/A/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS000329",
+    "pgs_name": "PRS_CHD",
+    "pgs_trait": "Coronary heart disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "NR",
+    "score_variants": 6423165,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -0.0019988
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs12641981",
+    "chrom": "4",
+    "start": 45177866,
+    "effect_allele": "T",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS000329",
+    "pgs_name": "PRS_CHD",
+    "pgs_trait": "Coronary heart disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "NR",
+    "score_variants": 6423165,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -6.7715e-08
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4617217",
+    "chrom": "9",
+    "start": 93226686,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS000329",
+    "pgs_name": "PRS_CHD",
+    "pgs_trait": "Coronary heart disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "NR",
+    "score_variants": 6423165,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -1.1069e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs515135",
+    "chrom": "2",
+    "start": 21063185,
+    "effect_allele": "T",
+    "site_alleles": "T/A/C/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS000349",
+    "pgs_name": "PRS70_CAD",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "log(HR)",
+    "score_variants": 70,
+    "kind": "clumped",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -0.040821994520255166
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs9515203",
+    "chrom": "13",
+    "start": 110397276,
+    "effect_allele": "C",
+    "site_alleles": "T/C",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS000349",
+    "pgs_name": "PRS70_CAD",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "log(HR)",
+    "score_variants": 70,
+    "kind": "clumped",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -0.020202707317519466
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs6883598",
+    "chrom": "5",
+    "start": 128590497,
+    "effect_allele": "C",
+    "site_alleles": "A/C/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS001780",
+    "pgs_name": "CHD_PRSCS",
+    "pgs_trait": "Coronary heart disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1090048,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": -1.432634e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs17080093",
+    "chrom": "6",
+    "start": 150676304,
+    "effect_allele": "T",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS001780",
+    "pgs_name": "CHD_PRSCS",
+    "pgs_trait": "Coronary heart disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1090048,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 9.744447e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs515135",
+    "chrom": "2",
+    "start": 21063185,
+    "effect_allele": "T",
+    "site_alleles": "T/A/C/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS002262",
+    "pgs_name": "metaPRS_CAD",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "metaPRS",
+    "score_variants": 540,
+    "kind": "clumped",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 0.031
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs17843797",
+    "chrom": "3",
+    "start": 124734175,
+    "effect_allele": "G",
+    "site_alleles": "T/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS002262",
+    "pgs_name": "metaPRS_CAD",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "metaPRS",
+    "score_variants": 540,
+    "kind": "clumped",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "T",
+      "weight": -0.0025
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs12500824",
+    "chrom": "4",
+    "start": 76495474,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS002262",
+    "pgs_name": "metaPRS_CAD",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "metaPRS",
+    "score_variants": 540,
+    "kind": "clumped",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -0.0001
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs34759087",
+    "chrom": "3",
+    "start": 49124851,
+    "effect_allele": "T",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS002776",
+    "pgs_name": "GTG_CAD_SCT",
+    "pgs_trait": "Incident coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "NR",
+    "score_variants": 390782,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 0.0001066
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs9930506",
+    "chrom": "16",
+    "start": 53796553,
+    "effect_allele": "G",
+    "site_alleles": "A/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004443",
+    "pgs_name": "disease.CAD.score",
+    "pgs_trait": "Coronary artery disease (CAD)",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1059939,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": null,
+      "weight": -6.23696555287678e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4617217",
+    "chrom": "9",
+    "start": 93226686,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004513",
+    "pgs_name": "meta.CAD.score",
+    "pgs_trait": "Coronary artery disease (CAD)",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1059939,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": null,
+      "weight": 3.36652562116376e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2983896",
+    "chrom": "6",
+    "start": 96581995,
+    "effect_allele": "A",
+    "site_alleles": "G/A",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004514",
+    "pgs_name": "meta.CVD.score",
+    "pgs_trait": "Coronary vascular disease (CVD)",
+    "coding_source": "higher score = more risk of cardiovascular disease (CAD, stroke or TIA)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1059939,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": null,
+      "weight": 6.8789241011824e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4617217",
+    "chrom": "9",
+    "start": 93226686,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004514",
+    "pgs_name": "meta.CVD.score",
+    "pgs_trait": "Coronary vascular disease (CVD)",
+    "coding_source": "higher score = more risk of cardiovascular disease (CAD, stroke or TIA)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1059939,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": null,
+      "weight": 8.7774541360461e-07
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs515135",
+    "chrom": "2",
+    "start": 21063185,
+    "effect_allele": "T",
+    "site_alleles": "T/A/C/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -0.0014062758146764
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2843152",
+    "chrom": "1",
+    "start": 2314131,
+    "effect_allele": "C",
+    "site_alleles": "C/A/G/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "C",
+      "weight": 0.00120122953067489
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs61806987",
+    "chrom": "1",
+    "start": 169345595,
+    "effect_allele": "G",
+    "site_alleles": "A/G/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 2.39354107887536e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4245791",
+    "chrom": "2",
+    "start": 43847292,
+    "effect_allele": "C",
+    "site_alleles": "C/A/G/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 0.00641387797100516
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs35611688",
+    "chrom": "2",
+    "start": 147620292,
+    "effect_allele": "C",
+    "site_alleles": "T/C",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -3.0711664262862e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs148812085",
+    "chrom": "2",
+    "start": 203012510,
+    "effect_allele": "T",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -9.02294121073056e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4140748",
+    "chrom": "2",
+    "start": 229140789,
+    "effect_allele": "G",
+    "site_alleles": "A/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 2.18426083549564e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs77347777",
+    "chrom": "3",
+    "start": 52814191,
+    "effect_allele": "T",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 3.0627863370367e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs17843797",
+    "chrom": "3",
+    "start": 124734175,
+    "effect_allele": "G",
+    "site_alleles": "T/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "T",
+      "weight": -0.00106516270911849
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs13120678",
+    "chrom": "4",
+    "start": 147352245,
+    "effect_allele": "G",
+    "site_alleles": "G/A/C",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -5.10069031148591e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs3796587",
+    "chrom": "4",
+    "start": 155716921,
+    "effect_allele": "G",
+    "site_alleles": "C/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "C",
+      "weight": 5.97261304810883e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs3936510",
+    "chrom": "5",
+    "start": 56565039,
+    "effect_allele": "T",
+    "site_alleles": "G/A/C/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "G",
+      "weight": -0.000392861267142963
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs13169691",
+    "chrom": "5",
+    "start": 119112584,
+    "effect_allele": "T",
+    "site_alleles": "C/G/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -1.45058630596094e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs3776307",
+    "chrom": "5",
+    "start": 143114600,
+    "effect_allele": "G",
+    "site_alleles": "A/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -8.33986492875606e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs9266631",
+    "chrom": "6",
+    "start": 31379121,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -0.00220660568997636
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs35510806",
+    "chrom": "6",
+    "start": 126357185,
+    "effect_allele": "TA",
+    "site_alleles": "T/TA",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "TA",
+      "other_allele": "T",
+      "weight": 1.24938300472427e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs6932293",
+    "chrom": "6",
+    "start": 160114846,
+    "effect_allele": "C",
+    "site_alleles": "T/C",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -0.00230123892844385
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs56195640",
+    "chrom": "6",
+    "start": 160299715,
+    "effect_allele": "A",
+    "site_alleles": "G/A/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -0.000524173337248261
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1998043",
+    "chrom": "6",
+    "start": 160676839,
+    "effect_allele": "G",
+    "site_alleles": "A/G/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -0.00167895123962175
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2215614",
+    "chrom": "7",
+    "start": 35237481,
+    "effect_allele": "C",
+    "site_alleles": "A/C",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": 0.000136428197324253
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2001846",
+    "chrom": "8",
+    "start": 125466208,
+    "effect_allele": "T",
+    "site_alleles": "T/A/C/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 0.000324798874603399
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs55753709",
+    "chrom": "10",
+    "start": 94269413,
+    "effect_allele": "C",
+    "site_alleles": "T/C/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -2.61054756844609e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs77787671",
+    "chrom": "10",
+    "start": 103016448,
+    "effect_allele": "T",
+    "site_alleles": "C/G/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 6.12325113188057e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2067831",
+    "chrom": "10",
+    "start": 103883465,
+    "effect_allele": "C",
+    "site_alleles": "G/C",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "G",
+      "weight": -0.000456403437224086
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs360153",
+    "chrom": "11",
+    "start": 9740727,
+    "effect_allele": "T",
+    "site_alleles": "T/C",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -0.0004858631870161
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10790800",
+    "chrom": "11",
+    "start": 126392743,
+    "effect_allele": "G",
+    "site_alleles": "A/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 0.00150316292301538
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs11107903",
+    "chrom": "12",
+    "start": 95114195,
+    "effect_allele": "A",
+    "site_alleles": "G/A/C",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 0.000234300288947231
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7991314",
+    "chrom": "13",
+    "start": 32551937,
+    "effect_allele": "C",
+    "site_alleles": "T/C",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 4.77450604154559e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4773141",
+    "chrom": "13",
+    "start": 110302006,
+    "effect_allele": "G",
+    "site_alleles": "C/G/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "C",
+      "weight": -0.0013613938772899
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7177201",
+    "chrom": "15",
+    "start": 78773038,
+    "effect_allele": "T",
+    "site_alleles": "T/C/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 8.85213160878727e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1807214",
+    "chrom": "15",
+    "start": 89022026,
+    "effect_allele": "C",
+    "site_alleles": "A/C/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": 0.000386316910713219
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs12446515",
+    "chrom": "16",
+    "start": 56953103,
+    "effect_allele": "T",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 2.11837710494498e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs11080107",
+    "chrom": "17",
+    "start": 29611406,
+    "effect_allele": "C",
+    "site_alleles": "T/A/C",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -0.000382866339368907
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs12952244",
+    "chrom": "17",
+    "start": 42118063,
+    "effect_allele": "G",
+    "site_alleles": "A/G",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -2.16654174683114e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs12965923",
+    "chrom": "18",
+    "start": 49687312,
+    "effect_allele": "A",
+    "site_alleles": "G/A/T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "pgs_id": "PGS004744",
+    "pgs_name": "cad_PRSmix_sas",
+    "pgs_trait": "Coronary artery disease",
+    "coding_source": "higher score = more risk of coronary artery disease",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 7082943,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -1.14747931292589e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   }
+  ],
+  "effects": 316,
+  "effects_compared": 290,
+  "effects_all_agree": 206,
+  "effects_all_disagree": 6,
+  "effects_mixed": 78,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 207,
+    "n": 215
+   },
+   "genome-wide": {
+    "agreeing": 2957,
+    "n": 3056
+   }
+  },
+  "effects_against_every_score": [
+   {
+    "rsid": "rs56195640",
+    "chrom": "6",
+    "start": 160299715,
+    "effect_allele": "A",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "scores": 3
+   },
+   {
+    "rsid": "rs79717953",
+    "chrom": "6",
+    "start": 73695048,
+    "effect_allele": "T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "scores": 3
+   },
+   {
+    "rsid": "rs2067831",
+    "chrom": "10",
+    "start": 103883465,
+    "effect_allele": "C",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "scores": 2
+   },
+   {
+    "rsid": "rs10852238",
+    "chrom": "16",
+    "start": 20242052,
+    "effect_allele": "T",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "scores": 1
+   },
+   {
+    "rsid": "rs35510806",
+    "chrom": "6",
+    "start": 126357185,
+    "effect_allele": "TA",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": -1,
+    "scores": 1
+   },
+   {
+    "rsid": "rs6088595",
+    "chrom": "20",
+    "start": 34770696,
+    "effect_allele": "A",
+    "trait_efo_id": "MONDO_0005010",
+    "module_sign": 1,
+    "scores": 1
+   }
+  ],
+  "scores_read": [
+   "PGS000010",
+   "PGS000059",
+   "PGS000200",
+   "PGS000329",
+   "PGS000337",
+   "PGS000349",
+   "PGS000748",
+   "PGS000749",
+   "PGS000818",
+   "PGS000899",
+   "PGS001355",
+   "PGS001780",
+   "PGS002262",
+   "PGS002775",
+   "PGS002776",
+   "PGS003726",
+   "PGS003866",
+   "PGS004237",
+   "PGS004305",
+   "PGS004306",
+   "PGS004307",
+   "PGS004308",
+   "PGS004309",
+   "PGS004321",
+   "PGS004443",
+   "PGS004444",
+   "PGS004513",
+   "PGS004514",
+   "PGS004697",
+   "PGS004743",
+   "PGS004744",
+   "PGS004745",
+   "PGS004746",
+   "PGS004879",
+   "PGS004888",
+   "PGS005091",
+   "PGS005092",
+   "PGS005093",
+   "PGS005094",
+   "PGS005112",
+   "PGS005143",
+   "PGS005152",
+   "PGS005236",
+   "PGS005293",
+   "PGS005294",
+   "PGS005295",
+   "PGS005296",
+   "PGS005297",
+   "PGS005298",
+   "PGS005322",
+   "PGS012542"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__coronary",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 342,
+  "not_assessed": {
+   "effect: no public cohort for the trait (MONDO_0005010)": 342
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 342,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__coronary",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 342,
+  "not_assessed": {
+   "effect: no public cohort for the trait (MONDO_0005010)": 342
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 342,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__drug_response",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__drug_response",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__drug_response",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__drug_response",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__eyes_ears",
+  "n": 1929,
+  "agreeing": 1929,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.998,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__eyes_ears",
+  "n": 293,
+  "agreeing": 293,
+  "disagreeing": 0,
+  "unknown": 491,
+  "not_assessed": {
+   "comparison: score names no other allele at a multi-allelic site": 4,
+   "comparison: score direction not resolved in just-prs curation (not curated)": 7,
+   "effect: trait has no PGS Catalog score": 138,
+   "effect: variant in none of the trait's scores": 336,
+   "effect: listed, but no score could be compared": 6
+  },
+  "wilson_95": [
+   0.9871,
+   1.0
+  ],
+  "disagreements": [],
+  "effects": 643,
+  "effects_compared": 163,
+  "effects_all_agree": 163,
+  "effects_all_disagree": 0,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 194,
+    "n": 194
+   },
+   "genome-wide": {
+    "agreeing": 99,
+    "n": 99
+   }
+  },
+  "effects_against_every_score": [],
+  "scores_read": [
+   "PGS000350",
+   "PGS000764",
+   "PGS001255",
+   "PGS001380",
+   "PGS001381",
+   "PGS001382",
+   "PGS001383",
+   "PGS002046",
+   "PGS002741",
+   "PGS004944"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__eyes_ears",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 643,
+  "not_assessed": {
+   "effect: no public cohort for the trait (Corneal thickness)": 70,
+   "effect: no public cohort for the trait (Corneal thickness, second signals near known spots)": 16,
+   "effect: no public cohort for the trait (Fuchs corneal dystrophy)": 12,
+   "effect: no public cohort for the trait (Glaucoma (open-angle))": 121,
+   "effect: no public cohort for the trait (Glaucoma (open-angle), further loci from biobanks worldwide)": 2,
+   "effect: no public cohort for the trait (How the cornea responds to an air puff)": 355,
+   "effect: no public cohort for the trait (Keratoconus)": 34,
+   "effect: no public cohort for the trait (Otosclerosis: a stiffened ear bone that dulls hearing)": 27,
+   "effect: no public cohort for the trait (Vertigo: the spinning feeling that comes from the balance organs)": 6
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 643,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__eyes_ears",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 643,
+  "not_assessed": {
+   "effect: no public cohort for the trait (Corneal thickness)": 70,
+   "effect: no public cohort for the trait (Corneal thickness, second signals near known spots)": 16,
+   "effect: no public cohort for the trait (Fuchs corneal dystrophy)": 12,
+   "effect: no public cohort for the trait (Glaucoma (open-angle))": 121,
+   "effect: no public cohort for the trait (Glaucoma (open-angle), further loci from biobanks worldwide)": 2,
+   "effect: no public cohort for the trait (How the cornea responds to an air puff)": 355,
+   "effect: no public cohort for the trait (Keratoconus)": 34,
+   "effect: no public cohort for the trait (Otosclerosis: a stiffened ear bone that dulls hearing)": 27,
+   "effect: no public cohort for the trait (Vertigo: the spinning feeling that comes from the balance organs)": 6
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 643,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__gut_liver_teeth",
+  "n": 1782,
+  "agreeing": 1782,
+  "disagreeing": 0,
+  "unknown": 6,
+  "not_assessed": {
+   "expansion member (locus_count > 1)": 6
+  },
+  "wilson_95": [
+   0.9978,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__gut_liver_teeth",
+  "n": 10,
+  "agreeing": 10,
+  "disagreeing": 0,
+  "unknown": 926,
+  "not_assessed": {
+   "comparison: score direction not resolved in just-prs curation (not curated)": 213,
+   "comparison: score names no other allele at a multi-allelic site": 122,
+   "comparison: score direction not resolved in just-prs curation (in_review)": 1,
+   "effect: trait has no PGS Catalog score": 93,
+   "effect: variant in none of the trait's scores": 373,
+   "effect: listed, but no score could be compared": 124
+  },
+  "wilson_95": [
+   0.7225,
+   1.0
+  ],
+  "disagreements": [],
+  "effects": 595,
+  "effects_compared": 5,
+  "effects_all_agree": 5,
+  "effects_all_disagree": 0,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 10,
+    "n": 10
+   },
+   "genome-wide": {
+    "agreeing": 0,
+    "n": 0
+   }
+  },
+  "effects_against_every_score": [],
+  "scores_read": [
+   "PGS000655",
+   "PGS000704",
+   "PGS000705",
+   "PGS000872",
+   "PGS000948",
+   "PGS000949",
+   "PGS000996",
+   "PGS000997",
+   "PGS001024",
+   "PGS001256",
+   "PGS001376",
+   "PGS001777",
+   "PGS001846",
+   "PGS001854",
+   "PGS002058",
+   "PGS002065",
+   "PGS002282",
+   "PGS002283",
+   "PGS003387",
+   "PGS004464",
+   "PGS004471",
+   "PGS004474",
+   "PGS004534",
+   "PGS004541",
+   "PGS004544",
+   "PGS004614",
+   "PGS012513",
+   "PGS012549"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__gut_liver_teeth",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 596,
+  "not_assessed": {
+   "effect: no public cohort for the trait (Alcohol-related cirrhosis)": 4,
+   "effect: no public cohort for the trait (Barrett's oesophagus)": 17,
+   "effect: no public cohort for the trait (Blood bilirubin)": 1,
+   "effect: no public cohort for the trait (Diverticular disease)": 134,
+   "effect: no public cohort for the trait (Eosinophilic oesophagitis)": 10,
+   "effect: no public cohort for the trait (Fatty liver)": 17,
+   "effect: no public cohort for the trait (Gallstones)": 56,
+   "effect: no public cohort for the trait (Haemorrhoids)": 100,
+   "effect: no public cohort for the trait (Inguinal hernia)": 71,
+   "effect: no public cohort for the trait (Irritable bowel syndrome)": 5,
+   "effect: no public cohort for the trait (Liver fat estimated from blood tests, lower confidence)": 82,
+   "effect: no public cohort for the trait (Liver iron)": 3,
+   "effect: no public cohort for the trait (Primary biliary cholangitis)": 38,
+   "effect: no public cohort for the trait (Stool frequency)": 12,
+   "effect: no public cohort for the trait (Tooth decay)": 2,
+   "effect: no public cohort for the trait (Tooth decay or dentures (self-reported), lower confidence)": 41,
+   "effect: no public cohort for the trait (Tooth development in children)": 1,
+   "effect: no public cohort for the trait (Tooth development with baby-tooth counts, lower confidence)": 2
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 596,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__gut_liver_teeth",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 596,
+  "not_assessed": {
+   "effect: no public cohort for the trait (Alcohol-related cirrhosis)": 4,
+   "effect: no public cohort for the trait (Barrett's oesophagus)": 17,
+   "effect: no public cohort for the trait (Blood bilirubin)": 1,
+   "effect: no public cohort for the trait (Diverticular disease)": 134,
+   "effect: no public cohort for the trait (Eosinophilic oesophagitis)": 10,
+   "effect: no public cohort for the trait (Fatty liver)": 17,
+   "effect: no public cohort for the trait (Gallstones)": 56,
+   "effect: no public cohort for the trait (Haemorrhoids)": 100,
+   "effect: no public cohort for the trait (Inguinal hernia)": 71,
+   "effect: no public cohort for the trait (Irritable bowel syndrome)": 5,
+   "effect: no public cohort for the trait (Liver fat estimated from blood tests, lower confidence)": 82,
+   "effect: no public cohort for the trait (Liver iron)": 3,
+   "effect: no public cohort for the trait (Primary biliary cholangitis)": 38,
+   "effect: no public cohort for the trait (Stool frequency)": 12,
+   "effect: no public cohort for the trait (Tooth decay)": 2,
+   "effect: no public cohort for the trait (Tooth decay or dentures (self-reported), lower confidence)": 41,
+   "effect: no public cohort for the trait (Tooth development in children)": 1,
+   "effect: no public cohort for the trait (Tooth development with baby-tooth counts, lower confidence)": 2
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 596,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__lactose_tolerance",
+  "n": 18,
+  "agreeing": 18,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.8241,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__lactose_tolerance",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 18,
+  "not_assessed": {
+   "row: no effect allele": 18
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__lactose_tolerance",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 6,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 6
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__lactose_tolerance",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 6,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 6
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__lipidmetabolism",
+  "n": 3183,
+  "agreeing": 3183,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9988,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__lipidmetabolism",
+  "n": 17972,
+  "agreeing": 16936,
+  "disagreeing": 1036,
+  "unknown": 1537,
+  "not_assessed": {
+   "row: no effect allele": 12,
+   "comparison: score direction not resolved in just-prs curation (in_review)": 937,
+   "comparison: score names no other allele at a multi-allelic site": 152,
+   "comparison: zero weight": 298,
+   "comparison: score direction not resolved in just-prs curation (no_direction)": 81,
+   "comparison: score lists the variant twice, both ways": 2,
+   "comparison: score alleles do not match the module's": 6,
+   "effect: variant in none of the trait's scores": 49
+  },
+  "wilson_95": [
+   0.9389,
+   0.9457
+  ],
+  "disagreements": [
+   {
+    "rsid": "rs3775067",
+    "chrom": "4",
+    "start": 2886895,
+    "effect_allele": "A",
+    "site_alleles": "G/A/C",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS002197",
+    "pgs_name": "portability-ldpred2_log_triglycerides",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 731035,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -1.91911743475001e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10891588",
+    "chrom": "11",
+    "start": 113708876,
+    "effect_allele": "T",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS002197",
+    "pgs_name": "portability-ldpred2_log_triglycerides",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 731035,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -2.18325020148874e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10891588",
+    "chrom": "11",
+    "start": 113708876,
+    "effect_allele": "T",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS002353",
+    "pgs_name": "biochemistry_Triglycerides.BOLT-LMM",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1109311,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 0.0002405249
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7528419",
+    "chrom": "1",
+    "start": 109274570,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS002378",
+    "pgs_name": "biochemistry_Triglycerides.BOLT-LMM-BBJ",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 920927,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 7.85903e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs17326656",
+    "chrom": "2",
+    "start": 48735152,
+    "effect_allele": "T",
+    "site_alleles": "G/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS002378",
+    "pgs_name": "biochemistry_Triglycerides.BOLT-LMM-BBJ",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 920927,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "G",
+      "weight": -8.99106e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4955411",
+    "chrom": "3",
+    "start": 49107871,
+    "effect_allele": "G",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS002378",
+    "pgs_name": "biochemistry_Triglycerides.BOLT-LMM-BBJ",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 920927,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 0.0144152357
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs3775067",
+    "chrom": "4",
+    "start": 2886895,
+    "effect_allele": "A",
+    "site_alleles": "G/A/C",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS002378",
+    "pgs_name": "biochemistry_Triglycerides.BOLT-LMM-BBJ",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 920927,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -9.2141e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs864745",
+    "chrom": "7",
+    "start": 28140937,
+    "effect_allele": "T",
+    "site_alleles": "T/A/C/G",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS002378",
+    "pgs_name": "biochemistry_Triglycerides.BOLT-LMM-BBJ",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 920927,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 1.93212e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10891789",
+    "chrom": "11",
+    "start": 114979286,
+    "effect_allele": "T",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS002378",
+    "pgs_name": "biochemistry_Triglycerides.BOLT-LMM-BBJ",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 920927,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 3.9663e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2369280",
+    "chrom": "12",
+    "start": 399693,
+    "effect_allele": "G",
+    "site_alleles": "G/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS002378",
+    "pgs_name": "biochemistry_Triglycerides.BOLT-LMM-BBJ",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 920927,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "T",
+      "weight": -1.22935e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs6499240",
+    "chrom": "16",
+    "start": 69653009,
+    "effect_allele": "G",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS002378",
+    "pgs_name": "biochemistry_Triglycerides.BOLT-LMM-BBJ",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 920927,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 1.51063e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs72929847",
+    "chrom": "1",
+    "start": 61218958,
+    "effect_allele": "G",
+    "site_alleles": "G/A/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 2.86875e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs530208504",
+    "chrom": "1",
+    "start": 64111312,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 0.000129441
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs12750321",
+    "chrom": "1",
+    "start": 154279150,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 1.62647e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs114040256",
+    "chrom": "2",
+    "start": 21555713,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 0.00011089
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs78198921",
+    "chrom": "2",
+    "start": 118991570,
+    "effect_allele": "G",
+    "site_alleles": "C/A/G",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "C",
+      "weight": -4.42004e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs13389219",
+    "chrom": "2",
+    "start": 164672366,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 2.33454e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs531328",
+    "chrom": "2",
+    "start": 168844328,
+    "effect_allele": "C",
+    "site_alleles": "C/A/G",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "C",
+      "weight": 9.14681e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7638903",
+    "chrom": "3",
+    "start": 12342215,
+    "effect_allele": "G",
+    "site_alleles": "G/A",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 2.57961e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs11128749",
+    "chrom": "3",
+    "start": 15625708,
+    "effect_allele": "A",
+    "site_alleles": "C/A/G",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "C",
+      "weight": -1.9868e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs17052061",
+    "chrom": "3",
+    "start": 52312224,
+    "effect_allele": "T",
+    "site_alleles": "T/G",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "T",
+      "weight": 5.27391e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs3775067",
+    "chrom": "4",
+    "start": 2886895,
+    "effect_allele": "A",
+    "site_alleles": "G/A/C",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -8.29593e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs115912456",
+    "chrom": "5",
+    "start": 83519339,
+    "effect_allele": "A",
+    "site_alleles": "A/G/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 1.0314e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1045242",
+    "chrom": "5",
+    "start": 119393632,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 3.89173e-10
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs13201681",
+    "chrom": "6",
+    "start": 28426903,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 5.59216e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1264347",
+    "chrom": "6",
+    "start": 30830920,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 5.17311e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs78425119",
+    "chrom": "6",
+    "start": 160080793,
+    "effect_allele": "A",
+    "site_alleles": "G/A",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -2.07835e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs73029263",
+    "chrom": "6",
+    "start": 163692730,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 1.79436e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2723509",
+    "chrom": "7",
+    "start": 17777413,
+    "effect_allele": "A",
+    "site_alleles": "G/A/C",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -3.56591e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10229792",
+    "chrom": "7",
+    "start": 117342853,
+    "effect_allele": "A",
+    "site_alleles": "G/A/C",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -3.82343e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs9657541",
+    "chrom": "8",
+    "start": 10785654,
+    "effect_allele": "T",
+    "site_alleles": "C/G/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -2.58645e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4320509",
+    "chrom": "8",
+    "start": 11670830,
+    "effect_allele": "C",
+    "site_alleles": "G/A/C",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "G",
+      "weight": -1.90133e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10992409",
+    "chrom": "9",
+    "start": 92682750,
+    "effect_allele": "C",
+    "site_alleles": "G/A/C/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "G",
+      "weight": -2.61215e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs11002931",
+    "chrom": "10",
+    "start": 79334494,
+    "effect_allele": "C",
+    "site_alleles": "A/C/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": -5.13194e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4418728",
+    "chrom": "10",
+    "start": 93079967,
+    "effect_allele": "G",
+    "site_alleles": "G/A/C/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "G",
+      "weight": 1.55944e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1057050",
+    "chrom": "10",
+    "start": 102382537,
+    "effect_allele": "G",
+    "site_alleles": "G/A/C/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 4.80524e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10899485",
+    "chrom": "11",
+    "start": 78361337,
+    "effect_allele": "T",
+    "site_alleles": "T/A/C",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 2.87365e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10891588",
+    "chrom": "11",
+    "start": 113708876,
+    "effect_allele": "T",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -5.48483e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs117288140",
+    "chrom": "11",
+    "start": 116269248,
+    "effect_allele": "T",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -3.08825e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7964492",
+    "chrom": "12",
+    "start": 57429802,
+    "effect_allele": "A",
+    "site_alleles": "A/C/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": 7.59937e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4761233",
+    "chrom": "12",
+    "start": 69329100,
+    "effect_allele": "T",
+    "site_alleles": "T/C/G",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 8.89911e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs488635",
+    "chrom": "12",
+    "start": 122718711,
+    "effect_allele": "T",
+    "site_alleles": "T/G",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "T",
+      "weight": 2.08458e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4776793",
+    "chrom": "15",
+    "start": 66579776,
+    "effect_allele": "T",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -1.19667e-08
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs713048",
+    "chrom": "15",
+    "start": 72250743,
+    "effect_allele": "G",
+    "site_alleles": "G/A/C",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 8.10717e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs72824773",
+    "chrom": "17",
+    "start": 44548911,
+    "effect_allele": "A",
+    "site_alleles": "G/A",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -0.000138719
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs193220",
+    "chrom": "17",
+    "start": 76272538,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 1.47047e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs555628099",
+    "chrom": "19",
+    "start": 8835204,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 1.40099e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4803937",
+    "chrom": "19",
+    "start": 46383942,
+    "effect_allele": "A",
+    "site_alleles": "A/G/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 1.58931e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs6102309",
+    "chrom": "20",
+    "start": 41227440,
+    "effect_allele": "C",
+    "site_alleles": "A/C/T",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003147",
+    "pgs_name": "ExPRSweb_TG_30870-irnt_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924773,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": -1.62402e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs79090772",
+    "chrom": "1",
+    "start": 50743476,
+    "effect_allele": "T",
+    "site_alleles": "T/C",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "pgs_id": "PGS003152",
+    "pgs_name": "ExPRSweb_TG_30870-raw_DBSLMM_MGI_20211120",
+    "pgs_trait": "Triglycerides",
+    "coding_source": "higher score = more triglyceride level",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8924752,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 1.84087e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   }
+  ],
+  "effects": 1057,
+  "effects_compared": 1008,
+  "effects_all_agree": 626,
+  "effects_all_disagree": 8,
+  "effects_mixed": 374,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 1120,
+    "n": 1121
+   },
+   "genome-wide": {
+    "agreeing": 15816,
+    "n": 16851
+   }
+  },
+  "effects_against_every_score": [
+   {
+    "rsid": "rs10792091",
+    "chrom": "11",
+    "start": 57351682,
+    "effect_allele": "C",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "scores": 2
+   },
+   {
+    "rsid": "rs11066412",
+    "chrom": "12",
+    "start": 112781063,
+    "effect_allele": "G",
+    "trait_efo_id": "EFO_0004611",
+    "module_sign": 1,
+    "scores": 2
+   },
+   {
+    "rsid": "rs114040256",
+    "chrom": "2",
+    "start": 21555713,
+    "effect_allele": "A",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "scores": 2
+   },
+   {
+    "rsid": "rs530208504",
+    "chrom": "1",
+    "start": 64111312,
+    "effect_allele": "C",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "scores": 2
+   },
+   {
+    "rsid": "rs555628099",
+    "chrom": "19",
+    "start": 8835204,
+    "effect_allele": "A",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "scores": 2
+   },
+   {
+    "rsid": "rs7734927",
+    "chrom": "5",
+    "start": 128118043,
+    "effect_allele": "A",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "scores": 2
+   },
+   {
+    "rsid": "rs798383",
+    "chrom": "2",
+    "start": 16709115,
+    "effect_allele": "C",
+    "trait_efo_id": "EFO_0004611",
+    "module_sign": 1,
+    "scores": 2
+   },
+   {
+    "rsid": "rs62079603",
+    "chrom": "17",
+    "start": 43310262,
+    "effect_allele": "G",
+    "trait_efo_id": "EFO_0004530",
+    "module_sign": 1,
+    "scores": 1
+   }
+  ],
+  "scores_read": [
+   "PGS000010",
+   "PGS000059",
+   "PGS000060",
+   "PGS000061",
+   "PGS000063",
+   "PGS000064",
+   "PGS000065",
+   "PGS000066",
+   "PGS000115",
+   "PGS000192",
+   "PGS000200",
+   "PGS000309",
+   "PGS000310",
+   "PGS000312",
+   "PGS000313",
+   "PGS000329",
+   "PGS000337",
+   "PGS000340",
+   "PGS000349",
+   "PGS000667",
+   "PGS000686",
+   "PGS000688",
+   "PGS000689",
+   "PGS000699",
+   "PGS000748",
+   "PGS000749",
+   "PGS000818",
+   "PGS000824",
+   "PGS000825",
+   "PGS000826",
+   "PGS000886",
+   "PGS000887",
+   "PGS000888",
+   "PGS000890",
+   "PGS000891",
+   "PGS000892",
+   "PGS000893",
+   "PGS000894",
+   "PGS000895",
+   "PGS000896",
+   "PGS000897",
+   "PGS000899",
+   "PGS001355",
+   "PGS001780",
+   "PGS001933",
+   "PGS001954",
+   "PGS001963",
+   "PGS001979",
+   "PGS002150",
+   "PGS002172",
+   "PGS002181",
+   "PGS002197",
+   "PGS002262",
+   "PGS002274",
+   "PGS002284",
+   "PGS002285",
+   "PGS002287",
+   "PGS002297",
+   "PGS002329",
+   "PGS002353",
+   "PGS002366",
+   "PGS002369",
+   "PGS002378",
+   "PGS002654",
+   "PGS002695",
+   "PGS002703",
+   "PGS002775",
+   "PGS002776",
+   "PGS002781",
+   "PGS002954",
+   "PGS002955",
+   "PGS002956",
+   "PGS002957",
+   "PGS002958",
+   "PGS002959",
+   "PGS002960",
+   "PGS002961",
+   "PGS002962",
+   "PGS002963",
+   "PGS003029",
+   "PGS003030",
+   "PGS003031",
+   "PGS003032",
+   "PGS003033",
+   "PGS003034",
+   "PGS003035",
+   "PGS003036",
+   "PGS003037",
+   "PGS003038",
+   "PGS003144",
+   "PGS003145",
+   "PGS003146",
+   "PGS003147",
+   "PGS003148",
+   "PGS003149",
+   "PGS003150",
+   "PGS003151",
+   "PGS003152",
+   "PGS003153",
+   "PGS003401",
+   "PGS003403",
+   "PGS003404",
+   "PGS003405",
+   "PGS003474",
+   "PGS003482",
+   "PGS003517",
+   "PGS003534",
+   "PGS003542",
+   "PGS003726",
+   "PGS003767",
+   "PGS003768",
+   "PGS003769",
+   "PGS003770",
+   "PGS003772",
+   "PGS003773",
+   "PGS003774",
+   "PGS003775",
+   "PGS003777",
+   "PGS003778",
+   "PGS003779",
+   "PGS003780",
+   "PGS003782",
+   "PGS003783",
+   "PGS003784",
+   "PGS003785",
+   "PGS003786",
+   "PGS003787",
+   "PGS003789",
+   "PGS003790",
+   "PGS003791",
+   "PGS003792",
+   "PGS003794",
+   "PGS003795",
+   "PGS003796",
+   "PGS003797",
+   "PGS003799",
+   "PGS003800",
+   "PGS003801",
+   "PGS003802",
+   "PGS003803",
+   "PGS003804",
+   "PGS003806",
+   "PGS003807",
+   "PGS003808",
+   "PGS003809",
+   "PGS003811",
+   "PGS003812",
+   "PGS003813",
+   "PGS003814",
+   "PGS003816",
+   "PGS003817",
+   "PGS003854",
+   "PGS003855",
+   "PGS003856",
+   "PGS003866",
+   "PGS003869",
+   "PGS003870",
+   "PGS003871",
+   "PGS003872",
+   "PGS003873",
+   "PGS003874",
+   "PGS003875",
+   "PGS003876",
+   "PGS003877",
+   "PGS003878",
+   "PGS003879",
+   "PGS003880",
+   "PGS003881",
+   "PGS003974",
+   "PGS003975",
+   "PGS003976",
+   "PGS003977",
+   "PGS003978",
+   "PGS003986",
+   "PGS004002",
+   "PGS004028",
+   "PGS004043",
+   "PGS004056",
+   "PGS004072",
+   "PGS004086",
+   "PGS004100",
+   "PGS004110",
+   "PGS004126",
+   "PGS004140",
+   "PGS004156",
+   "PGS004237",
+   "PGS004305",
+   "PGS004306",
+   "PGS004307",
+   "PGS004308",
+   "PGS004309",
+   "PGS004321",
+   "PGS004342",
+   "PGS004443",
+   "PGS004444",
+   "PGS004513",
+   "PGS004514",
+   "PGS004622",
+   "PGS004623",
+   "PGS004624",
+   "PGS004625",
+   "PGS004626",
+   "PGS004627",
+   "PGS004628",
+   "PGS004629",
+   "PGS004630",
+   "PGS004631",
+   "PGS004632",
+   "PGS004633",
+   "PGS004634",
+   "PGS004635",
+   "PGS004636",
+   "PGS004637",
+   "PGS004638",
+   "PGS004639",
+   "PGS004640",
+   "PGS004641",
+   "PGS004642",
+   "PGS004643",
+   "PGS004644",
+   "PGS004645",
+   "PGS004646",
+   "PGS004647",
+   "PGS004648",
+   "PGS004649",
+   "PGS004650",
+   "PGS004651",
+   "PGS004652",
+   "PGS004653",
+   "PGS004654",
+   "PGS004655",
+   "PGS004656",
+   "PGS004657",
+   "PGS004658",
+   "PGS004659",
+   "PGS004660",
+   "PGS004661",
+   "PGS004662",
+   "PGS004663",
+   "PGS004664",
+   "PGS004665",
+   "PGS004666",
+   "PGS004697",
+   "PGS004743",
+   "PGS004744",
+   "PGS004745",
+   "PGS004746",
+   "PGS004775",
+   "PGS004776",
+   "PGS004777",
+   "PGS004778",
+   "PGS004791",
+   "PGS004792",
+   "PGS004793",
+   "PGS004794",
+   "PGS004845",
+   "PGS004846",
+   "PGS004847",
+   "PGS004848",
+   "PGS004879",
+   "PGS004888",
+   "PGS004914",
+   "PGS004915",
+   "PGS004916",
+   "PGS004932",
+   "PGS004936",
+   "PGS004937",
+   "PGS004969",
+   "PGS004970",
+   "PGS004971",
+   "PGS004972",
+   "PGS004973",
+   "PGS004974",
+   "PGS004975",
+   "PGS004976",
+   "PGS004977",
+   "PGS004978",
+   "PGS004979",
+   "PGS004980",
+   "PGS004981",
+   "PGS005091",
+   "PGS005092",
+   "PGS005093",
+   "PGS005094",
+   "PGS005112",
+   "PGS005143",
+   "PGS005152",
+   "PGS005236",
+   "PGS005248",
+   "PGS005293",
+   "PGS005294",
+   "PGS005295",
+   "PGS005296",
+   "PGS005297",
+   "PGS005298",
+   "PGS005322",
+   "PGS012542"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__lipidmetabolism",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1061,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 2,
+   "effect: no public cohort for the trait (Further spots for LDL, HDL and triglycerides)": 13,
+   "effect: no public cohort for the trait (HDL cholesterol)": 212,
+   "effect: no public cohort for the trait (Heart disease and cholesterol: rare strong changes (PCSK9, APOC3, LPA, CETP))": 10,
+   "effect: no public cohort for the trait (LDL cholesterol)": 378,
+   "effect: no public cohort for the trait (Lipoprotein(a))": 21,
+   "effect: no public cohort for the trait (Triglycerides)": 425
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 1059,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__lipidmetabolism",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1061,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 2,
+   "effect: no public cohort for the trait (Further spots for LDL, HDL and triglycerides)": 13,
+   "effect: no public cohort for the trait (HDL cholesterol)": 212,
+   "effect: no public cohort for the trait (Heart disease and cholesterol: rare strong changes (PCSK9, APOC3, LPA, CETP))": 10,
+   "effect: no public cohort for the trait (LDL cholesterol)": 378,
+   "effect: no public cohort for the trait (Lipoprotein(a))": 21,
+   "effect: no public cohort for the trait (Triglycerides)": 425
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 1059,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__longevitymap",
+  "n": 513,
+  "agreeing": 513,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9926,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__longevitymap",
+  "n": 17,
+  "agreeing": 16,
+  "disagreeing": 1,
+  "unknown": 252,
+  "not_assessed": {
+   "row: no effect size": 147,
+   "effect: trait has no PGS Catalog score": 19,
+   "effect: variant in none of the trait's scores": 86
+  },
+  "wilson_95": [
+   0.7302,
+   0.9895
+  ],
+  "disagreements": [
+   {
+    "rsid": "rs2273500",
+    "chrom": "20",
+    "start": 63355597,
+    "effect_allele": "T",
+    "site_alleles": "T/C",
+    "trait_efo_id": "OBA_VT0005372",
+    "module_sign": -1,
+    "pgs_id": "PGS000906",
+    "pgs_name": "PRS-5",
+    "pgs_trait": "Longevity",
+    "coding_source": "higher score = more likelihood of reaching 100 with maintained cognitive health (centenarian vs older adult)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 330,
+    "kind": "clumped",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 0.02974076
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   }
+  ],
+  "effects": 122,
+  "effects_compared": 17,
+  "effects_all_agree": 16,
+  "effects_all_disagree": 1,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 16,
+    "n": 17
+   },
+   "genome-wide": {
+    "agreeing": 0,
+    "n": 0
+   }
+  },
+  "effects_against_every_score": [
+   {
+    "rsid": "rs2273500",
+    "chrom": "20",
+    "start": 63355597,
+    "effect_allele": "T",
+    "trait_efo_id": "OBA_VT0005372",
+    "module_sign": -1,
+    "scores": 1
+   }
+  ],
+  "scores_read": [
+   "PGS000906",
+   "PGS002795"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__longevitymap",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 171,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 8,
+   "effect: no public cohort for the trait (ageing_markers)": 19,
+   "effect: no public cohort for the trait (general_ageing)": 108,
+   "effect: no public cohort for the trait (heart_vessels)": 16,
+   "effect: no public cohort for the trait (immune_inflammation)": 4,
+   "effect: no public cohort for the trait (legacy_candidate)": 1,
+   "effect: no public cohort for the trait (metabolism)": 8,
+   "effect: no public cohort for the trait (skin_sun)": 3,
+   "effect: no public cohort for the trait (smoking_lungs)": 4
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 163,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__longevitymap",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 171,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 8,
+   "effect: no public cohort for the trait (ageing_markers)": 19,
+   "effect: no public cohort for the trait (general_ageing)": 108,
+   "effect: no public cohort for the trait (heart_vessels)": 16,
+   "effect: no public cohort for the trait (immune_inflammation)": 4,
+   "effect: no public cohort for the trait (legacy_candidate)": 1,
+   "effect: no public cohort for the trait (metabolism)": 8,
+   "effect: no public cohort for the trait (skin_sun)": 3,
+   "effect: no public cohort for the trait (smoking_lungs)": 4
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 163,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__pathogenic",
+  "n": 616852,
+  "agreeing": 616852,
+  "disagreeing": 0,
+  "unknown": 1779,
+  "not_assessed": {
+   "expansion member (locus_count > 1)": 1622,
+   "not a diploid genotype": 157
+  },
+  "wilson_95": [
+   1.0,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__pathogenic",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 618633,
+  "not_assessed": {
+   "row: no trait EFO id": 618633
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__pathogenic",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 309398,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 309398
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__pathogenic",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 309398,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 309398
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__pharmgkb",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__pharmgkb",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__pharmgkb",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__pharmgkb",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "not a weights-led module": 1
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__skin_looks",
+  "n": 1047,
+  "agreeing": 1047,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9963,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__skin_looks",
+  "n": 64,
+  "agreeing": 64,
+  "disagreeing": 0,
+  "unknown": 401,
+  "not_assessed": {
+   "comparison: score direction not resolved in just-prs curation (in_review)": 5,
+   "comparison: score direction not resolved in just-prs curation (not curated)": 90,
+   "effect: trait has no PGS Catalog score": 206,
+   "effect: variant in none of the trait's scores": 24,
+   "effect: listed, but no score could be compared": 76
+  },
+  "wilson_95": [
+   0.9434,
+   1.0
+  ],
+  "disagreements": [],
+  "effects": 349,
+  "effects_compared": 43,
+  "effects_all_agree": 43,
+  "effects_all_disagree": 0,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 5,
+   "other_side": 3
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 64,
+    "n": 64
+   },
+   "genome-wide": {
+    "agreeing": 0,
+    "n": 0
+   }
+  },
+  "effects_against_every_score": [],
+  "scores_read": [
+   "PGS000339",
+   "PGS001244",
+   "PGS001245",
+   "PGS001246",
+   "PGS001247",
+   "PGS001773",
+   "PGS001937",
+   "PGS002155",
+   "PGS002350",
+   "PGS002716",
+   "PGS002755",
+   "PGS003382",
+   "PGS003486",
+   "PGS003745"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__skin_looks",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 349,
+  "not_assessed": {
+   "effect: no public cohort for the trait (Acne)": 23,
+   "effect: no public cohort for the trait (Atopic dermatitis (eczema))": 81,
+   "effect: no public cohort for the trait (Eye colour)": 49,
+   "effect: no public cohort for the trait (Hair colour)": 105,
+   "effect: no public cohort for the trait (Hand eczema)": 1,
+   "effect: no public cohort for the trait (Melanoma)": 45,
+   "effect: no public cohort for the trait (Red hair)": 12,
+   "effect: no public cohort for the trait (Skin colour (East Asian))": 15,
+   "effect: no public cohort for the trait (Skin colour (European))": 1,
+   "effect: no public cohort for the trait (Tanning (European))": 17
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 349,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__skin_looks",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 349,
+  "not_assessed": {
+   "effect: no public cohort for the trait (Acne)": 23,
+   "effect: no public cohort for the trait (Atopic dermatitis (eczema))": 81,
+   "effect: no public cohort for the trait (Eye colour)": 49,
+   "effect: no public cohort for the trait (Hair colour)": 105,
+   "effect: no public cohort for the trait (Hand eczema)": 1,
+   "effect: no public cohort for the trait (Melanoma)": 45,
+   "effect: no public cohort for the trait (Red hair)": 12,
+   "effect: no public cohort for the trait (Skin colour (East Asian))": 15,
+   "effect: no public cohort for the trait (Skin colour (European))": 1,
+   "effect: no public cohort for the trait (Tanning (European))": 17
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 349,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__sleep_rhythm_quirks",
+  "n": 1155,
+  "agreeing": 1155,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9967,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__sleep_rhythm_quirks",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 703,
+  "not_assessed": {
+   "row: no trait EFO id": 435,
+   "comparison: score direction not resolved in just-prs curation (not curated)": 28,
+   "effect: trait has no PGS Catalog score": 30,
+   "effect: variant in none of the trait's scores": 182,
+   "effect: listed, but no score could be compared": 28
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 240,
+  "effects_compared": 0,
+  "effects_all_agree": 0,
+  "effects_all_disagree": 0,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 0,
+    "n": 0
+   },
+   "genome-wide": {
+    "agreeing": 0,
+    "n": 0
+   }
+  },
+  "effects_against_every_score": [],
+  "scores_read": [
+   "PGS001000",
+   "PGS002151",
+   "PGS003473"
+  ]
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__sleep_rhythm_quirks",
+  "n": 80,
+  "agreeing": 64,
+  "disagreeing": 16,
+  "unknown": 76,
+  "not_assessed": {
+   "comparison: not in the cohort": 1,
+   "effect: no public cohort for the trait (Beat synchronization)": 70,
+   "effect: no public cohort for the trait (Reaction time variability)": 5
+  },
+  "wilson_95": [
+   0.6995,
+   0.873
+  ],
+  "disagreements": [
+   {
+    "rsid": "rs4751",
+    "chrom": "1",
+    "start": 1754601,
+    "effect_allele": "T",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.03,
+    "module_effect_measure": "OR",
+    "module_pair": "G/T",
+    "cohort_beta": -0.00495898,
+    "cohort_se": 0.0179362,
+    "p": 0.782181
+   },
+   {
+    "rsid": "rs302165",
+    "chrom": "7",
+    "start": 18284276,
+    "effect_allele": "G",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.03,
+    "module_effect_measure": "OR",
+    "module_pair": "A/G",
+    "cohort_beta": -0.0248925,
+    "cohort_se": 0.0206738,
+    "p": 0.228566
+   },
+   {
+    "rsid": "rs324017",
+    "chrom": "12",
+    "start": 57094031,
+    "effect_allele": "A",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.05,
+    "module_effect_measure": "OR",
+    "module_pair": "A/C",
+    "cohort_beta": -0.00864397,
+    "cohort_se": 0.0185604,
+    "p": 0.641416
+   },
+   {
+    "rsid": "rs1942262",
+    "chrom": "18",
+    "start": 55206086,
+    "effect_allele": "A",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.04,
+    "module_effect_measure": "OR",
+    "module_pair": "A/G",
+    "cohort_beta": -0.00126007,
+    "cohort_se": 0.0204171,
+    "p": 0.950789
+   },
+   {
+    "rsid": "rs2062113",
+    "chrom": "16",
+    "start": 59442275,
+    "effect_allele": "T",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.04,
+    "module_effect_measure": "OR",
+    "module_pair": "C/T",
+    "cohort_beta": -0.00255684,
+    "cohort_se": 0.0179823,
+    "p": 0.886933
+   },
+   {
+    "rsid": "rs3824081",
+    "chrom": "7",
+    "start": 984945,
+    "effect_allele": "T",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.04,
+    "module_effect_measure": "OR",
+    "module_pair": "C/T",
+    "cohort_beta": -0.0190946,
+    "cohort_se": 0.0174298,
+    "p": 0.273292
+   },
+   {
+    "rsid": "rs4886860",
+    "chrom": "15",
+    "start": 74047995,
+    "effect_allele": "G",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.05,
+    "module_effect_measure": "OR",
+    "module_pair": "C/G",
+    "cohort_beta": -0.00113808,
+    "cohort_se": 0.0189465,
+    "p": 0.952101
+   },
+   {
+    "rsid": "rs6593005",
+    "chrom": "7",
+    "start": 52516929,
+    "effect_allele": "G",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.03,
+    "module_effect_measure": "OR",
+    "module_pair": "A/G",
+    "cohort_beta": -0.0340678,
+    "cohort_se": 0.0188238,
+    "p": 0.0703234
+   },
+   {
+    "rsid": "rs11097861",
+    "chrom": "4",
+    "start": 104408976,
+    "effect_allele": "G",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.04,
+    "module_effect_measure": "OR",
+    "module_pair": "A/G",
+    "cohort_beta": -0.000864588,
+    "cohort_se": 0.0188555,
+    "p": 0.963427
+   },
+   {
+    "rsid": "rs11635495",
+    "chrom": "15",
+    "start": 67512344,
+    "effect_allele": "C",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.04,
+    "module_effect_measure": "OR",
+    "module_pair": "C/T",
+    "cohort_beta": -0.0183746,
+    "cohort_se": 0.0173652,
+    "p": 0.289997
+   },
+   {
+    "rsid": "rs11651809",
+    "chrom": "17",
+    "start": 45178314,
+    "effect_allele": "G",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.05,
+    "module_effect_measure": "OR",
+    "module_pair": "C/G",
+    "cohort_beta": -0.0183168,
+    "cohort_se": 0.0188397,
+    "p": 0.330926
+   },
+   {
+    "rsid": "rs11673344",
+    "chrom": "19",
+    "start": 37194064,
+    "effect_allele": "G",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.04,
+    "module_effect_measure": "OR",
+    "module_pair": "A/G",
+    "cohort_beta": -0.00559814,
+    "cohort_se": 0.0183558,
+    "p": 0.760382
+   },
+   {
+    "rsid": "rs11793831",
+    "chrom": "9",
+    "start": 23362313,
+    "effect_allele": "G",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.03,
+    "module_effect_measure": "OR",
+    "module_pair": "G/T",
+    "cohort_beta": -0.0106902,
+    "cohort_se": 0.0174901,
+    "p": 0.541056
+   },
+   {
+    "rsid": "rs11804386",
+    "chrom": "1",
+    "start": 87273264,
+    "effect_allele": "A",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.03,
+    "module_effect_measure": "OR",
+    "module_pair": "A/G",
+    "cohort_beta": -0.00479412,
+    "cohort_se": 0.0184732,
+    "p": 0.795236
+   },
+   {
+    "rsid": "rs17139246",
+    "chrom": "16",
+    "start": 6056259,
+    "effect_allele": "C",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.03,
+    "module_effect_measure": "OR",
+    "module_pair": "C/T",
+    "cohort_beta": -0.00365163,
+    "cohort_se": 0.0175339,
+    "p": 0.835025
+   },
+   {
+    "rsid": "rs68094047",
+    "chrom": "12",
+    "start": 109417396,
+    "effect_allele": "T",
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "module_sign": 1,
+    "module_effect_size": 1.04,
+    "module_effect_measure": "OR",
+    "module_pair": "C/T",
+    "cohort_beta": -0.0378248,
+    "cohort_se": 0.0232763,
+    "p": 0.104155
+   }
+  ],
+  "effects": 385,
+  "by_trait": [
+   {
+    "trait": "Insomnia",
+    "cohort": "FinnGen R12",
+    "phenotype": "F5_INSOMNIA",
+    "independent": true,
+    "found": 55,
+    "same_direction": 39,
+    "same_direction_p05": 7,
+    "statuses": {
+     "not in the cohort": 1
+    },
+    "wilson_95": [
+     0.5786,
+     0.8123
+    ],
+    "sign_test_p": 0.0013336311914299015
+   },
+   {
+    "trait": "Restless legs",
+    "cohort": "FinnGen R12",
+    "phenotype": "G6_RLS",
+    "independent": true,
+    "found": 25,
+    "same_direction": 25,
+    "same_direction_p05": 17,
+    "statuses": {},
+    "wilson_95": [
+     0.8668,
+     1.0
+    ],
+    "sign_test_p": 2.9802322387695312e-08
+   }
+  ],
+  "sign_test_p": 2.9356652072980995e-08
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__sleep_rhythm_quirks",
+  "n": 283,
+  "agreeing": 283,
+  "disagreeing": 0,
+  "unknown": 77,
+  "not_assessed": {
+   "comparison: not in the cohort": 2,
+   "effect: no public cohort for the trait (Beat synchronization)": 70,
+   "effect: no public cohort for the trait (Reaction time variability)": 5
+  },
+  "wilson_95": [
+   0.9866,
+   1.0
+  ],
+  "disagreements": [],
+  "effects": 385,
+  "by_trait": [
+   {
+    "trait": "Ambidexterity",
+    "cohort": "Pan-UKB",
+    "phenotype": "categorical-1707-both_sexes-3",
+    "independent": false,
+    "found": 4,
+    "same_direction": 4,
+    "same_direction_p05": 3,
+    "statuses": {},
+    "wilson_95": [
+     0.5101,
+     1.0
+    ],
+    "sign_test_p": 0.0625
+   },
+   {
+    "trait": "Insomnia",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-1200-both_sexes",
+    "independent": false,
+    "found": 56,
+    "same_direction": 56,
+    "same_direction_p05": 56,
+    "statuses": {},
+    "wilson_95": [
+     0.9358,
+     1.0
+    ],
+    "sign_test_p": 1.3877787807814457e-17
+   },
+   {
+    "trait": "Left-handedness",
+    "cohort": "Pan-UKB",
+    "phenotype": "categorical-1707-both_sexes-2",
+    "independent": false,
+    "found": 34,
+    "same_direction": 34,
+    "same_direction_p05": 28,
+    "statuses": {
+     "not in the cohort": 2
+    },
+    "wilson_95": [
+     0.8985,
+     1.0
+    ],
+    "sign_test_p": 5.820766091346741e-11
+   },
+   {
+    "trait": "Napping",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-1190-both_sexes",
+    "independent": false,
+    "found": 114,
+    "same_direction": 114,
+    "same_direction_p05": 114,
+    "statuses": {},
+    "wilson_95": [
+     0.9674,
+     1.0
+    ],
+    "sign_test_p": 4.81482486096809e-35
+   },
+   {
+    "trait": "Walking pace",
+    "cohort": "Pan-UKB",
+    "phenotype": "continuous-924-both_sexes",
+    "independent": false,
+    "found": 75,
+    "same_direction": 75,
+    "same_direction_p05": 75,
+    "statuses": {},
+    "wilson_95": [
+     0.9513,
+     1.0
+    ],
+    "sign_test_p": 2.6469779601696886e-23
+   }
+  ],
+  "sign_test_p": 6.434446986835036e-86
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__statin_response",
+  "n": 27,
+  "agreeing": 27,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.8754,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__statin_response",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 27,
+  "not_assessed": {
+   "row: no effect allele": 27
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__statin_response",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 9,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 3,
+   "effect: no public cohort for the trait (LDL lowering on a statin, research findings)": 3,
+   "effect: no public cohort for the trait (Muscle symptoms on a statin)": 3
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 6,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__statin_response",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 9,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 3,
+   "effect: no public cohort for the trait (LDL lowering on a statin, research findings)": 3,
+   "effect: no public cohort for the trait (Muscle symptoms on a statin)": 3
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 6,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__superhuman",
+  "n": 93,
+  "agreeing": 93,
+  "disagreeing": 0,
+  "unknown": 12,
+  "not_assessed": {
+   "expansion member (locus_count > 1)": 12
+  },
+  "wilson_95": [
+   0.9603,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__superhuman",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 105,
+  "not_assessed": {
+   "row: no trait EFO id": 105
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__superhuman",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 80,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 80
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__superhuman",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 80,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 80
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 0,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__thrombophilia",
+  "n": 666,
+  "agreeing": 666,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9943,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__thrombophilia",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 230,
+  "not_assessed": {
+   "row: no effect allele": 12,
+   "effect: trait has no PGS Catalog score": 218
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 218,
+  "effects_compared": 0,
+  "effects_all_agree": 0,
+  "effects_all_disagree": 0,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 0,
+    "n": 0
+   },
+   "genome-wide": {
+    "agreeing": 0,
+    "n": 0
+   }
+  },
+  "effects_against_every_score": [],
+  "scores_read": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__thrombophilia",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 222,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 3,
+   "effect: no public cohort for the trait (Blood clots in the veins (leg and lung clots))": 90,
+   "effect: no public cohort for the trait (Blood clots in the veins, from a second large study)": 48,
+   "effect: no public cohort for the trait (Blood clots in the veins, from biobanks worldwide)": 2,
+   "effect: no public cohort for the trait (Blood clots in the veins, smaller or less certain effects)": 1,
+   "effect: no public cohort for the trait (Rare faults in the body's own clot brakes)": 72,
+   "effect: no public cohort for the trait (Still sold in clotting test panels, no proven effect on clots)": 1,
+   "effect: no public cohort for the trait (The well-known inherited clotting changes)": 5
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 219,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__thrombophilia",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 222,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 3,
+   "effect: no public cohort for the trait (Blood clots in the veins (leg and lung clots))": 90,
+   "effect: no public cohort for the trait (Blood clots in the veins, from a second large study)": 48,
+   "effect: no public cohort for the trait (Blood clots in the veins, from biobanks worldwide)": 2,
+   "effect: no public cohort for the trait (Blood clots in the veins, smaller or less certain effects)": 1,
+   "effect: no public cohort for the trait (Rare faults in the body's own clot brakes)": 72,
+   "effect: no public cohort for the trait (Still sold in clotting test panels, no proven effect on clots)": 1,
+   "effect: no public cohort for the trait (The well-known inherited clotting changes)": 5
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 219,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
+  "module": "just_dna_seq__vo2max",
+  "n": 456,
+  "agreeing": 456,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.9916,
+   1.0
+  ],
+  "disagreements": []
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "just_dna_seq__vo2max",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 182,
+  "not_assessed": {
+   "row: no trait EFO id": 45,
+   "effect: trait has no PGS Catalog score": 137
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 137,
+  "effects_compared": 0,
+  "effects_all_agree": 0,
+  "effects_all_disagree": 0,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 0,
+    "n": 0
+   },
+   "genome-wide": {
+    "agreeing": 0,
+    "n": 0
+   }
+  },
+  "effects_against_every_score": [],
+  "scores_read": []
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "just_dna_seq__vo2max",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 152,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 13,
+   "effect: no public cohort for the trait (Athlete status)": 2,
+   "effect: no public cohort for the trait (Fitness level)": 14,
+   "effect: no public cohort for the trait (Fitness level (weak evidence))": 123
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 139,
+  "by_trait": [],
+  "sign_test_p": null
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "just_dna_seq__vo2max",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 152,
+  "not_assessed": {
+   "row: no effect allele with a signed effect, in the row or its studies": 13,
+   "effect: no public cohort for the trait (Athlete status)": 2,
+   "effect: no public cohort for the trait (Fitness level)": 14,
+   "effect: no public cohort for the trait (Fitness level (weak evidence))": 123
+  },
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 139,
+  "by_trait": [],
+  "sign_test_p": null
+ }
+]
