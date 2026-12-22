@@ -989,6 +989,12 @@ def test_a_cohort_s_scores_come_grouped_by_trait_and_chart_as_the_prs_tab_draws_
 
     nothing = client.get(f"{url}/chart", params={"pgs_ids": "PGS000004"})     # scored, but no reference panel
     assert nothing.status_code == 422 and "PGS000004" in nothing.json()["detail"]
+    # A panel for other ancestries only: just-prs raises for the drawn one; a 422, never a 500 (Anton's machine).
+    monkeypatch.setattr(cohort_prs, "distributions",
+                        lambda: _distributions(["PGS000010"]).filter(pl.col("superpopulation") != "EUR"))
+    elsewhere = client.get(f"{url}/chart", params={"pgs_ids": "PGS000010"})
+    assert elsewhere.status_code == 422 and "EUR" in elsewhere.json()["detail"]
+    monkeypatch.setattr(cohort_prs, "distributions", lambda: _distributions(["PGS000010", "PGS000018"]))
     assert client.get(f"{url}/chart", params={"pgs_ids": "PGS18"}).status_code == 422
     assert client.get(f"{url}/chart", params={"pgs_ids": ","}).status_code == 422
     assert client.get("/api/users/alice/cohorts/c-00000000/prs/chart", params={"pgs_ids": "PGS000010"}).status_code == 404

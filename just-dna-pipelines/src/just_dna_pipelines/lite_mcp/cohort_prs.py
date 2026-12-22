@@ -20,6 +20,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Literal, Optional
 
+import polars as pl
 from just_prs.viz import plot_trait_scores
 from pydantic import BaseModel, Field
 
@@ -185,11 +186,15 @@ def prs_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]]
                   for m in members}
     per_person = {name: scored for name, scored in per_person.items() if scored}
     dist = distributions()
-    if not per_person or not set(dist.filter(dist["pgs_id"].is_in(list(wanted)))["pgs_id"].to_list()):
-        raise NothingToChart(f"nothing to draw for {', '.join(sorted(wanted))}: no member scored with a reference "
-                             "distribution")
+    if not per_person:
+        raise NothingToChart(f"nothing to draw for {', '.join(sorted(wanted))}: no member has a score")
     ancestries = Counter(_ancestry(r) for scored in per_person.values() for r in scored if _ancestry(r))
     primary = ancestries.most_common(1)[0][0] if ancestries else "EUR"
+    # just-prs draws the curves of the primary ancestry only, and raises when the scores have none there
+    # (Anton's machine, 2026-12-22: a 500 for a trait of 115 scores with no European distribution).
+    if dist.filter(pl.col("pgs_id").is_in(list(wanted)) & (pl.col("superpopulation") == primary)).height == 0:
+        raise NothingToChart(f"nothing to draw for {', '.join(sorted(wanted))}: no reference distribution for "
+                             f"{primary}")
     first = next(iter(per_person))
     chart = plot_trait_scores(
         "", dist, user_results=per_person[first], ancestry=primary, ancestries=list(SUPERPOPULATIONS),
