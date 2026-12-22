@@ -3,7 +3,44 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~22:00 CET): Anton cloned main and found the new UI missing what the old one has
+## Open (2026-12-22 ~23:45 CET): the independent review's 16 items, and what tonight landed
+
+**The lead's independent review of main at f8700b7 (654071911): these are mine, most severe first; none started unless
+marked.** Its screenshots: the main clone's `.claude/worktrees/agent-a081a453ac8aef170/review_scratch/shots/`.
+
+1. A finished run's report shows only after a reload: Reports and Files are keyed on the `sample` object
+   (`SampleView.tsx` `createResource(() => props.sample, ...)`, `SampleBrowser.tsx` listing refetch).
+2. "Run a prediction" is always disabled though `GET /api/predictions/models` and `POST .../predictions` exist.
+3. No local-model Explain and no settings form (`/api/settings/local-model`: GET, PUT, POST .../test).
+4. No Zenodo import, no "Try a public genome" row; `public_not_downloaded` is never read.
+5. Runs: no rerun, cancel or "open this run's report" except for comparisons.
+6. Scores: Force recompute, WGS/array choice, closest-population chip, the per-score grid; an example cohort hides
+   scores already computed. Also from Anton: the per-model table and Ask AI on a trait.
+7. Catalog: group, namespace and sort filters, a details pane with a version choice, badges, "upload a module"
+   (`POST /api/modules/uploads`); descriptions are cut mid-sentence.
+8. Grids: search, column filter, page size; Sort-by on the report and file lists.
+9. Upload: drag and drop, details at upload time.
+10. The start page promises a Module Manager and "Ask AI", which are missing.
+11. Old routes (`/registry`, `/annotate`, `/dashboard`, `/modules`) are 404.
+12. Changing the Folder leaves `?user=&cohort=` in the address; the header link drops `?user=`.
+13. At 390 px the app page is 634 to 687 px wide: the tab bar and banner do not wrap; the open sample starts below the
+    fold; stacked tables lose the person labels.
+14. A new unnamed cohort takes its first member's name; report titles from old runs are cut ("Eyes and").
+15. `followJob` stops on any EventSource error, so a cohort says "running" until a reload; `startDownload` keeps no
+    stop function.
+16. `/api/status` is called twice per page.
+
+**Landed tonight after the list below (all pushed, each clicked through and posted to Anton):** catalog with the real
+store in the left panel, dates and licence on cards (306a5e9, a19ec5b); Files tab data, input preview, report download,
+VCF export as a job with the combined file back (f8700b7, a19ec5b); scores by trait and each person's summary cards
+(1b7a31a, 588c987); the report's tab wrap (98a6382); **At a glance as one table, a column per person (b63a61d)**;
+**inheritance labels and results from absent positions shown, D6 and D7 in `docs/DECISIONS.md` (75c5c59)**, told to
+the curation lead and model reviewer (654076228). Comparisons rendering at 75c5c59: job 6995620
+(`runs/rerun/compare.sbatch`); **when done: phone and tab checks (`runs/phone/phone.py`, `tabs.py`), look at Livia's
+APOE and SLCO1B1 in the pair, zip, post pair and family to `#just-dna-lite > comparison report`** (the person approved
+family uploads there at the terminal). Context was at 60 % at 22:17 CET: a reset with a handoff is due soon.
+
+## Earlier (2026-12-22 ~22:00 CET): Anton cloned main and found the new UI missing what the old one has
 
 His words (654033054 to 654036169, `#just-dna-lite > comparison report` and one in paper): dead Module Catalog and FAQ
 tabs, an empty start page, no Analysis runs tab, no status or Dagster link while a run goes, no list of the modules in a
