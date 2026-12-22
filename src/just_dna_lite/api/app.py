@@ -136,6 +136,20 @@ class CohortChange(BaseModel):
 CHART_MAX_PGS_IDS = 300
 
 
+def _prs_chart(members: list[str], pgs_ids: str) -> dict[str, Any]:
+    """The chart of comma-separated *pgs_ids* for *members*; 422 on malformed ids or nothing to draw."""
+    try:
+        ids = normalize_pgs_ids([i for i in pgs_ids.split(",") if i.strip()])
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not ids or len(ids) > CHART_MAX_PGS_IDS:
+        raise HTTPException(status_code=422, detail=f"name 1 to {CHART_MAX_PGS_IDS} PGS ids")
+    try:
+        return cohort_prs.prs_chart(members, ids)
+    except cohort_prs.NothingToChart as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 class PrsStart(BaseModel):
     """The body of ``POST /api/users/{user}/cohorts/{cohort_id}/prs``: PGS Catalog ids to score for every member."""
 
@@ -861,16 +875,24 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
             cohort = cohorts.get_cohort(user, _cohort_id(cohort_id))
         except CohortNotFound as exc:
             raise _not_found(exc) from exc
-        try:
-            ids = normalize_pgs_ids([i for i in pgs_ids.split(",") if i.strip()])
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        if not ids or len(ids) > CHART_MAX_PGS_IDS:
-            raise HTTPException(status_code=422, detail=f"name 1 to {CHART_MAX_PGS_IDS} PGS ids")
-        try:
-            return cohort_prs.prs_chart(cohort.members, ids)
-        except cohort_prs.NothingToChart as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return _prs_chart(cohort.members, pgs_ids)
+
+    @app.get("/api/samples/{user}/{sample}/prs", tags=["samples"], operation_id="getSamplePrs")
+    def get_sample_prs(user: str, sample: str) -> cohort_prs.CohortPrs:
+        """One sample's polygenic scores, as a cohort of one: its cohort-job scores, else the old UI's PRS tab's,
+        grouped by trait. Reading scores nothing."""
+        _public_only(safe_component(user, "user"))
+        return cohort_prs.cohort_prs([_listed_sample(user, sample).sample_id])
+
+    @app.get("/api/samples/{user}/{sample}/prs/chart", tags=["samples"], operation_id="getSamplePrsChart")
+    def get_sample_prs_chart(
+        user: str,
+        sample: str,
+        pgs_ids: Annotated[str, Query(description="Comma-separated PGS Catalog ids, usually one trait's")],
+    ) -> dict[str, Any]:
+        """just-prs's distribution chart (Vega-Lite) of these scores for this sample; 422 as for a cohort's."""
+        _public_only(safe_component(user, "user"))
+        return _prs_chart([_listed_sample(user, sample).sample_id], pgs_ids)
 
     @app.post(
         "/api/users/{user}/cohorts/{cohort_id}/prs",

@@ -213,7 +213,7 @@ distribution charts like it did with just prs ui and vega, with by trait distrib
 answer's `traits` group the score ids by curated concept, else reported trait, and `GET .../prs/chart?pgs_ids=A,B`
 returns just-prs's own Vega-Lite spec (`just_prs.viz.plot_trait_scores`, the PRS tab's chart, width `container`), one
 series per member named by sample, the reference curves from `prs_catalog.distributions`; 422 when no member has one
-of the ids scored against a reference distribution. Not served: just-prs's `pct_<population>`, which skips the
+of the ids scored against a reference distribution. A sample has the same two as a cohort of one (`GET /api/samples/{user}/{sample}/prs`, `.../prs/chart`). Not served: just-prs's `pct_<population>`, which skips the
 coverage adjustment of the headline percentile (Anton's PGS000004: 8.15 against EUR, `pct_EUR` 0.5). `GET /api/prs/scores`
 (`query`, `limit`, `offset`; `just_dna_lite.api.prs_catalog`) is the score picker: one `PRSCatalog` per process (about
 2 s to build, then milliseconds), searched as the Reflex trait search does (names, trait, EFO, concept labels and

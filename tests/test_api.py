@@ -83,6 +83,8 @@ EXPECTED_ROUTES = {
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs"),
     ("POST", "/api/users/{user}/cohorts/{cohort_id}/prs"),
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs/chart"),
+    ("GET", "/api/samples/{user}/{sample}/prs"),
+    ("GET", "/api/samples/{user}/{sample}/prs/chart"),
     ("GET", "/api/samples/{user}/{sample}/details"),
     ("PATCH", "/api/samples/{user}/{sample}/details"),
     ("GET", "/api/prs/scores"),
@@ -931,6 +933,14 @@ def test_a_cohort_s_scores_come_grouped_by_trait_and_chart_as_the_prs_tab_draws_
     assert client.get(f"{url}/chart", params={"pgs_ids": "PGS18"}).status_code == 422
     assert client.get(f"{url}/chart", params={"pgs_ids": ","}).status_code == 422
     assert client.get("/api/users/alice/cohorts/c-00000000/prs/chart", params={"pgs_ids": "PGS000010"}).status_code == 404
+
+    add_sample(home, "alice", "s1.vcf")                                  # a sample's own view: a cohort of one
+    alone = client.get("/api/samples/alice/s1/prs").json()
+    assert alone["members"] == ["alice/s1"] and alone["traits"] == table["traits"]
+    one = client.get("/api/samples/alice/s1/prs/chart", params={"pgs_ids": "PGS000010"})
+    assert one.status_code == 200, one.text
+    assert {p["z_score"] for p in _chart_points(one.json()) if p.get("pgs_id") == "PGS000010" and "z_score" in p} == {2.5}
+    assert client.get("/api/samples/alice/nope/prs").status_code == 404
 
 
 def test_sample_details_changed_over_http_keep_what_the_reflex_ui_wrote_and_it_reads_them_back(
