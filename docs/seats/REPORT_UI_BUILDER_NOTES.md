@@ -7,11 +7,10 @@ beside this file.
 
 - **Running badge: seen and posted to astra (653769009).** `runs/ui_shot_running.py BASE OUT` fakes the comparison's start
   and event stream in the browser; badge and pulse show on Reports from both tabs. No fix needed.
-- **`per_person` served by the lead in 0b36a0d (on origin/main; worktree fast-forwarded).** The three existing
-  comparisons predate the manifest key, so the UI correctly shows the merged count only. Job 6985756 (compute, nice 100,
-  `runs/per-person/`) renders a current pair comparison into `cohort-review/comparisons`; then screenshot the Reports tab
-  naming Pharmacogenomics per person (test server on 3917 runs this worktree) and post under 653768531.
-
+- **`per_person`: done in 0b36a0d (the lead), residuals: none.** A fresh pair comparison (05:59, job 6985756) lists
+  "Drug Response and Combined results shown separately"; older ones give the merged count only. Posted 653770151
+  (`runs/per-person/shot.py BASE OUT`). Left as is: the listing says Drug Response (the page's section name) where
+  About cohort says Pharmacogenomics (the module's title).
 - **astra's round 3 (653766261): both built, pushed in 6347137, posted 653768531.** (1) About and Name saves numbered
   in `AboutDraft.sent`; an answer applies only to the latest save while the field holds the sent text. Checked by
   `runs/ui_shot_stalesave.py BASE OUT about|name` on the data disk (first PATCH held, fabricated answers, nothing
