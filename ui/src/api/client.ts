@@ -168,6 +168,55 @@ export interface JobView {
   dagster_ui?: string;
 }
 
+/** A module store this installation knows (`GET /api/store/stores`). */
+export interface ModuleStore {
+  key: string;
+  url: string;
+  label: string;
+  default: boolean;
+}
+
+/** One module of a store, with what is installed here (`GET /api/store/modules`). */
+export interface StoreModule {
+  namespace: string;
+  name: string;
+  title: string | null;
+  description: string | null;
+  icon: string | null;
+  color: string | null;
+  logo_url: string | null;
+  latest_version: string | null;
+  /** The version installed on this machine, null when it is not installed. */
+  installed_version: string | null;
+  is_default: boolean;
+  local_key: string;
+}
+
+export interface StorePage {
+  store: string;
+  url: string;
+  total: number;
+  page: number;
+  per_page: number;
+  items: StoreModule[];
+}
+
+export const listStores = (): Promise<ModuleStore[]> => get("/api/store/stores");
+
+export const listStoreModules = (store: string | null, query: string, page: number, perPage = 50): Promise<StorePage> =>
+  get(`/api/store/modules?${new URLSearchParams({ ...(store ? { store } : {}), q: query, page: String(page), per_page: String(perPage) })}`);
+
+const storeModulePath = (m: { namespace: string; name: string }): string =>
+  `/api/store/modules/${encodeURIComponent(m.namespace)}/${encodeURIComponent(m.name)}`;
+
+/** Install a store module here (its latest version unless one is named). */
+export const installStoreModule = (m: StoreModule, store: string | null, version?: string): Promise<{ version: string; local_key: string }> =>
+  request(`${storeModulePath(m)}/install`, { method: "POST", body: { ...(version ? { version } : {}), ...(store ? { store } : {}) } });
+
+/** Remove a store module from this machine; a default one is recorded so it is not installed again. */
+export const removeStoreModule = (m: StoreModule): Promise<{ removed: boolean; declined_default: boolean }> =>
+  request(storeModulePath(m), { method: "DELETE" });
+
 /** Start annotating the samples with the modules (`POST /api/annotations`); answers at once with the job. */
 export const startAnnotation = (samples: string[], modules: string[], user: string,
                                 options: { ensembl?: boolean; pgsIds?: string[] } = {}): Promise<JobView> =>

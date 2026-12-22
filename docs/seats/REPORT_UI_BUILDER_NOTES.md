@@ -34,6 +34,16 @@ click-through against the old UI (654037196); the builds are mine. **Every check
   (654047071; I offered to write them myself from 22:40, 654049xxx); `GET /api/jobs` takes 9 s (654044925);
   `prs/chart` 500 with a stack when just-prs has no distribution (Anton's machine, 654049038); routes for a run's data
   files, report download, VCF preview, predictions, custom modules, local model settings.
+- **Module Catalog with the store: page built on the lead's shapes (654050181), this commit; the routes are not on
+  the server yet.** `ModuleCatalog.tsx`: store cards (Install, Update, Remove, search, pages, store choice), then the
+  machine's modules. Clicked through by `runs/editor/catalog.py BASE OUT` with the store answered in the browser.
+  **When the lead says the routes landed: restart 3917, run the page against the real store (install one module,
+  remove it), screenshot, post to Anton.** Until then the page says the store could not be read and lists the
+  machine's modules.
+- **Scores tab (Anton, 654047816: far behind the old one).** Asked the lead for `GET /api/prs/traits` and a per-trait
+  summary (654051839). Build on them: the trait table for choosing (concept, synonyms, select filtered), and the trait
+  report (median percentile, most reliable model, models, spread, chart, per-model table, Ask AI). FAQ now follows
+  the old page's layout (944839d).
 - **Mine next:** module logos and descriptions in the picker (needs them on `ModuleSummary`), choosing modules for a
   comparison, then each page as its route lands. Pair without "Weight 0.0": job 6994727 queued behind the CPU cap; post
   it when written.

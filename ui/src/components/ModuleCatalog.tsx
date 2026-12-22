@@ -1,5 +1,16 @@
-import { createResource, For, Match, Switch } from "solid-js";
-import { listModules } from "../api/client";
+import { createResource, createSignal, For, Match, Show, Switch } from "solid-js";
+import {
+  ApiError,
+  getStatus,
+  installStoreModule,
+  listModules,
+  listStoreModules,
+  listStores,
+  removeStoreModule,
+  type ModuleStore,
+  type ModuleSummary,
+  type StoreModule,
+} from "../api/client";
 
 const KIND_WORDS: Record<string, string> = {
   weights: "variant effects",
@@ -8,35 +19,165 @@ const KIND_WORDS: Record<string, string> = {
   pgs: "polygenic scores",
 };
 
-/** The Module Catalog page: every module this installation can run, with its version and what kind of results it
- * gives (`GET /api/modules`). Installing from the module store and publishing are still in the current app. */
+const PER_PAGE = 50;
+
+/** The Module Catalog page (Anton, 2026-12-22: "why I cannot install any modules and see which installed. In the old
+ * ui I had installation and removal"): the modules of the chosen store, each saying what is installed here, with
+ * Install, Update and Remove (`/api/store/...`), and under them every module this machine can run, whatever its
+ * source (`GET /api/modules`). A public demo shows the store without the buttons. */
 export default function ModuleCatalog() {
-  const [modules] = createResource(listModules);
+  const [status] = createResource(getStatus);
+  const [stores] = createResource(listStores);
+  const [store, setStore] = createSignal<string | null>(null);
+  const [query, setQuery] = createSignal("");
+  const [applied, setApplied] = createSignal("");
+  const [page, setPage] = createSignal(1);
+  const [listing, { refetch }] = createResource(
+    () => ({ store: store(), query: applied(), page: page() }),
+    (ask) => listStoreModules(ask.store, ask.query, ask.page, PER_PAGE),
+  );
+  const [installed, { refetch: refetchInstalled }] = createResource(listModules);
+  const [busy, setBusy] = createSignal<string | null>(null);
+  const [note, setNote] = createSignal<{ kind: "positive" | "negative"; text: string } | null>(null);
+  // A resource that failed throws when read, so every read of the two lists goes through these.
+  const storePage = () => (listing.error ? undefined : listing.latest);
+  const storeList = (): ModuleStore[] => (stores.error ? [] : (stores() ?? []));
+  const onMachine = () => (installed.error ? undefined : installed.latest);
+  const readOnly = () => !status.error && status()?.immutable_mode === true;
+  const label = (m: StoreModule) => m.title ?? m.name;
+  const pages = () => Math.max(1, Math.ceil((storePage()?.total ?? 0) / PER_PAGE));
+  const act = async (m: StoreModule, what: "install" | "update" | "remove") => {
+    if (what === "remove" && !window.confirm(`Remove ${label(m)} from this machine? Reports written with it stay.${m.is_default ? " It is a default module: it will not be installed again by itself." : ""}`)) return;
+    setBusy(m.local_key);
+    setNote(null);
+    try {
+      if (what === "remove") {
+        await removeStoreModule(m);
+        setNote({ kind: "positive", text: `Removed ${label(m)}.` });
+      } else {
+        const done = await installStoreModule(m, store());
+        setNote({ kind: "positive", text: `${what === "update" ? "Updated" : "Installed"} ${label(m)} ${done.version}.` });
+      }
+      await Promise.all([refetch(), refetchInstalled()]);
+    } catch (problem) {
+      const reason = problem instanceof ApiError ? problem.message : String((problem as Error).message);
+      setNote({ kind: "negative", text: `${label(m)} was not ${what === "remove" ? "removed" : what === "update" ? "updated" : "installed"}: ${reason}` });
+    } finally {
+      setBusy(null);
+    }
+  };
   return (
     <section class="view">
       <div class="banner">
         <i class="book icon" aria-hidden="true" />
-        <span>Modules on this machine <strong>{modules()?.length ?? ""}</strong></span>
+        <span>Module Catalog</span>
+        <span class="spacer" />
+        <Show when={storeList().length > 1}>
+          <label class="catalog-store">
+            Store
+            <select aria-label="Module store" value={store() ?? storeList().find((s) => s.default)?.key ?? ""}
+                    onChange={(event) => { setStore(event.currentTarget.value); setPage(1); }}>
+              <For each={stores() ?? []}>{(s) => <option value={s.key}>{s.label}</option>}</For>
+            </select>
+          </label>
+        </Show>
       </div>
       <div class="catalog-body">
-      <Switch>
-        <Match when={modules.error}>
-          <div class="ui negative message">The modules could not be read: {String(modules.error?.message)}</div>
-        </Match>
-        <Match when={modules.loading}>
-          <p class="muted"><i class="notched circle loading icon" />Reading the modules…</p>
-        </Match>
-        <Match when={modules()}>
-          {(list) => (
-            <>
-              <p class="catalog-note">
-                Each analysis runs the modules you choose from this list. To install more from the module store or publish
-                your own, use the Module Manager in the current app (<code>uv run start</code>).
-              </p>
+        <Show when={note()}>{(n) => <div class={`ui ${n().kind} message`}>{n().text}</div>}</Show>
+        <div class="list-heading">In the module store <Show when={storePage()}>{(l) => <span class="muted">· {l().total} modules · {l().url}</span>}</Show></div>
+        <form class="ui fluid action input catalog-search" onSubmit={(event) => { event.preventDefault(); setApplied(query().trim()); setPage(1); }}>
+          <input type="search" placeholder="Search the store by name or description" aria-label="Search the store" value={query()}
+                 onInput={(event) => setQuery(event.currentTarget.value)} />
+          <button type="submit" class="ui teal button"><i class="search icon" aria-hidden="true" />Search</button>
+        </form>
+        <Switch>
+          <Match when={listing.error}>
+            <div class="ui negative message">
+              The store could not be read: {String(listing.error?.message)}. The modules already on this machine are listed below.
+            </div>
+          </Match>
+          <Match when={storePage() === undefined}>
+            <p class="muted"><i class="notched circle loading icon" />Reading the store…</p>
+          </Match>
+          <Match when={storePage()?.items.length === 0}>
+            <p class="muted">No module in this store matches “{applied()}”.</p>
+          </Match>
+          <Match when={storePage()}>
+            {(l) => (
+              <>
+                <div class="store-cards">
+                  <For each={l().items}>
+                    {(m) => {
+                      const outdated = () => m.installed_version !== null && m.latest_version !== null && m.installed_version !== m.latest_version;
+                      return (
+                        <div class="store-card" classList={{ installed: m.installed_version !== null }}>
+                          <div class="store-card-top">
+                            <Show when={m.logo_url} fallback={<i class={`large ${m.icon ?? "dna"} icon`} style={{ color: m.color ?? "#00b5ad" }} aria-hidden="true" />}>
+                              {(src) => <img src={src()} alt="" loading="lazy" />}
+                            </Show>
+                            <div class="store-card-name">
+                              <b>{label(m)}</b>
+                              <small class="muted">{m.namespace}/{m.name}</small>
+                            </div>
+                          </div>
+                          <p class="store-card-text">{m.description ?? "No description."}</p>
+                          <div class="store-card-foot">
+                            <span class="ui mini basic label">latest {m.latest_version ?? "not stated"}</span>
+                            <Show when={m.installed_version}>
+                              <span class={`ui mini ${outdated() ? "orange" : "green"} label`}>installed {m.installed_version}</span>
+                            </Show>
+                            <Show when={m.is_default}><span class="ui mini basic teal label">default</span></Show>
+                            <span class="spacer" />
+                            <Show when={!readOnly()}>
+                              <Show when={m.installed_version === null}>
+                                <button type="button" class="ui mini teal button" classList={{ loading: busy() === m.local_key }}
+                                        disabled={busy() !== null} onClick={() => void act(m, "install")}>
+                                  <i class="download icon" aria-hidden="true" />Install
+                                </button>
+                              </Show>
+                              <Show when={outdated()}>
+                                <button type="button" class="ui mini orange button" classList={{ loading: busy() === m.local_key }}
+                                        disabled={busy() !== null} onClick={() => void act(m, "update")}>
+                                  <i class="arrow up icon" aria-hidden="true" />Update to {m.latest_version}
+                                </button>
+                              </Show>
+                              <Show when={m.installed_version !== null}>
+                                <button type="button" class="ui mini basic button" disabled={busy() !== null} onClick={() => void act(m, "remove")}>
+                                  <i class="trash alternate outline icon" aria-hidden="true" />Remove
+                                </button>
+                              </Show>
+                            </Show>
+                          </div>
+                        </div>
+                      );
+                    }}
+                  </For>
+                </div>
+                <Show when={pages() > 1}>
+                  <div class="catalog-pages">
+                    <button type="button" class="ui mini basic button" disabled={page() <= 1} onClick={() => setPage(page() - 1)}>Previous</button>
+                    <span class="muted">Page {page()} of {pages()}</span>
+                    <button type="button" class="ui mini basic button" disabled={page() >= pages()} onClick={() => setPage(page() + 1)}>Next</button>
+                  </div>
+                </Show>
+              </>
+            )}
+          </Match>
+        </Switch>
+        <div class="list-heading">On this machine <Show when={onMachine()}>{(list) => <span class="muted">· {list().length} modules an analysis can run</span>}</Show></div>
+        <Switch>
+          <Match when={installed.error}>
+            <div class="ui negative message">The modules could not be read: {String(installed.error?.message)}</div>
+          </Match>
+          <Match when={onMachine() === undefined}>
+            <p class="muted"><i class="notched circle loading icon" />Reading the modules…</p>
+          </Match>
+          <Match when={onMachine()}>
+            {(list) => (
               <table class="ui very basic table catalog-table">
                 <thead><tr><th>Module</th><th>Version</th><th>Gives</th><th>Id</th></tr></thead>
                 <tbody>
-                  <For each={[...list()].sort((a, b) => (a.title ?? a.name).localeCompare(b.title ?? b.name))}>
+                  <For each={[...list()].sort((a: ModuleSummary, b: ModuleSummary) => (a.title ?? a.name).localeCompare(b.title ?? b.name))}>
                     {(m) => (
                       <tr>
                         <td><b>{m.title ?? m.name}</b></td>
@@ -48,10 +189,9 @@ export default function ModuleCatalog() {
                   </For>
                 </tbody>
               </table>
-            </>
-          )}
-        </Match>
-      </Switch>
+            )}
+          </Match>
+        </Switch>
       </div>
     </section>
   );
