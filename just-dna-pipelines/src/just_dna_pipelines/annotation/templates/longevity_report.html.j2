@@ -306,8 +306,11 @@ main.tabs-on .report-section, main.tabs-on .table-toolbar, main.tabs-on .table-s
     scroll-margin-top: calc(var(--tabbar-h, 3.5rem) + 0.75rem);
 }
 .table-search { scroll-margin-bottom: 1rem; }
-.report-tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.6rem 0; margin-bottom: 1rem; background: var(--canvas, #f5f7fa); border-bottom: 1px solid #d9e2ec; }
-.report-tab { border: 1px solid #b8c7d6; background: #fff; color: #243b53; border-radius: 6px; padding: 0.35rem 0.75rem; cursor: pointer; font: inherit; font-size: 0.9rem; }
+/* One row that scrolls sideways, never wrapped: wrapped, the sticky bar of a 19-module report took 180 px of a 900 px
+   window and 610 of a phone's 844 (695 for a comparison), leaving the page a strip to read through (Anton,
+   2026-12-22: "super narrow by height sections"). */
+.report-tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; gap: 0.35rem; padding: 0.6rem 0; margin-bottom: 1rem; background: var(--canvas, #f5f7fa); border-bottom: 1px solid #d9e2ec; }
+.report-tab { flex: 0 0 auto; white-space: nowrap; border: 1px solid #b8c7d6; background: #fff; color: #243b53; border-radius: 6px; padding: 0.35rem 0.75rem; cursor: pointer; font: inherit; font-size: 0.9rem; }
 main.tabs-on > [hidden] { display: none !important; }
 .report-tab[aria-selected="true"] { background: #1667a8; border-color: #1667a8; color: #fff; }
 .report-tab:focus-visible { outline: 3px solid #6435c9; outline-offset: 2px; }
@@ -805,7 +808,18 @@ function activateReportTab(key) {
         const on = button.getAttribute("data-key") === key;
         button.setAttribute("aria-selected", on ? "true" : "false");
         button.tabIndex = on ? 0 : -1;
+        if (on) showTabInBar(button);
     });
+}
+
+/* The bar scrolls sideways: bring the open tab into it without moving the page (scrollIntoView would). */
+function showTabInBar(button) {
+    const bar = button.parentElement;
+    if (!bar || bar.scrollWidth <= bar.clientWidth) return;
+    const left = button.offsetLeft; // the sticky bar is the offset parent
+    if (left < bar.scrollLeft || left + button.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+        bar.scrollLeft = Math.max(0, left - (bar.clientWidth - button.offsetWidth) / 2);
+    }
 }
 
 function activateTabFor(element) {

@@ -672,7 +672,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the first page is stats and the list of what was run and the others are a tab per module"). `<main>` carries
   `data-tabbed` when `multi_section`; each section says its tab, `data-tab="overview"` (contents, higher-risk list, At a
   glance, how to read, modules not read, technical details) or `data-tab-label` (each module, Combined results,
-  Polygenic scores). `setupReportTabs` builds the bar and only hides sections, so every id still resolves; a link, a
+  Polygenic scores). `setupReportTabs` builds the bar and only hides sections, so every id still resolves; the sticky bar is one row that scrolls sideways, the open tab brought into it (`showTabInBar`), never wrapped (wrapped, it took 610 px of a phone's 844 and 180 of a 900 px window: Anton, 2026-12-22, "super narrow by height sections"); a link, a
   hash or `revealRow` opens the tab holding its target. Without the script the page reads as one. A single-section
   report is never tabbed. Tests: `tests/test_report_logic.py` (the tabs run in node).
 - **A report for several people** (RM20; Anton, 2026-12-20): `uv run pipelines compare-report SAMPLE_DIR... -l NAME
