@@ -258,16 +258,22 @@ def _new_job_dir() -> tuple[str, Path]:
 def _spawn_worker(record: JobRecord, worker_module: str) -> JobRecord:
     """Start ``python -m <worker_module> <job_dir>`` detached, logging to the job's log. Returns immediately."""
     directory = job_dir(record.job_id)
-    with Path(record.log_path).open("ab") as log:
-        proc = subprocess.Popen(
-            [sys.executable, "-m", worker_module, str(directory)],
-            cwd=str(get_workspace_root()),
-            stdin=subprocess.DEVNULL,
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            env={**os.environ, "PYTHONUNBUFFERED": "1"},
-            **_detached_kwargs(),
-        )
+    try:
+        with Path(record.log_path).open("ab") as log:
+            proc = subprocess.Popen(
+                [sys.executable, "-m", worker_module, str(directory)],
+                cwd=str(get_workspace_root()),
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                env={**os.environ, "PYTHONUNBUFFERED": "1"},
+                **_detached_kwargs(),
+            )
+    except OSError as exc:  # no worker will own job.json: say so, or the job reads "queued" for ever
+        failed = record.model_copy(update={"status": "failed", "finished_at": utc_now(),
+                                           "error": f"The worker could not start: {type(exc).__name__}: {exc}"})
+        save_job(failed)
+        raise
     # job.json belongs to the worker from here on; the pid goes in a file of its own.
     pid_file(directory).write_text(str(proc.pid))
     return record.model_copy(update={"pid": proc.pid})

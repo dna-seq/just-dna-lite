@@ -12,6 +12,7 @@ it ends at once) and follows it through the event stream.
 from __future__ import annotations
 
 import asyncio
+import io
 import gzip
 import json
 import os
@@ -49,6 +50,7 @@ from just_dna_pipelines.annotation.report_logic import _build_variant, apply_dir
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.lite_mcp import catalog, compare_worker, download_worker, jobs, prs_worker, server
+from just_dna_pipelines.lite_mcp import samples as samples_store
 from just_dna_pipelines.lite_mcp import vcf_export_worker
 from just_dna_pipelines import module_store
 from just_dna_pipelines.module_config import MODULES_CONFIG, get_immutable_config, get_registry_stores
@@ -2129,3 +2131,35 @@ def test_the_public_demo_shows_no_folders_jobs_or_sorted_copies(client: TestClie
     for url in (table_url, "/api/samples/public/open/input"):
         assert client.get(url, params={"sort": "chrom"}).status_code == 403
     assert not (home / "interim" / "lite_mcp" / "table_sort_cache").exists()
+
+
+def test_a_worker_that_cannot_start_leaves_a_failed_job_not_a_queued_one(
+        home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_process(*args: object, **kwargs: object) -> None:
+        raise OSError("no such interpreter")
+
+    monkeypatch.setattr(jobs.subprocess, "Popen", no_process)
+    with pytest.raises(OSError):
+        jobs.create_vcf_export_job(jobs.VcfExportRequest(user="alice", sample_id="alice/s1"))
+    (record,) = jobs.list_jobs()
+    assert record.status == "failed" and "could not start" in record.error
+
+
+def test_two_uploads_of_one_name_place_one_file_and_refuse_the_other(home: Path) -> None:
+    contents = {b: bytes([b]) * 3_000_000 for b in (1, 2)}
+    barrier = threading.Barrier(2)
+
+    def upload(byte: int) -> str:
+        barrier.wait()
+        try:
+            samples_store.store_upload("alice", "same.vcf", io.BytesIO(contents[byte]))
+        except samples_store.SampleExists:
+            return "refused"
+        return "placed"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = sorted(pool.map(upload, contents))
+    assert outcomes == ["placed", "refused"]
+    folder = home / "input" / "alice"
+    assert [p.name for p in folder.iterdir()] == ["same.vcf"]          # no partial file left behind
+    assert (folder / "same.vcf").read_bytes() in contents.values()

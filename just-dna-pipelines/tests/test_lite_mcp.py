@@ -309,6 +309,36 @@ def test_the_tool_surface_is_exactly_the_documented_one() -> None:
     assert _call("__list__", {}) == EXPECTED_TOOLS
 
 
+CHANGING_TOOLS = {
+    "install_module": {"compiled_dir": "/nowhere"}, "uninstall_module": {"name": "m"},
+    "start_annotation": {"samples": ["x.vcf"], "modules": ["m"]}, "cancel_job": {"job_id": "x"},
+    "create_cohort": {"user": "public", "members": []}, "change_cohort": {"user": "public", "cohort_id": "c-00000000"},
+    "delete_cohort": {"user": "public", "cohort_id": "c-00000000"},
+    "add_example_cohort": {"user": "public", "example_id": "x"},
+    "download_public_samples": {"user": "public", "samples": ["public/x"]},
+    "score_cohort": {"user": "public", "cohort_id": "c-00000000", "pgs_ids": ["PGS000018"]},
+    "score_sample": {"user": "public", "sample": "s", "pgs_ids": ["PGS000018"]},
+    "start_comparison": {"user": "public", "samples": ["public/a", "public/b"]},
+    "change_sample_details": {"user": "public", "sample": "s", "change": {}},
+}
+
+
+@pytest.mark.parametrize("tool", sorted(CHANGING_TOOLS))
+def test_on_the_public_demo_no_tool_changes_anything(tool: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`uv run start --immutable` serves the MCP too; its changing tools refused nothing (the review, 2026-12-22)."""
+    monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "true")
+    for name in ("JUST_DNA_PIPELINES_INTERIM_DIR", "JUST_DNA_PIPELINES_OUTPUT_DIR", "JUST_DNA_PIPELINES_INPUT_DIR"):
+        monkeypatch.setenv(name, str(tmp_path / name))
+    with pytest.raises(ToolError, match="turned off on this public demo"):
+        _call(tool, CHANGING_TOOLS[tool])
+    assert not any(tmp_path.iterdir())
+
+
+def test_every_changing_tool_is_checked_on_the_demo() -> None:
+    read_only = {t for t in EXPECTED_TOOLS if t.startswith(("get_", "list_", "search_", "status", "wait_", "validate_"))}
+    assert EXPECTED_TOOLS - read_only == set(CHANGING_TOOLS)
+
+
 @pytest.mark.usefixtures("store_modules")
 def test_status_names_the_checkout_and_its_dagster_home() -> None:
     status = _call("status", {})

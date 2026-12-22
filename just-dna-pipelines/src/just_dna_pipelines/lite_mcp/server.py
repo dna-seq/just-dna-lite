@@ -33,6 +33,7 @@ from pydantic import BaseModel, Field
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.hf_modules import module_kind
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
+from just_dna_pipelines.module_config import is_immutable_mode
 from just_dna_pipelines.lite_mcp import catalog, cohort_ops, jobs, prs_catalog
 from just_dna_pipelines.lite_mcp.cohort_ops import ComparisonFile
 from just_dna_pipelines.lite_mcp.cohort_prs import CohortPrs
@@ -178,6 +179,7 @@ def install_module(
     Refuses a name another source already supplies (it would be silently shadowed) and refuses to
     overwrite a registry install. Re-installing the same name replaces the previous iteration.
     """
+    _refuse_on_demo('Installing a module')
     try:
         return catalog.install_module(Path(compiled_dir), name=name, replace=replace)
     except InstallError as exc:
@@ -187,11 +189,19 @@ def install_module(
 @mcp.tool(annotations={"destructiveHint": True, "openWorldHint": False})
 def uninstall_module(name: str) -> dict[str, Any]:
     """Remove a module installed through install_module. Registry installs are refused."""
+    _refuse_on_demo('Removing a module')
     try:
         removed = catalog.uninstall_module(name)
     except InstallError as exc:
         raise _fail(str(exc)) from exc
     return {"name": name, "removed": removed}
+
+
+def _refuse_on_demo(action: str) -> None:
+    """The HTTP API's immutable refusal, for the MCP tools that change something: `uv run start --immutable` still
+    serves the MCP, and its tools wrote cohorts, started runs and installed modules on a demo (the review, 2026-12-22)."""
+    if is_immutable_mode():
+        raise _fail(f"{action} is turned off on this public demo (immutable mode). Install just-dna-lite locally to do it.")
 
 
 class JobView(BaseModel):
@@ -308,6 +318,7 @@ def start_annotation(
     The job runs in its own process, one genome after another, and survives this session. Follow
     it with wait_for_job or get_job, then read it with get_results / validate_module.
     """
+    _refuse_on_demo('Starting an annotation')
     resolved, unknown = catalog.resolve_module_names(modules)
     if unknown:
         # Discovery may have missed a source at startup, or the module was installed by another process.
@@ -376,6 +387,7 @@ async def wait_for_job(
 @mcp.tool(annotations={"destructiveHint": True, "openWorldHint": False})
 def cancel_job(job_id: str) -> JobView:
     """Stop a queued or running job. Genomes already finished keep their results."""
+    _refuse_on_demo('Canceling a job')
     running = [s.run_id for s in _job(job_id).samples if s.status == "running" and s.run_id]
     record = jobs.cancel_job(job_id)
     instance = DagsterInstance.get()
@@ -658,6 +670,7 @@ def create_cohort(
     description: Annotated[str, Field(description="Its About text", max_length=cohort_ops.COHORT_DESCRIPTION_MAX)] = "",
 ) -> Cohort:
     """A new cohort, first in the user's list. The web UI shows it at once."""
+    _refuse_on_demo('Changing cohorts')
     with _ops():
         return cohort_ops.create_cohort(user, name, members, description)
 
@@ -671,6 +684,7 @@ def change_cohort(
     members: Annotated[Optional[list[str]], Field(description="The member list it becomes; leave out to keep")] = None,
 ) -> Cohort:
     """Rename a cohort, set its description or its members. What is left out stays."""
+    _refuse_on_demo('Changing cohorts')
     with _ops():
         return cohort_ops.change_cohort(user, cohort_id, name=name, description=description, members=members)
 
@@ -678,6 +692,7 @@ def change_cohort(
 @mcp.tool(annotations={"destructiveHint": True, "idempotentHint": True, "openWorldHint": False})
 def delete_cohort(user: USER, cohort_id: COHORT_ID) -> dict[str, Any]:
     """Remove a cohort from the user's list. Its genomes and the comparisons written for it stay."""
+    _refuse_on_demo('Changing cohorts')
     with _ops():
         cohort_ops.delete_cohort(user, cohort_id)
     return {"cohort_id": cohort_id, "deleted": True}
@@ -693,6 +708,7 @@ def list_example_cohorts(user: USER) -> list[ExampleCohortView]:
 @mcp.tool(annotations=WRITES)
 def add_example_cohort(user: USER, example_id: str) -> Cohort:
     """Copy an example cohort into the user's list. Download its missing genomes with download_public_samples."""
+    _refuse_on_demo('Changing cohorts')
     with _ops():
         return cohort_ops.add_example_cohort(user, example_id)
 
@@ -703,6 +719,7 @@ def download_public_samples(
     samples: Annotated[list[str], Field(description="Ids a cohort lists under not_downloaded", min_length=1)],
 ) -> JobView:
     """Fetch public genomes the user lacks (hundreds of MB each) in a worker process; returns the job at once."""
+    _refuse_on_demo('Downloading genomes')
     with _ops():
         return _view(cohort_ops.start_download(user, samples))
 
@@ -741,6 +758,7 @@ def score_cohort(
 ) -> JobView:
     """Score the ids for every member in a worker process, each against their own inferred ancestry (about 40 s
     a score the first time); returns the job at once. Follow it with wait_for_job, then get_cohort_scores."""
+    _refuse_on_demo('Scoring polygenic scores')
     with _ops():
         return _view(cohort_ops.start_cohort_scoring(user, cohort_id, pgs_ids))
 
@@ -752,6 +770,7 @@ def score_sample(
     pgs_ids: Annotated[list[str], Field(description="PGS Catalog ids, from search_prs_scores", min_length=1, max_length=cohort_ops.PRS_JOB_MAX_IDS)],
 ) -> JobView:
     """Score the ids for one genome in a worker process, as score_cohort does for a cohort; returns the job."""
+    _refuse_on_demo('Scoring polygenic scores')
     with _ops():
         return _view(cohort_ops.start_sample_scoring(user, sample, pgs_ids))
 
@@ -783,6 +802,7 @@ def start_comparison(
 ) -> JobView:
     """Write one report comparing several genomes, position by position, in a worker process; returns the job at
     once. A module whose version differs between them fails the job, naming it, unless allow_mismatch."""
+    _refuse_on_demo('Starting a comparison')
     with _ops():
         return _view(cohort_ops.start_comparison(user, samples, labels, allow_mismatch))
 
@@ -813,6 +833,7 @@ def get_sample_details(user: USER, sample: str) -> SampleDetails:
 @mcp.tool(annotations={**WRITES, "idempotentHint": True})
 def change_sample_details(user: USER, sample: str, change: SampleDetailsChange) -> SampleDetails:
     """Change some of a genome's details; what the change leaves out stays, including what the web UI wrote."""
+    _refuse_on_demo('Changing sample details')
     with _ops():
         return cohort_ops.change_sample_details(user, sample, change)
 

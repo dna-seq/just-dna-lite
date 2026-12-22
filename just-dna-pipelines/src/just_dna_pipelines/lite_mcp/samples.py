@@ -9,7 +9,9 @@ Reflex UI does: the sample's outputs and reports stay, and a cohort that lists i
 
 from __future__ import annotations
 
+import os
 import shutil
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, BinaryIO, Optional
@@ -77,10 +79,20 @@ def store_upload(user: str, filename: str, source: BinaryIO, replace: bool = Fal
     if target.exists() and not replace:
         raise SampleExists(filename)
     target.parent.mkdir(parents=True, exist_ok=True)
-    partial = target.with_name(f".{filename}.uploading")
-    with partial.open("wb") as out:
-        shutil.copyfileobj(source, out, COPY_CHUNK_BYTES)
-    partial.replace(target)
+    # A name per upload: two uploads of one file name once wrote into one shared partial file (the review, 2026-12-22).
+    partial = target.with_name(f".{filename}.{uuid.uuid4().hex}.uploading")
+    try:
+        with partial.open("wb") as out:
+            shutil.copyfileobj(source, out, COPY_CHUNK_BYTES)
+        if replace:
+            partial.replace(target)
+        else:
+            try:
+                os.link(partial, target)  # fails if another upload placed the name meanwhile; replace never would
+            except FileExistsError as exc:
+                raise SampleExists(filename) from exc
+    finally:
+        partial.unlink(missing_ok=True)
     return target
 
 

@@ -10,6 +10,8 @@ imports ONNX Runtime, Dagster definitions or the model.
 
 from __future__ import annotations
 
+import threading
+
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -37,6 +39,9 @@ from just_dna_pipelines.predictions.run_config import (
 #: The old panel's ceiling: a run is scored variant by variant at about 1.5 minutes each on a CPU.
 MAX_VARIANTS_LIMIT = 200
 NORMALIZED_PARQUET = "user_vcf_normalized.parquet"
+
+
+_START_LOCK = threading.Lock()
 
 
 class Busy(Invalid):
@@ -121,11 +126,12 @@ def start_prediction(user: str, sample: str, body: PredictionStart) -> JobRecord
             raise Invalid(str(exc)) from exc
     elif not (sample_dir / "modules" / "manifest.json").is_file():
         raise Invalid(f"No analysis found for {info.sample_id}. Run an analysis first, or choose a region.")
-    running = [j.job_id for j in jobs.active_jobs()
-               if j.kind == "prediction" and j.prediction is not None and j.prediction.sample_id == info.sample_id]
-    if running:
-        raise Busy(f"A prediction of {info.sample_id} is already in progress (job {running[0]})")
-    return jobs.create_prediction_job(PredictionRequest(
-        user=user, sample_id=info.sample_id, model_id=body.model_id, variant_set=body.variant_set, region=region,
-        max_variants=body.max_variants,
-    ))
+    with _START_LOCK:  # the check and the job together: two requests at once both started (the review, 2026-12-22)
+        running = [j.job_id for j in jobs.active_jobs()
+                   if j.kind == "prediction" and j.prediction is not None and j.prediction.sample_id == info.sample_id]
+        if running:
+            raise Busy(f"A prediction of {info.sample_id} is already in progress (job {running[0]})")
+        return jobs.create_prediction_job(PredictionRequest(
+            user=user, sample_id=info.sample_id, model_id=body.model_id, variant_set=body.variant_set, region=region,
+            max_variants=body.max_variants,
+        ))

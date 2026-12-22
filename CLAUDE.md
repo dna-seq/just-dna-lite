@@ -346,6 +346,10 @@ request alone; `test_the_http_mcp_serves_clients_that_hold_no_session` fails on 
 start` also serves HTTP on `JUST_DNA_MCP_PORT` (default 3006) unless `JUST_DNA_MCP_HTTP=false`.
 Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it working:
 
+- **On the public demo no tool changes anything** (`server._refuse_on_demo`, the API's refusal for the 13 tools that
+  write: install, cohorts, downloads, scoring, runs, comparisons, sample details; `uv run start --immutable` still serves
+  the MCP). `test_every_changing_tool_is_checked_on_the_demo` fails when a new tool is neither read-only by its name nor
+  listed as changing.
 - **No tool does annotation work in-process.** `start_annotation` writes
   `data/interim/lite_mcp/jobs/<id>/job.json` and spawns `python -m just_dna_pipelines.lite_mcp.worker`
   (never a fork, never a console-script wrapper); the worker owns `job.json` from then on, and the
