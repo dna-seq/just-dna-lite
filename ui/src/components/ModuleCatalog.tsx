@@ -38,6 +38,8 @@ export default function ModuleCatalog() {
   );
   const [installed, { refetch: refetchInstalled }] = createResource(listModules);
   const [busy, setBusy] = createSignal<string | null>(null);
+  // Modules whose logo did not load: they show their icon instead of a broken picture.
+  const [noLogo, setNoLogo] = createSignal<ReadonlySet<string>>(new Set());
   const [note, setNote] = createSignal<{ kind: "positive" | "negative"; text: string } | null>(null);
   // A resource that failed throws when read, so every read of the two lists goes through these.
   const storePage = () => (listing.error ? undefined : listing.latest);
@@ -67,33 +69,60 @@ export default function ModuleCatalog() {
     }
   };
   return (
-    <section class="view">
-      <div class="banner">
-        <i class="book icon" aria-hidden="true" />
-        <span>Module Catalog</span>
-        <span class="spacer" />
+    <div class="app-shell">
+      <aside class="sidebar catalog-sidebar" aria-label="Store and installed modules">
         <Show when={storeList().length > 1}>
-          <label class="catalog-store">
+          <label class="catalog-store user-choice">
             Store
             <select aria-label="Module store" value={store() ?? storeList().find((s) => s.default)?.key ?? ""}
                     onChange={(event) => { setStore(event.currentTarget.value); setPage(1); }}>
-              <For each={stores() ?? []}>{(s) => <option value={s.key}>{s.label}</option>}</For>
+              <For each={storeList()}>{(s) => <option value={s.key}>{s.label}</option>}</For>
             </select>
           </label>
         </Show>
-      </div>
-      <div class="catalog-body">
-        <Show when={note()}>{(n) => <div class={`ui ${n().kind} message`}>{n().text}</div>}</Show>
-        <div class="list-heading">In the module store <Show when={storePage()}>{(l) => <span class="muted">· {l().total} modules · {l().url}</span>}</Show></div>
         <form class="ui fluid action input catalog-search" onSubmit={(event) => { event.preventDefault(); setApplied(query().trim()); setPage(1); }}>
           <input type="search" placeholder="Search the store by name or description" aria-label="Search the store" value={query()}
                  onInput={(event) => setQuery(event.currentTarget.value)} />
           <button type="submit" class="ui teal button"><i class="search icon" aria-hidden="true" />Search</button>
         </form>
+        <div class="list-heading">On this machine <Show when={onMachine()}>{(list) => <span class="ui mini circular label">{list().length}</span>}</Show></div>
+        <Switch>
+          <Match when={installed.error}>
+            <div class="ui negative message">The modules could not be read: {String(installed.error?.message)}</div>
+          </Match>
+          <Match when={onMachine() === undefined}>
+            <p class="muted"><i class="notched circle loading icon" />Reading the modules…</p>
+          </Match>
+          <Match when={onMachine()}>
+            {(list) => (
+              <ul class="installed-list">
+                <For each={[...list()].sort((a: ModuleSummary, b: ModuleSummary) => (a.title ?? a.name).localeCompare(b.title ?? b.name))}>
+                  {(m) => (
+                    <li title={m.name}>
+                      <span class="installed-name">{m.title ?? m.name}</span>
+                      <small class="muted">{m.version ?? "version not stated"} · {KIND_WORDS[m.lead_table] ?? m.lead_table}</small>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            )}
+          </Match>
+        </Switch>
+      </aside>
+      <div class="main-area">
+        <section class="view">
+          <div class="banner">
+            <i class="book icon" aria-hidden="true" />
+            <span>Module Catalog <Show when={storePage()}>{(l) => <strong>{l().total}</strong>}</Show></span>
+            <span class="spacer" />
+            <Show when={storePage()}>{(l) => <span class="catalog-url">{l().url}</span>}</Show>
+          </div>
+          <div class="catalog-body">
+            <Show when={note()}>{(n) => <div class={`ui ${n().kind} message`}>{n().text}</div>}</Show>
         <Switch>
           <Match when={listing.error}>
             <div class="ui negative message">
-              The store could not be read: {String(listing.error?.message)}. The modules already on this machine are listed below.
+              The store could not be read: {String(listing.error?.message)}. The modules already on this machine are listed in the left panel.
             </div>
           </Match>
           <Match when={storePage() === undefined}>
@@ -112,8 +141,9 @@ export default function ModuleCatalog() {
                       return (
                         <div class="store-card" classList={{ installed: m.installed_version !== null }}>
                           <div class="store-card-top">
-                            <Show when={m.logo_url} fallback={<i class={`large ${m.icon ?? "dna"} icon`} style={{ color: m.color ?? "#00b5ad" }} aria-hidden="true" />}>
-                              {(src) => <img src={src()} alt="" loading="lazy" />}
+                            <Show when={m.logo_url && !noLogo().has(m.local_key)} fallback={<i class={`large ${m.icon ?? "dna"} icon`} style={{ color: m.color ?? "#00b5ad" }} aria-hidden="true" />}>
+                              <img src={m.logo_url ?? ""} alt="" loading="lazy"
+                                   onError={() => setNoLogo(new Set([...noLogo(), m.local_key]))} />
                             </Show>
                             <div class="store-card-name">
                               <b>{label(m)}</b>
@@ -164,35 +194,9 @@ export default function ModuleCatalog() {
             )}
           </Match>
         </Switch>
-        <div class="list-heading">On this machine <Show when={onMachine()}>{(list) => <span class="muted">· {list().length} modules an analysis can run</span>}</Show></div>
-        <Switch>
-          <Match when={installed.error}>
-            <div class="ui negative message">The modules could not be read: {String(installed.error?.message)}</div>
-          </Match>
-          <Match when={onMachine() === undefined}>
-            <p class="muted"><i class="notched circle loading icon" />Reading the modules…</p>
-          </Match>
-          <Match when={onMachine()}>
-            {(list) => (
-              <table class="ui very basic table catalog-table">
-                <thead><tr><th>Module</th><th>Version</th><th>Gives</th><th>Id</th></tr></thead>
-                <tbody>
-                  <For each={[...list()].sort((a: ModuleSummary, b: ModuleSummary) => (a.title ?? a.name).localeCompare(b.title ?? b.name))}>
-                    {(m) => (
-                      <tr>
-                        <td><b>{m.title ?? m.name}</b></td>
-                        <td>{m.version ?? "not stated"}</td>
-                        <td>{KIND_WORDS[m.lead_table] ?? m.lead_table}</td>
-                        <td class="muted"><code>{m.name}</code></td>
-                      </tr>
-                    )}
-                  </For>
-                </tbody>
-              </table>
-            )}
-          </Match>
-        </Switch>
+          </div>
+        </section>
       </div>
-    </section>
+    </div>
   );
 }

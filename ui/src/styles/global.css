@@ -563,3 +563,14 @@ body:has(.faq-page) { background: #f9fafb; }
 .store-card-foot .ui.button, .store-card-foot .ui.label { margin: 0; }
 .catalog-pages { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 14px 0; }
 .catalog-body .list-heading { margin-top: 18px; }
+
+/* The catalog's left panel (Anton, 2026-12-22: "you can use left sidebar as well"): the store choice, the search, and
+   the modules on this machine; the store's cards take the main area. */
+.catalog-sidebar .catalog-store { color: #555; }
+.catalog-sidebar .catalog-store select { flex: 1; border: 1px solid #c8c8c8; }
+.catalog-sidebar .catalog-search { margin: 0; }
+.catalog-sidebar .list-heading { margin: 4px 0 0; }
+.installed-list { list-style: none; margin: 0; padding: 0; }
+.installed-list li { display: flex; flex-direction: column; padding: 7px 2px; border-top: 1px solid #eee; }
+.installed-name { font-weight: 700; }
+.catalog-url { font-size: 0.9rem; opacity: 0.9; }
