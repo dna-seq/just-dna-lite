@@ -30,9 +30,9 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
   portability citations for 5.4; privacy citations for 1.1; BioContextAI with a competing-interest line), the rest
   declined with reasons. Nothing applied: waits on Anton's answer in #just-dna-lite > paper. Before any citation
   enters, read that its source supports the sentence (identities are checked in PubMed, support is not).
-  Three of the four proposals are applied (54d4271); the BioContextAI citation waits on Anton (asked 653895393,
-  kept post `hd-biocontext-citation` in human decisions; default: not cited). On his answer: edit that kept post's
-  first icon, and post **Answer:** on desk 63.
+  Three of the four proposals are applied (54d4271). The BioContextAI citation is not taken: the desk's review
+  returned the question as the writer's own call (2026-12-22), the default stands, and the kept post
+  `hd-biocontext-citation` is closed as withdrawn. It enters only on Anton's own word, with a Competing Interests line.
   The Doc's co-author items were checked against `comments.yaml`: three posted after the last pull were missing and
   are added as C148, C149 and S30 (open; Livia's). The rest were already in the ledger by count and date.
 - Desk 221 is this seat's since 2026-12-22 (relabelled, https://github.com/longevity-genie/desk/issues/221#issuecomment-7953479607).
