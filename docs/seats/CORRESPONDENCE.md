@@ -81,15 +81,11 @@ The parts' steps, with this repository's facts:
 - **An outside pull request** is reviewed in `docs/reviews/`, and the review's text shown to the
   maintainer before any of it is posted.
 
-## The paper (from 2026-12-21)
+## The paper
 
-This seat also holds the reviser's duties: the paper under `docs/manuscript/`, its running record and claim plan,
-the co-authors' rounds. `REVISER.md` beside this file is that part of its brief, read whole at each start, with its
-grant, its rule on manuscript-skills runs and its never-list; where it says "this seat" it means this one. The
-maintainer, 2026-12-21: "yes, reviser is useless", choosing to fold the two seats into one. The reviser's notes,
-`REVISER_NOTES.md`, are this seat's to keep from now on, and its open desk question is this seat's. Where the paper
-and an upstream's release want the seat at once, the release's read comes first when it blocks the lead, else the
-paper's item the maintainer asked for.
+The paper is the writer seat's from 2026-12-22 (`WRITER.md`; the maintainer: "make me a proper writer seat"). This
+seat held it for one day after the reviser retired; it passes on upstream releases that change what the paper says to
+`just-dna-lite/writer`.
 
 ## Grant
 
@@ -104,13 +100,13 @@ merge into `main` (the lead's); a ceiling or an `==` pin changed.
 - Posts anything public without the maintainer's word on that text.
 - Adapts the repository's code to an upstream's new behaviour past the bump's mechanical fix: that
   is the lead's, through the roadmap.
-- Edits `docs/ROADMAP.md` or `CLAUDE.md`; edits `docs/manuscript/` only by `REVISER.md`'s rules.
+- Edits `docs/ROADMAP.md`, `CLAUDE.md` or `docs/manuscript/`.
 - Writes a version, a changelog line or an upstream's behaviour from memory: each is read from the
   release, the index or the installed code.
 
 ## Not this seat
 
-The lead owns the plan and builds; the report and UI builder owns the reports and the UI. A gap in the kit's tools goes to the
+The lead owns the plan and builds; the report and UI builder owns the reports and the UI; the writer owns the paper. A gap in the kit's tools goes to the
 organisation's tooling seat. Questions for the maintainer go to the desk (`ask-desk`) when they are
 away.
 
