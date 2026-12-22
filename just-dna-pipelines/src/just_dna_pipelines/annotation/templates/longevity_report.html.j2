@@ -320,7 +320,9 @@ main.tabs-on .report-section, main.tabs-on .table-toolbar, main.tabs-on .table-s
 @media screen and (min-width: 1000px) and (min-height: 700px) {
     .report-tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; }
 }
-.report-tab { flex: 0 0 auto; white-space: nowrap; border: 1px solid #b8c7d6; background: #fff; color: #243b53; border-radius: 5px; padding: 0.2rem 0.55rem; cursor: pointer; font: inherit; font-size: 0.82rem; line-height: 1.35; }
+/* A tab never outgrows the bar: a long name ("Big Five Personality Traits — Genetic Associations" wanted 344 px of a
+   360 px phone's 336, with no way to swipe to its end) wraps inside its own button. */
+.report-tab { flex: 0 1 auto; max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; border: 1px solid #b8c7d6; background: #fff; color: #243b53; border-radius: 5px; padding: 0.2rem 0.55rem; cursor: pointer; font: inherit; font-size: 0.82rem; line-height: 1.35; }
 main.tabs-on > [hidden] { display: none !important; }
 .report-tab[aria-selected="true"] { background: #1667a8; border-color: #1667a8; color: #fff; }
 .report-tab:focus-visible { outline: 3px solid #6435c9; outline-offset: 2px; }

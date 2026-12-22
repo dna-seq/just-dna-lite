@@ -20,7 +20,7 @@ report").
 | Part | Phone | Tablet | Desktop |
 |---|---|---|---|
 | Page | full width less 24 px | full width less 24 px up to 760 px, then less 32 px | full width less 32 px, at most 2000 px |
-| Tab bar | wraps onto several rows, scrolls away with the page | the same | wraps; stays at the top while scrolling, only when the window is also 700 px high or more |
+| Tab bar | wraps onto several rows, a long tab name wrapping inside its own button; scrolls away with the page | the same | wraps; stays at the top while scrolling, only when the window is also 700 px high or more |
 | Variant table (one person) | each row is a card: gene and tier, then genotype, finding, effect and evidence, each named by its column | a table with all its columns | a table with all its columns |
 | Variant table (comparison) | each row is a card: the shared columns, then each person's cells under their name | a table in a box at most one window high; it scrolls sideways inside that box, with the header, Details and Gene kept in view | the same as tablet; a note says so while the table is wider than its box |
 | Opened details of a row | each label above its text | a two-column table | a two-column table |
@@ -51,4 +51,6 @@ Two things never happen at any size: the page itself scrolls sideways, and a con
   comparison had 113 such boxes. After them it has none, and Anton's single report has none either.
 - On a desktop, look at a comparison at 1920 by 1080 (astra, 2026-12-22): the section-by-section table should start
   within the first screen, and long sample names should wrap, never widen the page.
+- The tab bar is measured apart (`runs/phone/tabs.py` beside the seat's notes): no tab may be wider than the bar. The
+  box probe above missed a 344 px tab in a 336 px bar, since it stayed inside the window (the curation side found it).
 - `pipelines check-report` measures table widths at 1366, 1500 and 1920 px where Chromium is installed.
