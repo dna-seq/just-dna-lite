@@ -3,7 +3,15 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~06:10 CET, Anton away since ~03:00; unattended)
+## Open (2026-12-22 ~14:20 CET, Anton back since ~13:45)
+
+- **Sideways scrolling in comparisons (Anton, 653873058): done in bd4946a + d70eb74.** Box at most a window high, so its
+  bar shows; sticky header, Details and Gene; a hint while wider than the box; "includes everyone's ancestry" for 3+.
+  Checked on the seven-person ofamily-private page locally (4,093 px table; not posted, private) and the public pair at
+  1100 px. Anton asked for **HTML attachments instead of screenshots** for reports (653873203): sent as a zip
+  (653879843), since Zulip refuses files over 10 MiB and the pair is 12 MB (zip 4 MB). Rerender:
+  `runs/hscroll/job.sbatch` on compute (about 4 to 6 min).
+- **astra round 4 (653775974): done in 62dbcd6**, posted 653877042. `runs/round4/repro.py BASE OUT name|about fail|ok`.
 
 - **Running badge: seen and posted to astra (653769009).** `runs/ui_shot_running.py BASE OUT` fakes the comparison's start
   and event stream in the browser; badge and pulse show on Reports from both tabs. No fix needed.
