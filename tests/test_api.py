@@ -11,6 +11,7 @@ it ends at once) and follows it through the event stream.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import socket
@@ -23,8 +24,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
+import uvicorn
 from dagster import AssetKey, AssetMaterialization, DagsterInstance, MetadataValue
 import polars as pl
+from fastmcp import Client
+from fastmcp.exceptions import ToolError
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -32,7 +36,7 @@ from fsspec.implementations.local import LocalFileSystem
 from just_dna_compiler.compiler import compile_module
 from typer.testing import CliRunner
 
-from just_dna_lite.api import cohort_prs, cohorts, examples, prs_catalog, sample_qc
+from just_dna_pipelines.lite_mcp import cohort_prs, cohorts, examples, prs_catalog, sample_qc
 from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_comparison_file, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
@@ -1377,3 +1381,87 @@ def test_a_sample_s_sequencing_quality_is_read_from_its_normalized_file_once(
     client.get("/api/samples/alice/s1/qc")
     assert computed == ["alice/s1", "alice/s1"]                     # a new normalized file is read again
     assert client.get("/api/samples/alice/nope/qc").status_code == 404
+
+
+def _mcp(name: str, args: dict) -> object:
+    """One tool call to the MCP server in process; a refusal comes back as its message."""
+    async def go() -> object:
+        async with Client(server.mcp) as mcp_client:
+            try:
+                return (await mcp_client.call_tool(name, args)).structured_content
+            except ToolError as exc:
+                return f"refused: {exc}"
+    return asyncio.run(go())
+
+
+def test_the_mcp_and_the_http_api_run_one_set_of_cohort_functions(client: TestClient, home: Path) -> None:
+    """Anton, 2026-12-22: "having same functions reused both by steamed http version of mcp and restapi makes sense".
+    A cohort made through either is the other's, and a refusal says the same words through both."""
+    add_sample(home, "alice", "s1.vcf")
+    add_sample(home, "alice", "s2.vcf")
+    made = _mcp("create_cohort", {"user": "alice", "members": ["alice/s1"], "name": " Twins "})
+    assert made["name"] == "Twins"
+    over_http = client.get(f"/api/users/alice/cohorts/{made['cohort_id']}").json()
+    assert {k: over_http[k] for k in ("cohort_id", "name", "members")} == {
+        "cohort_id": made["cohort_id"], "name": "Twins", "members": ["alice/s1"]}
+
+    client.patch(f"/api/users/alice/cohorts/{made['cohort_id']}", json={"members": ["alice/s1", "alice/s2"]})
+    assert _mcp("get_cohort", {"user": "alice", "cohort_id": made["cohort_id"]})["members"] == ["alice/s1", "alice/s2"]
+    assert [c["cohort_id"] for c in _mcp("list_cohorts", {"user": "alice"})["cohorts"]] == [made["cohort_id"]]
+
+    bad = {"members": ["alice/s1", "alice/nope"]}
+    http_refusal = client.patch(f"/api/users/alice/cohorts/{made['cohort_id']}", json=bad)
+    assert http_refusal.status_code == 400
+    mcp_refusal = _mcp("change_cohort", {"user": "alice", "cohort_id": made["cohort_id"], **bad})
+    assert mcp_refusal == f"refused: {http_refusal.json()['detail']}"
+    missing = _mcp("get_cohort", {"user": "alice", "cohort_id": "c-00000000"})
+    assert missing == f"refused: {client.get('/api/users/alice/cohorts/c-00000000').json()['detail']}"
+    assert _mcp("get_sample_quality", {"user": "alice", "sample": "s1"})["status"] == "not_normalized"
+
+    _mcp("delete_cohort", {"user": "alice", "cohort_id": made["cohort_id"]})
+    assert client.get(f"/api/users/alice/cohorts/{made['cohort_id']}").status_code == 404
+
+
+def test_the_http_mcp_serves_clients_that_hold_no_session(home: Path) -> None:
+    """Anton, 2026-12-22: "current mcp standard are stateless by default and you have to check thst things didn't
+    break". The server `pipelines mcp --transport http` runs, on a real port: two clients one after the other, and
+    a bare JSON-RPC request carrying no session id, each answered in full."""
+    assert server.STATELESS_HTTP
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    config = uvicorn.Config(server.mcp.http_app(stateless_http=server.STATELESS_HTTP), host="127.0.0.1", port=port,
+                            log_level="warning")
+    http_server = uvicorn.Server(config)
+    thread = threading.Thread(target=http_server.run, daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 30
+        while not http_server.started and time.monotonic() < deadline:
+            time.sleep(0.05)
+        url = f"http://127.0.0.1:{port}/mcp"
+
+        async def one_client() -> tuple[set[str], object]:
+            async with Client(url) as mcp_client:
+                tools = {t.name for t in await mcp_client.list_tools()}
+                made = (await mcp_client.call_tool("create_cohort", {"user": "bob", "name": "B"})).structured_content
+                return tools, made
+        tools, first = asyncio.run(one_client())
+        _, second = asyncio.run(one_client())
+        assert {"list_cohorts", "score_cohort", "get_score_chart"} <= tools
+        listed = asyncio.run(_list_cohorts_over(url, "bob"))
+        assert [c["cohort_id"] for c in listed["cohorts"]] == [second["cohort_id"], first["cohort_id"]]
+
+        bare = httpx.post(url, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+                          headers={"Accept": "application/json, text/event-stream"}, timeout=30, trust_env=False)
+        assert bare.status_code == 200, bare.text
+        assert "mcp-session-id" not in {k.lower() for k in bare.headers}
+        assert '"list_cohorts"' in bare.text
+    finally:
+        http_server.should_exit = True
+        thread.join(timeout=30)
+
+
+async def _list_cohorts_over(url: str, user: str) -> object:
+    async with Client(url) as mcp_client:
+        return (await mcp_client.call_tool("list_cohorts", {"user": user})).structured_content

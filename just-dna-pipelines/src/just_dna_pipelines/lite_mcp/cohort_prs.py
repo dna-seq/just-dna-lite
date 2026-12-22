@@ -23,7 +23,7 @@ from typing import Any, Literal, Optional
 from just_prs.viz import plot_trait_scores
 from pydantic import BaseModel, Field
 
-from just_dna_lite.api.prs_catalog import distributions
+from just_dna_pipelines.lite_mcp.prs_catalog import distributions
 
 from just_dna_pipelines.annotation.module_prs import (
     NORMALIZED_PARQUET_NAME,

@@ -53,7 +53,9 @@ claude mcp add --transport http just-dna-lite http://localhost:3006/mcp
 Set `JUST_DNA_MCP_PORT` to move it, `JUST_DNA_MCP_HOST` to bind elsewhere, and
 `JUST_DNA_MCP_HTTP=false` to not start it. It binds to `127.0.0.1` by default. If the port is
 already taken, `uv run start` says so and carries on without it. To serve HTTP without the rest of
-the stack: `uv run pipelines mcp --transport http`.
+the stack: `uv run pipelines mcp --transport http`. It is **stateless** (`server.STATELESS_HTTP`): no session id is
+issued or needed, and each request stands alone, since jobs and cohorts live on disk. A client may reconnect between
+calls. `tests/test_api.py` drives it on a real port with two clients and a bare request.
 
 Opening `http://127.0.0.1:3006/mcp` in a browser is not a tool list. The page that lists and calls
 the tools is the MCP Inspector, pointed at the server `uv run start` is already serving:
@@ -86,6 +88,23 @@ While that stack is running, the other two pages are the ones the launcher print
 | `get_results` | Per genome: report path, and per module whether it annotated, was skipped or failed, and rows matched/restored. For a phenotype module, its per-gene calls instead (`phenotype_calls`: gene, status, result, the allele pairs that fit, whether phase would decide). |
 | `validate_module` | Coverage, score distribution and join health for one module over every genome in a job. Refuses a phenotype module with the reason: its checks are about per-variant weights, which such a module has none of. |
 | `get_variant_rows` | Per-genome rows: each sample's genotype at each module variant and the weight it got, or the coverage matrix filtered by status. |
+
+Cohorts and samples. These tools call the same functions as the HTTP API's routes (`lite_mcp/cohort_ops.py`), so a
+cohort made here shows in the web UI at once, and a refusal reads the same words through both.
+
+| Tool | What it does |
+|---|---|
+| `list_cohorts` / `get_cohort` | A user's cohorts, newest first: id, name, About text, members, and which members are not downloaded yet or gone. |
+| `create_cohort` / `change_cohort` / `delete_cohort` | Make, rename, describe, set the members of, or remove a cohort. Deleting one keeps its genomes and comparisons. |
+| `list_example_cohorts` / `add_example_cohort` | The configured cohorts of public genomes, and copying one into a user's list. |
+| `download_public_samples` | A job that fetches the public genomes a cohort lists as not downloaded. |
+| `search_prs_scores` | PGS Catalog scores by name, trait or curated concept, each saying whether it gives a population percentile. |
+| `score_cohort` | A job that scores PGS ids for every member, each against their own inferred ancestry. |
+| `get_cohort_scores` / `get_sample_scores` | The scores already computed, side by side and grouped by trait. Reading scores nothing. |
+| `get_score_chart` | just-prs's distribution chart as a Vega-Lite spec, one series per person. |
+| `start_comparison` / `list_comparisons` | A job writing one report for several genomes, and the reports written. |
+| `get_sample_quality` | Depth, GQ, SNVs and indels, het/hom, Ti/Tv, callset scope, calls per chromosome and chrX heterozygosity of a genome's normalized file. |
+| `get_sample_details` / `change_sample_details` | The genome's details as either UI saved them. |
 
 ## How jobs run
 
@@ -167,6 +186,9 @@ with `coverage_status`.
 - `just_dna_pipelines/lite_mcp/server.py`: the tools and the `serve` command.
 - `just_dna_pipelines/lite_mcp/jobs.py`: the on-disk job store, spawning, reconciling a dead worker, and cancellation.
 - `just_dna_pipelines/lite_mcp/worker.py`: runs one job.
+- `just_dna_pipelines/lite_mcp/cohort_ops.py`: cohorts, sample details and quality, scores, charts, comparisons and
+  downloads, shared with the HTTP API (`cohorts.py`, `examples.py`, `cohort_prs.py`, `prs_catalog.py`,
+  `sample_qc.py`, `samples.py` beneath it).
 - `just_dna_pipelines/lite_mcp/catalog.py`: samples, modules, and trial installs (the ledger is `data/interim/lite_mcp/installs.json`).
 - `just_dna_pipelines/lite_mcp/validation.py`: coverage, scores and findings.
 - `just_dna_pipelines/annotation/annotation_runner.py`: one sample's run, shared with `uv run annotate`.
@@ -174,5 +196,5 @@ with `coverage_status`.
 
 If HuggingFace is slow, the server can take 20 s or more to start (module discovery reads every configured source at startup); raise the client's startup timeout (`MCP_TIMEOUT` in Claude Code) if the connection is dropped. A source that could not be reached at startup is skipped until `list_modules(refresh=true)`.
 
-PRS is not exposed yet. It runs inside the Reflex UI rather than Dagster, so it needs its own job
-first.
+Polygenic scores run as `prs` jobs (`score_cohort`, `lite_mcp/prs_worker.py`). The Reflex UI's PRS tab still scores
+in its own process; its saved rows show in `get_cohort_scores` with `source: prs_tab`.

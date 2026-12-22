@@ -1,0 +1,358 @@
+"""What one can do with a user's cohorts and samples, the same functions behind the HTTP API's routes and the MCP
+server's tools (Anton, 2026-12-22: "having same functions reused both by steamed http version of mcp and restapi makes
+sense"; "I also hope that you extendwd mcp to cohort level").
+
+Each function checks its input, does the work and returns plain models; it never speaks HTTP or MCP. A request that
+cannot be met raises `Invalid` (the caller's input: the HTTP API answers 400, the MCP a tool error) or `NotFound` (no
+such cohort or sample: 404). Long work never runs here: scoring, comparing and downloading each start a job, whose
+worker owns ``job.json`` (`jobs`), and the caller returns the job at once.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+from pydantic import BaseModel, Field
+
+from just_dna_pipelines.annotation.resources import get_user_output_dir
+from just_dna_pipelines.lite_mcp import catalog, cohort_prs, cohorts, examples, jobs, sample_qc, samples
+from just_dna_pipelines.lite_mcp.catalog import SampleInfo
+from just_dna_pipelines.lite_mcp.cohorts import COHORT_ID_PATTERN, Cohort, CohortNotFound, CohortState, NoPreviousCohort
+from just_dna_pipelines.lite_mcp.examples import UnknownExample
+from just_dna_pipelines.lite_mcp.jobs import ComparisonRequest, DownloadRequest, JobRecord, PrsRequest
+from just_dna_pipelines.prs_files import normalize_pgs_ids
+
+COHORT_NAME_MAX = 80
+COHORT_DESCRIPTION_MAX = 4000
+#: Ids one PRS job scores for every member.
+PRS_JOB_MAX_IDS = 50
+#: A chart's ids: one trait's scores, however many the cohort has scored over time (height had 279 in the catalog).
+CHART_MAX_PGS_IDS = 300
+
+
+class Invalid(ValueError):
+    """The request cannot be met as asked; the message says why."""
+
+
+class NotFound(LookupError):
+    """No such cohort, sample, example or comparison."""
+
+
+class ComparisonFile(BaseModel):
+    """One written comparison, with what its manifest says was compared."""
+
+    name: str
+    size_bytes: int
+    modified_at: str = Field(description="ISO-8601, UTC")
+    url: str = Field(description="Path of the HTTP route that serves the file")
+    labels: list[str] = Field(default_factory=list)
+    samples: list[str] = Field(default_factory=list, description="Sample ids (user/sample) where the folder is a user's sample")
+    modules: list[str] = Field(default_factory=list, description="Modules compared")
+    not_compared: list[str] = Field(default_factory=list, description="Modules only some samples ran")
+    versions_differ: dict[str, dict[str, list[Optional[str]]]] = Field(
+        default_factory=dict, description="Per module whose version differed (allowed): label to [version, digest]"
+    )
+
+
+def plain_component(value: str, what: str) -> str:
+    """A single path component: no separators, no parent or hidden names, nothing empty; else Invalid."""
+    if not value or value.startswith(".") or ".." in value or "/" in value or "\\" in value or "\x00" in value:
+        raise Invalid(f"{value!r} is not a valid {what}")
+    return value
+
+
+def parse_sample_id(value: str) -> tuple[str, str]:
+    """``(user, sample)`` of a ``user/sample`` id, each part a plain path component."""
+    parts = value.split("/")
+    if len(parts) != 2:
+        raise Invalid(f"{value!r} is not a sample id (user/sample)")
+    return plain_component(parts[0], "user"), plain_component(parts[1], "sample")
+
+
+def check_members(members: list[str], user: str) -> list[str]:
+    """The members, if each is a listed sample, or a public genome *user* has not downloaded yet named by the id it
+    will get, and none repeats."""
+    for member in members:
+        parse_sample_id(member)
+    repeated = sorted({m for m in members if members.count(m) > 1})
+    if repeated:
+        raise Invalid(f"Listed more than once: {', '.join(repeated)}")
+    listed = catalog.list_samples().samples
+    known = {s.sample_id for s in listed} | set(examples.pending_public_samples(user, listed))
+    unknown = [m for m in members if m not in known]
+    if unknown:
+        raise Invalid(f"Not a sample of this installation: {', '.join(unknown)}. See the sample listing.")
+    return members
+
+
+def _text(value: Optional[str], limit: int, what: str) -> Optional[str]:
+    if value is None:
+        return None
+    value = value.strip()
+    if len(value) > limit:
+        raise Invalid(f"The {what} is longer than {limit} characters")
+    return value
+
+
+def with_downloads(user: str, state: CohortState) -> CohortState:
+    """The state with each cohort's members that are public genomes not on this machine yet, and those gone."""
+    listed = catalog.list_samples().samples
+    return examples.with_download_state(state, examples.pending_public_samples(user, listed),
+                                        {s.sample_id for s in listed})
+
+
+def _served(user: str, cohort: Cohort) -> Cohort:
+    return with_downloads(user, CohortState(cohorts=[cohort])).cohorts[0]
+
+
+def listed_sample(user: str, sample: str) -> SampleInfo:
+    """The listed sample ``user/sample``; NotFound when the installation has no such VCF."""
+    sample_id = f"{plain_component(user, 'user')}/{plain_component(sample, 'sample')}"
+    found = next((s for s in catalog.list_samples(user).samples if s.sample_id == sample_id), None)
+    if found is None:
+        raise NotFound(f"No sample {sample_id!r}")
+    return found
+
+
+def list_cohorts(user: str) -> CohortState:
+    """The user's cohorts, newest first, with the first two as ``current`` and ``previous``."""
+    return with_downloads(user, cohorts.read_cohorts(plain_component(user, "user")))
+
+
+def _stored_cohort(user: str, cohort_id: str) -> Cohort:
+    if not COHORT_ID_PATTERN.fullmatch(cohort_id):
+        raise NotFound(f"No cohort {cohort_id!r}")
+    try:
+        return cohorts.get_cohort(plain_component(user, "user"), cohort_id)
+    except CohortNotFound as exc:
+        raise NotFound(f"No cohort {cohort_id!r}") from exc
+
+
+def get_cohort(user: str, cohort_id: str) -> Cohort:
+    return _served(user, _stored_cohort(user, cohort_id))
+
+
+def create_cohort(user: str, name: str = "", members: Optional[list[str]] = None, description: str = "") -> Cohort:
+    """A new cohort, first in the list."""
+    plain_component(user, "user")
+    cohort = cohorts.create_cohort(user, _text(name, COHORT_NAME_MAX, "name") or "",
+                                   check_members(members or [], user),
+                                   _text(description, COHORT_DESCRIPTION_MAX, "description") or "")
+    return _served(user, cohort)
+
+
+def change_cohort(user: str, cohort_id: str, name: Optional[str] = None, description: Optional[str] = None,
+                  members: Optional[list[str]] = None) -> Cohort:
+    """Rename a cohort, set its description or its members; what is left out (None) stays."""
+    _stored_cohort(user, cohort_id)
+    try:
+        changed = cohorts.update_cohort(
+            user, cohort_id, name=_text(name, COHORT_NAME_MAX, "name"),
+            members=None if members is None else check_members(members, user),
+            description=_text(description, COHORT_DESCRIPTION_MAX, "description"),
+        )
+    except CohortNotFound as exc:
+        raise NotFound(f"No cohort {cohort_id!r}") from exc
+    return _served(user, changed)
+
+
+def delete_cohort(user: str, cohort_id: str) -> None:
+    """Remove a cohort from the list; the comparisons written for it stay."""
+    _stored_cohort(user, cohort_id)
+    try:
+        cohorts.delete_cohort(user, cohort_id)
+    except CohortNotFound as exc:
+        raise NotFound(f"No cohort {cohort_id!r}") from exc
+
+
+def set_current(user: str, members: list[str]) -> CohortState:
+    return with_downloads(user, cohorts.set_current(plain_component(user, "user"), check_members(members, user)))
+
+
+def start_new(user: str, members: list[str], name: str = "") -> CohortState:
+    plain_component(user, "user")
+    return with_downloads(user, cohorts.start_new(user, check_members(members, user),
+                                                  _text(name, COHORT_NAME_MAX, "name") or ""))
+
+
+def name_current(user: str, name: str) -> CohortState:
+    plain_component(user, "user")
+    return with_downloads(user, cohorts.set_current_name(user, _text(name, COHORT_NAME_MAX, "name") or ""))
+
+
+def restore_previous(user: str) -> CohortState:
+    plain_component(user, "user")
+    try:
+        return with_downloads(user, cohorts.restore_previous(user))
+    except NoPreviousCohort as exc:
+        raise Invalid(f"{user} has no previous cohort") from exc
+
+
+def list_example_cohorts(user: str) -> list[examples.ExampleCohortView]:
+    """The configured example cohorts, each member on this machine (its sample id) or not downloaded yet."""
+    return examples.example_cohorts(plain_component(user, "user"), catalog.list_samples().samples)
+
+
+def add_example_cohort(user: str, example_id: str) -> Cohort:
+    """A new cohort, first in the list, made from an example."""
+    plain_component(user, "user")
+    try:
+        examples.find_example(example_id)
+    except UnknownExample as exc:
+        raise NotFound(f"No example cohort {example_id!r}") from exc
+    view = next(v for v in examples.example_cohorts(user, catalog.list_samples().samples) if v.example_id == example_id)
+    return _served(user, cohorts.create_cohort(user, view.name, [m.sample_id for m in view.members], view.description))
+
+
+def start_download(user: str, sample_ids: list[str]) -> JobRecord:
+    """A job fetching public genomes *user* lacks, each named by the id a cohort lists as not downloaded."""
+    plain_component(user, "user")
+    if not sample_ids:
+        raise Invalid("Name at least one sample to download")
+    if len(set(sample_ids)) != len(sample_ids):
+        raise Invalid("A sample is listed more than once")
+    pending = examples.pending_public_samples(user, catalog.list_samples().samples)
+    unknown = [s for s in sample_ids if s not in pending]
+    if unknown:
+        raise Invalid(f"Not a public genome {user} lacks: {', '.join(unknown)}. See a cohort's not_downloaded.")
+    aliases = [examples.alias_of(pending[s]) for s in sample_ids]
+    return jobs.create_download_job(sample_ids, DownloadRequest(user=user, aliases=aliases))
+
+
+def cohort_scores(user: str, cohort_id: str) -> cohort_prs.CohortPrs:
+    """Every polygenic score any member has, side by side, grouped by trait. Reading scores nothing."""
+    return cohort_prs.cohort_prs(_stored_cohort(user, cohort_id).members)
+
+
+def sample_scores(user: str, sample: str) -> cohort_prs.CohortPrs:
+    """One sample's polygenic scores, as a cohort of one."""
+    return cohort_prs.cohort_prs([listed_sample(user, sample).sample_id])
+
+
+def _pgs_ids(pgs_ids: list[str], limit: int) -> list[str]:
+    try:
+        ids = normalize_pgs_ids([i for i in pgs_ids if i.strip()])
+    except ValueError as exc:
+        raise Invalid(str(exc)) from exc
+    if not ids or len(ids) > limit:
+        raise Invalid(f"name 1 to {limit} PGS ids")
+    return ids
+
+
+def score_chart(members: list[str], pgs_ids: list[str]) -> dict[str, Any]:
+    """just-prs's distribution chart (Vega-Lite) of these scores, one series per member."""
+    try:
+        return cohort_prs.prs_chart(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS))
+    except cohort_prs.NothingToChart as exc:
+        raise Invalid(str(exc)) from exc
+
+
+def cohort_chart(user: str, cohort_id: str, pgs_ids: list[str]) -> dict[str, Any]:
+    return score_chart(_stored_cohort(user, cohort_id).members, pgs_ids)
+
+
+def sample_chart(user: str, sample: str, pgs_ids: list[str]) -> dict[str, Any]:
+    return score_chart([listed_sample(user, sample).sample_id], pgs_ids)
+
+
+def start_cohort_scoring(user: str, cohort_id: str, pgs_ids: list[str]) -> JobRecord:
+    """A job scoring the ids for every member (each against their own inferred ancestry); a member not prepared
+    yet (not downloaded, not annotated) is refused, naming it."""
+    cohort = _stored_cohort(user, cohort_id)
+    ids = _pgs_ids(pgs_ids, PRS_JOB_MAX_IDS)
+    if not cohort.members:
+        raise Invalid("The cohort has no members")
+    unready = {m: r for m in cohort.members if (r := cohort_prs.not_ready_reason(m)) is not None}
+    if unready:
+        raise Invalid("; ".join(f"{m}: {r}" for m, r in unready.items()))
+    return jobs.create_prs_job(cohort.members, PrsRequest(
+        user=user, pgs_ids=ids, sample_dirs=[str(cohort_prs.sample_dir(m)) for m in cohort.members]))
+
+
+def annotated_sample_dir(sample_id: str) -> Path:
+    """A sample's output folder holding ``modules/`` from an annotation run."""
+    user, sample = parse_sample_id(sample_id)
+    directory = get_user_output_dir() / user / sample
+    if not (directory / "modules").is_dir():
+        raise Invalid(f"{sample_id} has no annotations to compare (no modules/ folder): annotate it first")
+    return directory
+
+
+def comparison_labels(sample_ids: list[str], labels: Optional[list[str]]) -> list[str]:
+    """The labels a comparison shows and names its file with: the given ones, checked, else each sample's name
+    (``user-sample`` where two users have a sample of one name)."""
+    if labels is None:
+        names = [parse_sample_id(s)[1] for s in sample_ids]
+        labels = [n if names.count(n) == 1 else s.replace("/", "-") for n, s in zip(names, sample_ids)]
+    if len(labels) != len(sample_ids):
+        raise Invalid("Give one label per sample, in order")
+    for label in labels:
+        plain_component(label, "label")
+    if len(set(labels)) != len(labels):
+        raise Invalid("Each sample needs a label of its own")
+    return labels
+
+
+def start_comparison(user: str, sample_ids: list[str], labels: Optional[list[str]] = None,
+                     allow_mismatch: bool = False) -> JobRecord:
+    """A job comparing the samples in one report (RM20). A module whose version differs ends it as failed, naming
+    the module and each sample's version, unless *allow_mismatch*."""
+    plain_component(user, "user")
+    if len(sample_ids) < 2:
+        raise Invalid("Compare two or more samples")
+    if len(set(sample_ids)) != len(sample_ids):
+        raise Invalid("A sample is listed more than once")
+    sample_dirs = [annotated_sample_dir(s) for s in sample_ids]
+    return jobs.create_comparison_job(sample_ids, ComparisonRequest(
+        sample_dirs=[str(d) for d in sample_dirs], labels=comparison_labels(sample_ids, labels),
+        out_dir=str(cohorts.comparisons_dir(user)), user=user, allow_mismatch=allow_mismatch,
+    ))
+
+
+def _sample_id_of(folder: str) -> str:
+    """``user/sample`` for a sample folder under the user output directory, else the folder as written."""
+    path = Path(folder)
+    root = get_user_output_dir()
+    return "/".join(path.relative_to(root).parts) if path.is_relative_to(root) else folder
+
+
+def list_comparisons(user: str) -> list[ComparisonFile]:
+    """A user's written comparisons, newest first, each with its manifest's labels, samples and modules."""
+    directory = cohorts.comparisons_dir(plain_component(user, "user"))
+    if not directory.is_dir():
+        return []
+    stats = [(path, path.stat()) for path in directory.glob("*.html") if path.is_file()]
+    stats.sort(key=lambda item: (-item[1].st_mtime, item[0].name))
+    files: list[ComparisonFile] = []
+    for path, stat in stats:
+        manifest_path = path.with_suffix(".manifest.json")
+        manifest: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+        files.append(ComparisonFile(
+            name=path.name,
+            size_bytes=stat.st_size,
+            modified_at=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
+            url=f"/api/users/{user}/comparisons/{path.name}",
+            labels=manifest.get("labels", []),
+            samples=[_sample_id_of(d) for d in manifest.get("samples", [])],
+            modules=manifest.get("modules", []),
+            not_compared=manifest.get("not_compared", []),
+            versions_differ=manifest.get("versions_differ", {}),
+        ))
+    return files
+
+
+def sample_quality(user: str, sample: str) -> sample_qc.SampleQc:
+    """The sample's sequencing quality, read once from its normalized file and cached beside it."""
+    sample_id = listed_sample(user, sample).sample_id
+    return sample_qc.sample_qc(sample_id, cohort_prs.sample_dir(sample_id))
+
+
+def sample_details(user: str, sample: str) -> samples.SampleDetails:
+    return samples.read_details(listed_sample(user, sample).sample_id)
+
+
+def change_sample_details(user: str, sample: str, change: samples.SampleDetailsChange) -> samples.SampleDetails:
+    return samples.write_details(listed_sample(user, sample).sample_id, change)

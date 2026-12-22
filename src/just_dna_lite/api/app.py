@@ -7,7 +7,7 @@ refusals). A job started here is the MCP's job: the same ``job.json`` on disk, t
 process, visible through either door and in the Dagster UI. No route does annotation work in this
 process.
 
-A user's cohorts (``cohorts.json``, :mod:`just_dna_lite.api.cohorts`) are the sample panel's state, and a
+A user's cohorts (``cohorts.json``, :mod:`just_dna_pipelines.lite_mcp.cohorts`) are the sample panel's state, and a
 cohort's comparison (RM20) is a job of kind ``comparison``, rendered by its own spawned worker
 (``lite_mcp.compare_worker``) into the user's ``comparisons/`` folder.
 
@@ -20,8 +20,8 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any, Literal, Optional
@@ -34,17 +34,26 @@ from fastapi.staticfiles import StaticFiles
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
-from just_dna_lite.api import cohort_prs, cohorts, examples, prs_catalog, sample_qc, samples
-from just_dna_lite.api.cohorts import COHORT_ID_PATTERN, Cohort, CohortNotFound, CohortState, NoPreviousCohort
-from just_dna_lite.api.examples import ExampleCohortView, UnknownExample
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
-from just_dna_pipelines.lite_mcp import catalog, jobs, server
+from just_dna_pipelines.lite_mcp import (
+    catalog,
+    cohort_ops,
+    cohort_prs,
+    cohorts,
+    jobs,
+    prs_catalog,
+    sample_qc,
+    samples,
+    server,
+)
+from just_dna_pipelines.lite_mcp.cohort_ops import COHORT_DESCRIPTION_MAX, COHORT_NAME_MAX, ComparisonFile
+from just_dna_pipelines.lite_mcp.cohorts import Cohort, CohortState
+from just_dna_pipelines.lite_mcp.examples import ExampleCohortView
 from just_dna_pipelines.lite_mcp.catalog import InstallResult, ModuleSummary, SampleInfo, SampleListing
-from just_dna_pipelines.lite_mcp.jobs import ComparisonRequest, DownloadRequest, JobRecord, PrsRequest
+from just_dna_pipelines.lite_mcp.jobs import JobRecord
 from just_dna_pipelines.lite_mcp.server import JobView, SampleResult, ServerStatus
 from just_dna_pipelines.lite_mcp.validation import ValidationReport
-from just_dna_pipelines.prs_files import normalize_pgs_ids
 from just_dna_pipelines.module_config import is_immutable_mode
 
 # The one user directory a public demo serves; the web UI's `safe_user_id` in immutable mode.
@@ -97,9 +106,6 @@ class ReportFile(BaseModel):
     url: str = Field(description="Path of the route that serves the file")
 
 
-COHORT_NAME_MAX = 80
-
-
 class CohortMembers(BaseModel):
     """The body of the cohort routes that set members: sample ids (user/sample), in order, no repeats."""
 
@@ -111,9 +117,6 @@ class CohortName(BaseModel):
     """The body of ``PUT /api/users/{user}/cohorts/current/name``: the current cohort's name, empty to unname it."""
 
     name: str = Field(max_length=COHORT_NAME_MAX, description="Shown in place of the members' names; trimmed")
-
-
-COHORT_DESCRIPTION_MAX = 4000
 
 
 class CohortCreate(BaseModel):
@@ -130,24 +133,6 @@ class CohortChange(BaseModel):
     name: Optional[str] = Field(None, max_length=COHORT_NAME_MAX, description="A new name, trimmed; empty unnames it")
     description: Optional[str] = Field(None, max_length=COHORT_DESCRIPTION_MAX, description="About cohort's text")
     members: Optional[list[str]] = Field(None, description="The member list it becomes (adding or removing one is sending it)")
-
-
-#: A chart's ids: one trait's scores, however many the cohort has scored over time (height had 279 in the catalog).
-CHART_MAX_PGS_IDS = 300
-
-
-def _prs_chart(members: list[str], pgs_ids: str) -> dict[str, Any]:
-    """The chart of comma-separated *pgs_ids* for *members*; 422 on malformed ids or nothing to draw."""
-    try:
-        ids = normalize_pgs_ids([i for i in pgs_ids.split(",") if i.strip()])
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    if not ids or len(ids) > CHART_MAX_PGS_IDS:
-        raise HTTPException(status_code=422, detail=f"name 1 to {CHART_MAX_PGS_IDS} PGS ids")
-    try:
-        return cohort_prs.prs_chart(members, ids)
-    except cohort_prs.NothingToChart as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 class PrsStart(BaseModel):
@@ -168,22 +153,6 @@ class ComparisonStart(BaseModel):
     samples: list[str] = Field(min_length=2, description="Two or more sample ids (user/sample), each already annotated")
     labels: Optional[list[str]] = Field(None, description="A name per sample, in order; default: each sample's name")
     allow_mismatch: bool = Field(False, description="Compare even when a module's version differs, saying so in its section")
-
-
-class ComparisonFile(BaseModel):
-    """One written comparison, with what its manifest says was compared."""
-
-    name: str
-    size_bytes: int
-    modified_at: str = Field(description="ISO-8601, UTC")
-    url: str = Field(description="Path of the route that serves the file")
-    labels: list[str] = Field(default_factory=list)
-    samples: list[str] = Field(default_factory=list, description="Sample ids (user/sample) where the folder is a user's sample")
-    modules: list[str] = Field(default_factory=list, description="Modules compared")
-    not_compared: list[str] = Field(default_factory=list, description="Modules only some samples ran")
-    versions_differ: dict[str, dict[str, list[Optional[str]]]] = Field(
-        default_factory=dict, description="Per module whose version differed (allowed): label to [version, digest]"
-    )
 
 
 class VariantRows(BaseModel):
@@ -264,91 +233,15 @@ def resolve_report_file(user: str, sample: str, name: str) -> Path:
     return path
 
 
-def parse_sample_id(value: str) -> tuple[str, str]:
-    """``(user, sample)`` of a ``user/sample`` id, each part a plain path component, or 400."""
-    parts = value.split("/")
-    if len(parts) != 2:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"{value!r} is not a sample id (user/sample)")
-    return safe_component(parts[0], "user"), safe_component(parts[1], "sample")
-
-
-def check_cohort_members(members: list[str], user: str) -> list[str]:
-    """The members, if each is a listed sample, or a public genome *user* has not downloaded yet named by the id it
-    will get, and none repeats; else 400 naming the first that is not."""
-    for member in members:
-        parse_sample_id(member)
-    repeated = sorted({m for m in members if members.count(m) > 1})
-    if repeated:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Listed more than once: {', '.join(repeated)}")
-    listed = catalog.list_samples().samples
-    known = {s.sample_id for s in listed} | set(examples.pending_public_samples(user, listed))
-    unknown = [m for m in members if m not in known]
-    if unknown:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Not a sample of this installation: {', '.join(unknown)}. See /api/samples.",
-        )
-    return members
-
-
-def annotated_sample_dir(sample_id: str) -> Path:
-    """A sample's output folder holding ``modules/`` from an annotation run, or 400 naming the sample."""
-    user, sample = parse_sample_id(sample_id)
-    directory = get_user_output_dir() / user / sample
-    if not (directory / "modules").is_dir():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"{sample_id} has no annotations to compare (no modules/ folder): annotate it first",
-        )
-    return directory
-
-
-def comparison_labels(sample_ids: list[str], labels: Optional[list[str]]) -> list[str]:
-    """The labels a comparison shows and names its file with: the given ones, checked, else each sample's name
-    (``user-sample`` where two users have a sample of one name)."""
-    if labels is None:
-        names = [parse_sample_id(s)[1] for s in sample_ids]
-        labels = [n if names.count(n) == 1 else s.replace("/", "-") for n, s in zip(names, sample_ids)]
-    if len(labels) != len(sample_ids):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Give one label per sample, in order")
-    for label in labels:
-        safe_component(label, "label")
-    if len(set(labels)) != len(labels):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Each sample needs a label of its own")
-    return labels
-
-
-def _sample_id_of(folder: str) -> str:
-    """``user/sample`` for a sample folder under the user output directory, else the folder as written."""
-    path = Path(folder)
-    root = get_user_output_dir()
-    return "/".join(path.relative_to(root).parts) if path.is_relative_to(root) else folder
-
-
-def list_comparison_files(user: str) -> list[ComparisonFile]:
-    """A user's written comparisons, newest first, each with its manifest's labels, samples and modules."""
-    _public_only(safe_component(user, "user"))
-    directory = cohorts.comparisons_dir(user)
-    if not directory.is_dir():
-        return []
-    stats = [(path, path.stat()) for path in directory.glob("*.html") if path.is_file()]
-    stats.sort(key=lambda item: (-item[1].st_mtime, item[0].name))
-    files: list[ComparisonFile] = []
-    for path, stat in stats:
-        manifest_path = path.with_suffix(".manifest.json")
-        manifest: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
-        files.append(ComparisonFile(
-            name=path.name,
-            size_bytes=stat.st_size,
-            modified_at=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
-            url=f"/api/users/{user}/comparisons/{path.name}",
-            labels=manifest.get("labels", []),
-            samples=[_sample_id_of(d) for d in manifest.get("samples", [])],
-            modules=manifest.get("modules", []),
-            not_compared=manifest.get("not_compared", []),
-            versions_differ=manifest.get("versions_differ", {}),
-        ))
-    return files
+@contextmanager
+def ops_errors(invalid_status: int = status.HTTP_400_BAD_REQUEST) -> Iterator[None]:
+    """`cohort_ops`'s refusals as HTTP: no such thing is 404, a request it cannot meet *invalid_status*."""
+    try:
+        yield
+    except cohort_ops.NotFound as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except cohort_ops.Invalid as exc:
+        raise HTTPException(status_code=invalid_status, detail=str(exc)) from exc
 
 
 def resolve_comparison_file(user: str, name: str) -> Path:
@@ -600,21 +493,13 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         except ToolError as exc:
             raise _bad_request(exc) from exc
 
-    def _with_downloads(user: str, state: CohortState) -> CohortState:
-        """The state with each cohort's members that are public genomes not on this machine yet."""
-        listed = catalog.list_samples().samples
-        return examples.with_download_state(state, examples.pending_public_samples(user, listed),
-                                            {s.sample_id for s in listed})
-
-    def _one_with_downloads(user: str, cohort: Cohort) -> Cohort:
-        return _with_downloads(user, CohortState(cohorts=[cohort])).cohorts[0]
-
     @app.get("/api/users/{user}/example-cohorts", tags=["cohorts"], operation_id="listExampleCohorts")
     def list_example_cohorts(user: str) -> list[ExampleCohortView]:
         """The configured example cohorts of public genomes, each member as it stands for *user*: on this machine
         (its sample id) or not downloaded yet (the id it will get)."""
         _public_only(safe_component(user, "user"))
-        return examples.example_cohorts(user, catalog.list_samples().samples)
+        with ops_errors():
+            return cohort_ops.list_example_cohorts(user)
 
     @app.post(
         "/api/users/{user}/cohorts/from-example/{example_id}",
@@ -626,15 +511,10 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     def add_example_cohort(user: str, example_id: str, response: Response) -> Cohort:
         """A new cohort, first in the list, made from an example: its name, description and members, each a sample
         of this machine or a public genome to download."""
-        safe_component(user, "user")
-        try:
-            examples.find_example(example_id)
-        except UnknownExample as exc:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No example cohort {example_id!r}") from exc
-        view = next(v for v in examples.example_cohorts(user, catalog.list_samples().samples) if v.example_id == example_id)
-        cohort = cohorts.create_cohort(user, view.name, [m.sample_id for m in view.members], view.description)
+        with ops_errors():
+            cohort = cohort_ops.add_example_cohort(safe_component(user, "user"), example_id)
         response.headers["Location"] = f"/api/users/{user}/cohorts/{cohort.cohort_id}"
-        return _one_with_downloads(user, cohort)
+        return cohort
 
     @app.post(
         "/api/users/{user}/samples",
@@ -681,19 +561,13 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         log_message(message_type="api:sample_deleted", sample=sample_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-    def _listed_sample(user: str, sample: str) -> SampleInfo:
-        sample_id = f"{safe_component(user, 'user')}/{safe_component(sample, 'sample')}"
-        found = next((s for s in catalog.list_samples(user).samples if s.sample_id == sample_id), None)
-        if found is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No sample {sample_id!r}")
-        return found
-
     @app.get("/api/samples/{user}/{sample}/details", tags=["samples"], operation_id="getSampleDetails")
     def get_sample_details(user: str, sample: str) -> samples.SampleDetails:
         """A sample's details (species, build, subject, sex, tissue, study, notes, custom fields) as either UI last
         saved them."""
         _public_only(safe_component(user, "user"))
-        return samples.read_details(_listed_sample(user, sample).sample_id)
+        with ops_errors():
+            return cohort_ops.sample_details(user, sample)
 
     @app.get("/api/samples/{user}/{sample}/qc", tags=["samples"], operation_id="getSampleQc")
     def get_sample_qc(user: str, sample: str) -> sample_qc.SampleQc:
@@ -702,8 +576,8 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         inferred ancestry. Computed once per normalized file (about 10 s for a genome) and cached beside it;
         ``status: not_normalized`` before normalization. A null field is one the file does not state."""
         _public_only(safe_component(user, "user"))
-        sample_id = _listed_sample(user, sample).sample_id
-        return sample_qc.sample_qc(sample_id, cohort_prs.sample_dir(sample_id))
+        with ops_errors():
+            return cohort_ops.sample_quality(user, sample)
 
     @app.patch(
         "/api/samples/{user}/{sample}/details",
@@ -713,7 +587,8 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     )
     def change_sample_details(user: str, sample: str, body: samples.SampleDetailsChange) -> samples.SampleDetails:
         """Change some of a sample's details; what the body leaves out stays, including what the Reflex UI wrote."""
-        return samples.write_details(_listed_sample(user, sample).sample_id, body)
+        with ops_errors():
+            return cohort_ops.change_sample_details(safe_component(user, "user"), sample, body)
 
     @app.post(
         "/api/users/{user}/downloads",
@@ -725,18 +600,8 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     def download_public_samples(user: str, body: DownloadStart, response: Response) -> JobView:
         """Fetch public genomes *user* has not downloaded yet, in a worker process; answers at once with the job,
         which ``/api/jobs/{id}`` and its events follow. Each id must be one a cohort lists as ``not_downloaded``."""
-        safe_component(user, "user")
-        if len(set(body.samples)) != len(body.samples):
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A sample is listed more than once")
-        pending = examples.pending_public_samples(user, catalog.list_samples().samples)
-        unknown = [s for s in body.samples if s not in pending]
-        if unknown:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Not a public genome {user} lacks: {', '.join(unknown)}. See a cohort's not_downloaded.",
-            )
-        aliases = [examples.alias_of(pending[s]) for s in body.samples]
-        record = jobs.create_download_job(body.samples, DownloadRequest(user=user, aliases=aliases))
+        with ops_errors():
+            record = cohort_ops.start_download(safe_component(user, "user"), body.samples)
         log_message(message_type="api:download_started", job_id=record.job_id, samples=body.samples)
         response.headers["Location"] = f"/api/jobs/{record.job_id}"
         return server._view(record)
@@ -746,7 +611,8 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         """The user's cohorts, newest first, with the first two also as ``current`` and ``previous`` (empty when
         none was saved)."""
         _public_only(safe_component(user, "user"))
-        return _with_downloads(user, cohorts.read_cohorts(user))
+        with ops_errors():
+            return cohort_ops.list_cohorts(user)
 
     @app.put(
         "/api/users/{user}/cohorts/current",
@@ -756,8 +622,8 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     )
     def set_current_cohort(user: str, body: CohortMembers) -> CohortState:
         """Set the current cohort's members (adding or removing one is sending the list it becomes)."""
-        safe_component(user, "user")
-        return _with_downloads(user, cohorts.set_current(user, check_cohort_members(body.members, user)))
+        with ops_errors():
+            return cohort_ops.set_current(safe_component(user, "user"), body.members)
 
     @app.post(
         "/api/users/{user}/cohorts/new",
@@ -767,8 +633,8 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     )
     def start_new_cohort(user: str, body: CohortMembers) -> CohortState:
         """Start a new current cohort (empty, or with the given members); the replaced one is kept as previous."""
-        safe_component(user, "user")
-        return _with_downloads(user, cohorts.start_new(user, check_cohort_members(body.members, user), body.name.strip()))
+        with ops_errors():
+            return cohort_ops.start_new(safe_component(user, "user"), body.members, body.name)
 
     @app.put(
         "/api/users/{user}/cohorts/current/name",
@@ -778,8 +644,8 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     )
     def name_current_cohort(user: str, body: CohortName) -> CohortState:
         """Name the current cohort (an empty name unnames it); its members stay as they are."""
-        safe_component(user, "user")
-        return _with_downloads(user, cohorts.set_current_name(user, body.name.strip()))
+        with ops_errors():
+            return cohort_ops.name_current(safe_component(user, "user"), body.name)
 
     @app.post(
         "/api/users/{user}/cohorts/restore",
@@ -789,20 +655,8 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     )
     def restore_previous_cohort(user: str) -> CohortState:
         """Make the previous cohort current again; the current one becomes previous."""
-        safe_component(user, "user")
-        try:
-            return _with_downloads(user, cohorts.restore_previous(user))
-        except NoPreviousCohort as exc:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"{user} has no previous cohort") from exc
-
-    def _cohort_id(cohort_id: str) -> str:
-        """The id when it has the shape ``new_cohort_id`` gives, else 404 (no cohort can have it)."""
-        if not COHORT_ID_PATTERN.fullmatch(cohort_id):
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No cohort {cohort_id!r}")
-        return cohort_id
-
-    def _not_found(exc: CohortNotFound) -> HTTPException:
-        return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No cohort {exc.args[0]!r}")
+        with ops_errors():
+            return cohort_ops.restore_previous(safe_component(user, "user"))
 
     @app.post(
         "/api/users/{user}/cohorts",
@@ -813,20 +667,17 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     )
     def create_cohort(user: str, body: CohortCreate, response: Response) -> Cohort:
         """A new cohort, first in the list."""
-        safe_component(user, "user")
-        cohort = cohorts.create_cohort(user, body.name.strip(), check_cohort_members(body.members, user),
-                                       body.description.strip())
+        with ops_errors():
+            cohort = cohort_ops.create_cohort(safe_component(user, "user"), body.name, body.members, body.description)
         response.headers["Location"] = f"/api/users/{user}/cohorts/{cohort.cohort_id}"
-        return _one_with_downloads(user, cohort)
+        return cohort
 
     @app.get("/api/users/{user}/cohorts/{cohort_id}", tags=["cohorts"], operation_id="getCohort")
     def get_cohort(user: str, cohort_id: str) -> Cohort:
         """One cohort, or 404."""
         _public_only(safe_component(user, "user"))
-        try:
-            return _one_with_downloads(user, cohorts.get_cohort(user, _cohort_id(cohort_id)))
-        except CohortNotFound as exc:
-            raise _not_found(exc) from exc
+        with ops_errors():
+            return cohort_ops.get_cohort(user, cohort_id)
 
     @app.patch(
         "/api/users/{user}/cohorts/{cohort_id}",
@@ -836,19 +687,9 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     )
     def change_cohort(user: str, cohort_id: str, body: CohortChange) -> Cohort:
         """Rename a cohort, set its description or members; what the body leaves out stays."""
-        safe_component(user, "user")
-        _cohort_id(cohort_id)
-        members = None if body.members is None else check_cohort_members(body.members, user)
-        try:
-            changed = cohorts.update_cohort(
-                user, cohort_id,
-                name=None if body.name is None else body.name.strip(),
-                members=members,
-                description=None if body.description is None else body.description.strip(),
-            )
-        except CohortNotFound as exc:
-            raise _not_found(exc) from exc
-        return _one_with_downloads(user, changed)
+        with ops_errors():
+            return cohort_ops.change_cohort(safe_component(user, "user"), cohort_id, name=body.name,
+                                            description=body.description, members=body.members)
 
     @app.get("/api/prs/scores", tags=["prs"], operation_id="searchPrsScores")
     def search_prs_scores(
@@ -865,11 +706,8 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         """Every polygenic score any member has, side by side: from a cohort PRS job, else from the old UI's PRS tab,
         each cell saying which. Reading scores nothing."""
         _public_only(safe_component(user, "user"))
-        try:
-            cohort = cohorts.get_cohort(user, _cohort_id(cohort_id))
-        except CohortNotFound as exc:
-            raise _not_found(exc) from exc
-        return cohort_prs.cohort_prs(cohort.members)
+        with ops_errors():
+            return cohort_ops.cohort_scores(user, cohort_id)
 
     @app.get("/api/users/{user}/cohorts/{cohort_id}/prs/chart", tags=["cohorts"], operation_id="getCohortPrsChart")
     def get_cohort_prs_chart(
@@ -881,18 +719,16 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         results as their own series; a trait's ids from ``GET .../prs`` ``traits`` make its By trait chart. 422 when
         no member has one of them scored against a reference distribution."""
         _public_only(safe_component(user, "user"))
-        try:
-            cohort = cohorts.get_cohort(user, _cohort_id(cohort_id))
-        except CohortNotFound as exc:
-            raise _not_found(exc) from exc
-        return _prs_chart(cohort.members, pgs_ids)
+        with ops_errors(status.HTTP_422_UNPROCESSABLE_CONTENT):
+            return cohort_ops.cohort_chart(user, cohort_id, pgs_ids.split(","))
 
     @app.get("/api/samples/{user}/{sample}/prs", tags=["samples"], operation_id="getSamplePrs")
     def get_sample_prs(user: str, sample: str) -> cohort_prs.CohortPrs:
         """One sample's polygenic scores, as a cohort of one: its cohort-job scores, else the old UI's PRS tab's,
         grouped by trait. Reading scores nothing."""
         _public_only(safe_component(user, "user"))
-        return cohort_prs.cohort_prs([_listed_sample(user, sample).sample_id])
+        with ops_errors():
+            return cohort_ops.sample_scores(user, sample)
 
     @app.get("/api/samples/{user}/{sample}/prs/chart", tags=["samples"], operation_id="getSamplePrsChart")
     def get_sample_prs_chart(
@@ -902,7 +738,8 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     ) -> dict[str, Any]:
         """just-prs's distribution chart (Vega-Lite) of these scores for this sample; 422 as for a cohort's."""
         _public_only(safe_component(user, "user"))
-        return _prs_chart([_listed_sample(user, sample).sample_id], pgs_ids)
+        with ops_errors(status.HTTP_422_UNPROCESSABLE_CONTENT):
+            return cohort_ops.sample_chart(user, sample, pgs_ids.split(","))
 
     @app.post(
         "/api/users/{user}/cohorts/{cohort_id}/prs",
@@ -915,24 +752,10 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         """Score the ids for every member in a worker process (each against their own inferred ancestry, about 40 s
         a score uncached); answers at once with the job. A member not prepared yet (not downloaded, not annotated)
         is refused, naming it."""
-        safe_component(user, "user")
-        try:
-            cohort = cohorts.get_cohort(user, _cohort_id(cohort_id))
-        except CohortNotFound as exc:
-            raise _not_found(exc) from exc
-        try:
-            pgs_ids = normalize_pgs_ids(body.pgs_ids)
-        except ValueError as exc:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-        if not cohort.members:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The cohort has no members")
-        unready = {m: r for m in cohort.members if (r := cohort_prs.not_ready_reason(m)) is not None}
-        if unready:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
-                                detail="; ".join(f"{m}: {r}" for m, r in unready.items()))
-        record = jobs.create_prs_job(cohort.members, PrsRequest(
-            user=user, pgs_ids=pgs_ids, sample_dirs=[str(cohort_prs.sample_dir(m)) for m in cohort.members]))
-        log_message(message_type="api:cohort_prs_started", job_id=record.job_id, cohort=cohort_id, pgs_ids=pgs_ids)
+        with ops_errors():
+            record = cohort_ops.start_cohort_scoring(safe_component(user, "user"), cohort_id, body.pgs_ids)
+        log_message(message_type="api:cohort_prs_started", job_id=record.job_id, cohort=cohort_id,
+                    pgs_ids=record.prs.pgs_ids if record.prs else [])
         response.headers["Location"] = f"/api/jobs/{record.job_id}"
         return server._view(record)
 
@@ -945,11 +768,8 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     )
     def delete_cohort(user: str, cohort_id: str) -> Response:
         """Remove a cohort from the list; the comparisons written for it stay."""
-        safe_component(user, "user")
-        try:
-            cohorts.delete_cohort(user, _cohort_id(cohort_id))
-        except CohortNotFound as exc:
-            raise _not_found(exc) from exc
+        with ops_errors():
+            cohort_ops.delete_cohort(safe_component(user, "user"), cohort_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @app.post(
@@ -965,29 +785,19 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         A module whose version differs between the samples ends the job as failed, naming the module and each
         sample's version, unless ``allow_mismatch``.
         """
-        safe_component(user, "user")
-        if len(set(body.samples)) != len(body.samples):
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A sample is listed more than once")
-        sample_dirs = [annotated_sample_dir(s) for s in body.samples]
-        labels = comparison_labels(body.samples, body.labels)
-        record = jobs.create_comparison_job(
-            body.samples,
-            ComparisonRequest(
-                sample_dirs=[str(d) for d in sample_dirs],
-                labels=labels,
-                out_dir=str(cohorts.comparisons_dir(user)),
-                user=user,
-                allow_mismatch=body.allow_mismatch,
-            ),
-        )
-        log_message(message_type="api:comparison_started", job_id=record.job_id, samples=body.samples, labels=labels)
+        with ops_errors():
+            record = cohort_ops.start_comparison(safe_component(user, "user"), body.samples, body.labels,
+                                                 body.allow_mismatch)
+        log_message(message_type="api:comparison_started", job_id=record.job_id, samples=body.samples)
         response.headers["Location"] = f"/api/jobs/{record.job_id}"
         return server._view(record)
 
     @app.get("/api/users/{user}/comparisons", tags=["cohorts"], operation_id="listComparisons")
     def list_comparisons(user: str) -> list[ComparisonFile]:
         """The user's written comparisons, newest first."""
-        return list_comparison_files(user)
+        _public_only(safe_component(user, "user"))
+        with ops_errors():
+            return cohort_ops.list_comparisons(user)
 
     @app.get(
         "/api/users/{user}/comparisons/{name}",

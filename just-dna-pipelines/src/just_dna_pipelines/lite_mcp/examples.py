@@ -16,7 +16,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from just_dna_lite.api.cohorts import CohortState
+from just_dna_pipelines.lite_mcp.cohorts import CohortState
 from just_dna_pipelines.annotation.annotation_runner import sample_name_from_vcf
 from just_dna_pipelines.annotation.resources import default_sample_aliases, list_default_sample_alias_map
 from just_dna_pipelines.lite_mcp.catalog import SampleInfo

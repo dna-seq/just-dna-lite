@@ -157,7 +157,8 @@ Modules are always auto-discovered; unlisted ones get generated defaults.
 
 Stage 1 and the start of stage 2 of `docs/UI_REWRITE_PLAN.md` (built by a Fable subagent, reviewed by the lead,
 2026-12-21). `uv run pipelines api` (or `python -m just_dna_lite.api`) serves on 127.0.0.1:3007 (`JUST_DNA_API_PORT`)
-the MCP server's surface over HTTP: samples, modules, annotation jobs (`POST /api/annotations`, an event stream at
+the MCP server's surface over HTTP (the cohort and sample routes call `just_dna_pipelines.lite_mcp.cohort_ops`, the
+functions the MCP's cohort tools call, so neither side has logic of its own; Anton, 2026-12-22): samples, modules, annotation jobs (`POST /api/annotations`, an event stream at
 `/api/jobs/{id}/events`), results, validation, report files. Routes call the MCP's own functions, so a job started
 here is the MCP's job on disk; nothing is annotated in the API process. Path components are checked
 (`safe_component`); immutable mode answers 403 on every mutating route and reads only the `public` user. `uv run start-next` starts it
@@ -167,7 +168,7 @@ follows [docs/DESIGN.md](docs/DESIGN.md): top bar, teal sample cards, gradient b
 Tests: `tests/test_api.py`.
 
 **Cohorts** (the plan's "Cohorts in the sample panel", Anton 2026-12-21): a user's cohort is saved as
-`<user output dir>/<user>/cohorts.json` (`just_dna_lite.api.cohorts`), so both UIs can read it: a list of cohorts, newest
+`<user output dir>/<user>/cohorts.json` (`just_dna_pipelines.lite_mcp.cohorts`), so both UIs can read it: a list of cohorts, newest
 first, each with an id (`c-` and 8 hex digits), a name, a description (*About cohort*'s text, at most 4000 characters)
 and members (sample ids `user/sample`, in order). `POST /api/users/{user}/cohorts` (201, `Location`), `GET`, `PATCH`
 (what the body leaves out stays) and `DELETE` (204) on `.../cohorts/{cohort_id}`; an id of another shape is a 404 (the
@@ -176,7 +177,7 @@ layout). Every change is read, edit and atomic write under one process lock, sin
 (`test_concurrent_changes_to_one_user_s_cohorts_all_land` fails without it). A file of the first shape (`current` and
 `previous` keys) is read as its two cohorts and rewritten once, so their ids stay. `GET .../cohorts` (`CohortState`)
 also serves the first two cohorts as `current` and `previous` with their names, the shape the strip on main reads.
-**Public genomes not downloaded yet** (`just_dna_lite.api.examples`; Anton, 2026-12-21: "samples on this machine and
+**Public genomes not downloaded yet** (`just_dna_pipelines.lite_mcp.examples`; Anton, 2026-12-21: "samples on this machine and
 samples scheduled for download"): a configured public genome a user lacks may join a cohort under the id it will get,
 `<user>/<file stem>` (placing copies the VCF under its own name), and every cohort served lists such members in
 `not_downloaded` (computed per read, never stored), the UI's warning. `modules.yaml` `example_cohorts` (`ExampleCohort`:
@@ -189,7 +190,7 @@ one alias per genome, `examples.alias_of`, the shortest alias resolving to that 
 `python -m just_dna_pipelines.lite_mcp.download_worker` through `resources.resolve_default_sample` (Zenodo, cached,
 placed under its own name), one entry per genome, so one that fails names its reason and the job is `partial`.
 Tests: `tests/test_api.py` (the worker in process with the fetch patched). **Samples over HTTP**
-(`just_dna_lite.api.samples`, as the Reflex UI does them): `POST /api/users/{user}/samples` (multipart `file`, 201 with
+(`just_dna_pipelines.lite_mcp.samples`, as the Reflex UI does them): `POST /api/users/{user}/samples` (multipart `file`, 201 with
 the listed sample) writes `<input>/<user>/<name>` through a hidden temp name renamed when complete, takes the file
 name's last component only, refuses a name not ending in `.vcf`/`.vcf.gz` (400) or one already there (409 unless
 `replace=true`), and registers the partition and a `user_vcf_source` materialization as `UploadState.handle_upload`
@@ -200,7 +201,7 @@ notes, custom fields) read and write the Reflex form's record, the latest `user_
 writes a new one holding the last one's metadata with only the given fields replaced (`notes` stored as
 `description`), so neither UI loses what the other wrote; the test reads it back through
 `webui.dagster_reads.file_info_from_metadata`. **A cohort's
-polygenic scores** (`just_dna_lite.api.cohort_prs`): `POST .../cohorts/{cohort_id}/prs` {pgs_ids} answers 202 with a job
+polygenic scores** (`just_dna_pipelines.lite_mcp.cohort_prs`): `POST .../cohorts/{cohort_id}/prs` {pgs_ids} answers 202 with a job
 of kind `prs` (`lite_mcp.prs_worker`), refusing a member with no normalized parquet (not downloaded or not annotated);
 each person is scored against their own inferred superpopulation (`sample_ancestry`, EUR when inconclusive) through
 `module_prs.score_ids_cached`, one cache file per score id under `<sample>/prs_scores/` (keyed on the normalized file,
@@ -213,9 +214,9 @@ distribution charts like it did with just prs ui and vega, with by trait distrib
 answer's `traits` group the score ids by curated concept, else reported trait, and `GET .../prs/chart?pgs_ids=A,B`
 returns just-prs's own Vega-Lite spec (`just_prs.viz.plot_trait_scores`, the PRS tab's chart, width `container`), one
 series per member named by sample, the reference curves from `prs_catalog.distributions`; 422 when no member has one
-of the ids scored against a reference distribution. A sample has the same two as a cohort of one (`GET /api/samples/{user}/{sample}/prs`, `.../prs/chart`). **Sequencing quality** (`just_dna_lite.api.sample_qc`; Anton, 2026-12-22: "technical info on sample: depth, number of variants and so on"): `GET /api/samples/{user}/{sample}/qc` reads the normalized parquet once (about 10 s for a genome) and caches `sample_qc.json` beside it, keyed on its size, mtime and `QC_VERSION`: records before and after the quality filter and normalization's version (its materialization), SNVs, indels, multi-allelic sites, het and hom-alt counts, Ti/Tv over biallelic SNVs, phased share, FORMAT/DP and GQ median with p10/p90, callset scope by the restoration gate's own `detect_callset_scope`, calls per chromosome, chrX het share, chrY and MT calls, build and lift from the facet record, and the cached ancestry when it is for this file; `status: not_normalized` before normalization, null for what the file does not state. Not served: just-prs's `pct_<population>`, which skips the
+of the ids scored against a reference distribution. A sample has the same two as a cohort of one (`GET /api/samples/{user}/{sample}/prs`, `.../prs/chart`). **Sequencing quality** (`just_dna_pipelines.lite_mcp.sample_qc`; Anton, 2026-12-22: "technical info on sample: depth, number of variants and so on"): `GET /api/samples/{user}/{sample}/qc` reads the normalized parquet once (about 10 s for a genome) and caches `sample_qc.json` beside it, keyed on its size, mtime and `QC_VERSION`: records before and after the quality filter and normalization's version (its materialization), SNVs, indels, multi-allelic sites, het and hom-alt counts, Ti/Tv over biallelic SNVs, phased share, FORMAT/DP and GQ median with p10/p90, callset scope by the restoration gate's own `detect_callset_scope`, calls per chromosome, chrX het share, chrY and MT calls, build and lift from the facet record, and the cached ancestry when it is for this file; `status: not_normalized` before normalization, null for what the file does not state. Not served: just-prs's `pct_<population>`, which skips the
 coverage adjustment of the headline percentile (Anton's PGS000004: 8.15 against EUR, `pct_EUR` 0.5). `GET /api/prs/scores`
-(`query`, `limit`, `offset`; `just_dna_lite.api.prs_catalog`) is the score picker: one `PRSCatalog` per process (about
+(`query`, `limit`, `offset`; `just_dna_pipelines.lite_mcp.prs_catalog`) is the score picker: one `PRSCatalog` per process (about
 2 s to build, then milliseconds), searched as the Reflex trait search does (names, trait, EFO, concept labels and
 aliases), quarantined scores left out, those whose trait or concept names the query first, then curated ones, each row's `percentile_available` saying whether the score
 has a reference distribution (PGS000018 has none today). Older routes:
@@ -250,7 +251,10 @@ process with `build_report_context` patched, and the spawn path on two samples w
 ## MCP server (`just_dna_pipelines.lite_mcp`)
 
 `uv run pipelines mcp` (stdio) and `uv run pipelines mcp --transport http` expose samples, modules,
-trial installs, background annotation jobs, results and module validation to MCP clients. `uv run
+trial installs, background annotation jobs, results and module validation to MCP clients, and cohorts, their
+polygenic scores and charts, comparisons and a sample's quality through `cohort_ops`, the functions behind the HTTP
+API's routes. The HTTP transport is stateless (`server.STATELESS_HTTP`; Anton, 2026-12-22): no session id, each
+request alone; `test_the_http_mcp_serves_clients_that_hold_no_session` fails on a stateful server. `uv run
 start` also serves HTTP on `JUST_DNA_MCP_PORT` (default 3006) unless `JUST_DNA_MCP_HTTP=false`.
 Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it working:
 

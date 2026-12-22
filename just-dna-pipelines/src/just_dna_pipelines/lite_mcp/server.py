@@ -17,7 +17,8 @@ from __future__ import annotations
 import asyncio
 import importlib.metadata
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Any, Literal, Optional
 
@@ -32,7 +33,13 @@ from pydantic import BaseModel, Field
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.hf_modules import module_kind
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
-from just_dna_pipelines.lite_mcp import catalog, jobs
+from just_dna_pipelines.lite_mcp import catalog, cohort_ops, jobs, prs_catalog
+from just_dna_pipelines.lite_mcp.cohort_ops import ComparisonFile
+from just_dna_pipelines.lite_mcp.cohort_prs import CohortPrs
+from just_dna_pipelines.lite_mcp.cohorts import Cohort, CohortState
+from just_dna_pipelines.lite_mcp.examples import ExampleCohortView
+from just_dna_pipelines.lite_mcp.sample_qc import SampleQc
+from just_dna_pipelines.lite_mcp.samples import SampleDetails, SampleDetailsChange
 from just_dna_pipelines.lite_mcp.catalog import InstallError, InstallResult, ModuleSummary, SampleListing
 from just_dna_pipelines.lite_mcp.jobs import JobRecord, JobRequest, results_dir
 from just_dna_pipelines.lite_mcp.validation import SampleInput, ValidationReport, validate_module_run
@@ -40,6 +47,10 @@ from just_dna_pipelines.prs_files import normalize_pgs_ids
 from just_dna_pipelines.urls import resolve_dagster_web_public_url
 
 DEFAULT_HTTP_PORT = 3006
+#: Streamable HTTP without sessions: each request stands alone, as the MCP spec now prefers (Anton, 2026-12-22:
+#: "current mcp standard are stateless by default and you have to check thst things didn't break"). Nothing here
+#: keeps state between calls; jobs and cohorts live on disk, so a client may reconnect, or be load-balanced, freely.
+STATELESS_HTTP = True
 READ_ONLY = {"readOnlyHint": True, "openWorldHint": False}
 
 INSTRUCTIONS = """\
@@ -50,6 +61,11 @@ are the user's data, so quote them only as far as the task needs.
 Typical loop for trying a module you just compiled:
   status -> list_samples -> install_module(compiled_dir) -> start_annotation(samples, [module])
   -> wait_for_job (or poll get_job) -> validate_module(job_id, module) -> get_variant_rows / get_results
+
+Cohorts (named groups of genomes, saved per user, the same ones the web UI shows):
+  list_cohorts -> create_cohort / change_cohort -> score_cohort(pgs_ids) -> wait_for_job -> get_cohort_scores
+  -> get_score_chart; start_comparison writes one report for several genomes. get_sample_quality says how good
+  a genome's file is (depth, Ti/Tv, het/hom, callset scope) before you trust a result from it.
 
 A job runs in its own process and survives this session. Runs write into each sample's normal
 output directory exactly as a web-UI run does (the latest run is what the UI shows) and appear in
@@ -180,7 +196,7 @@ def uninstall_module(name: str) -> dict[str, Any]:
 
 class JobView(BaseModel):
     job_id: str
-    kind: str = Field("annotation", description="`annotation`, or `comparison` (a report for several samples, RM20)")
+    kind: str = Field("annotation", description="`annotation`, `comparison` (a report for several samples, RM20), `prs` (scores for a cohort) or `download` (public genomes)")
     status: str
     created_at: str
     started_at: Optional[str]
@@ -598,6 +614,191 @@ def get_variant_rows(
     return {"total": total, "offset": offset, "rows": combined.slice(offset, limit).collect().to_dicts()}
 
 
+@contextmanager
+def _ops() -> Iterator[None]:
+    """`cohort_ops`'s refusals as tool errors, the same words the HTTP API answers with."""
+    try:
+        yield
+    except (cohort_ops.Invalid, cohort_ops.NotFound) as exc:
+        raise _fail(str(exc)) from exc
+
+
+USER = Annotated[str, Field(description="The user directory whose cohorts these are (e.g. 'local', 'public')")]
+COHORT_ID = Annotated[str, Field(description="A cohort's id from list_cohorts (c- and 8 hex digits)")]
+MEMBERS = Annotated[list[str], Field(description="sample_id values from list_samples (user/sample), in order, no repeats; a public genome not downloaded yet may be named by the id it will get")]
+WRITES = {"destructiveHint": False, "idempotentHint": False, "openWorldHint": False}
+
+
+@mcp.tool(annotations=READ_ONLY)
+def list_cohorts(user: USER) -> CohortState:
+    """The user's cohorts, newest first, each with its id, name, description and members. `not_downloaded` names
+    members that are public genomes not on this machine yet; `missing` names members whose VCF is gone."""
+    with _ops():
+        return cohort_ops.list_cohorts(user)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_cohort(user: USER, cohort_id: COHORT_ID) -> Cohort:
+    """One cohort."""
+    with _ops():
+        return cohort_ops.get_cohort(user, cohort_id)
+
+
+@mcp.tool(annotations=WRITES)
+def create_cohort(
+    user: USER,
+    members: MEMBERS = [],
+    name: Annotated[str, Field(description="Its name; empty leaves it unnamed", max_length=cohort_ops.COHORT_NAME_MAX)] = "",
+    description: Annotated[str, Field(description="Its About text", max_length=cohort_ops.COHORT_DESCRIPTION_MAX)] = "",
+) -> Cohort:
+    """A new cohort, first in the user's list. The web UI shows it at once."""
+    with _ops():
+        return cohort_ops.create_cohort(user, name, members, description)
+
+
+@mcp.tool(annotations={**WRITES, "idempotentHint": True})
+def change_cohort(
+    user: USER,
+    cohort_id: COHORT_ID,
+    name: Annotated[Optional[str], Field(description="A new name; empty unnames it; leave out to keep")] = None,
+    description: Annotated[Optional[str], Field(description="A new About text; leave out to keep")] = None,
+    members: Annotated[Optional[list[str]], Field(description="The member list it becomes; leave out to keep")] = None,
+) -> Cohort:
+    """Rename a cohort, set its description or its members. What is left out stays."""
+    with _ops():
+        return cohort_ops.change_cohort(user, cohort_id, name=name, description=description, members=members)
+
+
+@mcp.tool(annotations={"destructiveHint": True, "idempotentHint": True, "openWorldHint": False})
+def delete_cohort(user: USER, cohort_id: COHORT_ID) -> dict[str, Any]:
+    """Remove a cohort from the user's list. Its genomes and the comparisons written for it stay."""
+    with _ops():
+        cohort_ops.delete_cohort(user, cohort_id)
+    return {"cohort_id": cohort_id, "deleted": True}
+
+
+@mcp.tool(annotations=READ_ONLY)
+def list_example_cohorts(user: USER) -> list[ExampleCohortView]:
+    """The configured example cohorts of public genomes, each member on this machine or not downloaded yet."""
+    with _ops():
+        return cohort_ops.list_example_cohorts(user)
+
+
+@mcp.tool(annotations=WRITES)
+def add_example_cohort(user: USER, example_id: str) -> Cohort:
+    """Copy an example cohort into the user's list. Download its missing genomes with download_public_samples."""
+    with _ops():
+        return cohort_ops.add_example_cohort(user, example_id)
+
+
+@mcp.tool(annotations={**WRITES, "openWorldHint": True})
+def download_public_samples(
+    user: USER,
+    samples: Annotated[list[str], Field(description="Ids a cohort lists under not_downloaded", min_length=1)],
+) -> JobView:
+    """Fetch public genomes the user lacks (hundreds of MB each) in a worker process; returns the job at once."""
+    with _ops():
+        return _view(cohort_ops.start_download(user, samples))
+
+
+@mcp.tool(annotations=READ_ONLY)
+def search_prs_scores(
+    query: Annotated[str, Field(description="Words in a score's name, trait or curated concept ('night owl' finds chronotype)", max_length=200)] = "",
+    limit: Annotated[int, Field(ge=1, le=500)] = 50,
+    offset: Annotated[int, Field(ge=0)] = 0,
+) -> prs_catalog.PrsScorePage:
+    """PGS Catalog scores to choose from, those naming the query first. `percentile_available` false means a score
+    gives a match rate but no population percentile today."""
+    return prs_catalog.search_scores(query, limit, offset)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_cohort_scores(user: USER, cohort_id: COHORT_ID) -> CohortPrs:
+    """Every polygenic score any member has, side by side, grouped by trait (`traits`). Reading scores nothing:
+    score with score_cohort first. `not_ready` names members that cannot be scored yet, and why."""
+    with _ops():
+        return cohort_ops.cohort_scores(user, cohort_id)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_sample_scores(user: USER, sample: str) -> CohortPrs:
+    """One genome's polygenic scores, grouped by trait, as get_cohort_scores gives a cohort's."""
+    with _ops():
+        return cohort_ops.sample_scores(user, sample)
+
+
+@mcp.tool(annotations={"openWorldHint": False})
+def score_cohort(
+    user: USER,
+    cohort_id: COHORT_ID,
+    pgs_ids: Annotated[list[str], Field(description="PGS Catalog ids (PGS and six digits), from search_prs_scores", min_length=1, max_length=cohort_ops.PRS_JOB_MAX_IDS)],
+) -> JobView:
+    """Score the ids for every member in a worker process, each against their own inferred ancestry (about 40 s
+    a score the first time); returns the job at once. Follow it with wait_for_job, then get_cohort_scores."""
+    with _ops():
+        return _view(cohort_ops.start_cohort_scoring(user, cohort_id, pgs_ids))
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_score_chart(
+    user: USER,
+    pgs_ids: Annotated[list[str], Field(description="Usually one trait's ids, from `traits` of get_cohort_scores", min_length=1)],
+    cohort_id: Annotated[Optional[str], Field(description="Chart this cohort's members")] = None,
+    sample: Annotated[Optional[str], Field(description="Or chart this one genome of the user")] = None,
+) -> dict[str, Any]:
+    """just-prs's distribution chart as a Vega-Lite spec: the reference populations' curves with each person's
+    position on each score, the chart the web UI draws. Give a cohort_id or a sample."""
+    if (cohort_id is None) == (sample is None):
+        raise _fail("Give a cohort_id or a sample, not both")
+    with _ops():
+        if cohort_id is not None:
+            return cohort_ops.cohort_chart(user, cohort_id, pgs_ids)
+        return cohort_ops.sample_chart(user, sample or "", pgs_ids)
+
+
+@mcp.tool(annotations={"openWorldHint": False})
+def start_comparison(
+    user: Annotated[str, Field(description="The user whose comparisons folder receives the report")],
+    samples: Annotated[list[str], Field(description="Two or more sample_ids, each annotated already", min_length=2)],
+    labels: Annotated[Optional[list[str]], Field(description="A name per sample, in order; default: each sample's name")] = None,
+    allow_mismatch: Annotated[bool, Field(description="Compare even when a module's version differs, saying so")] = False,
+) -> JobView:
+    """Write one report comparing several genomes, position by position, in a worker process; returns the job at
+    once. A module whose version differs between them fails the job, naming it, unless allow_mismatch."""
+    with _ops():
+        return _view(cohort_ops.start_comparison(user, samples, labels, allow_mismatch))
+
+
+@mcp.tool(annotations=READ_ONLY)
+def list_comparisons(user: USER) -> list[ComparisonFile]:
+    """The user's written comparisons, newest first, with who and which modules each compares."""
+    with _ops():
+        return cohort_ops.list_comparisons(user)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_sample_quality(user: USER, sample: str) -> SampleQc:
+    """How good a genome's file is, as normalization left it: records kept and dropped, SNVs and indels, het/hom
+    and Ti/Tv (about 2.0 for whole genomes), depth and GQ spread, whole genome or targeted, calls per chromosome,
+    chrX heterozygosity (a sex check). The first call on a genome takes about 10 s. Null means the file does not say."""
+    with _ops():
+        return cohort_ops.sample_quality(user, sample)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_sample_details(user: USER, sample: str) -> SampleDetails:
+    """A genome's details as either UI saved them: species, build, subject, sex, tissue, study, notes, custom fields."""
+    with _ops():
+        return cohort_ops.sample_details(user, sample)
+
+
+@mcp.tool(annotations={**WRITES, "idempotentHint": True})
+def change_sample_details(user: USER, sample: str, change: SampleDetailsChange) -> SampleDetails:
+    """Change some of a genome's details; what the change leaves out stays, including what the web UI wrote."""
+    with _ops():
+        return cohort_ops.change_sample_details(user, sample, change)
+
+
 cli = typer.Typer(add_completion=False, help="Serve the just-dna-lite MCP server.")
 
 
@@ -614,7 +815,7 @@ def serve(
     if transport != "http":
         raise typer.BadParameter("transport must be 'stdio' or 'http'")
     resolved_port = port or int(os.getenv("JUST_DNA_MCP_PORT", str(DEFAULT_HTTP_PORT)))
-    mcp.run(transport="http", host=host, port=resolved_port, show_banner=False)
+    mcp.run(transport="http", host=host, port=resolved_port, show_banner=False, stateless_http=STATELESS_HTTP)
 
 
 def main() -> None:
