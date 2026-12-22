@@ -22,6 +22,7 @@ from just_dna_format.vrs import normalize_chrom
 from just_prs.viz import FINE_POPULATION_LABELS, fine_population_label
 
 from just_dna_pipelines.annotation import report_logic
+from just_dna_pipelines.annotation.grid_library import inline_grid_library
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
 from just_dna_pipelines.annotation.restoration import unread_sites_path
 from just_dna_pipelines.annotation.run_manifest import report_code_revision
@@ -197,11 +198,12 @@ def merge_module(mods: list[dict], labels: list[str],
         bar = v.get("effect_bar")
         if bar and bar.get("text"):
             bar["text"] = bar["text"].replace("You carry", f"{v['sample_label']} carries").replace(
-                ", like you", f", like {v['sample_label']}")
+                ", like you", f", like {v['sample_label']}").replace(
+                "None of your copies is", f"{v['sample_label']} carries no copy of")
         _name_in_ai_links(v.get("ai_explain_links"), v["sample_label"])
     # Each person's risk anchors were numbered in their own report, so two people shared ids; one anchor per position
     # now, the row every person's higher-risk chip at that position opens.
-    positions = compare_positions(merged, len(labels))
+    positions = compare_positions(merged, len(labels), labels)
     module_slug = report_logic._SLUG_SAFE.sub("-", str(mods[0].get("module_name") or "m"))
     for n, pos in enumerate(p for p in positions if p["higher_risk"]):
         pos["risk_anchor"] = f"risk-{module_slug}-{n + 1}"
@@ -215,7 +217,7 @@ def merge_module(mods: list[dict], labels: list[str],
         g["title"] = src.get("title", g["title"])
         g["description"] = src.get("description", [])
         g["heritability"] = src.get("heritability", {"found": False})
-        g["positions"] = compare_positions(g["variants"], len(labels))
+        g["positions"] = compare_positions(g["variants"], len(labels), labels)
     people = [{"label": label, "mod": {**m, "coverage_key": f"{m['module_name']}@{label}"}}
               for m, label in zip(mods, labels)]
     pgs = [{**s, "name": f"{s.get('name') or s.get('pgs_id')} · {label}"}
@@ -224,7 +226,7 @@ def merge_module(mods: list[dict], labels: list[str],
             "uncovered": None, "pgs_scores": pgs, "risk_rows": [v for v in merged if v.get("higher_risk")]}
 
 
-def compare_positions(variants: list[dict], people: int) -> list[dict]:
+def compare_positions(variants: list[dict], people: int, labels: Optional[list[str]] = None) -> list[dict]:
     """The merged rows as one record per position, a cell per person (``None`` where that person has no row), for the
     comparison table: shared columns once, a column group per person (the maintainer, 2026-12-21: "I assume we have
     column groups by anton and livia"). Keeps the rows' order; ``all_inferred`` says the position goes under the
@@ -244,7 +246,47 @@ def compare_positions(variants: list[dict], people: int) -> list[dict]:
         pos["all_inferred"] = all(c.get("restored") for c in present)
         pos["higher_risk"] = any(c.get("higher_risk") for c in present)
         pos["risk_anchor"] = next((c["risk_anchor"] for c in present if c.get("risk_anchor")), None)
+        pos["detail_groups"] = detail_groups(pos, labels or [])
+        # The studies belong to the position, not to a person: shown once under the row (Anton, 2026-12-22).
+        pos["studies_cell"] = next((c for c in present if c.get("studies")), None)
     return list(positions.values())
+
+
+def detail_groups(pos: dict, labels: list[str]) -> list[dict]:
+    """What the opened row says, once per genotype: the people who share a genotype and the module's text for it are
+    one group (Anton, 2026-12-22, of seven people's identical conclusions each written out: the same text once, with
+    the names sharing it). ``kind`` is ``row`` (the module has an entry: ``cell`` is the first such person's row),
+    ``filled`` (their own file's genotype, no module entry) or ``missing`` (no reading, ``text`` saying why)."""
+    groups: dict[tuple, dict] = {}
+    for slot, cell in enumerate(pos["cells"]):
+        label = (cell or {}).get("sample_label") or (labels[slot] if slot < len(labels) else f"Person {slot + 1}")
+        fill = (pos.get("filled") or {}).get(slot)
+        if cell is not None:
+            key: tuple = ("row", cell.get("genotype_str"), bool(cell.get("restored")), cell.get("conclusion"),
+                          cell.get("phenotype"), cell.get("effect_copies"), cell.get("direction"))
+            made = {"kind": "row", "cell": cell, "higher_risk": bool(cell.get("higher_risk"))}
+        elif fill:
+            key = ("filled", fill.get("genotype_str"), bool(fill.get("restored")))
+            made = {"kind": "filled", "fill": fill}
+        else:
+            text = (pos.get("missing") or {}).get(slot) or f"No result for {label}"
+            # The reason without the name it opens with, so people with one reason share a line.
+            reason = text.split(": ", 1)[1] if text.startswith(f"{label}: ") else text
+            key = ("missing", reason)
+            made = {"kind": "missing", "text": reason}
+        group = groups.setdefault(key, {**made, "labels": [], "slots": []})
+        group["labels"].append(label)
+        group["slots"].append(slot)
+    out = list(groups.values())
+    for g in out:
+        g["names"] = _join_words(g["labels"])
+        g["shared"] = len(g["labels"]) > 1
+        bar = (g.get("cell") or {}).get("effect_bar") or {}
+        first = g["labels"][0]
+        # The bar's sentence names the first person (`merge_module`); a shared one names everyone it is about.
+        g["effect_text"] = (bar.get("text") or "").replace(f"{first} carries", f"{g['names']} carr{'y' if g['shared'] else 'ies'}") \
+            .replace(f", like {first}", f", like {g['names']}")
+    return out
 
 
 def longevity_as_module(longevity: dict, display_name: str) -> dict:
@@ -421,7 +463,7 @@ def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, 
         path = out_dir / f"comparison_{'_'.join(labels)}_{stamp}.html"
         # Each row's details and each table's rows past its preview go into compressed blocks the page decodes on
         # demand: seven people's comparison was 367 MB and over 30 s to open, 29 MB with this (2026-12-22).
-        path.write_text(defer_rows(report_logic.strip_indentation(html)), encoding="utf-8")
+        path.write_text(inline_grid_library(defer_rows(report_logic.strip_indentation(html))), encoding="utf-8")
         manifest = {"kind": "comparison", "samples": [str(d) for d in sample_dirs], "labels": labels,
                     "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "report_code": report_code_revision(),

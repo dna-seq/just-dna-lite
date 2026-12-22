@@ -792,16 +792,23 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   decodes a table's block when one of its rows is opened, *Open all* or a search is used, or a link points into it
   (`withTableLoaded`; a table without a block runs as before). 367 MB became 29 MB, Anton and Livia's 113 MB 12 MB (opened
   in 0.8 s instead of 7.2 s in headless Chromium). `restore_rows` puts the page back byte for byte: check-report and tests
-  read comparisons through it. Tests: `tests/test_compare_report.py`. **A comparison's table fits a 1366 px window and up** (its column widths are written `table.ui.variants.compare-table`
-  so they outrank the single-person table's: Finding at 14rem made a pair 1,443 px wide, scrolling sideways in its box at
-  1500 px and hiding the second person's effect); at 1280 px a table with a Phenotype column still scrolls a little. **More people scroll sideways in view** (Anton,
-  2026-12-22: "if we have many samples in the comparative reports there should be horizontal scrolling"; seven people
-  made a 4,100 px table whose scroll bar sat under its last row): on screens over 600 px the table's box is at most a
-  window high, so its bar stays in view, the header sticks to its top, Details and Gene stick to its left
-  (`setupCompareScroll` sets Gene's offset from the Details header and shows `.compare-scroll-hint` only while the table is
-  wider than its box), and three or more people who all share the studies' ancestry read "✓ includes everyone's
-  ancestry" (check-report counts that as naming each). Each
-  person's opened details keep to their card (fixed layout, the studies table scrolling in its own box).
+  read comparisons through it. Tests: `tests/test_compare_report.py`. **A comparison's table is a grid on screens over 600 px** (Anton, 2026-12-22: "datagrids with details in the cells";
+  Tabulator 6.7.1, MIT, first in his list of 2026-12-23; `annotation/grid_library.py` writes
+  `templates/vendor/tabulator-6.7.1/` into two empty elements of a comparison's `<head>` after `strip_indentation`, and
+  `without_grid_library` empties them for check-report and tests; a single report gets none). The template still renders
+  the table (`compare_table`), which stays the one source: `defer_rows` sends every row of a `compare-table` to its
+  block, and `showCompareGrid` reads the rows from it: the shared cells as columns (Details and Gene frozen), each
+  person's genotype, finding and effect cells as one column headed by their name with their read and higher-risk counts
+  (a click sorts by that person: higher risk, read, inferred, no module entry, not read; `data-rank`, `data-effect`),
+  search, *Differences only*, *Higher risk only*, the first `TABLE_PREVIEW_ROWS` rows until *Show all*. No box a window
+  high: the grid is as tall as its rows, its header sticks under the tab bar and a sideways bar sticks to the window's
+  foot (`.grid-xscroll`). A grid is drawn when its table nears the window (a hidden tab draws nothing); a link to a row
+  (`revealRow` → `withTableLoaded`) opens its tab, draws it and shows every row. On a phone, or without the library,
+  the rows go into the table and read as cards, as before. **A row opens on what the module says once per genotype**
+  (`compare_report.detail_groups`: people sharing a genotype and its text are one block headed by their names, a
+  shared effect sentence naming them all; people with no module entry or no reading are grouped by that), then the
+  position's studies once (`studies_table`, `pos.studies_cell`), never per person; Evidence links its first three
+  papers to PubMed. The per-person summary blocks above the table are folded (`details.people-fold`).
 - **Under 600 px every variant row is a card** (a report and a comparison alike, CSS only): gene and tier, then the genotype,
   the finding, the effect and the evidence, each cell naming itself from its `data-label` since the header is hidden; in a
   comparison each person's cells follow their name, the shared Evidence last, and the opened details stack each label over

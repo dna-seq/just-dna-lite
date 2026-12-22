@@ -22,7 +22,7 @@ report").
 | Page | full width less 24 px | full width less 24 px up to 760 px, then less 32 px | full width less 32 px, at most 2000 px |
 | Tab bar | wraps onto several rows, a long tab name wrapping inside its own button; scrolls away with the page | the same | wraps; stays at the top while scrolling, only when the window is also 700 px high or more |
 | Variant table (one person) | each row is a card: gene and tier, then genotype, finding, effect and evidence, each named by its column | a table with all its columns | a table with all its columns |
-| Variant table (comparison) | each row is a card: the shared columns, then each person's cells under their name | a table in a box at most one window high; it scrolls sideways inside that box, with the header, Details and Gene kept in view | the same as tablet; a note says so while the table is wider than its box |
+| Variant table (comparison) | each row is a card: the shared columns, then each person's cells under their name | a grid (Tabulator): a column per person, as tall as its rows; when it is wider than the window it scrolls sideways by a bar that stays at the window's foot, with the header kept at the top and Details and Gene on the left | the same as tablet |
 | Opened details of a row | each label above its text | a two-column table | a two-column table |
 | Studies table inside the details | keeps its columns and scrolls sideways in its own box | the same | the same |
 | Every other table: summary panels, the comparison's overview, scores, members, drug and rule tables | each row is a card: its first cell heads the card, and each other cell is a line naming its column | the table, at least 760 px wide below 760 px of window, scrolling sideways inside its own box | the table |

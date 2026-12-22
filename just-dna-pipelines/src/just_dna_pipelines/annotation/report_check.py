@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Optional
 
 from just_dna_pipelines.annotation.deferred_rows import restore_rows
+from just_dna_pipelines.annotation.grid_library import without_grid_library
 from just_dna_pipelines.annotation.run_manifest import run_manifest_path
 
 LAYOUT_WIDTHS = (1366, 1500, 1920)
@@ -158,19 +159,6 @@ def _person_cols(node: Node) -> list[Node]:
 def _person_label(col: Node) -> str:
     heads = [h for h in col.elements() if "person-head" in h.classes()]
     return _squash(heads[0].text()) if heads else ""
-
-
-def _studies_by_person(detail: Optional[Node]) -> list[tuple[str, list[dict]]]:
-    """The studies table a row's Evidence cell counts: the expanded row's, or in a comparison each person's own (the
-    same studies written once per person). A person with no row there shows no table and is not counted; when no
-    person shows one, the cell is held to an empty table."""
-    if detail is None:
-        return [("", [])]
-    cols = _person_cols(detail)
-    if not cols:
-        return [("", _studies(detail))]
-    each = [(f" ({_person_label(c)})", _studies(c)) for c in cols]
-    return [(who, s) for who, s in each if s] or [("", [])]
 
 
 def _check_evidence(where: str, cell: Node, studies: list[dict]) -> list[Finding]:
@@ -508,7 +496,8 @@ def _check_layout(html: str) -> list[Finding]:
 def check_report(report: Path, layout: bool = True) -> list[Finding]:
     """Every finding for one rendered report and the manifest beside it, read as rendered: rows a large report
     keeps compressed (``deferred_rows``) are put back first."""
-    html = restore_rows(report.read_text(encoding="utf-8"))
+    # As the template rendered it: a comparison's rows out of their blocks, without the grid library's own text.
+    html = restore_rows(without_grid_library(report.read_text(encoding="utf-8")))
     manifest_file = run_manifest_path(report)
     manifest = json.loads(manifest_file.read_text(encoding="utf-8")) if manifest_file.exists() else None
     findings: list[Finding] = []
@@ -534,8 +523,8 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
             detail = detail if detail is not None and "variant-detail" in detail.classes() else None
             evidence = [c for c in cells if "evidence-cell" in c.classes()]
             if evidence:
-                for who, studies in _studies_by_person(detail):
-                    findings.extend(_check_evidence(f"{where}{who}", evidence[0], studies))
+                # A comparison shows a position's studies once, under everyone's results, like a single report's row.
+                findings.extend(_check_evidence(where, evidence[0], _studies(detail) if detail is not None else []))
                 findings.extend(_check_ancestry(where, evidence[0], record))
             findings.extend(_check_bar(where, tr, record))
             findings.extend(_check_per_copy_agreement(where, record))

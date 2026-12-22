@@ -267,6 +267,7 @@ details.appendix h3 { margin: 1.6rem 0 0.4rem; color: #102a43; font-size: 1.1rem
 .contents-fold { margin: 1.5rem 0 0; }
 .contents-fold > summary.contents-title { cursor: pointer; margin: 0; }
 .contents-fold .contents { margin-top: 0.6rem; }
+@media (max-width: 600px) { .wide-only { display: none; } }
 .compare-help { margin: 0.2rem 0 0.5rem; color: var(--muted, #52606d); font-size: 0.92rem; }
 .contents-title {
     margin: 0 0 0.65rem;
@@ -366,8 +367,8 @@ table.ui tbody tr.variant-summary.risk-row:focus { outline: 3px solid #c81e1e; o
 .risk-list p { margin: 0 0 0.4rem; font-weight: 700; color: #8b1414; }
 .risk-list ul { margin: 0; padding-left: 1.2rem; }
 .risk-list a { color: #8b1414; }
-/* Two people's column groups need more than the text column: the table breaks out to the window's width. */
-.table-shell.compare-shell { width: min(calc(100vw - 1.5rem), 1900px); position: relative; left: 50%; transform: translateX(-50%); }
+/* A comparison's shell clips nothing: its grid's header and sideways bar stick to the window, not to the shell. */
+.table-shell.compare-shell { overflow: visible; }
 table.compare-table { font-size: .88rem; }
 /* Written as table.ui.variants.compare-table so they outrank the single-person widths below (Finding at 14rem made a
    pair's table 1,443 px wide, scrolling sideways inside its box at 1500 px and hiding the second person's effect). */
@@ -404,24 +405,61 @@ table.ui.glance-table .muted { color: var(--muted); }
 table.compare-overview td.muted-cell { color: var(--muted, #52606d); font-style: italic; }
 table.compare-overview .small-link { font-size: 0.8rem; }
 table.compare-overview th.person-group { text-align: center; }
-/* Many people scroll sideways where the bar can be seen (Anton, 2026-12-22: "if we have many samples in the comparative
-   reports there should be horizontal scrolling"). The table did scroll in its box, but the bar sat under the last row,
-   off the screen for a long table. The box is now at most a window high, so its bar stays in view; the header stays on
-   top and Details and Gene stay on the left while the people move. `setupCompareScroll` sets the Gene column's offset
-   and shows the hint when the table is wider than its box. Screens only: phones read rows as cards, print shows all. */
-.compare-scroll-hint { margin: 0.2rem 0 0.4rem; color: #243b53; font-size: 0.9rem; font-weight: 600; }
-@media screen and (min-width: 601px) {
-    .compare-shell .table-scroll { max-height: calc(100vh - 4rem); overflow: auto; overscroll-behavior-x: contain; scrollbar-width: auto; }
-    table.compare-table > thead { position: sticky; top: 0; z-index: 3; }
-    table.compare-table > thead th.detail-column,
-    table.compare-table > tbody > tr.compare-row > td.detail-column { position: sticky; left: 0; z-index: 2; }
-    table.compare-table > thead th.gene-head,
-    table.compare-table > tbody > tr.compare-row > td.gene-cell { position: sticky; left: var(--compare-gene-left, 58px); z-index: 2; box-shadow: 2px 0 0 #9fb3c8; }
-    table.compare-table > thead th.detail-column,
-    table.compare-table > thead th.gene-head { z-index: 4; }
-    table.compare-table > tbody > tr.compare-row:not(.risk-row) > td.detail-column,
-    table.compare-table > tbody > tr.compare-row:not(.risk-row) > td.gene-cell { background: var(--paper, #fff); }
-}
+/* A comparison's table is drawn as a grid on screens over 600 px (`showCompareGrid`, Tabulator; Anton, 2026-12-22:
+   "datagrids with details in the cells"): one column per person, the header and the sideways bar kept in view while the
+   page scrolls, no box a window high. Phones keep the table, read as cards. */
+.compare-grid-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.3rem 0 0.5rem; }
+.compare-grid-tools input[type=search] { border: 1px solid #bcccdc; border-radius: 6px; padding: 0.4rem 0.6rem; font: inherit; width: 16rem; max-width: 100%; }
+.grid-toggle { border: 1px solid #bcccdc; border-radius: 999px; padding: 0.25rem 0.8rem; font: inherit; font-size: 0.86rem; background: #f5f7fa; color: #243b53; cursor: pointer; }
+.grid-toggle[aria-pressed=true] { background: #e3f0fa; border-color: #1a69a4; color: #1a4f7a; font-weight: 700; }
+.grid-count { margin-left: auto; color: var(--muted, #52606d); font-size: 0.88rem; }
+.compare-grid.tabulator { border: 1px solid #bcccdc; border-radius: 8px; font-size: 0.86rem; background: #fff; overflow: visible; margin: 0; position: relative; z-index: 0; }
+.compare-grid.tabulator .tabulator-header { position: sticky; top: var(--grid-top, 0px); z-index: 20; border-bottom: 2px solid #9fb3c8; background: #eef2f6; color: #102a43; }
+.compare-grid.tabulator .tabulator-header .tabulator-col { background: #eef2f6; border-right: 1px solid #d9e2ec; }
+.compare-grid.tabulator .tabulator-header .tabulator-col .tabulator-col-content { padding: 0.4rem 0.5rem; }
+.compare-grid.tabulator .tabulator-col-title { white-space: normal; }
+.compare-grid.tabulator .grid-sub { display: block; font-weight: 400; color: #52606d; font-size: 0.78rem; }
+.compare-grid.tabulator .grid-sub b { color: #b3261e; }
+.compare-grid.tabulator .tabulator-tableholder { overflow-x: auto; overflow-y: visible; scrollbar-width: none; }
+.compare-grid.tabulator .tabulator-tableholder::-webkit-scrollbar { display: none; }
+.compare-grid.tabulator .tabulator-row { border-bottom: 1px solid #e3e9ef; background: #fff; cursor: pointer; }
+.compare-grid.tabulator .tabulator-row.tabulator-row-even { background: #fff; }
+.compare-grid.tabulator .tabulator-row.tabulator-selectable:hover { background: #f1f6fb; }
+.compare-grid.tabulator .tabulator-row.risk-row { box-shadow: inset 3px 0 0 #c62828; }
+.compare-grid.tabulator .tabulator-row.row-open { background: #f7fafc; }
+.compare-grid.tabulator .tabulator-cell { white-space: normal; vertical-align: top; padding: 0.4rem 0.5rem; border-right: 1px solid #edf1f5; line-height: 1.35; height: auto; }
+.compare-grid.tabulator .tabulator-cell.tabulator-frozen { background: inherit; }
+.compare-grid.tabulator .tabulator-row .tabulator-cell.tabulator-frozen.tabulator-frozen-left { border-right: 2px solid #9fb3c8; }
+.compare-grid.tabulator .tabulator-cell.person-cell.rank-0 { background: #fdecec; }
+.compare-grid.tabulator .tabulator-cell.person-cell.rank-2 .pc-geno, .compare-grid.tabulator .tabulator-cell.person-cell.rank-3 .pc-geno { color: #7b8794; }
+.compare-grid.tabulator .tabulator-cell.person-cell.rank-4 { background: repeating-linear-gradient(135deg, #f6f7f9, #f6f7f9 6px, #eef0f3 6px, #eef0f3 12px); }
+.compare-grid.tabulator .tabulator-cell .compare-badge, .compare-grid.tabulator .tabulator-cell .consequence-badge, .compare-grid.tabulator .tabulator-cell small { white-space: normal; }
+.compare-grid.tabulator .tabulator-cell .compare-badge, .compare-grid.tabulator .tabulator-cell .consequence-badge { display: inline-block; margin: 0.15rem 0.2rem 0 0; }
+.compare-grid.tabulator .pc-geno { font-weight: 600; }
+.compare-grid.tabulator .pc-geno br { display: none; }
+.compare-grid.tabulator .pc-geno .restored-badge, .compare-grid.tabulator .pc-geno .read-note { margin-left: 0.4rem; font-weight: 400; }
+.compare-grid.tabulator .pc-finding { margin-top: 0.2rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.compare-grid.tabulator .pc-effect { margin-top: 0.25rem; }
+.compare-grid.tabulator .pc-effect:empty, .compare-grid.tabulator .pc-finding:empty { display: none; }
+.compare-grid.tabulator .pc-missing { color: #627d98; font-size: 0.82rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.grid-detail { position: sticky; left: 0; width: var(--grid-view, 100%); box-sizing: border-box; padding: 0.7rem 0.9rem 0.9rem; background: #f7fafc; border-top: 1px solid #bcccdc; cursor: default; white-space: normal; }
+.grid-xscroll { position: sticky; bottom: 0; z-index: 4; overflow-x: auto; overflow-y: hidden; height: 16px; background: #f5f7fa; border: 1px solid #bcccdc; border-top: 0; border-radius: 0 0 8px 8px; }
+.grid-xscroll > div { height: 1px; }
+.grid-more { margin: 0.5rem 0 1rem; }
+.detail-groups { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: flex-start; margin-bottom: 0.8rem; }
+.detail-group { flex: 1 1 26rem; min-width: 0; max-width: 62rem; padding: 0.6rem 0.9rem; border: 1px solid var(--line, #d9e2ec); border-left: 4px solid #9fb3c8; border-radius: 6px; background: var(--paper, #fff); }
+.detail-group.risk-group { border-left-color: #c62828; }
+.detail-group.plain-group { flex: 0 1 22rem; }
+.detail-group table.detail-table { table-layout: fixed; width: 100%; }
+.detail-group table.detail-table > tbody > tr > th { width: 8rem; }
+.detail-group .ai-explain-links { margin-top: .5rem; display:flex; gap:.3rem; align-items:center; flex-wrap:wrap; }
+.group-head, .studies-head { margin: 0 0 0.4rem; font-size: 1rem; }
+.group-genotype { font-weight: 600; color: #334e68; margin-left: 0.3rem; }
+.group-genotype br { display: none; }
+.group-genotype .restored-badge, .group-genotype .read-note { margin-left: 0.3rem; font-weight: 400; }
+.position-studies { max-width: 100%; }
+.position-studies .nested-table-shell { overflow-x: auto; }
+.evidence-papers a { white-space: nowrap; }
 .standouts { margin: 0 0 1.2rem; max-width: 900px; line-height: 1.55; }
 .standout { font-weight: 600; }
 .standout-risk { color: #8b1414; }
@@ -856,6 +894,9 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
     .compare-people tr + tr { border-top: 2px solid var(--line-strong); }
 }
 </style>
+{% if comparison_labels %}<style id="gridLibraryStyle"></style>
+<script id="gridLibrary"></script>
+{% endif %}
 
 <script>
 /* Kept in step with the Jinja side: `preview_row_limit` decides which rows ship
@@ -880,20 +921,301 @@ async function decodeDeferred(el) {
 }
 
 function withTableLoaded(tbodyId, then) {
+    const tbody = document.getElementById(tbodyId);
+    const asGrid = !!tbody && drawsAsGrid(tbody);
     const block = document.getElementById(tbodyId + "Deferred");
-    if (!block && !deferredLoads[tbodyId]) { then(); return; }
+    if (!block && !deferredLoads[tbodyId]) {
+        if (asGrid) { showCompareGrid(tbody, null).then(then); return; }
+        then();
+        return;
+    }
     if (!deferredLoads[tbodyId]) {
         deferredLoads[tbodyId] = decodeDeferred(block).then(function(part) {
-            const tbody = document.getElementById(tbodyId);
+            deferredDetails[tbodyId] = part.details;
+            block.remove();
+            if (asGrid) { deferredTails[tbodyId] = part.tail; return; }
             if (part.tail) tbody.insertAdjacentHTML("beforeend", part.tail);
             const table = part.tail ? tbody.closest("table") : null;
             if (table && table.matches(PHONE_CARD_TABLES)) labelPhoneTable(table);
-            deferredDetails[tbodyId] = part.details;
-            block.remove();
         });
     }
-    deferredLoads[tbodyId].then(then);
+    deferredLoads[tbodyId].then(function() {
+        if (asGrid) { showCompareGrid(tbody, {tail: deferredTails[tbodyId] || "", details: deferredDetails[tbodyId] || {}}).then(then); return; }
+        then();
+    });
 }
+
+/* A comparison's table as a grid (Tabulator, inlined by `grid_library.inline_grid_library`; Anton, 2026-12-22). The
+   rows are the table's own, read from its compressed block: each person's genotype, finding and effect cells become one
+   column, a click on a row opens the details the page already holds for it, once per genotype. On a phone, or when the
+   library is missing, the rows go into the table as before. */
+const deferredTails = {};
+const compareGrids = {};
+const GRID_PHONE = typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 600px)") : {matches: false};
+
+function drawsAsGrid(tbody) {
+    const table = tbody.closest ? tbody.closest("table.compare-table") : null;
+    return !!table && table.tBodies[0] === tbody && typeof Tabulator !== "undefined" && !GRID_PHONE.matches;
+}
+
+function gridEscape(text) {
+    return String(text == null ? "" : text).replace(/[&<>"]/g, function(c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; });
+}
+
+function gridRowsFrom(tbody, part) {
+    if (!part) return Array.from(tbody.children).filter(function(tr) { return tr.classList.contains("variant-summary"); });
+    const holder = document.createElement("template");
+    holder.innerHTML = "<table><tbody>" + part.tail + "</tbody></table>";
+    return Array.from(holder.content.querySelectorAll("tbody > tr.variant-summary"));
+}
+
+function gridDetailHtml(grid, data) {
+    if (data.detailHtml !== undefined) return data.detailHtml;
+    let html = grid.details ? grid.details[data.detailId] || "" : "";
+    if (!grid.details && data.detailRow) html = data.detailRow.innerHTML;
+    const holder = document.createElement("template");
+    holder.innerHTML = "<table><tbody><tr>" + html + "</tr></tbody></table>";
+    const cell = holder.content.querySelector("td");
+    data.detailHtml = cell ? cell.innerHTML : "";
+    return data.detailHtml;
+}
+
+const GRID_TIERS = ["S", "A", "B", "C", "D"];
+
+function gridRowData(tr, n, people) {
+    const cell = function(selector) { return tr.querySelector("td" + selector); };
+    const html = function(selector) { const td = cell(selector); return td ? td.innerHTML : ""; };
+    const text = function(selector) { const td = cell(selector); return td ? td.textContent.trim().replace(/\s+/g, " ") : ""; };
+    const detail = tr.nextElementSibling && tr.nextElementSibling.classList.contains("variant-detail") ? tr.nextElementSibling : null;
+    const tier = text(".tier-cell");
+    const papers = /(\d+) paper/.exec(text(".evidence-cell"));
+    const data = {
+        id: n, anchor: tr.id || "", risk: tr.classList.contains("risk-row"), kind: tr.getAttribute("data-kind") || "",
+        gene: html(".gene-cell"), geneSort: text(".gene-cell").toLowerCase(), tier: html(".tier-cell"),
+        tierSort: GRID_TIERS.indexOf(tier) === -1 ? 9 : GRID_TIERS.indexOf(tier), phenotype: text(".phenotype-cell"),
+        evidence: html(".evidence-cell"), evidenceSort: papers ? Number(papers[1]) : 0,
+        detailId: detail ? detail.id : "", detailRow: detail && !detail.hasAttribute("data-deferred") ? detail : null,
+        text: tr.textContent.toLowerCase(), open: false, people: []
+    };
+    people.forEach(function(_, slot) {
+        const cells = Array.from(tr.querySelectorAll("td.person-" + slot));
+        const first = cells[0];
+        if (!first) { data.people.push({html: "", rank: 4, effect: 0}); return; }
+        const parts = cells.map(function(td) {
+            const kind = td.classList.contains("person-missing") ? "pc-missing" : td.classList.contains("genotype-cell") ? "pc-geno"
+                : td.classList.contains("finding-cell") ? "pc-finding" : "pc-effect";
+            return '<div class="' + kind + '">' + td.innerHTML + "</div>";
+        });
+        data.people.push({html: parts.join(""), rank: Number(first.getAttribute("data-rank") || 4), effect: Number(first.getAttribute("data-effect") || 0)});
+    });
+    return data;
+}
+
+function showCompareGrid(tbody, part) {
+    const existing = compareGrids[tbody.id];
+    if (existing) return existing.ready;
+    const table = tbody.closest("table");
+    const shell = table.closest(".compare-shell") || table.parentElement;
+    // A hidden table measures nothing: its tab and folds open first.
+    if (table.offsetParent === null) {
+        activateTabFor(table);
+        let fold = table.closest("details");
+        while (fold) { fold.open = true; fold = fold.parentElement ? fold.parentElement.closest("details") : null; }
+    }
+    const people = Array.from(table.tHead.rows[0].querySelectorAll("th.person-group")).map(function(th) { return th.textContent.trim(); });
+    const rows = gridRowsFrom(tbody, part).map(function(tr, n) { return gridRowData(tr, n, people); });
+    const grid = compareGrids[tbody.id] = {id: tbody.id, rows: rows, people: people, details: part ? part.details : null,
+        showAll: rows.length <= TABLE_PREVIEW_ROWS, only: {differ: false, risk: false}, query: ""};
+    const has = function(selector) { return !!table.tHead.querySelector(selector); };
+    const columns = [
+        {title: "", field: "open", frozen: true, width: 46, headerSort: false, hozAlign: "center", cssClass: "detail-column",
+         formatter: function(c) { const open = c.getData().open; return '<button type="button" class="detail-toggle" aria-expanded="' + open + '" title="' + (open ? "Close" : "Open") + ' the details of this position">' + (open ? "−" : "+") + "</button>"; }},
+        {title: "Gene", field: "geneSort", frozen: true, width: 190, cssClass: "gene-cell", formatter: function(c) { return c.getData().gene; },
+         headerTooltip: "Gene and rsID; the badge says how the people's genotypes compare here."}
+    ];
+    if (has("th.tier-head")) columns.push({title: "Tier", field: "tierSort", width: 86, hozAlign: "center", cssClass: "tier-cell", sorter: "number",
+        formatter: function(c) { return c.getData().tier; }, headerTooltip: "Evidence tier on this module's own scale (S strongest, then A to D)."});
+    if (has("th.phenotype-head")) columns.push({title: "Phenotype", field: "phenotype", width: 130, cssClass: "phenotype-cell", formatter: function(c) { return gridEscape(c.getValue()); }});
+    if (has("th.evidence-head")) columns.push({title: "Evidence", field: "evidenceSort", width: 200, cssClass: "evidence-cell", sorter: "number",
+        formatter: function(c) { return c.getData().evidence; }, headerTooltip: "The studies' population, the papers with links to PubMed, and whose ancestry the studies include. Sorts by the number of papers."});
+    people.forEach(function(name, slot) {
+        const read = rows.filter(function(r) { return r.people[slot].rank < 2; }).length;
+        const risk = rows.filter(function(r) { return r.people[slot].rank === 0; }).length;
+        columns.push({
+            title: gridEscape(name) + '<span class="grid-sub">' + read + " read from the file" + (risk ? " · <b>" + risk + " higher risk</b>" : "") + "</span>",
+            field: "p" + slot, minWidth: 210, cssClass: "person-cell", headerTooltip: "Click to sort by " + name + "'s results: higher risk first, then the larger effect.",
+            formatter: function(c) {
+                const person = c.getData().people[slot];
+                const el = c.getElement();
+                el.className = el.className.replace(/\s*\brank-\d\b/g, "") + " rank-" + person.rank;
+                return person.html;
+            },
+            sorter: function(a, b, rowA, rowB) {
+                const x = rowA.getData().people[slot], y = rowB.getData().people[slot];
+                return x.rank - y.rank || y.effect - x.effect;
+            }
+        });
+    });
+    const tools = document.createElement("div");
+    tools.className = "compare-grid-tools";
+    const differ = rows.some(function(r) { return r.kind !== "same"; }) && rows.some(function(r) { return r.kind === "same"; });
+    const risky = rows.some(function(r) { return r.risk; }) && rows.some(function(r) { return !r.risk; });
+    tools.innerHTML = '<input type="search" class="grid-search" placeholder="Search gene, rsID, result..." aria-label="Search this table">'
+        + (differ ? '<button type="button" class="grid-toggle" data-only="differ" aria-pressed="false">Differences only</button>' : "")
+        + (risky ? '<button type="button" class="grid-toggle" data-only="risk" aria-pressed="false">Higher risk only</button>' : "")
+        + '<span class="grid-count" role="status" aria-live="polite"></span>';
+    const mount = document.createElement("div");
+    mount.className = "compare-grid";
+    const bar = document.createElement("div");
+    bar.className = "grid-xscroll";
+    bar.hidden = true;
+    bar.appendChild(document.createElement("div"));
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "ui button table-toggle grid-more";
+    const old = shell.querySelector(".table-scroll");
+    (old || table).style.display = "none";
+    const toolbar = shell.querySelector(".table-toolbar");
+    if (toolbar) toolbar.style.display = "none";
+    shell.appendChild(tools);
+    shell.appendChild(mount);
+    shell.appendChild(bar);
+    shell.appendChild(more);
+    grid.count = tools.querySelector(".grid-count");
+    grid.more = more;
+    grid.table = new Tabulator(mount, {
+        data: rows, columns: columns, index: "id", layout: "fitColumns", columnHeaderVertAlign: "top", renderHorizontal: "basic",
+        headerSortClickElement: "header",
+        // The grid's own resize watcher draws every row again when its height changes (a filter lifted), which takes
+        // the focus from a row a link just opened: the width is watched here instead (`measure`).
+        autoResize: false,
+        rowFormatter: function(row) {
+            const el = row.getElement(), data = row.getData();
+            el.classList.toggle("risk-row", data.risk);
+            el.classList.toggle("row-open", data.open);
+            if (data.anchor) { el.id = data.anchor; el.tabIndex = -1; }
+            const old = el.querySelector(":scope > .grid-detail");
+            if (old) old.remove();
+            if (!data.open) return;
+            if (!data.panel) {
+                data.panel = document.createElement("div");
+                data.panel.className = "grid-detail variant-detail";
+                data.panel.innerHTML = gridDetailHtml(grid, data);
+                data.panel.addEventListener("click", function(e) { e.stopPropagation(); });
+            }
+            el.appendChild(data.panel);
+        }
+    });
+    const holder = function() { return mount.querySelector(".tabulator-tableholder"); };
+    const measure = function() {
+        const h = holder();
+        if (!h || !h.clientWidth) return;
+        if (grid.width && grid.width !== mount.clientWidth) { grid.width = mount.clientWidth; grid.table.redraw(); return; }
+        grid.width = mount.clientWidth;
+        mount.style.setProperty("--grid-view", h.clientWidth + "px");
+        bar.firstChild.style.width = h.scrollWidth + "px";
+        bar.hidden = h.scrollWidth <= h.clientWidth + 1;
+        const tabs = document.querySelector(".report-tabs");
+        const stuck = tabs && getComputedStyle(tabs).position === "sticky";
+        mount.style.setProperty("--grid-top", (stuck ? Math.round(tabs.getBoundingClientRect().height) : 0) + "px");
+    };
+    grid.measure = measure;
+    grid.table.on("rowClick", function(e, row) {
+        if (e.target.closest("a, input, summary, .grid-detail, button:not(.detail-toggle)")) return;
+        const data = row.getData();
+        data.open = !data.open;
+        row.reformat();
+        row.normalizeHeight();
+    });
+    grid.table.on("dataFiltered", function(filters, shown) { gridStatus(grid, shown.length); });
+    grid.table.on("renderComplete", measure);
+    tools.querySelector(".grid-search").addEventListener("input", function(e) { grid.query = e.target.value.trim().toLowerCase(); gridFilter(grid); });
+    tools.querySelectorAll(".grid-toggle").forEach(function(button) {
+        button.addEventListener("click", function() {
+            const key = button.getAttribute("data-only");
+            grid.only[key] = !grid.only[key];
+            button.setAttribute("aria-pressed", grid.only[key] ? "true" : "false");
+            gridFilter(grid);
+        });
+    });
+    more.addEventListener("click", function() { grid.showAll = !grid.showAll; gridFilter(grid); });
+    bar.addEventListener("scroll", function() { const h = holder(); if (h && h.scrollLeft !== bar.scrollLeft) h.scrollLeft = bar.scrollLeft; });
+    grid.ready = new Promise(function(resolve) {
+        grid.table.on("tableBuilt", function() {
+            const h = holder();
+            h.addEventListener("scroll", function() { if (bar.scrollLeft !== h.scrollLeft) bar.scrollLeft = h.scrollLeft; });
+            if (typeof ResizeObserver !== "undefined") new ResizeObserver(measure).observe(mount);
+            gridFilter(grid);
+            resolve(grid);
+        });
+    });
+    return grid.ready;
+}
+
+function gridMatches(grid, data) {
+    if (grid.only.differ && data.kind === "same") return false;
+    if (grid.only.risk && !data.risk) return false;
+    if (!grid.query) return true;
+    if (data.searchText === undefined) data.searchText = data.text + " " + gridDetailHtml(grid, data).replace(/<[^>]*>/g, " ").toLowerCase();
+    return data.searchText.indexOf(grid.query) !== -1;
+}
+
+/* The first rows only until asked for all (a module table runs to 1,500 positions); a search or a filter reads every
+   row. */
+function gridFilter(grid) {
+    const narrowed = grid.query !== "" || grid.only.differ || grid.only.risk;
+    grid.narrowed = narrowed;
+    grid.table.setFilter(function(data) {
+        if (!narrowed && !grid.showAll) return data.id < TABLE_PREVIEW_ROWS;
+        return gridMatches(grid, data);
+    });
+}
+
+function gridStatus(grid, shown) {
+    const total = grid.rows.length;
+    const noun = total === 1 ? " position" : " positions";
+    grid.count.innerHTML = grid.narrowed ? "<strong>" + shown + "</strong> of " + total + noun + " match"
+        : shown === total ? "Showing all <strong>" + total + "</strong>" + noun
+        : "Showing first <strong>" + shown + "</strong> of " + total + noun;
+    grid.more.hidden = grid.narrowed || total <= TABLE_PREVIEW_ROWS;
+    grid.more.textContent = grid.showAll ? "Show the first " + TABLE_PREVIEW_ROWS + " only" : "Show all " + total + noun;
+    grid.more.setAttribute("aria-expanded", grid.showAll ? "true" : "false");
+}
+
+function gridShowEverything(grid) {
+    grid.query = "";
+    grid.only.differ = grid.only.risk = false;
+    grid.showAll = true;
+    const shell = grid.count.closest(".compare-shell") || document;
+    const search = shell.querySelector(".grid-search");
+    if (search) search.value = "";
+    shell.querySelectorAll(".grid-toggle").forEach(function(b) { b.setAttribute("aria-pressed", "false"); });
+    // The rows are in the page once the grid has drawn them: its next render, or half a second at most.
+    return new Promise(function(resolve) {
+        let done = false;
+        const finish = function() { if (!done) { done = true; grid.table.off("renderComplete", finish); setTimeout(resolve, 30); } };
+        grid.table.on("renderComplete", finish);
+        setTimeout(finish, 500);
+        gridFilter(grid);
+    });
+}
+
+/* A grid is drawn when its table comes near the window: a hidden tab or a closed fold draws nothing until opened. */
+function setupCompareGrids() {
+    const bodies = Array.from(document.querySelectorAll("table.compare-table")).map(function(t) { return t.tBodies[0]; }).filter(Boolean);
+    if (!bodies.length) return;
+    const draw = function(tbody) { withTableLoaded(tbody.id, function() {}); };
+    if (typeof IntersectionObserver === "undefined") { bodies.forEach(draw); return; }
+    const watch = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+            if (!entry.isIntersecting) return;
+            watch.unobserve(entry.target);
+            draw(entry.target.querySelector("table.compare-table").tBodies[0]);
+        });
+    }, {rootMargin: "800px 0px"});
+    bodies.forEach(function(tbody) { watch.observe(tbody.closest(".compare-shell") || tbody.closest("table").parentElement); });
+}
+document.addEventListener("DOMContentLoaded", setupCompareGrids);
 
 function deferredDetailText(detailRow) {
     if (!detailRow.hasAttribute("data-deferred") || detailRow.hasAttribute("data-filled")) return detailRow.textContent;
@@ -1025,6 +1347,7 @@ function setupReportTabs() {
     window.addEventListener("hashchange", function() {
         const el = document.getElementById(location.hash.slice(1));
         if (el) { activateTabFor(el); el.scrollIntoView(); }
+        else if (deferredIndex()[location.hash.slice(1)]) revealRow({preventDefault: function() {}}, location.hash.slice(1));
     });
     // A link to the anchor already in the address fires no hashchange: open its tab on the click itself.
     document.addEventListener("click", function(event) {
@@ -1036,30 +1359,6 @@ function setupReportTabs() {
 }
 
 document.addEventListener("DOMContentLoaded", setupReportTabs);
-
-/* A comparison's table: Gene sticks just right of Details, and the hint shows only while the table is wider than its
-   box. A ResizeObserver measures again when a hidden tab opens (a hidden table measures 0) and when the window
-   changes. */
-function measureCompareScroll(box) {
-    const table = box.querySelector("table.compare-table");
-    const gene = table && table.querySelector("thead th.gene-head");
-    if (!table || !gene || box.clientWidth === 0) return;
-    // Where Gene's header starts in the table, one pixel over Details: the Details header's width (a fraction of a
-    // pixel short) left a sliver of the scrolled columns showing between the two (seven people, 2026-12-22).
-    table.style.setProperty("--compare-gene-left", Math.max(0, gene.offsetLeft - 1) + "px");
-    const shell = box.closest(".compare-shell");
-    const hint = shell && shell.previousElementSibling;
-    if (hint && hint.classList.contains("compare-scroll-hint")) hint.hidden = box.scrollWidth <= box.clientWidth + 1;
-}
-
-function setupCompareScroll() {
-    const boxes = document.querySelectorAll(".compare-shell .table-scroll");
-    if (!boxes.length) return;
-    if (typeof ResizeObserver === "undefined") { boxes.forEach(measureCompareScroll); return; }
-    const observer = new ResizeObserver(entries => entries.forEach(entry => measureCompareScroll(entry.target)));
-    boxes.forEach(box => observer.observe(box));
-}
-document.addEventListener("DOMContentLoaded", setupCompareScroll);
 
 /* On a phone every table that is not a variant table reads as cards (CSS `phone-cards`): each body cell takes its
    column's header text as data-label, counting colspans; a cell spanning the whole row keeps none. */
@@ -1111,10 +1410,14 @@ document.addEventListener("DOMContentLoaded", labelPhoneTables);
 function revealRow(event, id, loaded) {
     const row = document.getElementById(id);
     if (!row) {
-        const tbodyId = loaded ? null : deferredIndex()[id];
+        const tbodyId = loaded === "shown" ? null : deferredIndex()[id];
         if (!tbodyId) return;
         event.preventDefault();
-        withTableLoaded(tbodyId, function() { revealRow({preventDefault: function() {}}, id, true); });
+        const again = {preventDefault: function() {}};
+        if (!loaded) { withTableLoaded(tbodyId, function() { revealRow(again, id, true); }); return; }
+        // Loaded and still not in the page: a grid's row its filter or its first-rows limit leaves out.
+        const grid = compareGrids[tbodyId];
+        if (grid) gridShowEverything(grid).then(function() { revealRow(again, id, "shown"); });
         return;
     }
     event.preventDefault();
@@ -1394,7 +1697,48 @@ window.addEventListener("scroll", function() {
 {% macro study_estimate(v) %}{% set e = v.effect_study %}<div class="study-estimate study-estimate-{{ e.kind }}" data-kind="{{ e.kind }}" title="No effect is drawn for you: {{ v.effect_missing }}.">{% if e.kind == "dot" %}<small class="study-dot-head">Study: <strong>{{ e.number }}×</strong> {{ e.words }} {{ e.per }} {{ e.allele }} · {{ e.side }}</small><span class="effect-dot-scale" role="img" aria-label="{{ e.label }}" title="{{ e.label }}: the study's estimate for one copy, not multiplied by yours"><span class="effect-bar-centre"></span><span class="effect-dot" style="left:{{ e.left }}%"></span></span><span class="effect-bar-ends"><span>{{ e.ends[0] }}</span><span>1 · no difference</span><span>{{ e.ends[1] }}</span></span>{% endif %}{% if e.text %}<small class="muted-note">{{ e.text }}</small>{% endif %}{% if e.kind != "unresolved" and v.effect_copies is not none and v.effect_allele %}<small class="muted-note">{% if v.restored %}Inferred, not read: {% elif v.sample_label %}{{ v.sample_label }} carries {% else %}You carry {% endif %}{{ v.effect_copies }} of 2 {{ v.effect_allele }}</small>{% endif %}</div>{% endmacro %}
 {% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"><span class="effect-bar" role="img" aria-label="{{ bar.text }}" title="{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small></div>{% elif v.effect_study %}{{ study_estimate(v) }}{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing or 'no bar' }}.">{{ v.effect_reported }}</small>{% elif v.effect_missing and v.effect_missing.startswith("no estimate given") %}<small class="muted-note" title="The module gives no effect size for evidence it rates tier D on its own scale; the module's notes say what each tier means.">no estimate: evidence tier D</small>{% else %}<small class="muted-note" title="The module's data gives this row no effect size, even where its finding text quotes one.">no size in the module's data</small>{% endif %}{% endmacro %}
 
-{% macro variant_detail_table(v, study_tbody_id) %}
+{# A row's supporting studies; in a comparison once per position, under everyone's results. #}
+{% macro studies_table(v, study_tbody_id) %}
+            {# Two optional 0.7 study columns, shown only when some study on this variant carries
+               them (render-if-present at the column level — a permanently empty column is the
+               blank-row anti-pattern in table form). `confidence` is meaningless without its unit,
+               so the pair renders together or not at all. #}
+            {% set show_test = v.studies | selectattr("statistical_test") | list | length > 0 %}
+            {% set show_confidence = v.studies | selectattr("confidence") | list | length > 0 %}
+                <div class="table-shell nested-table-shell">
+                    <div class="table-scroll">
+                    <table class="ui">
+                        <thead>
+                            <tr>
+                                <th>PubMed ID</th>
+                                <th>Population</th>
+                                <th>Study design</th>
+                                {% if show_test %}<th>Analysis</th>{% endif %}
+                                {% if show_confidence %}<th>Source confidence</th>{% endif %}
+                                <th>Conclusions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="{{ study_tbody_id }}">
+                            {% for s in v.studies %}
+                            <tr data-preview-row{% if loop.index > preview_row_limit %} class="preview-overflow"{% endif %}>
+                                <td><a href="https://pubmed.ncbi.nlm.nih.gov/{{ s.pmid }}/">{{ s.pmid }}</a></td>
+                                <td>{{ s.population }}</td>
+                                <td>{{ s.study_design }}</td>
+                                {% if show_test %}<td>{{ s.statistical_test }}</td>{% endif %}
+                                {% if show_confidence %}<td>{% if s.confidence %}{{ s.confidence }} <span style="color: var(--muted)">({{ s.confidence_unit }})</span>{% endif %}</td>{% endif %}
+                                <td>{{ s.conclusion }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    </div>
+                    {{ table_controls(study_tbody_id, v.studies | length) }}
+                </div>
+{% endmacro %}
+
+{# `studies=false` and `group` are a comparison's: the studies stand once under the row, and a group of people sharing
+   a genotype reads one text (`compare_report.detail_groups`). #}
+{% macro variant_detail_table(v, study_tbody_id, studies=true, group=none) %}
         <table class="ui detail-table">
         <tbody>
             {# The conclusion opens the expanded row (the maintainer, 2026-12-14); an inferred row's is the
@@ -1405,12 +1749,12 @@ window.addEventListener("scroll", function() {
             {# One sentence per row; the explanation is once, under How to read this report (RM14:
                the full paragraph stood on about 1,400 rows of each public genome's report). #}
             <tr><th>Genotype source</th><td><span class="restored-badge">inferred</span>
-                No variant was called here, so the reference genotype is assumed; the nearest
-                called variant is {{ v.restored_flank_bp }} bp away. <a href="#inferred">What inferred means</a></td></tr>
+                {% if group and group.shared %}No variant was called here in these files, so the reference genotype is assumed for each.{% else %}No variant was called here, so the reference genotype is assumed; the nearest
+                called variant is {{ v.restored_flank_bp }} bp away.{% endif %} <a href="#inferred">What inferred means</a></td></tr>
             {% endif %}
             {% if v.effect_copies is not none %}<tr><th>Copies of the effect allele</th><td>{{ v.effect_copies }} of 2 ({{ v.effect_allele }})</td></tr>{% endif %}
             {{ variant_detail_row("Direction", v.direction | capitalize) }}
-            {% if v.effect_bar %}<tr><th>Effect for your genotype</th><td>{{ v.effect_bar.text }}</td></tr>{% endif %}
+            {% if v.effect_bar %}<tr><th>{{ "Effect for this genotype" if group else "Effect for your genotype" }}</th><td>{{ group.effect_text if group else v.effect_bar.text }}</td></tr>{% endif %}
             {% if v.effect_study %}<tr><th>Study estimate</th><td class="study-estimate-raw">{{ v.effect_study.raw }}</td></tr>{% endif %}
             {% if v.clin_sig_label %}
             <tr><th>ClinVar</th><td>{{ v.clin_sig_label }}</td></tr>
@@ -1450,43 +1794,9 @@ window.addEventListener("scroll", function() {
                 <td>This variant identifier resolves to {{ v.locus_count }} positions in the reference, and the module states one result for all of them. At most one of these positions is the variant the module is about; the data does not say which.</td>
             </tr>
             {% endif %}
-            {% if v.studies %}
-            {# Two optional 0.7 study columns, shown only when some study on this variant carries
-               them (render-if-present at the column level — a permanently empty column is the
-               blank-row anti-pattern in table form). `confidence` is meaningless without its unit,
-               so the pair renders together or not at all. #}
-            {% set show_test = v.studies | selectattr("statistical_test") | list | length > 0 %}
-            {% set show_confidence = v.studies | selectattr("confidence") | list | length > 0 %}
+            {% if v.studies and studies %}
             <tr><th>Supporting studies</th><td>
-                <div class="table-shell nested-table-shell">
-                    <div class="table-scroll">
-                    <table class="ui">
-                        <thead>
-                            <tr>
-                                <th>PubMed ID</th>
-                                <th>Population</th>
-                                <th>Study design</th>
-                                {% if show_test %}<th>Analysis</th>{% endif %}
-                                {% if show_confidence %}<th>Source confidence</th>{% endif %}
-                                <th>Conclusions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="{{ study_tbody_id }}">
-                            {% for s in v.studies %}
-                            <tr data-preview-row{% if loop.index > preview_row_limit %} class="preview-overflow"{% endif %}>
-                                <td><a href="https://pubmed.ncbi.nlm.nih.gov/{{ s.pmid }}/">{{ s.pmid }}</a></td>
-                                <td>{{ s.population }}</td>
-                                <td>{{ s.study_design }}</td>
-                                {% if show_test %}<td>{{ s.statistical_test }}</td>{% endif %}
-                                {% if show_confidence %}<td>{% if s.confidence %}{{ s.confidence }} <span style="color: var(--muted)">({{ s.confidence_unit }})</span>{% endif %}</td>{% endif %}
-                                <td>{{ s.conclusion }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                    </div>
-                    {{ table_controls(study_tbody_id, v.studies | length) }}
-                </div>
+                {{ studies_table(v, study_tbody_id) }}
             </td></tr>
             {% endif %}
             {# Database fields, closed (the maintainer, 2026-12-14, of the skin_looks report: the expanded
@@ -1611,37 +1921,40 @@ window.addEventListener("scroll", function() {
     {% for pos in positions %}
     {% set v = pos.lead %}
     {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
-    <tr class="variant-summary compare-row{% if pos.higher_risk %} risk-row{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if pos.risk_anchor %} id="{{ pos.risk_anchor }}" tabindex="-1"{% endif %} data-preview-row>
+    <tr class="variant-summary compare-row{% if pos.higher_risk %} risk-row{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if pos.risk_anchor %} id="{{ pos.risk_anchor }}" tabindex="-1"{% endif %} data-kind="{{ pos.kind }}" data-preview-row>
         <td class="detail-column"><button type="button" class="detail-toggle" aria-controls="{{ detail_id }}" aria-expanded="false" title="Open each person's details" onclick="toggleVariantDetails(event, this)">+</button></td>
         <td class="gene-cell">{% if v.gene %}{% set ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none)|ensembl_gene_url %}{% set gene_url = ens or v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener" title="{{ 'Ensembl' if ens else 'HGNC' }}: {{ v.gene }}">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener" title="dbSNP: {{ v.rsid }}">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small><br><span class="compare-badge compare-{{ pos.kind }}">{{ pos.label.split(". ")[0] }}</span>{% if v.biology %}<span class="consequence-badge region-{{ v.biology.region or 'between' }}{% if v.biology.protein_changing %} protein{% endif %}" title="Where and what the variant is, as Ensembl predicts it: {{ v.biology.consequence }}. A prediction, not a study result.">{{ v.biology.label }}{% if v.biology.where %} · {{ v.biology.where.replace(" of ", "/") }}{% endif %}</span>{% endif %}</td>
         {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
-        {% if show_phenotype %}<td data-label="Phenotype">{{ v.trait_label }}</td>{% endif %}
-        {% if show_evidence %}<td class="evidence-cell" data-label="Evidence">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label">{{ e.agreement }}</small>{% set ns_anc = namespace(inc=[], sps=[], other=false) %}{% for c in pos.cells %}{% if c %}{% if c.ancestry_match == "included" %}{% set ns_anc.inc = ns_anc.inc + [people[loop.index0].label] %}{% set ns_anc.sps = ns_anc.sps + [people[loop.index0].superpopulation] %}{% else %}{% set ns_anc.other = true %}{% endif %}{% endif %}{% endfor %}{% if ns_anc.inc | length > 1 and not ns_anc.other and ns_anc.sps | unique | list | length == 1 %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of the inferred ancestry of {{ ns_anc.inc | join(' and ') }}.">✓ includes {{ "everyone" if (people | length > 2 and ns_anc.inc | length == people | length) else ns_anc.inc | join(" and ") }}'s ancestry{% if ns_anc.sps[0] %} ({{ ns_anc.sps[0] }}){% endif %}</small>{% else %}{% for c in pos.cells %}{% if c %}{{ compare_ancestry_note(c, people[loop.index0]) }}{% endif %}{% endfor %}{% endif %}{% else %}–{% endif %}</td>{% endif %}
+        {% if show_phenotype %}<td class="phenotype-cell" data-label="Phenotype">{{ v.trait_label }}</td>{% endif %}
+        {% if show_evidence %}<td class="evidence-cell" data-label="Evidence">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label">{{ e.agreement }}</small>{% set pmids = ((pos.studies_cell.studies if pos.studies_cell else []) | map(attribute="pmid") | select | unique | list) %}{% if pmids %}<br><small class="evidence-papers">{% for pmid in pmids[:3] %}<a href="https://pubmed.ncbi.nlm.nih.gov/{{ pmid }}/" target="_blank" rel="noopener" title="Open this paper on PubMed">PMID {{ pmid }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% if pmids | length > 3 %} and {{ pmids | length - 3 }} more in the details{% endif %}</small>{% endif %}{% set ns_anc = namespace(inc=[], sps=[], other=false) %}{% for c in pos.cells %}{% if c %}{% if c.ancestry_match == "included" %}{% set ns_anc.inc = ns_anc.inc + [people[loop.index0].label] %}{% set ns_anc.sps = ns_anc.sps + [people[loop.index0].superpopulation] %}{% else %}{% set ns_anc.other = true %}{% endif %}{% endif %}{% endfor %}{% if ns_anc.inc | length > 1 and not ns_anc.other and ns_anc.sps | unique | list | length == 1 %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of the inferred ancestry of {{ ns_anc.inc | join(' and ') }}.">✓ includes {{ "everyone" if (people | length > 2 and ns_anc.inc | length == people | length) else ns_anc.inc | join(" and ") }}'s ancestry{% if ns_anc.sps[0] %} ({{ ns_anc.sps[0] }}){% endif %}</small>{% else %}{% for c in pos.cells %}{% if c %}{{ compare_ancestry_note(c, people[loop.index0]) }}{% endif %}{% endfor %}{% endif %}{% else %}–{% endif %}</td>{% endif %}
         {% for c in pos.cells %}{% set slot = loop.index0 %}
         {% if c %}
-        <td class="genotype-cell person-start person-{{ slot }}" data-label="{{ people[slot].label }}">{{ compare_genotype(c) }}</td>
+        <td class="genotype-cell person-start person-{{ slot }}" data-label="{{ people[slot].label }}" data-rank="{{ 0 if c.higher_risk else (2 if c.restored else 1) }}" data-effect="{{ c.effect_bar.width if c.effect_bar else 0 }}">{{ compare_genotype(c) }}</td>
         {% if show_result %}<td class="finding-cell person-{{ slot }}" data-label="Finding">{% if c.higher_risk %}<span class="risk-badge">Higher risk</span> {% endif %}{% if c.restored and c.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ c.phenotype }}</td>{% endif %}
         {% if show_bar %}<td class="effect-column person-{{ slot }}" data-label="Effect">{{ effect_bar(c) }}</td>{% endif %}
         {% elif pos.filled[slot] %}{% set f = pos.filled[slot] %}
         {# The outer join (Anton, 2026-12-22): this person's own file at the position, read or inferred, though the
            module has no entry for that genotype, so no finding and no effect. #}
-        <td class="genotype-cell person-start person-{{ slot }}" data-label="{{ people[slot].label }}">{{ f.genotype_str }}<br>{% if f.restored %}<span class="restored-badge" title="No variant is listed here in {{ people[slot].label }}'s file, and the file reads the DNA around it, so the usual (reference) version is assumed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
+        <td class="genotype-cell person-start person-{{ slot }}" data-label="{{ people[slot].label }}" data-rank="3">{{ f.genotype_str }}<br>{% if f.restored %}<span class="restored-badge" title="No variant is listed here in {{ people[slot].label }}'s file, and the file reads the DNA around it, so the usual (reference) version is assumed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
         {% if show_result %}<td class="finding-cell person-{{ slot }} filled-finding" data-label="Finding"><small class="muted-note">{% if f.restored %}The usual version; the module gives no result for it{% else %}A version the module gives no result for{% endif %}</small></td>{% endif %}
         {% if show_bar %}<td class="effect-column person-{{ slot }}" data-label="Effect"></td>{% endif %}
         {% else %}
-        <td class="person-start person-{{ slot }} person-missing" data-label="{{ people[slot].label }}" colspan="{{ 1 + (1 if show_result else 0) + (1 if show_bar else 0) }}"><small class="muted-note">{{ pos.missing[slot] or ("No result for " ~ people[slot].label) }}</small></td>
+        <td class="person-start person-{{ slot }} person-missing" data-label="{{ people[slot].label }}" data-rank="4" colspan="{{ 1 + (1 if show_result else 0) + (1 if show_bar else 0) }}"><small class="muted-note">{{ pos.missing[slot] or ("No result for " ~ people[slot].label) }}</small></td>
         {% endif %}
         {% endfor %}
     </tr>
     <tr class="variant-detail" id="{{ detail_id }}" hidden><td colspan="{{ 2 + (1 if show_tier else 0) + (1 if show_phenotype else 0) + people|length * (1 + (1 if show_result else 0) + (1 if show_bar else 0)) + (1 if show_evidence else 0) }}">
-        <div class="people-columns">
-        {% for c in pos.cells %}<div class="person-col"><h4 class="person-head">{{ people[loop.index0].label }}</h4>
-            {% if c %}{{ variant_detail_table(c, detail_id ~ "Study" ~ loop.index) }}
-            {% if c.ai_explain_links %}<div class="ai-explain-links" data-q="{{ c.ai_explain_links[0].q }}">Ask an AI about {{ people[loop.index0].label }}'s genotype: {% for link in c.ai_explain_links %}<a class="ai-explain-link {{ link.provider }}" href="{{ link.base }}" target="_blank" rel="noopener noreferrer" aria-label="{{ link.label }}" title="{{ link.label }}">{{ ai_assistant_icon(link.provider) }}</a>{% endfor %}</div>{% endif %}
-            {% elif pos.filled[loop.index0] %}{% set f = pos.filled[loop.index0] %}<p>{{ people[loop.index0].label }}'s file: <strong>{{ f.genotype_str }}</strong>, {% if f.restored %}inferred: no variant is listed here and the file reads the DNA around it, so the usual (reference) version is assumed{% else %}read directly{% endif %}. The module has no entry for this genotype, so it gives no result.</p>
-            {% else %}<p class="muted-note">{{ pos.label }}</p>{% endif %}
+        {# Once per genotype, with the names sharing it; then the position's studies once (Anton, 2026-12-22: the same
+           conclusion stood seven times, and the studies under each person). #}
+        <div class="detail-groups">
+        {% for g in pos.detail_groups %}<div class="detail-group{% if g.higher_risk %} risk-group{% endif %}{% if g.kind != 'row' %} plain-group{% endif %}"><h4 class="group-head">{{ g.names }}{% if g.kind == "row" %} <span class="group-genotype">{{ compare_genotype(g.cell) }}</span>{% if g.higher_risk %} <span class="risk-badge">Higher risk</span>{% endif %}{% elif g.kind == "filled" %} <span class="group-genotype">{{ g.fill.genotype_str }}</span>{% endif %}</h4>
+            {% if g.kind == "row" %}{% set c = g.cell %}{{ variant_detail_table(c, "", false, g) }}
+            {% if c.ai_explain_links %}<div class="ai-explain-links" data-q="{{ c.ai_explain_links[0].q }}">Ask an AI about {{ g.labels[0] }}'s genotype: {% for link in c.ai_explain_links %}<a class="ai-explain-link {{ link.provider }}" href="{{ link.base }}" target="_blank" rel="noopener noreferrer" aria-label="{{ link.label }}" title="{{ link.label }}">{{ ai_assistant_icon(link.provider) }}</a>{% endfor %}</div>{% endif %}
+            {% elif g.kind == "filled" %}<p>{% if g.fill.restored %}Inferred: no variant is listed here in {{ "these files" if g.shared else "this file" }}, and {{ "they read" if g.shared else "it reads" }} the DNA around it, so the usual (reference) version is assumed{% else %}Read directly from {{ "these files" if g.shared else "the file" }}{% endif %}. The module has no entry for this genotype, so it gives no result.</p>
+            {% else %}<p class="muted-note">No reading here: {{ g.text | replace("your ", "their ") }}.</p>{% endif %}
         </div>{% endfor %}
         </div>
+        {% if pos.studies_cell %}<div class="position-studies"><h4 class="studies-head">Studies behind this position, the same for everyone</h4>{{ studies_table(pos.studies_cell, detail_id ~ "Study") }}</div>{% endif %}
     </td></tr>
     {% endfor %}
 </tbody>
@@ -1673,8 +1986,8 @@ window.addEventListener("scroll", function() {
 {% macro compare_table_shell(positions, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier) %}
 {% set per = 1 + (1 if show_result else 0) + (1 if show_bar else 0) %}
 {# How to read the table, beside it rather than in the page's header (astra's round 2, 2026-12-22). #}
-<p class="compare-help">One row per position, with a column group per person; the badge under the gene says how they compare. Open a row to see each person's details side by side.</p>
-<p class="compare-scroll-hint" hidden>This table is wider than the window: scroll it sideways to see {{ 'both' if people | length == 2 else 'all ' ~ (people | length) }} people (the bar is at the bottom of the table, or hold Shift while turning the mouse wheel). Gene stays on the left.</p>
+<p class="compare-help">One row per position and a column per person; the badge under the gene says how they compare. Open a row to see what the module says, once per genotype, and the studies behind the position.<span class="wide-only"> Click a person's name to sort by their results.</span></p>
+<noscript><p class="empty-message">This table is drawn by the page's script: turn JavaScript on to see its rows.</p></noscript>
 <div class="table-shell compare-shell">
     <div class="table-scroll">
         <table class="ui variants compare-table">
@@ -1682,9 +1995,9 @@ window.addEventListener("scroll", function() {
                 <tr>
                     <th class="detail-column" rowspan="2">Details</th>
                     <th class="gene-head" rowspan="2" title="Gene and rsID; the badge says how the people's genotypes compare here.">Gene</th>
-                    {% if show_tier %}<th rowspan="2" title="Evidence tier on this module's own scale (S strongest, then A to D).">Tier</th>{% endif %}
-                    {% if show_phenotype %}<th rowspan="2">Phenotype</th>{% endif %}
-                    {% if show_evidence %}<th rowspan="2" title="The studies' population; papers counted by PubMed id; whether the evidence rests on one source; whose ancestry the studies include.">Evidence</th>{% endif %}
+                    {% if show_tier %}<th class="tier-head" rowspan="2" title="Evidence tier on this module's own scale (S strongest, then A to D).">Tier</th>{% endif %}
+                    {% if show_phenotype %}<th class="phenotype-head" rowspan="2">Phenotype</th>{% endif %}
+                    {% if show_evidence %}<th class="evidence-head" rowspan="2" title="The studies' population; papers counted by PubMed id; whether the evidence rests on one source; whose ancestry the studies include.">Evidence</th>{% endif %}
                     {% for p in people %}<th class="person-group person-start person-{{ loop.index0 }}" colspan="{{ per }}">{{ p.label }}</th>{% endfor %}
                 </tr>
                 <tr>
@@ -2160,7 +2473,9 @@ window.addEventListener("scroll", function() {
         {% if mod.variants %}
         {# A comparison (RM20) shows each person's summary, counts and coverage in turn; a single report has no `people`. #}
         {# Side by side, one column per person (Anton, 2026-12-21: "why the hack do you show per one person only"). #}
-        {% if mod.people %}<div class="people-columns">{% endif %}
+        {# Folded in a comparison (Anton, 2026-12-22, of seven such blocks above the table: "a total mess"): the table's
+           own header counts each person's read and higher-risk results. #}
+        {% if mod.people %}<details class="section-howto people-fold"><summary>Each person's counts, ancestry match and what their file did not cover</summary><div class="people-columns">{% endif %}
         {% for pp in (mod.people or [{"mod": mod, "label": ""}]) %}{% set mod = pp.mod %}{% if pp.label %}<div class="person-col"><h3 class="module-group person-head">{{ pp.label }}</h3>{% endif %}{# In a comparison each block is one named person's: their file, their ancestry (astra and Anton, 2026-12-22). #}{% set whose = (pp.label ~ "'s") if pp.label else "your" %}{% set whom = pp.label or "you" %}{% set risk_id = "module-" ~ mod.module_name ~ "-risk" ~ (("-" ~ loop.index0) if pp.label else "") %}
         {% set read_count = mod.summary.total_variants - (mod.summary.total_restored or 0) %}
         {# A section whose every row is inferred says so first: "matched 6 variants" over six assumed
@@ -2219,7 +2534,7 @@ window.addEventListener("scroll", function() {
         </details>
         {% if pp.label %}</div>{% endif %}
         {% endfor %}
-        {% if mod.people %}</div>{% endif %}
+        {% if mod.people %}</div></details>{% endif %}
         {{ heritability_note() }}
         {{ meta_findings_block(mod.meta_findings or []) }}
         {% if mod.groups and mod.groups | length > 2 %}

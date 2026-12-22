@@ -15,13 +15,14 @@ import pytest
 
 from just_dna_pipelines.annotation import compare_report, report_logic
 from just_dna_pipelines.annotation.deferred_rows import restore_rows
+from just_dna_pipelines.annotation.grid_library import SCRIPT_SLOT, STYLE_SLOT, inline_grid_library, without_grid_library
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
 from just_dna_pipelines.annotation.site_genotypes import SiteGenotype
 
 
 def _page(path: Path) -> str:
     """The comparison as a browser shows it once every row is opened: its compressed rows put back."""
-    return restore_rows(path.read_text(encoding="utf-8"))
+    return restore_rows(without_grid_library(path.read_text(encoding="utf-8")))
 
 
 def _row(rsid: str, genotype: list[str], restored: bool = False) -> dict:
@@ -231,8 +232,9 @@ def _assert_column_groups(html: str) -> None:
     assert sorted(cells) == ["0", "0", "1"]
     missing = re.findall(r'person-1 person-missing"[^>]*><small class="muted-note">([^<]+)</small>', html)
     assert missing == ["Livia: not recorded why"]
-    # The expanded row holds one details column per person, in label order.
-    assert re.findall(r'<h4 class="person-head">(\w+)</h4>', html) == ["Anton", "Livia", "Anton", "Livia"]
+    # The expanded row holds one block per genotype, headed by the people sharing it: rs1 differs, so one each; at
+    # rs2 Livia has no reading.
+    assert re.findall(r'<h4 class="group-head">(\w+)', html) == ["Anton", "Livia", "Anton", "Livia"]
 
 
 def test_positions_have_a_cell_per_person_and_one_risk_anchor_each() -> None:
@@ -285,10 +287,9 @@ def test_the_evidence_cell_names_whose_ancestry_the_studies_include(monkeypatch,
     row = table.split('compare-row')[1]
     assert row.index('class="evidence-cell"') < row.index('class="genotype-cell')
     assert "your ancestry" not in html.split('class="ui variants compare-table"')[1].split("</table>")[0]
-    # Many people scroll sideways (Anton, 2026-12-22): Gene's header sticks beside Details, and the hint, hidden until
-    # the page measures the table wider than its box, counts the people.
-    assert 'class="gene-head"' in table and table.count('class="gene-cell"') == 1
-    assert ("see both people" if len(labels) == 2 else f"see all {len(labels)} people") in html and 'class="compare-scroll-hint" hidden' in html
+    # The grid reads its columns from these classes (`showCompareGrid`): Gene and Evidence once, a group per person.
+    assert 'class="gene-head"' in table and 'class="evidence-head"' in table and table.count('class="gene-cell"') == 1
+    assert table.count('class="person-group') == len(labels) and "a column per person" in html
 
 
 def test_a_persons_effect_cell_names_them_not_you(monkeypatch, tmp_path) -> None:
@@ -305,6 +306,18 @@ def test_a_persons_effect_cell_names_them_not_you(monkeypatch, tmp_path) -> None
     table = html.split('class="ui variants compare-table"')[1].split("</table>")[0]
     assert "Anton carries 1 of 2 G" in table and "Livia carries 2 of 2 G" in table
     assert "You carry" not in table
+
+
+def test_a_person_with_no_copy_of_the_effect_allele_is_named_too() -> None:
+    """The per-copy bar's sentence for no copies said "None of your copies" in Livia's column (the pair, 2026-12-23)."""
+    rows = [_build_variant({"rsid": "rs1", "gene": "G", "genotype": genotype, "module": "m", "weight": 0.0,
+                            "state": "significant", "direction": "risk", "effect_size": 1.3, "effect_measure": "OR",
+                            "effect_allele": "T", "trait_efo_id": "MONDO_1", "phenotype": "p",
+                            "effect_unit": "per copy of the effect allele"}, {})
+            for genotype in (["C", "T"], ["C", "C"])]
+    merged = compare_report.merge_module([_module([rows[0]]), _module([rows[1]])], ["Anton", "Livia"])
+    texts = {v["sample_label"]: v["effect_bar"]["text"] for v in merged["variants"]}
+    assert texts["Livia"].startswith("Livia carries no copy of the effect allele") and "your" not in " ".join(texts.values()).lower()
 
 
 def test_each_persons_block_names_them_and_reads_their_own_ancestry(monkeypatch, tmp_path) -> None:
@@ -418,23 +431,95 @@ def _write_long_comparison(monkeypatch, tmp_path, n: int) -> tuple[Path, list[st
     return path, rendered
 
 
-def test_a_long_comparison_keeps_its_preview_in_the_page_and_the_rest_compressed(monkeypatch, tmp_path) -> None:
-    limit = report_logic.TABLE_PREVIEW_ROWS
-    n = limit + 15
+def _three_people_one_position(monkeypatch, tmp_path) -> str:
+    """Anton and Mia carry A/G with one conclusion, Livia G/G with another; all three share the position's study."""
+    studies = {"rs1": [{"pmid": "11", "population": "European", "conclusion": "c", "study_design": "gwas"}]}
+    builts = []
+    for genotype, conclusion in ((["A", "G"], "One copy raises it."), (["G", "G"], "Two copies raise it more."),
+                                 (["A", "G"], "One copy raises it.")):
+        v = _build_variant({"rsid": "rs1", "gene": "G", "genotype": genotype, "module": "m", "weight": 0.0,
+                            "state": "significant", "direction": "risk", "phenotype": "p", "conclusion": conclusion},
+                           studies)
+        v["evidence_summary"] = {"population": "European", "papers": 1, "analyses": 1, "agreement": "single source"}
+        builts.append(_built([_module([v])], {"m": ("1.0.0", "sha256:aa")}))
+    feed = iter(builts)
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
+    labels = ["Anton", "Livia", "Mia"]
+    return _page(compare_report.write_comparison([tmp_path / n for n in labels], labels, tmp_path / "out"))
+
+
+def test_an_opened_row_says_each_text_once_with_the_names_sharing_it_and_the_studies_once(monkeypatch, tmp_path) -> None:
+    """Anton, 2026-12-22, of the seven-person page: the same conclusion stood once per person, and so did the
+    studies, which belong to the position."""
+    html = _three_people_one_position(monkeypatch, tmp_path)
+    detail = html.split('<tr class="variant-detail"')[1].split("</tr>\n<tr class=\"variant-summary")[0]
+    assert re.findall(r'<h4 class="group-head">([^<]+?) <span', detail) == ["Anton and Mia", "Livia"]
+    assert detail.count("One copy raises it.") == 1 and detail.count("Two copies raise it more.") == 1
+    assert detail.count('class="position-studies"') == 1 and detail.count("pubmed.ncbi.nlm.nih.gov/11/") == 1
+    assert "Supporting studies" not in detail                      # no studies row inside a person's block
+    # The paper is a link in the collapsed row too (Anton: "papers in Evidence are not links").
+    row = html.split('<tr class="variant-summary compare-row')[1].split('<tr class="variant-detail"')[0]
+    assert '<a href="https://pubmed.ncbi.nlm.nih.gov/11/" target="_blank" rel="noopener"' in row and "PMID 11" in row
+
+
+@pytest.mark.parametrize(("cells", "filled", "missing", "expected"), [
+    ([{"genotype_str": "A/G", "conclusion": "x"}, {"genotype_str": "A/G", "conclusion": "x"}], {}, {},
+     [("row", "Anton and Livia")]),
+    ([{"genotype_str": "A/G", "conclusion": "x"}, {"genotype_str": "A/G", "conclusion": "x", "restored": True}], {}, {},
+     [("row", "Anton"), ("row", "Livia")]),                         # read and inferred are never one group
+    ([{"genotype_str": "A/G", "conclusion": "x"}, None, None], {1: {"genotype_str": "G/G", "restored": True},
+                                                                2: {"genotype_str": "G/G", "restored": True}}, {},
+     [("row", "Anton"), ("filled", "Livia and Mia")]),
+    ([{"genotype_str": "A/G"}, None, None], {}, {1: "Livia: not read clearly", 2: "Mia: not read clearly"},
+     [("row", "Anton"), ("missing", "Livia and Mia")]),
+    ([{"genotype_str": "A/G"}, None], {}, {}, [("row", "Anton"), ("missing", "Livia")]),
+])
+def test_people_are_grouped_by_what_their_file_says_at_a_position(cells, filled, missing, expected) -> None:
+    labels = ["Anton", "Livia", "Mia"][:len(cells)]
+    for cell, label in zip(cells, labels):
+        if cell is not None:
+            cell["sample_label"] = label
+    groups = compare_report.detail_groups({"cells": cells, "filled": filled, "missing": missing}, labels)
+    assert [(g["kind"], g["names"]) for g in groups] == expected
+    assert sorted(slot for g in groups for slot in g["slots"]) == list(range(len(cells)))   # everyone, once
+    assert all("not read clearly" == g["text"] for g in groups if g["kind"] == "missing" and missing)
+
+
+def test_a_shared_effect_sentence_names_everyone_it_is_about() -> None:
+    bar = {"text": "Anton carries no T: the study's 1.3× the odds is for carriers"}
+    cells = [{"genotype_str": "C/C", "sample_label": "Anton", "effect_bar": bar},
+             {"genotype_str": "C/C", "sample_label": "Livia", "effect_bar": dict(bar)}]
+    group, = compare_report.detail_groups({"cells": cells}, ["Anton", "Livia"])
+    assert group["effect_text"] == "Anton and Livia carry no T: the study's 1.3× the odds is for carriers"
+    alone, = compare_report.detail_groups({"cells": cells[:1]}, ["Anton"])
+    assert alone["effect_text"] == bar["text"] and not alone["shared"]
+
+
+def test_a_comparison_s_rows_all_go_to_its_compressed_block_and_the_grid_library_is_in_the_page(monkeypatch, tmp_path) -> None:
+    """The page draws a comparison's table as a grid from its block (Anton, 2026-12-22: "datagrids"), so no row of it
+    stays in the page's HTML; the block and the page's index give every one back."""
+    n = report_logic.TABLE_PREVIEW_ROWS + 15
     path, rendered = _write_long_comparison(monkeypatch, tmp_path, n)
     written = path.read_text(encoding="utf-8")
-    assert restore_rows(written) == rendered[0]                     # byte for byte what the template rendered
-    page = re.sub(r'<script type="application/octet-stream".*?</script>', "", written, flags=re.S)
-    assert len(re.findall(r'<tr class="variant-summary', page)) == limit
+    assert SCRIPT_SLOT in rendered[0] and SCRIPT_SLOT not in written and "Tabulator" in written   # the library, inlined
+    assert restore_rows(without_grid_library(written)) == rendered[0]   # byte for byte what the template rendered
+    page = re.sub(r'<script type="application/octet-stream".*?</script>', "", without_grid_library(written), flags=re.S)
+    assert len(re.findall(r'<tr class="variant-summary', page)) == 0
     assert len(re.findall(r'<tr class="variant-summary', rendered[0])) == n
-    assert page.count(" data-deferred></tr>") == limit              # each preview row keeps its empty detail row
-    assert "Ω café résumé" not in page and "Ω café résumé" in restore_rows(written)
+    assert "Ω café résumé" not in page and "Ω café résumé" in _page(path)
     anchors = re.findall(r'<tr class="[^"]*" id="(risk-[^"]+)"', rendered[0])
     index = json.loads(re.search(r'id="deferredIndex">([^<]*)</script>', written).group(1))
-    shown = set(re.findall(r'id="(risk-[^"]+)"', page))
-    assert {a for a in anchors if a not in shown} <= set(index)    # every anchor that left the page can be found
-    assert len(anchors) == n and len(shown) == limit
-    assert len(written) < len(rendered[0])
+    assert len(anchors) == n and set(anchors) <= set(index)        # every anchor that left the page can be found
+    assert len(without_grid_library(written)) < len(rendered[0])
+
+
+def test_a_single_report_s_page_gets_no_grid_library() -> None:
+    plain = "<html><head><style></style></head><body></body></html>"
+    assert inline_grid_library(plain) == plain and without_grid_library(plain) == plain
+    slotted = plain.replace("</head>", STYLE_SLOT + SCRIPT_SLOT + "</head>")
+    filled = inline_grid_library(slotted)
+    assert "</script" not in filled.split('<script id="gridLibrary">')[1].split("</script>")[0]   # one script element
+    assert len(filled) > 400_000 and "MIT licence" in filled and without_grid_library(filled) == slotted
 
 
 def test_a_page_with_nothing_to_defer_is_unchanged_and_bad_pages_are_refused() -> None:
@@ -553,9 +638,8 @@ def test_check_report_reads_a_comparison_per_person(monkeypatch, tmp_path, anton
     assert failed == [], failed
     summaries = {f.where for f in findings if f.check == "ancestry" and f.where.startswith("section summary")}
     assert {w.split("(")[-1].rstrip(")") for w in summaries} == {"Anton", "Livia"}
-    # Every person's studies table is set against the shared Evidence cell, both rows.
-    assert {f.where for f in findings if f.check == "evidence"} == {
-        f"rs{n} C/T ({p})" for n in (1, 2) for p in ("Anton", "Livia")}
+    # The position's studies table, shown once under everyone's results, is set against the shared Evidence cell.
+    assert {f.where for f in findings if f.check == "evidence"} == {"rs1 C/T", "rs2 C/T"}
     assert exit_code(findings) == 4  # the comparison's manifest has no rows: not assessed, never passed
 
 
@@ -567,22 +651,22 @@ def test_check_report_reads_a_comparison_per_person(monkeypatch, tmp_path, anton
 ], ids=["your-in-a-comparison", "count-not-the-person's", "mark-moved-to-another-person"])
 def test_each_comparison_tampering_is_caught_naming_the_person(monkeypatch, tmp_path, old, new, check, said) -> None:
     report = _checked_comparison(monkeypatch, tmp_path)
-    html = restore_rows(report.read_text(encoding="utf-8")).replace("&#39;", "'")
+    html = _page(report).replace("&#39;", "'")
     assert old in html, old
     report.write_text(html.replace(old, new), encoding="utf-8")
     failed = [f for f in check_report(report, layout=False) if f.outcome == "failed"]
     assert failed and all(f.check == check for f in failed) and any(said in f.detail for f in failed), failed
 
 
-def test_one_persons_studies_table_short_of_the_evidence_cell_fails_naming_them(monkeypatch, tmp_path) -> None:
+def test_a_position_s_studies_table_short_of_the_evidence_cell_fails(monkeypatch, tmp_path) -> None:
     report = _checked_comparison(monkeypatch, tmp_path)
-    html = restore_rows(report.read_text(encoding="utf-8"))
-    livia = html.rindex('person-head">Livia')
-    pmid = html.index('/3/"', livia)  # rs2's second study, in Livia's expanded block only
+    html = _page(report)
+    assert html.count('class="position-studies"') == 2             # once per position, never once per person
+    pmid = html.index('/3/"', html.rindex('class="position-studies"'))  # rs2's second study, in its studies table
     row_start, row_end = html.rindex("<tr", 0, pmid), html.index("</tr>", pmid) + len("</tr>")
     report.write_text(html[:row_start] + html[row_end:], encoding="utf-8")
     failed = [f for f in check_report(report, layout=False) if f.outcome == "failed"]
-    assert [(f.check, f.where) for f in failed] == [("evidence", "rs2 C/T (Livia)")], failed
+    assert [(f.check, f.where) for f in failed] == [("evidence", "rs2 C/T")], failed
 
 
 def test_the_overview_opens_on_who_is_compared_and_how_their_sections_compare(monkeypatch, tmp_path) -> None:

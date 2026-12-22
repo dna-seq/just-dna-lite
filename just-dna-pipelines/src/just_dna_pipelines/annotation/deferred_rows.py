@@ -3,7 +3,8 @@
 A comparison of seven people came out as a 367 MB page that took over 30 s to open (2026-12-22): every row's details
 (each person's conclusion, the studies, the assistant prompt) sat in the page as HTML, hidden, and so did every row past
 a table's preview. ``defer_rows`` moves both into one gzip block per table, base64 in a ``<script>`` the browser never
-parses as HTML: a table's rows past the preview (its *tail*) and each detail row's contents. The page keeps the preview
+parses as HTML: a table's rows past the preview (its *tail*; every row of a comparison's table, which the page draws
+as a grid) and each detail row's contents. The page keeps the preview
 rows, an empty detail row after each summary row (the sibling rule of the report's script holds), and an index naming
 the table of every id that left the page, so a link to a deferred row still finds it. The report's script decodes a
 table's block the first time a row of it is opened, *Open all* or a search is used, or a link points into it.
@@ -84,6 +85,10 @@ def defer_rows(html: str) -> str:
         stubs = [d for d in _ID_ATTR.findall(body) if d in details]
         tail_at = next((r.start() for r in _ROW_START.finditer(body)
                         if "variant-summary" in r.group(0) and "preview-overflow" in r.group(0)), None)
+        # A comparison's table is drawn as a grid from its block (`showCompareGrid`), so every row of it goes there.
+        table_at = page.rfind("<table", 0, m.start())
+        if table_at != -1 and "compare-table" in page[table_at:page.index(">", table_at)] and "variant-summary" in body:
+            tail_at = 0
         tail = body[tail_at:] if tail_at is not None else ""
         if not stubs and not tail:
             continue

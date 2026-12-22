@@ -93,3 +93,21 @@ ClinVar". The sentence offering both branches and an adviser is gone.
 Rejected: keeping the both-ways sentence wherever the format has no mode-of-inheritance field (RM14 item 3); the
 names carry it for most findings, and a hedge printed over a known answer teaches readers to discount it.
 
+
+## D8 — A comparison's table is a datagrid; a row says each text once and the studies once (2026-12-23)
+
+Anton, of the seven-person comparison (2026-12-22): the cards above the table are "a total mess", the opened row's
+cards "disgraceful", and he asked for "datagrids with details in the cells" and a survey of grids updated in 2026. On
+2026-12-23 he sent his own list of grids free of paywalls, Tabulator first ("P1 - Best Turnkey One-File Report Pick"),
+with "Please also take a look at this grids. Also, on top of reports think where else in ui we can use them".
+
+Decided: on screens over 600 px a comparison's table is drawn as a grid by Tabulator 6.7.1 (MIT), written into the
+page so the report stays one file: a column per person, Gene kept on the left, sort by a person, filters, and no box a
+window high. An opened row says what the module says once per genotype, headed by the people who share it, and shows
+the position's studies once. The per-person summary blocks above the table are folded. The library is the first of
+his list and the one the seat's test page used; he named no other, so it was taken as his pick (the seat's reading).
+One person's report keeps its table for now; the other places a grid may serve are listed in the seat's notes.
+
+Rejected: TanStack Table (it draws nothing itself, so sorting, frozen columns and filters would be ours to write and
+keep), VisActor VTable (a canvas: no find in page, no links or selectable text in cells), and details in a cell that
+grows (about 120 words of module text made a 200 px cell 900 px tall).
