@@ -3,23 +3,22 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~04:30 CET; Anton away since ~22:30, unattended)
+## Open (2026-12-22 ~03:45 CET; Anton back since ~03:10)
 
-- **PRS distribution charts, By trait by default (Anton 653739774, 03:10 CET 12-22; he is back).** Answered 653740188:
-  the new UI's Polygenic scores tab (sample and cohort) opens By trait (prs-ui's grouping, `concept`), the open trait
-  iframes just-prs's `trait_report_html` (as prs-ui's `_render_trait_chart`: `plot_trait_scores` on 1000G reference
-  distributions, `multi_user_results` for a cohort; Vega from the CDN, no npm dependency); By score stays the current
-  table. Asked the lead for the two routes (653740114 in `#just-dna-lite > cohort UI`, reply by 09:00): `.../prs/traits`
-  and `.../prs/traits/{trait_key}/chart` under the cohort and sample prefixes. Build the UI on them; screens per step.
-  If he means the HTML report's PRS section too, that comes next.
-
-- **Next to build (12-22 ~04:00 CET, in this order):** (1) the Polygenic scores tab By trait on the lead's 914da84
-  (`.../cohorts/{id}/prs` has `traits: [{label, pgs_ids}]`, first open by default; `.../prs/chart?pgs_ids=` is a
-  Vega-Lite spec, width "container", 422 with a reason when no reference distribution; vega-embed from the CDN;
-  stale cached cells come back empty until POST `.../prs` again). (2) Phone layout of variant tables, announced to
-  Anton as the default (653743650): under ~600 px each row a card (gene and genotype, finding, effect bar, evidence),
-  report and comparison; the comparison's Evidence column wraps a word per line. Check the new UI at 390 px too.
-  (3) The sequencing-quality table once the lead answers (below).
+- **PRS By trait: done in 4595676 (pushed), residuals: the two lead asks below.** Cohort and sample tabs open By trait
+  (`PrsByTrait.tsx`), chart by vega-embed from jsdelivr; screens to Anton by DM (653746684, percentiles kept private).
+  Asked the lead (653746746, `#just-dna-lite > cohort UI`, reply by ~06:45): chart series named by the UI's labels,
+  not file stems; a sample-scoring route. Scored PGS000013/14/18/34 for `cohort-review/c-d75170d3` (only PGS000034
+  has a reference today). Screens: `ui_shot.py` (playwright, steps through the tab) was in the session scratchpad;
+  rewrite from the notes' screenshot recipe.
+- **Job 6984848 done** (03:29 CET): pair 113 → 12 MB, seven people 367 → 29 MB; check-report on the pair 16,030
+  passed, 0 failed (exit 4). Pair posted with screens (653745677: rendered before 81632e9, so the tab bar still wraps;
+  at 1500 px the comparison table runs past the right edge and cuts Livia's effect text: fix with the phone card
+  layout); seven-person file to Anton by DM (653745703).
+- **Next to build, in order:** (1) astra's five items (below). (2) Phone card layout of variant tables (653743650) and
+  the comparison table overflowing at 1500 px. (3) The sequencing-quality table on the lead's 93b5188
+  (`GET /api/samples/{user}/{sample}/qc`): About cohort a column per person, and the sample view.
+- Secretary's "readable writing" request (653744662): this seat keeps no state message or milestones; nothing to do.
 - **astra's round 2 answered (653742635, `#agent-chat > just-dna-lite UI`); all five taken (653744554), in its order:**
   1. The comparison lists 17 modules while both samples have 18; the missing one is PharmGKB (Drug Response is per
      person). Find why first. Then write "17 modules compared side by side; Drug Response shown separately for each
