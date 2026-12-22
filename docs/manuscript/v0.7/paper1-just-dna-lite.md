@@ -63,7 +63,7 @@ Our own starting point was longevity research: the first generation of this plat
 <!-- @/rev R4 -->
 
 <!-- @rev J3 rounds=5 by=claude:2026-10-13,claude:2026-10-26,claude:2026-10-26,claude:2026-11-19,claude:2026-12-13 -->
-Such a platform has to be usable without programming expertise, transparent in its methods and extensible without code. It also has to protect privacy. Genomic data are among the most sensitive personal information, and uploading them to third-party servers carries risks that both individuals and regulations such as the General Data Protection Regulation (GDPR) seek to avoid.
+Such a platform has to be usable without programming expertise, transparent in its methods and extensible without code. It also has to protect privacy. Genomic data are among the most sensitive personal information, and uploading them to third-party servers carries risks that both individuals and regulations such as the General Data Protection Regulation (GDPR) seek to avoid<!-- @rev WN1 rounds=1 by=claude:2026-12-22 --> (Gerke et al., 2025; Ram et al., 2025; LoTempio et al., 2025)<!-- @/rev WN1 -->.
 <!-- @/rev J3 -->
 
 <!-- @rev JA1b rounds=1 by=claude:2026-10-27 -->
@@ -184,7 +184,7 @@ Users can install and run the web interface on their own computers to analyse th
 ## **3. Algorithm and Implementation: Annotation Modules and Polygenic Scoring**
 
 <!-- @rev R11 rounds=3 by=robi:2026-09-25,claude:2026-10-19,claude:2026-10-28 -->
-Just-DNA-Lite ships with a default set of annotation modules, <!-- @rev C13a rounds=4 by=robi:2026-09-25,claude:2026-10-10,claude:2026-10-19,claude:2026-10-28 -->either curated by experts from the published literature or derived from public databases (ClinVar, Landrum et al., 2018; ClinPGx, formerly PharmGKB, Whirl-Carrillo et al., 2021)<!-- @/rev C13a -->, which illustrate the module system across several trait domains. The platform is designed so that other researchers, such as bioinformaticians and geneticists, can add their own modules without writing code, either by hand or with AI assistance (Section 3.4). The modules annotate user variants against published variant-trait association databases; they do not perform clinical interpretation or generate diagnoses.
+Just-DNA-Lite ships with a default set of annotation modules, <!-- @rev C13a rounds=5 by=robi:2026-09-25,claude:2026-10-10,claude:2026-10-19,claude:2026-10-28,claude:2026-12-22 -->either curated by experts from the published literature or derived from public databases (ClinVar, Landrum et al., 2025; ClinPGx, formerly PharmGKB, Whirl-Carrillo et al., 2021)<!-- @/rev C13a -->, which illustrate the module system across several trait domains. The platform is designed so that other researchers, such as bioinformaticians and geneticists, can add their own modules without writing code, either by hand or with AI assistance (Section 3.4). The modules annotate user variants against published variant-trait association databases; they do not perform clinical interpretation or generate diagnoses.
 <!-- @/rev R11 -->
 
 <!-- @rev R12 rounds=2 by=robi:2026-09-25,claude:2026-10-19 -->
@@ -480,7 +480,7 @@ Genomic findings can be misinterpreted or provide false reassurance, particularl
 ### **5.4 Limitations**
 
 <!-- @rev R22 rounds=14 by=robi:2026-09-25,claude:2026-10-13,claude:2026-10-13,claude:2026-10-19,claude:2026-10-26,claude:2026-10-26,claude:2026-10-26,claude:2026-10-27,claude:2026-10-27,claude:2026-10-27,claude:2026-11-20,claude:2026-12-13,claude:2026-12-15,claude:2026-12-15 -->
-**Transferability across ancestries.** The percentile distributions based on 1000 Genomes provide population-specific reference points (AFR, AMR, EAS, EUR, SAS), but most modules and PGS Catalog scoring files derive from predominantly European cohorts; transferability to non-European populations is a known limitation of the source data. The quality labels take a score's AUROC from its largest Catalog evaluation, with European-ancestry evaluations preferred, whatever the ancestry of the genome scored. A label can therefore overstate how well a score performs in another ancestry.
+**Transferability across ancestries.** The percentile distributions based on 1000 Genomes provide population-specific reference points (AFR, AMR, EAS, EUR, SAS), but most modules and PGS Catalog scoring files derive from predominantly European cohorts; transferability to non-European populations is a known limitation of the source data<!-- @rev WN2 rounds=1 by=claude:2026-12-22 --> (Martin et al., 2019; Privé et al., 2022; Ding et al., 2023)<!-- @/rev WN2 -->. The quality labels take a score's AUROC from its largest Catalog evaluation, with European-ancestry evaluations preferred, whatever the ancestry of the genome scored. A label can therefore overstate how well a score performs in another ancestry.
 
 **Ancestry selection.** The reference superpopulation is inferred from the genome and can be changed by the user, but five continental superpopulations do not represent admixed or finer-scale ancestry.
 
@@ -605,10 +605,18 @@ Costello, N. (2026). GeneChat MCP server [software]. https://github.com/natecost
 Dagster Labs (2026). Dagster: an orchestration platform for data assets. https://github.com/dagster-io/dagster
 
 <!-- @/rev V20 -->
+<!-- @rev WN3 rounds=1 by=claude:2026-12-22 -->
+Ding, Y., et al. (2023). Polygenic scoring accuracy varies across the genetic ancestry continuum. *Nature*, 618(7966), 774–781. https://doi.org/10.1038/s41586-023-06079-4
+
+<!-- @/rev WN3 -->
 <!-- @rev V21 rounds=1 by=claude:2026-10-19 -->
 Dyer, S. C., et al. (2025). Ensembl 2025. *Nucleic Acids Research*, 53(D1), D948–D957. https://doi.org/10.1093/nar/gkae1071
 
 <!-- @/rev V21 -->
+<!-- @rev WN4 rounds=1 by=claude:2026-12-22 -->
+Gerke, S., Jacoby, M. B., & Cohen, I. G. (2025). Bankruptcy, genetic information, and privacy: selling personal information. *New England Journal of Medicine*, 392(10), 937–939. https://doi.org/10.1056/NEJMp2415835
+
+<!-- @/rev WN4 -->
 <!-- @rev JA3 rounds=2 by=claude:2026-10-27,claude:2026-11-29 -->
 [dataset] Google (2020). DeepVariant 1.0.0 whole-genome case study: HG002 output VCF. https://storage.googleapis.com/deepvariant/case-study-outputs/1.0.0/WGS/output/HG002.output.vcf.gz.
 
@@ -643,10 +651,14 @@ Lambert, S. A., et al. (2021). The Polygenic Score Catalog as an open database f
 
 Lambert, S. A., et al. (2024). Enhancing the Polygenic Score Catalog with tools for score calculation and ancestry normalization. *Nature Genetics*, 56(10), 1989–1994. https://doi.org/10.1038/s41588-024-01937-x
 
-<!-- @rev V22 rounds=1 by=claude:2026-10-19 -->
-Landrum, M. J., et al. (2018). ClinVar: improving access to variant interpretations and supporting evidence. *Nucleic Acids Research*, 46(D1), D1062–D1067. https://doi.org/10.1093/nar/gkx1153
+<!-- @rev V22 rounds=2 by=claude:2026-10-19,claude:2026-12-22 -->
+Landrum, M. J., et al. (2025). ClinVar: updates to support classifications of both germline and somatic variants. *Nucleic Acids Research*, 53(D1), D1313–D1321. https://doi.org/10.1093/nar/gkae1090
 
 <!-- @/rev V22 -->
+<!-- @rev WN5 rounds=1 by=claude:2026-12-22 -->
+LoTempio, J. E., Jr., et al. (2025). Impact of the 23andMe bankruptcy on preserving the public benefit of scientific data. *Nature Genetics*, 57(12), 2933–2936. https://doi.org/10.1038/s41588-025-02423-8
+
+<!-- @/rev WN5 -->
 <!-- @rev RC5a rounds=1 by=claude:2026-10-27 -->
 Manichaikul, A., et al. (2010). Robust relationship inference in genome-wide association studies. *Bioinformatics*, 26(22), 2867–2873. https://doi.org/10.1093/bioinformatics/btq559
 
@@ -654,6 +666,11 @@ Manichaikul, A., et al. (2010). Robust relationship inference in genome-wide ass
 <!-- @rev I9 rounds=1 by=codex:2026-10-19 -->
 Manrai, A. K., et al. (2016). Genetic misdiagnoses and the potential for health disparities. *The New England Journal of Medicine*, 375(7), 655–665. https://doi.org/10.1056/NEJMsa1507092
 <!-- @/rev I9 -->
+
+<!-- @rev WN6 rounds=1 by=claude:2026-12-22 -->
+Martin, A. R., et al. (2019). Clinical use of current polygenic risk scores may exacerbate health disparities. *Nature Genetics*, 51(4), 584–591. https://doi.org/10.1038/s41588-019-0379-x
+
+<!-- @/rev WN6 -->
 
 <!-- @rev RC5b rounds=2 by=claude:2026-10-27,claude:2026-10-28 -->
 McLaren, W., et al. (2016). The Ensembl Variant Effect Predictor. *Genome Biology*, 17, 122. https://doi.org/10.1186/s13059-016-0974-4
@@ -665,10 +682,14 @@ Pagel, K. A., et al. (2020). Integrated informatics analysis of cancer-related v
 Pain, O., Al-Chalabi, A., & Lewis, C. M. (2024). The GenoPred pipeline: a comprehensive and scalable pipeline for polygenic scoring. *Bioinformatics*, 40(10), btae551. https://doi.org/10.1093/bioinformatics/btae551
 
 <!-- @/rev RC5b -->
-<!-- @rev V23 rounds=1 by=claude:2026-10-19 -->
+<!-- @rev V23 rounds=2 by=claude:2026-10-19,claude:2026-12-22 -->
 Poplin, R., et al. (2018). A universal SNP and small-indel variant caller using deep neural networks. *Nature Biotechnology*, 36(10), 983–987. https://doi.org/10.1038/nbt.4235
 
+Privé, F., et al. (2022). Portability of 245 polygenic scores when derived from the UK Biobank and applied to 9 ancestry groups from the same cohort. *The American Journal of Human Genetics*, 109(1), 12–23. https://doi.org/10.1016/j.ajhg.2021.11.008
+
 Raasveldt, M., & Mühleisen, H. (2019). DuckDB: an embeddable analytical database. *Proceedings of the 2019 International Conference on Management of Data (SIGMOD '19)*, 1981–1984. https://doi.org/10.1145/3299869.3320212
+
+Ram, N., et al. (2025). The precarious future of consumer genetic privacy. *Science*, 389(6765), 1092–1094. https://doi.org/10.1126/science.adz7229
 
 Reflex (2026). Reflex: web apps in pure Python. https://github.com/reflex-dev/reflex
 

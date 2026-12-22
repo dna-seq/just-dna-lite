@@ -6,15 +6,19 @@ account "Winter Newt", all dated 2026-11-02: 69 still open in the text, 2 alread
 in the Doc (18 by G Fue, 7 by Livia Zaharia) and its 103 comments are the co-authors' and are not judged here.
 
 The master has been rewritten since 2 November, so each suggestion was read against
-`paper1-just-dna-lite.md` as it stands, not against the Doc's text. Nothing below is applied yet.
+`paper1-just-dna-lite.md` as it stands, not against the Doc's text.
+
+**Applied the same day:** the first three proposals below (segments C13a, V22 and V23 bumped; new WN1 to WN6), with
+Onstwedder et al. 2024 left out (a policy framework, not a source for the risk). Each reference's title, journal, pages
+and DOI were read from PubMed. The fourth waits on Anton: it cites the authors' own paper.
 
 ## Worth taking (four proposals, about a third of the 69 suggestions, most of them bibliography lines)
 
 | Proposal | Where in the master | Why | Checked |
 |---|---|---|---|
 | Cite ClinVar by its current paper, Landrum et al. 2025, instead of 2018 | 3 (opening), bibliography | The ClinVar modules are built from ClinVar of November 2026; the 2025 paper describes that database | PubMed 39578691, https://doi.org/10.1093/nar/gkae1090 |
-| Cite Martin et al. 2019, Privé et al. 2022 and Ding et al. 2023 for scores transferring poorly across ancestries | 5.4, "transferability to non-European populations is a known limitation", which cites nothing now (Winter Newt put them in 3.2; the sentence there has changed) | A stated limitation with no source | PubMed 30926966, 34995502, 37198491: each exists as cited; whether each supports the sentence is still to read |
-| Cite the 23andMe bankruptcy and consumer-genetics privacy papers (Onstwedder 2024, Gerke 2025, Ram 2025, LoTempio 2025) | 1.1, "uploading them to third-party servers carries risks", which cites nothing now | The paper's privacy argument rests on this sentence | PubMed 39018558, 40029207, 40934319, 41345252: each exists as cited; whether each supports the sentence is still to read |
+| Cite Martin et al. 2019, Privé et al. 2022 and Ding et al. 2023 for scores transferring poorly across ancestries | 5.4, "transferability to non-European populations is a known limitation", which cites nothing now (Winter Newt put them in 3.2; the sentence there has changed) | A stated limitation with no source | PubMed 30926966, 34995502, 37198491: each exists as cited; the titles name the claim (portability and accuracy across ancestries; the 23andMe bankruptcy and consumer genetic privacy), the full texts were not read |
+| Cite the 23andMe bankruptcy and consumer-genetics privacy papers (Onstwedder 2024, Gerke 2025, Ram 2025, LoTempio 2025) | 1.1, "uploading them to third-party servers carries risks", which cites nothing now | The paper's privacy argument rests on this sentence | PubMed 39018558, 40029207, 40934319, 41345252: each exists as cited; the titles name the claim (portability and accuracy across ancestries; the 23andMe bankruptcy and consumer genetic privacy), the full texts were not read |
 | Mention the community registry of biomedical MCP servers (BioContextAI, Kuehl et al. 2025) and declare that Anton Kulaga and Nikolay Usanov are among its authors | 1.1 (AI assistants), Competing Interests | Only if the citation is wanted: it is a self-citation, and the declaration has to come with it | PubMed 41199021, https://doi.org/10.1038/s41587-025-02900-9: both names are on the author list |
 
 ## Declined, with the reason
