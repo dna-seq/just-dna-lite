@@ -250,3 +250,7 @@ windows/icon.ico
 *.clean.md
 # `manuscript build` outputs (clean twin, LaTeX, log, PDF), regenerated from the Markdown master
 docs/manuscript/**/build/
+
+# The new UI's copies of the FAQ's pictures (ui/scripts/copy-doc-images.mjs copies them from images/ at build)
+ui/public/images/*
+!ui/public/images/just_dna_seq.jpg

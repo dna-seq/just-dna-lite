@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "bun scripts/copy-doc-images.mjs && astro build",
     "preview": "astro preview",
     "check": "tsc --noEmit"
   },

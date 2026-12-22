@@ -479,9 +479,22 @@ body { background: var(--tint); }
 
 /* The Module Catalog and FAQ pages: one column, the app's card look. */
 .page-single { max-width: 1180px; margin: 0 auto; }
+.catalog-body { padding: 4px 18px 18px; background: #fff; border-radius: 0 0 10px 10px; }
 .catalog-note { margin: 12px 0; color: #555; }
 .catalog-table td, .catalog-table th { vertical-align: top; }
-.faq-text { padding: 24px 32px; line-height: 1.6; }
+.page-single.page-wide, .page-single:has(.faq-layout) { max-width: 1500px; }
+.faq-layout { display: flex; align-items: flex-start; gap: 20px; }
+.faq-toc { flex: 0 0 300px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; padding: 16px; background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); font-size: 0.93rem; }
+.faq-toc-title { margin-bottom: 8px; color: #00897b; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.8rem; }
+.faq-toc summary { cursor: pointer; font-weight: 700; margin: 6px 0 2px; }
+.faq-toc ul { list-style: none; margin: 0 0 6px; padding-left: 16px; }
+.faq-toc li { margin: 3px 0; }
+.faq-toc a { color: #333; }
+.faq-toc a:hover { color: #00897b; }
+.faq-text { flex: 1 1 auto; min-width: 0; padding: 24px 32px; line-height: 1.6; background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+.faq-text img { max-width: 100%; height: auto; border-radius: 6px; border: 1px solid #e3e3e3; }
+.faq-text h2, .faq-text h3 { scroll-margin-top: 12px; }
+@media (max-width: 900px) { .faq-layout { flex-direction: column; } .faq-toc { position: static; flex: none; width: 100%; max-height: none; } }
 .faq-text h1 { font-size: 1.9rem; }
 .faq-text h2 { margin-top: 1.6em; font-size: 1.35rem; }
 .faq-text pre { overflow-x: auto; padding: 10px; background: #f6f8fa; border-radius: 6px; }

@@ -18,6 +18,7 @@ export default function ModuleCatalog() {
         <i class="book icon" aria-hidden="true" />
         <span>Modules on this machine <strong>{modules()?.length ?? ""}</strong></span>
       </div>
+      <div class="catalog-body">
       <Switch>
         <Match when={modules.error}>
           <div class="ui negative message">The modules could not be read: {String(modules.error?.message)}</div>
@@ -51,6 +52,7 @@ export default function ModuleCatalog() {
           )}
         </Match>
       </Switch>
+      </div>
     </section>
   );
 }

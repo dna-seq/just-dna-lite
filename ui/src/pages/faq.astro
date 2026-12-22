@@ -1,7 +1,15 @@
 ---
 // The FAQ the current app shows at /faq (docs/FAQ.md), written into the page when the UI is built.
 import AppHeader from "../components/AppHeader";
-import { Content } from "../../../docs/FAQ.md";
+import { Content, getHeadings } from "../../../docs/FAQ.md";
+
+// The contents, as the old app's FAQ has them: each section (a second-level heading) with its questions under it.
+const headings = getHeadings().filter((h) => h.depth === 2 || h.depth === 3);
+const sections = headings.filter((h) => h.depth === 2).map((section) => {
+  const start = headings.indexOf(section);
+  const next = headings.findIndex((h, i) => i > start && h.depth === 2);
+  return { ...section, questions: headings.slice(start + 1, next < 0 ? undefined : next) };
+});
 import "../styles/global.css";
 ---
 
@@ -17,7 +25,28 @@ import "../styles/global.css";
   <body>
     <AppHeader client:only="solid-js" />
     <main class="page page-single">
-      <article class="view faq-text"><Content /></article>
+      <div class="faq-layout">
+        <nav class="faq-toc" aria-label="Contents">
+          <div class="faq-toc-title">Contents</div>
+          {sections.map((section) => (
+            <details open>
+              <summary><a href={`#${section.slug}`}>{section.text}</a></summary>
+              <ul>{section.questions.map((q) => <li><a href={`#${q.slug}`}>{q.text}</a></li>)}</ul>
+            </details>
+          ))}
+        </nav>
+        <article class="faq-text"><Content /></article>
+      </div>
     </main>
+    <script is:inline>
+      // A link to another file of docs/ (the FAQ names LIFTOVER.md) opens that file on GitHub: this page has no copy.
+      document.querySelectorAll('.faq-text a[href$=".md"]').forEach(function (a) {
+        const href = a.getAttribute("href");
+        if (!/^(https?:)?\/\//.test(href) && !href.startsWith("#")) {
+          a.href = "https://github.com/dna-seq/just-dna-lite/blob/main/docs/" + href.replace(/^\.\//, "");
+          a.target = "_blank"; a.rel = "noopener";
+        }
+      });
+    </script>
   </body>
 </html>
