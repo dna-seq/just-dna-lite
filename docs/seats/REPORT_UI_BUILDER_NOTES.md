@@ -3,7 +3,15 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~05:45 CET)
+## Open (2026-12-22 ~06:20 CET)
+
+- **Comparison past the right edge + phone cards: done in 4bbc31c (pushed), residuals: at 1280 px 27 of 164 tables with a
+  Phenotype column scroll up to 40 px (said to Anton).** The comparison's widths lost on specificity to the one-person
+  table's (Finding 14rem); cards under 600 px from `data-label`; each person's opened details bounded to their card.
+  Screens 653760382 (six steps). Renders and scripts in the data disk's `runs/compare-overflow/` (`measure.py REPORT
+  WIDTHS` counts tables past the window or scrolling inside, `shots.py REPORT PAIR OUT`).
+- **Next:** (3) the sequencing-quality table on `.../qc`; (4) "your file" / "you carry" in a comparison's At a glance.
+
 
 - **Chart names and sample scoring (the lead's eacd959): done in 36009c7 and 31f8d72 (pushed), residuals: the lead's
   answer below.** The cohort chart passes `names` (`seriesNames` over the stored members); the sample tab scores
