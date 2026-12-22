@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 import polars as pl
+from pydantic import BaseModel, Field
 from eliot import log_message, start_action
 from just_prs import resolve_cache_dir
 from just_prs.enrich import enrich_prs_result
@@ -49,6 +50,15 @@ PRS_SCORES_DIRNAME = "prs_scores"
 #: `variants_matched`, `variants_total`, `reference_panel_ancestry`, `trait_reported`, `curation_status`,
 #: `higher_percentile_means`. An id it could not score is left out.
 Scorer = Callable[[Path, list[str], str], list[dict]]
+#: A scorer's row for an id it could not score carries only ``pgs_id`` and this key, the reason in just-prs's words
+#: (its batch outcome's error), so a job can say why instead of "not scored" (report-ui-builder, 2026-12-22:
+#: PGS000027 left a cohort job "succeeded" with no trace but the id's absence).
+UNSCORED_KEY = "unscored_reason"
+
+
+def scored_only(rows: list[dict]) -> list[dict]:
+    """The rows a scorer scored, its unscored ids' rows left out."""
+    return [r for r in rows if UNSCORED_KEY not in r]
 
 _RESEARCH_TIER_TEXT = {
     "research_only": "A research comparison within the reference group, not a calibrated risk.",
@@ -135,7 +145,12 @@ def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list
         precomputed_policy="off",
     )
     best = catalog.best_performance().collect()
-    rows = []
+    rows: list[dict] = []
+    failed = {o.pgs_id: o.error or o.status for o in batch.outcomes if o.status == "failed"}
+    returned = {r.pgs_id for r in batch.results}
+    for pgs_id in pgs_ids:
+        if pgs_id not in returned:
+            rows.append({"pgs_id": pgs_id, UNSCORED_KEY: failed.get(pgs_id, "just-prs returned no result for it")})
     for result in batch.results:
         enriched = enrich_prs_result(result, catalog, best, genome_build="GRCh38", selected_ancestry=ancestry)
         direction = catalog.score_direction(result.pgs_id) or {}
@@ -187,7 +202,7 @@ def _scored_rows_at(sample_dir: Path, cache: Path, declared: list[dict], ancestr
         if record.get("key") == key:
             return record["rows"]
     with start_action(action_type="module_prs:score", module=label, pgs_ids=ids, ancestry=ancestry):
-        rows = (scorer or just_prs_scorer)(normalized, ids, ancestry)
+        rows = scored_only((scorer or just_prs_scorer)(normalized, ids, ancestry))
     # Scoring may have pulled newer distributions: store the key as they now are on disk.
     key = {**key, "reference": reference_key()}
     cache.parent.mkdir(parents=True, exist_ok=True)
@@ -335,27 +350,38 @@ def cached_score(sample_dir: Path, pgs_id: str) -> Optional[dict]:
     return {**record["row"], "ancestry": record["ancestry"]}
 
 
+class ScoredIds(BaseModel):
+    """What `score_ids_cached` found or scored, and why each other id was not scored."""
+
+    rows: dict[str, dict] = Field(default_factory=dict, description="Id -> its row, the ancestry under `ancestry`")
+    unscored: dict[str, str] = Field(default_factory=dict, description="Id -> why it was not scored")
+
+
 def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
-                     scorer: Optional[Scorer] = None) -> dict[str, dict]:
+                     scorer: Optional[Scorer] = None) -> ScoredIds:
     """Each id's row for this sample, scoring in one batch only the ids not cached for this ancestry, and caching
-    each one in its own file. An id the scorer returned nothing for is left out. FileNotFoundError without a
-    normalized parquet (nothing to score)."""
+    each one in its own file. An id the scorer could not score is named with its reason, never cached.
+    FileNotFoundError without a normalized parquet (nothing to score)."""
     normalized = sample_dir / NORMALIZED_PARQUET_NAME
     if not normalized.exists():
         raise FileNotFoundError(f"{sample_dir.name} has no normalized parquet: annotate it first")
     ids = normalize_pgs_ids(pgs_ids)
     found = {i: r for i in ids if (r := cached_score(sample_dir, i)) is not None and r["ancestry"] == ancestry}
     missing = [i for i in ids if i not in found]
+    unscored: dict[str, str] = {}
     if missing:
         with start_action(action_type="module_prs:score_ids", pgs_ids=missing, ancestry=ancestry):
             rows = (scorer or just_prs_scorer)(normalized, missing, ancestry)
+        unscored = {r["pgs_id"]: str(r[UNSCORED_KEY]) for r in rows if UNSCORED_KEY in r}
         key = _score_cache_key(normalized)
         folder = sample_dir / PRS_SCORES_DIRNAME
         folder.mkdir(parents=True, exist_ok=True)
-        for row in rows:
+        for row in scored_only(rows):
             cache = folder / f"{row['pgs_id']}.json"
             tmp = cache.with_suffix(f".{os.getpid()}.tmp")
             tmp.write_text(json.dumps({"key": key, "ancestry": ancestry, "row": row}, indent=1), encoding="utf-8")
             tmp.replace(cache)
             found[row["pgs_id"]] = {**row, "ancestry": ancestry}
-    return {i: found[i] for i in ids if i in found}
+    returned = {i: found[i] for i in ids if i in found}
+    return ScoredIds(rows=returned, unscored={i: unscored.get(i, "the scorer returned no result for it")
+                                              for i in ids if i not in returned})

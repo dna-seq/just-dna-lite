@@ -53,9 +53,9 @@ def run_prs(job_dir: Path) -> JobRecord:
                 sample.status = "failed"
                 sample.error = f"{type(exc).__name__}: {exc}"
             else:
-                unscored = [i for i in request.pgs_ids if i not in scored]
                 sample.status = "succeeded"
-                sample.error = f"not scored: {', '.join(unscored)}" if unscored else None
+                sample.error = ("not scored: " + "; ".join(f"{i} ({why})" for i, why in scored.unscored.items())
+                                if scored.unscored else None)
             sample.finished_at = utc_now()
             save_job(record)
 

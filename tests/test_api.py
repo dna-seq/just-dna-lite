@@ -27,6 +27,7 @@ import httpx
 import uvicorn
 from dagster import AssetKey, AssetMaterialization, DagsterInstance, MetadataValue
 import polars as pl
+from just_prs.models import PRSBatchOutcome, PRSBatchResult
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 import pytest
@@ -812,18 +813,23 @@ class _FakeScorer:
         return [{"pgs_id": i, "percentile": float(int(i[-2:]) + len(ancestry)), "percentile_reliable": True,
                  "percentile_caveat": "", "match_rate": 0.9, "trait_reported": f"trait {i}",
                  "curation_status": "resolved", "higher_percentile_means": "higher risk"} for i in pgs_ids
-                if i != "PGS999999"]
+                if i not in ("PGS999999", "PGS888888")] + [
+            {"pgs_id": i, module_prs.UNSCORED_KEY: "scoring file not found"} for i in pgs_ids if i == "PGS888888"]
 
 
 def test_scores_are_cached_one_file_per_id_and_scored_again_only_when_stale(home: Path) -> None:
     folder = _prepared(home, "alice", "s1")
     scorer = _FakeScorer()
     first = module_prs.score_ids_cached(folder, ["PGS000018", "PGS000011"], "EUR", scorer)
-    assert set(first) == {"PGS000018", "PGS000011"} and scorer.asked == [["PGS000018", "PGS000011"]]
-    again = module_prs.score_ids_cached(folder, ["pgs000011", "PGS000013", "PGS999999"], "EUR", scorer)
-    assert scorer.asked[-1] == ["PGS000013", "PGS999999"]                 # only what was not cached
-    assert set(again) == {"PGS000011", "PGS000013"}                        # an unscored id is left out
-    assert again["PGS000011"] == first["PGS000011"]
+    assert set(first.rows) == {"PGS000018", "PGS000011"} and scorer.asked == [["PGS000018", "PGS000011"]]
+    assert first.unscored == {}
+    again = module_prs.score_ids_cached(folder, ["pgs000011", "PGS000013", "PGS999999", "PGS888888"], "EUR", scorer)
+    assert scorer.asked[-1] == ["PGS000013", "PGS999999", "PGS888888"]    # only what was not cached
+    assert set(again.rows) == {"PGS000011", "PGS000013"}                   # an unscored id is left out, with why
+    assert again.unscored == {"PGS999999": "the scorer returned no result for it",
+                              "PGS888888": "scoring file not found"}
+    assert module_prs.cached_score(folder, "PGS888888") is None            # a failure is never cached
+    assert again.rows["PGS000011"] == first.rows["PGS000011"]
     module_prs.score_ids_cached(folder, ["PGS000011"], "AFR", scorer)      # another ancestry: scored again
     assert scorer.asked[-1] == ["PGS000011"]
     normalized = folder / "user_vcf_normalized.parquet"
@@ -831,6 +837,27 @@ def test_scores_are_cached_one_file_per_id_and_scored_again_only_when_stale(home
     assert module_prs.cached_score(folder, "PGS000018") is None
     with pytest.raises(FileNotFoundError):
         module_prs.score_ids_cached(home / "output" / "alice" / "absent", ["PGS000018"], "EUR", scorer)
+
+
+def test_just_prs_s_failure_reaches_the_scorer_s_rows_with_its_words(monkeypatch: pytest.MonkeyPatch,
+                                                                    tmp_path: Path) -> None:
+    """report-ui-builder, 2026-12-22: PGS000027 ended a cohort job "succeeded" with nothing but the id's absence."""
+    class FailingCatalog:
+        def __init__(self, cache_dir: object) -> None:
+            pass
+
+        def compute_prs_batch(self, normalized: Path, pgs_ids: list[str], **kwargs: object) -> PRSBatchResult:
+            return PRSBatchResult(outcomes=[PRSBatchOutcome(pgs_id="PGS000027", status="failed",
+                                                            error="HTTP 404 for the scoring file")])
+
+        def best_performance(self) -> pl.LazyFrame:
+            return pl.LazyFrame()
+
+    monkeypatch.setattr(module_prs, "PRSCatalog", FailingCatalog)
+    monkeypatch.setattr(module_prs, "_genotypes", lambda normalized: pl.LazyFrame())
+    rows = module_prs.just_prs_scorer(tmp_path / "n.parquet", ["PGS000027", "PGS000028"], "EUR")
+    assert rows == [{"pgs_id": "PGS000027", module_prs.UNSCORED_KEY: "HTTP 404 for the scoring file"},
+                    {"pgs_id": "PGS000028", module_prs.UNSCORED_KEY: "just-prs returned no result for it"}]
 
 
 def test_a_cohort_prs_job_scores_each_person_and_the_table_shows_where_each_cell_came_from(
@@ -854,7 +881,7 @@ def test_a_cohort_prs_job_scores_each_person_and_the_table_shows_where_each_cell
     assert record.kind == "prs" and record.prs.pgs_ids == ["PGS000018", "PGS999999"]
     done = prs_worker.run_prs(jobs.job_dir(record.job_id))
     assert done.status == "succeeded"
-    assert [s.error for s in done.samples] == ["not scored: PGS999999"] * 2
+    assert [s.error for s in done.samples] == ["not scored: PGS999999 (the scorer returned no result for it)"] * 2
 
     table = client.get(url).json()
     assert table["members"] == ["alice/s1", "alice/s2"] and table["not_ready"] == {}
