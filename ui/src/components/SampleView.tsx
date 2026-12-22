@@ -81,6 +81,8 @@ export function ReportItem(props: {
   extra?: JSX.Element;
   fileName?: string;
   latest?: boolean;
+  /** The badge's word for the latest item: "Last completed" while a newer run goes (astra's round 2, item 5). */
+  latestWord?: string;
   action?: string;
 }) {
   return (
@@ -89,7 +91,7 @@ export function ReportItem(props: {
       <div class="content">
         <div class="header">
           {props.name}
-          <Show when={props.latest}> <span class="ui mini teal label">Latest</span></Show>
+          <Show when={props.latest}> <span class="ui mini teal label">{props.latestWord ?? "Latest"}</span></Show>
         </div>
         <div class="description">
           {props.when}
@@ -129,6 +131,8 @@ export function TabButton(props: {
   colour: string;
   title?: string;
   running?: boolean;
+  /** A problem the tab holds, said on its button so it is seen from the other tabs (a save that failed). */
+  warning?: string;
 }) {
   const active = () => props.current === props.id;
   return (
@@ -141,7 +145,14 @@ export function TabButton(props: {
           <i class="sync alternate loading icon" aria-hidden="true" />
         </span>
       </Show>
-      <Show when={!props.running && props.count !== null && props.count !== undefined}>
+      <Show when={props.warning}>
+        {(warning) => (
+          <span class="ui mini circular red label" title={warning()} aria-label={warning()}>
+            <i class="exclamation icon" aria-hidden="true" />
+          </span>
+        )}
+      </Show>
+      <Show when={!props.warning && !props.running && props.count !== null && props.count !== undefined}>
         <span class={`ui mini circular ${props.colour} label`} title={props.title}>{props.count}</span>
       </Show>
     </button>

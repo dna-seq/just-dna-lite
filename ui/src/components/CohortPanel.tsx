@@ -1,4 +1,4 @@
-import { createMemo, createResource, createSignal, For, Match, onCleanup, Show, Switch, type Resource } from "solid-js";
+import { createMemo, createResource, createSignal, For, Match, onCleanup, Show, Switch, type Resource, type Signal } from "solid-js";
 import {
   getCohortPrs,
   getCohortPrsChart,
@@ -127,6 +127,18 @@ export function CohortView(props: ViewProps) {
   const [startError, setStartError] = createSignal<string | null>(null);
   const [adding, setAdding] = createSignal(false);
   const [prsRunning, setPrsRunning] = createSignal(false);
+  // About's drafts and save states live here, not in About, so a failed save and its Retry outlive a tab switch
+  // (astra's round 2, item 5).
+  const draft: AboutDraft = {
+    name: createSignal(props.cohort?.name ?? ""),
+    about: createSignal(props.cohort?.description ?? ""),
+    nameState: createSignal<SaveState>("idle"),
+    aboutState: createSignal<SaveState>("idle"),
+  };
+  const unsaved = () =>
+    draft.nameState[0]() === "failed" || draft.aboutState[0]() === "failed"
+      ? "A change on About cohort was not saved: open the tab to retry it."
+      : undefined;
   let stopFollowing: (() => void) | null = null;
   onCleanup(() => stopFollowing?.());
 
@@ -278,7 +290,7 @@ export function CohortView(props: ViewProps) {
       </p>
       <nav class="ui top attached tabular menu sample-tabs" role="tablist" aria-label="Cohort views">
         <TabButton id="about" current={tab()} onSelect={setTab} icon="info circle" label="About cohort"
-                   count={allIds().length} colour="grey" title="Samples in the cohort" />
+                   count={allIds().length} colour="grey" title="Samples in the cohort" warning={unsaved()} />
         <TabButton id="reports" current={tab()} onSelect={setTab} icon="file alternate outline" label="Reports"
                    count={ownComparisons().length + ownReportCount()} colour="pink" title="Comparisons and each sample's reports"
                    running={running()} />
@@ -291,7 +303,7 @@ export function CohortView(props: ViewProps) {
             <AboutCohort {...props} members={members()} allIds={allIds()} pending={pending()} gone={gone()}
                          memberLabel={memberLabel} download={download()} downloading={downloading()}
                          onDownload={() => void startDownload()} startError={startError()} shared={shared()}
-                         editable={editable()} adding={adding()} onAdding={setAdding} />
+                         editable={editable()} adding={adding()} onAdding={setAdding} draft={draft} />
           </Match>
           <Match when={tab() === "reports"}>
             <Show when={startError()}>
@@ -367,6 +379,7 @@ export function CohortView(props: ViewProps) {
                         name={`${comparison.labels.join(" and ") || comparison.name}: ${comparisonWords(comparison)}`}
                         fileName={`${comparison.name}\n${comparison.modules.map(props.moduleTitle).join(", ")}`}
                         latest={comparison.name === latestName()}
+                        latestWord={running() ? "Last completed" : undefined}
                         action="Open comparison"
                         when={dateFormat.format(new Date(comparison.modified_at))}
                         extra={<>
@@ -431,6 +444,14 @@ export function CohortView(props: ViewProps) {
 
 export type SaveState = "idle" | "saving" | "saved" | "failed";
 
+/** About cohort's name and About text as typed, and whether each was saved, held by the cohort view. */
+export interface AboutDraft {
+  name: Signal<string>;
+  about: Signal<string>;
+  nameState: Signal<SaveState>;
+  aboutState: Signal<SaveState>;
+}
+
 /** Saving… / Saved / Not saved, beside a field saved on change (astra, 653706197, item 4). */
 export function SaveNote(props: { state: SaveState; onRetry: () => void }) {
   return (
@@ -471,13 +492,14 @@ function AboutCohort(props: ViewProps & {
   editable: boolean;
   adding: boolean;
   onAdding: (on: boolean) => void;
+  draft: AboutDraft;
 }) {
   const [query, setQuery] = createSignal("");
   const [busy, setBusy] = createSignal(false);
-  const [name, setName] = createSignal(props.cohort?.name ?? "");
-  const [about, setAbout] = createSignal(props.cohort?.description ?? "");
-  const [nameState, setNameState] = createSignal<SaveState>("idle");
-  const [aboutState, setAboutState] = createSignal<SaveState>("idle");
+  const [name, setName] = props.draft.name;
+  const [about, setAbout] = props.draft.about;
+  const [nameState, setNameState] = props.draft.nameState;
+  const [aboutState, setAboutState] = props.draft.aboutState;
   const [undo, setUndo] = createSignal<{ label: string; members: string[] } | null>(null);
   let picker: HTMLDivElement | undefined;
   let search: HTMLInputElement | undefined;
