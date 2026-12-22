@@ -11,6 +11,11 @@ beside this file.
   1100 px. Anton asked for **HTML attachments instead of screenshots** for reports (653873203): sent as a zip
   (653879843), since Zulip refuses files over 10 MiB and the pair is 12 MB (zip 4 MB). Rerender:
   `runs/hscroll/job.sbatch` on compute (about 4 to 6 min).
+- **Anton's comparison-page round (653891477, 653892465), done in 3fa9cba, b950fb7, 4ee99a5; zip sent 653899854.**
+  Tabs wrap (sticky only >= 1000x700), page `min(2000px, 100% - 32px)`, Overview opens on `comparison_overview`
+  (who, per-section kinds, each person's counts), At a glance in columns, outer join via `site_genotypes.py`
+  (called, else reference inferred through `restorable_sites`, else no reading), per-person uncovered list dropped.
+  Not yet seen: the seven-person family page with these (render ~10 min; private, check locally only).
 - **astra round 4 (653775974): done in 62dbcd6**, posted 653877042. `runs/round4/repro.py BASE OUT name|about fail|ok`.
 
 - **Running badge: seen and posted to astra (653769009).** `runs/ui_shot_running.py BASE OUT` fakes the comparison's start
