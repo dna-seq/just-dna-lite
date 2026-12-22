@@ -3,7 +3,41 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~23:45 CET): the independent review's 16 items, and what tonight landed
+## Open (2026-12-23 ~01:45 CET): the comparison becomes a datagrid; waiting on Anton's pick
+
+Anton on the seven-person comparison (654082266 to 654086436, `#just-dna-lite > comparison report`): the per-person
+cards above the table are "a total mess" and not needed; the open row's cards are "disgraceful"; he asked for datagrids
+with details in the cells, a survey of grids updated in 2026, and a tested popup. His five other points, my reading
+posted as a table (654088277): *Open all* does not change the table's height (the one-window scroll box); the same
+conclusion repeated for everyone, saying "you"; papers in Evidence not links; studies repeated per person though they
+belong to the position; scores as 21 unnamed rows, with no by-trait distribution charts as the old UI has.
+
+- **Nothing is built or changed in the repository.** Posted: a drawn mockup (654085829), then the survey with a working
+  test page, `runs/grid/grid_test_tabulator.html` (654090512): Tabulator 6.7.1 with the family's 337 Coronary positions,
+  one column per person, three ways to open details (under the row, the cell grows, a popup with next person / next
+  position), papers as PubMed links, filters, sort by a person. Clicked through by `runs/grid/try_tab.py PAGE OUTDIR`.
+  Generators: `runs/grid/extract2.py REPORT OUT.json MODULE_ID` (run with the worktree's `uv run`; it restores deferred
+  rows) and `gen_tab.py`. The libraries are unpacked in `runs/grid/lib/` (Tabulator, AG Grid Community 37).
+- **The open decision (red line, 654090512): which grid and which way to open details.** My default: Tabulator, details
+  under the row (texts once per genotype with the names sharing it, studies once), a popup on a cell for a quick look.
+  Inlining a grid library into the report is a new dependency, so it waits for his word; I said I start on the default.
+  Found by trying: a growing cell is poor for the module's text (about 120 words made a 200 px cell 900 px tall).
+- **What the build must cover, whatever the grid:** no cards above the table, each person's read and higher-risk counts
+  under their name; no one-window scroll box; a shared text once; studies once per position; PubMed links in Evidence;
+  the comparison's scores as one row per score with a column per person, and the old UI's by-trait distribution chart.
+  check-report reads `div.person-col`, `td.genotype-cell`, `.finding-cell`, `span.effect-bar` and the detail row after
+  each summary row (`report_check.py`), and `tests/test_compare_report.py` pins the header markup: both change with it.
+- **Asked the curation model reviewer for layout ideas** on Anton's word (654086049, with the public pair's pictures);
+  no answer yet. Agreed with the curation lead (654083009): a table may scroll sideways where the page says so, never
+  overflow silently; to be written into the layout page with this change.
+- **The render job 6995712 was cancelled by me** (it would have rendered a half-edited worktree). The comparisons at
+  342c7f6 (closest reference group, no page-wide higher-risk list) are therefore **not rendered and not posted**;
+  astra verified the patch on its own render (654083620) and suggests the explanation under the row label on a phone.
+  Submit `runs/rerun/compare.sbatch` again once the grid lands, from a committed and pushed state.
+- The lead's review items still open after the grid: 13, 2, 3, 4, then 5 to 11 and 14 (list below).
+
+## Earlier (2026-12-22 ~23:45 CET)
+: the independent review's 16 items, and what tonight landed
 
 **The lead's independent review of main at f8700b7 (654071911): these are mine, most severe first; none started unless
 marked.** Its screenshots: the main clone's `.claude/worktrees/agent-a081a453ac8aef170/review_scratch/shots/`.
