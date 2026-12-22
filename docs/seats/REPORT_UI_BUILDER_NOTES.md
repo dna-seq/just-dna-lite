@@ -3,7 +3,7 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~02:40 CET; Anton away since ~22:30, unattended)
+## Open (2026-12-22 ~04:30 CET; Anton away since ~22:30, unattended)
 
 - **The large comparison (Anton's 🔴, desk [#233](https://github.com/longevity-genie/desk/issues/233), held under the
   daily budget; chat 653720162, human-decisions copy 653720225 edited to say (a) is built).** Built (a) under its
@@ -14,10 +14,12 @@ beside this file.
   653720225 --prefix`… or rewrite its first icon); (b) → build a page per module on top of this.
 - **Job 6984848** (compute, 8 CPU, nice 100, log under the data disk's `runs/compare-deferred/`): rewrites both cohort
   comparisons with b1deb79 (pair into `cohort-review/comparisons`, seven people into `ofamily-private/comparisons`).
-  Was PENDING (AssocGrpCpuLimit, itmz at 317 of 320) at 02:40. **When done:** check sizes, tell Anton the seven-person
+  Still PENDING (AssocGrpCpuLimit) at 04:30. **When done:** check sizes, tell Anton the seven-person
   file **by direct message only** (O-family rule below), the pair in `#just-dna-lite > comparison report`.
-- **check-report cannot read a comparison's manifest** (pre-existing, `AttributeError: 'str' object has no attribute
-  'get'` in `_check_empty_displays`: a comparison manifest lists module names, not records). Item to fix (unattended).
+- **check-report reads a comparison per person: done in 56feb1f (pushed, 04:xx CET 12-22), residuals: none.** On the
+  stale 23:54 pair: 16,002 passed, 28 failed, all "your file" sentences that 2308bf3 already fixed. When job 6984848
+  rewrites the pair, run `pipelines check-report --no-layout` on the new file: expect 0 failed (exit 4, the
+  comparison manifest is not assessed). Took ~40 s and 1.4 GB on the 113 MB page.
 - Landed tonight after the reset handoff: b1deb79 (compressed rows), 7368f98 (Sample editor *Details* per row on the
   lead's `.../details` route; screens 653730793), f8c7ca3 (a not-downloaded member named by the example's label;
   download flow viewed end to end on a server with empty data folders under the data disk's `runs/download-view/`;
