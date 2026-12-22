@@ -342,6 +342,20 @@ def test_test_connection_uses_the_saved_settings_and_names_a_dead_server(
     assert answer["ok"] is False and dead in answer["message"]
 
 
+def test_the_saved_key_goes_only_to_the_saved_address(
+    client: TestClient, upstream: FakeUpstream, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """The review, 2026-12-22: a test of any address the body named was sent the saved key."""
+    upstream.model_list_auth.clear()                                    # the fake server is shared between tests
+    monkeypatch.setenv(local_model.API_KEY_ENV, SECRET)
+    monkeypatch.setenv(local_model.BASE_URL_ENV, f"http://127.0.0.1:{free_port()}/v1")   # saved: another server
+    assert client.post("/api/settings/local-model/test", json={"base_url": upstream.base_url}).json()["ok"] is True
+    assert len(upstream.model_list_auth) == 1 and SECRET not in upstream.model_list_auth[0]   # not to a server not saved
+    monkeypatch.setenv(local_model.BASE_URL_ENV, upstream.base_url + "/")
+    client.post("/api/settings/local-model/test", json={"base_url": upstream.base_url})
+    assert upstream.model_list_auth[-1] == f"Bearer {SECRET}"            # the saved address still gets its key
+
+
 def test_test_connection_gives_up_after_its_bound(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     """A server that accepts the connection and never answers holds the test for the bound, not the SDK's 300 s."""
     monkeypatch.setattr(local_model, "TEST_TIMEOUT_S", 0.5)

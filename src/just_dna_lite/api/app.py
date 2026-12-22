@@ -49,6 +49,7 @@ from just_dna_pipelines.lite_mcp import (
     server,
 )
 from just_dna_pipelines.lite_mcp.cohort_ops import COHORT_DESCRIPTION_MAX, COHORT_NAME_MAX, ComparisonFile
+from just_dna_pipelines.lite_mcp import cohorts as cohorts_store
 from just_dna_pipelines.lite_mcp.cohorts import Cohort, CohortState
 from just_dna_pipelines.lite_mcp.examples import ExampleCohortView
 from just_dna_pipelines.lite_mcp.catalog import InstallResult, ModuleSummary, SampleInfo, SampleListing
@@ -233,6 +234,8 @@ def ops_errors(invalid_status: int = status.HTTP_400_BAD_REQUEST) -> Iterator[No
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except cohort_ops.Invalid as exc:
         raise HTTPException(status_code=invalid_status, detail=str(exc)) from exc
+    except cohorts_store.CohortFileBroken as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
 @contextmanager
@@ -532,7 +535,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
             view = server.start_annotation(
                 samples=body.samples,
                 modules=body.modules,
-                user=body.user,
+                user=safe_component(body.user, "user"),
                 ensembl=body.ensembl,
                 reuse_normalized=body.reuse_normalized,
                 pgs_ids=body.pgs_ids,

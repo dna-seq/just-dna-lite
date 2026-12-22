@@ -24,8 +24,11 @@ import re
 import secrets
 import threading
 from pathlib import Path
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any, Callable, Optional
 
+from filelock import FileLock
 from pydantic import BaseModel, Field, computed_field
 
 from just_dna_pipelines.annotation.resources import get_user_output_dir
@@ -38,6 +41,20 @@ COHORT_ID_PREFIX = "c-"
 COHORT_ID_PATTERN = re.compile(r"^c-[0-9a-f]{8}$")
 
 _WRITE_LOCK = threading.Lock()
+
+
+class CohortFileBroken(ValueError):
+    """The user's cohorts.json is not readable JSON; nothing is written over it."""
+
+
+@contextmanager
+def _locked(user: str) -> Iterator[None]:
+    """This process's lock, then a file lock beside the user's cohorts.json: the MCP server and the API are separate
+    processes (``uv run start``), and both read, edit and write the file."""
+    path = cohorts_path(user)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _WRITE_LOCK, FileLock(str(path.with_name(f".{path.name}.lock")), timeout=30):
+        yield
 
 
 class Cohort(BaseModel):
@@ -144,7 +161,10 @@ def _read(user: str) -> CohortList:
     path = cohorts_path(user)
     if not path.is_file():
         return CohortList()
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise CohortFileBroken(f"{path.name} of {user} is not readable JSON ({exc}); restore or remove it") from exc
     if "cohorts" not in raw and ("current" in raw or "previous" in raw):
         converted = _from_current_and_previous(raw)
         write_json(path, _stored(converted))
@@ -154,13 +174,13 @@ def _read(user: str) -> CohortList:
 
 def read_cohorts(user: str) -> CohortState:
     """The user's cohorts; an empty list when the user has never saved any (reading writes nothing then)."""
-    with _WRITE_LOCK:
+    with _locked(user):
         return CohortState.model_validate(_read(user).model_dump())
 
 
 def _change(user: str, edit: Callable[[list[Cohort]], list[Cohort]]) -> CohortState:
     """Read, apply *edit* to the list, write it stamped; all under the lock. *edit* may raise to write nothing."""
-    with _WRITE_LOCK:
+    with _locked(user):
         state = _read(user)
         stored = CohortList(cohorts=edit(list(state.cohorts)), updated_at=utc_now())
         write_json(cohorts_path(user), _stored(stored))

@@ -10,6 +10,7 @@ lets a later install replace an earlier iteration without ever touching a regist
 from __future__ import annotations
 
 import json
+import uuid
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
@@ -401,7 +402,12 @@ def resolve_module_names(requested: list[str]) -> tuple[list[str], list[str]]:
 
 
 def write_json(path: Path, payload: object) -> None:
+    """Write *payload* to *path* atomically. The temporary file is named per call: one shared name let two
+    processes (the MCP server and the API) write into the same temp file and leave unparseable JSON (2026-12-22)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
-    tmp.replace(path)
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        tmp.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)

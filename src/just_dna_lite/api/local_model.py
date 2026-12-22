@@ -122,10 +122,13 @@ async def test_local_model_connection(body: LocalModelTest) -> ConnectionCheck:
     base_url = (body.base_url if body.base_url is not None else os.getenv(BASE_URL_ENV, "")).strip()
     if not is_valid_base_url(base_url):
         raise _not_a_url(base_url)
+    # The saved key goes only to the saved address: a test of another address sent it there (the review, 2026-12-22).
+    saved_url = os.getenv(BASE_URL_ENV, "").strip()
+    saved_key = os.getenv(API_KEY_ENV, "") if base_url.rstrip("/") == saved_url.rstrip("/") else ""
     config = LocalLlmConfig(
         base_url=base_url,
         model=(body.model if body.model is not None else os.getenv(MODEL_ENV, "")).strip(),
-        api_key=(body.api_key if body.api_key is not None else os.getenv(API_KEY_ENV, "")).strip(),
+        api_key=(body.api_key if body.api_key is not None else saved_key).strip(),
     )
     try:
         ok, message = await asyncio.wait_for(check_connection(config), timeout=TEST_TIMEOUT_S)

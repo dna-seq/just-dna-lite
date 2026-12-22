@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from eliot import log_message
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.resources import get_user_output_dir
@@ -359,7 +360,22 @@ def _sample_id_of(folder: str) -> str:
     """``user/sample`` for a sample folder under the user output directory, else the folder as written."""
     path = Path(folder)
     root = get_user_output_dir()
-    return "/".join(path.relative_to(root).parts) if path.is_relative_to(root) else folder
+    if path.is_relative_to(root):
+        return "/".join(path.relative_to(root).parts)
+    # Written under another output directory (the data moved: a new JUST_DNA_PIPELINES_OUTPUT_DIR, a container
+    # mount, a reclone): a sample folder is always <output>/<user>/<sample>, so its last two parts name it.
+    return "/".join(path.parts[-2:]) if len(path.parts) >= 2 else folder
+
+
+def _read_manifest(path: Path) -> dict[str, Any]:
+    """A comparison's manifest, or {} when it is missing or unreadable: one broken file must not hide the list."""
+    if not path.is_file():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        log_message(message_type="comparison_manifest_unreadable", path=str(path), error=str(exc))
+        return {}
 
 
 def list_comparisons(user: str) -> list[ComparisonFile]:
@@ -372,7 +388,7 @@ def list_comparisons(user: str) -> list[ComparisonFile]:
     files: list[ComparisonFile] = []
     for path, stat in stats:
         manifest_path = path.with_suffix(".manifest.json")
-        manifest: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+        manifest = _read_manifest(manifest_path)
         files.append(ComparisonFile(
             name=path.name,
             size_bytes=stat.st_size,

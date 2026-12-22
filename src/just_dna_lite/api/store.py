@@ -14,6 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Optional
 
+import httpx
 from eliot import log_message
 from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
@@ -123,9 +124,14 @@ def installed_version(namespace: str, name: str, modules_dir: Optional[Path] = N
     return identity.get("version")
 
 
-def _registry_failure(store: RegistryStore, exc: RegistryError) -> HTTPException:
-    code = status.HTTP_404_NOT_FOUND if exc.status_code == 404 else status.HTTP_502_BAD_GATEWAY
-    return HTTPException(status_code=code, detail=f"Module store {store.base_url} answered: {exc}")
+def _registry_failure(store: RegistryStore, exc: Exception) -> HTTPException:
+    """A 404 for what the store does not have; a 502 naming the store for anything else, a store that cannot be
+    reached included (offline, the proxy unset, IPv6 only: the review, 2026-12-22, saw a bare 500)."""
+    if isinstance(exc, RegistryError):
+        code = status.HTTP_404_NOT_FOUND if exc.status_code == 404 else status.HTTP_502_BAD_GATEWAY
+        return HTTPException(status_code=code, detail=f"Module store {store.base_url} answered: {exc}")
+    return HTTPException(status_code=status.HTTP_502_BAD_GATEWAY,
+                         detail=f"Module store {store.base_url} could not be reached: {type(exc).__name__}: {exc}")
 
 
 def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
@@ -136,7 +142,7 @@ def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
     try:
         with client(store.base_url, _token(store)) as c:
             found = c.list_modules(q=q or None, page=page, per_page=per_page)
-    except RegistryError as exc:
+    except (RegistryError, httpx.HTTPError) as exc:
         raise _registry_failure(store, exc) from exc
     items = []
     for card in found.get("items", []):
@@ -172,7 +178,7 @@ def install(namespace: str, name: str, body: StoreInstall, client: Optional[Clie
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                                     detail=f"{namespace}/{name} has no published version on {store.base_url}")
         installer(namespace, name, version, store.base_url, token)
-    except RegistryError as exc:
+    except (RegistryError, httpx.HTTPError) as exc:
         raise _registry_failure(store, exc) from exc
     catalog.refresh()
     log_message(message_type="api:store_install", module=f"{namespace}/{name}", version=version, store=store.key)

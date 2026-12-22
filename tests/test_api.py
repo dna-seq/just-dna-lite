@@ -1173,6 +1173,37 @@ def test_concurrent_changes_to_one_user_s_cohorts_all_land(home: Path) -> None:
     assert len(made) == workers
 
 
+PROCESS_WRITER = """
+import sys
+from just_dna_pipelines.lite_mcp import cohorts
+for i in range(int(sys.argv[2])):
+    cohorts.create_cohort("alice", f"{sys.argv[1]}-{i}", [])
+"""
+
+
+def test_two_processes_changing_one_user_s_cohorts_lose_nothing(home: Path) -> None:
+    """`uv run start` runs the MCP server and the API as separate processes; both write cohorts.json (the review,
+    2026-12-22: one shared temp name and a per-process lock left unparseable JSON)."""
+    per_process = 25
+    procs = [subprocess.Popen([sys.executable, "-c", PROCESS_WRITER, name, str(per_process)], env=os.environ.copy())
+             for name in ("mcp", "api", "cli")]
+    assert [p.wait(timeout=300) for p in procs] == [0, 0, 0]
+    names = sorted(c.name for c in cohorts.read_cohorts("alice").cohorts)
+    assert names == sorted(f"{n}-{i}" for n in ("mcp", "api", "cli") for i in range(per_process))
+    assert not list(cohorts.cohorts_path("alice").parent.glob(".cohorts.json.*.tmp"))
+
+
+def test_a_broken_cohorts_file_is_named_and_never_written_over(client: TestClient, home: Path) -> None:
+    path = cohorts.cohorts_path("alice")
+    path.parent.mkdir(parents=True)
+    path.write_text('{"cohorts": [', encoding="utf-8")
+    for method, url, body in (("GET", "/api/users/alice/cohorts", None),
+                              ("POST", "/api/users/alice/cohorts", {"members": []})):
+        response = client.request(method, url, json=body)
+        assert response.status_code == 409 and "cohorts.json" in response.json()["detail"], response.text
+    assert path.read_text(encoding="utf-8") == '{"cohorts": ['
+
+
 @pytest.mark.parametrize(
     "members",
     [["alice"], ["alice/s1/x"], ["../s1"], ["alice/.."], ["alice/nope"], ["alice/s1", "alice/s1"], ["carol/s1"]],
@@ -1743,6 +1774,26 @@ def test_store_install_and_removal_refuse_what_they_cannot_do(
     assert client.post("/api/store/modules/a/b/install", json={"store": "no-such-store"}).status_code == 404
     assert client.post("/api/store/modules/..hidden/x/install", json={}).status_code == 400
     assert not any(store_home.iterdir())
+
+
+def test_a_store_that_cannot_be_reached_is_a_502_naming_it(
+        client: TestClient, store_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def unreachable(*args: object, **kwargs: object) -> dict:
+        raise httpx.ConnectError("Network is unreachable")
+
+    monkeypatch.setattr(FakeRegistry, "list_modules", unreachable)
+    monkeypatch.setattr(FakeRegistry, "get_module", unreachable)
+    default = next(s for s in client.get("/api/store/stores").json() if s["default"])
+    for response in (client.get("/api/store/modules"),
+                     client.post("/api/store/modules/just-dna-seq/lactose_tolerance/install", json={})):
+        assert response.status_code == 502 and default["url"] in response.json()["detail"], response.text
+    assert not any(store_home.iterdir())
+
+
+def test_annotation_refuses_a_user_that_is_not_one_folder(client: TestClient, home: Path) -> None:
+    for user in ("../..", "a/b", ".hidden"):
+        response = client.post("/api/annotations", json={"samples": ["x.vcf"], "modules": ["m"], "user": user})
+        assert response.status_code == 400 and "is not a valid user" in response.json()["detail"], (user, response.text)
 
 
 def test_removing_a_default_store_module_keeps_it_removed(client: TestClient, store_home: Path) -> None:

@@ -31,6 +31,8 @@ class FakeUpstream:
         #: Models that send part of an answer and then drop the connection.
         self.breaks: set[str] = set()
         self.received: list[dict] = []
+        #: The Authorization header of each /models request ("" when none was sent).
+        self.model_list_auth: list[str] = []
         self.base_url = ""
 
     @staticmethod
@@ -42,7 +44,8 @@ class FakeUpstream:
         app = FastAPI()
 
         @app.get("/v1/models")
-        async def models() -> dict:
+        async def models(request: Request) -> dict:
+            self.model_list_auth.append(request.headers.get("authorization", ""))
             return {
                 "object": "list",
                 "data": [{"id": m, "object": "model", "created": 0, "owned_by": "test"} for m in self.models],

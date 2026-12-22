@@ -177,6 +177,16 @@ group kept whole when its label or any of its scores matches), largest first, ea
 model, absolute risk, signal, consistency and the models not counted with why. A chart whose scores have no panel in the
 drawn ancestry is a 422 (it was a 500 on Anton's machine). Tests: `tests/test_api.py`.
 
+**Shared files and secrets** (the independent review, 2026-12-22): `cohorts.json` is changed under this process's lock
+and a file lock beside it (`cohorts._locked`, filelock), since `uv run start` runs the MCP server and the API as separate
+processes, and `catalog.write_json` names each temporary file per call (one shared `.tmp` name left unparseable JSON with
+two writers); a file that does not parse is `CohortFileBroken`, a 409 naming it, never written over. A comparison whose
+manifest names sample folders under another output directory (the data moved) is mapped by their last two parts, and an
+unreadable manifest no longer hides the list. The local-model test sends the saved key only to the saved address. A
+store that cannot be reached is a 502 naming it. `POST /api/annotations` checks `user` like every route. Tests:
+`tests/test_api.py` (`test_two_processes_changing_one_user_s_cohorts_lose_nothing` runs three writer processes),
+`tests/test_api_settings_and_runs.py`.
+
 **The module store** (`just_dna_lite.api.store`; Anton, 2026-12-22: the new Module Catalog must install and remove as
 the old one does): `GET /api/store/stores` (`get_registry_stores`, the default marked), `GET /api/store/modules?store=&q=&page=&per_page=`
 (the registry's cards, each with the version installed here read from its manifest, or null, and whether `default_modules`
