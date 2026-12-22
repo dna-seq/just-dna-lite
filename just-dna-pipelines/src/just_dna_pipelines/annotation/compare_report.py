@@ -39,13 +39,19 @@ def _key(v: dict) -> str:
     return str(v.get("variant_key") or v.get("rsid") or "")
 
 
+def _same_genotype_key(genotype_str: str) -> tuple[str, ...]:
+    """What makes two genotypes the same: their alleles, as many as there are, whatever the order or phase (A/T, T/A
+    and A|T are one genotype; A and A/A are not). Display text decided it before (astra's review, 2026-12-22)."""
+    return tuple(sorted(report_logic._genotype_alleles(genotype_str or "")))
+
+
 def compare_kind(rows: list[Optional[dict]], labels: list[str]) -> tuple[str, str]:
     """How the people's rows at one position compare, and its words: a missing row is "read for some only", equal
     genotypes "same" (noting an inferred one), else "different", split by whether every genotype was read."""
     present = [(r, label) for r, label in zip(rows, labels) if r is not None]
     if len(present) < len(rows):
         return "one", "Read for " + ", ".join(label for _, label in present) + " only"
-    genotypes = {r.get("genotype_str") or "" for r, _ in present}
+    genotypes = {_same_genotype_key(r.get("genotype_str") or "") for r, _ in present}
     all_read = not any(r.get("restored") for r, _ in present)
     if len(genotypes) == 1:
         return "same", "Same genotype" + ("" if all_read else " (inferred for at least one)")

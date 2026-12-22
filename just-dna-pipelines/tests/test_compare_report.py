@@ -16,6 +16,7 @@ import pytest
 from just_dna_pipelines.annotation import compare_report, report_logic
 from just_dna_pipelines.annotation.deferred_rows import restore_rows
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
+from just_dna_pipelines.annotation.site_genotypes import SiteGenotype
 
 
 def _page(path: Path) -> str:
@@ -661,3 +662,37 @@ def test_a_person_without_a_row_is_shown_with_their_own_file_at_that_position(tm
 def test_an_inferred_difference_is_one_for_two_people_and_some_for_more(rows, words) -> None:
     """Seven people, 2026-12-22: "one inferred" read wrong where several of them were."""
     assert compare_report.compare_kind(rows, ["Anton", "Livia", "Mia"][:len(rows)]) == ("differ-inf", words)
+
+
+def _calls_at_one_site(sample_dir, records: list[tuple[str, str, list[str]]]) -> None:
+    """A normalized parquet holding several passing records at 1:100, each (ref, alt, genotype)."""
+    sample_dir.mkdir()
+    pl.DataFrame({"chrom": ["1"] * len(records), "start": [100] * len(records), "ref": [r for r, _, _ in records],
+                  "alt": [a for _, a, _ in records], "GT": ["0/1"] * len(records), "genotype": [g for _, _, g in records]},
+                 schema={"chrom": pl.String, "start": pl.UInt32, "ref": pl.String, "alt": pl.String, "GT": pl.String,
+                         "genotype": pl.List(pl.String)}).write_parquet(sample_dir / "user_vcf_normalized.parquet")
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_two_records_at_a_position_are_read_by_the_module_s_ref_never_by_row_order(tmp_path, reverse) -> None:
+    """astra's review, 2026-12-22: with two records at one position the answer was the first row's, so reversing them
+    changed the genotype. The record whose ref is the module's is read; two such records that disagree are no reading."""
+    snv_and_indel = [("A", "T", ["A", "T"]), ("AT", "A", ["AT", "A"])]
+    _calls_at_one_site(tmp_path / "one", snv_and_indel[::-1] if reverse else snv_and_indel)
+    assert compare_report.site_genotypes(tmp_path / "one", {("1", 100): "A"})[("1", 100)] == SiteGenotype("called", "A/T")
+    assert compare_report.site_genotypes(tmp_path / "one", {("1", 100): "AT"})[("1", 100)] == SiteGenotype("called", "A/AT")
+    disagree = [("A", "T", ["A", "T"]), ("A", "C", ["A", "C"])]
+    _calls_at_one_site(tmp_path / "two", disagree[::-1] if reverse else disagree)
+    got = compare_report.site_genotypes(tmp_path / "two", {("1", 100): "A"})[("1", 100)]
+    assert got == SiteGenotype("none", reason="conflicting_calls")
+    assert "conflicting_calls" in report_logic.COVERAGE_REASON_TEXT
+
+
+@pytest.mark.parametrize(("a", "b", "kind"), [
+    ("A/T", "A|T", "same"), ("A/T", "T|A", "same"), ("T/A", "A/T", "same"),
+    ("A/T", "A/A", "differ"), ("A", "A/A", "differ"), ("A|T", "A|C", "differ"),
+])
+def test_two_genotypes_are_the_same_when_their_alleles_are_whatever_the_phase(a, b, kind) -> None:
+    """astra's review, 2026-12-22: "Different, all read" for A/T beside A|T. Order and phase do not make a difference;
+    the alleles and how many there are do."""
+    assert compare_report.compare_kind([{"genotype_str": a}, {"genotype_str": b}], ["Anton", "Livia"])[0] == kind

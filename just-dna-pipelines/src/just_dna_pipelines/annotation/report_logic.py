@@ -3723,6 +3723,8 @@ COVERAGE_REASON_TEXT: dict[str, str] = {
     "requires_callable": "your test gave no result here, and the module asks for proof this part was read before it assumes the common version",
     "no_nearby_call": "your test did not read this part of the DNA, or not clearly",
     "unexplained": "for a reason this report could not tell",
+    # A comparison's outer join only (`site_genotypes`): two records at the position that disagree.
+    "conflicting_calls": "your file has more than one result here, and they disagree",
 }
 
 

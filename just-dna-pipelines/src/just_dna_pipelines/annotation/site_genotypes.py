@@ -12,6 +12,10 @@ position and another person has none, this reads the other person's own file the
   restoration refuses a pathogenic one, so the reference allele comes from the position's own `ref`;
 * anything else is no reading, with the reason in `restoration.COVERAGE_REASONS`' words.
 
+A file may hold more than one passing record at a position (an SNV and an indel starting there). Only the records whose
+`ref` is the module's are read; when those still give different genotypes the position is no reading,
+`conflicting_calls`, never the first row's (astra's review, 2026-12-22: the answer followed the row order).
+
 Nothing here writes a finding: the genotype is only what the file says or what restoration would infer.
 """
 
@@ -86,12 +90,18 @@ def site_genotypes(sample_dir: Path, sites: dict[Site, str],
     schema = vcf_lf.collect_schema()
     wanted_cast = wanted.with_columns(pl.col("start").cast(schema["start"]))
     calls = (vcf_lf.join(wanted_cast.lazy(), on=["chrom", "start"], how="semi")
-             .select("chrom", "start", "genotype", "GT").collect())
-    out: dict[Site, SiteGenotype] = {}
-    for chrom, start, alleles, gt in calls.iter_rows():
+             .select("chrom", "start", "ref", "genotype", "GT").collect())
+    found: dict[Site, list[tuple[str, str]]] = {}
+    for chrom, start, ref, alleles, gt in calls.iter_rows():
         letters = _called_genotype(alleles, gt)
-        if letters and (chrom, int(start)) not in out:
-            out[(chrom, int(start))] = SiteGenotype("called", letters)
+        if letters:
+            found.setdefault((chrom, int(start)), []).append((str(ref or ""), letters))
+    out: dict[Site, SiteGenotype] = {}
+    for site, records in found.items():
+        same_ref = [letters for ref, letters in records if sites.get(site) and ref == sites[site]]
+        answers = set(same_ref or [letters for _, letters in records])
+        out[site] = (SiteGenotype("called", answers.pop()) if len(answers) == 1
+                     else SiteGenotype("none", reason="conflicting_calls"))
     absent = {s: ref for s, ref in sites.items() if s not in out}
     if not absent:
         return out
