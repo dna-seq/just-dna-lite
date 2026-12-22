@@ -178,8 +178,6 @@ beside this file.
 ## Small items to file or fix (unattended)
 
 
-- In a comparison the per-person column still says "read from your file"; should name the person.
-- Long trait labels mid-sentence in *What stands out* ("..., The well-known inherited clotting changes").
 - `users/public` and `users/prod-review` runs used the retired HuggingFace coronary 2.0.0 (no genes, no studies):
   never use them for screenshots.
 - The scratch row-and-text diff script (`pair_diff.py`) deserves a home in `scripts/`.
