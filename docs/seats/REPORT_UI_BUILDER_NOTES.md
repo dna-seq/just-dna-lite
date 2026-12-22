@@ -3,7 +3,7 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-22 ~07:15 CET)
+## Open (2026-12-22 ~05:45 CET)
 
 - **Comparison past the right edge + phone cards: done in 4bbc31c (pushed), residuals: at 1280 px 27 of 164 tables with a
   Phenotype column scroll up to 40 px (said to Anton).** The comparison's widths lost on specificity to the one-person
@@ -12,13 +12,12 @@ beside this file.
   WIDTHS` counts tables past the window or scrolling inside, `shots.py REPORT PAIR OUT`).
 - **Sequencing quality: done in a08af4c (pushed), residuals: none.** `SampleQuality.tsx` on the lead's `.../qc`: Files tab
   and the foot of About cohort; screens 653761079 (`runs/compare-overflow/ui_quality.py BASE OUT` on the data disk).
-- **Next: second person in a comparison (unattended).** In the pair rendered at 06:44 (`runs/compare-overflow/pair/`),
-  phrases still say "you": At a glance's standout lines "(study: 1.5× the odds for allele G, you carry 1, ...)" and "These
-  are the results read directly from your file"; the phenotype section's "fits what your file shows", "No position this
-  result reads is listed in your file", "Not in your file. Read as matching the reference", "Read from your file." Each
-  person's block in a comparison should name them (the `whose` / person label the comparison already passes elsewhere).
-  Module conclusions ("At this spot ... you carry one copy") are authored text: leave them. Then check-report on a new pair
-  (it fails "your" beside a named person's ancestry already) and screens.
+- **Second person in a comparison: done in 07beff0, e87de7e, 90e4a94 (pushed), residuals: none.** At a glance, What
+  stands out (`standout_rows` keeps `copies` apart), Combined results, the inferred fold, uncovered calls and AI-link
+  tooltips name the person; gene-pair, Drug Response, members-table and risk-list ids carry the person's slot (the
+  test asserts every id unique). Authored module conclusions keep "you" (the modules' text). Pair in the data disk's
+  `runs/second-person/pair/` (check-report 16,030 passed, 0 failed); screens 653765776 (`runs/second-person/shots.py
+  PAIR OUT NAME`). The strand sentence "so your file may name these two versions" is module data, not ours.
 - Then: wait for astra's round 3 (under 653742635 in `#agent-chat > just-dna-lite UI`).
 
 
