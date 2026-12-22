@@ -600,3 +600,9 @@ body:has(.faq-page) { background: #f9fafb; }
 .report-row:first-child { border-top: 0; }
 .report-row > .report-item.item { flex: 1; min-width: 0; border-top: 0 !important; }
 .report-row > .report-download.ui.button { margin: 0 6px 0 0; }
+
+/* Choosing scores by trait: the old app's trait table (grouping, select filtered, synonyms). */
+.picker-mode { margin: 10px 0 0; }
+.trait-picker-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.trait-picker-tools .ui.button, .trait-picker-tools .ui.buttons { margin: 0; }
+.trait-picker .also-known { max-width: 46rem; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

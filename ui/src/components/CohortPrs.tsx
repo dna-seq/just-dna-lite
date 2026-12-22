@@ -13,6 +13,7 @@ import {
 } from "../api/client";
 import { Notice } from "./Fomantic";
 import { PrsByTrait } from "./PrsByTrait";
+import { PrsTraitPicker } from "./PrsTraitPicker";
 
 const PGS_ID = /^PGS\d{6}$/;
 
@@ -107,6 +108,8 @@ export function CohortPrsTab(props: {
   const [job, setJob] = createSignal<JobView | null>(null);
   const [error, setError] = createSignal<string | null>(null);
   const [picking, setPicking] = createSignal(false);
+  // The old app opens on the trait table; individual scores are the second way in.
+  const [pickBy, setPickBy] = createSignal<"trait" | "score">("trait");
   let stop: (() => void) | null = null;
   onCleanup(() => stop?.());
 
@@ -167,8 +170,17 @@ export function CohortPrsTab(props: {
           </button>
         </div>
         <Show when={picking() || (prs() !== undefined && prs()?.scores.length === 0)}>
-          <ScorePicker scored={new Set((prs()?.scores ?? []).map((s) => s.pgs_id))} running={running()} who={everyone()}
-                       onScore={(ids) => { setPicking(false); void run(ids); }} />
+          <div class="ui mini buttons picker-mode" role="group" aria-label="Choose by">
+            <button type="button" class="ui button" classList={{ teal: pickBy() === "trait" }} aria-pressed={pickBy() === "trait"}
+                    onClick={() => setPickBy("trait")}><i class="sitemap icon" aria-hidden="true" />By trait</button>
+            <button type="button" class="ui button" classList={{ teal: pickBy() === "score" }} aria-pressed={pickBy() === "score"}
+                    onClick={() => setPickBy("score")}><i class="list icon" aria-hidden="true" />Individual scores</button>
+          </div>
+          <Show when={pickBy() === "trait"}
+                fallback={<ScorePicker scored={new Set((prs()?.scores ?? []).map((s) => s.pgs_id))} running={running()} who={everyone()}
+                                       onScore={(ids) => { setPicking(false); void run(ids); }} />}>
+            <PrsTraitPicker running={running()} who={everyone()} onScore={(ids) => { setPicking(false); void run(ids); }} />
+          </Show>
         </Show>
         <Show when={parsed().bad.length > 0}>
           <p class="prs-bad">Not a PGS Catalog id: {parsed().bad.join(", ")} (ids look like PGS000018).</p>

@@ -168,6 +168,40 @@ export interface JobView {
   dagster_ui?: string;
 }
 
+/** A trait of the PGS Catalog with the scores under it (`GET /api/prs/traits`), grouped as the old trait table is. */
+export interface PrsTrait {
+  trait: string;
+  also_known_as: string;
+  pgs_ids: string[];
+  n_scores: number;
+  n_with_percentile: number;
+}
+
+export type TraitGrouping = "concept" | "ontology" | "reported";
+
+export const searchPrsTraits = (query: string, groupBy: TraitGrouping, limit: number, offset: number): Promise<{ total: number; traits: PrsTrait[] }> =>
+  get(`/api/prs/traits?${new URLSearchParams({ query, group_by: groupBy, limit: String(limit), offset: String(offset) })}`);
+
+/** One person's summary of a trait's scores (`.../prs/summary`), the old report's cards. */
+export interface PrsPersonSummary {
+  member: string;
+  label: string;
+  ancestry: string | null;
+  n_models: number;
+  n_counted: number;
+  median_percentile: number | null;
+  spread: number | null;
+  most_reliable: string | null;
+  most_reliable_percentile: number | null;
+  absolute_risk: string | null;
+  signal: string | null;
+  consistency: string | null;
+  not_counted: unknown;
+}
+
+export const getPrsSummary = (base: string, pgsIds: string[]): Promise<{ pgs_ids: string[]; people: PrsPersonSummary[] }> =>
+  get(`${base}/prs/summary?pgs_ids=${encodeURIComponent(pgsIds.join(","))}`);
+
 /** A module store this installation knows (`GET /api/store/stores`). */
 export interface ModuleStore {
   key: string;
