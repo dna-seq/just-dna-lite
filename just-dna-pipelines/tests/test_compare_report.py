@@ -334,7 +334,9 @@ def _unknown_gene_module(name: str) -> dict:
     site = {"gene": "CYP2C19", "rsid": "rs1", "chrom": "10", "start": 1, "ref": "G", "observed": [], "marks": [],
             "evidence": "restored_hom_ref", "restored_flank_bp": 40}
     gene = {"gene": "CYP2C19", "topic": "CYP2C19", "status": "unknown", "phenotype": "", "sites": [site],
-            "candidates": [], "drug_rows": [], "ai_explain_links": [], "structural_evidence": [], "rules": {}}
+            "candidates": [], "drug_rows": [], "structural_evidence": [], "rules": {},
+            "ai_explain_links": [{"provider": "claude", "base": "https://claude.ai/new?q=", "q": "x",
+                                  "label": "Ask Claude to explain: CYP2C19. Opens Claude with a prompt containing your DNA letters at these positions; nothing is sent until you click."}]}
     return {"module_name": name, "display_name": name.upper(), "genes": [gene], "members": [site]}
 
 
@@ -368,8 +370,8 @@ def test_each_persons_summary_standouts_and_gene_pairs_name_them(monkeypatch, tm
         assert f"{name}'s file lists none of the 1 position" in pairs and f"so {name}'s CYP2C19 result" in pairs
         assert f'id="phenotype-CYP2C19-{slot}"' in pairs and f"{name}'s letters" in flat
     assert 'href="#module-pgx"' not in flat and 'id="phenotype-CYP2C19"' not in flat
-    # Visible text only: the AI links' tooltips are written per row in Python and still say "your DNA letters".
-    people_part = re.sub(r"<[^>]*>", " ", flat.split("At a glance: Anton")[1].split('id="about"')[0])
+    people_part = flat.split("At a glance: Anton")[1].split('id="about"')[0]
+    assert "containing Livia's DNA letters" in people_part  # the AI links' tooltips, on the row and the gene pair
     for gone in ("your file", "you carry", "Your file", "your DNA", "Your DNA", "Your letters", "Your results"):
         assert gone not in people_part, gone
 

@@ -72,6 +72,12 @@ def _missing_words(row: dict, slot: int, label: str, unread: Optional[list[Optio
     return f"{label}: {report_logic.COVERAGE_REASON_TEXT.get(reason, 'not recorded why')}"
 
 
+def _name_in_ai_links(links: list[dict] | None, label: str) -> None:
+    """A comparison row's AI links send that person's letters: their tooltips say whose, never "your DNA letters"."""
+    for link in links or []:
+        link["label"] = link["label"].replace("containing your DNA letters", f"containing {label}'s DNA letters")
+
+
 def _person_renames(ctx: dict, slot: int) -> dict[str, str]:
     """The anchors of a person's own sections, which a comparison suffixes with their slot (Drug Response and the gene
     pairs are shown per person): old id to new, so their At a glance links still reach their own section."""
@@ -137,6 +143,7 @@ def merge_module(mods: list[dict], labels: list[str],
         if bar and bar.get("text"):
             bar["text"] = bar["text"].replace("You carry", f"{v['sample_label']} carries").replace(
                 ", like you", f", like {v['sample_label']}")
+        _name_in_ai_links(v.get("ai_explain_links"), v["sample_label"])
     # Each person's risk anchors were numbered in their own report, so two people shared ids; one anchor per position
     # now, the row every person's higher-risk chip at that position opens.
     positions = compare_positions(merged, len(labels))
@@ -262,6 +269,10 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                 for name, note in (c.get("coverage_notes") or {}).items()}
     # Each person's gene pairs speak of that person's file, and their result anchors carry the person's slot so two
     # people's APOE results are two ids (`phenotype_section.html.j2`).
+    for c, label in zip(ctxs, labels):
+        for p in c.get("phenotype_modules") or []:
+            for g in p.get("genes") or []:
+                _name_in_ai_links(g.get("ai_explain_links"), label)
     phenotype = [{**p, "display_name": f"{p['display_name']} · {label}", "person_label": label, "person_slot": slot,
                   "anchor": f"{p.get('anchor') or 'module-' + p['module_name']}-{slot}"}
                  for slot, (c, label) in enumerate(zip(ctxs, labels)) for p in c.get("phenotype_modules") or []]
