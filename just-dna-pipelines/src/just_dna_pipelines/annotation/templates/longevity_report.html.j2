@@ -464,6 +464,11 @@ table.compare-overview th.person-group { text-align: center; }
 .position-studies .nested-table-shell { overflow-x: auto; }
 .evidence-papers a { white-space: nowrap; }
 .trait-note { color: var(--muted, #52606d); }
+table.gene-pairs tr.pair-gene > td { background: #f4f7fb; border-top: 2px solid #9fb3c8; }
+/* A link to a person's block lands under the sticky tab bar, not behind it. */
+article.trait-module { scroll-margin-top: calc(var(--tabbar-h, 0px) + 0.6rem); }
+.pair-versions { font-weight: 600; color: #334e68; margin-left: 0.3rem; }
+.pair-undecided { display: inline-block; padding: 0 0.4rem; border-radius: 4px; background: #fff2cc; color: #6b4e00; font-size: 0.82rem; font-weight: 700; }
 .score-charts { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.5rem 0 0.8rem; }
 .score-chart { flex: 0 1 38rem; min-width: 0; margin: 0; padding: 0.6rem 0.8rem; border: 1px solid var(--line, #d9e2ec); border-radius: 8px; background: #fff; }
 .score-chart figcaption { font-weight: 700; margin-bottom: 0.3rem; }

@@ -974,3 +974,43 @@ def test_an_install_without_the_chart_library_draws_nothing_and_still_imports(mo
     """The container image has no vl-convert: every `pipelines` command failed on the import (2026-12-23)."""
     monkeypatch.setattr(score_chart, "vl_convert", None)
     assert score_chart.trait_charts({"Anton": [_scored("PGS000001", 1.0)]}) == []
+
+
+# --- combined results side by side (Anton, 2026-12-23: "instead of Anton vs Livia ... I see anton only") ---------
+
+def _pair_gene(status: str, phenotype: Optional[str], pair: tuple[str, str], responses: dict[str, str]) -> dict:
+    return {"gene": "CYP2C19", "status": status, "phenotype": phenotype, "topic": "CYP2C19", "concise": "",
+            "pair_lines": [{"haplotype_a": pair[0], "haplotype_b": pair[1]}] if status == "called" else [],
+            "drug_rows": [{"drug": "clopidogrel", "clinical_context": context, "context_words": f"setting {context}",
+                           "response": response, "recommendation_strength": "strong"}
+                          for context, response in responses.items()]}
+
+
+def test_gene_pairs_are_one_row_per_gene_then_per_medicine_and_setting() -> None:
+    settings = {"ACS": "Lower active drug", "NVI": "Lower active drug, stroke setting"}
+    anton = [{"module_name": "drugs", "display_name": "Genes and medicines · Anton", "anchor": "m-0", "person_slot": 0,
+              "genes": [_pair_gene("ambiguous", None, ("", ""), settings)]}]
+    livia = [{"module_name": "drugs", "display_name": "Genes and medicines · Livia", "anchor": "m-1", "person_slot": 1,
+              "genes": [_pair_gene("called", "Poor Metabolizer", ("*2", "*2"), settings)]},
+             {"module_name": "only_livia", "display_name": "Blood group · Livia", "anchor": "b-1", "person_slot": 1,
+              "genes": [{"gene": "ABO", "status": "called", "phenotype": "Blood group O/O", "pair_lines": [
+                  {"haplotype_a": "O", "haplotype_b": "O"}], "drug_rows": []}]}]
+    table, blood = compare_report.compare_gene_pairs([anton, livia], ["Anton", "Livia"])
+    assert table["title"] == "Genes and medicines"
+    gene, acs, nvi = table["rows"]                                  # the setting stays in the row: two rows, not one
+    assert [c["headline"] for c in gene["cells"]] == ["More than one result fits", "Poor Metabolizer"]
+    assert [c["called"] for c in gene["cells"]] == [False, True] and gene["cells"][1]["pair"] == "*2/*2"
+    assert [c["anchor"] for c in gene["cells"]] == ["m-0", "m-1"]
+    assert (acs["medicine"], acs["setting"], nvi["setting"]) == ("Clopidogrel", "setting ACS", "setting NVI")
+    assert [c["response"] for c in acs["cells"]] == ["", "Lower active drug"]      # no response for an undecided gene
+    assert [c["response"] for c in nvi["cells"]] == ["", "Lower active drug, stroke setting"]
+    # A module one person did not run keeps an empty cell for them; a name holding its pair does not repeat it.
+    assert blood["rows"][0]["cells"][0] is None and blood["rows"][0]["cells"][1]["pair"] == ""
+
+
+def test_a_setting_no_one_has_a_response_for_is_left_out() -> None:
+    mods = [[{"module_name": "statins", "display_name": f"Statins · {n}", "anchor": f"s-{i}", "person_slot": i,
+              "genes": [_pair_gene("called", "Normal Function", ("*1", "*1"), {"general": None})]}]
+            for i, n in enumerate(["Anton", "Livia"])]
+    table, = compare_report.compare_gene_pairs(mods, ["Anton", "Livia"])
+    assert [r["kind"] for r in table["rows"]] == ["gene"]

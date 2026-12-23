@@ -265,6 +265,67 @@ def merge_drug_response(mods: list[dict], labels: list[str]) -> dict:
             "drugs": len({v["trait_label"] for v in merged["variants"]})}
 
 
+def _pair_headline(gene: dict) -> str:
+    """A gene's combined result in a few words (the section's own headline, `phenotype_section.html.j2`)."""
+    status = gene.get("status")
+    if status == "called" and gene.get("tested_change_found") is False:
+        return f"No tested change found in {gene.get('gene')}"
+    if status == "called":
+        return str(gene.get("phenotype") or "")
+    return {"ambiguous": "More than one result fits", "unknown": "Function unknown",
+            "not_assessable": "This file cannot tell"}.get(status, "A combination the module does not list")
+
+
+def _pair_cell(gene: Optional[dict], anchor: str) -> Optional[dict]:
+    if gene is None:
+        return None
+    called = gene.get("status") == "called"
+    lines = gene.get("pair_lines") or []
+    pairs = list(dict.fromkeys(f"{x['haplotype_a']}/{x['haplotype_b']}" for x in lines
+                               if x.get("haplotype_a") and x.get("haplotype_b")))
+    headline = _pair_headline(gene)
+    # The pair beside the result, unless the result's own name already holds it ("APOE ε2/ε4").
+    pair = pairs[0] if called and len(pairs) == 1 and pairs[0] not in headline else ""
+    return {"headline": headline, "called": called, "pair": pair,
+            "concise": str(gene.get("concise") or ""), "anchor": anchor}
+
+
+def compare_gene_pairs(modules_each: list[list[dict]], labels: list[str]) -> list[dict]:
+    """Every person's combined results side by side (Anton, 2026-12-23: "combined results are a mess, instead of
+    Anton vs Livia we have a shit where I see anton only"): per module a row for each gene with each person's
+    result, then a row for each medicine and clinical setting the module's rules name for that gene, with each
+    person's response. The setting stays in the row: CPIC scopes clopidogrel differently after a heart attack,
+    after a stroke and otherwise, and one row for all three would be wrong for two of them (just-dna-curation's
+    lead). A person whose gene is not called has no response; a setting row no one has a response for is left out.
+    ``modules_each`` are each person's phenotype modules (`person_slot` and ``anchor`` set), in label order."""
+    names = list(dict.fromkeys(m["module_name"] for mods in modules_each for m in mods))
+    tables = []
+    for name in names:
+        each = [next((m for m in mods if m["module_name"] == name), None) for mods in modules_each]
+        first = next(m for m in each if m is not None)
+        genes = list(dict.fromkeys(g["gene"] for m in each if m for g in m.get("genes") or []))
+        rows = []
+        for symbol in genes:
+            per = [next((g for g in (m.get("genes") or []) if g["gene"] == symbol), None) if m else None for m in each]
+            rows.append({"gene": symbol, "medicine": "", "setting": "", "kind": "gene",
+                         "cells": [_pair_cell(g, m["anchor"]) if m else None for g, m in zip(per, each)]})
+            settings = list(dict.fromkeys((r["drug"], r.get("clinical_context") or "", r.get("context_words") or "")
+                                          for g in per if g for r in g.get("drug_rows") or []))
+            for drug, context, words in settings:
+                cells = []
+                for g in per:
+                    row = next((r for r in (g or {}).get("drug_rows") or []
+                                if r["drug"] == drug and (r.get("clinical_context") or "") == context), None)
+                    cells.append({"response": str(row.get("response") or "") if row and g.get("status") == "called" else "",
+                                  "strength": str(row.get("recommendation_strength") or "").replace("_", " ") if row else "",
+                                  "called": bool(g and g.get("status") == "called")} if g is not None else None)
+                if any(c and c["response"] for c in cells):
+                    rows.append({"gene": symbol, "medicine": str(drug).capitalize(), "kind": "medicine",
+                                 "setting": "" if words in ("", "general") else words, "cells": cells})
+        tables.append({"module_name": name, "title": str(first["display_name"]).rsplit(" · ", 1)[0], "rows": rows})
+    return tables
+
+
 def compare_scores(scores_each: list[list[dict]]) -> list[dict]:
     """Each person's polygenic-score rows as one record per score, a cell per person (``None`` where that person has
     no row for it): what a score is stands once (trait, what a higher score means, who it was trained in) and each
@@ -485,6 +546,9 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
             "tab_label": p["display_name"], "person_label": label}
            for slot, (c, label) in enumerate(zip(ctxs, labels)) for p in c.get("pgx_modules") or []
            if p["module_name"] not in pgx_shared]
+    # The same results in one table, a column per person, above each person's own blocks.
+    combined = compare_gene_pairs([[p for p in phenotype if p["person_slot"] == slot] for slot in range(len(labels))],
+                                  labels)
     who = _join_words(labels)
     # Drug Response and the gene-pair callers are read per person, not merged: say so with the count, so "17
     # modules" beside a sample's 18 does not read as one lost (astra's round 2, 2026-12-22).
@@ -513,6 +577,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     context = {**ctxs[0], "other_modules": other, "phenotype_modules": phenotype, "pgx_modules": pgx,
                "longevity": None, "coverage_notes": coverage, "prs_traits": [], "prs_compare": prs,
                "pgx_compare": pgx_compare,
+               "combined_compare": combined,
                "opening_summaries": summaries,
                "comparison_overview": comparison_overview(other, summaries, ctxs, labels, sample_dirs),
                "sample_name": who, "report_title": f"{who}, side by side", "report_description": description,

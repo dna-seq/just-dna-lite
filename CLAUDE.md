@@ -821,7 +821,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   position, kind of effect and evidence level, so one position ClinPGx annotates twice for a drug stays two rows; the
   *Medicine* column (`compare_table`'s `phenotype_head`) names the drug with the kind of effect and the evidence in
   words under it, and each person's finding is the conclusion's first sentence. One only some people ran keeps its
-  per-person sections. **ClinPGx's evidence level is never a bare code** (`report_logic.pgx_evidence_label`,
+  per-person sections. **Combined results open on everyone's gene
+  pairs side by side** (`compare_report.compare_gene_pairs`, `combined_compare`, `phenotype_section.html.j2`): per
+  module a row for each gene with each person's result (or *Not decided* and why), then a row for each medicine and
+  clinical setting with each person's response; the setting stays in the row (CPIC scopes clopidogrel per setting), a
+  person whose gene is not called has no response, and a setting no one has a response for is left out. Each
+  person's own blocks follow under *Each person's result in full*, linked from their cell. **ClinPGx's evidence level is never a bare code** (`report_logic.pgx_evidence_label`,
   `PGX_EVIDENCE_WORDS`, the `pgx_evidence` filter; his "wtf is 1A?"): "Guideline-backed (ClinPGx level 1A)", its
   meaning on hover and in the details, in single reports too. **Above a module's score table stand the PRS tab's
   distribution charts, one per trait** (`annotation/score_chart.py`; Anton, 2026-12-23: "proper prs charts like in old

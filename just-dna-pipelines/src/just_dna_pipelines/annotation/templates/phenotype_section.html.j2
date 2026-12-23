@@ -349,6 +349,35 @@
         instead of guessing. Each trait ends with a table of the DNA positions it reads.
     </p>
 
+    {#- A comparison opens on everyone's results side by side (`compare_report.compare_gene_pairs`); each person's
+        own blocks, with the positions read and the rules, follow under it. -#}
+    {% if combined_compare %}
+    {% for tbl in combined_compare %}{% if tbl.rows %}
+    <h3 class="module-group">{{ tbl.title }}</h3>
+    <div class="table-shell"><div class="table-scroll">
+    <table class="ui compare-scores gene-pairs">
+        <thead><tr><th>Gene</th><th>Medicine and setting</th>{% for label in comparison_labels %}<th class="score-person">{{ label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+            {% for row in tbl.rows %}
+            <tr class="pair-{{ row.kind }}">
+                <td>{% if row.kind == "gene" %}<strong>{{ gene_link(row.gene) }}</strong>{% else %}<small class="muted-note">{{ row.gene }}</small>{% endif %}</td>
+                <td>{% if row.kind == "gene" %}<small class="muted-note">The gene's combined result</small>{% else %}{{ row.medicine }}{% if row.setting %}<br><small>{{ row.setting }}</small>{% endif %}{% endif %}</td>
+                {% for c in row.cells %}
+                <td class="score-person">{% if c is none %}<small class="muted-note">Not run for {{ comparison_labels[loop.index0] }}</small>
+                    {%- elif row.kind == "gene" %}{% if c.called %}<strong>{{ c.headline }}</strong>{% if c.pair %} <span class="pair-versions" title="The two versions of the gene, one from each parent">{{ c.pair }}</span>{% endif %}{% else %}<span class="pair-undecided">Not decided</span> <small>{{ c.headline }}</small>{% endif %}{% if c.concise %}<br><small>{{ c.concise }}</small>{% endif %}<br><small><a href="#{{ c.anchor }}">{{ comparison_labels[loop.index0] }}'s result in full</a></small>
+                    {%- elif c.response %}{{ c.response }}{% if c.strength %}<br><small class="muted-note">Guideline's recommendation: {{ c.strength }}</small>{% endif %}
+                    {%- elif not c.called %}<small class="muted-note">No answer: the gene's result is not decided</small>
+                    {%- else %}<small class="muted-note">The module states no response here</small>{% endif %}</td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div></div>
+    {% endif %}{% endfor %}
+    <h3 class="module-group">Each person's result in full</h3>
+    {% endif %}
+
     {% for mod in phenotype_modules %}{% set pl = mod.person_label %}
     {#- In a comparison each module's block is one named person's (their file, their DNA), never "you". -#}
     {% set who = {"file": (pl ~ "'s file") if pl else "your file", "File": (pl ~ "'s file") if pl else "Your file", "DNA": (pl ~ "'s DNA") if pl else "Your DNA", "you": pl or "you", "your": (pl ~ "'s") if pl else "your", "yours": (pl ~ "'s") if pl else "yours", "Yours_letters": (pl ~ "'s letters") if pl else "Your letters", "results": (pl ~ "'s results") if pl else "Your results", "id": ("-" ~ mod.person_slot) if pl else ""} %}
