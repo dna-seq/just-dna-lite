@@ -117,11 +117,16 @@ def fit_admixture(
     start: Optional[np.ndarray] = None,
     tolerance: float = 1e-7,
     max_iterations: int = 2000,
+    likelihood_tolerance: float = 1e-6,
 ) -> Fit:
     """Maximum-likelihood proportions over the columns of ``freqs`` for alternate-copy counts ``copies``.
 
-    EM with SQUAREM extrapolation (Varadhan & Roland 2008); an extrapolated point that leaves the simplex or
-    lowers the likelihood is replaced by the plain EM point, so the likelihood never decreases.
+    EM with SQUAREM extrapolation (Varadhan & Roland 2008); an extrapolated point that leaves the simplex is
+    shortened, and one that does worse than the plain EM point is replaced by it, so a round never lowers
+    the likelihood. It stops when no proportion moves by ``tolerance``, or when a round gains less than
+    ``likelihood_tolerance`` in log-likelihood (a difference of 0.5 is about one standard error, so what is
+    left is far below the estimate's own noise), and only once no group near zero is still being held back
+    (EM moves such a group slowly; it is lifted and the search goes on).
     """
     n_groups = freqs.shape[1]
     copies = copies.astype(np.float64)
@@ -135,20 +140,34 @@ def fit_admixture(
         q2 = em_step(q1, *args)
         r = q1 - q
         v = (q2 - q1) - r
-        candidate, value = q2, None
+        candidate, value = q2, log_likelihood(q2, *args)
         if np.any(v != 0):
             alpha = min(-1.0, -np.sqrt(r @ r) / np.sqrt(v @ v))
             extrapolated = q - 2 * alpha * r + alpha * alpha * v
+            for _ in range(8):  # a step that leaves the simplex is shortened towards the plain EM point
+                if np.all(extrapolated > 0):
+                    break
+                alpha = (alpha - 1.0) / 2.0
+                extrapolated = q - 2 * alpha * r + alpha * alpha * v
             if np.all(extrapolated > 0):
                 extrapolated = em_step(extrapolated / extrapolated.sum(), *args)
                 extrapolated_value = log_likelihood(extrapolated, *args)
-                if extrapolated_value >= log_likelihood(q2, *args):
+                if extrapolated_value >= value:
                     candidate, value = extrapolated, extrapolated_value
-        value = log_likelihood(candidate, *args) if value is None else value
         moved = float(np.max(np.abs(candidate - q)))
+        gained = value - current
         q, current = candidate, value
-        if moved < tolerance:
-            return Fit(q, current, iteration, True)
+        if moved < tolerance or gained < likelihood_tolerance:
+            # EM multiplies each share by a factor that is one at the maximum, and at most one for a group
+            # that belongs at zero. A group near zero whose factor is larger has only been moving slowly:
+            # it is lifted and the search goes on.
+            factor = em_step(q, *args) / q
+            held_back = factor > 1 + 1e-3
+            if not held_back.any():
+                return Fit(q, current, iteration, True)
+            q = np.where(held_back, np.maximum(q, 1e-2), q)
+            q = q / q.sum()
+            current = log_likelihood(q, *args)
     return Fit(q, current, max_iterations, False)
 
 

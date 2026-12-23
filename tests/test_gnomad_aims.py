@@ -240,8 +240,9 @@ def test_pairs_take_turns_and_markers_keep_their_distance() -> None:
     picked = sorted(int(positions[i]) for i in chosen)
     assert all(b - a >= 1000 for a, b in zip(picked, picked[1:]))
     # Each pair's best site first. Then pair 0's second best lies too close, so it takes its next free one;
-    # pair 1's second best lies too close too, and its next is the site pair 0 just took, which serves both.
-    assert chosen == [0, 2, 4]
+    # pair 1's second best lies too close too, its next is the site pair 0 just took (which costs it
+    # nothing), so it adds the one after.
+    assert chosen == [0, 2, 4, 5]
     # A pair never takes a site that does not separate it.
     assert pick_markers(positions, np.zeros_like(scores), quota_per_pair=2, min_distance=0) == []
     # Without a distance, quota two per pair is the two best of each.

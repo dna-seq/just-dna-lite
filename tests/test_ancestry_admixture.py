@@ -100,6 +100,22 @@ def test_squarem_reaches_the_plain_em_maximum(freqs: np.ndarray) -> None:
     assert fit.iterations < 3000
 
 
+@pytest.mark.parametrize("truncate", [False, True])
+def test_a_start_at_the_wrong_corner_still_reaches_the_maximum(freqs: np.ndarray, truncate: bool) -> None:
+    """A group started at almost nothing barely moves under EM, which must not be taken for convergence."""
+    truth = np.array([0.25, 0.0, 0.75, 0.0])
+    copies = ae.simulate_copies(freqs, truth, np.random.default_rng(13))
+    keep = copies >= 1 if truncate else np.ones(len(copies), dtype=bool)
+    truncated = np.full(int(keep.sum()), truncate)
+    reference = ae.fit_admixture(copies[keep], freqs[keep], truncated)
+    corner = np.array([1e-12, 1.0, 1e-12, 1e-12])
+    fit = ae.fit_admixture(copies[keep], freqs[keep], truncated, start=corner)
+    assert fit.converged
+    assert np.abs(fit.q - reference.q).max() < 1e-3
+    assert np.abs(fit.q - truth).max() < 0.04
+    assert fit.log_likelihood == pytest.approx(reference.log_likelihood, abs=1e-2)
+
+
 def simulated_frames(markers: pl.DataFrame, freqs: np.ndarray, truth: np.ndarray, missing: float,
                      seed: int) -> dict[str, pl.DataFrame]:
     rng = np.random.default_rng(seed)

@@ -377,8 +377,10 @@ def pick_markers(
 ) -> list[int]:
     """Row indices chosen from ``scores`` (sites by pairs): each pair in turn takes its best site still free.
 
-    A site is free when no chosen site lies within ``min_distance`` base pairs. A pair stops at its quota,
-    or when its next best score is not above ``min_score``. The result is in order of choice.
+    A site is free when no chosen site lies within ``min_distance`` base pairs. A pair stops when it has
+    added its quota of sites, or when its next best score is not above ``min_score``; so the pairs together
+    choose ``quota_per_pair`` times their number, less only where a pair runs out of sites that separate it.
+    The result is in order of choice.
     """
     n_pairs = scores.shape[1]
     order = [np.argsort(-scores[:, j], kind="stable") for j in range(n_pairs)]
@@ -401,9 +403,7 @@ def pick_markers(
                     cursor[j] = len(order[j])
                     break
                 if row in chosen_set:
-                    taken[j] += 1  # a site another pair chose serves this pair too
-                    picked = True
-                    break
+                    continue  # another pair's site serves this pair too, and costs it nothing of its quota
                 pos = int(positions[row])
                 at = bisect.bisect_left(chosen_positions, pos)
                 near_left = at > 0 and pos - chosen_positions[at - 1] < min_distance
