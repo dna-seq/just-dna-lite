@@ -3,6 +3,29 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## 2026-12-24, after the clear (the handoff's clock was an hour ahead: it is CET = UTC+1)
+
+- **Done, committed b6bcfc6, not pushed, not yet seen rendered:** items 1 and 2 below (At a glance links, conditions,
+  who else has it, kinds explained; heat maps on many-colour scales, the numbers fold removed). Tests pass
+  (`just-dna-pipelines/tests/test_compare_report.py`, `test_report_logic.py`; both live under `just-dna-pipelines/tests`).
+  Missing test: `compare_report.link_glance_to_rows`.
+- **Render:** `runs/cohort7-work/submit.sh` (the data disk) snapshots HEAD's `just-dna-pipelines/src` and renders the
+  seven from the snapshot (PYTHONPATH), so the worktree can be edited meanwhile; output `cohort7-work/out-<sha>/`,
+  log `render-<sha>-<job>.log`. Job 7008835 (b6bcfc6) was pending on the 320-core cap.
+- **Left of the list:** item 3 (How to read first and folded, Report contents removed, glossary of badge words in
+  `variant_biology`), item 4 as Anton now words it (654493578: a progress bar per kind of heritability, twin or
+  family and common DNA spots, a second colour for the range), item 5 (Evidence tier header, an "i" per column),
+  item 6 (the per-row column how measured, against whom; no starting chance: the lead, 654494546).
+- **New from Anton, 00:20 to 00:40:** tier label in his tier-list colours (654494333: S #ff7f7f, A #ffbf7f, B #ffdf7f,
+  C #ffff7f, D #bfff7f); a row whose module gives no effect size says so instead of an empty cell (his "why no bars
+  in weak links": NDN rs824205 has no size in vo2max; 108 of 146 rows have a bar).
+- **CYP2C19 (654495413), answered 654497154, curator asked 654496900 in `#agent-chat > just-dna modules`:** inferred
+  positions are used; drug_response 0.1.2 leaves the G at rs3758581 off *2 and has no *38, so several people's
+  files fit no pair. When a fixed module is on the polygon: render and post.
+- **Livia's atorvastatin question (654492886)** passed to the curator (654493417), answered her (654493501).
+- After everything: one render, click every link, fold and plus, post pictures in `comparison report`, push
+  (cherry-pick onto origin/main if the branch moved), update CLAUDE.md's report section for what changed.
+
 ## Night of 2026-12-24 (00:00 to 01:10 CET; Anton and Livia present, commenting on the cohort report)
 
 **Open, first: their comments on the seven-person page, all taken (my answer 654489873 in `#just-dna-lite >
