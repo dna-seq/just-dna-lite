@@ -2710,7 +2710,7 @@ items:
   status: addressed
   now: This section tests whether just-prs computes the same scores as the external tool PLINK2 (Chang et al., 2015),
     which computes the same weighted sum, on one genome (Table 3). Supplementary S3 gives how variants were matched,
-    how the runs were timed and how long each tool took.
+    how the runs were timed and how long each tool took; it reports memory for the 0.10.1 run.
   why: 'Under the default of desk #71: Section 4.2 now asks only whether just-prs and PLINK2 give the same scores
     (Table 3, formerly Table 4); the PRS runtimes and the former Table 3 moved to Supplementary S3 as Table S3,
     and the Key feature ''Fast'' points there. Annotation speed (Section 4.1, Table 2) stays as the measured result
@@ -2738,9 +2738,9 @@ items:
   line: 350
   status: addressed
   now: 'Against PLINK2, Pearson *r* was 0.99999996 for DuckDB and Polars alike (Table 3). Since *r* across scores
-    of very different sizes is close to 1 almost by construction, the per-score figures say more: 75 of the 100
-    scores agreed with PLINK2 to within 10⁻³, and the largest difference, 0.049, was on PGS000015, whose score is
-    58.69, about 0.08% of it (just-prs repository, `docs/benchmarks.md`).'
+    of very different sizes is close to 1 almost by construction, the per-score figures say more: for 75 of the
+    100 scores the absolute difference from PLINK2''s score was below 10⁻³, and the largest difference, 0.049, was
+    on PGS000015, whose score is 58.69, about 0.08% of it (just-prs repository, `docs/benchmarks.md`).'
   why: The sentence says r is near 1 almost by construction and gives the per-score agreement (75 of 100 within
     10^-3), from the just-prs benchmark record of the same rerun. Applied by the reviser.
   category: Numbers and statistics
@@ -2768,9 +2768,9 @@ items:
   line: 350
   status: addressed
   now: 'Against PLINK2, Pearson *r* was 0.99999996 for DuckDB and Polars alike (Table 3). Since *r* across scores
-    of very different sizes is close to 1 almost by construction, the per-score figures say more: 75 of the 100
-    scores agreed with PLINK2 to within 10⁻³, and the largest difference, 0.049, was on PGS000015, whose score is
-    58.69, about 0.08% of it (just-prs repository, `docs/benchmarks.md`).'
+    of very different sizes is close to 1 almost by construction, the per-score figures say more: for 75 of the
+    100 scores the absolute difference from PLINK2''s score was below 10⁻³, and the largest difference, 0.049, was
+    on PGS000015, whose score is 58.69, about 0.08% of it (just-prs repository, `docs/benchmarks.md`).'
   why: 'The largest difference is named: PGS000015, score 58.69, about 0.08%. Applied by the reviser.'
   category: Numbers and statistics
   severity: minor
@@ -2796,7 +2796,8 @@ items:
   status: addressed
   now: Coverage, the share of a score's variants matched in the genome (Section 3.2), was about half for both tools
     (median 53% for just-prs and 51% for PLINK2), with the counting of absent loci as reference turned off; the
-    two percentages are not quite the same measure.
+    two percentages are not quite the same measure, since just-prs counts scoring rows matched to a called genotype
+    and PLINK2 counts variants it processed and matched by identifier (Supplementary S3).
   why: The measure is named as the coverage of Section 3.2. Applied by the reviser.
   category: Writing and clarity
   severity: minor
@@ -2821,7 +2822,8 @@ items:
   status: addressed
   now: Coverage, the share of a score's variants matched in the genome (Section 3.2), was about half for both tools
     (median 53% for just-prs and 51% for PLINK2), with the counting of absent loci as reference turned off; the
-    two percentages are not quite the same measure.
+    two percentages are not quite the same measure, since just-prs counts scoring rows matched to a called genotype
+    and PLINK2 counts variants it processed and matched by identifier (Supplementary S3).
   why: The paragraph is now two plain sentences (how much of each score was found, what the timings cover); the
     full matching and timing detail moved word for word to Supplementary S3. Applied by the reviser under the default,
     open for veto.
