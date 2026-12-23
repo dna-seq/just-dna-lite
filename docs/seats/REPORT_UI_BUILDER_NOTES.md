@@ -3,7 +3,33 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-23 ~13:30 CET): Anton's morning asks; read this block first
+## Open (2026-12-23 ~14:40 CET): what is next, in order
+
+1. **Put the new app's click-through into the repository as a test that can run in CI** (promised to Anton,
+   654316310: no browser test of UI and backend together exists): start the API on a scratch output folder with a
+   small sample (`ci_test/antku_small`), click through, writes included. Scripts to start from: `runs/grid/app_crawl.py`,
+   `sample_check.py`, `two.py` (Playwright, uv scripts). Ask before adding Playwright as a dev dependency.
+2. The module seat's should-fix list on the report (654293407): "gwas" lower case under Study design; "beta -0.025"
+   outside the technical fold; a bare "unknown" third line in Evidence (79 rows); H2 "Bones Joints Pain" under H1
+   "Bones, joints and pain"; "a More details link" where the control is "+"; "opening this report sends nothing
+   anywhere" while the page requests `stats/script.js` (the umami tag); PubMed links in the same tab; 10.4 px text
+   and an 8.7 px "inferred" badge on a phone; the floating "↑" over conclusion text; section anchors numbered by
+   position; "+0.076, 2 copies" losing its unit line on phone cards. Its two blocking ones are fixed (7308898).
+3. Anton's pick of the six mockups (654279987), else build in my default order: 2, 4, 1, 3, 5, 6.
+4. The opening on rows that matter for a single person's report; *Run a prediction* in `ui/` (mine, the lead says:
+   `GET /api/predictions/models`, `POST /api/samples/{user}/{sample}/predictions`); the species choice in `ui/`
+   (the lead's backend 6607b3e: `GET /api/species`, `capabilities` flags hide tabs; 654291900).
+5. Bones and joints at polygon digest 4f94ba3c4f0c on both genomes, reports to the module seat by direct message
+   only: I asked the lead whether it runs it (654316542); run it if the lead says no. Statin: wait for the module
+   seat's new digest, never rerun on c3f0b15210f7.
+
+- **The pair page at 7308898 is posted (654317257)**: check-report 10,349 passed, 0 failed, 6,633 not assessed; all
+  20 tabs opened. The family page of that render (job 7002544) is on disk, still unposted (upload refused).
+- The CDN question is closed: the app stays on the CDN (Anton, 654312760).
+- CI: Tests red on main since the lead's 407c9bc (`test_hf_modules.py::TestModuleTableUrl::test_all_table_types`),
+  told the lead (654316542). Not from my commits.
+
+## Earlier today (2026-12-23 ~13:30 CET): Anton's morning asks
 
 Anton, 654271890 onward (`#just-dna-lite > comparison report`): is the roadmap done (answered no, 654272344), make the
 report more visual, focus long tables on what matters, keep code universal (no per-module curation), separate best
