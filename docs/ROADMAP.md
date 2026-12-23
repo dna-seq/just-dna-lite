@@ -34,7 +34,7 @@ says which species and assembly it is for), discovery and the module picker filt
 species and assembly, and PRS and restoration staying human-only with the reason said. No species is added before the
 design is agreed.
 
-## RM23 — Finer ancestry from a present-day reference panel (Human Origins), small for the user
+## RM23 — Finer ancestry, as a distribution over granular populations, under 0.5 GB for the user
 
 **State:** unattended: design and check only, nothing built · **Owner:** report-ui-builder (the report and
 `sample_ancestry.py`); the panel's build belongs upstream (just-vcf's panel builder, just-prs's inference),
@@ -44,7 +44,10 @@ Anton, 2026-12-22, through kron-fm/astra (654104490): add the present-day Human 
 and keep what a user downloads small. Today the broad result is just-prs's default, which combines the 1000 Genomes and the HGDP + 1000 Genomes panels;
 the finer label (`fine_population`, shown since a6f20ff) comes from HGDP + 1000 Genomes (astra, 654107259). That broad
 baseline stays as it is when Human Origins is added. Astra measured 32-bit storage of the two installed panels: 35.6 to
-17.6 MB, with the same nearest labels, neighbour votes and usable sites on both public genomes. Before anything ships: the panel's licence allows
+17.6 MB, with the same nearest labels, neighbour votes and usable sites on both public genomes. Anton, 2026-12-23 (654114061, 654115202): no method is fixed, HGDP + 1000 Genomes included; the most accurate one
+wins. What a user downloads for ancestry stays under about 0.5 GB, and a small model trained here on large references
+(the latest gnomAD, say) is fine. People want a distribution over ancestries, and granular: Ukrainians and Romanians,
+for example, as separate sub-populations. Before anything ships: the panel's licence allows
 distributing derived files; it is built once offline on GRCh38 (just-vcf's builder targets GRCh37); allele alignment
 is checked on unphased files with uneven marker coverage; a finer label is claimed only after held-out people,
 relatives kept together and whole missing regions are tested; the current broad result stays as it is beside any
