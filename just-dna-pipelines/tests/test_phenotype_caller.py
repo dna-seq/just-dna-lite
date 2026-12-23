@@ -1321,3 +1321,95 @@ class TestOneDeletionAtSeveralAnchors:
         vcf = _vcf([("10", start, ref, alt, "0/1")])
         [site] = gather_site_evidence(vcf, gene, _wgs(vcf))
         assert (site.matched_by, site.observed) == expected
+
+
+# ---------------------------------------------------------------------------------------------
+# "Either letter" at a position (CPIC's ambiguity codes): CYP2C19 *2 is defined by rs4244285 G>A and may
+# carry A or G at rs3758581 (`R`). Left out of the definition, that position was read as "must be the
+# reference letter A", and a *2 carrier who is G/G there fitted no pair (found 2026-12-24).
+# ---------------------------------------------------------------------------------------------
+
+C19_3758581, C19_4244285, C19_12248560 = "10:94842866", "10:94781859", "10:94761900"
+
+
+def _cyp2c19(star2_at_3758581: str | None) -> GeneDefinition:
+    """A four-version CYP2C19 panel; *2 carries ``star2_at_3758581`` at rs3758581, or leaves it unlisted."""
+    star2 = {C19_4244285: "A"} | ({C19_3758581: star2_at_3758581} if star2_at_3758581 else {})
+    haplotypes = {"*1": {C19_3758581: "G"}, "*17": {C19_12248560: "T", C19_3758581: "G"}, "*2": star2, "*38": {}}
+    from just_dna_pipelines.annotation.phenotype_caller import either_letters
+
+    site_meta = {
+        C19_3758581: {"rsid": "rs3758581", "ref": "A", "requires_callable": True, "alleles": {"A"}},
+        C19_4244285: {"rsid": "rs4244285", "ref": "G", "requires_callable": True, "alleles": {"G"}},
+        C19_12248560: {"rsid": "rs12248560", "ref": "C", "requires_callable": True, "alleles": {"C"}},
+    }
+    for sites in haplotypes.values():
+        for key, allele in sites.items():
+            site_meta[key]["alleles"].update(either_letters(allele) or {allele})
+    names = sorted(haplotypes)
+    pairs = [(a, b) for i, a in enumerate(names) for b in names[i:]]
+    return GeneDefinition(
+        gene="CYP2C19", haplotype_alleles=haplotypes, site_meta=site_meta, combiner="diplotypes",
+        diplotypes=[{"haplotype_a": a, "haplotype_b": b, "phenotype": f"{a}/{b}"} for a, b in pairs],
+        structural_alleles=set(),
+    )
+
+
+def _pairs(call) -> set[tuple[str, str]]:
+    return {(c.haplotype_a, c.haplotype_b) for c in call.candidates}
+
+
+class TestEitherLetterAtAPosition:
+    # Two synthetic carriers: what a file shows at rs3758581, rs4244285 and rs12248560, and the pair that explains it.
+    ONE_COPY = {C19_3758581: ["G", "G"], C19_4244285: ["A", "G"], C19_12248560: "restored"}
+    TWO_COPIES = {C19_3758581: ["G", "G"], C19_4244285: ["A", "A"], C19_12248560: "restored"}
+
+    @pytest.mark.parametrize("observed,pair", [(ONE_COPY, ("*1", "*2")), (TWO_COPIES, ("*2", "*2"))])
+    def test_a_star2_carrier_who_is_g_at_the_either_position_gets_their_pair(self, observed, pair) -> None:
+        call = call_gene("m", _cyp2c19("R"), _evidence(_cyp2c19("R"), observed))
+        assert (call.status, _pairs(call)) == ("called", {pair})
+
+    @pytest.mark.parametrize("observed", [ONE_COPY, TWO_COPIES])
+    def test_unlisted_the_same_carriers_fit_no_pair(self, observed) -> None:
+        """The fault as it stood: the position left out of *2 is read as the reference letter."""
+        call = call_gene("m", _cyp2c19(None), _evidence(_cyp2c19(None), observed))
+        assert (call.status, _pairs(call)) == ("no_match", set())
+
+    def test_a_star2_carrier_with_a_at_the_either_position_still_fits(self) -> None:
+        """Writing G instead of "either" would have broken this person; *2 with the all-reference version."""
+        observed = {C19_3758581: ["A", "A"], C19_4244285: ["A", "G"], C19_12248560: "restored"}
+        assert _pairs(call_gene("m", _cyp2c19("R"), _evidence(_cyp2c19("R"), observed))) == {("*2", "*38")}
+        assert _pairs(call_gene("m", _cyp2c19("G"), _evidence(_cyp2c19("G"), observed))) == set()
+
+    def test_either_does_not_loosen_the_other_versions(self) -> None:
+        # *1 still needs G: A/A with no other change is the all-reference version twice, never *1.
+        observed = {C19_3758581: ["A", "A"], C19_4244285: "restored", C19_12248560: "restored"}
+        assert _pairs(call_gene("m", _cyp2c19("R"), _evidence(_cyp2c19("R"), observed))) == {("*38", "*38")}
+
+    def test_either_makes_a_pair_ambiguous_where_the_letters_cannot_tell(self) -> None:
+        # A/G with one *2 change: *2 may be the A copy (with *1) or the G copy (with *38). Both stay.
+        observed = {C19_3758581: ["A", "G"], C19_4244285: ["A", "G"], C19_12248560: "restored"}
+        call = call_gene("m", _cyp2c19("R"), _evidence(_cyp2c19("R"), observed))
+        assert (call.status, _pairs(call)) == ("ambiguous", {("*1", "*2"), ("*2", "*38")})
+
+    def test_the_either_position_never_names_the_version(self) -> None:
+        from just_dna_pipelines.annotation.phenotype_caller import _is_structural_allele, either_letters
+
+        from just_dna_pipelines.annotation.phenotype_caller import _markers_seen
+
+        gene = _cyp2c19("R")
+        seen = _markers_seen(gene, {f"{e.chrom}:{e.start}": e for e in _evidence(gene, self.ONE_COPY)})
+        assert sorted(seen) == ["rs3758581 G on 2 copies, carried by *1 and *17",
+                                "rs4244285 A on 1 copy, which marks *2"]
+        assert either_letters("R") == {"A", "G"} and either_letters("Y") == {"C", "T"}
+        assert either_letters("A") is None and either_letters("<DEL:1>") is None
+        assert not _is_structural_allele("R") and _is_structural_allele("<DEL:1>")
+
+    def test_a_phased_file_fits_either_under_one_orientation(self) -> None:
+        gene = _cyp2c19("R")
+        evidence = _evidence(gene, {C19_12248560: "restored"}) 
+        phased = {C19_3758581: ["G", "A"], C19_4244285: ["A", "G"]}   # copy 1: G with the *2 change; copy 2: A
+        evidence = [e.model_copy(update={"observed": sorted(phased[k]), "evidence": "called", "matched_by": "position",
+                                         "phased_alleles": phased[k], "phase_set": 7})
+                    if (k := f"{e.chrom}:{e.start}") in phased else e for e in evidence]
+        assert _pairs(call_gene("m", gene, evidence)) == {("*2", "*38")}   # never *1/*2: that needs G on the other copy

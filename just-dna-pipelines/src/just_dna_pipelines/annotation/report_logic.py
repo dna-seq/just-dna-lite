@@ -40,7 +40,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     scan_module_table,
 )
 from just_dna_pipelines.annotation.module_prs import module_prs_for_report, requested_prs_rows
-from just_dna_pipelines.annotation.phenotype_caller import load_phenotype_definition
+from just_dna_pipelines.annotation.phenotype_caller import either_letters, load_phenotype_definition
 from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_CALLED,
     EVIDENCE_COLUMN,
@@ -3977,7 +3977,7 @@ def phenotype_rules(module_name: str, info: Optional[ModuleInfo]) -> dict[str, d
                         "rsid": g.site_meta[key].get("rsid"),
                         "chrom": key.split(":")[0],
                         "start": int(key.split(":")[1]),
-                        "allele": base,
+                        "allele": " or ".join(sorted(either_letters(base))) if either_letters(base) else base,
                     }
                     for key, base in sites.items()
                 ],

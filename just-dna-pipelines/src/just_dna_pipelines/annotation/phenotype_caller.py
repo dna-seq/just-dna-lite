@@ -62,8 +62,33 @@ from just_dna_pipelines.annotation.restoration import (
 _BASE_ALLELE = re.compile(r"^[ACGTN]+$", re.IGNORECASE)
 
 
+# A haplotype may carry "either of these letters" at a position: CPIC's allele definition tables write it as
+# one IUPAC ambiguity letter (CYP2C19 *2 is `R`, A or G, at rs3758581; SLCO1B1 *45 is `Y` at rs4149056). Such
+# a position constrains the copy to that set and never names the haplotype. Without it the position was left
+# out of the definition and read as "must be the reference letter", which refuses a *2 carrier who is G/G
+# there; writing G instead would refuse a carrier with A (found 2026-12-24).
+EITHER_LETTERS: dict[str, frozenset[str]] = {
+    "R": frozenset("AG"), "Y": frozenset("CT"), "S": frozenset("CG"), "W": frozenset("AT"),
+    "K": frozenset("GT"), "M": frozenset("AC"), "B": frozenset("CGT"), "D": frozenset("AGT"),
+    "H": frozenset("ACT"), "V": frozenset("ACG"), "N": frozenset("ACGT"),
+}
+
+
+def either_letters(allele: Optional[str]) -> Optional[frozenset[str]]:
+    """The letters a one-letter ambiguity code stands for, or None for any other allele."""
+    return EITHER_LETTERS.get(allele.upper()) if allele is not None and len(allele) == 1 else None
+
+
+def _fits_letter(allele: str, observed: str) -> bool:
+    """Whether a copy described by ``allele`` (a letter, or an ambiguity code) can show ``observed``."""
+    allowed = either_letters(allele)
+    return observed in allowed if allowed is not None else allele == observed
+
+
 def _is_structural_allele(allele: Optional[str]) -> bool:
     if allele is None or allele == "":
+        return False
+    if either_letters(allele) is not None:
         return False
     return not bool(_BASE_ALLELE.match(allele))
 
@@ -268,7 +293,8 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
                     "alleles": {row["ref"]},
                 },
             )
-            meta["alleles"].add(row["allele"])
+            # An ambiguity code adds the letters it stands for to what the site can show, never itself.
+            meta["alleles"].update(either_letters(row["allele"]) or {row["allele"]})
             if _is_structural_allele(row["allele"]):
                 structural_alleles.add(name)
                 symbolic = parse_symbolic_allele(row["allele"])
@@ -776,6 +802,9 @@ def _consistent(
     homolog at every site of the set, or on the second at every site. That is what tells the HFE
     compound heterozygote (trans) from both variants in cis.
 
+    A copy whose haplotype carries an ambiguity code at a site (``EITHER_LETTERS``) fits any of that code's
+    letters there.
+
     A deletion allele contributes no allele at its site: one deleted copy leaves the site
     hemizygous, which a diploid caller writes as a homozygote, so the pair compares as a *set* of the
     surviving alleles; two deleted copies leave nothing to call, so any observation contradicts them.
@@ -791,11 +820,19 @@ def _consistent(
             continue
         if site.phased_alleles is not None and site.phase_set is not None:
             blocks.setdefault(site.phase_set, []).append(key)
-        elif sorted(pair) != sorted(site.observed):
+        elif len(site.observed) != 2 or not (
+            (_fits_letter(pair[0], site.observed[0]) and _fits_letter(pair[1], site.observed[1]))
+            or (_fits_letter(pair[0], site.observed[1]) and _fits_letter(pair[1], site.observed[0]))
+        ):
             return False
+
+    def oriented(key: str, pair: tuple[str, str]) -> bool:
+        phased = evidence_by_key[key].phased_alleles
+        return len(phased) == 2 and _fits_letter(pair[0], phased[0]) and _fits_letter(pair[1], phased[1])
+
     for keys in blocks.values():
-        forward = all(list(expected[k]) == evidence_by_key[k].phased_alleles for k in keys)
-        reverse = all(list(expected[k][::-1]) == evidence_by_key[k].phased_alleles for k in keys)
+        forward = all(oriented(k, expected[k]) for k in keys)
+        reverse = all(oriented(k, expected[k][::-1]) for k in keys)
         if not (forward or reverse):
             return False
     return True
