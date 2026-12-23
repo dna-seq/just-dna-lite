@@ -49,7 +49,7 @@ from just_dna_pipelines.annotation.restoration import (
     FLANK_COLUMN,
 )
 from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
-from just_dna_pipelines.annotation.variant_biology import apply_variant_biology
+from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, apply_variant_biology
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.sample_ancestry import ancestry_match, sample_ancestry, usable_superpopulation
 from just_dna_pipelines.species import HUMAN_ID, resolve_species, steps_off
@@ -2145,6 +2145,41 @@ def apply_study_estimates(variants: list[dict]) -> None:
         d["ends"] = (f"{math.exp(-span):.2f}", f"{math.exp(span):.2f}")
 
 
+def measure_note(variant: dict) -> dict:
+    """How a row's effect was measured and against whom, from what the module states (Anton, 2026-12-24: "people by
+    default think that odds are compared with heritability ... odds ratios say nothing" without their comparison).
+
+    ``how``: what kind of number it is and for what dose ("Odds, per copy of T", "Risk, for carriers of one copy",
+    "A shift in a measured value, per copy of A"); ``versus``: the people it is set against; ``stated`` False when
+    the module gives the row no size. Nothing is worked out here: no starting chance (how common the condition is
+    without the variant) is given, because modules do not record one (the lead with the curation lead, 2026-12-24).
+    """
+    measure = str(variant.get("effect_measure") or "").strip()
+    if variant.get("effect_size") in (None, "") or not measure:
+        return {"stated": False, "how": "No size given by the module", "versus": ""}
+    allele = str(variant.get("effect_allele") or "").strip()
+    key = measure.lower()
+    key = key[4:-1] if key.startswith("log(") and key.endswith(")") else key
+    if key in _RATIO_MEASURES:
+        what = ratio_words(measure).removeprefix("the ").capitalize()   # "Odds" or "Risk"
+    else:
+        unit = short_unit(str(variant.get("effect_unit") or ""))
+        what = "A shift in a measured value" + (f" ({unit})" if unit and len(unit) <= 60 else "")
+    model = None if _states_per_copy(variant) else genotype_model_copies(variant)
+    version = f"the {allele} version" if allele else "the version studied"
+    if _states_per_copy(variant):
+        dose = f"per copy of {allele}" if allele else "per copy of the version studied"
+        versus = f"each copy compared with one copy fewer of {version}"
+    elif model is not None:
+        dose = f"for {_carrier_words(model)}" + (f" of {allele}" if allele else "")
+        versus = f"compared with people who do not carry {version}"
+    else:
+        dose = f"for {version}; the study does not say how it changes with each copy"
+        versus = f"compared with people in the same study without {version}" if allele \
+            else "the comparison group is not given by the module"
+    return {"stated": True, "how": f"{what}, {dose}", "versus": versus}
+
+
 def apply_effect_bars(variants: list[dict]) -> bool:
     """Place each row on a no-effect-centred bar; returns whether any row has one (the maintainer, 2026-12-14).
 
@@ -2164,6 +2199,7 @@ def apply_effect_bars(variants: list[dict]) -> bool:
         v["effect_reported"] = ""
         v["effect_measure_words"] = measure_name(str(v.get("effect_measure") or "")) if v.get("effect_measure") else ""
         v["effect_missing"] = _bar_missing_reason(v)
+        v["measure_note"] = measure_note(v)
         if v["effect_missing"] is not None:
             # A size with no per-copy model, or on an inferred genotype (never "no change": the model
             # reviewer, 2026-12-14), is shown as reported, with no dosage arithmetic.
@@ -3766,6 +3802,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     env.filters["hgnc_url"] = hgnc_url if human_links else _no_link
     env.filters["ensembl_gene_url"] = ensembl_gene_url if human_links else _no_link
     env.filters["ensembl_variant_url"] = ensembl_variant_url if human_links else _no_link
+    env.globals["badge_glossary"] = BADGE_GLOSSARY
     return env
 
 
@@ -3933,7 +3970,46 @@ def heritability_words(h: Optional[dict]) -> dict:
     measures = (("genes overall", h["genes"]), ("common DNA spots", h["spots"]))
     missing = [name for name, cell in measures if cell.strip().lower() in (HERITABILITY_NOT_FOUND, "")]
     return {"found": True, "parts": [_heritability_part(name, cell) for name, cell in measures if name not in missing],
-            "none": missing, "meaning": h["meaning"]}
+            "none": missing, "meaning": h["meaning"],
+            "bars": [heritability_bar(name, kind, cell) for (name, cell), kind in zip(measures, HERITABILITY_KINDS)]}
+
+
+# The two kinds of estimate a README row gives, as the bars name them.
+HERITABILITY_KINDS = ("twin or family studies", "measured from common DNA spots")
+_HERITABILITY_RANGE = re.compile(r"(\d+(?:\.\d+)?)\s*%?\s*(?:to|-|–|—)\s*(\d+(?:\.\d+)?)\s*(%|percent)?")
+_HERITABILITY_ONE = re.compile(r"(\d+(?:\.\d+)?)\s*(%|percent)?")
+
+
+def heritability_bar(name: str, kind: str, cell: str) -> dict:
+    """One kind of heritability as a bar from 0 to 100 % (Anton, 2026-12-24: "progress bars per each heritability:
+    twin, snp ... a yellow subsegment to show uncertainty"): ``low`` and ``high`` in percent, equal for a single
+    figure, the stretch between them being the range the sources give. Read from the cell's opening figure only
+    (before any bracket or semicolon, where a cell adds the nearest other measure); a fraction such as 0.59 is read
+    as 59 %. ``low`` is None where the cell gives no figure, or no figure that can be drawn, and ``text`` then says
+    what the cell says; ``note`` is the rest of the cell, shown beside the bar, never dropped."""
+    text = cell.strip()
+    bar = {"name": name, "kind": kind, "low": None, "high": None, "text": "", "note": ""}
+    if text.lower() in (HERITABILITY_NOT_FOUND, ""):
+        return {**bar, "text": HERITABILITY_NO_ESTIMATE}
+    if text.lower().startswith(HERITABILITY_NOT_FOUND):
+        return {**bar, "text": HERITABILITY_NO_ESTIMATE_HERE,
+                "note": text[len(HERITABILITY_NOT_FOUND):].strip(" ;,.:")}
+    head = re.split(r"[(;]", text, maxsplit=1)[0]
+    note = text[len(head):].strip(" ;")
+    found = _HERITABILITY_RANGE.search(head)
+    one = None if found else _HERITABILITY_ONE.search(head)
+    if not found and not one:
+        return {**bar, "text": text}
+    low, high = (float(found.group(1)), float(found.group(2))) if found else (float(one.group(1)),) * 2
+    percent = (found.group(3) if found else one.group(2)) or "%" in head
+    if not percent and high <= 1:
+        low, high = low * 100, high * 100
+    elif not percent:
+        return {**bar, "text": text}
+    if not 0 <= low <= high <= 100:
+        return {**bar, "text": text}
+    shown = f"{low:g} to {high:g} %" if high > low else f"{low:g} %"
+    return {**bar, "low": low, "high": high, "text": ("about " if "about" in head.lower() else "") + shown, "note": note}
 
 
 def _heritability_part(name: str, cell: str) -> str:

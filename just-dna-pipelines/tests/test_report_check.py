@@ -72,7 +72,7 @@ def test_a_correct_report_passes_every_check(tmp_path: Path) -> None:
     ("European and Asian samples (population not coded)", "Population not specified", "evidence", "rs2"),
     ("✓ studies include your ancestry (EUR)", "⚠ no study in your ancestry (EUR)", "ancestry", "rs1"),
     ("− lower odds", "− lower odds", "bars", "rs1"),
-    ("<th>Finding</th>", "<th>Result</th>", "columns", "table"),
+    ("<th>Finding<span", "<th>Result<span", "columns", "table"),
 ], ids=["paper-count", "population-hidden", "ancestry-mark", "sign-wraps", "column-missing"])
 def test_each_tampering_is_caught_and_names_its_row(tmp_path: Path, old: str, new: str, check: str, row: str) -> None:
     report = _render(tmp_path, _rows())

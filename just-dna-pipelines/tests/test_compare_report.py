@@ -1133,3 +1133,46 @@ def test_the_overview_draws_both_heat_maps_on_many_colour_scales(monkeypatch, tm
     assert f'style="background: {compare_report.RISK_SCALE[-1]}"' in heat          # Anton: 1 of 1 higher risk
     assert f'style="background: {compare_report.RISK_SCALE[0]}"' in heat           # Livia and Mia: 0 of 1
     assert "rgba(198, 40, 40" not in html and "numbers-fold" not in html
+
+
+def test_at_a_glance_in_a_comparison_links_each_result_to_the_shared_row_and_names_who_else_has_it() -> None:
+    """Livia and Anton, 2026-12-24: each variant in At a glance opens its own row and says who else has it; a drug
+    leads to its row in the one drug table. The ids are the comparison's, never a person's own report's."""
+    def person(rsids: list[str]) -> dict:
+        rows = [_row(r, ["A", "G"]) for r in rsids]
+        report_logic.set_row_anchors(rows, "m")
+        return _module(rows)
+
+    mods = [person(["rs1", "rs2"]), person(["rs1"]), person(["rs2"])]
+    merged = compare_report.merge_module(mods, ["Anton", "Livia", "Mia"])
+    by_rsid = {pos["lead"]["rsid"]: pos["row_target"] for pos in merged["positions"]}
+    assert len(set(by_rsid.values())) == 2 and all(by_rsid.values())
+
+    def entry(mod: dict, rsid: str) -> dict:
+        v = next(v for v in mod["variants"] if v["rsid"] == rsid)
+        return {"rsid": rsid, "gene": "G", "genotype_str": v["genotype_str"], "row": "their-own-report-id",
+                "row_ref": ("m", v["row_anchor"])}
+
+    summaries = [{"label": "Anton", "s": {"clinvar": [entry(mods[0], "rs1")], "strong": [entry(mods[0], "rs2")],
+                                          "drugs": [{"drug": "Warfarin", "anchor": "module-pgx", "drug_anchor": "drug-pgx-3"}]}},
+                 {"label": "Livia", "s": {"clinvar": [entry(mods[1], "rs1")]}},
+                 {"label": "Mia", "s": {"clinvar": [entry(mods[2], "rs2")]}}]
+    drugs = {"module_name": "pgx", "positions": [{"lead": {"trait_label": "Clopidogrel"}, "row_target": "row-pgx-c"},
+                                                 {"lead": {"trait_label": "Warfarin"}, "row_target": "row-pgx-w"},
+                                                 {"lead": {"trait_label": "Warfarin"}, "row_target": "row-pgx-w2"}]}
+    compare_report.link_glance_to_rows(summaries, [merged], [drugs])
+    anton, livia, mia = (s["s"] for s in summaries)
+    assert anton["clinvar"][0]["row"] == livia["clinvar"][0]["row"] == by_rsid["rs1"]
+    assert anton["clinvar"][0]["also"] == [{"label": "Livia", "row": by_rsid["rs1"], "genotype_str": "A/G"}]
+    assert livia["clinvar"][0]["also"][0]["label"] == "Anton"
+    # the same variant under another kind of result is not "also": Mia's rs2 is a ClinVar entry, Anton's a top-tier one
+    assert mia["clinvar"][0]["also"] == [] and anton["strong"][0]["also"] == []
+    assert mia["clinvar"][0]["row"] == anton["strong"][0]["row"] == by_rsid["rs2"]
+    # a drug opens its first row in the shared table; its single-report block id is dropped (no such block here)
+    assert anton["drugs"][0]["drug_row"] == "row-pgx-w" and anton["drugs"][0]["drug_anchor"] is None
+
+
+def test_a_shared_drug_table_keeps_its_id_so_drug_links_are_not_dead() -> None:
+    ctx = {"pgx_modules": [{"module_name": "pgx"}, {"module_name": "own"}], "phenotype_modules": []}
+    assert compare_report._person_renames(ctx, 2) == {"module-pgx": "module-pgx-2", "module-own": "module-own-2"}
+    assert compare_report._person_renames(ctx, 2, frozenset({"pgx"})) == {"module-own": "module-own-2"}

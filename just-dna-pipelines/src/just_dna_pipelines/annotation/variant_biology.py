@@ -51,6 +51,42 @@ LABELS: dict[str, str] = {
     "upstream_gene_variant": "near gene", "downstream_gene_variant": "near gene",
     "TF_binding_site_variant": "regulatory", "regulatory_region_variant": "regulatory", "intergenic_variant": "between genes",
 }
+
+# What each badge word means, in plain words, for the report's *How to read this report* (Livia, 2026-12-24: "a short
+# glossary of terms like frameshift, exon, stop gained"). One entry per distinct label in `LABELS`, in the order a
+# reader meets them from the most to the least disruptive, then the words the badge adds about where a variant lies.
+BADGE_GLOSSARY: dict[str, str] = {
+    "gene deleted": "The change removes the gene's whole message, so this copy makes no product.",
+    "splice site": "A gene's message is cut and joined before it is used. This change sits exactly at a cutting "
+                   "point, so the message can be joined wrongly.",
+    "stop gained": "The change writes a stop signal too early, so the protein is cut short.",
+    "frameshift": "Letters are added or removed in a number that is not a multiple of three. A gene is read three "
+                  "letters at a time, so everything after the change is read wrongly.",
+    "stop lost": "The stop signal is changed, so the protein runs on past its normal end.",
+    "start lost": "The start signal is changed, so the protein may not be made from this copy.",
+    "in-frame insertion": "Three letters, or a multiple of three, are added: the protein gains one or a few building "
+                          "blocks and the rest reads as before.",
+    "in-frame deletion": "Three letters, or a multiple of three, are removed: the protein loses one or a few "
+                         "building blocks and the rest reads as before.",
+    "missense": "One building block (amino acid) of the protein is swapped for another. Some swaps change how the "
+                "protein works, many do not.",
+    "protein-altering": "The protein's sequence changes in a way that fits none of the other kinds.",
+    "near splice site": "Close to a cutting point of the gene's message. Most such changes do nothing; some disturb "
+                        "the joining.",
+    "silent": "A DNA letter changes but the protein's building block stays the same.",
+    "coding": "Inside the part of the gene that codes for protein; the exact effect is not classed.",
+    "microRNA": "Inside a microRNA, a short RNA that turns other genes down.",
+    "untranslated end": "In the stretch of the gene's message before or after the protein-coding part (often "
+                        "written UTR). It can change how much protein is made, not what the protein is.",
+    "non-coding RNA": "In a gene whose product is an RNA, not a protein.",
+    "intron": "In a stretch that is cut out of the gene's message before the protein is made. Most such changes "
+              "mark a region that matters rather than change the protein themselves.",
+    "near gene": "Just before or after a gene, where the switches that control it often lie.",
+    "regulatory": "In a stretch of DNA that helps switch genes on or off.",
+    "between genes": "Far from any gene. Such a position is usually a signpost for something nearby.",
+    "exon 3/4": "An exon is a piece of the gene that stays in its message. \"Exon 3/4\" means the third of the "
+                "gene's four exons; \"intron 2/3\" the second of its three introns, the stretches between exons.",
+}
 # Consequences that change the protein: the details then name the amino acids and the predictors.
 PROTEIN_CHANGING = frozenset({"stop_gained", "frameshift_variant", "stop_lost", "start_lost", "inframe_insertion",
                               "inframe_deletion", "missense_variant", "protein_altering_variant"})

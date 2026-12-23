@@ -105,3 +105,9 @@ def test_ensembl_links_are_built_only_from_well_formed_ids() -> None:
     assert ensembl_gene_url("APOE") is None and ensembl_gene_url(None) is None
     assert ensembl_variant_url("rs7412") == "https://www.ensembl.org/Homo_sapiens/Variation/Explore?v=rs7412"
     assert ensembl_variant_url("1:100:A") is None
+
+
+def test_every_badge_word_is_in_the_glossary() -> None:
+    """Livia, 2026-12-24: a short glossary of the badge words. A label added to `LABELS` without an entry fails here."""
+    assert set(variant_biology.LABELS.values()) <= set(variant_biology.BADGE_GLOSSARY)
+    assert all(text.endswith((".", '"')) and len(text) > 30 for text in variant_biology.BADGE_GLOSSARY.values())

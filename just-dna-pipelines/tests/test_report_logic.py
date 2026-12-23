@@ -536,7 +536,7 @@ def test_each_rsid_row_links_four_ai_assistants_with_variant_context():
     assert "do not diagnose or recommend treatment" in prompt
 
     html = _render(other_modules=[_module_data([variant])])
-    assert "<th>AI explain</th>" in html
+    assert "<th>AI explain<span" in html
     assert html.count('class="ai-explain-link ') == 4
     for provider in ("ChatGPT", "Claude", "Perplexity", "Grok"):
         assert f"Ask {provider} to explain rs429358" in html
@@ -558,7 +558,7 @@ def test_ai_explain_cell_has_no_external_links_without_an_rsid():
 
     assert variant["ai_explain_links"] == []
     html = _render(other_modules=[_module_data([variant])])
-    assert "<th>AI explain</th>" in html
+    assert "<th>AI explain<span" in html
     assert 'class="ai-explain-link ' not in html
 
 
@@ -1639,7 +1639,7 @@ def test_the_module_result_for_a_genotype_is_a_column_and_reaches_the_prompt(phe
     prompt = report_logic._build_variant_ai_prompt(variant)
     assert (f"Module's result for this genotype: {phenotype}" in prompt) is stated
     html = _render(other_modules=[_module_data([variant])])
-    assert ("<th>Finding</th>" in html) is stated
+    assert ("<th>Finding<span" in html) is stated
     if stated:
         assert f'<td class="finding-cell" data-label="Finding">{phenotype}</td>' in html
     header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
@@ -2488,9 +2488,14 @@ def test_prs_scores_group_by_trait_and_show_only_curated_directions() -> None:
     assert 'href="https://www.pgscatalog.org/score/PGS000001/"' in section
     assert "few variants found" in section
     assert section.count('<table class="ui prs-scores">') == len(traits)
-    # Beside a module section it is a section of its own in the contents.
+    # Beside a module section it is a section of its own, with a tab of its own; the list of contents is gone
+    # (Livia, 2026-12-24: the tabs name every section).
     beside = _render(prs_traits=traits, other_modules=[_module_data([_trait_row("rs1", 0.0, "neutral")])])
-    assert 'href="#polygenic-scores"' in beside
+    assert 'id="polygenic-scores" data-tab-label="Polygenic scores"' in beside and "Report contents" not in beside
+    # How to read this report is the first thing on a tabbed report, folded, and holds the badge glossary
+    assert beside.index('id="about"') < beside.index('id="polygenic-scores"')
+    assert '<details class="about-fold">' in beside and "<dt>frameshift</dt>" in beside
+    assert '<details class="about-fold">' not in html and html.count('id="about"') == beside.count('id="about"') == 1
     # The opening summary names the section with its score count (RM16).
     summary = {"findings": [], "panels": []}
     opened = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", _render(prs_traits=traits, opening_summary=summary,
@@ -2593,7 +2598,7 @@ def test_the_bar_is_the_first_column_and_the_database_fields_are_folded() -> Non
     apply_effect_bars([v])
     html = _render(other_modules=[_module_data([v])])
     header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
-    names = re.findall(r"<th[^>]*>(.*?)</th>", header)
+    names = [re.sub(r"<[^>]+>", "", n) for n in re.findall(r"<th[^>]*>(.*?)</th>", header)]
     assert names[:2] == ["Details", "Gene"] and names.index("Effect") > names.index("Your genotype")
     assert "Ref allele" not in names and "Known alt alleles" not in names
     detail = html.split('class="variant-detail"')[1].split("</td></tr>\n    </tbody>")[0]
@@ -2660,7 +2665,8 @@ def test_no_dosage_bar_without_a_per_copy_model_or_on_an_inferred_genotype(unit,
     assert apply_effect_bars([v]) is False
     assert v["effect_bar"] is None and v["effect_reported"] == "study figure: 7× the odds"
     html = _render(other_modules=[_module_data([v])])
-    row_text = re.sub(r"<[^>]+>", " ", html.split('class="variant-summary')[1].split("</tr>")[0])
+    # the row without its "how it was measured" cell, which names the study's model in its own words
+    row_text = re.sub(r"<[^>]+>", " ", html.split('class="variant-summary')[1].split("</tr>")[0].split('<td class="measure-cell"')[0])
     per = "per" if unit == "per copy of the effect allele" else "for allele"  # "per T" only with a per-copy model
     assert f"Study: 7× the odds {per} T" in html and "per copy" not in row_text  # the study's value; the tooltip names the reason
     assert "OR 7" not in row_text and "as reported" not in html  # issue 47: no acronym, no "as reported"
@@ -2725,9 +2731,12 @@ def test_every_module_row_follows_the_shared_column_order() -> None:
     assert [v["trait_label"] for v in rows] == ["Restless legs", "Sleep and rhythm"]
     html = _render(other_modules=[_module_data(rows)])
     header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
-    names = re.findall(r"<th[^>]*>(.*?)</th>", header)
-    # Tier is its own column after Gene where rows carry one (Anton, 2026-12-21).
-    assert [n for n in names if n != "Tier"] == ["Details", "Gene", "Your genotype", "Phenotype", "Finding", "Effect", "Evidence", "AI explain"]
+    names = [re.sub(r"<[^>]+>", "", n) for n in re.findall(r"<th[^>]*>(.*?)</th>", header)]
+    # Tier is its own column after Gene where rows carry one (Anton, 2026-12-21); how the effect was measured and
+    # against whom follows Evidence where some row states a size (Anton, 2026-12-24).
+    assert [n for n in names if n != "Evidence tier"] == ["Details", "Gene", "Your genotype", "Phenotype", "Finding", "Effect", "Evidence", "How it was measured", "AI explain"]
+    # every column name but Details carries an "i" that explains it
+    assert header.count('class="col-info"') == len(names) - 1
     read_row = html.split('id="syntheticTBody"')[1].split("</tr>")[0]
     assert "read directly" in read_row and "Restless legs</td>" in read_row
     assert "Restless legs: 1 T (OR 1.2 each)" in read_row and "single source" in read_row
@@ -3380,10 +3389,16 @@ def test_a_heritability_cell_with_no_estimate_is_said_as_no_estimate_published(g
     assert (w["parts"], w["none"], w["meaning"]) == (parts, none, "Low")
     html = _render(other_modules=[{**_module_data([_build_variant(_trait_row("rs1", 0.0, "risk"), {})]),
                                    "heritability": {"found": True, "genes": genes, "spots": spots, "meaning": "Low"}}])
-    label = re.search(r'<p class="heritability-label" data-heritability="found">(.*?)</p>', html, re.S).group(1)
-    assert ("no estimate published for " + " or for ".join(none) in label) is bool(none)
-    assert all(part in label for part in parts)
-    assert "not yet found" not in label.lower()
+    label = html.split('class="heritability-label" data-heritability="found">')[1].split('<div class="table-shell')[0]
+    # one bar per kind of estimate (Anton, 2026-12-24); a kind with no estimate says so beside an empty bar
+    assert label.count('class="her-row"') == 2 and "not yet found" not in label.lower()
+    for bar in w["bars"]:
+        row = label.split(f'data-kind="{bar["name"]}"')[1].split("</div>")[0]
+        # an empty bar exactly where the cell gives no figure to draw; the contract's bare cell reads "no estimate published"
+        assert bar["text"] in row and ("her-empty" in row) is (bar["low"] is None)
+        assert (bar["text"] == report_logic.HERITABILITY_NO_ESTIMATE) is (bar["name"] in none)
+        if bar["note"]:
+            assert bar["note"] in re.sub(r"&#3[49];", "'", row) or bar["note"].split()[0] in row
     assert report_logic.heritability_words(None)["found"] is False
     assert report_logic.heritability_words({"found": False}) == {"found": False, "parts": [], "none": [], "meaning": ""}
 
@@ -3405,7 +3420,8 @@ def test_every_table_shows_its_heritability_with_rows_closed(tmp_path, grouped) 
     module = {**_module_data(variants), "groups": groups,
               "heritability": report_logic.heritability_for(table, [cats[0], "Synthetic"], only_table=True)}
     html = _render(other_modules=[module])
-    labels = re.findall(r'<p class="heritability-label" data-heritability="(\w+)">(.*?)</p>', html, re.S)
+    labels = [(state, rest.split('<div class="table-shell')[0]) for state, rest in
+              re.findall(r'class="heritability-label" data-heritability="(\w+)">(.*?)(?=class="heritability-label"|\Z)', html, re.S)]
     tables = html.count('<table')
     assert len(labels) == (2 if grouped else 1) and tables >= len(labels)
     if grouped:
@@ -3414,7 +3430,10 @@ def test_every_table_shows_its_heritability_with_rows_closed(tmp_path, grouped) 
         # no README row: the module gives no estimate, said as that, never as nothing found
         assert "this module gives no estimate" in labels[1][1] and "%" not in labels[1][1]
         # a cell the README fills with "not yet found" (the curator, 2026-12-23: read as "no genes were found")
-        assert "about 66 % (adult twins) · no estimate published for common DNA spots ·" in labels[0][1]
+        assert "about 66 %" in labels[0][1] and "(adult twins)" in labels[0][1]
+        assert 'style="width: 66.0%"' in labels[0][1]                      # the figure drawn, 0 to 100 %
+        assert "no estimate published" in labels[0][1].split('data-kind="common DNA spots"')[1]
+        assert "not for any single row" in labels[0][1]                    # the whole trait's, said in the label
         assert "not yet found" not in html
         # The label sits under its heading and before its table, outside any row a reader must open.
         heading = html.index('id="module-synthetic-triglycerides"')
@@ -3772,7 +3791,7 @@ def test_tier_is_a_column_and_the_higher_risk_list_folds_past_eight() -> None:
     module["summary"].update(total_negative=n, directional=True)
     module["risk_rows"] = risky
     html = _render(other_modules=[module])
-    assert re.findall(r"<th[^>]*>(\w[\w ]*)</th>", html)[:3] == ["Details", "Gene", "Tier"]
+    assert re.findall(r"<th[^>]*>(\w[\w ]*)(?:<span[^>]*></span>)?</th>", html)[:3] == ["Details", "Gene", "Evidence tier"]
     assert html.count('<td class="tier-cell"><span class="tier-badge tier-a"') == n
     chips = html[html.index('class="risk-list"'):]
     chips = chips[:chips.index("</nav>")]
@@ -3986,3 +4005,47 @@ def test_a_row_whose_study_cannot_be_matched_states_no_direction_in_its_details(
     html = _render(other_modules=[_module_data([matched, unmatched])])
     directions = re.findall(r"<th>Direction</th><td>(.*?)</td>", html, re.S)
     assert sorted(d.split(":")[0] for d in directions) == ["Risk", "Unknown for this genotype"]
+
+
+@pytest.mark.parametrize(("row", "how", "versus"), [
+    ({"effect_size": 1.3, "effect_measure": "OR", "effect_allele": "T", "effect_unit": "per copy of the effect allele"},
+     "Odds, per copy of T", "each copy compared with one copy fewer of the T version"),
+    ({"effect_size": 4.2, "effect_measure": "OR", "effect_allele": "T", "effect_unit": "heterozygotes against non-carriers"},
+     "Odds, for carriers of one copy of T", "compared with people who do not carry the T version"),
+    ({"effect_size": 1.2, "effect_measure": "HR", "effect_allele": "C", "effect_unit": ""},
+     "Risk, for the C version; the study does not say how it changes with each copy",
+     "compared with people in the same study without the C version"),
+    ({"effect_size": 0.2, "effect_measure": "beta", "effect_allele": "A", "effect_unit": "cm, per copy of the effect allele"},
+     "A shift in a measured value (cm), per copy of A", "each copy compared with one copy fewer of the A version"),
+    ({"effect_size": 2.0, "effect_measure": "OR", "effect_allele": "", "effect_unit": ""},
+     "Odds, for the version studied; the study does not say how it changes with each copy",
+     "the comparison group is not given by the module"),
+])
+def test_a_row_says_how_its_effect_was_measured_and_against_whom(row, how, versus) -> None:
+    """Anton, 2026-12-24: an odds figure says nothing without what it is compared with. Only what the module states:
+    the model is read from the unit by the rules the bars use, and no starting chance is given."""
+    note = report_logic.measure_note(row)
+    assert (note["stated"], note["how"], note["versus"]) == (True, how, versus)
+    assert (" per copy" in note["how"]) is report_logic._states_per_copy(row)
+
+
+@pytest.mark.parametrize("row", [{"effect_size": None, "effect_measure": "OR"}, {"effect_size": 1.2, "effect_measure": ""}, {}])
+def test_a_row_with_no_size_says_the_module_gives_none(row) -> None:
+    assert report_logic.measure_note(row) == {"stated": False, "how": "No size given by the module", "versus": ""}
+
+
+@pytest.mark.parametrize(("cell", "low", "high", "text"), [
+    ("about 72 % (family studies; 0.59 for another measure)", 72.0, 72.0, "about 72 %"),
+    ("48 to 55 %", 48.0, 55.0, "48 to 55 %"),
+    ("30-50%", 30.0, 50.0, "30 to 50 %"),
+    ("0.59", 59.0, 59.0, "59 %"),
+    ("high", None, None, "high"),
+    ("12 studies", None, None, "12 studies"),              # a number that is no share is never drawn
+    ("60 to 40 %", None, None, "60 to 40 %"),              # a range the wrong way round is not guessed at
+    ("not yet found", None, None, report_logic.HERITABILITY_NO_ESTIMATE),
+])
+def test_a_heritability_figure_is_drawn_only_where_the_cell_opens_with_one(cell, low, high, text) -> None:
+    bar = report_logic.heritability_bar("genes overall", "twin or family studies", cell)
+    assert (bar["low"], bar["high"], bar["text"]) == (low, high, text)
+    assert bar["text"] + " " + bar["note"] != " " and (bar["note"] in cell)   # nothing of the cell is dropped
+
