@@ -3,7 +3,38 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-23 ~02:45 CET): Anton's ten points on the comparison; three built, the drug table next
+## Open (2026-12-23 ~13:30 CET): Anton's morning asks; read this block first
+
+Anton, 654271890 onward (`#just-dna-lite > comparison report`): is the roadmap done (answered no, 654272344), make the
+report more visual, focus long tables on what matters, keep code universal (no per-module curation), separate best
+protective from best risk, does Ctrl+C free the ports.
+
+- **Six mockups posted for his pick (654279987)**, drawn by a subagent on the real pair: `runs/grid/mock/*.html`,
+  `*.png` (glance cards, rows for scanning, scores, drugs, tabs and heritability, phone). He has not picked. My
+  default order: 2, 4, 1, 3, 5, 6. Build into the Tabulator grid as cell renderers; single reports move to the same
+  grid in that step. Dropped from the mockups as not universal: short drug headings, tier words.
+- **A long comparison table opens on the rows that matter most, under headings** (abb1854; pictures and page
+  654288444): higher risk, protective, best tier, largest effects, 12 each; `markImportantRows`, *Protective only*.
+  Not done: the same for a single person's report (plain tables, still the first rows).
+- *Checks not run* folds the "does not apply" lines into one count (bfd9123); seen on the real pair before the fix.
+- Ctrl+C on `start-next`: tested on spare ports, all three ports and 8 processes gone in 20 s. Ctrl+Z and a closed
+  terminal not tested.
+- **New app click-through posted (654290271), partial.** Findings: *Run a prediction* disabled in `ui/` (told the
+  lead, 654290466); the app's stylesheet and vega come from jsdelivr, so no offline use. **Decision asked of Anton**
+  (human decisions 654290385): A bundle through `ui/`'s build (my default, build it if he is silent), B commit the
+  files, C stay. Scripts: `runs/grid/app_crawl.py` (blocks every non-GET; my first run did not, removed a cohort member
+  and made two empty cohorts, restored through the API), `sample_check.py`, `two.py`.
+- Official renders at 9d13f75 are on disk (job 7000689; pair copy `runs/grid/fam/pair.html`); **not posted, and from
+  before bfd9123 and abb1854: render again, run check-report, post the pair.** The family page still waits on the
+  upload being allowed.
+- The module seat's statin_response 0.3.0 is on the polygon (654284473, `test-just-dna-curation/statin_response`),
+  the first module with both conclusion registers: I offered to look at it at 390 px. Owed.
+- The lead took finer ancestry as three model tracks, the eye-colour model and other species (654275031); RM23's
+  report side stays mine once a model exists.
+- Rule from Anton today (654275257): a reviewer silent for 5 minutes is replaced by a reviewer subagent, said aloud.
+- The login node ran at load 36 today; `start-next` took 12 minutes to import. Keep browsers and servers few.
+
+## Earlier (2026-12-23 ~02:45 CET): Anton's ten points on the comparison; three built, the drug table next
 
 Anton clicked through the pair page tonight and sent ten points in `#just-dna-lite > comparison report` (654093449,
 654107472 to 654111757). I answered them in one table (654112799). **Built and on main, each posted with a picture:**
