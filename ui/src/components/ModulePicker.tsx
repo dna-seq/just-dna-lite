@@ -11,7 +11,7 @@ export function ModulePicker(props: {
   onStarted: (job: JobView) => void;
   onClose: () => void;
 }) {
-  const [modules] = createResource(listModules);
+  const [modules] = createResource(() => listModules());
   const [off, setOff] = createSignal<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);

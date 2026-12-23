@@ -792,6 +792,53 @@ def crawl(walk: Walk, path: str, ready: Locator, ready_words: str) -> tuple[int,
     return worked, dead, left
 
 
+def step_other_species(walk: Walk) -> str:
+    """A sample said to be a dog loses what the app cannot do for a dog, and gets it back as a human."""
+    page = walk.page
+    sample = "antku_small"
+    details = rf"/api/samples/{quote(walk.settings.user)}/{sample}/details$"
+
+    def set_species(text: str) -> dict:
+        walk.open_app("page=samples")
+        row = walk.see(page.locator("li.sample-card", has_text=sample).first, f"{sample} in the Sample editor")
+        row.get_by_role("button", name="Details").click()
+        field = walk.see(row.get_by_label("Species"), "the Species field")
+        offered = row.locator("datalist[id$='species-options'] option").evaluate_all("o => o.map(x => x.value)")
+        known = [s["scientific_name"] for s in walk.get("/api/species")]
+        check(offered == [*known, "Other"], "the Species field to offer the server's species and Other", offered)
+        field.fill(text)
+        return walk.click_for_response(row.get_by_role("button", name="Save details"), "PATCH", details, 200, "Save details")
+
+    saved = set_species("Canis lupus familiaris")
+    check(saved["species"] == "Canis lupus familiaris", "the saved species to be the dog", saved.get("species"))
+    listed = next(s for s in walk.get("/api/samples")["samples"] if s["sample_id"] == walk.sample_id(sample))
+    check(listed["species_status"] == "recognised" and not listed["capabilities"]["prs"], "the API to list a dog without scores", listed)
+    walk.see(page.locator(".species-note", has_text="no analysis exists for dog genomes yet"), "the note under Species")
+    walk.open_app(f"sample={quote(walk.sample_id(sample), safe='')}")
+    walk.see(page.locator(".banner", has_text=f"Results for {sample}"), f"the view of {sample}")
+    walk.see(page.get_by_text("No analysis for Canis lupus familiaris yet"), "the notice that a dog has no analysis")
+    walk.gone(page.get_by_role("tab", name="Polygenic scores"), "the Polygenic scores tab")
+    walk.gone(page.get_by_role("button", name="New analysis"), "the New analysis button")
+    for name in ("Files", "Analysis runs", "Reports"):
+        walk.see(page.get_by_role("tab", name=name), f"the {name} tab").click()
+    page.screenshot(path=str(walk.settings.shots / "06c-dog-sample.png"))
+
+    saved = set_species("Homo sapiens")
+    check(saved["species"] == "Homo sapiens", "the saved species to be human again", saved.get("species"))
+    walk.open_app(f"sample={quote(walk.sample_id(sample), safe='')}")
+    walk.see(page.get_by_role("tab", name="Polygenic scores"), "the Polygenic scores tab, back").click()
+    walk.see(page.get_by_role("button", name="New analysis"), "the New analysis button, back")
+
+    page.goto(f"{walk.settings.base}/catalog/?species=canis_lupus_familiaris", wait_until="networkidle")
+    walk.see(page.get_by_text("No module on this machine is for dog genomes."), "no module on this machine for a dog")
+    choice = walk.see(page.get_by_label("Species the modules are for"), "the species choice of the Catalog")
+    check(choice.input_value() == "canis_lupus_familiaris", "the address to choose the dog", choice.input_value())
+    choice.select_option("homo_sapiens")
+    walk.see(page.locator(".installed-list li").first, "this machine's modules for human")
+    check("species=homo_sapiens" in page.url, "the address to follow the choice", page.url)
+    return "a dog sample shows no scores tab and no New analysis, a human one both; the Catalog narrows by species"
+
+
 def step_catalog(walk: Walk) -> str:
     page = walk.page
     page.goto(f"{walk.settings.base}/catalog/", wait_until="networkidle")
@@ -870,6 +917,7 @@ STEPS: tuple[tuple[str, Callable[[Walk], str], tuple[str, ...]], ...] = (
     ("04-cohort", step_cohort, ("02-upload",)),
     ("05-compare", step_compare, ("03-annotate-sample", "04-cohort")),
     ("06-remove", step_remove, ("05-compare",)),
+    ("06c-other-species", step_other_species, ("02-upload",)),
     ("07a-module-catalog", step_catalog, ()),
     ("07b-faq", step_faq, ()),
 )

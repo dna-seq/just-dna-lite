@@ -1,5 +1,5 @@
 import { createResource, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
-import { getPrsSummary, getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, reportDownloadUrl, buildText, type ReportFile, type SampleInfo } from "../api/client";
+import { getPrsSummary, getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, reportDownloadUrl, buildText, canDo, speciesProblem, type ReportFile, type SampleInfo } from "../api/client";
 import { CohortPrsTab } from "./CohortPrs";
 import { ModulePicker } from "./ModulePicker";
 import { PredictionPanel } from "./PredictionPanel";
@@ -192,8 +192,13 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
   const [reports] = createResource(() => props.sample, listReports);
   const genomic = () => (reports() ?? []).filter((report) => !PREDICTION_REPORT.test(report.name));
   const predictions = () => (reports() ?? []).filter((report) => PREDICTION_REPORT.test(report.name));
-  const items = (): AnalysisItem[] => [
+  // A run or a tab shows only where the app can do it for the sample's species (a dog has no modules or scores yet).
+  const problem = () => speciesProblem(props.sample);
+  const items = (): AnalysisItem[] => allItems().filter((item) => item.shown !== false);
+  const showPrs = () => canDo(props.sample, "prs");
+  const allItems = (): (AnalysisItem & { shown?: boolean })[] => [
     {
+      shown: canDo(props.sample, "annotation_modules"),
       icon: "tasks",
       title: "Choose annotation modules",
       description: "Pick modules, run them, get a report.",
@@ -202,6 +207,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
       run: () => { setPredicting(false); setPicking(true); },
     },
     {
+      shown: canDo(props.sample, "predictions"),
       icon: "microchip",
       title: "Run a prediction",
       description: "Score variants with a genome model.",
@@ -218,7 +224,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
         <i class="dna icon" aria-hidden="true" />
         <span>Results for <strong>{sampleTitle(props.sample)}</strong></span>
         <span class="spacer" />
-        <NewAnalysisMenu items={items()} />
+        <Show when={items().length > 0}><NewAnalysisMenu items={items()} /></Show>
       </div>
       <p class="view-meta">
         <span class="ui basic label"><i class="folder icon" aria-hidden="true" />Folder {props.sample.user}</span>
@@ -236,6 +242,15 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
           <span class="ui teal label"><i class="balance scale icon" aria-hidden="true" />licence {props.sample.license}</span>
         </Show>
       </p>
+      <Show when={problem()}>
+        {(text) => <Notice icon="paw" kind="warning"><div class="header">Nothing can be analysed for this species</div><p>{text()}</p></Notice>}
+      </Show>
+      <Show when={!problem() && items().length === 0}>
+        <Notice icon="paw" kind="info">
+          <div class="header">No analysis for {props.sample.species ?? "this species"} yet</div>
+          <p>The modules, polygenic scores and prediction models here are all for human genomes. The file can be kept, read and looked at under Files.</p>
+        </Notice>
+      </Show>
       <Show when={picking()}>
         <ModulePicker sampleIds={[props.sample.sample_id]} user={props.sample.user} who={sampleTitle(props.sample)}
                       onClose={() => setPicking(false)}
@@ -248,7 +263,9 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
       <nav class="ui top attached tabular menu sample-tabs" role="tablist" aria-label="Sample views">
         <TabButton id="reports" current={tab()} onSelect={setTab} icon="file alternate outline" label="Reports"
                    count={props.sample.reports} colour="pink" title="Reports written" />
-        <TabButton id="prs" current={tab()} onSelect={setTab} icon="chart bar" label="Polygenic scores" colour="orange" />
+        <Show when={showPrs()}>
+          <TabButton id="prs" current={tab()} onSelect={setTab} icon="chart bar" label="Polygenic scores" colour="orange" />
+        </Show>
         <TabButton id="files" current={tab()} onSelect={setTab} icon="folder open outline" label="Files"
                    count={props.sample.annotated_modules.length} colour="grey" title="Modules annotated" />
         <TabButton id="runs" current={tab()} onSelect={setTab} icon="history" label="Analysis runs" colour="blue"
@@ -276,7 +293,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
               <Match when={reports()?.length === 0}>
                 <Notice icon="file alternate outline" kind="info">
                   <div class="header">No report yet</div>
-                  <p>This sample has no report yet. A report is written when an analysis finishes: start one with New analysis.</p>
+                  <p>This sample has no report yet. <Show when={items().length > 0} fallback={<>No analysis exists for its species yet, so none can be written.</>}>A report is written when an analysis finishes: start one with New analysis.</Show></p>
                 </Notice>
               </Match>
               <Match when={reports()}>
@@ -295,7 +312,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
               </Match>
             </Switch>
           </Match>
-          <Match when={tab() === "prs"}>
+          <Match when={tab() === "prs" && showPrs()}>
             <CohortPrsTab sourceKey={props.sample.sample_id} members={[props.sample.sample_id]}
                           label={() => sampleTitle(props.sample)} readOnly={props.readOnly || !props.sample.normalized}
                           load={() => getSamplePrs(props.sample)}

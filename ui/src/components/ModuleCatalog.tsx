@@ -4,6 +4,7 @@ import {
   getStatus,
   installStoreModule,
   listModules,
+  listSpecies,
   listStoreModules,
   listStores,
   removeStoreModule,
@@ -34,11 +35,23 @@ export default function ModuleCatalog() {
   const [query, setQuery] = createSignal("");
   const [applied, setApplied] = createSignal("");
   const [page, setPage] = createSignal(1);
+  // The species the Catalog is narrowed to, kept in the address (`?species=`) so a link opens the same view.
+  const [species, setSpeciesSignal] = createSignal<string | null>(new URLSearchParams(window.location.search).get("species"));
+  const [speciesList] = createResource(listSpecies);
+  const knownSpecies = () => (speciesList.error ? [] : (speciesList() ?? []));
+  const setSpecies = (id: string | null) => {
+    setSpeciesSignal(id);
+    setPage(1);
+    const address = new URL(window.location.href);
+    if (id) address.searchParams.set("species", id); else address.searchParams.delete("species");
+    window.history.replaceState(null, "", address);
+  };
+  const speciesName = () => knownSpecies().find((s) => s.id === species())?.common_name ?? species();
   const [listing, { refetch }] = createResource(
-    () => ({ store: store(), query: applied(), page: page() }),
-    (ask) => listStoreModules(ask.store, ask.query, ask.page, PER_PAGE),
+    () => ({ store: store(), query: applied(), page: page(), species: species() }),
+    (ask) => listStoreModules(ask.store, ask.query, ask.page, PER_PAGE, ask.species),
   );
-  const [installed, { refetch: refetchInstalled }] = createResource(listModules);
+  const [installed, { refetch: refetchInstalled }] = createResource(() => species() ?? "", (id) => listModules(id || null));
   const [busy, setBusy] = createSignal<string | null>(null);
   // Modules whose logo did not load: they show their icon instead of a broken picture.
   const [noLogo, setNoLogo] = createSignal<ReadonlySet<string>>(new Set());
@@ -82,6 +95,16 @@ export default function ModuleCatalog() {
             </select>
           </label>
         </Show>
+        <Show when={knownSpecies().length > 0}>
+          <label class="catalog-store user-choice">
+            Modules for
+            <select aria-label="Species the modules are for" value={species() ?? ""}
+                    onChange={(event) => setSpecies(event.currentTarget.value || null)}>
+              <option value="">every species</option>
+              <For each={knownSpecies()}>{(s) => <option value={s.id}>{s.common_name} ({s.scientific_name})</option>}</For>
+            </select>
+          </label>
+        </Show>
         <form class="ui fluid action input catalog-search" onSubmit={(event) => { event.preventDefault(); setApplied(query().trim()); setPage(1); }}>
           <input type="search" placeholder="Search the store by name or description" aria-label="Search the store" value={query()}
                  onInput={(event) => setQuery(event.currentTarget.value)} />
@@ -97,6 +120,7 @@ export default function ModuleCatalog() {
           </Match>
           <Match when={onMachine()}>
             {(list) => (
+              <Show when={list().length > 0} fallback={<p class="muted">No module on this machine is for {speciesName() ?? "this species"} genomes.</p>}>
               <ul class="installed-list">
                 <For each={[...list()].sort((a: ModuleSummary, b: ModuleSummary) => (a.title ?? a.name).localeCompare(b.title ?? b.name))}>
                   {(m) => (
@@ -107,6 +131,7 @@ export default function ModuleCatalog() {
                   )}
                 </For>
               </ul>
+              </Show>
             )}
           </Match>
         </Switch>
@@ -115,7 +140,7 @@ export default function ModuleCatalog() {
         <section class="view">
           <div class="banner">
             <i class="book icon" aria-hidden="true" />
-            <span>Module Catalog <Show when={storePage()}>{(l) => <strong>{l().total}</strong>}</Show></span>
+            <span>Module Catalog <Show when={!species() && storePage()}>{(l) => <strong>{l().total}</strong>}</Show></span>
             <span class="spacer" />
             <Show when={storePage()}>{(l) => <span class="catalog-url">{l().url}</span>}</Show>
           </div>
@@ -131,7 +156,11 @@ export default function ModuleCatalog() {
             <p class="muted"><i class="notched circle loading icon" />Reading the store…</p>
           </Match>
           <Match when={storePage()?.items.length === 0}>
-            <p class="muted">No module in this store matches “{applied()}”.</p>
+            <p class="muted">
+              <Show when={species()} fallback={<>No module in this store matches “{applied()}”.</>}>
+                No module in this store is for {speciesName()} genomes yet<Show when={applied()}> and matches “{applied()}”</Show>. Every module published so far is for human.
+              </Show>
+            </p>
           </Match>
           <Match when={storePage()}>
             {(l) => (

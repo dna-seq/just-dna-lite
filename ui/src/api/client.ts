@@ -22,6 +22,45 @@ export interface SampleInfo {
   /** The build the file or the sample form declares. */
   declared_build?: string | null;
   species?: string | null;
+  /** The species' id in `GET /api/species`; null when the text names no known species. */
+  species_id?: string | null;
+  /** `recognised`, `not_given` (read as human), `other` (the form's own "Other") or `unrecognised`. */
+  species_status?: "recognised" | "not_given" | "other" | "unrecognised";
+  /** What the app can do for this sample's species; absent from a server that does not say. */
+  capabilities?: SpeciesCapabilities;
+}
+
+export interface SpeciesCapabilities {
+  annotation_modules: boolean;
+  prs: boolean;
+  ancestry: boolean;
+  restoration: boolean;
+  predictions: boolean;
+  liftover: boolean;
+}
+
+/** One species the app knows (`GET /api/species`). */
+export interface Species {
+  id: string;
+  common_name: string;
+  scientific_name: string;
+  taxon_id: number;
+  assemblies: string[];
+  capabilities: SpeciesCapabilities;
+}
+
+/** Whether the app can do `what` for the sample's species; a server that does not say is read as yes. */
+export const canDo = (sample: SampleInfo, what: keyof SpeciesCapabilities): boolean => sample.capabilities?.[what] ?? true;
+
+/** Why nothing can be analysed for a sample whose species is "Other" or not one the app knows; null otherwise. */
+export function speciesProblem(sample: SampleInfo): string | null {
+  if (sample.species_status === "other") {
+    return 'The species of this genome is given as "Other". No analysis exists for other species yet: everything here is for human.';
+  }
+  if (sample.species_status === "unrecognised") {
+    return `The species of this genome is given as "${sample.species ?? ""}", which is not a species the app knows, so nothing can be matched to it. Set the species in the sample's details (Sample editor).`;
+  }
+  return null;
 }
 
 /** The build a sample is on, as a person reads it: the one it was analysed on, saying when it was lifted, else the
@@ -238,12 +277,16 @@ export interface StorePage {
   page: number;
   per_page: number;
   items: StoreModule[];
+  /** Modules of this page left out by the species filter. */
+  filtered_out?: number;
 }
 
 export const listStores = (): Promise<ModuleStore[]> => get("/api/store/stores");
 
-export const listStoreModules = (store: string | null, query: string, page: number, perPage = 50): Promise<StorePage> =>
-  get(`/api/store/modules?${new URLSearchParams({ ...(store ? { store } : {}), q: query, page: String(page), per_page: String(perPage) })}`);
+export const listStoreModules = (store: string | null, query: string, page: number, perPage = 50, species: string | null = null): Promise<StorePage> =>
+  get(`/api/store/modules?${new URLSearchParams({ ...(store ? { store } : {}), ...(species ? { species } : {}), q: query, page: String(page), per_page: String(perPage) })}`);
+
+export const listSpecies = (): Promise<Species[]> => get("/api/species");
 
 const storeModulePath = (m: { namespace: string; name: string }): string =>
   `/api/store/modules/${encodeURIComponent(m.namespace)}/${encodeURIComponent(m.name)}`;
@@ -343,7 +386,8 @@ export const getStatus = (): Promise<ApiStatus> => (statusOnce ??= get<ApiStatus
 
 export const listSamples = (): Promise<SampleListing> => get("/api/samples");
 
-export const listModules = (): Promise<ModuleSummary[]> => get("/api/modules");
+export const listModules = (species: string | null = null): Promise<ModuleSummary[]> =>
+  get(species ? `/api/modules?${new URLSearchParams({ species })}` : "/api/modules");
 
 /** Upload a VCF into a user's folder; a 409 means a sample of that file name is there (send again with replace). */
 export async function uploadSample(user: string, file: File, replace: boolean): Promise<SampleInfo> {

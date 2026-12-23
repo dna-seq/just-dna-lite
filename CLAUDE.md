@@ -374,7 +374,7 @@ for it earlier is not shown), the chart leaves it out and names it under the spe
 summary under `not_for_species`, and `POST .../prs` scores the others, the member's entry in the job `skipped` with
 the reason (the job ends `partial`). **Comparisons**: `POST .../comparisons` answers 409 before any job when a sample
 is of a species without modules or the samples are not of one species, naming each (`species.comparison_refusal`).
-The QC view shows no cached ancestry for a sample without `ancestry`. A species gains a capability in
+**The new UI follows the listing** (`ui/src/api/client.ts`: `canDo`, `speciesProblem`): a sample's Polygenic scores tab and each *New analysis* item show only where the sample's `capabilities` say so, a sample with none left gets one notice instead of the menu, `other` and `unrecognised` say why in the API's words; the Details form offers the species of `GET /api/species` and that species' assemblies, with a note under a species that has no analysis or is not known; the Catalog has a species choice kept in the address (`/catalog/?species=ID`) that narrows both the store and this machine's modules. The browser test's step `06c-other-species` clicks it. The QC view shows no cached ancestry for a sample without `ancestry`. A species gains a capability in
 `species.SPECIES` alone, never by a check elsewhere. Tests: `tests/test_api.py` ("Other species"),
 `tests/test_reference_build_refusal.py`, `tests/test_api_settings_and_runs.py` (the prediction refusal).
 

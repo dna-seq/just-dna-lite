@@ -268,7 +268,7 @@ export default function SampleBrowser() {
     const v = view();
     return v.kind === "example" ? exampleList().find((e) => e.example_id === v.key) : undefined;
   };
-  const [modules] = createResource(listModules);
+  const [modules] = createResource(() => listModules());
   const moduleTitle = (name: string) => (modules.error ? undefined : modules()?.find((m) => m.name === name)?.title) ?? name;
   // A comparison merges a module led by weights into one table; Drug Response and the gene-pair callers stay per person.
   // A module the listing does not know is counted as merged, as the report reads a run's weights file.
