@@ -5,10 +5,10 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
 
 ## State, 2026-12-22, night (after the improvement run)
 
-- **Round:** v0.7, worked in place. Marks lint clean, 165 segments. The docx builds; no PDF on this machine.
+- **Round:** v0.8, in `docs/manuscript/v0.8/`. Marks lint clean, 165 segments. The docx builds; no PDF on this machine.
 - **Record's last entry:** 2026-12-22, the improvement run and the known-answer wording.
 - **The improvement run of 22 December is handed over** (Anton's word, Zulip 653970575; run folder
-  `docs/manuscript/v0.7/reviews/20261222T175151Z-343b21e2`, local only; plugin 0.94.0). Beside the master:
+  `docs/manuscript/v0.8/reviews/20261222T175151Z-343b21e2`, local only; plugin 0.94.0). Beside the master:
   the dashboard, `paper1-just-dna-lite.proposed.20261222.md` (and the supplement's), `.review.20261222.docx`,
   `.changes.20261222.xlsx`. The authors' summary is the run's `manuscript-improve/stage-report.2.md`. 124 edits are in
   the master, all signed `claude`. The re-check stage ended partial. The retro is in the run's `manuscript-retro/`;
@@ -34,7 +34,7 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
 ## To write next, in order of evidence
 
 1. Table 1, Sections 3, 3.3, 3.4 and Supplementary Table S4 describe the registry of 2026-12-22 (19 default modules;
-   counts in `docs/manuscript/v0.7/module-counts-2026-12-22.md`; S4 rendered on the snapshot in
+   counts in `docs/manuscript/v0.8/module-counts-2026-12-22.md`; S4 rendered on the snapshot in
    the folder `s4-work-20261222` on the server's data disk, outside the repository, with the lead's generator 071927f, which this shared checkout does not hold yet:
    run it as `PYTHONPATH=<git archive of origin/main src>/src uv run --no-sync python -m just_dna_lite.manuscript.cli
    s4 render ...` until main carries it). If curation ships new versions (trait identifiers, heritability; the
@@ -55,7 +55,7 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
 ## Open items carried over
 
 - Desk 63: Winter Newt's suggestions are read (2026-12-22): 69 open, triaged in
-  `docs/manuscript/v0.7/winter-newt-suggestions-triage.md`. Four proposals worth taking (ClinVar 2025 citation;
+  `docs/manuscript/v0.8/winter-newt-suggestions-triage.md`. Four proposals worth taking (ClinVar 2025 citation;
   portability citations for 5.4; privacy citations for 1.1; BioContextAI with a competing-interest line), the rest
   declined with reasons. Nothing applied: waits on Anton's answer in #just-dna-lite > paper. Before any citation
   enters, read that its source supports the sentence (identities are checked in PubMed, support is not).
@@ -63,7 +63,7 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
   kept post closed): 3.2.1 (WN7), reference (WN8), Competing Interests (WN9).
   The Doc's co-author items were checked against `comments.yaml`: three posted after the last pull were missing and
   are added as C148, C149 and S30 (open; Livia's). The rest were already in the ledger by count and date.
-- **Round v0.8 is on Drive since 2026-12-23** on Anton's word ("ok, let do v0.8", Zulip 654304169): folder https://drive.google.com/drive/folders/1ZrIJHRTHt7thkNK8SlIQ8BwV0BbkWr9i with the paper, supplement, S4, S5 and the change list as Docs, both PDFs (supplement in landscape), the ethics scan and the data files; links in `.manuscript-skills.yaml` rounds 0.8, circulated commit a21badc. Masters stay in `v0.7/`, header says Draft v0.8. Not done: the figures folder, the Drive `Manuscript_README` Doc, and looking at the Docs' pages as Google renders them (no export path here without rclone). Comments on v0.8 are pulled from these Docs from now on; the v0.7 Docs keep the old ones. PDFs build here with `MANUSCRIPT_TECTONIC=<home>/.pixi/bin/tectonic` (the venv's tectonic needs a newer glibc).
+- **Round v0.8 is on Drive since 2026-12-23** on Anton's word ("ok, let do v0.8", Zulip 654304169): folder https://drive.google.com/drive/folders/1ZrIJHRTHt7thkNK8SlIQ8BwV0BbkWr9i with the paper, supplement, S4, S5 and the change list as Docs, both PDFs (supplement in landscape), the ethics scan and the data files; links in `.manuscript-skills.yaml` rounds 0.8, circulated commit a21badc. Masters moved to `docs/manuscript/v0.8/` the same day on Anton's word (Zulip 654312333: "I thougth when we make a new one we go to new one"); `v0.7/` holds the release of 2026-10-28 (d85c7f9). A new round means a new folder, always. Not done: the figures folder, the Drive `Manuscript_README` Doc, and looking at the Docs' pages as Google renders them (no export path here without rclone). Comments on v0.8 are pulled from these Docs from now on; the v0.7 Docs keep the old ones. PDFs build here with `MANUSCRIPT_TECTONIC=<home>/.pixi/bin/tectonic` (the venv's tectonic needs a newer glibc).
 - (answered, see above) **Asked Anton, 2026-12-23 (Zulip 654302838, copy in human decisions):** how the current text reaches Google Docs. The v0.7 Docs hold the text of 2026-10-28. A (default) new Docs in a new folder v0.8; B replace the v0.7 Docs (comments lose their anchors). Upload nothing until he answers; a new round folder and an upload are his. `rclone` has no `gdrive` remote on this machine, so the upload would go through the Google Drive connector or wait on desk 167.
 - Desk 221 is this seat's since 2026-12-22 (relabelled, https://github.com/longevity-genie/desk/issues/221#issuecomment-7953479607).
 - Desk 167 (the `gdrive` rclone remote): post **Done:** there once `rclone lsd gdrive:` works; not checked today.

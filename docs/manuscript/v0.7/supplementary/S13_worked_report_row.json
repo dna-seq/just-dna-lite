@@ -1,42 +1,24 @@
 {
-  "description": "Extract of a real stored report row, inspected 2026-12-13; not a new benchmark or biological validation.",
+  "description": "Extract of a real stored report row, inspected 2026-10-19; not a new benchmark or biological validation.",
   "input": {
     "source": "https://zenodo.org/records/18370498",
     "sha256": "0ff74f990742954dff79d214118592f7b46481ecfdc381e769d48b717ab8acd5",
     "checksum_match": "docs/manuscript/benchmarks/a3/inputs.json:primary.sha256"
   },
   "stored_report": {
-    "repository_relative_path": "data/output/users/release-check/antonkulaga/reports/longevity_variants_20261213_005008.html",
-    "sha256": "32f39b94dd76f7eec056266e194fa7d41ebb16d284d9d36d37b51d3a7e35dc0a",
-    "report_title": "Longevity Variants",
-    "made": "2026-12-13 00:50 local time (run timestamp 2026-12-12T23:50:06.316758+00:00)"
+    "repository_relative_path": "data/output/users/anonymous/antonkulaga/reports/report_20260927_015129.html",
+    "sha256": "c14c43dd0083ef9b16e782517f88bcd8a15ea71eefe45e01f6715e05147b2e4a"
   },
   "reported_module_provenance": {
     "module": "longevitymap",
-    "version": "2.1.0",
-    "digest": "sha256:cbf93a1efbfe43ad6030f118074742d77cf4beb54457d1ebddf1cefdd4d75a81",
-    "digest_prefix_displayed": "cbf93a1efbfe",
-    "source_displayed": "This computer (a module that is not published)",
-    "source_note": "The run read a local compile of the module (source_url data/interim/release in the run's manifest); its digest equals the digest in the manifest of just-dna-seq/annotators data/longevitymap on HuggingFace, read 2026-12-13.",
-    "files_match_manifest": true,
-    "weighting": "scale: none · method: no weights authored; rows are ordered by priority, derived from the evidence tier · note: this module authors no weights; read direction, tier (flags) and the polygenic score; weights are deliberately absent so no per-SNP sum is formed."
-  },
-  "section_summary": {
-    "matched_variants": 163,
-    "read_from_file": 69,
-    "positive_of_read": 12,
-    "negative_of_read": 9,
-    "inferred": 94,
-    "module_positions": 171,
-    "positions_not_in_report": {
-      "quality_filtered": 3,
-      "hard_region": 5
-    }
+    "version": null,
+    "digest_prefix": "7ac6a922f7f4",
+    "source": "just-dna-seq/annotators",
+    "integrity_verified": false
   },
   "row": {
     "rsid": "rs2802292",
-    "gene_displayed": null,
-    "result_label": "FOXO3 region, ageing",
+    "gene": "FOXO3",
     "chrom": "6",
     "start": 108587315,
     "genome_build": "GRCh38",
@@ -44,59 +26,41 @@
     "alt": "T",
     "genotype": "G/T",
     "genotype_evidence": "called",
-    "category": "general_ageing",
-    "tier": "B",
-    "flags": [
-      "tier:B",
-      "broad"
-    ],
-    "weight": null,
-    "displayed_direction": "Neutral",
-    "priority": "medium",
-    "effect_size": 0.0148,
-    "effect_measure": "beta",
-    "effect_allele": "G",
-    "stat_significance": "significant",
-    "method": "literature-curated, evidence-tiered",
-    "conclusion": "You carry one copy each of the two common versions of this DNA region, the most common combination (about 47 in 100 people of European ancestry). It is the reference the other combinations are compared with. The region, on chromosome 6, lies within the FOXO3 gene, long studied in research on ageing; it is not settled which gene the effect runs through.",
-    "possible_downsides": "The longer-life version, G, goes with slightly lower fluid intelligence at a marker that travels with it, and a nearby marker on the same side is tied by Timmers 2020 to more age-related macular degeneration, lower cognitive ability and smaller intracranial volume. How these weigh against the longer life is not measured."
+    "category": "insulin",
+    "weight": 0.475,
+    "displayed_direction": "Protective",
+    "conclusion": "4 SNPs previously reported to be associated with longevity were verified in this study. 4 novel SNPs (rs12206094, rs13220810, rs7762395, and rs9486902 (corrected P-values 0.001–0.044)) and two haplotypes(corrected P-values: 0.01–0.03) associated with longevity were found in this study. FOXO3A was a candidate longevity gene for survival from younger ages to old age, yet not during old age."
   },
   "studies": [
     {
-      "pmid": "30642433",
-      "population": "European (UK Biobank and the LifeGen cohorts)",
-      "study_design": "parental_lifespan_cox",
-      "conclusion": null
+      "pmid": "19415983",
+      "population": "Italian (Southern)",
+      "study_design": "FOXO3A polymorphisms (rs2802292, rs2764264, and rs13217795) were analyzed for longevity associations in 281 long-lived men (age range 90-108 years) and 195 controls (age range 18-48 years) from the Southern Italian Centenarian Study.",
+      "conclusion": "rs2802288, a proxy of rs2802292, showed the best allelic association--minor allele frequency (MAF) = 0.49; p = 0.003; odds ratio (OR) = 1.51; 95% confidence interval (CI), 1.15-1.98)."
     },
     {
-      "pmid": "30729179",
-      "population": "European (UK Biobank, genomically British)",
-      "study_design": "healthspan_cox",
-      "conclusion": null
+      "pmid": "19793722",
+      "population": "Chinese (Han)",
+      "study_design": "Six tagging SNPs from FOXO1A and FOXO3A were selected and genotyped in 1817 centenarians and younger individuals",
+      "conclusion": "All 3 SNPs of FOXO3A were associated with longevity in both genders (P = 0.005-0.001)"
     },
     {
-      "pmid": "31413261",
-      "population": "European (Deelen 2019's longevity meta-analysis)",
-      "study_design": "percentile_case_control_p90",
-      "conclusion": null
+      "pmid": "18765803",
+      "population": "American of Japanese origin",
+      "study_design": "Nested-case control study of 5 candidate longevity genes in 8006 Japanese American men from the Honolulu Heart Program and 3741 men part of the Honolulu Asia Aging Study",
+      "conclusion": "Genetic variation in the FOXO3A gene was associated with longevity"
     },
     {
-      "pmid": "31413261",
-      "population": "European (Deelen 2019's longevity meta-analysis)",
-      "study_design": "percentile_case_control_p99",
-      "conclusion": null
+      "pmid": "20884733",
+      "population": "Chinese (Han)",
+      "study_design": "Three SNPs in FOXO1A and three in FOXO3A were analyzed in a sample of 760 centenarians (578 female and 182 male) and 1060 middle-age controls (378 female and 682 male)",
+      "conclusion": "All three SNPs in FOXO3A were positively associated with longevity in both genders, even at ages 92-110 (odds ratio [OR] = 1.61–1.73, p = .0002–0.005; dominant model)"
     },
     {
-      "pmid": "31484785",
-      "population": "AncestryDNA customers' mothers and fathers (mostly European American)",
-      "study_design": "parental_lifespan_linear",
-      "conclusion": null
-    },
-    {
-      "pmid": "32678081",
-      "population": "European (UK Biobank, the LifeGen cohorts and Deelen 2019's cohorts; the three studies' summary data pooled)",
-      "study_design": "multivariate_healthspan_lifespan",
-      "conclusion": "T on the longer-lived side"
+      "pmid": "20849522",
+      "population": "Danish",
+      "study_design": "15 SNPs that covered FOXO3A common variation were examined in 1089 oldest old and 736 middle-aged for longevity association by longitudinal study design as well as case-control study design",
+      "conclusion": "4 SNPs previously reported to be associated with longevity were verified in this study. 4 novel SNPs (rs12206094, rs13220810, rs7762395, and rs9486902 (corrected P-values 0.001–0.044)) and two haplotypes(corrected P-values: 0.01–0.03) associated with longevity were found in this study. FOXO3A was a candidate longevity gene for survival from younger ages to old age, yet not during old age."
     }
   ],
   "crosschecks": {
@@ -112,7 +76,13 @@
         ]
       }
     ],
-    "module_source_rows": "data/modules/longevitymap_v2/variants.csv (rs2802292, G/T) and studies.csv (six rows for rs2802292) reproduce this row and its study records.",
-    "published_manifest": "just-dna-seq/annotators data/longevitymap/manifest.json: version 2.1.0, same artifact digest"
+    "matching_registered_module": "just-dna-seq/longevitymap@1.2.0",
+    "module_note": "The registered copy reproduces this row and five study records; it is not used to infer an unstated version in the stored report."
+  },
+  "author_supplied_report": {
+    "url": "https://drive.google.com/file/d/1GN3_GwlYOBQtXHfHzC75RAYv7eJkeScQ/view",
+    "file_name": "anton_report_20260820_043216.html",
+    "sha256": "e15f675318b32c2951ce3682dc8a1d9c0e611888bf2a8d1c9935760e0d8a130c",
+    "row_matches_stored_extract": true
   }
 }

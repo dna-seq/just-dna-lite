@@ -4,7 +4,7 @@ One file per main-text figure of `paper1-just-dna-lite.md`, copied from the file
 `scripts/manuscript_export_figures.py`; rerun it after any figure changes, and do not edit these copies.
 A PNG has the pixels of its source, with the resolution at its print width written into the file.
 
-| Figure | Files | Pixels (PNG) | Print size | dpi at that width | Source in `v0.7/` | Title |
+| Figure | Files | Pixels (PNG) | Print size | dpi at that width | Source in `v0.8/` | Title |
 |---|---|---|---|---|---|---|
 | 1 | Figure_1.png | 3230 × 3654 | 178 × 201 mm | 461 | `figures/figure-1-catalog-and-report.png` | Screenshots of the Just-DNA-Lite web interface. |
 | 2 | Figure_2.png, Figure_2.svg | 3204 × 1617 | 178 × 90 mm | 457 | `figures/figure-system-overview.png` | How Just-DNA-Lite reads a genome. |

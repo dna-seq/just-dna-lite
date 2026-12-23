@@ -1,10 +1,4 @@
 {
- "7742536": {
-  "first_author": "Koster T",
-  "year": "1995",
-  "title": "Protein C deficiency in a controlled series of unselected outpatients: an infrequent but clear risk factor for venous thrombosis (Leiden Thrombophilia Study).",
-  "journal": "Blood"
- },
  "8018664": {
   "first_author": "Louhija J",
   "year": "1994",
@@ -64,12 +58,6 @@
   "year": "1997",
   "title": "Gene polymorphisms predicting high plasma levels of coagulation and fibrinolysis proteins. A study in centenarians.",
   "journal": "Arteriosclerosis, thrombosis, and vascular biology"
- },
- "9603795": {
-  "first_author": "Tybjaerg-Hansen A",
-  "year": "1998",
-  "title": "Association of mutations in the apolipoprotein B gene with hypercholesterolemia and the risk of ischemic heart disease.",
-  "journal": "The New England journal of medicine"
  },
  "9700201": {
   "first_author": "Pastinen T",
@@ -155,18 +143,6 @@
   "title": "Allele frequencies of +874T-->A single nucleotide polymorphism at the first intron of interferon-gamma gene in a group of Italian centenarians.",
   "journal": "Experimental gerontology"
  },
- "11788828": {
-  "first_author": "Enattah NS",
-  "year": "2002",
-  "title": "Identification of a variant associated with adult-type hypolactasia.",
-  "journal": "Nature genetics"
- },
- "11792841": {
-  "first_author": "Arking DE",
-  "year": "2002",
-  "title": "Association of human aging with a functional variant of klotho.",
-  "journal": "Proceedings of the National Academy of Sciences of the United States of America"
- },
  "11857058": {
   "first_author": "Lio D",
   "year": "2002",
@@ -238,12 +214,6 @@
   "year": "2003",
   "title": "Effect of six candidate genes on early aging in a French population.",
   "journal": "Aging clinical and experimental research"
- },
- "12915462": {
-  "first_author": "Olds LC",
-  "year": "2003",
-  "title": "Lactase persistence DNA variant enhances lactase promoter activity in vitro: functional role as a cis regulatory element.",
-  "journal": "Human molecular genetics"
  },
  "14501185": {
   "first_author": "Altomare K",
@@ -359,12 +329,6 @@
   "title": "Interleukin-6 -174G/C polymorphism and longevity: a follow-up study.",
   "journal": "Mechanisms of ageing and development"
  },
- "15677572": {
-  "first_author": "Arking DE",
-  "year": "2005",
-  "title": "Association between a functional variant of the KLOTHO gene and high-density lipoprotein cholesterol, blood pressure, stroke, and longevity.",
-  "journal": "Circulation research"
- },
  "15911777": {
   "first_author": "Nebel A",
   "year": "2005",
@@ -473,12 +437,6 @@
   "title": "A genome-wide association study identifies IL23R as an inflammatory bowel disease gene.",
   "journal": "Science (New York, N.Y.)"
  },
- "17159977": {
-  "first_author": "Tishkoff SA",
-  "year": "2007",
-  "title": "Convergent adaptation of human lactase persistence in Africa and Europe.",
-  "journal": "Nature genetics"
- },
  "17167479": {
   "first_author": "Cox JJ",
   "year": "2006",
@@ -539,12 +497,6 @@
   "title": "Genetic correlates of longevity and selected age-related phenotypes: a genome-wide association study in the Framingham Study.",
   "journal": "BMC medical genetics"
  },
- "17911653": {
-  "first_author": "Imtiaz F",
-  "year": "2007",
-  "title": "The T/G 13915 variant upstream of the lactase gene (LCT) is the founder allele of lactase persistence in an urban Saudi population.",
-  "journal": "Journal of medical genetics"
- },
  "18193044": {
   "first_author": "Kathiresan S",
   "year": "2008",
@@ -580,12 +532,6 @@
   "year": "2008",
   "title": "Association of cholesteryl ester transfer protein genotypes with CETP mass and activity, lipid levels, and coronary risk.",
   "journal": "JAMA"
- },
- "18650507": {
-  "first_author": "Link E",
-  "year": "2008",
-  "title": "SLCO1B1 variants and statin-induced myopathy--a genomewide study.",
-  "journal": "The New England journal of medicine"
  },
  "18660489": {
   "first_author": "Lu Y",
@@ -671,23 +617,11 @@
   "title": "Do common prothrombotic mutations influence the risk of cerebral ischaemia in patients with patent foramen ovale? Systematic review and meta-analysis.",
   "journal": "Thrombosis and haemostasis"
  },
- "19414484": {
-  "first_author": "Johnson AD",
-  "year": "2009",
-  "title": "Genome-wide association meta-analysis for total serum bilirubin levels.",
-  "journal": "Human molecular genetics"
- },
  "19415983": {
   "first_author": "Anselmi CV",
   "year": "2009",
   "title": "Association of the FOXO3A locus with extreme longevity in a southern Italian centenarian study.",
   "journal": "Rejuvenation research"
- },
- "19421891": {
-  "first_author": "Invidia L",
-  "year": "2010",
-  "title": "The frequency of Klotho KL-VS polymorphism in a large Italian population, from young subjects to centenarians, suggests the presence of specific time windows for its effect.",
-  "journal": "Biogerontology"
  },
  "19424489": {
   "first_author": "Smith CE",
@@ -857,12 +791,6 @@
   "title": "Association of longevity with IL-10 -1082 G/A and TNF-alpha-308 G/A polymorphisms.",
   "journal": "International journal of immunogenetics"
  },
- "20579540": {
-  "first_author": "Benn M",
-  "year": "2010",
-  "title": "PCSK9 R46L, low-density lipoprotein cholesterol levels, and risk of ischemic heart disease: 3 independent studies and meta-analyses.",
-  "journal": "Journal of the American College of Cardiology"
- },
  "20633545": {
   "first_author": "Zhang WG",
   "year": "2010",
@@ -935,12 +863,6 @@
   "title": "Genome-wide association study (GWAS)-identified disease risk alleles do not compromise human longevity.",
   "journal": "Proceedings of the National Academy of Sciences of the United States of America"
  },
- "21059979": {
-  "first_author": "Shen H",
-  "year": "2010",
-  "title": "Familial defective apolipoprotein B-100 and increased low-density lipoprotein cholesterol and coronary artery calcification in the old order amish.",
-  "journal": "Archives of internal medicine"
- },
  "21183627": {
   "first_author": "Bouchard C",
   "year": "2011",
@@ -1001,23 +923,11 @@
   "title": "Genome-wide association study identifies a single major locus contributing to survival into old age; the APOE locus revisited.",
   "journal": "Aging cell"
  },
- "21458191": {
-  "first_author": "Hopewell JC",
-  "year": "2011",
-  "title": "No impact of KIF6 genotype on vascular risk and statin response among 18,348 randomized patients in the heart protection study.",
-  "journal": "Journal of the American College of Cardiology"
- },
  "21463476": {
   "first_author": "Heit JA",
   "year": "2011",
   "title": "Genetic variation within the anticoagulant, procoagulant, fibrinolytic and innate immunity pathways as risk factors for venous thromboembolism.",
   "journal": "Journal of thrombosis and haemostasis : JTH"
- },
- "21493817": {
-  "first_author": "Ridker PM",
-  "year": "2011",
-  "title": "Kinesin-like protein 6 (KIF6) polymorphism and the efficacy of rosuvastatin in primary prevention.",
-  "journal": "Circulation. Cardiovascular genetics"
  },
  "21498624": {
   "first_author": "McKay GJ",
@@ -1132,12 +1042,6 @@
   "year": "2012",
   "title": "Genetic signatures of exceptional longevity in humans.",
   "journal": "PloS one"
- },
- "22331829": {
-  "first_author": "Chasman DI",
-  "year": "2012",
-  "title": "Genetic determinants of statin-induced low-density lipoprotein cholesterol reduction: the Justification for the Use of Statins in Prevention: an Intervention Trial Evaluating Rosuvastatin (JUPITER) trial.",
-  "journal": "Circulation. Cardiovascular genetics"
  },
  "22340368": {
   "first_author": "Conneely KN",
@@ -1325,12 +1229,6 @@
   "title": "Relationship between chemokine (C-X-C motif) ligand 12 gene variant (rs1746048) and coronary heart disease: case-control study and meta-analysis.",
   "journal": "Gene"
  },
- "23535734": {
-  "first_author": "Codd V",
-  "year": "2013",
-  "title": "Identification of seven loci affecting mean telomere length and their association with disease.",
-  "journal": "Nature genetics"
- },
  "23572278": {
   "first_author": "Montesanto A",
   "year": "2013",
@@ -1361,12 +1259,6 @@
   "title": "Association analyses of insulin signaling pathway gene polymorphisms with healthy aging and longevity in Americans of Japanese ancestry.",
   "journal": "The journals of gerontology. Series A, Biological sciences and medical sciences"
  },
- "23804578": {
-  "first_author": "Garagnani P",
-  "year": "2013",
-  "title": "Centenarians as super-controls to assess the biological relevance of genetic risk factors for common age-related diseases: a proof of principle on type 2 diabetes.",
-  "journal": "Aging"
- },
  "23839864": {
   "first_author": "Albani D",
   "year": "2014",
@@ -1379,23 +1271,11 @@
   "title": "Risk of venous thromboembolism associated with single and combined effects of Factor V Leiden, Prothrombin 20210A and Methylenetethraydrofolate reductase C677T: a meta-analysis involving over 11,000 cases and 21,000 controls.",
   "journal": "European journal of epidemiology"
  },
- "23903073": {
-  "first_author": "Kim HN",
-  "year": "2013",
-  "title": "Genome-wide association study of the five-factor model of personality in young Korean women.",
-  "journal": "Journal of human genetics"
- },
  "23990238": {
   "first_author": "Ghosh S",
   "year": "2013",
   "title": "Integrative pathway analysis of a genome-wide association study of (V)O(2max) response to exercise training.",
   "journal": "Journal of applied physiology (Bethesda, Md. : 1985)"
- },
- "23993196": {
-  "first_author": "Jones BL",
-  "year": "2013",
-  "title": "Diversity of lactase persistence alleles in Ethiopia: signature of a soft selective sweep.",
-  "journal": "American journal of human genetics"
  },
  "24097068": {
   "first_author": "Willer CJ",
@@ -1457,35 +1337,17 @@
   "title": "Genome-wide association meta-analysis of human longevity identifies a novel locus conferring survival beyond 90 years of age.",
   "journal": "Human molecular genetics"
  },
- "24776095": {
-  "first_author": "Santos PC",
-  "year": "2014",
-  "title": "LPA rs10455872 polymorphism is associated with coronary lesions in Brazilian patients submitted to coronary angiography.",
-  "journal": "Lipids in health and disease"
- },
  "24916648": {
   "first_author": "Hirokawa M",
   "year": "2015",
   "title": "A genome-wide association study identifies PLCL2 and AP3D1-DOT1L-SF3A2 as new susceptibility loci for myocardial infarction in Japanese.",
   "journal": "European journal of human genetics : EJHG"
  },
- "24941081": {
-  "first_author": "Crosby J",
-  "year": "2014",
-  "title": "Loss-of-function mutations in APOC3, triglycerides, and coronary disease.",
-  "journal": "The New England journal of medicine"
- },
  "25091233": {
   "first_author": "Rovite V",
   "year": "2014",
   "title": "Association of F11 polymorphism rs2289252 with deep vein thrombosis and related phenotypes in population of Latvia.",
   "journal": "Thrombosis research"
- },
- "25199915": {
-  "first_author": "Broer L",
-  "year": "2015",
-  "title": "GWAS of longevity in CHARGE consortium confirms APOE and FOXO3 candidacy.",
-  "journal": "The journals of gerontology. Series A, Biological sciences and medical sciences"
  },
  "25305471": {
   "first_author": "Han J",
@@ -1510,18 +1372,6 @@
   "year": "2015",
   "title": "Non-coding genomic regions possessing enhancer and silencer potential are associated with healthy aging and exceptional survival.",
   "journal": "Oncotarget"
- },
- "25918517": {
-  "first_author": "Yashin AI",
-  "year": "2015",
-  "title": "Genetics of aging, health, and survival: dynamic regulation of human longevity related traits.",
-  "journal": "Frontiers in genetics"
- },
- "25963972": {
-  "first_author": "Liu F",
-  "year": "2015",
-  "title": "Genetics of skin color variation in Europeans: genome-wide association studies with functional follow-up.",
-  "journal": "Human genetics"
  },
  "26061765": {
   "first_author": "Asante EA",
@@ -1559,36 +1409,6 @@
   "title": "Analysis of rs6725887 in the WD Repeat Protein 12 in Association with Coronary Artery Disease in Iranian Patients.",
   "journal": "International journal of molecular and cellular medicine"
  },
- "26912274": {
-  "first_author": "Zeng Y",
-  "year": "2016",
-  "title": "Novel loci and pathways significantly associated with longevity.",
-  "journal": "Scientific reports"
- },
- "27015805": {
-  "first_author": "Pilling LC",
-  "year": "2016",
-  "title": "Human longevity is influenced by many genetic variants: evidence from 75,000 UK Biobank participants.",
-  "journal": "Aging"
- },
- "27067015": {
-  "first_author": "Smith DJ",
-  "year": "2016",
-  "title": "Genome-wide analysis of over 106 000 individuals identifies 9 neuroticism-associated loci.",
-  "journal": "Molecular psychiatry"
- },
- "27089181": {
-  "first_author": "Okbay A",
-  "year": "2016",
-  "title": "Genetic variants associated with subjective well-being, depressive symptoms, and neuroticism identified through genome-wide analyses.",
-  "journal": "Nature genetics"
- },
- "27154906": {
-  "first_author": "Tanisawa K",
-  "year": "2017",
-  "title": "Exome-wide Association Study Identifies CLEC3B Missense Variant p.S106G as Being Associated With Extreme Longevity in East Asian Populations.",
-  "journal": "The journals of gerontology. Series A, Biological sciences and medical sciences"
- },
  "27608031": {
   "first_author": "Guo SX",
   "year": "2016",
@@ -1600,12 +1420,6 @@
   "year": "2016",
   "title": "Association of rs1122608 with Coronary Artery Disease and Lipid Profile: A Meta-analysis.",
   "journal": "Archives of medical research"
- },
- "27918536": {
-  "first_author": "Lo MT",
-  "year": "2017",
-  "title": "Genome-wide analyses for personality traits identify six genomic loci and show correlations with psychiatric disorders.",
-  "journal": "Nature genetics"
  },
  "28035729": {
   "first_author": "Zhou YJ",
@@ -1625,12 +1439,6 @@
   "title": "Nice guys: Homozygocity for the TPH2 -703G/T (rs4570625) minor allele promotes low aggressiveness and low anxiety.",
   "journal": "Journal of affective disorders"
  },
- "28346444": {
-  "first_author": "Wright DJ",
-  "year": "2017",
-  "title": "Genetic variants associated with mosaic Y chromosome loss highlight cell cycle genes and overlap with cancer susceptibility.",
-  "journal": "Nature genetics"
- },
  "28373160": {
   "first_author": "Klarin D",
   "year": "2017",
@@ -1642,12 +1450,6 @@
   "year": "2017",
   "title": "Cystic fibrosis carriership and tuberculosis: hints toward an evolutionary selective advantage based on data from the Brazilian territory.",
   "journal": "BMC infectious diseases"
- },
- "28506971": {
-  "first_author": "Nomura A",
-  "year": "2017",
-  "title": "Protein-Truncating Variants at the Cholesteryl Ester Transfer Protein Gene and Risk for Coronary Heart Disease.",
-  "journal": "Circulation research"
  },
  "28577571": {
   "first_author": "Paththinige CS",
@@ -1673,41 +1475,11 @@
   "title": "Association analyses based on false discovery rate implicate new loci for coronary artery disease.",
   "journal": "Nature genetics"
  },
- "29020353": {
-  "first_author": "Hopewell JC",
-  "year": "2018",
-  "title": "Differential effects of PCSK9 variants on risk of coronary disease and ischaemic stroke.",
-  "journal": "European heart journal"
- },
- "29020356": {
-  "first_author": "K Siddiqui M",
-  "year": "2017",
-  "title": "A common missense variant of LILRB5 is associated with statin intolerance and myalgia.",
-  "journal": "European heart journal"
- },
- "29030599": {
-  "first_author": "Joshi PK",
-  "year": "2017",
-  "title": "Genome-wide meta-analysis associates HLA-DQA1/DRB1 and LPA and lifestyle factors with human longevity.",
-  "journal": "Nature communications"
- },
- "29187730": {
-  "first_author": "Ward J",
-  "year": "2017",
-  "title": "Genome-wide analysis in UK Biobank identifies four loci associated with mood instability and genetic correlation with major depressive disorder, anxiety disorder and schizophrenia.",
-  "journal": "Translational psychiatry"
- },
  "29212778": {
   "first_author": "van der Harst P",
   "year": "2018",
   "title": "Identification of 64 Novel Genetic Loci Provides an Expanded View on the Genetic Architecture of Coronary Artery Disease.",
   "journal": "Circulation research"
- },
- "29227965": {
-  "first_author": "Pilling LC",
-  "year": "2017",
-  "title": "Human longevity: 25 genetic loci associated in 389,166 UK biobank participants.",
-  "journal": "Aging"
  },
  "29235504": {
   "first_author": "Hu X",
@@ -1721,36 +1493,6 @@
   "title": "A kainate receptor GluK4 deletion, protective against bipolar disorder, is associated with enhanced cognitive performance across diagnoses in the TwinsUK cohort.",
   "journal": "The world journal of biological psychiatry : the official journal of the World Federation of Societies of Biological Psychiatry"
  },
- "29255261": {
-  "first_author": "Luciano M",
-  "year": "2018",
-  "title": "Association analysis in over 329,000 individuals identifies 116 independent variants influencing neuroticism.",
-  "journal": "Nature genetics"
- },
- "29292387": {
-  "first_author": "Turley P",
-  "year": "2018",
-  "title": "Multi-trait analysis of genome-wide association summary statistics using MTAG.",
-  "journal": "Nature genetics"
- },
- "29374233": {
-  "first_author": "Lu AT",
-  "year": "2018",
-  "title": "GWAS of epigenetic aging rates in blood reveals a critical role for TERT.",
-  "journal": "Nature communications"
- },
- "29452444": {
-  "first_author": "Croles FN",
-  "year": "2018",
-  "title": "Risk of Venous Thrombosis in Antithrombin Deficiency: A Systematic Review and Bayesian Meta-analysis.",
-  "journal": "Seminars in thrombosis and hemostasis"
- },
- "29500382": {
-  "first_author": "Nagel M",
-  "year": "2018",
-  "title": "Item-level analyses reveal genetic heterogeneity in neuroticism.",
-  "journal": "Nature communications"
- },
  "29507422": {
   "first_author": "Hoffmann TJ",
   "year": "2018",
@@ -1763,47 +1505,11 @@
   "title": "A Protein-Truncating HSD17B13 Variant and Protection from Chronic Liver Disease.",
   "journal": "The New England journal of medicine"
  },
- "29662168": {
-  "first_author": "Hysi PG",
-  "year": "2018",
-  "title": "Genome-wide association meta-analysis of individuals of European ancestry identifies new loci explaining a substantial fraction of hair color variation and heritability.",
-  "journal": "Nature genetics"
- },
  "29677510": {
   "first_author": "Ilardo MA",
   "year": "2018",
   "title": "Physiological and Genetic Adaptations to Diving in Sea Nomads.",
   "journal": "Cell"
- },
- "29691431": {
-  "first_author": "Tikkanen E",
-  "year": "2018",
-  "title": "Biological Insights Into Muscular Strength: Genetic Findings in the UK Biobank.",
-  "journal": "Scientific reports"
- },
- "29739929": {
-  "first_author": "Visconti A",
-  "year": "2018",
-  "title": "Genome-wide association study in 176,678 Europeans reveals genetic loci for tanning response to sun exposure.",
-  "journal": "Nature communications"
- },
- "29890178": {
-  "first_author": "Revelas M",
-  "year": "2018",
-  "title": "Review and meta-analysis of genetic polymorphisms associated with exceptional human longevity.",
-  "journal": "Mechanisms of ageing and development"
- },
- "29942085": {
-  "first_author": "Nagel M",
-  "year": "2018",
-  "title": "Meta-analysis of genome-wide association studies for neuroticism in 449,484 individuals identifies novel genetic loci and pathways.",
-  "journal": "Nature genetics"
- },
- "29970889": {
-  "first_author": "Day FR",
-  "year": "2018",
-  "title": "Elucidating the genetic basis of social interaction and isolation.",
-  "journal": "Nature communications"
  },
  "30104761": {
   "first_author": "Zhou W",
@@ -1817,18 +1523,6 @@
   "title": "ANRIL polymorphism rs4977574 is associated with increased risk of coronary artery disease in Asian populations: A meta-analysis of 12,005 subjects.",
   "journal": "Medicine"
  },
- "30279531": {
-  "first_author": "Baselmans BML",
-  "year": "2018",
-  "title": "A genetic perspective on the relationship between eudaimonic -and hedonic well-being.",
-  "journal": "Scientific reports"
- },
- "30299504": {
-  "first_author": "Yashin AI",
-  "year": "2018",
-  "title": "Genetics of Human Longevity From Incomplete Data: New Findings From the Long Life Family Study.",
-  "journal": "The journals of gerontology. Series A, Biological sciences and medical sciences"
- },
  "30466296": {
   "first_author": "Zeng J",
   "year": "2019",
@@ -1840,60 +1534,6 @@
   "year": "2019",
   "title": "The Study of rs693 and rs515135 in APOB in People with Familial Hypercholestrolemia.",
   "journal": "Cell journal"
- },
- "30531825": {
-  "first_author": "Morgan MD",
-  "year": "2018",
-  "title": "Genome-wide study of hair colour in UK Biobank explains most of the SNP heritability.",
-  "journal": "Nature communications"
- },
- "30595370": {
-  "first_author": "Kichaev G",
-  "year": "2019",
-  "title": "Leveraging Polygenic Functional Enrichment to Improve GWAS Power.",
-  "journal": "American journal of human genetics"
- },
- "30621171": {
-  "first_author": "Coltell O",
-  "year": "2019",
-  "title": "Genome-Wide Association Study (GWAS) on Bilirubin Concentrations in Subjects with Metabolic Syndrome: Sex-Specific GWAS Analysis and Gene-Diet Interactions in a Mediterranean Population.",
-  "journal": "Nutrients"
- },
- "30633899": {
-  "first_author": "Zhu Z",
-  "year": "2019",
-  "title": "Klotho gene polymorphisms are associated with healthy aging and longevity: Evidence from a meta-analysis.",
-  "journal": "Mechanisms of ageing and development"
- },
- "30642433": {
-  "first_author": "Timmers PR",
-  "year": "2019",
-  "title": "Genomics of 1 million parent lifespans implicates novel pathways and common diseases and distinguishes survival chances.",
-  "journal": "eLife"
- },
- "30643256": {
-  "first_author": "Baselmans BML",
-  "year": "2019",
-  "title": "Multivariate genome-wide analyses of the well-being spectrum.",
-  "journal": "Nature genetics"
- },
- "30729179": {
-  "first_author": "Zenin A",
-  "year": "2019",
-  "title": "Identification of 12 genetic loci associated with human healthspan.",
-  "journal": "Communications biology"
- },
- "30804566": {
-  "first_author": "Lane JM",
-  "year": "2019",
-  "title": "Biological and clinical insights from genetics of insomnia symptoms.",
-  "journal": "Nature genetics"
- },
- "30867560": {
-  "first_author": "Hill WD",
-  "year": "2020",
-  "title": "Genetic contributions to two special factors of neuroticism are associated with affluence, higher intelligence, better health, and longer life.",
-  "journal": "Molecular psychiatry"
  },
  "30926973": {
   "first_author": "Bentley AR",
@@ -1913,29 +1553,11 @@
   "title": "Genetic association of LPL rs1121923 and rs258 with plasma TG and VLDL levels.",
   "journal": "Scientific reports"
  },
- "31168069": {
-  "first_author": "Ward J",
-  "year": "2020",
-  "title": "The genomic basis of mood instability: identification of 46 loci in 363,705 UK Biobank participants, genetic correlation with psychiatric disorders, and association with gene expression and function.",
-  "journal": "Molecular psychiatry"
- },
- "31226389": {
-  "first_author": "Wilman HR",
-  "year": "2019",
-  "title": "Genetic studies of abdominal MRI data identify genes regulating hepcidin as major determinants of liver iron concentration.",
-  "journal": "Journal of hepatology"
- },
  "31228190": {
   "first_author": "Hall KT",
   "year": "2019",
   "title": "Genetic variation at the coronary artery disease risk locus GUCY1A3 modifies cardiovascular disease prevention effects of aspirin.",
   "journal": "European heart journal"
- },
- "31235808": {
-  "first_author": "Shungin D",
-  "year": "2019",
-  "title": "Genome-wide analysis of dental caries and periodontitis combining clinical and self-reported data.",
-  "journal": "Nature communications"
  },
  "31354890": {
   "first_author": "Canseco-Avila LM",
@@ -1943,29 +1565,11 @@
   "title": "Polymorphisms -455G/A and -148C/T and Fibrinogen Plasmatic Level as Risk Markers of Coronary Disease and Major Adverse Cardiovascular Events.",
   "journal": "Disease markers"
  },
- "31413261": {
-  "first_author": "Deelen J",
-  "year": "2019",
-  "title": "A meta-analysis of genome-wide association studies identifies multiple longevity genes.",
-  "journal": "Nature communications"
- },
  "31420334": {
   "first_author": "Lindström S",
   "year": "2019",
   "title": "Genomic and transcriptomic association studies identify 16 novel susceptibility loci for venous thromboembolism.",
   "journal": "Blood"
- },
- "31484785": {
-  "first_author": "Wright KM",
-  "year": "2019",
-  "title": "A Prospective Analysis of Genetic Variants Associated with Human Lifespan.",
-  "journal": "G3 (Bethesda, Md.)"
- },
- "31518406": {
-  "first_author": "Abdellaoui A",
-  "year": "2019",
-  "title": "Phenome-wide investigation of health outcomes associated with genetic predisposition to loneliness.",
-  "journal": "Human molecular genetics"
  },
  "31619542": {
   "first_author": "Xing L",
@@ -1991,23 +1595,11 @@
   "title": "Association of RS708272 (CETP Gene Variant) with Lipid Profile Parameters and the Risk of Myocardial Infarction in the White Population of Western Siberia.",
   "journal": "Biomolecules"
  },
- "31748747": {
-  "first_author": "Thompson DJ",
-  "year": "2019",
-  "title": "Genetic predisposition to mosaic Y chromosome loss in blood.",
-  "journal": "Nature"
- },
  "31883534": {
   "first_author": "Li JL",
   "year": "2019",
   "title": "Associations between GUCY1A3 genetic polymorphisms and large artery atherosclerotic stroke risk in Chinese Han population: a case-control study.",
   "journal": "Lipids in health and disease"
- },
- "31938000": {
-  "first_author": "Chen Y",
-  "year": "2019",
-  "title": "Meta-analyses of the association between the PPARGC1A Gly482Ser polymorphism and athletic performance.",
-  "journal": "Biology of sport"
  },
  "31948344": {
   "first_author": "Geng B",
@@ -2015,23 +1607,11 @@
   "title": "Correlation between PAI-1 rs1799889 polymorphism and venous thromboembolism: A meta-analysis of 48 case-control studies.",
   "journal": "Phlebology"
  },
- "31972866": {
-  "first_author": "Nagel M",
-  "year": "2020",
-  "title": "Genome-wide association study of the sensitivity to environmental stress and adversity neuroticism cluster.",
-  "journal": "Acta psychiatrica Scandinavica"
- },
  "32067586": {
   "first_author": "Yang X",
   "year": "2020",
   "title": "FURIN Expression in Vascular Endothelial Cells Is Modulated by a Coronary Artery Disease-Associated Genetic Variant and Influences Monocyte Transendothelial Migration.",
   "journal": "Journal of the American Heart Association"
- },
- "32109421": {
-  "first_author": "Li C",
-  "year": "2020",
-  "title": "Genome-wide Association Analysis in Humans Links Nucleotide Metabolism to Leukocyte Telomere Length.",
-  "journal": "American journal of human genetics"
  },
  "32203549": {
   "first_author": "Richardson TG",
@@ -2039,71 +1619,11 @@
   "title": "Evaluating the relationship between circulating lipoprotein lipids and apolipoproteins with risk of coronary heart disease: A multivariable Mendelian randomisation analysis.",
   "journal": "PLoS medicine"
  },
- "32341527": {
-  "first_author": "Landi MT",
-  "year": "2020",
-  "title": "Genome-wide association meta-analyses combining multiple risk phenotypes provide insights into the genetic architecture of cutaneous melanoma susceptibility.",
-  "journal": "Nature genetics"
- },
- "32528159": {
-  "first_author": "Choquet H",
-  "year": "2020",
-  "title": "A multiethnic genome-wide analysis of 44,039 individuals identifies 41 new loci associated with central corneal thickness.",
-  "journal": "Communications biology"
- },
- "32678081": {
-  "first_author": "Timmers PRHJ",
-  "year": "2020",
-  "title": "Multivariate genomic scan implicates novel loci and haem metabolism in human ageing.",
-  "journal": "Nature communications"
- },
- "32716492": {
-  "first_author": "Simcoe MJ",
-  "year": "2020",
-  "title": "Genome-wide association study of corneal biomechanical properties identifies over 200 loci providing insight into the genetic etiology of ocular diseases.",
-  "journal": "Human molecular genetics"
- },
- "32853455": {
-  "first_author": "Schwantes-An TH",
-  "year": "2021",
-  "title": "Genome-wide Association Study and Meta-analysis on Alcohol-Associated Liver Cirrhosis Identifies Genetic Risk Factors.",
-  "journal": "Hepatology (Baltimore, Md.)"
- },
  "32858814": {
   "first_author": "Rodríguez-Arellano ME",
   "year": "2020",
   "title": "Association of the PSRC1 rs599839 Variant with Coronary Artery Disease in a Mexican Population.",
   "journal": "Medicina (Kaunas, Lithuania)"
- },
- "32867330": {
-  "first_author": "Yvert T",
-  "year": "2020",
-  "title": "PPARGC1A rs8192678 and NRF1 rs6949152 Polymorphisms Are Associated with Muscle Fiber Composition in Women.",
-  "journal": "Genes"
- },
- "32989287": {
-  "first_author": "Cuellar-Partida G",
-  "year": "2021",
-  "title": "Genome-wide association study identifies 48 common genetic variants associated with handedness.",
-  "journal": "Nature human behaviour"
- },
- "33097823": {
-  "first_author": "Pei YF",
-  "year": "2020",
-  "title": "The genetic architecture of appendicular lean mass characterized by association analysis in the UK Biobank study.",
-  "journal": "Communications biology"
- },
- "33128006": {
-  "first_author": "Timmins IR",
-  "year": "2020",
-  "title": "Genome-wide association study of self-reported walking pace suggests beneficial effects of brisk walking on health and survival.",
-  "journal": "Communications biology"
- },
- "33239738": {
-  "first_author": "Didriksen M",
-  "year": "2020",
-  "title": "Large genome-wide association study identifies three novel risk variants for restless legs syndrome.",
-  "journal": "Communications biology"
  },
  "33321069": {
   "first_author": "van Zuydam NR",
@@ -2111,35 +1631,11 @@
   "title": "Genetic Predisposition to Coronary Artery Disease in Type 2 Diabetes Mellitus.",
   "journal": "Circulation. Genomic and precision medicine"
  },
- "33462484": {
-  "first_author": "Sinnott-Armstrong N",
-  "year": "2021",
-  "title": "Genetics of 35 blood and urine biomarkers in the UK Biobank.",
-  "journal": "Nature genetics"
- },
- "33491046": {
-  "first_author": "Torres GG",
-  "year": "2021",
-  "title": "Exome-Wide Association Study Identifies FN3KRP and PGP as New Candidate Longevity Genes.",
-  "journal": "The journals of gerontology. Series A, Biological sciences and medical sciences"
- },
  "33512453": {
   "first_author": "Goumidi L",
   "year": "2021",
   "title": "Association between ABO haplotypes and the risk of venous thrombosis: impact on disease risk estimation.",
   "journal": "Blood"
- },
- "33568662": {
-  "first_author": "Dashti HS",
-  "year": "2021",
-  "title": "Genetic determinants of daytime napping and effects on cardiometabolic health.",
-  "journal": "Nature communications"
- },
- "33627673": {
-  "first_author": "Gharahkhani P",
-  "year": "2021",
-  "title": "Genome-wide meta-analysis identifies 127 open-angle glaucoma loci with consistent effect across ancestries.",
-  "journal": "Nature communications"
  },
  "33632238": {
   "first_author": "Song Y",
@@ -2147,65 +1643,11 @@
   "title": "Identification of susceptibility loci for cardiovascular disease in adults with hypertension, diabetes, and dyslipidemia.",
   "journal": "Journal of translational medicine"
  },
- "33649486": {
-  "first_author": "Hardcastle AJ",
-  "year": "2021",
-  "title": "A multi-ethnic genome-wide association study implicates collagen matrix integrity and cell differentiation pathways in keratoconus.",
-  "journal": "Communications biology"
- },
- "33657282": {
-  "first_author": "Liu X",
-  "year": "2021",
-  "title": "Integrated genetic analyses revealed novel human longevity loci and reduced risks of multiple diseases in a cohort study of 15,651 Chinese individuals.",
-  "journal": "Aging cell"
- },
- "33692100": {
-  "first_author": "Simcoe M",
-  "year": "2021",
-  "title": "Genome-wide association study in almost 195,000 individuals identifies 50 previously unidentified genetic loci for eye color.",
-  "journal": "Science advances"
- },
- "33888516": {
-  "first_author": "Zheng T",
-  "year": "2021",
-  "title": "Genome-wide analysis of 944 133 individuals provides insights into the etiology of haemorrhoidal disease.",
-  "journal": "Gut"
- },
- "33948810": {
-  "first_author": "Gurinovich A",
-  "year": "2021",
-  "title": "Effect of longevity genetic variants on the molecular aging rate.",
-  "journal": "GeroScience"
- },
- "34033851": {
-  "first_author": "Cordell HJ",
-  "year": "2021",
-  "title": "An international genome-wide meta-analysis of primary biliary cholangitis: Novel risk loci and candidate drugs.",
-  "journal": "Journal of hepatology"
- },
- "34054130": {
-  "first_author": "Bralten J",
-  "year": "2021",
-  "title": "Genetic underpinnings of sociability in the general population.",
-  "journal": "Neuropsychopharmacology : official publication of the American College of Neuropsychopharmacology"
- },
  "34156559": {
   "first_author": "Abdulfattah SY",
   "year": "2021",
   "title": "ApoB gene polymorphism (rs676210) and its pharmacogenetics impact on atorvastatin response among Iraqi population with coronary artery disease.",
   "journal": "Journal, genetic engineering & biotechnology"
- },
- "34187551": {
-  "first_author": "McCartney DL",
-  "year": "2021",
-  "title": "Genome-wide association studies identify 137 genetic loci for DNA methylation biomarkers of aging.",
-  "journal": "Genome biology"
- },
- "34431594": {
-  "first_author": "Atkins JL",
-  "year": "2021",
-  "title": "A genome-wide association study of the frailty index highlights brain pathways in ageing.",
-  "journal": "Aging cell"
  },
  "34503513": {
   "first_author": "Harshfield EL",
@@ -2213,41 +1655,11 @@
   "title": "Genome-wide analysis of blood lipid metabolites in over 5000 South Asians reveals biological insights at cardiometabolic disease loci.",
   "journal": "BMC medicine"
  },
- "34506852": {
-  "first_author": "Chang X",
-  "year": "2022",
-  "title": "A genome-wide association meta-analysis identifies new eosinophilic esophagitis loci.",
-  "journal": "The Journal of allergy and clinical immunology"
- },
- "34611362": {
-  "first_author": "Codd V",
-  "year": "2021",
-  "title": "Polygenic basis and biomedical consequences of telomere length variation.",
-  "journal": "Nature genetics"
- },
- "34620984": {
-  "first_author": "Skuladottir AT",
-  "year": "2021",
-  "title": "A genome-wide meta-analysis uncovers six sequence variants conferring risk of vertigo.",
-  "journal": "Communications biology"
- },
- "34651315": {
-  "first_author": "Fairfield CJ",
-  "year": "2022",
-  "title": "Genome-wide analysis identifies gallstone-susceptibility loci including genes regulating gastrointestinal motility.",
-  "journal": "Hepatology (Baltimore, Md.)"
- },
  "34707639": {
   "first_author": "Liu T",
   "year": "2021",
   "title": "Exome-Wide Association Study Identifies East Asian-Specific Missense Variant MTHFR C136T Influencing Homocysteine Levels in Chinese Populations RH: ExWAS of tHCY in a Chinese Population.",
   "journal": "Frontiers in genetics"
- },
- "34741163": {
-  "first_author": "Eijsbouts C",
-  "year": "2021",
-  "title": "Genome-wide analysis of 53,400 people with irritable bowel syndrome highlights shared genetic pathways with mood and anxiety disorders.",
-  "journal": "Nature genetics"
  },
  "34887591": {
   "first_author": "Graham SE",
@@ -2255,406 +1667,16 @@
   "title": "The power of genetic diversity in genome-wide association studies of lipids.",
   "journal": "Nature"
  },
- "34893828": {
-  "first_author": "Amin HA",
-  "year": "2022",
-  "title": "No Evidence That Genetic Variation at the Klotho Locus Is Associated With Longevity in Caucasians from the Newcastle 85+ Study and the UK Biobank.",
-  "journal": "The journals of gerontology. Series A, Biological sciences and medical sciences"
- },
- "34957435": {
-  "first_author": "Bonfiglio F",
-  "year": "2021",
-  "title": "GWAS of stool frequency provides insights into gastrointestinal motility and irritable bowel syndrome.",
-  "journal": "Cell genomics"
- },
- "34962275": {
-  "first_author": "Lin WY",
-  "year": "2022",
-  "title": "Genome-wide association study for four measures of epigenetic age acceleration and two epigenetic surrogate markers using DNA methylation data from Taiwan Biobank.",
-  "journal": "Human molecular genetics"
- },
  "35022694": {
   "first_author": "Paul MM",
   "year": "2022",
   "title": "The human cognition-enhancing CORD7 mutation increases active zone number and synaptic release.",
   "journal": "Brain : a journal of neurology"
  },
- "35047847": {
-  "first_author": "Miao Z",
-  "year": "2022",
-  "title": "Identification of 90 NAFLD GWAS loci and establishment of NAFLD PRS and causal role of NAFLD in coronary artery disease.",
-  "journal": "HGG advances"
- },
- "35152405": {
-  "first_author": "Cooper-DeHoff RM",
-  "year": "2022",
-  "title": "The Clinical Pharmacogenetics Implementation Consortium Guideline for SLCO1B1, ABCG2, and CYP2C9 genotypes and Statin-Associated Musculoskeletal Symptoms.",
-  "journal": "Clinical pharmacology and therapeutics"
- },
- "35589828": {
-  "first_author": "Kim S",
-  "year": "2022",
-  "title": "Shared genetic architectures of subjective well-being in East Asian and European ancestry populations.",
-  "journal": "Nature human behaviour"
- },
- "35680855": {
-  "first_author": "Fadista J",
-  "year": "2022",
-  "title": "Comprehensive genome-wide association study of different forms of hernia identifies more than 80 associated loci.",
-  "journal": "Nature communications"
- },
- "35710621": {
-  "first_author": "Niarchou M",
-  "year": "2022",
-  "title": "Genome-wide association study of musical beat synchronization demonstrates high polygenicity.",
-  "journal": "Nature human behaviour"
- },
  "35768776": {
   "first_author": "Rayat S",
   "year": "2022",
   "title": "Association study between polymorphisms in MIA3, SELE, SMAD3 and CETP genes and coronary artery disease in an Iranian population.",
   "journal": "BMC cardiovascular disorders"
- },
- "35882562": {
-  "first_author": "Schröder J",
-  "year": "2023",
-  "title": "GWAS meta-analysis of 16 790 patients with Barrett's oesophagus and oesophageal adenocarcinoma identifies 16 novel genetic risk loci and provides insights into disease aetiology beyond the single marker level.",
-  "journal": "Gut"
- },
- "35898629": {
-  "first_author": "Yin B",
-  "year": "2022",
-  "title": "Shared Genetics and Causality Between Decaffeinated Coffee Consumption and Neuropsychiatric Diseases: A Large-Scale Genome-Wide Cross-Trait Analysis and Mendelian Randomization Analysis.",
-  "journal": "Frontiers in psychiatry"
- },
- "35915156": {
-  "first_author": "Tcheandjieu C",
-  "year": "2022",
-  "title": "Large-scale genome-wide association study of coronary artery disease in genetically diverse populations.",
-  "journal": "Nature medicine"
- },
- "35927272": {
-  "first_author": "Chang X",
-  "year": "2022",
-  "title": "Genetic associations with healthy ageing among Chinese adults.",
-  "journal": "npj aging"
- },
- "35942816": {
-  "first_author": "Lehtisalo M",
-  "year": "2023",
-  "title": "A comprehensive pharmacogenomic study indicates roles for SLCO1B1, ABCG2 and SLCO2B1 in rosuvastatin pharmacokinetics.",
-  "journal": "British journal of clinical pharmacology"
- },
- "36154123": {
-  "first_author": "Thibord F",
-  "year": "2022",
-  "title": "Cross-Ancestry Investigation of Venous Thromboembolism Genomic Predictors.",
-  "journal": "Circulation"
- },
- "36244801": {
-  "first_author": "Wendt FR",
-  "year": "2023",
-  "title": "Sex-Specific Genetic and Transcriptomic Liability to Neuroticism.",
-  "journal": "Biological psychiatry"
- },
- "36437532": {
-  "first_author": "Grgic O",
-  "year": "2023",
-  "title": "Novel Genetic Determinants of Dental Maturation in Children.",
-  "journal": "Journal of dental research"
- },
- "36474045": {
-  "first_author": "Aragam KG",
-  "year": "2022",
-  "title": "Discovery and systematic characterization of risk variants and genes for coronary artery disease in over a million participants.",
-  "journal": "Nature genetics"
- },
- "36613555": {
-  "first_author": "Bae H",
-  "year": "2022",
-  "title": "A Genome-Wide Association Study of 2304 Extreme Longevity Cases Identifies Novel Longevity Variants.",
-  "journal": "International journal of molecular sciences"
- },
- "36653343": {
-  "first_author": "Rämö JT",
-  "year": "2023",
-  "title": "Genome-wide screen of otosclerosis in population biobanks: 27 loci and shared associations with skeletal structure.",
-  "journal": "Nature communications"
- },
- "36658437": {
-  "first_author": "Ghouse J",
-  "year": "2023",
-  "title": "Genome-wide meta-analysis identifies 93 risk loci and enables risk prediction equivalent to monogenic forms of venous thromboembolism.",
-  "journal": "Nature genetics"
- },
- "36737517": {
-  "first_author": "Akiyama M",
-  "year": "2023",
-  "title": "Genome-wide association study reveals BET1L associated with survival time in the 137,693 Japanese individuals.",
-  "journal": "Communications biology"
- },
- "36922633": {
-  "first_author": "Teder-Laving M",
-  "year": "2024",
-  "title": "Genome-wide meta-analysis identifies novel loci conferring risk of acne vulgaris.",
-  "journal": "European journal of human genetics : EJHG"
- },
- "37106081": {
-  "first_author": "Schoeler T",
-  "year": "2023",
-  "title": "Participation bias in the UK Biobank distorts genetic associations and downstream analyses.",
-  "journal": "Nature human behaviour"
- },
- "37118362": {
-  "first_author": "Timmers PRHJ",
-  "year": "2022",
-  "title": "Mendelian randomization of genetically independent aging phenotypes identifies LPA and VCAM1 as biological targets for human aging.",
-  "journal": "Nature aging"
- },
- "37255673": {
-  "first_author": "Zaidi AA",
-  "year": "2023",
-  "title": "The genetic and phenotypic correlates of mtDNA copy number in a multi-ancestry cohort.",
-  "journal": "HGG advances"
- },
- "37365406": {
-  "first_author": "Hindley G",
-  "year": "2023",
-  "title": "Multivariate genetic analysis of personality and cognitive traits reveals abundant pleiotropy.",
-  "journal": "Nature human behaviour"
- },
- "37400433": {
-  "first_author": "Cai L",
-  "year": "2023",
-  "title": "Causal associations between cardiorespiratory fitness and type 2 diabetes.",
-  "journal": "Nature communications"
- },
- "37492107": {
-  "first_author": "Wu Y",
-  "year": "2023",
-  "title": "150 risk variants for diverticular disease of intestine prioritize cell types and enable polygenic prediction of disease susceptibility.",
-  "journal": "Cell genomics"
- },
- "37550455": {
-  "first_author": "Rosoff DB",
-  "year": "2023",
-  "title": "Multivariate genome-wide analysis of aging-related traits identifies novel loci and new drug targets for healthy aging.",
-  "journal": "Nature aging"
- },
- "37587338": {
-  "first_author": "Gupta R",
-  "year": "2023",
-  "title": "Nuclear genetic control of mtDNA copy number and heteroplasmy in humans.",
-  "journal": "Nature"
- },
- "37709864": {
-  "first_author": "Chen Y",
-  "year": "2023",
-  "title": "Genome-wide association meta-analysis identifies 17 loci associated with nonalcoholic fatty liver disease.",
-  "journal": "Nature genetics"
- },
- "37794016": {
-  "first_author": "Budu-Aggrey A",
-  "year": "2023",
-  "title": "European and multi-ancestry genome-wide association meta-analysis of atopic dermatitis highlights importance of systemic immune regulation.",
-  "journal": "Nature communications"
- },
- "37864076": {
-  "first_author": "Wootton O",
-  "year": "2023",
-  "title": "Genome-wide association study in 404,302 individuals identifies 7 significant loci for reaction time variability.",
-  "journal": "Molecular psychiatry"
- },
- "38267512": {
-  "first_author": "Koller A",
-  "year": "2024",
-  "title": "Nuclear and mitochondrial genetic variants associated with mitochondrial DNA copy number.",
-  "journal": "Scientific reports"
- },
- "38382466": {
-  "first_author": "Lo Faro V",
-  "year": "2024",
-  "title": "Novel ancestry-specific primary open-angle glaucoma loci and shared biology with vascular mechanisms and cell proliferation.",
-  "journal": "Cell reports. Medicine"
- },
- "38561338": {
-  "first_author": "He XY",
-  "year": "2024",
-  "title": "Genetic associations of protein-coding variants in venous thromboembolism.",
-  "journal": "Nature communications"
- },
- "38582945": {
-  "first_author": "Gorman BR",
-  "year": "2024",
-  "title": "A multi-ancestry GWAS of Fuchs corneal dystrophy highlights the contributions of laminins, collagen, and endothelial cell regulation.",
-  "journal": "Communications biology"
- },
- "38609671": {
-  "first_author": "El Ouali EM",
-  "year": "2024",
-  "title": "A Systematic Review and Meta-analysis of the Association Between ACTN3 R577X Genotypes and Performance in Endurance Versus Power Athletes and Non-athletes.",
-  "journal": "Sports medicine - open"
- },
- "38849341": {
-  "first_author": "Kim B",
-  "year": "2024",
-  "title": "Mapping and annotating genomic loci to prioritize genes and implicate distinct polygenic adaptations for skin color.",
-  "journal": "Nature communications"
- },
- "38924601": {
-  "first_author": "Rosenberg FM",
-  "year": "2024",
-  "title": "A genome-wide association study of hand eczema identifies locus 20q13.33 and reveals genetic overlap with atopic dermatitis.",
-  "journal": "Contact dermatitis"
- },
- "39425916": {
-  "first_author": "Khan SD",
-  "year": "2024",
-  "title": "Diagnosis of lactose intolerance: concordance between 13910-C/T genotype and lactose tolerance test in a Danish population.",
-  "journal": "Scandinavian journal of clinical and laboratory investigation"
- },
- "39488449": {
-  "first_author": "Gougeon A",
-  "year": "2025",
-  "title": "Publication bias in pharmacogenetics of statin-associated muscle symptoms: A meta-epidemiological study.",
-  "journal": "Atherosclerosis"
- },
- "39751714": {
-  "first_author": "Gurinovich A",
-  "year": "2025",
-  "title": "SNP rs6543176 is associated with extreme human longevity but increased risk for cancer.",
-  "journal": "GeroScience"
- },
- "40021682": {
-  "first_author": "Park J",
-  "year": "2025",
-  "title": "Rare genetic associations with human lifespan in UK Biobank are enriched for oncogenic genes.",
-  "journal": "Nature communications"
- },
- "40029645": {
-  "first_author": "Chaudhry SA",
-  "year": "2025",
-  "title": "Population-Scale Studies of Protein S Abnormalities and Thrombosis.",
-  "journal": "JAMA"
- },
- "40047317": {
-  "first_author": "Haldar T",
-  "year": "2025",
-  "title": "SLCO1B1 Functional Variants, Bilirubin, Statin-Induced Myotoxicity, and Recent Sub-Saharan African Ancestry: A Precision Medicine Health Equity Study.",
-  "journal": "Clinical pharmacology and therapeutics"
- },
- "40232348": {
-  "first_author": "Kolbe D",
-  "year": "2025",
-  "title": "German longevity study reveals novel rare pro-longevity alleles clustering in mTOR signaling pathway.",
-  "journal": "GeroScience"
- },
- "40374629": {
-  "first_author": "Schoeler T",
-  "year": "2025",
-  "title": "Combining cross-sectional and longitudinal genomic approaches to identify determinants of cognitive and physical decline.",
-  "journal": "Nature communications"
- },
- "40554366": {
-  "first_author": "Wolford BN",
-  "year": "2025",
-  "title": "Multipopulation GWAS for venous thromboembolism identifies novel loci followed by experimental validation in zebrafish.",
-  "journal": "Blood advances"
- },
- "40674461": {
-  "first_author": "Wissel S",
-  "year": "2026",
-  "title": "Genetic interleukin-6 receptor blockade, chronic disease risk, and longevity: results from the women's health initiative.",
-  "journal": "European journal of preventive cardiology"
- },
- "40759756": {
-  "first_author": "Foote IF",
-  "year": "2025",
-  "title": "Uncovering the multivariate genetic architecture of frailty with genomic structural equation modeling.",
-  "journal": "Nature genetics"
- },
- "40845214": {
-  "first_author": "Chelly A",
-  "year": "2025",
-  "title": "ACTN3 R577X (rs1815739) Polymorphism and Athlete Status: An Additional Case-Control Association Study and Meta-Analysis.",
-  "journal": "Journal of strength and conditioning research"
- },
- "41044200": {
-  "first_author": "Jawinski P",
-  "year": "2025",
-  "title": "Genome-wide analysis of brain age identifies 59 associated loci and unveils relationships with mental and physical health.",
-  "journal": "Nature aging"
- },
- "41116190": {
-  "first_author": "Mendoza-Mejía N",
-  "year": "2025",
-  "title": "HLA-DRB1*15:01 is associated with a reduced likelihood of longevity in northern European men.",
-  "journal": "Genome medicine"
- },
- "41135092": {
-  "first_author": "Rahmouni M",
-  "year": "2026",
-  "title": "The HLA-B*57:01 Haplotype, Genetic Key Linking Innate Immunity and Longevity.",
-  "journal": "Aging and disease"
- },
- "41427385": {
-  "first_author": "Putter PC",
-  "year": "2025",
-  "title": "Rare longevity-associated variants, including a reduced-function mutation in cGAS, identified in multigenerational long-lived families.",
-  "journal": "bioRxiv : the preprint server for biology"
- },
- "41558814": {
-  "first_author": "Díaz-Muñoz C",
-  "year": "2026",
-  "title": "Genetic dissection of stool frequency implicates vitamin B1 metabolism and other actionable pathways in the modulation of gut motility.",
-  "journal": "Gut"
- },
- "41574190": {
-  "first_author": "Su W",
-  "year": "2025",
-  "title": "Association between the PPARGC1A Gly482Ser (rs8192678) polymorphism and endurance and power athlete status: a systematic review and meta-analysis.",
-  "journal": "Frontiers in physiology"
- },
- "41702864": {
-  "first_author": "Asiimwe IG",
-  "year": "2026",
-  "title": "APOE genotype and the effect of statins on lipid outcomes: A meta-analysis.",
-  "journal": "British journal of clinical pharmacology"
- },
- "41949656": {
-  "first_author": "Hsieh MS",
-  "year": "2026",
-  "title": "Age-stratified genomic analyses reveal population-specific genetic determinants of exceptional longevity in Taiwan.",
-  "journal": "GeroScience"
- },
- "41964836": {
-  "first_author": "Hoque R",
-  "year": "2026",
-  "title": "Genome-wide association study and pathway analysis of healthy aging in Super Seniors.",
-  "journal": "GeroScience"
- },
- "42176242": {
-  "first_author": "Beccacece L",
-  "year": "2026",
-  "title": "Genetic associations with longevity in a Calabrian cohort: an exploratory genome-wide study.",
-  "journal": "GeroScience"
- },
- "42186847": {
-  "first_author": "Zimmerman AJ",
-  "year": "2026",
-  "title": "Phenotype Refinement Influences GWAS-Implicated Variant Effect Sizes for Insomnia.",
-  "journal": "Journal of sleep research"
- },
- "42686911": {
-  "first_author": "Schwaba T",
-  "year": "2026",
-  "title": "Robust inference and correlates from genetic associations with personality.",
-  "journal": "Nature"
- },
- "42931598": {
-  "first_author": "Fernández-Lorenzo S",
-  "year": "2026",
-  "title": "From Single Markers to Polygenic Panels: A Systematic Review of Genetics in Athletic Performance.",
-  "journal": "Sports (Basel, Switzerland)"
  }
 }

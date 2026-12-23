@@ -1,75 +1,37 @@
 # Manuscript figures
 
-The master embeds these files. Standalone copies for submission (`Figure_1.png` to `Figure_5.png`, with the SVG where one exists) are in `submission/`, written by `uv run --script scripts/manuscript_export_figures.py`; rerun it after any figure changes. Figure 4 is a reconstruction of selected fields from an actual report, not an interface screenshot. Its source extract is `../supplementary/S13_worked_report_row.json`; regenerate it with `uv run python scripts/manuscript_report_figure.py` from the repository root. It is drawn for one column: an 85 by 88 mm canvas with 6.5 to 10 pt text (2,007 by 2,078 pixels, 600 dpi), with no title and no conclusion text.
+The master embeds these files; keep standalone copies for submission. Figure 2 is a reconstruction of selected fields from an actual report, not an interface screenshot. Its source extract is `../supplementary/S13_worked_report_row.json`; regenerate it with `uv run python scripts/manuscript_report_figure.py` from the repository root.
 
 | Figure | File | Source | Status |
 |---|---|---|---|
-| 1 | figure-1-catalog-and-report.png | (a) captured at https://lite.just-dna.life/registry/ on 2026-12-13; (b) captured on 2026-12-13 from a local report (see below); `scripts/manuscript_figure1.py` | (a) Module Catalog searched for "Longevity", Details opened on Longevity Map 1.2.2; (b) Longevity Variants section of `longevity_variants_20261213_005008.html` (Longevity Map 2.1.0) for Anton Kulaga's public genome, rs2802292 row open, four of its twelve detail lines |
-| 2 | figure-system-overview.png, .svg and .dot | Graphviz, drawn from the text | Platform overview with a legend for its fills, outlines and arrows |
-| 3 | figure-module-lifecycle.png, .svg and .dot | Graphviz, drawn from the text | Life of a module |
-| 4 | figure-2-worked-annotation.png and .svg | S13 report extract (Longevity Map 2.1.0 report of 2026-12-13); `scripts/manuscript_report_figure.py` | One-column drawing: called genotype at rs2802292, recorded annotation (general ageing, Neutral, tier B) and six study rows |
-| 5 | figure-3-prs-ldl-trait-view.png | Captured at https://lite.just-dna.life/ on 2026-10-26 (see below) | PRS trait report for LDL cholesterol on Anton Kulaga's public genome |
+| 1 | figure-1-catalog-and-report.png | Captured at https://lite.just-dna.life/ on 2026-10-26 (see below) | (a) Module Catalog with Longevity Map selected; (b) Longevity Variants section of `report_20260927_120929.html` for Anton Kulaga's public genome, FOXO3 rs2802292 row expanded |
+| 2 | figure-2-worked-annotation.png and .svg | S13 report extract; author-supplied annotation report | Called FOXO3 genotype, recorded annotation and five study records |
+| 3 | figure-3-prs-ldl-trait-view.png | Captured at https://lite.just-dna.life/ on 2026-10-26 (see below) | PRS trait report for LDL cholesterol on Anton Kulaga's public genome |
 | S1 | figure-2-module-domains.jpg | images/longevity_risks.jpg | Historical Generation I overview, retained in Supplementary S1 |
 
 The author's separate PRS reports summarize a computational run of approximately 4,000 scores followed by selection and summary of interesting findings. They are not evidence that PRS calculation was manual. Their provenance is described in Supplementary S13; they do not supply the model-level metadata needed to reproduce every percentile.
 
-## How Figure 1 is captured
+## How Figures 1 and 3 were captured
 
-`nice -n 15 uv run --script scripts/manuscript_figure1.py` from the repository root captures both panels and
-writes the figure and `figure-1-catalog-and-report.capture.json`, the record of what the pages showed (texts,
-versions, viewports, text sizes, the report's SHA-256, the time). It drives Playwright 1.66.0's headless Chromium
-shell (`uv run --with playwright==1.66.0 playwright install chromium-headless-shell` once) and takes the proxy
-from `https_proxy`. The figure of 13 December 2026 is 3,230 by 3,654 pixels: 178 by 201 mm at 461 dpi.
+Both are screenshots of the public demonstration, taken on 26 October 2026 with Playwright driving Google
+Chrome at a device scale factor of 2, so the PNGs are twice the CSS pixel size. Nothing outside the public
+genomes is in either figure: the sample list in the left panel, which on that day also held four other uploaded files, is
+cropped out. v0.5's Figure 1 (`../../v0.5/figures/figure-1-annotation-interface.jpg`) showed
+other people's sample names and is not used again.
 
-- **Figure 1a**: https://lite.just-dna.life/registry/ on 13 December 2026, at an 860-pixel-wide viewport and a
-  device scale factor of 3.63 (so that both panels have the same pixel width). The catalog held 24 modules;
-  the script types "Longevity" into its search, presses Search, opens Details on the one card left (Longevity
-  Map, `just-dna-seq`, v1.2.2), sets the selected module's version picker from 1.2.0, which it opens on, to
-  1.2.2, and scrolls the catalog pane to its filter row. The capture is one viewport, 860 by 435 pixels, cut
-  under the selected-module panel; the import button and the list of installed modules below it are outside.
-  Nothing was installed, uploaded or signed in to. Text is Lato, the site's own web font; in print the
-  descriptions are 6.4 pt and the smallest text, the count tags, 5.1 pt (digits 3.7 pt tall).
-- **Figure 1b**: the stored report
-  `data/output/users/release-check/antonkulaga/reports/longevity_variants_20261213_005008.html` (SHA-256 in
-  `../supplementary/S13_worked_report_row.json` and in the capture record), opened as a local file at a device
-  scale factor of 3, the rs2802292 row opened with its `+` control and the floating back-to-top button hidden.
-  The viewport is 1,082 pixels wide, the narrowest at which the variant table (least width 1,040 pixels) does
-  not scroll sideways; the script measures it. Clips of the page are stacked: the section's title, opening
-  sentence and summary cards; the heading and header of the general-ageing table; the open row with its
-  Conclusion line; and the Direction, Possible downsides and Flags lines. A thin white gap marks each place
-  where the page has more between two clips. The row's other eight detail lines, among them Supporting
-  studies with its six rows, are left out (`--study` adds that line down to its first study, 49 mm more).
-  The report's CSS asks for Inter and ships no font, so the script fetches Inter 4.1 (SIL Open Font License,
-  checksum in the script) into `~/.cache/just-dna-lite/fonts/` and points the browser's fontconfig at it;
-  nothing is installed on the machine. The serif of the title and the card numbers is the machine's fallback,
-  because Georgia is not free. In print the table text is 6.3 pt and the smallest, the column headers, 5.4 pt.
-- The panels are assembled with Pillow, with the labels (DejaVu Sans Bold) in a left margin.
-
-Until 13 December 2026 panel a was a capture of 26 October 2026 at a 1,440-pixel viewport (Longevity Map 1.2.0
-selected) and the figure was 2,320 by 3,554 pixels, 273 mm tall across the page.
-
-## How Figures 2 and 3 are drawn
-
-`dot -Tsvg figure-system-overview.dot -o figure-system-overview.svg` and
-`dot -Tpng -Gdpi=300 figure-system-overview.dot -o figure-system-overview.png` (Graphviz 2.44), and the same
-for `figure-module-lifecycle`. Figure 2 is 769 pt wide with 12 pt labels, so they print at 7.9 pt across the
-page (3,204 by 1,617 pixels, 178 by 90 mm); its legend is the graph's label. Figure 3 is 713 pt wide with
-11 pt labels, 7.8 pt in print (2,971 by 908 pixels, 178 by 54 mm).
-
-## How Figure 5 was captured
-
-A screenshot of the public demonstration, taken on 26 October 2026 with Playwright driving Google Chrome at a
-device scale factor of 2, so the PNG is twice the CSS pixel size (1,990 pixels wide: 284 dpi at 178 mm, 300 dpi
-at 168 mm). Nothing outside the public genomes is in it: the sample list in the left panel, which on that day
-also held four other uploaded files, is cropped out. v0.5's Figure 1
-(`../../v0.5/figures/figure-1-annotation-interface.jpg`) showed other people's sample names and is not used
-again.
-
-- **Figure 5**: the Polygenic Risk Scores tab for Anton Kulaga's public genome, trait "low density lipoprotein
+- **Figure 1a**: `/registry` at a 1440 × 900 viewport; Details opened on Longevity Map, the card grid scrolled
+  to the Lactose Tolerance row; cropped to the page header, the selected-module panel and the first card row.
+  No module was installed.
+- **Figure 1b**: `/api/report/anonymous/antonkulaga/report_20260927_120929.html` at a 1200-pixel-wide
+  viewport, the FOXO3 rs2802292 row opened with its `+` control and the floating back-to-top button hidden.
+  Two clips (the section's summary cards; the table from its header to the end of the second linked study)
+  are stacked under the panel.
+- **Figure 3**: the Polygenic Risk Scores tab for Anton Kulaga's public genome, trait "low density lipoprotein
   cholesterol measurement" found with the trait search, selected with *Select Filtered* and computed with
   *Compute PRS for Selected Traits* (DuckDB engine, harmonized scores included, absent-locus recovery off);
   the result row then selected in *PRS Results*. The demo scored all 101 models in the background (about an
   hour, 15:00 to 15:39 UTC). The report card renders in an iframe; the clip is that card down to the start of
   its "How to read Quality" note.
 
-The capture script of Figure 5 is not kept in the repository.
+The panels were assembled with Pillow (labels in DejaVu Sans Bold); the capture and assembly scripts are not
+kept in the repository.

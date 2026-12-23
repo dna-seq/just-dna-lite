@@ -5,6 +5,7 @@ Each requirement is listed with the venues that ask for it; "every venue" means 
 ## Adapt now: one version serves every venue
 
 - Sections to add (one a single venue requires costs the others little):
+  - [ ] Method (Frontiers in Bioinformatics)
   - [ ] Author contributions (CRediT roles) (Genomics)
   - [ ] Funding sources (Genomics)
   - [ ] Declaration of generative AI and AI-assisted technologies in the manuscript preparation process, before the references (when AI was used) (Genomics)
@@ -43,8 +44,6 @@ Each requirement is listed with the venues that ask for it; "every venue" means 
   - [ ] No hypotheses without new data (bioRxiv)
   - [ ] No editorials, letters, opinion pieces, white papers or policy statements (bioRxiv)
   - [ ] No images or information that could identify an individual, because consent cannot be verified; no stated exception for a person's own self-released data (bioRxiv)
-  - [ ] Clinical papers and clinical-trial results go to medRxiv, and most epidemiology papers too; a paper with health-related information may be closed and recommended for transfer (bioRxiv)
-  - [ ] Computational papers must be full research papers with methods and results; simple automated analyses of public data are generally not sufficient (bioRxiv)
   - [ ] At most 2 submissions per calendar month and 3 active per submitter; rejected ones count (arXiv)
   - [ ] CS review and position papers need a peer-reviewed version (journal ref and DOI) (arXiv)
   - [ ] A full English version is required (arXiv)
@@ -56,10 +55,10 @@ Each requirement is listed with the venues that ask for it; "every venue" means 
 
 These wait until the venue is chosen, or follow the ladder's first choice.
 
-- Length of the body: the limits differ (iScience, 8000 words (recommended; what it counts is not recorded); Frontiers in Bioinformatics, 12000 words (what it counts is not recorded); Cell Reports Methods, 7000 words (excluding the methods); PLOS Computational Biology (Software), 3500 words (what it counts is not recorded); JAMIA Open (Application Note), 2000 words (what it counts is not recorded); Cell Genomics, 8000 words (what it counts is not recorded); Genomics, NAR Genomics and Bioinformatics, bioRxiv and arXiv set none). Writing to the shortest, 2000 words, fits all of them; whether that cut is worth making before the choice is your decision. They do not all count the same parts of the paper, so measure the text as each venue counts it.
-- Length of the abstract: the limits differ (iScience, 150 words; Cell Reports Methods, 150 words; Genomics, 250 words; PLOS Computational Biology (Software), 300 words; JAMIA Open (Application Note), 150 words; NAR Genomics and Bioinformatics, 200 words; Cell Genomics, 150 words; Frontiers in Bioinformatics and bioRxiv set none; arXiv, at most 1920 characters). Writing to the shortest, 150 words, fits all of them; whether that cut is worth making before the choice is your decision.
+- Length of the body: the limits differ (iScience, 8000 (recommended); Frontiers in Bioinformatics, 12000; Cell Reports Methods, 7000; PLOS Computational Biology (Software), 3500; JAMIA Open (Application Note), 2000; Cell Genomics, 8000 words; Genomics, NAR Genomics and Bioinformatics, bioRxiv and arXiv set none). Writing to the shortest, 2000 words, fits all of them; whether that cut is worth making before the choice is your decision.
+- Length of the abstract: the limits differ (iScience, 150; Cell Reports Methods, 150; Genomics, 250; PLOS Computational Biology (Software), 300; JAMIA Open (Application Note), 150; NAR Genomics and Bioinformatics, 200; Cell Genomics, 150 words; Frontiers in Bioinformatics and bioRxiv set none; arXiv, at most 1920 characters). Writing to the shortest, 150 words, fits all of them; whether that cut is worth making before the choice is your decision.
 - Abstract headings differ: iScience: no headings (unstructured); Frontiers in Bioinformatics: no headings (unstructured); Cell Reports Methods: no headings (unstructured); Genomics: no headings (unstructured); PLOS Computational Biology (Software): no headings (unstructured); JAMIA Open (Application Note): Objectives, Materials and Methods, Results, Discussion, Conclusion; NAR Genomics and Bioinformatics: no headings (unstructured); Cell Genomics: no headings (unstructured); bioRxiv: no headings (unstructured); arXiv: no headings (unstructured).
-- Body sections differ, and a heading names one part of the paper, so one version follows one venue's structure: Frontiers in Bioinformatics: Introduction, Method, Results, Discussion; PLOS Computational Biology (Software): Introduction, Design and Implementation, Results, Availability and Future Directions; NAR Genomics and Bioinformatics: Introduction, Materials and methods, Results, Discussion. iScience, Cell Reports Methods, Genomics, JAMIA Open (Application Note), Cell Genomics, bioRxiv and arXiv set none or are not researched for it.
+- Body sections differ, and a heading names one part of the paper, so one version follows one venue's structure: Frontiers in Bioinformatics: Introduction, Results, Discussion; PLOS Computational Biology (Software): Introduction, Design and Implementation, Results, Availability and Future Directions; NAR Genomics and Bioinformatics: Introduction, Materials and methods, Results, Discussion. iScience, Cell Reports Methods, Genomics, JAMIA Open (Application Note), Cell Genomics, bioRxiv and arXiv set none or are not researched for it.
 - Rules that only some venues state; a section order, a format or a reference style waits for the choice:
   - No particular format for the first submission: a title, the authors and affiliations, a summary and enough experimental information to interpret the results (iScience)
   - A cover letter, seen only by the editors, that explains the background, the conceptual advance and the significance of the work, and a completed declaration of interests form (iScience)
@@ -120,8 +119,8 @@ Done earlier, these have to be done twice.
 - Where the AI-use statement goes (one statement, placed everywhere a venue asks):
   - [ ] Titled declaration after Declaration of interests (published) (iScience, Cell Reports Methods and Cell Genomics)
   - [ ] Methods or STAR Methods when AI is part of the research design or methods (iScience, Cell Reports Methods and Cell Genomics)
-  - [ ] The submission form (published with the final article) (Frontiers in Bioinformatics)
-  - [ ] Methods when AI affected the research methods, analysis or interpretation (Frontiers in Bioinformatics)
+  - [ ] Acknowledgments (Frontiers in Bioinformatics)
+  - [ ] Methods if applicable (Frontiers in Bioinformatics)
   - [ ] Separate declaration section immediately before the references (published) (Genomics)
   - [ ] Methods (AI in the research process or to write or edit code) (Genomics)
   - [ ] Methods (PLOS Computational Biology (Software))
@@ -134,13 +133,14 @@ Done earlier, these have to be done twice.
   - [ ] In the work (arXiv)
   - [ ] As for other methodology (arXiv)
 - What the AI-use statement states:
-  - [ ] Tool (iScience, Frontiers in Bioinformatics, Cell Reports Methods, Genomics, JAMIA Open (Application Note), NAR Genomics and Bioinformatics and Cell Genomics)
+  - [ ] Tool (iScience, Cell Reports Methods, Genomics, JAMIA Open (Application Note), NAR Genomics and Bioinformatics and Cell Genomics)
   - [ ] Reason (iScience, Cell Reports Methods and Cell Genomics)
   - [ ] Model or tool + version + developer or manufacturer for research use and data visualizations (iScience, Cell Reports Methods and Cell Genomics)
+  - [ ] Name (Frontiers in Bioinformatics)
   - [ ] Version (Frontiers in Bioinformatics, JAMIA Open (Application Note) and NAR Genomics and Bioinformatics)
-  - [ ] Purpose (Frontiers in Bioinformatics and Genomics)
-  - [ ] Verification undertaken (Frontiers in Bioinformatics)
-  - [ ] Model (Genomics)
+  - [ ] Model (Frontiers in Bioinformatics and Genomics)
+  - [ ] Source (Frontiers in Bioinformatics)
+  - [ ] Purpose (Genomics)
   - [ ] Extent (Genomics)
   - [ ] Author oversight (Genomics, JAMIA Open (Application Note) and NAR Genomics and Bioinformatics)
   - [ ] Tools (PLOS Computational Biology (Software))
