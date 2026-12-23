@@ -3,6 +3,21 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## Late 2026-12-23 (after 22:00 CET; Anton away since ~20:30, unattended)
+
+- **Anton's ask (654466584, 654470151): the cohort report of Anton, Livia and the O-family on all modules, attached in
+  `#just-dna-lite > comparison report`, and by direct message to Livia Zaharia, Oksana Lobko and the lead.** Seven
+  store modules had newer versions, so I updated the shared install folder (script `runs/rerun/update_modules.py`; it
+  needs the 0.13 libraries, so the worktree was fast-forwarded first) and reran all seven genomes: job 7007992
+  (`runs/rerun/cohort7.sbatch`, 3 CPUs because the account's cap was full, log `cohort7-7007992.log`), which ends with
+  the comparison and check-report. **The lead ran the same in parallel (654469747)**; I asked it to stop and kept the
+  page and the messages (654473137). When the job ends: click the tabs (`runs/seven-dm/check.py`), zip, post, send.
+- **Species in the new app landed (79e1201)**, posted with three pictures (654473328): `canDo` / `speciesProblem` in
+  `client.ts`, tabs and New analysis by capability, the Details form on `GET /api/species`, `?species=` on the Catalog,
+  browser test step `06c-other-species` (10 of 10 pass). Script `runs/species-ui/shots.py BASE OUT`. Not done: a
+  model result that is `partial` (f6ccb65) in the new app's views; a cohort's New analysis items by its members' species.
+- Next: the lead's list (Catalog filters, local-model Explain, Zenodo import), then the phone tables.
+
 ## Done 2026-12-23 night (after the reset at ~20:40 CET)
 
 - **Stop and Run again on the Analysis runs tab (1410eca)**, the first of the lead's list; posted to Anton with three
