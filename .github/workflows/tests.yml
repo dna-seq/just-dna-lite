@@ -88,6 +88,7 @@ jobs:
       # skip here is a failure of this job.
       - name: Click through the UI against the real API
         run: |
+          set -o pipefail
           uv run pytest tests/test_ui_click_through.py -q -rs | tee click.log
           ! grep -q "skipped" click.log
 
