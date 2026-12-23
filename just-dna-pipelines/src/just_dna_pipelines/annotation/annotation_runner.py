@@ -19,7 +19,7 @@ from dagster import AssetKey, AssetRecordsFilter, DagsterInstance, Definitions
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.assets import NORMALIZATION_VERSION, user_vcf_partitions
-from just_dna_pipelines.annotation.hf_modules import AnnotationManifest
+from just_dna_pipelines.annotation.hf_modules import AnnotationManifest, species_refusal
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
 from just_dna_pipelines.module_config import _load_config
 
@@ -227,6 +227,15 @@ def run_annotation(
     the ASGI server or the MCP server itself.
     """
     started = datetime.now(timezone.utc)
+    sample_out = get_user_output_dir() / request.partition_key
+    refused = species_refusal(request.species, request.modules)
+    if refused:
+        # A module for another species never starts a run (RM22): no partition, no job, nothing written.
+        return AnnotationOutcome(
+            run_id=run_id or "", success=False, job_name="", partition_key=request.partition_key,
+            normalized_reused=False, sample_output_dir=str(sample_out), modules_dir=str(sample_out / "modules"),
+            error=refused, started_at=started.isoformat(), finished_at=_utc_now(),
+        )
     existing = instance.get_dynamic_partitions(user_vcf_partitions.name)
     if request.partition_key not in existing:
         instance.add_dynamic_partitions(user_vcf_partitions.name, [request.partition_key])
@@ -255,7 +264,6 @@ def run_annotation(
         ]
         error = "; ".join(failures) or "run failed without a step failure event"
 
-    sample_out = get_user_output_dir() / request.partition_key
     modules_dir = sample_out / "modules"
     manifest_path = modules_dir / "manifest.json"
     report = latest_report(sample_out / "reports", not_before=started.timestamp() - 1)

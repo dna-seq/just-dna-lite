@@ -57,6 +57,7 @@ from just_dna_pipelines.lite_mcp.jobs import JobRecord
 from just_dna_pipelines.lite_mcp.server import JobView, SampleResult, ServerStatus
 from just_dna_pipelines.lite_mcp.validation import ValidationReport
 from just_dna_pipelines.module_config import is_immutable_mode
+from just_dna_pipelines.species import SPECIES, Species, SpeciesCapabilities, SpeciesStatus, UnknownSpecies, species_filter
 from just_dna_lite.api import store as store_api
 from just_dna_lite.api import sample_files
 from just_dna_lite.api.sample_files import (
@@ -171,6 +172,26 @@ class ComparisonStart(BaseModel):
     allow_mismatch: bool = Field(False, description="Compare even when a module's version differs, saying so in its section")
 
 
+class SampleSpecies(BaseModel):
+    """A sample's species set against the vocabulary, with what the app can do for it."""
+
+    sample_id: str
+    species: Optional[str] = Field(description="The species as saved for the sample; null when never given")
+    species_id: Optional[str] = Field(description="Its id in GET /api/species; null when the text names no known species")
+    species_status: SpeciesStatus
+    capabilities: SpeciesCapabilities
+
+
+def _species_filter(species: Optional[str]) -> Optional[str]:
+    """A `?species=` filter as a vocabulary id; 422 when it names no known species."""
+    if not species:
+        return None
+    try:
+        return species_filter(species)
+    except UnknownSpecies as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+
+
 class VariantRows(BaseModel):
     total: int
     offset: int
@@ -234,6 +255,8 @@ def ops_errors(invalid_status: int = status.HTTP_400_BAD_REQUEST) -> Iterator[No
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except cohort_ops.Invalid as exc:
         raise HTTPException(status_code=invalid_status, detail=str(exc)) from exc
+    except cohort_ops.NotForSpecies as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except cohorts_store.CohortFileBroken as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
@@ -354,6 +377,13 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
             found.update(workspace_root="", dagster_home="", input_dir="", output_dir="", active_jobs=[])
         return ApiStatus(**found, immutable_mode=is_immutable_mode())
 
+    @app.get("/api/species", tags=["species"], operation_id="listSpecies")
+    def list_species() -> list[Species]:
+        """The species the app knows: id, names, NCBI taxon id, known assemblies and what can be done for each
+        (annotation modules, polygenic scores, ancestry, restoration, predictions, liftover). A UI shows a tab only
+        where the sample's species has the capability."""
+        return list(SPECIES)
+
     @app.get("/api/samples", tags=["samples"], operation_id="listSamples")
     def list_samples(
         user: Annotated[Optional[str], Query(description="Only this user directory")] = None,
@@ -469,11 +499,12 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     def list_modules(
         contains: Annotated[Optional[str], Query(description="Case-insensitive substring filter on the name")] = None,
         refresh: Annotated[bool, Query(description="Re-run discovery first")] = False,
+        species: Annotated[Optional[str], Query(description="Only modules for this species: an id from /api/species, or a name")] = None,
     ) -> list[ModuleSummary]:
-        """Annotation modules this installation discovers."""
+        """Annotation modules this installation discovers, each with the species and assembly it is for."""
         if refresh and is_immutable_mode():
             raise immutable_refusal("Re-running module discovery")
-        return server.list_modules(contains=contains, refresh=refresh)
+        return server.list_modules(contains=contains, refresh=refresh, species=_species_filter(species))
 
     @app.post(
         "/api/modules/install",
@@ -512,9 +543,12 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         q: Annotated[Optional[str], Query(description="Search text")] = None,
         page: Annotated[int, Query(ge=1)] = 1,
         per_page: Annotated[int, Query(ge=1, le=100)] = 50,
+        species: Annotated[Optional[str], Query(description="Only modules for this species: an id from /api/species, or a name")] = None,
     ) -> store_api.StorePage:
-        """A page of the store's modules, each with the version installed here (or null) and whether it is a default."""
-        return store_api.browse(store, q, page, per_page)
+        """A page of the store's modules, each with the version installed here (or null), whether it is a default,
+        and the species and assembly it is for. With ``species``, modules for another species are left out of the
+        page and counted in ``filtered_out``."""
+        return store_api.browse(store, q, page, per_page, species=_species_filter(species))
 
     @app.post(
         "/api/store/modules/{namespace}/{name}/install",
@@ -723,6 +757,17 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         _public_only(safe_component(user, "user"))
         with ops_errors():
             return cohort_ops.sample_details(user, sample)
+
+    @app.get("/api/samples/{user}/{sample}/species", tags=["samples"], operation_id="getSampleSpecies")
+    def get_sample_species(user: str, sample: str) -> SampleSpecies:
+        """The sample's species against the vocabulary and what the app can do for it, the fields the sample
+        listing carries: ``species_status`` is ``recognised``, ``not_given`` (read as human) or ``unrecognised``
+        (no capability at all, never read as human)."""
+        _public_only(safe_component(user, "user"))
+        with ops_errors():
+            found = cohort_ops.listed_sample(user, sample)
+        return SampleSpecies(sample_id=found.sample_id, species=found.species, species_id=found.species_id,
+                             species_status=found.species_status, capabilities=found.capabilities)
 
     @app.get("/api/samples/{user}/{sample}/qc", tags=["samples"], operation_id="getSampleQc")
     def get_sample_qc(user: str, sample: str) -> sample_qc.SampleQc:

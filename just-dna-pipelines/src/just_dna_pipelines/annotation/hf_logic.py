@@ -32,6 +32,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     has_prediction_model,
     read_module_provenance,
     check_module_files,
+    require_modules_fit,
     ModuleInfo,
 )
 from just_dna_pipelines.annotation.builds import build_metadata, require_analysable
@@ -659,6 +660,7 @@ def annotate_vcf_with_all_modules(
                 "user_vcf_normalized parquet, never the raw VCF. Normalize the sample first."
             )
         parquet_build = require_analysable(config.species, config.reference_genome, normalized_parquet_path.parent)
+        require_modules_fit(config.species, selected_names)
         logger.info(f"Using normalized parquet: {normalized_parquet_path}")
         vcf_lf = pl.scan_parquet(str(normalized_parquet_path))
         # What the quality filter dropped: emitted by the caller, so never restored (GitHub issue 39).

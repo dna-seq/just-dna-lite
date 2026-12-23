@@ -25,6 +25,7 @@ from just_dna_pipelines.lite_mcp.cohorts import COHORT_ID_PATTERN, Cohort, Cohor
 from just_dna_pipelines.lite_mcp.examples import UnknownExample
 from just_dna_pipelines.lite_mcp.jobs import ComparisonRequest, DownloadRequest, JobRecord, PrsRequest
 from just_dna_pipelines.prs_files import normalize_pgs_ids
+from just_dna_pipelines.species import Capability, capability_refusal
 
 COHORT_NAME_MAX = 80
 COHORT_DESCRIPTION_MAX = 4000
@@ -40,6 +41,19 @@ class Invalid(ValueError):
 
 class NotFound(LookupError):
     """No such cohort, sample, example or comparison."""
+
+
+class NotForSpecies(Exception):
+    """What was asked for does not exist for the sample's species (the HTTP API answers 409)."""
+
+
+def require_capability(members: list[str], capability: Capability) -> None:
+    """`NotForSpecies` when a member's species lacks *capability*, naming each such member and why (RM22).
+    A member with no species saved is read as human, as everywhere; one not on this machine has none saved."""
+    details = samples.read_details_many(members)
+    refused = {m: r for m in members if (r := capability_refusal(details[m].species, capability))}
+    if refused:
+        raise NotForSpecies("; ".join(f"{m}: {r}" for m, r in refused.items()))
 
 
 class ComparisonFile(BaseModel):
@@ -230,12 +244,16 @@ def start_download(user: str, sample_ids: list[str]) -> JobRecord:
 
 def cohort_scores(user: str, cohort_id: str) -> cohort_prs.CohortPrs:
     """Every polygenic score any member has, side by side, grouped by trait. Reading scores nothing."""
-    return cohort_prs.cohort_prs(_stored_cohort(user, cohort_id).members)
+    members = _stored_cohort(user, cohort_id).members
+    require_capability(members, "prs")
+    return cohort_prs.cohort_prs(members)
 
 
 def sample_scores(user: str, sample: str) -> cohort_prs.CohortPrs:
     """One sample's polygenic scores, as a cohort of one."""
-    return cohort_prs.cohort_prs([listed_sample(user, sample).sample_id])
+    members = [listed_sample(user, sample).sample_id]
+    require_capability(members, "prs")
+    return cohort_prs.cohort_prs(members)
 
 
 def _pgs_ids(pgs_ids: list[str], limit: int) -> list[str]:
@@ -264,6 +282,7 @@ def _series_names(members: list[str], names: Optional[list[str]]) -> Optional[li
 def score_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None) -> dict[str, Any]:
     """just-prs's distribution chart (Vega-Lite) of these scores, one series per member, named by *names* (one per
     member, in order) or else by each sample's name."""
+    require_capability(members, "prs")
     try:
         return cohort_prs.prs_chart(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS), _series_names(members, names))
     except cohort_prs.NothingToChart as exc:
@@ -279,6 +298,7 @@ def sample_chart(user: str, sample: str, pgs_ids: list[str], names: Optional[lis
 
 
 def score_summary(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None) -> cohort_prs.TraitSummary:
+    require_capability(members, "prs")
     return cohort_prs.trait_summary(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS), _series_names(members, names))
 
 
@@ -298,6 +318,7 @@ def _start_scoring(user: str, members: list[str], pgs_ids: list[str]) -> JobReco
     ids = _pgs_ids(pgs_ids, PRS_JOB_MAX_IDS)
     if not members:
         raise Invalid("The cohort has no members")
+    require_capability(members, "prs")
     unready = {m: r for m in members if (r := cohort_prs.not_ready_reason(m)) is not None}
     if unready:
         raise Invalid("; ".join(f"{m}: {r}" for m, r in unready.items()))
@@ -406,8 +427,12 @@ def list_comparisons(user: str) -> list[ComparisonFile]:
 
 def sample_quality(user: str, sample: str) -> sample_qc.SampleQc:
     """The sample's sequencing quality, read once from its normalized file and cached beside it."""
-    sample_id = listed_sample(user, sample).sample_id
-    return sample_qc.sample_qc(sample_id, cohort_prs.sample_dir(sample_id))
+    found = listed_sample(user, sample)
+    qc = sample_qc.sample_qc(found.sample_id, cohort_prs.sample_dir(found.sample_id))
+    if not found.capabilities.ancestry:
+        # The panels are human: an ancestry cached for another species' file is not shown (RM22).
+        return qc.model_copy(update={"ancestry": None, "ancestry_confidence": None})
+    return qc
 
 
 def sample_details(user: str, sample: str) -> samples.SampleDetails:

@@ -337,6 +337,27 @@ and device entries refused); a spec is validated now (422 with the findings, not
 compile never run in the API; the API sees it after `GET /api/modules?refresh=true`); a compiled module is installed by
 `catalog.install_module` (201). No answer carries a secret. Tests: `tests/test_api_settings_and_runs.py`.
 
+**Other species** (RM22; Anton, 2026-12-23: cow, mouse, cat, dog and horse prepared, a dog never run with human
+modules, what a species lacks not shown). `just_dna_pipelines.species` is the one vocabulary (`SPECIES`: id such as
+`canis_lupus_familiaris`, common and scientific name, NCBI taxon id, assemblies, `SpeciesCapabilities`:
+`annotation_modules`, `prs`, `ancestry`, `restoration`, `predictions`, `liftover`; only human has any). A sample's
+species stays the free text of its details (`resolve_species` maps it: `recognised`, `not_given` read as human, or
+`unrecognised`, which is never human and has no capability; the old form's "Other", rat and zebrafish are
+unrecognised). A module states `ModuleInfo.species` / `assembly` / `species_source`, filled at discovery by
+`species.module_requirement`: the manifest's `species` / `assembly` (top level or `identity`) once the format has
+them, else `modules.yaml` `module_metadata.<name>.species` / `.assembly`, else human on GRCh38. **One verdict,
+`hf_modules.species_refusal`** (`species.annotation_refusal` over `MODULE_INFOS`), asked by the MCP's
+`start_annotation` before a job exists (so by `POST /api/annotations`, a 400), by `annotation_runner.run_annotation`
+(a failed outcome, no partition, no run) and by the engine (`require_modules_fit`); `builds.build_refusal` refuses a
+sample of a species without modules, or an unrecognised one, with "No modules exist yet for …" (it returned `""` for
+every non-human sample before, so a dog's file ran with the human modules, and the MCP worker dropped a listed
+sample's species). Routes: `GET /api/species`; `GET /api/samples/{user}/{sample}/species` and each listed sample's
+`species_id`, `species_status`, `capabilities`; `?species=` on `GET /api/modules` and `GET /api/store/modules` (422
+for an unknown one; the store page counts what it left out in `filtered_out`); every PRS route answers 409 for a
+sample or a cohort member without `prs` (`cohort_ops.require_capability`), and the QC view shows no cached ancestry.
+A species gains a capability in `species.SPECIES` alone, never by a check elsewhere. Tests: `tests/test_api.py`
+("Other species"), `tests/test_reference_build_refusal.py`.
+
 ## MCP server (`just_dna_pipelines.lite_mcp`)
 
 `uv run pipelines mcp` (stdio) and `uv run pipelines mcp --transport http` expose samples, modules,

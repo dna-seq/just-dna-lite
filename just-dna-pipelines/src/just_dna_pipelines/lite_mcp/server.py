@@ -31,7 +31,7 @@ from fastmcp.server.lifespan import lifespan
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
-from just_dna_pipelines.annotation.hf_modules import module_kind
+from just_dna_pipelines.annotation.hf_modules import module_kind, species_refusal
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
 from just_dna_pipelines.module_config import is_immutable_mode
 from just_dna_pipelines.lite_mcp import catalog, cohort_ops, jobs, prs_catalog
@@ -45,6 +45,7 @@ from just_dna_pipelines.lite_mcp.catalog import InstallError, InstallResult, Mod
 from just_dna_pipelines.lite_mcp.jobs import JobRecord, JobRequest, results_dir
 from just_dna_pipelines.lite_mcp.validation import SampleInput, ValidationReport, validate_module_run
 from just_dna_pipelines.prs_files import normalize_pgs_ids
+from just_dna_pipelines.species import UnknownSpecies
 from just_dna_pipelines.urls import resolve_dagster_web_public_url
 
 DEFAULT_HTTP_PORT = 3006
@@ -153,15 +154,20 @@ def list_samples(
 def list_modules(
     contains: Annotated[Optional[str], Field(description="Case-insensitive substring filter on the name")] = None,
     refresh: Annotated[bool, Field(description="Re-run discovery first (a source that was unreachable at startup is skipped until then)")] = False,
+    species: Annotated[Optional[str], Field(description="Only modules for this species: an id such as canis_lupus_familiaris, or a name ('dog')")] = None,
 ) -> list[ModuleSummary]:
-    """Annotation modules this installation discovers, with source, lead table and stated version/digest.
+    """Annotation modules this installation discovers, with source, lead table, stated version/digest and the
+    species and assembly each is for. A module runs only on a sample of its own species.
 
     Discovery runs once at server start and skips any source it cannot reach, so a network blip then
     leaves only the local modules listed. Pass refresh=true if a module you expect is missing.
     """
     if refresh:
         catalog.refresh()
-    modules = catalog.list_modules()
+    try:
+        modules = catalog.list_modules(species)
+    except UnknownSpecies as exc:
+        raise _fail(str(exc)) from exc
     if contains:
         modules = [m for m in modules if contains.lower() in m.name.lower()]
     return modules
@@ -330,6 +336,10 @@ def start_annotation(
         scores = normalize_pgs_ids(pgs_ids)
     except ValueError as exc:
         raise _fail(str(exc)) from exc
+    # A module runs only on its own species (RM22); refused here, before any job exists.
+    refusals = {s: r for s in samples if (r := species_refusal(catalog.requested_species(s), resolved))}
+    if refusals:
+        raise _fail("; ".join(f"{s}: {r}" for s, r in refusals.items()))
     record = jobs.create_job(
         JobRequest(samples=samples, modules=resolved, user=user, ensembl=ensembl, reuse_normalized=reuse_normalized,
                    pgs_ids=scores)
@@ -643,7 +653,7 @@ def _ops() -> Iterator[None]:
     """`cohort_ops`'s refusals as tool errors, the same words the HTTP API answers with."""
     try:
         yield
-    except (cohort_ops.Invalid, cohort_ops.NotFound) as exc:
+    except (cohort_ops.Invalid, cohort_ops.NotFound, cohort_ops.NotForSpecies) as exc:
         raise _fail(str(exc)) from exc
 
 

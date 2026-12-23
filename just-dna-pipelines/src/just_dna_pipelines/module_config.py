@@ -182,6 +182,10 @@ class ModuleMetadata(BaseModel):
     report_title: Optional[str] = None
     icon: str = _DEFAULT_ICON
     color: str = _DEFAULT_COLOR
+    # The species and assembly the module is for (RM22), until its manifest states them: a name
+    # `species.resolve_species` knows, and an assembly label. Absent means human on GRCh38.
+    species: Optional[str] = None
+    assembly: Optional[str] = None
 
 
 class Source(BaseModel):
@@ -766,6 +770,10 @@ def save_config(config: ModulesConfig, path: Optional[Path] = None) -> None:
             entry["icon"] = meta.icon
         if meta.color != _DEFAULT_COLOR:
             entry["color"] = meta.color
+        if meta.species is not None:
+            entry["species"] = meta.species
+        if meta.assembly is not None:
+            entry["assembly"] = meta.assembly
         metadata_data[name] = entry
     raw["module_metadata"] = metadata_data
 
@@ -948,6 +956,8 @@ def get_module_meta(name: str) -> ModuleMetadata:
             report_title=meta.report_title or title,
             icon=meta.icon,
             color=meta.color,
+            species=meta.species,
+            assembly=meta.assembly,
         )
     # Fully auto-generated for unknown modules
     title = name.replace("_", " ").title()

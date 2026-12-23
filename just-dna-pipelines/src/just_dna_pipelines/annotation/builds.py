@@ -1,5 +1,8 @@
 """Which reference genome a sample is analysed on, and why a sample cannot be.
 
+A sample of a species without modules is refused first (`species.no_modules_refusal`); what follows is about
+human samples.
+
 Every annotation path reads GRCh38 positions (`TARGET_BUILD`): module coordinates, the Ensembl snapshot,
 the GIAB mask, the polygenic scores the web UI computes. Normalization (`normalization.normalize_vcf`)
 decides a file's build from just-vcf's facet: a GRCh38 file is read as written, a `LIFTABLE_BUILDS` file
@@ -23,6 +26,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
+from just_dna_pipelines.species import HUMAN_ID, no_modules_refusal, resolve_species
 
 #: The build every annotation path reads.
 TARGET_BUILD = "GRCh38"
@@ -78,9 +82,15 @@ def build_refusal(species: str | None, declared: str | None, parquet: ParquetBui
     """Why the sample cannot be analysed on its build, or `""` when it can.
 
     `declared` is the build the VCF header or the upload form names; `parquet` what normalization recorded
-    (None before it ran). Only human samples are judged: the modules are human.
+    (None before it ran). A sample of a species no module exists for, or of one the app does not know, is
+    refused whatever its build (`species.no_modules_refusal`, RM22): read with the human modules it gave
+    results about another animal's genome. The build rules below are the human ones; a species that gains
+    modules brings its own.
     """
-    if (species or HUMAN) != HUMAN:
+    refused = no_modules_refusal(species)
+    if refused:
+        return refused
+    if resolve_species(species).species_id != HUMAN_ID:
         return ""
     if parquet is not None and parquet.assembly_label == TARGET_BUILD:
         # Read as GRCh38, or lifted to it: the parquet is on GRCh38 whatever the form says.

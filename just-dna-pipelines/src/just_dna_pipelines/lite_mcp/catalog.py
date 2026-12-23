@@ -33,10 +33,18 @@ from just_dna_pipelines.annotation.hf_modules import (
 )
 from just_dna_pipelines.annotation.resources import (
     default_sample_aliases,
+    list_default_sample_alias_map,
     get_user_input_dir,
     get_user_output_dir,
 )
 from just_dna_pipelines import module_config
+from just_dna_pipelines.species import (
+    RequirementSource,
+    SpeciesCapabilities,
+    SpeciesStatus,
+    resolve_species,
+    species_filter,
+)
 from just_dna_pipelines.module_config import (
     find_lead_table,
     get_config_path,
@@ -68,7 +76,10 @@ class SampleInfo(BaseModel):
     analysed_build: Optional[str] = Field(None, description="The build the normalized parquet is on; null before normalization")
     lifted_from: Optional[str] = Field(None, description="The build normalization lifted the file from, when it did")
     declared_build: Optional[str] = Field(None, description="The build the sample form, else the public genome's config, names")
-    species: Optional[str] = Field(None, description="The sample form's species; null when never given")
+    species: Optional[str] = Field(None, description="The sample form's species as written, else the public genome's config; null when never given")
+    species_id: Optional[str] = Field(None, description="The species' id in the vocabulary (GET /api/species); homo_sapiens when none was given; null when the text names no known species")
+    species_status: SpeciesStatus = Field("not_given", description="recognised, not_given (read as human) or unrecognised")
+    capabilities: SpeciesCapabilities = Field(default_factory=SpeciesCapabilities, description="What the app can do for this sample's species; all false for an unrecognised one")
     sex: Optional[str] = None
     annotated_modules: list[str] = Field(default_factory=list, description="Modules with output from an earlier run")
     reports: int = 0
@@ -132,6 +143,8 @@ def list_samples(user: Optional[str] = None) -> SampleListing:
             matched_defaults.add(default.zenodo_url)
         declared = given.reference_genome or (default.reference_genome if default else None) or None
         analysed = parquet_build.assembly_label if parquet_build else None
+        species_text = given.species or (default.species if default else "")
+        species = resolve_species(species_text)
         samples.append(
             SampleInfo(
                 sample_id=f"{user_name}/{sample}",
@@ -147,7 +160,10 @@ def list_samples(user: Optional[str] = None) -> SampleListing:
                 analysed_build=analysed,
                 lifted_from=parquet_build.lifted_from if parquet_build else None,
                 declared_build=declared,
-                species=given.species or None,
+                species=species_text or None,
+                species_id=species.species_id,
+                species_status=species.status,
+                capabilities=species.capabilities,
                 sex=_clean_sex(given.sex or (default.sex if default else None)),
                 annotated_modules=annotated,
                 reports=len(list((out / "reports").glob("*.html"))) if (out / "reports").is_dir() else 0,
@@ -186,6 +202,16 @@ def find_sample(sample_id: str) -> Optional[SampleInfo]:
     return by_name[0] if len(by_name) == 1 else None
 
 
+def requested_species(requested: str) -> Optional[str]:
+    """The species text of what `start_annotation` was asked to annotate, without placing or downloading
+    anything: a listed sample's, a public genome's configured one, else None (a bare VCF path states none)."""
+    found = find_sample(requested)
+    if found is not None:
+        return found.species
+    default = list_default_sample_alias_map().get(requested.strip().lower())
+    return default.species if default is not None else None
+
+
 class ModuleSummary(BaseModel):
     name: str
     title: Optional[str] = None
@@ -196,6 +222,9 @@ class ModuleSummary(BaseModel):
     version: Optional[str] = None
     digest: Optional[str] = None
     weighting: Optional[str] = None
+    species: str = Field("homo_sapiens", description="The species the module is for: a vocabulary id (GET /api/species), or the stated text when it names no known species")
+    assembly: str = Field("GRCh38", description="The reference assembly the module's positions are on")
+    species_source: RequirementSource = Field("default", description="Where the requirement was stated: the module's manifest, modules.yaml, or the default (human on GRCh38)")
 
 
 class _Ledger(BaseModel):
@@ -245,12 +274,19 @@ def summarize_module(info: ModuleInfo, trial: bool) -> ModuleSummary:
         version=version,
         digest=digest,
         weighting=weighting,
+        species=info.species,
+        assembly=info.assembly,
+        species_source=info.species_source,
     )
 
 
-def list_modules() -> list[ModuleSummary]:
+def list_modules(species: Optional[str] = None) -> list[ModuleSummary]:
+    """The discovered modules; with *species* (an id or a name the vocabulary knows) only those for it.
+    `species.UnknownSpecies` when the filter names no known species."""
+    wanted = species_filter(species) if species else None
     ledger = _read_ledger()
-    return [summarize_module(info, name in ledger.installs) for name, info in sorted(module_infos().items())]
+    return [summarize_module(info, name in ledger.installs) for name, info in sorted(module_infos().items())
+            if wanted is None or info.species == wanted]
 
 
 class InstallResult(BaseModel):

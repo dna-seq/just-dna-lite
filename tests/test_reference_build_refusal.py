@@ -28,6 +28,7 @@ from just_dna_pipelines.annotation.builds import (
     require_analysable,
 )
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
+from just_dna_pipelines.species import resolve_species
 from webui.pages.annotate import new_analysis_section
 from webui.state import REFERENCE_GENOMES
 
@@ -95,8 +96,23 @@ def test_a_build_with_no_lift_is_refused_and_named(declared: str) -> None:
 
 
 @pytest.mark.parametrize("species", [s for s in REFERENCE_GENOMES if s != HUMAN])
-def test_other_species_are_not_judged_by_the_human_rule(species: str) -> None:
-    assert build_refusal(species, REFERENCE_GENOMES[species][0], None) == ""
+def test_another_species_is_refused_whatever_its_build_and_says_no_modules_exist_for_it(species: str) -> None:
+    """RM22: read with the human modules, a dog's file gave results about a dog. A species of the vocabulary is told
+    that no modules exist for it yet; text the vocabulary does not hold ("Other", the rat) is named as it is."""
+    known = resolve_species(species).species
+    for parquet in (None, ParquetBuild(assembly_label=TARGET_BUILD), ParquetBuild(assembly_label=None)):
+        for declared in (REFERENCE_GENOMES[species][0], TARGET_BUILD, None):
+            reason = build_refusal(species, declared, parquet)
+            assert "switched off" in reason
+            if known is not None:
+                assert f"No modules exist yet for {known.common_name}" in reason and known.scientific_name in reason
+            else:
+                assert f'"{species}"' in reason and "not a species the app knows" in reason
+
+
+def test_the_form_s_species_other_than_human_are_some_known_and_some_not() -> None:
+    found = {s: resolve_species(s).status for s in REFERENCE_GENOMES}
+    assert found[HUMAN] == "recognised" and set(found.values()) == {"recognised", "unrecognised"}
 
 
 # --- after normalization: the parquet's build decides -----------------------------------------------------

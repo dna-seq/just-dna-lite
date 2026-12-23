@@ -23,7 +23,16 @@ writing a comparison from N samples' existing annotations; (2) a shared effect s
 
 ## RM22 — Other species, and builds other than GRCh38
 
-**State:** unattended: design only, nothing built · **Owner:** lead
+**State:** in progress: the backend half landed 2026-12-23 (the species vocabulary with per-species capabilities,
+each module's species and assembly, one refusal before any annotation starts, `GET /api/species`, the `?species=`
+filter on the module and store listings, 409 from the PRS routes for a sample that is not human); no species other
+than human can be analysed yet. Open: the new UI (species filter in the catalog, tabs hidden by capability), the
+format's own species field (filed upstream by another repo; until then `modules.yaml` states it), a reference store
+per species and assembly, and the first non-human module · **Owner:** lead
+
+Anton, 2026-12-23: prepare backend and UI for cow, mouse, cat, dog and horse; every module states its requirements;
+an analysis on a dog must not run human modules, nor the other way round; the catalog filters by species; what a
+species does not have is not displayed (no PRS for a species, no PRS tab).
 
 Anton, 2026-12-22 (653962264): "the arechiture should allow adding more species, for example in the future cats and
 dogs will be added", and a sample on T2T or lifted from an old build must say so. Today each sample stores a free-text

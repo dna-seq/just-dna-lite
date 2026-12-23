@@ -28,6 +28,14 @@ from just_dna_pipelines.module_config import (
     Source,
     spec_version,
 )
+from just_dna_pipelines.species import (
+    DEFAULT_ASSEMBLY,
+    HUMAN_ID,
+    ModuleRequirement,
+    RequirementSource,
+    annotation_refusal,
+    module_requirement,
+)
 
 
 # Backward-compatible aliases sourced from modules.yaml
@@ -127,6 +135,17 @@ class ModuleInfo(BaseModel):
     # ``ambiguous`` diplotype needs. Empty when the source states no manifest (tri-state: not "none
     # were raised", but "not stated").
     manifest_compilation_warnings: list[str] = Field(default_factory=list)
+    # The species and assembly the module is for (RM22): a `species.SPECIES` id (or the stated text when it
+    # names no known species) and an assembly label. Discovery fills them through `species.module_requirement`:
+    # the manifest's own statement once the format has one, else `modules.yaml`'s `module_metadata`, else human
+    # on GRCh38, which every module compiled so far is. `species_source` says which of the three it was.
+    species: str = HUMAN_ID
+    assembly: str = DEFAULT_ASSEMBLY
+    species_source: RequirementSource = "default"
+
+    @property
+    def requirement(self) -> ModuleRequirement:
+        return ModuleRequirement(species=self.species, assembly=self.assembly, source=self.species_source)
 
     @model_validator(mode="after")
     def _default_lead_to_weights(self) -> "ModuleInfo":
@@ -392,6 +411,7 @@ def _probe_module_at_path(
         resolved_metadata_url = _build_url(protocol, metadata_yaml_path)
 
     lead_url = _build_url(protocol, lead_path)
+    requirement = module_requirement(manifest, MODULES_CONFIG.module_metadata.get(module_name))
     return ModuleInfo(
         name=module_name,
         repo_id=repo_id,
@@ -441,6 +461,9 @@ def _probe_module_at_path(
         manifest_published_at=(manifest.published_at or None) if manifest else None,
         manifest_namespace=(manifest.identity.namespace or None) if manifest else None,
         manifest_compilation_warnings=_compilation_warnings(manifest) if manifest else [],
+        species=requirement.species,
+        assembly=requirement.assembly,
+        species_source=requirement.source,
     )
 
 
@@ -799,6 +822,28 @@ def has_prediction_model(info: ModuleInfo) -> bool:
     through the weights engine **and** the model caller, as a module with haplotype pairs does (RM8).
     """
     return info.model_terms_url is not None and info.meta_url is not None
+
+
+class SpeciesMismatchError(ValueError):
+    """The modules asked for are not for the sample's species (`species_refusal`'s reason)."""
+
+
+def species_refusal(sample_species: Optional[str], module_names: list[str]) -> str:
+    """Why these modules may not run on a sample of this species, or `""` when they may (RM22).
+
+    The one verdict every way of starting an annotation asks before anything runs: the MCP's and the API's
+    `start_annotation`, `annotation_runner.run_annotation` and the engine itself. A name discovery does not
+    know is left to the caller's own check.
+    """
+    known = {name: MODULE_INFOS[name].requirement for name in module_names if name in MODULE_INFOS}
+    return annotation_refusal(sample_species, known)
+
+
+def require_modules_fit(sample_species: Optional[str], module_names: list[str]) -> None:
+    """Raise `SpeciesMismatchError` with `species_refusal`'s reason when there is one."""
+    refused = species_refusal(sample_species, module_names)
+    if refused:
+        raise SpeciesMismatchError(refused)
 
 
 def get_module_info(module_name: str) -> ModuleInfo:

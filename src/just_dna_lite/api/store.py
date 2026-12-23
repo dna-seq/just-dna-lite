@@ -30,6 +30,7 @@ from just_dna_pipelines.module_config import (
 from just_dna_pipelines.module_registry import CUSTOM_MODULES_DIR, unregister_custom_module
 from just_dna_pipelines.module_store import decline_if_default, install_registry_module, local_key, parse_default
 from just_dna_pipelines.runtime import environ_guard
+from just_dna_pipelines.species import RequirementSource, module_requirement
 
 with environ_guard():
     from just_dna_registry.client import RegistryClient, RegistryError
@@ -60,6 +61,9 @@ class StoreModule(BaseModel):
     installed_version: Optional[str]
     is_default: bool
     local_key: str
+    species: str = Field(description="The species the module is for: a vocabulary id (GET /api/species), or the stated text when it names no known species")
+    assembly: str = Field(description="The reference assembly the module's positions are on")
+    species_source: RequirementSource = Field(description="Where that was stated: the store's card (manifest), modules.yaml (config), or the default, human on GRCh38")
 
 
 class StorePage(BaseModel):
@@ -69,6 +73,7 @@ class StorePage(BaseModel):
     page: int
     per_page: int
     items: list[StoreModule]
+    filtered_out: int = Field(0, description="Modules of this page left out by the species filter; `total` is the store's own count, before the filter")
 
 
 class StoreInstall(BaseModel):
@@ -135,7 +140,11 @@ def _registry_failure(store: RegistryStore, exc: Exception) -> HTTPException:
 
 
 def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
-           client: Optional[ClientFactory] = None, modules_dir: Optional[Path] = None) -> StorePage:
+           client: Optional[ClientFactory] = None, modules_dir: Optional[Path] = None,
+           species: Optional[str] = None) -> StorePage:
+    """A page of the store's modules. Each states its species and assembly: the store's card when it carries
+    them (it does not yet), else this installation's `modules.yaml`, else human on GRCh38 (RM22). *species* (a
+    vocabulary id) leaves the other species' modules out of the page; the store itself cannot filter by it yet."""
     store = resolve_store(store_key)
     client = client or RegistryClient
     defaults = default_ids()
@@ -145,9 +154,14 @@ def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
     except (RegistryError, httpx.HTTPError) as exc:
         raise _registry_failure(store, exc) from exc
     items = []
+    filtered_out = 0
     for card in found.get("items", []):
         ns, name = card["namespace"], card["name"]
         logo = card.get("logo_url")
+        requirement = module_requirement(card, MODULES_CONFIG.module_metadata.get(name))
+        if species is not None and requirement.species != species:
+            filtered_out += 1
+            continue
         items.append(StoreModule(
             namespace=ns, name=name, title=card.get("title"),
             description=card.get("short_description") or card.get("description"),
@@ -158,9 +172,11 @@ def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
             license=card.get("license"), owner=card.get("owner"),
             installed_version=installed_version(ns, name, modules_dir),
             is_default=f"{ns}/{name}" in defaults, local_key=local_key(ns, name),
+            species=requirement.species, assembly=requirement.assembly, species_source=requirement.source,
         ))
     return StorePage(store=store.key, url=store.base_url, total=int(found.get("total", len(items))),
-                     page=int(found.get("page", page)), per_page=int(found.get("per_page", per_page)), items=items)
+                     page=int(found.get("page", page)), per_page=int(found.get("per_page", per_page)), items=items,
+                     filtered_out=filtered_out)
 
 
 def install(namespace: str, name: str, body: StoreInstall, client: Optional[ClientFactory] = None,

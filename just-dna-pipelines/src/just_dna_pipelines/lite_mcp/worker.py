@@ -30,7 +30,7 @@ from just_dna_pipelines.annotation.resources import (
     list_default_sample_alias_map,
     resolve_default_sample,
 )
-from just_dna_pipelines.lite_mcp.catalog import find_sample, list_samples
+from just_dna_pipelines.lite_mcp.catalog import SampleInfo, find_sample, list_samples
 from just_dna_pipelines.lite_mcp.jobs import (
     JobRecord,
     SampleRun,
@@ -51,13 +51,19 @@ class SampleResolutionError(ValueError):
     """The requested sample could not be turned into a VCF in a user input directory."""
 
 
+def _listed_meta(sample: SampleInfo) -> dict[str, Any]:
+    """A listed sample's details for its run. The species goes with them: left out, a dog's sample ran as the
+    request's default, human (RM22)."""
+    return {"sex": sample.sex, "reference_genome": sample.reference_genome, "species": sample.species}
+
+
 def resolve_sample(requested: str, default_user: str) -> tuple[Path, str, dict[str, Any]]:
     """``(placed VCF, user, metadata)`` for a sample id, a VCF path, a public alias, or a bare name."""
     key = requested.strip()
     listing = list_samples()
     exact = next((s for s in listing.samples if s.sample_id == key), None)
     if exact is not None and exact.vcf_path:
-        return Path(exact.vcf_path), exact.user, {"sex": exact.sex, "reference_genome": exact.reference_genome}
+        return Path(exact.vcf_path), exact.user, _listed_meta(exact)
 
     candidate = Path(key).expanduser()
     if candidate.is_file():
@@ -69,7 +75,7 @@ def resolve_sample(requested: str, default_user: str) -> tuple[Path, str, dict[s
 
     found = find_sample(key)
     if found is not None and found.vcf_path:
-        return Path(found.vcf_path), found.user, {"sex": found.sex, "reference_genome": found.reference_genome}
+        return Path(found.vcf_path), found.user, _listed_meta(found)
     raise SampleResolutionError(
         f"{requested!r} is not a listed sample id (user/sample), a VCF path, a public-genome alias, or a "
         "unique sample name. Call list_samples."
