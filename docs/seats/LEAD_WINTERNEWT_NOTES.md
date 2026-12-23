@@ -105,9 +105,9 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   - **Left on the loop**: prs-ui's own setting handlers (grouping, quality, population), about 1 s on 0.12.
   - **Building: just-prs 0.12.1 / prs-ui 0.5.1**, branch and worktree `prs-0121` (2026-12-16). Committed there: our own PRS tables moved
     the tick to another trait or score after a search or a sort (4 selection faults, `tests/test_prs_grid_selection.py`), seen before and
-    after in a browser (`/data/just-dna-cache/ui-bench/pick.sh NAME TREE`). Uncommitted there: the floors, the lock, `SAMPLE_ANCESTRY_VERSION`
+    after in a browser (`ui-bench/pick.sh NAME TREE`). Uncommitted there: the floors, the lock, `SAMPLE_ANCESTRY_VERSION`
     2 (0.12.1 makes no ancestry call from a partial file; the report's sentence for that already fits).
-    - **The review of stored rows** runs detached: `/data/just-dna-cache/prs-compare/both.sh` recomputes all 354 stored scores on 0.12.0,
+    - **The review of stored rows** runs detached: `prs-compare/both.sh` recomputes all 354 stored scores on 0.12.0,
       then on 0.12.1; `DONE` appears at the end, `both.log` has both exits. Then `compare.py r0120.jsonl r0121.jsonl` (the library's own
       effect) and `compare.py stored r0121.jsonl`. Scores and percentiles equal: add the pair to `REVIEWED_LIBRARIES`, commit the bump, land
       with `land.sh`. Any score or percentile that differs: stop, a desk question, default "keep showing the stored rows".
@@ -121,11 +121,11 @@ Diary: LEAD_WINTERNEWT_DIARY.md
     - In a worktree set `JUST_DNA_PIPELINES_CACHE_DIR=/just-dna-cache` for the pipelines suite (no `.env` there), and no `-n`: xdist is not installed.
   - **Unattended, small**: right after a server start the sample list appears ~6 s after the page, so a first click on a name under
     "Try a public genome" does nothing (seen by the sysadmin, 650617465).
-  - **Our bench**: `/data/just-dna-cache/ui-bench/ab.sh NAME TREE` (the PRS tab alone on TREE's source, port 3910, no Dagster; env
+  - **Our bench** (since /data's reformat, 2026-12-23, its only copy is `~/data/jdl-backup/bench/`, `ui-bench/` and `prs-compare/`; the scripts still name `/data/just-dna-cache`, copy them back there or fix the paths before a run): `ui-bench/ab.sh NAME TREE` (the PRS tab alone on TREE's source, port 3910, no Dagster; env
     `BENCH_ROWS` a prs_results.json, `BENCH_N`, `BENCH_PIN="taskset -c 0-3"`, `POLARS_FORCE_PKG=compat`, `VISITORS`, `AB_ARGS=--fast`);
     whale's two files are in `~/.local/state/october-mx/jdl-bench/`. Look at the screenshot, never at the pings alone. The venv is
-    a worktree's own (`uv sync --extra compat`), named in `run.sh`. Left for the person to delete: the d7fb8bc tree
-    `/data/just-dna-cache/jdl-d7fb8bc`, and the landed leftover `.worktrees/prs-012`.
+    a worktree's own (`uv sync --extra compat`), named in `run.sh`. The d7fb8bc tree went with /data's reformat (its record pruned
+    2026-12-23); left for the person to delete: the landed leftover `.worktrees/prs-012`.
 - **Memory at 8 GB, asked by the person 2026-12-16; tested in Docker** (`--memory 8g`, no swap, 8 cores; runner `mem8/run.sh`, copy in
   `~/data/jdl-backup`), Livia's genome: all modules pass (2.2 GB of process memory), the largest scores (7.6M variants) pass (5.5 GB), Ensembl
   did not crash but spilled 49 to 87 GB and never finished; fixed on `prs-0121` (one chromosome at a time: 97 MB, 3 min 21 s, 6.8 GB).
