@@ -481,6 +481,7 @@ table.compare-overview th.person-group { text-align: center; }
 .compare-grid.tabulator .tabulator-col-title { white-space: normal; }
 .compare-grid.tabulator .grid-sub { display: block; font-weight: 400; color: #52606d; font-size: 0.78rem; white-space: normal; }
 .compare-grid.tabulator .tabulator-header .tabulator-col .tabulator-col-title { white-space: normal; overflow: visible; }
+.compare-grid.tabulator .tabulator-header .tabulator-col .tabulator-col-content .tabulator-col-title { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
 .compare-grid.tabulator .grid-sub b { color: #b3261e; }
 /* The grid library writes a fixed height on the rows' holder when it draws, and a holder that scrolls sideways clips
    downwards too: a row opened after that had its details cut off inside the holder until the next redraw (Anton,
@@ -1140,7 +1141,7 @@ function showCompareGrid(tbody, part) {
         {title: "Gene", field: "geneSort", frozen: true, width: 190, cssClass: "gene-cell", formatter: function(c) { return c.getData().gene; },
          headerTooltip: "Gene and rsID; the badge says how the people's genotypes compare here."}
     ];
-    if (has("th.tier-head")) columns.push({title: "Evidence tier", field: "tierSort", width: 104, hozAlign: "center", cssClass: "tier-cell", sorter: "number",
+    if (has("th.tier-head")) columns.push({title: "Evidence tier", field: "tierSort", width: 118, hozAlign: "center", cssClass: "tier-cell", sorter: "number",
         formatter: function(c) { return c.getData().tier; }, headerTooltip: table.tHead.querySelector("th.tier-head").getAttribute("title")});
     const phenotypeHead = table.tHead.querySelector("th.phenotype-head");
     if (phenotypeHead) columns.push({title: gridEscape(phenotypeHead.textContent.trim()), field: "phenotype", width: 170, cssClass: "phenotype-cell", formatter: function(c) { return c.getData().phenotypeHtml; }});
