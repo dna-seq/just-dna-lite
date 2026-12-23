@@ -1014,3 +1014,53 @@ def test_a_setting_no_one_has_a_response_for_is_left_out() -> None:
             for i, n in enumerate(["Anton", "Livia"])]
     table, = compare_report.compare_gene_pairs(mods, ["Anton", "Livia"])
     assert [r["kind"] for r in table["rows"]] == ["gene"]
+
+
+# --- the first page's heat map (Anton, 2026-12-23: "an advanced heatmap ... instead of hard to read table") ------
+
+def _heat_module(directional: bool) -> dict:
+    a = [_row("rs1", ["A", "G"]), _row("rs2", ["A", "G"]), _row("rs3", ["C", "C"], restored=True)]
+    a[0]["higher_risk"] = True
+    b = [_row("rs1", ["G", "G"]), _row("rs2", ["A", "G"])]
+    merged = compare_report.merge_module([_module(a), _module(b)], ["Anton", "Livia"])
+    merged["summary"] = {**merged["summary"], "directional": directional}
+    return merged
+
+
+def test_a_heat_cell_counts_higher_risk_among_the_results_read_never_the_inferred() -> None:
+    cells = compare_report.section_heat(_heat_module(True), 2)
+    assert cells == [{"read": 2, "risk": 1, "share": 0.5}, {"read": 2, "risk": 0, "share": 0.0}]
+    plain = compare_report.section_heat(_heat_module(False), 2)     # a trait module marks no risk: no count, no colour
+    assert [(c["read"], c["risk"], c["share"]) for c in plain] == [(2, None, 0.0), (2, None, 0.0)]
+    empty = {"positions": [], "summary": {"directional": True}}
+    assert compare_report.section_heat(empty, 2) == [{"read": 0, "risk": 0, "share": 0.0}] * 2
+
+
+def test_two_people_differ_where_both_files_were_read_and_the_genotypes_are_not_the_same() -> None:
+    matrix = compare_report.pairwise_differences([_heat_module(True)], 2)
+    assert matrix[0][0] is None and matrix[1][1] is None and matrix[0][1] is matrix[1][0]
+    # rs1 differs, rs2 is the same; rs3 is inferred for Anton and absent for Livia, so it is not counted.
+    assert matrix[0][1] == {"both": 2, "differ": 1, "share": 0.5}
+    assert compare_report.pairwise_differences([], 2)[0][1] == {"both": 0, "differ": 0, "share": 0.0}
+
+
+def test_the_overview_draws_the_heat_map_and_keeps_the_numbers_in_a_fold(monkeypatch, tmp_path) -> None:
+    same = {"m": ("1.0.0", "sha256:aa"), "n": ("1.0.0", "sha256:bb")}   # two modules: one section has no overview
+    rows = [_row("rs1", ["A", "G"])]
+    rows[0]["higher_risk"] = True
+
+    def person(first: list[dict]) -> dict:
+        trait = _module([_row("rs9", ["T", "T"])], "n")
+        trait["summary"]["directional"] = False
+        return _built([_module(first), trait], same)
+
+    builts = iter([person(rows), person([_row("rs1", ["G", "G"])]), person([_row("rs1", ["G", "G"])])])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    labels = ["Anton", "Livia", "Mia"]
+    html = _page(compare_report.write_comparison([tmp_path / n for n in labels], labels, tmp_path / "out"))
+    heat = html.split('<table class="heatmap">')[1].split("</table>")[0]
+    assert heat.count('class="heat-cell') == 6 and heat.count("heat-plain") == 3       # the trait module is grey
+    assert 'title="Anton: 1 results read from the file, 1 of them higher risk"' in heat
+    pairs = html.split('<table class="heatmap heat-pairs">')[1].split("</table>")[0]      # three people: the matrix
+    assert pairs.count('class="heat-self"') == 3 and "Livia and Mia: 0 of 2 positions read from both files differ" in pairs
+    assert html.index('<table class="heatmap">') < html.index('class="section-howto numbers-fold"') < html.index('class="ui summary-panels compare-overview"')

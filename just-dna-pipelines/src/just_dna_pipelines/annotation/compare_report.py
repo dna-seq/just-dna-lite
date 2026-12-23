@@ -477,14 +477,57 @@ def comparison_overview(other: list[dict], summaries: list[dict], ctxs: list[dic
         kinds = {k: sum(1 for pos in m["positions"] if pos["kind"] == k) for k in COMPARE_ORDER}
         sections.append({"display_name": m["display_name"], "anchor": f"module-{m['module_name']}",
                          "positions": len(m["positions"]), "kinds": kinds,
-                         "people": [panels.get(m["display_name"]) for panels in panels_each]})
+                         "people": [panels.get(m["display_name"]) for panels in panels_each],
+                         "heat": section_heat(m, len(labels))})
     merged = {m["display_name"] for m in other}
     for name in dict.fromkeys(n for panels in panels_each for n in panels if n not in merged):
         cells = [panels.get(name) for panels in panels_each]
         first = next(c for c in cells if c)
         sections.append({"display_name": name, "anchor": first["anchor"], "positions": None, "kinds": None,
                          "people": cells})
-    return {"people": people, "sections": sections}
+    return {"people": people, "sections": sections, "pairwise": pairwise_differences(other, len(labels))}
+
+
+def section_heat(module: dict, people: int) -> list[dict]:
+    """One module's row of the first page's heat map (Anton, 2026-12-23: "an advanced heatmap for comparison of
+    samples in the first page ... instead of hard to read table"): per person the results read from their file and,
+    of them, the higher-risk ones, with ``share`` (0 to 1) for the cell's colour. A module that marks no direction
+    has no higher-risk count (``risk`` None): its cell is shaded by nothing and says only how much was read."""
+    directional = bool((module.get("summary") or {}).get("directional"))
+    cells = []
+    for slot in range(people):
+        mine = [pos["cells"][slot] for pos in module["positions"] if pos["cells"][slot] is not None]
+        read = [c for c in mine if not c.get("restored")]
+        risk = sum(1 for c in read if c.get("higher_risk")) if directional else None
+        cells.append({"read": len(read), "risk": risk,
+                      "share": (risk / len(read)) if risk is not None and read else 0.0})
+    return cells
+
+
+def pairwise_differences(modules: list[dict], people: int) -> list[list[Optional[dict]]]:
+    """How much any two people differ, over every compared module: of the positions read from both files, at how
+    many their genotypes differ. A matrix, people by people; the diagonal is None. A position inferred for either
+    person is not counted: an assumed genotype is no measured difference."""
+    def read_genotype(pos: dict, slot: int) -> Optional[tuple[str, ...]]:
+        cell = pos["cells"][slot] or (pos.get("filled") or {}).get(slot)
+        if not cell or cell.get("restored"):
+            return None
+        return _same_genotype_key(cell.get("genotype_str") or "")
+
+    matrix: list[list[Optional[dict]]] = [[None] * people for _ in range(people)]
+    for a in range(people):
+        for b in range(a + 1, people):
+            both = differ = 0
+            for module in modules:
+                for pos in module["positions"]:
+                    ga, gb = read_genotype(pos, a), read_genotype(pos, b)
+                    if ga is None or gb is None:
+                        continue
+                    both += 1
+                    differ += ga != gb
+            cell = {"both": both, "differ": differ, "share": differ / both if both else 0.0}
+            matrix[a][b] = matrix[b][a] = cell
+    return matrix
 
 
 def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str = "",

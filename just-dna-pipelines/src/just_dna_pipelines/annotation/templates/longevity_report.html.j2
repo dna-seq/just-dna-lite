@@ -464,6 +464,23 @@ table.compare-overview th.person-group { text-align: center; }
 .position-studies .nested-table-shell { overflow-x: auto; }
 .evidence-papers a { white-space: nowrap; }
 .trait-note { color: var(--muted, #52606d); }
+table.heatmap { border-collapse: separate; border-spacing: 3px; font-size: 0.9rem; }
+table.heatmap th { text-align: left; font-weight: 600; padding: 0.3rem 0.6rem; background: none; border: 0; white-space: nowrap; }
+table.heatmap thead th { font-size: 0.82rem; color: #334e68; text-align: center; white-space: normal; max-width: 8rem; }
+table.heatmap td { min-width: 5.2rem; padding: 0.35rem 0.5rem; text-align: center; border-radius: 4px; border: 0; color: #102a43; }
+table.heatmap td.heat-plain, .heat-swatch.heat-plain { background: #e9edf1; }
+table.heatmap td.heat-dark { color: #fff; }
+table.heatmap td.heat-diff { background: none; color: #52606d; text-align: right; }
+table.heatmap td.heat-self { background: none; color: #9aa5b1; }
+.heat-shell { border: 0; background: none; box-shadow: none; }
+@media (max-width: 600px) {
+    table.heatmap { font-size: 0.8rem; border-spacing: 2px; }
+    table.heatmap th { white-space: normal; padding: 0.25rem 0.3rem; }
+    table.heatmap td { min-width: 3.3rem; padding: 0.3rem 0.2rem; }
+    table.heatmap td small { display: block; }
+}
+.heat-key { font-size: 0.82rem; color: var(--muted, #52606d); margin: 0.3rem 0 1rem; }
+.heat-swatch { display: inline-block; width: 1.1rem; height: 0.8rem; border-radius: 3px; vertical-align: middle; margin: 0 0.2rem 0 0.5rem; border: 1px solid #d9e2ec; }
 table.gene-pairs tr.pair-gene > td { background: #f4f7fb; border-top: 2px solid #9fb3c8; }
 /* A link to a person's block lands under the sticky tab bar, not behind it. */
 article.trait-module { scroll-margin-top: calc(var(--tabbar-h, 0px) + 0.6rem); }
@@ -805,14 +822,14 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
     .header-inner.compact-head .eyebrow { grid-column: 1; grid-row: 1; margin: 0; }
     .header-inner.compact-head .report-description { grid-column: 2; grid-row: 1 / 3; max-width: none; margin: 0; padding: 6px 0 6px 24px; border-left: 3px solid #008980; }
     .header-inner.compact-head .subject-line { grid-column: 1 / -1; margin: 4px 0 0; }
-    #comparison-overview:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; row-gap: 12px; margin-top: 0; padding-top: 12px; }
+    #comparison-overview:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 32px; row-gap: 12px; margin-top: 0; padding-top: 12px; }
     #comparison-overview .section-kicker { grid-column: 1 / -1; grid-row: 1; margin: 0; }
     #comparison-overview h2 { margin: 0 !important; font-size: 1.9rem; }
     #comparison-overview .who-head { grid-column: 1; grid-row: 2; }
     #comparison-overview .who-table { grid-column: 1; grid-row: 3; margin: 0; align-self: start; }
-    #comparison-overview .how-head { grid-column: 2; grid-row: 2; }
-    #comparison-overview .how-intro { grid-column: 2; grid-row: 3; max-width: 90ch; margin: 0; line-height: 1.6; }
-    #comparison-overview .how-table { grid-column: 1 / -1; grid-row: 4; margin: 8px 0 0; }
+    /* The heat map and its numbers are one block beside who is compared. */
+    #comparison-overview .how-block { grid-column: 2; grid-row: 2 / span 3; min-width: 0; }
+    #comparison-overview .how-intro { max-width: 90ch; margin: 0.4rem 0 0.6rem; line-height: 1.6; }
 }
 
 /* A phone: each variant row becomes a card (gene and genotype first, then the finding, the effect and the evidence),
@@ -2245,7 +2262,45 @@ window.addEventListener("scroll", function() {
             });
         });
         </script>
-        <h2 class="how-head">How they compare, section by section</h2>
+        <div class="how-block">
+        <h2 class="how-head">How they compare</h2>
+        {# A heat map first (Anton, 2026-12-23: "an advanced heatmap for comparison of samples in the first page with
+           each other instead of hard to read table"); the numbers it is drawn from stay in a fold under it. #}
+        <p class="section-intro how-intro">Each cell is one person's results in one module, read from their file. The darker the red, the larger the share of them the module marks as higher risk; a module that marks no risk, such as a trait module, is grey. Click a module to open it.</p>
+        <div class="table-shell heat-shell"><div class="table-scroll">
+        <table class="heatmap">
+            <thead><tr><th>Module</th>{% for pp in co.people %}<th>{{ pp.label }}</th>{% endfor %}<th class="heat-diff" title="Positions where the people's genotypes differ, all of them read from the files">They differ at</th></tr></thead>
+            <tbody>
+                {% for sec in co.sections %}{% if sec.heat %}
+                <tr>
+                    <th scope="row"><a href="#{{ sec.anchor }}">{{ sec.display_name }}</a></th>
+                    {% for h in sec.heat %}<td class="heat-cell{% if h.risk is none %} heat-plain{% endif %}{% if h.share >= 0.55 %} heat-dark{% endif %}"{% if h.risk is not none %} style="background: rgba(198, 40, 40, {{ "%.2f" | format(0.06 + 0.84 * h.share) }})"{% endif %} title="{{ co.people[loop.index0].label }}: {{ h.read }} results read from the file{% if h.risk is not none %}, {{ h.risk }} of them higher risk{% endif %}">{% if h.risk is not none %}<strong>{{ h.risk }}</strong> <small>of {{ h.read }}</small>{% else %}<small>{{ h.read }} read</small>{% endif %}</td>{% endfor %}
+                    <td class="heat-diff">{{ sec.kinds["differ"] }} <small>of {{ sec.positions }}</small></td>
+                </tr>
+                {% endif %}{% endfor %}
+            </tbody>
+        </table>
+        </div></div>
+        <p class="heat-key"><span class="heat-swatch" style="background: rgba(198, 40, 40, 0.06)"></span> none higher risk <span class="heat-swatch" style="background: rgba(198, 40, 40, 0.48)"></span> half <span class="heat-swatch" style="background: rgba(198, 40, 40, 0.9)"></span> all · <span class="heat-swatch heat-plain"></span> a module that marks no risk · the number is higher-risk results of those read</p>
+        {% if co.people | length > 2 %}
+        <h3 class="module-group">How much any two people differ</h3>
+        <p class="section-intro how-intro">Of the positions read from both files, over every compared module, the share where the two genotypes differ. Darker is more different; relatives come out lighter.</p>
+        <div class="table-shell heat-shell"><div class="table-scroll">
+        <table class="heatmap heat-pairs">
+            <thead><tr><th></th>{% for pp in co.people %}<th>{{ pp.label }}</th>{% endfor %}</tr></thead>
+            <tbody>
+                {% for row in co.pairwise %}{% set a = loop.index0 %}
+                <tr><th scope="row">{{ co.people[a].label }}</th>
+                    {% for c in row %}{% if c is none %}<td class="heat-self">&ndash;</td>{% else %}<td class="heat-cell{% if c.share >= 0.5 %} heat-dark{% endif %}" style="background: rgba(26, 105, 164, {{ "%.2f" | format(0.05 + 1.6 * c.share if c.share < 0.55 else 0.93) }})" title="{{ co.people[a].label }} and {{ co.people[loop.index0].label }}: {{ c.differ }} of {{ c.both }} positions read from both files differ"><strong>{{ "%.0f" | format(c.share * 100) }}%</strong> <small>{{ c.differ }} of {{ c.both }}</small></td>{% endif %}{% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div></div>
+        {% elif co.pairwise[0][1] %}{% set c = co.pairwise[0][1] %}
+        <p class="section-intro how-intro">Of the {{ c.both }} positions read from both files, {{ co.people[0].label }} and {{ co.people[1].label }} differ at {{ c.differ }} ({{ "%.0f" | format(c.share * 100) }}%).</p>
+        {% endif %}
+        <details class="section-howto numbers-fold"><summary>The numbers, section by section</summary>
         <p class="section-intro how-intro">Each module's positions with a result for at least one person, counted once per position: where the genotypes differ (read from every file, or with one inferred), where only some people have a result, and where they are the same. Then each person's results read from their file, with inferred ones after the plus. Sections shown separately for each person have no shared positions to compare.</p>
         <div class="table-shell how-table"><div class="table-scroll">
         <table class="ui summary-panels compare-overview">
@@ -2265,6 +2320,8 @@ window.addEventListener("scroll", function() {
             </tbody>
         </table>
         </div></div>
+        </details>
+        </div>
     </section>
     {# One At a glance table, a column per person (Anton, 2026-12-22: "maybe we can make just at a glance table with
        Anton and Livia columns?"): each kind of result is a row, so the same kind reads across people. #}
