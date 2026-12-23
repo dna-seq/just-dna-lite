@@ -703,7 +703,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `skipped[...]; continue` beside the check in `annotate_vcf_with_all_modules`. Tests:
   `just-dna-pipelines/tests/test_module_files_check.py`.
 - **Each variant section says how many of the module's positions this run read, and why not the rest**
-  (`coverage_note.html.j2`, RM14 item 6). The engine counts distinct `(chrom, start)` with
+  (`coverage_note.html.j2`, RM14 item 6; the sentence stays visible, never inside the *How to read this section*
+  fold, where a curator took 23 variants for unaccounted, 2026-12-23). The engine counts distinct `(chrom, start)` with
   `restoration.site_coverage` and keeps it on `ModuleOutputMapping.coverage`; each position not read falls
   to the first of `COVERAGE_REASONS` (a call with another genotype, a quality-filtered call, restoration off,
   no authored hom-ref row, an expansion member, the mask or `requires_callable`, no call within the flank),

@@ -1581,6 +1581,10 @@ def test_a_module_section_says_how_many_positions_it_read_and_why_not_the_rest(w
     assert "Why 50 of this module's variants are not in your report" in text
     # Plain words (the maintainer, 2026-12-13): none of the lab terms reach the reader in this box.
     box = re.sub(r"<[^>]+>", " ", re.search(r'<p class="section-intro coverage-note">.*?</details>', html, re.S).group(0))
+    # Visible with the folds closed: inside "How to read this section" a curator read the variants not in the
+    # report as unaccounted for (Bones, joints and pain 0.1.0, 2026-12-23).
+    before = html[:html.index('<p class="section-intro coverage-note">')]
+    assert before.count("<details") == before.count("</details>")
     for term in ("call", "genotype", "quality filter", "map", "position"):
         assert not re.search(rf"\b{term}", box), term
     for reason in notes["synthetic"]["reasons"]:

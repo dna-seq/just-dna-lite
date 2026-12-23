@@ -2556,8 +2556,10 @@ window.addEventListener("scroll", function() {
         {% if mod.summary.total_restored %}<p class="section-intro">Inferred means {{ whose }} file has no entry at that position, so the report assumes {% if pp.label %}{{ pp.label }} carries{% else %}you carry{% endif %} the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from {{ whose }} DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
 
         <p class="section-intro">Tier is the module's own evidence grade: S strongest, then A to D; D means reported once and not confirmed.</p>
-        {% set coverage_module = mod.coverage_key or mod.module_name %}{% include "coverage_note.html.j2" %}
         </details>
+        {# How many of the module's variants are in the report, and why not the rest, stays visible: folded with the
+           explanations, a curator read 23 variants as unaccounted for (Bones, joints and pain 0.1.0, 2026-12-23). #}
+        {% set coverage_module = mod.coverage_key or mod.module_name %}{% include "coverage_note.html.j2" %}
         {% if pp.label %}</div>{% endif %}
         {% endfor %}
         {% if mod.people %}</div></details>{% endif %}
