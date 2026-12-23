@@ -1,0 +1,13 @@
+commit 13d01a4 node node54 cpus 8 cpu Intel(R) Xeon(R) Gold 6248 CPU @ 2.50GHz
+ten rep1 full wall_s 137.28 peak_rss_kb 3131184
+ten rep1 warm wall_s 76.25 peak_rss_kb 3134204
+ten rep2 full wall_s 130.72 peak_rss_kb 3177112
+ten rep2 warm wall_s 178.44 peak_rss_kb 3162216
+ten rep3 full wall_s 128.69 peak_rss_kb 3216212
+ten rep3 warm wall_s 77.21 peak_rss_kb 3179804
+nineteen rep1 full wall_s 216.21 peak_rss_kb 3249712
+nineteen rep1 warm wall_s 127.22 peak_rss_kb 3030776
+nineteen rep2 full wall_s 220.27 peak_rss_kb 3170560
+nineteen rep2 warm wall_s 127.49 peak_rss_kb 3115592
+nineteen rep3 full wall_s 216.44 peak_rss_kb 3225276
+nineteen rep3 warm wall_s 127.38 peak_rss_kb 3081632

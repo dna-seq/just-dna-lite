@@ -1,0 +1,1842 @@
+{
+ "default_restored": [
+  {
+   "pgs_id": "PGS000061",
+   "percentile": 85.68,
+   "z": 1.0662009402043329,
+   "match_rate": 1.0,
+   "n_variants": 37,
+   "quality": "Moderate",
+   "score": 0.11049999999999996
+  },
+  {
+   "pgs_id": "PGS000065",
+   "percentile": 2.06,
+   "z": -2.042499054571297,
+   "match_rate": 1.0,
+   "n_variants": 103,
+   "quality": "Moderate",
+   "score": -0.6970577999999998
+  },
+  {
+   "pgs_id": "PGS000115",
+   "percentile": 2.65,
+   "z": -1.934504901133603,
+   "match_rate": 1.0,
+   "n_variants": 223,
+   "quality": "Moderate",
+   "score": 0.11205339999999998
+  },
+  {
+   "pgs_id": "PGS000310",
+   "percentile": 0.0,
+   "z": -4.353516072359609,
+   "match_rate": 1.0,
+   "n_variants": 194,
+   "quality": "Moderate",
+   "score": -2.5069999999999997
+  },
+  {
+   "pgs_id": "PGS000340",
+   "percentile": 99.7,
+   "z": 2.7508662234090835,
+   "match_rate": 1.0,
+   "n_variants": 28,
+   "quality": "Moderate",
+   "score": 1.523
+  },
+  {
+   "pgs_id": "PGS000672",
+   "percentile": 0.01,
+   "z": -3.842960223194071,
+   "match_rate": 0.9949105325190185,
+   "n_variants": 18666,
+   "quality": "Moderate",
+   "score": -0.42623570848769066
+  },
+  {
+   "pgs_id": "PGS000688",
+   "percentile": 0.0,
+   "z": -4.019464233911424,
+   "match_rate": 0.9936356895699456,
+   "n_variants": 16184,
+   "quality": "Moderate",
+   "score": -0.27263356817062
+  },
+  {
+   "pgs_id": "PGS000824",
+   "percentile": 0.07,
+   "z": -3.1944326510939187,
+   "match_rate": 0.9987639060568603,
+   "n_variants": 809,
+   "quality": "Moderate",
+   "score": -0.050399999999999945
+  },
+  {
+   "pgs_id": "PGS000886",
+   "percentile": 10.07,
+   "z": -1.2774580457840872,
+   "match_rate": 0.9996981145659313,
+   "n_variants": 1222318,
+   "quality": "Moderate",
+   "score": 0.2816066888117964
+  },
+  {
+   "pgs_id": "PGS000887",
+   "percentile": 5.2,
+   "z": -1.625634296474341,
+   "match_rate": 1.0,
+   "n_variants": 295,
+   "quality": "Moderate",
+   "score": -0.6478566999999998
+  },
+  {
+   "pgs_id": "PGS000888",
+   "percentile": 2.02,
+   "z": -2.049362617167595,
+   "match_rate": 0.9996876977107516,
+   "n_variants": 1239184,
+   "quality": "Moderate",
+   "score": -0.7860239807142897
+  },
+  {
+   "pgs_id": "PGS000890",
+   "percentile": 0.13,
+   "z": -3.0025431981502506,
+   "match_rate": 0.9996997545566375,
+   "n_variants": 1029158,
+   "quality": "Moderate",
+   "score": -1.4401617577854406
+  },
+  {
+   "pgs_id": "PGS000891",
+   "percentile": 0.0,
+   "z": -4.6790498032761025,
+   "match_rate": 1.0,
+   "n_variants": 66,
+   "quality": "Moderate",
+   "score": -1.5805586999999997
+  },
+  {
+   "pgs_id": "PGS000892",
+   "percentile": 0.6,
+   "z": -2.510512783684735,
+   "match_rate": 0.9996765578608502,
+   "n_variants": 1119211,
+   "quality": "Moderate",
+   "score": -0.488704235056335
+  },
+  {
+   "pgs_id": "PGS000893",
+   "percentile": 0.77,
+   "z": -2.423105914203083,
+   "match_rate": 0.9985258890731528,
+   "n_variants": 5427,
+   "quality": "Moderate",
+   "score": -7.073311969999998
+  },
+  {
+   "pgs_id": "PGS000894",
+   "percentile": 0.63,
+   "z": -2.493599045816053,
+   "match_rate": 0.9996767594282044,
+   "n_variants": 1175595,
+   "quality": "Moderate",
+   "score": -0.8478782485664182
+  },
+  {
+   "pgs_id": "PGS000895",
+   "percentile": 0.01,
+   "z": -3.6228759887900264,
+   "match_rate": 1.0,
+   "n_variants": 76,
+   "quality": "Moderate",
+   "score": -1.4598367
+  },
+  {
+   "pgs_id": "PGS000896",
+   "percentile": 8.01,
+   "z": -1.4047029775710314,
+   "match_rate": 0.9996881993923978,
+   "n_variants": 1100062,
+   "quality": "Moderate",
+   "score": -1.0629300632195495
+  },
+  {
+   "pgs_id": "PGS000897",
+   "percentile": 3.11,
+   "z": -1.8650787652689218,
+   "match_rate": 1.0,
+   "n_variants": 13,
+   "quality": "Moderate",
+   "score": 0.18346710000000002
+  },
+  {
+   "pgs_id": "PGS001889",
+   "percentile": 0.46,
+   "z": -2.6036009610900432,
+   "match_rate": 0.9995870693723454,
+   "n_variants": 16952,
+   "quality": "Moderate",
+   "score": -0.17954236534778487
+  },
+  {
+   "pgs_id": "PGS001933",
+   "percentile": 0.23,
+   "z": -2.827183775219802,
+   "match_rate": 0.9997266052179347,
+   "n_variants": 25604,
+   "quality": "Moderate",
+   "score": -0.4382970173617989
+  },
+  {
+   "pgs_id": "PGS002102",
+   "percentile": 0.13,
+   "z": -3.004888530284688,
+   "match_rate": 0.9998637010552074,
+   "n_variants": 315483,
+   "quality": "Moderate",
+   "score": -0.2268183859934716
+  },
+  {
+   "pgs_id": "PGS002274",
+   "percentile": 0.04,
+   "z": -3.386928240695386,
+   "match_rate": 1.0,
+   "n_variants": 279,
+   "quality": "Moderate",
+   "score": -1.1220020000000002
+  },
+  {
+   "pgs_id": "PGS002285",
+   "percentile": 10.76,
+   "z": -1.239140055193295,
+   "match_rate": 1.0,
+   "n_variants": 285,
+   "quality": "Moderate",
+   "score": 1.6380806801656003
+  },
+  {
+   "pgs_id": "PGS002369",
+   "percentile": 8.28,
+   "z": -1.3865310980681746,
+   "match_rate": 0.9997437373090245,
+   "n_variants": 920930,
+   "quality": "Moderate",
+   "score": -0.7628788091999968
+  },
+  {
+   "pgs_id": "PGS002654",
+   "percentile": 14.9,
+   "z": -1.0407043827461626,
+   "match_rate": 0.9736292951180873,
+   "n_variants": 274585,
+   "quality": "Moderate",
+   "score": 0.13718427008511164
+  },
+  {
+   "pgs_id": "PGS002703",
+   "percentile": 0.19,
+   "z": -2.9007459973087273,
+   "match_rate": 0.9997000250494547,
+   "n_variants": 970081,
+   "quality": "Moderate",
+   "score": 0.10498700000000756
+  },
+  {
+   "pgs_id": "PGS002782",
+   "percentile": 1.93,
+   "z": -2.0683163975164742,
+   "match_rate": 0.9996876977107516,
+   "n_variants": 1239184,
+   "quality": "Moderate",
+   "score": -0.7939774916718172
+  },
+  {
+   "pgs_id": "PGS003029",
+   "percentile": 3.51,
+   "z": -1.8108573976089004,
+   "match_rate": 0.9994390943924009,
+   "n_variants": 549112,
+   "quality": "Moderate",
+   "score": -1.6111927413122902
+  },
+  {
+   "pgs_id": "PGS003030",
+   "percentile": 5.46,
+   "z": -1.6021123291695167,
+   "match_rate": 0.9995159728944821,
+   "n_variants": 2066,
+   "quality": "Moderate",
+   "score": -0.4286069
+  },
+  {
+   "pgs_id": "PGS003031",
+   "percentile": 2.03,
+   "z": -2.0469423443982806,
+   "match_rate": 0.9996167113836719,
+   "n_variants": 2609,
+   "quality": "Moderate",
+   "score": -1.0155637999999998
+  },
+  {
+   "pgs_id": "PGS003032",
+   "percentile": 6.82,
+   "z": -1.4889891708168927,
+   "match_rate": 0.9993738208859563,
+   "n_variants": 7457930,
+   "quality": "Moderate",
+   "score": -0.47086275143810263
+  },
+  {
+   "pgs_id": "PGS003033",
+   "percentile": 1.5,
+   "z": -2.1705758381604676,
+   "match_rate": 0.9996902579388237,
+   "n_variants": 1113830,
+   "quality": "Moderate",
+   "score": 0.04396757954291812
+  },
+  {
+   "pgs_id": "PGS003034",
+   "percentile": 3.83,
+   "z": -1.7710428570952752,
+   "match_rate": 0.9994030876647162,
+   "n_variants": 552845,
+   "quality": "Moderate",
+   "score": -1.6057547906638194
+  },
+  {
+   "pgs_id": "PGS003035",
+   "percentile": 6.2,
+   "z": -1.5385581863303064,
+   "match_rate": 0.9991258741258742,
+   "n_variants": 2288,
+   "quality": "Moderate",
+   "score": -0.10356819999999992
+  },
+  {
+   "pgs_id": "PGS003036",
+   "percentile": 3.21,
+   "z": -1.850531191075156,
+   "match_rate": 0.9993185689948892,
+   "n_variants": 2935,
+   "quality": "Moderate",
+   "score": -0.6335152000000001
+  },
+  {
+   "pgs_id": "PGS003037",
+   "percentile": 1.66,
+   "z": -2.1302393411007965,
+   "match_rate": 0.9993107562171538,
+   "n_variants": 8918470,
+   "quality": "Moderate",
+   "score": -0.7184854758950141
+  },
+  {
+   "pgs_id": "PGS003038",
+   "percentile": 1.33,
+   "z": -2.218707980913458,
+   "match_rate": 0.9996902579388237,
+   "n_variants": 1113830,
+   "quality": "Moderate",
+   "score": 0.015635108245366278
+  },
+  {
+   "pgs_id": "PGS003403",
+   "percentile": 5.65,
+   "z": -1.5852352318359226,
+   "match_rate": 1.0,
+   "n_variants": 28,
+   "quality": "Moderate",
+   "score": 1.523
+  },
+  {
+   "pgs_id": "PGS003404",
+   "percentile": 5.82,
+   "z": -1.5698349342618767,
+   "match_rate": 1.0,
+   "n_variants": 10,
+   "quality": "Moderate",
+   "score": 1.29
+  },
+  {
+   "pgs_id": "PGS003405",
+   "percentile": 0.32,
+   "z": -2.729534415841073,
+   "match_rate": 0.9644970414201184,
+   "n_variants": 169,
+   "quality": "Moderate",
+   "score": -1.0735999999999999
+  },
+  {
+   "pgs_id": "PGS003474",
+   "percentile": 0.62,
+   "z": -2.5007387020017746,
+   "match_rate": 0.9998694382163836,
+   "n_variants": 842513,
+   "quality": "Moderate",
+   "score": -0.11374215948110875
+  },
+  {
+   "pgs_id": "PGS003517",
+   "percentile": 0.33,
+   "z": -2.718604313648355,
+   "match_rate": 0.999873435680319,
+   "n_variants": 979739,
+   "quality": "Moderate",
+   "score": -1.016513232689496
+  },
+  {
+   "pgs_id": "PGS003784",
+   "percentile": 0.36,
+   "z": -2.6888937355715052,
+   "match_rate": 0.9997336174746937,
+   "n_variants": 3754,
+   "quality": "Moderate",
+   "score": -0.924483399999998
+  },
+  {
+   "pgs_id": "PGS003785",
+   "percentile": 23.14,
+   "z": -0.734372221000545,
+   "match_rate": 0.9997913782185444,
+   "n_variants": 1490736,
+   "quality": "Moderate",
+   "score": -0.15848763760421883
+  },
+  {
+   "pgs_id": "PGS003786",
+   "percentile": 1.19,
+   "z": -2.2615518553521436,
+   "match_rate": 1.0,
+   "n_variants": 188,
+   "quality": "Moderate",
+   "score": -1.038428
+  },
+  {
+   "pgs_id": "PGS003789",
+   "percentile": 1.21,
+   "z": -2.2552931526546067,
+   "match_rate": 0.9998407426929892,
+   "n_variants": 1155363,
+   "quality": "Moderate",
+   "score": 0.1315678720835442
+  },
+  {
+   "pgs_id": "PGS003790",
+   "percentile": 14.21,
+   "z": -1.0710602032349013,
+   "match_rate": 0.9990607587319529,
+   "n_variants": 1120053,
+   "quality": "Moderate",
+   "score": -0.41083816923871597
+  },
+  {
+   "pgs_id": "PGS003791",
+   "percentile": 23.77,
+   "z": -0.7136002233860289,
+   "match_rate": 1.0,
+   "n_variants": 80,
+   "quality": "Moderate",
+   "score": 0.4380781
+  },
+  {
+   "pgs_id": "PGS003794",
+   "percentile": 0.35,
+   "z": -2.6949211973299843,
+   "match_rate": 0.9998407426929892,
+   "n_variants": 1155363,
+   "quality": "Moderate",
+   "score": 0.07052207216574749
+  },
+  {
+   "pgs_id": "PGS003796",
+   "percentile": 0.52,
+   "z": -2.5652737548320728,
+   "match_rate": 1.0,
+   "n_variants": 25,
+   "quality": "Moderate",
+   "score": 0.3631141
+  },
+  {
+   "pgs_id": "PGS003797",
+   "percentile": 28.82,
+   "z": -0.5586416295274867,
+   "match_rate": 0.9993931616279186,
+   "n_variants": 1507815,
+   "quality": "Moderate",
+   "score": 0.2707392647012732
+  },
+  {
+   "pgs_id": "PGS003799",
+   "percentile": 0.3,
+   "z": -2.7497299341064108,
+   "match_rate": 0.9998407426929892,
+   "n_variants": 1155363,
+   "quality": "Moderate",
+   "score": -0.08981188439435883
+  },
+  {
+   "pgs_id": "PGS003800",
+   "percentile": 0.81,
+   "z": -2.405894164411698,
+   "match_rate": 0.9991791171392357,
+   "n_variants": 801576,
+   "quality": "Moderate",
+   "score": -0.18678986154507948
+  },
+  {
+   "pgs_id": "PGS003855",
+   "percentile": 1.84,
+   "z": -2.088754643883818,
+   "match_rate": 1.0,
+   "n_variants": 44,
+   "quality": "Moderate",
+   "score": 0.15406070000000002
+  },
+  {
+   "pgs_id": "PGS003870",
+   "percentile": 0.98,
+   "z": -2.3357463059167274,
+   "match_rate": 0.9998426755642376,
+   "n_variants": 1067857,
+   "quality": "Moderate",
+   "score": -1.585246334364705
+  },
+  {
+   "pgs_id": "PGS003871",
+   "percentile": 6.06,
+   "z": -1.549574130363589,
+   "match_rate": 0.9999274377239935,
+   "n_variants": 882001,
+   "quality": "Moderate",
+   "score": -0.7529762317403444
+  },
+  {
+   "pgs_id": "PGS003872",
+   "percentile": 1.52,
+   "z": -2.1653705981818185,
+   "match_rate": 0.999852918012745,
+   "n_variants": 958649,
+   "quality": "Moderate",
+   "score": -0.6977319590839336
+  },
+  {
+   "pgs_id": "PGS003873",
+   "percentile": 1.21,
+   "z": -2.254757775766082,
+   "match_rate": 0.9998420083819695,
+   "n_variants": 1069677,
+   "quality": "Moderate",
+   "score": -0.5846470146152614
+  },
+  {
+   "pgs_id": "PGS003874",
+   "percentile": 8.33,
+   "z": -1.3829478172951677,
+   "match_rate": 0.9998454460635208,
+   "n_variants": 1054648,
+   "quality": "Moderate",
+   "score": -0.8312436238932445
+  },
+  {
+   "pgs_id": "PGS003975",
+   "percentile": 36.04,
+   "z": -0.35749931418329384,
+   "match_rate": 0.9998481988386632,
+   "n_variants": 862971,
+   "quality": "Moderate",
+   "score": -52.661114543147896
+  },
+  {
+   "pgs_id": "PGS003976",
+   "percentile": 21.31,
+   "z": -0.7956584678346957,
+   "match_rate": 0.9998465536684634,
+   "n_variants": 821134,
+   "quality": "Moderate",
+   "score": -5.9553262375888
+  },
+  {
+   "pgs_id": "PGS003977",
+   "percentile": 55.88,
+   "z": 0.1478516121701346,
+   "match_rate": 0.9998535548648831,
+   "n_variants": 826248,
+   "quality": "Moderate",
+   "score": -17.66337190801399
+  },
+  {
+   "pgs_id": "PGS003978",
+   "percentile": 20.66,
+   "z": -0.818132247341755,
+   "match_rate": 0.999864964258625,
+   "n_variants": 348056,
+   "quality": "Moderate",
+   "score": -5.537299999999997
+  },
+  {
+   "pgs_id": "PGS004637",
+   "percentile": 3.71,
+   "z": -1.7852686403748184,
+   "match_rate": 1.0,
+   "n_variants": 173,
+   "quality": "Moderate",
+   "score": -0.29336571151472157
+  },
+  {
+   "pgs_id": "PGS004638",
+   "percentile": 5.06,
+   "z": -1.6393346002398599,
+   "match_rate": 0.9992778844389442,
+   "n_variants": 1683941,
+   "quality": "Moderate",
+   "score": -0.11252001143922953
+  },
+  {
+   "pgs_id": "PGS004639",
+   "percentile": 3.34,
+   "z": -1.8336100884114015,
+   "match_rate": 0.9992337395349719,
+   "n_variants": 1794429,
+   "quality": "Moderate",
+   "score": -0.24741539766921214
+  },
+  {
+   "pgs_id": "PGS004640",
+   "percentile": 2.88,
+   "z": -1.8994782157715808,
+   "match_rate": 0.9997673314781896,
+   "n_variants": 107449,
+   "quality": "Moderate",
+   "score": -0.25325522700457914
+  },
+  {
+   "pgs_id": "PGS004641",
+   "percentile": 3.43,
+   "z": -1.8206944493629258,
+   "match_rate": 0.9992402675237243,
+   "n_variants": 1879609,
+   "quality": "Moderate",
+   "score": -0.022681076159552713
+  },
+  {
+   "pgs_id": "PGS004642",
+   "percentile": 2.05,
+   "z": -2.0429400660554156,
+   "match_rate": 0.9994214971653361,
+   "n_variants": 8643,
+   "quality": "Moderate",
+   "score": 0.12480204422309565
+  },
+  {
+   "pgs_id": "PGS004643",
+   "percentile": 1.79,
+   "z": -2.098454417928744,
+   "match_rate": 0.9994465057430263,
+   "n_variants": 1194231,
+   "quality": "Moderate",
+   "score": 0.10522081124773211
+  },
+  {
+   "pgs_id": "PGS004644",
+   "percentile": 0.45,
+   "z": -2.6107468718762616,
+   "match_rate": 0.9994751531910464,
+   "n_variants": 1354681,
+   "quality": "Moderate",
+   "score": 0.08563302614943276
+  },
+  {
+   "pgs_id": "PGS004645",
+   "percentile": 0.01,
+   "z": -3.8350754476140976,
+   "match_rate": 0.9997673314781896,
+   "n_variants": 107449,
+   "quality": "Moderate",
+   "score": -0.4945264004594159
+  },
+  {
+   "pgs_id": "PGS004646",
+   "percentile": 0.77,
+   "z": -2.4232430833240346,
+   "match_rate": 0.9992402675237243,
+   "n_variants": 1879609,
+   "quality": "Moderate",
+   "score": 0.05478230492972826
+  },
+  {
+   "pgs_id": "PGS004647",
+   "percentile": 0.14,
+   "z": -2.9845831775915994,
+   "match_rate": 1.0,
+   "n_variants": 307,
+   "quality": "Moderate",
+   "score": -0.11917122596124817
+  },
+  {
+   "pgs_id": "PGS004648",
+   "percentile": 1.48,
+   "z": -2.1765634650177463,
+   "match_rate": 0.9993931508771187,
+   "n_variants": 1511084,
+   "quality": "Moderate",
+   "score": 0.1770470105249106
+  },
+  {
+   "pgs_id": "PGS004649",
+   "percentile": 0.12,
+   "z": -3.0358147551452492,
+   "match_rate": 0.9992337395349719,
+   "n_variants": 1794429,
+   "quality": "Moderate",
+   "score": -0.3683470263555928
+  },
+  {
+   "pgs_id": "PGS004650",
+   "percentile": 0.51,
+   "z": -2.5666445439946965,
+   "match_rate": 0.9997673314781896,
+   "n_variants": 107449,
+   "quality": "Moderate",
+   "score": -0.07561016317090183
+  },
+  {
+   "pgs_id": "PGS004651",
+   "percentile": 0.36,
+   "z": -2.68737077337118,
+   "match_rate": 0.9992402675237243,
+   "n_variants": 1879609,
+   "quality": "Moderate",
+   "score": -0.10294925053147906
+  },
+  {
+   "pgs_id": "PGS004791",
+   "percentile": 0.03,
+   "z": -3.427317040236903,
+   "match_rate": 0.9843710894733058,
+   "n_variants": 1098797,
+   "quality": "Moderate",
+   "score": -0.5575351128671477
+  },
+  {
+   "pgs_id": "PGS004792",
+   "percentile": 0.05,
+   "z": -3.299855353782469,
+   "match_rate": 0.9990245733363118,
+   "n_variants": 6580710,
+   "quality": "Moderate",
+   "score": -0.7150455946551577
+  },
+  {
+   "pgs_id": "PGS004793",
+   "percentile": 0.1,
+   "z": -3.084125499165929,
+   "match_rate": 0.9849947580106644,
+   "n_variants": 3946021,
+   "quality": "Moderate",
+   "score": -0.41311574301186194
+  },
+  {
+   "pgs_id": "PGS004794",
+   "percentile": 0.06,
+   "z": -3.2386668275240855,
+   "match_rate": 0.9992284633006383,
+   "n_variants": 6433913,
+   "quality": "Moderate",
+   "score": -0.6658550993812645
+  },
+  {
+   "pgs_id": "PGS004915",
+   "percentile": 2.65,
+   "z": -1.9347850039117502,
+   "match_rate": 1.0,
+   "n_variants": 223,
+   "quality": "Moderate",
+   "score": 0.11209380000000005
+  },
+  {
+   "pgs_id": "PGS004936",
+   "percentile": 0.07,
+   "z": -3.194852609289598,
+   "match_rate": 0.9997712243074174,
+   "n_variants": 139875,
+   "quality": "Moderate",
+   "score": -0.0660180182559853
+  },
+  {
+   "pgs_id": "PGS004969",
+   "percentile": 1.13,
+   "z": -2.279190394984698,
+   "match_rate": 0.9998600976829067,
+   "n_variants": 1286612,
+   "quality": "Moderate",
+   "score": -0.21603976434894667
+  },
+  {
+   "pgs_id": "PGS004970",
+   "percentile": 13.5,
+   "z": -1.1031445860517475,
+   "match_rate": 0.9998600976829067,
+   "n_variants": 1286612,
+   "quality": "Moderate",
+   "score": 0.23315081103919985
+  },
+  {
+   "pgs_id": "PGS004971",
+   "percentile": 2.15,
+   "z": -2.023873459758786,
+   "match_rate": 0.9998600976829067,
+   "n_variants": 1286612,
+   "quality": "Moderate",
+   "score": -0.7886710087309867
+  },
+  {
+   "pgs_id": "PGS004972",
+   "percentile": 0.22,
+   "z": -2.853318730351135,
+   "match_rate": 0.9998600976829067,
+   "n_variants": 1286612,
+   "quality": "Moderate",
+   "score": -0.4398132074321213
+  },
+  {
+   "pgs_id": "PGS004973",
+   "percentile": 0.05,
+   "z": -3.2961786110381457,
+   "match_rate": 0.9998600976829067,
+   "n_variants": 1286612,
+   "quality": "Moderate",
+   "score": -0.3121675725017576
+  },
+  {
+   "pgs_id": "PGS004974",
+   "percentile": 1.72,
+   "z": -2.115188842092556,
+   "match_rate": 0.9998600976829067,
+   "n_variants": 1286612,
+   "quality": "Moderate",
+   "score": -0.5269394686838842
+  },
+  {
+   "pgs_id": "PGS004975",
+   "percentile": 11.89,
+   "z": -1.1805258112596655,
+   "match_rate": 0.9999866551220389,
+   "n_variants": 1273897,
+   "quality": "Moderate",
+   "score": -0.21703231323897484
+  },
+  {
+   "pgs_id": "PGS004976",
+   "percentile": 0.41,
+   "z": -2.6472673071580277,
+   "match_rate": 0.9999866551220389,
+   "n_variants": 1273897,
+   "quality": "Moderate",
+   "score": -0.6949687226926565
+  },
+  {
+   "pgs_id": "PGS004977",
+   "percentile": 1.23,
+   "z": -2.2470331720751195,
+   "match_rate": 0.9999866551220389,
+   "n_variants": 1273897,
+   "quality": "Moderate",
+   "score": -1.9079923427418217
+  },
+  {
+   "pgs_id": "PGS004978",
+   "percentile": 0.4,
+   "z": -2.6502405460760405,
+   "match_rate": 0.9999866551220389,
+   "n_variants": 1273897,
+   "quality": "Moderate",
+   "score": -1.3553407880425983
+  },
+  {
+   "pgs_id": "PGS004979",
+   "percentile": 0.02,
+   "z": -3.5545292355814113,
+   "match_rate": 0.9999866551220389,
+   "n_variants": 1273897,
+   "quality": "Moderate",
+   "score": -0.9624680616620691
+  },
+  {
+   "pgs_id": "PGS004980",
+   "percentile": 0.87,
+   "z": -2.3795053503583894,
+   "match_rate": 0.9999866551220389,
+   "n_variants": 1273897,
+   "quality": "Moderate",
+   "score": -0.1330915421309629
+  },
+  {
+   "pgs_id": "PGS005248",
+   "percentile": 10.26,
+   "z": -1.266672470898463,
+   "match_rate": 1.0,
+   "n_variants": 9,
+   "quality": "Moderate",
+   "score": 2.3689999999999998
+  }
+ ],
+ "present_only": [
+  {
+   "pgs_id": "PGS000061",
+   "percentile": 44.58,
+   "z": -0.13624884506086385,
+   "match_rate": 0.5675675675675675,
+   "n_variants": 37,
+   "quality": "Moderate",
+   "score": -0.2373
+  },
+  {
+   "pgs_id": "PGS000065",
+   "percentile": 2.06,
+   "z": -2.0424990545712975,
+   "match_rate": 0.6699029126213593,
+   "n_variants": 103,
+   "quality": "Moderate",
+   "score": -0.6970578000000001
+  },
+  {
+   "pgs_id": "PGS000115",
+   "percentile": 2.65,
+   "z": -1.934504901133603,
+   "match_rate": 0.5874439461883408,
+   "n_variants": 223,
+   "quality": "Moderate",
+   "score": 0.11205339999999994
+  },
+  {
+   "pgs_id": "PGS000310",
+   "percentile": 0.0,
+   "z": -4.224233455367453,
+   "match_rate": 0.5051546391752577,
+   "n_variants": 194,
+   "quality": "Moderate",
+   "score": -2.435
+  },
+  {
+   "pgs_id": "PGS000340",
+   "percentile": 14.07,
+   "z": -1.0772698381754904,
+   "match_rate": 0.5357142857142857,
+   "n_variants": 28,
+   "quality": "Moderate",
+   "score": 0.6709999999999999
+  },
+  {
+   "pgs_id": "PGS000672",
+   "percentile": 0.01,
+   "z": -3.786935436355636,
+   "match_rate": 0.5890388942462231,
+   "n_variants": 18666,
+   "quality": "Moderate",
+   "score": -0.4206154285476904
+  },
+  {
+   "pgs_id": "PGS000688",
+   "percentile": 0.0,
+   "z": -3.965798069189675,
+   "match_rate": 0.5951557093425606,
+   "n_variants": 16184,
+   "quality": "Moderate",
+   "score": -0.26768295389861996
+  },
+  {
+   "pgs_id": "PGS000824",
+   "percentile": 0.07,
+   "z": -3.2079226629971247,
+   "match_rate": 0.5030902348578492,
+   "n_variants": 809,
+   "quality": "Moderate",
+   "score": -0.05859999999999988
+  },
+  {
+   "pgs_id": "PGS000886",
+   "percentile": 7.3,
+   "z": -1.4540998374242597,
+   "match_rate": 0.4812741037929573,
+   "n_variants": 1222318,
+   "quality": "Moderate",
+   "score": 0.23025013299060154
+  },
+  {
+   "pgs_id": "PGS000887",
+   "percentile": 5.2,
+   "z": -1.6256342964743415,
+   "match_rate": 0.2305084745762712,
+   "n_variants": 295,
+   "quality": "Very Low",
+   "score": -0.6478567000000003
+  },
+  {
+   "pgs_id": "PGS000888",
+   "percentile": 5.58,
+   "z": -1.5909908929342313,
+   "match_rate": 0.4753022957042699,
+   "n_variants": 1239184,
+   "quality": "Moderate",
+   "score": -0.6440687946461695
+  },
+  {
+   "pgs_id": "PGS000890",
+   "percentile": 10.45,
+   "z": -1.2562231500466232,
+   "match_rate": 0.5306260068910702,
+   "n_variants": 1029158,
+   "quality": "Moderate",
+   "score": -1.012804745906847
+  },
+  {
+   "pgs_id": "PGS000891",
+   "percentile": 0.0,
+   "z": -4.6790498032761025,
+   "match_rate": 0.5151515151515151,
+   "n_variants": 66,
+   "quality": "Moderate",
+   "score": -1.5805586999999997
+  },
+  {
+   "pgs_id": "PGS000892",
+   "percentile": 2.59,
+   "z": -1.9444247436474877,
+   "match_rate": 0.5207114654877409,
+   "n_variants": 1119211,
+   "quality": "Moderate",
+   "score": -0.3624161545262633
+  },
+  {
+   "pgs_id": "PGS000893",
+   "percentile": 79.08,
+   "z": 0.8092890208406931,
+   "match_rate": 0.2620232172470978,
+   "n_variants": 5427,
+   "quality": "Very Low",
+   "score": -2.790741190000002
+  },
+  {
+   "pgs_id": "PGS000894",
+   "percentile": 1.58,
+   "z": -2.1498682969453013,
+   "match_rate": 0.49438794823047055,
+   "n_variants": 1175595,
+   "quality": "Moderate",
+   "score": -0.7485404167231553
+  },
+  {
+   "pgs_id": "PGS000895",
+   "percentile": 0.01,
+   "z": -3.6228759887900255,
+   "match_rate": 0.34210526315789475,
+   "n_variants": 76,
+   "quality": "Moderate",
+   "score": -1.4598366999999999
+  },
+  {
+   "pgs_id": "PGS000896",
+   "percentile": 43.31,
+   "z": -0.1683997668288772,
+   "match_rate": 0.5172899345673244,
+   "n_variants": 1100062,
+   "quality": "Moderate",
+   "score": -0.7191789090776183
+  },
+  {
+   "pgs_id": "PGS000897",
+   "percentile": 3.11,
+   "z": -1.8650787652689218,
+   "match_rate": 0.46153846153846156,
+   "n_variants": 13,
+   "quality": "Moderate",
+   "score": 0.18346709999999997
+  },
+  {
+   "pgs_id": "PGS001889",
+   "percentile": 0.44,
+   "z": -2.619992652944227,
+   "match_rate": 0.5258376592732421,
+   "n_variants": 16952,
+   "quality": "Moderate",
+   "score": -0.18097458593658533
+  },
+  {
+   "pgs_id": "PGS001933",
+   "percentile": 0.26,
+   "z": -2.7946659522641535,
+   "match_rate": 0.5132010623340103,
+   "n_variants": 25604,
+   "quality": "Moderate",
+   "score": -0.42979611251012123
+  },
+  {
+   "pgs_id": "PGS002102",
+   "percentile": 0.18,
+   "z": -2.9069947838690973,
+   "match_rate": 0.5496904746056047,
+   "n_variants": 315483,
+   "quality": "Moderate",
+   "score": -0.21839698879822728
+  },
+  {
+   "pgs_id": "PGS002150",
+   "percentile": 0.15,
+   "z": -2.9706900074680913,
+   "match_rate": 0.5488309949528759,
+   "n_variants": 360007,
+   "quality": "Moderate",
+   "score": -0.48178078252116807
+  },
+  {
+   "pgs_id": "PGS002274",
+   "percentile": 0.04,
+   "z": -3.386928240695386,
+   "match_rate": 0.5197132616487455,
+   "n_variants": 279,
+   "quality": "Moderate",
+   "score": -1.1220020000000002
+  },
+  {
+   "pgs_id": "PGS002285",
+   "percentile": 0.56,
+   "z": -2.5342294416973004,
+   "match_rate": 0.28421052631578947,
+   "n_variants": 285,
+   "quality": "Very Low",
+   "score": 0.9031241777306
+  },
+  {
+   "pgs_id": "PGS002369",
+   "percentile": 32.15,
+   "z": -0.4634112861746366,
+   "match_rate": 0.5397988989391159,
+   "n_variants": 920930,
+   "quality": "Moderate",
+   "score": -0.5505787004000009
+  },
+  {
+   "pgs_id": "PGS002654",
+   "percentile": 72.66,
+   "z": 0.6025783185489443,
+   "match_rate": 0.29747801227306664,
+   "n_variants": 274585,
+   "quality": "Very Low",
+   "score": 0.6660311475283088
+  },
+  {
+   "pgs_id": "PGS002703",
+   "percentile": 4.26,
+   "z": -1.721166274116111,
+   "match_rate": 0.5208431048541308,
+   "n_variants": 970081,
+   "quality": "Moderate",
+   "score": 0.44299500000000236
+  },
+  {
+   "pgs_id": "PGS002782",
+   "percentile": 6.57,
+   "z": -1.5088727166017772,
+   "match_rate": 0.4753022957042699,
+   "n_variants": 1239184,
+   "quality": "Moderate",
+   "score": -0.6129820957547815
+  },
+  {
+   "pgs_id": "PGS003029",
+   "percentile": 3.41,
+   "z": -1.8231215031845418,
+   "match_rate": 0.29192951529014116,
+   "n_variants": 549112,
+   "quality": "Moderate",
+   "score": -1.6230746523290618
+  },
+  {
+   "pgs_id": "PGS003030",
+   "percentile": 5.7,
+   "z": -1.5807456860479137,
+   "match_rate": 0.37318489835430785,
+   "n_variants": 2066,
+   "quality": "Moderate",
+   "score": -0.4096668999999997
+  },
+  {
+   "pgs_id": "PGS003031",
+   "percentile": 2.18,
+   "z": -2.0169847841156234,
+   "match_rate": 0.29896512073591414,
+   "n_variants": 2609,
+   "quality": "Very Low",
+   "score": -0.9878258
+  },
+  {
+   "pgs_id": "PGS003032",
+   "percentile": 5.66,
+   "z": -1.5839741618258567,
+   "match_rate": 0.16833719275992132,
+   "n_variants": 7457930,
+   "quality": "Very Low",
+   "score": -0.5030829716451642
+  },
+  {
+   "pgs_id": "PGS003033",
+   "percentile": 1.42,
+   "z": -2.1907265243269634,
+   "match_rate": 0.5205920113482309,
+   "n_variants": 1113830,
+   "quality": "Moderate",
+   "score": 0.038650432535441454
+  },
+  {
+   "pgs_id": "PGS003034",
+   "percentile": 3.72,
+   "z": -1.7846007238942214,
+   "match_rate": 0.2937586484457669,
+   "n_variants": 552845,
+   "quality": "Moderate",
+   "score": -1.6191062834860632
+  },
+  {
+   "pgs_id": "PGS003035",
+   "percentile": 6.5,
+   "z": -1.5142256640112293,
+   "match_rate": 0.3741258741258741,
+   "n_variants": 2288,
+   "quality": "Moderate",
+   "score": -0.08435019999999982
+  },
+  {
+   "pgs_id": "PGS003036",
+   "percentile": 3.43,
+   "z": -1.8204114550777093,
+   "match_rate": 0.2960817717206133,
+   "n_variants": 2935,
+   "quality": "Very Low",
+   "score": -0.6085571999999997
+  },
+  {
+   "pgs_id": "PGS003037",
+   "percentile": 1.83,
+   "z": -2.090105758247953,
+   "match_rate": 0.1679696181071417,
+   "n_variants": 8918470,
+   "quality": "Very Low",
+   "score": -0.7043020605114683
+  },
+  {
+   "pgs_id": "PGS003038",
+   "percentile": 1.19,
+   "z": -2.2606977944428404,
+   "match_rate": 0.5205920113482309,
+   "n_variants": 1113830,
+   "quality": "Moderate",
+   "score": 0.004589612293993649
+  },
+  {
+   "pgs_id": "PGS003403",
+   "percentile": 0.0,
+   "z": -5.482285617235531,
+   "match_rate": 0.5357142857142857,
+   "n_variants": 28,
+   "quality": "Moderate",
+   "score": 0.671
+  },
+  {
+   "pgs_id": "PGS003404",
+   "percentile": 0.0,
+   "z": -4.423205355536274,
+   "match_rate": 0.7,
+   "n_variants": 10,
+   "quality": "Moderate",
+   "score": 0.55
+  },
+  {
+   "pgs_id": "PGS003405",
+   "percentile": 0.01,
+   "z": -3.6199077257059833,
+   "match_rate": 0.47928994082840237,
+   "n_variants": 169,
+   "quality": "Moderate",
+   "score": -1.3451999999999997
+  },
+  {
+   "pgs_id": "PGS003474",
+   "percentile": 2.16,
+   "z": -2.0211932485472777,
+   "match_rate": 0.5059601454220884,
+   "n_variants": 842513,
+   "quality": "Moderate",
+   "score": -0.09862270909345233
+  },
+  {
+   "pgs_id": "PGS003492",
+   "percentile": 0.65,
+   "z": -2.4839975150531903,
+   "match_rate": 0.5087303863579994,
+   "n_variants": 979739,
+   "quality": "Moderate",
+   "score": -0.27956446446055916
+  },
+  {
+   "pgs_id": "PGS003517",
+   "percentile": 1.63,
+   "z": -2.1367909007124415,
+   "match_rate": 0.5087303863579994,
+   "n_variants": 979739,
+   "quality": "Moderate",
+   "score": -0.8572313388353154
+  },
+  {
+   "pgs_id": "PGS003784",
+   "percentile": 0.23,
+   "z": -2.8369764766549768,
+   "match_rate": 0.4533830580713905,
+   "n_variants": 3754,
+   "quality": "Moderate",
+   "score": -1.0393243399999998
+  },
+  {
+   "pgs_id": "PGS003785",
+   "percentile": 18.89,
+   "z": -0.881903363759797,
+   "match_rate": 0.4756777860063754,
+   "n_variants": 1490736,
+   "quality": "Moderate",
+   "score": -0.1940533798307642
+  },
+  {
+   "pgs_id": "PGS003786",
+   "percentile": 1.19,
+   "z": -2.261551855352143,
+   "match_rate": 0.35638297872340424,
+   "n_variants": 188,
+   "quality": "Moderate",
+   "score": -1.0384279999999997
+  },
+  {
+   "pgs_id": "PGS003787",
+   "percentile": 84.17,
+   "z": 1.0013095439462454,
+   "match_rate": 0.4186037234834277,
+   "n_variants": 1679610,
+   "quality": "Moderate",
+   "score": -0.034376102091822014
+  },
+  {
+   "pgs_id": "PGS003789",
+   "percentile": 2.26,
+   "z": -2.001990894273023,
+   "match_rate": 0.5077503780197219,
+   "n_variants": 1155363,
+   "quality": "Moderate",
+   "score": 0.18659211340432624
+  },
+  {
+   "pgs_id": "PGS003790",
+   "percentile": 8.78,
+   "z": -1.3546795394355737,
+   "match_rate": 0.3688280822425367,
+   "n_variants": 1120053,
+   "quality": "Moderate",
+   "score": -0.48116670554223295
+  },
+  {
+   "pgs_id": "PGS003791",
+   "percentile": 23.77,
+   "z": -0.7136002233860291,
+   "match_rate": 0.525,
+   "n_variants": 80,
+   "quality": "Moderate",
+   "score": 0.43807809999999997
+  },
+  {
+   "pgs_id": "PGS003792",
+   "percentile": 26.64,
+   "z": -0.6236302982938488,
+   "match_rate": 0.5067986889562023,
+   "n_variants": 1191112,
+   "quality": "Moderate",
+   "score": 0.12989403374387593
+  },
+  {
+   "pgs_id": "PGS003794",
+   "percentile": 0.47,
+   "z": -2.598773458692829,
+   "match_rate": 0.5077503780197219,
+   "n_variants": 1155363,
+   "quality": "Moderate",
+   "score": 0.09488222350120869
+  },
+  {
+   "pgs_id": "PGS003795",
+   "percentile": 17.49,
+   "z": -0.9351644869837809,
+   "match_rate": 0.47753017032880385,
+   "n_variants": 564379,
+   "quality": "Moderate",
+   "score": 0.21021311929874328
+  },
+  {
+   "pgs_id": "PGS003796",
+   "percentile": 0.52,
+   "z": -2.5652737548320728,
+   "match_rate": 0.44,
+   "n_variants": 25,
+   "quality": "Moderate",
+   "score": 0.3631141
+  },
+  {
+   "pgs_id": "PGS003797",
+   "percentile": 26.11,
+   "z": -0.6399765537692509,
+   "match_rate": 0.4746437726113615,
+   "n_variants": 1507815,
+   "quality": "Moderate",
+   "score": 0.25724563524164024
+  },
+  {
+   "pgs_id": "PGS003799",
+   "percentile": 0.31,
+   "z": -2.7325961586045318,
+   "match_rate": 0.5077503780197219,
+   "n_variants": 1155363,
+   "quality": "Moderate",
+   "score": -0.08634563837362653
+  },
+  {
+   "pgs_id": "PGS003800",
+   "percentile": 0.38,
+   "z": -2.6693717961520718,
+   "match_rate": 0.43644894557721287,
+   "n_variants": 801576,
+   "quality": "Moderate",
+   "score": -0.23946087907570465
+  },
+  {
+   "pgs_id": "PGS003855",
+   "percentile": 0.93,
+   "z": -2.3518996799478966,
+   "match_rate": 0.6136363636363636,
+   "n_variants": 44,
+   "quality": "Moderate",
+   "score": 0.09166070000000004
+  },
+  {
+   "pgs_id": "PGS003869",
+   "percentile": 23.85,
+   "z": -0.7112724322186793,
+   "match_rate": 0.5346825021838888,
+   "n_variants": 1022259,
+   "quality": "Moderate",
+   "score": -0.42443860902601516
+  },
+  {
+   "pgs_id": "PGS003870",
+   "percentile": 4.61,
+   "z": -1.6843217944590632,
+   "match_rate": 0.5241057557332115,
+   "n_variants": 1067857,
+   "quality": "Moderate",
+   "score": -1.3644375571606693
+  },
+  {
+   "pgs_id": "PGS003871",
+   "percentile": 12.11,
+   "z": -1.1694514153092614,
+   "match_rate": 0.548752212299079,
+   "n_variants": 882001,
+   "quality": "Moderate",
+   "score": -0.5243721256943646
+  },
+  {
+   "pgs_id": "PGS003872",
+   "percentile": 19.2,
+   "z": -0.8706738618520241,
+   "match_rate": 0.5453320245470449,
+   "n_variants": 958649,
+   "quality": "Moderate",
+   "score": -0.39993746542288056
+  },
+  {
+   "pgs_id": "PGS003873",
+   "percentile": 2.23,
+   "z": -2.0088707139832134,
+   "match_rate": 0.523389770930851,
+   "n_variants": 1069677,
+   "quality": "Moderate",
+   "score": -0.5296666324670383
+  },
+  {
+   "pgs_id": "PGS003874",
+   "percentile": 21.9,
+   "z": -0.7754151569030138,
+   "match_rate": 0.5282378575600579,
+   "n_variants": 1054648,
+   "quality": "Moderate",
+   "score": -0.6317875227676268
+  },
+  {
+   "pgs_id": "PGS003974",
+   "percentile": 9.77,
+   "z": -1.2950553662270128,
+   "match_rate": 0.4857304371079721,
+   "n_variants": 886257,
+   "quality": "Moderate",
+   "score": 96.30965215583267
+  },
+  {
+   "pgs_id": "PGS003975",
+   "percentile": 66.4,
+   "z": 0.42335022925141186,
+   "match_rate": 0.5299656651266381,
+   "n_variants": 862971,
+   "quality": "Moderate",
+   "score": -39.742678819667844
+  },
+  {
+   "pgs_id": "PGS003976",
+   "percentile": 46.58,
+   "z": -0.0859125487183846,
+   "match_rate": 0.5210136226243219,
+   "n_variants": 821134,
+   "quality": "Moderate",
+   "score": 3.037798888935219
+  },
+  {
+   "pgs_id": "PGS003977",
+   "percentile": 72.21,
+   "z": 0.5890112625740267,
+   "match_rate": 0.5173374095913091,
+   "n_variants": 826248,
+   "quality": "Moderate",
+   "score": -7.718776999971931
+  },
+  {
+   "pgs_id": "PGS003978",
+   "percentile": 42.02,
+   "z": -0.20132089921407123,
+   "match_rate": 0.4815518192474774,
+   "n_variants": 348056,
+   "quality": "Moderate",
+   "score": -1.4299000000000013
+  },
+  {
+   "pgs_id": "PGS004637",
+   "percentile": 3.67,
+   "z": -1.7900123600124658,
+   "match_rate": 0.4046242774566474,
+   "n_variants": 173,
+   "quality": "Moderate",
+   "score": -0.2943448441854213
+  },
+  {
+   "pgs_id": "PGS004638",
+   "percentile": 5.0,
+   "z": -1.645091724167075,
+   "match_rate": 0.4185669212876223,
+   "n_variants": 1683941,
+   "quality": "Moderate",
+   "score": -0.11375658379125464
+  },
+  {
+   "pgs_id": "PGS004639",
+   "percentile": 2.79,
+   "z": -1.9119388862667388,
+   "match_rate": 0.40263727347250855,
+   "n_variants": 1794429,
+   "quality": "Moderate",
+   "score": -0.27182856297407476
+  },
+  {
+   "pgs_id": "PGS004640",
+   "percentile": 2.84,
+   "z": -1.904482076552627,
+   "match_rate": 0.4807024728010498,
+   "n_variants": 107449,
+   "quality": "Moderate",
+   "score": -0.25437658775061905
+  },
+  {
+   "pgs_id": "PGS004641",
+   "percentile": 3.35,
+   "z": -1.8321959218952957,
+   "match_rate": 0.39941551673778963,
+   "n_variants": 1879609,
+   "quality": "Moderate",
+   "score": -0.025369691757757495
+  },
+  {
+   "pgs_id": "PGS004642",
+   "percentile": 1.65,
+   "z": -2.13186317196774,
+   "match_rate": 0.5032974661575842,
+   "n_variants": 8643,
+   "quality": "Moderate",
+   "score": 0.11144937358432871
+  },
+  {
+   "pgs_id": "PGS004643",
+   "percentile": 1.49,
+   "z": -2.17294747160335,
+   "match_rate": 0.5068609004455586,
+   "n_variants": 1194231,
+   "quality": "Moderate",
+   "score": 0.09647800224307765
+  },
+  {
+   "pgs_id": "PGS004644",
+   "percentile": 0.37,
+   "z": -2.67678646923481,
+   "match_rate": 0.46081918916704373,
+   "n_variants": 1354681,
+   "quality": "Moderate",
+   "score": 0.06370392957041973
+  },
+  {
+   "pgs_id": "PGS004645",
+   "percentile": 0.01,
+   "z": -3.866356220721045,
+   "match_rate": 0.4807024728010498,
+   "n_variants": 107449,
+   "quality": "Moderate",
+   "score": -0.5020796212711569
+  },
+  {
+   "pgs_id": "PGS004646",
+   "percentile": 0.68,
+   "z": -2.467778847280048,
+   "match_rate": 0.39941551673778963,
+   "n_variants": 1879609,
+   "quality": "Moderate",
+   "score": 0.043124939893899955
+  },
+  {
+   "pgs_id": "PGS004647",
+   "percentile": 0.13,
+   "z": -3.0131163918806823,
+   "match_rate": 0.44299674267100975,
+   "n_variants": 307,
+   "quality": "Moderate",
+   "score": -0.12390525106153726
+  },
+  {
+   "pgs_id": "PGS004648",
+   "percentile": 1.32,
+   "z": -2.219502317356331,
+   "match_rate": 0.47470226671713817,
+   "n_variants": 1511084,
+   "quality": "Moderate",
+   "score": 0.1655542303188021
+  },
+  {
+   "pgs_id": "PGS004649",
+   "percentile": 0.11,
+   "z": -3.0654748277114012,
+   "match_rate": 0.40263727347250855,
+   "n_variants": 1794429,
+   "quality": "Moderate",
+   "score": -0.3762309619868859
+  },
+  {
+   "pgs_id": "PGS004650",
+   "percentile": 0.5,
+   "z": -2.577031462853947,
+   "match_rate": 0.4807024728010498,
+   "n_variants": 107449,
+   "quality": "Moderate",
+   "score": -0.07768988104340457
+  },
+  {
+   "pgs_id": "PGS004651",
+   "percentile": 0.34,
+   "z": -2.708446683849933,
+   "match_rate": 0.39941551673778963,
+   "n_variants": 1879609,
+   "quality": "Moderate",
+   "score": -0.1073994585076821
+  },
+  {
+   "pgs_id": "PGS004791",
+   "percentile": 0.01,
+   "z": -3.6838440740286793,
+   "match_rate": 0.45323749518791917,
+   "n_variants": 1098797,
+   "quality": "Moderate",
+   "score": -0.6145784443048649
+  },
+  {
+   "pgs_id": "PGS004792",
+   "percentile": 0.05,
+   "z": -3.2989754777696008,
+   "match_rate": 0.370378424212585,
+   "n_variants": 6580710,
+   "quality": "Moderate",
+   "score": -0.7147054219469695
+  },
+  {
+   "pgs_id": "PGS004793",
+   "percentile": 0.03,
+   "z": -3.4429984969984524,
+   "match_rate": 0.339584609407806,
+   "n_variants": 3946021,
+   "quality": "Moderate",
+   "score": -0.4947690920411554
+  },
+  {
+   "pgs_id": "PGS004794",
+   "percentile": 0.06,
+   "z": -3.238795388959227,
+   "match_rate": 0.36909094045878454,
+   "n_variants": 6433913,
+   "quality": "Moderate",
+   "score": -0.6659046728086802
+  },
+  {
+   "pgs_id": "PGS004915",
+   "percentile": 2.65,
+   "z": -1.9347850039117502,
+   "match_rate": 0.5874439461883408,
+   "n_variants": 223,
+   "quality": "Moderate",
+   "score": 0.11209380000000004
+  },
+  {
+   "pgs_id": "PGS004936",
+   "percentile": 7.22,
+   "z": -1.4595836164873492,
+   "match_rate": 0.5007113494191242,
+   "n_variants": 139875,
+   "quality": "Moderate",
+   "score": 0.33964782247164305
+  },
+  {
+   "pgs_id": "PGS004969",
+   "percentile": 1.13,
+   "z": -2.2791903949846968,
+   "match_rate": 0.46963109313452694,
+   "n_variants": 1286612,
+   "quality": "Moderate",
+   "score": -0.2160397643489466
+  },
+  {
+   "pgs_id": "PGS004970",
+   "percentile": 13.5,
+   "z": -1.1031445860517488,
+   "match_rate": 0.46963109313452694,
+   "n_variants": 1286612,
+   "quality": "Moderate",
+   "score": 0.2331508110391992
+  },
+  {
+   "pgs_id": "PGS004971",
+   "percentile": 2.15,
+   "z": -2.023873459758796,
+   "match_rate": 0.46963109313452694,
+   "n_variants": 1286612,
+   "quality": "Moderate",
+   "score": -0.7886710087309886
+  },
+  {
+   "pgs_id": "PGS004972",
+   "percentile": 0.22,
+   "z": -2.8533187303511443,
+   "match_rate": 0.46963109313452694,
+   "n_variants": 1286612,
+   "quality": "Moderate",
+   "score": -0.439813207432123
+  },
+  {
+   "pgs_id": "PGS004973",
+   "percentile": 0.05,
+   "z": -3.296178611038144,
+   "match_rate": 0.46963109313452694,
+   "n_variants": 1286612,
+   "quality": "Moderate",
+   "score": -0.3121675725017574
+  },
+  {
+   "pgs_id": "PGS004974",
+   "percentile": 1.72,
+   "z": -2.115188842092561,
+   "match_rate": 0.46963109313452694,
+   "n_variants": 1286612,
+   "quality": "Moderate",
+   "score": -0.5269394686838857
+  },
+  {
+   "pgs_id": "PGS004975",
+   "percentile": 11.89,
+   "z": -1.1804789561403113,
+   "match_rate": 0.47063852101072534,
+   "n_variants": 1273897,
+   "quality": "Moderate",
+   "score": -0.21701732095097492
+  },
+  {
+   "pgs_id": "PGS004976",
+   "percentile": 0.41,
+   "z": -2.640767174471909,
+   "match_rate": 0.47063852101072534,
+   "n_variants": 1273897,
+   "quality": "Moderate",
+   "score": -0.6932790512926618
+  },
+  {
+   "pgs_id": "PGS004977",
+   "percentile": 1.23,
+   "z": -2.2465619400781685,
+   "match_rate": 0.47063852101072534,
+   "n_variants": 1273897,
+   "quality": "Moderate",
+   "score": -1.9078465279418235
+  },
+  {
+   "pgs_id": "PGS004978",
+   "percentile": 0.4,
+   "z": -2.649696629191728,
+   "match_rate": 0.47063852101072534,
+   "n_variants": 1273897,
+   "quality": "Moderate",
+   "score": -1.3550830768425894
+  },
+  {
+   "pgs_id": "PGS004979",
+   "percentile": 0.02,
+   "z": -3.544650723167412,
+   "match_rate": 0.47063852101072534,
+   "n_variants": 1273897,
+   "quality": "Moderate",
+   "score": -0.9603286056620687
+  },
+  {
+   "pgs_id": "PGS004980",
+   "percentile": 0.87,
+   "z": -2.377817720956774,
+   "match_rate": 0.47063852101072534,
+   "n_variants": 1273897,
+   "quality": "Moderate",
+   "score": -0.13282076833096024
+  },
+  {
+   "pgs_id": "PGS004981",
+   "percentile": 0.02,
+   "z": -3.575457178493337,
+   "match_rate": 0.4692160507111694,
+   "n_variants": 1277825,
+   "quality": "Moderate",
+   "score": -0.6004574935484022
+  },
+  {
+   "pgs_id": "PGS005248",
+   "percentile": 0.0,
+   "z": -5.00913558810432,
+   "match_rate": 0.5555555555555556,
+   "n_variants": 9,
+   "quality": "Moderate",
+   "score": 0.8949999999999999
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+default_restored scored 98 median pct (High/Moderate) 1.49 n 98 mean z -2.15 seconds 1479
+Filtered 5 canary-excluded reference PGS IDs from <home>/.cache/just-prs/percentiles/1000g_distributions.parquet.
+Filtered 856 untrustworthy reference PGS IDs from <home>/.cache/just-prs/percentiles/1000g_distributions.parquet.
+LDL ids 106
+livia LDL cholesterol models 106 median pct 40.32 n 94 mean z -0.44 sd z 1.18 s 194
+present_only scored 106 median pct (High/Moderate) 1.64 n 98 mean z -2.08 seconds 164
