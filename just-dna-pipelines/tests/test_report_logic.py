@@ -3303,8 +3303,14 @@ def test_a_one_table_module_takes_its_only_row_and_a_grouped_one_does_not(tmp_pa
     ("about 66 %", "not yet found", ["genes overall about 66 %"], ["common DNA spots"]),
     ("Not yet found", "about 6 %", ["common DNA spots about 6 %"], ["genes overall"]),
     ("not yet found", " NOT YET FOUND ", [], ["genes overall", "common DNA spots"]),
-    ("not yet found in twins", "", ["genes overall not yet found in twins"], ["common DNA spots"]),
-], ids=["both", "spots-missing", "genes-missing", "neither", "longer-cell-kept"])
+    ("not yet found in twins", "", ["genes overall: no estimate available for this trait: in twins"], ["common DNA spots"]),
+    ("Not yet found (a study quotes 16 % for any pain)", "about 6 %",
+     ["genes overall: no estimate available for this trait (a study quotes 16 % for any pain)", "common DNA spots about 6 %"], []),
+    ("not yet found; the nearest measure is 48 to 55 %", "about 6 %",
+     ["genes overall: no estimate available for this trait; the nearest measure is 48 to 55 %", "common DNA spots about 6 %"], []),
+    ("not yet found for gripping weakly; the nearest is 48 %", "about 6 %",
+     ["genes overall: no estimate available for gripping weakly; the nearest is 48 %", "common DNA spots about 6 %"], []),
+], ids=["both", "spots-missing", "genes-missing", "neither", "longer-cell-kept", "bracket-kept", "clause-kept", "own-trait-kept"])
 def test_a_heritability_cell_with_no_estimate_is_said_as_no_estimate_published(genes, spots, parts, none) -> None:
     """The curator, 2026-12-23: "genes overall not yet found · common DNA spots not yet found" reads as "no genes
     found"; what is missing is a published estimate. Only the contract's exact cell is reworded."""
@@ -3315,6 +3321,7 @@ def test_a_heritability_cell_with_no_estimate_is_said_as_no_estimate_published(g
     label = re.search(r'<p class="heritability-label" data-heritability="found">(.*?)</p>', html, re.S).group(1)
     assert ("no estimate published for " + " or for ".join(none) in label) is bool(none)
     assert all(part in label for part in parts)
+    assert "not yet found" not in label.lower()
     assert report_logic.heritability_words(None)["found"] is False
     assert report_logic.heritability_words({"found": False}) == {"found": False, "parts": [], "none": [], "meaning": ""}
 
@@ -3888,3 +3895,32 @@ def test_a_studies_table_with_no_conclusion_anywhere_has_no_conclusions_column()
     assert "Conclusions" not in empty and empty.count("<td") == 6
     some = template.render(preview_row_limit=10, v={"studies": [study, dict(study, pmid="2", conclusion="It replicated.")]})
     assert "<th>Conclusions</th>" in some and "It replicated." in some and some.count("<td") == 8
+
+
+def test_each_text_of_a_possibility_keeps_its_own_paragraph() -> None:
+    """Several pairs fit, and each possible result carries one text per drug: the sentences every possibility shares
+    are said once, and what is left of each text stays a paragraph of its own, in order (statin 0.3.0: five drugs'
+    sentences ran together into one paragraph)."""
+    shared = "The gene moves statins into the liver."
+    usual = [f"{shared} For {drug}: the usual dose is right." for drug in ("simvastatin", "atorvastatin")]
+    unknown = [f"{shared} For {drug}: the guideline gives no advice." for drug in ("simvastatin", "atorvastatin")]
+    readings = [{"phenotype": "Normal Function", "conclusions": list(usual)},
+                {"phenotype": "Indeterminate", "conclusions": list(unknown)},
+                {"phenotype": "Shared only", "conclusions": [shared]}]
+
+    assert report_logic.factor_shared_sentences(readings) == [shared]
+    assert readings[0]["distinct"] == [text.removeprefix(shared).strip() for text in usual]
+    assert readings[1]["distinct"] == [text.removeprefix(shared).strip() for text in unknown]
+    assert readings[2]["distinct"] == []
+
+
+def test_a_row_whose_study_cannot_be_matched_states_no_direction_in_its_details() -> None:
+    """The module seat, Bones, joints and pain, 2026-12-23: the effect cell said "No effect is shown for you" and the
+    opened row still said Direction "Risk". Where the effect is withheld the direction is said as unknown; a
+    matched row keeps its own."""
+    matched = _build_variant(_trait_row("rs1", 0.3, "risk"), {})
+    unmatched = {**_build_variant(_trait_row("rs2", 0.3, "risk"), {}), "no_bar": "strand_unconfirmed"}
+    assert report_logic.unmatched_to_reader(unmatched) and not report_logic.unmatched_to_reader(matched)
+    html = _render(other_modules=[_module_data([matched, unmatched])])
+    directions = re.findall(r"<th>Direction</th><td>(.*?)</td>", html, re.S)
+    assert sorted(d.split(":")[0] for d in directions) == ["Risk", "Unknown for this genotype"]

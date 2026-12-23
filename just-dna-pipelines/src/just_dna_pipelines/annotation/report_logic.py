@@ -3296,11 +3296,15 @@ def factor_shared_sentences(readings: list[dict]) -> list[str]:
         for r in readings:
             r["distinct"] = list(r["conclusions"])
         return []
-    split = [[s for c in r["conclusions"] for s in _SENTENCE_SPLIT.split(c.strip()) if s] for r in readings]
+    per_text = [[[s for s in _SENTENCE_SPLIT.split(c.strip()) if s] for c in r["conclusions"]] for r in readings]
+    split = [[s for text in texts for s in text] for texts in per_text]
     common = set(split[0]).intersection(*map(set, split[1:]))
-    for r, sentences in zip(readings, split):
-        r["distinct"] = [" ".join(s for s in sentences if s not in common)] if any(s not in common for s in sentences) else []
-    return [s for s in split[0] if s in common]
+    for r, texts in zip(readings, per_text):
+        # One paragraph per conclusion, as a decided result shows them: five drugs' sentences joined into one
+        # paragraph filled a phone's screen (statin 0.3.0, the module seat, 2026-12-23).
+        kept = [" ".join(s for s in text if s not in common) for text in texts]
+        r["distinct"] = [paragraph for paragraph in kept if paragraph]
+    return list(dict.fromkeys(s for s in split[0] if s in common))
 
 
 def build_phenotype_report_data(
@@ -3606,6 +3610,7 @@ def report_environment() -> jinja2.Environment:
     env.filters["weight_color"] = _weight_color
     env.filters["pgx_evidence"] = pgx_evidence_label
     env.filters["heritability_words"] = heritability_words
+    env.tests["unmatched_to_reader"] = unmatched_to_reader
     env.filters["study_design_words"] = study_design_words
     env.filters["anchor_slug"] = anchor_slug
     env.filters["pgx_evidence_hint"] = pgx_evidence_hint
@@ -3768,6 +3773,7 @@ HERITABILITY_HEADING = "How heritable is it"
 # "genes overall not yet found" read as "no genes were found" (the curator, 2026-12-23).
 HERITABILITY_NOT_FOUND = "not yet found"
 HERITABILITY_NO_ESTIMATE = "no estimate published"
+HERITABILITY_NO_ESTIMATE_HERE = "no estimate available for this trait"
 
 
 def heritability_words(h: Optional[dict]) -> dict:
@@ -3778,8 +3784,23 @@ def heritability_words(h: Optional[dict]) -> dict:
         return {"found": False, "parts": [], "none": [], "meaning": ""}
     measures = (("genes overall", h["genes"]), ("common DNA spots", h["spots"]))
     missing = [name for name, cell in measures if cell.strip().lower() in (HERITABILITY_NOT_FOUND, "")]
-    return {"found": True, "parts": [f"{name} {cell}" for name, cell in measures if name not in missing],
+    return {"found": True, "parts": [_heritability_part(name, cell) for name, cell in measures if name not in missing],
             "none": missing, "meaning": h["meaning"]}
+
+
+def _heritability_part(name: str, cell: str) -> str:
+    """One measure with its cell. A cell that opens with the contract's "not yet found" and goes on (the nearest
+    measure a study did publish, in brackets or after the words) keeps what follows, and its opening is said as no
+    estimate for this trait: "genes overall not yet found for gripping weakly; the nearest measure is 48 to 55 %"
+    read as no genes found (the model reviewer, Bones, joints and pain 0.1.0, 2026-12-23)."""
+    text = cell.strip()
+    if not text.lower().startswith(HERITABILITY_NOT_FOUND):
+        return f"{name} {text}"
+    rest = text[len(HERITABILITY_NOT_FOUND):].strip()
+    if rest.lower().startswith("for "):  # the cell names the trait itself: "not yet found for gripping weakly; ..."
+        return f"{name}: no estimate available {rest}"
+    joined = f" {rest}" if rest[:1] in "(" else f"{rest}" if rest[:1] in ";,." else f": {rest}"
+    return f"{name}: {HERITABILITY_NO_ESTIMATE_HERE}{joined}"
 
 
 def readme_heritability(module_dir: Optional[Path]) -> list[dict]:

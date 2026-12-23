@@ -1888,7 +1888,7 @@ window.addEventListener("scroll", function() {
                 called variant is {{ v.restored_flank_bp }} bp away.{% endif %} <a href="#inferred">What inferred means</a></td></tr>
             {% endif %}
             {% if v.effect_copies is not none %}<tr><th>Copies of the effect allele</th><td>{{ v.effect_copies }} of 2 ({{ v.effect_allele }})</td></tr>{% endif %}
-            {{ variant_detail_row("Direction", v.direction | capitalize) }}
+            {{ variant_detail_row("Direction", "Unknown for this genotype: the study's version cannot be matched to it" if v is unmatched_to_reader else v.direction | capitalize) }}
             {% if v.effect_bar %}<tr><th>{{ "Effect for this genotype" if group else "Effect for your genotype" }}</th><td>{{ group.effect_text if group else v.effect_bar.text }}</td></tr>{% endif %}
             {% if v.effect_study %}<tr><th>Study estimate</th><td class="study-estimate-raw">{{ v.effect_study.raw }}</td></tr>{% endif %}
             {% if v.clin_sig_label %}
@@ -2237,7 +2237,7 @@ window.addEventListener("scroll", function() {
         <ul class="summary-list">
             {% for f in s[key] %}
             <li>
-                {% if key == "inferred_calls" %}{{ glance_inferred_badge(whose) }} {% endif %}<strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.all_assumed %} ({% if f.positions == 1 %}its position is{% else %}all {{ f.positions }} positions are{% endif %} absent from the file and read as the usual letters, not read directly){% elif f.assumed %} (some positions assumed, not read){% endif %}.{% if f.sentence %} {{ f.sentence }}{% endif %}
+                {% if key == "inferred_calls" %}{{ glance_inferred_badge(whose) }} {% endif %}<strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.all_assumed %} ({% if f.positions == 1 %}its position is{% else %}all {{ f.positions }} positions are{% endif %} absent from the file and read as the usual letters, not read directly){% elif f.assumed %} (some positions assumed, not read){% endif %}.{% if f.sentence %} {{ f.sentence }}{% if f.sentence[-1:] not in ".!?" %}.{% endif %}{% endif %}
                 <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
             </li>
             {% endfor %}

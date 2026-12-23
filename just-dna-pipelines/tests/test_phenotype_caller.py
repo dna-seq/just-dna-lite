@@ -835,6 +835,35 @@ class TestDeletionAlleleFromCoverage:
             ("RHD_deletion", "RHD_deletion", False)
         ]
 
+    @pytest.mark.parametrize("length", [1, 10, 10_000])
+    def test_a_short_empty_span_is_never_read_as_deleted(self, rhd_def, length: int) -> None:
+        """Statin 0.3.0's CYP2C9 *6 is a one-base `<DEL:1>`: no entry there is the ordinary case."""
+        from just_dna_pipelines.annotation.phenotype_caller import gather_structural_evidence
+
+        span = dict(rhd_def.deletion_spans["RHD_deletion"])
+        span["end"] = span["start"] + length - 1
+        short = rhd_def.model_copy(update={"deletion_spans": {"RHD_deletion": span}})
+        calls = [p for p in _around_span(1_000) if not (span["start"] <= p <= span["end"])]
+        [item] = gather_structural_evidence(short, _genome_ctx(calls, mask=[(0, 1)]))
+        assert item.calls_in_span == 0
+        assert item.reading is None
+        assert f"only {length:,} bp long" in item.reason
+        # No pair is ruled out by the absence: the gene's other pairs stay, the deletion unconfirmed.
+        call = call_gene("rhd_deletion", short, _evidence(short, {}), [item])
+        pairs = {(c.haplotype_a, c.haplotype_b): c.not_assessable for c in call.candidates}
+        assert pairs[("RHD", "RHD")] is False
+        assert pairs[("RHD_deletion", "RHD_deletion")] is True
+
+    def test_a_span_just_over_the_flank_is_still_read(self, rhd_def) -> None:
+        from just_dna_pipelines.annotation.phenotype_caller import gather_structural_evidence
+
+        span = dict(rhd_def.deletion_spans["RHD_deletion"])
+        span["end"] = span["start"] + 10_000
+        longer = rhd_def.model_copy(update={"deletion_spans": {"RHD_deletion": span}})
+        calls = [p for p in _around_span(1_000) if not (span["start"] <= p <= span["end"])]
+        [item] = gather_structural_evidence(longer, _genome_ctx(calls, mask=[(0, 1)]))
+        assert item.reading == "both_deleted"
+
     def test_an_empty_span_in_a_hard_region_is_not_read_as_deleted(self, rhd_def) -> None:
         from just_dna_pipelines.annotation.phenotype_caller import gather_structural_evidence
 
@@ -1095,8 +1124,8 @@ def test_an_authored_lay_text_reaches_the_reader_on_a_drugless_indeterminate_pai
     text = _render_calls(tmp_path, [call])
     assert "LAY: your version pair is read" in text
     # The detailed source line is kept, in the technical fold, not as the visible conclusion.
-    assert "The fuller text behind this result, written for prescribers: CYP2C19 *1/*2: Indeterminate" in text
-    assert text.index("LAY:") < text.index("The fuller text behind this result")
+    assert "The module's fuller text for this result, in the words of its source and written for prescribers: CYP2C19 *1/*2: Indeterminate" in text
+    assert text.index("LAY:") < text.index("The module's fuller text for this result")
     # the caller's codes sit behind their own fold, never as the result's last line (the module seat, 2026-12-23)
     assert "Notes for the module's authors Caller status called" in text
 
@@ -1227,3 +1256,68 @@ def test_the_positions_table_explains_star_names_once_where_it_uses_them(marks, 
         table_controls=lambda *args, **kwargs: "")  # the page's own macro, not this table's concern
     assert html.count("<tr data-preview-row") == len(marks)
     assert html.count('(a "star" name)') == (1 if explained else 0)
+
+
+# ---------------------------------------------------------------------------------------------
+# One deletion inside a repeat, spelled at different anchors (CYP2C9 *25, measured by
+# just-dna-curation's curator, 2026-12-23): the reference there reads CAATGGAAAGAAATGGAAG from
+# 94942205, and removing ten bases at any of eight placements gives one sequence.
+# ---------------------------------------------------------------------------------------------
+
+STAR25_REFERENCE_START = 94942204
+STAR25_REFERENCE = "N" + "CAATGGAAAGAAATGGAAG" + "GAGA"  # one base before 94942205, four after
+STAR25_SITE = (94942212, "AAGAAATGGAA", "A")  # CPIC's spelling, the module's
+
+
+def _deletion_record(first_deleted: int, length: int = 10) -> tuple[int, str, str]:
+    """The VCF record (anchor, ref, alt) removing `length` bases from `first_deleted`."""
+    offset = first_deleted - 1 - STAR25_REFERENCE_START
+    return first_deleted - 1, STAR25_REFERENCE[offset: offset + length + 1], STAR25_REFERENCE[offset]
+
+
+class TestOneDeletionAtSeveralAnchors:
+    def test_the_fixture_is_the_curators_two_spellings(self) -> None:
+        assert _deletion_record(94942213) == STAR25_SITE
+        assert _deletion_record(94942206) == (94942205, "CAATGGAAAGA", "C")
+
+    @pytest.mark.parametrize("first_deleted", range(94942206, 94942214))
+    def test_each_of_the_eight_placements_is_the_modules_deletion(self, first_deleted: int) -> None:
+        from just_dna_pipelines.annotation.phenotype_caller import _same_event
+
+        record = _deletion_record(first_deleted)
+        assert _same_event(*STAR25_SITE, *record)
+        assert _same_event(*record, *STAR25_SITE)
+
+    @pytest.mark.parametrize("first_deleted", [94942205, 94942214, 94942218])
+    def test_a_ten_base_deletion_beside_them_is_another_event(self, first_deleted: int) -> None:
+        from just_dna_pipelines.annotation.phenotype_caller import _same_event
+
+        record = _deletion_record(first_deleted)
+        assert not _same_event(*STAR25_SITE, *record)
+        assert not _same_event(*record, *STAR25_SITE)
+
+    def test_spellings_that_leave_a_gap_or_disagree_on_the_reference_prove_nothing(self) -> None:
+        from just_dna_pipelines.annotation.phenotype_caller import _same_event
+
+        assert not _same_event(100, "AT", "A", 110, "AT", "A")  # no base between them is known
+        assert not _same_event(100, "ATT", "A", 101, "GTT", "G")  # position 101 read as T and as G
+        assert not _same_event(100, "AT", "A", 101, "TT", "TTT")  # a deletion against an insertion
+
+    @pytest.mark.parametrize("first_deleted,expected", [
+        (94942206, ("indel_window", ["A", "AAGAAATGGAA"])),
+        (94942210, ("indel_window", ["A", "AAGAAATGGAA"])),
+        (94942214, (None, None)),
+    ])
+    def test_a_callers_left_aligned_record_is_read_at_the_modules_site(
+            self, abo_def: GeneDefinition, first_deleted: int, expected) -> None:
+        site_start, site_ref, site_allele = STAR25_SITE
+        key = f"10:{site_start}"
+        gene = abo_def.model_copy(update={
+            "site_meta": {key: {"rsid": None, "ref": site_ref, "requires_callable": True,
+                                "alleles": {site_ref, site_allele}}},
+            "haplotype_alleles": {"*1": {key: site_ref}, "*25": {key: site_allele}},
+        })
+        start, ref, alt = _deletion_record(first_deleted)
+        vcf = _vcf([("10", start, ref, alt, "0/1")])
+        [site] = gather_site_evidence(vcf, gene, _wgs(vcf))
+        assert (site.matched_by, site.observed) == expected

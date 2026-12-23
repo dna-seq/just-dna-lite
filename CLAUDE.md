@@ -285,7 +285,7 @@ with the person's name (`ui/src/components/CohortPanel.tsx`: `CohortCard`, `Coho
 person, each measure in plain words with its term beneath and what it means and what is usual on hover; a value the file does
 not state reads "not recorded", a member not normalized "Not read yet". On the sample's Files tab (once normalized) and at the
 foot of About cohort for the members on this machine. *Choose from the catalog* (`ScorePicker`, on `GET /api/prs/scores`) searches names, traits and curated concepts, ticks rows (curated first, *Show 50 more*), marks a score already scored and one that gives no percentile today, and scores the chosen for everyone. `?user=`, `&cohort=ID`, `&example=KEY`,
-`&sample=USER/SAMPLE` and `&page=samples` name a view in the address. **What the old app had and this one now has too** (Anton, 2026-12-22, after cloning main: dead top-bar tabs, an empty
+`&sample=USER/SAMPLE` and `&page=samples` name a view in the address. A sample's *New analysis* menu also opens **Run a prediction** (`PredictionPanel.tsx`): the model cards of `GET /api/predictions/models`, the variant set, the cap, Run; every refusal is the API's own words, and the started job opens Analysis runs. **What the old app had and this one now has too** (Anton, 2026-12-22, after cloning main: dead top-bar tabs, an empty
 start page, no runs, no module choice): the top bar's three pages are links (`AppHeader.tsx`: `/`, `/catalog/` listing
 `GET /api/modules` in `ModuleCatalog.tsx`, `/faq/` being `docs/FAQ.md` written in at build, `pages/faq.astro`); with
 nothing open the main area is the old start page (`StartView.tsx`, its two diagrams in `journey.ts`, extracted from
@@ -624,8 +624,8 @@ table said "reference in every version"), its pairs anchor at `module-<name>-pai
 section's `module-<name>`, and the provenance table names it once. Tests:
 `tests/test_longevitymap_v2_routing.py`. Both combiners are read; phase
 comes from `GT` `|` plus an equal non-null `PS` (already in the normalized parquet when the VCF has it,
-so do not add it to normalization); an indel site also matches its event respelled within 10 bp, and a
-non-unique window is `no_call`, never restored. Diploid only. **A no_call site is a wildcard except where the module marks it
+so do not add it to normalization); an indel site also matches its event respelled within 10 bp (the same trimmed letters, or, for a shift inside a repeat, two spellings that turn the reference into the same sequence, proven from their own `ref` strings: `_same_event`; CYP2C9 *25 has eight placements), and a
+non-unique window is `no_call`, never restored. Diploid only. A `<DEL:n>` allele is read from coverage only when its span is longer than the restoration flank: a shorter stretch without calls is ordinary, so it settles nothing and the pair stays unconfirmed (statin 0.3.0's one-base CYP2C9 *6 was read as deleted on both copies, 2026-12-23). **A no_call site is a wildcard except where the module marks it
 `requires_callable`** (issue 48): `call_gene` then tries every genotype the gene's alleles allow there, and when the
 answers differ the gene is `not_assessable` with no pair, label or drug row, naming the site in `undecided_sites` (a new
 parquet column; the report says the file has no reading there). CYP2C19 with rs3758581 unread fitted *1/*2 and three
