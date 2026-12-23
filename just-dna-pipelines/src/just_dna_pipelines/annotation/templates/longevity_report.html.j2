@@ -442,7 +442,11 @@ table.compare-overview th.person-group { text-align: center; }
 .compare-grid.tabulator .grid-sub { display: block; font-weight: 400; color: #52606d; font-size: 0.78rem; white-space: normal; }
 .compare-grid.tabulator .tabulator-header .tabulator-col .tabulator-col-title { white-space: normal; overflow: visible; }
 .compare-grid.tabulator .grid-sub b { color: #b3261e; }
-.compare-grid.tabulator .tabulator-tableholder { overflow-x: auto; overflow-y: visible; scrollbar-width: none; }
+/* The grid library writes a fixed height on the rows' holder when it draws, and a holder that scrolls sideways clips
+   downwards too: a row opened after that had its details cut off inside the holder until the next redraw (Anton,
+   2026-12-24: "when I click nothing changes ... when I click and then scroll down it extends properly"). The holder
+   always takes its rows' height. */
+.compare-grid.tabulator .tabulator-tableholder { overflow-x: auto; overflow-y: visible; scrollbar-width: none; height: auto !important; max-height: none !important; }
 .compare-grid.tabulator .tabulator-tableholder::-webkit-scrollbar { display: none; }
 .compare-grid.tabulator .tabulator-row { border-bottom: 1px solid #e3e9ef; background: #fff; cursor: pointer; }
 .compare-grid.tabulator .tabulator-row.tabulator-row-even { background: #fff; }
@@ -1210,6 +1214,12 @@ function showCompareGrid(tbody, part) {
         else { data.open = !data.open; data.focus = data.open ? slot : null; }
         row.reformat();
         row.normalizeHeight();
+        // An opened row whose details start below the window is brought up under the tab bar, so the click shows something.
+        const panel = data.open ? row.getElement().querySelector(":scope > .grid-detail") : null;
+        if (panel && panel.getBoundingClientRect().top > window.innerHeight - 160) {
+            const top = window.scrollY + row.getElement().getBoundingClientRect().top - (parseFloat(getComputedStyle(mount).getPropertyValue("--grid-top")) || 0) - 70;
+            window.scrollTo({ top: top, behavior: "smooth" });
+        }
     });
     grid.table.on("dataFiltered", function(filters, shown) { gridStatus(grid, shown.length); });
     grid.table.on("renderComplete", measure);
