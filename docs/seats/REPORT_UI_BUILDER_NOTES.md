@@ -25,7 +25,12 @@ Anton clicked through the pair page tonight and sent ten points in `#just-dna-li
   heat map. check-report on it: 10,349 passed, 0 failed, 6,633 not assessed. The family page of that render is
   `runs/grid/fam/family.html` (10 MB), not posted. **Render both again** once items 4 and 8 land, and post the pair.
 
-**To build, in this order (my table to him; items 1, 2 and 3 are done; next is 4, then 8, then 6):**
+- A picture per region on the badge and a *Look it up* row of links in the details (52c3706; picture 654157055).
+  Not done of item 4: a line on what the gene does; no file holds one, asked of the curation lead (654157122).
+- **Rendering both pages at 52c3706** (job in `runs/rerun/`, newest log): post the pair under 654105109 when it ends
+  and look at the people-by-people map on the family page.
+
+**To build, in this order (my table to him; items 1 to 4 are done; next is 8, then 6):**
 
 1. **Drug Response and Combined results for everyone in one table** ("I see Anton only"): today each person has a
    section of their own (`pgx` and `phenotype` lists in `compare_report.build_comparison`). The curation lead's key
