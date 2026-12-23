@@ -1,0 +1,7 @@
+model,phenotype,rsid,chrom,start,ref,alts,gene,effect_allele,covariate,coefficient
+toy,blue,,,,,,,,constant,1.0
+toy,blue,rs900000001,1,1000000,A,G,GENEA,G,,-0.5
+toy,blue,rs900000002,2,2000000,C,T,GENEB,C,,0.25
+toy,intermediate,,,,,,,,constant,-1.0
+toy,intermediate,rs900000001,1,1000000,A,G,GENEA,G,,0.75
+toy,intermediate,rs900000002,2,2000000,C,T,GENEB,C,,0.5

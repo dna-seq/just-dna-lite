@@ -546,6 +546,12 @@ def validate_module(job_id: str, module: str) -> ValidationReport:
             "the coverage and score checks do not apply. Read each genome's calls from get_results "
             "(phenotype_calls). On a family, scripts/family_check.py checks the calls for Mendelian consistency."
         )
+    if module_kind(_module_info(module)) == "model":
+        raise _fail(
+            f"{module!r} is a prediction-model module: its result is one probability per outcome, not per-variant "
+            "rows, so the coverage and score checks do not apply. Its predictions are in each sample's "
+            f"modules/{module}_model.parquet and in the report."
+        )
     inputs: list[SampleInput] = []
     for run in record.samples:
         if run.sample_id is None:

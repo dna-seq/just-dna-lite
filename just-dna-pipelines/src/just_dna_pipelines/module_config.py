@@ -857,8 +857,8 @@ LEAD_TABLES: tuple[str, ...] = (
     "heteroplasmy",
     "activity_phenotype",
     "allele_function",
-    # Format 0.12 (RM542): a prediction model's terms. It has no `genotype`, so the engine records a
-    # module led by it as skipped (`_lead_join_strategy` -> unsupported); evaluating a model is not built.
+    # Format 0.12 (RM542): a prediction model's terms. It has no `genotype`; the engine routes a module led
+    # by it to `annotation.model_caller` (RM24), never to the weights join.
     "model_terms",
 )
 

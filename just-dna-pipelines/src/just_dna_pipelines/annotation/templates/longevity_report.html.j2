@@ -166,6 +166,14 @@ h1 {
 .paper-card { padding: 1.35rem 1.5rem; }
 .paper-card p:first-child { margin-top: 0; }
 .paper-card p:last-child { margin-bottom: 0; }
+/* Prediction models (model_section.html.j2): each outcome's probability as a line with a bar. */
+.model-outcomes { list-style: none; margin: 0 0 1rem; padding: 0; max-width: 34rem; }
+.model-outcome { display: grid; grid-template-columns: 9rem 1fr 5.5rem; gap: 0.6rem; align-items: center; margin: 0.3rem 0; }
+.model-outcome .model-bar { height: 0.8rem; background: #e6edf3; border-radius: 0.4rem; overflow: hidden; }
+.model-outcome .model-bar > span { display: block; height: 100%; background: #9fb3c8; }
+.model-outcome.model-top .model-bar > span { background: var(--teal); }
+.model-outcome.model-top .model-label, .model-outcome.model-top .model-pct { font-weight: 700; }
+.model-pct { text-align: right; font-variant-numeric: tabular-nums; }
 /* Phenotype results (phenotype_section.html.j2): open blocks with a status rule, not nested cards. */
 .trait-glance { margin: 0 0 1.4rem; }
 .trait-glance-title, .trait-subhead {
@@ -2267,7 +2275,8 @@ window.addEventListener("scroll", function() {
 
 <button id="toTop" type="button" title="Back to top" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
 
-{% set result_sections = (phenotype_modules|length) + (1 if longevity else 0) + (other_modules|length) + (pgx_modules|length) + (1 if prs_traits else 0) %}
+{% set model_modules = model_modules | default([]) %}
+{% set result_sections = (model_modules|length) + (phenotype_modules|length) + (1 if longevity else 0) + (other_modules|length) + (pgx_modules|length) + (1 if prs_traits else 0) %}
 {% set multi_section = result_sections > 1 %}
 {# A report of several sections is tabbed (Anton, 2026-12-20: "a tabbed report instead of a long html one, where the
    first page is stats and the list of what was run and the others are a tab per module"). Each section says which
@@ -2550,6 +2559,9 @@ window.addEventListener("scroll", function() {
                 {% endif %}
             </li>
             {% endif %}
+            {% for mod in model_modules %}
+            <li><a href="#{{ mod.anchor }}">{{ mod.tab_label }}</a></li>
+            {% endfor %}
             {% if prs_traits %}
             <li><a href="#polygenic-scores">Polygenic scores</a></li>
             {% endif %}
@@ -2824,6 +2836,8 @@ window.addEventListener("scroll", function() {
     {% endfor %}
 
     {% include "phenotype_section.html.j2" %}
+
+    {% include "model_section.html.j2" %}
 
     {% include "prs_section.html.j2" %}
 

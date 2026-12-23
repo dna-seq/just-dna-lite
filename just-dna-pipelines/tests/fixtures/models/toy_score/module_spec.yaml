@@ -1,0 +1,14 @@
+schema_version: '1.0'
+module:
+  title: Toy score model (synthetic)
+  description: "A synthetic additive score with made-up weights, for tests only."
+  report_title: Toy score model
+  icon: chart bar
+  icon_set: fomantic
+  color: '#6435c9'
+  name: toy_score
+  version: '0.0.1'
+defaults:
+  curator: test
+  method: literature-review
+genome_build: GRCh38

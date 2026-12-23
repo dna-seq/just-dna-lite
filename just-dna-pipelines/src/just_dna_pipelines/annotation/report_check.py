@@ -13,6 +13,8 @@ not_assessed with the reason (never silence), as the MCP server's findings are.
 - ``bars``: a bar only on a row the manifest records as per copy, both ends labelled, each sign held to
   its word;
 - ``ancestry``: the row's ancestry mark is the manifest's match for it;
+- ``prediction``: a prediction model's percentages are its probabilities' own and add up to one, the outcome
+  named most likely has the largest, and status, probabilities and inferred marks equal the manifest's (RM24);
 - ``layout``: no variant table wider than its container at 1366, 1500 and 1920 px, by headless Chromium;
   not_assessed where Chromium is missing.
 """
@@ -453,6 +455,56 @@ def _check_empty_displays(root: Node, manifest: Optional[dict]) -> list[Finding]
     return out
 
 
+def _check_predictions(root: Node, manifest: Optional[dict]) -> list[Finding]:
+    """Each prediction model shown (RM24): the percentages are its probabilities' own, they add up to one, the
+    outcome named most likely has the largest, one that was not assessed shows no probability, the inferred
+    marks equal the count the section states, and all of it equals the run manifest's record."""
+    out = []
+    recorded = {(r.get("module"), r.get("model")): r for r in (manifest or {}).get("predictions") or []}
+    for block in root.find_all("article", "model-prediction"):
+        module, model = block.attrs.get("data-module") or "", block.attrs.get("data-model") or ""
+        status = block.attrs.get("data-status") or ""
+        where = f"prediction {module}/{model}"
+        bad = []
+        shown = [(o.attrs.get("data-outcome") or "", float(o.attrs.get("data-probability") or "nan"),
+                  _squash("".join(n.text() for n in o.find_all("span", "model-pct"))))
+                 for o in block.find_all("li", "model-outcome")]
+        if status == "not_assessed" and shown:
+            bad.append(f"not assessed, yet shows {len(shown)} probabilities")
+        if status != "not_assessed" and block.attrs.get("data-link") == "multinomial_logit":
+            total = sum(p for _o, p, _t in shown)
+            if not shown or abs(total - 1) > 1e-6:
+                bad.append(f"probabilities add up to {total:.6f}, not 1")
+            for outcome, probability, text in shown:
+                percent = probability * 100
+                expected = "under 1%" if percent < 1 else "over 99%" if percent > 99 else f"{round(percent)}%"
+                if text != expected:
+                    bad.append(f"{outcome}: shows {text!r} for {probability:.4f}")
+            named = block.attrs.get("data-most-likely") or ""
+            if shown and named != max(shown, key=lambda o: o[1])[0]:
+                bad.append(f"names {named!r} most likely; the largest is {max(shown, key=lambda o: o[1])[0]!r}")
+        marks = [tr.attrs.get("data-evidence") for tr in block.find_all("tr", "model-position")]
+        stated = int(block.attrs.get("data-sites-inferred") or 0)
+        if marks.count("restored_hom_ref") != stated:
+            bad.append(f"states {stated} inferred positions; the table marks {marks.count('restored_hom_ref')}")
+        if len(marks) != int(block.attrs.get("data-sites") or 0):
+            bad.append(f"states {block.attrs.get('data-sites')} positions; the table lists {len(marks)}")
+        record = recorded.get((module, model))
+        if manifest is not None and record is None:
+            bad.append("the manifest records no such prediction")
+        if record is not None:
+            if record.get("status") != status:
+                bad.append(f"shows status {status}; the manifest records {record.get('status')}")
+            theirs = {o["outcome"]: o["probability"] for o in record.get("outcomes") or []}
+            ours = {o: p for o, p, _t in shown}
+            if set(theirs) != set(ours) or any(abs(theirs[k] - ours[k]) > 1e-9 for k in theirs):
+                bad.append("the probabilities shown differ from the manifest's")
+        if manifest is None:
+            out.append(Finding("prediction", "not_assessed", where, "no run manifest to hold the page to"))
+        out.append(Finding("prediction", "failed" if bad else "passed", where, "; ".join(bad) or "as recorded"))
+    return out
+
+
 def _chromium() -> Optional[str]:
     for name in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable"):
         found = shutil.which(name)
@@ -533,6 +585,7 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
         findings.extend(_check_columns(rows, tables))
     findings.extend(_check_ancestry_summaries(root))
     findings.extend(_check_empty_displays(root, manifest))
+    findings.extend(_check_predictions(root, manifest))
     if layout:
         findings.extend(_check_layout(html))
     return findings

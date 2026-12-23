@@ -53,6 +53,21 @@ is checked on unphased files with uneven marker coverage; a finer label is claim
 relatives kept together and whole missing regions are tested; the current broad result stays as it is beside any
 regional one until the comparison is done.
 
+## RM24 — Prediction models from a module's model_terms (eye and skin colour)
+
+**State:** the reader is built and tested on synthetic models (2026-12-23, a subagent of the lead; not reviewed, and no
+real module has run through it); waiting for the curation repo's IrisPlex / HIrisPlex-S module · **Owner:** lead
+
+Anton asked for eye and skin colour prediction (IrisPlex, HIrisPlex-S: a few variants give probabilities of blue,
+intermediate or brown eyes) in the report. Format 0.12 carries such a model as `model_terms` plus scored `meta` rows;
+`annotation/model_caller.py` evaluates both of its links, the engine routes a module with one, and the report has a
+section for it, with the run manifest and `check-report` covering it (CLAUDE.md, "Prediction models from a module").
+Left: (1) the real module from just-dna-curation, run on the two public genomes and read by a lay reader and a
+scientific reviewer before anything is shown on the demo; (2) the published accuracy as a field (today the README's
+`## How accurate is it` section) and outcome wording per class, asked of the format through curation; (3) predictions
+in *At a glance*, in the comparison report, in the MCP's `get_results` and in the web UI; (4) what an identity model's
+score means for a reader beyond its distance from a published mean; (5) terms on X, which are not assessed.
+
 ## RM6 — The open issues, sorted into plan or answered
 
 **State:** unattended: the rest of the open issues; #7, #10 and #11 answered and closed and #17 answered on 2026-11-20 (desk #68), #19 and #20 planned as RM10 · **Owner:** correspondence

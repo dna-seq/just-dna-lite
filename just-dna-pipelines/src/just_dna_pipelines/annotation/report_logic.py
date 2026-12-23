@@ -3343,6 +3343,164 @@ def build_phenotype_report_data(
     return entries
 
 
+#: The README section a model module states its published accuracy in, until the format has a field for it.
+MODEL_ACCURACY_HEADING = "How accurate is it"
+
+
+def probability_text(probability: float) -> str:
+    """A probability as a reader sees it: a whole percent, never "0%" or "100%" for a model's estimate."""
+    percent = probability * 100
+    if percent < 1:
+        return "under 1%"
+    if percent > 99:
+        return "over 99%"
+    return f"{round(percent)}%"
+
+
+def _positions_word(count: int) -> str:
+    return f"{count} position{'' if count == 1 else 's'}"
+
+
+def model_reading_sentence(sites: int, called: int, inferred: int) -> str:
+    """How the model's positions were read, in one plain statement (read directly, or assumed reference)."""
+    if not inferred:
+        return ("The one position was read directly from your file." if sites == 1
+                else f"All {sites} positions were read directly from your file.")
+    rest = ("The other one is not listed in your file and is assumed to match the reference genome"
+            if inferred == 1 else
+            f"The other {inferred} are not listed in your file and are assumed to match the reference genome")
+    if not called:
+        rest = (f"{'It is' if sites == 1 else 'They are'} not listed in your file and "
+                f"{'is' if sites == 1 else 'are'} assumed to match the reference genome")
+        return (f"None of the {_positions_word(sites)} was read directly from your file. {rest}, because positions "
+                "close by were read. If one was in fact not sequenced, the result would change.")
+    return (f"{called} of the {_positions_word(sites)} {'was' if called == 1 else 'were'} read directly from your "
+            f"file. {rest}, because positions close by were read. If one was in fact not sequenced, the result "
+            "would change.")
+
+
+def model_ancestry_note(training: list[str], superpopulation: Optional[str]) -> str:
+    """Who the model was built from, and whether that includes the reader's inferred ancestry."""
+    codes = [c for c in training if c]
+    if not codes:
+        return ""
+    if any(c.lower() == "multi" for c in codes):
+        return "The model was built from people of several ancestries."
+    words = [_ancestry_text(c) for c in codes]
+    built = f"The model was built from people of {' and '.join(words)} ancestry."
+    if superpopulation and superpopulation.upper() not in {c.upper() for c in codes}:
+        return (f"{built} Your DNA looks closest to the {_ancestry_text(superpopulation)} reference group, "
+                "which the model was not built from, so it may be less accurate for you.")
+    return built
+
+
+def _score_reference_lines(score: Optional[float], references: list[dict]) -> list[str]:
+    """One sentence per reference group that publishes a mean and a standard deviation of the model's score."""
+    groups: dict[tuple, dict[str, float]] = {}
+    for row in references:
+        if row.get("statistic") in ("mean", "sd"):
+            groups.setdefault((row.get("ancestry"), row.get("cohort")), {})[row["statistic"]] = row["value"]
+    lines = []
+    for (ancestry, cohort), stats in groups.items():
+        if score is None or "mean" not in stats or "sd" not in stats:
+            continue
+        who = cohort or (f"the {_ancestry_text(ancestry)} reference group" if ancestry else "the reference group")
+        distance = (score - stats["mean"]) / stats["sd"]
+        side = "above" if distance >= 0 else "below"
+        lines.append(f"In {who} the published average is {stats['mean']:.3g} with a standard deviation of "
+                     f"{stats['sd']:.3g}, so your score is {abs(distance):.1f} standard deviations {side} that average.")
+    return lines
+
+
+def build_model_report_data(
+    manifest: Optional[AnnotationManifest],
+    modules_dir: Path,
+    module_infos: Optional[dict[str, ModuleInfo]] = None,
+) -> list[dict]:
+    """One entry per module whose prediction model the run evaluated, for ``model_section.html.j2`` (RM24).
+
+    Reads ``{module}_model.parquet`` (``model_caller``'s contract: one row per outcome) for every module the
+    manifest records with a ``model_path``. A projection with the reader's wording added: the probabilities
+    are the parquet's, never recomputed here. Returns ``[]`` for a run without one.
+    """
+    if manifest is None:
+        return []
+    entries: list[dict] = []
+    for output in manifest.modules:
+        if output.model_path is None:
+            continue
+        parquet_path = modules_dir / f"{output.module}_model.parquet"
+        if not parquet_path.exists():
+            continue
+        info = (module_infos or {}).get(output.module)
+        by_model: dict[str, list[dict]] = {}
+        for row in pl.read_parquet(parquet_path).iter_rows(named=True):
+            by_model.setdefault(row["model"], []).append(row)
+        references: list[dict] = []
+        if info is not None and info.score_references_url is not None:
+            references = scan_module_table(output.module, ModuleTable.SCORE_REFERENCES, module_info=info).collect().to_dicts()
+        models = []
+        for handle, rows in by_model.items():
+            first = rows[0]
+            assessed = first["status"] != "not_assessed"
+            identity = first["link"] == "identity"
+            outcomes = [
+                {"label": r["outcome"], "probability": r["probability"], "text": probability_text(r["probability"]),
+                 "percent": round(r["probability"] * 100, 1), "most_likely": bool(r["most_likely"]),
+                 "is_reference": bool(r["is_reference"])}
+                for r in rows if assessed and not identity and r["probability"] is not None
+            ]
+            outcomes.sort(key=lambda o: (-o["probability"], o["label"]))
+            best = next((o for o in outcomes if o["most_likely"]), None)
+            positions = [
+                {"gene": i.get("gene"), "rsid": i.get("rsid"), "chrom": i.get("chrom"), "start": i.get("start"),
+                 "effect_allele": i["effect_allele"], "observed": i.get("observed"), "dosage": i.get("dosage"),
+                 "evidence": i["evidence"], "matched_by": i.get("matched_by"),
+                 "restored_flank_bp": i.get("restored_flank_bp")}
+                for i in first["inputs"]
+            ]
+            score = first["linear_predictor"] if identity and assessed else None
+            models.append({
+                "model": handle,
+                "link": first["link"],
+                "status": first["status"],
+                "reason": first["reason"],
+                "outcomes": outcomes,
+                "best": best,
+                # Under one half the top outcome is a leaning, and the section says so.
+                "leaning_only": bool(best and best["probability"] < 0.5),
+                "score": score,
+                "score_text": f"{score:.3g}" if score is not None else None,
+                "reference_lines": _score_reference_lines(score, [r for r in references if r.get("model") == handle])
+                if identity else [],
+                "positions": positions,
+                "sites": first["sites"],
+                "sites_called": first["sites_called"],
+                "sites_inferred": first["sites_inferred"],
+                "missing_sites": list(first["missing_sites"] or []),
+                "reading": model_reading_sentence(first["sites"], first["sites_called"], first["sites_inferred"])
+                if assessed else "",
+                "training_ancestry": list(first["training_ancestry"] or []),
+                "ancestry_note": model_ancestry_note(list(first["training_ancestry"] or []), None),
+                "weight_coverage": first["weight_coverage"],
+                "pmid": first["pmid"] if (first["pmid"] or "").isdigit() else None,
+                "doi": first["doi"],
+            })
+        display_name, description = module_display(output.module, info)
+        with_variants = output.kind != "model"
+        entries.append({
+            "module_name": output.module,
+            "anchor": f"module-{output.module}-model" if with_variants else f"module-{output.module}",
+            "display_name": display_name,
+            "tab_label": f"{display_name} (prediction)" if with_variants else display_name,
+            "description": description,
+            "accuracy": readme_section(local_module_dir(info), MODEL_ACCURACY_HEADING),
+            "how_it_works": readme_section(local_module_dir(info), "How this works"),
+            "models": models,
+        })
+    return entries
+
+
 # External links for identifiers. Each goes straight to the one human record the identifier names,
 # never to a search page that could list another species or several hits, and each is built only for
 # a well-formed identifier: a malformed one renders as plain text rather than a link to nowhere.
@@ -4186,6 +4344,9 @@ def build_report_context(
         # report title and filename stem, not the generic multi-module heading.
         phenotype_modules = build_phenotype_report_data(manifest, modules_dir, module_infos)
         phenotype_names = [entry["module_name"] for entry in phenotype_modules]
+        # Prediction models (RM24) are a third path with their own parquet and section.
+        model_modules = build_model_report_data(manifest, modules_dir, module_infos)
+        model_names = [entry["module_name"] for entry in model_modules]
 
         # Find available parquet files
         available_modules: list[str] = []
@@ -4213,7 +4374,7 @@ def build_report_context(
         # "Modules not read", and a single-module run that was skipped must not fall back to the
         # generic multi-module heading as though nothing had been selected.
         reported_modules = list(available_modules)
-        for name in phenotype_names:
+        for name in phenotype_names + model_names:
             if name not in reported_modules:
                 reported_modules.append(name)
         for excluded in module_exclusions:
@@ -4268,9 +4429,12 @@ def build_report_context(
         # call to the module bytes behind it exactly as a variant module.
         credits = build_report_credits(available_modules, module_infos)
         module_provenance = build_module_provenance(
-            available_modules + [n for n in phenotype_names if n not in available_modules],
+            list(dict.fromkeys(available_modules + phenotype_names + model_names)),
             module_outputs, module_infos
         )
+        for entry in model_modules:
+            for model in entry["models"]:
+                model["ancestry_note"] = model_ancestry_note(model["training_ancestry"], superpopulation)
 
 
         report_title = report_title_for_modules(reported_modules)
@@ -4303,6 +4467,7 @@ def build_report_context(
             other_modules=other_modules_data,
             pgx_modules=pgx_modules_data,
             phenotype_modules=phenotype_modules,
+            model_modules=model_modules,
             credits=credits,
             module_provenance=module_provenance,
             files_mismatch=files_mismatch_warnings(module_provenance),
@@ -4325,6 +4490,7 @@ def build_report_context(
             "module_provenance": module_provenance,
             "registry_ids": {name: _registry_id(name, module_infos.get(name)) for name in reported_modules},
             "sections": ([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data,
+            "model_sections": model_modules,
             "ancestry_record": ancestry_record,
         }
 
@@ -4352,6 +4518,7 @@ def generate_longevity_report(
                 registry_ids=built["registry_ids"],
                 sections=built["sections"],
                 sample_ancestry=built["ancestry_record"],
+                model_sections=built["model_sections"],
             ),
             output_path,
         )

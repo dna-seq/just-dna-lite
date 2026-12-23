@@ -77,8 +77,8 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   just-vcf asked upstream for a baseline wheel (biodatageeks/polars-bio#533; its RM315, our S8, 2026-12-15); build no workaround here.
 - Format libs: `just-dna-format/compiler/enricher>=0.12.1` (taken 2026-12-21, once both registries served
   format 0.12.1; the floors rise together, as for 0.10 and 0.11; 0.12 adds the `model_terms` lead family (prediction
-  models), which `LEAD_TABLES` lists so discovery skips such a module with its reason; reading the models is not
-  built; the 0.8 line's adoption guide is upstream `docs/INTEGRATION_0_8.md`). After an upgrade, read upstream's "After upgrading" steps
+  models), which `LEAD_TABLES` lists and `annotation/model_caller.py` evaluates (RM24, "Prediction models from a
+  module" below); the 0.8 line's adoption guide is upstream `docs/INTEGRATION_0_8.md`). After an upgrade, read upstream's "After upgrading" steps
   **before** the next cache pull: 0.8.8 asks to check each lane's `pull-record.json` for a missing
   `release_sha256` first (on 2026-11-18 only `ensembl_variations` lacked it, and that lane publishes no
   `release.json`, so nothing was mislabelled). `just-dna-registry>=0.39.0` **moves with the format
@@ -616,6 +616,44 @@ HFE): [docs/PHENOTYPE_CALLS.md](docs/PHENOTYPE_CALLS.md). Hom-ref sites reuse
 `restoration.restorable_sites`. `validate_modules` drops a module name discovery does not know without
 an error, so a script that imports discovery before `load_env()` silently runs none of the locally
 registered modules — load `.env` first.
+
+### Prediction models from a module (`model_caller.py`, RM24)
+
+A module may carry a published statistical model (eye colour from a few positions): format 0.12's `model_terms.parquet`
+(one row per position per outcome: `model`, `phenotype`, the locus, `effect_allele`, `coefficient`; one intercept per
+outcome as `covariate == "constant"`, the only covariate the format allows) and scored rows of `meta.parquet`
+(`members == "model_terms[model=X]"`, `link`, `phenotype`, and `versus` naming the reference class, empty on that
+class's own row). **The link is on the meta rows, never on the terms.** `hf_modules.has_prediction_model` asks for both
+tables; a module led by `model_terms` is kind `model` (`module_kind`), and `annotate_vcf_with_all_modules` dispatches it
+to `model_caller.call_model_module` before the weights path, writing `{module}_model.parquet` (one row per outcome)
+and counting models apart (`manifest.model_predictions`, `total_models_predicted`). `model_terms` is last in
+`LEAD_TABLES`, so a module that also has variant rows is weights-led: it runs the weights path **and** the model
+caller, `model_path` is set, and a failed model is `failed["<module> (prediction model)"]`, never the module's.
+
+- **Two links**, the format's `VALID_LINKS`. `multinomial_logit`: one softmax; each non-reference outcome's linear
+  predictor is its constant plus coefficient times dosage, the reference outcome's is 0, and every term is needed.
+  `identity`: the sum is the score, with no constant and no outcome; `weight_coverage_floor` (empty means 1.0) is the
+  share of absolute weight that must be read, and `score_references.parquet` (mean, sd, quantiles per ancestry or
+  cohort) says where a score lies.
+- **Dosage is the count of `effect_allele` among the sample's two letters**, read through the diplotype caller's own
+  `gather_site_evidence` (position with agreeing `ref`, rsID, an indel respelled nearby, then restoration). A restored
+  site is `[ref, ref]`, so it counts 2 where the counted letter is the reference one. **A site neither called nor
+  restorable makes the model `not_assessed` and names it, never a zero.**
+- **Status is three-valued**: `called` (every position read), `inferred` (some restored), `not_assessed` with
+  `reason`: an unread site, a model scoped to one sex (`meta.sex`) on a sample whose sex is unrecorded or other, a term
+  the module did not place, a term on X, Y or MT (the format does not say how one copy is counted), a model bound to a
+  PGS Catalog score by `pgs.parquet` (scored as a polygenic score, not here).
+- **Report**: `report_logic.build_model_report_data` and `model_section.html.j2`, a section per module after
+  *Combined results*: the most likely outcome and each probability (`probability_text`: never "0%" or "100%"; under
+  one half it says "a leaning, not an answer"), that it is a statistical prediction from N positions, how each was
+  read, limits last. The published accuracy is the module README's `## How accurate is it` section, the interim
+  source until the format has a field; without it the section says the module does not state it. Each shown model is
+  in the run manifest's `predictions`, and `check-report` holds the page to it (`_check_predictions`).
+- Not built: the comparison report, *At a glance*, the MCP's `get_results` and the web UI's own views do not show
+  predictions; `validate_module` refuses a model module with the reason.
+
+Tests: `just-dna-pipelines/tests/test_model_caller.py`, on two synthetic specs compiled at test time
+(`tests/fixtures/models/`, invented coefficients, hand-worked softmax).
 
 ### Reference-genotype restoration (`restoration.py`)
 

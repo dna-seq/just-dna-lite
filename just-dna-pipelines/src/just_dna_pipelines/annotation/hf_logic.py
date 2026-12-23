@@ -29,6 +29,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     get_module_info,
     module_kind,
     has_pair_combiner,
+    has_prediction_model,
     read_module_provenance,
     check_module_files,
     ModuleInfo,
@@ -37,6 +38,7 @@ from just_dna_pipelines.annotation.builds import build_metadata, require_analysa
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.annotation.phenotype_caller import call_phenotype_module
+from just_dna_pipelines.annotation.model_caller import call_model_module, prediction_status_counts
 from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_CALLED,
     EVIDENCE_COLUMN,
@@ -705,6 +707,8 @@ def annotate_vcf_with_all_modules(
         withheld_by_module: dict[str, int] = {}
         phenotype_calls: dict[str, dict[str, int]] = {}
         total_phenotypes_called = 0
+        model_predictions: dict[str, dict[str, int]] = {}
+        total_models_predicted = 0
 
         for module_name in selected_names:
             logger.info(f"Processing module: {module_name}")
@@ -737,6 +741,50 @@ def annotate_vcf_with_all_modules(
                     "table may have failed to attest"
                 )
                 logger.warning(f"  Skipping {module_name}: {skipped[module_name]}")
+                continue
+
+            # A module led by a prediction model's terms that lost the table stating the model's link.
+            if kind == "unsupported" and info.lead_table == "model_terms":
+                skipped[module_name] = (
+                    "prediction-model module (led by model_terms) without its meta table, which states each "
+                    "model's link and outcomes; the table may have failed to attest"
+                )
+                logger.warning(f"  Skipping {module_name}: {skipped[module_name]}")
+                continue
+
+            # A prediction model (format 0.12 `model_terms`, RM24) is a third kind of result: allele counts at
+            # a few positions weighted into a probability per outcome. `model_caller` evaluates it.
+            if kind == "model":
+                model_path = output_dir / f"{module_name}_model.parquet"
+                try:
+                    model_path, n_predicted = call_model_module(
+                        vcf_lf, module_name, info, restoration, model_path, sex=config.sex
+                    )
+                except Exception as exc:
+                    failed[module_name] = f"{type(exc).__name__}: {exc}"
+                    logger.error(f"  Failed to evaluate the prediction model of {module_name}: {exc}")
+                    continue
+                model_predictions[module_name] = prediction_status_counts(model_path)
+                total_models_predicted += n_predicted
+                module_version, module_digest, module_weighting = read_module_provenance(info)
+                module_outputs.append(
+                    ModuleOutputMapping(
+                        module=module_name,
+                        lead_table=info.lead_table,
+                        kind="model",
+                        model_path=str(model_path),
+                        version=module_version,
+                        digest=module_digest,
+                        weighting=module_weighting,
+                        source_url=info.source_url or info.lead_url or None,
+                        files_match=files_match,
+                        files_check=files_check or None,
+                    )
+                )
+                logger.info(
+                    f"  {module_name}: {n_predicted} model(s) predicted "
+                    f"({sum(model_predictions[module_name].values())} model(s) read)"
+                )
                 continue
 
             if kind == "phenotype":
@@ -858,6 +906,23 @@ def annotate_vcf_with_all_modules(
                     total_phenotypes_called += n_pairs_called
                     logger.info(f"  {module_name}: {n_pairs_called} haplotype pair(s) called")
 
+            # A weights-led module that also carries a prediction model gets it evaluated too; its rows stand
+            # either way, so a failure here is recorded under its own name (RM24).
+            if has_prediction_model(info):
+                model_path = output_dir / f"{module_name}_model.parquet"
+                try:
+                    model_path, n_predicted = call_model_module(
+                        vcf_lf, module_name, info, restoration, model_path, sex=config.sex
+                    )
+                except Exception as exc:
+                    failed[f"{module_name} (prediction model)"] = f"{type(exc).__name__}: {exc}"
+                    logger.error(f"  Failed to evaluate the prediction model of {module_name}: {exc}")
+                else:
+                    module_output.model_path = str(model_path)
+                    model_predictions[module_name] = prediction_status_counts(model_path)
+                    total_models_predicted += n_predicted
+                    logger.info(f"  {module_name}: {n_predicted} model(s) predicted")
+
             total_annotated += num_weights
             module_outputs.append(module_output)
 
@@ -904,6 +969,8 @@ def annotate_vcf_with_all_modules(
         restoration_mask=restoration.hard_regions_reason if restoration.enabled else None,
         phenotype_calls=phenotype_calls,
         total_phenotypes_called=total_phenotypes_called,
+        model_predictions=model_predictions,
+        total_models_predicted=total_models_predicted,
         duration_sec=duration_sec,
         cpu_percent=cpu_percent,
         peak_memory_mb=peak_memory_mb,
@@ -941,6 +1008,9 @@ def annotate_vcf_with_all_modules(
     if phenotype_calls:
         metadata_dict["modules_phenotype"] = MetadataValue.json(phenotype_calls)
         metadata_dict["total_phenotypes_called"] = MetadataValue.int(total_phenotypes_called)
+    if model_predictions:
+        metadata_dict["modules_model"] = MetadataValue.json(model_predictions)
+        metadata_dict["total_models_predicted"] = MetadataValue.int(total_models_predicted)
 
     # Add resource metrics to Dagster metadata
     if duration_sec is not None:

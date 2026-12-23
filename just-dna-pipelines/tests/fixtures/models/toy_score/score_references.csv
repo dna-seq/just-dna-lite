@@ -1,0 +1,3 @@
+model,ancestry,cohort,statistic,level,value,pmid,doi
+toyscore,EUR,,mean,,0.5,,
+toyscore,EUR,,sd,,0.25,,

@@ -1,0 +1,4 @@
+model,phenotype,rsid,chrom,start,ref,alts,gene,effect_allele,covariate,coefficient
+toyscore,,rs900000011,3,3000000,G,A,GENEC,A,,0.4
+toyscore,,rs900000012,4,4000000,T,C,GENED,T,,-0.1
+toyscore,,rs900000013,5,5000000,C,G,GENEE,G,,0.5

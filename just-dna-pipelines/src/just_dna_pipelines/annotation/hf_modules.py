@@ -92,6 +92,12 @@ class ModuleInfo(BaseModel):
     # `None` on a module with no `meta.csv`, which is every module published before 0.8.
     meta_url: Optional[str] = None
     meta_resolved_url: Optional[str] = None
+    # A prediction model (format 0.12, our RM24): `model_terms.parquet` holds each position's coefficient per
+    # outcome and each outcome's intercept; the model's link and outcome rows are scored rows of `meta.parquet`.
+    # `score_references.parquet` describes an identity model's score in reference groups. Read by
+    # `model_caller`; `has_prediction_model` says whether there is a model to evaluate.
+    model_terms_url: Optional[str] = None
+    score_references_url: Optional[str] = None
     logo_url: Optional[str] = None
     metadata_url: Optional[str] = None
     # What the source's own `manifest.json` states about these bytes, when it publishes one.
@@ -365,6 +371,8 @@ def _probe_module_at_path(
     activity_phenotype_path = f"{base_path}/activity_phenotype.parquet"
     meta_path = f"{base_path}/meta.parquet"
     meta_resolved_path = f"{base_path}/meta_resolved.parquet"
+    model_terms_path = f"{base_path}/model_terms.parquet"
+    score_references_path = f"{base_path}/score_references.parquet"
     metadata_json_path = f"{base_path}/metadata.json"
     metadata_yaml_path = f"{base_path}/metadata.yaml"
 
@@ -419,6 +427,10 @@ def _probe_module_at_path(
         meta_url=_build_url(protocol, meta_path) if _has("meta.parquet") else None,
         meta_resolved_url=(
             _build_url(protocol, meta_resolved_path) if _has("meta_resolved.parquet") else None
+        ),
+        model_terms_url=_build_url(protocol, model_terms_path) if _has("model_terms.parquet") else None,
+        score_references_url=(
+            _build_url(protocol, score_references_path) if _has("score_references.parquet") else None
         ),
         logo_url=logo_url,
         metadata_url=resolved_metadata_url,
@@ -717,6 +729,9 @@ class ModuleTable(str, Enum):
     # The meta-table (format 0.8); read by the report, never by the engine.
     META = "meta"
     META_RESOLVED = "meta_resolved"
+    # A prediction model's terms and its score's reference groups (format 0.12); read by `model_caller`.
+    MODEL_TERMS = "model_terms"
+    SCORE_REFERENCES = "score_references"
     # Whichever table family carries this module's rows — weights for most, pharm_variants for a
     # pharmacogenomics module. Ask for this rather than WEIGHTS unless you truly need weights.
     LEAD = "lead"
@@ -733,7 +748,10 @@ _PHENOTYPE_LEAD_TABLES = frozenset(
 
 
 def module_kind(info: ModuleInfo) -> str:
-    """Classify a module as ``"variant"``, ``"phenotype"``, or ``"unsupported"``.
+    """Classify a module as ``"variant"``, ``"phenotype"``, ``"model"``, or ``"unsupported"``.
+
+    A **model** module is led by ``model_terms`` and carries the ``meta`` table that states its link
+    (``has_prediction_model``): ``model_caller`` evaluates it. Without that table it is ``"unsupported"``.
 
     A **phenotype** module is one the diplotype caller (``phenotype_caller``) handles rather than
     the per-position weights engine: its rows describe named alleles read together, not one match
@@ -749,6 +767,8 @@ def module_kind(info: ModuleInfo) -> str:
     phenotype-family lead with no usable combiner: it is neither the caller's job nor the weights
     engine's, and it stays a recorded skip exactly as it is today.
     """
+    if info.lead_table == "model_terms":
+        return "model" if has_prediction_model(info) else "unsupported"
     if info.lead_table not in _PHENOTYPE_LEAD_TABLES:
         return "variant"
     if has_pair_combiner(info):
@@ -769,6 +789,16 @@ def has_pair_combiner(info: ModuleInfo) -> bool:
         info.allele_function_url is not None and info.activity_phenotype_url is not None
     )
     return info.haplotypes_url is not None and (has_enumerative or has_score_and_bin)
+
+
+def has_prediction_model(info: ModuleInfo) -> bool:
+    """Whether the module carries a prediction model the model caller can evaluate, whatever its lead table.
+
+    ``model_terms`` (the coefficients) plus ``meta`` (the scored rows stating each model's link and outcomes).
+    ``model_terms`` is last in ``LEAD_TABLES``, so a module that also has variant rows is weights-led: it goes
+    through the weights engine **and** the model caller, as a module with haplotype pairs does (RM8).
+    """
+    return info.model_terms_url is not None and info.meta_url is not None
 
 
 def get_module_info(module_name: str) -> ModuleInfo:
@@ -849,6 +879,14 @@ def get_module_table_url(module_name: str, table: str | ModuleTable, module_info
         if not info.meta_resolved_url:
             raise ValueError(f"Module {module_name} does not have a meta_resolved table")
         return info.meta_resolved_url
+    elif table_name == "model_terms":
+        if not info.model_terms_url:
+            raise ValueError(f"Module {module_name} does not have a model_terms table")
+        return info.model_terms_url
+    elif table_name == "score_references":
+        if not info.score_references_url:
+            raise ValueError(f"Module {module_name} does not have a score_references table")
+        return info.score_references_url
 
     # Fallback for unknown tables
     return f"{info.path}/{table_name}.parquet"
@@ -1138,8 +1176,11 @@ class ModuleOutputMapping(BaseModel):
     # "variant" keeps every manifest written before this valid, and its variant counts untouched.
     # A "variant" module that also carries haplotypes and a combiner writes both parquets, and its
     # `phenotypes_path` is set (`has_pair_combiner`, RM8).
-    kind: Literal["variant", "phenotype"] = "variant"
+    kind: Literal["variant", "phenotype", "model"] = "variant"
     phenotypes_path: Optional[str] = None
+    # A module with a prediction model (`has_prediction_model`, RM24) writes `{module}_model.parquet`, one row
+    # per outcome. Set on a "model" module and on a "variant" one that carries a model beside its rows.
+    model_path: Optional[str] = None
 
 
 class AnnotationManifest(BaseModel):
@@ -1175,6 +1216,10 @@ class AnnotationManifest(BaseModel):
     # (`{module: {status: n}}`) and the number of `called` genes across the run.
     phenotype_calls: dict[str, dict[str, int]] = {}
     total_phenotypes_called: int = 0
+    # Prediction models, counted apart again: per module, its models by status (`called`, `inferred`,
+    # `not_assessed`), and the number of models across the run that gave a prediction.
+    model_predictions: dict[str, dict[str, int]] = {}
+    total_models_predicted: int = 0
     # Execution metrics
     duration_sec: Optional[float] = None
     cpu_percent: Optional[float] = None

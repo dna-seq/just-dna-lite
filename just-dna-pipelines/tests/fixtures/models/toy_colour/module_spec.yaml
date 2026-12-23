@@ -1,0 +1,14 @@
+schema_version: '1.0'
+module:
+  title: Toy colour model (synthetic)
+  description: "A synthetic three-outcome model with made-up coefficients, for tests only. Not IrisPlex."
+  report_title: Toy colour model
+  icon: eye
+  icon_set: fomantic
+  color: '#6435c9'
+  name: toy_colour
+  version: '0.0.1'
+defaults:
+  curator: test
+  method: literature-review
+genome_build: GRCh38

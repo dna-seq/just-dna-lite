@@ -1,0 +1,4 @@
+members,phenotype,link,versus,training_ancestry
+model_terms[model=toy],blue,multinomial_logit,brown,EUR
+model_terms[model=toy],intermediate,multinomial_logit,brown,EUR
+model_terms[model=toy],brown,multinomial_logit,,EUR

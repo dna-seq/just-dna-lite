@@ -1,0 +1,122 @@
+{#-
+    Prediction models (RM24): a module's `model_terms` evaluated for this file by `model_caller`, one section per
+    module, one block per model. Data comes from `report_logic.build_model_report_data`.
+
+    A prediction is a third kind of result, beside per-position findings and combined results: a published
+    statistical model counts one letter at each of a few positions and gives a probability for each outcome.
+    Voice and layering follow docs/REPORT_VOICE.md: the most likely outcome and every probability first, in
+    full sentences; what kind of statement it is and how the positions were read next; limits last. Nothing
+    here is recomputed: each percentage is the parquet's probability, which `check-report` holds the page to
+    (`data-probability`, `data-status`, `data-sites-inferred`).
+-#}
+{% for mod in model_modules | default([]) %}
+<section class="report-section" id="{{ mod.anchor }}" data-tab-label="{{ mod.tab_label }}">
+    <p class="section-kicker">Prediction from a statistical model</p>
+    <h2>{{ mod.display_name }}</h2>
+    {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
+    {% if mod.description %}<p class="section-intro">{{ mod.description }}</p>{% endif %}
+
+    {% for m in mod.models %}
+    <article class="trait-result model-prediction trait-{{ "not_assessable" if m.status == "not_assessed" else "called" }}"
+             data-module="{{ mod.module_name }}" data-model="{{ m.model }}" data-link="{{ m.link }}" data-status="{{ m.status }}"
+             data-sites="{{ m.sites }}" data-sites-inferred="{{ m.sites_inferred }}"{% if m.best %} data-most-likely="{{ m.best.label }}"{% endif %}>
+        {% if m.status == "not_assessed" %}
+        <div class="trait-head"><h4>This prediction could not be made from your file</h4></div>
+        <p class="trait-text">
+            The reason: {{ m.reason }}. Nothing is assumed in place of a position that was not read, so no
+            probability is shown.
+        </p>
+        {% elif m.link == "multinomial_logit" %}
+        <div class="trait-head"><h4>Most likely: {{ m.best.label }} ({{ m.best.text }})</h4></div>
+        <p class="trait-text">
+            The model's most likely outcome for you is <strong>{{ m.best.label }}</strong>, with a probability of
+            {{ m.best.text }}.{% if m.outcomes | length > 1 %} The other outcome{% if m.outcomes | length > 2 %}s{% endif %}:
+            {% for o in m.outcomes if not o.most_likely %}{{ o.label }} {{ o.text }}{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}
+            {% if m.leaning_only %}No outcome is more likely than not, so read this as a leaning, not an answer.{% endif %}
+        </p>
+        <ul class="model-outcomes" aria-label="Probability of each outcome">
+            {% for o in m.outcomes %}
+            <li class="model-outcome{% if o.most_likely %} model-top{% endif %}" data-outcome="{{ o.label }}" data-probability="{{ o.probability }}">
+                <span class="model-label">{{ o.label }}</span>
+                <span class="model-bar" aria-hidden="true"><span style="width: {{ o.percent }}%"></span></span>
+                <span class="model-pct">{{ o.text }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        <p class="trait-text">
+            This is a statistical prediction from {{ m.sites }} position{% if m.sites != 1 %}s{% endif %} in your DNA,
+            not a reading of one gene. The model counts how many copies of one letter you carry at each position,
+            weighs each count as its published study did, and turns the totals into a probability for each outcome.
+            {{ m.reading }}
+        </p>
+        {% else %}
+        <div class="trait-head"><h4>Your score: {{ m.score_text }}</h4></div>
+        <p class="trait-text">
+            Your score on this model is <strong>{{ m.score_text }}</strong>. It is a statistical score from
+            {{ m.sites }} position{% if m.sites != 1 %}s{% endif %} in your DNA: at each one the model counts how many
+            copies of one letter you carry, multiplies the count by the weight its published study gave it, and adds
+            the results up. On its own the number has no unit.
+            {{ m.reading }}
+            {% if m.missing_sites %}{{ m.missing_sites | length }} position{% if m.missing_sites | length != 1 %}s{% endif %}
+            could not be read ({{ m.missing_sites | join(", ") }}) and add nothing to the score; the module allows
+            the score to be given without them.{% endif %}
+        </p>
+        {% for line in m.reference_lines %}<p class="trait-text">{{ line }}</p>{% endfor %}
+        {% endif %}
+
+        {% if m.status != "not_assessed" %}
+        {% if mod.accuracy %}
+        <p class="trait-subhead">How accurate the model is, as its authors report</p>
+        {% for paragraph in mod.accuracy %}<p class="trait-text">{{ paragraph }}</p>{% endfor %}
+        {% else %}
+        <p class="trait-text">The module does not state how accurate the model was when it was tested.</p>
+        {% endif %}
+        {% endif %}
+
+        <p class="trait-subhead">How each position was read</p>
+        <div class="table-shell trait-members">
+            <div class="table-scroll">
+                <table class="ui model-positions">
+                    <thead><tr><th>Gene</th><th>Variant</th><th>Position (GRCh38)</th><th>Your letters</th><th>Copies of the counted letter</th><th>How it was read</th></tr></thead>
+                    <tbody>
+                    {% for p in m.positions %}
+                        <tr class="model-position" data-evidence="{{ p.evidence }}">
+                            <td>{% if p.gene %}{% if p.gene|hgnc_url %}<a href="{{ p.gene|hgnc_url }}" target="_blank" rel="noopener">{{ p.gene }}</a>{% else %}{{ p.gene }}{% endif %}{% else %}none{% endif %}</td>
+                            <td>{% if p.rsid %}{% if p.rsid|dbsnp_url %}<a href="{{ p.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ p.rsid }}</a>{% else %}{{ p.rsid }}{% endif %}{% else %}none{% endif %}</td>
+                            <td>{% if p.chrom and p.start is not none %}chr{{ p.chrom }}:{{ p.start }}{% else %}not placed{% endif %}</td>
+                            <td>{% if p.observed %}{{ p.observed | join("/") }}{% else %}not read{% endif %}</td>
+                            <td>{% if p.dosage is not none %}{{ p.dosage }} of 2 ({{ p.effect_allele }}){% else %}not counted ({{ p.effect_allele }}){% endif %}</td>
+                            <td class="cell-wrap">
+                                {% if p.evidence == "called" %}<span class="evidence evidence-called">read</span> Read from your file{% if p.matched_by == "rsid" %}, found by its rsID{% elif p.matched_by == "indel_window" %}, which writes this insertion or deletion at a nearby position{% endif %}.
+                                {% elif p.evidence == "restored_hom_ref" %}<span class="evidence evidence-restored_hom_ref">assumed</span> Not in your file. Read as matching the reference because a variant {{ p.restored_flank_bp }} bp away was read, which suggests this stretch was sequenced. It can also mean this position was not covered.
+                                {% else %}<span class="evidence evidence-no_call">no data</span> No information in your file, and not inferred.
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {% if m.status != "not_assessed" %}
+        <p class="trait-text">
+            {% if m.ancestry_note %}{{ m.ancestry_note }} {% endif %}
+            {% if m.link == "multinomial_logit" %}A probability is not a certainty: it describes how often each outcome was
+            seen among the people the model was built from who share your letters at these positions.{% endif %}
+            The model does not see the rest of your DNA, your age or anything else that shapes the trait, so people
+            with the same result can differ. It is a research result, not a medical one.
+            {% if m.pmid %}The model is cited to <a href="https://pubmed.ncbi.nlm.nih.gov/{{ m.pmid }}/" target="_blank" rel="noopener">PubMed {{ m.pmid }}</a>.{% endif %}
+        </p>
+        {% endif %}
+    </article>
+    {% endfor %}
+
+    {% if mod.how_it_works %}
+    <details class="trait-how">
+        <summary>How this works</summary>
+        {% for paragraph in mod.how_it_works %}<p>{{ paragraph }}</p>{% endfor %}
+    </details>
+    {% endif %}
+</section>
+{% endfor %}

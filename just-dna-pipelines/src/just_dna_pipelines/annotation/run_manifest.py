@@ -148,6 +148,36 @@ def _score_record(module: str, score: dict) -> dict:
     }
 
 
+def _prediction_records(section: dict) -> list[dict]:
+    """One record per prediction model a module's section showed (`report_logic.build_model_report_data`, RM24):
+    its status, each outcome's probability with the text shown, and how each position was read."""
+    return [
+        {
+            "module": section["module_name"],
+            "model": m["model"],
+            "link": m["link"],
+            "status": m["status"],
+            "reason": m.get("reason") or None,
+            "most_likely": m["best"]["label"] if m.get("best") else None,
+            "outcomes": [{"outcome": o["label"], "probability": o["probability"], "shown": o["text"]}
+                         for o in m.get("outcomes") or []],
+            "score": m.get("score"),
+            "sites": m["sites"],
+            "sites_called": m["sites_called"],
+            "sites_inferred": m["sites_inferred"],
+            "missing_sites": list(m.get("missing_sites") or []),
+            "inputs": [
+                {"rsid": p.get("rsid") or None, "variant_key": f"{p.get('chrom')}:{p.get('start')}",
+                 "genotype": "/".join(p["observed"]) if p.get("observed") else None,
+                 "effect_allele": p["effect_allele"], "effect_copies": p.get("dosage"),
+                 "call_status": {"called": "called", "restored_hom_ref": "inferred"}.get(p["evidence"], "not_read")}
+                for p in m.get("positions") or []
+            ],
+        }
+        for m in section.get("models") or []
+    ]
+
+
 def _module_rows(section: dict) -> list[dict]:
     if "variants" in section:
         return list(section["variants"])
@@ -162,6 +192,7 @@ def build_run_manifest(
     registry_ids: dict[str, Optional[str]],
     sections: list[dict],
     sample_ancestry: Optional[dict] = None,
+    model_sections: Optional[list[dict]] = None,
 ) -> dict:
     """The manifest for one report. ``sections`` are the per-module view models the template rendered
     (generic, Longevity Map's pathway form, pharmacogenomics); ``registry_ids`` maps a module name to
@@ -202,6 +233,8 @@ def build_run_manifest(
         "polygenic_scores": scores,
         # The heritability label beside each variant table, as shown (issue 44).
         "heritability": heritability,
+        # Each prediction model a module's section showed, with its probabilities and inputs (RM24).
+        "predictions": [r for section in model_sections or [] for r in _prediction_records(section)],
     }
 
 
