@@ -835,6 +835,35 @@ class TestDeletionAlleleFromCoverage:
             ("RHD_deletion", "RHD_deletion", False)
         ]
 
+    @pytest.mark.parametrize("length", [1, 10, 10_000])
+    def test_a_short_empty_span_is_never_read_as_deleted(self, rhd_def, length: int) -> None:
+        """Statin 0.3.0's CYP2C9 *6 is a one-base `<DEL:1>`: no entry there is the ordinary case."""
+        from just_dna_pipelines.annotation.phenotype_caller import gather_structural_evidence
+
+        span = dict(rhd_def.deletion_spans["RHD_deletion"])
+        span["end"] = span["start"] + length - 1
+        short = rhd_def.model_copy(update={"deletion_spans": {"RHD_deletion": span}})
+        calls = [p for p in _around_span(1_000) if not (span["start"] <= p <= span["end"])]
+        [item] = gather_structural_evidence(short, _genome_ctx(calls, mask=[(0, 1)]))
+        assert item.calls_in_span == 0
+        assert item.reading is None
+        assert f"only {length:,} bp long" in item.reason
+        # No pair is ruled out by the absence: the gene's other pairs stay, the deletion unconfirmed.
+        call = call_gene("rhd_deletion", short, _evidence(short, {}), [item])
+        pairs = {(c.haplotype_a, c.haplotype_b): c.not_assessable for c in call.candidates}
+        assert pairs[("RHD", "RHD")] is False
+        assert pairs[("RHD_deletion", "RHD_deletion")] is True
+
+    def test_a_span_just_over_the_flank_is_still_read(self, rhd_def) -> None:
+        from just_dna_pipelines.annotation.phenotype_caller import gather_structural_evidence
+
+        span = dict(rhd_def.deletion_spans["RHD_deletion"])
+        span["end"] = span["start"] + 10_000
+        longer = rhd_def.model_copy(update={"deletion_spans": {"RHD_deletion": span}})
+        calls = [p for p in _around_span(1_000) if not (span["start"] <= p <= span["end"])]
+        [item] = gather_structural_evidence(longer, _genome_ctx(calls, mask=[(0, 1)]))
+        assert item.reading == "both_deleted"
+
     def test_an_empty_span_in_a_hard_region_is_not_read_as_deleted(self, rhd_def) -> None:
         from just_dna_pipelines.annotation.phenotype_caller import gather_structural_evidence
 

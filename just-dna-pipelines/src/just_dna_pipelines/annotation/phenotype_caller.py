@@ -564,8 +564,8 @@ def gather_structural_evidence(
     * **copy_present** — calls inside the span and no call-free stretch longer than the restoration
       flank. Reads were placed across the region, so at least one copy is there. A heterozygous
       deletion is invisible to a small-variant caller, so this never tells one copy from two.
-    * **both_deleted** — no call inside the span, calls within the flank on both sides of it, and the
-      span mostly outside the hard-region mask. The caller covered the neighbourhood and emitted
+    * **both_deleted** — no call inside the span, the span longer than the restoration flank, calls
+      within the flank on both sides of it, and the span mostly outside the hard-region mask. The caller covered the neighbourhood and emitted
       nothing across the whole span.
     * otherwise ``None``. A long call-free stretch *inside* an otherwise covered span is the telling
       case: it can be a deletion of part of the span, a span the module anchored imprecisely, or
@@ -604,6 +604,17 @@ def gather_structural_evidence(
                 f"{largest_gap:,} bp of the span ({share:.0%}) has no calls although the rest does: "
                 "a deletion of part of the span, an imprecise span, or reads that could not be "
                 "placed, and coverage alone cannot tell which")))
+            continue
+        length = end - start + 1
+        if length <= flank:
+            # A file that lists only differences has no entry across most stretches this short, and
+            # restoration reads a position this close to a call as reference: absence here is the
+            # ordinary case, never a deletion (statin 0.3.0 CYP2C9 *6, a one-base `<DEL:1>`, was read
+            # as deleted on both copies in both public genomes; the module seat, 2026-12-23).
+            evidence.append(StructuralEvidence(**base, reading=None, reason=(
+                f"no calls inside the span, but it is only {length:,} bp long: a stretch that short "
+                "without calls is ordinary on a file that lists only differences, so it says nothing "
+                "about a deletion")))
             continue
         if fraction is None or fraction >= 0.5:
             evidence.append(StructuralEvidence(**base, reading=None, reason=(
