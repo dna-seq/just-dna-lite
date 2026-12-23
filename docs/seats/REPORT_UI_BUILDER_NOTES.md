@@ -39,6 +39,13 @@ every link, fold and plus before it goes out (the lead, 654488513: say what was 
    that study) and, where the module or the disease gives one, the starting chance it multiplies; where there is
    none, say so. The lead answered the factual half (654490871): heritability is per section, odds per variant.
 
+6. Anton, 01:20 (654491759), and the lead's split of it (654491958): a column per row saying how the effect was
+   measured ("odds, per copy of T", "risk for carriers", "a shift in a measured value") and against what ("compared
+   with people without T"), built now from what modules carry (`effect_measure`, `effect_unit`, the effect allele).
+   The starting chance ("x in 100 without it, y with it") waits for curation's answer to the lead: modules do not
+   record it. The tier letters' reader text is curation's (its RM43, 654491837); *Evidence tier* as the header is
+   mine now, and the header's "i" says only what the report knows until their text exists.
+
 Render: `runs/rerun/cohort7.sbatch` (3 CPUs started at once; the comparison alone is `seven.sbatch`, 12 minutes on
 8). The sent page: `runs/cohort7-check/cohort_report_seven_people_2026-12-23.html`. Their pictures:
 `runs/cohort7-feedback/<message id>/`. Row-open check: `runs/cohort7-fix/open_row.py REPORT TAB OUT.png`.
