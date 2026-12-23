@@ -21,12 +21,21 @@ beside this file.
   its end, a phone; the run appeared in the list a moment after the start, not at once.
 - **Statin, the module seat's third review (654410407): five items landed (622c6db)**, pair and pictures sent
   (654415015). The star-name explanation stays after the results; the run-on prescriber text is its own cell.
-- **CI runs only `just-dna-pipelines/tests/`** (found today; the lead corrected its word to Anton, 654410470). The
-  lead wants a root `tests/` step in the same change as the browser job (654410575): network and sample-genome
-  tests must skip there, no `JUST_DNA_PIPELINES_ROOT` in the job; hand it the commit, it lands and watches.
-- **The click-through test is being built by a subagent in `.worktrees/cohort-ui`** (`scripts/ui_click/`,
-  `tests/test_ui_click_through.py`, scratch under `runs/ui-click/`): review it, run it, then the CI change above.
-- Told Anton the order (654406626): the browser test, Run a prediction (done), the phone width of the app page.
+- **The browser test landed (951deb8)**: `scripts/ui_click/run.py` (launcher) and `click_through.py` (a uv script with
+  its own Playwright), `tests/test_ui_click_through.py`. Run here: `uv run --frozen python scripts/ui_click/run.py
+  --work <data disk>/runs/ui-click --chromium <the Playwright chrome>`; about 5 minutes, all 8 steps pass. Its first
+  run found the runs tab's stale list, fixed in 1cce710. Told Anton with pictures (654422798). Not covered: scores,
+  Files tab, sample details, example download, predictions, Catalog installs.
+- **CI: branch `ci-root-and-browser` (702893c) is with the lead to land and watch** (654422650): two new jobs, root
+  `tests/` and the browser test. Expect root tests needing the network or a genome to fail on the first run: mark
+  them when the lead names them.
+- **Bones 0.1.0 on the new digest 3b2d8e228166**: the lead renders both genomes and sends the pair to the model
+  reviewer and the module seat (654421654); I promised to send it if the lead does not, and to look at the model
+  reviewer's case (a site with one copy of each letter, where reversing the strand leaves the count unchanged).
+  My two Bones fixes are c114f04 (heritability cell's opening words; Direction unknown on unmatched rows).
+- Told Anton the order (654406626): the browser test (done), Run a prediction (done), **next: the phone width of
+  the app page**, then the lead's list (cancel and rerun of a run, Force recompute, Catalog filters, local-model
+  Explain, Zenodo import), each posted with pictures.
 
 ## Open (2026-12-23 ~16:40 CET): what is next, in order
 
