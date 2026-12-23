@@ -1,4 +1,4 @@
-import { createResource, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createResource, createSignal, For, Match, Show, Switch, untrack } from "solid-js";
 import {
   ApiError,
   getStatus,
@@ -8,6 +8,8 @@ import {
   listStoreModules,
   listStores,
   removeStoreModule,
+  STORE_GROUPS,
+  STORE_SORTS,
   type ModuleStore,
   type ModuleSummary,
   type StoreModule,
@@ -47,10 +49,33 @@ export default function ModuleCatalog() {
     window.history.replaceState(null, "", address);
   };
   const speciesName = () => knownSpecies().find((s) => s.id === species())?.common_name ?? species();
+  // The store's own three choices (the old Catalog's Show, Namespace and order), kept in the address like the species.
+  const fromAddress = (key: string) => new URLSearchParams(window.location.search).get(key) ?? "";
+  const [group, setGroupSignal] = createSignal(fromAddress("group"));
+  const [namespace, setNamespaceSignal] = createSignal(fromAddress("namespace"));
+  const [sort, setSortSignal] = createSignal(fromAddress("sort") || "name");
+  const choose = (key: string, set: (value: string) => void, unset = "") => (value: string) => {
+    set(value);
+    setPage(1);
+    const address = new URL(window.location.href);
+    if (value && value !== unset) address.searchParams.set(key, value); else address.searchParams.delete(key);
+    window.history.replaceState(null, "", address);
+  };
+  const setGroup = choose("group", setGroupSignal);
+  const setNamespace = choose("namespace", setNamespaceSignal);
+  const setSort = choose("sort", setSortSignal, "name");
+  const narrowed = () => group() !== "" || namespace() !== "" || applied() !== "";
   const [listing, { refetch }] = createResource(
-    () => ({ store: store(), query: applied(), page: page(), species: species() }),
-    (ask) => listStoreModules(ask.store, ask.query, ask.page, PER_PAGE, ask.species),
+    () => ({ store: store(), query: applied(), page: page(), species: species(), group: group(), namespace: namespace(), sort: sort() }),
+    (ask) => listStoreModules(ask.store, ask.query, ask.page, PER_PAGE, ask.species, { group: ask.group, namespace: ask.namespace, sort: ask.sort }),
   );
+  // The namespaces seen so far in this store, the chosen one included: the store has no list of them to ask for.
+  const [seenNamespaces, setSeenNamespaces] = createSignal<readonly string[]>([]);
+  createEffect(() => {
+    const items = listing.error ? [] : (listing.latest?.items ?? []);
+    const all = new Set([...untrack(seenNamespaces), ...items.map((m) => m.namespace), ...(namespace() ? [namespace()] : [])]);
+    if (all.size !== untrack(seenNamespaces).length) setSeenNamespaces([...all].sort((a, b) => a.localeCompare(b)));
+  });
   const [installed, { refetch: refetchInstalled }] = createResource(() => species() ?? "", (id) => listModules(id || null));
   const [busy, setBusy] = createSignal<string | null>(null);
   // Modules whose logo did not load: they show their icon instead of a broken picture.
@@ -90,7 +115,7 @@ export default function ModuleCatalog() {
           <label class="catalog-store user-choice">
             Store
             <select aria-label="Module store" value={store() ?? storeList().find((s) => s.default)?.key ?? ""}
-                    onChange={(event) => { setStore(event.currentTarget.value); setPage(1); }}>
+                    onChange={(event) => { setStore(event.currentTarget.value); setSeenNamespaces([]); setNamespace(""); }}>
               <For each={storeList()}>{(s) => <option value={s.key}>{s.label}</option>}</For>
             </select>
           </label>
@@ -105,6 +130,25 @@ export default function ModuleCatalog() {
             </select>
           </label>
         </Show>
+        <label class="catalog-store user-choice">
+          Show
+          <select aria-label="Which of the store's modules to show" value={group()} onChange={(event) => setGroup(event.currentTarget.value)}>
+            <For each={STORE_GROUPS}>{([value, words]) => <option value={value}>{words}</option>}</For>
+          </select>
+        </label>
+        <label class="catalog-store user-choice">
+          Namespace
+          <select aria-label="Namespace of the modules" value={namespace()} onChange={(event) => setNamespace(event.currentTarget.value)}>
+            <option value="">every namespace</option>
+            <For each={seenNamespaces()}>{(ns) => <option value={ns} selected={ns === namespace()}>{ns}</option>}</For>
+          </select>
+        </label>
+        <label class="catalog-store user-choice">
+          Order
+          <select aria-label="Order of the store's modules" value={sort()} onChange={(event) => setSort(event.currentTarget.value)}>
+            <For each={STORE_SORTS}>{([value, words]) => <option value={value}>{words}</option>}</For>
+          </select>
+        </label>
         <form class="ui fluid action input catalog-search" onSubmit={(event) => { event.preventDefault(); setApplied(query().trim()); setPage(1); }}>
           <input type="search" placeholder="Search the store by name or description" aria-label="Search the store" value={query()}
                  onInput={(event) => setQuery(event.currentTarget.value)} />
@@ -157,7 +201,7 @@ export default function ModuleCatalog() {
           </Match>
           <Match when={storePage()?.items.length === 0}>
             <p class="muted">
-              <Show when={species()} fallback={<>No module in this store matches “{applied()}”.</>}>
+              <Show when={species()} fallback={<>No module in this store matches what is chosen in the left panel<Show when={applied()}> and “{applied()}”</Show>.<Show when={narrowed()}> <button type="button" class="link-button" onClick={() => { setGroup(""); setNamespace(""); setQuery(""); setApplied(""); }}>Show all modules</button></Show></>}>
                 No module in this store is for {speciesName()} genomes yet<Show when={applied()}> and matches “{applied()}”</Show>. Every module published so far is for human.
               </Show>
             </p>

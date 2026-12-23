@@ -1729,9 +1729,13 @@ class FakeRegistry:
     def __exit__(self, *exc: object) -> None:
         return None
 
-    def list_modules(self, *, q: str | None = None, page: int = 1, per_page: int = 20) -> dict:
+    filters: list[tuple] = []
+
+    def list_modules(self, *, q: str | None = None, group: str | None = None, namespace: str | None = None,
+                     sort: str = "name", page: int = 1, per_page: int = 20) -> dict:
         FakeRegistry.asked.append(("list", self.url, q, page, per_page))
-        items = [c for c in STORE_CARDS if q is None or q in c["name"]]
+        FakeRegistry.filters.append((group, namespace, sort))
+        items = [c for c in STORE_CARDS if (q is None or q in c["name"]) and namespace in (None, c["namespace"])]
         return {"items": items, "total": len(items), "page": page, "per_page": per_page}
 
     def get_module(self, namespace: str, name: str) -> dict:
@@ -2749,6 +2753,21 @@ def test_the_store_states_each_module_s_species_and_filters_by_it(client: TestCl
     dogs = client.get("/api/store/modules", params={"species": "dog"}).json()
     assert ([i["name"] for i in dogs["items"]], dogs["filtered_out"]) == (["coat"], 3)
 
+
+
+def test_the_store_s_listing_namespace_and_order_are_passed_to_it(client: TestClient, store_home: Path,
+                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(FakeRegistry, "filters", [])
+    assert len(client.get("/api/store/modules").json()["items"]) == len(STORE_CARDS)
+    narrowed = client.get("/api/store/modules", params={"group": "curated", "namespace": "someone", "sort": "recent"}).json()
+    assert {i["namespace"] for i in narrowed["items"]} == {"someone"}
+    assert narrowed["total"] == sum(c["namespace"] == "someone" for c in STORE_CARDS)
+    # No choice sends no listing and no namespace (the store then hides its test namespaces), an empty one too.
+    client.get("/api/store/modules", params={"namespace": ""})
+    assert FakeRegistry.filters == [(None, None, "name"), ("curated", "someone", "recent"), (None, None, "name")]
+    for bad in ({"group": "everything"}, {"sort": "price"}):
+        assert client.get("/api/store/modules", params=bad).status_code == 422
+    assert len(FakeRegistry.filters) == 3
 
 
 def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_finds_it_by(

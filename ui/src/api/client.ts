@@ -283,8 +283,18 @@ export interface StorePage {
 
 export const listStores = (): Promise<ModuleStore[]> => get("/api/store/stores");
 
-export const listStoreModules = (store: string | null, query: string, page: number, perPage = 50, species: string | null = null): Promise<StorePage> =>
-  get(`/api/store/modules?${new URLSearchParams({ ...(store ? { store } : {}), ...(species ? { species } : {}), q: query, page: String(page), per_page: String(perPage) })}`);
+/** The store's own listings and orders, as the Catalog words them. Without a listing the store hides its test namespaces. */
+export const STORE_GROUPS = [["", "All modules"], ["featured", "Featured"], ["curated", "Curated"], ["popular", "Popular"], ["new", "New"], ["test", "Test and sandbox"]] as const;
+export const STORE_SORTS = [["name", "Name"], ["downloads", "Most downloaded"], ["recent", "Recently updated"], ["popular", "Most popular"]] as const;
+
+export interface StoreChoice { group?: string; namespace?: string; sort?: string }
+
+export const listStoreModules = (store: string | null, query: string, page: number, perPage = 50, species: string | null = null, choice: StoreChoice = {}): Promise<StorePage> =>
+  get(`/api/store/modules?${new URLSearchParams({
+    ...(store ? { store } : {}), ...(species ? { species } : {}), ...(choice.group ? { group: choice.group } : {}),
+    ...(choice.namespace ? { namespace: choice.namespace } : {}), ...(choice.sort ? { sort: choice.sort } : {}),
+    q: query, page: String(page), per_page: String(perPage),
+  })}`);
 
 export const listSpecies = (): Promise<Species[]> => get("/api/species");
 

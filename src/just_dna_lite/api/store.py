@@ -12,7 +12,7 @@ import json
 import os
 from collections.abc import Callable
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 import httpx
 from eliot import log_message
@@ -37,6 +37,11 @@ with environ_guard():
     from just_dna_registry.client import RegistryClient, RegistryError
 
 ClientFactory = Callable[[str, Optional[str]], RegistryClient]
+
+
+# The store's own listings and orders (just-dna-registry's `list_modules`; it answers 422 to any other word).
+StoreGroup = Literal["all", "featured", "curated", "popular", "new", "test"]
+StoreSort = Literal["name", "downloads", "recent", "stars", "popular"]
 
 
 class StoreInfo(BaseModel):
@@ -142,16 +147,20 @@ def _registry_failure(store: RegistryStore, exc: Exception) -> HTTPException:
 
 def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
            client: Optional[ClientFactory] = None, modules_dir: Optional[Path] = None,
-           species: Optional[str] = None) -> StorePage:
+           species: Optional[str] = None, group: Optional[StoreGroup] = None, namespace: Optional[str] = None,
+           sort: StoreSort = "name") -> StorePage:
     """A page of the store's modules. Each states its species and assembly: the store's card when it carries
     them (it does not yet), else this installation's `modules.yaml`, else human on GRCh38 (RM22). *species* (a
-    vocabulary id) leaves the other species' modules out of the page; the store itself cannot filter by it yet."""
+    vocabulary id) leaves the other species' modules out of the page; the store itself cannot filter by it yet.
+    *group* (one of the store's own listings), *namespace* and *sort* are the store's, passed as they are: the old
+    Catalog's three choices."""
     store = resolve_store(store_key)
     client = client or RegistryClient
     defaults = default_ids()
     try:
         with client(store.base_url, _token(store)) as c:
-            found = c.list_modules(q=q or None, page=page, per_page=per_page)
+            found = c.list_modules(q=q or None, group=group, namespace=namespace or None, sort=sort,
+                                       page=page, per_page=per_page)
     except (RegistryError, httpx.HTTPError) as exc:
         raise _registry_failure(store, exc) from exc
     items = []
