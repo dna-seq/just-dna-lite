@@ -260,6 +260,11 @@ def merge_module(mods: list[dict], labels: list[str],
         base = f"row-{module_slug}-{report_logic._SLUG_SAFE.sub('-', _key(pos['lead']))}"
         used[base] = used.get(base, 0) + 1
         pos["row_target"] = pos.get("risk_anchor") or (base if used[base] == 1 else f"{base}-{used[base]}")
+        # Kept on each person's row too: a module shown as one table per category builds its positions again from
+        # these rows (`compare_positions`), and a position without its id is a link that leads nowhere.
+        for cell in pos["cells"]:
+            if cell is not None:
+                cell["row_target"] = pos["row_target"]
     groups = report_logic.group_by_category(merged)
     old = {g.get("category") or g["title"]: g for m in mods for g in (m.get("groups") or [])}
     for g in groups or []:
@@ -411,6 +416,7 @@ def compare_positions(variants: list[dict], people: int, labels: Optional[list[s
         pos["all_inferred"] = all(c.get("restored") for c in present)
         pos["higher_risk"] = any(c.get("higher_risk") for c in present)
         pos["risk_anchor"] = next((c["risk_anchor"] for c in present if c.get("risk_anchor")), None)
+        pos["row_target"] = next((c["row_target"] for c in present if c.get("row_target")), None)
         pos["detail_groups"] = detail_groups(pos, labels or [])
         # The studies belong to the position, not to a person: shown once under the row (Anton, 2026-12-22).
         pos["studies_cell"] = next((c for c in present if c.get("studies")), None)

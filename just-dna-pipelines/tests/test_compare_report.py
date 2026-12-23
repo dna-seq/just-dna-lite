@@ -1160,6 +1160,9 @@ def test_at_a_glance_in_a_comparison_links_each_result_to_the_shared_row_and_nam
     drugs = {"module_name": "pgx", "positions": [{"lead": {"trait_label": "Clopidogrel"}, "row_target": "row-pgx-c"},
                                                  {"lead": {"trait_label": "Warfarin"}, "row_target": "row-pgx-w"},
                                                  {"lead": {"trait_label": "Warfarin"}, "row_target": "row-pgx-w2"}]}
+    # a module drawn as one table per category builds its positions again from the rows: each keeps its id
+    again = compare_report.compare_positions(merged["variants"], 3, ["Anton", "Livia", "Mia"])
+    assert {pos["lead"]["rsid"]: pos["row_target"] for pos in again} == by_rsid
     compare_report.link_glance_to_rows(summaries, [merged], [drugs])
     anton, livia, mia = (s["s"] for s in summaries)
     assert anton["clinvar"][0]["row"] == livia["clinvar"][0]["row"] == by_rsid["rs1"]

@@ -1626,6 +1626,13 @@ function revealRow(event, id, loaded) {
     }
     row.scrollIntoView({block: "center"});
     row.focus({preventScroll: true});
+    // A grid that is still drawing its rows moves the row after the first scroll: bring it back until it stays.
+    if (row.getBoundingClientRect) [400, 1200, 2500].forEach(function(ms) {
+        setTimeout(function() {
+            const box = row.getBoundingClientRect();
+            if (document.activeElement === row && (box.top < 0 || box.bottom > window.innerHeight)) row.scrollIntoView({block: "center"});
+        }, ms);
+    });
     try { history.replaceState(null, "", "#" + id); } catch (e) {}
 }
 
@@ -1818,7 +1825,7 @@ window.addEventListener("scroll", function() {
 {% macro heritability_label(h) %}
 {% set w = h | heritability_words %}
 {% if w.found %}<div class="heritability-label" data-heritability="found"><p class="her-head"><strong>Heritability of the whole trait</strong> <small>one figure for everything in this table, not for any single row</small></p>
-<div class="her-bars">{% for b in w.bars %}<div class="her-row" data-kind="{{ b.name }}"><span class="her-kind">{{ b.kind | capitalize }}</span>{% if b.low is not none %}<span class="her-bar" role="img" aria-label="{{ b.text }} of 100 %"><span class="her-fill" style="width: {{ b.low }}%"></span>{% if b.high > b.low %}<span class="her-range" style="left: {{ b.low }}%; width: {{ b.high - b.low }}%" title="The sources give {{ b.text }}"></span>{% endif %}</span><span class="her-value">{{ b.text }}</span>{% else %}<span class="her-bar her-empty"></span><span class="her-value her-none">{{ b.text }}</span>{% endif %}{% if b.note %}<small class="her-note">{{ b.note }}</small>{% endif %}</div>{% endfor %}</div>
+<div class="her-bars">{% for b in w.bars %}<div class="her-row" data-kind="{{ b.name }}"><span class="her-kind">{{ b.kind[:1] | upper }}{{ b.kind[1:] }}</span>{% if b.low is not none %}<span class="her-bar" role="img" aria-label="{{ b.text }} of 100 %"><span class="her-fill" style="width: {{ b.low }}%"></span>{% if b.high > b.low %}<span class="her-range" style="left: {{ b.low }}%; width: {{ b.high - b.low }}%" title="The sources give {{ b.text }}"></span>{% endif %}</span><span class="her-value">{{ b.text }}</span>{% else %}<span class="her-bar her-empty"></span><span class="her-value her-none">{{ b.text }}</span>{% endif %}{% if b.note %}<small class="her-note">{{ b.note }}</small>{% endif %}</div>{% endfor %}</div>
 <p class="her-foot"><span class="her-meaning">{{ w.meaning }}</span>{% if w.bars | selectattr("low", "ne", none) | list %} <small><span class="her-swatch her-fill"></span> the figure, or the lowest the sources give{% for b in w.bars if b.low is not none and b.high > b.low %}{% if loop.first %} · <span class="her-swatch her-range"></span> up to the highest{% endif %}{% endfor %}</small>{% endif %}</p></div>
 {% else %}<p class="heritability-label" data-heritability="missing"><strong>Heritability:</strong> this module gives no estimate for this section</p>{% endif %}
 {% endmacro %}
