@@ -62,7 +62,15 @@ jobs:
       # The browser test has its own job below. No JUST_DNA_PIPELINES_ROOT here: it breaks
       # test_status_describes_this_installation.
       - name: Run the root tests
-        run: uv run pytest tests/ -q --deselect tests/test_ui_click_through.py
+        env:
+          # Typer colours its help when it sees GitHub Actions, and the escape codes split the option names the
+          # tests look for.
+          NO_COLOR: "1"
+          TERM: dumb
+          _TYPER_FORCE_DISABLE_TERMINAL: "1"
+        run: |
+          uv run pytest tests/ -q --deselect tests/test_ui_click_through.py \
+            -m "not integration and not slow and not download and not large_download"
 
   browser:
     name: The new UI clicked through in a browser

@@ -1123,9 +1123,17 @@ def test_the_sample_listing_names_each_file_s_analysed_and_declared_build_its_li
     assert (lifted["plain"]["lifted_from"], lifted["plain"]["species"]) == (None, None)   # one sample's record is its own
 
 
+def _prs_catalog_or_skip() -> tuple:
+    """just-prs's catalog as the routes read it; a machine with no just-prs cache (GitHub's runner) has none to compare."""
+    try:
+        return prs_catalog.catalog()
+    except FileNotFoundError as missing:
+        pytest.skip(f"no just-prs cache on this machine: {missing}")
+
+
 def test_the_score_picker_searches_the_catalog_as_the_prs_tab_does(client: TestClient) -> None:
     """Expected sets come from just-prs's own search on the same catalog, never from counts read off the data."""
-    prs, with_reference = prs_catalog.catalog()
+    prs, with_reference = _prs_catalog_or_skip()
     expected = set(prs.search("coronary", genome_build=prs_catalog.GENOME_BUILD).select("pgs_id").collect()["pgs_id"])
     if not expected:
         pytest.skip("no PGS Catalog metadata in this cache")
@@ -1152,7 +1160,7 @@ def test_the_score_picker_searches_the_catalog_as_the_prs_tab_does(client: TestC
 
 def test_the_trait_picker_groups_the_catalog_as_the_prs_tab_does(client: TestClient) -> None:
     """Anton, 2026-12-22: the old tab let him pick scores by trait. Expected groups are rebuilt from just-prs's rows."""
-    prs, with_reference = prs_catalog.catalog()
+    prs, with_reference = _prs_catalog_or_skip()
     scores = prs.search("", genome_build=prs_catalog.GENOME_BUILD).collect()
     if scores.is_empty():
         pytest.skip("no PGS Catalog metadata in this cache")
