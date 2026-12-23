@@ -11,7 +11,7 @@ beside this file.
   needs the 0.13 libraries, so the worktree was fast-forwarded first) and reran all seven genomes: job 7007992
   (`runs/rerun/cohort7.sbatch`, 3 CPUs because the account's cap was full, log `cohort7-7007992.log`), which ends with
   the comparison and check-report. **The lead ran the same in parallel (654469747)**; I asked it to stop and kept the
-  page and the messages (654473137). When the job ends: click the tabs (`runs/seven-dm/check.py`), zip, post, send.
+  page and the messages (654473137). **Sent 23:10 CET**: under his message (654480005) and one direct message to Livia, Oksana, Winternewt, Anton and the lead (654480121; the four people are the lead's relay of Anton's words in its session, 654476236). Check-report 0 failed, 20 tabs clicked (`runs/cohort7-check/`). Not measured on a phone.
 - **Species in the new app landed (79e1201)**, posted with three pictures (654473328): `canDo` / `speciesProblem` in
   `client.ts`, tabs and New analysis by capability, the Details form on `GET /api/species`, `?species=` on the Catalog,
   browser test step `06c-other-species` (10 of 10 pass). Script `runs/species-ui/shots.py BASE OUT`. Not done: a
