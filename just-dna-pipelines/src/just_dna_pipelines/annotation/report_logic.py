@@ -3570,6 +3570,7 @@ def report_environment() -> jinja2.Environment:
     )
     env.filters["weight_color"] = _weight_color
     env.filters["pgx_evidence"] = pgx_evidence_label
+    env.filters["heritability_words"] = heritability_words
     env.filters["pgx_evidence_hint"] = pgx_evidence_hint
     env.filters["genotype_str"] = _genotype_str
     env.filters["dbsnp_url"] = dbsnp_url
@@ -3726,7 +3727,22 @@ def describe_groups(groups: Optional[list[dict]], module_dir: Optional[Path]) ->
 
 
 HERITABILITY_HEADING = "How heritable is it"
+# What a README cell says where no estimate exists (just-dna-curation's contract), and what the reader is shown:
+# "genes overall not yet found" read as "no genes were found" (the curator, 2026-12-23).
 HERITABILITY_NOT_FOUND = "not yet found"
+HERITABILITY_NO_ESTIMATE = "no estimate published"
+
+
+def heritability_words(h: Optional[dict]) -> dict:
+    """One heritability label as shown: ``parts`` (each measure with its estimate), ``none`` (the measures with
+    no published estimate, said once) and the README's ``meaning``. A section with no README row has neither
+    parts nor meaning: the module states no estimate, which is not the same as none being published."""
+    if not h or not h.get("found"):
+        return {"found": False, "parts": [], "none": [], "meaning": ""}
+    measures = (("genes overall", h["genes"]), ("common DNA spots", h["spots"]))
+    missing = [name for name, cell in measures if cell.strip().lower() in (HERITABILITY_NOT_FOUND, "")]
+    return {"found": True, "parts": [f"{name} {cell}" for name, cell in measures if name not in missing],
+            "none": missing, "meaning": h["meaning"]}
 
 
 def readme_heritability(module_dir: Optional[Path]) -> list[dict]:
@@ -4076,6 +4092,24 @@ def _phenotype_anchor(mod: dict) -> str:
     return mod.get("anchor") or f"module-{mod['module_name']}"
 
 
+def _strong_entry(v: dict) -> dict:
+    """A top-tier row as At a glance names it, read or inferred."""
+    return {
+        "gene": v["gene"], "rsid": v["rsid"], "genotype_str": v["genotype_str"], "direction": v["direction"],
+        # The conclusion's first sentence is the result in words; a module's `phenotype` may be only the
+        # trait's name ("Lipoprotein(a) level"), so it is the fallback.
+        "sentence": _first_sentence(v["conclusion"]) or v["phenotype"],
+        "modules": [],
+    }
+
+
+def _all_assumed(gene: dict) -> bool:
+    """Whether a gene-level result rests only on positions the file does not list, each read as the usual
+    letters (restoration's gates)."""
+    sites = gene.get("sites") or []
+    return bool(sites) and all(s.get("evidence") == EVIDENCE_RESTORED for s in sites)
+
+
 def build_opening_summary(
     longevity: Optional[dict],
     other_modules: list[dict],
@@ -4087,8 +4121,8 @@ def build_opening_summary(
     """The report's first screen (RM14 item 1): the few read, well-evidenced results, then every panel.
 
     Both readings of the public genomes' reports (2026-11-30) found the results that matter (a clotting
-    variant, ClinVar carrier findings) deep in the file after thousands of trait rows. Only rows read
-    from the VCF are named here, never inferred ones:
+    variant, ClinVar carrier findings) deep in the file after thousands of trait rows. Results read from
+    the VCF come first:
 
     * ``clinvar``: a (likely) pathogenic row, with its conditions and whether it is one copy;
     * ``strong``: a row in its module's top evidence tier (``tier:S``) whose effect has a direction;
@@ -4096,6 +4130,14 @@ def build_opening_summary(
     * ``phenotype_calls``: a gene-level result the phenotype caller called;
     * ``panels``: every module section, with its rows read and inferred and the positions it checked,
       so a panel with nothing to report is visibly a panel that ran.
+
+    Results that rest only on positions the file does not list are shown too, apart and marked (Anton,
+    2026-12-23: "Why do we exclude inferred results? We should just have to mark them so users know not to
+    rely on it much"; the model reviewer the same day: the statin Overview said it left inferred results out,
+    then showed a combined call resting on absent positions alone): ``inferred_strong`` (a top-tier row with a
+    direction), ``inferred_calls`` (a gene-level result none of whose positions the file lists) and
+    ``inferred_drugs`` (a guideline-level drug with inferred results only). A (likely) pathogenic row is never
+    inferred (restoration's gate), so ``clinvar`` has no twin.
 
     A variant seen by several modules is named once, with each module listed.
     """
@@ -4113,6 +4155,7 @@ def build_opening_summary(
 
     clinvar: dict[tuple[str, str], dict] = {}
     strong: dict[tuple[str, str], dict] = {}
+    inferred_strong: dict[tuple[str, str], dict] = {}
     panels: list[dict] = []
     for name, display, anchor, variants in sections:
         read = _called(variants)
@@ -4133,14 +4176,11 @@ def build_opening_summary(
                 if review and (entry["review"] is None or review["stars"] > entry["review"]["stars"]):
                     entry["review"] = review
             elif v["tier"] == "S" and v["direction"] in ("risk", "protective"):
-                entry = strong.setdefault(key, {
-                    "gene": v["gene"], "rsid": v["rsid"], "genotype_str": v["genotype_str"],
-                    "direction": v["direction"],
-                    # The conclusion's first sentence is the result in words; a module's `phenotype` may be
-                    # only the trait's name ("Lipoprotein(a) level"), so it is the fallback.
-                    "sentence": _first_sentence(v["conclusion"]) or v["phenotype"],
-                    "modules": [],
-                })
+                entry = strong.setdefault(key, _strong_entry(v))
+                entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
+        for v in variants:
+            if v.get("restored") and v["tier"] == "S" and v["direction"] in ("risk", "protective"):
+                entry = inferred_strong.setdefault((v["rsid"] or v["gene"], v["genotype_str"]), _strong_entry(v))
                 entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
         note = coverage_notes.get(name) or {}
         panels.append({
@@ -4151,13 +4191,16 @@ def build_opening_summary(
         })
 
     drugs: list[dict] = []
+    inferred_drugs: list[dict] = []
     for mod in pgx_modules:
         anchor = f"module-{mod['module_name']}"
         for d in mod["drugs"]:
             levels = {(v["evidence_level"] or "").upper() for v in _called(d["variants"])}
-            if levels & _GUIDELINE_LEVELS:
-                drugs.append({"drug": d["drug"], "genes": d["genes"], "evidence": min(levels & _GUIDELINE_LEVELS),
-                              "display_name": mod["display_name"], "anchor": anchor})
+            every = {(v["evidence_level"] or "").upper() for v in d["variants"]}
+            for found, into in ((levels, drugs), (set() if levels & _GUIDELINE_LEVELS else every, inferred_drugs)):
+                if found & _GUIDELINE_LEVELS:
+                    into.append({"drug": d["drug"], "genes": d["genes"], "evidence": min(found & _GUIDELINE_LEVELS),
+                                 "display_name": mod["display_name"], "anchor": anchor})
         note = coverage_notes.get(mod["module_name"]) or {}
         panels.append({
             "display_name": mod["display_name"], "anchor": anchor,
@@ -4170,9 +4213,12 @@ def build_opening_summary(
         # Its positions are the ones its results combine (`phenotype_members`), each read, assumed or
         # missing (RM14 item 6): an empty panel otherwise read as "nothing found" with no denominator.
         members = mod.get("members") or []
+        called = [g for g in mod["genes"] if g["status"] == "called"]
+        assumed = sum(1 for g in called if _all_assumed(g))
         panels.append({
             "display_name": mod.get("panel_name") or mod["display_name"], "anchor": _phenotype_anchor(mod),
-            "read": sum(1 for g in mod["genes"] if g["status"] == "called"), "inferred": None,
+            # A result none of whose positions the file lists is counted as inferred, as At a glance heads it.
+            "read": len(called) - assumed, "inferred": assumed if assumed else None,
             "sites": len(members) or None,
             "sites_read": sum(1 for m in members if m.get("evidence") == EVIDENCE_CALLED) if members else None,
             "unit": "results",
@@ -4190,16 +4236,16 @@ def build_opening_summary(
                 # letters (restoration's gates), and the result stands with that said (Anton, 2026-12-22: "it is
                 # full-genome sequencing and the stuff is known"; D-entry in docs/DECISIONS.md). It was hidden as
                 # "function unknown" from 2026-12-19.
-                "all_assumed": bool(g["sites"]) and all(s.get("evidence") == EVIDENCE_RESTORED for s in g["sites"]),
+                "all_assumed": _all_assumed(g),
                 "positions": len(g["sites"])}
 
     # Every gene the file could not decide is said, so the summary never falls back to "no drug with a prescribing
     # guideline" over an undecided pharmacogene (the model reviewer, statin 0.2.0/0.2.1, 2026-12-19).
-    phenotype_calls, phenotype_undecided = [], []
+    phenotype_calls, inferred_calls, phenotype_undecided = [], [], []
     for mod in phenotype_modules:
         for g in mod["genes"]:
             if g["status"] == "called" and g["phenotype"]:
-                phenotype_calls.append(_call(mod, g))
+                (inferred_calls if _all_assumed(g) else phenotype_calls).append(_call(mod, g))
             elif g["status"] in ("ambiguous", "not_assessable", "unknown"):
                 phenotype_undecided.append({"gene": g["gene"], "display_name": mod["display_name"],
                                             "anchor": _phenotype_anchor(mod), "status": g["status"],
@@ -4211,6 +4257,9 @@ def build_opening_summary(
         "drugs": sorted(drugs, key=lambda d: (d["evidence"], d["drug"])),
         "phenotype_calls": phenotype_calls,
         "phenotype_undecided": phenotype_undecided,
+        "inferred_strong": list(inferred_strong.values()),
+        "inferred_calls": inferred_calls,
+        "inferred_drugs": sorted(inferred_drugs, key=lambda d: (d["evidence"], d["drug"])),
         "panels": panels,
     }
 

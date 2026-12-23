@@ -1749,8 +1749,9 @@ window.addEventListener("scroll", function() {
 {% macro risk_list(rows, list_id, heading, show_module=false) %}{% if rows %}<nav class="risk-list" id="{{ list_id }}" aria-label="{{ heading }}"><p>{{ heading }} ({{ rows | length }})</p><ul class="risk-chips">{% for r in rows[:8] %}{{ risk_chip(r, show_module) }}{% endfor %}</ul>{% if rows | length > 8 %}<details><summary>and {{ rows | length - 8 }} more</summary><ul class="risk-chips">{% for r in rows[8:] %}{{ risk_chip(r, show_module) }}{% endfor %}</ul></details>{% endif %}</nav>{% endif %}{% endmacro %}
 {% macro heritability_note() %}<details class="section-howto"><summary>What heritability means</summary><p class="section-intro heritability-note">Heritability, beside each table, says how much of the difference between people in a population comes from genes overall (twin or family studies) and how much common DNA spots like these can see. It describes a population, not you, and neither it nor an odds ratio says how much of that difference this module's spots explain.</p></details>{% endmacro %}
 {% macro heritability_label(h) %}
-{% if h and h.found %}<p class="heritability-label" data-heritability="found"><strong>Heritability:</strong> genes overall {{ h.genes }} · common DNA spots {{ h.spots }} · <span class="her-meaning">{{ h.meaning }}</span></p>
-{% else %}<p class="heritability-label" data-heritability="missing"><strong>Heritability:</strong> not yet found</p>{% endif %}
+{% set w = h | heritability_words %}
+{% if w.found %}<p class="heritability-label" data-heritability="found"><strong>Heritability:</strong> {% for part in w.parts %}{{ part }} · {% endfor %}{% if w.none %}no estimate published for {{ w.none | join(" or for ") }} · {% endif %}<span class="her-meaning">{{ w.meaning }}</span></p>
+{% else %}<p class="heritability-label" data-heritability="missing"><strong>Heritability:</strong> this module gives no estimate for this section</p>{% endif %}
 {% endmacro %}
 
 {% macro meta_findings_block(findings) %}
@@ -2218,22 +2219,23 @@ window.addEventListener("scroll", function() {
             {% endfor %}
         </ul>
 {% endmacro %}
-{% macro glance_strong(s, os_, whose, whom, whom_is) %}
+{% macro glance_inferred_badge(whose) %}<span class="restored-badge" title="Not read in {{ whose }} file: it lists nothing at the position, so the usual (reference) letters are assumed. Weaker than a result that was read.">inferred</span>{% endmacro %}
+{% macro glance_strong(s, os_, whose, whom, whom_is, key="strong") %}
         <ul class="summary-list">
-            {% for f in s.strong %}
+            {% for f in s[key] %}
             <li>
-                <strong>{{ f.gene or f.rsid }}</strong> ({{ f.rsid }}, {{ f.genotype_str }}, {% if f.direction == "risk" %}raises risk{% else %}protective{% endif %}):
+                {% if key == "inferred_strong" %}{{ glance_inferred_badge(whose) }} {% endif %}<strong>{{ f.gene or f.rsid }}</strong> ({{ f.rsid }}, {{ f.genotype_str }}, {% if f.direction == "risk" %}raises risk{% else %}protective{% endif %}):
                 {{ f.sentence }}
                 <span class="summary-where">In {% for m in f.modules %}<a href="#{{ m.anchor }}">{{ m.display_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</span>
             </li>
             {% endfor %}
         </ul>
 {% endmacro %}
-{% macro glance_phenotype_calls(s, os_, whose, whom, whom_is) %}
+{% macro glance_phenotype_calls(s, os_, whose, whom, whom_is, key="phenotype_calls") %}
         <ul class="summary-list">
-            {% for f in s.phenotype_calls %}
+            {% for f in s[key] %}
             <li>
-                <strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.all_assumed %} ({% if f.positions == 1 %}its position is{% else %}all {{ f.positions }} positions are{% endif %} absent from the file and read as the usual letters, not read directly){% elif f.assumed %} (some positions assumed, not read){% endif %}.{% if f.sentence %} {{ f.sentence }}{% endif %}
+                {% if key == "inferred_calls" %}{{ glance_inferred_badge(whose) }} {% endif %}<strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.all_assumed %} ({% if f.positions == 1 %}its position is{% else %}all {{ f.positions }} positions are{% endif %} absent from the file and read as the usual letters, not read directly){% elif f.assumed %} (some positions assumed, not read){% endif %}.{% if f.sentence %} {{ f.sentence }}{% endif %}
                 <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
             </li>
             {% endfor %}
@@ -2249,6 +2251,20 @@ window.addEventListener("scroll", function() {
             </li>
             {% endfor %}
         </ul>
+{% endmacro %}
+{% macro glance_inferred_drugs(s, os_, whose, whom, whom_is) %}
+        <p class="summary-drugs">
+            {{ glance_inferred_badge(whose) }}
+            {% for d in s.inferred_drugs %}<a href="#{{ d.anchor }}">{{ d.drug }}</a>{% if d.genes %} ({{ d.genes | join(", ") }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.
+            A guideline (ClinPGx level 1A or 1B) exists for these drug and gene pairs, and {{ whose }} file lists
+            nothing at their positions, so the usual letters are assumed there. Any change to a medicine is
+            {% if os_.label %}{{ whose }}{% else %}your{% endif %} prescriber's decision.
+        </p>
+{% endmacro %}
+{% macro glance_inferred(s, os_, whose, whom, whom_is) %}
+        {% if s.inferred_strong %}{{ glance_strong(s, os_, whose, whom, whom_is, "inferred_strong") }}{% endif %}
+        {% if s.inferred_calls %}{{ glance_phenotype_calls(s, os_, whose, whom, whom_is, "inferred_calls") }}{% endif %}
+        {% if s.inferred_drugs %}{{ glance_inferred_drugs(s, os_, whose, whom, whom_is) }}{% endif %}
 {% endmacro %}
 {% macro glance_drugs(s, os_, whose, whom, whom_is) %}
         <p class="summary-drugs">
@@ -2416,21 +2432,25 @@ window.addEventListener("scroll", function() {
         <p class="section-kicker">Summary</p>
         <h2>At a glance</h2>
         <p class="section-intro">
-            The results read directly from each person's file that the modules rate best supported, a column per person.
-            Each links to its section, where its evidence and its limits are given. Results inferred from a missing
-            entry are not listed here.
+            The results the modules rate best supported, a column per person. Each links to its section, where its
+            evidence and its limits are given. Results read directly from a file come first; a result that rests on
+            positions a file does not list is in the last row, marked <span class="restored-badge">inferred</span>,
+            and deserves less weight.
         </p>
         <div class="table-shell"><div class="table-scroll">
         <table class="ui glance-table">
             <thead><tr><th>Kind of result</th>{% for os_ in opening_summaries %}<th id="summary{{ os_.label }}">{{ os_.label }}</th>{% endfor %}</tr></thead>
             <tbody>
-                {% for key, heading in [("clinvar", "Variants ClinVar lists as disease-causing"), ("strong", "Results in a module's top evidence tier"), ("phenotype_calls", "Combined results"), ("phenotype_undecided", "Not decided from the file"), ("drugs", "Drugs with a prescribing guideline for a genotype read in the file")] %}
-                {% if opening_summaries | map(attribute="s") | selectattr(key) | list %}
+                {% for key, heading in [("clinvar", "Variants ClinVar lists as disease-causing"), ("strong", "Results in a module's top evidence tier"), ("phenotype_calls", "Combined results"), ("phenotype_undecided", "Not decided from the file"), ("drugs", "Drugs with a prescribing guideline for a genotype read in the file"), ("inferred", "Inferred from positions the file does not list")] %}
+                {% set every_s = opening_summaries | map(attribute="s") | list %}
+                {% set shown = (every_s | selectattr(key) | list) if key != "inferred" else ((every_s | selectattr("inferred_strong") | list) + (every_s | selectattr("inferred_calls") | list) + (every_s | selectattr("inferred_drugs") | list)) %}
+                {% if shown %}
                 <tr>
                     <th scope="row">{{ heading }}</th>
                     {% for os_ in opening_summaries %}{% set s = os_.s %}{% set whose = os_.label ~ "'s" %}{% set whom = os_.label %}{% set whom_is = os_.label ~ " is" %}
                     <td data-person="{{ os_.label }}" data-kind="{{ key }}">
-                        {% if not s[key] %}<span class="muted">None read from {{ whose }} file.</span>
+                        {% if key == "inferred" %}{% if s.inferred_strong or s.inferred_calls or s.inferred_drugs %}{{ glance_inferred(s, os_, whose, whom, whom_is) }}{% else %}<span class="muted">None.</span>{% endif %}
+                        {% elif not s[key] %}<span class="muted">None read from {{ whose }} file.</span>
                         {% elif key == "clinvar" %}{{ glance_clinvar(s, os_, whose, whom, whom_is) }}
                         {% elif key == "strong" %}{{ glance_strong(s, os_, whose, whom, whom_is) }}
                         {% elif key == "phenotype_calls" %}{{ glance_phenotype_calls(s, os_, whose, whom, whom_is) }}
@@ -2449,18 +2469,22 @@ window.addEventListener("scroll", function() {
     {% endif %}
     {% for os_ in ([] if (comparison_overview and opening_summaries) else (opening_summaries or [{"label": "", "s": opening_summary}])) %}{% set opening_summary = os_.s %}{% set whose = (os_.label ~ "'s") if os_.label else "your" %}{% set whom = os_.label or "you" %}{% set whom_is = (os_.label ~ " is") if os_.label else "you are" %}
     {% if multi_section and opening_summary %}
-    {# The first screen (RM14 item 1): only results read from the file, never inferred ones, then every
-       section's status, so a section with nothing to show still reads as one that ran. #}
+    {# The first screen (RM14 item 1): the results read from the file, then the inferred ones under a heading of
+       their own, each marked (Anton, 2026-12-23), then every section's status, so a section with nothing to show
+       still reads as one that ran. #}
     {% set s = opening_summary %}
+    {% set s_read = s.clinvar or s.strong or s.drugs or s.phenotype_calls or s.phenotype_undecided %}
+    {% set s_inferred = s.inferred_strong or s.inferred_calls or s.inferred_drugs %}
     {% set counted = s.panels | selectattr("sites") | list | length > 0 %}
     <section class="report-section{% if comparison_overview %} person-col{% endif %}" id="summary{{ os_.label }}"{% if not comparison_overview %} data-tab="overview"{% endif %}>
         <p class="section-kicker">Summary</p>
         <h2>At a glance{% if os_.label %}: {{ os_.label }}{% endif %}</h2>
-        {% if s.clinvar or s.strong or s.drugs or s.phenotype_calls or s.phenotype_undecided %}
+        {% if s_read or s_inferred %}
         <p class="section-intro">
-            These are the results read directly from {{ whose }} file that the modules rate best supported. Each
-            links to its section, where its evidence and its limits are given. Results inferred from a
-            missing entry are not listed here.
+            These are the results the modules rate best supported. Each links to its section, where its evidence
+            and its limits are given.{% if s_read and s_inferred %} Results read directly from {{ whose }} file come first.{% endif %}{% if s_inferred %}
+            A result that rests on positions {{ whose }} file does not list is under its own heading{% if s_read %} at the end{% endif %},
+            marked <span class="restored-badge">inferred</span>, and deserves less weight.{% endif %}
         </p>
         {% if s.clinvar %}
         <h3 class="summary-heading">Variants ClinVar lists as disease-causing</h3>
@@ -2482,11 +2506,18 @@ window.addEventListener("scroll", function() {
         <h3 class="summary-heading">Drugs with a prescribing guideline for a genotype read in {{ whose }} file</h3>
         {{ glance_drugs(s, os_, whose, whom, whom_is) }}
         {% endif %}
+        {% if s_inferred %}
+        <h3 class="summary-heading" id="glance-inferred{{ os_.label }}">Inferred from positions {{ whose }} file does not list</h3>
+        <p class="section-intro">{{ whose | capitalize if whose == "your" else whose }} file lists nothing at the positions behind these results, and it reads the DNA
+            around them, so the usual (reference) letters are assumed there. That is likely on a whole-genome
+            file, but it was not read from {{ whose }} DNA. <a href="#inferred">More on inferred results</a></p>
+        {{ glance_inferred(s, os_, whose, whom, whom_is) }}
+        {% endif %}
         {% else %}
         <p class="section-intro">
-            No module found a result read from {{ whose }} file that it rates in its top evidence tier, no variant
-            ClinVar lists as disease-causing, and no drug with a prescribing guideline. The sections below
-            list everything that was matched.
+            No module found a result, read from {{ whose }} file or inferred, that it rates in its top evidence tier,
+            no variant ClinVar lists as disease-causing, and no drug with a prescribing guideline. The sections
+            below list everything that was matched.
         </p>
         {% endif %}
         {% if not comparison_overview %}

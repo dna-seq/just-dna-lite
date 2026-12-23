@@ -1848,10 +1848,12 @@ def _pgx_module(rows: list[dict]) -> dict:
                         "positions_inferred": sum(v["restored"] for v in variants)}}
 
 
-def test_the_opening_summary_names_only_read_results_in_the_top_tier_or_pathogenic() -> None:
+def test_the_opening_summary_names_top_tier_or_pathogenic_results_read_first_and_inferred_apart() -> None:
     """Both readings of the public genomes' reports (2026-11-30): the clotting variant and the ClinVar
-    carrier findings sat after thousands of trait rows. The first screen names them, and never an
-    inferred row, a lower tier or a row with no direction."""
+    carrier findings sat after thousands of trait rows. The first screen names them, never a lower tier or
+    a row with no direction. An inferred top-tier row or guideline drug is listed too, under a heading of
+    its own and marked (Anton, 2026-12-23: "Why do we exclude inferred results? We should just have to mark
+    them"), never among the read ones; an inferred pathogenic row is never named."""
     clinical = _summary_module("pathogenic", [
         _summary_row("rs61751374", "ABCA4", ["A", "G"], clin_sig="pathogenic",
                      phenotype="autosomal recessive ABCA4-related retinopathy|not provided|Retinitis pigmentosa"),
@@ -1881,6 +1883,8 @@ def test_the_opening_summary_names_only_read_results_in_the_top_tier_or_pathogen
     assert [m["name"] for m in abca4["modules"]] == ["pathogenic", "cardio"]
     assert [(f["gene"], f["sentence"]) for f in s["strong"]] == [("F5", "CT carriers have 3.5-4.4x risk of thrombosis.")]
     assert [(d["drug"], d["evidence"]) for d in s["drugs"]] == [("clopidogrel", "1A")]
+    assert [f["gene"] for f in s["inferred_strong"]] == ["INFS"]
+    assert [(d["drug"], d["evidence"]) for d in s["inferred_drugs"]] == [("warfarin", "1A")]
     panels = {p["display_name"]: (p["read"], p["inferred"]) for p in s["panels"]}
     assert panels == {"Pathogenic": (3, 1), "Thrombophilia": (3, 1), "Cardio": (1, 0), "Drug response": (2, 1)}
 
@@ -1890,7 +1894,17 @@ def test_the_opening_summary_names_only_read_results_in_the_top_tier_or_pathogen
     # the condition is named recessive, so the summary says carrier outright, never both branches (Anton, 2026-12-22)
     assert "Carrier: recessive condition, one copy</span>" in html
     assert "If the condition is recessive" not in html and "can tell which applies" not in html
-    assert "INFP" not in html.split('id="module-pathogenic"')[0]
+    glance = html.split('id="module-pathogenic"')[0]
+    assert "INFP" not in glance
+    # every inferred result sits after the read ones, under its own heading, each carrying the badge
+    read_part, inferred_part = glance.split('id="glance-inferred"')
+    inferred_part = inferred_part.split("What each section read")[0]
+    assert "F5" in read_part and "INFS" not in read_part
+    assert read_part.split('id="summary"')[1].count('class="restored-badge"') == 1  # the introduction's own
+    assert "INFS" in inferred_part and "F5" not in inferred_part
+    assert "warfarin" in inferred_part and "clopidogrel" not in inferred_part and "warfarin" not in read_part
+    assert inferred_part.count('class="restored-badge"') == 2  # the row and the drug line
+    assert "are not listed here" not in glance and "marked <span" in " ".join(glance.split())
 
 
 @pytest.mark.parametrize(("conditions", "zygosity", "kind", "label"), [
@@ -1917,11 +1931,12 @@ def test_an_opening_summary_with_no_finding_says_so_and_still_lists_every_sectio
     trait = _summary_module("bigfive", [_summary_row("rs1", "G", ["A", "T"], weight=0.2, state="significant",
                                                      direction="unknown", flags=["tier:S"])])
     neutral = _summary_module("vo2max", [_summary_row("rs2", "H", ["A", "T"], "restored_hom_ref", weight=0.2,
-                                                      state="protective", flags=["tier:S"])])
+                                                      state="protective", flags=["tier:A"])])
     s = report_logic.build_opening_summary(None, [trait, neutral], [], [], {"vo2max": {"sites": 9, "read": 4}}, {})
-    assert not (s["clinvar"] or s["strong"] or s["drugs"] or s["phenotype_calls"])
-    html = _render(other_modules=[trait, neutral], opening_summary=s)
-    assert "No module found a result read from your file" in html
+    assert not any(v for k, v in s.items() if k != "panels")
+    html = " ".join(_render(other_modules=[trait, neutral], opening_summary=s).split())
+    assert "No module found a result, read from your file or inferred," in html
+    assert 'id="glance-inferred"' not in html
     assert "<td>4 of 9</td>" in html and "<td>not counted</td>" in html
     uncounted = report_logic.build_opening_summary(None, [trait, neutral], [], [], {}, {})
     assert "Module positions read" not in _render(other_modules=[trait, neutral], opening_summary=uncounted)
@@ -3136,13 +3151,13 @@ def _slco(status: str, evidences: list[str], phenotype: str = "Normal Function")
 
 @pytest.mark.parametrize(("status", "evidences", "where"), [
     ("called", [EVIDENCE_CALLED, EVIDENCE_RESTORED], "phenotype_calls"),          # partly read: a read result
-    ("called", [EVIDENCE_RESTORED] * 35, "phenotype_calls"),                      # SIMHIFQTILQ: none listed, all assumed
+    ("called", [EVIDENCE_RESTORED] * 35, "inferred_calls"),                       # SIMHIFQTILQ: none listed, all assumed
     ("ambiguous", [EVIDENCE_CALLED, EVIDENCE_RESTORED], "phenotype_undecided"),   # Anton, the partial control
     ("not_assessable", ["no_call"] * 35, "phenotype_undecided"),                  # the missing control
 ], ids=["partly-read", "all-assumed", "ambiguous", "nothing-read"])
 def test_a_combined_result_lands_in_the_summary_by_what_was_read(status, evidences, where) -> None:
     summary = report_logic.build_opening_summary(None, [], [], [_slco(status, evidences)], {}, {})
-    lists = {k: summary[k] for k in ("phenotype_calls", "phenotype_undecided")}
+    lists = {k: summary[k] for k in ("phenotype_calls", "inferred_calls", "phenotype_undecided")}
     assert [k for k, v in lists.items() if v] == [where]
     two = [{**_module_data([_build_variant(_trait_row(r, 0.0, "risk"), {})]), "module_name": name}
            for r, name in (("rs1", "one"), ("rs2", "two"))]  # At a glance opens a report of several sections
@@ -3154,6 +3169,15 @@ def test_a_combined_result_lands_in_the_summary_by_what_was_read(status, evidenc
         # as "function unknown" from 2026-12-19
         assert "all 35 positions are absent from the file and read as the usual letters, not read directly" in html
         assert "function unknown" not in html and "Normal Function" in html
+        # Anton and the model reviewer, 2026-12-23 (statin 0.3.0): it stands under the inferred heading, marked,
+        # never under a sentence saying inferred results are left out, and the section table counts it as inferred
+        assert "are not listed here" not in html and "<h3 class=\"summary-heading\">Combined results</h3>" not in html
+        inferred = html.split('id="glance-inferred"')[1].split("What each section read")[0]
+        assert "Normal Function" in inferred and 'class="restored-badge"' in inferred
+        assert [(p["read"], p["inferred"]) for p in summary["panels"]] == [(0, 1)]
+    if where == "phenotype_calls":
+        assert [(p["read"], p["inferred"]) for p in summary["panels"]] == [(1, None)]
+        assert 'id="glance-inferred"' not in html
     if where == "phenotype_undecided":
         assert "whether a prescribing guideline applies to you cannot be said from it" in html
 
@@ -3216,6 +3240,27 @@ def test_a_one_table_module_takes_its_only_row_and_a_grouped_one_does_not(tmp_pa
     assert report_logic.readme_heritability(None) == []
 
 
+@pytest.mark.parametrize(("genes", "spots", "parts", "none"), [
+    ("about 66 %", "about 6 %", ["genes overall about 66 %", "common DNA spots about 6 %"], []),
+    ("about 66 %", "not yet found", ["genes overall about 66 %"], ["common DNA spots"]),
+    ("Not yet found", "about 6 %", ["common DNA spots about 6 %"], ["genes overall"]),
+    ("not yet found", " NOT YET FOUND ", [], ["genes overall", "common DNA spots"]),
+    ("not yet found in twins", "", ["genes overall not yet found in twins"], ["common DNA spots"]),
+], ids=["both", "spots-missing", "genes-missing", "neither", "longer-cell-kept"])
+def test_a_heritability_cell_with_no_estimate_is_said_as_no_estimate_published(genes, spots, parts, none) -> None:
+    """The curator, 2026-12-23: "genes overall not yet found · common DNA spots not yet found" reads as "no genes
+    found"; what is missing is a published estimate. Only the contract's exact cell is reworded."""
+    w = report_logic.heritability_words({"found": True, "genes": genes, "spots": spots, "meaning": "Low"})
+    assert (w["parts"], w["none"], w["meaning"]) == (parts, none, "Low")
+    html = _render(other_modules=[{**_module_data([_build_variant(_trait_row("rs1", 0.0, "risk"), {})]),
+                                   "heritability": {"found": True, "genes": genes, "spots": spots, "meaning": "Low"}}])
+    label = re.search(r'<p class="heritability-label" data-heritability="found">(.*?)</p>', html, re.S).group(1)
+    assert ("no estimate published for " + " or for ".join(none) in label) is bool(none)
+    assert all(part in label for part in parts)
+    assert report_logic.heritability_words(None)["found"] is False
+    assert report_logic.heritability_words({"found": False}) == {"found": False, "parts": [], "none": [], "meaning": ""}
+
+
 def test_two_rows_for_one_section_are_ambiguous(tmp_path) -> None:
     (tmp_path / "README.md").write_text(_HERITABILITY_README.replace(
         "| HDL cholesterol |", "| LDL cholesterol (LDL) | about 50 % | x | y |\n| HDL cholesterol |"), encoding="utf-8")
@@ -3239,7 +3284,11 @@ def test_every_table_shows_its_heritability_with_rows_closed(tmp_path, grouped) 
     if grouped:
         assert [state for state, _ in labels] == ["found", "missing"]
         assert "about 66 %" in labels[0][1] and "Moderate to high" in labels[0][1]
-        assert "not yet found" in labels[1][1] and "%" not in labels[1][1]
+        # no README row: the module gives no estimate, said as that, never as nothing found
+        assert "this module gives no estimate" in labels[1][1] and "%" not in labels[1][1]
+        # a cell the README fills with "not yet found" (the curator, 2026-12-23: read as "no genes were found")
+        assert "about 66 % (adult twins) · no estimate published for common DNA spots ·" in labels[0][1]
+        assert "not yet found" not in html
         # The label sits under its heading and before its table, outside any row a reader must open.
         heading = html.index('id="module-synthetic-group2"')
         assert heading < html.index('data-heritability="missing"') < html.index("<table", heading)

@@ -775,9 +775,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   else `unexplained`; `report_logic.COVERAGE_REASON_TEXT` words them. A module without coordinates has
   none. On Anton's genome Big Five 3.0.0 reads 1,519 of 1,569 (2, 8, 30, 10, 0 unexplained). Tests:
   `just-dna-pipelines/tests/test_site_coverage.py`.
-- **A multi-section report opens on *At a glance*** (`build_opening_summary`, RM14 item 1): read rows only, never
-  inferred ones, that ClinVar lists as (likely) pathogenic (conditions from the row's `phenotype`, with an inheritance label read from those names, `inheritance_of` / `inheritance_label`: "Carrier: recessive condition, one copy", its meaning on hover, and "inheritance not stated by ClinVar" where the names say neither; never both branches with "a genetic counsellor can tell which applies": Anton, 2026-12-22, D7), rows in a module's `tier:S` with a risk or protective direction (the conclusion's first sentence),
-  drugs with a read 1A/1B result, called phenotype results (a call none of whose positions the file lists is shown too, saying all its positions are absent from the file and read as the usual letters: Anton, 2026-12-22, D6, "it is full-genome sequencing and the stuff is known"; from 2026-12-19 it was hidden as "function unknown" on the model reviewer's statin review. Every ambiguous or unread gene is listed as *Not decided from your file*, so the summary never falls back to "no drug with a prescribing guideline" over it), then each section's read and inferred counts. One
+- **A multi-section report opens on *At a glance*** (`build_opening_summary`, RM14 item 1): first read rows that ClinVar lists as (likely) pathogenic (conditions from the row's `phenotype`, with an inheritance label read from those names, `inheritance_of` / `inheritance_label`: "Carrier: recessive condition, one copy", its meaning on hover, and "inheritance not stated by ClinVar" where the names say neither; never both branches with "a genetic counsellor can tell which applies": Anton, 2026-12-22, D7), rows in a module's `tier:S` with a risk or protective direction (the conclusion's first sentence),
+  drugs with a read 1A/1B result, called phenotype results (a call none of whose positions the file lists is shown too, saying all its positions are absent from the file and read as the usual letters: Anton, 2026-12-22, D6, "it is full-genome sequencing and the stuff is known"; from 2026-12-19 it was hidden as "function unknown" on the model reviewer's statin review. Every ambiguous or unread gene is listed as *Not decided from your file*, so the summary never falls back to "no drug with a prescribing guideline" over it), then each section's read and inferred counts. **Inferred results are shown too, apart and
+  marked** (Anton, 2026-12-23: "Why do we exclude inferred results? We should just have to mark them so users know not
+  to rely on it much"): under *Inferred from positions your file does not list*, each with the inferred badge, an
+  inferred top-tier row with a direction (`inferred_strong`), a combined result none of whose positions the file lists
+  (`inferred_calls`, never under *Combined results*, and counted in the section table's Inferred column) and a
+  guideline-level drug with inferred results only (`inferred_drugs`); a comparison gives them its last row. One
   variant in several modules is named once. Sections order clinical (a row with `clin_sig`), then directional,
   then trait (`medical_sections_first`). Tests: `tests/test_report_logic.py`.
 - **An empty ClinVar panel says what it looked for** (`clinvar_panel_positions`: distinct positions its lead
@@ -813,8 +817,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   overall (twin or family studies) | Common DNA spots | What it means |`, the first cell a row `category`), and
   `heritability_for` matches each group's category the way trait descriptions are matched (exact, then expansion set
   aside; two matches read as not found); a one-table module takes a README's only row, and Longevity Map's pathway
-  tables share one label. A section with no row keeps the label, "Heritability: not yet found", never a neighbour's
-  figure or a zero. One sentence per section (`heritability_note`) says it describes a population, not the reader,
+  tables share one label. A section with no row keeps the label, "Heritability: this module gives no estimate for this
+  section", never a neighbour's figure or a zero; a README cell "not yet found" is shown as "no estimate published for
+  genes overall" (or "for common DNA spots", `heritability_words`; the curator, 2026-12-23: "genes overall not yet
+  found" read as "no genes were found"). One sentence per section (`heritability_note`) says it describes a population, not the reader,
   and is not what the panel explains. The run manifest lists each table's label under `heritability`. Tests:
   `tests/test_report_logic.py`.
 - **Higher-risk rows are red and first, and reachable from the summary** (issue 46; the maintainer, 2026-12-20, of
