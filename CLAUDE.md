@@ -815,7 +815,15 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   scores are one row per score, a column per person** (`compare_report.compare_scores`; Anton, 2026-12-22: "21 unnamed
   rows"): a module's own scores (`pgs_compare`, `module_pgs_scores.html.j2`) and the section of scores computed per
   sample (`prs_compare`, `prs_section.html.j2`; before 2026-12-23 a comparison showed the first person's section alone,
-  as "Your percentile"), each cell naming the reference group that person was placed among. **Above a module's score table stand the PRS tab's
+  as "Your percentile"), each cell naming the reference group that person was placed among. **A drug-response module every person ran is
+  one table** (`compare_report.merge_drug_response`, `pgx_compare`; Anton, 2026-12-23: "why in a cohort report I see
+  Anton Kulaga only"): every person's rows of every drug go through `merge_module` under a `merge_key` of drug,
+  position, kind of effect and evidence level, so one position ClinPGx annotates twice for a drug stays two rows; the
+  *Medicine* column (`compare_table`'s `phenotype_head`) names the drug with the kind of effect and the evidence in
+  words under it, and each person's finding is the conclusion's first sentence. One only some people ran keeps its
+  per-person sections. **ClinPGx's evidence level is never a bare code** (`report_logic.pgx_evidence_label`,
+  `PGX_EVIDENCE_WORDS`, the `pgx_evidence` filter; his "wtf is 1A?"): "Guideline-backed (ClinPGx level 1A)", its
+  meaning on hover and in the details, in single reports too. **Above a module's score table stand the PRS tab's
   distribution charts, one per trait** (`annotation/score_chart.py`; Anton, 2026-12-23: "proper prs charts like in old
   ui"): just-prs's `plot_trait_scores` over each person's scored rows (the view row's `scored`), grouped by curated
   concept, else mapped trait, else reported trait, drawn to SVG with vl-convert (a runtime dependency since 69639f2: as a development one it broke every install

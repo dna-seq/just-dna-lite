@@ -698,7 +698,8 @@ def test_a_pharm_variant_citation_renders_beside_its_evidence_grade():
     assert variant["pmid"] == "24918167"
     html = _render(other_modules=[_module_data([variant])])
     assert "https://pubmed.ncbi.nlm.nih.gov/24918167/" in html
-    assert "Evidence level" in html
+    # The grade in words, its code after it, never the bare code (Anton, 2026-12-23: "wtf is 1A?").
+    assert "Guideline-backed (ClinPGx level 1A)" in html and "<td>1A</td>" not in html
 
     # a weights-led row states no pmid of its own and gets no citation row
     plain = _build_variant({"rsid": "rs1", "gene": "G", "genotype": ["A", "T"], "module": "m",

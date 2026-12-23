@@ -463,6 +463,7 @@ table.compare-overview th.person-group { text-align: center; }
 .position-studies { max-width: 100%; }
 .position-studies .nested-table-shell { overflow-x: auto; }
 .evidence-papers a { white-space: nowrap; }
+.trait-note { color: var(--muted, #52606d); }
 .score-charts { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.5rem 0 0.8rem; }
 .score-chart { flex: 0 1 38rem; min-width: 0; margin: 0; padding: 0.6rem 0.8rem; border: 1px solid var(--line, #d9e2ec); border-radius: 8px; background: #fff; }
 .score-chart figcaption { font-weight: 700; margin-bottom: 0.3rem; }
@@ -999,7 +1000,7 @@ function gridRowData(tr, n, people) {
     const data = {
         id: n, anchor: tr.id || "", risk: tr.classList.contains("risk-row"), kind: tr.getAttribute("data-kind") || "",
         gene: html(".gene-cell"), geneSort: text(".gene-cell").toLowerCase(), tier: html(".tier-cell"),
-        tierSort: GRID_TIERS.indexOf(tier) === -1 ? 9 : GRID_TIERS.indexOf(tier), phenotype: text(".phenotype-cell"),
+        tierSort: GRID_TIERS.indexOf(tier) === -1 ? 9 : GRID_TIERS.indexOf(tier), phenotype: text(".phenotype-cell"), phenotypeHtml: html(".phenotype-cell"),
         evidence: html(".evidence-cell"), evidenceSort: papers ? Number(papers[1]) : 0,
         detailId: detail ? detail.id : "", detailRow: detail && !detail.hasAttribute("data-deferred") ? detail : null,
         text: tr.textContent.toLowerCase(), open: false, people: []
@@ -1042,7 +1043,8 @@ function showCompareGrid(tbody, part) {
     ];
     if (has("th.tier-head")) columns.push({title: "Tier", field: "tierSort", width: 86, hozAlign: "center", cssClass: "tier-cell", sorter: "number",
         formatter: function(c) { return c.getData().tier; }, headerTooltip: "Evidence tier on this module's own scale (S strongest, then A to D)."});
-    if (has("th.phenotype-head")) columns.push({title: "Phenotype", field: "phenotype", width: 130, cssClass: "phenotype-cell", formatter: function(c) { return gridEscape(c.getValue()); }});
+    const phenotypeHead = table.tHead.querySelector("th.phenotype-head");
+    if (phenotypeHead) columns.push({title: gridEscape(phenotypeHead.textContent.trim()), field: "phenotype", width: 170, cssClass: "phenotype-cell", formatter: function(c) { return c.getData().phenotypeHtml; }});
     if (has("th.evidence-head")) columns.push({title: "Evidence", field: "evidenceSort", width: 200, cssClass: "evidence-cell", sorter: "number",
         formatter: function(c) { return c.getData().evidence; }, headerTooltip: "The studies' population, the papers with links to PubMed, and whose ancestry the studies include. Sorts by the number of papers."});
     people.forEach(function(name, slot) {
@@ -1800,7 +1802,7 @@ window.addEventListener("scroll", function() {
             {% endif %}
             {{ variant_detail_row("Drug", v.drug) }}
             {{ variant_detail_row("Response", v.response) }}
-            {{ variant_detail_row("Evidence level", v.evidence_level) }}
+            {% if v.evidence_level %}<tr><th>Evidence</th><td>{{ v.evidence_level | pgx_evidence }}. {{ v.evidence_level | pgx_evidence_hint }}</td></tr>{% endif %}
             {# `pharm_variants.pmid` (0.7): the citation for this row's own claim, a different axis
                from the evidence grade above — both rows or neither. #}
             {% if v.pmid %}
@@ -1942,7 +1944,7 @@ window.addEventListener("scroll", function() {
    side. `positions` comes from `compare_report.compare_positions`. #}
 {% macro compare_genotype(v) %}{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}{% endmacro %}
 
-{% macro compare_rows(positions, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier) %}
+{% macro compare_rows(positions, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier, phenotype_head="Phenotype") %}
 <tbody id="{{ tbody_id }}">
     {% for pos in positions %}
     {% set v = pos.lead %}
@@ -1951,7 +1953,7 @@ window.addEventListener("scroll", function() {
         <td class="detail-column"><button type="button" class="detail-toggle" aria-controls="{{ detail_id }}" aria-expanded="false" title="Open each person's details" onclick="toggleVariantDetails(event, this)">+</button></td>
         <td class="gene-cell">{% if v.gene %}{% set ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none)|ensembl_gene_url %}{% set gene_url = ens or v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener" title="{{ 'Ensembl' if ens else 'HGNC' }}: {{ v.gene }}">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener" title="dbSNP: {{ v.rsid }}">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small><br><span class="compare-badge compare-{{ pos.kind }}">{{ pos.label.split(". ")[0] }}</span>{% if v.biology %}<span class="consequence-badge region-{{ v.biology.region or 'between' }}{% if v.biology.protein_changing %} protein{% endif %}" title="Where and what the variant is, as Ensembl predicts it: {{ v.biology.consequence }}. A prediction, not a study result.">{{ v.biology.label }}{% if v.biology.where %} · {{ v.biology.where.replace(" of ", "/") }}{% endif %}</span>{% endif %}</td>
         {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
-        {% if show_phenotype %}<td class="phenotype-cell" data-label="Phenotype">{{ v.trait_label }}</td>{% endif %}
+        {% if show_phenotype %}<td class="phenotype-cell" data-label="{{ phenotype_head }}">{{ v.trait_label }}{% if v.trait_note %}<br><small class="trait-note"{% if v.trait_note_hint %} title="{{ v.trait_note_hint }}"{% endif %}>{{ v.trait_note }}</small>{% endif %}</td>{% endif %}
         {% if show_evidence %}<td class="evidence-cell" data-label="Evidence">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label">{{ e.agreement }}</small>{% set pmids = ((pos.studies_cell.studies if pos.studies_cell else []) | map(attribute="pmid") | select | unique | list) %}{% if pmids %}<br><small class="evidence-papers">{% for pmid in pmids[:3] %}<a href="https://pubmed.ncbi.nlm.nih.gov/{{ pmid }}/" target="_blank" rel="noopener" title="Open this paper on PubMed">PMID {{ pmid }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% if pmids | length > 3 %} and {{ pmids | length - 3 }} more in the details{% endif %}</small>{% endif %}{% set ns_anc = namespace(inc=[], sps=[], other=false) %}{% for c in pos.cells %}{% if c %}{% if c.ancestry_match == "included" %}{% set ns_anc.inc = ns_anc.inc + [people[loop.index0].label] %}{% set ns_anc.sps = ns_anc.sps + [people[loop.index0].superpopulation] %}{% else %}{% set ns_anc.other = true %}{% endif %}{% endif %}{% endfor %}{% if ns_anc.inc | length > 1 and not ns_anc.other and ns_anc.sps | unique | list | length == 1 %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of the inferred ancestry of {{ ns_anc.inc | join(' and ') }}.">✓ includes {{ "everyone" if (people | length > 2 and ns_anc.inc | length == people | length) else ns_anc.inc | join(" and ") }}'s ancestry{% if ns_anc.sps[0] %} ({{ ns_anc.sps[0] }}){% endif %}</small>{% else %}{% for c in pos.cells %}{% if c %}{{ compare_ancestry_note(c, people[loop.index0]) }}{% endif %}{% endfor %}{% endif %}{% else %}–{% endif %}</td>{% endif %}
         {% for c in pos.cells %}{% set slot = loop.index0 %}
         {% if c %}
@@ -1989,7 +1991,7 @@ window.addEventListener("scroll", function() {
 {# Whose ancestry the studies include, per person: "you" is wrong in a report for several people. #}
 {% macro compare_ancestry_note(v, person) %}{% set m = v.ancestry_match %}{% set sp = person.superpopulation %}{% if m == "included" %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of {{ person.label }}'s inferred ancestry.">✓ includes {{ person.label }}'s ancestry{% if sp %} ({{ sp }}){% endif %}</small>{% elif m == "not_included" %}<br><small class="ancestry-match not-included" title="Every study of this result names its ancestry, and none is {{ person.label }}'s.">⚠ no study in {{ person.label }}'s ancestry{% if sp %} ({{ sp }}){% endif %}</small>{% endif %}{% endmacro %}
 
-{% macro compare_table(positions, tbody_id, people) %}
+{% macro compare_table(positions, tbody_id, people, phenotype_head="Phenotype") %}
 {% set rows = positions | map(attribute="cells") | sum(start=[]) | select | list %}
 {% set show_result = rows | selectattr("phenotype") | list | length > 0 %}
 {% set show_bar = (rows | selectattr("effect_bar") | list | length > 0) or (rows | selectattr("effect_reported") | list | length > 0) or (rows | selectattr("effect_study") | list | length > 0) %}
@@ -1999,17 +2001,17 @@ window.addEventListener("scroll", function() {
 {% if rows | selectattr("effect_bar") | list %}{{ effect_bar_key(rows) }}{% endif %}
 {% set read = positions | rejectattr("all_inferred") | list %}
 {% set inferred = positions | selectattr("all_inferred") | list %}
-{% if read %}{{ compare_table_shell(read, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier) }}
+{% if read %}{{ compare_table_shell(read, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier, phenotype_head) }}
 {% else %}<p class="empty-message">Nothing here was read from either file: every result below is inferred.</p>{% endif %}
 {% if inferred %}
 <details class="inferred-fold">
     <summary>{{ inferred | length }} position{% if inferred | length != 1 %}s{% endif %} inferred for everyone: no file lists anything there, so the usual genotype is assumed</summary>
-    {{ compare_table_shell(inferred, tbody_id ~ "Inferred", people, show_result, show_bar, show_evidence, show_phenotype, show_tier) }}
+    {{ compare_table_shell(inferred, tbody_id ~ "Inferred", people, show_result, show_bar, show_evidence, show_phenotype, show_tier, phenotype_head) }}
 </details>
 {% endif %}
 {% endmacro %}
 
-{% macro compare_table_shell(positions, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier) %}
+{% macro compare_table_shell(positions, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier, phenotype_head="Phenotype") %}
 {% set per = 1 + (1 if show_result else 0) + (1 if show_bar else 0) %}
 {# How to read the table, beside it rather than in the page's header (astra's round 2, 2026-12-22). #}
 <p class="compare-help">One row per position and a column per person; the badge under the gene says how they compare. Click a row to see what the module says, once per genotype, and the studies behind the position; click a person's result to open the row on that person.<span class="wide-only"> Click a person's name to sort by their results.</span></p>
@@ -2022,7 +2024,7 @@ window.addEventListener("scroll", function() {
                     <th class="detail-column" rowspan="2">Details</th>
                     <th class="gene-head" rowspan="2" title="Gene and rsID; the badge says how the people's genotypes compare here.">Gene</th>
                     {% if show_tier %}<th class="tier-head" rowspan="2" title="Evidence tier on this module's own scale (S strongest, then A to D).">Tier</th>{% endif %}
-                    {% if show_phenotype %}<th class="phenotype-head" rowspan="2">Phenotype</th>{% endif %}
+                    {% if show_phenotype %}<th class="phenotype-head" rowspan="2">{{ phenotype_head }}</th>{% endif %}
                     {% if show_evidence %}<th class="evidence-head" rowspan="2" title="The studies' population; papers counted by PubMed id; whether the evidence rests on one source; whose ancestry the studies include.">Evidence</th>{% endif %}
                     {% for p in people %}<th class="person-group person-start person-{{ loop.index0 }}" colspan="{{ per }}">{{ p.label }}</th>{% endfor %}
                 </tr>
@@ -2034,7 +2036,7 @@ window.addEventListener("scroll", function() {
                     {% endfor %}
                 </tr>
             </thead>
-            {{ compare_rows(positions, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier) }}
+            {{ compare_rows(positions, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier, phenotype_head) }}
         </table>
     </div>
     {{ table_controls(tbody_id, positions | length, true) }}
@@ -2621,6 +2623,23 @@ window.addEventListener("scroll", function() {
     </section>
     {% endfor %}
 
+    {# A comparison: one table for everyone, a row per drug, position, kind of effect and evidence level
+       (`compare_report.merge_drug_response`; Anton, 2026-12-23). #}
+    {% for mod in pgx_compare | default([]) %}
+    <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.display_name }}">
+        <p class="section-kicker">Pharmacogenomics</p>
+        <h2>{{ mod.display_name }}</h2>
+        <p class="section-intro">
+            How each person's DNA reads at the places ClinPGx links to a medicine: {{ mod.drugs }} medicines, one row
+            for each place and kind of effect, a column for each person. Under each medicine's name stands the kind of
+            effect and how strong the evidence is, as ClinPGx grades it: guideline-backed (a prescribing guideline or
+            the drug's label covers the gene and drug), then strong, moderate and weak. Nothing here tells anyone to
+            start, stop or change a medicine; that is for the doctor who prescribes it.
+        </p>
+        {{ compare_table(mod.positions, mod.module_name ~ "TBody", mod.people, "Medicine") }}
+    </section>
+    {% endfor %}
+
     {% for mod in pgx_modules %}
     <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.tab_label or mod.display_name }}">
         <p class="section-kicker">Pharmacogenomics</p>
@@ -2628,15 +2647,15 @@ window.addEventListener("scroll", function() {
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
         {% if mod.drugs %}
         <p class="section-intro">
-            Results are grouped by drug and ranked by ClinPGx evidence level. Level 1A indicates a
-            published prescribing guideline; 1B is a strong association; 2A and 2B are moderate;
-            levels 3 and 4 are preliminary or single-report evidence.
+            Results are grouped by drug and ranked by how strong the evidence is, as ClinPGx grades it:
+            guideline-backed first (a prescribing guideline or the drug's label covers the gene and drug), then
+            strong, moderate and weak evidence. Nothing here tells anyone to start, stop or change a medicine.
         </p>
         <div class="summary-card">
             {# Counted from read positions only; inferred ones apart (RM14 item 4). #}
             <div class="stat-box"><div class="number">{{ mod.summary.positions_read }}</div><div class="label">Positions read</div></div>
             <div class="stat-box"><div class="number">{{ mod.summary.drugs_read }}</div><div class="label">Drugs with a read result</div></div>
-            <div class="stat-box"><div class="number">{{ mod.summary.guideline_drugs }}</div><div class="label">Of them with a guideline (1A/1B)</div></div>
+            <div class="stat-box"><div class="number">{{ mod.summary.guideline_drugs }}</div><div class="label">Of them guideline-backed or with strong evidence</div></div>
             {% if mod.summary.positions_inferred %}
             <div class="stat-box stat-inferred"><div class="number">{{ mod.summary.positions_inferred }}</div><div class="label">Inferred positions</div></div>
             {% endif %}
@@ -2649,7 +2668,7 @@ window.addEventListener("scroll", function() {
         {% for d in mod.drugs %}
         <article class="module-panel" id="drug-{{ mod.module_name }}-{{ loop.index }}">
             <div class="module-panel-heading">
-                <h3>{{ d.drug | capitalize }}{% if d.best_evidence %} · evidence {{ d.best_evidence }}{% endif %}</h3>
+                <h3>{{ d.drug | capitalize }}{% if d.best_evidence %} · <span title="{{ d.best_evidence | pgx_evidence_hint }}">{{ d.best_evidence | pgx_evidence }}</span>{% endif %}</h3>
             </div>
             <div class="module-panel-body">
                 {% if d.genes %}

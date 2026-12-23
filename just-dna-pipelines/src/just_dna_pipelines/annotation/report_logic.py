@@ -560,6 +560,32 @@ def category_words(category: str) -> str:
     return words[:1].upper() + words[1:]
 
 
+#: ClinPGx's level of evidence for a gene and drug pair, in words (Anton, 2026-12-23, of "Fluorouracil · evidence 1A":
+#: "wtf is 1A?"). The label is what a reader meets; the code follows it in brackets, never alone.
+PGX_EVIDENCE_WORDS: dict[str, tuple[str, str]] = {
+    "1A": ("Guideline-backed", "A prescribing guideline or the drug's label says what to do for this gene and drug."),
+    "1B": ("Strong evidence", "Found again in several independent studies; no prescribing guideline covers it yet."),
+    "2A": ("Moderate evidence", "Moderate evidence, in a gene well known to change how medicines work."),
+    "2B": ("Moderate evidence", "Found in more than one study, without the weight of the levels above."),
+    "3": ("Weak evidence", "One study only, or studies that disagree."),
+    "4": ("Not supported", "The studies so far do not support a link."),
+}
+
+
+def pgx_evidence_label(level: object) -> str:
+    """"Guideline-backed (ClinPGx level 1A)" for a level ClinPGx defines; a level it does not is shown as written."""
+    code = str(level or "").strip().upper()
+    if not code:
+        return ""
+    words = PGX_EVIDENCE_WORDS.get(code)
+    return f"{words[0]} (ClinPGx level {code})" if words else f"ClinPGx level {code}"
+
+
+def pgx_evidence_hint(level: object) -> str:
+    words = PGX_EVIDENCE_WORDS.get(str(level or "").strip().upper())
+    return words[1] if words else ""
+
+
 def group_by_category(variants: list[dict]) -> Optional[list[dict]]:
     """A multi-trait module's rows, one group per `annotations.category`, or None for one table.
 
@@ -3336,6 +3362,8 @@ def report_environment() -> jinja2.Environment:
         autoescape=True,
     )
     env.filters["weight_color"] = _weight_color
+    env.filters["pgx_evidence"] = pgx_evidence_label
+    env.filters["pgx_evidence_hint"] = pgx_evidence_hint
     env.filters["genotype_str"] = _genotype_str
     env.filters["dbsnp_url"] = dbsnp_url
     env.filters["hgnc_url"] = hgnc_url

@@ -118,22 +118,72 @@ def test_the_comparison_renders_every_persons_row_and_writes_a_manifest(monkeypa
     assert manifest["not_compared"] == ["only_a"] and manifest["versions_differ"] == {}
 
 
-@pytest.mark.parametrize("separate", [[], ["Drug Response"]])
+@pytest.mark.parametrize("only_anton", [False, True], ids=["everyone-ran-it", "one-person-ran-it"])
 def test_the_description_counts_the_compared_modules_and_names_those_shown_per_person(monkeypatch, tmp_path,
-                                                                                       separate) -> None:
+                                                                                       only_anton) -> None:
+    """A drug-response module every person ran is compared like any module; one only some ran stays per person."""
     versions = {"m": ("1.0.0", "sha256:aa"), "n": ("1.0.0", "sha256:bb")}
     builts = []
-    for _ in range(2):
+    for slot in range(2):
         built = _built([_module([_row("rs1", ["A", "G"])]), _module([_row("rs2", ["A", "G"])], "n")], versions)
-        built["context"]["pgx_modules"] = [{"module_name": "pharmgkb", "display_name": name} for name in separate]
+        if slot == 0 or not only_anton:
+            built["context"]["pgx_modules"] = [{"module_name": "pharmgkb", "display_name": "Drug Response",
+                                                "drugs": [], "summary": {}}]
         builts.append(built)
     it = iter(builts)
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(it))
     built = compare_report.build_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"])
     description = built["context"]["report_description"]
-    assert description.startswith(f"{len(built['modules'])} modules compared side by side")
-    assert built["per_person"] == separate
-    assert ("Drug Response shown separately for each person" in description) == bool(separate)
+    assert description.startswith(f"{2 if only_anton else 3} modules compared side by side")
+    assert built["per_person"] == (["Drug Response"] if only_anton else [])
+    assert ("Drug Response shown separately for each person" in description) == only_anton
+    assert len(built["context"]["pgx_compare"]) == (0 if only_anton else 1)
+
+
+def _drug_row(rsid: str, genotype: list[str], drug: str, level: str, kind: str, conclusion: str) -> dict:
+    return _build_variant({"rsid": rsid, "gene": "VKORC1", "genotype": genotype, "module": "pharmgkb", "weight": 0.0,
+                           "drug": drug, "evidence_level": level, "phenotype_category": kind,
+                           "conclusion": conclusion}, {})
+
+
+def test_drug_rows_are_one_table_with_a_column_per_person(monkeypatch, tmp_path) -> None:
+    """Anton, 2026-12-23: "why in a cohort report I see Anton Kulaga only instead of proper comparative table on
+    drugs", and of "evidence 1A": "wtf is 1A?". One position annotated twice for one drug (dose, toxicity) stays two
+    rows; the same position under another drug is a third."""
+    same = {"m": ("1.0.0", "sha256:aa")}
+    builts = []
+    for genotype, dose in ((["C", "T"], "May need a lower dose. More text."), (["T", "T"], "May need a much lower dose.")):
+        rows = {"warfarin": [_drug_row("rs9923231", genotype, "warfarin", "1A", "dosage", dose),
+                             _drug_row("rs9923231", genotype, "warfarin", "2A", "toxicity", "Bleeding risk may differ.")],
+                "acenocoumarol": [_drug_row("rs9923231", genotype, "acenocoumarol", "1B", "dosage", "Dose may differ.")]}
+        built = _built([_module([_row("rs1", ["A", "G"])])], same)
+        built["context"]["pgx_modules"] = [{"module_name": "pharmgkb", "display_name": "Drug Response", "summary": {},
+                                            "drugs": [{"drug": d, "variants": v} for d, v in rows.items()]}]
+        builts.append(built)
+    feed = iter(builts)
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
+    built = compare_report.build_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"])
+    drug_table, = built["context"]["pgx_compare"]
+    assert built["context"]["pgx_modules"] == [] and drug_table["drugs"] == 2
+    rows = [(pos["lead"]["trait_label"], pos["lead"]["trait_note"], [c["genotype_str"] for c in pos["cells"]],
+             [c["phenotype"] for c in pos["cells"]]) for pos in drug_table["positions"]]
+    assert sorted(rows) == sorted([
+        ("Warfarin", "Dosage · Guideline-backed (ClinPGx level 1A)", ["C/T", "T/T"],
+         ["May need a lower dose.", "May need a much lower dose."]),                 # the first sentence only
+        ("Warfarin", "Toxicity · Moderate evidence (ClinPGx level 2A)", ["C/T", "T/T"], ["Bleeding risk may differ."] * 2),
+        ("Acenocoumarol", "Dosage · Strong evidence (ClinPGx level 1B)", ["C/T", "T/T"], ["Dose may differ."] * 2),
+    ])
+    html = report_logic.report_environment().get_template("longevity_report.html.j2").render(**built["context"])
+    section = html.split('id="module-pharmgkb"')[1].split("</section>")[0]
+    assert '<th class="phenotype-head" rowspan="2">Medicine</th>' in section and section.count('class="person-group') == 2
+    assert "evidence 1A" not in html and ">1A<" not in html and "Guideline-backed (ClinPGx level 1A)" in section
+
+
+@pytest.mark.parametrize(("level", "label"), [("1A", "Guideline-backed (ClinPGx level 1A)"), ("1b", "Strong evidence (ClinPGx level 1B)"),
+                                              ("3", "Weak evidence (ClinPGx level 3)"), ("9Z", "ClinPGx level 9Z"), ("", ""), (None, "")])
+def test_an_evidence_level_is_said_in_words_with_its_code_after(level, label) -> None:
+    assert report_logic.pgx_evidence_label(level) == label
+    assert bool(report_logic.pgx_evidence_hint(level)) == (str(level or "").upper() in report_logic.PGX_EVIDENCE_WORDS)
 
 
 def test_a_comparison_needs_two_samples_with_a_label_each(tmp_path) -> None:

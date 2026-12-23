@@ -39,7 +39,7 @@ class ModuleVersionMismatch(ValueError):
 
 
 def _key(v: dict) -> str:
-    return str(v.get("variant_key") or v.get("rsid") or "")
+    return str(v.get("merge_key") or v.get("variant_key") or v.get("rsid") or "")
 
 
 def _same_genotype_key(genotype_str: str) -> tuple[str, ...]:
@@ -231,6 +231,38 @@ def merge_module(mods: list[dict], labels: list[str],
                            for m, label in zip(mods, labels)})
     return {**mods[0], "variants": merged, "positions": positions, "groups": groups, "people": people,
             "uncovered": None, "pgs_scores": pgs, "pgs_compare": scores, "pgs_charts": charts, "risk_rows": [v for v in merged if v.get("higher_risk")]}
+
+
+def _first_sentence(text: object) -> str:
+    """A conclusion's first sentence, for the collapsed row; the whole text is in the row's details."""
+    words = " ".join(str(text or "").split())
+    cut = words.find(". ")
+    return words if cut == -1 else words[:cut + 1]
+
+
+def merge_drug_response(mods: list[dict], labels: list[str]) -> dict:
+    """One person-against-person table for a drug-response module (Anton, 2026-12-23: "why in a cohort report I see
+    Anton Kulaga only instead of proper comparative table on drugs"): every person's rows of every drug go through
+    `merge_module`, a row being one drug, position, kind of effect and evidence level, so a position ClinPGx
+    annotates several times for one drug keeps each annotation apart. The drug stands in the row's own column with
+    the kind of effect and the evidence in words under it; the conclusion's first sentence is each person's finding.
+    ``mods`` are each person's section (`report_logic`'s pgx view model), in label order."""
+    flat = []
+    for mod in mods:
+        rows = []
+        for drug in mod.get("drugs") or []:
+            for v in drug["variants"]:
+                level = str(v.get("evidence_level") or "").upper()
+                kind = str(v.get("phenotype_category") or "").strip()
+                note = " · ".join(x for x in (kind.capitalize(), report_logic.pgx_evidence_label(level)) if x)
+                rows.append({**v, "merge_key": "|".join((str(drug["drug"]), _key(v), kind, level)),
+                             "trait_label": str(drug["drug"]).capitalize(), "trait_note": note,
+                             "trait_note_hint": report_logic.pgx_evidence_hint(level),
+                             "phenotype": v.get("phenotype") or _first_sentence(v.get("conclusion"))})
+        flat.append({**mod, "variants": rows, "groups": None, "pgs_scores": []})
+    merged = merge_module(flat, labels)
+    return {**merged, "module_name": mods[0]["module_name"], "display_name": mods[0]["display_name"],
+            "drugs": len({v["trait_label"] for v in merged["variants"]})}
 
 
 def compare_scores(scores_each: list[list[dict]]) -> list[dict]:
@@ -441,18 +473,29 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                   "anchor": f"{p.get('anchor') or 'module-' + p['module_name']}-{slot}"}
                  for slot, (c, label) in enumerate(zip(ctxs, labels)) for p in c.get("phenotype_modules") or []]
     # One Drug Response tab for everyone: each person's section keeps its heading, the tab label is shared.
+    # A drug-response module every person ran is one table, a column per person; one only some ran keeps its
+    # per-person sections.
+    pgx_each = [{p["module_name"]: p for p in c.get("pgx_modules") or []} for c in ctxs]
+    pgx_shared = [name for name in pgx_each[0] if all(name in each for each in pgx_each)]
+    pgx_compare = [merge_drug_response([each[name] for each in pgx_each], labels) for name in pgx_shared]
+    for mod in pgx_compare:
+        for person, c in zip(mod["people"], ctxs):
+            person["superpopulation"] = c.get("sample_superpopulation")
     pgx = [{**p, "module_name": f"{p['module_name']}-{slot}", "display_name": f"{p['display_name']} · {label}",
             "tab_label": p["display_name"], "person_label": label}
-           for slot, (c, label) in enumerate(zip(ctxs, labels)) for p in c.get("pgx_modules") or []]
+           for slot, (c, label) in enumerate(zip(ctxs, labels)) for p in c.get("pgx_modules") or []
+           if p["module_name"] not in pgx_shared]
     who = _join_words(labels)
     # Drug Response and the gene-pair callers are read per person, not merged: say so with the count, so "17
     # modules" beside a sample's 18 does not read as one lost (astra's round 2, 2026-12-22).
     # A module's gene pairs (Combined results) are per person too, though its variant table may be merged, so they
     # are named as one item, never as the module.
-    separate = sorted({p["display_name"] for c in ctxs for p in c.get("pgx_modules") or []})
+    separate = sorted({p["display_name"] for c in ctxs for p in c.get("pgx_modules") or []
+                       if p["module_name"] not in pgx_shared})
     if any(c.get("phenotype_modules") for c in ctxs):
         separate.append("Combined results")
-    count = f"{len(other)} {'module' if len(other) == 1 else 'modules'} compared side by side"
+    compared = len(other) + len(pgx_compare)
+    count = f"{compared} {'module' if compared == 1 else 'modules'} compared side by side"
     if separate:
         count += f"; {_join_words(separate)} shown separately for each person"
     # How to read a row sits beside each table (`compare_table_shell`), so the header stays one line.
@@ -469,6 +512,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
         for trait in traits]
     context = {**ctxs[0], "other_modules": other, "phenotype_modules": phenotype, "pgx_modules": pgx,
                "longevity": None, "coverage_notes": coverage, "prs_traits": [], "prs_compare": prs,
+               "pgx_compare": pgx_compare,
                "opening_summaries": summaries,
                "comparison_overview": comparison_overview(other, summaries, ctxs, labels, sample_dirs),
                "sample_name": who, "report_title": f"{who}, side by side", "report_description": description,
