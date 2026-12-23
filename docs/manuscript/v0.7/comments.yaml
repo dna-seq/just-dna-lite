@@ -233,8 +233,9 @@ items:
   line: 35
   status: addressed
   now: AI assistants can run the same steps through Model Context Protocol servers. On one workstation, the ten
-    modules that formed the default set in October 2026 annotate a whole genome in about a minute. The platform
-    is infrastructure for research and education and does not establish the clinical validity of what it reports.
+    modules that formed the default set in October 2026 annotate a whole genome in about a minute; the current release
+    with its 19 default modules, timed on another machine, took about three and a half minutes. The platform is
+    infrastructure for research and education and does not establish the clinical validity of what it reports.
   why: 'The Abstract ends with the measured annotation time (Section 4.1) and the research-and-education scope with
     no clinical validity (Section 5.4). Under desk #72''s default (option 1), applied by the reviser, open for veto.
     The Abstract is now about 270 words, over most listed venues'' limit; it is cut at submission to the chosen
