@@ -3,6 +3,23 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## Done 2026-12-23 night (after the reset at ~20:40 CET)
+
+- **Stop and Run again on the Analysis runs tab (1410eca)**, the first of the lead's list; posted to Anton with three
+  pictures (654442013, `#just-dna-lite > new ui`). *Run again from the file* is the old Force recompute for an
+  annotation (`reuse_normalized: false`). The click-through has a ninth step, `03e-stop-and-run-again`; all pass.
+  Not built: Run again for a comparison, scores or a prediction; Force recompute of polygenic scores (ticked rows
+  are scored again already).
+- A phone picture of any tab: `runs/runs-stop/phone.py BASE OUT` (Playwright with the proxy for the CDN and a bypass
+  for 127.0.0.1; without the proxy the page comes unstyled and measures 24 px too wide). A scratch installation the
+  click-through left can be served again by exporting the five folder variables of `run.py`'s `installation_env`.
+- **A Bash call may start in the main clone, not the worktree**: open each command with `cd <worktree> &&`. One
+  `bun run build` ran in the main clone's `ui/` by this slip (only its ignored `dist` changed).
+- The handoff's open points stand: no answer yet at the terminal on phenotype fields or relations; Anton has not
+  answered 654432769 (drop-down box) or 654437021 (phone); the official Bones pair is the lead's and waits for the
+  module seat's digest (not checked this session: `watchdog.sh unread` timed out on another repository's lock).
+- **Next of the lead's list:** Catalog filters, local-model Explain, Zenodo import; then the phone tables.
+
 ## Done 2026-12-23 late evening (after the reset at ~19:45 CET)
 
 - **One copy of each mirror letter counts one copy (abc52bf)**, the model reviewer's case, agreed by it (654424556):
