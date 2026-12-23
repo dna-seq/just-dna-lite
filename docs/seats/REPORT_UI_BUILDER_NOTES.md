@@ -26,6 +26,26 @@ beside this file.
 - After everything: one render, click every link, fold and plus, post pictures in `comparison report`, push
   (cherry-pick onto origin/main if the branch moved), update CLAUDE.md's report section for what changed.
 
+### Queue after fdd08b9 (01:20 CET), in order
+
+fdd08b9 holds items 1 to 6 of the night's list plus tier colours, heritability bars, the "no size" note. Not pushed,
+not yet seen rendered: a local Anton and Livia render goes to `runs/cohort7-work/pair/`, the seven-person one is job
+7008943 (`runs/cohort7-work/out-fdd08b9/`). Look, click everything, post pictures, then push.
+
+1. The lead's colour rule (654496836): a bar about the reader on a disease row (`MONDO_` trait) with no direction is
+   coloured by the sign of its drawn offset; zero stays grey; contested, strand-unconfirmed, trait modules and the
+   study dot stay grey. Badge and counts stay on the module's direction (told the lead, 654501554).
+2. Protective rows get a green tint and a *Protective* badge, as higher-risk rows have red (654500285 item 1).
+3. Caller confidence (654497474): per row in Technical details QUAL, GQ, depth, reads per letter, FILTER, phase set,
+   in words; a border and warning sign on a weak cell (DP < 15, GQ < 20, het alt share outside 0.25 to 0.75, one
+   constant each); the same in the run manifest and check-report. Columns are in every `{module}_weights.parquet`.
+   A set-aside reading: `{module}_unread_sites.parquet` `dropped_*` columns (the lead's 8b5008f, on main).
+4. Sample facts in each person's column head with a warning sign (654500285 item 3): depth, share set aside, lifted,
+   restoration off; from `sample_qc.json` and the facet record.
+5. *Combined results* gets a name that says what it is, and one opening sentence (654497600).
+6. CYP2C19: no rerun; the fault is the haplotype table's missing "either letter" (curator 654499490; my correction
+   to Anton 654502078).
+
 ## Night of 2026-12-24 (00:00 to 01:10 CET; Anton and Livia present, commenting on the cohort report)
 
 **Open, first: their comments on the seven-person page, all taken (my answer 654489873 in `#just-dna-lite >
