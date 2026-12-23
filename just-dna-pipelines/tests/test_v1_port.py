@@ -7,6 +7,7 @@ every emitted PMID is digit-only (ROADMAP 0.2). Network-dependent tests skip cle
 repos can't be reached.
 """
 
+import json
 import re
 import sqlite3
 import tempfile
@@ -149,10 +150,22 @@ def test_all_study_pmids_are_digit_only(name, sources_cache):
         assert _DIGITS.match(s.pmid), f"{name} pmid not digit-only: {s.pmid!r}"
 
 
+def _ensembl_core_complete(cache: Path) -> bool:
+    """Every core file the lane's manifest lists is on disk. A bare directory is not a cache: on CI, where no
+    snapshot is pulled, the folder existed empty, the test ran, and 14 rsids only Ensembl places read as dropped
+    (red on main from 2026-12-22 to 2026-12-23)."""
+    manifest = cache / "manifest.json"
+    if not manifest.is_file():
+        return False
+    core = [f["path"] for f in json.loads(manifest.read_text(encoding="utf-8")).get("files", [])
+            if f.get("group") == "core"]
+    return bool(core) and all((cache / path).is_file() for path in core)
+
+
 def test_longevitymap_reconstructs_every_source_rsid(sources_cache):
     """With the Ensembl cache present, every distinct rsid in allele_weights must be reproduced."""
-    if not DEFAULT_ENSEMBL_CACHE.exists():
-        pytest.skip(f"Ensembl cache not present at {DEFAULT_ENSEMBL_CACHE}")
+    if not _ensembl_core_complete(DEFAULT_ENSEMBL_CACHE):
+        pytest.skip(f"no complete Ensembl core snapshot at {DEFAULT_ENSEMBL_CACHE}")
     db = _fetch("longevitymap", sources_cache)
 
     con = sqlite3.connect(db)

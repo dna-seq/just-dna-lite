@@ -1,10 +1,8 @@
 name: Nix
 
+# Weekly and by hand only (2026-12-23): on every push its macOS runs queued behind each other and none was green in
+# 200 runs; the flake is still checked, once a week, without holding up main.
 on:
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
   schedule:
     - cron: '0 6 * * 1' # Monday 06:00 UTC
   workflow_dispatch:

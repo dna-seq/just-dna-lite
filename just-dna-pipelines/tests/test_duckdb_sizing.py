@@ -13,6 +13,7 @@ from pathlib import Path
 
 import duckdb
 import multiprocessing
+import psutil
 import pytest
 
 from just_dna_pipelines.annotation import configs
@@ -67,7 +68,9 @@ def test_the_memory_limit_follows_the_usable_memory(
 
 
 def test_threads_follow_the_cpus_this_process_may_use() -> None:
-    allowed = len(os.sched_getaffinity(0))
+    # macOS has no sched_getaffinity: there the code counts logical CPUs (the Nix workflow runs on macOS and
+    # failed here on every run until 2026-12-23).
+    allowed = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (psutil.cpu_count(logical=True) or 4)
     assert configs.usable_cpu_count() == allowed
     assert configs.get_default_duckdb_threads() == max(2, min(int(allowed * 0.75), 16))
 
