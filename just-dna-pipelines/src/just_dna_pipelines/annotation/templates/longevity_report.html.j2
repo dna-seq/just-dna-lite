@@ -819,8 +819,10 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
     box-shadow: 0 4px 14px rgba(16, 42, 67, 0.22);
     cursor: pointer;
     font-size: 1.05rem;
+    opacity: 0.55;
 }
-#toTop:hover { background: var(--blue); }
+#toTop:hover, #toTop:focus-visible { background: var(--blue); opacity: 1; }
+@media (max-width: 600px) { #toTop { right: 8px; bottom: 8px; width: 34px; height: 34px; } }
 
 @media (max-width: 760px) {
     .header-inner,
@@ -1768,7 +1770,7 @@ window.addEventListener("scroll", function() {
             {{ variant_detail_row("Evidence tier (module's scale)", f.tier) }}
             {{ variant_detail_row("Age of action", f.age_of_action) }}
             {{ variant_detail_row("Trait ontology term (EFO or MONDO)", f.trait_efo_id) }}
-            {% if f.pmid and f.pmid.isdigit() %}<tr><th>Citation</th><td><a href="https://pubmed.ncbi.nlm.nih.gov/{{ f.pmid }}/">PMID {{ f.pmid }}</a></td></tr>{% endif %}
+            {% if f.pmid and f.pmid.isdigit() %}<tr><th>Citation</th><td><a href="https://pubmed.ncbi.nlm.nih.gov/{{ f.pmid }}/" target="_blank" rel="noopener" title="Opens PubMed in a new tab">PMID {{ f.pmid }}</a></td></tr>{% endif %}
             {{ variant_detail_row("DOI", f.doi) }}
             {% if f.withheld %}<tr><th>Not stated</th><td>The module's rules disagree about {{ f.withheld | join(", ") }} here, so it is left out.</td></tr>{% endif %}
         </table>
@@ -1854,9 +1856,9 @@ window.addEventListener("scroll", function() {
                         <tbody id="{{ study_tbody_id }}">
                             {% for s in v.studies %}
                             <tr data-preview-row{% if loop.index > preview_row_limit %} class="preview-overflow"{% endif %}>
-                                <td><a href="https://pubmed.ncbi.nlm.nih.gov/{{ s.pmid }}/">{{ s.pmid }}</a></td>
+                                <td><a href="https://pubmed.ncbi.nlm.nih.gov/{{ s.pmid }}/" target="_blank" rel="noopener" title="Opens PubMed in a new tab">{{ s.pmid }}</a></td>
                                 <td>{{ s.population }}</td>
-                                <td>{{ s.study_design }}</td>
+                                <td>{{ s.study_design | study_design_words }}</td>
                                 {% if show_test %}<td>{{ s.statistical_test }}</td>{% endif %}
                                 {% if show_confidence %}<td>{% if s.confidence %}{{ s.confidence }} <span style="color: var(--muted)">({{ s.confidence_unit }})</span>{% endif %}</td>{% endif %}
                                 {% if show_conclusion %}<td>{{ s.conclusion }}</td>{% endif %}
@@ -1911,7 +1913,7 @@ window.addEventListener("scroll", function() {
             {# `pharm_variants.pmid` (0.7): the citation for this row's own claim, a different axis
                from the evidence grade above — both rows or neither. #}
             {% if v.pmid %}
-            <tr><th>Citation</th><td><a href="https://pubmed.ncbi.nlm.nih.gov/{{ v.pmid }}/">PMID {{ v.pmid }}</a></td></tr>
+            <tr><th>Citation</th><td><a href="https://pubmed.ncbi.nlm.nih.gov/{{ v.pmid }}/" target="_blank" rel="noopener" title="Opens PubMed in a new tab">PMID {{ v.pmid }}</a></td></tr>
             {% endif %}
             {# Every symbol and id a link (Anton, 2026-12-23: "gene symbols and other info we can resolve are not clickable"). #}
             {% set gene_ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none) | ensembl_gene_url %}
@@ -1990,7 +1992,7 @@ window.addEventListener("scroll", function() {
         {# Population, papers by distinct PubMed id (analyses apart) and the agreement label. The compiled module
            carries no study roles, so the label is "single source" for one paper and "unknown" otherwise: same
            direction, replicated, inconclusive and conflicting are never derived from signs. #}
-        {% if show_evidence %}<td class="evidence-cell" data-label="Evidence">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label">{{ e.agreement }}</small>{{ ancestry_note(v, e) }}{% else %}–{% endif %}</td>{% endif %}
+        {% if show_evidence %}<td class="evidence-cell" data-label="Evidence">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label"{% if e.agreement == "unknown" %} title="This report does not work out whether the papers agree with each other; open the row to see each study.">agreement between papers not assessed{% else %}>{{ e.agreement }}{% endif %}</small>{{ ancestry_note(v, e) }}{% else %}–{% endif %}</td>{% endif %}
         <td class="ai-explain-column"{% if v.ai_explain_links %} data-label="Ask an AI"{% endif %}>
             {% if v.ai_explain_links %}
             <div class="ai-explain-links" data-q="{{ v.ai_explain_links[0].q }}">
@@ -2062,7 +2064,7 @@ window.addEventListener("scroll", function() {
         <td class="gene-cell">{% if v.gene %}{% set ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none)|ensembl_gene_url %}{% set gene_url = ens or v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener" title="{{ 'Ensembl' if ens else 'HGNC' }}: {{ v.gene }}">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener" title="dbSNP: {{ v.rsid }}">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small><br><span class="compare-badge compare-{{ pos.kind }}">{{ pos.label.split(". ")[0] }}</span>{% if v.biology %}<span class="consequence-badge region-{{ v.biology.region or 'between' }}{% if v.biology.protein_changing %} protein{% endif %}" title="Where and what the variant is, as Ensembl predicts it: {{ v.biology.consequence }}. A prediction, not a study result.">{{ v.biology.label }}{% if v.biology.where %} · {{ v.biology.where.replace(" of ", "/") }}{% endif %}</span>{% endif %}</td>
         {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
         {% if show_phenotype %}<td class="phenotype-cell" data-label="{{ phenotype_head }}">{{ v.trait_label }}{% if v.trait_note %}<br><small class="trait-note"{% if v.trait_note_hint %} title="{{ v.trait_note_hint }}"{% endif %}>{{ v.trait_note }}</small>{% endif %}</td>{% endif %}
-        {% if show_evidence %}<td class="evidence-cell" data-label="Evidence">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label">{{ e.agreement }}</small>{% set pmids = ((pos.studies_cell.studies if pos.studies_cell else []) | map(attribute="pmid") | select | unique | list) %}{% if pmids %}<br><small class="evidence-papers">{% for pmid in pmids[:3] %}<a href="https://pubmed.ncbi.nlm.nih.gov/{{ pmid }}/" target="_blank" rel="noopener" title="Open this paper on PubMed">PMID {{ pmid }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% if pmids | length > 3 %} and {{ pmids | length - 3 }} more in the details{% endif %}</small>{% endif %}{% set ns_anc = namespace(inc=[], sps=[], other=false) %}{% for c in pos.cells %}{% if c %}{% if c.ancestry_match == "included" %}{% set ns_anc.inc = ns_anc.inc + [people[loop.index0].label] %}{% set ns_anc.sps = ns_anc.sps + [people[loop.index0].superpopulation] %}{% else %}{% set ns_anc.other = true %}{% endif %}{% endif %}{% endfor %}{% if ns_anc.inc | length > 1 and not ns_anc.other and ns_anc.sps | unique | list | length == 1 %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of the inferred ancestry of {{ ns_anc.inc | join(' and ') }}.">✓ includes {{ "everyone" if (people | length > 2 and ns_anc.inc | length == people | length) else ns_anc.inc | join(" and ") }}'s ancestry{% if ns_anc.sps[0] %} ({{ ns_anc.sps[0] }}){% endif %}</small>{% else %}{% for c in pos.cells %}{% if c %}{{ compare_ancestry_note(c, people[loop.index0]) }}{% endif %}{% endfor %}{% endif %}{% else %}–{% endif %}</td>{% endif %}
+        {% if show_evidence %}<td class="evidence-cell" data-label="Evidence">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label"{% if e.agreement == "unknown" %} title="This report does not work out whether the papers agree with each other; open the row to see each study.">agreement between papers not assessed{% else %}>{{ e.agreement }}{% endif %}</small>{% set pmids = ((pos.studies_cell.studies if pos.studies_cell else []) | map(attribute="pmid") | select | unique | list) %}{% if pmids %}<br><small class="evidence-papers">{% for pmid in pmids[:3] %}<a href="https://pubmed.ncbi.nlm.nih.gov/{{ pmid }}/" target="_blank" rel="noopener" title="Open this paper on PubMed">PMID {{ pmid }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% if pmids | length > 3 %} and {{ pmids | length - 3 }} more in the details{% endif %}</small>{% endif %}{% set ns_anc = namespace(inc=[], sps=[], other=false) %}{% for c in pos.cells %}{% if c %}{% if c.ancestry_match == "included" %}{% set ns_anc.inc = ns_anc.inc + [people[loop.index0].label] %}{% set ns_anc.sps = ns_anc.sps + [people[loop.index0].superpopulation] %}{% else %}{% set ns_anc.other = true %}{% endif %}{% endif %}{% endfor %}{% if ns_anc.inc | length > 1 and not ns_anc.other and ns_anc.sps | unique | list | length == 1 %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of the inferred ancestry of {{ ns_anc.inc | join(' and ') }}.">✓ includes {{ "everyone" if (people | length > 2 and ns_anc.inc | length == people | length) else ns_anc.inc | join(" and ") }}'s ancestry{% if ns_anc.sps[0] %} ({{ ns_anc.sps[0] }}){% endif %}</small>{% else %}{% for c in pos.cells %}{% if c %}{{ compare_ancestry_note(c, people[loop.index0]) }}{% endif %}{% endfor %}{% endif %}{% else %}–{% endif %}</td>{% endif %}
         {% for c in pos.cells %}{% set slot = loop.index0 %}
         {% if c %}
         <td class="genotype-cell person-start person-{{ slot }}" data-label="{{ people[slot].label }}" data-rank="{{ 0 if c.higher_risk else (2 if c.restored else 1) }}"{% if c.lower_risk and not c.restored %} data-side="prot"{% endif %} data-effect="{{ c.effect_bar.width if c.effect_bar else 0 }}">{{ compare_genotype(c) }}</td>
@@ -2752,12 +2754,12 @@ window.addEventListener("scroll", function() {
         {% if mod.groups and mod.groups | length > 2 %}
         {# A module of several traits opens on an index of them rather than a summary (RM14). #}
         <nav class="trait-index" aria-label="Traits in {{ mod.display_name }}"><p class="section-intro">Traits in this module:
-            {% for g in mod.groups %}<a href="#module-{{ mod.module_name }}-group{{ loop.index }}">{{ g.title }}</a> ({{ g.variants | length }}){% if not loop.last %} · {% endif %}{% endfor %}</p></nav>
+            {% for g in mod.groups %}<a href="#module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{{ g.title }}</a> ({{ g.variants | length }}){% if not loop.last %} · {% endif %}{% endfor %}</p></nav>
         {% endif %}
         {% if mod.groups %}
         {# A multi-trait module, one table per trait (`annotations.category`; RM14). #}
         {% for g in mod.groups %}
-        <h3 class="module-group" id="module-{{ mod.module_name }}-group{{ loop.index }}">{{ g.title }} · {{ g.variants | length }} variant{% if g.variants | length != 1 %}s{% endif %}</h3>
+        <h3 class="module-group" id="module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{{ g.title }} · {{ g.variants | length }} variant{% if g.variants | length != 1 %}s{% endif %}</h3>
         {# The trait in plain words, once, before its key, table or empty state (the maintainer, 2026-12-18). #}
         {{ heritability_label(g.heritability) }}
         {% for p in g.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
@@ -2881,8 +2883,8 @@ window.addEventListener("scroll", function() {
         <p>
             This report compares your DNA file with the modules you chose. Each result says what your
             DNA shows at particular places and what is known about it. It is not a diagnosis. The plain
-            explanation comes first, and under each result a <strong>More details</strong> link opens the
-            evidence: the positions read, the letters found there and the module's rule.
+            explanation comes first{% if phenotype_modules %}, and under each combined result <strong>More details</strong> opens the
+            evidence: the positions read, the letters found there and the module's rule{% endif %}.
         </p>
         {% if longevity or other_modules or pgx_modules %}
         <p>
@@ -2902,7 +2904,9 @@ window.addEventListener("scroll", function() {
             The assistant buttons beside a result open ChatGPT, Claude, Perplexity or Grok with a
             question about that one result already written. The question contains your DNA letters at
             those positions, so it leaves this file and goes to the assistant you pick. Nothing is sent
-            until you click, and opening this report sends nothing anywhere. When you open the report
+            until you click, and opening this report sends none of your DNA or results anywhere.{% if umami_script_tag %} On open the
+            page does request one small visit-counting script from the project's site; it counts visits to that
+            site only and carries nothing from this report.{% endif %} When you open the report
             from the app and a local model is set up there, a fifth, purple button sends the same
             question to that model instead, and its tooltip names the address it goes to.
         </p>

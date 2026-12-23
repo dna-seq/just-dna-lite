@@ -803,7 +803,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   column after Gene, coloured S to D, and the higher-risk list is a line of chips, eight shown and the rest folded; shows each
   genotype's `phenotype` as a Result column, and, when its annotations state two or more `category` values,
   one table per category (`group_by_category`, rows with none last as *Other*), each opened once by its plain-language text before key, table or empty state (`describe_groups`: the README's "What each trait is" (or "What each section is") entry `- **Label:** prose`, the category matched exactly, then with an expansion such as "(IBS)" set aside; ambiguous shows nothing; else a `##`/`###` section named after it; the interim source agreed with the model reviewer, 2026-12-19, until the format has a field), with an index of them when
-  there are three or more. A directional module without weights shows no lower-/higher-risk count boxes (Anton, 2026-12-21:
+  there are three or more; each table's anchor is `module-<name>-<the title as a slug>` (`anchor_slug`), never a number by
+  position, so one link reaches the same trait in every person's report. A directional module without weights shows no lower-/higher-risk count boxes (Anton, 2026-12-21:
   which side a row lands on follows the allele each study named, and linked positions count twice), never
   *Positive / Negative*, and says the rows are not added up; its higher-risk chips stay. Under them **What stands out**
   names the three largest effects read from the file (`standout_rows`: ratio bars only, so inferred and unsized rows

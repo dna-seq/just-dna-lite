@@ -1722,7 +1722,7 @@ def test_the_module_builder_groups_by_the_annotations_category(tmp_path: Path) -
     assert [(g["title"], [v["rsid"] for v in g["variants"]]) for g in data.get("groups") or []] == [
         ("Insomnia", ["rs2"]), ("Napping", ["rs1", "rs3"])]
     html = _render(other_modules=[{**data, "display_name": "M"}])
-    assert '<h3 class="module-group" id="module-m-group1">Insomnia · 1 variant</h3>' in html
+    assert '<h3 class="module-group" id="module-m-insomnia">Insomnia · 1 variant</h3>' in html
 
 
 def test_read_rows_come_before_inferred_ones_and_show_their_tier(tmp_path: Path) -> None:
@@ -2365,7 +2365,50 @@ def test_a_module_of_several_traits_opens_on_an_index(traits: int, indexed: bool
     html = _render(other_modules=[data])
     assert ("Traits in this module:" in html) is indexed
     if indexed:
-        assert all(f'href="#module-synthetic-group{i + 1}"' in html for i in range(traits))
+        # each index link reaches its own heading, named after the trait and never numbered by position: one shared
+        # link landed on different traits in two people's reports (the module seat's click-through, 2026-12-23)
+        assert all(f'href="#module-synthetic-trait-{i}"' in html and f'id="module-synthetic-trait-{i}"' in html
+                   for i in range(traits))
+        swapped = {**data, "groups": groups[::-1]}
+        assert all(f'id="module-synthetic-trait-{i}">Trait {i} ' in _render(other_modules=[swapped]) for i in range(traits))
+
+
+@pytest.mark.parametrize(("title", "slug"), [
+    ("Fractures (any site)", "fractures-any-site"), ("  Übergewicht & BMI ", "bergewicht-bmi"), ("LDL-C", "ldl-c"),
+    ("", "other"), (None, "other"), ("···", "other"),
+])
+def test_a_heading_s_anchor_is_made_of_its_words(title, slug) -> None:
+    assert report_logic.anchor_slug(title) == slug
+
+
+@pytest.mark.parametrize(("design", "shown"), [
+    ("gwas", "GWAS"), ("gwas_meta_analysis", "GWAS meta analysis"), ("meta-analysis of gwas", "meta-analysis of GWAS"),
+    ("GWAS", "GWAS"), ("Mr Smith's cohort", "Mr Smith's cohort"), ("case-control", "case-control"), ("", ""), (None, ""),
+    ("gwast", "gwast"), ("rct", "RCT"),
+])
+def test_a_study_design_code_is_written_as_the_acronym_it_is(design, shown) -> None:
+    """The module seat's click-through, 2026-12-23: "gwas" in lower case under Study design on every study row."""
+    assert report_logic.study_design_words(design) == shown
+
+
+def test_the_expanded_row_opens_pubmed_in_a_new_tab_and_words_an_unassessed_agreement() -> None:
+    """The module seat's click-through, 2026-12-23: a PubMed link in the same tab lost every open row; a bare
+    "unknown" stood as the Evidence cell's third line on 79 rows; "sends nothing anywhere" beside a script request."""
+    studies = [{"pmid": str(n), "population": "European", "study_design": "gwas", "statistical_test": "",
+                "confidence": None, "confidence_unit": None, "conclusion": ""} for n in (111, 222)]
+    v = _build_variant(_trait_row("rs1", 0.0, "risk"), {"rs1": studies})
+    html = " ".join(_render(other_modules=[_module_data([v])]).split())
+    links = re.findall(r'<a href="https://pubmed\.ncbi\.nlm\.nih\.gov/\d+/"[^>]*>', html)
+    assert links and all('target="_blank"' in a and 'rel="noopener"' in a for a in links)
+    assert "<td>GWAS</td>" in html and "<td>gwas</td>" not in html
+    assert 'class="agreement-label">unknown<' not in html
+    assert html.count("agreement between papers not assessed</small>") == 1
+    assert "sends nothing anywhere" not in html and "sends none of your DNA or results anywhere." in html
+    assert "visit-counting script" not in html
+    counted = " ".join(_render(other_modules=[_module_data([v])], umami_script_tag="<script defer src='x'></script>").split())
+    assert "request one small visit-counting script" in counted
+    # "More details" is the combined results' control; a variant row opens with "+"
+    assert "<strong>More details</strong>" not in html
 
 
 # --- RM16: polygenic scores in tables of their own -------------------------------------------------
@@ -2980,7 +3023,8 @@ def test_an_unresolved_allele_shows_no_effect_and_a_dosage_unknown_beta_says_its
     cells = " ".join(c.split("</td>")[0] for c in html.split('<td class="effect-column" data-label="Effect">')[1:])
     assert cells and "as reported" not in cells and "0.064" not in cells
     assert 'data-kind="unresolved"' in html and "cannot be matched to yours" in html
-    assert html.count('class="study-estimate-raw"') == 2 and "beta -0.064; SD of the coded hair colour scale" in html
+    assert html.count('class="study-estimate-raw"') == 2 and "scale (beta): -0.064; SD of the coded hair colour scale" in html
+    assert "<td class=\"study-estimate-raw\">beta " not in html  # never the bare acronym first (the module seat, 2026-12-23)
     # An unresolved allele never gets the reader's allele count either.
     unresolved_cell = html.split('data-kind="unresolved"')[1].split("</div>")[0]
     assert "You carry" not in unresolved_cell
@@ -3074,7 +3118,7 @@ def test_each_trait_heading_carries_its_readme_explanation_once_before_its_table
         module["summary"]["total_restored"] = len(variants)
     html = _render(other_modules=[module])
     assert html.count("Swollen veins at the lower end of the gut.") == 1
-    heading = html.index('id="module-synthetic-group1"')
+    heading = html.index('id="module-synthetic-haemorrhoids"')
     text = html.index("Swollen veins at the lower end of the gut.")
     table = html.index("<table", heading)
     assert heading < text < table
@@ -3290,7 +3334,7 @@ def test_every_table_shows_its_heritability_with_rows_closed(tmp_path, grouped) 
         assert "about 66 % (adult twins) · no estimate published for common DNA spots ·" in labels[0][1]
         assert "not yet found" not in html
         # The label sits under its heading and before its table, outside any row a reader must open.
-        heading = html.index('id="module-synthetic-group2"')
+        heading = html.index('id="module-synthetic-triglycerides"')
         assert heading < html.index('data-heritability="missing"') < html.index("<table", heading)
     else:
         assert labels[0][0] == "found" and "about 27 %" in labels[0][1]

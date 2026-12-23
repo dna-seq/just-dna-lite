@@ -1826,6 +1826,28 @@ _MEASURE_NAMES = {"OR": "odds ratio (OR)", "HR": "hazard ratio (HR)", "RR": "ris
                   "LOG(HR)": "log hazard ratio"}
 
 
+_DESIGN_ACRONYMS = {"gwas": "GWAS", "twas": "TWAS", "ewas": "EWAS", "phewas": "PheWAS", "rct": "RCT", "mr": "MR",
+                    "wgs": "WGS", "wes": "WES"}
+_DESIGN_WORD = re.compile(r"[A-Za-z]+")
+
+
+def study_design_words(design: object) -> str:
+    """A study's design as a reader meets it: the vocabulary's lower-case codes written as the acronyms they are
+    ("gwas" under Study design on every row; the module seat's click-through, 2026-12-23) and its underscores as
+    spaces. Text a module wrote in its own capitals is left alone."""
+    text = str(design or "").replace("_", " ")
+    return _DESIGN_WORD.sub(lambda m: _DESIGN_ACRONYMS.get(m.group(0), m.group(0)), text)
+
+
+_NOT_SLUG = re.compile(r"[^a-z0-9]+")
+
+
+def anchor_slug(title: object) -> str:
+    """A heading's text as an id part, so a link to one trait reaches that trait in every person's report: numbered
+    by position, "group3" was fractures in one report and migraine in the other (the module seat, 2026-12-23)."""
+    return _NOT_SLUG.sub("-", str(title or "").lower()).strip("-") or "other"
+
+
 def measure_name(measure: str) -> str:
     """An effect measure's name in words for the details, the acronym kept after it for professionals."""
     return _MEASURE_NAMES.get(measure.strip().upper(), measure.strip())
@@ -1965,6 +1987,12 @@ def apply_trait_labels(variants: list[dict], module_label: str, *, use_category:
         v["trait_label"] = (category_words(v.get("category") or "") if use_category else "") or module_label
 
 
+def _raw_measure_words(measure: str) -> str:
+    """How the details name a measure that is no ratio: a beta as "difference per copy (beta)", since "beta -0.025"
+    alone stood outside the technical fold (the module seat's click-through, 2026-12-23); any other as written."""
+    return "difference on the study's scale (beta):" if measure.strip().upper() == "BETA" else measure
+
+
 def _study_estimate(variant: dict) -> Optional[dict]:
     """What the collapsed row shows for a size it draws no personal bar for (the maintainer, through the model
     reviewer, 2026-12-18: "beta −0.064 as reported" is unreadable).
@@ -1983,7 +2011,7 @@ def _study_estimate(variant: dict) -> Optional[dict]:
     unit = str(variant.get("effect_unit") or "").strip()
     # The details' value in words, the acronym only in the measure's name (issue 47).
     raw = (f"{size:.6g}× {ratio_words(measure)}" if EFFECT_MEASURE_NULLS.get(measure) == 1
-           else f"{measure} {size:.6g}") + (f"; {unit}" if unit else "")
+           else f"{_raw_measure_words(measure)} {size:+.6g}") + (f"; {unit}" if unit else "")
     allele = str(variant.get("effect_allele") or "").strip()
     if variant.get("no_bar") == "strand_unconfirmed" or not allele:
         mirror = _is_mirror_site(variant)
@@ -3571,6 +3599,8 @@ def report_environment() -> jinja2.Environment:
     env.filters["weight_color"] = _weight_color
     env.filters["pgx_evidence"] = pgx_evidence_label
     env.filters["heritability_words"] = heritability_words
+    env.filters["study_design_words"] = study_design_words
+    env.filters["anchor_slug"] = anchor_slug
     env.filters["pgx_evidence_hint"] = pgx_evidence_hint
     env.filters["genotype_str"] = _genotype_str
     env.filters["dbsnp_url"] = dbsnp_url
@@ -4460,7 +4490,9 @@ def build_report_context(
             lead_table = lead_tables.get(mod_name) or (
                 info.lead_table if info is not None else "weights"
             )
-            display_name = get_module_display_name(mod_name)
+            # The module's own title first, as the page heading takes it (`module_display`): "Bones Joints Pain"
+            # stood as the section's heading under the page's "Bones, joints and pain" (the module seat, 2026-12-23).
+            display_name = module_display(mod_name, info)[0]
 
             # Route on the lead table, not the module name. A hardcoded `== "longevitymap"` meant
             # the next 0.4 family needed another branch; the engine now records `lead_table` on
