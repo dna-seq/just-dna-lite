@@ -1835,6 +1835,7 @@ def _summary_module(name: str, rows: list[dict]) -> dict:
     data = _module_data([_build_variant(r, {}) for r in rows])
     data["module_name"] = name
     data["display_name"] = name.capitalize()
+    report_logic.set_row_anchors(data["variants"], name)  # as `apply_risk_order` leaves a real module's rows
     return data
 
 
@@ -1893,9 +1894,21 @@ def test_the_opening_summary_names_top_tier_or_pathogenic_results_read_first_and
 
     html = _render(other_modules=[clinical, thrombo, other], opening_summary=s)
     assert html.index('id="summary"') < html.index('id="module-pathogenic"')
-    assert "one copy of a variant ClinVar lists as\n                pathogenic, for autosomal recessive" in html
+    assert "one copy of a variant ClinVar lists as\n                pathogenic." in html
+    # a row its module marks without ClinVar is never said to be ClinVar's (issue 50)
     assert "two copies of a variant its module marks as\n                likely pathogenic" in html
     assert "ClinVar lists as\n                likely pathogenic" not in html
+    # every condition ClinVar lists is shown, under words saying whose list it is (Anton, 2026-12-24)
+    assert "ClinVar lists this variant for 2 conditions" in html
+    assert "<li>autosomal recessive ABCA4-related retinopathy</li>" in html and "<li>Retinitis pigmentosa</li>" in html
+    # each result links to its own row, whose id is in the page; a drug leads to the drug's own block
+    assert abca4["row"] and f'id="{abca4["row"]}"' in html and f"revealRow(event, '{abca4['row']}')" in html
+    f5 = s["strong"][0]
+    assert f5["row"] and f'id="{f5["row"]}"' in html
+    clopidogrel = s["drugs"][0]
+    assert clopidogrel["drug_anchor"].startswith("drug-")
+    assert f'href="#{clopidogrel["drug_anchor"]}">clopidogrel</a>' in html
+    assert 'title="HGNC: CYP2C19 (opens in a new tab)"' in html
     # the condition is named recessive, so the summary says carrier outright, never both branches (Anton, 2026-12-22)
     assert "Carrier: recessive condition, one copy</span>" in html
     assert "If the condition is recessive" not in html and "can tell which applies" not in html
@@ -1928,6 +1941,11 @@ def test_a_clinvar_finding_states_the_inheritance_its_condition_names_give(condi
     neither, the label says that."""
     assert report_logic.inheritance_of(conditions) == kind
     shown = report_logic.inheritance_label(kind, zygosity)
+    # what the copies mean is said per condition, by each condition's own name (Livia, 2026-12-24)
+    per = report_logic.inheritance_label(kind, zygosity, conditions)["per_condition"]
+    assert [c["name"] for c in per] == conditions
+    assert all(c["kind"] == report_logic.inheritance_of([c["name"]]) for c in per)
+    assert all(c["meaning"] == report_logic.copies_meaning(c["kind"], zygosity) for c in per)
     assert shown["label"] == label and shown["kind"] == kind and shown["hint"]
     assert "counsellor" not in shown["hint"] and "doctor" not in shown["hint"]
 

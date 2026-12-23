@@ -1540,7 +1540,23 @@ def apply_risk_order(variants: list[dict], directional: bool, module_name: str) 
     risky = [v for v in variants if v["higher_risk"]]
     for n, v in enumerate(risky, 1):
         v["risk_anchor"] = f"risk-{_SLUG_SAFE.sub('-', module_name)}-{n}"
+    set_row_anchors(variants, module_name)
     return risky
+
+
+def set_row_anchors(variants: list[dict], module_name: str) -> None:
+    """Every row's own address (`row_anchor`), so At a glance can link each result to its row (Livia, 2026-12-24:
+    "for all variants in that table"). Built from the module and the variant's key, never from its place in the
+    table, so the same variant has the same address in every person's report; a second row of one variant (a
+    module with several traits at one position) gets a number after it. A higher-risk row keeps its `risk_anchor`
+    as its id, and `row_target` is the id a link should name."""
+    seen: dict[str, int] = {}
+    for v in variants:
+        key = str(v.get("merge_key") or v.get("variant_key") or v.get("rsid") or v.get("gene") or "row")
+        base = f"row-{_SLUG_SAFE.sub('-', module_name)}-{_SLUG_SAFE.sub('-', key)}"
+        seen[base] = seen.get(base, 0) + 1
+        v["row_anchor"] = base if seen[base] == 1 else f"{base}-{seen[base]}"
+        v["row_target"] = v.get("risk_anchor") or v["row_anchor"]
 
 
 _SLUG_SAFE = re.compile(r"[^A-Za-z0-9_-]+")
@@ -4249,10 +4265,23 @@ def inheritance_of(conditions: list[str]) -> str:
     return "recessive" if recessive else "dominant" if dominant else "unknown"
 
 
-def inheritance_label(inheritance: str, zygosity: str) -> dict[str, str]:
+def copies_meaning(inheritance: str, zygosity: str) -> str:
+    """What this number of copies means for a condition inherited this way, in a few words."""
+    two = zygosity == "hom"
+    return {
+        "recessive": "two copies, as the condition needs" if two else "one copy makes a carrier, two are needed",
+        "dominant": "one copy can be enough" + (", and there are two" if two else ""),
+        "x_linked": "on the X chromosome: one copy can be enough for a male, a female with one is usually a carrier",
+        "unknown": "its name does not say whether one copy is enough",
+    }[inheritance]
+
+
+def inheritance_label(inheritance: str, zygosity: str, conditions: Optional[list[str]] = None) -> dict:
     """The label a ClinVar finding shows for its inheritance and copy count, with the plain explanation behind it
     (the label's tooltip). One definite statement where the names say the mode; where they do not, the label says so
-    and names no adviser as a stand-in for the answer."""
+    and names no adviser as a stand-in for the answer. ``per_condition`` says what the copies mean for each
+    condition by its own name (Livia, 2026-12-24, of "Recessive and dominant forms listed, one copy": which form
+    is which), so a finding whose conditions differ is never one mixed label."""
     two = zygosity == "hom"
     copies = "two copies" if two else "one copy"
     label = {
@@ -4262,7 +4291,12 @@ def inheritance_label(inheritance: str, zygosity: str) -> dict[str, str]:
         "mixed": f"Recessive and dominant forms listed, {copies}",
         "unknown": f"{copies.capitalize()}; inheritance not stated by ClinVar",
     }[inheritance]
-    return {"label": label, "hint": _INHERITANCE_HINTS[inheritance], "kind": inheritance}
+    per_condition = []
+    for name in conditions or []:
+        kind = inheritance_of([name])
+        per_condition.append({"name": name, "kind": kind, "meaning": copies_meaning(kind, zygosity)})
+    return {"label": label, "hint": _INHERITANCE_HINTS[inheritance], "kind": inheritance,
+            "per_condition": per_condition}
 
 
 def medical_sections_first(modules: list[dict]) -> list[dict]:
@@ -4287,9 +4321,19 @@ def _phenotype_anchor(mod: dict) -> str:
     return mod.get("anchor") or f"module-{mod['module_name']}"
 
 
-def _strong_entry(v: dict) -> dict:
+def _glance_links(v: dict, module_name: str) -> dict:
+    """Where an At a glance entry's names lead: its own row, the gene's page (Ensembl where the snapshot names the
+    gene's id, else HGNC) and the rsID's dbSNP page (Anton and Livia, 2026-12-24)."""
+    biology = v.get("biology") or {}
+    gene_id = biology.get("gene_id") if biology.get("gene") == v.get("gene") else None
+    return {"row": v.get("row_target"), "row_ref": (module_name, v.get("row_anchor")),
+            "gene_url": ensembl_gene_url(gene_id) or hgnc_url(v.get("gene")), "rsid_url": dbsnp_url(v.get("rsid"))}
+
+
+def _strong_entry(v: dict, module_name: str) -> dict:
     """A top-tier row as At a glance names it, read or inferred."""
     return {
+        **_glance_links(v, module_name),
         "gene": v["gene"], "rsid": v["rsid"], "genotype_str": v["genotype_str"], "direction": v["direction"],
         # The conclusion's first sentence is the result in words; a module's `phenotype` may be only the
         # trait's name ("Lipoprotein(a) level"), so it is the fallback.
@@ -4358,10 +4402,11 @@ def build_opening_summary(
             key = (v["rsid"] or v["gene"], v["genotype_str"])
             if v["clin_sig"] in _PATHOGENIC_CLIN_SIG:
                 entry = clinvar.setdefault(key, {
+                    **_glance_links(v, name),
                     "gene": v["gene"], "rsid": v["rsid"], "genotype_str": v["genotype_str"],
                     "clin_sig_label": v["clin_sig_label"], "one_copy": v["one_copy_pathogenic"],
                     "zygosity": v["zygosity"], "conditions": _conditions(v), "modules": [],
-                    "inheritance": inheritance_label(inheritance_of(_conditions(v)), v["zygosity"]),
+                    "inheritance": inheritance_label(inheritance_of(_conditions(v)), v["zygosity"], _conditions(v)),
                     "review": None, "in_clinvar": False,
                 })
                 entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
@@ -4374,11 +4419,11 @@ def build_opening_summary(
                 if review and (entry["review"] is None or review["stars"] > entry["review"]["stars"]):
                     entry["review"] = review
             elif v["tier"] == "S" and v["direction"] in ("risk", "protective"):
-                entry = strong.setdefault(key, _strong_entry(v))
+                entry = strong.setdefault(key, _strong_entry(v, name))
                 entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
         for v in variants:
             if v.get("restored") and v["tier"] == "S" and v["direction"] in ("risk", "protective"):
-                entry = inferred_strong.setdefault((v["rsid"] or v["gene"], v["genotype_str"]), _strong_entry(v))
+                entry = inferred_strong.setdefault((v["rsid"] or v["gene"], v["genotype_str"]), _strong_entry(v, name))
                 entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
         note = coverage_notes.get(name) or {}
         panels.append({
@@ -4392,13 +4437,17 @@ def build_opening_summary(
     inferred_drugs: list[dict] = []
     for mod in pgx_modules:
         anchor = f"module-{mod['module_name']}"
-        for d in mod["drugs"]:
+        for number, d in enumerate(mod["drugs"], 1):
             levels = {(v["evidence_level"] or "").upper() for v in _called(d["variants"])}
             every = {(v["evidence_level"] or "").upper() for v in d["variants"]}
             for found, into in ((levels, drugs), (set() if levels & _GUIDELINE_LEVELS else every, inferred_drugs)):
                 if found & _GUIDELINE_LEVELS:
+                    # `drug_anchor` is the drug's own block in a single report; a comparison's one table has
+                    # none, and searches it for the drug instead (`compare_report`).
                     into.append({"drug": d["drug"], "genes": d["genes"], "evidence": min(found & _GUIDELINE_LEVELS),
-                                 "display_name": mod["display_name"], "anchor": anchor})
+                                 "gene_links": [{"gene": g, "url": hgnc_url(g)} for g in d["genes"]],
+                                 "display_name": mod["display_name"], "anchor": anchor,
+                                 "drug_anchor": f"drug-{mod['module_name']}-{number}"})
         note = coverage_notes.get(mod["module_name"]) or {}
         panels.append({
             "display_name": mod["display_name"], "anchor": anchor,

@@ -804,13 +804,8 @@ def test_the_overview_opens_on_who_is_compared_and_how_their_sections_compare(mo
     assert "IBS" not in people and "not inferred with enough confidence" in people
     assert re.findall(r"<td><strong>([^<]+)</strong></td><td>([^<]+)</td>", people) == [
         ("Anton", "anton.vcf"), ("Livia", "livia.vcf")]
-    table = overview.split('class="ui summary-panels compare-overview"')[1].split("</table>")[0]
-    rows = {re.search(r'<a href="#[^"]+">([^<]+)</a>', r).group(1): re.findall(r"<td>([^<]*)</td>", r)
-            for r in table.split("<tbody>")[1].split("</tr>") if "<a href" in r}
-    # M: rs1 differs (both read), rs2 is Anton's only, rs4 is the same (inferred for Livia); positions, then the four
-    # kinds, then each person's counts as their own report gives them.
-    assert rows["M"] == ["3", "1", "0", "1", "1", "3", "1 + 1"]
-    assert rows["N"] == ["1", "0", "0", "0", "1", "1", "1"]
+    # the folded table of numbers under the heat map is gone (Livia, 2026-12-24); the counts it gave stay in the data
+    assert "compare-overview" not in overview and "numbers, section by section" not in html
     glance = html.split('<table class="ui glance-table">')[1].split("</table>")[0]
     assert glance.index('<th id="summaryAnton">Anton</th>') < glance.index('<th id="summaryLivia">Livia</th>')
     assert "What each section read" not in html
@@ -1078,19 +1073,25 @@ def _heat_module(directional: bool) -> dict:
 
 def test_a_heat_cell_counts_higher_risk_among_the_results_read_never_the_inferred() -> None:
     cells = compare_report.section_heat(_heat_module(True), 2)
-    assert cells == [{"read": 2, "risk": 1, "share": 0.5}, {"read": 2, "risk": 0, "share": 0.0}]
+    assert [(c["read"], c["risk"], c["share"]) for c in cells] == [(2, 1, 0.5), (2, 0, 0.0)]
+    assert [c["colour"] for c in cells] == [compare_report.heat_colour(0.5, compare_report.RISK_SCALE)["colour"],
+                                            compare_report.RISK_SCALE[0]]
     plain = compare_report.section_heat(_heat_module(False), 2)     # a trait module marks no risk: no count, no colour
-    assert [(c["read"], c["risk"], c["share"]) for c in plain] == [(2, None, 0.0), (2, None, 0.0)]
+    assert [(c["read"], c["risk"], c["colour"]) for c in plain] == [(2, None, None), (2, None, None)]
     empty = {"positions": [], "summary": {"directional": True}}
-    assert compare_report.section_heat(empty, 2) == [{"read": 0, "risk": 0, "share": 0.0}] * 2
+    # nothing read from a file is not "0 higher risk": no colour (Livia, 2026-12-24)
+    assert [(c["read"], c["risk"], c["colour"]) for c in compare_report.section_heat(empty, 2)] == [(0, 0, None)] * 2
 
 
 def test_two_people_differ_where_both_files_were_read_and_the_genotypes_are_not_the_same() -> None:
     matrix = compare_report.pairwise_differences([_heat_module(True)], 2)
     assert matrix[0][0] is None and matrix[1][1] is None and matrix[0][1] is matrix[1][0]
     # rs1 differs, rs2 is the same; rs3 is inferred for Anton and absent for Livia, so it is not counted.
-    assert matrix[0][1] == {"both": 2, "differ": 1, "share": 0.5, "tone": 0.0}      # one pair: no range to shade
-    assert compare_report.pairwise_differences([], 2)[0][1] == {"both": 0, "differ": 0, "share": 0.0, "tone": 0.0}
+    # one pair: no range to shade, so the scale's first colour
+    assert matrix[0][1] == {"both": 2, "differ": 1, "share": 0.5, "tone": 0.0,
+                            "colour": compare_report.DIFFERENCE_SCALE[0], "dark": False}
+    assert compare_report.pairwise_differences([], 2)[0][1] == {"both": 0, "differ": 0, "share": 0.0, "tone": 0.0,
+                                                                "colour": None, "dark": False}
 
 
 def test_the_pair_map_is_shaded_from_the_least_to_the_most_different_pair() -> None:
@@ -1104,7 +1105,7 @@ def test_the_pair_map_is_shaded_from_the_least_to_the_most_different_pair() -> N
     assert [matrix[0][1]["tone"], matrix[0][2]["tone"]] == [0.0, 1.0] and 0 < matrix[1][2]["tone"] < 1
 
 
-def test_the_overview_draws_the_heat_map_and_keeps_the_numbers_in_a_fold(monkeypatch, tmp_path) -> None:
+def test_the_overview_draws_both_heat_maps_on_many_colour_scales(monkeypatch, tmp_path) -> None:
     same = {"m": ("1.0.0", "sha256:aa"), "n": ("1.0.0", "sha256:bb")}   # two modules: one section has no overview
     rows = [_row("rs1", ["A", "G"])]
     rows[0]["higher_risk"] = True
@@ -1123,4 +1124,12 @@ def test_the_overview_draws_the_heat_map_and_keeps_the_numbers_in_a_fold(monkeyp
     assert 'title="Anton: 1 results read from the file, 1 of them higher risk"' in heat
     pairs = html.split('<table class="heatmap heat-pairs">')[1].split("</table>")[0]      # three people: the matrix
     assert pairs.count('class="heat-self"') == 3 and "Livia and Mia: 0 of 2 positions read from both files differ" in pairs
-    assert html.index('<table class="heatmap">') < html.index('class="section-howto numbers-fold"') < html.index('class="ui summary-panels compare-overview"')
+    # each scale runs over several hues from its first stop to its last, and says which text colour reads on it
+    for scale in (compare_report.RISK_SCALE, compare_report.DIFFERENCE_SCALE):
+        assert compare_report.heat_colour(0, scale)["colour"] == scale[0]
+        assert compare_report.heat_colour(1, scale)["colour"] == scale[-1]
+        assert not compare_report.heat_colour(0, scale)["dark"] and compare_report.heat_colour(1, scale)["dark"]
+        assert len(set(compare_report.heat_key(scale))) == 11
+    assert f'style="background: {compare_report.RISK_SCALE[-1]}"' in heat          # Anton: 1 of 1 higher risk
+    assert f'style="background: {compare_report.RISK_SCALE[0]}"' in heat           # Livia and Mia: 0 of 1
+    assert "rgba(198, 40, 40" not in html and "numbers-fold" not in html

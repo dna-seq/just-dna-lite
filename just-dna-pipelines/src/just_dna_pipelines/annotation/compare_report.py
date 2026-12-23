@@ -118,10 +118,13 @@ def _name_in_ai_links(links: list[dict] | None, label: str) -> None:
         link["label"] = link["label"].replace("containing your DNA letters", f"containing {label}'s DNA letters")
 
 
-def _person_renames(ctx: dict, slot: int) -> dict[str, str]:
+def _person_renames(ctx: dict, slot: int, shared: frozenset[str] = frozenset()) -> dict[str, str]:
     """The anchors of a person's own sections, which a comparison suffixes with their slot (Drug Response and the gene
-    pairs are shown per person): old id to new, so their At a glance links still reach their own section."""
-    renames = {f"module-{p['module_name']}": f"module-{p['module_name']}-{slot}" for p in ctx.get("pgx_modules") or []}
+    pairs are shown per person): old id to new, so their At a glance links still reach their own section. A
+    drug-response module in ``shared`` is one table for everyone and keeps its id: suffixed, every drug link in At
+    a glance led nowhere (Anton, 2026-12-24)."""
+    renames = {f"module-{p['module_name']}": f"module-{p['module_name']}-{slot}" for p in ctx.get("pgx_modules") or []
+               if p["module_name"] not in shared}
     for p in ctx.get("phenotype_modules") or []:
         old = p.get("anchor") or f"module-{p['module_name']}"
         renames[old] = f"{old}-{slot}"
@@ -136,6 +139,46 @@ def _with_person_anchors(value: object, renames: dict[str, str]) -> object:
     if isinstance(value, list):
         return [_with_person_anchors(v, renames) for v in value]
     return value
+
+
+_GLANCE_ROW_KINDS = ("clinvar", "strong", "inferred_strong")
+
+
+def link_glance_to_rows(summaries: list[dict], merged: list[dict], pgx_compare: list[dict]) -> None:
+    """Point each person's At a glance entries at the comparison's own rows, and say who else has each variant.
+
+    A person's summary was built for their single report, whose rows have other ids: here a variant's row is the
+    position's, shared by everyone. Each entry of a variant list gets ``row`` (the position's id, or None where the
+    module is not merged) and ``also``, the other people whose summary names the same variant in the same list, each
+    with the row to open (Livia, 2026-12-24: "who else has it ... for all variants in that table"). A drug's link
+    leads to its first row in the one drug table (``drug_row``)."""
+    row_of: dict[tuple[str, str], str] = {}
+    for mod in merged:
+        for pos in mod["positions"]:
+            for cell in pos["cells"]:
+                if cell is not None and cell.get("row_anchor"):
+                    row_of[(mod["module_name"], cell["row_anchor"])] = pos["row_target"]
+    drug_row: dict[tuple[str, str], str] = {}
+    for mod in pgx_compare:
+        for pos in mod["positions"]:
+            drug_row.setdefault((f"module-{mod['module_name']}", str(pos["lead"].get("trait_label") or "").lower()),
+                                pos["row_target"])
+    for kind in _GLANCE_ROW_KINDS:
+        holders: dict[str, list[tuple[str, dict]]] = {}
+        for summary in summaries:
+            for entry in (summary.get("s") or {}).get(kind) or []:
+                ref = entry.get("row_ref")
+                entry["row"] = row_of.get(tuple(ref)) if ref else None
+                holders.setdefault(str(entry.get("rsid") or entry.get("gene")), []).append((summary["label"], entry))
+        for same in holders.values():
+            for label, entry in same:
+                entry["also"] = [{"label": other, "row": theirs["row"], "genotype_str": theirs["genotype_str"]}
+                                 for other, theirs in same if other != label]
+    for summary in summaries:
+        for kind in ("drugs", "inferred_drugs"):
+            for d in (summary.get("s") or {}).get(kind) or []:
+                d["drug_anchor"] = None
+                d["drug_row"] = drug_row.get((d["anchor"], str(d["drug"]).lower()))
 
 
 def merge_module(mods: list[dict], labels: list[str],
@@ -211,6 +254,12 @@ def merge_module(mods: list[dict], labels: list[str],
         for cell in pos["cells"]:
             if cell is not None and cell.get("higher_risk"):
                 cell["risk_anchor"] = pos["risk_anchor"]
+    # Every position has an address of its own, the one At a glance links each person's result to.
+    used: dict[str, int] = {}
+    for pos in positions:
+        base = f"row-{module_slug}-{report_logic._SLUG_SAFE.sub('-', _key(pos['lead']))}"
+        used[base] = used.get(base, 0) + 1
+        pos["row_target"] = pos.get("risk_anchor") or (base if used[base] == 1 else f"{base}-{used[base]}")
     groups = report_logic.group_by_category(merged)
     old = {g.get("category") or g["title"]: g for m in mods for g in (m.get("groups") or [])}
     for g in groups or []:
@@ -485,7 +534,31 @@ def comparison_overview(other: list[dict], summaries: list[dict], ctxs: list[dic
         first = next(c for c in cells if c)
         sections.append({"display_name": name, "anchor": first["anchor"], "positions": None, "kinds": None,
                          "people": cells})
-    return {"people": people, "sections": sections, "pairwise": pairwise_differences(other, len(labels))}
+    return {"people": people, "sections": sections, "pairwise": pairwise_differences(other, len(labels)),
+            "risk_key": heat_key(RISK_SCALE), "difference_key": heat_key(DIFFERENCE_SCALE)}
+
+
+# Many-colour scales for the two heat maps (Livia, 2026-12-24: one red and one blue, light to dark, made neighbouring
+# cells hard to tell apart). Stops from ColorBrewer's YlOrRd and from viridis, light to dark, both readable by people
+# who do not see red and green apart.
+RISK_SCALE = ("#ffffcc", "#fed976", "#fd8d3c", "#e31a1c", "#800026")
+DIFFERENCE_SCALE = ("#fde725", "#7ad151", "#22a884", "#2a788e", "#414487", "#440154")
+
+
+def heat_colour(share: float, scale: tuple[str, ...]) -> dict:
+    """The cell colour at ``share`` (0 to 1) along ``scale``, interpolated between its stops, and whether text on
+    it must be white (``dark``, by the colour's luminance)."""
+    t = min(max(share, 0.0), 1.0) * (len(scale) - 1)
+    low = min(int(t), len(scale) - 2)
+    a, b = (tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in scale[low:low + 2])
+    rgb = tuple(round(x + (y - x) * (t - low)) for x, y in zip(a, b))
+    luminance = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255
+    return {"colour": "#%02x%02x%02x" % rgb, "dark": luminance < 0.5}
+
+
+def heat_key(scale: tuple[str, ...]) -> list[str]:
+    """Eleven swatches along ``scale``, the legend drawn under a heat map."""
+    return [heat_colour(n / 10, scale)["colour"] for n in range(11)]
 
 
 def section_heat(module: dict, people: int) -> list[dict]:
@@ -499,8 +572,10 @@ def section_heat(module: dict, people: int) -> list[dict]:
         mine = [pos["cells"][slot] for pos in module["positions"] if pos["cells"][slot] is not None]
         read = [c for c in mine if not c.get("restored")]
         risk = sum(1 for c in read if c.get("higher_risk")) if directional else None
-        cells.append({"read": len(read), "risk": risk,
-                      "share": (risk / len(read)) if risk is not None and read else 0.0})
+        share = (risk / len(read)) if risk is not None and read else 0.0
+        # Nothing read from this file is no "0 higher risk": the cell stays neutral, like a module with no direction.
+        tone = heat_colour(share, RISK_SCALE) if risk is not None and read else {"colour": None, "dark": False}
+        cells.append({"read": len(read), "risk": risk, "share": share, **tone})
     return cells
 
 
@@ -535,6 +610,7 @@ def pairwise_differences(modules: list[dict], people: int) -> list[list[Optional
         for cell in row:
             if cell is not None:
                 cell["tone"] = (cell["share"] - low) / (high - low) if high > low and cell["both"] else 0.0
+                cell.update(heat_colour(cell["tone"], DIFFERENCE_SCALE) if cell["both"] else {"colour": None, "dark": False})
     return matrix
 
 
@@ -617,8 +693,10 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     description = f"{count}."
     if not_compared:
         description += f" Not compared here: {', '.join(not_compared)}."
-    summaries = [{"label": label, "s": _with_person_anchors(c.get("opening_summary"), _person_renames(c, slot))}
+    summaries = [{"label": label, "s": _with_person_anchors(c.get("opening_summary"),
+                                                           _person_renames(c, slot, frozenset(pgx_shared)))}
                  for slot, (c, label) in enumerate(zip(ctxs, labels))]
+    link_glance_to_rows(summaries, other, pgx_compare)
     # The scores computed for each sample, one row per score and a column per person: the first person's section
     # alone stood here, headed "Your percentile" (found 2026-12-23).
     traits = sorted({t["trait"] for c in ctxs for t in c.get("prs_traits") or []}, key=str.lower)
