@@ -75,7 +75,7 @@ export function median(values: number[]): number | null {
 /** What a trait row says of one person: the middle of their percentiles over the trait's scores, and how many scores
  * gave one. Computed here from the cells (the lead, 653742085), never sent by the API. */
 export function personSummary(scores: CohortPrsScore[], member: string): { typical: number | null; withPercentile: number; scored: number } {
-  const cells = scores.map((s) => s.results[member]).filter((c) => c !== null && c !== undefined);
+  const cells = scores.map((s) => s.results[member]).filter((c) => c !== null && c !== undefined && c.source !== "not_for_species");
   const percentiles = cells.map((c) => c!.percentile).filter((p): p is number => p !== null);
   return { typical: median(percentiles), withPercentile: percentiles.length, scored: cells.length };
 }
@@ -125,7 +125,7 @@ export function PrsByTrait(props: {
                       <span class="prs-trait-person" title={`${props.label(member)}: the middle of ${sum().withPercentile} percentile(s) over this trait's scores`}>
                         <small class="muted">{props.label(member)}</small>
                         <Show when={sum().typical !== null} fallback={
-                          <small class="muted">{sum().scored ? "no percentile yet" : "not scored"}</small>}>
+                          <small class="muted">{props.prs.not_for_species?.[member] ? "no scores for this species" : sum().scored ? "no percentile yet" : "not scored"}</small>}>
                           <span class="prs-bar"><span class="prs-bar-fill" style={{ width: `${Math.max(2, Math.min(100, sum().typical ?? 0))}%` }} /></span>
                           <b>{props.ordinal(sum().typical ?? 0)}</b>
                         </Show>

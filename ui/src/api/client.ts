@@ -476,7 +476,9 @@ export interface PrsCell {
   caveat: string;
   match_rate: number | null;
   ancestry: string;
+  /** `cohort`, `prs_tab`, or `not_for_species`: the member's species has no polygenic scores, and `reason` says so. */
   source: string;
+  reason?: string;
   /** The raw score, its distance from the reference group's mean in standard deviations, and just-prs's quality. */
   score: number | null;
   z_score: number | null;
@@ -503,6 +505,8 @@ export interface CohortPrsTrait {
 export interface CohortPrs {
   members: string[];
   not_ready: Record<string, string>;
+  /** Members whose species has no polygenic scores, each with the reason; their cells say the same. */
+  not_for_species?: Record<string, string>;
   scores: CohortPrsScore[];
   /** The scores grouped by trait (curated concept, else reported trait), sorted by label. */
   traits: CohortPrsTrait[];

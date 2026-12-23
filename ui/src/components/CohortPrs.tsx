@@ -55,6 +55,9 @@ function PrsResult(props: { cell: PrsCell | null | undefined; notReady?: string 
       <Match when={props.cell === null || props.cell === undefined}>
         <small class="muted">Not scored yet</small>
       </Match>
+      <Match when={props.cell?.source === "not_for_species"}>
+        <small class="muted" title={props.cell?.reason}>No scores for this species</small>
+      </Match>
       <Match when={props.cell && props.cell.percentile === null}>
         <small class="prs-caveat" title={props.cell?.caveat}>
           <i class="info circle icon" aria-hidden="true" />No population percentile yet
@@ -199,11 +202,11 @@ export function CohortPrsTab(props: {
                 <p>Scoring for {props.members.length === 1 ? "this sample" : `${props.members.length} samples`} ({current().status}): about 40 seconds a score{props.members.length === 1 ? "" : " for each sample"}, less when cached.</p>
               </Notice>
             </Match>
-            <Match when={current().status === "succeeded" && unscored(current()).length > 0}>
+            <Match when={(current().status === "succeeded" || current().status === "partial") && unscored(current()).length > 0}>
               <Notice icon="exclamation triangle" kind="warning">
                 <div class="header">Not everything was scored</div>
                 <For each={unscored(current())}>
-                  {(s) => <p>{props.members.length === 1 ? "" : `${props.label(s.sample_id ?? s.requested)}: `}{sentence(s.error ?? "")}. Its row stays out of the table; the reason is in the job's log.</p>}
+                  {(s) => <p>{props.members.length === 1 ? "" : `${props.label(s.sample_id ?? s.requested)}: `}{sentence(s.error ?? "")}.{s.status === "skipped" ? " This sample was not scored." : " Its row stays out of the table; the reason is in the job's log."}</p>}
                 </For>
               </Notice>
             </Match>
@@ -221,6 +224,11 @@ export function CohortPrsTab(props: {
       <Show when={prs() && Object.keys(prs()?.not_ready ?? {}).length > 0}>
         <p class="muted">
           Not scored: {Object.entries(prs()?.not_ready ?? {}).map(([id, why]) => `${props.label(id)} (${why})`).join("; ")}.
+        </p>
+      </Show>
+      <Show when={prs() && Object.keys(prs()?.not_for_species ?? {}).length > 0}>
+        <p class="muted">
+          No polygenic scores for: {Object.entries(prs()?.not_for_species ?? {}).map(([id, why]) => `${props.label(id)} (${why})`).join("; ")}.
         </p>
       </Show>
       <Switch>
