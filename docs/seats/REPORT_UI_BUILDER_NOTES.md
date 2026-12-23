@@ -17,7 +17,18 @@ beside this file.
   instead of the searchable list. Test server on empty folders: `runs/picker-view/` (`picker.py BASE OUT`,
   `title.py`); it holds two scratch cohorts.
 - CI: the lead landed the two jobs (72db846, 29ddb84, 5c5011f) and watches the first run; mark root tests it names.
-- **Next: the phone width of the app page**, then the lead's list.
+- **The app fits a phone (0018fd8)**, posted with before and after pictures (654437021): every view and tab at 390,
+  768 and 1500 px has nothing past the window (`runs/app-phone/measure.py BASE OUT [WIDTH]`, read-only). Left of the
+  phone work: the tables inside About cohort and Sequencing quality stack without the person's name on each cell
+  (Fomantic's own stacking under 768 px); the Module Catalog shows this machine's modules before the store.
+- A stuck node test stub of this seat (pid 746270, 42 hours on one core, reported by frida) is stopped (654434122).
+  **After a pytest run that is interrupted, look for a leftover `node -e` process** (`pgrep -u $USER -af "node -e"`).
+- Asked at the terminal (2026-12-23 ~20:40): can phenotype information be added to samples, and can relations
+  (father, mother, son, daughter) be picked up. Answered: Details keeps free text and existing custom fields, a new
+  custom field is not built; relations are neither entered nor detected yet (the family item waits on the lead's
+  placement). Not asked to build; a new custom field in Details is the small one if it is.
+- **Next: the lead's list** (cancel and rerun of a run, Force recompute, Catalog filters, local-model Explain, Zenodo
+  import), then the phone tables above; the official Bones pair when the module seat's new digest comes.
 
 ## Done 2026-12-23 evening
 
