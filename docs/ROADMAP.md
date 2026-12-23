@@ -36,7 +36,7 @@ design is agreed.
 
 ## RM23 — Finer ancestry, as a distribution over granular populations, under 0.5 GB for the user
 
-**State:** unattended: design and check only, nothing built · **Owner:** report-ui-builder (the report and
+**State:** building since 2026-12-23 (Anton, 654274476, 654275387: train the models now, in parallel agents): the lead runs a panel classifier on HGDP + 1000 Genomes people (probabilities per fine group, tested on held-out people) and a gnomAD v4.1 frequency model (a mix over gnomAD's broad groups), an ancient-DNA track waits for Harvard Dataverse; correspondence downloads gnomAD v4.1 sites and the GigaDB Ukrainian genomes to the cluster · **Owner:** the lead (the models), report-ui-builder (the report and
 `sample_ancestry.py`); the panel's build belongs upstream (just-vcf's panel builder, just-prs's inference),
 reached through correspondence; astra checks the compact format and the validation
 
