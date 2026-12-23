@@ -615,3 +615,14 @@ body:has(.faq-page) { background: #f9fafb; }
 .summary-card small { color: #767676; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.72rem; }
 .summary-card b { font-size: 1.25rem; }
 .summary-card span { font-size: 0.85rem; }
+
+/* Run a prediction: the model cards and the run's options, inside the module picker's frame. */
+.prediction-models { display: flex; flex-direction: column; gap: 8px; }
+.prediction-model { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid #d4d4d5; border-radius: 6px; background: #fff; cursor: pointer; }
+.prediction-model.chosen { border-color: #00b5ad; box-shadow: inset 3px 0 0 #00b5ad; }
+.prediction-model input[type="radio"] { margin-top: 4px; width: 1.1rem; height: 1.1rem; }
+.prediction-model-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.prediction-note { color: #7a5200; }
+.prediction-options input[type="radio"] { width: 1.1rem; height: 1.1rem; }
+.prediction-cap { width: 5.5rem; padding: 6px 8px; border: 1px solid #c8c8c8; border-radius: 4px; }
+.prediction-cap[aria-invalid="true"] { border-color: #db2828; }

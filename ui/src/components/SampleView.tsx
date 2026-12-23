@@ -2,6 +2,7 @@ import { createResource, createSignal, For, Match, Show, Switch, type JSX } from
 import { getPrsSummary, getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, reportDownloadUrl, buildText, type ReportFile, type SampleInfo } from "../api/client";
 import { CohortPrsTab } from "./CohortPrs";
 import { ModulePicker } from "./ModulePicker";
+import { PredictionPanel } from "./PredictionPanel";
 import { RunsTab } from "./Runs";
 import { SampleFiles } from "./SampleFiles";
 import { Notice } from "./Fomantic";
@@ -187,6 +188,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
   const [tab, setTab] = createSignal<string>("reports");
   const [runsActive, setRunsActive] = createSignal(false);
   const [picking, setPicking] = createSignal(false);
+  const [predicting, setPredicting] = createSignal(false);
   const [reports] = createResource(() => props.sample, listReports);
   const genomic = () => (reports() ?? []).filter((report) => !PREDICTION_REPORT.test(report.name));
   const predictions = () => (reports() ?? []).filter((report) => PREDICTION_REPORT.test(report.name));
@@ -197,7 +199,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
       description: "Pick modules, run them, get a report.",
       tab: "Analysis runs",
       disabled: props.readOnly ? "Turned off on this public demo: its reports were written beforehand." : undefined,
-      run: () => setPicking(true),
+      run: () => { setPredicting(false); setPicking(true); },
     },
     {
       icon: "microchip",
@@ -206,7 +208,8 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
       tab: "Reports",
       disabled: props.readOnly
         ? "Turned off on this public demo: a run holds a CPU for many minutes. Install locally to run one."
-        : `Score variants with a genome model. In ${CURRENT_APP} for now.`,
+        : undefined,
+      run: () => { setPicking(false); setPredicting(true); },
     },
   ];
   return (
@@ -237,6 +240,10 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
         <ModulePicker sampleIds={[props.sample.sample_id]} user={props.sample.user} who={sampleTitle(props.sample)}
                       onClose={() => setPicking(false)}
                       onStarted={() => { setPicking(false); setRunsActive(true); setTab("runs"); }} />
+      </Show>
+      <Show when={predicting()}>
+        <PredictionPanel sample={props.sample} who={sampleTitle(props.sample)} onClose={() => setPredicting(false)}
+                         onStarted={() => { setPredicting(false); setRunsActive(true); setTab("runs"); }} />
       </Show>
       <nav class="ui top attached tabular menu sample-tabs" role="tablist" aria-label="Sample views">
         <TabButton id="reports" current={tab()} onSelect={setTab} icon="file alternate outline" label="Reports"

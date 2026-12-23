@@ -261,6 +261,40 @@ export const startAnnotation = (samples: string[], modules: string[], user: stri
                                 options: { ensembl?: boolean; pgsIds?: string[] } = {}): Promise<JobView> =>
   request("/api/annotations", { method: "POST", body: { samples, modules, user, ensembl: options.ensembl ?? false, pgs_ids: options.pgsIds ?? [] } });
 
+/** One prediction model, as `GET /api/predictions/models` describes it (the API's ModelCard). */
+export interface PredictionModel {
+  id: string;
+  title: string;
+  summary: string;
+  author: string;
+  licence: string;
+  licence_url: string;
+  card_url: string;
+  research_note: string;
+  window: number;
+  checkpoint_step: number;
+  output_stem: string;
+  /** The model's files are on this machine; else the first run fetches them. */
+  cached: boolean;
+}
+
+export interface PredictionModels {
+  models: PredictionModel[];
+  default_model: string;
+  default_max_variants: number;
+  max_variants_limit: number;
+  max_region_bp: number;
+}
+
+export const listPredictionModels = (): Promise<PredictionModels> => get("/api/predictions/models");
+
+/** Start a prediction run for one sample (`POST /api/samples/{user}/{sample}/predictions`); answers at once with
+ * the job. `region` is sent only for the region set. */
+export const startPrediction = (sample: SampleInfo, body: { model_id: string; variant_set: "annotated" | "region";
+                                                           region?: string; max_variants: number }): Promise<JobView> =>
+  request(`/api/samples/${encodeURIComponent(sample.user)}/${encodeURIComponent(sample.sample)}/predictions`,
+          { method: "POST", body });
+
 /** The latest jobs of this installation, newest first (`GET /api/jobs`, at most 100). */
 export const listJobs = (limit = 100): Promise<JobView[]> => get(`/api/jobs?limit=${limit}`);
 
