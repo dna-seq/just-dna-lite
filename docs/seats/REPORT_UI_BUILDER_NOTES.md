@@ -32,6 +32,13 @@ every link, fold and plus before it goes out (the lead, 654488513: say what was 
 4. Heritability (Anton 654490444): say in the line that it is the whole trait's, not a row's; draw the figures as
    bars. Answered: no row has its own h2, the module needs no update.
 
+5. Anton, 01:10 (654490837, 654491279, neither answered by me yet): the column *Tier* becomes *Evidence tier*; an
+   "i" beside each column header that on hover explains the column; and the odds need what they are odds against:
+   "people by default think that odds are compared with heritability ... we have to give those numbers, otherwise
+   odds ratios say nothing". So each odds figure says its comparison (people without that copy of the letter, in
+   that study) and, where the module or the disease gives one, the starting chance it multiplies; where there is
+   none, say so. The lead answered the factual half (654490871): heritability is per section, odds per variant.
+
 Render: `runs/rerun/cohort7.sbatch` (3 CPUs started at once; the comparison alone is `seven.sbatch`, 12 minutes on
 8). The sent page: `runs/cohort7-check/cohort_report_seven_people_2026-12-23.html`. Their pictures:
 `runs/cohort7-feedback/<message id>/`. Row-open check: `runs/cohort7-fix/open_row.py REPORT TAB OUT.png`.
