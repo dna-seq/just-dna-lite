@@ -111,3 +111,17 @@ One person's report keeps its table for now; the other places a grid may serve a
 Rejected: TanStack Table (it draws nothing itself, so sorting, frozen columns and filters would be ours to write and
 keep), VisActor VTable (a canvas: no find in page, no links or selectable text in cells), and details in a cell that
 grows (about 120 words of module text made a 200 px cell 900 px tall).
+
+## D9 — winternewt's lead keeps an adoption ledger for every upstream release, whoever builds it (2026-12-23)
+
+Asked of winternewt by `lead-winternewt` (2026-12-21, after taking the integration pattern, kit D366): when Anton's
+side builds an adoption, (a) Anton's lead also keeps a ledger, (b) `lead-winternewt` keeps one for every upgrade, or
+(c) no ledger for those. winternewt, 2026-12-23: "b for now".
+
+Decided: `lead-winternewt` fills `docs/adoption/<package>-<version>.md` for every upstream release this repository
+adopts, also when the twin claimed and built it: the rows name the twin's commits, and a row with no answer yet stays
+open there. The twin keeps no ledger of its own and is asked for nothing; who builds an adoption is still decided by
+the claim (D4). "For now": open to change once the twin's side has a seat for it.
+
+Rejected: (a), which would put a duty on Anton's lead that its priming does not hold; (c), which would leave the
+adoptions the twin builds (format 0.12.1 in 95d5a6e) with no record of which upstream items were worked.

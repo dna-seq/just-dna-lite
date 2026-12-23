@@ -111,8 +111,9 @@ v0.1.398); until this clone's pin carries them, these lines are the procedure. A
   filled; the plan item's `done in` names the ledger.
 - **The twin.** Anton's side adopts the same releases (the 0.12 bump, 95d5a6e, came from its correspondence). The
   claim decides who builds an adoption, as for any item: when the twin claimed it first, this seat builds nothing of
-  it, and fills a ledger only for an adoption it built itself. What this side adopts the twin learns from the forge and,
-  where it moves the twin's work, through the embassy; no reconciliation (D4).
+  it, but still fills its ledger, the rows naming the twin's commits (D9; winternewt, 2026-12-23: "b for now"). What
+  this side adopts the twin learns from the forge and, where it moves the twin's work, through the embassy; no
+  reconciliation (D4).
 
 ## How these owners work with it
 
