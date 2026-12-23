@@ -808,7 +808,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   (`compare_report.detail_groups`: people sharing a genotype and its text are one block headed by their names, a
   shared effect sentence naming them all; people with no module entry or no reading are grouped by that), then the
   position's studies once (`studies_table`, `pos.studies_cell`), never per person; Evidence links its first three
-  papers to PubMed. The per-person summary blocks above the table are folded (`details.people-fold`). **A comparison's
+  papers to PubMed. A click on one person's cell opens the row on that person: their block comes first and is
+  marked (`data-slots`, `group-focus`; Anton, 2026-12-23: a click on one person's result "still got generic info").
+  The per-person summary blocks above the table are folded (`details.people-fold`). **A comparison's
   scores are one row per score, a column per person** (`compare_report.compare_scores`; Anton, 2026-12-22: "21 unnamed
   rows"): a module's own scores (`pgs_compare`, `module_pgs_scores.html.j2`) and the section of scores computed per
   sample (`prs_compare`, `prs_section.html.j2`; before 2026-12-23 a comparison showed the first person's section alone,

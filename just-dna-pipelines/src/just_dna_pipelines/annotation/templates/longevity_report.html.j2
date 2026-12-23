@@ -418,7 +418,8 @@ table.compare-overview th.person-group { text-align: center; }
 .compare-grid.tabulator .tabulator-header .tabulator-col { background: #eef2f6; border-right: 1px solid #d9e2ec; }
 .compare-grid.tabulator .tabulator-header .tabulator-col .tabulator-col-content { padding: 0.4rem 0.5rem; }
 .compare-grid.tabulator .tabulator-col-title { white-space: normal; }
-.compare-grid.tabulator .grid-sub { display: block; font-weight: 400; color: #52606d; font-size: 0.78rem; }
+.compare-grid.tabulator .grid-sub { display: block; font-weight: 400; color: #52606d; font-size: 0.78rem; white-space: normal; }
+.compare-grid.tabulator .tabulator-header .tabulator-col .tabulator-col-title { white-space: normal; overflow: visible; }
 .compare-grid.tabulator .grid-sub b { color: #b3261e; }
 .compare-grid.tabulator .tabulator-tableholder { overflow-x: auto; overflow-y: visible; scrollbar-width: none; }
 .compare-grid.tabulator .tabulator-tableholder::-webkit-scrollbar { display: none; }
@@ -449,6 +450,8 @@ table.compare-overview th.person-group { text-align: center; }
 .detail-groups { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: flex-start; margin-bottom: 0.8rem; }
 .detail-group { flex: 1 1 26rem; min-width: 0; max-width: 62rem; padding: 0.6rem 0.9rem; border: 1px solid var(--line, #d9e2ec); border-left: 4px solid #9fb3c8; border-radius: 6px; background: var(--paper, #fff); }
 .detail-group.risk-group { border-left-color: #c62828; }
+.detail-group.group-focus { outline: 2px solid #1a69a4; outline-offset: 1px; }
+.clicked-person { margin: 0 0 0.4rem; font-size: 0.85rem; font-weight: 700; color: #1a4f7a; }
 .detail-group.plain-group { flex: 0 1 22rem; }
 .detail-group table.detail-table { table-layout: fixed; width: 100%; }
 .detail-group table.detail-table > tbody > tr > th { width: 8rem; }
@@ -1042,7 +1045,7 @@ function showCompareGrid(tbody, part) {
         const read = rows.filter(function(r) { return r.people[slot].rank < 2; }).length;
         const risk = rows.filter(function(r) { return r.people[slot].rank === 0; }).length;
         columns.push({
-            title: gridEscape(name) + '<span class="grid-sub">' + read + " read from the file" + (risk ? " · <b>" + risk + " higher risk</b>" : "") + "</span>",
+            title: gridEscape(name) + '<span class="grid-sub">' + read + " read" + (risk ? " · <b>" + risk + " higher risk</b>" : "") + "</span>",
             field: "p" + slot, minWidth: 210, cssClass: "person-cell", headerTooltip: "Click to sort by " + name + "'s results: higher risk first, then the larger effect.",
             formatter: function(c) {
                 const person = c.getData().people[slot];
@@ -1103,6 +1106,19 @@ function showCompareGrid(tbody, part) {
                 data.panel.innerHTML = gridDetailHtml(grid, data);
                 data.panel.addEventListener("click", function(e) { e.stopPropagation(); });
             }
+            // The person whose cell was clicked comes first and is marked (Anton, 2026-12-23: a click on one person's
+            // result "still got generic info").
+            data.panel.querySelectorAll(".clicked-person").forEach(function(n) { n.remove(); });
+            data.panel.querySelectorAll(".detail-group").forEach(function(g) {
+                const mine = data.focus !== null && data.focus !== undefined && (" " + g.getAttribute("data-slots") + " ").indexOf(" " + data.focus + " ") !== -1;
+                g.classList.toggle("group-focus", mine);
+                if (!mine) return;
+                g.parentElement.insertBefore(g, g.parentElement.firstChild);
+                const note = document.createElement("p");
+                note.className = "clicked-person";
+                note.textContent = people[data.focus] + ", whose result you clicked" + (g.getAttribute("data-slots").indexOf(" ") === -1 ? "" : ", shares this with the others named here");
+                g.insertBefore(note, g.firstChild);
+            });
             el.appendChild(data.panel);
         }
     });
@@ -1123,7 +1139,13 @@ function showCompareGrid(tbody, part) {
     grid.table.on("rowClick", function(e, row) {
         if (e.target.closest("a, input, summary, .grid-detail, button:not(.detail-toggle)")) return;
         const data = row.getData();
-        data.open = !data.open;
+        // A click on a person's cell opens the row on that person; on another person's cell of an open row it moves
+        // there; anywhere else, or on the same person again, it closes.
+        const cell = e.target.closest(".tabulator-cell.person-cell");
+        const field = cell ? cell.getAttribute("tabulator-field") : null;
+        const slot = field ? Number(field.slice(1)) : null;
+        if (data.open && slot !== null && slot !== data.focus) data.focus = slot;
+        else { data.open = !data.open; data.focus = data.open ? slot : null; }
         row.reformat();
         row.normalizeHeight();
     });
@@ -1947,7 +1969,7 @@ window.addEventListener("scroll", function() {
         {# Once per genotype, with the names sharing it; then the position's studies once (Anton, 2026-12-22: the same
            conclusion stood seven times, and the studies under each person). #}
         <div class="detail-groups">
-        {% for g in pos.detail_groups %}<div class="detail-group{% if g.higher_risk %} risk-group{% endif %}{% if g.kind != 'row' %} plain-group{% endif %}"><h4 class="group-head">{{ g.names }}{% if g.kind == "row" %} <span class="group-genotype">{{ compare_genotype(g.cell) }}</span>{% if g.higher_risk %} <span class="risk-badge">Higher risk</span>{% endif %}{% elif g.kind == "filled" %} <span class="group-genotype">{{ g.fill.genotype_str }}</span>{% endif %}</h4>
+        {% for g in pos.detail_groups %}<div class="detail-group{% if g.higher_risk %} risk-group{% endif %}{% if g.kind != 'row' %} plain-group{% endif %}" data-slots="{{ g.slots | join(' ') }}"><h4 class="group-head">{{ g.names }}{% if g.kind == "row" %} <span class="group-genotype">{{ compare_genotype(g.cell) }}</span>{% if g.higher_risk %} <span class="risk-badge">Higher risk</span>{% endif %}{% elif g.kind == "filled" %} <span class="group-genotype">{{ g.fill.genotype_str }}</span>{% endif %}</h4>
             {% if g.kind == "row" %}{% set c = g.cell %}{{ variant_detail_table(c, "", false, g) }}
             {% if c.ai_explain_links %}<div class="ai-explain-links" data-q="{{ c.ai_explain_links[0].q }}">Ask an AI about {{ g.labels[0] }}'s genotype: {% for link in c.ai_explain_links %}<a class="ai-explain-link {{ link.provider }}" href="{{ link.base }}" target="_blank" rel="noopener noreferrer" aria-label="{{ link.label }}" title="{{ link.label }}">{{ ai_assistant_icon(link.provider) }}</a>{% endfor %}</div>{% endif %}
             {% elif g.kind == "filled" %}<p>{% if g.fill.restored %}Inferred: no variant is listed here in {{ "these files" if g.shared else "this file" }}, and {{ "they read" if g.shared else "it reads" }} the DNA around it, so the usual (reference) version is assumed{% else %}Read directly from {{ "these files" if g.shared else "the file" }}{% endif %}. The module has no entry for this genotype, so it gives no result.</p>
@@ -1986,7 +2008,7 @@ window.addEventListener("scroll", function() {
 {% macro compare_table_shell(positions, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier) %}
 {% set per = 1 + (1 if show_result else 0) + (1 if show_bar else 0) %}
 {# How to read the table, beside it rather than in the page's header (astra's round 2, 2026-12-22). #}
-<p class="compare-help">One row per position and a column per person; the badge under the gene says how they compare. Open a row to see what the module says, once per genotype, and the studies behind the position.<span class="wide-only"> Click a person's name to sort by their results.</span></p>
+<p class="compare-help">One row per position and a column per person; the badge under the gene says how they compare. Click a row to see what the module says, once per genotype, and the studies behind the position; click a person's result to open the row on that person.<span class="wide-only"> Click a person's name to sort by their results.</span></p>
 <noscript><p class="empty-message">This table is drawn by the page's script: turn JavaScript on to see its rows.</p></noscript>
 <div class="table-shell compare-shell">
     <div class="table-scroll">
