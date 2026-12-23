@@ -27,10 +27,16 @@ Anton clicked through the pair page tonight and sent ten points in `#just-dna-li
 
 - A picture per region on the badge and a *Look it up* row of links in the details (52c3706; picture 654157055).
   Not done of item 4: a line on what the gene does; no file holds one, asked of the curation lead (654157122).
-- **Rendering both pages at 52c3706** (job in `runs/rerun/`, newest log): post the pair under 654105109 when it ends
-  and look at the people-by-people map on the family page.
+- The pair map shaded over its own range, the maps full width for more than three people (741239c); seen on the
+  family page: siblings 21 to 25 %, parents and children 31 to 35 %, unrelated about 41 %.
+- *Checks not run* per module in Technical details, and the heat map's "a share of rows, not a chance of illness"
+  (1433956; told the lead 654166871 and the model reviewer 654166928).
+- **Posted pair page: rendered at 8e4a885 (654162025).** The newest renders on disk are at 741239c
+  (`runs/grid/fam/pair.html`, `family.html`): not posted, and without the checks column. Render once more when the
+  next visible change lands, then post the pair.
 
-**To build, in this order (my table to him; items 1 to 4 are done; next is 8, then 6):**
+**To build, in this order (my table to him; items 1 to 4 and 8 are done; next is 6, then the phone pair pin the model
+reviewer asked for, 654162798):**
 
 1. **Drug Response and Combined results for everyone in one table** ("I see Anton only"): today each person has a
    section of their own (`pgx` and `phenotype` lists in `compare_report.build_comparison`). The curation lead's key
