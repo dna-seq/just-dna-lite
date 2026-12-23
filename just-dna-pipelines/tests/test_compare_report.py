@@ -881,6 +881,8 @@ def test_nothing_is_drawn_without_a_score_or_without_a_reference_curve() -> None
 def test_a_real_trait_is_drawn_as_one_image_with_every_person_in_it() -> None:
     """On this machine's reference distributions: two people's scores for one real score id come back as one SVG
     image naming both. Skipped where just-prs's distributions are not cached (nothing is downloaded for a test)."""
+    if score_chart.vl_convert is None:
+        pytest.skip("vl-convert is not installed")
     try:
         distributions = score_chart.reference_distributions()
     except Exception as exc:  # noqa: BLE001 - no cache on this machine
@@ -916,3 +918,9 @@ def test_a_comparison_shows_its_charts_above_the_score_table(monkeypatch, tmp_pa
     assert [[r["pgs_id"] for r in rows] for rows in seen[0].values()] == [["PGS000018"], []] and list(seen[0]) == ["Anton", "Livia"]
     assert html.index('class="score-chart"') < html.index('class="ui prs-scores module-pgs compare-scores"')
     assert 'src="data:image/svg+xml;base64,AAAA"' in html and "Grip strength · 1 score" in html
+
+
+def test_an_install_without_the_chart_library_draws_nothing_and_still_imports(monkeypatch) -> None:
+    """The container image has no vl-convert: every `pipelines` command failed on the import (2026-12-23)."""
+    monkeypatch.setattr(score_chart, "vl_convert", None)
+    assert score_chart.trait_charts({"Anton": [_scored("PGS000001", 1.0)]}) == []

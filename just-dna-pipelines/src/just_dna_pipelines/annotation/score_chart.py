@@ -3,7 +3,7 @@
 Anton, 2026-12-23, of a comparison's score table: "we need proper prs charts like in old ui, not disgraceful table".
 The chart is just-prs's own (`just_prs.viz.plot_trait_scores`): the reference group's curve, each model's score as a
 dot, and one marker per person at the middle of their models. It is rendered to SVG here with vl-convert, so the
-report needs no chart library and stays one file, and embedded as an image so the ids inside one SVG never meet
+report needs no chart library in the page and stays one file, and embedded as an image so the ids inside one SVG never meet
 another's. The API's chart (`lite_mcp.cohort_prs.prs_chart`) builds the same spec for the app, which draws it live.
 """
 
@@ -15,12 +15,18 @@ from collections import Counter
 from typing import Optional
 
 import polars as pl
-import vl_convert
 from eliot import log_message
 from just_prs import resolve_cache_dir
 from just_prs.enrich import SUPERPOPULATION_LABELS
 from just_prs.prs_catalog import PRSCatalog
 from just_prs.viz import plot_trait_scores
+
+# vl-convert draws the chart; it is a development dependency today, so an install without it (the container image,
+# 2026-12-23: every command failed on this import) gets no charts and keeps its tables.
+try:
+    import vl_convert
+except ImportError:
+    vl_convert = None
 
 REFERENCE_PANEL = "1000g"
 _CODE_OF_LABEL: dict[str, str] = {label.lower(): code for code, label in SUPERPOPULATION_LABELS.items()}
@@ -111,6 +117,9 @@ def trait_charts(per_person: dict[str, list[dict]]) -> list[dict]:
         for row in rows:
             groups.setdefault(chart_group(row), {}).setdefault(name, []).append(row)
     if not groups:
+        return []
+    if vl_convert is None:
+        log_message(message_type="score_chart:no_vl_convert")
         return []
     try:
         distributions = reference_distributions()
