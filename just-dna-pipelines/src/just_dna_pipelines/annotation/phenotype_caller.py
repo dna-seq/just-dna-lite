@@ -406,6 +406,9 @@ def _translate(alleles: list[str], record_ref: str, record_alts: list[str], meta
     The record's ref becomes the site's ref, and each record ALT that represents the same event as
     one of the site's non-ref alleles becomes that allele. An ALT that represents none of them is kept
     verbatim — it then matches no haplotype, which is the honest outcome (a different event was seen).
+    Where its verbatim letters happen to spell one of the site's own alleles (a deletion `AT>A` under the
+    rsID of an `A>G` site: its `A` is not the site's reference `A`), it is written as `ref>alt` instead, so
+    another event is never read as one of the site's alleles.
     """
     site_ref = meta["ref"]
     mapping = {record_ref: site_ref}
@@ -413,6 +416,8 @@ def _translate(alleles: list[str], record_ref: str, record_alts: list[str], meta
         allele = _site_allele_for(meta, site_start, record_start, record_ref, alt)
         if allele is not None:
             mapping[alt] = allele
+        elif alt in meta["alleles"] or alt == site_ref:
+            mapping[alt] = f"{record_ref}>{alt}"
     return [mapping.get(a, a) for a in alleles]
 
 
@@ -427,7 +432,10 @@ def gather_site_evidence(
 
     1. by ``(chrom, start)`` where the record's ``ref`` equals the site's (a record at the same
        position with a different ``ref`` is a different event — an indel anchored on this base, say);
-    2. by rsID where the site names one and the VCF carries IDs;
+    2. by rsID where the site names one and the VCF carries IDs. Such a record sits at another anchor or
+       spells another ``ref`` (step 1 would have found it otherwise), so its alleles are rewritten into the
+       site's spelling as in step 3: rs8176719 is ``9:133257520 G>GC`` in one reference cache and
+       ``9:133257521 T>TC`` in a caller's file, and unrewritten its ``TC`` matched nothing;
     3. for an **indel** site only, the same event at another anchor within ``INDEL_WINDOW_BP``: the
        record's ``parsimony_reduce`` must equal the site's for one of its non-ref alleles, or the two
        spellings must turn the reference into the same sequence (:func:`_same_event`), and exactly
@@ -491,7 +499,10 @@ def gather_site_evidence(
             unresolved.lazy()
             .select("_key", "rsid")
             .join(
-                vcf_by_rsid.select(["_rsid_key"] + [c for c in record_cols if c not in ("chrom", "start")]),
+                vcf_by_rsid.select(
+                    ["_rsid_key", pl.col("start").alias("_record_start")]
+                    + [c for c in record_cols if c not in ("chrom", "start")]
+                ),
                 left_on="rsid",
                 right_on="_rsid_key",
                 how="inner",
@@ -570,10 +581,11 @@ def gather_site_evidence(
                 read_from_stored = True
             else:
                 read_from_stored = False
-            if matched[key]["matched_by"] == "indel_window":
+            if matched[key]["matched_by"] in ("indel_window", "rsid"):
+                record_start = record["start"] if matched[key]["matched_by"] == "indel_window" else record["_record_start"]
                 ordered = _translate(
                     ordered, record["ref"], _split_alt(record.get("alt")), meta,
-                    base["start"], int(record["start"]),
+                    base["start"], int(record_start),
                 )
             if not ordered:
                 evidence.append(SiteEvidence(**base, observed=None, evidence="no_call",

@@ -11,7 +11,7 @@ enums, enabling dynamic discovery of new modules from the HF repository.
 
 import shutil
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import polars as pl
 from dagster import MetadataValue
@@ -607,6 +607,49 @@ def _phenotype_status_counts(phenotypes_path: Path) -> dict[str, int]:
     return {row["status"]: int(row["len"]) for row in counts.iter_rows(named=True)}
 
 
+def _evaluate_side_model(
+    logger: Any,
+    vcf_lf: pl.LazyFrame,
+    module_name: str,
+    info: ModuleInfo,
+    restoration: RestorationContext,
+    output_dir: Path,
+    sex: Optional[str],
+    module_output: ModuleOutputMapping,
+    model_predictions: dict[str, dict[str, int]],
+    skipped: dict[str, str],
+    failed: dict[str, str],
+) -> int:
+    """Evaluate the prediction model a module carries beside its own lead table (RM24); returns models predicted.
+
+    The module's own rows or pairs stand whatever happens here, so the model's outcome is recorded under
+    ``"<module> (prediction model)"``: ``failed`` when the caller raised, ``skipped`` when the module ships
+    ``model_terms`` without the ``meta`` table that states each model's link (nothing can be evaluated, and
+    saying nothing would read as "this module has no model").
+    """
+    key = f"{module_name} (prediction model)"
+    if info.model_terms_url is None:
+        return 0
+    if not has_prediction_model(info):
+        skipped[key] = (
+            "the module carries a prediction model's terms (model_terms) without its meta table, which states "
+            "each model's link and outcomes; the table may have failed to attest"
+        )
+        logger.warning(f"  Skipping the prediction model of {module_name}: {skipped[key]}")
+        return 0
+    model_path = output_dir / f"{module_name}_model.parquet"
+    try:
+        model_path, n_predicted = call_model_module(vcf_lf, module_name, info, restoration, model_path, sex=sex)
+    except Exception as exc:
+        failed[key] = f"{type(exc).__name__}: {exc}"
+        logger.error(f"  Failed to evaluate the prediction model of {module_name}: {exc}")
+        return 0
+    module_output.model_path = str(model_path)
+    model_predictions[module_name] = prediction_status_counts(model_path)
+    logger.info(f"  {module_name}: {n_predicted} model(s) predicted")
+    return n_predicted
+
+
 def annotate_vcf_with_all_modules(
     logger,
     vcf_path: Path,
@@ -821,6 +864,12 @@ def annotate_vcf_with_all_modules(
                     f"  {module_name}: {n_called} phenotype(s) called "
                     f"({sum(status_counts.values())} gene(s) assessed)"
                 )
+                # A phenotype-led module may carry a prediction model beside its pairs: evaluated too, and
+                # recorded under its own name when it cannot be, so it is never dropped without a word.
+                total_models_predicted += _evaluate_side_model(
+                    logger, vcf_lf, module_name, info, restoration, output_dir, config.sex,
+                    module_outputs[-1], model_predictions, skipped, failed,
+                )
                 continue
 
             # Weights (genotype-specific) - main annotation.
@@ -910,20 +959,10 @@ def annotate_vcf_with_all_modules(
 
             # A weights-led module that also carries a prediction model gets it evaluated too; its rows stand
             # either way, so a failure here is recorded under its own name (RM24).
-            if has_prediction_model(info):
-                model_path = output_dir / f"{module_name}_model.parquet"
-                try:
-                    model_path, n_predicted = call_model_module(
-                        vcf_lf, module_name, info, restoration, model_path, sex=config.sex
-                    )
-                except Exception as exc:
-                    failed[f"{module_name} (prediction model)"] = f"{type(exc).__name__}: {exc}"
-                    logger.error(f"  Failed to evaluate the prediction model of {module_name}: {exc}")
-                else:
-                    module_output.model_path = str(model_path)
-                    model_predictions[module_name] = prediction_status_counts(model_path)
-                    total_models_predicted += n_predicted
-                    logger.info(f"  {module_name}: {n_predicted} model(s) predicted")
+            total_models_predicted += _evaluate_side_model(
+                logger, vcf_lf, module_name, info, restoration, output_dir, config.sex,
+                module_output, model_predictions, skipped, failed,
+            )
 
             total_annotated += num_weights
             module_outputs.append(module_output)

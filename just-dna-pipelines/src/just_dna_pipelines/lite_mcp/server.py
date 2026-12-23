@@ -32,6 +32,7 @@ from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.hf_modules import module_kind, species_refusal
+from just_dna_pipelines.annotation.model_caller import prediction_status_counts, prediction_summaries
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
 from just_dna_pipelines.module_config import is_immutable_mode
 from just_dna_pipelines.lite_mcp import catalog, cohort_ops, jobs, prs_catalog
@@ -418,6 +419,26 @@ class PhenotypeCallSummary(BaseModel):
     phase_would_decide: bool = False
 
 
+class ModelPredictionSummary(BaseModel):
+    """One prediction model of a module, as evaluated for this genome (CLAUDE.md, "Prediction models from a module")."""
+
+    model: str
+    link: str
+    status: Literal["called", "inferred", "partial", "not_assessed"] = Field(
+        description="called: every position read; inferred: some assumed reference; partial: a score from part of "
+                    "its positions; not_assessed: see reason"
+    )
+    reason: Optional[str] = None
+    most_likely: Optional[str] = Field(
+        None, description="The one outcome with the largest probability; None on a tie, for a score, or when not assessed"
+    )
+    probabilities: dict[str, float] = Field(default_factory=dict, description="Outcome -> probability")
+    score: Optional[float] = Field(None, description="An identity model's weighted sum")
+    sites: int
+    sites_inferred: int
+    missing_sites: list[str] = Field(default_factory=list)
+
+
 class ModuleResult(BaseModel):
     module: str
     status: Literal["annotated", "skipped", "failed", "no_output"]
@@ -432,6 +453,10 @@ class ModuleResult(BaseModel):
             "carries haplotypes and a combiner (beside its row counts); None when it has none"
         ),
     )
+    model_status: Optional[dict[str, int]] = Field(
+        None, description="A module's prediction models by status (a model counts once); None when it has none"
+    )
+    model_predictions: Optional[list[ModelPredictionSummary]] = None
     parquet: Optional[str] = None
 
 
@@ -472,11 +497,20 @@ def _module_result(record: JobRecord, run: jobs.SampleRun, module: str) -> Modul
             )
             for row in pl.read_parquet(phenotypes).iter_rows(named=True)
         ]
+    model_path = results_dir(Path(record.log_path).parent, run.sample_id or "") / f"{module}_model.parquet"
+    model_status: Optional[dict[str, int]] = None
+    predictions: Optional[list[ModelPredictionSummary]] = None
+    if run.sample_id is not None and model_path.exists():
+        model_status = prediction_status_counts(model_path)
+        predictions = [ModelPredictionSummary(**summary) for summary in prediction_summaries(model_path)]
     path = _sample_module_path(record, run.sample_id or "", module)
     if run.sample_id is None or not path.exists():
-        # A phenotype module writes only its pairs; a weights-led one with pairs writes both (RM8).
-        if calls is not None:
-            return ModuleResult(module=module, status="annotated", phenotype_calls=calls, parquet=str(phenotypes))
+        # A phenotype module writes only its pairs, a model module only its predictions; a weights-led one
+        # with either writes both (RM8, RM24).
+        if calls is not None or predictions is not None:
+            return ModuleResult(module=module, status="annotated", phenotype_calls=calls, model_status=model_status,
+                                model_predictions=predictions,
+                                parquet=str(phenotypes) if calls is not None else str(model_path))
         return ModuleResult(module=module, status="no_output")
     lf = pl.scan_parquet(path)
     names = lf.collect_schema().names()
@@ -492,6 +526,8 @@ def _module_result(record: JobRecord, run: jobs.SampleRun, module: str) -> Modul
         rows_matched=counts["matched"],
         rows_restored=counts["restored"],
         phenotype_calls=calls,
+        model_status=model_status,
+        model_predictions=predictions,
         parquet=str(path),
     )
 

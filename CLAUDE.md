@@ -651,7 +651,10 @@ tables; a module led by `model_terms` is kind `model` (`module_kind`), and `anno
 to `model_caller.call_model_module` before the weights path, writing `{module}_model.parquet` (one row per outcome)
 and counting models apart (`manifest.model_predictions`, `total_models_predicted`). `model_terms` is last in
 `LEAD_TABLES`, so a module that also has variant rows is weights-led: it runs the weights path **and** the model
-caller, `model_path` is set, and a failed model is `failed["<module> (prediction model)"]`, never the module's.
+caller, `model_path` is set, and a failed model is `failed["<module> (prediction model)"]`, never the module's. A
+phenotype-led module with a model gets its pairs and its model the same way (`hf_logic._evaluate_side_model`, the one
+path for a model beside another lead table), and `model_terms` without the `meta` table beside another lead table is
+`skipped["<module> (prediction model)"]` with the reason, never dropped without a word.
 
 - **Two links**, the format's `VALID_LINKS`. `multinomial_logit`: one softmax; each non-reference outcome's linear
   predictor is its constant plus coefficient times dosage, the reference outcome's is 0, and every term is needed.
@@ -662,21 +665,50 @@ caller, `model_path` is set, and a failed model is `failed["<module> (prediction
   `gather_site_evidence` (position with agreeing `ref`, rsID, an indel respelled nearby, then restoration). A restored
   site is `[ref, ref]`, so it counts 2 where the counted letter is the reference one. **A site neither called nor
   restorable makes the model `not_assessed` and names it, never a zero.**
-- **Status is three-valued**: `called` (every position read), `inferred` (some restored), `not_assessed` with
+- **A record found by rsID is rewritten into the site's spelling, like one found in the indel window**
+  (`phenotype_caller._translate`, for the diplotype caller too): rs8176719 is `9:133257520 G>GC` in one reference cache
+  and `9:133257521 T>TC` in a caller's file, and unrewritten its `TC` counted as 0 copies of `GC`, shown "called". An
+  ALT that is another event but spells one of the site's letters (`AT>A` under the rsID of an `A>G` site) is written
+  `ref>alt`, never as that letter.
+- **Only a reading the term can hold is counted** (`model_caller._reading_problem`): one letter where two are expected,
+  or a letter that is neither the term's `ref` nor one of its `alts`, makes the model `not_assessed` with the reason,
+  never a count. An `effect_allele` outside `{ref, *alts}` is refused before the file is read (`_unreadable_terms`), as
+  are two terms counting one letter at one position for one outcome, two constants for one outcome, and meta rows of
+  one model that disagree on `link`, `sex` or `weight_coverage_floor` (`_rows_disagree`; nothing is taken from the
+  first row alone).
+- **Status**: `called` (every position read), `inferred` (some restored), `partial` (an identity score the module's
+  floor allows with positions unread: they add nothing to it, the section says which, and the score is **not** set
+  against `score_references`, whose means are of whole scores), `not_assessed` with
   `reason`: an unread site, a model scoped to one sex (`meta.sex`) on a sample whose sex is unrecorded or other, a term
   the module did not place, a term on X, Y or MT (the format does not say how one copy is counted), a model bound to a
-  PGS Catalog score by `pgs.parquet` (scored as a polygenic score, not here).
+  PGS Catalog score by `pgs.parquet` (scored as a polygenic score, not here), an identity model whose weights are all
+  zero with a site unread (no share of weight to speak of).
+- **An outcome is named only when it alone is largest and reaches the module's calling threshold.** `most_likely` marks
+  no row where outcomes are level on the largest probability (the section: "No outcome is more likely than the
+  others"). The threshold is the line `Calling threshold: 0.7` (or `70%`) in the README's `## How accurate is it`
+  section (`report_logic.model_calling_threshold`, the interim source like the accuracy text; the line itself is not
+  printed): under it the section shows every probability, says the model gives no result, names no outcome
+  (`data-most-likely` absent, `most_likely` null in the run manifest) and says no "leaning"; at or over it the outcome
+  is named and the threshold said. Without a threshold, under one half is still "a leaning, not an answer".
 - **Report**: `report_logic.build_model_report_data` and `model_section.html.j2`, a section per module after
   *Combined results*: the most likely outcome and each probability (`probability_text`: never "0%" or "100%"; under
   one half it says "a leaning, not an answer"), that it is a statistical prediction from N positions, how each was
   read, limits last. The published accuracy is the module README's `## How accurate is it` section, the interim
   source until the format has a field; without it the section says the module does not state it. Each shown model is
-  in the run manifest's `predictions`, and `check-report` holds the page to it (`_check_predictions`).
-- Not built: the comparison report, *At a glance*, the MCP's `get_results` and the web UI's own views do not show
-  predictions; `validate_module` refuses a model module with the reason.
+  in the run manifest's `predictions`, and `check-report` holds the page to it (`_check_predictions`: one finding per
+  prediction, `failed` for a fault on the page with or without a manifest, `not_assessed` for a consistent page with
+  no manifest, never both; the named outcome against ties, the threshold and the manifest).
+- **The MCP and the API**: the worker snapshots `{module}_model.parquet` with the other outputs (`catalog.RESULT_KINDS`),
+  `get_results` returns `model_status` and `model_predictions` (`model_caller.prediction_summaries`; a model-only
+  module is `annotated`, not `no_output`), and a sample's `annotated_modules` counts a module by any of its outputs
+  (`catalog.annotated_module_names`), so a model-only or pairs-only module is listed.
+- Not built: the comparison report, *At a glance* and the web UI's own views do not show predictions;
+  `validate_module` refuses a model module with the reason.
 
 Tests: `just-dna-pipelines/tests/test_model_caller.py`, on two synthetic specs compiled at test time
-(`tests/fixtures/models/`, invented coefficients, hand-worked softmax).
+(`tests/fixtures/models/`, invented coefficients, hand-worked softmax); `test_model_caller_review.py`, one case per
+defect an independent review found (2026-12-23), plus the mixed path (variant rows and a model in one module);
+`test_lite_mcp.py` for the snapshot, `get_results` and the listing.
 
 ### Reference-genotype restoration (`restoration.py`)
 

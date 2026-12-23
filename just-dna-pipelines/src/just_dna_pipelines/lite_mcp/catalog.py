@@ -114,6 +114,21 @@ def _clean_sex(value: str | None) -> Optional[str]:
     return None if value in (None, "", "N/A") else value
 
 
+# What a module's run leaves in a sample's `modules/` folder, as `{module}_{kind}.parquet`: the weights engine's
+# rows, the diplotype caller's pairs, the model caller's predictions. A module may write one or several.
+RESULT_KINDS = ("weights", "phenotypes", "model")
+
+
+def annotated_module_names(modules_dir: Path) -> list[str]:
+    """Modules with output from an earlier run of this sample, whichever kind of output each wrote: a module
+    that carries only a prediction model, or only haplotype pairs, has no ``_weights`` file and is annotated too."""
+    if not modules_dir.is_dir():
+        return []
+    return sorted({
+        p.name[: -len(f"_{kind}.parquet")] for kind in RESULT_KINDS for p in modules_dir.glob(f"*_{kind}.parquet")
+    })
+
+
 def list_samples(user: Optional[str] = None) -> SampleListing:
     """Every VCF under ``data/input/users/*`` (or one user's), plus configured public genomes."""
     input_root = get_user_input_dir()
@@ -131,10 +146,7 @@ def list_samples(user: Optional[str] = None) -> SampleListing:
         out = output_root / user_name / sample
         parquet_build = read_parquet_build(out)
         modules_dir = out / "modules"
-        annotated = sorted(
-            p.name[: -len("_weights.parquet")]
-            for p in modules_dir.glob("*_weights.parquet")
-        ) if modules_dir.is_dir() else []
+        annotated = annotated_module_names(modules_dir)
         default = next(
             (d for d in defaults if d.filename and d.filename == vcf.name),
             None,

@@ -158,7 +158,9 @@ def _prediction_records(section: dict) -> list[dict]:
             "link": m["link"],
             "status": m["status"],
             "reason": m.get("reason") or None,
+            # None where outcomes are level on the largest probability, or it is under the module's threshold.
             "most_likely": m["best"]["label"] if m.get("best") else None,
+            "calling_threshold": m.get("threshold"),
             "outcomes": [{"outcome": o["label"], "probability": o["probability"], "shown": o["text"]}
                          for o in m.get("outcomes") or []],
             "score": m.get("score"),

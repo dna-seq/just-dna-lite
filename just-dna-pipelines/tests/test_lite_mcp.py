@@ -22,6 +22,7 @@ import pytest
 from dagster import validate_run_config
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
+from just_dna_compiler.compiler import compile_module
 from phenotype_fixtures import compile_fixture, probe_local
 
 from just_dna_pipelines.annotation.annotation_runner import (
@@ -37,12 +38,15 @@ from just_dna_pipelines.annotation.hf_logic import (
     annotate_vcf_with_module_weights,
 )
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
+from just_dna_pipelines.annotation.model_caller import call_model_module
 from just_dna_pipelines.annotation.phenotype_caller import call_phenotype_module, load_phenotype_definition
 from just_dna_pipelines.annotation.restoration import CallsetScope, RestorationContext, build_restoration_context
 from just_dna_pipelines.lite_mcp import catalog, jobs
+from just_dna_pipelines.lite_mcp import samples as catalog_samples
 from just_dna_pipelines.module_config import QualityFilters
 from just_dna_pipelines.lite_mcp.server import mcp
 from just_dna_pipelines.lite_mcp.validation import SampleInput, validate_module_run
+from just_dna_pipelines.lite_mcp.worker import snapshot_results
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TRACKED_VCF = REPO_ROOT / "data" / "input" / "tests" / "antku_small.vcf"
@@ -418,3 +422,66 @@ def test_a_phenotype_module_reports_its_calls_and_is_not_scored(tmp_path: Path, 
 
     with pytest.raises(ToolError, match="phenotype module"):
         _call("validate_module", {"job_id": record.job_id, "module": "hfe_compound_het"})
+
+
+# --- Prediction-model modules through the MCP: snapshot, results and the sample listing (RM24) ----------
+
+
+def _model_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[jobs.JobRecord, Path, pl.DataFrame]:
+    """A finished job for the synthetic `toy_colour` model module (compiled here), with the model caller's own
+    parquet in the sample's `modules/` folder: `(job, modules_dir, what the caller wrote)`."""
+    compiled = tmp_path / "compiled" / "toy_colour"
+    compile_module(Path(__file__).parent / "fixtures" / "models" / "toy_colour", compiled,
+                   resolve_with_ensembl=True, ensembl_cache=None)
+    info = probe_local(compiled, "toy_colour")
+    record = _write_job(tmp_path, monkeypatch, pid=None, status="succeeded")
+    record = record.model_copy(update={
+        "request": jobs.JobRequest(samples=["test/s"], modules=["toy_colour"]),
+        "samples": [jobs.SampleRun(requested="test/s", sample_id="test/s", status="succeeded")],
+    })
+    jobs.save_job(record)
+    vcf = pl.DataFrame(
+        {"chrom": ["1", "2"], "start": [1000000, 2000000], "rsid": [None, None], "ref": ["A", "C"],
+         "alt": ["G", "T"], "filter": ["PASS", "PASS"], "GT": ["0/1", "0/1"], "genotype": [["A", "G"], ["C", "T"]]},
+        schema_overrides={"start": pl.UInt32, "genotype": pl.List(pl.String), "rsid": pl.String},
+    ).lazy()
+    modules_dir = tmp_path / "out" / "test" / "s" / "modules"
+    call_model_module(vcf, "toy_colour", info, build_restoration_context(vcf, 10_000), modules_dir / "toy_colour_model.parquet")
+    return record, modules_dir, pl.read_parquet(modules_dir / "toy_colour_model.parquet")
+
+
+def test_the_workers_snapshot_carries_a_modules_predictions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    record, modules_dir, written = _model_run(tmp_path, monkeypatch)
+    snapshot_results(Path(record.log_path).parent, "test/s", modules_dir, ["toy_colour"])
+    copy = jobs.results_dir(Path(record.log_path).parent, "test/s") / "toy_colour_model.parquet"
+    assert copy.exists() and pl.read_parquet(copy).equals(written)
+
+
+def test_get_results_returns_a_model_modules_predictions_not_no_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The probabilities expected are the ones the model caller wrote, read back from its parquet."""
+    record, modules_dir, written = _model_run(tmp_path, monkeypatch)
+    target = jobs.results_dir(Path(record.log_path).parent, "test/s")
+    target.mkdir(parents=True, exist_ok=True)
+    written.write_parquet(target / "toy_colour_model.parquet")
+    module = _call("get_results", {"job_id": record.job_id})["result"][0]["modules"][0]
+    assert module["status"] == "annotated" and module["model_status"] == {"called": 1}
+    assert module["rows_written"] is None and module["parquet"].endswith("toy_colour_model.parquet")
+    (prediction,) = module["model_predictions"]
+    assert (prediction["model"], prediction["status"], prediction["link"]) == ("toy", "called", "multinomial_logit")
+    assert prediction["probabilities"] == pytest.approx(dict(zip(written["outcome"], written["probability"])))
+    assert sum(prediction["probabilities"].values()) == pytest.approx(1.0)
+    assert prediction["most_likely"] == written.filter(pl.col("most_likely"))["outcome"].item()
+    assert (prediction["sites"], prediction["sites_inferred"], prediction["missing_sites"]) == (2, 0, [])
+
+
+def test_a_sample_lists_a_model_only_module_as_annotated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _record, modules_dir, _written = _model_run(tmp_path, monkeypatch)
+    (modules_dir / "toy_colour_unread_sites.parquet").write_bytes(b"")  # a side file, never a module of its own
+    inputs = tmp_path / "in"
+    (inputs / "test").mkdir(parents=True)
+    (inputs / "test" / "s.vcf").write_text("##fileformat=VCFv4.2\n", encoding="utf-8")
+    monkeypatch.setattr(catalog, "get_user_input_dir", lambda: inputs)
+    monkeypatch.setattr(catalog, "get_user_output_dir", lambda: tmp_path / "out")
+    monkeypatch.setattr(catalog, "read_details_many", lambda keys: {k: catalog_samples.SampleDetails() for k in keys})
+    (sample,) = [s for s in catalog.list_samples("test").samples if s.sample_id == "test/s"]
+    assert sample.annotated_modules == ["toy_colour"]

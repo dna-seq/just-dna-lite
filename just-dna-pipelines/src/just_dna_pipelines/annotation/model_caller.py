@@ -18,12 +18,16 @@ The two links are the format's own (``just_dna_format.scoring.VALID_LINKS``):
 
 Positions are read exactly as the diplotype caller reads its defining sites
 (:func:`phenotype_caller.gather_site_evidence`): by position with an agreeing ``ref``, by rsID, an indel
-respelled nearby, then a reference genotype restored under the restoration gates. A position that is
-neither called nor restorable is never counted as zero: the model is ``not_assessed`` and names it.
+respelled nearby (both rewritten into the term's spelling), then a reference genotype restored under the
+restoration gates. A position that is neither called nor restorable is never counted as zero: the model is
+``not_assessed`` and names it. Nor is a reading the term cannot hold counted: one letter where two are
+expected, or a letter that is neither the term's ``ref`` nor one of its ``alts``, withholds the model.
 
-The result is one row per outcome in ``{module}_model.parquet`` with a three-valued ``status``: ``called``
-(every position read from the file), ``inferred`` (at least one restored reference genotype) or
-``not_assessed`` (with ``reason``).
+The result is one row per outcome in ``{module}_model.parquet`` with a ``status``: ``called`` (every position
+read from the file), ``inferred`` (at least one restored reference genotype), ``partial`` (an identity score
+the module's ``weight_coverage_floor`` allows although some positions were not read, which add nothing to it)
+or ``not_assessed`` (with ``reason``). ``most_likely`` marks the one outcome with the largest probability;
+where two or more share it, none is marked.
 """
 
 import math
@@ -47,7 +51,7 @@ from just_dna_pipelines.annotation.phenotype_caller import (
 )
 from just_dna_pipelines.annotation.restoration import RestorationContext
 
-ModelStatus = Literal["called", "inferred", "not_assessed"]
+ModelStatus = Literal["called", "inferred", "partial", "not_assessed"]
 MULTINOMIAL = "multinomial_logit"
 IDENTITY = "identity"
 # Dosage on these contigs depends on sex and on how the model coded a single copy, which the format does
@@ -191,6 +195,8 @@ def load_model_definitions(module_name: str, info: ModuleInfo) -> list[ModelDefi
         if handle in bound:
             unusable = ("this model is bound to a PGS Catalog score, so its terms are the Catalog's and it is "
                         "scored with the polygenic scores, not here")
+        elif _rows_disagree(rows) is not None:
+            unusable = _rows_disagree(rows)
         elif not identity and len(references) != 1:
             unusable = f"the module names {len(references)} reference outcomes for this model; exactly one is needed"
         for term in terms_by_model.get(handle, []):
@@ -199,6 +205,8 @@ def load_model_definitions(module_name: str, info: ModuleInfo) -> list[ModelDefi
                 unusable = unusable or f"a term names the outcome {term.get('phenotype')!r}, which the model does not list"
                 continue
             if term.get("covariate") is not None:
+                if label in constants:
+                    unusable = unusable or f"the module states two constants for {_outcome_words(label)}"
                 constants[label] = float(term["coefficient"])
                 continue
             chrom = normalize_chrom(term["chrom"]) if term.get("chrom") is not None else None
@@ -216,6 +224,9 @@ def load_model_definitions(module_name: str, info: ModuleInfo) -> list[ModelDefi
             elif site.effect_allele != effect:
                 unusable = unusable or (f"the terms at {site.name} count different alleles "
                                         f"({site.effect_allele} and {effect}), which this reader does not combine")
+            if label in site.coefficients:
+                unusable = unusable or (f"the module lists two terms that count {effect} at {site.name} for "
+                                        f"{_outcome_words(label)}; one position gives one count")
             site.coefficients[label] = float(term["coefficient"])
         if not sites and unusable is None:
             unusable = "the module lists no position for this model"
@@ -224,12 +235,28 @@ def load_model_definitions(module_name: str, info: ModuleInfo) -> list[ModelDefi
             module=module_name, model=handle, link=link, outcomes=outcomes,
             reference=references[0] if len(references) == 1 else None, constants=constants,
             terms=list(sites.values()), sex=rows[0].get("sex"),
-            training_ancestry=list(rows[0].get("training_ancestry") or []),
+            training_ancestry=list(dict.fromkeys(a for r in rows for a in (r.get("training_ancestry") or []))),
             weight_coverage_floor=float(floor) if floor is not None else None,
             pmid=next((r["pmid"] for r in rows if r.get("pmid")), None),
             doi=next((r["doi"] for r in rows if r.get("doi")), None), unusable=unusable,
         ))
     return definitions
+
+
+def _outcome_words(label: str) -> str:
+    return f"the outcome {label!r}" if label else "the score"
+
+
+def _rows_disagree(rows: list[dict]) -> Optional[str]:
+    """Why a model's meta rows cannot be read as one model: every row states the link, the sex the model is for
+    and the coverage floor, and they are the model's, so rows that differ on one leave it undecided."""
+    for column, words in (("link", "link"), ("sex", "sex the model is for"),
+                          ("weight_coverage_floor", "weight coverage floor")):
+        stated = list(dict.fromkeys(r.get(column) for r in rows))
+        if len(stated) > 1:
+            shown = ", ".join("none" if v is None else str(v) for v in stated)
+            return f"the model's rows disagree on the {words} ({shown}), so it is not known which one applies"
+    return None
 
 
 def sample_sex(value: Optional[str]) -> Optional[str]:
@@ -251,6 +278,12 @@ def _unreadable_terms(definition: ModelDefinition) -> Optional[str]:
     symbolic = [t.name for t in definition.terms if _is_structural_allele(t.effect_allele)]
     if symbolic:
         return f"the model counts a structural allele a small-variant file cannot show: {', '.join(symbolic)}"
+    unlisted = [f"{t.effect_allele} at {t.name} (the module lists {', '.join([t.ref, *t.alts])})"
+                for t in definition.terms if t.effect_allele not in {t.ref, *t.alts}]
+    if unlisted:
+        return ("the model counts a letter that is neither the reference letter nor one of the other letters the "
+                f"module lists at that position, so no reading of the file can be counted against it: "
+                f"{'; '.join(unlisted)}")
     return None
 
 
@@ -275,10 +308,28 @@ def softmax_probabilities(predictors: dict[str, float]) -> dict[str, float]:
     return {k: w / total for k, w in weights.items()}
 
 
-def _dosage(evidence: SiteEvidence, effect_allele: str) -> Optional[int]:
+def _reading_problem(term: ModelTerm, evidence: SiteEvidence) -> Optional[str]:
+    """Why what the file shows at a position cannot be counted, or None: a model counts copies among two letters
+    the term itself lists, so one letter, or a letter that is neither its ``ref`` nor one of its ``alts`` (another
+    event at the position, or a spelling the reader could not translate), has no count."""
     if evidence.observed is None:
         return None
-    return sum(1 for allele in evidence.observed if allele.upper() == effect_allele)
+    shown = "/".join(evidence.observed)
+    if len(evidence.observed) != 2:
+        many = "one letter" if len(evidence.observed) == 1 else f"{len(evidence.observed)} letters"
+        return f"the file gives {many} at {term.name} ({shown}), where the model counts copies among two"
+    listed = {a for a in (term.ref, *term.alts) if a}
+    other = sorted({a for a in evidence.observed if a.upper() not in listed})
+    if other:
+        return (f"the file shows {', '.join(other)} at {term.name}, which is not among the letters the model lists "
+                f"there ({', '.join([term.ref or '?', *term.alts])})")
+    return None
+
+
+def _dosage(term: ModelTerm, evidence: SiteEvidence) -> Optional[int]:
+    if evidence.observed is None or _reading_problem(term, evidence) is not None:
+        return None
+    return sum(1 for allele in evidence.observed if allele.upper() == term.effect_allele)
 
 
 def predict_model(
@@ -290,8 +341,10 @@ def predict_model(
     readings: dict[str, tuple[ModelTerm, Optional[SiteEvidence], Optional[int]]] = {}
     for term in definition.terms:
         site = evidence.get(term.key)
-        readings[term.key] = (term, site, _dosage(site, term.effect_allele) if site is not None else None)
-    missing = [term.name for term, _site, dosage in readings.values() if dosage is None]
+        readings[term.key] = (term, site, _dosage(term, site) if site is not None else None)
+    uncountable = [problem for term, site, _d in readings.values()
+                   if site is not None and (problem := _reading_problem(term, site)) is not None]
+    missing = [term.name for term, site, _d in readings.values() if site is None or site.observed is None]
     called = sum(1 for _t, site, dosage in readings.values() if dosage is not None and site.evidence == "called")
     inferred = sum(1 for _t, site, dosage in readings.values()
                    if dosage is not None and site.evidence == "restored_hom_ref")
@@ -314,11 +367,19 @@ def predict_model(
         without = [o for o in definition.outcomes if o != definition.reference and o not in definition.constants]
         if without:
             reason = f"the module states no constant for the outcome(s) {', '.join(without)}"
+    if reason is None and uncountable:
+        reason = "; ".join(uncountable)
     if reason is None and missing and (not identity or coverage is None or coverage < floor):
-        needed = ("every one of its positions" if not identity or floor >= 1.0
-                  else f"at least {floor:.0%} of its weight (the file gives {coverage:.0%})")
-        reason = (f"the model needs {needed}, and {len(missing)} of {len(definition.terms)} could not be read "
-                  f"from the file or inferred: {', '.join(missing)}")
+        unread = (f"{len(missing)} of {len(definition.terms)} could not be read from the file or inferred: "
+                  f"{', '.join(missing)}")
+        if not identity or floor >= 1.0:
+            reason = f"the model needs every one of its positions, and {unread}"
+        elif coverage is None:
+            # Every coefficient is 0: there is no weight to take a share of, so the floor cannot be met or missed.
+            reason = f"the model's weights are all zero, so no share of its weight can be said to be read, and {unread}"
+        else:
+            reason = (f"the model needs at least {floor:.0%} of its weight (the file gives {coverage:.0%}), "
+                      f"and {unread}")
 
     predictors: dict[str, float] = {}
     probabilities: dict[str, float] = {}
@@ -331,8 +392,12 @@ def predict_model(
                 t.coefficients.get(label, 0.0) * dosage for t, _s, dosage in readings.values() if dosage is not None)
         if not identity:
             probabilities = softmax_probabilities(predictors)
-    status: ModelStatus = "not_assessed" if reason is not None else ("inferred" if inferred else "called")
-    best = max(probabilities, key=probabilities.get) if probabilities else None
+    status: ModelStatus = ("not_assessed" if reason is not None else "partial" if missing
+                           else "inferred" if inferred else "called")
+    # Two outcomes level on the largest probability: neither is the most likely one, so none is marked.
+    top = max(probabilities.values()) if probabilities else None
+    leaders = [label for label, p in probabilities.items() if math.isclose(p, top, rel_tol=1e-9)]
+    best = leaders[0] if len(leaders) == 1 else None
 
     rows: list[OutcomePrediction] = []
     for label in labels:
@@ -435,6 +500,33 @@ MODEL_PREDICTION_SCHEMA: dict[str, pl.DataType] = {
 def write_predictions(rows: list[OutcomePrediction], output_path: Path) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     pl.DataFrame([r.model_dump() for r in rows], schema=MODEL_PREDICTION_SCHEMA).write_parquet(output_path)
+
+
+def prediction_summaries(model_path: Path) -> list[dict]:
+    """Each model of a written ``{module}_model.parquet`` in brief, for a client that reads results (the MCP's
+    ``get_results``): its status and reason, each outcome's probability, the outcome marked most likely, an
+    identity model's score, and the positions that were not read."""
+    if not model_path.exists():
+        return []
+    by_model: dict[str, list[dict]] = {}
+    for row in pl.read_parquet(model_path).iter_rows(named=True):
+        by_model.setdefault(row["model"], []).append(row)
+    return [
+        {
+            "model": handle,
+            "link": rows[0]["link"],
+            "status": rows[0]["status"],
+            "reason": rows[0]["reason"],
+            "most_likely": next((r["outcome"] for r in rows if r["most_likely"]), None),
+            "probabilities": {r["outcome"]: r["probability"] for r in rows
+                              if r["outcome"] is not None and r["probability"] is not None},
+            "score": rows[0]["linear_predictor"] if rows[0]["link"] == IDENTITY else None,
+            "sites": rows[0]["sites"],
+            "sites_inferred": rows[0]["sites_inferred"],
+            "missing_sites": list(rows[0]["missing_sites"] or []),
+        }
+        for handle, rows in by_model.items()
+    ]
 
 
 def prediction_status_counts(model_path: Path) -> dict[str, int]:

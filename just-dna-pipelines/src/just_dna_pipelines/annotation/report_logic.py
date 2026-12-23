@@ -3420,6 +3420,38 @@ def build_phenotype_report_data(
 
 #: The README section a model module states its published accuracy in, until the format has a field for it.
 MODEL_ACCURACY_HEADING = "How accurate is it"
+#: A line of that section stating the probability an outcome must reach to be named as the model's result
+#: (`Calling threshold: 0.7`, as the model's authors set it), until the format has a field for it.
+_CALLING_THRESHOLD_LINE = re.compile(r"^\s*(?:[-*]\s*)?\**calling threshold\**\s*:\**\s*([0-9]*\.?[0-9]+)\s*(%?)\**\.?\s*$",
+                                     re.IGNORECASE)
+
+
+def model_calling_threshold(module_dir: Optional[Path]) -> Optional[float]:
+    """The module's calling threshold as a probability, read from its README's accuracy section, or None.
+
+    A model's authors may say that an outcome is named only when its probability reaches a threshold (IrisPlex:
+    0.7); under it the model has no result for the person, whatever the largest probability is. A percent is
+    read as one ("70%"); a number outside (0, 1] is not a probability and is read as not stated.
+    """
+    for line in readme_section_lines(module_dir, MODEL_ACCURACY_HEADING):
+        found = _CALLING_THRESHOLD_LINE.match(line)
+        if found is None:
+            continue
+        value = float(found.group(1)) / (100 if found.group(2) else 1)
+        return value if 0 < value <= 1 else None
+    return None
+
+
+def model_accuracy_paragraphs(module_dir: Optional[Path]) -> list[str]:
+    """The accuracy section as shown: its paragraphs without the threshold line, which the section words itself."""
+    lines = ["" if _CALLING_THRESHOLD_LINE.match(line) else line
+             for line in readme_section_lines(module_dir, MODEL_ACCURACY_HEADING)]
+    paragraphs = [" ".join(p.split()) for p in "\n".join(lines).split("\n\n")]
+    return [p for p in paragraphs if p]
+
+
+def _listed(words: list[str]) -> str:
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
 
 
 def probability_text(probability: float) -> str:
@@ -3436,22 +3468,36 @@ def _positions_word(count: int) -> str:
     return f"{count} position{'' if count == 1 else 's'}"
 
 
-def model_reading_sentence(sites: int, called: int, inferred: int) -> str:
-    """How the model's positions were read, in one plain statement (read directly, or assumed reference)."""
-    if not inferred:
+def model_reading_sentence(sites: int, called: int, inferred: int, missing: Optional[list[str]] = None) -> str:
+    """How the model's positions were read, in one plain statement: read directly, assumed reference, and, for
+    a score the module allows from part of its positions, the ones that could not be read, by name."""
+    unread = list(missing or [])
+    if not inferred and not unread:
         return ("The one position was read directly from your file." if sites == 1
                 else f"All {sites} positions were read directly from your file.")
-    rest = ("The other one is not listed in your file and is assumed to match the reference genome"
-            if inferred == 1 else
-            f"The other {inferred} are not listed in your file and are assumed to match the reference genome")
-    if not called:
-        rest = (f"{'It is' if sites == 1 else 'They are'} not listed in your file and "
-                f"{'is' if sites == 1 else 'are'} assumed to match the reference genome")
-        return (f"None of the {_positions_word(sites)} was read directly from your file. {rest}, because positions "
-                "close by were read. If one was in fact not sequenced, the result would change.")
-    return (f"{called} of the {_positions_word(sites)} {'was' if called == 1 else 'were'} read directly from your "
-            f"file. {rest}, because positions close by were read. If one was in fact not sequenced, the result "
-            "would change.")
+    if called:
+        said = [f"{called} of the {_positions_word(sites)} {'was' if called == 1 else 'were'} read directly from "
+                "your file."]
+    else:
+        said = [f"None of the {_positions_word(sites)} was read directly from your file."]
+    if inferred and not unread:
+        rest = ("The other one is not listed in your file and is assumed to match the reference genome"
+                if inferred == 1 else
+                f"The other {inferred} are not listed in your file and are assumed to match the reference genome")
+        if not called:
+            rest = (f"{'It is' if sites == 1 else 'They are'} not listed in your file and "
+                    f"{'is' if sites == 1 else 'are'} assumed to match the reference genome")
+        said.append(f"{rest}, because positions close by were read. If one was in fact not sequenced, the result "
+                    "would change.")
+    elif inferred:
+        said.append(f"{inferred} {'is' if inferred == 1 else 'are'} not listed in your file and "
+                    f"{'is' if inferred == 1 else 'are'} assumed to match the reference genome, because positions "
+                    "close by were read. If one was in fact not sequenced, the result would change.")
+    if unread:
+        said.append(f"{len(unread)} could not be read ({', '.join(unread)}) and "
+                    f"add{'s' if len(unread) == 1 else ''} nothing to the score, so the score comes from part of "
+                    "the model. The module allows it to be given without them.")
+    return " ".join(said)
 
 
 def model_ancestry_note(training: list[str], superpopulation: Optional[str]) -> str:
@@ -3514,6 +3560,8 @@ def build_model_report_data(
         references: list[dict] = []
         if info is not None and info.score_references_url is not None:
             references = scan_module_table(output.module, ModuleTable.SCORE_REFERENCES, module_info=info).collect().to_dicts()
+        display_name, description = module_display(output.module, info)
+        threshold = model_calling_threshold(local_module_dir(info))
         models = []
         for handle, rows in by_model.items():
             first = rows[0]
@@ -3527,6 +3575,14 @@ def build_model_report_data(
             ]
             outcomes.sort(key=lambda o: (-o["probability"], o["label"]))
             best = next((o for o in outcomes if o["most_likely"]), None)
+            # Outcomes level on the largest probability: the parquet marks none, and the section says so.
+            top = outcomes[0]["probability"] if outcomes else None
+            tied = [o for o in outcomes if best is None and math.isclose(o["probability"], top, rel_tol=1e-9)]
+            # The module's calling threshold (README): under it the model names no outcome for this person.
+            below_threshold = bool(outcomes and threshold is not None and top < threshold and not tied)
+            if below_threshold:
+                best = None
+            missing_sites = list(first["missing_sites"] or [])
             positions = [
                 {"gene": i.get("gene"), "rsid": i.get("rsid"), "chrom": i.get("chrom"), "start": i.get("start"),
                  "effect_allele": i["effect_allele"], "observed": i.get("observed"), "dosage": i.get("dosage"),
@@ -3542,18 +3598,29 @@ def build_model_report_data(
                 "reason": first["reason"],
                 "outcomes": outcomes,
                 "best": best,
-                # Under one half the top outcome is a leaning, and the section says so.
-                "leaning_only": bool(best and best["probability"] < 0.5),
+                "tied": tied,
+                "tied_text": (f"{_listed([o['label'] for o in tied])} are level at {tied[0]['text']}" if tied else ""),
+                "threshold": threshold if outcomes else None,
+                "threshold_text": probability_text(threshold) if outcomes and threshold is not None else None,
+                "below_threshold": below_threshold,
+                "largest": outcomes[0] if below_threshold else None,
+                # Without a module threshold, under one half the top outcome is a leaning, and the section says so.
+                "leaning_only": bool(best and threshold is None and best["probability"] < 0.5),
                 "score": score,
                 "score_text": f"{score:.3g}" if score is not None else None,
+                # A score from part of the model is not on the scale the reference groups were measured on
+                # (an unread position adds nothing, as if it carried no counted letter), so it is not compared.
                 "reference_lines": _score_reference_lines(score, [r for r in references if r.get("model") == handle])
-                if identity else [],
+                if identity and not missing_sites else [],
+                "reference_withheld": bool(identity and assessed and missing_sites
+                                           and any(r.get("model") == handle for r in references)),
                 "positions": positions,
                 "sites": first["sites"],
                 "sites_called": first["sites_called"],
                 "sites_inferred": first["sites_inferred"],
-                "missing_sites": list(first["missing_sites"] or []),
-                "reading": model_reading_sentence(first["sites"], first["sites_called"], first["sites_inferred"])
+                "missing_sites": missing_sites,
+                "reading": model_reading_sentence(first["sites"], first["sites_called"], first["sites_inferred"],
+                                                  missing_sites)
                 if assessed else "",
                 "training_ancestry": list(first["training_ancestry"] or []),
                 "ancestry_note": model_ancestry_note(list(first["training_ancestry"] or []), None),
@@ -3561,7 +3628,6 @@ def build_model_report_data(
                 "pmid": first["pmid"] if (first["pmid"] or "").isdigit() else None,
                 "doi": first["doi"],
             })
-        display_name, description = module_display(output.module, info)
         with_variants = output.kind != "model"
         entries.append({
             "module_name": output.module,
@@ -3569,7 +3635,8 @@ def build_model_report_data(
             "display_name": display_name,
             "tab_label": f"{display_name} (prediction)" if with_variants else display_name,
             "description": description,
-            "accuracy": readme_section(local_module_dir(info), MODEL_ACCURACY_HEADING),
+            "accuracy": model_accuracy_paragraphs(local_module_dir(info)),
+            "calling_threshold": threshold,
             "how_it_works": readme_section(local_module_dir(info), "How this works"),
             "models": models,
         })

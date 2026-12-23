@@ -64,8 +64,9 @@ regional one until the comparison is done.
 
 ## RM24 — Prediction models from a module's model_terms (eye and skin colour)
 
-**State:** the reader is built and tested on synthetic models (2026-12-23, a subagent of the lead; not reviewed, and no
-real module has run through it); waiting for the curation repo's IrisPlex / HIrisPlex-S module · **Owner:** lead
+**State:** the reader is built and tested on synthetic models (2026-12-23, a subagent of the lead), and the twelve
+findings of an independent review are fixed (same day; the fixes themselves are not reviewed, and no real module has run
+through it); waiting for the curation repo's IrisPlex / HIrisPlex-S module · **Owner:** lead
 
 Anton asked for eye and skin colour prediction (IrisPlex, HIrisPlex-S: a few variants give probabilities of blue,
 intermediate or brown eyes) in the report. Format 0.12 carries such a model as `model_terms` plus scored `meta` rows;
@@ -73,8 +74,9 @@ intermediate or brown eyes) in the report. Format 0.12 carries such a model as `
 section for it, with the run manifest and `check-report` covering it (CLAUDE.md, "Prediction models from a module").
 Left: (1) the real module from just-dna-curation, run on the two public genomes and read by a lay reader and a
 scientific reviewer before anything is shown on the demo; (2) the published accuracy as a field (today the README's
-`## How accurate is it` section) and outcome wording per class, asked of the format through curation; (3) predictions
-in *At a glance*, in the comparison report, in the MCP's `get_results` and in the web UI; (4) what an identity model's
+`## How accurate is it` section) and the calling threshold as fields (today that section's `Calling threshold: 0.7`
+line), and outcome wording per class, asked of the format through curation; (3) predictions
+in *At a glance*, in the comparison report and in the web UI (the MCP's `get_results` returns them); (4) what an identity model's
 score means for a reader beyond its distance from a published mean; (5) terms on X, which are not assessed.
 
 ## RM6 — The open issues, sorted into plan or answered

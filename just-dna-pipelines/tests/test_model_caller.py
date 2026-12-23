@@ -242,8 +242,9 @@ class TestIdentity:
 
     def test_above_the_modules_floor_the_score_is_given_and_the_gap_named(self, score) -> None:
         # rs900000013 (weight 0.5 of 1.0) unread: coverage 0.5 meets the authored floor of 0.5. 0.4 - 0.1 = 0.3.
+        # The score is given, as a score from part of the model: "partial", never plain "called".
         (row,) = _predict(score, self.FULL[:2])
-        assert row.status == "called" and row.linear_predictor == pytest.approx(0.3)
+        assert row.status == "partial" and row.linear_predictor == pytest.approx(0.3)
         assert row.missing_sites == ["rs900000013"] and row.weight_coverage == pytest.approx(0.5)
 
     def test_below_the_floor_it_is_not_assessed(self, score) -> None:

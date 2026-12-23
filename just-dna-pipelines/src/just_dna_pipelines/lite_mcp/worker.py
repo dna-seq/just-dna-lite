@@ -30,7 +30,7 @@ from just_dna_pipelines.annotation.resources import (
     list_default_sample_alias_map,
     resolve_default_sample,
 )
-from just_dna_pipelines.lite_mcp.catalog import SampleInfo, find_sample, list_samples
+from just_dna_pipelines.lite_mcp.catalog import RESULT_KINDS, SampleInfo, find_sample, list_samples
 from just_dna_pipelines.lite_mcp.jobs import (
     JobRecord,
     SampleRun,
@@ -88,8 +88,9 @@ def snapshot_results(job_directory: Path, partition_key: str, modules_dir: Path,
     """
     target = results_dir(job_directory, partition_key)
     target.mkdir(parents=True, exist_ok=True)
-    # A weights-led module writes {m}_weights.parquet; a phenotype module writes {m}_phenotypes.parquet.
-    names = [f"{m}_{kind}.parquet" for m in modules for kind in ("weights", "phenotypes")]
+    # A weights-led module writes {m}_weights.parquet, a phenotype module {m}_phenotypes.parquet, a module
+    # with a prediction model {m}_model.parquet (alone, or beside either of the others).
+    names = [f"{m}_{kind}.parquet" for m in modules for kind in RESULT_KINDS]
     for name in [*names, "manifest.json"]:
         source = modules_dir / name
         if source.exists():

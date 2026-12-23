@@ -20,6 +20,7 @@ not_assessed with the reason (never silence), as the MCP server's findings are.
 """
 
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -481,8 +482,19 @@ def _check_predictions(root: Node, manifest: Optional[dict]) -> list[Finding]:
                 if text != expected:
                     bad.append(f"{outcome}: shows {text!r} for {probability:.4f}")
             named = block.attrs.get("data-most-likely") or ""
-            if shown and named != max(shown, key=lambda o: o[1])[0]:
-                bad.append(f"names {named!r} most likely; the largest is {max(shown, key=lambda o: o[1])[0]!r}")
+            if shown:
+                top = max(p for _o, p, _t in shown)
+                leaders = [o for o, p, _t in shown if math.isclose(p, top, rel_tol=1e-9)]
+                threshold = float(block.attrs.get("data-calling-threshold") or 0)
+                # An outcome is named only when it alone is largest and reaches the module's threshold.
+                expected_name = leaders[0] if len(leaders) == 1 and top >= threshold else ""
+                if named != expected_name and len(leaders) > 1:
+                    bad.append(f"names {named!r} most likely; {' and '.join(leaders)} are level")
+                elif named != expected_name and top < threshold:
+                    bad.append(f"names {named!r} most likely; the largest probability {top:.4f} is under the "
+                               f"module's threshold {threshold:g}")
+                elif named != expected_name:
+                    bad.append(f"names {named!r} most likely; the largest is {expected_name!r}")
         marks = [tr.attrs.get("data-evidence") for tr in block.find_all("tr", "model-position")]
         stated = int(block.attrs.get("data-sites-inferred") or 0)
         if marks.count("restored_hom_ref") != stated:
@@ -499,9 +511,17 @@ def _check_predictions(root: Node, manifest: Optional[dict]) -> list[Finding]:
             ours = {o: p for o, p, _t in shown}
             if set(theirs) != set(ours) or any(abs(theirs[k] - ours[k]) > 1e-9 for k in theirs):
                 bad.append("the probabilities shown differ from the manifest's")
-        if manifest is None:
+            if (record.get("most_likely") or "") != (block.attrs.get("data-most-likely") or ""):
+                bad.append(f"names {block.attrs.get('data-most-likely')!r} most likely; the manifest records "
+                           f"{record.get('most_likely')!r}")
+        # One finding per prediction: what is wrong on the page itself fails with or without a manifest; a page
+        # that is consistent in itself, with no manifest to hold it to, is not assessed, never passed.
+        if bad:
+            out.append(Finding("prediction", "failed", where, "; ".join(bad)))
+        elif manifest is None:
             out.append(Finding("prediction", "not_assessed", where, "no run manifest to hold the page to"))
-        out.append(Finding("prediction", "failed" if bad else "passed", where, "; ".join(bad) or "as recorded"))
+        else:
+            out.append(Finding("prediction", "passed", where, "as recorded"))
     return out
 
 

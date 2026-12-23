@@ -7,7 +7,11 @@
     Voice and layering follow docs/REPORT_VOICE.md: the most likely outcome and every probability first, in
     full sentences; what kind of statement it is and how the positions were read next; limits last. Nothing
     here is recomputed: each percentage is the parquet's probability, which `check-report` holds the page to
-    (`data-probability`, `data-status`, `data-sites-inferred`).
+    (`data-probability`, `data-status`, `data-sites-inferred`, `data-most-likely`, `data-calling-threshold`).
+
+    An outcome is named as the result only when it is the single largest one and, where the module's README
+    states a calling threshold, reaches it. Level outcomes and a largest one under the threshold show every
+    probability and name none (no `data-most-likely`, no "leaning" sentence).
 -#}
 {% for mod in model_modules | default([]) %}
 <section class="report-section" id="{{ mod.anchor }}" data-tab-label="{{ mod.tab_label }}">
@@ -19,24 +23,43 @@
     {% for m in mod.models %}
     <article class="trait-result model-prediction trait-{{ "not_assessable" if m.status == "not_assessed" else "called" }}"
              data-module="{{ mod.module_name }}" data-model="{{ m.model }}" data-link="{{ m.link }}" data-status="{{ m.status }}"
-             data-sites="{{ m.sites }}" data-sites-inferred="{{ m.sites_inferred }}"{% if m.best %} data-most-likely="{{ m.best.label }}"{% endif %}>
+             data-sites="{{ m.sites }}" data-sites-inferred="{{ m.sites_inferred }}"{% if m.best %} data-most-likely="{{ m.best.label }}"{% endif %}{% if m.threshold is not none %} data-calling-threshold="{{ m.threshold }}"{% endif %}>
         {% if m.status == "not_assessed" %}
         <div class="trait-head"><h4>This prediction could not be made from your file</h4></div>
         <p class="trait-text">
             The reason: {{ m.reason }}. Nothing is assumed in place of a position that was not read, so no
             probability is shown.
         </p>
+        {% elif m.link == "multinomial_logit" and m.tied %}
+        <div class="trait-head"><h4>No single outcome stands out</h4></div>
+        <p class="trait-text">
+            No outcome is more likely than the others: {{ m.tied_text }}.{% if m.outcomes | length > m.tied | length %}
+            The other outcome{% if m.outcomes | length - m.tied | length > 1 %}s{% endif %}:
+            {% for o in m.outcomes if o not in m.tied %}{{ o.label }} {{ o.text }}{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}
+            The model does not choose between outcomes with the same probability, so it gives no result for you.
+        </p>
+        {% elif m.link == "multinomial_logit" and m.below_threshold %}
+        <div class="trait-head"><h4>The model gives no result for you</h4></div>
+        <p class="trait-text">
+            The model's authors name an outcome only when its probability reaches {{ m.threshold_text }}. The largest
+            probability for you is {{ m.largest.text }}, which is under that, so the model gives no result for you.
+            The probabilities it worked out:
+            {% for o in m.outcomes %}{{ o.label }} {{ o.text }}{% if not loop.last %}, {% endif %}{% endfor %}.
+        </p>
         {% elif m.link == "multinomial_logit" %}
         <div class="trait-head"><h4>Most likely: {{ m.best.label }} ({{ m.best.text }})</h4></div>
         <p class="trait-text">
             The model's most likely outcome for you is <strong>{{ m.best.label }}</strong>, with a probability of
             {{ m.best.text }}.{% if m.outcomes | length > 1 %} The other outcome{% if m.outcomes | length > 2 %}s{% endif %}:
-            {% for o in m.outcomes if not o.most_likely %}{{ o.label }} {{ o.text }}{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}
+            {% for o in m.outcomes if o.label != m.best.label %}{{ o.label }} {{ o.text }}{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}
+            {% if m.threshold_text %}This reaches the {{ m.threshold_text }} the model's authors ask for before an outcome is named.{% endif %}
             {% if m.leaning_only %}No outcome is more likely than not, so read this as a leaning, not an answer.{% endif %}
         </p>
+        {% endif %}
+        {% if m.status != "not_assessed" and m.link == "multinomial_logit" %}
         <ul class="model-outcomes" aria-label="Probability of each outcome">
             {% for o in m.outcomes %}
-            <li class="model-outcome{% if o.most_likely %} model-top{% endif %}" data-outcome="{{ o.label }}" data-probability="{{ o.probability }}">
+            <li class="model-outcome{% if m.best and o.label == m.best.label %} model-top{% endif %}" data-outcome="{{ o.label }}" data-probability="{{ o.probability }}">
                 <span class="model-label">{{ o.label }}</span>
                 <span class="model-bar" aria-hidden="true"><span style="width: {{ o.percent }}%"></span></span>
                 <span class="model-pct">{{ o.text }}</span>
@@ -49,19 +72,22 @@
             weighs each count as its published study did, and turns the totals into a probability for each outcome.
             {{ m.reading }}
         </p>
-        {% else %}
-        <div class="trait-head"><h4>Your score: {{ m.score_text }}</h4></div>
+        {% elif m.status != "not_assessed" %}
+        <div class="trait-head"><h4>{% if m.missing_sites %}Your score from part of the model: {% else %}Your score: {% endif %}{{ m.score_text }}</h4></div>
         <p class="trait-text">
             Your score on this model is <strong>{{ m.score_text }}</strong>. It is a statistical score from
             {{ m.sites }} position{% if m.sites != 1 %}s{% endif %} in your DNA: at each one the model counts how many
             copies of one letter you carry, multiplies the count by the weight its published study gave it, and adds
             the results up. On its own the number has no unit.
             {{ m.reading }}
-            {% if m.missing_sites %}{{ m.missing_sites | length }} position{% if m.missing_sites | length != 1 %}s{% endif %}
-            could not be read ({{ m.missing_sites | join(", ") }}) and add nothing to the score; the module allows
-            the score to be given without them.{% endif %}
         </p>
         {% for line in m.reference_lines %}<p class="trait-text">{{ line }}</p>{% endfor %}
+        {% if m.reference_withheld %}
+        <p class="trait-text">
+            Your score is not compared with the published reference groups: their averages are of scores from every
+            position, and yours leaves {{ m.missing_sites | length }} out.
+        </p>
+        {% endif %}
         {% endif %}
 
         {% if m.status != "not_assessed" %}

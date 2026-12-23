@@ -85,7 +85,7 @@ While that stack is running, the other two pages are the ones the launcher print
 | `get_job` / `list_jobs` | Status, per-genome progress (live Dagster steps while running), errors, worker log tail. |
 | `wait_for_job` | Block until the job settles, sending progress notifications. |
 | `cancel_job` | Stop a job; genomes already finished keep their results. |
-| `get_results` | Per genome: report path, and per module whether it annotated, was skipped or failed, and rows matched/restored. For a phenotype module, its per-gene calls instead (`phenotype_calls`: gene, status, result, the allele pairs that fit, whether phase would decide). |
+| `get_results` | Per genome: report path, and per module whether it annotated, was skipped or failed, and rows matched/restored. For a phenotype module, its per-gene calls instead (`phenotype_calls`: gene, status, result, the allele pairs that fit, whether phase would decide). For a module with a prediction model, alone or beside its rows, `model_status` (models by status) and `model_predictions` (per model: status and reason, each outcome's probability, the outcome named most likely or none on a tie, an identity model's score, positions not read). |
 | `validate_module` | Coverage, score distribution and join health for one module over every genome in a job. Refuses a phenotype module with the reason: its checks are about per-variant weights, which such a module has none of. |
 | `get_variant_rows` | Per-genome rows: each sample's genotype at each module variant and the weight it got, or the coverage matrix filtered by status. |
 
