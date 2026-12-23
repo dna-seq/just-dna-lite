@@ -3,6 +3,56 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## Night of 2026-12-24 (00:00 to 01:10 CET; Anton and Livia present, commenting on the cohort report)
+
+**Open, first: their comments on the seven-person page, all taken (my answer 654489873 in `#just-dna-lite >
+comparison report`; answers go in that topic, never in `new ui`: Anton, 654488861).** Done so far: the dead plus
+(83fe9dd, posted 654491081 with before/after). Left, in the order I would build, then ONE render and a click of
+every link, fold and plus before it goes out (the lead, 654488513: say what was not clicked):
+
+1. At a glance (macros `glance_*` in `longevity_report.html.j2`, entries in `report_logic.build_opening_summary`):
+   gene to Ensembl and rsID to dbSNP (`ensembl_gene_url` needs the snapshot's gene id, else HGNC; `dbsnp_url`), each
+   result a link to its own row (risk anchors, `revealRow`); a drug's name leads to the drug and its genes link out
+   (Anton 654487758: the drug link is dead); every condition listed, no "and N more", under words that these are the
+   conditions ClinVar lists for the variant (Anton 654487019; just-dna-curation's lead 654488975 asks for that line);
+   "Recessive and dominant forms listed, one copy" becomes what the copies mean per condition (`inheritance_label`
+   takes the conditions: carrier for the recessive-named ones, can be enough for the dominant-named, not stated for
+   the rest); in a comparison each variant names who else has it, each name a link to that person's row (Livia
+   654486574, "for all variants in that table"); the first column explains each kind of result (Livia 654487377);
+   more space between list items (Anton 654486423); `.inherit-badge` is a pill (radius 999px) whose text wraps:
+   give it a shape that holds lines (Livia 654486126).
+2. Overview: `.population-help .explanation` must not widen the column (`width: 0; min-width: 100%`), only the row
+   grows (Livia 654485300); both heat maps on a many-colour scale (a Python helper giving each cell its colour and
+   text tone; cells of 0 of 0 neutral), a shorter opening paragraph; the *numbers, section by section* fold removed
+   (my reading of her "cut column", asked, no answer yet); a gene in the overview links to its report row (Livia
+   654489778).
+3. Page: *How to read this report* to the beginning, folded (Livia 654488650); *Report contents* at the end removed,
+   the tabs do it (Livia 654488982); a short glossary of badge terms such as frameshift, exon, stop gained (Livia
+   654490199; `variant_biology.LABELS`).
+4. Heritability (Anton 654490444): say in the line that it is the whole trait's, not a row's; draw the figures as
+   bars. Answered: no row has its own h2, the module needs no update.
+
+Render: `runs/rerun/cohort7.sbatch` (3 CPUs started at once; the comparison alone is `seven.sbatch`, 12 minutes on
+8). The sent page: `runs/cohort7-check/cohort_report_seven_people_2026-12-23.html`. Their pictures:
+`runs/cohort7-feedback/<message id>/`. Row-open check: `runs/cohort7-fix/open_row.py REPORT TAB OUT.png`.
+
+**Landed tonight in the new app, both posted in `new ui` with pictures:**
+- The Catalog's Show, Namespace and Order (899c17a, 654484132): `group`, `namespace`, `sort` on
+  `GET /api/store/modules`. Script `runs/catalog-filters/shots.py BASE OUT`.
+- A report's Local model button and its form (d119b2d, 654488459): `local_model.serve_report`,
+  `POST /api/explain-local`, `LocalModelSettings.tsx` under a sample's and a cohort's Reports tab. Script
+  `runs/local-model-ui/shots.py BASE MODEL_URL OUT` with `fake.py PORT` (the tests' stand-in model server). Not
+  built: Explain for a polygenic score on the scores tab.
+- **Left behind: a `.env` in this worktree holding three empty `LOCAL_LLM_*` lines** (my form test wrote it; the
+  auto-mode classifier refused the cleanup command that removed it). While it exists `load_env` does not fall back to
+  `.env.template`. Remove it by hand if a run here misbehaves, or ask at the terminal.
+- Next of the lead's list after the cohort comments: Zenodo import in the new app; then the earlier list (a `partial`
+  model result, a cohort's New analysis by species, the phone tables).
+
+**Traps:** a script that waits for `networkidle` after the first page returns at once: wait for the response
+itself. `pkill -f` is refused by the classifier: stop test servers by pid. `watchdog.sh attachments ID --out DIR`.
+`watchdog.sh` calls can take over a minute each: give them `timeout` and do not chain many in one command.
+
 ## Late 2026-12-23 (after 22:00 CET; Anton away since ~20:30, unattended)
 
 - **Anton's ask (654466584, 654470151): the cohort report of Anton, Livia and the O-family on all modules, attached in
