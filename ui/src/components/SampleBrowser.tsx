@@ -361,6 +361,10 @@ export default function SampleBrowser() {
     }
   };
 
+  // A person's name for a genome not on this machine: an example cohort's member, else a public genome by its file.
+  const knownLabel = (id: string): string | undefined =>
+    exampleList().flatMap((e) => e.members).find((m) => m.sample_id === id)?.label
+    ?? (listing.error ? undefined : listing()?.public_not_downloaded.find((g) => g.filename.replace(/\.vcf(\.gz)?$/, "") === id.split("/").pop())?.label);
   const toDownload = () => new Set([
     ...myCohorts().flatMap((c) => c.not_downloaded),
     ...exampleList().flatMap((e) => e.members.filter((m) => !m.on_this_machine).map((m) => m.sample_id)),
@@ -413,7 +417,7 @@ export default function SampleBrowser() {
               <For each={myCohorts()}>
                 {(cohort) => (
                   <CohortCard
-                    title={cohortTitle(cohort, samples())}
+                    title={cohortTitle(cohort, samples(), knownLabel)}
                     subtitle={samplesWord(cohort.members.length)}
                     icon={cohort.members.length === 1 ? "user" : "users"}
                     selected={view().kind === "cohort" && (view() as { id: string }).id === cohort.cohort_id}
@@ -477,8 +481,7 @@ export default function SampleBrowser() {
               <CohortView
                 user={cohortUser() ?? ""}
                 cohort={openCohort() ?? null}
-                knownLabel={(id) => exampleList().flatMap((e) => e.members).find((m) => m.sample_id === id)?.label
-                  ?? (listing.error ? undefined : listing()?.public_not_downloaded.find((g) => g.filename.replace(/\.vcf(\.gz)?$/, "") === id.split("/").pop())?.label)}
+                knownLabel={knownLabel}
                 readOnly={readOnly()}
                 samples={samples()}
                 downloadable={listing.error ? [] : (listing()?.public_not_downloaded ?? [])}

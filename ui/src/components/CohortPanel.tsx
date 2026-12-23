@@ -41,8 +41,11 @@ export function shortName(samples: SampleInfo[], id: string): string {
 export const samplesWord = (n: number) => `${n} ${n === 1 ? "sample" : "samples"}`;
 
 /** The name a cohort shows: its own, else its members' names, else "Unnamed cohort". */
-export function cohortTitle(cohort: { name: string; members: string[] }, samples: SampleInfo[]): string {
-  return cohort.name || cohort.members.map((id) => shortName(samples, id)).join(", ") || "Unnamed cohort";
+export function cohortTitle(cohort: { name: string; members: string[] }, samples: SampleInfo[],
+                            known?: (id: string) => string | undefined): string {
+  // A genome not downloaded yet has no listed sample: its person's name where one is known, never its file name.
+  const name = (id: string) => (samples.some((s) => s.sample_id === id) ? undefined : known?.(id)) ?? shortName(samples, id);
+  return cohort.name || cohort.members.map(name).join(", ") || "Unnamed cohort";
 }
 
 /** A cohort card in the sidebar (docs/ui_mockups/cohort_open.html): name, how many samples, and a download icon when
@@ -257,7 +260,7 @@ export function CohortView(props: ViewProps) {
     },
   ];
 
-  const title = () => (props.cohort ? cohortTitle(props.cohort, props.samples) : (props.example?.name ?? ""));
+  const title = () => (props.cohort ? cohortTitle(props.cohort, props.samples, props.knownLabel) : (props.example?.name ?? ""));
   const latestName = () => ownComparisons()[0]?.name;
   // The comparison shown inside the cohort view (Anton, 2026-12-22: "it is fine to use the panel"); null shows the list.
   const [viewing, setViewing] = createSignal<{ url: string; title: string } | null>(null);
