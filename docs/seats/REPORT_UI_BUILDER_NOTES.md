@@ -3,42 +3,55 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-23 ~02:00 CET): the comparison's table is a grid, on main; its scores are next
+## Open (2026-12-23 ~02:45 CET): Anton's ten points on the comparison; three built, the drug table next
 
-**Landed, 1f1e50b and e3a78f0 (pushed):** a comparison's table is drawn by Tabulator 6.7.1 on screens over 600 px,
-D8 in `docs/DECISIONS.md`. Anton's list of grids (654091837) put Tabulator first and asked where else grids fit; I
-answered with a table of places (654092397) and posted the result with four pictures (654104846). How it works is in
-`CLAUDE.md` ("A comparison's table is a grid"). What it answers of his points: the per-person blocks above the table
-are folded, the opened row says each text once per genotype with the names sharing it, the studies stand once per
-position, Evidence links its first three papers, no box a window high.
+Anton clicked through the pair page tonight and sent ten points in `#just-dna-lite > comparison report` (654093449,
+654107472 to 654111757). I answered them in one table (654112799). **Built and on main, each posted with a picture:**
 
-- **Rendering, job 6996234** (`runs/rerun/compare.sbatch`, at e3a78f0): the pair and the seven-person family. When it
-  ends: click through each (`runs/grid/try_grid.py PAGE OUTDIR TAB [WIDTH]`, `runs/grid/more.py PAGE OUTDIR`), check
-  the family page at 1920 px (seven columns: the sideways bar must stick to the window's foot), run check-report, zip
-  and post both under 654104846. The family page's size is the number to report against 29 MB.
-- **Fast re-render while working on the template:** `runs/grid/ctx.py OUT.pkl LABEL=SAMPLE_DIR ...` pickles a
-  comparison's context (about 5 min for the pair on two threads), `runs/grid/render.py CTX.pkl OUT.html` renders it in
-  10 s. `runs/grid/ctx/pair.pkl` exists (built before the no-copy sentence named the person; `render.py` patches it).
-- **Next, the comparison's scores** (his point: "21 unnamed rows", no by-trait chart). Found: a comparison shows only
-  the first person's *Polygenic scores* section, headed "Your percentile" (`context = {**ctxs[0], ...}`), and each
-  module's scores as one row per person named "score · person". To build: one row per score, a column per person
-  (module scores in `merge_module`, the section's from every `ctx["prs_traits"]`), and a by-trait distribution chart
-  as an inline SVG: `vl-convert-python` is already a dependency of just-dna-pipelines, and
-  `lite_mcp.cohort_prs.prs_chart` builds just-prs's Vega-Lite spec for several people.
-- **Then, a grid elsewhere, in the order I gave Anton:** one person's variant tables, scores in the app, Files tab's
-  *Look inside*, Analysis runs, the catalog's installed modules, the Sample editor. The app would take Tabulator as
-  an npm dependency: ask before adding it there.
-- **Not run:** `scripts/regression_snapshot.py compare` (the template's script and styles changed for every report,
-  so its byte-for-byte gate cannot pass; `test_report_logic.py` and `test_report_check.py` pass). check-report's
-  layout check has no browser on the cluster.
-- **Known, left:** module sentences say "You carry" inside a named person's block (module text; the curation side
-  knows). Small wording: "Nothing undecided" in the At a glance table's *Not decided* row. The page logs one refused
-  network request when opened from a file with no network (not looked into).
-- **Told the tooling seat** (654100931): the login node at load 380 from about 300 `flock -w 5 9` children of the kit's
-  `drivers/slurm/watch-job.sh` (0.1.404), and an orphan `node -e` (pid 746270) at a full core for 22 hours.
-- Asked the curation model reviewer for layout ideas (654086049): no answer seen. astra (kron-fm) asked for the
-  explanation under the row label on a phone (654091074): not built.
-- The lead's review items still open: 13, 2, 3, 4, then 5 to 11 and 14 (list below).
+- The comparison's table as a grid (1f1e50b, e3a78f0; D8; pictures 654104846; the pair's page 654111930).
+- Scores as one row per score, a column per person (3e21f52).
+- A click on one person's cell opens the row on that person (71af3d8; 654114110).
+- A module's scores open on the old app's distribution chart per trait (8382dc2, `annotation/score_chart.py`;
+  picture in 654115951).
+
+**To build, in this order (my table to him):**
+
+1. **Drug Response and Combined results for everyone in one table** ("I see Anton only"): today each person has a
+   section of their own (`pgx` and `phenotype` lists in `compare_report.build_comparison`). The curation lead's key
+   (654111066): a row per gene, drug and clinical context, each person's pair and result in their column; never drop
+   the context (CPIC scopes clopidogrel per setting).
+2. **"evidence 1A" in plain words**, the unified tier badge, one line on what the drug is for. The curation lead will
+   hand tiers S/A/B/C with a reader's sentence each as data (654114670); until then word the level and show no bare
+   code.
+3. **A heat map on the Overview** in place of the section table: modules down, people across, colour for higher-risk
+   results read from each file.
+4. **Details: what the gene does, every symbol and id a link, an icon per region** (UTR, intron, ...).
+5. **Heritability as bars with uncertainty**, an icon per kind. Waits on the curation lead's export (its RM31), rows
+   `category, kind, low, high, status, groups, pmid, note`; twin and common-variant estimates on separate tracks, a
+   single figure as a dot, `not_yet_found` and `not_applicable` in words.
+6. The section of scores computed per sample (`prs_compare`) has no chart yet; a single person's report has none.
+7. Effect bars missing on some rows are the curation side's data (its RM32: 819 rows hold a size with no per-copy
+   unit; PCSK9 rs11591147 holds none). Mine: draw the study's dot larger and drop the sentence under it.
+
+**The family page is not posted.** The auto mode classifier refused the upload twice, the second time after Anton
+wrote it is allowed (654112214). I told him with the one line that posts it (654115951) and filed it with the tooling
+seat (654116099). File: `runs/grid/fam/family.zip` (rendered at 3e21f52: grid and merged scores, no cell click, no
+charts). The official pages must be rendered again once the drug table lands: `sbatch` `runs/rerun/compare.sbatch`
+on `compute`, `--nice=100`, a `--comment`; about 13 min; **do not edit templates in the worktree while it runs.**
+
+**Working fast on the template:** `runs/grid/ctx.py OUT.pkl LABEL=SAMPLE_DIR ...` pickles a comparison's context,
+`runs/grid/render.py CTX.pkl OUT.html` renders it in 20 s (it patches the old pickle: names, merged scores, charts).
+`runs/grid/ctx/pair.pkl` is the pair. Click-through scripts in `runs/grid/`: `try_grid.py PAGE OUT TAB [WIDTH]`,
+`more.py PAGE OUT` (phone, 1366, links into rows), `focus.py`, `charts_shot.py PAGE OUT TAB`, `shots.py`. A context
+built after a change to `compare_report.py` needs a new pickle (the drug table will).
+
+**Others:** RM23 (finer ancestry; `#just-dna-lite > population detection`) names me owner of the report side and
+`sample_ancestry.py`; design only so far, the lead plans it. astra's phone note (654091074) is not built. The
+curation model reviewer never answered 654086049. A grid elsewhere in the app, in the order I gave Anton
+(654092397), comes after his ten points; the app would take Tabulator as an npm dependency: ask first.
+**Not run:** `scripts/regression_snapshot.py compare` (the template changed for every report). check-report was not
+run on tonight's rendered pages.
+The lead's review items still open: 13, 2, 3, 4, then 5 to 11 and 14 (list below).
 
 ## Earlier (2026-12-22 ~23:45 CET)
 : the independent review's 16 items, and what tonight landed
