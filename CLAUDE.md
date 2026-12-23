@@ -624,7 +624,7 @@ table said "reference in every version"), its pairs anchor at `module-<name>-pai
 section's `module-<name>`, and the provenance table names it once. Tests:
 `tests/test_longevitymap_v2_routing.py`. Both combiners are read; phase
 comes from `GT` `|` plus an equal non-null `PS` (already in the normalized parquet when the VCF has it,
-so do not add it to normalization); an indel site also matches its event respelled within 10 bp, and a
+so do not add it to normalization); an indel site also matches its event respelled within 10 bp (the same trimmed letters, or, for a shift inside a repeat, two spellings that turn the reference into the same sequence, proven from their own `ref` strings: `_same_event`; CYP2C9 *25 has eight placements), and a
 non-unique window is `no_call`, never restored. Diploid only. A `<DEL:n>` allele is read from coverage only when its span is longer than the restoration flank: a shorter stretch without calls is ordinary, so it settles nothing and the pair stays unconfirmed (statin 0.3.0's one-base CYP2C9 *6 was read as deleted on both copies, 2026-12-23). **A no_call site is a wildcard except where the module marks it
 `requires_callable`** (issue 48): `call_gene` then tries every genotype the gene's alleles allow there, and when the
 answers differ the gene is `not_assessable` with no pair, label or drug row, naming the site in `undecided_sites` (a new

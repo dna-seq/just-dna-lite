@@ -351,7 +351,56 @@ def _is_indel_site(meta: dict) -> bool:
     return any(len(a) != len(meta["ref"]) for a in meta["alleles"] if not _is_structural_allele(a))
 
 
-def _translate(alleles: list[str], record_ref: str, record_alts: list[str], meta: dict) -> list[str]:
+def _same_event(site_start: int, site_ref: str, site_allele: str,
+                record_start: int, record_ref: str, record_alt: str) -> bool:
+    """Whether two indel spellings at different anchors change the reference into the same sequence.
+
+    Inside a repeat one deletion or insertion has several valid spellings: CYP2C9 *25 is ten bases
+    removed at any of eight placements, CPIC's at 94942212 and a left-aligning caller's at 94942205,
+    and their letters are rotations of each other, so comparing letters never matches them. The proof
+    of sameness is the result: apply each spelling to the reference over the stretch both cover and
+    compare. No FASTA is read: the two ``ref`` strings are the reference, so they must agree where
+    they overlap and leave no gap between them; otherwise nothing is proven and the answer is no.
+    """
+    if _is_structural_allele(site_allele) or _is_structural_allele(record_alt):
+        return False
+    if len(site_allele) - len(site_ref) != len(record_alt) - len(record_ref) or len(site_allele) == len(site_ref):
+        return False
+    low = min(site_start, record_start)
+    high = max(site_start + len(site_ref), record_start + len(record_ref))
+    reference: list[Optional[str]] = [None] * (high - low)
+    for start, ref in ((site_start, site_ref), (record_start, record_ref)):
+        for offset, base in enumerate(ref.upper()):
+            index = start - low + offset
+            if reference[index] not in (None, base):
+                return False
+            reference[index] = base
+    if None in reference:
+        return False
+    whole = "".join(reference)
+
+    def applied(start: int, ref: str, allele: str) -> str:
+        return whole[: start - low] + allele.upper() + whole[start - low + len(ref):]
+
+    return applied(site_start, site_ref, site_allele) == applied(record_start, record_ref, record_alt)
+
+
+def _site_allele_for(meta: dict, site_start: int, record_start: int, record_ref: str,
+                     record_alt: str) -> Optional[str]:
+    """The site's non-ref allele a record's ALT stands for: same trimmed letters, or the same result."""
+    site_ref = meta["ref"]
+    event = parsimony_reduce([record_ref, record_alt])
+    for allele in sorted(meta["alleles"]):
+        if allele == site_ref or _is_structural_allele(allele):
+            continue
+        if parsimony_reduce([site_ref, allele]) == event or _same_event(
+                site_start, site_ref, allele, record_start, record_ref, record_alt):
+            return allele
+    return None
+
+
+def _translate(alleles: list[str], record_ref: str, record_alts: list[str], meta: dict,
+               site_start: int, record_start: int) -> list[str]:
     """Rewrite a record's alleles into the site's spelling, for a record matched in the indel window.
 
     The record's ref becomes the site's ref, and each record ALT that represents the same event as
@@ -361,10 +410,9 @@ def _translate(alleles: list[str], record_ref: str, record_alts: list[str], meta
     site_ref = meta["ref"]
     mapping = {record_ref: site_ref}
     for alt in record_alts:
-        event = parsimony_reduce([record_ref, alt])
-        for allele in meta["alleles"]:
-            if allele != site_ref and parsimony_reduce([site_ref, allele]) == event:
-                mapping[alt] = allele
+        allele = _site_allele_for(meta, site_start, record_start, record_ref, alt)
+        if allele is not None:
+            mapping[alt] = allele
     return [mapping.get(a, a) for a in alleles]
 
 
@@ -381,7 +429,8 @@ def gather_site_evidence(
        position with a different ``ref`` is a different event — an indel anchored on this base, say);
     2. by rsID where the site names one and the VCF carries IDs;
     3. for an **indel** site only, the same event at another anchor within ``INDEL_WINDOW_BP``: the
-       record's ``parsimony_reduce`` must equal the site's for one of its non-ref alleles, and exactly
+       record's ``parsimony_reduce`` must equal the site's for one of its non-ref alleles, or the two
+       spellings must turn the reference into the same sequence (:func:`_same_event`), and exactly
        one record in the window may qualify (two candidates is a refusal, logged, never a pick).
        The record's alleles are rewritten into the site's spelling before any comparison;
     4. otherwise :func:`restoration.restorable_sites` (hom-ref where the callset's coverage supports
@@ -460,9 +509,6 @@ def gather_site_evidence(
         if key in matched or not _is_indel_site(meta):
             continue
         chrom, start = key.split(":")[0], int(key.split(":")[1])
-        events = {
-            parsimony_reduce([meta["ref"], a]) for a in meta["alleles"] if a != meta["ref"]
-        }
         window = (
             vcf_lf.filter(
                 (pl.col("chrom") == chrom)
@@ -475,7 +521,10 @@ def gather_site_evidence(
             row
             for row in window.iter_rows(named=True)
             if row.get("alt")
-            and any(parsimony_reduce([row["ref"], alt]) in events for alt in _split_alt(row.get("alt")))
+            and any(
+                _site_allele_for(meta, start, int(row["start"]), row["ref"], alt) is not None
+                for alt in _split_alt(row.get("alt"))
+            )
         ]
         if len(hits) == 1:
             matched[key] = {"record": hits[0], "matched_by": "indel_window", "relevant": True}
@@ -523,7 +572,8 @@ def gather_site_evidence(
                 read_from_stored = False
             if matched[key]["matched_by"] == "indel_window":
                 ordered = _translate(
-                    ordered, record["ref"], _split_alt(record.get("alt")), meta
+                    ordered, record["ref"], _split_alt(record.get("alt")), meta,
+                    base["start"], int(record["start"]),
                 )
             if not ordered:
                 evidence.append(SiteEvidence(**base, observed=None, evidence="no_call",
