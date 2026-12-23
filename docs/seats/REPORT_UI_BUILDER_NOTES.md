@@ -18,6 +18,15 @@ beside this file.
 - The handoff's open points stand: no answer yet at the terminal on phenotype fields or relations; Anton has not
   answered 654432769 (drop-down box) or 654437021 (phone); the official Bones pair is the lead's and waits for the
   module seat's digest (not checked this session: `watchdog.sh unread` timed out on another repository's lock).
+- **The browser test's Catalog step (9ef5063)**: it failed once on GitHub because it chose its branch from a flag
+  any earlier 502 of the store had set; it now follows what the page shows, with a minute for the store. Answered
+  the lead (654443797). Its unreachable-store branch was not exercised; a store the test controls is the fuller fix.
+- **The lead's species changes (6e50c47), scores tab taken up (893ded6)**, answered with a picture (654444472):
+  "No scores for this species" cells, a line naming such members, a partial scoring job named by person. Picture
+  script with a made-up scores answer: `runs/species-cells/shot.py BASE OUT`.
+- **Next, first: the species choice in `ui/`**: nothing there reads `species_status`, `species_id` or
+  `capabilities`. Details form's species from `GET /api/species`, tabs and New analysis items hidden by
+  capability, the status `other`, `?species=` on the Catalog. Also f6ccb65: a model result may be `partial`.
 - **Next of the lead's list:** Catalog filters, local-model Explain, Zenodo import; then the phone tables.
 
 ## Done 2026-12-23 late evening (after the reset at ~19:45 CET)
