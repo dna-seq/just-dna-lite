@@ -23,6 +23,13 @@ beside this file.
    only: I asked the lead whether it runs it (654316542); run it if the lead says no. Statin: wait for the module
    seat's new digest, never rerun on c3f0b15210f7.
 
+- **Landed 0190736 (pushed, ~15:30 CET):** At a glance shows inferred results under their own heading, marked
+  (Anton 654306961, the model reviewer 654303195); heritability cells say "no estimate published" (the curator,
+  654298478). Answered all three and the lead (654317734), Anton with Livia's statin picture (654323213). Open with
+  Anton: whether the higher-risk list should carry inferred rows too (it still names read rows only). The lead runs
+  the statin and bones pairs on the new digests (item 5 is its, not mine) and must re-render on 0190736.
+- Render a module's report with worktree code on the lead's runs: `data/output/users/curation-review/<sample>/modules`
+  through `generate_longevity_report`, with `JUST_DNA_PIPELINES_ROOT` naming the main clone and HF off.
 - **The pair page at 7308898 is posted (654317257)**: check-report 10,349 passed, 0 failed, 6,633 not assessed; all
   20 tabs opened. The family page of that render (job 7002544) is on disk, still unposted (upload refused).
 - The CDN question is closed: the app stays on the CDN (Anton, 654312760).
