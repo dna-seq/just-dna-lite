@@ -16,6 +16,18 @@ beside this file.
   the screens and report side mine. Not started, `unattended` once the lead places it.
 - The lead answered the CYP2C9 question (654342355): fixed in the caller at 9ffdf61, statin rerun and sent by it.
 
+- **Run a prediction in the new app landed (2dc7efb)**, posted to Anton with four step pictures (654411902); a real
+  one-variant run through the page took 5 minutes (script `runs/predict-ui/shots.py`). Not checked: a region run to
+  its end, a phone; the run appeared in the list a moment after the start, not at once.
+- **Statin, the module seat's third review (654410407): five items landed (622c6db)**, pair and pictures sent
+  (654415015). The star-name explanation stays after the results; the run-on prescriber text is its own cell.
+- **CI runs only `just-dna-pipelines/tests/`** (found today; the lead corrected its word to Anton, 654410470). The
+  lead wants a root `tests/` step in the same change as the browser job (654410575): network and sample-genome
+  tests must skip there, no `JUST_DNA_PIPELINES_ROOT` in the job; hand it the commit, it lands and watches.
+- **The click-through test is being built by a subagent in `.worktrees/cohort-ui`** (`scripts/ui_click/`,
+  `tests/test_ui_click_through.py`, scratch under `runs/ui-click/`): review it, run it, then the CI change above.
+- Told Anton the order (654406626): the browser test, Run a prediction (done), the phone width of the app page.
+
 ## Open (2026-12-23 ~16:40 CET): what is next, in order
 
 1. **Put the new app's click-through into the repository as a test that can run in CI** (promised to Anton,
