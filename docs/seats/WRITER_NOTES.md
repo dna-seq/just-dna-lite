@@ -63,6 +63,7 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
   kept post closed): 3.2.1 (WN7), reference (WN8), Competing Interests (WN9).
   The Doc's co-author items were checked against `comments.yaml`: three posted after the last pull were missing and
   are added as C148, C149 and S30 (open; Livia's). The rest were already in the ledger by count and date.
+- **Asked Anton, 2026-12-23 (Zulip 654302838, copy in human decisions):** how the current text reaches Google Docs. The v0.7 Docs hold the text of 2026-10-28. A (default) new Docs in a new folder v0.8; B replace the v0.7 Docs (comments lose their anchors). Upload nothing until he answers; a new round folder and an upload are his. `rclone` has no `gdrive` remote on this machine, so the upload would go through the Google Drive connector or wait on desk 167.
 - Desk 221 is this seat's since 2026-12-22 (relabelled, https://github.com/longevity-genie/desk/issues/221#issuecomment-7953479607).
 - Desk 167 (the `gdrive` rclone remote): post **Done:** there once `rclone lsd gdrive:` works; not checked today.
 - Desk 74: the S11 vouching sentence (draft in `REVISER_NOTES.md`, 2026-12-20) for the co-authors before submission.
