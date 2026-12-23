@@ -1040,8 +1040,19 @@ def test_two_people_differ_where_both_files_were_read_and_the_genotypes_are_not_
     matrix = compare_report.pairwise_differences([_heat_module(True)], 2)
     assert matrix[0][0] is None and matrix[1][1] is None and matrix[0][1] is matrix[1][0]
     # rs1 differs, rs2 is the same; rs3 is inferred for Anton and absent for Livia, so it is not counted.
-    assert matrix[0][1] == {"both": 2, "differ": 1, "share": 0.5}
-    assert compare_report.pairwise_differences([], 2)[0][1] == {"both": 0, "differ": 0, "share": 0.0}
+    assert matrix[0][1] == {"both": 2, "differ": 1, "share": 0.5, "tone": 0.0}      # one pair: no range to shade
+    assert compare_report.pairwise_differences([], 2)[0][1] == {"both": 0, "differ": 0, "share": 0.0, "tone": 0.0}
+
+
+def test_the_pair_map_is_shaded_from_the_least_to_the_most_different_pair() -> None:
+    def person(genotypes: list[list[str]]) -> dict:
+        return _module([_row(f"rs{i}", g) for i, g in enumerate(genotypes)])
+    same, other = ["A", "A"], ["G", "G"]
+    merged = compare_report.merge_module([person([same] * 4), person([same] * 3 + [other]), person([other] * 4)],
+                                         ["Anton", "Livia", "Mia"])
+    matrix = compare_report.pairwise_differences([merged], 3)
+    assert [matrix[0][1]["share"], matrix[1][2]["share"], matrix[0][2]["share"]] == [0.25, 0.75, 1.0]
+    assert [matrix[0][1]["tone"], matrix[0][2]["tone"]] == [0.0, 1.0] and 0 < matrix[1][2]["tone"] < 1
 
 
 def test_the_overview_draws_the_heat_map_and_keeps_the_numbers_in_a_fold(monkeypatch, tmp_path) -> None:

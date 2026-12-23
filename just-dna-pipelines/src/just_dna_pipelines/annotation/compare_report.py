@@ -527,6 +527,14 @@ def pairwise_differences(modules: list[dict], people: int) -> list[list[Optional
                     differ += ga != gb
             cell = {"both": both, "differ": differ, "share": differ / both if both else 0.0}
             matrix[a][b] = matrix[b][a] = cell
+    # The colour runs from the least to the most different pair of this comparison (``tone`` 0 to 1): on the
+    # share itself a family's cells, 21 % to 44 %, were all one blue.
+    shares = [cell["share"] for row in matrix for cell in row if cell and cell["both"]]
+    low, high = (min(shares), max(shares)) if shares else (0.0, 0.0)
+    for row in matrix:
+        for cell in row:
+            if cell is not None:
+                cell["tone"] = (cell["share"] - low) / (high - low) if high > low and cell["both"] else 0.0
     return matrix
 
 

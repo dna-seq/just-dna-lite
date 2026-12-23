@@ -483,6 +483,7 @@ table.heatmap td.heat-dark { color: #fff; }
 table.heatmap td.heat-diff { background: none; color: #52606d; text-align: right; }
 table.heatmap td.heat-self { background: none; color: #9aa5b1; }
 .heat-shell { border: 0; background: none; box-shadow: none; }
+.heat-shell .table-scroll { overflow-x: auto; }
 @media (max-width: 600px) {
     table.heatmap { font-size: 0.8rem; border-spacing: 2px; }
     table.heatmap th { white-space: normal; padding: 0.25rem 0.3rem; }
@@ -840,6 +841,8 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
     /* The heat map and its numbers are one block beside who is compared. */
     #comparison-overview .how-block { grid-column: 2; grid-row: 2 / span 3; min-width: 0; }
     #comparison-overview .how-intro { max-width: 90ch; margin: 0.4rem 0 0.6rem; line-height: 1.6; }
+    /* More than three people: the maps take the page's width under who is compared. */
+    #comparison-overview .how-block.how-wide { grid-column: 1 / -1; grid-row: 4; margin-top: 1rem; }
 }
 
 /* A phone: each variant row becomes a card (gene and genotype first, then the finding, the effect and the evidence),
@@ -2275,7 +2278,7 @@ window.addEventListener("scroll", function() {
             });
         });
         </script>
-        <div class="how-block">
+        <div class="how-block{% if co.people | length > 3 %} how-wide{% endif %}">
         <h2 class="how-head">How they compare</h2>
         {# A heat map first (Anton, 2026-12-23: "an advanced heatmap for comparison of samples in the first page with
            each other instead of hard to read table"); the numbers it is drawn from stay in a fold under it. #}
@@ -2297,14 +2300,14 @@ window.addEventListener("scroll", function() {
         <p class="heat-key"><span class="heat-swatch" style="background: rgba(198, 40, 40, 0.06)"></span> none higher risk <span class="heat-swatch" style="background: rgba(198, 40, 40, 0.48)"></span> half <span class="heat-swatch" style="background: rgba(198, 40, 40, 0.9)"></span> all · <span class="heat-swatch heat-plain"></span> a module that marks no risk · the number is higher-risk results of those read</p>
         {% if co.people | length > 2 %}
         <h3 class="module-group">How much any two people differ</h3>
-        <p class="section-intro how-intro">Of the positions read from both files, over every compared module, the share where the two genotypes differ. Darker is more different; relatives come out lighter.</p>
+        <p class="section-intro how-intro">Of the positions read from both files, over every compared module, the share where the two genotypes differ. The colour runs from the least different pair here to the most; relatives come out lighter.</p>
         <div class="table-shell heat-shell"><div class="table-scroll">
         <table class="heatmap heat-pairs">
             <thead><tr><th></th>{% for pp in co.people %}<th>{{ pp.label }}</th>{% endfor %}</tr></thead>
             <tbody>
                 {% for row in co.pairwise %}{% set a = loop.index0 %}
                 <tr><th scope="row">{{ co.people[a].label }}</th>
-                    {% for c in row %}{% if c is none %}<td class="heat-self">&ndash;</td>{% else %}<td class="heat-cell{% if c.share >= 0.5 %} heat-dark{% endif %}" style="background: rgba(26, 105, 164, {{ "%.2f" | format(0.05 + 1.6 * c.share if c.share < 0.55 else 0.93) }})" title="{{ co.people[a].label }} and {{ co.people[loop.index0].label }}: {{ c.differ }} of {{ c.both }} positions read from both files differ"><strong>{{ "%.0f" | format(c.share * 100) }}%</strong> <small>{{ c.differ }} of {{ c.both }}</small></td>{% endif %}{% endfor %}
+                    {% for c in row %}{% if c is none %}<td class="heat-self">&ndash;</td>{% else %}<td class="heat-cell{% if c.tone >= 0.6 %} heat-dark{% endif %}" style="background: rgba(26, 105, 164, {{ "%.2f" | format(0.1 + 0.8 * c.tone) }})" title="{{ co.people[a].label }} and {{ co.people[loop.index0].label }}: {{ c.differ }} of {{ c.both }} positions read from both files differ"><strong>{{ "%.0f" | format(c.share * 100) }}%</strong> <small>{{ c.differ }} of {{ c.both }}</small></td>{% endif %}{% endfor %}
                 </tr>
                 {% endfor %}
             </tbody>
