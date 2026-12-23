@@ -105,6 +105,7 @@ def test_age_filter_finds_longevity_without_tagging_imaging() -> None:
     assert ageing["trait"].to_list() == ["life span determination trait"]
 
 
+@pytest.mark.integration  # reads the PGS Catalog mirror over the network; a broken transfer failed it on GitHub's runner
 def test_curated_synonyms_find_their_concept_on_the_real_catalog() -> None:
     """Concept grouping plus `PRSCatalog.search_terms()`: a curated alias that is no catalog
     name of any score still finds every score of its concept, through the same contains
