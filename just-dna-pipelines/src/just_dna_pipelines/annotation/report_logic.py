@@ -3223,12 +3223,19 @@ def _reader_text(candidate: dict, gene: str) -> Optional[str]:
     return text
 
 
+_PLACEHOLDER = re.compile(r"^\s*n/?a\b(?!-)[\s.;:,]*", re.IGNORECASE)
+
+
 def detailed_conclusions(candidates: list[dict]) -> list[str]:
     """The detailed conclusions a lay register stood in for, each once, kept for the technical fold."""
     out: list[str] = []
     for c in candidates:
-        if c.get("conclusion_lay") and c.get("conclusion") and c["conclusion"] not in out:
-            out.append(c["conclusion"])
+        # A placeholder says nothing: a line that is only "n/a", or one opening a line ("n/a No recommendation", statin
+        # 0.3.0, where the guideline's implication is empty and its recommendation is not; the module seat, 2026-12-23).
+        lines = [_PLACEHOLDER.sub("", ln).strip() for ln in (c.get("conclusion") or "").splitlines()]
+        text = "\n".join(ln for ln in lines if ln)
+        if c.get("conclusion_lay") and text and text not in out:
+            out.append(text)
     return out
 
 # CPIC's clopidogrel indication codes in words (the model reviewer, 2026-12-20: "expand CVI ACS PCI, CVI non-ACS

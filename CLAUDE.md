@@ -1117,6 +1117,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   (`_prs_local_explain_request`). Same rules as the report button: config only, nothing in immutable mode,
   `MAX_PROMPT_CHARS`, a token drops a stale answer, a genome switch clears it. Tests:
   `tests/test_prs_local_explain.py`; the fake OpenAI server is `tests/fake_openai.py`.
+- **A combined result's drug table shows only under a decided result, and only the columns some row fills** (the
+  module seat, statin 0.3.0, 2026-12-23): with several pairs fitting, the caller's `drug_rows` pool every pair's, so
+  "strong" stood under a possibility with no advice. Each possibility is headed by the pair that gives it; the
+  two-copies limit is said for it too; the fuller text is a list without "n/a" placeholders
+  (`detailed_conclusions`); caller status and build notes sit in their own fold, *Notes for the module's authors*;
+  the positions table explains star names once; the tier legend names the grades the module uses. **Jinja has no
+  `match` test**: a template branch no test renders fails only on a real report, so render one after a template edit.
 - **Phenotype modules render in `phenotype_section.html.j2`**, each as its own subsection so two of them
   never read as one. A result is an open block (plain headline, the
   module's conclusion, a **More details** fold with the fitting pairs, activity score, phase, how each

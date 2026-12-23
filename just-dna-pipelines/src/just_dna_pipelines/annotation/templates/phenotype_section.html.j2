@@ -61,9 +61,17 @@
 
 {% macro phenotype_reading(r) %}
     <li class="trait-reading">
-        <strong>{{ r.phenotype }}</strong>{% if r.needs_structural_call %} <span class="trait-flag">this file cannot confirm it</span>{% endif %}
+        {% set named = r.diplotypes and (r.diplotypes|join(" / ") != r.phenotype) %}
+        <strong>{% if named %}If your two gene versions are {{ r.diplotypes|join(" or ") }}: {% endif %}{{ r.phenotype }}</strong>{% if named %} <small class="muted-note">(the term the module's source uses for this result)</small>{% endif %}{% if r.needs_structural_call %} <span class="trait-flag">this file cannot confirm it</span>{% endif %}
         {% for c in r.distinct %}<p>{{ c }}</p>{% endfor %}
     </li>
+{% endmacro %}
+
+{#- No deletion version is defined, so a missing copy could not be seen (statin 0.2.1 SLCO1B1, the model reviewer,
+    2026-12-20); said for a result that fits several pairs as well (the module seat, 2026-12-23). -#}
+{% macro copy_number_limit(gene) %}
+        <p class="trait-text copy-number-limit">This result assumes two copies of {{ gene.gene }}. The test cannot rule out
+        missing all or part of one copy, which could change the result.</p>
 {% endmacro %}
 
 {% macro more_details(gene, who=YOU) %}
@@ -87,7 +95,8 @@
             {% endif %}
             {% if gene.detailed_conclusions %}
         </p>
-        <p><strong>In the module's detailed words:</strong> {{ gene.detailed_conclusions|join(" ") }}</p>
+        <p><strong>The fuller text behind this result, written for prescribers:</strong></p>
+        <ul class="trait-detailed">{% for c in gene.detailed_conclusions %}<li>{{ c }}</li>{% endfor %}</ul>
         <p>
             {% endif %}
             {% if gene.phased_sites %}
@@ -166,13 +175,17 @@
         </ul>
         {% endif %}
 
+        {#- Codes for whoever maintains the module, behind their own fold: "Caller status no_match. Notes from the
+            module's build ... diplotype_phase_ambiguous" ended every result (the module seat, 2026-12-23). -#}
+        <details class="trait-authors"><summary>Notes for the module's authors</summary>
         <p class="trait-meta">
             Caller status <code>{{ gene.status }}</code>.
             {% if gene.compiler_warnings %}
-            Notes from the module's build, for its authors:
+            Notes from the module's build:
             {% for w in gene.compiler_warnings %}<code>{{ w }}</code>{% if not loop.last %} {% endif %}{% endfor %}
             {% endif %}
         </p>
+        </details>
     </div>
 </details>
 {% endmacro %}
@@ -199,12 +212,7 @@
             others exist that it cannot see, so this does not prove the gene is fully normal. The guideline's term for
             this result is <em>{{ gene.phenotype }}</em>.</p>
         {% endif %}
-        {% if gene.drug_rows and gene.status == "called" and not gene.alleles_not_assessable and not gene.structural_evidence %}
-    {#- No deletion version is defined, so a missing copy could not be seen (statin 0.2.1 SLCO1B1, the model reviewer,
-        2026-12-20): said before the result's conclusions and advice, in every release that renders it. -#}
-        <p class="trait-text copy-number-limit">This result assumes two copies of {{ gene.gene }}. The test cannot rule out
-        missing all or part of one copy, which could change the result.</p>
-    {% endif %}
+        {% if gene.drug_rows and gene.status == "called" and not gene.alleles_not_assessable and not gene.structural_evidence %}{{ copy_number_limit(gene) }}{% endif %}
         {% set parts = gene.conclusion_parts or {"lead": [], "own": gene.called_conclusions, "tail": []} %}
         {% for c in parts.lead + parts.own + parts.tail %}<p class="trait-text">{{ c }}</p>{% endfor %}
         {% for s in gene.structural_evidence if s.reading == "both_deleted" %}
@@ -229,6 +237,7 @@
             {% for r in gene.readings %}{{ phenotype_reading(r) }}{% endfor %}
         </ul>
         {% if gene.shared_explanation %}<p class="trait-text">{{ gene.shared_explanation|join(" ") }}</p>{% endif %}
+        {% if gene.drug_rows and not gene.alleles_not_assessable and not gene.structural_evidence %}{{ copy_number_limit(gene) }}{% endif %}
     {% elif gene.status == "not_assessable" %}
         <p class="trait-text">
             {% if gene.alleles_not_assessable %}
@@ -278,13 +287,19 @@
     </p>
     {% endif %}
 
-    {% if gene.drug_rows %}
+    {#- Only under a decided result: with several pairs fitting, the rows pool every pair's, and "strong" stood under a
+        possibility whose text says the guideline gives no advice. A column no row fills is not printed ("not stated"
+        ten times over; the module seat, 2026-12-23). -#}
+    {% if gene.drug_rows and gene.status == "called" %}
+    {% set has_response = gene.drug_rows | selectattr("response") | list | length > 0 %}
+    {% set has_level = gene.drug_rows | selectattr("evidence_level") | list | length > 0 %}
+    {% set has_strength = gene.drug_rows | selectattr("recommendation_strength") | list | length > 0 %}
     <div class="table-scroll">
     <table class="trait-table">
-        <thead><tr><th>Drug</th><th>Expected response</th><th>Evidence</th><th>Strength</th><th>When it applies</th></tr></thead>
+        <thead><tr><th>Drug</th>{% if has_response %}<th>Expected response</th>{% endif %}{% if has_level %}<th>Evidence</th>{% endif %}{% if has_strength %}<th title="How strongly the guideline makes its recommendation for this result, in the guideline's own word.">Strength of the guideline's recommendation</th>{% endif %}<th>When it applies</th></tr></thead>
         <tbody>
         {% for d in gene.drug_rows %}
-            <tr><td>{{ d.drug }}</td><td>{{ d.response or "not stated" }}</td><td>{{ d.evidence_level or "not stated" }}</td><td>{{ (d.recommendation_strength or "not stated") | replace("_", " ") }}</td><td class="cell-wrap">{{ d.context_words or d.clinical_context or "not stated" }}</td></tr>
+            <tr><td>{{ d.drug }}</td>{% if has_response %}<td>{{ d.response or "not stated" }}</td>{% endif %}{% if has_level %}<td>{{ d.evidence_level or "not stated" }}</td>{% endif %}{% if has_strength %}<td>{{ (d.recommendation_strength or "not stated") | replace("_", " ") }}</td>{% endif %}<td class="cell-wrap">{{ d.context_words or d.clinical_context or "not stated" }}</td></tr>
         {% endfor %}
         </tbody>
     </table>
@@ -332,6 +347,10 @@
         </table>
     </div>
     {{ table_controls(tbody_id, mod.members|length) }}
+    {% if "*" in (mod.members | selectattr("marks") | map(attribute="marks") | map("join", " ") | join(" ")) %}
+    <p class="trait-meta star-names">A name such as *5 (a "star" name) is the standard label for one known version of the gene. The letter
+        in brackets after it is the DNA letter that version carries at this position.</p>
+    {% endif %}
 </div>
 {% endmacro %}
 

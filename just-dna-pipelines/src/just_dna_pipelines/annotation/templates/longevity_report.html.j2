@@ -1095,7 +1095,7 @@ function showCompareGrid(tbody, part) {
          headerTooltip: "Gene and rsID; the badge says how the people's genotypes compare here."}
     ];
     if (has("th.tier-head")) columns.push({title: "Tier", field: "tierSort", width: 86, hozAlign: "center", cssClass: "tier-cell", sorter: "number",
-        formatter: function(c) { return c.getData().tier; }, headerTooltip: "Evidence tier on this module's own scale (S strongest, then A to D)."});
+        formatter: function(c) { return c.getData().tier; }, headerTooltip: "Evidence tier on this module's own scale (where a module grades S to D, S is the strongest)."});
     const phenotypeHead = table.tHead.querySelector("th.phenotype-head");
     if (phenotypeHead) columns.push({title: gridEscape(phenotypeHead.textContent.trim()), field: "phenotype", width: 170, cssClass: "phenotype-cell", formatter: function(c) { return c.getData().phenotypeHtml; }});
     if (has("th.evidence-head")) columns.push({title: "Evidence", field: "evidenceSort", width: 200, cssClass: "evidence-cell", sorter: "number",
@@ -2133,7 +2133,7 @@ window.addEventListener("scroll", function() {
                 <tr>
                     <th class="detail-column" rowspan="2">Details</th>
                     <th class="gene-head" rowspan="2" title="Gene and rsID; the badge says how the people's genotypes compare here.">Gene</th>
-                    {% if show_tier %}<th class="tier-head" rowspan="2" title="Evidence tier on this module's own scale (S strongest, then A to D).">Tier</th>{% endif %}
+                    {% if show_tier %}<th class="tier-head" rowspan="2" title="Evidence tier on this module's own scale (where a module grades S to D, S is the strongest).">Tier</th>{% endif %}
                     {% if show_phenotype %}<th class="phenotype-head" rowspan="2">{{ phenotype_head }}</th>{% endif %}
                     {% if show_evidence %}<th class="evidence-head" rowspan="2" title="The studies' population; papers counted by PubMed id; whether the evidence rests on one source; whose ancestry the studies include.">Evidence</th>{% endif %}
                     {% for p in people %}<th class="person-group person-start person-{{ loop.index0 }}" colspan="{{ per }}">{{ p.label }}</th>{% endfor %}
@@ -2185,7 +2185,7 @@ window.addEventListener("scroll", function() {
                 <tr>
                     <th class="detail-column">Details</th>
                     <th>Gene</th>
-                    {% if show_tier %}<th title="Evidence tier on this module's own scale (S strongest, then A to D); the module's notes say what each tier means.">Tier</th>{% endif %}
+                    {% if show_tier %}<th title="Evidence tier on this module's own scale (where a module grades S to D, S is the strongest); the module's notes say what each tier means.">Tier</th>{% endif %}
                     <th title="Your two alleles; the bold one is the allele the study counted (its effect allele). Read directly: your file has this genotype. Inferred: your file has no entry here and the reference is assumed.">Your genotype</th>
                     {% if show_phenotype %}<th title="The trait this result is about.">Phenotype</th>{% endif %}
                     {% if show_result %}<th>Finding</th>{% endif %}
@@ -2741,7 +2741,10 @@ window.addEventListener("scroll", function() {
         <details class="section-howto"><summary>How to read this section</summary>
         {% if mod.summary.total_restored %}<p class="section-intro">Inferred means {{ whose }} file has no entry at that position, so the report assumes {% if pp.label %}{{ pp.label }} carries{% else %}you carry{% endif %} the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from {{ whose }} DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
 
-        <p class="section-intro">Tier is the module's own evidence grade: S strongest, then A to D; D means reported once and not confirmed.</p>
+        {# The legend names the grades the module uses: statin's are G, E and N, under "S strongest, then A to D" (the module seat, 2026-12-23). #}
+        {% set tiers = mod.variants | map(attribute="tier") | select | unique | sort | list %}
+        {% if tiers and tiers | reject("in", ["S", "A", "B", "C", "D"]) | list %}<p class="section-intro">Tier is the module's own evidence grade. This module uses {{ tiers | join(", ") }}; its notes, under Technical details, say what each means.</p>
+        {% elif tiers %}<p class="section-intro">Tier is the module's own evidence grade: S strongest, then A to D; D means reported once and not confirmed.</p>{% endif %}
         </details>
         {# How many of the module's variants are in the report, and why not the rest, stays visible: folded with the
            explanations, a curator read 23 variants as unaccounted for (Bones, joints and pain 0.1.0, 2026-12-23). #}

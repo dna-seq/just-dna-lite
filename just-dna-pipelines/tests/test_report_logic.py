@@ -2373,6 +2373,20 @@ def test_a_module_of_several_traits_opens_on_an_index(traits: int, indexed: bool
         assert all(f'id="module-synthetic-trait-{i}">Trait {i} ' in _render(other_modules=[swapped]) for i in range(traits))
 
 
+@pytest.mark.parametrize(("tiers", "said", "unsaid"), [
+    (["tier:S", "tier:B"], "S strongest, then A to D", "This module uses"),
+    (["tier:G", "tier:E", "tier:N"], "This module uses E, G, N", "S strongest, then A to D"),
+    (["tier:S", "tier:G"], "This module uses G, S", "S strongest, then A to D"),
+    ([], None, "evidence grade"),
+], ids=["s-to-d", "own-letters", "mixed", "no-tier"])
+def test_the_tier_legend_names_the_grades_the_module_uses(tiers, said, unsaid) -> None:
+    """Statin 0.3.0 (the module seat, 2026-12-23): the legend explained S and A to D over tiers G, E and N."""
+    variants = [_build_variant({**_trait_row(f"rs{i}", 0.0, "risk"), "flags": [t]}, {}) for i, t in enumerate(tiers)] or [
+        _build_variant(_trait_row("rs9", 0.0, "risk"), {})]
+    html = " ".join(_render(other_modules=[_module_data(variants)]).split())
+    assert unsaid not in html and (said is None or said in html)
+
+
 @pytest.mark.parametrize(("title", "slug"), [
     ("Fractures (any site)", "fractures-any-site"), ("  Übergewicht & BMI ", "bergewicht-bmi"), ("LDL-C", "ldl-c"),
     ("", "other"), (None, "other"), ("···", "other"),

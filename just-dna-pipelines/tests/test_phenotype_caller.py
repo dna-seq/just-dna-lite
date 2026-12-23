@@ -1095,8 +1095,57 @@ def test_an_authored_lay_text_reaches_the_reader_on_a_drugless_indeterminate_pai
     text = _render_calls(tmp_path, [call])
     assert "LAY: your version pair is read" in text
     # The detailed source line is kept, in the technical fold, not as the visible conclusion.
-    assert "In the module's detailed words: CYP2C19 *1/*2: Indeterminate" in text
-    assert text.index("LAY:") < text.index("In the module's detailed words")
+    assert "The fuller text behind this result, written for prescribers: CYP2C19 *1/*2: Indeterminate" in text
+    assert text.index("LAY:") < text.index("The fuller text behind this result")
+    # the caller's codes sit behind their own fold, never as the result's last line (the module seat, 2026-12-23)
+    assert "Notes for the module's authors Caller status called" in text
+
+
+def test_a_resolved_drug_table_prints_only_the_columns_some_row_fills(tmp_path) -> None:
+    """Statin 0.3.0's SLCO1B1 (the module seat, 2026-12-23): "EXPECTED RESPONSE not stated / EVIDENCE not stated" on
+    all five rows. A column no row fills is not printed; one some row fills keeps "not stated" on the others."""
+    gene = _with_registers(_cyp_panel(), ("*1", "*2"), None, drug=True)
+    read = {_S1: ["A", "G"], _S2: ["A", "G"], _S3: ["C", "C"], _S4: ["G", "G"], _S5: ["A", "A"]}
+    call = call_gene("drug_response", gene, _evidence(gene, read))
+    assert call.status == "called" and call.drug_rows
+    full = _render_calls(tmp_path, [call])
+    filled = {"Expected response": any(d.response for d in call.drug_rows), "Evidence": any(d.evidence_level for d in call.drug_rows),
+              "Strength of the guideline's recommendation": any(d.recommendation_strength for d in call.drug_rows)}
+    for heading, shown in filled.items():
+        assert (f" {heading} " in full) is shown, heading
+    bare = call.model_copy(update={"drug_rows": [d.model_copy(update={"response": None, "evidence_level": None,
+                                                                    "recommendation_strength": None}) for d in call.drug_rows]})
+    text = _render_calls(tmp_path, [bare])
+    assert "clopidogrel" in text and "When it applies" in text
+    assert all(f" {heading} " not in text for heading in filled) and "not stated not stated" not in text
+
+
+def test_the_drug_table_is_not_shown_under_a_result_that_fits_several_pairs(tmp_path) -> None:
+    """The module seat, 2026-12-23: "strong" stood under a possibility whose text says the guideline gives no advice,
+    because the rows pool every fitting pair's. Each possibility is headed by the pair that gives it."""
+    gene = _with_registers(_cyp_panel(), ("*1", "*2"), None, drug=True)
+    read = {_S1: ["A", "G"], _S2: ["A", "G"], _S3: ["C", "C"], _S4: ["G", "G"], _S5: ["A", "A"]}
+    call = call_gene("drug_response", gene, _evidence(gene, read))
+    other = call.candidates[0].model_copy(update={"haplotype_a": "*17", "haplotype_b": "*3", "phenotype": "Other Label",
+                                                  "conclusion_lay": "LAY: the other pair."})
+    several = call.model_copy(update={"status": "ambiguous", "phenotype": None, "candidates": [*call.candidates, other]})
+    text = _render_calls(tmp_path, [several])
+    assert "When it applies" not in text and "Expected response" not in text
+    assert "If your two gene versions are *17/*3: Other Label" in text
+    assert "If your two gene versions are *1/*2:" in text
+    assert "This result assumes two copies of CYP2C19" in text
+
+
+@pytest.mark.parametrize(("conclusion", "kept"), [
+    ("Typical risk.\nn/a\nNo recommendation", ["Typical risk.\nNo recommendation"]),
+    ("n/a No recommendation", ["No recommendation"]),        # statin 0.3.0, as authored
+    ("N/A", []), ("na", []), ("n/a.", []),
+    ("Nail changes are common", ["Nail changes are common"]), ("NA-dependent transport", ["NA-dependent transport"]),
+    ("Risk is n/a here", ["Risk is n/a here"]),                # only where it opens a line
+])
+def test_a_placeholder_is_dropped_from_the_fuller_text(conclusion, kept) -> None:
+    assert report_logic.detailed_conclusions([{"conclusion_lay": "lay", "conclusion": conclusion}]) == kept
+    assert report_logic.detailed_conclusions([{"conclusion_lay": None, "conclusion": conclusion}]) == []
 
 
 def test_a_resolved_drug_pair_keeps_its_drug_rows_beside_the_lay_text(tmp_path) -> None:
@@ -1163,3 +1212,18 @@ def test_a_pair_repeated_per_drug_context_is_listed_once_in_more_details(tmp_pat
     assert len(call.candidates) == 3 and len(call.drug_rows) == 3
     text = _render_calls(tmp_path, [call])
     assert text.count("*1 / *2 : Intermediate Metabolizer") + text.count("*1 / *2: Intermediate Metabolizer") == 1
+
+
+@pytest.mark.parametrize(("marks", "explained"), [
+    ([["*56 (T)"], []], True), ([["A (G)", "B (A)"]], False), ([[], []], False), ([["ε4 (C)"], ["*2 (A)", "*3 (A)"]], True),
+], ids=["star", "letters", "none", "mixed"])
+def test_the_positions_table_explains_star_names_once_where_it_uses_them(marks, explained) -> None:
+    """Statin 0.3.0 (the module seat, 2026-12-23): "*56 (T)" stood in the positions table, explained nowhere."""
+    members = [{"gene": "SLCO1B1", "rsid": f"rs{i}", "chrom": "12", "start": 100 + i, "ref": "A", "observed": ["A", "A"],
+                "marks": m, "evidence": "called"} for i, m in enumerate(marks)]
+    env = report_logic.report_environment()
+    html = env.from_string('{% from "phenotype_section.html.j2" import members_table with context %}{{ members_table(mod) }}').render(
+        mod={"module_name": "statin", "members": members}, preview_row_limit=10,
+        table_controls=lambda *args, **kwargs: "")  # the page's own macro, not this table's concern
+    assert html.count("<tr data-preview-row") == len(marks)
+    assert html.count('(a "star" name)') == (1 if explained else 0)
