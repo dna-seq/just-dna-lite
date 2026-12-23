@@ -2739,7 +2739,7 @@ def test_a_row_without_a_unit_takes_its_studies_unit_for_its_own_allele(studies,
 def test_a_value_shown_as_reported_says_its_own_reason(flags, restored, unit, reason) -> None:
     """The model reviewer, 2026-12-14: Skin 0.2.1 told 38 rows "the module states no per-copy model", while
     rs17184180 states one and lacks a bar only for its unconfirmed strand."""
-    v = _build_variant(_effect_row("rs17184180", ["A", "T"], 0.271, "beta", unit=unit, flags=flags), {})
+    v = _build_variant(_effect_row("rs17184180", ["T", "T"], 0.271, "beta", unit=unit, flags=flags), {})
     v["restored"] = restored
     apply_effect_bars([v])
     html = _render(other_modules=[_module_data([v])])
@@ -3021,7 +3021,7 @@ def test_an_unresolved_allele_shows_no_effect_and_a_dosage_unknown_beta_says_its
     """Skin 0.4.1: rs2835660 (strand_unconfirmed) and rs7405453 (dosage model unknown) both read "beta −0.064 as
     reported". The first must draw and say nothing about the reader; the second says the study's direction, and
     both keep the raw value and its scale in the details."""
-    unresolved = _build_variant(_skin_row("rs2835660", ["C", "G"], "G", "points on a 0-6 eye colour scale per copy",
+    unresolved = _build_variant(_skin_row("rs2835660", ["C", "C"], "G", "points on a 0-6 eye colour scale per copy",
                                           ["tier:A", "strand_unconfirmed"]), {})
     unknown = _build_variant(_skin_row("rs7405453", ["A", "G"], "A",
                                        "SD of the coded hair colour scale (blond lowest, black highest); dosage model unknown",
@@ -3242,7 +3242,7 @@ def test_a_combined_result_lands_in_the_summary_by_what_was_read(status, evidenc
 
 def test_a_strand_unconfirmed_row_marks_and_counts_nothing_on_the_readers_genotype() -> None:
     """Lipid rs28601761 (the model reviewer, 2026-12-19): bolded a letter "the study measured" with no effect shown."""
-    v = _build_variant(_effect_row("rs28601761", ["C", "G"], 0.0834, "beta", allele="C",
+    v = _build_variant(_effect_row("rs28601761", ["G", "G"], 0.0834, "beta", allele="C",
                                    flags=["tier:A", "strand_unconfirmed"]), {})
     plain = _build_variant(_effect_row("rs2", ["C", "G"], 0.0834, "beta", allele="C"), {})
     assert v["effect_copies"] is None and not any(m["effect"] for m in v["genotype_marks"])
@@ -3251,6 +3251,45 @@ def test_a_strand_unconfirmed_row_marks_and_counts_nothing_on_the_readers_genoty
     html = _render(other_modules=[_module_data([v])])
     assert 'class="effect-allele"' not in html.split("<style>")[0] + html.split("</style>")[-1]
     assert "Copies of the effect allele" not in html
+
+
+@pytest.mark.parametrize(("genotype", "allele", "settled"), [
+    (["A", "T"], "A", True), (["A", "T"], "T", True), (["C", "G"], "G", True),   # one of each mirror letter
+    (["T", "T"], "A", False), (["A", "A"], "A", False),                           # 0 or 2: the strand decides
+    (["C", "T"], "T", False),                                                     # not mirror letters
+])
+def test_one_copy_of_each_mirror_letter_is_one_copy_whichever_strand(genotype: list[str], allele: str,
+                                                                    settled: bool) -> None:
+    """The model reviewer's case on Bones, joints and pain (2026-12-23): reversing the strand turns the study's A into
+    T, and a reader with one of each has one copy either way, so the effect is drawn once; the letter stays unmarked."""
+    v = _build_variant(_effect_row("rs11000138", genotype, 1.043, "OR", allele=allele,
+                                   flags=["tier:A", "strand_unconfirmed"]), {})
+    assert v["strand_settled"] is settled
+    assert not any(m["effect"] for m in v["genotype_marks"])
+    assert report_logic.unmatched_to_reader(v) is not settled
+    apply_effect_bars([v])
+    if not settled:
+        assert v["effect_copies"] is None and not v.get("effect_bar")
+        return
+    assert v["effect_copies"] == 1 and v["effect_bar"]["text"] == "1.04× the odds, 1 copy"
+    html = _render(other_modules=[_module_data([v])])
+    assert "One copy of the version studied, whichever strand was used" in html
+    assert 'class="effect-allele"' not in html.split("<style>")[0] + html.split("</style>")[-1]
+    assert "cannot be matched to yours" not in html
+
+
+@pytest.mark.parametrize("genotype", [["C", "G"], ["G", "C"]])
+def test_a_protective_beta_on_a_one_of_each_site_is_drawn_once_with_its_unit(genotype: list[str]) -> None:
+    """Bones rs10888692 (the model reviewer, 2026-12-23): C/G read, the study's C, beta -0.0143 per copy, protective."""
+    unit = "change in the number of painful body sites per copy of the effect allele"
+    v = _build_variant(_effect_row("rs10888692", genotype, -0.0143, "beta", allele="C", direction="protective",
+                                   unit=unit, flags=["tier:B", "strand_unconfirmed"]), {})
+    apply_effect_bars([v])
+    bar = v["effect_bar"]
+    assert v["strand_settled"] and v["effect_copies"] == 1 and not any(m["effect"] for m in v["genotype_marks"])
+    assert bar["effect"] == pytest.approx(-0.0143) and bar["tone"] == "protective" and bar["model"] == "per_copy"
+    assert bar["unit"] == report_logic.short_unit(unit) and bar["text"].endswith(", 1 copy")
+    assert report_logic._reader_sign(v) == report_logic._variant_sign(0.0, "significant", "protective")
 
 
 # --- Heritability beside every table (issue 44; the maintainer, 2026-12-20) ------------------------

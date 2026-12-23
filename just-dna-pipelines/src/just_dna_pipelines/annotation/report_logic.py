@@ -2092,6 +2092,17 @@ def _is_mirror_site(variant: dict) -> bool:
     return any(alleles == pair for pair in _MIRROR_PAIRS)
 
 
+def _strand_settled(variant: dict) -> bool:
+    """Whether an unconfirmed strand leaves the reader's count of the study's allele unchanged: the reader has one
+    copy of each of two mirror letters (A/T or C/G) and the study's allele is one of them. Read on the other strand
+    the study's A is T, and the reader has exactly one of either, so one copy is certain; which letter it is stays
+    unknown (the model reviewer's case on Bones, joints and pain, 2026-12-23: 10 such rows on Anton's report and
+    11 on Livia's said "cannot be matched to yours")."""
+    alleles = [a.upper() for a in _genotype_alleles(variant.get("genotype") or variant.get("genotype_str")) if a]
+    effect = str(variant.get("effect_allele") or "").strip().upper()
+    return len(alleles) == 2 and set(alleles) in _MIRROR_PAIRS and effect in alleles
+
+
 def _scale_ends(unit: str) -> Optional[tuple[str, str]]:
     """A scale's named low and high ends, when its unit names them: "(blond lowest, black highest)" or
     "0 (blue) to 6 (dark brown)"; None otherwise. Skin's rs7405453 reads "toward blond", not "a lower value"."""
@@ -2497,7 +2508,13 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
     raw_flags = row.get("flags")
     raw_flags = raw_flags if isinstance(raw_flags, (list, tuple)) else ([raw_flags] if isinstance(raw_flags, str) else [])
     # The first flag that withholds the bar, by name (its reason and caveat in `_NO_BAR_FLAGS`), else None.
-    variant["no_bar"] = next((f for f in raw_flags if f in _NO_BAR_FLAGS), None)
+    # One copy of each mirror letter settles the count whichever strand the study wrote on (`_strand_settled`):
+    # the flag then withholds only the bold letter, since which of the two is the study's stays unknown.
+    variant["strand_settled"] = "strand_unconfirmed" in raw_flags and _strand_settled(variant)
+    variant["no_bar"] = next((f for f in raw_flags if f in _NO_BAR_FLAGS
+                              and not (variant["strand_settled"] and f == "strand_unconfirmed")), None)
+    if variant["strand_settled"]:
+        variant["genotype_marks"] = [{**m, "effect": False} for m in variant.get("genotype_marks") or []]
     if variant["no_bar"] == "strand_unconfirmed":
         # Which of the reader's letters the study's allele is cannot be said, so nothing marks or counts it on the
         # reader's genotype: no bold letter, no "1 of 2" (the model reviewer, 2026-12-19: lipid rs28601761 bolded a
