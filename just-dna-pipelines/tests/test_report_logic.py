@@ -3736,7 +3736,12 @@ def test_a_module_s_skipped_checks_are_named_with_why(tmp_path) -> None:
     (tmp_path / "manifest.json").write_text("{not json", encoding="utf-8")
     assert report_logic.skipped_checks(tmp_path) == []
     html = _render(other_modules=[_module_data([])], module_provenance=[
-        {"name": "m", "display_name": "M", "skipped_checks": found[:1]}, {"name": "n", "display_name": "N"}])
-    cells = html.split('class="cell-wrap skipped-checks">')[1:]
+        {"name": "m", "display_name": "M", "skipped_checks": found}, {"name": "n", "display_name": "N"},
+        {"name": "o", "display_name": "O", "skipped_checks": found[1:2]}])
+    cells = [c.split("</td>")[0] for c in html.split('class="cell-wrap skipped-checks">')[1:]]
     assert "Variant impact agreement</strong> (alphagenome avi): not run" in cells[0]
-    assert "None recorded as skipped" in cells[1].split("</td>")[0]
+    # A check with nothing to check is counted in one line, named in its tooltip, never a line of its own.
+    assert "does not apply" not in cells[0] and "1 other had nothing to check" in cells[0]
+    assert 'title="Clinical significance"' in cells[0] and cells[0].count("<strong>") == 2
+    assert "None recorded as skipped" in cells[1]
+    assert "1 other had nothing to check" in cells[2] and "None recorded" not in cells[2] and "<strong>" not in cells[2]

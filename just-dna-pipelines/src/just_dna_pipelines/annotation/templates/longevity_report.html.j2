@@ -2880,7 +2880,11 @@ window.addEventListener("scroll", function() {
                                    imply that weights from different modules are comparable. #}
                                 <td class="cell-wrap">{% if m.weighting %}<small>{{ m.weighting }}</small>{% else %}<em>Not stated</em>{% endif %}</td>
                                 {# A check that did not run is said, with why (the curator, 2026-12-23); a module with none skipped says nothing. #}
-                                <td class="cell-wrap skipped-checks">{% for c in m.skipped_checks or [] %}<small{% if c.detail %} title="{{ c.detail }}"{% endif %}><strong>{{ c.check | capitalize }}</strong>{% if c.source %} ({{ c.source }}){% endif %}: {{ c.words }}.</small>{% if not loop.last %}<br>{% endif %}{% else %}<small class="muted-note">None recorded as skipped</small>{% endfor %}</td>
+                                {# Only a check that could have run is a line; those with nothing to check are one count, named in
+                                   its tooltip (seen on the real pair, 2026-12-23: five "does not apply" lines hid the one that mattered). #}
+                                {% set missed = (m.skipped_checks or []) | rejectattr("reason", "equalto", "nothing_to_check") | list %}
+                                {% set unneeded = (m.skipped_checks or []) | selectattr("reason", "equalto", "nothing_to_check") | list %}
+                                <td class="cell-wrap skipped-checks">{% for c in missed %}<small{% if c.detail %} title="{{ c.detail }}"{% endif %}><strong>{{ c.check | capitalize }}</strong>{% if c.source %} ({{ c.source }}){% endif %}: {{ c.words }}.</small><br>{% endfor %}{% if unneeded %}<small class="muted-note" title="{{ unneeded | map(attribute='check') | map('capitalize') | join('; ') }}">{{ unneeded | length }} other{{ "s" if unneeded | length != 1 }} had nothing to check in this module</small>{% elif not missed %}<small class="muted-note">None recorded as skipped</small>{% endif %}</td>
                                 <td class="cell-wrap">{% if m.source_url %}<small>{{ m.source_url }}</small>{% else %}<em>Not stated</em>{% endif %}</td>
                             </tr>
                             {% endfor %}
