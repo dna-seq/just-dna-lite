@@ -691,7 +691,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   (about this run, usually actionable) separately via `build_module_exclusions`, with the engine's reason
   verbatim. Otherwise a silent skip reads as "nothing found".
 - **Modules in this report** renders `version` / `digest` / `source_url` / `weighting` from
-  `read_module_provenance`. All tri-state: `None` renders *Not stated*. Version falls back to the spec
+  `read_module_provenance`. Beside them, **Checks not run** (`report_logic.skipped_checks`: the manifest's
+  `verification.checks[].skipped`, read from the module's folder; the curator, 2026-12-23): `no_reference` reads "not
+  run: there was no reference to compare against", `nothing_to_check` "does not apply", the manifest's detail on
+  hover; shown where a module's limits are, never beside a result. All tri-state: `None` renders *Not stated*. Version falls back to the spec
   (`module_config.spec_version`). The digest is the module's claim; **whether the files match it is
   `hf_modules.check_module_files`** (RM7), run per module by the engine and kept on
   `ModuleOutputMapping.files_match` / `files_check`: `verify_manifest` with

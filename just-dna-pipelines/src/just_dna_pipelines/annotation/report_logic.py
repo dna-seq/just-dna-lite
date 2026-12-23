@@ -560,6 +560,36 @@ def category_words(category: str) -> str:
     return words[:1].upper() + words[1:]
 
 
+#: Why a check of a module did not run, in a reader's words (just-dna-curation's module seat, 2026-12-23): the two
+#: reasons are not the same absence. Nothing to compare against is the module's gap; nothing to check does not apply.
+SKIPPED_CHECK_WORDS: dict[str, str] = {
+    "no_reference": "not run: there was no reference to compare against",
+    "nothing_to_check": "does not apply: the module has nothing of this kind to check",
+}
+
+
+def skipped_checks(module_dir: Optional[Path]) -> list[dict]:
+    """The checks a module's own manifest says were skipped (`verification.checks[].skipped`), each with its name in
+    words, why in a reader's words, the source it would have used and the manifest's own detail. [] for a module with
+    no manifest on disk, or with none skipped: a module read from a remote source says nothing here, which the
+    template words as not stated. A skipped check met the reader as nothing at all before (the curator's read of
+    Bones, joints and pain 0.1.0, 2026-12-23)."""
+    path = module_dir / "manifest.json" if module_dir is not None else None
+    if path is None or not path.exists():
+        return []
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return []
+    checks = ((manifest.get("verification") or {}).get("checks") or []) if isinstance(manifest, dict) else []
+    return [{"check": str(c.get("check") or "").replace("_", " "),
+             "reason": str(c["skipped"]),
+             "words": SKIPPED_CHECK_WORDS.get(str(c["skipped"]), f"not run ({str(c['skipped']).replace('_', ' ')})"),
+             "source": str(c.get("source") or "").replace("_", " "),
+             "detail": str(c.get("detail") or "")}
+            for c in checks if isinstance(c, dict) and c.get("skipped")]
+
+
 #: ClinPGx's level of evidence for a gene and drug pair, in words (Anton, 2026-12-23, of "Fluorouracil · evidence 1A":
 #: "wtf is 1A?"). The label is what a reader meets; the code follows it in brackets, never alone.
 PGX_EVIDENCE_WORDS: dict[str, tuple[str, str]] = {
@@ -3678,6 +3708,8 @@ def build_module_provenance(
                 # Merkle roots are 64 hex characters and the leading ones identify a build well
                 # enough to compare two reports by eye; the full value stays in manifest.json.
                 "digest_short": digest.split(":")[-1][:12],
+                # The checks the module's own manifest says did not run, where its limits are shown.
+                "skipped_checks": skipped_checks(local_module_dir(info)),
                 "lead_table": (output.lead_table if output else None)
                 or (info.lead_table if info is not None else "weights"),
                 # What the module says its `weight` column means (format 0.6, RM92), verbatim and

@@ -3715,3 +3715,28 @@ def test_a_module_discovery_no_longer_knows_is_read_from_the_source_its_run_reco
     assert merged["known"] is known
     assert report_logic.local_module_dir(merged["revmod"]) == collection / "revmod"
     assert report_logic.with_run_sources({"known": known}, None) == {"known": known}
+
+
+def test_a_module_s_skipped_checks_are_named_with_why(tmp_path) -> None:
+    """The curator, 2026-12-23: a check that did not run met the reader as nothing at all. The two reasons are told
+    apart: nothing to compare against is the module's gap, nothing to check does not apply."""
+    manifest = {"verification": {"checks": [
+        {"check": "variant_impact_agreement", "skipped": "no_reference", "source": "alphagenome_avi", "detail": "d"},
+        {"check": "clinical_significance", "skipped": "nothing_to_check", "source": "clinvar", "detail": None},
+        {"check": "citation_existence", "skipped": None, "source": "pubmed"},
+        {"check": "odd", "skipped": "some_new_reason"}]}}
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    found = report_logic.skipped_checks(tmp_path)
+    assert [(c["check"], c["reason"], c["source"]) for c in found] == [
+        ("variant impact agreement", "no_reference", "alphagenome avi"),
+        ("clinical significance", "nothing_to_check", "clinvar"), ("odd", "some_new_reason", "")]
+    assert "no reference to compare against" in found[0]["words"] and found[1]["words"].startswith("does not apply")
+    assert found[2]["words"] == "not run (some new reason)" and found[0]["detail"] == "d"
+    assert report_logic.skipped_checks(None) == [] and report_logic.skipped_checks(tmp_path / "absent") == []
+    (tmp_path / "manifest.json").write_text("{not json", encoding="utf-8")
+    assert report_logic.skipped_checks(tmp_path) == []
+    html = _render(other_modules=[_module_data([])], module_provenance=[
+        {"name": "m", "display_name": "M", "skipped_checks": found[:1]}, {"name": "n", "display_name": "N"}])
+    cells = html.split('class="cell-wrap skipped-checks">')[1:]
+    assert "Variant impact agreement</strong> (alphagenome avi): not run" in cells[0]
+    assert "None recorded as skipped" in cells[1].split("</td>")[0]

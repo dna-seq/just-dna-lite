@@ -2282,7 +2282,7 @@ window.addEventListener("scroll", function() {
         <h2 class="how-head">How they compare</h2>
         {# A heat map first (Anton, 2026-12-23: "an advanced heatmap for comparison of samples in the first page with
            each other instead of hard to read table"); the numbers it is drawn from stay in a fold under it. #}
-        <p class="section-intro how-intro">Each cell is one person's results in one module, read from their file. The darker the red, the larger the share of them the module marks as higher risk; a module that marks no risk, such as a trait module, is grey. Click a module to open it.</p>
+        <p class="section-intro how-intro">Each cell is one person's results in one module, read from their file. The darker the red, the larger the share of those rows the module marks as higher risk: a share of rows, not a chance of illness; a module that marks no risk, such as a trait module, is grey. Click a module to open it.</p>
         <div class="table-shell heat-shell"><div class="table-scroll">
         <table class="heatmap">
             <thead><tr><th>Module</th>{% for pp in co.people %}<th>{{ pp.label }}</th>{% endfor %}<th class="heat-diff" title="Positions where the people's genotypes differ, all of them read from the files">They differ at</th></tr></thead>
@@ -2867,7 +2867,7 @@ window.addEventListener("scroll", function() {
             <div class="table-shell">
                     <div class="table-scroll">
                     <table class="ui">
-                        <thead><tr><th>Module</th><th>Version</th><th>Build</th><th>How to read its results</th><th>Source</th></tr></thead>
+                        <thead><tr><th>Module</th><th>Version</th><th>Build</th><th>How to read its results</th><th title="Checks of the module's own data that its makers' tools did not run, and why">Checks not run</th><th>Source</th></tr></thead>
                         <tbody id="moduleProvenanceTBody">
                             {% for m in module_provenance %}
                             <tr data-preview-row{% if loop.index > preview_row_limit %} class="preview-overflow"{% endif %}>
@@ -2879,6 +2879,8 @@ window.addEventListener("scroll", function() {
                                 {# The module's own explanation, kept verbatim. An absent value must not
                                    imply that weights from different modules are comparable. #}
                                 <td class="cell-wrap">{% if m.weighting %}<small>{{ m.weighting }}</small>{% else %}<em>Not stated</em>{% endif %}</td>
+                                {# A check that did not run is said, with why (the curator, 2026-12-23); a module with none skipped says nothing. #}
+                                <td class="cell-wrap skipped-checks">{% for c in m.skipped_checks or [] %}<small{% if c.detail %} title="{{ c.detail }}"{% endif %}><strong>{{ c.check | capitalize }}</strong>{% if c.source %} ({{ c.source }}){% endif %}: {{ c.words }}.</small>{% if not loop.last %}<br>{% endif %}{% else %}<small class="muted-note">None recorded as skipped</small>{% endfor %}</td>
                                 <td class="cell-wrap">{% if m.source_url %}<small>{{ m.source_url }}</small>{% else %}<em>Not stated</em>{% endif %}</td>
                             </tr>
                             {% endfor %}
