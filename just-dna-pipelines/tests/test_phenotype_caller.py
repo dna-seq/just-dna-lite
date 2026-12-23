@@ -1124,8 +1124,8 @@ def test_an_authored_lay_text_reaches_the_reader_on_a_drugless_indeterminate_pai
     text = _render_calls(tmp_path, [call])
     assert "LAY: your version pair is read" in text
     # The detailed source line is kept, in the technical fold, not as the visible conclusion.
-    assert "The fuller text behind this result, written for prescribers: CYP2C19 *1/*2: Indeterminate" in text
-    assert text.index("LAY:") < text.index("The fuller text behind this result")
+    assert "The module's fuller text for this result, in the words of its source and written for prescribers: CYP2C19 *1/*2: Indeterminate" in text
+    assert text.index("LAY:") < text.index("The module's fuller text for this result")
     # the caller's codes sit behind their own fold, never as the result's last line (the module seat, 2026-12-23)
     assert "Notes for the module's authors Caller status called" in text
 

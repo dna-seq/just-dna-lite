@@ -2237,7 +2237,7 @@ window.addEventListener("scroll", function() {
         <ul class="summary-list">
             {% for f in s[key] %}
             <li>
-                {% if key == "inferred_calls" %}{{ glance_inferred_badge(whose) }} {% endif %}<strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.all_assumed %} ({% if f.positions == 1 %}its position is{% else %}all {{ f.positions }} positions are{% endif %} absent from the file and read as the usual letters, not read directly){% elif f.assumed %} (some positions assumed, not read){% endif %}.{% if f.sentence %} {{ f.sentence }}{% endif %}
+                {% if key == "inferred_calls" %}{{ glance_inferred_badge(whose) }} {% endif %}<strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.all_assumed %} ({% if f.positions == 1 %}its position is{% else %}all {{ f.positions }} positions are{% endif %} absent from the file and read as the usual letters, not read directly){% elif f.assumed %} (some positions assumed, not read){% endif %}.{% if f.sentence %} {{ f.sentence }}{% if f.sentence[-1:] not in ".!?" %}.{% endif %}{% endif %}
                 <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
             </li>
             {% endfor %}

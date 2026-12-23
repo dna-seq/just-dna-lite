@@ -3888,3 +3888,20 @@ def test_a_studies_table_with_no_conclusion_anywhere_has_no_conclusions_column()
     assert "Conclusions" not in empty and empty.count("<td") == 6
     some = template.render(preview_row_limit=10, v={"studies": [study, dict(study, pmid="2", conclusion="It replicated.")]})
     assert "<th>Conclusions</th>" in some and "It replicated." in some and some.count("<td") == 8
+
+
+def test_each_text_of_a_possibility_keeps_its_own_paragraph() -> None:
+    """Several pairs fit, and each possible result carries one text per drug: the sentences every possibility shares
+    are said once, and what is left of each text stays a paragraph of its own, in order (statin 0.3.0: five drugs'
+    sentences ran together into one paragraph)."""
+    shared = "The gene moves statins into the liver."
+    usual = [f"{shared} For {drug}: the usual dose is right." for drug in ("simvastatin", "atorvastatin")]
+    unknown = [f"{shared} For {drug}: the guideline gives no advice." for drug in ("simvastatin", "atorvastatin")]
+    readings = [{"phenotype": "Normal Function", "conclusions": list(usual)},
+                {"phenotype": "Indeterminate", "conclusions": list(unknown)},
+                {"phenotype": "Shared only", "conclusions": [shared]}]
+
+    assert report_logic.factor_shared_sentences(readings) == [shared]
+    assert readings[0]["distinct"] == [text.removeprefix(shared).strip() for text in usual]
+    assert readings[1]["distinct"] == [text.removeprefix(shared).strip() for text in unknown]
+    assert readings[2]["distinct"] == []

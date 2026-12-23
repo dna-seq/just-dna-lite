@@ -3296,11 +3296,15 @@ def factor_shared_sentences(readings: list[dict]) -> list[str]:
         for r in readings:
             r["distinct"] = list(r["conclusions"])
         return []
-    split = [[s for c in r["conclusions"] for s in _SENTENCE_SPLIT.split(c.strip()) if s] for r in readings]
+    per_text = [[[s for s in _SENTENCE_SPLIT.split(c.strip()) if s] for c in r["conclusions"]] for r in readings]
+    split = [[s for text in texts for s in text] for texts in per_text]
     common = set(split[0]).intersection(*map(set, split[1:]))
-    for r, sentences in zip(readings, split):
-        r["distinct"] = [" ".join(s for s in sentences if s not in common)] if any(s not in common for s in sentences) else []
-    return [s for s in split[0] if s in common]
+    for r, texts in zip(readings, per_text):
+        # One paragraph per conclusion, as a decided result shows them: five drugs' sentences joined into one
+        # paragraph filled a phone's screen (statin 0.3.0, the module seat, 2026-12-23).
+        kept = [" ".join(s for s in text if s not in common) for text in texts]
+        r["distinct"] = [paragraph for paragraph in kept if paragraph]
+    return list(dict.fromkeys(s for s in split[0] if s in common))
 
 
 def build_phenotype_report_data(
