@@ -14,7 +14,13 @@ Anton clicked through the pair page tonight and sent ten points in `#just-dna-li
 - A module's scores open on the old app's distribution chart per trait (8382dc2, `annotation/score_chart.py`;
   picture in 654115951).
 
-**To build, in this order (my table to him):**
+- Drug Response as one table for everyone, and ClinPGx's level in words (345077f; picture 654135823). Left of that
+  item: **Combined results (the gene pairs) is still one section per person**: merge on gene, drug and clinical
+  context, each person's pair and result in their column (`phenotype` list in `build_comparison`); and a line on what
+  each medicine is for, asked of the curation lead (the module has none). The drug table's rows come in the order of
+  how people compare; guideline-backed first would read better.
+
+**To build, in this order (my table to him; item 1's drug half and item 2 are done):**
 
 1. **Drug Response and Combined results for everyone in one table** ("I see Anton only"): today each person has a
    section of their own (`pgx` and `phenotype` lists in `compare_report.build_comparison`). The curation lead's key
