@@ -380,7 +380,9 @@ Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it
 - **`annotation_runner.run_annotation` is the one path for a sample's run**, shared by `uv run
   annotate` and the worker. It picks `annotate_modules_and_report_job` (no normalization) when
   `normalized_parquet_is_current` says the parquet matches the quality-filter hash in force, else
-  `annotate_and_report_job`. Config for a job must only name assets in its selection;
+  `annotate_and_report_job`. A run holds its sample's lock (`sample_run_lock`, a file lock in the sample's output
+  folder) from choosing the job to the report: two runs of one sample started together wrote one `modules/` folder and
+  a report showed the other run's module (2026-12-23; `just-dna-pipelines/tests/test_sample_run_lock.py`). Config for a job must only name assets in its selection;
   `test_the_runner_config_validates_against_the_job_it_is_for` fences that for all three jobs.
   The web UI asks the same `normalized_parquet_is_current`, both at select time
   (`_normalize_run_config_if_stale`) and on Start Analysis (`_analysis_job_name`, which picks the

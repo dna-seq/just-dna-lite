@@ -16,6 +16,7 @@ from typing import Any, Optional
 
 import polars as pl
 from dagster import AssetKey, AssetRecordsFilter, DagsterInstance, Definitions
+from filelock import FileLock
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.assets import NORMALIZATION_VERSION, user_vcf_partitions
@@ -28,6 +29,20 @@ DEFAULT_DAGSTER_HOME = "data/interim/dagster"
 FULL_JOB = "annotate_and_report_job"
 REUSE_NORMALIZED_JOB = "annotate_modules_and_report_job"
 ENSEMBL_JOB = "annotate_all_job"
+
+# One run of a sample at a time, whatever started it (the CLI, a worker, another machine on a shared folder).
+SAMPLE_RUN_LOCK_NAME = ".annotation_run.lock"
+
+
+def sample_run_lock(sample_out: Path) -> FileLock:
+    """The lock a run of this sample holds from choosing its job to its report.
+
+    Two runs of one sample write the same `modules/` folder and its manifest, and each report reads that folder:
+    started together (two modules for review, 2026-12-23) one run's report showed the other's module, 9 rows
+    where 746 were due. The second run waits; runs of different samples never wait for each other.
+    """
+    sample_out.mkdir(parents=True, exist_ok=True)
+    return FileLock(sample_out / SAMPLE_RUN_LOCK_NAME)
 
 
 def ensure_dagster_home() -> Path:
@@ -240,20 +255,22 @@ def run_annotation(
     if request.partition_key not in existing:
         instance.add_dynamic_partitions(user_vcf_partitions.name, [request.partition_key])
 
-    job_name, reused = select_job(request, instance)
-    job_def = defs.resolve_job_def(job_name)
     error: Optional[str] = None
     result = None
-    try:
-        result = job_def.execute_in_process(
-            run_config=build_run_config(request, job_name),
-            instance=instance,
-            run_id=run_id,
-            raise_on_error=False,
-            tags={"dagster/partition": request.partition_key, "source": request.source_tag},
-        )
-    except Exception as exc:  # config errors raise before a run exists; report, do not crash
-        error = f"{type(exc).__name__}: {exc}"
+    with sample_run_lock(sample_out):
+        # Inside the lock: whether the normalized file can be reused depends on the run before this one.
+        job_name, reused = select_job(request, instance)
+        job_def = defs.resolve_job_def(job_name)
+        try:
+            result = job_def.execute_in_process(
+                run_config=build_run_config(request, job_name),
+                instance=instance,
+                run_id=run_id,
+                raise_on_error=False,
+                tags={"dagster/partition": request.partition_key, "source": request.source_tag},
+            )
+        except Exception as exc:  # config errors raise before a run exists; report, do not crash
+            error = f"{type(exc).__name__}: {exc}"
 
     success = bool(result is not None and result.success)
     if result is not None and not success:
