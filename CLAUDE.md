@@ -75,15 +75,15 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   wherever it is installed (`polars/_plr.py`; `POLARS_PREFER_PKG=32` overrides). **polars-bio has no such build yet**, and
   `import just_vcf` and `import just_prs` both load it, so the app does not start on such a CPU from the lock alone.
   just-vcf asked upstream for a baseline wheel (biodatageeks/polars-bio#533; its RM315, our S8, 2026-12-15); build no workaround here.
-- Format libs: `just-dna-format/compiler/enricher>=0.12.1` (taken 2026-12-21, once both registries served
+- Format libs: `just-dna-format/compiler/enricher>=0.13.0` (taken 2026-12-23, the evening both registries switched to format 0.13.0 with registry 0.42.0: no client reads both a 0.12 and a 0.13 server, so the bump lands the hour the servers move, never before; upstream's guide for 0.13 asked nothing of us beyond the floors; before it `>=0.12.1`, taken 2026-12-21, once both registries served
   format 0.12.1; the floors rise together, as for 0.10 and 0.11; 0.12 adds the `model_terms` lead family (prediction
   models), which `LEAD_TABLES` lists and `annotation/model_caller.py` evaluates (RM24, "Prediction models from a
   module" below); the 0.8 line's adoption guide is upstream `docs/INTEGRATION_0_8.md`). After an upgrade, read upstream's "After upgrading" steps
   **before** the next cache pull: 0.8.8 asks to check each lane's `pull-record.json` for a missing
   `release_sha256` first (on 2026-11-18 only `ensembl_variations` lacked it, and that lane publishes no
-  `release.json`, so nothing was mislabelled). `just-dna-registry>=0.39.0` **moves with the format
+  `release.json`, so nothing was mislabelled). `just-dna-registry>=0.42.0` **moves with the format
   pin**: `contract_compatible` treats a `0.x` format minor as breaking on either side, so a mismatched
-  pair refuses to publish with no obvious cause; both registries serve format 0.12.1 with registry 0.39.0 (2026-12-21). Registry client
+  pair refuses to publish with no obvious cause; both registries serve format 0.13.0 with registry 0.42.0 (2026-12-23). Registry client
   changes since 0.27 are additive. Check a server with `curl -s $REGISTRY_URL/api/v1/version`.
 - **Upgrading reflex does not upgrade `reflex-components-*`.** Upgrade them explicitly, then compare
   `uv pip list | grep reflex` with the release notes:
