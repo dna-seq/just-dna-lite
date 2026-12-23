@@ -25,7 +25,7 @@ from just_dna_pipelines.lite_mcp.cohorts import COHORT_ID_PATTERN, Cohort, Cohor
 from just_dna_pipelines.lite_mcp.examples import UnknownExample
 from just_dna_pipelines.lite_mcp.jobs import ComparisonRequest, DownloadRequest, JobRecord, PrsRequest
 from just_dna_pipelines.prs_files import normalize_pgs_ids
-from just_dna_pipelines.species import Capability, capability_refusal
+from just_dna_pipelines.species import Capability, capability_refusal, comparison_refusal
 
 COHORT_NAME_MAX = 80
 COHORT_DESCRIPTION_MAX = 4000
@@ -47,13 +47,28 @@ class NotForSpecies(Exception):
     """What was asked for does not exist for the sample's species (the HTTP API answers 409)."""
 
 
-def require_capability(members: list[str], capability: Capability) -> None:
-    """`NotForSpecies` when a member's species lacks *capability*, naming each such member and why (RM22).
-    A member with no species saved is read as human, as everywhere; one not on this machine has none saved."""
-    details = samples.read_details_many(members)
-    refused = {m: r for m in members if (r := capability_refusal(details[m].species, capability))}
-    if refused:
-        raise NotForSpecies("; ".join(f"{m}: {r}" for m, r in refused.items()))
+def capability_refusals(members: list[str], capability: Capability) -> dict[str, str]:
+    """Each member whose species lacks *capability*, with why (RM22). One Dagster read, of these members only. A
+    member with no species saved is read as human, as everywhere; one not on this machine has none saved."""
+    species = samples.member_species(members)
+    return {m: r for m in members if (r := capability_refusal(species[m], capability))}
+
+
+def _not_for_species(refused: dict[str, str]) -> NotForSpecies:
+    return NotForSpecies("; ".join(f"{m}: {r}" for m, r in refused.items()))
+
+
+def _scoreable(members: list[str], names: Optional[list[str]] = None
+               ) -> tuple[list[str], Optional[list[str]], dict[str, str]]:
+    """The members polygenic scores exist for, their names (when given, kept in step), and the others with why.
+    One member of another species no longer refuses the whole cohort: the rest are shown and scored, and that
+    member is named with its reason. `NotForSpecies` only when no member is left."""
+    refused = capability_refusals(members, "prs")
+    kept = [m for m in members if m not in refused]
+    if members and not kept:
+        raise _not_for_species(refused)
+    kept_names = None if names is None else [n for m, n in zip(members, names) if m not in refused]
+    return kept, kept_names, refused
 
 
 class ComparisonFile(BaseModel):
@@ -131,7 +146,7 @@ def _served(user: str, cohort: Cohort) -> Cohort:
 def listed_sample(user: str, sample: str) -> SampleInfo:
     """The listed sample ``user/sample``; NotFound when the installation has no such VCF."""
     sample_id = f"{plain_component(user, 'user')}/{plain_component(sample, 'sample')}"
-    found = next((s for s in catalog.list_samples(user).samples if s.sample_id == sample_id), None)
+    found = catalog.get_sample(user, sample)   # this sample's details only: one Dagster read of one sample
     if found is None:
         raise NotFound(f"No sample {sample_id!r}")
     return found
@@ -243,17 +258,27 @@ def start_download(user: str, sample_ids: list[str]) -> JobRecord:
 
 
 def cohort_scores(user: str, cohort_id: str) -> cohort_prs.CohortPrs:
-    """Every polygenic score any member has, side by side, grouped by trait. Reading scores nothing."""
+    """Every polygenic score any member has, side by side, grouped by trait. Reading scores nothing. A member of
+    a species without polygenic scores has a cell saying so in every row (and is listed in `not_for_species`);
+    the other members are shown as ever. A cohort with no member left answers `NotForSpecies`."""
     members = _stored_cohort(user, cohort_id).members
-    require_capability(members, "prs")
-    return cohort_prs.cohort_prs(members)
+    _, _, refused = _scoreable(members)
+    return cohort_prs.cohort_prs(members, refused)
+
+
+def _listed_for_scores(user: str, sample: str) -> str:
+    """The listed sample's id, or `NotForSpecies` when polygenic scores do not exist for its species: read from
+    the listing's own record of the sample, so one sample's route reads Dagster once."""
+    found = listed_sample(user, sample)
+    refused = capability_refusal(found.species, "prs")
+    if refused:
+        raise _not_for_species({found.sample_id: refused})
+    return found.sample_id
 
 
 def sample_scores(user: str, sample: str) -> cohort_prs.CohortPrs:
     """One sample's polygenic scores, as a cohort of one."""
-    members = [listed_sample(user, sample).sample_id]
-    require_capability(members, "prs")
-    return cohort_prs.cohort_prs(members)
+    return cohort_prs.cohort_prs([_listed_for_scores(user, sample)])
 
 
 def _pgs_ids(pgs_ids: list[str], limit: int) -> list[str]:
@@ -279,14 +304,24 @@ def _series_names(members: list[str], names: Optional[list[str]]) -> Optional[li
     return names
 
 
-def score_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None) -> dict[str, Any]:
-    """just-prs's distribution chart (Vega-Lite) of these scores, one series per member, named by *names* (one per
-    member, in order) or else by each sample's name."""
-    require_capability(members, "prs")
+def _chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]], refused: dict[str, str]
+           ) -> dict[str, Any]:
     try:
-        return cohort_prs.prs_chart(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS), _series_names(members, names))
+        spec = cohort_prs.prs_chart(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS), names)
     except cohort_prs.NothingToChart as exc:
         raise Invalid(str(exc)) from exc
+    if refused:
+        # Vega-Lite's own place for what a chart's maker wants to say beside it: who is not drawn, and why.
+        spec["usermeta"] = {**spec.get("usermeta", {}), "not_for_species": refused}
+    return spec
+
+
+def score_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None) -> dict[str, Any]:
+    """just-prs's distribution chart (Vega-Lite) of these scores, one series per member, named by *names* (one per
+    member, in order) or else by each sample's name. A member of a species without polygenic scores is not drawn
+    and is named with the reason under the spec's ``usermeta.not_for_species``."""
+    kept, kept_names, refused = _scoreable(members, _series_names(members, names))
+    return _chart(kept, pgs_ids, kept_names, refused)
 
 
 def cohort_chart(user: str, cohort_id: str, pgs_ids: list[str], names: Optional[list[str]] = None) -> dict[str, Any]:
@@ -294,12 +329,21 @@ def cohort_chart(user: str, cohort_id: str, pgs_ids: list[str], names: Optional[
 
 
 def sample_chart(user: str, sample: str, pgs_ids: list[str], names: Optional[list[str]] = None) -> dict[str, Any]:
-    return score_chart([listed_sample(user, sample).sample_id], pgs_ids, names)
+    members = [_listed_for_scores(user, sample)]
+    return _chart(members, pgs_ids, _series_names(members, names), {})
+
+
+def _summary(members: list[str], pgs_ids: list[str], names: Optional[list[str]], refused: dict[str, str]
+             ) -> cohort_prs.TraitSummary:
+    found = cohort_prs.trait_summary(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS), names)
+    return found.model_copy(update={"not_for_species": refused})
 
 
 def score_summary(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None) -> cohort_prs.TraitSummary:
-    require_capability(members, "prs")
-    return cohort_prs.trait_summary(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS), _series_names(members, names))
+    """Each member's summary of these scores; a member of a species without polygenic scores has none and is
+    named with the reason in ``not_for_species``."""
+    kept, kept_names, refused = _scoreable(members, _series_names(members, names))
+    return _summary(kept, pgs_ids, kept_names, refused)
 
 
 def cohort_summary(user: str, cohort_id: str, pgs_ids: list[str], names: Optional[list[str]] = None
@@ -309,32 +353,37 @@ def cohort_summary(user: str, cohort_id: str, pgs_ids: list[str], names: Optiona
 
 def sample_summary(user: str, sample: str, pgs_ids: list[str], names: Optional[list[str]] = None
                    ) -> cohort_prs.TraitSummary:
-    return score_summary([listed_sample(user, sample).sample_id], pgs_ids, names)
+    members = [_listed_for_scores(user, sample)]
+    return _summary(members, pgs_ids, _series_names(members, names), {})
 
 
-def _start_scoring(user: str, members: list[str], pgs_ids: list[str]) -> JobRecord:
+def _start_scoring(user: str, members: list[str], pgs_ids: list[str], refused: dict[str, str]) -> JobRecord:
     """A job scoring the ids for each member (each against their own inferred ancestry); a member not prepared
-    yet (not downloaded, not annotated) is refused, naming it."""
+    yet (not downloaded, not annotated) is refused, naming it. A member in *refused* (its species has no
+    polygenic scores) is not scored: its entry in the job is `skipped` from the start, with the reason."""
     ids = _pgs_ids(pgs_ids, PRS_JOB_MAX_IDS)
     if not members:
         raise Invalid("The cohort has no members")
-    require_capability(members, "prs")
-    unready = {m: r for m in members if (r := cohort_prs.not_ready_reason(m)) is not None}
+    scored = [m for m in members if m not in refused]
+    unready = {m: r for m in scored if (r := cohort_prs.not_ready_reason(m)) is not None}
     if unready:
         raise Invalid("; ".join(f"{m}: {r}" for m, r in unready.items()))
     return jobs.create_prs_job(members, PrsRequest(
-        user=user, pgs_ids=ids, sample_dirs=[str(cohort_prs.sample_dir(m)) for m in members]))
+        user=user, pgs_ids=ids, sample_dirs=[str(cohort_prs.sample_dir(m)) for m in scored]), refused)
 
 
 def start_cohort_scoring(user: str, cohort_id: str, pgs_ids: list[str]) -> JobRecord:
-    """A job scoring the ids for every member of the cohort."""
-    return _start_scoring(user, _stored_cohort(user, cohort_id).members, pgs_ids)
+    """A job scoring the ids for every member of the cohort polygenic scores exist for; the others are in the
+    job as skipped, each with its reason. `NotForSpecies` when no member is left."""
+    members = _stored_cohort(user, cohort_id).members
+    _, _, refused = _scoreable(members)
+    return _start_scoring(user, members, pgs_ids, refused)
 
 
 def start_sample_scoring(user: str, sample: str, pgs_ids: list[str]) -> JobRecord:
     """A job scoring the ids for one genome, as a cohort of one (report-ui-builder, 2026-12-22: the sample tab
     could read scores but not compute them)."""
-    return _start_scoring(user, [listed_sample(user, sample).sample_id], pgs_ids)
+    return _start_scoring(user, [_listed_for_scores(user, sample)], pgs_ids, {})
 
 
 def annotated_sample_dir(sample_id: str) -> Path:
@@ -370,6 +419,12 @@ def start_comparison(user: str, sample_ids: list[str], labels: Optional[list[str
         raise Invalid("Compare two or more samples")
     if len(set(sample_ids)) != len(sample_ids):
         raise Invalid("A sample is listed more than once")
+    for sample_id in sample_ids:
+        parse_sample_id(sample_id)
+    # One species, and one that has modules (RM22): refused here, before any job, naming each sample.
+    refused = comparison_refusal(samples.member_species(sample_ids))
+    if refused:
+        raise NotForSpecies(refused)
     sample_dirs = [annotated_sample_dir(s) for s in sample_ids]
     return jobs.create_comparison_job(sample_ids, ComparisonRequest(
         sample_dirs=[str(d) for d in sample_dirs], labels=comparison_labels(sample_ids, labels),

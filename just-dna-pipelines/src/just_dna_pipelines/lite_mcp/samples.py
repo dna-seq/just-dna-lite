@@ -14,7 +14,7 @@ import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, BinaryIO, Optional
+from typing import Any, BinaryIO, Iterable, Mapping, Optional
 
 from dagster import AssetKey, AssetMaterialization, AssetRecordsFilter, DagsterInstance, MetadataValue
 from pydantic import BaseModel, Field
@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home, sample_name_from_vcf
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.resources import get_user_input_dir
+from just_dna_pipelines.module_config import get_immutable_config
 
 VCF_SUFFIXES = (".vcf", ".vcf.gz")
 DETAIL_TEXT_MAX = 200
@@ -157,6 +158,52 @@ def read_details_many(partition_keys: list[str]) -> dict[str, SampleDetails]:
     ensure_dagster_home()
     with DagsterInstance.get() as instance:
         return {key: _details_of(_latest_source_metadata(instance, key)) for key in partition_keys}
+
+
+def species_by_partition(partition_keys: Iterable[str]) -> dict[str, str]:
+    """The species text saved for each partition (`""` when none was), read through one Dagster instance and for
+    these partitions only: what a request needs to know of the samples it names, never the whole listing."""
+    keys = list(dict.fromkeys(partition_keys))
+    return {key: details.species.strip() for key, details in read_details_many(keys).items()}
+
+
+def configured_species(filename: str) -> str:
+    """The species `modules.yaml` states for the public genome of this file name; `""` for any other file."""
+    default = next((d for d in get_immutable_config().default_samples if d.filename and d.filename == filename), None)
+    return (default.species or "").strip() if default is not None else ""
+
+
+def member_species(sample_ids: Iterable[str]) -> dict[str, Optional[str]]:
+    """Each sample's species text as the sample listing gives it (saved, else the configured one of the public
+    genome of that name, else None), for these samples only and through one Dagster read: what a cohort's
+    scores, a chart or a comparison asks of its members."""
+    ids = list(dict.fromkeys(sample_ids))
+    saved = species_by_partition(ids)
+    return {m: saved[m] or next((c for suffix in VCF_SUFFIXES
+                                 if (c := configured_species(m.split("/", 1)[-1] + suffix))), "") or None
+            for m in ids}
+
+
+def vcf_partitions(path: Path, default_user: str) -> list[str]:
+    """The partitions whose saved details describe a VCF named by its path: the sample it already is when it lies
+    directly in a user's input folder (whoever's), then the one it is placed as, *default_user*'s under its own
+    file name. A path is no way around what was saved for the sample (RM22)."""
+    resolved = path.expanduser().resolve()
+    sample = sample_name_from_vcf(resolved)
+    keys = [f"{resolved.parent.name}/{sample}"] if resolved.parent.parent == get_user_input_dir().resolve() else []
+    return list(dict.fromkeys([*keys, f"{default_user}/{sample}"]))
+
+
+def first_stated_species(partitions: list[str], saved: Mapping[str, str], fallback: str = "") -> Optional[str]:
+    """The first species saved among *partitions*, else *fallback* (a public genome's configured one), else None."""
+    return next((saved[p] for p in partitions if saved.get(p)), "") or fallback or None
+
+
+def vcf_species(path: Path, default_user: str) -> Optional[str]:
+    """The species of a VCF given by path: saved for the sample it is or becomes (`vcf_partitions`), else the
+    configured one of the public genome of that file name, else None (never stated: read as human)."""
+    partitions = vcf_partitions(path, default_user)
+    return first_stated_species(partitions, species_by_partition(partitions), configured_species(path.name))
 
 
 def write_details(partition_key: str, change: SampleDetailsChange) -> SampleDetails:

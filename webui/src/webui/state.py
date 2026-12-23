@@ -26,7 +26,7 @@ from just_dna_pipelines.predictions.models import PREDICTION_MODELS
 from just_dna_pipelines.agents.module_creator import read_spec_meta
 from just_dna_pipelines.annotation.annotation_runner import REUSE_NORMALIZED_JOB
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
-from just_dna_pipelines.annotation.builds import ParquetBuild, analysed_build, build_refusal
+from just_dna_pipelines.annotation.builds import ParquetBuild, analysed_build, build_refusal, prediction_refusal
 from just_dna_pipelines.annotation.hf_modules import (
     DISCOVERED_MODULES,
     MODULE_INFOS,
@@ -2566,6 +2566,18 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         meta = self.file_metadata.get(self.selected_file, {})
         info = self.parquet_builds.get(self.selected_file)
         return build_refusal(
+            meta.get("species"), meta.get("reference_genome"), ParquetBuild(**info) if info is not None else None
+        )
+
+    @rx.var
+    def selected_prediction_refusal(self) -> str:
+        """Why a prediction model cannot score the selected sample, or "" (`builds.prediction_refusal`): the
+        species in words about prediction models, then the build."""
+        if not self.selected_file:
+            return ""
+        meta = self.file_metadata.get(self.selected_file, {})
+        info = self.parquet_builds.get(self.selected_file)
+        return prediction_refusal(
             meta.get("species"), meta.get("reference_genome"), ParquetBuild(**info) if info is not None else None
         )
 

@@ -22,7 +22,13 @@ from pydantic import BaseModel, Field
 from just_dna_pipelines.annotation import hf_modules
 from just_dna_pipelines.annotation.annotation_runner import sample_name_from_vcf
 from just_dna_pipelines.annotation.builds import read_parquet_build
-from just_dna_pipelines.lite_mcp.samples import read_details_many
+from just_dna_pipelines.lite_mcp.samples import (
+    configured_species,
+    first_stated_species,
+    read_details_many,
+    species_by_partition,
+    vcf_partitions,
+)
 from just_dna_pipelines.annotation.hf_modules import (
     ModuleInfo,
     ModuleTable,
@@ -78,7 +84,7 @@ class SampleInfo(BaseModel):
     declared_build: Optional[str] = Field(None, description="The build the sample form, else the public genome's config, names")
     species: Optional[str] = Field(None, description="The sample form's species as written, else the public genome's config; null when never given")
     species_id: Optional[str] = Field(None, description="The species' id in the vocabulary (GET /api/species); homo_sapiens when none was given; null when the text names no known species")
-    species_status: SpeciesStatus = Field("not_given", description="recognised, not_given (read as human) or unrecognised")
+    species_status: SpeciesStatus = Field("not_given", description="recognised, not_given (read as human), other (the sample form's own \"Other\": no analysis) or unrecognised")
     capabilities: SpeciesCapabilities = Field(default_factory=SpeciesCapabilities, description="What the app can do for this sample's species; all false for an unrecognised one")
     sex: Optional[str] = None
     annotated_modules: list[str] = Field(default_factory=list, description="Modules with output from an earlier run")
@@ -129,16 +135,13 @@ def annotated_module_names(modules_dir: Path) -> list[str]:
     })
 
 
-def list_samples(user: Optional[str] = None) -> SampleListing:
-    """Every VCF under ``data/input/users/*`` (or one user's), plus configured public genomes."""
-    input_root = get_user_input_dir()
+def _sample_infos(found: list[tuple[str, Path]]) -> tuple[list[SampleInfo], set[str]]:
+    """A `SampleInfo` for each `(user, VCF)`, their details read through one Dagster instance, and the Zenodo
+    URLs of the public genomes among them."""
     output_root = get_user_output_dir()
     defaults = get_immutable_config().default_samples
-    users = [user] if user else sorted(p.name for p in input_root.iterdir() if p.is_dir()) if input_root.is_dir() else []
-
     samples: list[SampleInfo] = []
     matched_defaults: set[str] = set()
-    found = [(user_name, vcf) for user_name in users for vcf in _vcf_files(input_root / user_name)]
     details = read_details_many([f"{u}/{sample_name_from_vcf(v)}" for u, v in found])
     for user_name, vcf in found:
         sample = sample_name_from_vcf(vcf)
@@ -181,7 +184,20 @@ def list_samples(user: Optional[str] = None) -> SampleListing:
                 reports=len(list((out / "reports").glob("*.html"))) if (out / "reports").is_dir() else 0,
             )
         )
+    return samples, matched_defaults
 
+
+def get_sample(user: str, sample: str) -> Optional[SampleInfo]:
+    """The listed sample ``user/sample``, or None: that one file's details only, where `list_samples` reads every
+    sample's (a route about one sample asked Dagster about all of the user's)."""
+    found = [(u, vcf) for u, vcf in _sample_files(user) if sample_name_from_vcf(vcf) == sample]
+    return _sample_infos(found[:1])[0][0] if found else None
+
+
+def list_samples(user: Optional[str] = None) -> SampleListing:
+    """Every VCF under ``data/input/users/*`` (or one user's), plus configured public genomes."""
+    defaults = get_immutable_config().default_samples
+    samples, matched_defaults = _sample_infos(_sample_files(user))
     public = [
         PublicSample(
             alias=sorted(default_sample_aliases(d), key=len)[0],
@@ -198,8 +214,8 @@ def list_samples(user: Optional[str] = None) -> SampleListing:
     return SampleListing(
         samples=samples,
         public_not_downloaded=public,
-        input_dir=str(input_root),
-        output_dir=str(output_root),
+        input_dir=str(get_user_input_dir()),
+        output_dir=str(get_user_output_dir()),
     )
 
 
@@ -214,14 +230,47 @@ def find_sample(sample_id: str) -> Optional[SampleInfo]:
     return by_name[0] if len(by_name) == 1 else None
 
 
-def requested_species(requested: str) -> Optional[str]:
-    """The species text of what `start_annotation` was asked to annotate, without placing or downloading
-    anything: a listed sample's, a public genome's configured one, else None (a bare VCF path states none)."""
-    found = find_sample(requested)
-    if found is not None:
-        return found.species
-    default = list_default_sample_alias_map().get(requested.strip().lower())
-    return default.species if default is not None else None
+def _sample_files(user: Optional[str] = None) -> list[tuple[str, Path]]:
+    """`(user, VCF)` for every sample file of the installation (or one user's): the file system only, no Dagster."""
+    input_root = get_user_input_dir()
+    users = [user] if user else sorted(p.name for p in input_root.iterdir() if p.is_dir()) if input_root.is_dir() else []
+    return [(user_name, vcf) for user_name in users for vcf in _vcf_files(input_root / user_name)]
+
+
+def _species_candidates(requested: str, default_user: str, files: dict[str, Path]) -> tuple[list[str], str]:
+    """Where the species of what `start_annotation` was asked for is stated: the partitions to read, first
+    first, and the configured species to fall back on. In the worker's own order (`worker.resolve_sample`): a
+    listed sample id, a VCF path, a public genome's alias, a unique bare sample name."""
+    key = requested.strip()
+    if key in files:
+        return [key], configured_species(files[key].name)
+    candidate = Path(key).expanduser()
+    if candidate.is_file():
+        return vcf_partitions(candidate, default_user), configured_species(candidate.name)
+    default = list_default_sample_alias_map().get(key.lower())
+    if default is not None:
+        placed = [f"{default_user}/{sample_name_from_vcf(Path(default.filename))}"] if default.filename else []
+        return placed, (default.species or "").strip()
+    named = [sample_id for sample_id in files if sample_id.split("/", 1)[1] == key]
+    if len(named) == 1:
+        return named, configured_species(files[named[0]].name)
+    return [], ""
+
+
+def requested_species_many(requested: list[str], default_user: str = "local") -> dict[str, Optional[str]]:
+    """The species text of each thing `start_annotation` was asked to annotate, without placing or downloading
+    anything: saved for the sample (a listed id, a bare name, or **a VCF path**, which names the sample it is
+    or becomes: `samples.vcf_partitions`), else a public genome's configured one, else None (never stated).
+    One Dagster read for the whole request, of the samples asked for only."""
+    files = {f"{user}/{sample_name_from_vcf(vcf)}": vcf for user, vcf in _sample_files()}
+    asked = {r: _species_candidates(r, default_user, files) for r in requested}
+    saved = species_by_partition(p for partitions, _ in asked.values() for p in partitions)
+    return {r: first_stated_species(partitions, saved, fallback) for r, (partitions, fallback) in asked.items()}
+
+
+def requested_species(requested: str, default_user: str = "local") -> Optional[str]:
+    """`requested_species_many` for one sample."""
+    return requested_species_many([requested], default_user)[requested]
 
 
 class ModuleSummary(BaseModel):
@@ -235,7 +284,7 @@ class ModuleSummary(BaseModel):
     digest: Optional[str] = None
     weighting: Optional[str] = None
     species: str = Field("homo_sapiens", description="The species the module is for: a vocabulary id (GET /api/species), or the stated text when it names no known species")
-    assembly: str = Field("GRCh38", description="The reference assembly the module's positions are on")
+    assembly: str = Field("GRCh38", description="The reference assembly the module's positions are on. Shown, not checked: only the species decides whether a module may run on a sample")
     species_source: RequirementSource = Field("default", description="Where the requirement was stated: the module's manifest, modules.yaml, or the default (human on GRCh38)")
 
 

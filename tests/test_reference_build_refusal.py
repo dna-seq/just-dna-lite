@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from just_dna_pipelines.annotation import builds
 from just_dna_pipelines.annotation.builds import (
     HUMAN,
     LIFTABLE_BUILDS,
@@ -30,7 +31,7 @@ from just_dna_pipelines.annotation.builds import (
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
 from just_dna_pipelines.species import resolve_species
 from webui.pages.annotate import new_analysis_section
-from webui.state import REFERENCE_GENOMES
+from webui.state import REFERENCE_GENOMES, SPECIES_OPTIONS
 
 OTHER_HUMAN_BUILDS = [b for b in REFERENCE_GENOMES[HUMAN] if b != TARGET_BUILD]
 LIFTABLE = sorted(LIFTABLE_BUILDS)
@@ -98,21 +99,48 @@ def test_a_build_with_no_lift_is_refused_and_named(declared: str) -> None:
 @pytest.mark.parametrize("species", [s for s in REFERENCE_GENOMES if s != HUMAN])
 def test_another_species_is_refused_whatever_its_build_and_says_no_modules_exist_for_it(species: str) -> None:
     """RM22: read with the human modules, a dog's file gave results about a dog. A species of the vocabulary is told
-    that no modules exist for it yet; text the vocabulary does not hold ("Other", the rat) is named as it is."""
+    that no modules exist for it yet; the form's "Other" that no analysis exists for other species. Neither is told
+    the app does not know a species it offered itself (the review of RM22)."""
     known = resolve_species(species).species
     for parquet in (None, ParquetBuild(assembly_label=TARGET_BUILD), ParquetBuild(assembly_label=None)):
         for declared in (REFERENCE_GENOMES[species][0], TARGET_BUILD, None):
             reason = build_refusal(species, declared, parquet)
-            assert "switched off" in reason
+            assert "switched off" in reason and "not a species the app knows" not in reason
             if known is not None:
                 assert f"No modules exist yet for {known.common_name}" in reason and known.scientific_name in reason
             else:
-                assert f'"{species}"' in reason and "not a species the app knows" in reason
+                assert species == "Other" and "No analysis exists for other species yet" in reason
 
 
-def test_the_form_s_species_other_than_human_are_some_known_and_some_not() -> None:
+def test_the_form_s_species_are_all_known_but_its_own_other() -> None:
     found = {s: resolve_species(s).status for s in REFERENCE_GENOMES}
-    assert found[HUMAN] == "recognised" and set(found.values()) == {"recognised", "unrecognised"}
+    assert found.pop("Other") == "other" and set(found.values()) == {"recognised"}
+    assert set(REFERENCE_GENOMES) == set(SPECIES_OPTIONS)
+
+
+def test_text_the_vocabulary_does_not_hold_is_refused_by_name() -> None:
+    reason = build_refusal("unicorn", TARGET_BUILD, None)
+    assert '"unicorn"' in reason and "not a species the app knows" in reason and "switched off" in reason
+
+
+@pytest.mark.parametrize("species", [s for s in REFERENCE_GENOMES if s != HUMAN])
+def test_a_prediction_for_another_species_is_refused_in_words_about_prediction_models(species: str) -> None:
+    """The review of RM22: a prediction for a dog's file was refused with `build_refusal`'s words, about modules
+    and analysis, which a prediction does not run."""
+    for parquet in (None, ParquetBuild(assembly_label=TARGET_BUILD)):
+        reason = builds.prediction_refusal(species, TARGET_BUILD, parquet)
+        assert reason and "modules exist" not in reason and "switched off" not in reason
+        if species == "Other":
+            assert "No analysis exists for other species yet" in reason
+        else:
+            assert reason == (f"Prediction models are not available for {resolve_species(species).label} genomes "
+                              f"yet: the models here were trained on the human genome.")
+
+
+@pytest.mark.parametrize("declared", [None, TARGET_BUILD, *OTHER_HUMAN_BUILDS])
+def test_a_prediction_for_a_human_sample_is_judged_by_its_build_as_an_analysis_is(declared: str | None) -> None:
+    for parquet in (None, ParquetBuild(assembly_label=TARGET_BUILD), ParquetBuild(assembly_label="CHM13")):
+        assert builds.prediction_refusal(HUMAN, declared, parquet) == build_refusal(HUMAN, declared, parquet)
 
 
 # --- after normalization: the parquet's build decides -----------------------------------------------------

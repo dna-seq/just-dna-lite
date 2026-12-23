@@ -26,7 +26,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
-from just_dna_pipelines.species import HUMAN_ID, no_modules_refusal, resolve_species
+from just_dna_pipelines.species import HUMAN_ID, capability_refusal, no_modules_refusal, resolve_species
 
 #: The build every annotation path reads.
 TARGET_BUILD = "GRCh38"
@@ -120,6 +120,12 @@ def build_refusal(species: str | None, declared: str | None, parquet: ParquetBui
             f"or empty results, so analysis of this file is switched off."
         )
     return _not_convertible(build)
+
+
+def prediction_refusal(species: str | None, declared: str | None, parquet: ParquetBuild | None) -> str:
+    """Why a prediction model cannot score the sample, or `""` when it can: its species first, in words about
+    prediction models (`build_refusal` speaks of modules, which a prediction does not run), then its build."""
+    return capability_refusal(species, "predictions") or build_refusal(species, declared, parquet)
 
 
 def require_analysable(species: str | None, declared: str | None, sample_dir: Path) -> ParquetBuild | None:

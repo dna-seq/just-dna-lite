@@ -340,23 +340,43 @@ compile never run in the API; the API sees it after `GET /api/modules?refresh=tr
 **Other species** (RM22; Anton, 2026-12-23: cow, mouse, cat, dog and horse prepared, a dog never run with human
 modules, what a species lacks not shown). `just_dna_pipelines.species` is the one vocabulary (`SPECIES`: id such as
 `canis_lupus_familiaris`, common and scientific name, NCBI taxon id, assemblies, `SpeciesCapabilities`:
-`annotation_modules`, `prs`, `ancestry`, `restoration`, `predictions`, `liftover`; only human has any). A sample's
-species stays the free text of its details (`resolve_species` maps it: `recognised`, `not_given` read as human, or
-`unrecognised`, which is never human and has no capability; the old form's "Other", rat and zebrafish are
-unrecognised). A module states `ModuleInfo.species` / `assembly` / `species_source`, filled at discovery by
-`species.module_requirement`: the manifest's `species` / `assembly` (top level or `identity`) once the format has
-them, else `modules.yaml` `module_metadata.<name>.species` / `.assembly`, else human on GRCh38. **One verdict,
-`hf_modules.species_refusal`** (`species.annotation_refusal` over `MODULE_INFOS`), asked by the MCP's
+`annotation_modules`, `prs`, `ancestry`, `restoration`, `predictions`, `liftover`; only human has any). It holds eight:
+the six named, and rat and zebrafish because the Reflex sample form offers them (no capability, no plan). A sample's
+species stays the free text of its details; `resolve_species` maps it, label forms included (`Human (Homo sapiens)`,
+`Homo sapiens (human)`, `NCBITaxon:9606`; a label whose two names disagree names nothing): `recognised`; `not_given`,
+read as human (nothing saved, `N/A`, `unknown`); `other`, the form's own "Other", refused with "No analysis exists for
+other species yet"; or `unrecognised`, never human, no capability, the one case told to set the species. A module
+states `ModuleInfo.species` / `assembly` / `species_source`, filled at discovery by `species.module_requirement`: the
+manifest's `species` / `assembly` (top level or `identity`) once the format has them, else `modules.yaml`
+`module_metadata.<key>.species` / `.assembly`, else human on GRCh38; the source is the species', else the assembly's.
+**`<key>` is the name discovery finds the module by**, which for a store module is its install key
+(`module_store.local_key`, `{namespace}__{name}`), never its bare name; the store listing looks up the same key, in
+`module_config.MODULES_CONFIG` as it is when asked (a refresh rebinds it; a name imported from the module goes stale).
+**`assembly` is shown, never checked**: the verdict compares species only, and the build a sample is analysed on is
+`annotation.builds`' (a GRCh37 file is lifted there), so an assembly check would refuse samples that run correctly.
+**One verdict, `hf_modules.species_refusal`** (`species.annotation_refusal` over `MODULE_INFOS`), asked by the MCP's
 `start_annotation` before a job exists (so by `POST /api/annotations`, a 400), by `annotation_runner.run_annotation`
 (a failed outcome, no partition, no run) and by the engine (`require_modules_fit`); `builds.build_refusal` refuses a
-sample of a species without modules, or an unrecognised one, with "No modules exist yet for …" (it returned `""` for
-every non-human sample before, so a dog's file ran with the human modules, and the MCP worker dropped a listed
-sample's species). Routes: `GET /api/species`; `GET /api/samples/{user}/{sample}/species` and each listed sample's
-`species_id`, `species_status`, `capabilities`; `?species=` on `GET /api/modules` and `GET /api/store/modules` (422
-for an unknown one; the store page counts what it left out in `filtered_out`); every PRS route answers 409 for a
-sample or a cohort member without `prs` (`cohort_ops.require_capability`), and the QC view shows no cached ancestry.
-A species gains a capability in `species.SPECIES` alone, never by a check elsewhere. Tests: `tests/test_api.py`
-("Other species"), `tests/test_reference_build_refusal.py`.
+sample of a species without modules with "No modules exist yet for …". **A VCF given by its path is the sample it
+names**: the species saved for `<input>/<user>/<file>` where the path lies in a user's input folder, and for the
+partition it is placed as (`samples.vcf_partitions`, `vcf_species`), is read by `catalog.requested_species_many`, the
+worker's `resolve_sample` and `annotate PATH` (a path read as "none stated" annotated a saved dog with the human
+modules). **Reads**: a request asks Dagster about the samples it names only, through one instance
+(`samples.species_by_partition`, `member_species`; `catalog.get_sample` for one sample's routes), never through
+`list_samples()`, which reads every sample. Predictions ask `builds.prediction_refusal` (the species in words about
+prediction models, then the build; the Reflex panel's `selected_prediction_refusal`). Routes: `GET /api/species`;
+`GET /api/samples/{user}/{sample}/species` and each listed sample's `species_id`, `species_status`, `capabilities`;
+`?species=` on `GET /api/modules` and `GET /api/store/modules` (422 for an unknown one; the store page counts what it
+left out in `filtered_out`). **Polygenic scores**: a sample without `prs` answers 409 on every PRS route, and so does
+a cohort with no member left; **a cohort with some such members is served for the others**: `GET .../prs` lists the
+member under `not_for_species` and gives it a cell `{source: "not_for_species", reason}` in every row (a score saved
+for it earlier is not shown), the chart leaves it out and names it under the spec's `usermeta.not_for_species`, the
+summary under `not_for_species`, and `POST .../prs` scores the others, the member's entry in the job `skipped` with
+the reason (the job ends `partial`). **Comparisons**: `POST .../comparisons` answers 409 before any job when a sample
+is of a species without modules or the samples are not of one species, naming each (`species.comparison_refusal`).
+The QC view shows no cached ancestry for a sample without `ancestry`. A species gains a capability in
+`species.SPECIES` alone, never by a check elsewhere. Tests: `tests/test_api.py` ("Other species"),
+`tests/test_reference_build_refusal.py`, `tests/test_api_settings_and_runs.py` (the prediction refusal).
 
 ## MCP server (`just_dna_pipelines.lite_mcp`)
 

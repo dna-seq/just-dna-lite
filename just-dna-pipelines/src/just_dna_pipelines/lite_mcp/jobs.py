@@ -22,7 +22,7 @@ import sys
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Literal, Mapping, Optional
 
 import psutil
 from pydantic import BaseModel, Field
@@ -87,7 +87,8 @@ class PrsRequest(BaseModel):
 
     user: str
     pgs_ids: list[str] = Field(min_length=1)
-    sample_dirs: list[str] = Field(min_length=1)
+    sample_dirs: list[str] = Field(min_length=1, description="One folder per sample the job scores, in order; a "
+                                   "sample skipped from the start (its entry says why) has none")
 
 
 class PredictionRequest(BaseModel):
@@ -335,14 +336,18 @@ def create_download_job(sample_ids: list[str], download: DownloadRequest) -> Job
     return _spawn_worker(new_download_job(sample_ids, download), DOWNLOAD_WORKER_MODULE)
 
 
-def new_prs_job(sample_ids: list[str], prs: PrsRequest) -> JobRecord:
-    """Record a PRS job (one entry per sample, in order) without starting it."""
+def new_prs_job(sample_ids: list[str], prs: PrsRequest, skipped: Optional[Mapping[str, str]] = None) -> JobRecord:
+    """Record a PRS job (one entry per sample, in order) without starting it. *skipped* (sample id to reason) are
+    members the job does not score, e.g. one of a species without polygenic scores: each keeps an entry, `skipped`
+    from the start with its reason, and has no folder in ``prs.sample_dirs`` (one per sample that is scored)."""
+    skipped = skipped or {}
     job_id, directory = _new_job_dir()
     record = JobRecord(
         job_id=job_id,
         kind="prs",
         request=JobRequest(samples=sample_ids, modules=[], user=prs.user, pgs_ids=prs.pgs_ids),
-        samples=[SampleRun(requested=s, sample_id=s) for s in sample_ids],
+        samples=[SampleRun(requested=s, sample_id=s, status="skipped", error=skipped[s], finished_at=utc_now())
+                 if s in skipped else SampleRun(requested=s, sample_id=s) for s in sample_ids],
         created_at=utc_now(),
         log_path=str(directory / "worker.log"),
         prs=prs,
@@ -351,9 +356,9 @@ def new_prs_job(sample_ids: list[str], prs: PrsRequest) -> JobRecord:
     return record
 
 
-def create_prs_job(sample_ids: list[str], prs: PrsRequest) -> JobRecord:
+def create_prs_job(sample_ids: list[str], prs: PrsRequest, skipped: Optional[Mapping[str, str]] = None) -> JobRecord:
     """Record a PRS job and start its worker (``lite_mcp.prs_worker``). Returns immediately."""
-    return _spawn_worker(new_prs_job(sample_ids, prs), PRS_WORKER_MODULE)
+    return _spawn_worker(new_prs_job(sample_ids, prs, skipped), PRS_WORKER_MODULE)
 
 
 def new_prediction_job(prediction: PredictionRequest) -> JobRecord:

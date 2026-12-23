@@ -26,6 +26,7 @@ from just_dna_pipelines.annotation.resources import (
     list_default_sample_alias_map,
     resolve_default_sample,
 )
+from just_dna_pipelines.lite_mcp.samples import vcf_species
 from just_dna_pipelines.module_config import get_immutable_config
 from just_dna_pipelines.prs_files import normalize_pgs_ids
 from just_dna_pipelines.runtime import load_env
@@ -121,8 +122,11 @@ def _resolve_vcf_target(
     """Resolve a path or default-sample alias to a placed VCF plus optional metadata."""
     candidate = Path(vcf).expanduser()
     if candidate.exists() and candidate.is_file():
+        # The species saved for the sample this path is or becomes goes with the run (RM22): a path is no way
+        # around it.
+        species = vcf_species(candidate, user_name)
         placed = ensure_vcf_in_user_input_dir(candidate.resolve(), user_name, log=None)
-        return placed, {}
+        return placed, {"species": species} if species else {}
 
     alias_key = vcf.strip().lower()
     alias_map = list_default_sample_alias_map()
@@ -132,7 +136,8 @@ def _resolve_vcf_target(
             f"({alias_map[alias_key].label})…[/dim]"
         )
         meta = resolve_default_sample(alias_key, user_name=user_name, log=None)
-        return Path(meta["path"]), meta
+        species = vcf_species(Path(meta["path"]), user_name)
+        return Path(meta["path"]), {**meta, "species": species} if species else meta
 
     shortcuts = ", ".join(_default_sample_shortcuts()) or "(none configured)"
     suggestions = difflib.get_close_matches(

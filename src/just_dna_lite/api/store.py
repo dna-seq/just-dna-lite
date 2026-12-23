@@ -20,6 +20,7 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.lite_mcp import catalog
+from just_dna_pipelines import module_config
 from just_dna_pipelines.module_config import (
     MODULES_CONFIG,
     RegistryStore,
@@ -62,8 +63,8 @@ class StoreModule(BaseModel):
     is_default: bool
     local_key: str
     species: str = Field(description="The species the module is for: a vocabulary id (GET /api/species), or the stated text when it names no known species")
-    assembly: str = Field(description="The reference assembly the module's positions are on")
-    species_source: RequirementSource = Field(description="Where that was stated: the store's card (manifest), modules.yaml (config), or the default, human on GRCh38")
+    assembly: str = Field(description="The reference assembly the module's positions are on. Shown, not checked")
+    species_source: RequirementSource = Field(description="Where that was stated: the store's card (manifest), modules.yaml under the module's `local_key` (config), or the default, human on GRCh38")
 
 
 class StorePage(BaseModel):
@@ -158,7 +159,11 @@ def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
     for card in found.get("items", []):
         ns, name = card["namespace"], card["name"]
         logo = card.get("logo_url")
-        requirement = module_requirement(card, MODULES_CONFIG.module_metadata.get(name))
+        # modules.yaml states a species under the name the module is discovered by, which for a store module
+        # is its install key (`local_key`), never its bare name: that is another module's key (a local one's).
+        # Read from the configuration in force now, as discovery does: a refresh (every install runs one)
+        # reloads `module_config.MODULES_CONFIG`, and the name imported above would still be the old one.
+        requirement = module_requirement(card, module_config.MODULES_CONFIG.module_metadata.get(local_key(ns, name)))
         if species is not None and requirement.species != species:
             filtered_out += 1
             continue

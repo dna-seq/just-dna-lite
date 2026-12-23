@@ -256,6 +256,30 @@ def test_a_sample_that_cannot_be_predicted_is_refused_with_the_reason(
 
 
 @pytest.mark.usefixtures("no_spawn")
+@pytest.mark.parametrize(("species", "said"), [
+    ("Canis lupus familiaris", "Prediction models are not available for dog (Canis lupus familiaris) genomes yet: "
+                               "the models here were trained on the human genome."),
+    ("Danio rerio", "Prediction models are not available for zebrafish (Danio rerio) genomes yet: "
+                    "the models here were trained on the human genome."),
+    ("Other", "No analysis exists for other species yet"),
+])
+def test_a_prediction_for_another_species_is_refused_in_words_about_prediction_models(
+        client: TestClient, home: Path, species: str, said: str) -> None:
+    """The review of RM22: the refusal came from `build_refusal`, which speaks of modules and of analysis being
+    switched off; a prediction runs no module."""
+    add_prepared_sample(home, "alice", "rex")
+    body = {"variant_set": "region", "region": "chr7:117,559,000-117,560,000"}
+    assert client.patch("/api/samples/alice/rex/details", json={"species": species}).status_code == 200
+    response = client.post("/api/samples/alice/rex/predictions", json=body)
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert said in detail and "modules exist" not in detail and "switched off" not in detail
+    assert job_dirs(home) == []
+    assert client.patch("/api/samples/alice/rex/details", json={"species": "Homo sapiens"}).status_code == 200
+    assert client.post("/api/samples/alice/rex/predictions", json=body).status_code == 202
+
+
+@pytest.mark.usefixtures("no_spawn")
 def test_a_prediction_needs_a_prepared_listed_sample_and_a_cap_in_range(client: TestClient, home: Path) -> None:
     assert client.post("/api/samples/alice/nobody/predictions", json={}).status_code == 404
     out = add_prepared_sample(home, "alice", "s1")

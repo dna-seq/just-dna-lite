@@ -31,6 +31,7 @@ from just_dna_pipelines.annotation.resources import (
     resolve_default_sample,
 )
 from just_dna_pipelines.lite_mcp.catalog import RESULT_KINDS, SampleInfo, find_sample, list_samples
+from just_dna_pipelines.lite_mcp.samples import vcf_species
 from just_dna_pipelines.lite_mcp.jobs import (
     JobRecord,
     SampleRun,
@@ -67,11 +68,16 @@ def resolve_sample(requested: str, default_user: str) -> tuple[Path, str, dict[s
 
     candidate = Path(key).expanduser()
     if candidate.is_file():
-        return ensure_vcf_in_user_input_dir(candidate.resolve(), default_user, log=None), default_user, {}
+        # A path names the sample it is or becomes: what was saved for that sample goes with the run. Left out,
+        # a dog's file given by its path ran as the request's default, human (the review of RM22).
+        species = vcf_species(candidate, default_user)
+        placed = ensure_vcf_in_user_input_dir(candidate.resolve(), default_user, log=None)
+        return placed, default_user, {"species": species} if species else {}
 
     if key.lower() in list_default_sample_alias_map():
         meta = resolve_default_sample(key.lower(), user_name=default_user, log=None)
-        return Path(meta["path"]), default_user, meta
+        species = vcf_species(Path(meta["path"]), default_user)   # saved for the placed sample, else configured
+        return Path(meta["path"]), default_user, {**meta, "species": species} if species else meta
 
     found = find_sample(key)
     if found is not None and found.vcf_path:

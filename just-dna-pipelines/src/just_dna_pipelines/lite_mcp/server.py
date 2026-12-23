@@ -338,7 +338,9 @@ def start_annotation(
     except ValueError as exc:
         raise _fail(str(exc)) from exc
     # A module runs only on its own species (RM22); refused here, before any job exists.
-    refusals = {s: r for s in samples if (r := species_refusal(catalog.requested_species(s), resolved))}
+    # One read of the species of the samples asked for, a VCF path included (it names the sample it is or becomes).
+    species = catalog.requested_species_many(samples, user)
+    refusals = {s: r for s in samples if (r := species_refusal(species[s], resolved))}
     if refusals:
         raise _fail("; ".join(f"{s}: {r}" for s, r in refusals.items()))
     record = jobs.create_job(

@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Any, Literal, Mapping, Optional
 
 import polars as pl
 from just_prs.enrich import SUPERPOPULATION_LABELS
@@ -46,7 +46,10 @@ class PrsCell(BaseModel):
     caveat: str = ""
     match_rate: Optional[float] = Field(None, description="Share of the score's variants found in the file")
     ancestry: str = Field("", description="The reference group it was read against")
-    source: Literal["cohort", "prs_tab"] = Field(description="A cohort PRS job, or the old UI's PRS tab")
+    source: Literal["cohort", "prs_tab", "not_for_species"] = Field(
+        description="A cohort PRS job, or the old UI's PRS tab; `not_for_species` for a member whose species has no "
+                    "polygenic scores: no number, `reason` says why")
+    reason: str = Field("", description="Why this member has no score here; set when `source` is `not_for_species`")
     score: Optional[float] = Field(None, description="The raw polygenic score; None from a scoring before it was kept")
     z_score: Optional[float] = Field(None, description="Standard deviations from the reference group's mean")
     quality_label: str = Field("", description="just-prs's model quality for this person's file")
@@ -73,6 +76,9 @@ class CohortPrsTrait(BaseModel):
 class CohortPrs(BaseModel):
     members: list[str]
     not_ready: dict[str, str] = Field(default_factory=dict, description="Member → why it cannot be scored yet")
+    not_for_species: dict[str, str] = Field(
+        default_factory=dict, description="Member → why polygenic scores do not exist for its species; its cells "
+                                          "carry the same reason and nothing saved for it is shown")
     scores: list[CohortPrsScore]
     traits: list[CohortPrsTrait] = Field(default_factory=list, description="The scores grouped by trait, by label")
 
@@ -135,9 +141,13 @@ def _member_rows(members: list[str]) -> dict[str, dict[str, tuple[dict, Literal[
     return found
 
 
-def cohort_prs(members: list[str]) -> CohortPrs:
-    """Every score any member has, each member's cell from a cohort job first, else from the PRS tab."""
-    rows = _member_rows(members)
+def cohort_prs(members: list[str], not_for_species: Optional[Mapping[str, str]] = None) -> CohortPrs:
+    """Every score any member has, each member's cell from a cohort job first, else from the PRS tab. A member in
+    *not_for_species* (member to reason: its species has no polygenic scores) is not read at all, so a score saved
+    for it while it was taken for human is not shown; each of its cells says the reason instead."""
+    excluded = dict(not_for_species or {})
+    scored = [m for m in members if m not in excluded]
+    rows = _member_rows(scored)
     ids = sorted({i for member_rows in rows.values() for i in member_rows})
     scores = []
     for pgs_id in ids:
@@ -152,14 +162,15 @@ def cohort_prs(members: list[str]) -> CohortPrs:
             concept=concept,
             higher_percentile_means=str(described.get("higher_percentile_means") or "") if status == "resolved" else "",
             curation_status=status,
-            results={m: _cell(*rows[m][pgs_id]) if pgs_id in rows[m] else None for m in members},
+            results={m: PrsCell(source="not_for_species", reason=excluded[m]) if m in excluded
+                     else _cell(*rows[m][pgs_id]) if pgs_id in rows[m] else None for m in members},
         ))
     groups: dict[str, list[str]] = {}
     for score in scores:
         groups.setdefault(score.concept or score.trait or score.pgs_id, []).append(score.pgs_id)
     traits = [CohortPrsTrait(label=label, pgs_ids=ids) for label, ids in sorted(groups.items(), key=lambda kv: kv[0].lower())]
-    not_ready = {m: r for m in members if (r := not_ready_reason(m)) is not None}
-    return CohortPrs(members=members, not_ready=not_ready, scores=scores, traits=traits)
+    not_ready = {m: r for m in scored if (r := not_ready_reason(m)) is not None}
+    return CohortPrs(members=members, not_ready=not_ready, not_for_species=excluded, scores=scores, traits=traits)
 
 
 class NothingToChart(ValueError):
@@ -243,6 +254,8 @@ class PersonTraitSummary(BaseModel):
 class TraitSummary(BaseModel):
     pgs_ids: list[str]
     people: list[PersonTraitSummary]
+    not_for_species: dict[str, str] = Field(
+        default_factory=dict, description="Member → why it has no summary: polygenic scores do not exist for its species")
 
 
 def trait_summary(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None) -> TraitSummary:

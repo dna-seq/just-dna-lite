@@ -25,8 +25,10 @@ writing a comparison from N samples' existing annotations; (2) a shared effect s
 
 **State:** in progress: the backend half landed 2026-12-23 (the species vocabulary with per-species capabilities,
 each module's species and assembly, one refusal before any annotation starts, `GET /api/species`, the `?species=`
-filter on the module and store listings, 409 from the PRS routes for a sample that is not human); no species other
-than human can be analysed yet. Open: the new UI (species filter in the catalog, tabs hidden by capability), the
+filter on the module and store listings, 409 from the PRS routes for a sample that is not human), and the review's
+fixes the same day (a VCF given by its path keeps its sample's species; rat, zebrafish and the form's "Other"; a
+cohort with a member of another species is scored and shown for its people; a comparison needs one species); no
+species other than human can be analysed yet. Open: the new UI (species filter in the catalog, tabs hidden by capability), the
 format's own species field (filed upstream by another repo; until then `modules.yaml` states it), a reference store
 per species and assembly, and the first non-human module · **Owner:** lead
 

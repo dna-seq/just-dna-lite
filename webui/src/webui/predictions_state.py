@@ -146,8 +146,8 @@ class PredictionState(rx.State):
         if is_immutable_mode():
             yield rx.toast.error("Predictions are turned off in this public demo.")
             return
-        if upload.selected_build_unsupported:
-            yield rx.toast.error(upload.selected_build_unsupported)
+        if upload.selected_prediction_refusal:
+            yield rx.toast.error(upload.selected_prediction_refusal)
             return
         if upload.selected_file_is_running:
             yield rx.toast.warning("A run is already in progress for this sample.")

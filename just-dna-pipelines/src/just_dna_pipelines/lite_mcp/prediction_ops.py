@@ -1,7 +1,7 @@
 """Prediction runs (KronGenome and any later model in ``predictions.models``) for one sample, behind the HTTP API.
 
 The same checks the Reflex *Run a prediction* panel makes (``webui.predictions_state``), in the same order: the
-sample's normalized parquet is on GRCh38 (`builds.build_refusal`, read from the parquet's own record), it is
+sample's normalized parquet is on GRCh38 (`builds.prediction_refusal`, read from the parquet's own record), it is
 prepared, the analysis matches exist when they are the variant set, the region parses and spans at most
 ``MAX_REGION_BP``, and no other prediction of the sample is queued or running. The run itself is a job of kind
 ``prediction`` whose worker (``lite_mcp.predict_worker``) executes ``predict_variant_effects_job``; nothing here
@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from just_dna_pipelines.annotation.builds import build_refusal, read_parquet_build
+from just_dna_pipelines.annotation.builds import prediction_refusal, read_parquet_build
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.lite_mcp import jobs
 from just_dna_pipelines.lite_mcp.cohort_ops import Invalid, listed_sample
@@ -110,7 +110,7 @@ def start_prediction(user: str, sample: str, body: PredictionStart) -> JobRecord
     if body.model_id not in PREDICTION_MODELS:
         raise Invalid(f"Unknown prediction model {body.model_id!r}. Known: {', '.join(sorted(PREDICTION_MODELS))}")
     sample_dir = get_user_output_dir() / user / sample
-    refused = build_refusal(info.species, info.declared_build, read_parquet_build(sample_dir))
+    refused = prediction_refusal(info.species, info.declared_build, read_parquet_build(sample_dir))
     if refused:
         raise Invalid(refused)
     if not (sample_dir / NORMALIZED_PARQUET).is_file():

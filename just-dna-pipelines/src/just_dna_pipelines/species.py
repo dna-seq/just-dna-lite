@@ -5,9 +5,10 @@ capabilities. Only human has any capability today: the modules, the PGS Catalog,
 restoration reads, the prediction models and the liftover chain are all human.
 
 A sample's species is free text (the sample form's `species`, stored on its `user_vcf_source` materialization as the
-Reflex UI writes it, e.g. "Homo sapiens"). `resolve_species` maps that text to the vocabulary tolerantly. Text that
-names no known species stays as it is and is `unrecognised`, never read as human; no text at all is `not_given` and
-read as human, the upload form's default.
+Reflex UI writes it, e.g. "Homo sapiens"). `resolve_species` maps that text to the vocabulary tolerantly, label
+forms included ("Human (Homo sapiens)", "NCBITaxon:9606"). Text that names no known species stays as it is and is
+`unrecognised`, never read as human; the form's own "Other" is `other`, a choice made on purpose and refused in its
+own words; no text at all (or "N/A", "unknown") is `not_given` and read as human, the upload form's default.
 
 A module states the species and assembly it is for (`ModuleInfo.species`, `ModuleInfo.assembly`, filled by
 `module_requirement`): from its manifest once the format has such a field, else from `modules.yaml`'s
@@ -28,7 +29,7 @@ HUMAN_ID = "homo_sapiens"
 DEFAULT_ASSEMBLY = "GRCh38"
 
 Capability = Literal["annotation_modules", "prs", "ancestry", "restoration", "predictions", "liftover"]
-SpeciesStatus = Literal["recognised", "not_given", "unrecognised"]
+SpeciesStatus = Literal["recognised", "not_given", "other", "unrecognised"]
 RequirementSource = Literal["manifest", "config", "default"]
 
 
@@ -92,6 +93,18 @@ SPECIES: tuple[Species, ...] = (
         assemblies=["GRCm39", "GRCm38"],
         aliases=["house mouse"],
     ),
+    # The two below have no capability and no plan yet; they are here because the sample form offers them, and a
+    # choice from our own list must not be answered with "not a species the app knows".
+    Species(
+        id="rattus_norvegicus", common_name="rat", scientific_name="Rattus norvegicus", taxon_id=10116,
+        assemblies=["GRCr8", "mRatBN7.2", "Rnor_6.0"],
+        aliases=["brown rat", "norway rat"],
+    ),
+    Species(
+        id="danio_rerio", common_name="zebrafish", scientific_name="Danio rerio", taxon_id=7955,
+        assemblies=["GRCz11", "GRCz10"],
+        aliases=["zebra fish"],
+    ),
 )
 
 SPECIES_BY_ID: dict[str, Species] = {s.id: s for s in SPECIES}
@@ -99,6 +112,14 @@ SPECIES_BY_ID: dict[str, Species] = {s.id: s for s in SPECIES}
 
 def _key(text: str) -> str:
     return re.sub(r"[\s_\-.]+", " ", text.strip().lower()).strip()
+
+
+#: What a form or a pipeline writes for "no species stated"; read as not given, like an empty field.
+_NOT_GIVEN = frozenset({"", "n/a", "na", "none", "unknown", "not given", "not specified", "unspecified"})
+#: The sample form's last choice: a species on purpose, and not one of ours.
+_OTHER = frozenset({"other", "other species"})
+_TAXON_PREFIX = re.compile(r"^(?:ncbi\s*taxon|ncbi\s*txid|taxonomy|taxon|taxid|txid)\s*(?:id)?\s*[:=]?\s*(?=\d)", re.IGNORECASE)
+_LABEL = re.compile(r"^(?P<outside>[^()]+)\((?P<inside>[^()]+)\)$")
 
 
 _BY_NAME: dict[str, Species] = {
@@ -113,7 +134,8 @@ class SpeciesMatch(BaseModel):
 
     text: str = Field(description="The text as given, trimmed; empty when none was given")
     species_id: Optional[str] = Field(description="The vocabulary id; null when the text names no known species")
-    status: SpeciesStatus = Field(description="recognised, not_given (read as human) or unrecognised")
+    status: SpeciesStatus = Field(description="recognised, not_given (read as human), other (the form's own "
+                                              "choice for a species not listed) or unrecognised")
 
     @property
     def species(self) -> Optional[Species]:
@@ -135,12 +157,31 @@ def resolve_species(text: Optional[str]) -> SpeciesMatch:
     """*text* against the vocabulary: by id, scientific or common name, taxon id or a known synonym, whatever
     the case, underscores or spacing. No text is human, said as `not_given`; unknown text is `unrecognised`."""
     given = (text or "").strip()
-    if not given:
-        return SpeciesMatch(text="", species_id=HUMAN_ID, status="not_given")
-    found = _BY_NAME.get(_key(given))
+    if given.lower() in _NOT_GIVEN:
+        return SpeciesMatch(text=given, species_id=HUMAN_ID, status="not_given")
+    if given.lower() in _OTHER:
+        return SpeciesMatch(text=given, species_id=None, status="other")
+    found = _named(given)
     if found is None:
         return SpeciesMatch(text=given, species_id=None, status="unrecognised")
     return SpeciesMatch(text=given, species_id=found.id, status="recognised")
+
+
+def _named(given: str) -> Optional[Species]:
+    """The species a text names: as a whole, as a taxon id with its prefix ("NCBITaxon:9606"), or as a label of
+    two names ("Human (Homo sapiens)", "Homo sapiens (human)"), where a part that names another species, or one
+    that names nothing, makes the whole unknown."""
+    plain = _TAXON_PREFIX.sub("", given)
+    found = _BY_NAME.get(_key(plain))
+    if found is not None:
+        return found
+    label = _LABEL.match(given)
+    if label is None:
+        return None
+    parts = [_BY_NAME.get(_key(_TAXON_PREFIX.sub("", label[part].strip()))) for part in ("outside", "inside")]
+    if parts[0] is None or parts[1] is None or parts[0].id != parts[1].id:
+        return None
+    return parts[0]
 
 
 class UnknownSpecies(ValueError):
@@ -159,8 +200,11 @@ class ModuleRequirement(BaseModel):
     """The species and assembly a module is for, and where that was stated."""
 
     species: str = Field(HUMAN_ID, description="A vocabulary id, or the stated text when it names no known species")
-    assembly: str = DEFAULT_ASSEMBLY
-    source: RequirementSource = "default"
+    assembly: str = Field(DEFAULT_ASSEMBLY, description="The assembly the module's positions are on. Shown, not "
+                          "checked: `annotation_refusal` compares species only, and which build a sample is "
+                          "analysed on is `annotation.builds`' verdict")
+    source: RequirementSource = Field("default", description="Where the species, or failing that the assembly, "
+                                      "was stated")
 
     @property
     def label(self) -> str:
@@ -184,16 +228,19 @@ def module_requirement(manifest: Any = None, config: Any = None) -> ModuleRequir
         holders.append(("config", config))
     species: Optional[str] = None
     assembly: Optional[str] = None
-    source: RequirementSource = "default"
+    species_source: Optional[RequirementSource] = None
+    assembly_source: Optional[RequirementSource] = None
     for where, holder in holders:
         if holder is None:
             continue
         if species is None and (found := _stated(holder, "species")) is not None:
-            species, source = found, where
+            species, species_source = found, where
         if assembly is None and (found := _stated(holder, "assembly")) is not None:
-            assembly = found
+            assembly, assembly_source = found, where
+    # The source is the species' own, else the assembly's: a module stating only its assembly did state something.
+    source: RequirementSource = species_source or assembly_source or "default"
     if species is None:
-        return ModuleRequirement(assembly=assembly or DEFAULT_ASSEMBLY, source="default" if assembly is None else source)
+        return ModuleRequirement(assembly=assembly or DEFAULT_ASSEMBLY, source=source)
     match = resolve_species(species)
     known = match.species
     return ModuleRequirement(
@@ -204,13 +251,18 @@ def module_requirement(manifest: Any = None, config: Any = None) -> ModuleRequir
 
 
 _CAPABILITY_WORDS: dict[str, tuple[str, str]] = {
-    "annotation_modules": ("Annotation", "every module here is for human"),
-    "prs": ("Polygenic scores", "the PGS Catalog's scores are human"),
-    "ancestry": ("Ancestry inference", "the reference panels are human"),
-    "restoration": ("Restoring reference genotypes", "the mask it reads is human"),
-    "predictions": ("Prediction models", "the models were trained on the human genome"),
-    "liftover": ("Converting between assemblies", "the only chain here is human GRCh37 to GRCh38"),
+    "annotation_modules": ("Annotation is", "every module here is for human"),
+    "prs": ("Polygenic scores are", "the PGS Catalog's scores are human"),
+    "ancestry": ("Ancestry inference is", "the reference panels are human"),
+    "restoration": ("Restoring reference genotypes is", "the mask it reads is human"),
+    "predictions": ("Prediction models are", "the models here were trained on the human genome"),
+    "liftover": ("Converting between assemblies is", "the only chain here is human GRCh37 to GRCh38"),
 }
+
+_OTHER_REFUSAL = (
+    'The species of this genome is given as "Other". No analysis exists for other species yet: everything here '
+    "(modules, polygenic scores, ancestry, prediction models) is for human."
+)
 
 
 def _unrecognised(match: SpeciesMatch) -> str:
@@ -224,18 +276,22 @@ def _unrecognised(match: SpeciesMatch) -> str:
 def capability_refusal(sample_species: Optional[str], capability: Capability) -> str:
     """Why *capability* is not available for a sample of this species, or `""` when it is."""
     match = resolve_species(sample_species)
+    if match.status == "other":
+        return _OTHER_REFUSAL
     if match.species is None:
         return _unrecognised(match)
     if getattr(match.capabilities, capability):
         return ""
     what, why = _CAPABILITY_WORDS[capability]
-    return f"{what} is not available for {match.label} genomes yet: {why}."
+    return f"{what} not available for {match.label} genomes yet: {why}."
 
 
 def no_modules_refusal(sample_species: Optional[str]) -> str:
     """Why a sample of this species cannot be annotated at all, or `""` when modules exist for it."""
     match = resolve_species(sample_species)
     found = match.species
+    if match.status == "other":
+        return _OTHER_REFUSAL + " Analysis of this file is switched off."
     if found is None:
         return _unrecognised(match) + " Analysis of this file is switched off."
     if found.capabilities.annotation_modules:
@@ -250,7 +306,10 @@ def annotation_refusal(sample_species: Optional[str], modules: Mapping[str, Modu
     """Why *modules* (name to requirement) may not run on a sample of this species, or `""` when they may.
 
     A species with no modules at all is refused first, then each module that is for another species; the
-    message names the sample's species and the modules' species both.
+    message names the sample's species and the modules' species both. **Species only**: a requirement's
+    `assembly` is not compared here. The build a sample is analysed on, and a file on another build, are
+    `annotation.builds`' (a GRCh37 file is lifted to GRCh38 there), so an assembly check here would refuse
+    samples that run correctly.
     """
     match = resolve_species(sample_species)
     other = {name: req for name, req in modules.items() if req.species != match.species_id}
@@ -265,3 +324,22 @@ def annotation_refusal(sample_species: Optional[str], modules: Mapping[str, Modu
     if not other:
         return ""
     return f"This is a {match.label} genome, and of the modules asked for, {asked}. A module runs only on its own species."
+
+
+def comparison_refusal(members: Mapping[str, Optional[str]]) -> str:
+    """Why these samples (id to species text) may not be compared in one report, or `""` when they may.
+
+    A comparison sets one set of modules' results side by side, so every sample must be of a species that has
+    modules, and all of one species. Each sample that is not is named with its own reason.
+    """
+    refused = {m: r for m, text in members.items() if (r := capability_refusal(text, "annotation_modules"))}
+    if refused:
+        return "These samples cannot be compared. " + "; ".join(f"{m}: {r}" for m, r in refused.items())
+    by_species: dict[str, list[str]] = {}
+    for member, text in members.items():
+        by_species.setdefault(resolve_species(text).label, []).append(member)
+    if len(by_species) < 2:
+        return ""
+    said = "; ".join(f"{', '.join(names)} {'is' if len(names) == 1 else 'are'} {label}"
+                     for label, names in by_species.items())
+    return f"These samples are not of one species: {said}. A comparison reads the same modules for everyone in it."

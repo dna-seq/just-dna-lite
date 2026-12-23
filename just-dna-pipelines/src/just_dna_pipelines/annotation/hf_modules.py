@@ -139,6 +139,9 @@ class ModuleInfo(BaseModel):
     # names no known species) and an assembly label. Discovery fills them through `species.module_requirement`:
     # the manifest's own statement once the format has one, else `modules.yaml`'s `module_metadata`, else human
     # on GRCh38, which every module compiled so far is. `species_source` says which of the three it was.
+    # **`assembly` is shown, never checked**: `species_refusal` compares species only. The build a sample is
+    # analysed on is `annotation.builds`' verdict (a GRCh37 file is lifted to GRCh38 there), so comparing a
+    # module's assembly with the sample's declared one would refuse samples that run correctly.
     species: str = HUMAN_ID
     assembly: str = DEFAULT_ASSEMBLY
     species_source: RequirementSource = "default"

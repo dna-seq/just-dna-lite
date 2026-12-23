@@ -37,7 +37,9 @@ def run_prs(job_dir: Path) -> JobRecord:
     save_job(record)
 
     with start_action(action_type="prs_worker:run", job_id=record.job_id, pgs_ids=request.pgs_ids):
-        for sample, folder in zip(record.samples, request.sample_dirs, strict=True):
+        # A member skipped when the job was made (a species without polygenic scores) keeps its entry and reason.
+        scored_samples = [s for s in record.samples if s.status != "skipped"]
+        for sample, folder in zip(scored_samples, request.sample_dirs, strict=True):
             if cancel_marker(job_dir).exists():
                 sample.status = "canceled"
                 continue
@@ -59,9 +61,10 @@ def run_prs(job_dir: Path) -> JobRecord:
             sample.finished_at = utc_now()
             save_job(record)
 
-    outcomes = {s.status for s in record.samples}
+    outcomes = {s.status for s in scored_samples}
     if outcomes == {"succeeded"}:
         # A requested score that could not be computed makes the job partial, not a success (the review, 2026-12-22).
+        # So does a member skipped from the start: the job did not score everyone it was asked about.
         record.status = "partial" if any(s.error for s in record.samples) else "succeeded"
     elif "succeeded" in outcomes:
         record.status = "partial"

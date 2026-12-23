@@ -121,8 +121,8 @@ def _run_controls() -> rx.Component:
         ),
         rx.el.div(
             rx.cond(
-                UploadState.selected_build_unsupported != "",
-                rx.el.div(UploadState.selected_build_unsupported, class_name="ui warning message"),
+                UploadState.selected_prediction_refusal != "",
+                rx.el.div(UploadState.selected_prediction_refusal, class_name="ui warning message"),
                 rx.fragment(),
             ),
             rx.el.button(
