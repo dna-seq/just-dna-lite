@@ -15,9 +15,8 @@ Anton clicked through the pair page tonight and sent ten points in `#just-dna-li
   picture in 654115951).
 
 - Drug Response as one table for everyone, and ClinPGx's level in words (345077f; picture 654135823). Left of that
-  item: **Combined results (the gene pairs) is still one section per person**: merge on gene, drug and clinical
-  context, each person's pair and result in their column (`phenotype` list in `build_comparison`); and a line on what
-  each medicine is for, asked of the curation lead (the module has none). The drug table's rows come in the order of
+  item: a line on what each medicine is for, asked of the curation lead (654135988; the module has none).
+- Combined results open on everyone's gene pairs side by side (ada5f51; picture 654145701). The drug table's rows come in the order of
   how people compare; guideline-backed first would read better.
 
 **To build, in this order (my table to him; item 1's drug half and item 2 are done):**
