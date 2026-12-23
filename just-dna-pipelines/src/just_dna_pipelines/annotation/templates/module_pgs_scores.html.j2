@@ -9,6 +9,12 @@
     higher score than 80 in 100 people there. A percentile is a comparison, not a diagnosis, and it is kept apart
     from the variant results above. Each person is placed among the reference group named under their percentile.
 </p>
+{% if pgs_mod.pgs_charts %}
+<div class="score-charts">
+    {% for ch in pgs_mod.pgs_charts %}<figure class="score-chart"><figcaption>{{ ch.trait | capitalize }} · {{ ch.pgs_ids | length }} score{% if ch.pgs_ids | length != 1 %}s{% endif %}</figcaption><img src="{{ ch.image }}" alt="Distribution chart for {{ ch.trait }}: the reference group's curve, a dot for each score ({{ ch.pgs_ids | join(', ') }}) and a line for each person at the middle of their scores." loading="lazy"></figure>{% endfor %}
+</div>
+<p class="section-intro">How to read a chart: the curve is the reference group, the dashed lines its percentiles. Each dot is one score for one person, and each person's line is the middle of their scores for that trait. The table below has every number.</p>
+{% endif %}
 <div class="table-shell"><div class="table-scroll">
 <table class="ui prs-scores module-pgs compare-scores">
     <thead><tr><th>Trait</th><th>Score</th><th>What a higher score means</th><th>Who the score was trained in</th>{% for pp in pgs_mod.people %}<th class="score-person">{{ pp.label }}</th>{% endfor %}</tr></thead>

@@ -814,7 +814,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   scores are one row per score, a column per person** (`compare_report.compare_scores`; Anton, 2026-12-22: "21 unnamed
   rows"): a module's own scores (`pgs_compare`, `module_pgs_scores.html.j2`) and the section of scores computed per
   sample (`prs_compare`, `prs_section.html.j2`; before 2026-12-23 a comparison showed the first person's section alone,
-  as "Your percentile"), each cell naming the reference group that person was placed among.
+  as "Your percentile"), each cell naming the reference group that person was placed among. **Above a module's score table stand the PRS tab's
+  distribution charts, one per trait** (`annotation/score_chart.py`; Anton, 2026-12-23: "proper prs charts like in old
+  ui"): just-prs's `plot_trait_scores` over each person's scored rows (the view row's `scored`), grouped by curated
+  concept, else mapped trait, else reported trait, drawn to SVG with vl-convert (already a dependency) and embedded as
+  an `<img>` data address, so the report needs no chart library and two charts' ids never meet. Only assessed rows are
+  drawn; a trait with no reference curve, or a machine without just-prs's cached distributions, gets no chart and
+  keeps its table. About 3 s a chart. The section of scores computed per sample has no chart yet.
 - **Under 600 px every variant row is a card** (a report and a comparison alike, CSS only): gene and tier, then the genotype,
   the finding, the effect and the evidence, each cell naming itself from its `data-label` since the header is hidden; in a
   comparison each person's cells follow their name, the shared Evidence last, and the opened details stack each label over

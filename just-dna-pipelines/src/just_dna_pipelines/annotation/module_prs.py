@@ -275,6 +275,8 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
             "match_rate_floor": floor if isinstance(floor, (int, float)) else None,
             "research_tier": d.get("research_tier") or None,
             "curation_status": curation or None,
+            # The scored row itself, for the distribution chart (`score_chart`); None when it was not scored.
+            "scored": r,
         })
     return rows
 

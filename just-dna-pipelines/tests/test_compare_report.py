@@ -6,9 +6,11 @@ Each sample's view model is built the way `report_logic.build_report_context` bu
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 from pathlib import Path
+from typing import Optional
 
 import polars as pl
 import pytest
@@ -849,3 +851,68 @@ def test_a_comparison_shows_each_score_once_with_every_persons_percentile(monkey
     assert "Your percentile" not in html and section.count("PGS000297</a>") == 1
     assert re.findall(r"<strong>(\w+)</strong>", section.split("PGS000297</a>")[1].split("</tr>")[0]) == ["12th", "88th"]
     assert "Not scored for Anton" in section.split("PGS000900</a>")[1].split("</tr>")[0]   # only Livia has it
+
+
+# --- the distribution chart per trait (Anton, 2026-12-23: "proper prs charts like in old ui") -------------------
+
+from just_dna_pipelines.annotation import score_chart
+
+
+def _scored(pgs_id: str, score: Optional[float], **more) -> dict:
+    return {"pgs_id": pgs_id, "score": score, "reference_panel_ancestry": "EUR", "trait_reported": "Grip", **more}
+
+
+def test_scores_are_drawn_together_by_concept_then_mapped_trait_then_reported_trait() -> None:
+    assert score_chart.chart_group({"concept_label": "Strength", "trait_efo": "grip", "trait_reported": "Left grip"}) == "Strength"
+    assert score_chart.chart_group({"concept_label": "", "trait_efo": "grip", "trait_reported": "Left grip"}) == "grip"
+    assert score_chart.chart_group({"trait_reported": "Left grip", "pgs_id": "PGS000001"}) == "Left grip"
+    assert score_chart.panel_code({"reference_panel_ancestry": "European"}) == "EUR"       # a name or a code
+    assert score_chart.panel_code({"ancestry": "eas"}) == "EAS" and score_chart.panel_code({}) == ""
+
+
+def test_nothing_is_drawn_without_a_score_or_without_a_reference_curve() -> None:
+    no_curves = pl.DataFrame({"pgs_id": ["PGS000009"], "superpopulation": ["EUR"]})
+    assert score_chart.trait_chart_spec({"Anton": [_scored("PGS000001", None)]}, no_curves) is None    # not scored
+    assert score_chart.trait_chart_spec({"Anton": [_scored("PGS000001", 1.2)]}, no_curves) is None     # no curve
+    assert score_chart.trait_chart_spec({}, no_curves) is None
+    assert score_chart.trait_charts({}) == [] and score_chart.trait_charts({"Anton": []}) == []
+
+
+def test_a_real_trait_is_drawn_as_one_image_with_every_person_in_it() -> None:
+    """On this machine's reference distributions: two people's scores for one real score id come back as one SVG
+    image naming both. Skipped where just-prs's distributions are not cached (nothing is downloaded for a test)."""
+    try:
+        distributions = score_chart.reference_distributions()
+    except Exception as exc:  # noqa: BLE001 - no cache on this machine
+        pytest.skip(f"no reference distributions cached: {exc}")
+    row = distributions.filter(pl.col("superpopulation") == "EUR").row(0, named=True)
+    people = {name: [{"pgs_id": row["pgs_id"], "score": row["mean"] + shift * row["std"], "z_score": shift,
+                      "percentile": pct, "reference_panel_ancestry": "EUR", "trait_reported": "A trait",
+                      "quality_label": "Moderate"}]
+              for name, shift, pct in (("Anton", 1.0, 84.1), ("Livia", -1.0, 15.9))}
+    charts = score_chart.trait_charts(people)
+    assert [c["trait"] for c in charts] == ["A trait"] and charts[0]["pgs_ids"] == [row["pgs_id"]]
+    svg = base64.b64decode(charts[0]["image"].split("base64,")[1]).decode("utf-8")
+    assert svg.lstrip().startswith("<svg") and "Anton" in svg and "Livia" in svg
+
+
+def test_a_comparison_shows_its_charts_above_the_score_table(monkeypatch, tmp_path) -> None:
+    same = {"m": ("1.0.0", "sha256:aa")}
+    seen: list[dict] = []
+
+    def fake_charts(per_person: dict) -> list[dict]:
+        seen.append(per_person)
+        return [{"trait": "grip strength", "pgs_ids": ["PGS000018"], "image": "data:image/svg+xml;base64,AAAA"}]
+
+    monkeypatch.setattr(compare_report, "trait_charts", fake_charts)
+    builts = []
+    for percentile in ("12th", ""):                               # Livia's is not assessed: never drawn
+        module = _module([_row("rs1", ["A", "G"])])
+        module["pgs_scores"] = [_score("PGS000018", "Grip", percentile, scored=_scored("PGS000018", 1.0))]
+        builts.append(_built([module], same))
+    feed = iter(builts)
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
+    assert [[r["pgs_id"] for r in rows] for rows in seen[0].values()] == [["PGS000018"], []] and list(seen[0]) == ["Anton", "Livia"]
+    assert html.index('class="score-chart"') < html.index('class="ui prs-scores module-pgs compare-scores"')
+    assert 'src="data:image/svg+xml;base64,AAAA"' in html and "Grip strength · 1 score" in html

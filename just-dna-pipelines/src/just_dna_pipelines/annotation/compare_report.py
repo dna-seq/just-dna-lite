@@ -26,6 +26,7 @@ from just_dna_pipelines.annotation.grid_library import inline_grid_library
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
 from just_dna_pipelines.annotation.restoration import unread_sites_path
 from just_dna_pipelines.annotation.run_manifest import report_code_revision
+from just_dna_pipelines.annotation.score_chart import trait_charts
 from just_dna_pipelines.annotation.site_genotypes import SiteGenotype, site_genotypes
 
 # Pairs are ordered by what a reader compares first: a difference read from both files, then one resting on an
@@ -223,8 +224,13 @@ def merge_module(mods: list[dict], labels: list[str],
     pgs = [{**s, "name": f"{s.get('name') or s.get('pgs_id')} · {label}"}
            for m, label in zip(mods, labels) for s in (m.get("pgs_scores") or [])]
     scores = compare_scores([m.get("pgs_scores") or [] for m in mods])
+    # The PRS tab's distribution chart per trait, each person a marker (Anton, 2026-12-23: "proper prs charts like
+    # in old ui"); only rows the table shows as assessed are drawn.
+    charts = trait_charts({label: [s["scored"] for s in m.get("pgs_scores") or []
+                                   if s.get("status") == "assessed" and s.get("scored")]
+                           for m, label in zip(mods, labels)})
     return {**mods[0], "variants": merged, "positions": positions, "groups": groups, "people": people,
-            "uncovered": None, "pgs_scores": pgs, "pgs_compare": scores, "risk_rows": [v for v in merged if v.get("higher_risk")]}
+            "uncovered": None, "pgs_scores": pgs, "pgs_compare": scores, "pgs_charts": charts, "risk_rows": [v for v in merged if v.get("higher_risk")]}
 
 
 def compare_scores(scores_each: list[list[dict]]) -> list[dict]:
