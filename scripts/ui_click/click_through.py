@@ -473,6 +473,46 @@ def step_annotate_sample(walk: Walk) -> str:
     return f"job {job['job_id']} succeeded in {took:.0f} s; {on_disk[0]} written, listed and opened with section #module-{settings.module} (“{heading}”)"
 
 
+def step_stop_and_run_again(walk: Walk) -> str:
+    """On the Analysis runs tab: start the ended annotation again from the file, stop that run, start it once more."""
+    page = walk.page
+    settings = walk.settings
+    sample = "antku_small"
+    walk.open_app(f"sample={quote(walk.sample_id(sample), safe='')}")
+    walk.open_tab("Analysis runs")
+    ended = walk.see(page.locator("li.run-card", has_text="succeeded").first, "the run card of the annotation that ended")
+    check(ended.get_by_role("button", name="Stop").count() == 0, "no Stop button on a run that ended", "a Stop button")
+    slow = walk.click_for_response(ended.get_by_role("button", name="Run again from the file"), "POST", r"^/api/annotations$", 202,
+                                   "starting the run again from the file")
+    check(slow.get("modules") == [settings.module], f"the new run to take the old run's modules {[settings.module]}", slow.get("modules"))
+    check([s["requested"] for s in slow["samples"]] == [walk.sample_id(sample)], "the new run to take the old run's sample",
+          [s["requested"] for s in slow["samples"]])
+    card = walk.see(page.locator("li.run-card", has_text=slow["job_id"]), f"a run card for the new run {slow['job_id']}", RUN_CARD_TIMEOUT_MS)
+    check(card.get_by_role("button", name="Run again", exact=True).count() == 0, "no Run again on a run still going", "a Run again button")
+    card.get_by_role("button", name="Stop", exact=True).click()
+    walk.see(card.get_by_text("Stop this run?"), "the question before a run is stopped")
+    card.get_by_role("button", name="Keep running").click()
+    walk.gone(card.get_by_text("Stop this run?"), "the question after “Keep running”")
+    check(walk.get(f"/api/jobs/{slow['job_id']}")["status"] in ("queued", "running"), "the run still going after “Keep running”",
+          walk.get(f"/api/jobs/{slow['job_id']}")["status"])
+    card.get_by_role("button", name="Stop", exact=True).click()
+    page.screenshot(path=str(settings.shots / "03c-stop-asked.png"))
+    stopped = walk.click_for_response(card.get_by_role("button", name="Yes, stop it"), "POST", rf"^/api/jobs/{slow['job_id']}/cancel$", 200,
+                                      "stopping the run")
+    check(stopped["status"] == "canceled", "the stopped run to be canceled", stopped["status"])
+    walk.see(card.locator(".ui.label", has_text="canceled"), "the run card to read “canceled”", 30_000)
+    walk.gone(card.get_by_role("button", name="Stop", exact=True), "the Stop button of a stopped run")
+    page.screenshot(path=str(settings.shots / "03d-stopped.png"))
+    again = walk.click_for_response(card.get_by_role("button", name="Run again", exact=True), "POST", r"^/api/annotations$", 202,
+                                    "running the stopped run again")
+    check(again["job_id"] != slow["job_id"], "a new job for the run started again", again["job_id"])
+    walk.follow_job(again["job_id"], "Annotation")
+    info = next(s for s in walk.get("/api/samples")["samples"] if s["sample_id"] == walk.sample_id(sample))
+    check(info["annotated_modules"] == [settings.module] and info["normalized"] is True,
+          "the sample read and annotated after the stopped run was started again", {k: info[k] for k in ("annotated_modules", "normalized")})
+    return f"run {slow['job_id']} started from the ended one, kept, then stopped (canceled); {again['job_id']} started from it and succeeded"
+
+
 def step_cohort(walk: Walk) -> str:
     page = walk.page
     settings = walk.settings
@@ -816,6 +856,7 @@ STEPS: tuple[tuple[str, Callable[[Walk], str], tuple[str, ...]], ...] = (
     ("01-start-page", step_start_page, ()),
     ("02-upload", step_upload, ()),
     ("03-annotate-sample", step_annotate_sample, ("02-upload",)),
+    ("03e-stop-and-run-again", step_stop_and_run_again, ("03-annotate-sample",)),
     ("04-cohort", step_cohort, ("02-upload",)),
     ("05-compare", step_compare, ("03-annotate-sample", "04-cohort")),
     ("06-remove", step_remove, ("05-compare",)),

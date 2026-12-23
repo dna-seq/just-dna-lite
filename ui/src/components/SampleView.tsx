@@ -258,7 +258,8 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
         {/* Always mounted, shown on its tab: it watches the runs, so a run that ends while another tab is open still
             refreshes the reports and the badge. */}
         <div hidden={tab() !== "runs"}>
-            <RunsTab sampleIds={[props.sample.sample_id]} user={props.sample.user} label={() => sampleTitle(props.sample)}
+            <RunsTab sampleIds={[props.sample.sample_id]} user={props.sample.user}
+                     label={(id) => (id === props.sample.sample_id ? sampleTitle(props.sample) : id.split("/").pop() ?? id)}
                      onActive={setRunsActive} onFinished={() => props.onChanged?.()} />
         </div>
         <Switch>

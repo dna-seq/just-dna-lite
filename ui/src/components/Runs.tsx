@@ -1,5 +1,5 @@
 import { createEffect, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
-import { comparisonUrl, finishedJob, listJobs, onJobStarted, type JobView } from "../api/client";
+import { cancelJob, comparisonUrl, finishedJob, listJobs, onJobStarted, startAnnotation, type JobView } from "../api/client";
 
 /** A comparison's address from its output path: the report lies in the folder of the user who ran it
  * (`.../users/<user>/comparisons/<file>`), which need not be the folder open now. */
@@ -22,7 +22,7 @@ const KIND: Record<string, { words: string; icon: string }> = {
 };
 
 const STATUS_COLOUR: Record<string, string> = {
-  queued: "grey", running: "blue", succeeded: "green", partial: "orange", failed: "red", cancelled: "grey",
+  queued: "grey", running: "blue", succeeded: "green", partial: "orange", failed: "red", canceled: "grey",
 };
 
 function took(job: JobView, now: number): string {
@@ -79,6 +79,30 @@ export function RunsTab(props: {
   const stopListening = onJobStarted(() => void refetch());
   onCleanup(() => { clearInterval(timer); stopListening(); });
   const title = (name: string) => props.moduleTitle?.(name) ?? name;
+  // Stop and Run again (the old app's run list had both). Stop asks once more in place, since a stopped run's
+  // unfinished samples must be started again; `asking` and `busy` hold the run concerned, `problems` what the API said.
+  const [asking, setAsking] = createSignal<string | null>(null);
+  const [busy, setBusy] = createSignal<string | null>(null);
+  const [problems, setProblems] = createSignal<Record<string, string>>({});
+  const act = async (job: JobView, action: () => Promise<unknown>) => {
+    setBusy(job.job_id);
+    setAsking(null);
+    setProblems({ ...problems(), [job.job_id]: "" });
+    try {
+      await action();
+    } catch (problem) {
+      setProblems({ ...problems(), [job.job_id]: String((problem as Error).message) });
+    } finally {
+      setBusy(null);
+      void refetch();
+    }
+  };
+  /** An annotation that ended can be started again with its own samples and modules; the other kinds are started
+   * from New analysis, where their choices are. */
+  const again = (job: JobView, readFileAgain: boolean) => {
+    const samples = (job.samples ?? []).map((s) => s.sample_id ?? s.requested);
+    return act(job, () => startAnnotation(samples, job.modules ?? [], props.user, { readFileAgain }));
+  };
   return (
     <div class="runs">
       <div class="runs-head">
@@ -113,6 +137,34 @@ export function RunsTab(props: {
                         {job.status}
                       </span>
                       <span class="spacer" />
+                      <Show when={!finishedJob(job)}>
+                        <Show when={asking() === job.job_id}
+                              fallback={
+                                <button type="button" class="ui small basic red button" disabled={busy() === job.job_id}
+                                        classList={{ loading: busy() === job.job_id }} onClick={() => setAsking(job.job_id)}>
+                                  <i class="stop icon" aria-hidden="true" />Stop
+                                </button>
+                              }>
+                          <span class="run-ask">Stop this run?</span>
+                          <button type="button" class="ui small red button" onClick={() => void act(job, () => cancelJob(job.job_id))}>
+                            <i class="stop icon" aria-hidden="true" />Yes, stop it
+                          </button>
+                          <button type="button" class="ui small basic button" onClick={() => setAsking(null)}>Keep running</button>
+                        </Show>
+                      </Show>
+                      <Show when={finishedJob(job) && job.kind === "annotation" && (job.modules ?? []).length > 0}>
+                        <button type="button" class="ui small basic button" disabled={busy() !== null}
+                                classList={{ loading: busy() === job.job_id }}
+                                title="Starts a new run with the same samples and modules. The file is not read again when its earlier reading is still current."
+                                onClick={() => void again(job, false)}>
+                          <i class="redo icon" aria-hidden="true" />Run again
+                        </button>
+                        <button type="button" class="ui small basic button" disabled={busy() !== null}
+                                title="Starts a new run with the same samples and modules, and reads each file again from the start instead of reusing its earlier reading. Slower."
+                                onClick={() => void again(job, true)}>
+                          <i class="sync icon" aria-hidden="true" />Run again from the file
+                        </button>
+                      </Show>
                       <Show when={job.kind === "comparison" && job.status === "succeeded" && job.output_path}>
                         <a class="ui small teal button" href={reportAddress(job, props.user)} target="_blank" rel="noopener"
                            onClick={(event) => {
@@ -164,6 +216,9 @@ export function RunsTab(props: {
                         </For>
                       </Show>
                     </div>
+                    <Show when={problems()[job.job_id]}>
+                      <div class="ui negative message run-error">{problems()[job.job_id]}</div>
+                    </Show>
                     <Show when={job.error}>
                       <div class="ui negative message run-error">{job.error}</div>
                     </Show>

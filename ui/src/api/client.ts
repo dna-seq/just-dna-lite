@@ -258,8 +258,12 @@ export const removeStoreModule = (m: StoreModule): Promise<{ removed: boolean; d
 
 /** Start annotating the samples with the modules (`POST /api/annotations`); answers at once with the job. */
 export const startAnnotation = (samples: string[], modules: string[], user: string,
-                                options: { ensembl?: boolean; pgsIds?: string[] } = {}): Promise<JobView> =>
-  request("/api/annotations", { method: "POST", body: { samples, modules, user, ensembl: options.ensembl ?? false, pgs_ids: options.pgsIds ?? [] } });
+                                options: { ensembl?: boolean; pgsIds?: string[]; readFileAgain?: boolean } = {}): Promise<JobView> =>
+  request("/api/annotations", { method: "POST", body: { samples, modules, user, ensembl: options.ensembl ?? false, pgs_ids: options.pgsIds ?? [],
+                                                        reuse_normalized: !(options.readFileAgain ?? false) } });
+
+/** Stop a queued or running job (`POST /api/jobs/{id}/cancel`); samples already finished keep their results. */
+export const cancelJob = (jobId: string): Promise<JobView> => request(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST" });
 
 /** One prediction model, as `GET /api/predictions/models` describes it (the API's ModelCard). */
 export interface PredictionModel {

@@ -513,9 +513,10 @@ body { background: var(--tint); }
 .run-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .run-card { padding: 12px 14px; border: 1px solid #dedede; border-left: 4px solid #c7c7c7; border-radius: 6px; background: #fff; }
 .run-card.run-active { border-left-color: #2185d0; background: #f7fbff; }
-.run-top { display: flex; align-items: center; gap: 8px; }
+.run-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .run-top .spacer { flex: 1; }
 .run-top .ui.button { margin: 0; }
+.run-ask { font-weight: 700; color: #912d2b; }
 .run-title { font-size: 1.1rem; font-weight: 700; }
 .run-meta { margin: 4px 0 8px; color: #666; font-size: 0.92rem; }
 .run-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 5px 0; }
