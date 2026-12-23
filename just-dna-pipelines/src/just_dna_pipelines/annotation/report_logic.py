@@ -3610,6 +3610,7 @@ def report_environment() -> jinja2.Environment:
     env.filters["weight_color"] = _weight_color
     env.filters["pgx_evidence"] = pgx_evidence_label
     env.filters["heritability_words"] = heritability_words
+    env.tests["unmatched_to_reader"] = unmatched_to_reader
     env.filters["study_design_words"] = study_design_words
     env.filters["anchor_slug"] = anchor_slug
     env.filters["pgx_evidence_hint"] = pgx_evidence_hint
@@ -3772,6 +3773,7 @@ HERITABILITY_HEADING = "How heritable is it"
 # "genes overall not yet found" read as "no genes were found" (the curator, 2026-12-23).
 HERITABILITY_NOT_FOUND = "not yet found"
 HERITABILITY_NO_ESTIMATE = "no estimate published"
+HERITABILITY_NO_ESTIMATE_HERE = "no estimate available for this trait"
 
 
 def heritability_words(h: Optional[dict]) -> dict:
@@ -3782,8 +3784,23 @@ def heritability_words(h: Optional[dict]) -> dict:
         return {"found": False, "parts": [], "none": [], "meaning": ""}
     measures = (("genes overall", h["genes"]), ("common DNA spots", h["spots"]))
     missing = [name for name, cell in measures if cell.strip().lower() in (HERITABILITY_NOT_FOUND, "")]
-    return {"found": True, "parts": [f"{name} {cell}" for name, cell in measures if name not in missing],
+    return {"found": True, "parts": [_heritability_part(name, cell) for name, cell in measures if name not in missing],
             "none": missing, "meaning": h["meaning"]}
+
+
+def _heritability_part(name: str, cell: str) -> str:
+    """One measure with its cell. A cell that opens with the contract's "not yet found" and goes on (the nearest
+    measure a study did publish, in brackets or after the words) keeps what follows, and its opening is said as no
+    estimate for this trait: "genes overall not yet found for gripping weakly; the nearest measure is 48 to 55 %"
+    read as no genes found (the model reviewer, Bones, joints and pain 0.1.0, 2026-12-23)."""
+    text = cell.strip()
+    if not text.lower().startswith(HERITABILITY_NOT_FOUND):
+        return f"{name} {text}"
+    rest = text[len(HERITABILITY_NOT_FOUND):].strip()
+    if rest.lower().startswith("for "):  # the cell names the trait itself: "not yet found for gripping weakly; ..."
+        return f"{name}: no estimate available {rest}"
+    joined = f" {rest}" if rest[:1] in "(" else f"{rest}" if rest[:1] in ";,." else f": {rest}"
+    return f"{name}: {HERITABILITY_NO_ESTIMATE_HERE}{joined}"
 
 
 def readme_heritability(module_dir: Optional[Path]) -> list[dict]:
