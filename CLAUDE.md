@@ -1590,7 +1590,7 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
   many minutes). Its reports are linked in the panel and listed in the Reports tab under *Prediction reports* (`state.is_prediction_report`).
 - Research model, not a clinical tool: the report says so, and that its scores are predictions.
 
-## PRS (`just-prs>=0.12.2`, `prs-ui>=0.5.2`)
+## PRS (`just-prs>=0.12.5`, `prs-ui>=0.5.4`)
 
 `PRSState(PRSComputeStateMixin, LazyFrameGridMixin, rx.State)` is independent of `UploadState` (own grid
 mixin; a substate would clash in the MRO) and defines `genome_build`, `cache_dir`, `status_message`
@@ -1634,6 +1634,12 @@ annotation.
   the pair or raise the format. `--over-covered --write` repairs the rows just-prs before 0.12.2 stored as "Very Low" because
   a full coverage summed to 1.0000000000000002 and was read as 1 %; it saves nothing when a score or percentile moved
   (`tests/test_prs_review.py`). Rows in a format no longer shown are set aside, not overwritten.
+  A machine without stored rows (`prs_results.json`) cannot run that review; 0.12.5 / 0.5.4 was instead compared with
+  0.12.2 / 0.5.2 library against library, the same ids through `prs_review._recompute` on copies of one cache.
+- **Since just-prs 0.12.4 the catalog's score list refreshes itself**: at load, and from 0.12.5 in a running catalog
+  from a background thread, at most once per `PRS_CATALOG_MAX_AGE_HOURS` (default 24), it asks Hugging Face whether the
+  published list is newer than the local one and swaps it in. `0` asks at every load and starts no thread. A list that
+  changes under a running server changes which scores the selectors offer; stored rows are not touched.
   **Never put bulk data in materialization metadata**:
   runless events have no run, so nothing deletes them, and rows there grew the event log to 30 GB.
   JSON, not parquet: `risk_estimates_by_method` is keyed by method name, and a struct column adds

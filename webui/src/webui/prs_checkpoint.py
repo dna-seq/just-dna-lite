@@ -46,7 +46,12 @@ READABLE_FORMATS = frozenset({
 #: 0.12.2 / 0.5.2 against 0.12.1 on 89 rows (every row 0.12.1 read as over-covered, every sixth other): scores and percentiles
 #: equal, reference mean and spread within 2e-14; the 16 rows labelled "Very Low" by the coverage rounding error now read right.
 #: prs-ui 0.5.2 changes only its grids, not the row builder.
-REVIEWED_LIBRARIES = frozenset({("0.5.0", "0.12.0"), ("0.5.1", "0.12.1"), ("0.5.2", "0.12.2")})
+#: 0.12.5 / 0.5.4 against 0.12.2 / 0.5.2, library against library on one cache (no stored rows on the machine that ran it):
+#: 137 scores on each of the two public genomes through the web UI's row builder, every field of all 274 rows equal.
+#: 0.12.3 to 0.12.5 change how the catalog list is refreshed and the labels of a score with no calibrated percentile, not scoring.
+REVIEWED_LIBRARIES = frozenset({
+    ("0.5.0", "0.12.0"), ("0.5.1", "0.12.1"), ("0.5.2", "0.12.2"), ("0.5.4", "0.12.5"),
+})
 
 
 def installed_prs_libraries() -> tuple[str, str]:

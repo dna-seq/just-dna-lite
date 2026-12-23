@@ -11,7 +11,7 @@ dependencies = [
   "pyyaml>=6.0.3",
   "pydantic>=2.13.4",
   "dagster-dg-cli>=1.13.28",
-  "just-prs>=0.12.2",
+  "just-prs>=0.12.5",
   # The catalog client. `version.contract_compatible` compares the installed `just-dna-format`
   # on client and server and treats a 0.x minor as breaking, so this floor moves with the format
   # floor in just-dna-pipelines/pyproject.toml, never alone. 0.28 is the format-0.8 cut; 0.33.1
