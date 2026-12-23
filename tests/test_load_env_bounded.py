@@ -178,3 +178,22 @@ def test_package_checkout_is_the_real_workspace_root() -> None:
     assert root is not None
     assert (root / ".env.template").is_file()
     assert "[tool.uv.workspace]" in (root / "pyproject.toml").read_text(encoding="utf-8")
+
+
+def test_the_score_list_is_checked_at_load_only_unless_the_environment_says_otherwise(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """just-prs 0.12.5 refreshes its catalog from a thread in a long-running process; ours never starts it by default."""
+    from just_dna_pipelines import runtime
+
+    monkeypatch.setenv("JUST_DNA_PIPELINES_ROOT", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv(runtime.PRS_CATALOG_MAX_AGE_ENV, raising=False)
+    runtime.load_env()
+    assert os.environ[runtime.PRS_CATALOG_MAX_AGE_ENV] == "0"
+    monkeypatch.setenv(runtime.PRS_CATALOG_MAX_AGE_ENV, "12")
+    runtime.load_env()
+    assert os.environ[runtime.PRS_CATALOG_MAX_AGE_ENV] == "12"
+    monkeypatch.delenv(runtime.PRS_CATALOG_MAX_AGE_ENV)
+    (tmp_path / ".env").write_text(f"{runtime.PRS_CATALOG_MAX_AGE_ENV}=6\n")
+    runtime.load_env()
+    assert os.environ[runtime.PRS_CATALOG_MAX_AGE_ENV] == "6"

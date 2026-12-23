@@ -1638,7 +1638,7 @@ annotation.
   0.12.2 / 0.5.2 library against library, the same ids through `prs_review._recompute` on copies of one cache.
 - **Since just-prs 0.12.4 the catalog's score list refreshes itself**: at load, and from 0.12.5 in a running catalog
   from a background thread, at most once per `PRS_CATALOG_MAX_AGE_HOURS` (default 24), it asks Hugging Face whether the
-  published list is newer than the local one and swaps it in. `0` asks at every load and starts no thread. A list that
+  published list is newer than the local one and swaps it in. `0` asks at every load and starts no thread. **`runtime.load_env` sets it to `0` unless the environment or `.env` names an age**: a thread doing Polars work inside the web process is what hung the demo (below), and the 0.12.5 thread was not tested under the server. A list that
   changes under a running server changes which scores the selectors offer; stored rows are not touched.
   **Never put bulk data in materialization metadata**:
   runless events have no run, so nothing deletes them, and rows there grew the event log to 30 GB.

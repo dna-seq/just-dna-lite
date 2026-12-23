@@ -50,7 +50,21 @@ def find_workspace_root() -> Optional[Path]:
     return _first_workspace_root(Path(__file__).resolve().parent) or _first_workspace_root(Path.cwd().resolve())
 
 
+# just-prs 0.12.5 starts a thread in a long-running process that asks Hugging Face for a newer score list and
+# rescans the catalog's Polars frames. A thread doing Polars work inside the web process is what hung the demo for
+# 85 s (CLAUDE.md, "PRS results views are built in worker processes"), so the list is checked at catalog load only
+# unless the environment or ``.env`` names another age.
+PRS_CATALOG_MAX_AGE_ENV = "PRS_CATALOG_MAX_AGE_HOURS"
+
+
 def load_env(override: bool = False) -> Optional[str]:
+    """Load this checkout's ``.env`` (see :func:`_load_env_file`), then set the defaults a ``.env`` may override."""
+    loaded = _load_env_file(override)
+    os.environ.setdefault(PRS_CATALOG_MAX_AGE_ENV, "0")
+    return loaded
+
+
+def _load_env_file(override: bool = False) -> Optional[str]:
     """Load this checkout's ``.env``, never one that lives above it.
 
     Searches from the working directory up to the workspace root and stops there, so running from
