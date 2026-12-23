@@ -2381,6 +2381,7 @@ dependencies = [
     { name = "rich" },
     { name = "tenacity" },
     { name = "typer" },
+    { name = "vl-convert-python" },
 ]
 
 [package.optional-dependencies]
@@ -2397,7 +2398,6 @@ dev = [
     { name = "ruff" },
     { name = "sqlglot" },
     { name = "vegafusion" },
-    { name = "vl-convert-python" },
 ]
 
 [package.metadata]
@@ -2438,6 +2438,7 @@ requires-dist = [
     { name = "rich", specifier = ">=15.0.0" },
     { name = "tenacity", specifier = ">=9.1.4" },
     { name = "typer", specifier = ">=0.27.1" },
+    { name = "vl-convert-python", specifier = ">=1.9.0" },
 ]
 provides-extras = ["compat"]
 
@@ -2450,7 +2451,6 @@ dev = [
     { name = "ruff", specifier = ">=0.16.3" },
     { name = "sqlglot", specifier = ">=30.17.0" },
     { name = "vegafusion", specifier = ">=2.0.3" },
-    { name = "vl-convert-python", specifier = ">=1.9.0" },
 ]
 
 [[package]]

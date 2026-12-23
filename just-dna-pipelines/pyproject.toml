@@ -12,6 +12,9 @@ dependencies = [
     # stat-field fix). The `[mcp]` extra below carries the floor now; see that comment.
     "aiohttp>=3.14.3",
     "filelock>=4.7.0",
+    # score_chart renders the comparison's trait charts to SVG at report time (8382dc2); a dev-only pin left a
+    # normal install unable to import compare_report, and with it the MCP server and the API (2026-12-23).
+    "vl-convert-python>=1.9.0",
     "anthropic>=0.121.0",
     "dagster>=1.13.28",
     "dagster-duckdb>=0.29.28",
@@ -86,7 +89,6 @@ dev = [
     "ruff>=0.16.3",
     "sqlglot>=30.17.0",
     "vegafusion>=2.0.3",
-    "vl-convert-python>=1.9.0",
 ]
 
 [tool.pytest.ini_options]
