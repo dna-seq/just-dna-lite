@@ -147,3 +147,27 @@ def test_each_unread_position_is_written_with_its_own_reason(tmp_path, with_cont
     if with_context:
         assert {(s, r) for s, r in written.select("start", "reason").iter_rows()} == {
             (p, r) for p, r in DESIGN.items() if r != "read"}
+
+
+def test_a_quality_filtered_position_carries_the_dropped_records_numbers(tmp_path) -> None:
+    """What was set aside is shown with the caller's own numbers (Anton, 2026-12-24); the surest record where a
+    position had two, and nothing on a position unread for another reason."""
+    dropped = pl.DataFrame(
+        {"chrom": ["1", "1", "1"], "start": [3000, 3000, 6000], "ref": ["A", "A", "A"], "alt": ["G", "T", "C"],
+         "qual": [12.4, 3.0, 9.0], "filter": ["PASS", "LowQual", "PASS"], "GT": ["0/1", "0/1", "0/1"],
+         "GQ": [12, 3, 9], "DP": [33, 4, 20], "AD": [[25, 8], [3, 1], [15, 5]]},
+        schema_overrides={"start": pl.UInt32, "GQ": pl.Int32, "DP": pl.Int32, "AD": pl.List(pl.Int32)},
+    ).lazy()
+    path = tmp_path / "m_unread_sites.parquet"
+    plain = tmp_path / "plain_unread_sites.parquet"
+    coverage = site_coverage(_lead(), _output(), _context(), reasons_path=path, dropped_calls=dropped)
+    assert coverage == site_coverage(_lead(), _output(), _context(), reasons_path=plain)   # counts do not move
+    written = pl.read_parquet(path)
+    assert written.select("chrom", "start", "reason").equals(pl.read_parquet(plain))        # nor do the reasons
+    [row] = written.filter(pl.col("reason") == "quality_filtered").to_dicts()
+    assert (row["start"], row["dropped_alt"], row["dropped_qual"], row["dropped_filter"], row["dropped_GQ"],
+            row["dropped_DP"], row["dropped_AD"]) == (3000, "G", 12.4, "PASS", 12, 33, [25, 8])
+    # 6000 has a dropped record in the frame, but was unread for another reason: its numbers are not shown.
+    others = written.filter(pl.col("reason") != "quality_filtered")
+    assert 6000 in others["start"].to_list()
+    assert others.select(pl.col("^dropped_.*$").is_null().all()).row(0) == (True,) * 8

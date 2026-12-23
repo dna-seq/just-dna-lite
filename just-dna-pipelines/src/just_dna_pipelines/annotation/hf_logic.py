@@ -43,6 +43,7 @@ from just_dna_pipelines.annotation.model_caller import call_model_module, predic
 from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_CALLED,
     EVIDENCE_COLUMN,
+    FILTERED_OUT_CALLS_NAME,
     FILTERED_OUT_SITES_NAME,
     VCF_FACET_NAME,
     RestorationContext,
@@ -710,6 +711,12 @@ def annotate_vcf_with_all_modules(
         filtered_out_lf: Optional[pl.LazyFrame] = None
         filtered_out_unknown = ""
         filtered_out_path = normalized_parquet_path.with_name(FILTERED_OUT_SITES_NAME)
+        # A parquet normalized before the dropped records were kept has none: the page then says only that a
+        # reading was set aside.
+        dropped_calls_path = normalized_parquet_path.with_name(FILTERED_OUT_CALLS_NAME)
+        dropped_calls_lf: Optional[pl.LazyFrame] = (
+            _normalize_vcf_contigs(pl.scan_parquet(str(dropped_calls_path))) if dropped_calls_path.exists() else None
+        )
         if filtered_out_path.exists():
             filtered_out_lf = _normalize_vcf_contigs(pl.scan_parquet(str(filtered_out_path)))
         else:
@@ -935,6 +942,7 @@ def annotate_vcf_with_all_modules(
                     pl.scan_parquet(weights_path),
                     restoration,
                     reasons_path=unread_sites_path(output_dir, module_name),
+                    dropped_calls=dropped_calls_lf,
                 ),
             )
 

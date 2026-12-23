@@ -120,6 +120,12 @@ MIN_WGS_BREADTH: float = 0.75
 #: from "the caller emitted nothing here" (GitHub issue 39). Always written, empty when nothing was
 #: dropped; a normalized parquet without it predates the record.
 FILTERED_OUT_SITES_NAME = "user_vcf_filtered_out_sites.parquet"
+# The dropped records themselves, with the caller's own numbers, beside the positions above: a page can then say
+# "a weak reading was set aside here: quality 12.4, 8 of 33 reads" instead of only "no reading" (Anton, 2026-12-24:
+# the caller's confidence is essential; a medical geneticist asks for it first). Never read as a call.
+FILTERED_OUT_CALLS_NAME = "user_vcf_filtered_out_calls.parquet"
+# The columns of a dropped record carried into a module's unread-positions file, each prefixed `dropped_`.
+DROPPED_CALL_COLUMNS: tuple[str, ...] = ("ref", "alt", "qual", "filter", "GT", "GQ", "DP", "AD")
 
 #: What just-vcf says about the normalized file (`normalization.normalize_vcf` writes it beside the
 #: parquet). Its `absence_means` is read before anything is restored: `blocks` means the file states its
@@ -671,11 +677,30 @@ def unread_sites_path(output_dir: Path, module_name: str) -> Path:
     return output_dir / f"{module_name}{UNREAD_SITES_SUFFIX}"
 
 
+def _dropped_call_columns(dropped_calls: pl.LazyFrame) -> pl.DataFrame:
+    """One row per position of the dropped records, their numbers renamed ``dropped_<column>``.
+
+    A position with several dropped records keeps the one the caller was surest of (largest QUAL, nulls last), so
+    the page shows the strongest reading that was still set aside.
+    """
+    names = dropped_calls.collect_schema().names()
+    kept = [c for c in DROPPED_CALL_COLUMNS if c in names]
+    frame = dropped_calls.select("chrom", "start", *kept).with_columns(pl.col("start").cast(pl.UInt32))
+    if "qual" in kept:
+        frame = frame.sort("qual", descending=True, nulls_last=True)
+    return (
+        frame.unique(subset=["chrom", "start"], keep="first", maintain_order=True)
+        .rename({c: f"dropped_{c}" for c in kept})
+        .collect()
+    )
+
+
 def site_coverage(
     lead_lf: pl.LazyFrame,
     output_lf: pl.LazyFrame,
     context: Optional[RestorationContext],
     reasons_path: Optional[Path] = None,
+    dropped_calls: Optional[pl.LazyFrame] = None,
 ) -> Optional[dict[str, int]]:
     """How many of a module's positions this run read, and why each other one has no row.
 
@@ -692,7 +717,10 @@ def site_coverage(
 
     With ``reasons_path``, each position not read is also written there with its reason (``chrom``, ``start``,
     ``reason``), so a comparison of several people can say why one of them has no row at a position
-    (MULTI_SAMPLE_REPORT blocker 3); the counts are the same positions, counted.
+    (MULTI_SAMPLE_REPORT blocker 3); the counts are the same positions, counted. With ``dropped_calls`` (the
+    sample's ``FILTERED_OUT_CALLS_NAME``), a ``quality_filtered`` position also carries the dropped record's own
+    numbers as ``dropped_<column>`` (``DROPPED_CALL_COLUMNS``; the best-quality record where a position had several),
+    null on every other row: what was set aside, never a reading.
     """
     names = set(lead_lf.collect_schema().names())
     if not {"chrom", "start"}.issubset(names):
@@ -723,6 +751,12 @@ def site_coverage(
             reasons_path.parent.mkdir(parents=True, exist_ok=True)
             frame = (pl.concat(found, how="vertical_relaxed") if found
                      else sites.head(0).with_columns(pl.lit("", dtype=pl.String).alias("reason")))
+            if dropped_calls is not None:
+                frame = frame.join(_dropped_call_columns(dropped_calls), on=["chrom", "start"], how="left")
+                frame = frame.with_columns(
+                    pl.when(pl.col("reason") == "quality_filtered").then(pl.col(c)).otherwise(None).alias(c)
+                    for c in frame.columns if c.startswith("dropped_")
+                )
             frame.sort("chrom", "start").write_parquet(reasons_path)
         return {**coverage, **counts}
 

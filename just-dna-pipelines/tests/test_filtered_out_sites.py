@@ -93,6 +93,18 @@ def test_normalization_keeps_what_the_filter_dropped_beside_the_parquet(normaliz
     assert not kept & set(dropped["start"].to_list())
 
 
+def test_normalization_keeps_the_dropped_records_with_the_callers_numbers(normalized: Path) -> None:
+    """The record the filter set aside, as the caller wrote it: a page says what was dropped, not only where."""
+    calls = pl.read_parquet(normalized.with_name(restoration.FILTERED_OUT_CALLS_NAME))
+    assert calls.columns == pl.read_parquet(normalized).columns          # the frame every consumer reads
+    [row] = calls.to_dicts()
+    assert (row["start"], row["ref"], row["alt"], row["filter"], row["qual"], row["GT"], row["DP"]) == (
+        REJECTED, "C", "T", "LowQual", 50.0, "0/1", 30)
+    # Its positions are exactly the dropped-sites file's, and none is in the parquet.
+    sites = pl.read_parquet(normalized.with_name(FILTERED_OUT_SITES_NAME))
+    assert calls.select("chrom", "start").unique().sort("start").equals(sites.sort("start"))
+
+
 def _annotate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, normalized: Path) -> pl.DataFrame:
     """Run the engine on the normalized parquet with a module authoring hom-ref at both sites.
 

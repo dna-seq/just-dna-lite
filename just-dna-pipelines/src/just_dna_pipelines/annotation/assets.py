@@ -221,8 +221,9 @@ def quality_filters_config(context: AssetExecutionContext) -> Output[dict]:
 # 39). 4: just-vcf reads the file (RM15): a split file's rows are rejoined into sites, `MT` names the
 # mitochondrion, `DP` is FORMAT/DP only, and just-vcf's facet is kept beside the parquet
 # (VCF_FACET_NAME). 5: a GRCh37 file is lifted to GRCh38 (RM15 liftover), any other non-GRCh38 build
-# refused. A materialization that records none is version 1.
-NORMALIZATION_VERSION = 5
+# refused. 6: the dropped records themselves are kept with the caller's numbers
+# (FILTERED_OUT_CALLS_NAME), so a page can say what was set aside. A materialization that records none is version 1.
+NORMALIZATION_VERSION = 6
 
 
 @asset(

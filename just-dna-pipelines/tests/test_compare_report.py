@@ -230,6 +230,10 @@ def test_a_row_read_for_one_person_says_why_the_other_has_none(tmp_path) -> None
         tmp_path / "m_unread_sites.parquet")
     assert compare_report.read_unread_sites(tmp_path, "m") == {("1", 200): "no_nearby_call"}
     assert compare_report.read_unread_sites(tmp_path, "absent") is None
+    # A run that also kept the dropped records' numbers writes more columns; the reasons read the same.
+    wide = pl.read_parquet(tmp_path / "m_unread_sites.parquet").with_columns(pl.lit(12.4).alias("dropped_qual"))
+    wide.write_parquet(tmp_path / "m_unread_sites.parquet")
+    assert compare_report.read_unread_sites(tmp_path, "m") == {("1", 200): "no_nearby_call"}
 
 
 def _longevity(rows_by_pathway: dict[str, list[dict]]) -> dict:

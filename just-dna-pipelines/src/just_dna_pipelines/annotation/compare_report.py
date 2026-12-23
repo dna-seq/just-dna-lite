@@ -72,7 +72,7 @@ def read_unread_sites(modules_dir: Path, module_name: str) -> Optional[dict[Site
     path = unread_sites_path(modules_dir, module_name)
     if not path.exists():
         return None
-    return {(normalize_chrom(str(c)), int(s)): r for c, s, r in pl.read_parquet(path).iter_rows()}
+    return {(normalize_chrom(str(c)), int(s)): r for c, s, r in pl.read_parquet(path, columns=["chrom", "start", "reason"]).iter_rows()}
 
 
 def _missing_words(row: dict, slot: int, label: str, unread: Optional[list[Optional[dict[Site, str]]]]) -> str:

@@ -15,7 +15,7 @@ from just_dna_pipelines.annotation.normalization import (
     normalize_vcf,
 )
 from just_dna_pipelines.annotation.restoration import (
-    FILTERED_OUT_SITES_NAME,
+    FILTERED_OUT_CALLS_NAME, FILTERED_OUT_SITES_NAME,
     VCF_FACET_NAME,
     GenotypeInputMode,
     absence_refusal,
@@ -133,7 +133,7 @@ def test_a_parquet_without_its_facet_record_turns_restoration_off(tmp_path: Path
 def test_the_temp_files_are_gone_and_the_names_are_the_engines(tmp_path: Path) -> None:
     result, _ = _normalize(tmp_path, "4.2", [r for r, _, _ in RECORDS])
     names = {p.name for p in result.output_path.parent.iterdir()}
-    assert names == {NORMALIZED_PARQUET_NAME, FILTERED_OUT_SITES_NAME, VCF_FACET_NAME}
+    assert names == {NORMALIZED_PARQUET_NAME, FILTERED_OUT_SITES_NAME, FILTERED_OUT_CALLS_NAME, VCF_FACET_NAME}
 
 
 def test_min_depth_reads_the_samples_depth_only(tmp_path: Path) -> None:

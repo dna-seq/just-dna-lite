@@ -2,12 +2,14 @@
 
 `normalize_vcf` is the whole of `user_vcf_normalized`'s work, without Dagster, so tests and scripts run
 the same code the asset runs. The file is read by just-vcf (`just_vcf.load`), which spills its rows under
-`JUST_VCF_CACHE_DIR` (set to `<cache>/just-vcf` here when unset). Three files are written into the output
+`JUST_VCF_CACHE_DIR` (set to `<cache>/just-vcf` here when unset). Four files are written into the output
 directory, each through a temp name replaced at the end:
 
 - the normalized parquet (`NORMALIZED_PARQUET_NAME`), in the frame every consumer reads (below);
 - `restoration.FILTERED_OUT_SITES_NAME`, the positions of the records the quality filter dropped
   (restoration must not read them as absent);
+- `restoration.FILTERED_OUT_CALLS_NAME`, those dropped records themselves with the caller's numbers (QUAL,
+  FILTER, GT, GQ, DP, AD), for a page to say what was set aside; never read as calls;
 - `restoration.VCF_FACET_NAME`, what just-vcf says about the file (build, callset type, what an absent
   position means, the fields it dropped), which the engine reads before restoring anything.
 
@@ -36,6 +38,7 @@ from pydantic import BaseModel, Field
 from just_dna_pipelines.annotation.builds import LIFTABLE_BUILDS, TARGET_BUILD, UnsupportedBuildError
 from just_dna_pipelines.annotation.liftover import LiftoverInputs, ensure_just_vcf_cache_dir, liftover_problems
 from just_dna_pipelines.annotation.restoration import (
+    FILTERED_OUT_CALLS_NAME,
     FILTERED_OUT_SITES_NAME,
     VCF_FACET_NAME,
 )
@@ -81,6 +84,7 @@ class NormalizationResult(BaseModel):
 
     output_path: Path
     filtered_out_path: Path
+    filtered_out_calls_path: Path
     facet_path: Path
     row_count: int
     rows_before_filter: int | None = None
@@ -174,9 +178,11 @@ def normalize_vcf(
     rows_before_filter: int | None = None
     filter_expr = build_quality_filter_expr(filters, lf.collect_schema().names())
     # `filter` keeps only rows where the expression is true, so a null verdict is a drop too.
-    filtered_out_lf = (
-        lf.filter(~filter_expr.fill_null(False)) if filter_expr is not None else lf.head(0)
-    ).select("chrom", "start").unique().sort(["chrom", "start"])
+    dropped_lf = lf.filter(~filter_expr.fill_null(False)) if filter_expr is not None else lf.head(0)
+    filtered_out_lf = dropped_lf.select("chrom", "start").unique().sort(["chrom", "start"])
+    # The dropped records with the caller's numbers, for pages that say what was set aside; a total order, so
+    # two runs write the same file.
+    dropped_calls_lf = dropped_lf.sort(["chrom", "start", "ref", "alt"])
     if filter_expr is not None:
         rows_before_filter = lf.select(pl.len()).collect().item()
         lf = lf.filter(filter_expr)
@@ -191,6 +197,11 @@ def normalize_vcf(
     )
     filtered_out_lf.sink_parquet(str(filtered_out_temp), compression=compression)
     filtered_out_count = pl.scan_parquet(str(filtered_out_temp)).select(pl.len()).collect().item()
+    filtered_out_calls_path = output_dir / FILTERED_OUT_CALLS_NAME
+    filtered_out_calls_temp = filtered_out_calls_path.with_name(
+        f"{filtered_out_calls_path.stem}.{run_tag}.tmp{filtered_out_calls_path.suffix}"
+    )
+    dropped_calls_lf.sink_parquet(str(filtered_out_calls_temp), compression=compression)
 
     facet_path = output_dir / VCF_FACET_NAME
     facet_temp = facet_path.with_name(f"{facet_path.stem}.{run_tag}.tmp{facet_path.suffix}")
@@ -200,12 +211,14 @@ def normalize_vcf(
     # The sidecars are replaced right before the parquet, so a sample that never had them gets none
     # until its parquet is complete; a missing sidecar turns restoration off (hf_logic), never on.
     filtered_out_temp.replace(filtered_out_path)
+    filtered_out_calls_temp.replace(filtered_out_calls_path)
     facet_temp.replace(facet_path)
     temp_output_path.replace(output_path)
 
     return NormalizationResult(
         output_path=output_path,
         filtered_out_path=filtered_out_path,
+        filtered_out_calls_path=filtered_out_calls_path,
         facet_path=facet_path,
         row_count=row_count,
         rows_before_filter=rows_before_filter,

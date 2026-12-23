@@ -756,7 +756,7 @@ person. **No on/off flag**: `RestorationContext.enabled` measures the callset. G
   is not evidence of `0/0` (GitHub issue 39). `user_vcf_normalized` writes their `(chrom, start)` to
   `restoration.FILTERED_OUT_SITES_NAME` beside the parquet (always, empty when nothing was dropped); the engine
   passes it to `build_restoration_context`, and a normalized parquet without it turns restoration **off**, with
-  the reason logged. Only passing calls count as coverage for the flank and the scope. `RefCall` records are
+  the reason logged. Only passing calls count as coverage for the flank and the scope. The dropped records themselves are kept too, with the caller's numbers, as `restoration.FILTERED_OUT_CALLS_NAME` (normalization version 6; Anton, 2026-12-24: the caller's confidence must be shown), and a module's `{module}_unread_sites.parquet` carries them as `dropped_ref`, `dropped_alt`, `dropped_qual`, `dropped_filter`, `dropped_GT`, `dropped_GQ`, `dropped_DP`, `dropped_AD` on each `quality_filtered` position (the surest record where there were several, null elsewhere), so a page can say what was set aside; they are never read as a call. `RefCall` records are
   dropped records too, so a low-confidence reference call is never upgraded to a restored one. Tests:
   `just-dna-pipelines/tests/test_filtered_out_sites.py`.
 - A called variant within `restoration_max_flank_bp` (default 10 kb), recorded on `restored_flank_bp`.
@@ -1355,7 +1355,7 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   1). Bump it whenever the same VCF and filters would now be written differently: the quality-filter hash
   alone cannot see a code change, so a fix to normalization otherwise never reaches parquets already on
   disk. Version 2 is the split multi-allelic genotype; 3 adds the record of filtered-out sites; 4 is
-  just-vcf's reading (RM15); 5 lifts a GRCh37 file to GRCh38. Test:
+  just-vcf's reading (RM15); 5 lifts a GRCh37 file to GRCh38. 6 keeps the dropped records with the caller's numbers. Test:
   `test_a_parquet_from_older_normalization_code_is_normalized_again`.
 
 ## Dagster pipeline
