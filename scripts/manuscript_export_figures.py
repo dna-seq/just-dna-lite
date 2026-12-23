@@ -25,7 +25,7 @@ import typer
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_MASTER = ROOT / "docs" / "manuscript" / "v0.7" / "paper1-just-dna-lite.md"
+DEFAULT_MASTER = ROOT / "docs" / "manuscript" / "v0.8" / "paper1-just-dna-lite.md"
 PAGE_MM = 178.0
 # Figures drawn for one column; every other figure is set across the page.
 PRINT_WIDTH_MM = {4: 85.0}
@@ -91,7 +91,7 @@ def main(
         "`scripts/manuscript_export_figures.py`; rerun it after any figure changes, and do not edit these copies.",
         "A PNG has the pixels of its source, with the resolution at its print width written into the file.",
         "",
-        "| Figure | Files | Pixels (PNG) | Print size | dpi at that width | Source in `v0.7/` | Title |",
+        "| Figure | Files | Pixels (PNG) | Print size | dpi at that width | Source in `v0.8/` | Title |",
         "|---|---|---|---|---|---|---|",
         *rows,
         "",
