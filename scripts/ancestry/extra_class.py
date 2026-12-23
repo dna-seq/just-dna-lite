@@ -57,6 +57,7 @@ def dosages(
     vcf: Path = typer.Argument(..., help="Multi-sample VCF text holding only the panel's positions."),
     out: Path = typer.Option(..., help="The dosage file to write (.npz)."),
     panel_name: str = typer.Option("hgdp_1kg", "--panel"),
+    prefix: str = typer.Option("", help="Put before each sample name in the file written."),
 ) -> None:
     """Effect-allele counts per panel site and person. A position the joint-called file does not list
     is read as reference for everyone (an assumption: jointly called whole genomes); a record that
@@ -92,7 +93,10 @@ def dosages(
         allele = str(alts.index(row["effect_allele"]) + 1)
         matrix[site] = [genotype_count(row[s], allele) for s in samples]
     out.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(out, dosage=matrix, samples=np.array(samples), panel=panel_name)
+    absent_as_missing = matrix.copy()
+    absent_as_missing[~listed] = MISSING
+    np.savez_compressed(out, dosage=matrix, dosage_absent_missing=absent_as_missing, listed=listed,
+                        samples=np.array([prefix + s for s in samples]), panel=panel_name)
     typer.echo(json.dumps({
         "panel": panel_name, "people": len(samples), "sites_panel": sites.height, "sites_listed": int(listed.sum()),
         "sites_listed_unusable": unusable, "sites_absent_read_as_reference": int((~listed).sum()),
