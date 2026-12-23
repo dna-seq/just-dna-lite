@@ -41,8 +41,10 @@ design is agreed.
 reached through correspondence; astra checks the compact format and the validation
 
 Anton, 2026-12-22, through kron-fm/astra (654104490): add the present-day Human Origins panel for unphased uploads,
-and keep what a user downloads small. Today a sample's ancestry is just-prs's 1000 Genomes superpopulation, with a
-finer label kept in `fine_population` and shown since a6f20ff. Before anything ships: the panel's licence allows
+and keep what a user downloads small. Today the broad result is just-prs's default, which combines the 1000 Genomes and the HGDP + 1000 Genomes panels;
+the finer label (`fine_population`, shown since a6f20ff) comes from HGDP + 1000 Genomes (astra, 654107259). That broad
+baseline stays as it is when Human Origins is added. Astra measured 32-bit storage of the two installed panels: 35.6 to
+17.6 MB, with the same nearest labels, neighbour votes and usable sites on both public genomes. Before anything ships: the panel's licence allows
 distributing derived files; it is built once offline on GRCh38 (just-vcf's builder targets GRCh37); allele alignment
 is checked on unphased files with uneven marker coverage; a finer label is claimed only after held-out people,
 relatives kept together and whole missing regions are tested; the current broad result stays as it is beside any
