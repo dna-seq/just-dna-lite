@@ -1,4 +1,4 @@
-import { createMemo, createResource, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, Match, Show, Switch } from "solid-js";
 import {
   addExampleCohort,
   changeCohort,
@@ -298,9 +298,32 @@ export default function SampleBrowser() {
   };
 
   // Keep the address in step with the view, so a link (or a screenshot) names it.
+  // On a phone the shell is one column, so the opened view sits under the whole cohort list: bring it to the top
+  // (the independent review, 2026-12-22: "the open sample starts below the fold").
+  const toOpenedView = () => {
+    if (typeof window === "undefined" || !window.matchMedia("(max-width: 900px)").matches) return;
+    // Again as the view's own requests fill it (a sample's panel grows after it is drawn, and a short page cannot
+    // scroll that far yet), but never once the person has scrolled themselves.
+    let left: number | null = null;
+    const go = () => {
+      if (left !== null && Math.abs(window.scrollY - left) > 2) return;
+      document.querySelector(".main-area")?.scrollIntoView({ block: "start" });
+      left = window.scrollY;
+    };
+    requestAnimationFrame(go);
+    for (const wait of [400, 900, 1800]) window.setTimeout(go, wait);
+  };
+  // A link that names a view opens on it too, once the samples are listed and the view is drawn.
+  let arrived = false;
+  createEffect(() => {
+    if (arrived || listing.loading || status.loading) return;
+    arrived = true;
+    if (view().kind !== "none") toOpenedView();
+  });
   const show = (next: View) => {
     setView(next);
     if (typeof window === "undefined") return;
+    if (next.kind !== "none") toOpenedView();
     const params = new URLSearchParams();
     const user = chosenUser();
     if (user) params.set("user", user);

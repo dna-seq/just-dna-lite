@@ -627,3 +627,32 @@ body:has(.faq-page) { background: #f9fafb; }
 .prediction-options input[type="radio"] { width: 1.1rem; height: 1.1rem; }
 .prediction-cap { width: 5.5rem; padding: 6px 8px; border: 1px solid #c8c8c8; border-radius: 4px; }
 .prediction-cap[aria-invalid="true"] { border-color: #db2828; }
+
+/* A phone or a narrow window (the independent review, 2026-12-22, item 13: at 390 px the page was 634 to 690 px
+   wide). The shell is one column whose panels take the window's width, never their content's (`align-items:
+   flex-start` sized the main area to its widest row); the sidebar is as tall as its cards, not a window high, so
+   the open view is not a screen below; the top bar's pages, the banner and the tabs wrap. */
+@media (max-width: 900px) {
+  .app-shell { align-items: stretch; gap: 12px; }
+  .sidebar, .main-area { width: 100%; max-width: 100%; flex: 0 0 auto; }
+  .cohort-sidebar { min-height: 0; }
+  .side-spacer { display: none; }
+  .main-area { border-left-width: 3px; border-radius: var(--round); overflow-wrap: anywhere; scroll-margin-top: 110px; }
+  .main-area > .view > .banner:first-child { border-radius: var(--round) var(--round) 0 0; }
+  .topbar-nav { flex-wrap: wrap; justify-content: flex-start; gap: 4px; }
+  .banner { flex-wrap: wrap; }
+  .ui.tabular.menu { flex-wrap: wrap; }
+}
+@media (max-width: 600px) {
+  .page { padding: 8px; }
+  .topbar-home span { font-size: 1.15rem; }
+  .topbar-home img { height: 32px; margin-right: 8px; }
+  .nav-tab, .nav-tab-active, a.nav-tab-active:hover { padding: 6px 10px; min-height: 36px; font-size: 0.95rem; margin: 0; align-self: center; border-radius: var(--round); border-bottom-color: var(--tint-edge); }
+  .nav-tab .icon { font-size: 1rem; margin-right: 4px; }
+  .main-area { padding: 0 10px 10px; }
+  .main-area > .view > .banner:first-child { margin: 0 -10px 12px; padding: 12px; font-size: 1.05rem; }
+  .ui.tabular.menu .item { padding: 0.6em 0.7em; }
+  .prs-add-input.ui.input { min-width: 0; flex-basis: 100%; flex-wrap: wrap; gap: 6px; }
+  .prs-add-input.ui.action.input > input { flex: 1 1 100%; min-width: 0; width: 100%; border-radius: 0.28rem; border-right-color: rgba(34, 36, 38, 0.15); }
+  .prs-add-input.ui.action.input > .button, .prs-add > .ui.button { flex: 1 1 100%; margin: 0; border-radius: 0.28rem; white-space: normal; }
+}
