@@ -809,7 +809,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   block, and `showCompareGrid` reads the rows from it: the shared cells as columns (Details and Gene frozen), each
   person's genotype, finding and effect cells as one column headed by their name with their read and higher-risk counts
   (a click sorts by that person: higher risk, read, inferred, no module entry, not read; `data-rank`, `data-effect`),
-  search, *Differences only*, *Higher risk only*, the first `TABLE_PREVIEW_ROWS` rows until *Show all*. No box a window
+  search, *Differences only*, *Higher risk only*, *Protective only*. **A table longer than `TABLE_PREVIEW_ROWS` opens on
+  the rows that matter most, under headings** (`markImportantRows`; Anton, 2026-12-23: "focus on something important
+  but also ability to show everything", "separate best protective and best risk positions"): rows read from a file
+  for someone, the 12 strongest higher-risk ones, the 12 strongest protective ones (`data-side`), the table's best
+  evidence tier, and for a table with no direction its largest effects; *Show all N positions* is one click, a search
+  or a filter reads every row. The rule uses only what every module's rows carry, never a per-module list. No box a window
   high: the grid is as tall as its rows, its header sticks under the tab bar and a sideways bar sticks to the window's
   foot (`.grid-xscroll`). A grid is drawn when its table nears the window (a hidden tab draws nothing); a link to a row
   (`revealRow` → `withTableLoaded`) opens its tab, draws it and shows every row. On a phone, or without the library,

@@ -647,6 +647,51 @@ def test_the_page_fills_an_opened_row_and_reveals_a_deferred_one_from_its_own_bl
     assert json.loads(run.stdout) == {"filled": True, "shown": True, "block_gone": True, "tail": True, "revealed": True}
 
 
+_IMPORTANT_ROWS_JS = r"""
+const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const cut = function(name) { const at = input.script.indexOf(name); return input.script.slice(at, input.script.indexOf("\n}\n", at) + 3); };
+const TABLE_PREVIEW_ROWS = input.limit;
+eval(input.script.slice(input.script.indexOf("const GRID_IMPORTANT_EACH"), input.script.indexOf("function markImportantRows")) + cut("function markImportantRows")
+     + "; const rows = input.rows; const n = markImportantRows(rows); const few = markImportantRows(input.rows.slice(0, input.limit));"
+     + "console.log(JSON.stringify({n: n, few: few, each: GRID_IMPORTANT_EACH, groups: GRID_GROUPS, rows: rows.map(r => [r.id, r.group || null, r.strength === undefined ? null : r.strength])}));");
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run the report's script")
+def test_a_long_table_opens_on_its_strongest_risk_and_protective_rows_apart() -> None:
+    """Anton, 2026-12-23: "focus on something important but also ability to show everything", and "separate best
+    protective and best risk positions". The page's own function is run on rows built here: read rows only, the
+    strongest first under each heading, a finding with no size kept, an inferred row never picked."""
+    template = (Path(report_logic.__file__).parent / "templates" / "longevity_report.html.j2").read_text(encoding="utf-8")
+    limit = 10
+    def row(i: int, rank: int, effect: float, side: str = "", tier: int = 9) -> dict:
+        return {"id": i, "tierSort": tier, "people": [{"rank": rank, "effect": effect, "side": side}, {"rank": 4, "effect": 0, "side": ""}]}
+    rows = ([row(i, 0, float(i), "risk") for i in range(20)]                       # 20 read risk rows, sizes 0..19
+            + [row(20 + i, 1, float(i + 1), "prot") for i in range(3)]             # 3 read protective rows
+            + [row(23, 2, 99.0, "prot"), row(24, 2, 99.0)]                         # inferred, however large: never
+            + [row(25, 1, 0.0, tier=0), row(26, 1, 5.0, tier=1)]                   # the table's best tier is 0
+            + [row(27 + i, 1, float(i + 1)) for i in range(4)])                    # no direction, sized
+    run = subprocess.run(["node", "-e", _IMPORTANT_ROWS_JS], input=json.dumps({"script": template, "rows": rows, "limit": limit}),
+                         capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stderr[-2000:]
+    out = json.loads(run.stdout)
+    risk, prot, tier, large = out["groups"]
+    by_group: dict = {}
+    for i, group, strength in out["rows"]:
+        if group is not None:
+            by_group.setdefault(group, []).append((strength, i))
+    each = out["each"]
+    # The strongest risk rows, largest first; the unsized one (row 0) is beyond the cut here.
+    assert [i for _, i in sorted(by_group[risk])] == list(range(19, 19 - each, -1))
+    assert [i for _, i in sorted(by_group[prot])] == [22, 21, 20]
+    assert [i for _, i in sorted(by_group[tier])] == [25]
+    assert [i for _, i in sorted(by_group[large])] == [26, 30, 29, 28, 27]  # row 26 (size 5) is not in the best tier
+    assert out["n"] == sum(len(v) for v in by_group.values()) and all(g in out["groups"] for g in by_group)
+    picked = {i for v in by_group.values() for _, i in v}
+    assert 23 not in picked and 24 not in picked
+    assert out["few"] == 0  # a table no longer than the first screen is shown whole
+
+
 # --- check-report on a comparison: each person's block read as theirs (2026-12-22: 5,652 false failures) --------
 
 from just_dna_pipelines.annotation.report_check import check_report, exit_code
