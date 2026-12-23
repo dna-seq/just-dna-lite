@@ -26,8 +26,22 @@ from the VCF counted as homozygous reference (the web interface's default) and w
 Zaharia's genome on the same models without counting absent loci. Percentiles are against the European panel.
 `results.json` holds every model's result for Anton Kulaga's genome; `result-lines.txt` the summary lines.
 
-Read from `results.json`: 106 models; the default path returned 98 (eight genome-wide models returned no result; the
-reason was not examined). Of those 98, 90 are rated Moderate on both paths. Over the 90, the median percentile is 1.22
-on the default path and 1.61 without; the two percentiles differ by more than 5 points for 17 models, most for
-PGS000340 (28 variants; 99.70 against 14.07). Over each path's own Moderate models (98 and 98, not the same 98) the
-medians are 1.49 and 1.64. Livia Zaharia's median is 40.32 over 94 models.
+The first run (`results.json`) returned only 98 of the 106 models on the default path. The rerun (`run3.py`,
+`results_rerun.json`, job 6996336) logged each score's outcome and scored all 106 on both paths, so the paper quotes the
+rerun. Read from `results_rerun.json`: all 106 are rated Moderate on the default path and 98 without counting absent
+loci (the other 8 Very Low). Over these 98 the median percentile is 1.28 on the default path and 1.64 without; the two
+percentiles differ by more than 5 points for 21 models, most for PGS000340 (28 variants; 99.70 against 14.07). Livia
+Zaharia's median is 40.32 over 94 models (`result-lines.txt`).
+
+## cluster-control
+
+`job.sbatch` (job 6996337, the same node) timed release 0.3.25 (commit `bb4b294`) and the current code (`f162472`), each
+with the ten module versions of the October benchmark (`versions.txt`; the lead checked their digests against
+`../a3/env.json`). `result-lines.txt` holds every run.
+
+| Code | Modules | Full runs, s | Median | Warm runs, s | Median |
+|---|---|---|---|---|---|
+| 0.3.25 | October's ten | 75.15, 69.13, 68.18 | 69.13 | 39.80, 40.09, 40.05 | 40.05 |
+| current | October's ten | 109.89, 106.73, 104.74 | 106.73 | 56.06, 50.62, 63.48 | 56.06 |
+
+Peak resident memory: 1,991,932 to 2,125,480 kB for 0.3.25; 2,793,792 to 2,964,064 kB for the current code.
