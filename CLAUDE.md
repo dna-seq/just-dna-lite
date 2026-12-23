@@ -817,8 +817,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   as "Your percentile"), each cell naming the reference group that person was placed among. **Above a module's score table stand the PRS tab's
   distribution charts, one per trait** (`annotation/score_chart.py`; Anton, 2026-12-23: "proper prs charts like in old
   ui"): just-prs's `plot_trait_scores` over each person's scored rows (the view row's `scored`), grouped by curated
-  concept, else mapped trait, else reported trait, drawn to SVG with vl-convert (a development dependency, imported under the optional-import rule: an install
-  without it, such as the container image, draws no chart) and embedded as
+  concept, else mapped trait, else reported trait, drawn to SVG with vl-convert (a runtime dependency since 69639f2: as a development one it broke every install
+  without dev, 2026-12-23; still imported as optional, so its absence costs the charts only) and embedded as
   an `<img>` data address, so the report needs no chart library and two charts' ids never meet. Only assessed rows are
   drawn; a trait with no reference curve, or a machine without just-prs's cached distributions, gets no chart and
   keeps its table. About 3 s a chart. The section of scores computed per sample has no chart yet.

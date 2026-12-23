@@ -21,8 +21,8 @@ from just_prs.enrich import SUPERPOPULATION_LABELS
 from just_prs.prs_catalog import PRSCatalog
 from just_prs.viz import plot_trait_scores
 
-# vl-convert draws the chart; it is a development dependency today, so an install without it (the container image,
-# 2026-12-23: every command failed on this import) gets no charts and keeps its tables.
+# vl-convert draws the chart. Imported as optional: while it was a development dependency only, every command of an
+# install without it failed on this import (the container image, 2026-12-23). Without it there are no charts.
 try:
     import vl_convert
 except ImportError:
