@@ -3,6 +3,19 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## Done 2026-12-23 evening
+
+- **The seven-person page sent on Anton's word (654339691):** Anton, Livia and the five O-family genomes, rendered
+  from origin/main at 2bacc8a (job script `runs/rerun/seven.sbatch`, the seven-person comparison alone, 12 minutes on
+  8 CPUs), check-report 0 failed, 20 tabs clicked (`runs/seven-dm/check.py`). One direct message to Winternewt and
+  Oksana Lobko (654345975) with the zip, and the same zip to Anton under his message (654346203). The samples were
+  not annotated again (runs of the night of 12-22). The tool let the upload through this time.
+- **Family relations in a cohort (Anton, 654344309, "in the future"):** say who is related to whom in a cohort (About
+  cohort), and use it in the comparison (which parent a result came from, both parents carriers, relations checked
+  against the genomes). Answered 654344713; the roadmap entry and the cohort file's field are the lead's (told there),
+  the screens and report side mine. Not started, `unattended` once the lead places it.
+- The lead answered the CYP2C9 question (654342355): fixed in the caller at 9ffdf61, statin rerun and sent by it.
+
 ## Open (2026-12-23 ~16:40 CET): what is next, in order
 
 1. **Put the new app's click-through into the repository as a test that can run in CI** (promised to Anton,
