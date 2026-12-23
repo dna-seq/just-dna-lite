@@ -19,7 +19,13 @@ Anton clicked through the pair page tonight and sent ten points in `#just-dna-li
 - Combined results open on everyone's gene pairs side by side (ada5f51; picture 654145701). The drug table's rows come in the order of
   how people compare; guideline-backed first would read better.
 
-**To build, in this order (my table to him; item 1's drug half and item 2 are done):**
+- The first page's heat map, the section table folded under it (e2a39ac; pictures 654152728). The people-by-people
+  map shows only with three or more people: look at it on the family page.
+- **The official pair page at 94bfe2e is posted (654150986)**: grid, cell click, charts, drug table, gene pairs; no
+  heat map. check-report on it: 10,349 passed, 0 failed, 6,633 not assessed. The family page of that render is
+  `runs/grid/fam/family.html` (10 MB), not posted. **Render both again** once items 4 and 8 land, and post the pair.
+
+**To build, in this order (my table to him; items 1, 2 and 3 are done; next is 4, then 8, then 6):**
 
 1. **Drug Response and Combined results for everyone in one table** ("I see Anton only"): today each person has a
    section of their own (`pgx` and `phenotype` lists in `compare_report.build_comparison`). The curation lead's key
