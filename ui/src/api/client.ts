@@ -316,7 +316,19 @@ async function request<T>(path: string, init?: { method: string; body?: unknown 
     throw new ApiError(response.status, detail);
   }
   if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  const answer = (await response.json()) as T;
+  // A request that started a job (202 with the job) is told to whoever lists the runs, so a run shows the moment
+  // it starts: the runs tab read the list only while it already held an active run, and so never saw a new one.
+  if (response.status === 202 && init?.method === "POST") for (const listener of jobStartListeners) listener();
+  return answer;
+}
+
+const jobStartListeners = new Set<() => void>();
+
+/** Call `listener` each time this page starts a job; returns the function that stops it. */
+export function onJobStarted(listener: () => void): () => void {
+  jobStartListeners.add(listener);
+  return () => jobStartListeners.delete(listener);
 }
 
 const get = <T>(path: string): Promise<T> => request<T>(path);

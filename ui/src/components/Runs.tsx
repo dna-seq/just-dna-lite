@@ -1,5 +1,5 @@
 import { createEffect, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
-import { comparisonUrl, finishedJob, listJobs, type JobView } from "../api/client";
+import { comparisonUrl, finishedJob, listJobs, onJobStarted, type JobView } from "../api/client";
 
 /** A comparison's address from its output path: the report lies in the folder of the user who ran it
  * (`.../users/<user>/comparisons/<file>`), which need not be the folder open now. */
@@ -68,11 +68,16 @@ export function RunsTab(props: {
     if (wasActive && !now) props.onFinished?.();
     wasActive = now;
   });
+  // Read again every 3 s while a run is active, every 15 s otherwise (a run started elsewhere, by the MCP or another
+  // window, still shows), and at once when this page starts a job.
+  let ticks = 0;
   const timer = setInterval(() => {
     setNow(Date.now());
-    if (active() && !jobs.loading) void refetch();
+    ticks += 1;
+    if ((active() || ticks % 5 === 0) && !jobs.loading) void refetch();
   }, 3000);
-  onCleanup(() => clearInterval(timer));
+  const stopListening = onJobStarted(() => void refetch());
+  onCleanup(() => { clearInterval(timer); stopListening(); });
   const title = (name: string) => props.moduleTitle?.(name) ?? name;
   return (
     <div class="runs">
