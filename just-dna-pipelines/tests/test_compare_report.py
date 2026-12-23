@@ -803,3 +803,49 @@ def test_comparison_supports_legacy_and_missing_fine_matches() -> None:
                                                       [Path("a"), Path("b")])["people"]
     assert "IBS" in first["fine_label"] and first["fine_panel"] is None and first["fine_confidence"] is None
     assert second["fine_label"] is None and second["fine_panel"] is None
+
+
+def _score(pgs_id: str, trait: str, percentile: str, **more) -> dict:
+    return {"pgs_id": pgs_id, "trait": trait, "status": "assessed" if percentile else "not_assessed", "percentile": percentile,
+            "reason": "" if percentile else "no reference distribution for a percentile", "panel": "EUR", "reliable": True,
+            "caveat": "", "matched": "10 of 10", "higher_means": "higher score = more of it", "curated": True,
+            "training_ancestry": ["EUR"], "ancestry_note": "", "ancestry_mismatch": False, "tier_text": "", **more}
+
+
+def test_scores_are_one_record_each_with_a_cell_per_person() -> None:
+    a = [_score("PGS000002", "B trait", "40th"), _score("PGS000001", "A trait", "10th")]
+    b = [_score("PGS000001", "A trait", "90th")]
+    records = compare_report.compare_scores([a, b])
+    assert [r["pgs_id"] for r in records] == ["PGS000001", "PGS000002"]            # by trait, then id
+    assert [[c and c["percentile"] for c in r["cells"]] for r in records] == [["10th", "90th"], ["40th", None]]
+    assert compare_report.compare_scores([[], []]) == [] and compare_report.compare_scores([[{"pgs_id": ""}]]) == []
+
+
+def test_a_comparison_shows_each_score_once_with_every_persons_percentile(monkeypatch, tmp_path) -> None:
+    """Anton, 2026-12-22: the scores stood as one row per person, the person in the score's name; and the section of
+    scores computed in the app showed the first person's alone, as "Your percentile"."""
+    same = {"m": ("1.0.0", "sha256:aa")}
+    builts = []
+    for percentile, mismatch in (("12th", False), ("88th", True)):
+        module = _module([_row("rs1", ["A", "G"])])
+        module["pgs_scores"] = [_score("PGS000018", "Coronary artery disease", percentile, ancestry_mismatch=mismatch,
+                                       ancestry_note="trained in EUR, not in your ancestry (EAS)" if mismatch else "")]
+        built = _built([module], same)
+        built["context"]["prs_traits"] = [{"trait": "Height", "scores": [
+            {"pgs_id": "PGS000297", "percentile": percentile, "panel": "EUR", "reliable": True, "caveat": "",
+             "matched": "5 of 5", "higher_means": "higher score = taller", "curated": True}]}]
+        builts.append(built)
+    builts[1]["context"]["prs_traits"].append({"trait": "Sleep", "scores": [
+        {"pgs_id": "PGS000900", "percentile": "50th", "panel": "EUR", "reliable": True, "caveat": "", "matched": "",
+         "higher_means": "Not curated: read the percentile at face value", "curated": False}]})
+    feed = iter(builts)
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
+    module_table = html.split('class="ui prs-scores module-pgs compare-scores"')[1].split("</table>")[0]
+    assert module_table.count("PGS000018</a>") == 1 and module_table.count('<th class="score-person">') == 2
+    assert "<strong>12th</strong>" in module_table and "<strong>88th</strong>" in module_table
+    assert "not in their ancestry (EAS)" in module_table and "your" not in module_table.lower()
+    section = html.split('id="polygenic-scores"')[1].split("</section>")[0]
+    assert "Your percentile" not in html and section.count("PGS000297</a>") == 1
+    assert re.findall(r"<strong>(\w+)</strong>", section.split("PGS000297</a>")[1].split("</tr>")[0]) == ["12th", "88th"]
+    assert "Not scored for Anton" in section.split("PGS000900</a>")[1].split("</tr>")[0]   # only Livia has it

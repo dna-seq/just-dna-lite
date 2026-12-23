@@ -222,8 +222,25 @@ def merge_module(mods: list[dict], labels: list[str],
               for m, label in zip(mods, labels)]
     pgs = [{**s, "name": f"{s.get('name') or s.get('pgs_id')} · {label}"}
            for m, label in zip(mods, labels) for s in (m.get("pgs_scores") or [])]
+    scores = compare_scores([m.get("pgs_scores") or [] for m in mods])
     return {**mods[0], "variants": merged, "positions": positions, "groups": groups, "people": people,
-            "uncovered": None, "pgs_scores": pgs, "risk_rows": [v for v in merged if v.get("higher_risk")]}
+            "uncovered": None, "pgs_scores": pgs, "pgs_compare": scores, "risk_rows": [v for v in merged if v.get("higher_risk")]}
+
+
+def compare_scores(scores_each: list[list[dict]]) -> list[dict]:
+    """Each person's polygenic-score rows as one record per score, a cell per person (``None`` where that person has
+    no row for it): what a score is stands once (trait, what a higher score means, who it was trained in) and each
+    person's percentile in their own column (Anton, 2026-12-22, of a section listing every score once per person
+    with the person in its name: "21 unnamed rows"). Ordered by trait, then id."""
+    merged: dict[str, dict] = {}
+    for slot, rows in enumerate(scores_each):
+        for row in rows:
+            pgs_id = str(row.get("pgs_id") or "").strip()
+            if not pgs_id:
+                continue
+            record = merged.setdefault(pgs_id, {"pgs_id": pgs_id, "lead": row, "cells": [None] * len(scores_each)})
+            record["cells"][slot] = row
+    return sorted(merged.values(), key=lambda r: (str(r["lead"].get("trait") or "").lower(), r["pgs_id"]))
 
 
 def compare_positions(variants: list[dict], people: int, labels: Optional[list[str]] = None) -> list[dict]:
@@ -438,8 +455,14 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
         description += f" Not compared here: {', '.join(not_compared)}."
     summaries = [{"label": label, "s": _with_person_anchors(c.get("opening_summary"), _person_renames(c, slot))}
                  for slot, (c, label) in enumerate(zip(ctxs, labels))]
+    # The scores computed for each sample, one row per score and a column per person: the first person's section
+    # alone stood here, headed "Your percentile" (found 2026-12-23).
+    traits = sorted({t["trait"] for c in ctxs for t in c.get("prs_traits") or []}, key=str.lower)
+    prs = [{"trait": trait, "scores": compare_scores(
+        [next((t["scores"] for t in c.get("prs_traits") or [] if t["trait"] == trait), []) for c in ctxs])}
+        for trait in traits]
     context = {**ctxs[0], "other_modules": other, "phenotype_modules": phenotype, "pgx_modules": pgx,
-               "longevity": None, "coverage_notes": coverage,
+               "longevity": None, "coverage_notes": coverage, "prs_traits": [], "prs_compare": prs,
                "opening_summaries": summaries,
                "comparison_overview": comparison_overview(other, summaries, ctxs, labels, sample_dirs),
                "sample_name": who, "report_title": f"{who}, side by side", "report_description": description,
