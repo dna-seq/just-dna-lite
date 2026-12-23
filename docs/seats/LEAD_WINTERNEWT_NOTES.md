@@ -53,7 +53,7 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   made anew there on 2026-12-23. A3's raw series is archived (PROTOCOL.md, 49cddba).
 - **Integration pattern taken 2026-12-21** (agents-kit/builder, hand-1a1825f57cbc7bac41b1934b): priming ab64eaa, preview branch
   `adopt/<package>-<version>` and ledger `docs/adoption/`, duty `adoption-ledger`. Starts with the next upstream preview
-  `correspondence-winternewt` hands; format 0.12.1 / registry 0.39.0 were adopted by the twin's correspondence (95d5a6e), no ledger here.
+  `correspondence-winternewt` hands. D9 (2026-12-23, "b for now"): a ledger for every adoption, the twin's too; the first is `docs/adoption/just-dna-format-0.12.md` (the twin's 95d5a6e / 7b7928d), every row filled.
 - **Retros:** 2026-12-16/17's is desk epic #880. #881 and #882 were withdrawn 2026-12-19 as not questions (agents-kit/builder's
   D327 hand run, 652936434): both are this seat's own work. (a) the page bench: **done in ae0dd00 + 430313d** (a stall past the settle, ready text a prerendered page shows, no Chromium; the real PRS run on Anton's genome passed), residuals: none
   (`scripts/ui_bench/bench.py`, `docs/UI_BENCH.md`, `tests/test_ui_bench.py`; checked on the app served from a worktree). (b) the live check: **done in 34048b2 + 588c586
