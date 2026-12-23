@@ -3,13 +3,13 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## Open (2026-12-23 ~14:40 CET): what is next, in order
+## Open (2026-12-23 ~16:40 CET): what is next, in order
 
 1. **Put the new app's click-through into the repository as a test that can run in CI** (promised to Anton,
    654316310: no browser test of UI and backend together exists): start the API on a scratch output folder with a
    small sample (`ci_test/antku_small`), click through, writes included. Scripts to start from: `runs/grid/app_crawl.py`,
    `sample_check.py`, `two.py` (Playwright, uv scripts). Ask before adding Playwright as a dev dependency.
-2. The module seat's should-fix list on the report (654293407): "gwas" lower case under Study design; "beta -0.025"
+2. **Mostly done (4c568de); left: phone text sizes and the phone cards' unit line.** The module seat's should-fix list on the report (654293407): "gwas" lower case under Study design; "beta -0.025"
    outside the technical fold; a bare "unknown" third line in Evidence (79 rows); H2 "Bones Joints Pain" under H1
    "Bones, joints and pain"; "a More details link" where the control is "+"; "opening this report sends nothing
    anywhere" while the page requests `stats/script.js` (the umami tag); PubMed links in the same tab; 10.4 px text
@@ -23,13 +23,27 @@ beside this file.
    only: I asked the lead whether it runs it (654316542); run it if the lead says no. Statin: wait for the module
    seat's new digest, never rerun on c3f0b15210f7.
 
-- **Landed 0190736 (pushed, ~15:30 CET):** At a glance shows inferred results under their own heading, marked
-  (Anton 654306961, the model reviewer 654303195); heritability cells say "no estimate published" (the curator,
-  654298478). Answered all three and the lead (654317734), Anton with Livia's statin picture (654323213). Open with
-  Anton: whether the higher-risk list should carry inferred rows too (it still names read rows only). The lead runs
-  the statin and bones pairs on the new digests (item 5 is its, not mine) and must re-render on 0190736.
-- Render a module's report with worktree code on the lead's runs: `data/output/users/curation-review/<sample>/modules`
-  through `generate_longevity_report`, with `JUST_DNA_PIPELINES_ROOT` naming the main clone and HF off.
+- **Landed and pushed 2026-12-23 afternoon, all answered where asked:**
+  - 0190736: At a glance shows inferred results under their own heading, marked (Anton 654306961); heritability cells
+    say "no estimate published" (the curator). Picture to Anton (654323213). Open with Anton: whether the higher-risk
+    list should carry inferred rows too (it still names read rows only).
+  - 4c568de: the module seat's should-fix list (item 2 below) except phone text sizes (10.4 px text, 8.7 px badge) and
+    the unit line on phone cards ("+0.076, 2 copies"): those two are still open.
+  - cd3df7e: the module seat's eight statin report-text rows (654323330): drug table only under a decided result and
+    without empty columns, possibilities headed by their pair, authors' codes folded, star names, tier legend.
+  - Both steps posted to Anton with pictures (654339265).
+- **Statin is held by the curation side on the caller, the lead's:** CYP2C9 `<DEL:1>` / `<DEL:10>` with no entry read
+  as deleted on both copies. Asked the lead twice in `#just-dna-lite > comparison report` (654331283, 654339131, a
+  `wait:`); no answer seen yet. New digest `ed85932dabfe`: render nothing of statin until the module seat says so
+  (654332298). Bones may be re-rendered by the lead on cd3df7e.
+- **Rendering with worktree code:** `generate_longevity_report(<sample>/modules, out, [module], user, sample)` with
+  `JUST_DNA_PIPELINES_ROOT` naming the main clone and HF off. The run's `manifest.json` names only the last module
+  run there (statin on `curation-review`), so another module renders empty: copy its `*_weights.parquet` and
+  `*_unread_sites.parquet` to a scratch folder with a manifest naming it (source_url = the module's folder under
+  `data/interim/curation_review`). **Render a real report after every template edit**: a Jinja error in a branch no
+  test reaches (`select("match", ...)`, no such test) passed 553 tests and failed on the real page.
+- `tests/test_api.py::test_status_describes_this_installation` failed once in a long combined run and passes alone.
+- Worktree `.worktrees/inferred-marked` (branch `inferred-marked`, synced venv) is at origin/main: reuse or remove.
 - **The pair page at 7308898 is posted (654317257)**: check-report 10,349 passed, 0 failed, 6,633 not assessed; all
   20 tabs opened. The family page of that render (job 7002544) is on disk, still unposted (upload refused).
 - The CDN question is closed: the app stays on the CDN (Anton, 654312760).
