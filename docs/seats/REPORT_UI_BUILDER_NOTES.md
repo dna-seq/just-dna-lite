@@ -3,6 +3,22 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## Done 2026-12-23 late evening (after the reset at ~19:45 CET)
+
+- **One copy of each mirror letter counts one copy (abc52bf)**, the model reviewer's case, agreed by it (654424556):
+  `_strand_settled`; 10 rows on Anton's Bones report and 11 on Livia's now draw the effect once, 21 and 20 stay
+  unresolved; check-report 0 failed on a check render; posted with a picture (654431887). **The official Bones pair
+  is the lead's, and waits for the module seat's new digest** (654426614: Markdown asterisks in 62 conclusions and the
+  "1 A" headlines are the module's). Check render and scripts: `runs/bones2/render_copy.py OUT` (copies the Bones
+  parquets beside a manifest naming Bones, since the sample's manifest names the last module run, statin now),
+  `shot_strand.py REPORT RSID OUT.png`.
+- **Add samples offers the public genomes not downloaded yet (81f0246, Anton 654425570)**, titles by people's names
+  (2e888f6); four step pictures to Anton (654432769). Left open with him: whether he wants a closed drop-down box
+  instead of the searchable list. Test server on empty folders: `runs/picker-view/` (`picker.py BASE OUT`,
+  `title.py`); it holds two scratch cohorts.
+- CI: the lead landed the two jobs (72db846, 29ddb84, 5c5011f) and watches the first run; mark root tests it names.
+- **Next: the phone width of the app page**, then the lead's list.
+
 ## Done 2026-12-23 evening
 
 - **The seven-person page sent on Anton's word (654339691):** Anton, Livia and the five O-family genomes, rendered
