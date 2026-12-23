@@ -819,7 +819,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   Livia's thrombophilia report: "highlight stuff with red which are high risk and we should give them first").
   `report_logic.apply_risk_order` marks a read row of a directional module higher risk by the summary card's own rule
   (`_variant_sign` < 0), so every counted row is marked; it sorts higher-risk, then lower-risk, then the rest, each by
-  `priority` (high first), stably, after read before inferred; inferred rows are never marked. Each marked row gets an
+  `priority` (high first), stably, after read before inferred; inferred rows are never marked. Nor is a row whose effect cell says the study's version cannot be matched to the reader's (`unmatched_to_reader`, `_reader_sign`: strand unconfirmed, or a size with no allele to count), which also leaves the section's counts and chips: an unknown was shown as a yes (the module seat's review of Bones, joints and pain, 2026-12-23). Each marked row gets an
   anchor (`risk_anchor`, `tabindex=-1`), a red tint and a *Higher risk* badge; the section lists them under its summary
   card (whose count links there), a multi-section report lists all of them at the top (a comparison does not: 581 chips tied to no person on the seven-person page, Anton, 2026-12-22; its sections' own tables mark them per person), and `revealRow` opens a row past
   the preview or in a fold and focuses it. Tests: `tests/test_report_logic.py` (the reveal runs in node).

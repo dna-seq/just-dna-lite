@@ -2321,7 +2321,9 @@ def test_a_weightless_module_orders_by_tier_then_direction_then_effect(tmp_path:
         "conclusion": ["c"] * len(rows), "weight": [None] * len(rows),
         "state": [d for _, d, _ in rows.values()], "direction": [d for _, d, _ in rows.values()],
         "flags": [[t] for t, _, _ in rows.values()], "effect_size": [e for _, _, e in rows.values()],
-        "effect_measure": ["OR"] * len(rows),
+        # The allele each study measured: without one the effect cell says the study's version cannot be matched
+        # to the reader's, and such a row is no longer marked higher or lower risk (2026-12-23).
+        "effect_measure": ["OR"] * len(rows), "effect_allele": ["G"] * len(rows),
     }, schema_overrides={"weight": pl.Float64}).write_parquet(path)
     info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(path))
     order = [v["rsid"] for v in report_logic.build_module_report_data(path, "m", info)["variants"]]
@@ -3745,3 +3747,37 @@ def test_a_module_s_skipped_checks_are_named_with_why(tmp_path) -> None:
     assert 'title="Clinical significance"' in cells[0] and cells[0].count("<strong>") == 2
     assert "None recorded as skipped" in cells[1]
     assert "1 other had nothing to check" in cells[2] and "None recorded" not in cells[2] and "<strong>" not in cells[2]
+
+
+def test_a_row_the_study_cannot_be_matched_to_is_neither_marked_nor_counted_higher_risk() -> None:
+    """The module seat's review of Bones, joints and pain, 2026-12-23: a red Higher risk badge over "The study's
+    version cannot be matched to yours ... No effect is shown for you", and the row counted and listed."""
+    def row(rsid: str, **more) -> dict:
+        return {"rsid": rsid, "weight": 0.0, "state": "significant", "direction": "risk", "restored": False,
+                "priority": "high", **more}
+    matched = row("rs1", effect_size=1.3, effect_measure="OR", effect_allele="T")
+    strand = row("rs2", effect_size=1.3, effect_measure="OR", effect_allele="T", no_bar="strand_unconfirmed")
+    no_allele = row("rs3", effect_size=1.3, effect_measure="OR", effect_allele="")
+    unsized = row("rs4")  # a ClinVar-style finding: a direction, no size, nothing to match
+    rows = [strand, no_allele, matched, unsized]
+    risky = report_logic.apply_risk_order(rows, True, "m")
+    assert [v["rsid"] for v in risky] == ["rs1", "rs4"]
+    assert [v["rsid"] for v in rows[:2]] == ["rs1", "rs4"]  # the marked rows lead
+    for v in (strand, no_allele):
+        assert not v["higher_risk"] and not v["lower_risk"] and "risk_anchor" not in v
+        assert report_logic.unmatched_to_reader(v) and report_logic._reader_sign(v) == 0
+    assert report_logic._reader_sign(matched) < 0 and report_logic._reader_sign(unsized) < 0
+    # The effect cell's own rule and this one agree: the same rows read "cannot be matched".
+    for v in (strand, no_allele):
+        full = {**v, "effect_unit": "", "genotype": ["A", "T"], "ref": "A", "alts": ["T"]}
+        assert "cannot be matched to yours" in report_logic._study_estimate(full)["text"]
+
+
+def test_a_studies_table_with_no_conclusion_anywhere_has_no_conclusions_column() -> None:
+    template = report_environment().from_string(
+        '{% from "longevity_report.html.j2" import studies_table with context %}{{ studies_table(v, "t") }}')
+    study = {"pmid": "1", "population": "p", "study_design": "gwas", "conclusion": ""}
+    empty = template.render(preview_row_limit=10, v={"studies": [study, dict(study, pmid="2")]})
+    assert "Conclusions" not in empty and empty.count("<td") == 6
+    some = template.render(preview_row_limit=10, v={"studies": [study, dict(study, pmid="2", conclusion="It replicated.")]})
+    assert "<th>Conclusions</th>" in some and "It replicated." in some and some.count("<td") == 8

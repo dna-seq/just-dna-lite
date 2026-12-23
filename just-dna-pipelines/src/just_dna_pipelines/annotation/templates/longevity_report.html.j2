@@ -1834,6 +1834,9 @@ window.addEventListener("scroll", function() {
                so the pair renders together or not at all. #}
             {% set show_test = v.studies | selectattr("statistical_test") | list | length > 0 %}
             {% set show_confidence = v.studies | selectattr("confidence") | list | length > 0 %}
+            {# A module whose studies carry no conclusion showed an empty column on every row, and on a phone a bare
+               label ending each study card (the module seat's review, 2026-12-23). #}
+            {% set show_conclusion = v.studies | selectattr("conclusion") | list | length > 0 %}
                 <div class="table-shell nested-table-shell">
                     <div class="table-scroll">
                     <table class="ui">
@@ -1844,7 +1847,7 @@ window.addEventListener("scroll", function() {
                                 <th>Study design</th>
                                 {% if show_test %}<th>Analysis</th>{% endif %}
                                 {% if show_confidence %}<th>Source confidence</th>{% endif %}
-                                <th>Conclusions</th>
+                                {% if show_conclusion %}<th>Conclusions</th>{% endif %}
                             </tr>
                         </thead>
                         <tbody id="{{ study_tbody_id }}">
@@ -1855,7 +1858,7 @@ window.addEventListener("scroll", function() {
                                 <td>{{ s.study_design }}</td>
                                 {% if show_test %}<td>{{ s.statistical_test }}</td>{% endif %}
                                 {% if show_confidence %}<td>{% if s.confidence %}{{ s.confidence }} <span style="color: var(--muted)">({{ s.confidence_unit }})</span>{% endif %}</td>{% endif %}
-                                <td>{{ s.conclusion }}</td>
+                                {% if show_conclusion %}<td>{{ s.conclusion }}</td>{% endif %}
                             </tr>
                             {% endfor %}
                         </tbody>

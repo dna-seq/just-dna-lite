@@ -1500,6 +1500,25 @@ _EVALUATIVE_DIRECTIONS = frozenset({"protective", "risk"})
 _PRIORITY_RANK = {"high": 0, "medium": 1, "low": 2}
 
 
+def unmatched_to_reader(variant: dict) -> bool:
+    """Whether the row's effect cell says the study's version cannot be matched to the reader's: the module marks
+    the allele's strand unconfirmed, or states a usable size with no allele to count (`_study_estimate`'s own
+    test, so the badge and the cell never disagree)."""
+    if variant.get("no_bar") == "strand_unconfirmed":
+        return True
+    return not str(variant.get("effect_allele") or "").strip() and _effect_per_copy(variant) is not None
+
+
+def _reader_sign(variant: dict) -> int:
+    """`_variant_sign` for a row as the reader meets it: 0 where the study's version cannot be matched to theirs.
+    Such a row said "No effect is shown for you" under a red *Higher risk* badge, was counted among the higher-risk
+    results and listed in their chips: an unknown shown as a yes (the module seat's review of Bones, joints and
+    pain, 2026-12-23: 13 rows on Anton's report, 11 on Livia's)."""
+    if unmatched_to_reader(variant):
+        return 0
+    return _variant_sign(variant.get("weight"), variant.get("state"), variant.get("direction"))
+
+
 def apply_risk_order(variants: list[dict], directional: bool, module_name: str) -> list[dict]:
     """Mark the read rows the section counts as higher risk, put them first, and return them (issue 46).
 
@@ -1511,7 +1530,7 @@ def apply_risk_order(variants: list[dict], directional: bool, module_name: str) 
     Each marked row gets an anchor the summary card and the report's list link to.
     """
     for v in variants:
-        sign = _variant_sign(v.get("weight"), v.get("state"), v.get("direction")) if directional and not v.get("restored") else 0
+        sign = _reader_sign(v) if directional and not v.get("restored") else 0
         v["higher_risk"] = sign < 0
         v["lower_risk"] = sign > 0
     variants.sort(key=lambda v: (bool(v.get("restored")), 0 if v["higher_risk"] else 1 if v["lower_risk"] else 2,
@@ -2692,8 +2711,8 @@ def build_longevity_report_data(
             variants.sort(key=lambda v: (-abs(v["weight"]), *_display_tiebreak(v)))
 
             called = _called(variants)
-            positive = sum(1 for v in called if _variant_sign(v["weight"], v["state"], v.get("direction")) > 0)
-            negative = sum(1 for v in called if _variant_sign(v["weight"], v["state"], v.get("direction")) < 0)
+            positive = sum(1 for v in called if _reader_sign(v) > 0)
+            negative = sum(1 for v in called if _reader_sign(v) < 0)
 
             categories[cat_key] = {
                 "title": cat_meta["title"],
@@ -2806,8 +2825,8 @@ def build_module_report_data(
         # Direction counts are weight-aware with a state fallback so weight-less protective
         # modules (superhuman) still tally as beneficial rather than 0 positive / 0 negative.
         called = _called(variants)
-        positive = sum(1 for v in called if _variant_sign(v["weight"], v["state"], v.get("direction")) > 0)
-        negative = sum(1 for v in called if _variant_sign(v["weight"], v["state"], v.get("direction")) < 0)
+        positive = sum(1 for v in called if _reader_sign(v) > 0)
+        negative = sum(1 for v in called if _reader_sign(v) < 0)
 
         module_weighted = module_authors_weights(module_name, module_info)
         apply_weight_visibility(variants, module_weighted)
