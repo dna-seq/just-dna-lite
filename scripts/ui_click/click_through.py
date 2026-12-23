@@ -55,11 +55,13 @@ EXIT_NOT_ASSESSED = 4
 FOMANTIC_TEAL = "rgb(0, 181, 173)"
 # Fomantic's icon font, which its stylesheet brings: an icon drawn in another family is an empty box.
 ICON_FONT = "Icons"
-FINISHED = ("succeeded", "partial", "failed", "cancelled")
+FINISHED = ("succeeded", "partial", "failed", "canceled")
 SEE_TIMEOUT_MS = 20_000
 SETTLE_MS = 1_200
 # The Analysis runs tab reads the jobs every 3 s while one is active: a run just started must show well within this.
 RUN_CARD_TIMEOUT_MS = 20_000
+# The module store is another server: the page waits on it, so the Catalog step allows it a minute.
+STORE_TIMEOUT_MS = 60_000
 
 # Console errors that are not the app's fault, each with its reason. Anything else fails the step.
 ALLOWED_CONSOLE: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -803,12 +805,20 @@ def step_catalog(walk: Walk) -> str:
     check(count == str(len(on_machine)), f"the panel's count to be {len(on_machine)}", count)
 
     page.wait_for_function("() => !document.body.innerText.includes('Reading the store')", timeout=60_000)
-    if walk.store_unreachable:
-        walk.see(page.locator(".ui.negative.message", has_text="The store could not be read"), "the page to say the store could not be read")
+    # What the store answered this page is read from the page, never from an earlier visit: `store_unreachable`
+    # stays set after one 502 (the start page's visit to the Catalog), while the store may answer this time. That
+    # failed the step once on GitHub (the lead, 2026-12-23). The store's own timing decides only which branch runs.
+    refused = page.locator(".ui.negative.message", has_text="The store could not be read")
+    cards = page.locator(".store-card")
+    try:
+        refused.or_(cards).first.wait_for(state="visible", timeout=STORE_TIMEOUT_MS)
+    except PlaywrightTimeout:
+        raise StepFailed(f"the store's cards, or the page saying the store could not be read, within {STORE_TIMEOUT_MS // 1000} s",
+                         short(page.locator(".main-area").first.inner_text(), 200)) from None
+    if refused.is_visible():
+        check(walk.store_unreachable, "a 502 from /api/store/ behind the page's “The store could not be read”", "no such answer was seen")
         store_words = "the store was unreachable (502), which the page said"
     else:
-        cards = page.locator(".store-card")
-        walk.see(cards, "the store's cards")
         store = walk.get("/api/store/modules?q=&page=1&per_page=50")
         check(cards.count() == len(store["items"]), f"a card for each of the store's {len(store['items'])} modules on the page", cards.count())
         total = banner.locator("strong").inner_text().strip()
