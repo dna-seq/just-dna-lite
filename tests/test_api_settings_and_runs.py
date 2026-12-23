@@ -53,6 +53,7 @@ NEW_ROUTES = {
     ("GET", "/api/settings/local-model"),
     ("PUT", "/api/settings/local-model"),
     ("POST", "/api/settings/local-model/test"),
+    ("POST", "/api/explain-local"),
     ("GET", "/api/registry/stores"),
     ("PUT", "/api/registry/stores/{key}/token"),
     ("GET", "/api/registry/local-modules"),
@@ -390,6 +391,103 @@ def test_test_connection_gives_up_after_its_bound(client: TestClient, monkeypatc
         answer = client.post("/api/settings/local-model/test", json={"base_url": url}).json()
     assert answer["ok"] is False
     assert url in answer["message"] and "did not list its models within 0.5 seconds" in answer["message"]
+
+
+# --- A report's Local model button ------------------------------------------------------------------------
+
+REPORT_HTML = ('<html><head><title>r</title></head><body><div class="ai-explain-links" data-q="Explain%20rs1">'
+               '<a class="ai-explain-link" href="https://chatgpt.com/?q=">x</a></div></body></html>')
+
+
+def add_report(home: Path) -> Path:
+    reports = add_prepared_sample(home, "alice", "s1") / "reports"
+    reports.mkdir()
+    (reports / "report.html").write_text(REPORT_HTML, encoding="utf-8")
+    return reports / "report.html"
+
+
+def test_a_served_report_and_comparison_gain_the_button_only_while_a_model_is_set_up(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = add_report(home)
+    comparison = home / "output" / "alice" / "comparisons" / "both.html"
+    comparison.parent.mkdir(parents=True)
+    comparison.write_text(REPORT_HTML, encoding="utf-8")
+    views = ("/api/reports/alice/s1/report.html", "/api/users/alice/comparisons/both.html")
+    for view in views:
+        assert client.get(view).content == report.read_bytes()
+
+    monkeypatch.setenv(local_llm.BASE_URL_ENV, "http://127.0.0.1:11434/v1")
+    monkeypatch.setenv(local_llm.MODEL_ENV, "llama3.2")
+    monkeypatch.setenv(local_llm.API_KEY_ENV, SECRET)
+    for view in views:
+        served = client.get(view)
+        assert served.status_code == 200 and served.headers["content-type"].startswith("text/html")
+        head, _, body = served.text.rpartition("</head>")   # the button's own code mentions the tag in a comment
+        assert body == REPORT_HTML.partition("</head>")[2], "the report itself is unchanged"
+        assert head.startswith(REPORT_HTML.partition("</head>")[0])
+        assert f'"endpoint": "{local_model.EXPLAIN_PATH}"' in head and '"model": "llama3.2"' in head
+        assert head.count(f"window.{local_llm.REPORT_CONFIG_GLOBAL} =") == 1
+        assert SECRET not in served.text
+    # A saved copy has no backend to ask: byte for byte, whatever is set up.
+    assert client.get(views[0] + "/download").content == report.read_bytes()
+    # An address that is not a URL counts as no model.
+    monkeypatch.setenv(local_llm.BASE_URL_ENV, "localhost:11434")
+    assert client.get(views[0]).content == report.read_bytes()
+
+
+def test_the_public_demo_serves_reports_without_the_button(client: TestClient, home: Path,
+                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    reports = add_prepared_sample(home, "public", "open") / "reports"
+    reports.mkdir()
+    (reports / "report.html").write_text(REPORT_HTML, encoding="utf-8")
+    monkeypatch.setenv(local_llm.BASE_URL_ENV, "http://127.0.0.1:11434/v1")
+    monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "true")
+    assert client.get("/api/reports/public/open/report.html").text == REPORT_HTML
+
+
+def test_the_question_is_answered_by_the_saved_model_as_streamed_text(
+    client: TestClient, upstream: FakeUpstream, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    monkeypatch.setenv(local_llm.BASE_URL_ENV, upstream.base_url)
+    question = "Explain rs1 A/G\nin plain words: żółć"
+    before = len(upstream.received)
+    answer = client.post(local_model.EXPLAIN_PATH, json={"prompt": f"  {question}  "})
+    assert answer.status_code == 200, answer.text
+    assert answer.headers["content-type"].startswith("text/plain")
+    model = answer.headers["x-local-model"]
+    assert answer.text == upstream.answer_for(model, question)
+    assert len(upstream.received) == before + 1
+
+
+@pytest.mark.parametrize(("setup", "prompt", "code", "needle"), [
+    ("none", "Explain rs1", 503, "No local model is set up"),
+    ("configured", "   ", 422, "empty"),
+    ("configured", "x" * (local_llm.MAX_PROMPT_CHARS + 1), 413, f"the limit is {local_llm.MAX_PROMPT_CHARS}"),
+    ("immutable", "Explain rs1", 403, "public demo"),
+])
+def test_a_question_that_cannot_be_asked_never_reaches_the_model(
+    client: TestClient, upstream: FakeUpstream, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+    setup: str, prompt: str, code: int, needle: str,
+) -> None:
+    if setup != "none":
+        monkeypatch.setenv(local_llm.BASE_URL_ENV, upstream.base_url)
+    if setup == "immutable":
+        monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "true")
+    before = len(upstream.received)
+    response = client.post(local_model.EXPLAIN_PATH, json={"prompt": prompt})
+    assert response.status_code == code and needle in response.json()["detail"]
+    # Another site can post text/plain without a preflight; only a JSON body is read.
+    plain = client.post(local_model.EXPLAIN_PATH, content=b'{"prompt": "Explain rs1"}', headers={"content-type": "text/plain"})
+    assert plain.status_code in (403, 422)
+    assert len(upstream.received) == before
+
+
+def test_a_model_server_that_is_not_running_is_named_in_a_502(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    dead = f"http://127.0.0.1:{free_port()}/v1"
+    monkeypatch.setenv(local_llm.BASE_URL_ENV, dead)
+    answer = client.post(local_model.EXPLAIN_PATH, json={"prompt": "Explain rs1"})
+    assert answer.status_code == 502 and dead in answer.text
 
 
 # --- The module store account and publishing --------------------------------------------------------------

@@ -1,4 +1,5 @@
 import { createResource, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
+import LocalModelSettings from "./LocalModelSettings";
 import { getPrsSummary, getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, reportDownloadUrl, buildText, canDo, speciesProblem, type ReportFile, type SampleInfo } from "../api/client";
 import { CohortPrsTab } from "./CohortPrs";
 import { ModulePicker } from "./ModulePicker";
@@ -311,6 +312,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
                 </Show>
               </Match>
             </Switch>
+            <LocalModelSettings />
           </Match>
           <Match when={tab() === "prs" && showPrs()}>
             <CohortPrsTab sourceKey={props.sample.sample_id} members={[props.sample.sample_id]}

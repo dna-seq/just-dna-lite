@@ -298,6 +298,26 @@ export const listStoreModules = (store: string | null, query: string, page: numb
 
 export const listSpecies = (): Promise<Species[]> => get("/api/species");
 
+/** The saved local model settings (`just_dna_lite.api.local_model`). The API key is never sent back. */
+export interface LocalModelSettings {
+  available: boolean;
+  base_url: string;
+  model: string;
+  api_key_set: boolean;
+  configured: boolean;
+}
+
+export interface LocalModelForm { base_url: string; model: string; api_key: string | null; clear_api_key?: boolean }
+
+export const getLocalModelSettings = (): Promise<LocalModelSettings> => get("/api/settings/local-model");
+
+export const saveLocalModelSettings = (form: LocalModelForm): Promise<LocalModelSettings> =>
+  request("/api/settings/local-model", { method: "PUT", body: form });
+
+/** Ask the server at the form's address which models it has; a null key means the saved one (sent to the saved address only). */
+export const testLocalModelConnection = (form: Omit<LocalModelForm, "clear_api_key">): Promise<{ ok: boolean; message: string }> =>
+  request("/api/settings/local-model/test", { method: "POST", body: form });
+
 const storeModulePath = (m: { namespace: string; name: string }): string =>
   `/api/store/modules/${encodeURIComponent(m.namespace)}/${encodeURIComponent(m.name)}`;
 

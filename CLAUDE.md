@@ -1161,6 +1161,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   hidden in immutable mode) saves through `set_env_var`; its Test connection is a background event
   (`local_llm.check_connection`). Tests: `tests/test_local_model_explain.py` (a real fake upstream
   under uvicorn).
+- **The new app serves the same button** (`just_dna_lite.api.local_model`): `GET /api/reports/...` and
+  `GET /api/users/{user}/comparisons/{name}` go through `serve_report` (the button added while a model is set up, else
+  the file byte for byte; the download route never), `POST /api/explain-local` is the same route with the same
+  refusals, and `ui/src/components/LocalModelSettings.tsx` is the folded *Local model* form under a sample's and a
+  cohort's Reports tab (address, model, API key, Save, Test connection, Remove the saved key; not drawn on a public
+  demo). Tests: `tests/test_api_settings_and_runs.py`.
 - **Results in the web UI use the same local model through `webui.local_explain.LocalModelExplainMixin`**: a
   state mixes it in and overrides `_local_explain_request` (subject + prompt); the answer streams into
   state (`stream_explanation`, pushed every 0.25 s) and `webui.components.local_explain.local_explain_panel`

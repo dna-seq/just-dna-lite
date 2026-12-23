@@ -136,6 +136,7 @@ EXPECTED_ROUTES = {
     ("GET", "/api/settings/local-model"),
     ("PUT", "/api/settings/local-model"),
     ("POST", "/api/settings/local-model/test"),
+    ("POST", "/api/explain-local"),
     ("GET", "/api/registry/stores"),
     ("PUT", "/api/registry/stores/{key}/token"),
     ("GET", "/api/registry/local-modules"),

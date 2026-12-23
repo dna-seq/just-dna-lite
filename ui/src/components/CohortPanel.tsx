@@ -1,4 +1,5 @@
 import { createMemo, createResource, createSignal, For, Match, onCleanup, Show, Switch, type Resource, type Signal } from "solid-js";
+import LocalModelSettings from "./LocalModelSettings";
 import {
   getCohortPrs,
   getCohortPrsChart,
@@ -388,6 +389,7 @@ export function CohortView(props: ViewProps) {
                 );
               }}
             </Show>
+            <Show when={!viewing()}><LocalModelSettings /></Show>
             <Show when={viewing()}>
               {(shown) => (
                 <div class="report-viewer">

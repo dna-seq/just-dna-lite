@@ -406,9 +406,9 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         response_class=FileResponse,
         responses={200: {"content": {"text/html": {}}, "description": "The report as it was written"}},
     )
-    def get_report(user: str, sample: str, name: str) -> FileResponse:
-        """One report's HTML, byte for byte."""
-        return FileResponse(resolve_report_file(user, sample, name), media_type="text/html")
+    def get_report(user: str, sample: str, name: str) -> Response:
+        """One report's HTML: byte for byte, or with the Local model button while a local model is set up."""
+        return local_model.serve_report(resolve_report_file(user, sample, name))
 
     @app.get(
         "/api/reports/{user}/{sample}/{name}/download",
@@ -1062,9 +1062,9 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         response_class=FileResponse,
         responses={200: {"content": {"text/html": {}}, "description": "The comparison as it was written"}},
     )
-    def get_comparison(user: str, name: str) -> FileResponse:
-        """One comparison's HTML, byte for byte."""
-        return FileResponse(resolve_comparison_file(user, name), media_type="text/html")
+    def get_comparison(user: str, name: str) -> Response:
+        """One comparison's HTML: byte for byte, or with the Local model button while a local model is set up."""
+        return local_model.serve_report(resolve_comparison_file(user, name))
 
     app.include_router(predictions.router)
     app.include_router(local_model.router)

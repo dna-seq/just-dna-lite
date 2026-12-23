@@ -657,3 +657,12 @@ body:has(.faq-page) { background: #f9fafb; }
   .prs-add-input.ui.action.input > input { flex: 1 1 100%; min-width: 0; width: 100%; border-radius: 0.28rem; border-right-color: rgba(34, 36, 38, 0.15); }
   .prs-add-input.ui.action.input > .button, .prs-add > .ui.button { flex: 1 1 100%; margin: 0; border-radius: 0.28rem; white-space: normal; }
 }
+
+/* The Local model form under a Reports tab: folded, its heading saying whether a model is set up. */
+.local-model-settings { margin-top: 18px; border: 1px solid #e3dff5; border-left: 4px solid #6435c9; border-radius: 6px; background: #fff; padding: 0 14px; }
+.local-model-settings > summary { cursor: pointer; padding: 11px 0; font-weight: 700; color: #4a2a9a; display: flex; align-items: center; gap: 8px; }
+.local-model-settings > summary .icon { margin: 0; }
+.local-model-settings[open] { padding-bottom: 14px; }
+.local-model-settings .ui.form { max-width: 560px; }
+.local-model-settings .field small { display: block; margin-top: 3px; }
+.local-model-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
