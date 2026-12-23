@@ -34,6 +34,20 @@ says which species and assembly it is for), discovery and the module picker filt
 species and assembly, and PRS and restoration staying human-only with the reason said. No species is added before the
 design is agreed.
 
+## RM23 — Finer ancestry from a present-day reference panel (Human Origins), small for the user
+
+**State:** unattended: design and check only, nothing built · **Owner:** report-ui-builder (the report and
+`sample_ancestry.py`); the panel's build belongs upstream (just-vcf's panel builder, just-prs's inference),
+reached through correspondence; astra checks the compact format and the validation
+
+Anton, 2026-12-22, through kron-fm/astra (654104490): add the present-day Human Origins panel for unphased uploads,
+and keep what a user downloads small. Today a sample's ancestry is just-prs's 1000 Genomes superpopulation, with a
+finer label kept in `fine_population` and shown since a6f20ff. Before anything ships: the panel's licence allows
+distributing derived files; it is built once offline on GRCh38 (just-vcf's builder targets GRCh37); allele alignment
+is checked on unphased files with uneven marker coverage; a finer label is claimed only after held-out people,
+relatives kept together and whole missing regions are tested; the current broad result stays as it is beside any
+regional one until the comparison is done.
+
 ## RM6 — The open issues, sorted into plan or answered
 
 **State:** unattended: the rest of the open issues; #7, #10 and #11 answered and closed and #17 answered on 2026-11-20 (desk #68), #19 and #20 planned as RM10 · **Owner:** correspondence
