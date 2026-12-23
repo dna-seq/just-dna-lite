@@ -373,6 +373,7 @@ body { background: var(--tint); }
 .undo-strip.ui.message { margin: 0 0 8px; padding: 8px 12px; border-radius: var(--round); }
 .add-samples-head { position: sticky; top: 0; z-index: 2; background: #fff; padding-bottom: 8px; }
 .add-list li.add-repeat { background: #fff8ec; }
+.add-list li.add-download { background: #fffaf3; }
 .repeat-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: #8a5a00; font-size: 0.88rem;
   margin-top: 4px; padding: 6px 8px; border: 1px solid #f2c97d; border-radius: 6px; background: #fff3dc; }
 .repeat-note > span { flex: 1 1 18em; }

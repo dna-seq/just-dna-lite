@@ -277,7 +277,7 @@ editor* button at its foot, which opens every sample grouped by folder with a se
 left the sidebar). A sample opens on its banner (*New analysis*) and tabs (Reports first, Polygenic scores, Files; the look
 in docs/DESIGN.md, "The page and its tabs"). A cohort opens on the banner with *New analysis*, its members as chips, and
 three tabs: **About cohort first** (name and About text, the API's `description`, edited in place; who is in it and where
-each file is; Add samples; Delete; an example is read-only with *Make it my cohort*), Reports (the comparisons of exactly
+each file is; Add samples, whose list also offers each public genome no folder holds yet (`public_not_downloaded`, added under the id it will get, then fetched by the cohort's Download; a sample may sit in several cohorts: Anton, 2026-12-23); Delete; an example is read-only with *Make it my cohort*), Reports (the comparisons of exactly
 these people, then each person's own reports; a comparison opens inside the view, in a frame a window high with *All reports* and *Full screen*, a Ctrl or middle click still opening a new tab: Anton, 2026-12-22, "fine to use the panel", desk #236's default) and Polygenic scores. Each *New analysis* item names the tab it fills; while
 its run goes that tab carries a running badge and pulses, and the run opens it; a comparison started there heads each column
 with the person's name (`ui/src/components/CohortPanel.tsx`: `CohortCard`, `CohortView`; `SampleView.tsx`: `SampleView`,

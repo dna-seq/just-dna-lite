@@ -477,9 +477,11 @@ export default function SampleBrowser() {
               <CohortView
                 user={cohortUser() ?? ""}
                 cohort={openCohort() ?? null}
-                knownLabel={(id) => exampleList().flatMap((e) => e.members).find((m) => m.sample_id === id)?.label}
+                knownLabel={(id) => exampleList().flatMap((e) => e.members).find((m) => m.sample_id === id)?.label
+                  ?? (listing.error ? undefined : listing()?.public_not_downloaded.find((g) => g.filename.replace(/\.vcf(\.gz)?$/, "") === id.split("/").pop())?.label)}
                 readOnly={readOnly()}
                 samples={samples()}
+                downloadable={listing.error ? [] : (listing()?.public_not_downloaded ?? [])}
                 comparisons={comparisons}
                 onChange={(c) => { const cohort = openCohort(); return cohort ? change(cohort, c) : Promise.resolve(false); }}
                 onDelete={() => { const cohort = openCohort(); if (cohort) void remove(cohort); }}

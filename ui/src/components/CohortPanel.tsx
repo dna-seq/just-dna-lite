@@ -16,6 +16,7 @@ import {
   type ExampleCohort,
   buildText,
   type JobView,
+  type PublicSample,
   type ReportFile,
   type SampleInfo,
 } from "../api/client";
@@ -80,6 +81,8 @@ interface ViewProps {
   knownLabel?: (id: string) => string | undefined;
   readOnly: boolean;
   samples: SampleInfo[];
+  /** Public genomes no folder holds yet (`public_not_downloaded`): Add samples offers them too (Anton, 2026-12-23). */
+  downloadable?: PublicSample[];
   comparisons: Resource<ComparisonFile[]>;
   /** A module's title (`/api/modules`), else its name. */
   moduleTitle: (name: string) => string;
@@ -613,6 +616,16 @@ function AboutCohort(props: ViewProps & {
         (!q || [sample.sample, sample.label ?? "", sample.user, ...sample.aliases].some((t) => t.toLowerCase().includes(q))),
     );
   };
+  // Public genomes not on this machine, under the id each gets once downloaded into this cohort's folder
+  // (`<user>/<file stem>`, the API's `future_sample_id`); the cohort's own Download then fetches them.
+  const toFetch = () => {
+    const q = query().trim().toLowerCase();
+    return (props.downloadable ?? [])
+      .map((genome) => ({ genome, id: `${props.user}/${genome.filename.replace(/\.vcf(\.gz)?$/, "")}` }))
+      .filter(({ genome, id }) =>
+        !props.allIds.includes(id) &&
+        (!q || [genome.label, genome.alias, genome.filename].some((t) => t.toLowerCase().includes(q))));
+  };
   // A candidate that looks like a sample already in the cohort: the same label (a public genome's person) or the same
   // file name in another folder. Adding it stays possible, as a deliberate second analysis of one person.
   const repeats = (sample: SampleInfo) => {
@@ -827,7 +840,7 @@ function AboutCohort(props: ViewProps & {
             </div>
             <button type="button" class="ui small basic button" onClick={() => props.onAdding(false)}>Done</button>
           </div>
-          <Show when={candidates().length > 0} fallback={<p class="muted">No other sample{query() ? ` matches “${query()}”` : " on this machine"}.</p>}>
+          <Show when={candidates().length > 0 || toFetch().length > 0} fallback={<p class="muted">No other sample{query() ? ` matches “${query()}”` : " on this machine or to download"}.</p>}>
             <ul class="add-list">
               <For each={candidates()}>
                 {(sample) => {
@@ -869,6 +882,20 @@ function AboutCohort(props: ViewProps & {
                     </li>
                   );
                 }}
+              </For>
+              <For each={toFetch()}>
+                {({ genome, id }) => (
+                  <li class="add-download">
+                    <span class="add-name">
+                      <b>{genome.label}</b>{" "}
+                      <span class="ui mini basic orange label"><i class="cloud download icon" aria-hidden="true" />Public genome, to download</span>{" "}
+                      <span class="muted">{genome.filename} · {genome.reference_genome} · {genome.license}. It joins the cohort now; Download above fetches it from Zenodo.</span>
+                    </span>
+                    <button type="button" class="ui mini teal button" disabled={busy()} onClick={() => void add(id)}>
+                      <i class="plus icon" aria-hidden="true" />Add
+                    </button>
+                  </li>
+                )}
               </For>
             </ul>
           </Show>
