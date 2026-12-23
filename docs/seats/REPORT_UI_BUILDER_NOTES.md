@@ -33,6 +33,16 @@ Anton clicked through the pair page tonight and sent ten points in `#just-dna-li
 7. Effect bars missing on some rows are the curation side's data (its RM32: 819 rows hold a size with no per-copy
    unit; PCSK9 rs11591147 holds none). Mine: draw the study's dot larger and drop the sentence under it.
 
+8. **Name the checks a module skipped** (the curator through the lead, 654122440; the module seat, 654129305): each
+   entry of the manifest's `verification.checks` carries `skipped` (`no_reference`: nothing to compare against, the
+   module's gap; `nothing_to_check`: not applicable), `source` and counts. Show them where a module's limits are
+   shown (Technical details), never beside a result, and word the two reasons apart.
+
+**Done since:** the coverage note stands outside the *How to read this section* fold (e193169). vl-convert became a
+runtime dependency (the lead's 69639f2) after my chart commit broke installs without dev; the image is green.
+**The reset I asked for twice could not be typed:** the pane's input line holds unsent text; told Anton in the
+channel. The tooling seat asked Anton for a rule that lets a seat post files to its own channel (654133444).
+
 **The family page is not posted.** The auto mode classifier refused the upload twice, the second time after Anton
 wrote it is allowed (654112214). I told him with the one line that posts it (654115951) and filed it with the tooling
 seat (654116099). File: `runs/grid/fam/family.zip` (rendered at 3e21f52: grid and merged scores, no cell click, no
