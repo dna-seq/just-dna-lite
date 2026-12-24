@@ -1413,3 +1413,39 @@ class TestEitherLetterAtAPosition:
                                          "phased_alleles": phased[k], "phase_set": 7})
                     if (k := f"{e.chrom}:{e.start}") in phased else e for e in evidence]
         assert _pairs(call_gene("m", gene, evidence)) == {("*2", "*38")}   # never *1/*2: that needs G on the other copy
+
+
+class TestEitherAsTwoLines:
+    """Format 0.13 refuses an ambiguity letter, so "either" is two lines for one haplotype and position."""
+
+    def test_two_single_letter_lines_fold_into_either(self) -> None:
+        from just_dna_pipelines.annotation.phenotype_caller import _with_alternative
+
+        assert _with_alternative(None, "T", "m", "*45", "12:1") == "T"
+        assert _with_alternative("T", "C", "m", "*45", "12:1") == "Y"
+        assert _with_alternative("C", "T", "m", "*45", "12:1") == "Y"            # the order of the lines is nothing
+        assert _with_alternative("A", "G", "m", "*2", "10:1") == "R"
+        assert _with_alternative("R", "C", "m", "*x", "1:1") == "V"              # a third line widens the set
+        assert _with_alternative("T", "T", "m", "*45", "12:1") == "T"            # a repeated line is one line
+
+    def test_alternatives_that_are_not_single_letters_keep_the_first_line(self) -> None:
+        from just_dna_pipelines.annotation.phenotype_caller import _with_alternative
+
+        assert _with_alternative("T", "TC", "m", "*x", "1:1") == "T"
+        assert _with_alternative("<DEL:1>", "A", "m", "*x", "1:1") == "<DEL:1>"
+
+    def test_a_compiled_module_with_two_lines_reads_them_as_either(self, tmp_path: Path, abo_def: GeneDefinition) -> None:
+        """Through `load_phenotype_definition` on a real table: the fixture's haplotypes with one line added."""
+        module_dir = compile_fixture("abo_phenotype", tmp_path / "abo")
+        table = pl.read_parquet(module_dir / "haplotypes.parquet")
+        single = table.filter(pl.col("ref").str.len_chars() == 1, pl.col("allele").str.len_chars() == 1).row(0, named=True)
+        other = next(b for b in "ACGT" if b not in (single["ref"], single["allele"]))
+        pl.concat([table, pl.DataFrame([{**single, "allele": other}], schema=table.schema)]).write_parquet(
+            module_dir / "haplotypes.parquet")
+        gene = load_phenotype_definition("abo_phenotype", probe_local(module_dir, "abo_phenotype")).genes[single["gene"]]
+        key = f"{single['chrom']}:{single['start']}"
+        from just_dna_pipelines.annotation.phenotype_caller import either_letters
+
+        assert either_letters(gene.haplotype_alleles[single["haplotype_name"]][key]) == {single["allele"], other}
+        assert {single["allele"], other, single["ref"]} <= gene.site_meta[key]["alleles"]
+        assert not any(len(a) == 1 and a not in "ACGT" for a in gene.site_meta[key]["alleles"])   # no code among letters

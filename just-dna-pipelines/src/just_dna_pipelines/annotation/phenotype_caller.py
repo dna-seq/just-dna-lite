@@ -79,6 +79,29 @@ def either_letters(allele: Optional[str]) -> Optional[frozenset[str]]:
     return EITHER_LETTERS.get(allele.upper()) if allele is not None and len(allele) == 1 else None
 
 
+_CODE_OF_LETTERS: dict[frozenset[str], str] = {letters: code for code, letters in EITHER_LETTERS.items()}
+
+
+def _with_alternative(held: Optional[str], allele: str, module: str, haplotype: str, key: str) -> str:
+    """A haplotype's allele at a site once another line for the same haplotype and site is read.
+
+    The format (0.13) refuses an ambiguity letter in ``allele`` but keys a haplotype line by its allele too, so
+    "either T or C" is written as two lines, `*45, rs4149056, T` and `*45, rs4149056, C` (just-dna-curation,
+    2026-12-24). They are alternatives, never two requirements: single letters fold into the ambiguity code of
+    their union. Alternatives that are not single letters (an indel beside a base) have no such code; the first
+    line is kept and the rest is logged, never silently merged.
+    """
+    if held is None or held == allele:
+        return allele
+    letters = (either_letters(held) or frozenset(held.upper())) | (either_letters(allele) or frozenset(allele.upper()))
+    single = all(len(a) == 1 and (either_letters(a) is not None or a.upper() in "ACGT") for a in (held, allele))
+    if single and letters in _CODE_OF_LETTERS:
+        return _CODE_OF_LETTERS[letters]
+    log_message(message_type="phenotype_caller", step="haplotype_alternatives_not_read", module=module,
+                haplotype=haplotype, site=key, kept=held, ignored=allele)
+    return held
+
+
 def _fits_letter(allele: str, observed: str) -> bool:
     """Whether a copy described by ``allele`` (a letter, or an ambiguity code) can show ``observed``."""
     allowed = either_letters(allele)
@@ -283,7 +306,8 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
         for row in gene_haps.iter_rows(named=True):
             name = row["haplotype_name"]
             key = _site_key(row["chrom"], row["start"])
-            haplotype_alleles.setdefault(name, {})[key] = row["allele"]
+            haplotype_alleles.setdefault(name, {})[key] = _with_alternative(
+                haplotype_alleles.get(name, {}).get(key), row["allele"], module_name, name, key)
             meta = site_meta.setdefault(
                 key,
                 {
