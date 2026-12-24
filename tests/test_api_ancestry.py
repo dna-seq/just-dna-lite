@@ -32,12 +32,19 @@ ANCESTRY_ROUTES = {
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/ancestry"),
     ("POST", "/api/users/{user}/cohorts/{cohort_id}/ancestry"),
 }
-MODEL_IDS = ["superpopulation", "fine_population", "gnomad_mixture"]
+MODEL_IDS = ["superpopulation", "fine_population", "gnomad_mixture", "ancient_mixture"]
 POPULATION_RESULT = {"ranked": [{"label": "EUR", "name": "European", "probability": 0.98}], "broad_group": "EUR",
                      "distance": None, "close_to_panel": None}
 MIXTURE_RESULT = {"shares": [{"group": "nfe", "name": "like gnomAD's non-Finnish European group", "share": 1.0,
                               "low": None, "high": None}],
                   "markers": {"called": 10, "restored": 5, "absent": 1}, "reading": models.MIXTURE_READING}
+ANCIENT_RESULT = {"shares": [{"group": "farmer", "name": "Early farmers", "share": 0.6, "low": 0.57, "high": 0.63},
+                             {"group": "steppe", "name": "Steppe herders", "share": 0.4, "low": 0.37, "high": 0.43},
+                             {"group": "whg", "name": "Western hunter-gatherers", "share": 0.0, "low": 0.0, "high": 0.02}],
+                  "markers": {"called": 10, "restored": 5, "absent": 1, "hard_region_mask": True},
+                  "intervals": True, "fit": "edge", "distance": 0.012, "distance_limit": 0.06,
+                  "note": models.ANCIENT_EDGE_NOTE, "reading": models.ANCIENT_READING}
+ANCIENT_OUTSIDE = {"fit": "outside", "distance": 0.31, "distance_limit": 0.06, "markers": {"called": 10}}
 
 
 @pytest.fixture
@@ -82,6 +89,7 @@ class Runners:
         self.asked: list[tuple[str, str, bool]] = []
         self.failing: set[str] = set()
         self.unassessable: set[str] = set()
+        self.outside: set[str] = set()
         monkeypatch.setattr(compute, "RUNNERS", {model_id: self._runner(model_id) for model_id in MODEL_IDS})
 
     def _runner(self, model_id: str) -> compute.Runner:
@@ -93,6 +101,10 @@ class Runners:
                 return Outcome("not_assessed", "too few sites")
             if model_id == "gnomad_mixture":
                 return Outcome("computed", result={**MIXTURE_RESULT, "intervals": intervals})
+            if model_id == "ancient_mixture":
+                if sample_dir.name in self.outside:
+                    return Outcome("not_assessed", models.ANCIENT_OUTSIDE_REASON, ANCIENT_OUTSIDE)
+                return Outcome("computed", result=ANCIENT_RESULT)
             return Outcome("computed", result=POPULATION_RESULT)
         return run
 
@@ -154,9 +166,10 @@ def test_the_models_are_listed_with_their_groups_caveats_and_whether_they_are_in
         assert (entry["title"], entry["description"], entry["kind"]) == (registered.title, registered.description, registered.kind)
     by_id = {m["id"]: m for m in listed}
     assert {i: m["installed"] for i, m in by_id.items()} == {
-        "superpopulation": True, "fine_population": False, "gnomad_mixture": True}
+        "superpopulation": True, "fine_population": False, "gnomad_mixture": True, "ancient_mixture": False}
     assert {i: m["kind"] for i, m in by_id.items()} == {
-        "superpopulation": "population", "fine_population": "population", "gnomad_mixture": "mixture"}
+        "superpopulation": "population", "fine_population": "population", "gnomad_mixture": "mixture",
+        "ancient_mixture": "mixture"}
     # The sentence a mixture may not be shown without is served with the model.
     assert models.MIXTURE_READING in by_id["gnomad_mixture"]["caveats"]
     assert all(g["name"].startswith("like gnomAD's") for g in by_id["gnomad_mixture"]["groups"])
@@ -174,7 +187,7 @@ def test_a_sample_s_state_goes_from_not_computed_to_computed_to_stale(
     before = before.json()
     assert before["species_refusal"] == ""
     assert states(before) == {"superpopulation": "not_computed", "fine_population": "not_installed",
-                              "gnomad_mixture": "not_computed"}
+                              "gnomad_mixture": "not_computed", "ancient_mixture": "not_installed"}
     assert all(set(m) == {"id", "status", "reason", "computed_at", "stale", "result"} for m in before["models"])
     assert all(m["result"] is None and m["computed_at"] is None and m["stale"] is False for m in before["models"])
     not_installed = {m["id"]: m["reason"] for m in before["models"]}["fine_population"]
@@ -199,7 +212,8 @@ def test_a_sample_s_state_goes_from_not_computed_to_computed_to_stale(
 
     after = {m["id"]: m for m in client.get(url).json()["models"]}
     assert {i: m["status"] for i, m in after.items()} == {
-        "superpopulation": "computed", "fine_population": "not_installed", "gnomad_mixture": "computed"}
+        "superpopulation": "computed", "fine_population": "not_installed", "gnomad_mixture": "computed",
+        "ancient_mixture": "not_installed"}
     assert after["superpopulation"]["result"] == POPULATION_RESULT
     assert after["gnomad_mixture"]["result"] == {**MIXTURE_RESULT, "intervals": True}
     assert after["gnomad_mixture"]["result"]["reading"] == models.MIXTURE_READING
@@ -335,7 +349,8 @@ def test_a_cohort_shows_every_member_in_order_and_one_job_runs_them_each_on_its_
     (home / "output" / "alice" / "raw" / NORMALIZED_PARQUET_NAME).unlink()
 
     after = {m["sample_id"]: states(m) for m in client.get(url).json()["members"]}
-    computed = {"superpopulation": "computed", "fine_population": "not_installed", "gnomad_mixture": "computed"}
+    computed = {"superpopulation": "computed", "fine_population": "not_installed", "gnomad_mixture": "computed",
+        "ancient_mixture": "not_installed"}
     assert after["alice/anna"] == computed == after["alice/ben"]
     assert after["alice/bad"]["superpopulation"] == "not_computed" and set(after["alice/rex"].values()) == {"not_assessed"}
     assert not (home / "output" / "alice" / "rex" / results.ANCESTRY_FILENAME).exists()
@@ -356,6 +371,52 @@ def test_a_model_that_gives_no_answer_makes_the_job_partial_and_names_its_reason
     assert [(s.status, s.error) for s in done.samples] == [("succeeded", "not assessed: gnomad_mixture (too few sites)")]
     shown = {m["id"]: m for m in client.get(url).json()["models"]}["gnomad_mixture"]
     assert (shown["status"], shown["reason"], shown["result"]) == ("not_assessed", "too few sites", None)
+
+
+def test_the_ancient_mixture_is_listed_and_a_sample_shows_each_of_its_states(
+        client: TestClient, home: Path, runners: Runners, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nothing in the routes or the worker names a model: the fourth one is served from the registry. Its
+    states for a sample: not installed, not computed, computed with its fit, and outside the model, where the
+    reason and the fit are served and no shares are."""
+    listed = {m["id"]: m for m in client.get("/api/ancestry/models").json()}["ancient_mixture"]
+    assert (listed["kind"], listed["installed"]) == ("mixture", False)
+    assert [g["id"] for g in listed["groups"]] == ["whg", "farmer", "steppe"]
+    assert listed["caveats"][0] == models.ANCIENT_READING and "CC0" in listed["reference"]["licence"]
+    assert [a["filename"] for a in listed["artefacts"]] == ["ancient_panel.parquet"]
+
+    add_sample(home, "alice", "near")
+    add_sample(home, "alice", "far")
+    near, far = "/api/samples/alice/near/ancestry", "/api/samples/alice/far/ancestry"
+    shown = {m["id"]: m for m in client.get(near).json()["models"]}["ancient_mixture"]
+    assert shown["status"] == "not_installed" and "ancient_panel.parquet" in shown["reason"]
+    refused = client.post(near, json={"models": ["ancient_mixture"]})
+    assert refused.status_code == 400 and "install-artefact ancient_mixture" in refused.json()["detail"]
+
+    panel = home / "panel.parquet"
+    panel.write_bytes(b"stand-in panel")
+    artefact = Artefact(filename="ancient_panel.parquet", size_bytes=panel.stat().st_size,
+                        sha256=artefacts.sha256_of(panel), description="test")
+    model = models.ANCIENT_MIXTURE.model_copy(update={"artefacts": (artefact,)})
+    monkeypatch.setitem(models.MODELS, model.id, model)
+    artefacts.install_artefact(model, panel)
+    assert {m["id"]: m for m in client.get("/api/ancestry/models").json()}["ancient_mixture"]["installed"] is True
+    assert states(client.get(near).json())["ancient_mixture"] == "not_computed"
+
+    done = ancestry_worker.run_ancestry(jobs.job_dir(client.post(near, json={"models": ["ancient_mixture"]}).json()["job_id"]))
+    assert done.status == "succeeded" and runners.asked == [("near", "ancient_mixture", False)]
+    shown = {m["id"]: m for m in client.get(near).json()["models"]}["ancient_mixture"]
+    assert (shown["status"], shown["reason"], shown["stale"]) == ("computed", "", False)
+    assert shown["result"] == ANCIENT_RESULT and shown["result"]["fit"] == "edge"
+
+    runners.outside.add("far")
+    done = ancestry_worker.run_ancestry(jobs.job_dir(client.post(far, json={}).json()["job_id"]))
+    assert done.status == "partial"  # a model that gave no answer
+    assert done.samples[0].error == f"not assessed: ancient_mixture ({models.ANCIENT_OUTSIDE_REASON})"
+    shown = {m["id"]: m for m in client.get(far).json()["models"]}
+    assert shown["superpopulation"]["status"] == "computed"
+    assert (shown["ancient_mixture"]["status"], shown["ancient_mixture"]["reason"]) == (
+        "not_assessed", models.ANCIENT_OUTSIDE_REASON)
+    assert shown["ancient_mixture"]["result"] == ANCIENT_OUTSIDE and "shares" not in shown["ancient_mixture"]["result"]
 
 
 def test_a_cohort_with_nobody_to_run_starts_no_job(client: TestClient, home: Path, mixture_installed: None, runners: Runners) -> None:

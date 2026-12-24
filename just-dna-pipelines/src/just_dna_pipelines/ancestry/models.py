@@ -201,6 +201,31 @@ NOT_CLOSE_READING = (
     "is from, and its probabilities say only which of them is nearest."
 )
 
+#: The three sources of the ancient mixture, as the panel's columns name them.
+ANCIENT_SOURCES: tuple[Group, ...] = (
+    Group(id="whg", name="Western hunter-gatherers"),
+    Group(id="farmer", name="Early farmers"),
+    Group(id="steppe", name="Steppe herders"),
+)
+
+#: What a share of the ancient mixture means. Shown with every such result.
+ANCIENT_READING = (
+    "A share says how much of the genome resembles ancient people of that group. The shares describe "
+    "populations of 5,000 to 9,000 years ago, not recent family."
+)
+
+#: Why a genome outside the model gets no shares.
+ANCIENT_OUTSIDE_REASON = (
+    "This model describes ancestry in Europe. Your genome is too different from any mixture of its three "
+    "sources for the numbers to mean anything."
+)
+
+#: Shown with the shares when a source is at zero.
+ANCIENT_EDGE_NOTE = (
+    "One of the three sources is at zero, which usually means ancestry this model has no source for (for "
+    "example from the Caucasus or the Near East). Read the shares with caution."
+)
+
 
 # --- the models --------------------------------------------------------------------------------
 
@@ -277,7 +302,8 @@ GNOMAD_MIXTURE = AncestryModel(
     kind="mixture",
     # 2: a file whose build nothing names reads its absent markers through the truncated likelihood, never as
     # reference (restoration's unknown-build gate, GitHub issue 54).
-    version=2,
+    # 3: a called marker inside the hard-region mask is left out, as an absent one there is.
+    version=3,
     groups=GNOMAD_GROUPS,
     reference=Reference(
         name="gnomAD v4.1 genomes, allele frequencies per genetic-ancestry group",
@@ -304,7 +330,52 @@ GNOMAD_MIXTURE = AncestryModel(
     ),
 )
 
-MODELS: dict[str, AncestryModel] = {m.id: m for m in (SUPERPOPULATION, FINE_POPULATION, GNOMAD_MIXTURE)}
+ANCIENT_MIXTURE = AncestryModel(
+    id="ancient_mixture",
+    title="Ancient sources of European ancestry",
+    description=(
+        "Compares the genome with ancient people whose DNA has been read and fits it as a mixture of three "
+        "groups of them: Western hunter-gatherers, early farmers and Steppe herders, from each group's allele "
+        "counts at 166,087 sites. " + ANCIENT_READING
+    ),
+    kind="mixture",
+    version=1,
+    groups=ANCIENT_SOURCES,
+    reference=Reference(
+        name="Allen Ancient DNA Resource (AADR) v62.0: Mallick et al. 2024, Scientific Data 11:182, "
+             "doi:10.1038/s41597-024-03031-7; 366 ancient people, in the Poseidon community archive's packaging",
+        licence="CC0 1.0 by the DataCite record of the Dataverse release (doi:10.7910/DVN/FFIDCW). The AADR asks "
+                "that the publications that produced the data be cited as well; that list has not been compiled "
+                "for this table",
+        source="https://doi.org/10.7910/DVN/FFIDCW",
+    ),
+    artefacts=(
+        Artefact(
+            filename="ancient_panel.parquet",
+            size_bytes=1_433_664,
+            sha256="fd1c98bb4c7a09aea88b8d184e57309ebd491232aa6442e2b2d07392d3feb77f",
+            description="166,087 autosomal sites (transversions, GRCh38) with each source's count of the alternate "
+                        "allele and of the alleles read.",
+        ),
+    ),
+    caveats=(
+        ANCIENT_READING,
+        "Nearly every European has all three, so a share says nothing about a country, a people or a family.",
+        "The method's own uncertainty is about 3 points, which is what the interval shows. Other published "
+        "methods give shares that differ from these by 5 to 10 points, so read them as rough proportions, and "
+        "do not compare two people's shares more finely than about 5 points.",
+        "It is for European ancestry only. A genome too far from every mixture of the three groups gets no "
+        "shares; one with a group at zero gets them with a warning.",
+        "A person of mixed ancestry can pass the model's own check and be given shares that mean nothing for "
+        "the rest of their ancestry: the check is necessary, not sufficient.",
+        "This is a research result, not a measurement: it was compared with published values for 21 "
+        "present-day populations and run on two real genomes.",
+    ),
+)
+
+MODELS: dict[str, AncestryModel] = {
+    m.id: m for m in (SUPERPOPULATION, FINE_POPULATION, GNOMAD_MIXTURE, ANCIENT_MIXTURE)
+}
 
 
 class UnknownModel(KeyError):

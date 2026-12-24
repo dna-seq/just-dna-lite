@@ -15,8 +15,13 @@ marker (``ABSENT_MODES``):
     the repository's own restoration rules decide (`just_dna_pipelines.annotation.restoration`): on a
     whole-genome, variant-only callset an absent marker is homozygous reference when no record was dropped
     there by the quality filter, the position lies outside the hard-region mask, and a passing call sits
-    within the flank; every other absent marker is missing and leaves the likelihood. When the callset
-    cannot be restored at all (an exome, a gVCF, a lifted file) `estimate_sample` falls back to ``truncated``.
+    within the flank; every other absent marker is missing and leaves the likelihood. **A marker inside the
+    mask leaves it whatever the file shows there**: restoration never reads an absent one as reference, so
+    keeping the ones the file calls would keep carriers and drop non-carriers, and missingness that depends
+    on the genotype biases the shares (1 to 3 points on real genomes; the independent review, 2026-12-24).
+    When the mask could not be loaded restoration runs without it, and `SampleMarkers.hard_region_mask`
+    says so. When the callset cannot be restored at all (an exome, a gVCF, a lifted file) `estimate_sample`
+    falls back to ``truncated``.
 ``truncated``
     only markers the file calls with at least one alternate copy are read, each through the likelihood
     conditional on carrying the allele, ``P(g | g >= 1)``. Nothing is assumed about absent positions, so
@@ -39,6 +44,7 @@ import numpy as np
 import polars as pl
 
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
+from just_dna_pipelines.annotation.hard_regions import IN_HARD_REGION, mark_hard_regions
 from just_dna_pipelines.annotation.restoration import (
     FILTERED_OUT_SITES_NAME,
     VCF_FACET_NAME,
@@ -250,10 +256,16 @@ def genome_blocks(markers: pl.DataFrame, block_bp: int) -> np.ndarray:
 class SampleMarkers:
     """What a sample's file says at each marker: ``status`` is called, restored, absent or unreadable."""
 
-    frame: pl.DataFrame  # markers plus ``copies`` (null where not read) and ``status``
+    frame: pl.DataFrame  # markers plus ``copies`` (null where not read), ``status`` and ``in_hard_region``
     restoration_enabled: bool
     restoration_reason: str
     counts: dict[str, int] = field(default_factory=dict)
+    #: Whether restoration ran with the hard-region mask. False while restoration is on means absent markers
+    #: inside hard regions were read as reference: the mask could not be loaded (`hard_regions_reason`).
+    hard_region_mask: bool = False
+    hard_regions_reason: str = ""
+    #: Markers the file calls inside the mask; ``restore`` leaves them out, as it leaves the absent ones there.
+    called_in_hard_regions: int = 0
 
 
 def called_copies(markers: pl.DataFrame, normalized: Path) -> pl.DataFrame:
@@ -305,6 +317,8 @@ def read_sample(markers: pl.DataFrame, normalized: Path, max_flank_bp: Optional[
     The gates are `restoration.restorable_sites` itself, on the context the annotation engine builds: the
     callset is variant-only and whole-genome, the file's own facet does not refuse it, the position was not
     dropped by the quality filter, lies outside the hard-region mask, and has a passing call within the flank.
+    Every marker also says whether it lies inside that mask (``in_hard_region``; false throughout when the
+    mask did not run), because ``restore`` must leave out the called ones there too.
     """
     flank = (max_flank_bp if max_flank_bp is not None
              else HfModuleAnnotationConfig.model_fields["restoration_max_flank_bp"].default)
@@ -345,14 +359,31 @@ def read_sample(markers: pl.DataFrame, normalized: Path, max_flank_bp: Optional[
             .drop("restorable")
             .sort(["chrom", "pos"])
         )
+    masked = context.enabled and context.hard_regions is not None
+    if masked:
+        inside = (
+            mark_hard_regions(frame.lazy().select("chrom", pl.col("pos").alias("start")), context.hard_regions)
+            .select("chrom", pl.col("start").alias("pos"), pl.col(IN_HARD_REGION).alias("in_hard_region"))
+            .collect()
+        )
+        frame = frame.join(inside, on=["chrom", "pos"], how="left").with_columns(
+            pl.col("in_hard_region").fill_null(False)).sort(["chrom", "pos"])
+    else:
+        frame = frame.with_columns(in_hard_region=pl.lit(False))
     counts = {row[0]: row[1] for row in frame.group_by("status").len().iter_rows()}
-    return SampleMarkers(frame, context.enabled, reason, counts)
+    return SampleMarkers(
+        frame, context.enabled, reason, counts, hard_region_mask=masked,
+        hard_regions_reason=context.hard_regions_reason if context.enabled else "",
+        called_in_hard_regions=frame.filter((pl.col("status") == "called") & pl.col("in_hard_region")).height,
+    )
 
 
 def likelihood_inputs(frame: pl.DataFrame, mode: str) -> tuple[pl.DataFrame, np.ndarray]:
     """The markers that enter the likelihood under ``mode`` and, per marker, whether it is truncated.
 
-    ``frame`` carries ``copies`` and ``status`` (called, restored, absent, unreadable).
+    ``frame`` carries ``copies`` and ``status`` (called, restored, absent, unreadable) and may carry
+    ``in_hard_region``. Under ``restore`` a called marker inside the hard-region mask is left out: an absent
+    one there is never restored, so reading the called ones would read carriers only.
     """
     if mode == "truncated":
         used = frame.filter((pl.col("status") == "called") & (pl.col("copies") >= 1))
@@ -364,6 +395,8 @@ def likelihood_inputs(frame: pl.DataFrame, mode: str) -> tuple[pl.DataFrame, np.
         return used, np.zeros(used.height, dtype=bool)
     if mode == "restore":
         used = frame.filter(pl.col("status").is_in(["called", "restored"]))
+        if "in_hard_region" in used.columns:
+            used = used.filter(~pl.col("in_hard_region"))
         return used, np.zeros(used.height, dtype=bool)
     raise ValueError(f"unknown --absent mode {mode!r}; one of {', '.join(ABSENT_MODES)}")
 
@@ -416,16 +449,29 @@ def estimate_from_frame(
     )
 
 
+def no_mask_note(reason: str) -> str:
+    """What a reader is told when absent markers were restored without the hard-region mask."""
+    return (
+        f"The map of regions that are hard to read could not be loaded ({reason}), so a marker this file does "
+        "not list inside such a region was read as matching the reference, and markers there were not left "
+        "out. The shares can be off by a few points."
+    )
+
+
 @dataclass
 class SampleEstimate:
     """One sample's mixture, with how its file was read."""
 
     estimate: Estimate
     requested_absent: str
-    note: str  # why the run fell back from `restore`, or ""
+    note: str  # why the run fell back from `restore`, or that it ran without the hard-region mask, or ""
     marker_status: dict[str, int]
     restoration: str
     markers_in_table: int
+    #: Whether the hard-region mask ran; None when absent markers were not restored at all (no mask applies).
+    hard_region_mask: Optional[bool] = None
+    #: Called markers inside the mask that ``restore`` left out.
+    left_out_in_hard_regions: int = 0
 
 
 def estimate_sample(
@@ -454,10 +500,15 @@ def estimate_sample(
             f"A position this file does not list cannot be read as matching the reference "
             f"({sample.restoration_reason}), so only the markers the file lists were read."
         )
+    restored = mode == "restore"
+    if restored and not sample.hard_region_mask:
+        note = no_mask_note(sample.hard_regions_reason)
     result = estimate_from_frame(sample.frame, groups, mode, bootstrap, block_bp, seed)
     return SampleEstimate(
         estimate=result, requested_absent=absent, note=note, marker_status=sample.counts,
         restoration=sample.restoration_reason, markers_in_table=table.height,
+        hard_region_mask=sample.hard_region_mask if restored else None,
+        left_out_in_hard_regions=sample.called_in_hard_regions if restored else 0,
     )
 
 

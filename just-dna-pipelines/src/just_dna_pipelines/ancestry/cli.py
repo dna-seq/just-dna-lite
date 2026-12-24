@@ -9,14 +9,16 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from just_dna_pipelines.ancestry import fine, mixture
+from just_dna_pipelines.ancestry import ancient_panel, fine, mixture
 from just_dna_pipelines.ancestry.artefacts import artefact_path, install_artefact, is_installed, sha256_of
 from just_dna_pipelines.ancestry.compute import run_models
-from just_dna_pipelines.ancestry.models import FINE_POPULATION, MODELS, get_model
+from just_dna_pipelines.ancestry.models import ANCIENT_MIXTURE, FINE_POPULATION, MODELS, get_model
 from just_dna_pipelines.ancestry.results import ModelRecord, sample_state
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
+from just_dna_pipelines.annotation.liftover import default_liftover_inputs
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.lite_mcp import samples
+from just_dna_pipelines.predictions.reference import resolve_reference_fasta
 from just_dna_pipelines.runtime import load_env
 
 app = typer.Typer(name="ancestry", help="Ancestry models: nearest populations and mixtures (RM23).", no_args_is_help=True)
@@ -57,6 +59,9 @@ def _print_record(record: ModelRecord) -> None:
         console.print(table)
         console.print(f"  markers: {result['markers']}; absent read as {result['absent_read_as']}")
         console.print(f"  {result['reading']}")
+    if "fit" in result:
+        console.print(f"  fit: {result['fit']} (distance from the model {result['distance']}, shares are given up "
+                      f"to {result['distance_limit']})")
     if result.get("note"):
         console.print(f"  {result['note']}")
 
@@ -137,6 +142,49 @@ def build_fine_model(
     fine.save_fine_model(fine.build_from_panel(panel), target)
     size, digest = target.stat().st_size, sha256_of(target)
     console.print(f"{target}: {size} bytes, sha256 {digest}")
+    if (size, digest) == (artefact.size_bytes, artefact.sha256):
+        console.print("[green]This is the registry's file.[/green]")
+    else:
+        console.print(f"[yellow]Not the registry's file[/yellow] ({artefact.size_bytes} bytes, sha256 {artefact.sha256}).")
+        raise typer.Exit(code=1)
+
+
+@app.command("build-ancient-panel")
+def build_ancient_panel(
+    aadr_dir: Annotated[Path, typer.Argument(
+        help="The folder holding AADR v62.0's unpacked Poseidon packages, one folder each.")],
+    out: Annotated[Optional[Path], typer.Option(help="Where to write the panel; default its place in the cache.")] = None,
+    chain: Annotated[Optional[Path], typer.Option(
+        help="GRCh37 to GRCh38 chain file; default the one `pipelines prepare-liftover` fetched.")] = None,
+    fasta: Annotated[Optional[Path], typer.Option(
+        help="GRCh38 FASTA with contigs named 1 to 22; default the one `pipelines predict fetch-reference` fetched.")] = None,
+) -> None:
+    """Build the ancient mixture's panel from the Allen Ancient DNA Resource.
+
+    Lifts the 1240K markers to GRCh38, chooses the source people and counts their alleles (about a minute,
+    2.5 GB). Prints the file's size and SHA-256 and whether they are the registry's. A file that is not the
+    registry's is not used by a run: the registry entry names one build.
+    """
+    load_env()
+    artefact = ANCIENT_MIXTURE.artefacts[0]
+    target = out if out is not None else artefact_path(ANCIENT_MIXTURE, artefact)
+    packages = [aadr_dir / name for name in ancient_panel.SOURCE_PACKAGES]
+    missing = [p.name for p in packages if not p.is_dir()]
+    if missing:
+        console.print(f"[red]No folder {', '.join(missing)} in {aadr_dir}[/red]")
+        raise typer.Exit(code=2)
+    built = ancient_panel.build_panel(
+        packages, chain if chain is not None else default_liftover_inputs().chain,
+        fasta if fasta is not None else resolve_reference_fasta(),
+    )
+    for step, count in built.lift_counts.items():
+        console.print(f"{step}: {count:,}")
+    with pl.Config(tbl_rows=-1):
+        console.print(built.people.group_by("source", maintain_order=True).agg(
+            people=pl.len(), pseudo_haploid=(pl.col("observed_ploidy") == 1).sum()))
+    ancient_panel.write_panel(built.panel, target)
+    size, digest = target.stat().st_size, sha256_of(target)
+    console.print(f"{target}: {built.panel.height:,} sites, {size} bytes, sha256 {digest}")
     if (size, digest) == (artefact.size_bytes, artefact.sha256):
         console.print("[green]This is the registry's file.[/green]")
     else:

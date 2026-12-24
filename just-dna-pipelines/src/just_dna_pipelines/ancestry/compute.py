@@ -13,9 +13,13 @@ from typing import Any, Callable, Optional, Sequence
 
 from eliot import start_action
 
-from just_dna_pipelines.ancestry import fine, mixture
+from just_dna_pipelines.ancestry import ancient, fine, mixture
 from just_dna_pipelines.ancestry.artefacts import ArtefactMismatch, NotInstalled, is_installed, not_installed_reason, verified_path
 from just_dna_pipelines.ancestry.models import (
+    ANCIENT_EDGE_NOTE,
+    ANCIENT_MIXTURE,
+    ANCIENT_OUTSIDE_REASON,
+    ANCIENT_READING,
     BROAD_GROUPS,
     FINE_POPULATION,
     GNOMAD_MIXTURE,
@@ -32,11 +36,14 @@ from just_dna_pipelines.annotation.builds import build_refusal, read_parquet_bui
 from just_dna_pipelines.sample_ancestry import MIN_ANCESTRY_CONFIDENCE, NORMALIZED_PARQUET_NAME, sample_ancestry
 from just_dna_pipelines.species import capability_refusal
 
-#: Bootstrap draws behind a mixture's intervals (5 Mb blocks; 8 to 17 minutes a genome).
+#: Bootstrap draws behind the gnomAD mixture's intervals (5 Mb blocks; 8 to 17 minutes a genome).
 BOOTSTRAP_REPLICATES = 100
 #: Below this many markers read, no mixture is given. Chosen, not measured: the simulations and both real
 #: genomes read 120,000 markers or more, and nothing is known of the estimate's error on a few thousand.
 MIN_MIXTURE_MARKERS = 5_000
+#: Below this many sites read, no ancient mixture is given. Chosen, not measured: the fewest sites the model
+#: was measured on is about 92,000 (array-genotyped people), and its distance check is not known on fewer.
+MIN_ANCIENT_SITES = 50_000
 
 
 @dataclass(frozen=True)
@@ -143,6 +150,10 @@ def mixture_result(found: mixture.SampleEstimate) -> dict[str, Any]:
             "in_table": found.markers_in_table, "used": estimate.markers_used, "called": status.get("called", 0),
             "restored": status.get("restored", 0), "absent": status.get("absent", 0),
             "unreadable": status.get("unreadable", 0),
+            # Whether restoration ran with the hard-region mask (None: nothing was restored, so none applies),
+            # and the markers the file calls inside it, left out as the absent ones there are.
+            "hard_region_mask": found.hard_region_mask,
+            "left_out_in_hard_regions": found.left_out_in_hard_regions,
         },
         "absent_read_as": estimate.mode,
         "intervals": estimate.bootstrap_low[0] is not None,
@@ -167,10 +178,80 @@ def run_gnomad_mixture(sample_dir: Path, intervals: bool) -> Outcome:
     return Outcome("computed", result=mixture_result(found))
 
 
+def ancient_markers(found: ancient.SampleEstimate) -> dict[str, Any]:
+    status = found.marker_status
+    return {
+        "in_table": found.sites_in_panel, "used": 0 if found.fit is None else found.fit.sites,
+        "called": status.get("called", 0), "restored": status.get("restored", 0), "absent": status.get("absent", 0),
+        "unreadable": status.get("unreadable", 0),
+        "hard_region_mask": found.hard_region_mask if found.restoration_enabled else None,
+        "left_out_in_hard_regions": found.left_out_in_hard_regions,
+    }
+
+
+def ancient_result(found: ancient.SampleEstimate) -> dict[str, Any]:
+    """An ancient mixture as the result a reader is served, largest share first. Call it for a fit that is not
+    ``outside``: for that one no shares are served (`run_ancient_mixture`)."""
+    fit = found.fit
+    shares = sorted(
+        (
+            {"group": source, "name": group_name(ANCIENT_MIXTURE, source), "share": round(float(share), 4),
+             "low": round(float(low), 4), "high": round(float(high), 4)}
+            for source, share, low, high in zip(found.sources, fit.q, fit.low, fit.high, strict=True)
+        ),
+        key=lambda row: (-row["share"], row["group"]),
+    )
+    notes = [ANCIENT_EDGE_NOTE] if found.verdict == "edge" else []
+    if not found.hard_region_mask:
+        notes.append(mixture.no_mask_note(found.hard_regions_reason)
+                     + " The check that this model applies is sensitive to such readings.")
+    return {
+        "shares": shares,
+        "markers": ancient_markers(found),
+        "absent_read_as": "restore",
+        "intervals": True,
+        "fit": found.verdict,
+        "distance": round(fit.distance, 4),
+        "distance_limit": ancient.DISTANCE_LIMIT,
+        "note": " ".join(notes),
+        "reading": ANCIENT_READING,
+    }
+
+
+def run_ancient_mixture(sample_dir: Path, intervals: bool) -> Outcome:
+    """The three ancient sources. Its intervals are cheap and always computed, whatever `intervals` asks.
+
+    No answer where the file's absent positions cannot be read as reference (only a biased estimate could be
+    made and the check that the model applies could not run), where too few sites are read, and where the
+    genome lies ``outside`` the model: the shares are then not served, only the fit and its distance.
+    """
+    panel = verified_path(ANCIENT_MIXTURE, ANCIENT_MIXTURE.artefacts[0])
+    found = ancient.estimate_sample(panel, sample_dir / NORMALIZED_PARQUET_NAME, min_sites=MIN_ANCIENT_SITES)
+    if not found.restoration_enabled:
+        return Outcome("not_assessed", (
+            "This model needs to know at every site whether the genome matches the reference, and a position "
+            f"this file does not list cannot be read that way ({found.restoration}). From the listed positions "
+            "alone only a biased estimate could be made, and the check that the model applies could not run."))
+    if found.fit is None:
+        return Outcome("not_assessed", (
+            f"Only {found.sites_read:,} of the panel's {found.sites_in_panel:,} sites could be read from this "
+            f"file; no mixture is given under {MIN_ANCIENT_SITES:,}."))
+    if found.verdict == "outside":
+        return Outcome(
+            "not_assessed",
+            f"{ANCIENT_OUTSIDE_REASON} (Distance from the model {found.fit.distance:.3f}; shares are given up to "
+            f"{ancient.DISTANCE_LIMIT}.)",
+            {"fit": "outside", "distance": round(found.fit.distance, 4), "distance_limit": ancient.DISTANCE_LIMIT,
+             "markers": ancient_markers(found)},
+        )
+    return Outcome("computed", result=ancient_result(found))
+
+
 RUNNERS: dict[str, Runner] = {
     SUPERPOPULATION.id: run_superpopulation,
     FINE_POPULATION.id: run_fine_population,
     GNOMAD_MIXTURE.id: run_gnomad_mixture,
+    ANCIENT_MIXTURE.id: run_ancient_mixture,
 }
 
 

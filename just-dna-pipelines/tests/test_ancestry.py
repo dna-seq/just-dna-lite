@@ -330,7 +330,7 @@ def test_a_computed_result_is_reused_until_the_file_or_the_model_changes(
     state = results.sample_state(folder, None)
     assert {m.id: (m.status, m.stale) for m in state.models} == {
         "superpopulation": ("computed", False), "fine_population": ("not_installed", False),
-        "gnomad_mixture": ("computed", False)}
+        "gnomad_mixture": ("computed", False), "ancient_mixture": ("not_installed", False)}
 
     # The normalized file changes: what is stored is stale, and the next run computes again.
     pl.DataFrame({"chrom": ["1", "2"], "start": [100, 200]}, schema={"chrom": pl.String, "start": pl.UInt32}).write_parquet(
@@ -590,7 +590,8 @@ def test_the_mixture_reads_a_file_end_to_end_and_recovers_a_two_way_mixture(cach
     assert {row["name"] for row in result["shares"]} == {f"like the {g} group" for g in groups}
     carried = int((copies >= 1).sum())
     assert result["markers"] == {"in_table": n, "used": carried, "called": carried, "restored": 0,
-                                 "absent": n - carried, "unreadable": 0}
+                                 "absent": n - carried, "unreadable": 0,
+                                 "hard_region_mask": None, "left_out_in_hard_regions": 0}
     assert result["absent_read_as"] == "truncated" and "only the markers the file lists were read" in result["note"]
     assert result["reading"] == models.MIXTURE_READING  # the sentence that must travel with every mixture
 
