@@ -14,7 +14,7 @@
 <figure class="score-chart" id="module-{{ pgs_mod.module_name }}-pgs-{{ s.pgs_id }}" data-pgs-id="{{ s.pgs_id }}">
     <figcaption>{{ s.trait }} · <a href="https://www.pgscatalog.org/score/{{ s.pgs_id | urlencode }}/" target="_blank" rel="noopener">{{ s.pgs_id }}</a>{% if s.tier_text %} <small>{{ s.tier_text }}</small>{% endif %}</figcaption>
     {% if record.chart %}
-    <div class="score-chart-view"><img src="{{ record.chart.image }}" alt="Distribution chart for {{ s.trait }}, score {{ s.pgs_id }}: the reference group's curve and a line for each person where their score falls." loading="lazy"><div class="score-chart-live" hidden></div></div>
+    <div class="score-chart-view"><picture>{% if record.chart.phone_image %}<source media="(max-width: 600px)" srcset="{{ record.chart.phone_image }}">{% endif %}<img src="{{ record.chart.image }}" alt="Distribution chart for {{ s.trait }}, score {{ s.pgs_id }}: the reference group's curve and a line for each person where their score falls." loading="lazy"></picture><div class="score-chart-live" hidden></div></div>
     <script type="application/json" class="score-chart-spec">{{ record.chart.spec | safe }}</script>
     {% else %}
     <p class="muted-note score-chart-none">No chart: there is no reference curve to draw this score against, or no one has a score to place on it.</p>

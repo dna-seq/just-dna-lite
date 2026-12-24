@@ -98,7 +98,58 @@ def chart_spec(per_person: dict[str, list[dict]], distributions: pl.DataFrame) -
     # Room at the right edge: the picture cut the last letter of the longest name in the legend.
     spec["padding"] = {"left": 5, "top": 5, "right": 40, "bottom": 5}
     _uncut_legends(spec)
+    _percentile_labels_on_top(spec)
     return spec
+
+
+def _percentile_labels_on_top(node: object) -> None:
+    """The reference percentiles' labels ("5th", "50th") at the plot's top edge. just-prs leaves them without a y,
+    which puts them halfway up, where a person's label at a middling density wrote over "50th" and "75th" (Livia's
+    47th, 2026-12-24). A person's label keeps its own y."""
+    if isinstance(node, dict):
+        mark, encoding = node.get("mark"), node.get("encoding")
+        if isinstance(mark, dict) and mark.get("type") == "text" and isinstance(encoding, dict) and "y" not in encoding:
+            encoding["y"] = {"value": 0}
+            mark.update(dy=2, baseline="top")
+        for value in node.values():
+            _percentile_labels_on_top(value)
+    elif isinstance(node, list):
+        for value in node:
+            _percentile_labels_on_top(value)
+
+
+# A phone's picture: narrower, its legend under the plot, so the same chart is read at a phone's width without a
+# sideways drag (the 1,040 px picture shrank to a stamp at 390 px, 2026-12-24).
+PHONE_PICTURE_WIDTH = 330
+
+
+def phone_spec(spec: dict) -> dict:
+    """The picture's spec at a phone's width, the legend below the plot."""
+    phone = copy.deepcopy(spec)
+    phone["width"] = PHONE_PICTURE_WIDTH
+    for layer in phone.get("vconcat", []):
+        if isinstance(layer, dict) and "width" in layer:
+            layer["width"] = PHONE_PICTURE_WIDTH
+    phone.setdefault("config", {}).setdefault("legend", {}).update(orient="bottom", direction="vertical")
+    phone["padding"] = {"left": 5, "top": 5, "right": 10, "bottom": 5}
+    # At 330 px the percentile labels ran together and the axis title was cut: smaller type on the phone's picture.
+    phone["config"].setdefault("axis", {}).update(labelFontSize=11, titleFontSize=11)
+    _shrink_percentile_labels(phone)
+    return phone
+
+
+def _shrink_percentile_labels(node: object) -> None:
+    """The reference percentiles' labels (text marks pinned to the top edge by `_percentile_labels_on_top`) in 10 px."""
+    if isinstance(node, dict):
+        mark, encoding = node.get("mark"), node.get("encoding")
+        if isinstance(mark, dict) and mark.get("type") == "text" and isinstance(encoding, dict) \
+                and encoding.get("y") == {"value": 0}:
+            mark["fontSize"] = 10
+        for value in node.values():
+            _shrink_percentile_labels(value)
+    elif isinstance(node, list):
+        for value in node:
+            _shrink_percentile_labels(value)
 
 
 def _uncut_legends(node: object) -> None:
@@ -152,5 +203,6 @@ def score_charts(per_person: dict[str, list[dict]]) -> dict[str, dict]:
         spec = chart_spec(by_score[pgs_id], distributions)
         if spec is not None:
             first = next(iter(by_score[pgs_id].values()))[0]
-            charts[pgs_id] = {"trait": chart_group(first), "image": svg_image_uri(spec), "spec": live_spec(spec)}
+            charts[pgs_id] = {"trait": chart_group(first), "image": svg_image_uri(spec),
+                              "phone_image": svg_image_uri(phone_spec(spec)), "spec": live_spec(spec)}
     return charts

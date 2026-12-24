@@ -1000,6 +1000,10 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
        column was a ribbon of words). */
     table.glance-table.phone-cards > tbody > tr > td { padding-left: 0.45rem; }
     table.glance-table.phone-cards > tbody > tr > td[data-label]::before { float: none; display: block; width: auto; margin: 0.4rem 0 0.15rem; color: #243b53; font-size: 0.9rem; text-transform: none; letter-spacing: 0; }
+    /* A score's row is a cell per person and no row heading: every cell, the first too, opens on the person's name (the
+       first had none on a phone, 2026-12-24). */
+    table.compare-scores.phone-cards > tbody > tr > td { padding-left: 0.45rem; font-weight: inherit; }
+    table.compare-scores.phone-cards > tbody > tr > td[data-label]::before { content: attr(data-label); float: none; display: block; width: auto; margin: 0.4rem 0 0.15rem; color: #243b53; font-size: 0.9rem; font-weight: 700; text-transform: none; letter-spacing: 0; }
     .table-toolbar { flex-wrap: wrap; gap: 0.5rem; }
     .table-search { flex: 1 1 100%; }
 }

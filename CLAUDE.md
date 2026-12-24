@@ -1011,7 +1011,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   without dev, 2026-12-23; still imported as optional, so its absence costs the charts only) and embedded as
   an `<img>` data address, so the report needs no chart library and two charts' ids never meet. Only assessed rows are
   drawn; a trait with no reference curve, or a machine without just-prs's cached distributions, gets no chart and
-  keeps its table. About 3 s a chart. The section of scores computed per sample has no chart yet.
+  keeps its table. The reference percentiles' labels sit at the plot's top edge (`_percentile_labels_on_top`: a person's label at a middling density wrote over "50th"), and a phone gets a picture of its own, 330 px wide with the legend below and smaller type (`phone_spec`, a `<picture>` source for windows up to 600 px; the wide picture shrank to a stamp), each person's name above their number. About 3 s a picture. The section of scores computed per sample has no chart yet.
 - **Under 600 px every variant row is a card** (a report and a comparison alike, CSS only): gene and tier, then the genotype,
   the finding, the effect and the evidence, each cell naming itself from its `data-label` since the header is hidden; in a
   comparison each person's cells follow their name, the shared Evidence last, and the opened details stack each label over
