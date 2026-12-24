@@ -604,7 +604,35 @@ body:has(.faq-page) { background: #f9fafb; }
 .paged-table-scroll th { position: sticky; top: 0; background: #f3f6f8; white-space: nowrap; }
 .paged-table-scroll td { max-width: 22rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sort-button { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; cursor: pointer; }
+.paged-table-sort { display: none; }
+@media (max-width: 600px) { .paged-table-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-weight: 600; } }
 .paged-table-foot { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; }
+/* Large table files in Tabulator (DataGrid.tsx), on screens over 600 px; the look of the comparison report's grid. */
+.data-grid { margin: 8px 0 4px; }
+.data-grid .hidden { display: none; }
+.data-grid .tabulator { border: 1px solid #bcccdc; border-radius: 6px; font-size: 0.86rem; background: #fff; }
+.data-grid .tabulator .tabulator-header { border-bottom: 2px solid #9fb3c8; background: #eef2f6; color: #102a43; }
+.data-grid .tabulator .tabulator-header .tabulator-col { background: #eef2f6; border-right: 1px solid #d9e2ec; }
+.data-grid .tabulator .tabulator-row { border-bottom: 1px solid #e3e9ef; }
+.data-grid .tabulator .tabulator-row.tabulator-row-even { background: #f8fafc; }
+.data-grid .tabulator .tabulator-row.tabulator-selectable:hover, .data-grid .tabulator .tabulator-row.tabulator-selectable:hover .tabulator-frozen { background: #e6f4f3; }
+.data-grid .tabulator .tabulator-cell { border-right: 1px solid #eef2f6; }
+.data-grid .tabulator .tabulator-frozen.tabulator-frozen-left { border-right: 2px solid #bcccdc; background: inherit; }
+.data-grid .tabulator .tabulator-row .tabulator-frozen { background: #fff; }
+.data-grid .tabulator .tabulator-header .tabulator-col.tabulator-frozen { background: #eef2f6; z-index: 11; }
+.data-grid .tabulator .tabulator-row.tabulator-row-even .tabulator-frozen { background: #f8fafc; }
+.data-grid .tabulator .tabulator-footer { background: #f3f6f8; border-top: 1px solid #d9e2ec; }
+.data-grid .tabulator .tabulator-footer .tabulator-page.active { background: #00b5ad; color: #fff; border-color: #00b5ad; }
+/* On a phone a table file is a card per row, each cell naming its column; the column names above stay as sort chips. */
+@media (max-width: 600px) {
+  .paged-table-scroll { max-height: none; border: 0; }
+  .paged-table-scroll table.ui.table, .paged-table-scroll tbody, .paged-table-scroll tr, .paged-table-scroll td { display: block; width: 100%; }
+  .paged-table-scroll thead { display: none !important; }
+  .paged-table-scroll tbody tr { border: 1px solid #e3e3e3; border-radius: 6px; margin: 0 0 8px; padding: 4px 8px; }
+  .paged-table-scroll tbody td { max-width: none; white-space: normal; overflow-wrap: anywhere; border: 0 !important; padding: 2px 0 !important; }
+  .paged-table-scroll tbody td::before { content: attr(data-label) ": "; font-weight: 700; color: #52606d; }
+  .paged-table-scroll tbody td:empty { display: none; }
+}
 .report-row { display: flex; align-items: center; gap: 8px; border-top: 1px solid rgba(34, 36, 38, 0.1); }
 .report-row:first-child { border-top: 0; }
 .report-row > .report-item.item { flex: 1; min-width: 0; border-top: 0 !important; }

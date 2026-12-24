@@ -1,4 +1,5 @@
 import { createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { cellText, DataGrid } from "./DataGrid";
 import {
   ApiError,
   exportVcf,
@@ -17,11 +18,21 @@ const whenFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", tim
 const size = (bytes: number): string => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.ceil(bytes / 1e3))} kB`);
 const count = (n: number | null | undefined): string => (n === null || n === undefined ? "not recorded" : n.toLocaleString());
 
-function cellText(value: unknown): string {
-  if (value === null || value === undefined) return "";
-  if (Array.isArray(value)) return value.map(cellText).join(", ");
-  if (typeof value === "object") return JSON.stringify(value);
-  return String(value);
+const WIDE = "(min-width: 601px)";
+
+/** A table file: Tabulator on a screen wider than 600 px, a card per row on a phone (the lead's scope for Tabulator,
+ * 2026-12-24: small screens keep cards, as the report does). */
+export function FileTable(props: { load: (ask: TableAsk) => Promise<TablePage>; label: string }) {
+  const query = window.matchMedia(WIDE);
+  const [wide, setWide] = createSignal(query.matches);
+  const follow = (e: MediaQueryListEvent) => setWide(e.matches);
+  query.addEventListener("change", follow);
+  onCleanup(() => query.removeEventListener("change", follow));
+  return (
+    <Show when={wide()} fallback={<PagedTable load={props.load} label={props.label} />}>
+      <DataGrid load={props.load} label={props.label} pageSize={PAGE} />
+    </Show>
+  );
 }
 
 /** A table file, a page at a time: click a column to sort by it (the server sorts), Previous and Next to page. */
@@ -45,8 +56,23 @@ export function PagedTable(props: { load: (ask: TableAsk) => Promise<TablePage>;
         <Match when={shown()}>
           {(t) => (
             <>
+              <label class="paged-table-sort">
+                Sort by{" "}
+                <select value={ask().sort ?? ""} onChange={(e) => {
+                  const column = e.currentTarget.value;
+                  setAsk({ ...ask(), offset: 0, sort: column === "" ? null : column, descending: false });
+                }}>
+                  <option value="" selected={ask().sort === null}>file order</option>
+                  <For each={t().columns}>{(column) => <option value={column.name} selected={ask().sort === column.name}>{column.name}</option>}</For>
+                </select>
+                <Show when={ask().sort !== null}>
+                  <button type="button" class="ui mini basic button" onClick={() => setAsk({ ...ask(), offset: 0, descending: !ask().descending })}>
+                    {ask().descending ? "Largest first" : "Smallest first"}
+                  </button>
+                </Show>
+              </label>
               <div class="paged-table-scroll" classList={{ loading: page.loading }}>
-                <table class="ui very basic compact small table">
+                <table class="ui very basic compact small unstackable table">
                   <thead>
                     <tr>
                       <For each={t().columns}>
@@ -65,7 +91,7 @@ export function PagedTable(props: { load: (ask: TableAsk) => Promise<TablePage>;
                   </thead>
                   <tbody>
                     <For each={t().rows}>
-                      {(row) => <tr><For each={t().columns}>{(column) => <td title={cellText(row[column.name])}>{cellText(row[column.name])}</td>}</For></tr>}
+                      {(row) => <tr><For each={t().columns}>{(column) => <td data-label={column.name} title={cellText(row[column.name])}>{cellText(row[column.name])}</td>}</For></tr>}
                     </For>
                   </tbody>
                 </table>
@@ -154,10 +180,10 @@ export function SampleFiles(props: { sample: SampleInfo; readOnly: boolean }) {
                 </Show>
               </div>
               <Show when={showInput()}>
-                <PagedTable label="Kept records" load={(ask) => inputPreview(props.sample, ask).then((p) => p.table ?? { columns: [], rows: [], total: 0, offset: 0, limit: ask.limit, sort: null, descending: false })} />
+                <FileTable label="Kept records" load={(ask) => inputPreview(props.sample, ask).then((p) => p.table ?? { columns: [], rows: [], total: 0, offset: 0, limit: ask.limit, sort: null, descending: false })} />
               </Show>
               <Show when={showDropped() && i().filtered_out_url}>
-                <PagedTable label="Dropped positions" load={(ask) => tablePage(i().filtered_out_url ?? "", ask)} />
+                <FileTable label="Dropped positions" load={(ask) => tablePage(i().filtered_out_url ?? "", ask)} />
               </Show>
             </>
           )}
@@ -212,7 +238,7 @@ export function SampleFiles(props: { sample: SampleInfo; readOnly: boolean }) {
                       </a>
                     </div>
                     <Show when={open() === file.name && file.table_url}>
-                      <PagedTable label={file.name} load={(ask) => tablePage(file.table_url ?? "", ask)} />
+                      <FileTable label={file.name} load={(ask) => tablePage(file.table_url ?? "", ask)} />
                     </Show>
                   </li>
                 )}
