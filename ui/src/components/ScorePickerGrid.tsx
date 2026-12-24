@@ -1,0 +1,109 @@
+import { createEffect, on, onCleanup, onMount } from "solid-js";
+import { TabulatorFull as Tabulator, type ColumnDefinition, type RowComponent } from "tabulator-tables";
+import "tabulator-tables/dist/css/tabulator_simple.min.css";
+import { searchPrsScores, type PrsScoreRow } from "../api/client";
+
+const escape = (text: string): string =>
+  text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
+
+const PAGE = 50;
+
+/** The score picker's catalog in Tabulator (the lead's scope 654797111, item 3): the catalog's own search order (names
+ * first, then curated scores), 50 rows at a time loaded as the list scrolls, a tick per row (a click anywhere on the row
+ * ticks it, the id's link excepted), the trait frozen at the left. The search box is the picker's; `query` is what it
+ * settled on. */
+export function ScorePickerGrid(props: {
+  query: string;
+  scored: Set<string>;
+  chosen: Map<string, string>;
+  onToggle: (row: PrsScoreRow) => void;
+  onTotal: (total: number | null) => void;
+  onError: (message: string | null) => void;
+}) {
+  let holder!: HTMLDivElement;
+  let grid: Tabulator | undefined;
+  let built = false;
+
+  onMount(() => {
+    const columns: ColumnDefinition[] = [
+      {
+        title: "", field: "tick", width: 44, hozAlign: "center", headerSort: false, frozen: true, resizable: false,
+        formatter: (cell) => {
+          const id = String(cell.getRow().getData().pgs_id);
+          return `<input type="checkbox" aria-label="Choose ${escape(id)}" ${props.chosen.has(id) ? "checked" : ""} tabindex="-1">`;
+        },
+      },
+      {
+        title: "Trait", field: "concept", frozen: true, minWidth: 220, widthGrow: 2, headerSort: false,
+        formatter: (cell) => {
+          const row = cell.getRow().getData() as PrsScoreRow;
+          const head = row.concept || row.trait || row.name;
+          const sub = row.concept && row.trait && row.trait !== row.concept ? `<small class="muted">${escape(row.trait)}</small>` : "";
+          const scored = props.scored.has(row.pgs_id) ? ` <span class="ui mini basic teal label">scored</span>` : "";
+          return `<div><b>${escape(head)}</b>${scored}</div>${sub}`;
+        },
+      },
+      {
+        title: "Score", field: "pgs_id", minWidth: 130, headerSort: false,
+        formatter: (cell) => {
+          const row = cell.getRow().getData() as PrsScoreRow;
+          const link = `<a href="https://www.pgscatalog.org/score/${escape(row.pgs_id)}/" target="_blank" rel="noopener" class="picker-link">${escape(row.pgs_id)}</a>`;
+          const caveat = row.percentile_available ? ""
+            : `<small class="prs-caveat" title="Scoring gives a match rate only: no reference distribution to place a person in"><i class="info circle icon" aria-hidden="true"></i>no percentile yet</small>`;
+          return `<div>${link}</div>${caveat}`;
+        },
+      },
+      {
+        title: "Variants", field: "n_variants", hozAlign: "right", minWidth: 95, headerSort: false,
+        formatter: (cell) => { const n = cell.getValue() as number | null; return n === null || n === undefined ? "" : n.toLocaleString(); },
+      },
+      { title: "Quality", field: "quality_label", minWidth: 95, headerSort: false, formatter: (cell) => `<small>${escape(String(cell.getValue() ?? ""))}</small>` },
+      {
+        title: "Higher score means", field: "higher_percentile_means", minWidth: 200, widthGrow: 3, headerSort: false,
+        formatter: (cell) => cell.getValue() ? `<small>${escape(String(cell.getValue()))}</small>` : `<small class="muted">Not reviewed yet</small>`,
+      },
+    ];
+    grid = new Tabulator(holder, {
+      columns,
+      index: "pgs_id",
+      layout: "fitColumns",
+      height: "480px",
+      placeholder: "No score matches the search",
+      rowFormatter: (row) => { row.getElement().classList.toggle("ticked", props.chosen.has(String(row.getData().pgs_id))); },
+      columnDefaults: { resizable: true, vertAlign: "middle" },
+      ajaxURL: "catalog",
+      progressiveLoad: "scroll",
+      paginationSize: PAGE,
+      progressiveLoadScrollMargin: 300,
+      ajaxRequestFunc: async (_url: string, _config: unknown, params: { page: number; size: number }) => {
+        try {
+          const page = await searchPrsScores(props.query, params.size, (params.page - 1) * params.size);
+          props.onTotal(page.total);
+          props.onError(null);
+          return { data: page.scores, last_page: Math.max(1, Math.ceil(page.total / params.size)) };
+        } catch (e) {
+          props.onError(String((e as Error).message));
+          throw e;
+        }
+      },
+    });
+    grid.on("tableBuilt", () => { built = true; });
+    grid.on("rowClick", (event: UIEvent, row: RowComponent) => {
+      if ((event.target as HTMLElement).closest("a")) return;
+      props.onToggle(row.getData() as PrsScoreRow);
+      row.reformat();
+    });
+  });
+
+  // A settled search reads the catalog again from its first page.
+  createEffect(on(() => props.query, () => {
+    if (grid && built) { props.onTotal(null); void grid.setData(); }
+  }, { defer: true }));
+  // A chip removed above unticks its row.
+  createEffect(on(() => props.chosen, () => {
+    if (grid && built) for (const row of grid.getRows()) row.reformat();
+  }, { defer: true }));
+  onCleanup(() => grid?.destroy());
+
+  return <div class="data-grid"><div class="score-picker-grid" ref={holder} /></div>;
+}

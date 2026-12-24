@@ -16,6 +16,7 @@ import { Notice } from "./Fomantic";
 import { PrsByTrait } from "./PrsByTrait";
 import { useWide } from "./DataGrid";
 import { PrsScoreGrid } from "./PrsScoreGrid";
+import { ScorePickerGrid } from "./ScorePickerGrid";
 import { PrsTraitPicker } from "./PrsTraitPicker";
 
 const PGS_ID = /^PGS\d{6}$/;
@@ -354,8 +355,13 @@ export function ScorePicker(props: { scored: Set<string>; running: boolean; who?
   const [chosen, setChosen] = createSignal<Map<string, string>>(new Map());
   let timer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(timer));
-  const [page] = createResource(() => ({ q: query(), limit: limit() }), (k) => searchPrsScores(k.q, k.limit, 0));
+  // Over 600 px the grid reads the catalog itself, page by page as it scrolls; the plain list below is the phone's.
+  const wide = useWide();
+  const [gridTotal, setGridTotal] = createSignal<number | null>(null);
+  const [gridError, setGridError] = createSignal<string | null>(null);
+  const [page] = createResource(() => (wide() ? false : { q: query(), limit: limit() }), (k) => searchPrsScores(k.q, k.limit, 0));
   const rows = () => (page.error ? [] : (page()?.scores ?? []));
+  const total = () => (wide() ? gridTotal() : (page()?.total ?? null));
   const toggle = (row: PrsScoreRow) => {
     const next = new Map(chosen());
     if (next.has(row.pgs_id)) next.delete(row.pgs_id); else next.set(row.pgs_id, row.concept || row.trait || row.name);
@@ -376,7 +382,7 @@ export function ScorePicker(props: { scored: Set<string>; running: boolean; who?
           <i class="search icon" aria-hidden="true" />
         </div>
         <span class="muted">
-          <Show when={page()} fallback="Reading the catalog…">{page()?.total.toLocaleString()} scores{query() ? ` match “${query()}”` : ""}</Show>
+          <Show when={total() !== null} fallback="Reading the catalog…">{total()?.toLocaleString()} scores{query() ? ` match “${query()}”` : ""}</Show>
         </span>
         <span class="spacer" />
         <button type="button" class="ui teal button" disabled={chosen().size === 0 || props.running}
@@ -396,9 +402,13 @@ export function ScorePicker(props: { scored: Set<string>; running: boolean; who?
           </For>
         </div>
       </Show>
-      <Show when={page.error}>
-        <Notice icon="exclamation circle" kind="negative"><p>The score catalog could not be read: {String(page.error?.message)}</p></Notice>
+      <Show when={wide() ? gridError() : page.error}>
+        <Notice icon="exclamation circle" kind="negative"><p>The score catalog could not be read: {wide() ? gridError() : String(page.error?.message)}</p></Notice>
       </Show>
+      <Show when={wide()}>
+        <ScorePickerGrid query={query()} scored={props.scored} chosen={chosen()} onToggle={toggle} onTotal={setGridTotal} onError={setGridError} />
+      </Show>
+      <Show when={!wide()}>
       <div class="picker-table-wrap">
         <table class="ui very basic compact selectable table picker-table">
           <thead>
@@ -442,6 +452,7 @@ export function ScorePicker(props: { scored: Set<string>; running: boolean; who?
         <button type="button" class="ui small basic button" disabled={page.loading} onClick={() => setLimit(limit() + PAGE)}>
           Show {Math.min(PAGE, (page()?.total ?? 0) - rows().length)} more
         </button>
+      </Show>
       </Show>
     </div>
   );
