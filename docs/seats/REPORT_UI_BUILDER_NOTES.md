@@ -15,6 +15,13 @@ beside this file.
 - **Corrected seven-person page sent** (427154f, 0 failed of 141,594, 21 tabs clicked, 14 of 14 in-row links):
   under Livia's ask (654701217) and by DM to Livia, Oksana Lobko, Winternewt, Anton, lead (654701359). Files:
   `runs/final7/send2/`. Anton told of the morning copy's faults (654674921). **Livia's feedback on it is next.**
+- **The lead's 654699912 (first, before the "to follow" items):** (1) rounding, its word: a headline or collapsed
+  cell shows a multiple at **at most three significant digits** ("1.05× the odds"), never fewer than `_effect_number`
+  needs to stay on the source's side; the study's digits (up to six) stay in the row's details and the manifest;
+  update CLAUDE.md's "An as-reported value keeps the study's digits" to say where. (2) On a cohort page no sentence
+  about a person says "your": "Son 2: your DNA was read here…" in a cell, "your report" in the counts fold; extend
+  check-report's "says 'your'" check to cells and folds. (3) A click on a column's (i) also sorts the column: stop
+  it. Then one render round for lipid and skin (b019842 already fixes the unnamed lipid bars).
 - **Lead's open "to follow" items (654697630, 654690472), not done:** grey bar on strand-unresolved heterozygotes;
   lipoprotein(a) effect-bar fold; "(how chosen)" by tap and keyboard; Close and phone jump offsets; the "only , per
   copy of T" tail (module text); unrounded 1.04702× (the report keeps study digits by design: needs Anton's word).
