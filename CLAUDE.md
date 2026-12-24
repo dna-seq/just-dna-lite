@@ -1086,6 +1086,18 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the file on 2026-12-24 (store 404). Checked by
   clicking in Chromium (scripts beside the seat's notes). Tests: `test_report_logic.py`, `test_compare_report.py`,
   `test_variant_biology.py`.
+- **Faults of the cohort pages at f10be85** (the module seat's substitute reviewer, cognitive, bones and sleep,
+  2026-12-24). An in-page link lands where its target ends up: tables above it draw as they near the window and grow,
+  so a trait link stopped up to 16,000 px short; `holdAnchor` keeps the target under the tab bar for 5 s while the
+  page resizes, until the reader scrolls, taps or types (`setupAnchorHold`; a row link keeps `revealRow`).
+  `uv run --script scripts/report_links_land.py PAGE` clicks every trait index link at 1280 and 390 px and fails one
+  more than 4 px off. **Never build markup as a string in a template**: with autoescape on, `~` escapes its string
+  operands, so the caller line (`caller_rows`) showed `<span title=...>` as text on every opened row; write the
+  tags out, and check-report now fails a tag shown as text. A unit's short form ends at the first `,` or `;` outside
+  brackets (`short_unit`). A unit naming the allele ("per G allele", "per C (13-T) allele") states a per-copy model
+  (`_PER_COPY_UNIT`). A heritability cell giving a bound ("under 20 %", "< 0.2", "at least 40 %") is words only,
+  never a bar (`_HERITABILITY_BOUND`, scale `bound`). The tier legend names the module's own grades; an empty Study
+  design column is left out; a grid search that leaves nothing says so.
 - **A read protective row is green as a higher-risk one is red** (Anton, 2026-12-24): `lower_risk` from
   `apply_risk_order` gives the row a green tint and a *Protective* badge, read rows only, by the module's own
   direction; in a comparison each protected person's cell is green (`side-prot`) and red wins the row's edge where

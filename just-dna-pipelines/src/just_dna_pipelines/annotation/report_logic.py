@@ -1790,7 +1790,13 @@ def _effect_number(value: float, null: float) -> str:
 # An `effect_unit` that states the effect is per copy of the allele: only then does copies x effect
 # mean anything (the model reviewer, 2026-12-14: rs5742904's "OR 7.0" and rs76353203's "OR 0.6" in
 # coronary 2.3.8 are carrier estimates, which a per-copy bar doubled for two copies).
-_PER_COPY_UNIT = re.compile(r"\bper\s+(?:copy|allele|effect\s+allele|additional\s+allele)\b", re.IGNORECASE)
+# The allele may be named between ("years of life per G allele": Longevity Map's lifespan rows, where a page quoted
+# that unit and then said the study did not specify how the effect changes with each copy; the lead's per-person
+# check-report, 2026-12-24), with a note in brackets after it ("per C (13-T) allele"). The letters are matched as
+# written, upper case, so "per Gene" stays out.
+_PER_COPY_UNIT = re.compile(
+    r"\b[Pp][Ee][Rr]\s+(?:[ACGT]+\s+(?:\([^)]*\)\s+)?)?(?i:copy|allele|effect\s+allele|additional\s+allele)\b"
+)
 
 
 # A unit that names per copy only to deny or doubt it ("per copy not stated") states no model (the model
@@ -1885,7 +1891,17 @@ def short_unit(unit: str) -> str:
     # Only a parenthesis that cites a source goes: "0 (blue) to 6 (dark brown)" keeps its ends (Anton,
     # 2026-12-14, through the model reviewer: the sign's meaning was hidden once both were cut).
     text = re.sub(r"\s*\((?:pmid|doi)-[^)]*\)", "", unit or "")
-    return re.split(r"[;,]", text, maxsplit=1)[0].strip()
+    # A comma inside brackets is not the clause's end: "napping frequency (Never/rarely, Sometimes, Usually), per copy
+    # of G" was cut to "napping frequency (Never/rarely" (the module seat's substitute reviewer, sleep, 2026-12-24).
+    depth = 0
+    for i, ch in enumerate(text):
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth = max(depth - 1, 0)
+        elif ch in ";," and depth == 0:
+            return text[:i].strip()
+    return text.strip()
 
 
 _NAMED_ENDS = re.compile(r"-?\d+(?:\.\d+)?\s*\(([^)]+)\)\s*(?:to|-|–)\s*-?\d+(?:\.\d+)?\s*\(([^)]+)\)")
@@ -4114,6 +4130,10 @@ def heritability_bar(name: str, kind: str, cell: str) -> dict:
     one = None if found else _HERITABILITY_ONE.search(head)
     if not found and not one:
         return {**bar, "text": text}
+    if _HERITABILITY_BOUND.search(head):
+        # "under 20 %" is a bound, not a value: drawn as a bar it read as exactly 20 % (the module seat's reviewer on
+        # Bones, 2026-12-24). Words only.
+        return {**bar, "scale": "bound", "text": head.strip(" ,.:"), "note": note}
     low, high = (float(found.group(1)), float(found.group(2))) if found else (float(one.group(1)),) * 2
     percent = (found.group(3) if found else one.group(2)) or "%" in head
     if not percent and high <= 1:
@@ -4130,6 +4150,12 @@ def heritability_bar(name: str, kind: str, cell: str) -> dict:
                 "text": f"{shown} of the inherited part, not of all the differences between people"}
     return {**bar, "low": low, "high": high, "text": ("about " if "about" in head.lower() else "") + shown, "note": note}
 
+
+# A figure given as one side of a bound ("under 20 %", "< 0.2", "at least 40 %"), before its number.
+_HERITABILITY_BOUND = re.compile(
+    r"(?:\b(?:under|below|less\s+than|up\s+to|at\s+most|over|above|more\s+than|at\s+least|exceeds?)\b|[<>≤≥])\s*~?\s*\d",
+    re.IGNORECASE,
+)
 
 # A common-spots cell stating a share of what is inherited rather than of the differences between people: "67 % of
 # what is inherited", "two thirds of the 80 % that is inherited", "of everything inherited".

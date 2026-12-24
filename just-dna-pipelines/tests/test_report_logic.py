@@ -2397,11 +2397,14 @@ def test_a_module_of_several_traits_opens_on_an_index(traits: int, indexed: bool
 
 
 @pytest.mark.parametrize(("tiers", "said", "unsaid"), [
-    (["tier:S", "tier:B"], "S strongest, then A to D", "This module uses"),
+    # The scale is named, and so are the grades this module uses: "S strongest" over a module with no S read as if
+    # it had some (the module seat's substitute reviewer, sleep 1.0.9, 2026-12-24).
+    (["tier:S", "tier:B"], "from S, the strongest, down to D, reported once and not confirmed. This module uses B, S", "S strongest, then A to D"),
+    (["tier:B", "tier:C"], "This module uses B, C", "S strongest"),
     (["tier:G", "tier:E", "tier:N"], "This module uses E, G, N", "S strongest, then A to D"),
     (["tier:S", "tier:G"], "This module uses G, S", "S strongest, then A to D"),
     ([], None, "evidence grade"),
-], ids=["s-to-d", "own-letters", "mixed", "no-tier"])
+], ids=["s-to-d", "no-s", "own-letters", "mixed", "no-tier"])
 def test_the_tier_legend_names_the_grades_the_module_uses(tiers, said, unsaid) -> None:
     """Statin 0.3.0 (the module seat, 2026-12-23): the legend explained S and A to D over tiers G, E and N."""
     variants = [_build_variant({**_trait_row(f"rs{i}", 0.0, "risk"), "flags": [t]}, {}) for i, t in enumerate(tiers)] or [
@@ -2853,7 +2856,12 @@ def test_the_end_labels_render_on_the_bar_in_the_row() -> None:
     ("carriers vs non-carriers", False),
     ("trait score per copy of the effect allele, as each cohort scored it; the scale is not stated (pmid-1#q1)", True),
     ("", False),
-], ids=["or-per-copy", "eye-per-copy", "not-stated", "assumed", "unclear", "carrier", "scale-doubt-only", "blank"])
+    ("years of life per G allele in self (the parental estimate doubled)", True),
+    ("odds ratio per T allele", True),
+    ("per Gene", False),
+    ("Martingale residual of a Cox model of own survival per C (13-T) allele", True),
+], ids=["or-per-copy", "eye-per-copy", "not-stated", "assumed", "unclear", "carrier", "scale-doubt-only", "blank",
+        "per-named-allele", "per-named-allele-or", "not-a-letter", "named-allele-with-a-note"])
 def test_only_an_unqualified_per_copy_unit_counts_as_additive(unit, states) -> None:
     """The model reviewer, 2026-12-14: "per copy not stated" passed as per copy on 107 draft Skin rows."""
     assert report_logic._states_per_copy({"effect_unit": unit}) is states
@@ -3468,6 +3476,34 @@ def test_a_readme_share_of_what_is_inherited_is_never_drawn_on_the_scale_of_the_
     assert report_logic.heritability_bar("genes overall", "twin or family studies", cell)["low"] is not None
 
 
+@pytest.mark.parametrize(("unit", "short"), [
+    ("napping frequency (Never/rarely, Sometimes, Usually), per copy of G", "napping frequency (Never/rarely, Sometimes, Usually)"),
+    ("odds ratio per copy, from a meta-analysis", "odds ratio per copy"),
+    ("SD units; per copy not stated", "SD units"),
+    ("points (pmid-1#q1), per copy", "points"),
+    ("eye colour 0 (blue) to 6 (dark brown)", "eye colour 0 (blue) to 6 (dark brown)"),
+])
+def test_a_short_unit_ends_at_the_first_clause_outside_brackets(unit, short) -> None:
+    assert report_logic.short_unit(unit) == short
+
+
+@pytest.mark.parametrize(("cell", "bound"), [
+    ("under 20 %", True),
+    ("< 0.2 (one small twin study)", True),
+    ("at least 40 %", True),
+    ("Less than 10 %; most of the variation is not inherited", True),
+    ("20 %", False),
+    ("about 20 %", False),
+    ("15 to 20 %", False),
+])
+def test_a_heritability_bound_is_said_in_words_never_drawn_as_a_value(cell, bound) -> None:
+    """The module seat's reviewer on Bones, 2026-12-24: "under 20 %" was drawn as an exact 20 % bar."""
+    bar = report_logic.heritability_bar("genes overall", "twin or family studies", cell)
+    assert (bar["low"] is None) is bound and (bar.get("scale") == "bound") is bound
+    if bound:
+        assert bar["text"] and bar["text"] in cell
+
+
 def test_the_heritability_file_gives_one_bar_per_line_and_never_a_zero(tmp_path) -> None:
     """just-dna-curation's module seat, 2026-12-24 (115e3734, 654536035): `heritability.csv` holds the figures; a
     section with no figure says which absence it is, and a share of the inherited part never shares the scale."""
@@ -3667,6 +3703,10 @@ def test_a_weak_reading_is_marked_in_the_row_and_its_numbers_sit_in_the_details(
     apply_effect_bars([bare])
     line = re.search(r'<ul class="caller-list">(.*?)</ul>', _render(other_modules=[_module_data([bare])]), re.S).group(1)
     assert "40 reads here" in line and "confidence in the letters" not in line and "call quality" not in line and "not recorded" not in line
+    # the parts are markup, never a tag shown as text (sleep 1.0.9's 332 rows showed "<span title=...>")
+    assert "&lt;" not in line and '<span title="How many sequencing reads' in line
+    full = re.search(r'<ul class="caller-list">(.*?)</ul>', html, re.S).group(1)
+    assert "&lt;" not in full and full.count("<span title=") >= 4 and " · " in full
 
 
 def test_a_trait_module_marks_nothing() -> None:

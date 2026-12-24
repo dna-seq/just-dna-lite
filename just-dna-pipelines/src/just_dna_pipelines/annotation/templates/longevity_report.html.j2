@@ -1263,6 +1263,8 @@ function showCompareGrid(tbody, part) {
     grid.table = new Tabulator(mount, {
         data: rows, columns: columns, index: "id", layout: "fitColumns", columnHeaderVertAlign: "top", renderHorizontal: "basic",
         headerSortClickElement: "header",
+        // A search or filter that leaves nothing says so; the grid was simply empty (sleep 1.0.9, 2026-12-24).
+        placeholder: "No position matches the search or the filters. Clear them to see every position.",
         // The grid's own resize watcher draws every row again when its height changes (a filter lifted), which takes
         // the focus from a row a link just opened: the width is watched here instead (`measure`).
         autoResize: false,
@@ -1729,6 +1731,45 @@ function labelPhoneTable(table) {
 }
 document.addEventListener("DOMContentLoaded", labelPhoneTables);
 
+/* A link inside the page lands where its target ends up, not where it was when the scroll began: tables above it
+   are drawn as they come near the window and grow, so a trait link stopped 893 to 6,138 px short, inside an earlier
+   section (the module seat's substitute reviewer, cognitive cohort page, 2026-12-24). For five seconds the target is
+   put back under the tab bar whenever the page changes size, until the reader scrolls, taps or types. */
+let anchorHold = 0;
+function holdAnchor(el) {
+    const token = ++anchorHold;
+    const events = ["wheel", "touchstart", "keydown", "pointerdown"];
+    let watch = null;
+    const stop = function() {
+        if (token === anchorHold) anchorHold++;
+        events.forEach(function(name) { window.removeEventListener(name, stop, true); });
+        if (watch) watch.disconnect();
+    };
+    const place = function() {
+        if (token !== anchorHold || !el.getBoundingClientRect) return;
+        const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+        const off = el.getBoundingClientRect().top - margin;
+        if (Math.abs(off) > 2) window.scrollBy({top: off, behavior: "instant"});
+    };
+    events.forEach(function(name) { window.addEventListener(name, stop, {capture: true, passive: true}); });
+    if (typeof ResizeObserver !== "undefined") { watch = new ResizeObserver(place); watch.observe(document.body); }
+    [60, 200, 500, 1000, 2000, 3500].forEach(function(ms) { setTimeout(place, ms); });
+    setTimeout(stop, 5000);
+}
+
+function setupAnchorHold() {
+    const hold = function(id) { const el = id ? document.getElementById(id) : null; if (el) holdAnchor(el); };
+    document.addEventListener("click", function(event) {
+        const link = event.target.closest ? event.target.closest('a[href^="#"]') : null;
+        // A row link centres its row itself (revealRow); the page's own tab code runs first, so hold after it.
+        if (!link || (link.getAttribute("onclick") || "").indexOf("revealRow") >= 0) return;
+        const id = decodeURIComponent(link.getAttribute("href").slice(1));
+        setTimeout(function() { hold(id); }, 0);
+    });
+    if (location.hash) setTimeout(function() { hold(decodeURIComponent(location.hash.slice(1))); }, 0);
+}
+document.addEventListener("DOMContentLoaded", setupAnchorHold);
+
 function revealRow(event, id, loaded) {
     const row = document.getElementById(id);
     if (!row) {
@@ -1953,7 +1994,7 @@ window.addEventListener("scroll", function() {
 {% macro heritability_label(h) %}
 {% set w = h | heritability_words %}
 {% if w.found %}<div class="heritability-label" data-heritability="found"><p class="her-head"><strong>Heritability of the whole trait</strong> <small>one figure for everything in this table, not for any single row</small></p>
-<div class="her-bars">{% for b in w.bars %}<div class="her-row" data-kind="{{ b.name }}"><span class="her-kind">{{ b.kind[:1] | upper }}{{ b.kind[1:] }}</span>{% if b.low is not none %}<span class="her-bar" role="img" aria-label="{{ b.text }} of 100 %"><span class="her-fill" style="width: {{ b.low }}%"></span>{% if b.high > b.low %}<span class="her-range" style="left: {{ b.low }}%; width: {{ b.high - b.low }}%" title="The sources give {{ b.text }}"></span>{% endif %}</span><span class="her-value">{{ b.text }}</span>{% elif b.scale in ("inherited", "region") %}<span class="her-value her-other-scale">{{ b.text }}</span>{% else %}<span class="her-bar her-empty"></span><span class="her-value her-none">{{ b.text }}</span>{% endif %}{% if b.source_kind is defined %}{% if b.caption %}<small class="her-note her-short">{{ b.caption }}</small>{% endif %}{% set long_note = b.note if b.note != b.caption else "" %}{% if long_note or b.pmid %}<details class="her-note her-source"><summary>Where this figure comes from</summary>{{ long_note }}{% if b.pmid %} <a href="https://pubmed.ncbi.nlm.nih.gov/{{ b.pmid }}/" target="_blank" rel="noopener">PubMed {{ b.pmid }}</a>{% endif %}</details>{% endif %}{% elif b.note %}<small class="her-note">{{ b.note }}</small>{% endif %}</div>{% endfor %}</div>
+<div class="her-bars">{% for b in w.bars %}<div class="her-row" data-kind="{{ b.name }}"><span class="her-kind">{{ b.kind[:1] | upper }}{{ b.kind[1:] }}</span>{% if b.low is not none %}<span class="her-bar" role="img" aria-label="{{ b.text }} of 100 %"><span class="her-fill" style="width: {{ b.low }}%"></span>{% if b.high > b.low %}<span class="her-range" style="left: {{ b.low }}%; width: {{ b.high - b.low }}%" title="The sources give {{ b.text }}"></span>{% endif %}</span><span class="her-value">{{ b.text }}</span>{% elif b.scale in ("inherited", "region", "bound") %}<span class="her-value her-other-scale">{{ b.text }}</span>{% else %}<span class="her-bar her-empty"></span><span class="her-value her-none">{{ b.text }}</span>{% endif %}{% if b.source_kind is defined %}{% if b.caption %}<small class="her-note her-short">{{ b.caption }}</small>{% endif %}{% set long_note = b.note if b.note != b.caption else "" %}{% if long_note or b.pmid %}<details class="her-note her-source"><summary>Where this figure comes from</summary>{{ long_note }}{% if b.pmid %} <a href="https://pubmed.ncbi.nlm.nih.gov/{{ b.pmid }}/" target="_blank" rel="noopener">PubMed {{ b.pmid }}</a>{% endif %}</details>{% endif %}{% elif b.note %}<small class="her-note">{{ b.note }}</small>{% endif %}</div>{% endfor %}</div>
 <p class="her-foot"><span class="her-meaning">{{ w.meaning }}</span>{% if w.bars | selectattr("low", "ne", none) | list %} <small><span class="her-swatch her-fill"></span> the figure, or the lowest the sources give{% for b in w.bars if b.low is not none and b.high > b.low %}{% if loop.first %} · <span class="her-swatch her-range"></span> up to the highest{% endif %}{% endfor %}</small>{% endif %}</p></div>
 {% else %}<p class="heritability-label" data-heritability="missing"><strong>Heritability:</strong> this module gives no estimate for this section</p>{% endif %}
 {% endmacro %}
@@ -2024,7 +2065,7 @@ window.addEventListener("scroll", function() {
 {% macro ancestry_note(v, e) %}{% set m = v.ancestry_match %}{% if m == "included" %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of your inferred ancestry.">✓ studies include your ancestry ({{ sample_superpopulation }})</small>{% elif m == "not_included" %}<br><small class="ancestry-match not-included" title="Every study of this result names its ancestry, and none is yours.">⚠ no study in your ancestry ({{ sample_superpopulation }})</small>{% elif m == "no_match_coded" %}<br><small class="ancestry-match partial" title="The studies that name their ancestry are not of yours; the others do not say.">no match among coded studies; {{ e.uncoded }} uncoded</small>{% elif m == "unknown" %}<br><small class="ancestry-match unknown" title="{% if sample_superpopulation %}No study of this result names its ancestry.{% else %}Your ancestry could not be inferred with enough confidence.{% endif %}">? ancestry match unknown</small>{% endif %}{% endmacro %}
 
 {# One sentence per section: how many read results rest on studies including the reader's ancestry. #}
-{% macro ancestry_summary(counts, person=none, whose="your", whom="you") %}{% if person %}{% set sp = person.superpopulation %}{% set words = person.words %}{% set conf = person.confidence or 0 %}{% else %}{% set sp = sample_superpopulation %}{% set words = sample_ancestry_words %}{% set conf = (sample_ancestry.confidence or 0) if sample_ancestry else 0 %}{% endif %}{% if counts and counts.read %}<p class="section-intro ancestry-summary">{% if not sp %}{% if whose == "your" %}Your{% else %}{{ whom }}'s{% endif %} ancestry could not be inferred from {{ whose }} file with enough confidence, so results are not matched to the ancestry of their studies.{% elif not counts.assessable and counts.text_only %}Study populations are described in the details, but no ancestry codes are available for comparison with {{ whose }} ancestry, {{ words }} ({{ sp }}), inferred from {{ whose }} file by just-prs with confidence {{ "%.0f" | format(conf * 100) }}%.{% elif counts.assessable %}Of the {{ counts.assessable }} result{{ "s" if counts.assessable != 1 }} read from {{ whose }} file whose studies carry ancestry codes, {{ counts.included }} include{{ "s" if counts.included == 1 }} {{ whose }} ancestry, {{ words }} ({{ sp }}), inferred from {{ whose }} file by just-prs with confidence {{ "%.0f" | format(conf * 100) }}%.{% if counts.not_included %} {{ counts.not_included }} rest only on studies in other ancestries.{% endif %}{% if counts.no_match_coded %} {{ counts.no_match_coded }} have no match among the coded studies and other studies without a code.{% endif %}{% if counts.text_only %} For {{ counts.text_only }} more, the studies describe their populations in words only (see the details), so they are not compared.{% endif %}{% else %}The studies behind these results do not say which population they studied, so they cannot be set against {{ whose }} ancestry, {{ words }} ({{ sp }}).{% endif %}{% if counts.no_population and (counts.assessable or counts.text_only) %} For {{ counts.no_population }}, no population is given.{% endif %} This is about where the evidence comes from, not about whether a result applies to {{ whom }}.</p>{% endif %}{% endmacro %}
+{% macro ancestry_summary(counts, person=none, whose="your", whom="you") %}{% if person %}{% set sp = person.superpopulation %}{% set words = person.words %}{% set conf = person.confidence or 0 %}{% else %}{% set sp = sample_superpopulation %}{% set words = sample_ancestry_words %}{% set conf = (sample_ancestry.confidence or 0) if sample_ancestry else 0 %}{% endif %}{% if counts and counts.read %}<p class="section-intro ancestry-summary">{% if not sp %}{% if whose == "your" %}Your{% else %}{{ whom }}'s{% endif %} ancestry could not be inferred from {{ whose }} file with enough confidence, so results are not matched to the ancestry of their studies.{% elif not counts.assessable and counts.text_only %}Study populations are described in the details, but no ancestry codes are available for comparison with {{ whose }} ancestry, {{ words }} ({{ sp }}), inferred from {{ whose }} file's genotypes with confidence {{ "%.0f" | format(conf * 100) }}%.{% elif counts.assessable %}Of the {{ counts.assessable }} result{{ "s" if counts.assessable != 1 }} read from {{ whose }} file whose studies carry ancestry codes, {{ counts.included }} include{{ "s" if counts.included == 1 }} {{ whose }} ancestry, {{ words }} ({{ sp }}), inferred from {{ whose }} file's genotypes with confidence {{ "%.0f" | format(conf * 100) }}%.{% if counts.not_included %} {{ counts.not_included }} rest only on studies in other ancestries.{% endif %}{% if counts.no_match_coded %} {{ counts.no_match_coded }} have no match among the coded studies and other studies without a code.{% endif %}{% if counts.text_only %} For {{ counts.text_only }} more, the studies describe their populations in words only (see the details), so they are not compared.{% endif %}{% else %}The studies behind these results do not say which population they studied, so they cannot be set against {{ whose }} ancestry, {{ words }} ({{ sp }}).{% endif %}{% if counts.no_population and (counts.assessable or counts.text_only) %} For {{ counts.no_population }}, no population is given.{% endif %} This is about where the evidence comes from, not about whether a result applies to {{ whom }}.</p>{% endif %}{% endmacro %}
 
 {# A size drawn without a personal bar (`report_logic._study_estimate`): the study's estimate, never the reader's.
    A dot sits on a log axis centred on no effect; the reader's allele count is a separate line, never multiplied in. #}
@@ -2034,7 +2075,7 @@ window.addEventListener("scroll", function() {
 {% macro module_named(name, capital=false) %}{% if name.startswith("Your ") %}<strong>{{ name }}</strong>{% else %}{% if capital %}The{% else %}the{% endif %} <strong>{{ name }}</strong> module{% endif %}{% endmacro %}
 {% macro col_info(tip) %}<span class="col-info" tabindex="0" role="note" aria-label="{{ tip }}" data-tip="{{ tip }}"></span>{% endmacro %}
 {% macro measure_cell(v) %}<td class="measure-cell" data-label="How it was measured">{% set m = v.measure_note %}{% if m and m.stated %}{{ m.how }}<small class="measure-versus">{{ m.versus }}</small>{% else %}<small class="muted-note">no size given by the module</small>{% endif %}</td>{% endmacro %}
-{% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"{% if bar.inferred %} data-inferred="1"{% endif %}><span class="effect-bar{% if bar.inferred %} inferred{% endif %}" role="img" aria-label="{% if bar.inferred %}From an inferred genotype, not read from the file: {% endif %}{{ bar.text }}" title="{% if bar.inferred %}From an inferred genotype, not read from the file: {% endif %}{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small>{% if bar.inferred %}<small class="effect-bar-inferred-note">inferred genotype, so a weaker reading</small>{% endif %}</div>{% elif v.effect_study %}{{ study_estimate(v) }}{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing or 'no bar' }}.">{{ v.effect_reported }}</small>{% elif v.effect_missing and v.effect_missing.startswith("no estimate given") %}<small class="muted-note" title="The module gives no effect size for evidence it rates tier D on its own scale; the module's notes say what each tier means.">no estimate: evidence tier D</small>{% else %}<small class="muted-note" title="The module's data gives this row no effect size, even where its finding text quotes one.">no size in the module's data</small>{% endif %}{% endmacro %}
+{% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"{% if bar.inferred %} data-inferred="1"{% endif %}><span class="effect-bar{% if bar.inferred %} inferred{% endif %}" role="img" aria-label="{% if bar.inferred %}From an inferred genotype, not read from the file: {% endif %}{{ bar.text }}" title="{% if bar.inferred %}From an inferred genotype, not read from the file: {% endif %}{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small>{% if bar.inferred %}<small class="effect-bar-inferred-note">inferred genotype, so a weaker reading</small>{% endif %}</div>{% elif v.effect_study %}{{ study_estimate(v) }}{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing or 'no bar' }}.">{{ v.effect_reported }}</small>{% elif v.effect_missing and v.effect_missing.startswith("no estimate given") %}<small class="muted-note" title="The module gives no effect size for evidence it rates tier D, the weakest on its own scale.">no estimate: evidence tier D</small>{% else %}<small class="muted-note" title="The module's data gives this row no effect size, even where its finding text quotes one.">no size in the module's data</small>{% endif %}{% endmacro %}
 
 {# A row's supporting studies; in a comparison once per position, under everyone's results. #}
 {% macro studies_table(v, study_tbody_id) %}
@@ -2047,6 +2088,8 @@ window.addEventListener("scroll", function() {
             {# A module whose studies carry no conclusion showed an empty column on every row, and on a phone a bare
                label ending each study card (the module seat's review, 2026-12-23). #}
             {% set show_conclusion = v.studies | selectattr("conclusion") | list | length > 0 %}
+            {# A design cell empty on every row is no column (the module seat's substitute reviewer, cognitive, 2026-12-24). #}
+            {% set show_design = v.studies | map(attribute="study_design") | map("study_design_words") | select | list | length > 0 %}
                 <div class="table-shell nested-table-shell">
                     <div class="table-scroll">
                     <table class="ui">
@@ -2054,7 +2097,7 @@ window.addEventListener("scroll", function() {
                             <tr>
                                 <th>PubMed ID</th>
                                 <th>Population</th>
-                                <th>Study design</th>
+                                {% if show_design %}<th>Study design</th>{% endif %}
                                 {% if show_test %}<th>Analysis</th>{% endif %}
                                 {% if show_confidence %}<th>Source confidence</th>{% endif %}
                                 {% if show_conclusion %}<th>Conclusions</th>{% endif %}
@@ -2065,7 +2108,7 @@ window.addEventListener("scroll", function() {
                             <tr data-preview-row{% if loop.index > preview_row_limit %} class="preview-overflow"{% endif %}>
                                 <td><a href="https://pubmed.ncbi.nlm.nih.gov/{{ s.pmid }}/" target="_blank" rel="noopener" title="Opens PubMed in a new tab">{{ s.pmid }}</a></td>
                                 <td>{{ s.population }}</td>
-                                <td>{{ s.study_design | study_design_words }}</td>
+                                {% if show_design %}<td>{{ s.study_design | study_design_words }}</td>{% endif %}
                                 {% if show_test %}<td>{{ s.statistical_test }}</td>{% endif %}
                                 {% if show_confidence %}<td>{% if s.confidence %}{{ s.confidence }} <span style="color: var(--muted)">({{ s.confidence_unit }})</span>{% endif %}</td>{% endif %}
                                 {% if show_conclusion %}<td>{{ s.conclusion }}</td>{% endif %}
@@ -2191,7 +2234,7 @@ window.addEventListener("scroll", function() {
         </td>
         {# The shared column order (just-dna-curation docs/FORMATS.md, 2026-12-14). The rsID sits under the gene. #}
         <td class="gene-cell">{% if v.gene %}{# Ensembl's gene page where the snapshot names the gene's id, else HGNC (Anton, 2026-12-21). #}{% set ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none)|ensembl_gene_url %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else (ens or v.gene|hgnc_url) %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener" title="{{ 'Ensembl' if ens else 'HGNC' }}: {{ v.gene }}">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener" title="dbSNP: {{ v.rsid }}">{{ v.rsid }}</a> <a class="ensembl-link" href="{{ v.rsid|ensembl_variant_url }}" target="_blank" rel="noopener" title="{{ v.rsid }} in Ensembl">Ensembl</a>{% else %}{{ v.rsid }}{% endif %}</small>{% if v.compare_label %}<br><span class="compare-badge compare-{{ v.compare_kind }}">{{ v.compare_label }}</span>{% endif %}{% if v.biology %}<span class="consequence-badge region-{{ v.biology.region or 'between' }}{% if v.biology.protein_changing %} protein{% endif %}" title="Where and what the variant is, as Ensembl predicts it: {{ v.biology.consequence }}{% if v.biology.where %}, {{ v.biology.where }}{% endif %}{% if v.biology.variant_class %}, {{ v.biology.variant_class }}{% endif %}{% if v.biology.impact %}, predicted impact {{ v.biology.impact|lower }}{% endif %}. A prediction, not a study result.">{{ v.biology.label }}{% if v.biology.where %} · {{ v.biology.where.replace(" of ", "/") }}{% endif %}</span>{% endif %}</td>
-        {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
+        {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier on this module's own scale, from S, its strongest evidence, down to D, its weakest.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
         <td class="genotype-cell" data-label="{{ (v.sample_label ~ "'s genotype") if v.sample_label else "Your genotype" }}">{% if v.sample_label %}<span class="sample-label">{{ v.sample_label }}</span><br>{% endif %}{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{{ weak_mark(v) }}{% endif %}</td>
         {% if show_phenotype %}<td data-label="Phenotype">{{ v.trait_label }}</td>{% endif %}
         {# The finding whole, never split; the outcome text stays beside the bar (the model reviewer, 2026-12-14). #}
@@ -2268,14 +2311,15 @@ window.addEventListener("scroll", function() {
 {# The caller's numbers, one line per person: `entries` are {label, caller}; a single report passes one with no label. #}
 {% macro caller_rows(entries) %}{% set shown = entries | selectattr("caller") | list %}{% if shown %}
 <tr class="caller-row"><th title="What the program that read the sequencing data (the variant caller) recorded for this position in the file.">How surely it was read</th><td><ul class="caller-list">
-{% for e in shown %}{% set c = e.caller %}<li{% if c.weak %} class="weak-reading"{% endif %}>{% if e.label %}<strong>{{ e.label }}:</strong> {% endif %}{# A field the file does not state shows nothing, never a zero (the lead, 2026-12-24). #}{% set parts = [] %}
-{% if c.depth is not none %}{% set _ = parts.append('<span title="How many sequencing reads cover this position (DP). More reads, a surer result; under ' ~ weak_depth ~ ' is marked weak.">' ~ c.depth ~ ' reads here</span>') %}{% endif %}
-{% if c.reads_per_letter %}{% set letters = [] %}{% for r in c.reads_per_letter %}{% set _ = letters.append((r.letter | e) ~ ': ' ~ r.reads) %}{% endfor %}{% set _ = parts.append('<span title="How many of those reads show each letter (AD). Where the result has two different letters, the share of the rarer one; under ' ~ weak_share ~ '% is marked weak.">reads per letter ' ~ (letters | join(', ')) ~ ((', the rarer letter in ' ~ ((c.minor_share * 100) | round | int) ~ '% of them') if c.minor_share is not none else '') ~ '</span>') %}{% endif %}
-{% if c.genotype_quality is not none %}{% set _ = parts.append('<span title="The caller\'s own confidence that these two letters are right (GQ), on a scale where 20 means 1 chance in 100 of being wrong and 30 means 1 in 1,000. Under ' ~ weak_gq ~ ' is marked weak.">confidence in the letters ' ~ c.genotype_quality ~ '</span>') %}{% endif %}
-{% if c.call_quality is not none %}{% set _ = parts.append('<span title="The caller\'s confidence that there is any difference from the reference here (QUAL).">call quality ' ~ ("%.0f" | format(c.call_quality)) ~ '</span>') %}{% endif %}
-{% if c.filter %}{% set _ = parts.append('<span title="The caller\'s own verdict on the record (FILTER). PASS means it met the caller\'s checks.">caller\'s verdict ' ~ (c.filter | e) ~ '</span>') %}{% endif %}
-{% if c.phased %}{% set _ = parts.append('phased' ~ ((' (set ' ~ c.phase_set ~ ')') if c.phase_set is not none else '')) %}{% endif %}
-{{ parts | join(' · ') | safe }}
+{% for e in shown %}{% set c = e.caller %}<li{% if c.weak %} class="weak-reading"{% endif %}>{% if e.label %}<strong>{{ e.label }}:</strong> {% endif %}{# A field the file does not state shows nothing, never a zero (the lead, 2026-12-24). Each part is written as markup
+   here, never built as a string: with autoescape on, `~` escapes its string operands, so the spans showed as
+   "<span title=...>" text on every row (the module seat's substitute reviewer, sleep, 2026-12-24). #}{% set ns = namespace(n=0) %}
+{% if c.depth is not none %}{% set ns.n = ns.n + 1 %}<span title="How many sequencing reads cover this position (DP). More reads, a surer result; under {{ weak_depth }} is marked weak.">{{ c.depth }} reads here</span>{% endif %}
+{% if c.reads_per_letter %}{% if ns.n %} · {% endif %}{% set ns.n = ns.n + 1 %}<span title="How many of those reads show each letter (AD). Where the result has two different letters, the share of the rarer one; under {{ weak_share }}% is marked weak.">reads per letter {% for r in c.reads_per_letter %}{% if not loop.first %}, {% endif %}{{ r.letter }}: {{ r.reads }}{% endfor %}{% if c.minor_share is not none %}, the rarer letter in {{ (c.minor_share * 100) | round | int }}% of them{% endif %}</span>{% endif %}
+{% if c.genotype_quality is not none %}{% if ns.n %} · {% endif %}{% set ns.n = ns.n + 1 %}<span title="The caller's own confidence that these two letters are right (GQ), on a scale where 20 means 1 chance in 100 of being wrong and 30 means 1 in 1,000. Under {{ weak_gq }} is marked weak.">confidence in the letters {{ c.genotype_quality }}</span>{% endif %}
+{% if c.call_quality is not none %}{% if ns.n %} · {% endif %}{% set ns.n = ns.n + 1 %}<span title="The caller's confidence that there is any difference from the reference here (QUAL).">call quality {{ "%.0f" | format(c.call_quality) }}</span>{% endif %}
+{% if c.filter %}{% if ns.n %} · {% endif %}{% set ns.n = ns.n + 1 %}<span title="The caller's own verdict on the record (FILTER). PASS means it met the caller's checks.">caller's verdict {{ c.filter }}</span>{% endif %}
+{% if c.phased %}{% if ns.n %} · {% endif %}{% set ns.n = ns.n + 1 %}phased{% if c.phase_set is not none %} (set {{ c.phase_set }}){% endif %}{% endif %}
 {% if c.weak %}<p class="weak-reasons">&#9888; A weak reading: {{ c.weak | join("; ") }}. Treat this result with more caution than the others.</p>{% endif %}</li>{% endfor %}
 </ul></td></tr>{% endif %}{% endmacro %}
 {% macro compare_genotype(v) %}{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{{ weak_mark(v) }}{% endif %}{% endmacro %}
@@ -2289,7 +2333,7 @@ window.addEventListener("scroll", function() {
     <tr class="variant-summary compare-row{% if pos.higher_risk %} risk-row{% elif pos.lower_risk %} protective-row{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if pos.row_target %} id="{{ pos.row_target }}" tabindex="-1"{% endif %} data-kind="{{ pos.kind }}" data-preview-row>
         <td class="detail-column"><button type="button" class="detail-toggle" aria-controls="{{ detail_id }}" aria-expanded="false" title="Open each person's details" onclick="toggleVariantDetails(event, this)">+</button></td>
         <td class="gene-cell">{% if v.gene %}{% set ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none)|ensembl_gene_url %}{% set gene_url = ens or v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener" title="{{ 'Ensembl' if ens else 'HGNC' }}: {{ v.gene }}">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener" title="dbSNP: {{ v.rsid }}">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small><br><span class="compare-badge compare-{{ pos.kind }}">{{ pos.label.split(". ")[0] }}</span>{% if v.biology %}<span class="consequence-badge region-{{ v.biology.region or 'between' }}{% if v.biology.protein_changing %} protein{% endif %}" title="Where and what the variant is, as Ensembl predicts it: {{ v.biology.consequence }}. A prediction, not a study result.">{{ v.biology.label }}{% if v.biology.where %} · {{ v.biology.where.replace(" of ", "/") }}{% endif %}</span>{% endif %}</td>
-        {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
+        {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier on this module's own scale, from S, its strongest evidence, down to D, its weakest.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
         {% if show_phenotype %}<td class="phenotype-cell" data-label="{{ phenotype_head }}">{{ v.trait_label }}{% if v.trait_note %}<br><small class="trait-note"{% if v.trait_note_hint %} title="{{ v.trait_note_hint }}"{% endif %}>{{ v.trait_note }}</small>{% endif %}</td>{% endif %}
         {% if show_evidence %}<td class="evidence-cell" data-label="Evidence">{% if v.evidence_summary %}{% set e = v.evidence_summary %}<small>{{ e.population }}</small><br>{{ e.papers }} paper{% if e.papers != 1 %}s{% endif %}{% if e.analyses != e.papers %}, {{ e.analyses }} analyses{% endif %}<br><small class="agreement-label"{% if e.agreement == "unknown" %} title="This report does not work out whether the papers agree with each other; open the row to see each study.">agreement between papers not assessed{% else %}>{{ e.agreement }}{% endif %}</small>{% set pmids = ((pos.studies_cell.studies if pos.studies_cell else []) | map(attribute="pmid") | select | unique | list) %}{% if pmids %}<br><small class="evidence-papers">{% for pmid in pmids[:3] %}<a href="https://pubmed.ncbi.nlm.nih.gov/{{ pmid }}/" target="_blank" rel="noopener" title="Open this paper on PubMed">PMID {{ pmid }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% if pmids | length > 3 %} and {{ pmids | length - 3 }} more in the details{% endif %}</small>{% endif %}{% set ns_anc = namespace(inc=[], sps=[], other=false) %}{% for c in pos.cells %}{% if c %}{% if c.ancestry_match == "included" %}{% set ns_anc.inc = ns_anc.inc + [people[loop.index0].label] %}{% set ns_anc.sps = ns_anc.sps + [people[loop.index0].superpopulation] %}{% else %}{% set ns_anc.other = true %}{% endif %}{% endif %}{% endfor %}{% if ns_anc.inc | length > 1 and not ns_anc.other and ns_anc.sps | unique | list | length == 1 %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of the inferred ancestry of {{ ns_anc.inc | join(' and ') }}.">✓ includes {{ "everyone" if (people | length > 2 and ns_anc.inc | length == people | length) else ns_anc.inc | join(" and ") }}'s ancestry{% if ns_anc.sps[0] %} ({{ ns_anc.sps[0] }}){% endif %}</small>{% else %}{% for c in pos.cells %}{% if c %}{{ compare_ancestry_note(c, people[loop.index0]) }}{% endif %}{% endfor %}{% endif %}{% else %}–{% endif %}</td>{% endif %}
         {% if show_measure %}{{ measure_cell(v) }}{% endif %}
@@ -2570,8 +2614,8 @@ window.addEventListener("scroll", function() {
         </p>
         {% if longevity or other_modules or pgx_modules %}
         <p>
-            Tables show {{ preview_row_limit }} rows at first. <strong>Open all</strong> shows the full
-            table and <strong>Close</strong> returns to the first {{ preview_row_limit }}. The
+            Tables show their first rows at first. <strong>Open all</strong> (in a table of several people,
+            <strong>Show all</strong>) shows the full table, and <strong>Close</strong> returns to the first rows. The
             <strong>+</strong> beside a variant opens its evidence.
         </p>
         <p id="inferred">
@@ -2961,7 +3005,7 @@ window.addEventListener("scroll", function() {
             variant{% if mod.summary.total_variants != 1 %}s{% endif %}, all read from {{ whose }} file.
             {% endif %}
         </p>
-        {% if not mod.summary.directional %}<p class="section-intro">These results describe traits rather than good or bad outcomes: the module marks none of them as protective or risky, so they are not counted as positive or negative and their weights are not coloured.</p>{% endif %}
+        {% if not mod.summary.directional %}<p class="section-intro">These results describe traits rather than good or bad outcomes: the module marks none of them as protective or risky, so they are not counted as positive or negative.</p>{% endif %}
         <div class="summary-card">
             {# Positive and Negative count read rows only, so they are said out of those (RM14 item 5). #}
             <div class="stat-box"><div class="number">{{ read_count }}</div><div class="label">Read from {{ whose }} file</div></div>
@@ -3001,7 +3045,7 @@ window.addEventListener("scroll", function() {
         {% set tiers = mod.variants | map(attribute="tier") | select | unique | sort | list %}
         {% if tiers and mod.tier_text %}<p class="section-intro">Tier is the module's own evidence grade. This module uses {{ tiers | join(", ") }}. In its own words: {{ mod.tier_text }}</p>
         {% elif tiers and tiers | reject("in", ["S", "A", "B", "C", "D"]) | list %}<p class="section-intro">Tier is the module's own evidence grade. This module uses {{ tiers | join(", ") }}, and it does not say here what each means.</p>
-        {% elif tiers %}<p class="section-intro">Tier is the module's own evidence grade: S strongest, then A to D; D means reported once and not confirmed.</p>{% endif %}
+        {% elif tiers %}<p class="section-intro">Tier is the module's own evidence grade, on a scale from S, the strongest, down to D, reported once and not confirmed. This module uses {{ tiers | join(", ") }}.</p>{% endif %}
         </details>
         {# How many of the module's variants are in the report, and why not the rest, stays visible: folded with the
            explanations, a curator read 23 variants as unaccounted for (Bones, joints and pain 0.1.0, 2026-12-23). #}
