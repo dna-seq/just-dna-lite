@@ -42,6 +42,7 @@ from just_dna_pipelines.annotation.liftover import (
     prepare_liftover,
 )
 from just_dna_pipelines.annotation.normalization import (
+    _fold_absence,
     build_action,
     normalize_vcf,
 )
@@ -424,3 +425,68 @@ def test_an_empty_store_refuses_the_lift_naming_the_command(tmp_path: Path) -> N
     vcf = _write_vcf(tmp_path / "sample.vcf", "GRCh37")
     with pytest.raises(UnsupportedBuildError, match="GRCh37 or GRCh38 collection.*prepare-liftover"):
         normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", liftover=LiftoverInputs(chain=chain, reference=tmp_path / "store"))
+
+
+# --- a file two callers wrote (the Personal Genome Project's freeBayes and VarScan2 callsets) ----------------
+
+#: Which caller's vcf-merge input carries each row of `ROWS` (INFO/SF: 0 freeBayes, 1 VarScan2).
+TWO_CALLER_SF = {201: "0,1", 271: "0", 301: "0", 751: "1", 50: "1"}
+
+
+def _write_two_caller_vcf(path: Path) -> Path:
+    """`ROWS` as PGP-HMS publishes a genome: two callers merged, two sample names declared, one data column."""
+    header = [
+        "##fileformat=VCFv4.1",
+        "##source=freeBayes v0.9.15-3-g6022d6a",
+        "##reference=/vbin/ref/hg19.fa",
+        '##INFO=<ID=SF,Number=.,Type=String,Description="Source File (index to sourceFiles, f when filtered)">',
+        "##source=VarScan2",
+        '##FILTER=<ID=LowQual,Description="Low quality">',
+        '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
+        "##source_20160428.1=vcf-merge(r840) S_combined.chr1.FB.vcf.gz S_combined.chr1.VS.vcf.gz",
+        "##sourceFiles_20160428.1=0:S_combined.chr1.FB.vcf.gz,1:S_combined.chr1.VS.vcf.gz",
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tunknown\tSample1",
+    ]
+    body = [f"chr1\t{pos}\t{rid}\t{ref}\t{alt}\t50\t{flt}\tSF={TWO_CALLER_SF[pos]}\tGT\t{gt}"
+            for pos, rid, ref, alt, flt, gt in sorted(ROWS)]
+    path.write_text("\n".join(header + body) + "\n")
+    return path
+
+
+def test_a_file_two_callers_wrote_is_lifted_as_the_one_callset_it_is(tmp_path: Path, inputs: LiftoverInputs, lifted) -> None:
+    """just-vcf reads a PGP genome as one facet per caller. Normalization read the first facet's fields with
+    `.item()` and ended on "can only call `.item()` ... shape=(2, 1)", and just-vcf lifts one facet at a time
+    (all 43 genomes of the V8 cohort are such files). The parquet must hold the file's records, whichever caller
+    wrote each: the same rows as the same records in a one-caller file."""
+    vcf = _write_two_caller_vcf(tmp_path / "pgp.vcf")
+    facets = just_vcf.load(vcf).facets.collect()
+    assert facets.height == 2 and set(facets["caller"]) == {"freeBayes", "VarScan2"}, "the fixture must be read as two caller facets"
+    result = normalize_vcf(vcf, FILTERS, tmp_path / "two", run_tag="t", liftover=inputs)
+
+    columns = ["chrom", "start", "rsid", "ref", "alt", "GT", "genotype"]
+    two = pl.read_parquet(result.output_path).select(columns).sort("chrom", "start")
+    one = pl.read_parquet(lifted.output_path).select(columns).sort("chrom", "start")
+    assert two.equals(one) and two.height == 3
+    assert (result.lifted_from, result.rows_lifted) == (lifted.lifted_from, lifted.rows_lifted)
+    assert sum(result.unlifted_reasons.values()) == sum(lifted.unlifted_reasons.values()) == 1
+    assert pl.read_parquet(result.filtered_out_path).equals(pl.read_parquet(lifted.filtered_out_path))
+
+    record = json.loads(result.facet_path.read_text())
+    assert record["assembly_label"] == TARGET_BUILD and record["lifted_from"] == "GRCh37"
+    assert record["caller"] == "freeBayes + VarScan2"
+    by_caller = {facet["caller"]: facet for facet in record["caller_facets"]}
+    # Rows after the lift, per caller: freeBayes has 201, 271 and the filtered 301; VarScan2 alone has 751 (50 is unmapped).
+    assert {caller: facet["calls"] for caller, facet in by_caller.items()} == {"freeBayes": 3, "VarScan2": 1}
+    # A lifted sample is refused restoration whatever its callers say an absent position means.
+    assert absence_refusal(result.facet_path)
+
+
+@pytest.mark.parametrize(("statements", "folded"), [
+    (["weak_reference", "weak_reference"], "weak_reference"),
+    (["weak_reference", "unknown"], "unknown"),
+    (["reference", "weak_reference"], "unknown"),
+    (["weak_reference", "blocks"], "blocks"),
+    ([None, "unknown"], "unknown"),
+])
+def test_what_absence_means_is_folded_cautiously_over_caller_facets(statements: list, folded: str) -> None:
+    assert _fold_absence(statements) == folded

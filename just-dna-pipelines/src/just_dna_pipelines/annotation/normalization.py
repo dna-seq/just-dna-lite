@@ -354,6 +354,53 @@ def _load(vcf_path: Path, vcf_sample: str | None) -> tuple["just_vcf.Loaded", in
     return loaded, flagged, left_as_written
 
 
+def _assembly_label(loaded: "just_vcf.Loaded") -> str | None:
+    """The assembly just-vcf names for the file. A file of several caller facets must name one."""
+    labels = loaded.facets.select(pl.col("assembly_label").unique()).collect().to_series().to_list()
+    if len(labels) > 1:
+        raise UnsupportedBuildError(
+            f"the file's callers are on different assemblies ({', '.join(sorted(str(x) for x in labels))}); "
+            "one file is read on one assembly"
+        )
+    return labels[0] if labels else None
+
+
+def _fold_absence(statements: list[str | None]) -> str | None:
+    """What an absent position means in a file of several caller facets: their one answer, `blocks` when any
+    facet moved reference blocks out of its calls (restoration then stays off), else `unknown`."""
+    distinct = set(statements)
+    if len(distinct) == 1:
+        return statements[0]
+    return "blocks" if "blocks" in distinct else "unknown"
+
+
+def _facet(loaded: "just_vcf.Loaded") -> dict:
+    """The facet record kept beside the parquet (`_FACET_FIELDS`).
+
+    just-vcf reads one person's file written by two callers and merged (the Personal Genome Project's freeBayes
+    and VarScan2 files) as one facet per caller, each holding the records that caller's genotype was kept for.
+    The parquet is the file's records, all of them, so the record is the facet with the most calls, with every
+    caller named, `absence_means` folded over the facets (`_fold_absence`) and each facet listed under
+    `caller_facets`. Reading the first facet alone crashed on such a file (`.item()` on two rows).
+    """
+    rows = loaded.facets.select("facet_id", *_FACET_FIELDS).collect().rows(named=True)
+    clean = [{k: (list(v) if isinstance(v, (list, tuple)) else v) for k, v in row.items()} for row in rows]
+    if len(clean) == 1:
+        clean[0].pop("facet_id")
+        return clean[0]
+    counts = dict(loaded.calls.group_by("facet_id").len().collect().iter_rows())
+    clean.sort(key=lambda row: (-counts.get(row["facet_id"], 0), str(row["caller"])))
+    record = {k: v for k, v in clean[0].items() if k != "facet_id"}
+    record["absence_means"] = _fold_absence([row["absence_means"] for row in clean])
+    record["caller"] = " + ".join(dict.fromkeys(str(row["caller"]) for row in clean))
+    record["caller_facets"] = [
+        {"caller": row["caller"], "caller_version": row["caller_version"], "callset_type": row["callset_type"],
+         "absence_means": row["absence_means"], "calls": counts.get(row["facet_id"], 0)}
+        for row in clean
+    ]
+    return record
+
+
 def _conflated(sample: SpeciesMatch, loaded: "just_vcf.Loaded") -> dict[str, str]:
     if not has_table(sample.species_id):
         return {}
@@ -392,7 +439,7 @@ def _write(
             f"{vcf_path.name} is a genotyping-chip export ({input_format}), and the sample's species is "
             f"{SPECIES_BY_ID[sample.species_id or ''].label}: a chip export is read for a human sample only"
         )
-    source_label = loaded.facets.select("assembly_label").collect().item()
+    source_label = _assembly_label(loaded)
     lift: dict | None = None
     chip: dict = {}
     conflicting = pl.DataFrame()
@@ -418,8 +465,7 @@ def _write(
     elif own_build is None and build_action(source_label) == "lift":
         report_progress(1, PROGRESS_STEPS, "steps", f"Converting from {source_label} to GRCh38")
         loaded, lift = _lift(loaded, source_label, liftover)
-    facet_row = loaded.facets.select(_FACET_FIELDS).collect().row(0, named=True)
-    facet = {k: (v if not isinstance(v, (list, tuple)) else list(v)) for k, v in facet_row.items()}
+    facet = _facet(loaded)
     facet[INPUT_FORMAT_KEY] = input_format
     facet[INPUT_KIND_KEY] = input_kind
     if chip:
@@ -663,7 +709,28 @@ def _lift(loaded: "just_vcf.Loaded", source_label: str, inputs: LiftoverInputs |
             f"run `{PREPARE_LIFTOVER_COMMAND}` first"
         )
     store = just_vcf.ReferenceStore.open(inputs.reference)
-    return _lift_resolved(loaded, just_vcf.resolve_ref(loaded, store), source_label, inputs, store)
+    facets = _per_facet(loaded)
+    if len(facets) == 1:
+        return _lift_resolved(loaded, just_vcf.resolve_ref(loaded, store), source_label, inputs, store)
+    # just-vcf resolves and lifts one facet at a time; a file of several caller facets is lifted facet by facet
+    # and its rows put together again.
+    lifted = [_lift_resolved(part, just_vcf.resolve_ref(part, store), source_label, inputs, store) for part in facets]
+    parts = [part for part, _ in lifted]
+    whole = just_vcf.Loaded(
+        facets=pl.concat([p.facets for p in parts]),
+        calls=pl.concat([p.calls for p in parts]),
+        blocks=pl.concat([p.blocks for p in parts]),
+        links=pl.concat([p.links for p in parts]),
+        warnings=tuple(w for p in parts for w in p.warnings),
+        schema_version=parts[0].schema_version,
+    )
+    reasons: dict[str, int] = {}
+    for _, record in lifted:
+        for reason, count in record["unlifted_reasons"].items():
+            reasons[reason] = reasons.get(reason, 0) + count
+    first = lifted[0][1]
+    return whole, {**first, "rows_in": sum(r["rows_in"] for _, r in lifted),
+                   "rows_lifted": sum(r["rows_lifted"] for _, r in lifted), "unlifted_reasons": reasons}
 
 
 def _lift_resolved(
@@ -905,3 +972,18 @@ def _chip_calls(
     }
     cleaned = final.model_copy(update={"calls": kept.lazy()})
     return cleaned, lift, record, conflicting
+
+
+def _per_facet(loaded: "just_vcf.Loaded") -> list["just_vcf.Loaded"]:
+    """`loaded` as one `Loaded` per facet, each with its own rows; `loaded` itself when it holds one."""
+    ids = loaded.facets.select("facet_id").collect().to_series().to_list()
+    if len(ids) == 1:
+        return [loaded]
+    return [
+        loaded.model_copy(update={
+            "facets": loaded.facets.filter(pl.col("facet_id") == facet_id),
+            "calls": loaded.calls.filter(pl.col("facet_id") == facet_id),
+            "blocks": loaded.blocks.filter(pl.col("facet_id") == facet_id),
+        })
+        for facet_id in sorted(ids)
+    ]
