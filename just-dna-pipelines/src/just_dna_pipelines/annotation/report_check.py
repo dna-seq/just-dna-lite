@@ -110,6 +110,24 @@ class Finding:
     detail: str
 
 
+def _record_for(tr: Node, cells: list[Node], rsid: str, genotype: str,
+                by_module: dict[tuple[str, str, str], list[dict]],
+                by_key: dict[tuple[str, str], list[dict]]) -> Optional[dict]:
+    """The manifest's record of a page row: its module's (named by the section's id, ``module-<name>``), then the
+    one whose result is the row's Finding; a row outside any module section, or one its module does not record,
+    falls back to the rsID and genotype."""
+    section = _section_of(tr)
+    module = (section.attrs.get("id") or "").removeprefix("module-") if section is not None else ""
+    candidates = by_module.get((module, rsid, genotype)) if module else None
+    if not candidates:
+        same = by_key.get((rsid, genotype)) or []
+        return same[-1] if same else None
+    if len(candidates) == 1:
+        return candidates[0]
+    finding = next((_squash(c.text()) for c in cells if "finding-cell" in c.classes()), "").removeprefix("If assumed: ")
+    return next((r for r in candidates if (r.get("result") or "") == finding), candidates[0])
+
+
 def _row_key(cells: list[Node]) -> tuple[str, str]:
     """(rsID, genotype) of a summary row: the Gene cell's link text, the genotype cell's first line."""
     rsid = ""
@@ -701,7 +719,15 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
     elif manifest is None:
         findings.append(Finding("manifest", "not_assessed", str(report.name), "no run manifest beside the report"))
     rows = (manifest or {}).get("rows") or []
-    by_key = {(r.get("rsid") or "", r.get("genotype") or ""): r for r in rows}
+    # A variant several modules list has a row in each, with each module's own effect and evidence: a page row is
+    # matched within its module (the section it stands in), and within a module by its Finding where one rsID stands
+    # in several trait tables. Keyed by (rsID, genotype) alone, 50 rows of a report of every module were held to
+    # another module's record (rs429358, rs7412, rs10455872, rs738408; 2026-12-24).
+    by_key: dict[tuple[str, str], list[dict]] = {}
+    by_module: dict[tuple[str, str, str], list[dict]] = {}
+    for r in rows:
+        by_key.setdefault((r.get("rsid") or "", r.get("genotype") or ""), []).append(r)
+        by_module.setdefault((r.get("module") or "", r.get("rsid") or "", r.get("genotype") or ""), []).append(r)
     root = parse_html(html)
     tables = [t for t in root.find_all("table", "variants")]
     for table in tables:
@@ -709,7 +735,7 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
             cells = [c for c in tr.elements() if c.tag == "td"]
             rsid, genotype = _row_key(cells)
             where = f"{rsid} {genotype}"
-            record = by_key.get((rsid, genotype))
+            record = _record_for(tr, cells, rsid, genotype, by_module, by_key)
             detail = tr.parent.elements()[tr.parent.elements().index(tr) + 1] if tr.parent else None
             detail = detail if detail is not None and "variant-detail" in detail.classes() else None
             evidence = [c for c in cells if "evidence-cell" in c.classes()]

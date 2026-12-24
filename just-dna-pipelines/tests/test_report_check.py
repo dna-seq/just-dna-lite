@@ -317,3 +317,38 @@ def test_a_tag_shown_as_text_is_a_failure_and_look_alikes_are_not() -> None:
     assert outcome('<td><span title="How many reads">35 reads here</span></td>')[0] == "passed"
     assert outcome("<td>&lt;DEL:1&gt; and &lt;CNV:TR:7&gt;, p &lt; 0.05 &gt; 0</td>")[0] == "passed"
     assert outcome('<script>var t = "<span>x</span>";</script><p>fine</p>')[0] == "passed"
+
+
+def test_a_variant_two_modules_list_is_checked_against_each_module_s_own_record(tmp_path: Path) -> None:
+    """A report of every module failed 50 rows (rs429358, rs7412, ...) because a page row was held to the record of
+    the same rsID and genotype in another module: here module a draws a per-copy bar for rs9, module b shows the
+    study's figure for the same genotype, and each row must meet its own module's record (2026-12-24)."""
+    def row(module: str, unit: str) -> dict:
+        return _build_variant({"rsid": "rs9", "gene": "G", "genotype": ["C", "T"], "module": module, "weight": 0.0,
+                               "state": "significant", "direction": "risk", "effect_size": 1.3, "effect_measure": "OR",
+                               "effect_allele": "T", "trait_efo_id": "MONDO_1", "effect_unit": unit,
+                               "phenotype": f"rs9 finding in {module}"}, {"rs9": [_study("9", ["EUR"])]})
+    modules = []
+    for name, unit in (("a", "per copy of the effect allele"), ("b", "model not stated")):
+        rows = [row(name, unit)]
+        apply_weight_visibility(rows, False)
+        apply_effect_bars(rows)
+        apply_trait_labels(rows, f"Module {name}")
+        counts = apply_ancestry_match(rows, "EUR")
+        modules.append({"module_name": name, "display_name": name.upper(), "variants": rows,
+                        "summary": {"total_variants": 1, "directional": True, "weighted": False, "total_positive": 0,
+                                    "total_negative": 0, "total_weight": 0.0, "total_restored": 0,
+                                    "ancestry_counts": counts}})
+    ancestry = {"superpopulation": "EUR", "confidence": 1.0}
+    html = report_environment().get_template("longevity_report.html.j2").render(
+        report_title="T", user_name="u", sample_name="s", preview_row_limit=50, other_modules=modules,
+        sample_ancestry=ancestry, sample_superpopulation="EUR", sample_ancestry_words="European")
+    report = tmp_path / "two_20261224_120000.html"
+    report.write_text(html, encoding="utf-8")
+    write_run_manifest(build_run_manifest(report_path=report, sample_name="s", module_provenance=[],
+                                          registry_ids={}, sections=modules, sample_ancestry=ancestry), report)
+    assert 'id="module-a"' in html and 'id="module-b"' in html
+    findings = check_report(report, layout=False)
+    failed = [f for f in findings if f.outcome == "failed"]
+    assert not failed, failed
+    assert sum(f.check == "bars" and "rs9" in f.where for f in findings) >= 2
