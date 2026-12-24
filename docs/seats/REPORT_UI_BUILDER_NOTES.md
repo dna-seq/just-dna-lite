@@ -3,6 +3,18 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at ~00:10 CET, 2026-12-25 (Anton present; read this first)
+
+- **Pushed 611b64b: the relatedness UI** (Anton's 654806066, urgent; the lead's 654808743 items 1 to 3, contract 654808963):
+  Details family fields, role labels on cards and chips (`FamilyLabel`), the cohort's Family tab (`KinshipTab.tsx`).
+  Built on a stub, since the backend (branch `exomes-kinship`) is not on main yet. Pictures posted under 654806066
+  (654811818). I asked the lead (654811885) to have the backend serve `family_role`/`family_id` on `GET /api/samples`.
+  Scratch: the data disk's `runs/kinship/` (`stub.py PORT`, the API with the contract's routes stubbed in front, a
+  made-up seven-person family; `shots.py BASE OUT`). Server stopped.
+- **When `exomes-kinship` lands:** click the Family tab, Run and Details through on real pairs (not the stub); style the
+  comparison report's relatedness table (item 4) once the lead's template has it.
+- **Next:** the three sleep items (below), then column filters, check-report's 50 failures, the map.
+
 ## State at ~00:00 CET, 2026-12-25 (Anton present; read this first)
 
 - **Pushed tonight (topic `large tables`, each with pictures):** ab68846 Files tab tables in Tabulator (654804251);
