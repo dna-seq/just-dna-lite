@@ -1,6 +1,9 @@
 # RM23, panel track: a classifier over the installed reference panels
 
-Two rounds, both on 2026-12-23. Nothing here is wired into the report.
+Two rounds, both on 2026-12-23. Nothing here is wired into the report. Since 2026-12-24 the 30-axis weighted vote
+with the projection on kept sites, merged labels and a distance beyond which a genome is "not close to the panel"
+is the `fine_population` model of `just_dna_pipelines.ancestry` (`docs/ANCESTRY.md`); the scripts below stay as
+the record of how it was measured.
 
 - **Round 2, real genotypes** (the next section): the PGS Catalog's HGDP + 1000 Genomes panel was unpacked and
   every model scored on held-out people projected from their own genotypes. It replaces the first round's

@@ -25,8 +25,9 @@ the table and it can be added with `--groups`.
 
 ## The two scripts
 
-`scripts/ancestry/gnomad_aims.py` builds the marker table, `scripts/ancestry/admixture_estimate.py` reads it.
-Both are Typer commands; paths are arguments.
+`scripts/ancestry/gnomad_aims.py` builds the marker table; the estimator that reads it was written as
+`scripts/ancestry/admixture_estimate.py` and is now the library module `just_dna_pipelines.ancestry.mixture`, run
+as the `gnomad_mixture` model (`docs/ANCESTRY.md`). Paths are arguments.
 
 ```bash
 # one array task per chromosome; a finished chromosome is skipped, an unfinished download ends with status 75
@@ -35,9 +36,9 @@ sbatch --array=1-22 --partition=compute --account=itmz --nice=100 --cpus-per-tas
     scripts/ancestry/gnomad_aims.sbatch VCF_DIR OUT_DIR
 uv run python scripts/ancestry/gnomad_aims.py merge --out-dir OUT_DIR      # OUT_DIR/gnomad_aims.parquet
 
-uv run python scripts/ancestry/admixture_estimate.py estimate SAMPLE_DIR/user_vcf_normalized.parquet \
-    --markers OUT_DIR/gnomad_aims.parquet --output result.json
-uv run python scripts/ancestry/admixture_estimate.py simulate --markers OUT_DIR/gnomad_aims.parquet
+uv run pipelines ancestry install-artefact gnomad_mixture OUT_DIR/gnomad_aims.parquet
+uv run pipelines ancestry run SAMPLE_DIR -m gnomad_mixture --intervals
+uv run pipelines ancestry simulate-mixture --markers OUT_DIR/gnomad_aims.parquet
 ```
 
 ### Reading gnomAD (`extract`)
@@ -270,8 +271,9 @@ is a fresh fit on 2 cores).
 
 ## What remains
 
-- Nothing here is wired into the application: these are two scripts, no asset, no report section, no test
-  module. The marker table is not published anywhere.
+- Since 2026-12-24 the estimator is the `gnomad_mixture` model of `just_dna_pipelines.ancestry`, with a command,
+  an API route and tests (`docs/ANCESTRY.md`). There is no report section, and the marker table is not published
+  anywhere.
 - No real person of known ancestry other than the two above was run. Accuracy on real people (held-out
   1000 Genomes or HGDP samples, whose labels map onto gnomAD's groups) is not measured.
 - Whether `asj` and `mid` shares are the rule for south-eastern Europeans is not tested.

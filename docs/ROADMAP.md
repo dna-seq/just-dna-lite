@@ -47,7 +47,18 @@ design is agreed.
 
 ## RM23 — Finer ancestry, as a distribution over granular populations, under 0.5 GB for the user
 
-**State:** building since 2026-12-23 (Anton, 654274476, 654275387: train the models now, in parallel agents): the lead runs a panel classifier on HGDP + 1000 Genomes people (probabilities per fine group, tested on held-out people) and a gnomAD v4.1 frequency model (a mix over gnomAD's broad groups), an ancient-DNA track waits for Harvard Dataverse; correspondence downloads gnomAD v4.1 sites and the GigaDB Ukrainian genomes to the cluster · **Owner:** the lead (the models), report-ui-builder (the report and
+**State:** two models are in the pipeline library and the HTTP API since 2026-12-24, on the unmerged branch
+`ancestry-models` (a subagent of the lead; not reviewed): `fine_population` (HGDP + 1000 Genomes, 30 axes, a
+distance-weighted vote, unknown sites left out of the projection, CEU and GBR and the four HGDP twins merged, and
+"not close to any population in the panel" beyond a measured distance) and `gnomad_mixture` (shares of eight gnomAD
+v4.1 groups, each "like gnomAD's group", never evidence of that ancestry), beside today's `superpopulation`. They run
+as `pipelines ancestry run`, as a job of kind `ancestry` for a sample or a cohort, and store `ancestry.json` beside
+the sample (`docs/ANCESTRY.md`). Left: the new UI's Ancestry tab (another seat, against that API); publishing
+the two files a run needs (9.5 MB; they are installed by hand until then, and the licence of each as a derived file
+is not reviewed); a report section; any accuracy on files made unlike the panel's, and any on real people for the
+mixture; a Ukrainian or Romanian label (the one Ukrainian class tried learned its cohort's processing and is not
+shipped); the ancient-DNA track, which waits for Harvard Dataverse. Building since 2026-12-23 (Anton, 654274476,
+654275387: train the models now, in parallel agents) · **Owner:** the lead (the models), report-ui-builder (the report and
 `sample_ancestry.py`); the panel's build belongs upstream (just-vcf's panel builder, just-prs's inference),
 reached through correspondence; astra checks the compact format and the validation
 

@@ -1653,6 +1653,67 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
   many minutes). Its reports are linked in the panel and listed in the Reports tab under *Prediction reports* (`state.is_prediction_report`).
 - Research model, not a clinical tool: the report says so, and that its scores are predictions.
 
+## Ancestry models (`just_dna_pipelines.ancestry`)
+
+Three models read a sample's ancestry (RM23; what each answer means and how it was measured:
+[docs/ANCESTRY.md](docs/ANCESTRY.md)). `ancestry/models.py` is the list, one `AncestryModel` entry each (title,
+description, kind `population` or `mixture`, groups with a reader's name, reference, artefacts with size and
+SHA-256, caveats); a new model is an entry plus its function in `compute.RUNNERS`.
+
+- **`superpopulation`** is `sample_ancestry.sample_ancestry` itself, reshaped (`compute.run_superpopulation`): the
+  reports' call and its `sample_ancestry.json` are unchanged. It measures no distance, so its `distance` and
+  `close_to_panel` are null.
+- **`fine_population`** (`ancestry/fine.py`): the sample at the `hgdp_1kg` panel's sites, 30 axes (`DIM`), a
+  distance-weighted vote of 20 neighbours in coordinates whitened by the within-population covariance, one
+  temperature (`TEMPERATURE`, cross-fitted on real held-out projections). **Unknown sites are left out of the
+  projection** (`project_dosage`, just-vcf's `project_restricted`); just-vcf's `project_samples` sets them to the
+  panel's mean, which pulls a genome to the centre (leading population right for 0.12 of people at 60 % missing,
+  0.84 with them left out). **Labels are merged when a genome is read** (`models.LABEL_MERGES`: CEU and GBR are
+  `CEU_GBR`; HGDP's Yoruba, Japanese, Tuscan and Dai go to YRI, JPT, TSI, CDX), never by refitting: the model is
+  fitted on the panel's own 73 labels, as it was measured. **`close_to_panel` is false beyond `CLOSE_DISTANCE`**
+  (7.68: the 95th percentile of held-out panel people's distance to the nearest population centre); both public
+  genomes are beyond it. Absent sites are read as just-prs reads them (`read_panel_dosage`, with its
+  40 % whole-genome share), not by restoration; under `MIN_SITE_COVERAGE` no placement is made. **No Ukrainian
+  class**: the one tried learned its cohort's processing (docs/ancestry/panel_classifier.md).
+- **`gnomad_mixture`** (`ancestry/mixture.py`): supervised ADMIXTURE with gnomAD v4.1's frequencies fixed, eight
+  groups, 250,292 markers. Absent markers go through `restoration.build_restoration_context` /
+  `restorable_sites` as the engine's do; where restoration is refused for the file the listed markers are read
+  through the truncated likelihood and the result says so (`absent_read_as`, `note`). **A share is "like gnomAD's
+  group X", never evidence of that ancestry**: `models.MIXTURE_READING` is in the entry's caveats, every group's
+  name and every result's `reading`; anything that shows a mixture shows it. Intervals (`intervals=True`, a block
+  bootstrap, 8 to 17 minutes) are off by default.
+- **`ancestry.run_models(sample_dir, model_ids, species=, declared_build=, intervals=, force=)`** reads
+  `user_vcf_normalized.parquet` only, refuses another species (`species.capability_refusal(.., "ancestry")`) and
+  another build (`builds.build_refusal`) with every model `not_assessed` and nothing stored, and writes
+  `<sample>/ancestry.json`: per model `{model, model_version, status: computed | not_assessed, reason,
+  computed_at, normalized_file: {size, mtime}, seconds, result}`. A computed record is reused while the normalized
+  file's size and mtime and the model's `version` are the same; a `not_assessed` one is stored for the reader and
+  tried again. **Raise a model's `version` when the same file would now get another answer.** What this machine
+  lacks (an artefact, the panel) is said and never stored. `results.sample_state` is the reader's view and
+  computes nothing: `computed`, `not_assessed`, `not_computed`, `not_installed`, with `stale`.
+- **Artefacts are not published.** They live under `<JUST_DNA_PIPELINES_CACHE_DIR>/ancestry/<model>/`
+  (`ancestry/artefacts.py`), are put there by `pipelines ancestry install-artefact MODEL PATH` (matched by
+  SHA-256 to the registry entry, never by name) and are hashed again before a run reads them. `pipelines ancestry
+  build-fine-model` rebuilds `fine_population.npz` from the installed panel with fixed archive dates, so one
+  machine gives one hash; after any change to `fit_fine_model` or `save_fine_model`, rebuild, put the new size
+  and hash in the entry and raise its `version`. Publishing them is the maintainer's call.
+- CLI: `pipelines ancestry models | run SAMPLE_DIR [-m MODEL] [--intervals] [--force] | show SAMPLE_DIR |
+  install-artefact | build-fine-model | simulate-mixture`, registered in both apps.
+- **HTTP API** (`just_dna_lite.api.ancestry`, `lite_mcp.ancestry_ops`): `GET /api/ancestry/models`; `GET` and
+  `POST /api/samples/{user}/{sample}/ancestry`; the same on `/api/users/{user}/cohorts/{cohort_id}/ancestry`
+  (each member as the sample route answers, in member order). A run is a job of kind `ancestry`
+  (`jobs.create_ancestry_job`, `python -m just_dna_pipelines.lite_mcp.ancestry_worker`), one entry per sample: a
+  member of another species or not prepared is `skipped` with the reason, one that fails says why, a model that
+  gave no answer is named in the entry, and any of these makes the job `partial`. A non-human sample's `GET` is
+  200 with `species_refusal` and every model `not_assessed`, showing nothing stored. 400 for an unknown or
+  not-installed model and an unprepared sample, 409 for a run on another species, 403 for any run on the public
+  demo, which reads the `public` user only.
+- The report has no ancestry section and the MCP server no ancestry tool.
+- Tests: `just-dna-pipelines/tests/test_ancestry.py` (a synthetic panel written by just-vcf's builder and a
+  synthetic frequency table; the truth is the simulation's), `tests/test_ancestry_admixture.py` (the estimator),
+  `tests/test_api_ancestry.py` (the routes and the worker, in process and spawned), `tests/test_gnomad_aims.py`
+  (the marker builder, still a script).
+
 ## PRS (`just-prs>=0.12.5`, `prs-ui>=0.5.4`)
 
 `PRSState(PRSComputeStateMixin, LazyFrameGridMixin, rx.State)` is independent of `UploadState` (own grid
