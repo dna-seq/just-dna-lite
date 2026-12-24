@@ -33,7 +33,7 @@ import re
 import struct
 from itertools import combinations_with_replacement, product
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Iterable, Literal, Optional
 
 import polars as pl
 from eliot import log_message, start_action
@@ -63,48 +63,53 @@ from just_dna_pipelines.annotation.restoration import (
 _BASE_ALLELE = re.compile(r"^[ACGTN]+$", re.IGNORECASE)
 
 
-# A haplotype may carry "either of these letters" at a position: CPIC's allele definition tables write it as
-# one IUPAC ambiguity letter (CYP2C19 *2 is `R`, A or G, at rs3758581; SLCO1B1 *45 is `Y` at rs4149056). Such
-# a position constrains the copy to that set and never names the haplotype. Without it the position was left
-# out of the definition and read as "must be the reference letter", which refuses a *2 carrier who is G/G
-# there; writing G instead would refuse a carrier with A (found 2026-12-24).
-EITHER_LETTERS: dict[str, frozenset[str]] = {
-    "R": frozenset("AG"), "Y": frozenset("CT"), "S": frozenset("CG"), "W": frozenset("AT"),
-    "K": frozenset("GT"), "M": frozenset("AC"), "B": frozenset("CGT"), "D": frozenset("AGT"),
-    "H": frozenset("ACT"), "V": frozenset("ACG"), "N": frozenset("ACGT"),
-}
+# A haplotype may carry "either of these letters" at a position: CPIC's allele definition tables mark it with an
+# ambiguity letter (CYP2C19 *2 is `R`, A or G, at rs3758581; SLCO1B1 *45 is `Y` at rs4149056). Such a position
+# constrains the copy to that set and never names the haplotype. Left out of a definition, it was read as "must
+# be the reference letter", which refuses a *2 carrier who is G/G there; writing G instead would refuse a carrier
+# with A (found 2026-12-24).
+#
+# The format refuses an ambiguity letter in `allele`, so a module writes "either" as two lines for one haplotype
+# and position, and the loader folds them into the caller's own spelling, `[AG]`: the letters, sorted, in
+# brackets. A bare IUPAC letter in a module's table is NOT read as either: `D` is how some sources spell a
+# deletion, and reading it as "A, G or T" would match any call (the independent review, 2026-12-24).
+_EITHER = re.compile(r"^\[([ACGT]{2,4})\]$")
 
 
 def either_letters(allele: Optional[str]) -> Optional[frozenset[str]]:
-    """The letters a one-letter ambiguity code stands for, or None for any other allele."""
-    return EITHER_LETTERS.get(allele.upper()) if allele is not None and len(allele) == 1 else None
+    """The letters an either-allele (`[AG]`) stands for, or None for any other allele."""
+    found = _EITHER.match(allele) if allele is not None else None
+    return frozenset(found[1]) if found is not None else None
 
 
-_CODE_OF_LETTERS: dict[frozenset[str], str] = {letters: code for code, letters in EITHER_LETTERS.items()}
+def either_allele(letters: Iterable[str]) -> str:
+    """The caller's spelling of "any of these letters"."""
+    return "[" + "".join(sorted(set(letters))) + "]"
 
 
-def _with_alternative(held: Optional[str], allele: str, module: str, haplotype: str, key: str) -> str:
+def _with_alternative(held: Optional[str], allele: str, module: str, haplotype: str, key: str,
+                      single_base_site: bool = True) -> str:
     """A haplotype's allele at a site once another line for the same haplotype and site is read.
 
-    The format (0.13) refuses an ambiguity letter in ``allele`` but keys a haplotype line by its allele too, so
-    "either T or C" is written as two lines, `*45, rs4149056, T` and `*45, rs4149056, C` (just-dna-curation,
-    2026-12-24). They are alternatives, never two requirements: single letters fold into the ambiguity code of
-    their union. Alternatives that are not single letters (an indel beside a base) have no such code; the first
-    line is kept and the rest is logged, never silently merged.
+    "Either T or C" is two lines, `*45, rs4149056, T` and `*45, rs4149056, C` (just-dna-curation, 2026-12-24).
+    They are alternatives, never two requirements: single letters fold into an either-allele of their union.
+    Only where every line at the site has the same one-base ``ref`` (``single_base_site``): an `A>G` and a
+    deletion `AT>A` on one anchor spell `G` and `A` too, and are two events, not a choice of letters. Anything
+    else keeps the first line and is logged, never silently merged.
     """
     if held is None or held == allele:
         return allele
-    letters = (either_letters(held) or frozenset(held.upper())) | (either_letters(allele) or frozenset(allele.upper()))
-    single = all(len(a) == 1 and (either_letters(a) is not None or a.upper() in "ACGT") for a in (held, allele))
-    if single and letters in _CODE_OF_LETTERS:
-        return _CODE_OF_LETTERS[letters]
+    parts = [either_letters(a) or (frozenset(a.upper()) if len(a) == 1 and a.upper() in "ACGT" else None)
+             for a in (held, allele)]
+    if single_base_site and parts[0] is not None and parts[1] is not None:
+        return either_allele(parts[0] | parts[1])
     log_message(message_type="phenotype_caller", step="haplotype_alternatives_not_read", module=module,
                 haplotype=haplotype, site=key, kept=held, ignored=allele)
     return held
 
 
 def _fits_letter(allele: str, observed: str) -> bool:
-    """Whether a copy described by ``allele`` (a letter, or an ambiguity code) can show ``observed``."""
+    """Whether a copy described by ``allele`` (a letter, or an either-allele) can show ``observed``."""
     allowed = either_letters(allele)
     return observed in allowed if allowed is not None else allele == observed
 
@@ -310,8 +315,10 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
         for row in gene_haps.iter_rows(named=True):
             name = row["haplotype_name"]
             key = _site_key(row["chrom"], row["start"])
+            site_ref = site_meta.get(key, {}).get("ref", row["ref"])
             haplotype_alleles.setdefault(name, {})[key] = _with_alternative(
-                haplotype_alleles.get(name, {}).get(key), row["allele"], module_name, name, key)
+                haplotype_alleles.get(name, {}).get(key), row["allele"], module_name, name, key,
+                single_base_site=len(row["ref"]) == 1 and site_ref == row["ref"])
             meta = site_meta.setdefault(
                 key,
                 {
@@ -321,8 +328,7 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
                     "alleles": {row["ref"]},
                 },
             )
-            # An ambiguity code adds the letters it stands for to what the site can show, never itself.
-            meta["alleles"].update(either_letters(row["allele"]) or {row["allele"]})
+            meta["alleles"].add(row["allele"])
             if _is_structural_allele(row["allele"]):
                 structural_alleles.add(name)
                 symbolic = parse_symbolic_allele(row["allele"])
@@ -336,6 +342,11 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
                         "end": int(row["start"]) + symbolic.length,
                         "allele": row["allele"],
                     }
+
+        # What each site can show: an either-allele stands for its letters, never for itself.
+        for key, meta in site_meta.items():
+            meta["alleles"] = {ref_or_alt for held in (h.get(key) for h in haplotype_alleles.values()) if held
+                               for ref_or_alt in (either_letters(held) or {held})} | {meta["ref"]}
 
         if combiner == "diplotypes":
             gene_diplos = (
@@ -873,8 +884,14 @@ def _consistent(
         site = evidence_by_key[key]
         pair = expected[key]
         if any(_is_structural_allele(a) for a in pair):
-            surviving = {a for a in pair if not _is_structural_allele(a)}
-            if surviving != set(site.observed):
+            # The surviving copy's letter is all a caller can show; it may be an either-allele, so it is
+            # asked whether it fits, never compared as text.
+            surviving = [a for a in pair if not _is_structural_allele(a)]
+            shown = set(site.observed)
+            if not surviving:
+                if shown:
+                    return False
+            elif len(shown) != 1 or not _fits_letter(surviving[0], next(iter(shown))):
                 return False
             continue
         if site.phased_alleles is not None and site.phase_set is not None:
@@ -895,6 +912,12 @@ def _consistent(
         if not (forward or reverse):
             return False
     return True
+
+
+def _possible_genotypes(pair: tuple[str, str]) -> set[tuple[str, ...]]:
+    """The unordered genotypes a pair's two alleles allow at a site, an either-allele allowing each of its letters."""
+    first, second = (either_letters(a) or {a} for a in pair)
+    return {tuple(sorted((x, y))) for x in first for y in second}
 
 
 def _fits_structural(a: str, b: str, structural: list[StructuralEvidence]) -> bool:
@@ -955,7 +978,8 @@ def _markers_seen(gene_def: GeneDefinition, evidence_by_key: dict[str, SiteEvide
             continue
         ref = gene_def.site_meta[key]["ref"]
         for base in sorted({b for b in (e.observed or []) if b != ref}):
-            carriers = sorted(n for n, sites in gene_def.haplotype_alleles.items() if sites.get(key) == base)
+            carriers = sorted(n for n, sites in gene_def.haplotype_alleles.items()
+                              if key in sites and _fits_letter(sites[key], base))
             if not carriers:
                 continue
             copies = (e.observed or []).count(base)
@@ -1137,10 +1161,11 @@ def _call_from_evidence(
     # remaining unknown is which homolog carries which observed allele.
     phase_would_decide = False
     if status == "ambiguous":
-        no_call_sigs = {
-            tuple(tuple(sorted(expected[k])) for k in no_call_keys) for _, expected in kept
-        }
-        phase_would_decide = len(no_call_sigs) == 1
+        # With an either-allele a pair allows several genotypes at a site; the pairs agree there when some
+        # genotype fits them all.
+        phase_would_decide = all(
+            set.intersection(*[_possible_genotypes(expected[k]) for _, expected in kept]) for k in no_call_keys
+        )
 
     drug_rows = _drug_rows([diplo for diplo, _ in kept])
 

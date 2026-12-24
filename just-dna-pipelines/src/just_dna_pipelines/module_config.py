@@ -39,7 +39,7 @@ import polars as pl
 import yaml
 from eliot import log_message
 from just_dna_format.identity import is_valid_version, version_from_legacy
-from pydantic import BaseModel, ValidationError, model_validator
+from pydantic import BaseModel, ValidationError, field_validator, model_validator
 
 
 # Default values for modules not listed in the YAML
@@ -186,6 +186,13 @@ class ModuleMetadata(BaseModel):
     # `species.resolve_species` knows, and an assembly label. Absent means human on GRCh38.
     species: Optional[str] = None
     assembly: Optional[str] = None
+
+    @field_validator("species", mode="before")
+    @classmethod
+    def _taxon_id_as_text(cls, value: object) -> object:
+        """`species: 9615` (an NCBI taxon id, as format 0.14 writes it) is a species too. Refused as "not text",
+        it made a whole working copy unusable, or a default file fail at import (the review, 2026-12-24)."""
+        return str(value) if isinstance(value, int) and not isinstance(value, bool) else value
 
 
 class Source(BaseModel):

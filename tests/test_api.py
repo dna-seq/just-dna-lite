@@ -2369,6 +2369,13 @@ def test_a_manifest_of_format_0_14_states_its_species_as_a_taxon_id_and_its_asse
     assert read({"genome_build": "T2T-CHM13"}, None).assembly == "T2T-CHM13v2.0"
     assert read({"assembly": "GRCh38", "genome_build": "GRCh37"}, None).assembly == "GRCh38"
     assert read({"species": True, "genome_build": 38}, None).species == HUMAN                # a bool states nothing
+    # The manifest is one statement, its top level and its `identity` together (the review, 2026-12-24).
+    under_identity = read({"identity": {"species": 9615}, "genome_build": "CanFam3.1"}, None)
+    assert (under_identity.species, under_identity.assembly) == (DOG, "CanFam3.1")
+    assert read({"identity": {"species": "Homo sapiens"}, "genome_build": "GRCh37"}, None).assembly == "GRCh37"
+    # modules.yaml may state the taxon id as a number too.
+    assert ModuleMetadata(species=9615).species == "9615"
+    assert read(None, ModuleMetadata(species=9615)).species == DOG
 
 
 def test_a_requirement_that_states_only_its_assembly_says_where_that_was_stated() -> None:

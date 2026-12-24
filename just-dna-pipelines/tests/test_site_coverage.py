@@ -171,3 +171,15 @@ def test_a_quality_filtered_position_carries_the_dropped_records_numbers(tmp_pat
     others = written.filter(pl.col("reason") != "quality_filtered")
     assert 6000 in others["start"].to_list()
     assert others.select(pl.col("^dropped_.*$").is_null().all()).row(0) == (True,) * 8
+
+
+def test_only_the_set_aside_positions_of_the_module_are_read_from_the_dropped_records() -> None:
+    """A genome's dropped records run to millions; one module needs a handful (the review, 2026-12-24)."""
+    from just_dna_pipelines.annotation.restoration import _dropped_call_columns
+
+    many = pl.DataFrame({"chrom": ["1"] * 5000, "start": list(range(5000)), "qual": [1.0] * 5000},
+                        schema_overrides={"start": pl.UInt32}).lazy()
+    found = _dropped_call_columns(many, _sites([3000, 4000, 999_999]))
+    assert sorted(found["start"].to_list()) == [3000, 4000]
+    assert found.columns == ["chrom", "start", "dropped_qual"]
+    assert _dropped_call_columns(many, _sites([])).height == 0

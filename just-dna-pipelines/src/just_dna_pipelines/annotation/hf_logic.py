@@ -765,6 +765,11 @@ def annotate_vcf_with_all_modules(
         for module_name in selected_names:
             logger.info(f"Processing module: {module_name}")
             info = module_infos[module_name]
+            # A side result an earlier run left (gene pairs, a prediction model) must not outlive a run that
+            # fails to write its own: `get_results` reads whatever file is there, and a failure of the side
+            # result is recorded under another key than the module's, so the old predictions read as this run's.
+            for stale in (output_dir / f"{module_name}_phenotypes.parquet", output_dir / f"{module_name}_model.parquet"):
+                stale.unlink(missing_ok=True)
 
             # Do the module's files match its own manifest (RM7)? Desk #92's default: a mismatch is
             # a warning on the module in the report, and the run goes on. Leaving the module out

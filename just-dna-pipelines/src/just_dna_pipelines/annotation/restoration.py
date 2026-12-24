@@ -677,15 +677,22 @@ def unread_sites_path(output_dir: Path, module_name: str) -> Path:
     return output_dir / f"{module_name}{UNREAD_SITES_SUFFIX}"
 
 
-def _dropped_call_columns(dropped_calls: pl.LazyFrame) -> pl.DataFrame:
-    """One row per position of the dropped records, their numbers renamed ``dropped_<column>``.
+def _dropped_call_columns(dropped_calls: pl.LazyFrame, at: pl.DataFrame) -> pl.DataFrame:
+    """One row per position of ``at`` that has a dropped record, its numbers renamed ``dropped_<column>``.
 
     A position with several dropped records keeps the one the caller was surest of (largest QUAL, nulls last), so
-    the page shows the strongest reading that was still set aside.
+    the page shows the strongest reading that was still set aside. Only the positions asked for are collected: a
+    genome's dropped records run to millions (a caller's own low-confidence reference calls), and collecting them
+    whole cost 2 s and 200 MB for every module of a run (the independent review, 2026-12-24).
     """
     names = dropped_calls.collect_schema().names()
     kept = [c for c in DROPPED_CALL_COLUMNS if c in names]
-    frame = dropped_calls.select("chrom", "start", *kept).with_columns(pl.col("start").cast(pl.UInt32))
+    wanted = at.select("chrom", pl.col("start").cast(pl.UInt32)).unique().lazy()
+    frame = (
+        dropped_calls.select("chrom", "start", *kept)
+        .with_columns(pl.col("start").cast(pl.UInt32))
+        .join(wanted, on=["chrom", "start"], how="semi")
+    )
     if "qual" in kept:
         frame = frame.sort("qual", descending=True, nulls_last=True)
     return (
@@ -752,7 +759,8 @@ def site_coverage(
             frame = (pl.concat(found, how="vertical_relaxed") if found
                      else sites.head(0).with_columns(pl.lit("", dtype=pl.String).alias("reason")))
             if dropped_calls is not None:
-                frame = frame.join(_dropped_call_columns(dropped_calls), on=["chrom", "start"], how="left")
+                set_aside = frame.filter(pl.col("reason") == "quality_filtered")
+                frame = frame.join(_dropped_call_columns(dropped_calls, set_aside), on=["chrom", "start"], how="left")
                 frame = frame.with_columns(
                     pl.when(pl.col("reason") == "quality_filtered").then(pl.col(c)).otherwise(None).alias(c)
                     for c in frame.columns if c.startswith("dropped_")

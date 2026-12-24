@@ -1366,7 +1366,7 @@ class TestEitherLetterAtAPosition:
 
     @pytest.mark.parametrize("observed,pair", [(ONE_COPY, ("*1", "*2")), (TWO_COPIES, ("*2", "*2"))])
     def test_a_star2_carrier_who_is_g_at_the_either_position_gets_their_pair(self, observed, pair) -> None:
-        call = call_gene("m", _cyp2c19("R"), _evidence(_cyp2c19("R"), observed))
+        call = call_gene("m", _cyp2c19("[AG]"), _evidence(_cyp2c19("[AG]"), observed))
         assert (call.status, _pairs(call)) == ("called", {pair})
 
     @pytest.mark.parametrize("observed", [ONE_COPY, TWO_COPIES])
@@ -1378,18 +1378,18 @@ class TestEitherLetterAtAPosition:
     def test_a_star2_carrier_with_a_at_the_either_position_still_fits(self) -> None:
         """Writing G instead of "either" would have broken this person; *2 with the all-reference version."""
         observed = {C19_3758581: ["A", "A"], C19_4244285: ["A", "G"], C19_12248560: "restored"}
-        assert _pairs(call_gene("m", _cyp2c19("R"), _evidence(_cyp2c19("R"), observed))) == {("*2", "*38")}
+        assert _pairs(call_gene("m", _cyp2c19("[AG]"), _evidence(_cyp2c19("[AG]"), observed))) == {("*2", "*38")}
         assert _pairs(call_gene("m", _cyp2c19("G"), _evidence(_cyp2c19("G"), observed))) == set()
 
     def test_either_does_not_loosen_the_other_versions(self) -> None:
         # *1 still needs G: A/A with no other change is the all-reference version twice, never *1.
         observed = {C19_3758581: ["A", "A"], C19_4244285: "restored", C19_12248560: "restored"}
-        assert _pairs(call_gene("m", _cyp2c19("R"), _evidence(_cyp2c19("R"), observed))) == {("*38", "*38")}
+        assert _pairs(call_gene("m", _cyp2c19("[AG]"), _evidence(_cyp2c19("[AG]"), observed))) == {("*38", "*38")}
 
     def test_either_makes_a_pair_ambiguous_where_the_letters_cannot_tell(self) -> None:
         # A/G with one *2 change: *2 may be the A copy (with *1) or the G copy (with *38). Both stay.
         observed = {C19_3758581: ["A", "G"], C19_4244285: ["A", "G"], C19_12248560: "restored"}
-        call = call_gene("m", _cyp2c19("R"), _evidence(_cyp2c19("R"), observed))
+        call = call_gene("m", _cyp2c19("[AG]"), _evidence(_cyp2c19("[AG]"), observed))
         assert (call.status, _pairs(call)) == ("ambiguous", {("*1", "*2"), ("*2", "*38")})
 
     def test_the_either_position_never_names_the_version(self) -> None:
@@ -1397,16 +1397,50 @@ class TestEitherLetterAtAPosition:
 
         from just_dna_pipelines.annotation.phenotype_caller import _markers_seen
 
-        gene = _cyp2c19("R")
+        gene = _cyp2c19("[AG]")
         seen = _markers_seen(gene, {f"{e.chrom}:{e.start}": e for e in _evidence(gene, self.ONE_COPY)})
-        assert sorted(seen) == ["rs3758581 G on 2 copies, carried by *1 and *17",
+        # G is a letter *2 may carry too, so it is "carried by" all three and marks none (issue 49's rule; the
+        # independent review of 2026-12-24 found *2 left out, which made G "mark *1" in a two-version case).
+        assert sorted(seen) == ["rs3758581 G on 2 copies, carried by *1, *17 and *2",
                                 "rs4244285 A on 1 copy, which marks *2"]
-        assert either_letters("R") == {"A", "G"} and either_letters("Y") == {"C", "T"}
+        assert either_letters("[AG]") == {"A", "G"} and either_letters("[CT]") == {"C", "T"}
         assert either_letters("A") is None and either_letters("<DEL:1>") is None
-        assert not _is_structural_allele("R") and _is_structural_allele("<DEL:1>")
+        assert not _is_structural_allele("[AG]") and _is_structural_allele("<DEL:1>")
+
+    @pytest.mark.parametrize("letter", ["R", "Y", "D", "B", "H", "K", "M", "S", "V", "W"])
+    def test_a_bare_ambiguity_letter_in_a_table_is_not_read_as_either(self, letter: str) -> None:
+        """`D` is how some sources spell a deletion: read as "A, G or T" it would match any call (the review)."""
+        from just_dna_pipelines.annotation.phenotype_caller import _is_structural_allele, either_letters
+
+        assert either_letters(letter) is None
+        assert _is_structural_allele(letter)
+
+    def test_a_deletion_beside_an_either_letter_keeps_its_pair(self) -> None:
+        """The review's case 1: *2 may show A or G at a site where *5 is a deletion; G/G fits *2/*2 and *2/*5."""
+        key = "10:1000"
+        haplotypes = {"*1": {key: "G"}, "*2": {key: "[AG]"}, "*5": {key: "<DEL:20000>"}}
+        site_meta = {key: {"rsid": None, "ref": "A", "requires_callable": False, "alleles": {"A", "G"}}}
+        pairs = [("*1", "*1"), ("*1", "*2"), ("*2", "*2"), ("*1", "*5"), ("*2", "*5")]
+        gene = GeneDefinition(gene="G", haplotype_alleles=haplotypes, site_meta=site_meta, combiner="diplotypes",
+                              diplotypes=[{"haplotype_a": a, "haplotype_b": b, "phenotype": f"{a}/{b}"} for a, b in pairs],
+                              structural_alleles={"*5"})
+        # G/G: every pair fits, the one-deleted-copy pairs among them, *2/*5 as well as *1/*5.
+        assert _pairs(call_gene("m", gene, _evidence(gene, {key: ["G", "G"]}))) == set(pairs)
+        # A/A: only *2 can show A, on both copies or beside a deleted one.
+        assert _pairs(call_gene("m", gene, _evidence(gene, {key: ["A", "A"]}))) == {("*2", "*2"), ("*2", "*5")}
+        # A/G: two letters are two copies, so no pair with a deleted copy.
+        assert _pairs(call_gene("m", gene, _evidence(gene, {key: ["A", "G"]}))) == {("*1", "*2"), ("*2", "*2")}
+
+    def test_pairs_that_differ_only_by_an_either_letter_at_an_unread_site_agree_there(self) -> None:
+        """The review's case 10: G/G at the unread site fits both pairs, so only phase is left to decide."""
+        from just_dna_pipelines.annotation.phenotype_caller import _possible_genotypes
+
+        assert _possible_genotypes(("G", "[AG]")) == {("A", "G"), ("G", "G")}
+        assert _possible_genotypes(("G", "G")) & _possible_genotypes(("G", "[AG]")) == {("G", "G")}
+        assert not _possible_genotypes(("A", "A")) & _possible_genotypes(("G", "[AG]"))
 
     def test_a_phased_file_fits_either_under_one_orientation(self) -> None:
-        gene = _cyp2c19("R")
+        gene = _cyp2c19("[AG]")
         evidence = _evidence(gene, {C19_12248560: "restored"}) 
         phased = {C19_3758581: ["G", "A"], C19_4244285: ["A", "G"]}   # copy 1: G with the *2 change; copy 2: A
         evidence = [e.model_copy(update={"observed": sorted(phased[k]), "evidence": "called", "matched_by": "position",
@@ -1422,10 +1456,10 @@ class TestEitherAsTwoLines:
         from just_dna_pipelines.annotation.phenotype_caller import _with_alternative
 
         assert _with_alternative(None, "T", "m", "*45", "12:1") == "T"
-        assert _with_alternative("T", "C", "m", "*45", "12:1") == "Y"
-        assert _with_alternative("C", "T", "m", "*45", "12:1") == "Y"            # the order of the lines is nothing
-        assert _with_alternative("A", "G", "m", "*2", "10:1") == "R"
-        assert _with_alternative("R", "C", "m", "*x", "1:1") == "V"              # a third line widens the set
+        assert _with_alternative("T", "C", "m", "*45", "12:1") == "[CT]"
+        assert _with_alternative("C", "T", "m", "*45", "12:1") == "[CT]"            # the order of the lines is nothing
+        assert _with_alternative("A", "G", "m", "*2", "10:1") == "[AG]"
+        assert _with_alternative("[AG]", "C", "m", "*x", "1:1") == "[ACG]"              # a third line widens the set
         assert _with_alternative("T", "T", "m", "*45", "12:1") == "T"            # a repeated line is one line
 
     def test_alternatives_that_are_not_single_letters_keep_the_first_line(self) -> None:
@@ -1433,6 +1467,15 @@ class TestEitherAsTwoLines:
 
         assert _with_alternative("T", "TC", "m", "*x", "1:1") == "T"
         assert _with_alternative("<DEL:1>", "A", "m", "*x", "1:1") == "<DEL:1>"
+        assert _with_alternative("R", "C", "m", "*x", "1:1") == "R"          # a bare code letter is no letter set
+        assert _with_alternative("t", "c", "m", "*x", "1:1") == "[CT]"       # case is nothing
+
+    def test_two_events_on_one_anchor_are_not_a_choice_of_letters(self) -> None:
+        """The review's case 6: `A>G` and a deletion `AT>A` on one anchor spell G and A, and are two events."""
+        from just_dna_pipelines.annotation.phenotype_caller import _with_alternative
+
+        assert _with_alternative("G", "A", "m", "*x", "1:1", single_base_site=False) == "G"
+        assert _with_alternative("G", "A", "m", "*x", "1:1", single_base_site=True) == "[AG]"
 
     def test_a_compiled_module_with_two_lines_reads_them_as_either(self, tmp_path: Path, abo_def: GeneDefinition) -> None:
         """Through `load_phenotype_definition` on a real table: the fixture's haplotypes with one line added."""
@@ -1459,7 +1502,7 @@ class TestASetAsideReadingIsShownNotUsed:
                 "GT": "0/1", "GQ": 12, "DP": 33, "AD": [25, 8]}
 
     def test_the_numbers_ride_on_the_unread_site_and_change_no_call(self) -> None:
-        gene = _cyp2c19("R")
+        gene = _cyp2c19("[AG]")
         start = int(C19_4244285.split(":")[1])
         dropped = pl.DataFrame(
             [self._dropped(start, 3.0, "T"), self._dropped(start, 12.4), self._dropped(start + 5, 9.0)],
@@ -1482,7 +1525,7 @@ class TestASetAsideReadingIsShownNotUsed:
     def test_it_is_written_to_the_parquet_and_read_back(self, tmp_path: Path) -> None:
         from just_dna_pipelines.annotation.phenotype_caller import _write_calls
 
-        gene = _cyp2c19("R")
+        gene = _cyp2c19("[AG]")
         evidence = _evidence(gene, {C19_3758581: ["G", "G"], C19_12248560: "restored"})
         evidence = [e.model_copy(update={"dropped": self._dropped(e.start, 12.4) | {"chrom": None, "start": None}})
                     if f"{e.chrom}:{e.start}" == C19_4244285 else e for e in evidence]

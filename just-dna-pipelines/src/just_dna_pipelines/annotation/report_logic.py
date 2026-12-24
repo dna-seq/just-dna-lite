@@ -3722,6 +3722,7 @@ def phenotype_members(genes: list[dict]) -> list[dict]:
                 f"{name} ({d['allele']})"
                 for name, d in defined
                 if str(d["chrom"]) == str(site["chrom"]) and d["start"] == site["start"] and d["allele"] != site["ref"]
+                and not d.get("either")  # a position where a version may carry either letter does not mark it
             ]
             rows.append({**site, "gene": gene["gene"], "marks": marks})
     return rows
@@ -3978,6 +3979,7 @@ def phenotype_rules(module_name: str, info: Optional[ModuleInfo]) -> dict[str, d
                         "chrom": key.split(":")[0],
                         "start": int(key.split(":")[1]),
                         "allele": " or ".join(sorted(either_letters(base))) if either_letters(base) else base,
+                        "either": either_letters(base) is not None,
                     }
                     for key, base in sites.items()
                 ],

@@ -258,6 +258,10 @@ def run_annotation(
     error: Optional[str] = None
     result = None
     with sample_run_lock(sample_out):
+        # This run's own start, taken once the lock is held: the report and manifest it reports are told from an
+        # earlier run's by this time, and the wait for the lock is exactly when another run writes its own. Taken
+        # before the wait, a run that then failed reported the other run's report and modules as its result.
+        started = datetime.now(timezone.utc)
         # Inside the lock: whether the normalized file can be reused depends on the run before this one.
         job_name, reused = select_job(request, instance)
         job_def = defs.resolve_job_def(job_name)

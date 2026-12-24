@@ -240,8 +240,16 @@ def module_requirement(manifest: Any = None, config: Any = None) -> ModuleRequir
     (*config*), else human on GRCh38. The first holder that states a species gives the assembly too."""
     holders: list[tuple[RequirementSource, Any]] = []
     if manifest is not None:
+        # The manifest is one holder, its top level before its `identity`: a species stated under `identity`
+        # takes the `genome_build` the top level states (where format 0.13 already puts it), never the species'
+        # default assembly (the review, 2026-12-24: a dog module read as ROS_Cfam_1.0 beside its own CanFam3.1).
         identity = manifest.get("identity") if isinstance(manifest, Mapping) else getattr(manifest, "identity", None)
-        holders += [("manifest", manifest), ("manifest", identity)]
+        stated = {
+            name: next((found for part in (manifest, identity) if part is not None
+                        and (found := _stated(part, name)) is not None), None)
+            for name in ("species", *_ASSEMBLY_KEYS)
+        }
+        holders.append(("manifest", stated))
     if config is not None:
         holders.append(("config", config))
     # The species and its assembly are one statement: where a holder states the species, the assembly is that
