@@ -1733,8 +1733,8 @@ document.addEventListener("DOMContentLoaded", labelPhoneTables);
 
 /* A link inside the page lands where its target ends up, not where it was when the scroll began: tables above it
    are drawn as they come near the window and grow, so a trait link stopped 893 to 6,138 px short, inside an earlier
-   section (the module seat's substitute reviewer, cognitive cohort page, 2026-12-24). For five seconds the target is
-   put back under the tab bar whenever the page changes size, until the reader scrolls, taps or types. */
+   section (the module seat's substitute reviewer, cognitive cohort page, 2026-12-24). The target is put back under the tab bar whenever
+   the page changes size, until it has kept its size for 1.5 s (15 s at most), or the reader scrolls, taps or types. */
 let anchorHold = 0;
 function holdAnchor(el) {
     const token = ++anchorHold;
@@ -1745,8 +1745,11 @@ function holdAnchor(el) {
         events.forEach(function(name) { window.removeEventListener(name, stop, true); });
         if (watch) watch.disconnect();
     };
+    let quiet = null;
+    const settle = function() { clearTimeout(quiet); quiet = setTimeout(stop, 1500); };
     const place = function() {
         if (token !== anchorHold || !el.getBoundingClientRect) return;
+        settle();
         const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
         const off = el.getBoundingClientRect().top - margin;
         if (Math.abs(off) > 2) window.scrollBy({top: off, behavior: "instant"});
@@ -1754,7 +1757,9 @@ function holdAnchor(el) {
     events.forEach(function(name) { window.addEventListener(name, stop, {capture: true, passive: true}); });
     if (typeof ResizeObserver !== "undefined") { watch = new ResizeObserver(place); watch.observe(document.body); }
     [60, 200, 500, 1000, 2000, 3500].forEach(function(ms) { setTimeout(place, ms); });
-    setTimeout(stop, 5000);
+    // Held until the page has kept its size for 1.5 s, 15 s at most: on the seven-person page a table above a
+    // glaucoma link was still drawing after a fixed 5 s, and the link missed by 370 px.
+    setTimeout(stop, 15000);
 }
 
 function setupAnchorHold() {

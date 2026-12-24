@@ -4262,6 +4262,9 @@ def _percent_text(value: float) -> str:
     return f"{float(f'{value:.3g}'):g}"
 
 
+_HERITABILITY_BOUND_WORDS = {"at_most": "at most", "at_least": "at least"}
+
+
 def estimate_bar(line: dict) -> dict:
     """One line of ``heritability.csv`` as a bar, the shape `heritability_bar` gives a README cell, plus ``scale``
     (``differences`` for a share of the differences between people, ``inherited`` for a share of the inherited part,
@@ -4285,6 +4288,11 @@ def estimate_bar(line: dict) -> dict:
     if status != "found" or low is None or high is None or high < low:
         return {**bar, "text": HERITABILITY_STATUS_WORDS.get(status, HERITABILITY_STATUS_WORDS["unknown"])}
     shown = f"{_percent_text(low)} to {_percent_text(high)} %" if high > low else f"{_percent_text(low)} %"
+    bound = _HERITABILITY_BOUND_WORDS.get((line.get("bound") or "").strip())
+    if bound:
+        # A ceiling or a floor, never a measurement: words only (just-dna-curation's `bound` column, 654670471; the
+        # bones twin figure "under 20 %" was drawn as exactly 20 %). A bound states one figure.
+        return {**bar, "scale": "bound", "text": f"{bound} {_percent_text(high if bound == 'at most' else low)} %"}
     if source_kind in _HERITABILITY_OWN_SCALE:
         # Words only: a bar beside the others would put a share of another whole on their scale.
         return {**bar, "text": f"{shown} {_HERITABILITY_OWN_SCALE[source_kind][1]}"}

@@ -1088,8 +1088,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `test_variant_biology.py`.
 - **Faults of the cohort pages at f10be85** (the module seat's substitute reviewer, cognitive, bones and sleep,
   2026-12-24). An in-page link lands where its target ends up: tables above it draw as they near the window and grow,
-  so a trait link stopped up to 16,000 px short; `holdAnchor` keeps the target under the tab bar for 5 s while the
-  page resizes, until the reader scrolls, taps or types (`setupAnchorHold`; a row link keeps `revealRow`).
+  so a trait link stopped up to 16,000 px short; `holdAnchor` keeps the target under the tab bar while the page
+  resizes, until its size holds for 1.5 s (15 s at most) or the reader scrolls, taps or types (`setupAnchorHold`; a row link keeps `revealRow`).
   `uv run --script scripts/report_links_land.py PAGE` clicks every trait index link at 1280 and 390 px and fails one
   more than 4 px off. **Never build markup as a string in a template**: with autoescape on, `~` escapes its string
   operands, so the caller line (`caller_rows`) showed `<span title=...>` as text on every opened row; write the

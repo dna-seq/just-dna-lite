@@ -3504,6 +3504,17 @@ def test_a_heritability_bound_is_said_in_words_never_drawn_as_a_value(cell, boun
         assert bar["text"] and bar["text"] in cell
 
 
+@pytest.mark.parametrize(("bound", "text"), [("at_most", "at most 20 %"), ("at_least", "at least 20 %"), ("", None)])
+def test_a_bound_in_the_heritability_file_is_words_never_a_bar(bound, text) -> None:
+    """just-dna-curation's `bound` column (654670471): Bones' twin "under 20 %" is a ceiling, not a measurement."""
+    bar = report_logic.estimate_bar({"category": "Fractures", "kind": "twin_or_family", "low": "0.2", "high": "0.2",
+                                     "status": "found", "bound": bound, "short": "Breaking a bone, twins, at most 20 %"})
+    if text:
+        assert bar["low"] is None and bar["scale"] == "bound" and bar["text"] == text
+    else:
+        assert bar["low"] == bar["high"] == 20.0
+
+
 def test_the_heritability_file_gives_one_bar_per_line_and_never_a_zero(tmp_path) -> None:
     """just-dna-curation's module seat, 2026-12-24 (115e3734, 654536035): `heritability.csv` holds the figures; a
     section with no figure says which absence it is, and a share of the inherited part never shares the scale."""
