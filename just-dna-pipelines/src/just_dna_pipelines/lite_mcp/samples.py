@@ -34,7 +34,7 @@ NOTES_MAX = 4000
 
 #: The details a person edits, under the keys the Reflex UI writes to ``user_vcf_source`` (`_build_dagster_metadata`;
 #: ``notes`` is stored as ``description``, custom fields as ``custom_metadata`` plus one ``custom/<key>`` each).
-DETAIL_KEYS = ("species", "reference_genome", "subject_id", "sex", "tissue", "study_name")
+DETAIL_KEYS = ("species", "reference_genome", "subject_id", "sex", "tissue", "study_name", "vcf_sample")
 
 
 class SampleDetails(BaseModel):
@@ -46,6 +46,8 @@ class SampleDetails(BaseModel):
     sex: str = Field("", max_length=DETAIL_TEXT_MAX)
     tissue: str = Field("", max_length=DETAIL_TEXT_MAX)
     study_name: str = Field("", max_length=DETAIL_TEXT_MAX)
+    vcf_sample: str = Field("", max_length=DETAIL_TEXT_MAX,
+                            description="The sample column to read when the VCF holds several samples")
     notes: str = Field("", max_length=NOTES_MAX)
     custom_fields: dict[str, str] = Field(default_factory=dict)
 
@@ -59,6 +61,7 @@ class SampleDetailsChange(BaseModel):
     sex: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
     tissue: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
     study_name: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
+    vcf_sample: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
     notes: Optional[str] = Field(None, max_length=NOTES_MAX)
     custom_fields: Optional[dict[str, str]] = None
 COPY_CHUNK_BYTES = 8 * 1024 * 1024

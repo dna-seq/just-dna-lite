@@ -450,7 +450,7 @@ def add_sample_form() -> rx.Component:
                     ),
                     rx.el.select(
                         rx.foreach(UploadState.new_sample_available_genomes, lambda opt: rx.el.option(opt, value=opt)),
-                        value=UploadState.new_sample_reference_genome,
+                        value=UploadState.new_sample_shown_genome,
                         on_change=UploadState.set_new_sample_reference_genome,
                         title="Used only when the file does not say which map of human DNA it was written against.",
                         style={"flex": "1", "padding": "6px", "borderRadius": "4px", "border": "1px solid #ddd", "fontSize": "0.95rem", "backgroundColor": "#fff"},

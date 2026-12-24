@@ -301,8 +301,9 @@ class NormalizeVcfConfig(Config, SampleInfo):
     user_name: Optional[str] = None
     compression: str = "zstd"
     sex: Optional[str] = None  # Biological sex for chrY warning (informational only, never filters)
-    # The sample column to read in a VCF of several samples; without it such a file is refused with their names.
-    vcf_sample: Optional[str] = None
+    # Species, assembly and the sample column of a several-sample VCF are NOT read from this config (the
+    # inherited `species` / `reference_genome` are ignored here): the asset reads the sample's saved details
+    # (`assets.saved_sample_statement`), the one source its staleness test can read too.
 
 
 class ReportConfig(Config):

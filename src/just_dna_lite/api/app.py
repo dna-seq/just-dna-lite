@@ -96,6 +96,7 @@ class AnnotationStart(BaseModel):
     ensembl: bool = Field(False, description="Also run the Ensembl DuckDB annotation (slow; needs the Ensembl cache)")
     reuse_normalized: bool = Field(True, description="Skip re-normalizing a genome whose normalized parquet is current")
     pgs_ids: list[str] = Field(default_factory=list, description="PGS Catalog score ids (e.g. PGS000018) for each genome's report")
+    vcf_samples: dict[str, str] = Field(default_factory=dict, description="For a VCF holding several samples: the sample column to read, keyed by the entry of `samples` it is for")
 
 
 class ModuleInstall(BaseModel):
@@ -593,6 +594,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
                 ensembl=body.ensembl,
                 reuse_normalized=body.reuse_normalized,
                 pgs_ids=body.pgs_ids,
+                vcf_samples=body.vcf_samples,
             )
         except ToolError as exc:
             raise _bad_request(exc) from exc

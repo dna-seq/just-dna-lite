@@ -2874,6 +2874,16 @@ window.addEventListener("scroll", function() {
             and its <strong>Show all</strong> and <strong>Show the … that matter most</strong> switch between the two. The
             <strong>+</strong> beside a variant opens its evidence.
         </p>
+        {# A genome of another species gets no inferred genotype and no assistant buttons (`species_report_notes`):
+           the two paragraphs that explain them said what this report does not do. #}
+        {% if other_species %}
+        <p id="inferred">
+            This file lists only the places where the DNA differs from the reference genome. For a
+            {{ other_species.label }} genome the report does not fill in the places the file leaves out: a
+            result that rests on the reference letters at such a place is not shown, and the section says how
+            many of a module's places were not read.
+        </p>
+        {% else %}
         <p id="inferred">
             A genotype marked <span class="restored-badge">inferred</span> was not read in your file. Your
             file lists only the places where your DNA differs from the reference genome, so a place it
@@ -2882,6 +2892,14 @@ window.addEventListener("scroll", function() {
             the file cannot tell the two apart, so an inferred result is weaker than one that was read.
         </p>
         {% endif %}
+        {% endif %}
+        {% if other_species %}
+        <p>
+            Opening this report sends none of the DNA or results anywhere.{% if umami_script_tag %} On open the
+            page does request one small visit-counting script from the project's site; it counts visits to that
+            site only and carries nothing from this report.{% endif %}
+        </p>
+        {% else %}
         <p>
             The assistant buttons beside a result open ChatGPT, Claude, Perplexity or Grok with a
             question about that one result already written. The question contains your DNA letters at
@@ -2892,6 +2910,7 @@ window.addEventListener("scroll", function() {
             from the app and a local model is set up there, a fifth, purple button sends the same
             question to that model instead, and its tooltip names the address it goes to.
         </p>
+        {% endif %}
         {% if longevity or other_modules %}
         <h3 class="glossary-head">Words on the coloured badges</h3>
         <p>Beside a gene a small badge says what kind of DNA change this is and where in the gene it lies, as the Ensembl database predicts it. It is a prediction about the change, not a result of the studies.</p>

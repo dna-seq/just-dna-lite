@@ -518,6 +518,23 @@ def test_a_request_the_mcp_refuses_starts_no_job(client: TestClient, home: Path,
     assert not (home / "interim" / "lite_mcp" / "jobs").exists()
 
 
+def test_a_sample_column_is_named_per_sample_and_one_for_no_sample_asked_starts_no_job(
+    client: TestClient, home: Path, module: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A VCF of several samples: `vcf_samples` says which column each sample reads, and reaches the job."""
+    stray = client.post("/api/annotations", json={
+        "samples": ["test/herd"], "modules": [module], "vcf_samples": {"test/other": "mare_2"}})
+    assert stray.status_code == 400 and "test/other" in stray.json()["detail"]
+    assert not (home / "interim" / "lite_mcp" / "jobs").exists()
+    made: list[jobs.JobRequest] = []
+    monkeypatch.setattr(jobs, "_spawn_worker", lambda record, worker_module: made.append(record.request) or record)
+    started = client.post("/api/annotations", json={
+        "samples": ["test/herd", "test/solo"], "modules": [module], "vcf_samples": {"test/herd": " mare_2 "}})
+    assert started.status_code == 202
+    assert [r.vcf_samples for r in made] == [{"test/herd": "mare_2"}]
+    assert jobs.read_job(started.json()["job_id"]).request.vcf_samples == {"test/herd": "mare_2"}
+
+
 def test_a_started_annotation_runs_in_a_worker_and_its_stream_ends_with_the_outcome(
     client: TestClient, home: Path, module: str
 ) -> None:

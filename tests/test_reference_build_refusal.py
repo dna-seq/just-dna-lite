@@ -5,7 +5,7 @@ Before desk #59 the web UI set every sample to GRCh38, so a GRCh37 or T2T file w
 position-joined against GRCh38 coordinates with no warning (docs/INVESTIGATE_GRCH37_UI.md). Since RM15
 normalization lifts a GRCh37 file to GRCh38 and records it beside the parquet (`restoration.VCF_FACET_NAME`),
 so the verdict (`builds.build_refusal`) reads that record first and the declared build only where the
-record cannot say. The builds come from the upload's own list (`REFERENCE_GENOMES`) and from `builds`'
+record cannot say. The builds come from the upload's own list (`species_choices.reference_genome_options`) and from `builds`'
 constants, not restated here; records are written as JSON files, as normalization writes them.
 """
 
@@ -31,7 +31,10 @@ from just_dna_pipelines.annotation.builds import (
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
 from just_dna_pipelines.species import resolve_species
 from webui.pages.annotate import new_analysis_section
-from webui.state import REFERENCE_GENOMES, SPECIES_OPTIONS
+from webui.species_choices import reference_genome_options, species_options
+
+SPECIES_OPTIONS = species_options()
+REFERENCE_GENOMES = {s: reference_genome_options(s) for s in SPECIES_OPTIONS}
 
 OTHER_HUMAN_BUILDS = [b for b in REFERENCE_GENOMES[HUMAN] if b != TARGET_BUILD]
 LIFTABLE = sorted(LIFTABLE_BUILDS)
@@ -103,7 +106,7 @@ def test_another_species_is_refused_whatever_its_build_and_says_no_modules_exist
     the app does not know a species it offered itself (the review of RM22)."""
     known = resolve_species(species).species
     for parquet in (None, ParquetBuild(assembly_label=TARGET_BUILD), ParquetBuild(assembly_label=None)):
-        for declared in (REFERENCE_GENOMES[species][0], TARGET_BUILD, None):
+        for declared in (REFERENCE_GENOMES[species][-1], TARGET_BUILD, None):
             reason = build_refusal(species, declared, parquet)
             assert "switched off" in reason and "not a species the app knows" not in reason
             if known is not None:

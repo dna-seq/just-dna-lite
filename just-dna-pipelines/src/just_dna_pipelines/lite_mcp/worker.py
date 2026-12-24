@@ -139,6 +139,7 @@ def run_sample(record: JobRecord, sample: SampleRun, instance: DagsterInstance) 
         reuse_normalized=record.request.reuse_normalized,
         source_tag="mcp",
         pgs_ids=record.request.pgs_ids,
+        vcf_sample=record.request.vcf_samples.get(sample.requested) or None,
     )
     sample.sample_id = request.partition_key
     sample.status = "running"

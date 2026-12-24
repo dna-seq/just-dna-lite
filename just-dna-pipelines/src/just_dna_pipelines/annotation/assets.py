@@ -15,6 +15,7 @@ from dagster import (
     DynamicPartitionsDefinition,
     AssetIn,
     AssetKey,
+    AssetMaterialization,
     AssetRecordsFilter,
     AssetSpec,
     DagsterInstance,
@@ -22,6 +23,7 @@ from dagster import (
 )
 
 import polars as pl
+from pydantic import BaseModel
 from just_dna_enricher.download import ensure_snapshot
 from just_dna_enricher.locations import SNAPSHOT_REPO_IDS, ensembl_release_label
 
@@ -231,26 +233,56 @@ def quality_filters_config(context: AssetExecutionContext) -> Output[dict]:
 NORMALIZATION_VERSION = 6
 
 
-def saved_sample_statement(instance: DagsterInstance, partition_key: str) -> tuple[str, str]:
-    """The species and the assembly the sample's details state (`""` where none): the newest
-    `user_vcf_source` materialization's `species` and `reference_genome`, as both UIs save them.
+class SampleStatement(BaseModel):
+    """What a sample's saved details say that decides how its file is read; `""` where nothing was saved."""
 
-    Normalization asks here, not its run config: no way of starting it passes the species (the select-time
-    run, Start Analysis, the CLI and the MCP worker give the VCF's path alone), and a dog's file must be read
-    as a dog's whichever of them started it.
-    """
+    species: str = ""
+    reference_genome: str = ""
+    vcf_sample: str = ""
+
+
+def _source_metadata(instance: DagsterInstance, partition_key: str) -> dict:
     records = instance.fetch_materializations(
         records_filter=AssetRecordsFilter(asset_key=AssetKey("user_vcf_source"), asset_partitions=[partition_key]),
         limit=1,
     ).records
     found = records[0].asset_materialization if records else None
-    metadata = found.metadata if found is not None and found.metadata else {}
+    return dict(found.metadata) if found is not None and found.metadata else {}
+
+
+def saved_sample_statement(instance: DagsterInstance, partition_key: str) -> SampleStatement:
+    """The species, the assembly and the sample column the sample's details state: the newest
+    `user_vcf_source` materialization's `species`, `reference_genome` and `vcf_sample`, as both UIs, the API
+    and `save_vcf_sample` write them.
+
+    **The one source for both normalization and its staleness test** (`normalized_parquet_is_current`): no
+    way of starting normalization passes these in its run config (the select-time run, Start Analysis, the CLI
+    and the MCP worker give the VCF's path alone), and a value only the config carried would be read by the
+    asset and unknown to the test, which would then call the parquet stale after every run.
+    """
+    metadata = _source_metadata(instance, partition_key)
 
     def text(name: str) -> str:
         value = metadata.get(name)
         return str(getattr(value, "value", value) or "").strip()
 
-    return text("species"), text("reference_genome")
+    return SampleStatement(
+        species=text("species"), reference_genome=text("reference_genome"), vcf_sample=text("vcf_sample")
+    )
+
+
+def save_vcf_sample(instance: DagsterInstance, partition_key: str, vcf_sample: str) -> None:
+    """Save which sample column of a several-sample VCF this sample is, in its details: a new
+    `user_vcf_source` materialization holding the last one's metadata with `vcf_sample` replaced, so later
+    runs read the same column without being told again. Nothing is written when it is already saved so."""
+    if saved_sample_statement(instance, partition_key).vcf_sample == vcf_sample.strip():
+        return
+    metadata = {**_source_metadata(instance, partition_key), "vcf_sample": vcf_sample.strip()}
+    if partition_key not in instance.get_dynamic_partitions(user_vcf_partitions.name):
+        instance.add_dynamic_partitions(user_vcf_partitions.name, [partition_key])
+    instance.report_runless_asset_event(
+        AssetMaterialization(asset_key="user_vcf_source", partition=partition_key, metadata=metadata)
+    )
 
 
 def normalization_species(species_text: str | None) -> str:
@@ -325,10 +357,11 @@ def user_vcf_normalized(
     filters = QualityFilters.model_validate(quality_filters_config)
     logger.info(f"Quality filters: {filters.model_dump()}")
 
-    # The sample's own details first; the run config's `species` is `SampleInfo`'s default unless a caller set it.
-    saved_species, saved_build = saved_sample_statement(context.instance, partition_key)
-    species_text = saved_species or config.species
-    logger.info(f"Species: {species_text!r} (saved: {saved_species!r}); stated assembly: {saved_build!r}")
+    # The sample's saved details, and nothing from the run config: what the staleness test can also read.
+    statement = saved_sample_statement(context.instance, partition_key)
+    species_text = statement.species
+    logger.info(f"Saved details: species {statement.species!r}, assembly {statement.reference_genome!r}, "
+                f"sample column {statement.vcf_sample!r}")
 
     with resource_tracker("Normalize VCF to Parquet", context=context):
         result = normalize_vcf(
@@ -339,8 +372,8 @@ def user_vcf_normalized(
             compression=config.compression,
             liftover=default_liftover_inputs(),
             species=species_text,
-            stated_build=saved_build or config.reference_genome,
-            vcf_sample=config.vcf_sample,
+            stated_build=statement.reference_genome or None,
+            vcf_sample=statement.vcf_sample or None,
         )
     output_path = result.output_path
     row_count = result.row_count
@@ -412,6 +445,7 @@ def user_vcf_normalized(
     metadata_dict["vcf_facet"] = MetadataValue.json(result.facet)
     metadata_dict["lifted_from"] = MetadataValue.text(result.lifted_from or "")
     metadata_dict["normalized_as_species"] = MetadataValue.text(normalization_species(species_text))
+    metadata_dict["vcf_sample"] = MetadataValue.text(statement.vcf_sample)
     if result.assembly_known_from:
         metadata_dict["assembly"] = MetadataValue.text(str(result.facet.get("assembly_label")))
         metadata_dict["assembly_known_from"] = MetadataValue.text(result.assembly_known_from)

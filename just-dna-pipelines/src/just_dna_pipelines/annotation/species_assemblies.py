@@ -42,7 +42,7 @@ from __future__ import annotations
 import gzip
 import re
 from pathlib import Path
-from typing import Literal, Mapping, Optional, Sequence
+from typing import BinaryIO, Literal, Mapping, Optional, Sequence
 
 from pydantic import BaseModel, ConfigDict
 
@@ -209,6 +209,16 @@ _ASSEMBLY_ACCESSIONS: dict[str, str] = {
     "000003055": "UMD3.1", "002863925": "EquCab3.0", "000002305": "EquCab2.0",
 }
 
+# UCSC's names for the same assemblies, as a reference file is often called (`canFam3.fa`). bosTau6 and bosTau8
+# (UMD3.1 and 3.1.1) have UMD3.1's chromosome lengths.
+_UCSC_NAMES: dict[str, str] = {
+    "canfam3": "CanFam3.1", "canfam4": "UU_Cfam_GSD_1.0",
+    "felcat9": "Felis_catus_9.0",
+    "bostau9": "ARS-UCD1.2", "bostau8": "UMD3.1", "bostau6": "UMD3.1",
+    "equcab3": "EquCab3.0", "equcab2": "EquCab2.0",
+    "mm39": "GRCm39", "mm10": "GRCm38",
+}
+
 _RUN = re.compile(r"^([A-Z]+_?)(\d+)\.(\d+)x(\d+)$")
 
 
@@ -317,11 +327,11 @@ def _fit(table: Mapping[str, int], lengths: Mapping[str, set[int]]) -> Optional[
 
 
 def build_named_in(species_id: str, text: Optional[str]) -> Optional[str]:
-    """The one assembly of the species that `text` names (a reference file's path, a command line), or None.
+    """The one assembly of the species that `text` names (a reference file's path), or None.
 
-    By the assembly's own label, whatever its case, or by NCBI's assembly accession (`GCA_000002285.2`). A text
-    that names two assemblies names none; ARS-UCD1.2 and ARS-UCD2.0 share an accession number, so only their
-    labels tell them apart.
+    By the assembly's own label, whatever its case, by NCBI's assembly accession (`GCA_000002285.2`), or by
+    UCSC's name for it (`canFam3`, `mm10`). A text that names two assemblies names none; ARS-UCD1.2 and
+    ARS-UCD2.0 share an accession number, so only their labels tell them apart.
     """
     if not text or not has_table(species_id):
         return None
@@ -330,6 +340,8 @@ def build_named_in(species_id: str, text: Optional[str]) -> Optional[str]:
     found = {build for build in tables if build.lower() in lowered}
     found |= {build for number, build in _ASSEMBLY_ACCESSIONS.items()
               if build in tables and re.search(rf"gc[af]_{number}\b", lowered)}
+    found |= {build for name, build in _UCSC_NAMES.items()
+              if build in tables and re.search(rf"(?<![a-z0-9]){name}(?![0-9])", lowered)}
     return next(iter(found)) if len(found) == 1 else None
 
 
@@ -363,6 +375,15 @@ def decide_build(
     why_open = "the header gives no chromosome length"
     if lengths:
         fits = {build: count for build, table in tables.items() if (count := _fit(table, lengths)) is not None and count}
+        if not fits and len(lengths) < MIN_MATCHING_CONTIGS:
+            # One or two lengths that match nothing are too little to say the file is on no assembly we know,
+            # and too little to name one; no statement is taken against a length that contradicts it.
+            return BuildDecision(
+                label=None, outcome="too_few",
+                reason=f"the header gives the length of only {len(lengths)} chromosome(s) "
+                       f"({', '.join(sorted(lengths))}), too few to tell the assembly ({MIN_MATCHING_CONTIGS} are "
+                       f"needed), and no assembly of {known} has a chromosome of that length",
+            )
         if not fits:
             return BuildDecision(
                 label=None, outcome="conflicting", reason=f"the header's chromosome lengths fit none of {known}",
@@ -370,9 +391,16 @@ def decide_build(
         best = max(fits.values())
         leading = tuple(build for build, count in fits.items() if count == best)
         if best >= MIN_MATCHING_CONTIGS and len(leading) == 1:
+            overruled = [
+                f"{said} {other}" for said, other in (
+                    ("the sample's details state", stated if stated in tables else None),
+                    ("the reference file the header names is", build_named_in(species_id, caller_reference)),
+                ) if other is not None and other != leading[0]
+            ]
             return BuildDecision(
                 label=leading[0], known_from="contig_lengths", outcome="inferred",
-                reason=f"{best} chromosome length(s) match {leading[0]} and none contradicts it",
+                reason=f"{best} chromosome length(s) match {leading[0]} and none contradicts it"
+                       + (f"; {' and '.join(overruled)}, which the file's own lengths overrule" if overruled else ""),
             )
         candidates = leading
         why_open = (
@@ -437,51 +465,104 @@ def conflated_contigs(species_id: str, contig_map: Sequence[Mapping]) -> dict[st
     }
 
 
+class NotATextVcf(ValueError):
+    """The file is a BCF: binary, so its header and contig names cannot be read or rewritten as text."""
+
+
+def _open_text(vcf_path: Path) -> BinaryIO:
+    """The file's lines, unpacked where it is gzip or BGZF; raises `NotATextVcf` for a BCF.
+
+    A BCF is BGZF-wrapped, so on disk it starts with gzip's magic like a `.vcf.gz`: what tells them apart is
+    the first bytes of the unpacked stream (`BCF`), read here before anything is copied.
+    """
+    with vcf_path.open("rb") as probe:
+        packed = probe.read(2) == b"\x1f\x8b"
+    handle: BinaryIO = gzip.open(vcf_path, "rb") if packed else vcf_path.open("rb")  # type: ignore[assignment]
+    if handle.read(3) == b"BCF":
+        handle.close()
+        raise NotATextVcf(
+            f"{vcf_path.name} is a BCF, a binary file: its header and chromosome names cannot be read or "
+            f"rewritten as text. Convert it first (`bcftools view -Oz`) and add the VCF"
+        )
+    handle.seek(0)
+    return handle
+
+
 def rewrite_contigs(vcf_path: Path, out_path: Path, names: Sequence[str]) -> Path:
     """Copy a VCF to `out_path` (plain text) with each contig of `names` prefixed `chr`, header and rows.
 
     just-vcf leaves `chr23` alone where it reads a bare `23` as X, so the copy's chromosomes stay apart and
     `chrom_renames` cuts the prefix again. One pass, line by line; the copy is as large as the file unpacked.
-    A BCF is not a text file and is refused.
+    A BCF is refused (`NotATextVcf`), before anything is written.
     """
     wanted = {name.encode() for name in names}
-    with vcf_path.open("rb") as probe:
-        magic = probe.read(3)
-    if magic == b"BCF":
-        raise ValueError(f"{vcf_path.name} is a BCF: its contig names cannot be rewritten as text")
-    opener = gzip.open if magic[:2] == b"\x1f\x8b" else open
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    with opener(vcf_path, "rb") as source, out_path.open("wb") as copy:
-        for line in source:
-            if line.startswith(b"##contig=<ID="):
-                name = re.split(rb"[,>]", line[13:], maxsplit=1)[0]
-                if name in wanted:
-                    line = b"##contig=<ID=chr" + line[13:]
-            elif not line.startswith(b"#") and line.split(b"\t", 1)[0] in wanted:
-                line = b"chr" + line
-            copy.write(line)
+    with _open_text(vcf_path) as source:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with out_path.open("wb") as copy:
+            for line in source:
+                if line.startswith(b"##contig=<ID="):
+                    name = re.split(rb"[,>]", line[13:], maxsplit=1)[0]
+                    if name in wanted:
+                        line = b"##contig=<ID=chr" + line[13:]
+                elif not line.startswith(b"#") and line.split(b"\t", 1)[0] in wanted:
+                    line = b"chr" + line
+                copy.write(line)
     return out_path
 
 
+# Where a variant caller's own header line names the reference it called against: which lines are a caller's,
+# and which of its arguments is the reference. Only these are read. A line of any other tool (an annotation
+# against `CanFam3.1_dbsnp.vcf.gz`, a liftover's chain) says nothing of the assembly the calls are on.
+_VALUE = r"""(?:\s+|=)["']?([^\s"'>,]+)"""
+_CALLER_REFERENCE: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = (
+    # GATK 4 (`--reference`, `-R`) and GATK 3 (`reference_sequence=`).
+    (re.compile(r"^##GATKCommandLine", re.IGNORECASE),
+     re.compile(rf"(?:--reference|(?<![\w-])-R|reference_sequence){_VALUE}")),
+    # bcftools and samtools, their calling commands only: `mpileup -f`, `call` (which takes no reference).
+    (re.compile(r"^##(?:bcftools|samtools)\w*Command=\s*(?:mpileup|call)\b", re.IGNORECASE),
+     re.compile(rf"(?:--fasta-ref|(?<![\w-])-f){_VALUE}")),
+    (re.compile(r"^##commandline=.*\bfreebayes\b", re.IGNORECASE),
+     re.compile(rf"(?:--fasta-reference|(?<![\w-])-f){_VALUE}")),
+    (re.compile(r"^##\w*commandline\w*=.*\bdeepvariant\b|^##DeepVariant\w*Command", re.IGNORECASE),
+     re.compile(rf"--ref{_VALUE}")),
+    (re.compile(r"^##DRAGENCommandLine", re.IGNORECASE),
+     re.compile(rf"(?:--ref-dir|(?<![\w-])-r){_VALUE}")),
+)
+_REFERENCE_LINE = re.compile(r"^##reference=(.+)$", re.IGNORECASE)
+
+
+def reference_arguments(header_lines: Sequence[str]) -> list[str]:
+    """The reference each header line names, for the lines that can: `##reference=`, and the reference argument
+    of a known caller's command line (`_CALLER_REFERENCE`). Every other line gives nothing."""
+    found: list[str] = []
+    for line in header_lines:
+        stated = _REFERENCE_LINE.match(line.strip())
+        if stated:
+            found.append(stated.group(1).strip())
+            continue
+        for is_caller, argument in _CALLER_REFERENCE:
+            if is_caller.search(line):
+                found.extend(argument.findall(line))
+                break
+    return found
+
+
 def reference_statements(vcf_path: Path, limit: int = 200_000) -> str:
-    """The header lines of a text VCF that speak of its reference: `##reference`, `##assembly` and the callers'
-    command lines, joined. just-vcf's facet withholds these paths (`<file>`), so the header is read here; it
-    ends at the first record or after `limit` lines. `""` for a BCF or a header with none.
+    """The references a text VCF's header names (`reference_arguments`), one per line. just-vcf's facet
+    withholds these paths (`<file>`), so the header is read here; it ends at the first record or after
+    `limit` lines. `""` for a BCF or a header that names none.
     """
-    with vcf_path.open("rb") as probe:
-        magic = probe.read(3)
-    if magic == b"BCF":
+    lines: list[str] = []
+    try:
+        source = _open_text(vcf_path)
+    except NotATextVcf:
         return ""
-    opener = gzip.open if magic[:2] == b"\x1f\x8b" else open
-    said: list[str] = []
-    with opener(vcf_path, "rb") as source:
+    with source:
         for count, line in enumerate(source):
             if not line.startswith(b"##") or count >= limit:
                 break
-            key = line[2:].split(b"=", 1)[0].lower()
-            if key in (b"reference", b"assembly") or b"command" in key:
-                said.append(line.decode("utf-8", "replace").strip())
-    return "\n".join(said)
+            lines.append(line.decode("utf-8", "replace"))
+    return "\n".join(reference_arguments(lines))
 
 
 def chrom_renames(species_id: str, chroms: Sequence[str], build: Optional[str] = None) -> dict[str, str]:

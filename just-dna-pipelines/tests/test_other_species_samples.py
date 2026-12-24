@@ -4,7 +4,7 @@ module of its species, and every human-only step left out with its reason.
 The files are synthetic (`species_fixtures`: real chromosome lengths, seeded calls; no animal's genome). No
 species but human has modules today, so the engine and report tests turn the dog's `annotation_modules`
 capability on for themselves (`dog_has_modules`); what they show is that turning it on in `species.SPECIES`
-is then safe. This file imports nothing the change added, so each test runs against the code before it.
+is then safe.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import logging
 from pathlib import Path
 from typing import NamedTuple
 
+import just_vcf
 import polars as pl
 import pytest
 from dagster import AssetKey, AssetMaterialization, DagsterInstance
@@ -24,14 +25,27 @@ load_env()
 
 from just_dna_pipelines import species as species_vocab
 from just_dna_pipelines.annotation import hf_logic, hf_modules, logic, report_logic, restoration
-from just_dna_pipelines.annotation.annotation_runner import normalized_parquet_is_current
-from just_dna_pipelines.annotation.builds import ParquetBuild, UnsupportedBuildError, build_refusal
+import typer
+from typer.testing import CliRunner
+
+from just_dna_pipelines.annotation import annotation_runner, cli_annotate
+from just_dna_pipelines.annotation.annotation_runner import (
+    AnnotationOutcome,
+    AnnotationRequest,
+    normalized_parquet_is_current,
+)
+from just_dna_pipelines.annotation import assets as normalization_assets
+from just_dna_pipelines.annotation.normalization import MultiSampleVcfError
+from just_dna_pipelines.lite_mcp import worker
+from just_dna_pipelines.lite_mcp.jobs import JobRecord, JobRequest, SampleRun
+from just_dna_pipelines.annotation.assets import NORMALIZATION_VERSION
+from just_dna_pipelines.annotation.builds import ContigNamesError, ParquetBuild, UnsupportedBuildError, build_refusal
 from just_dna_pipelines.annotation.configs import AnnotationConfig, HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.definitions import defs
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
 from just_dna_pipelines.annotation.normalization import normalize_vcf
 from just_dna_pipelines.annotation.restoration import EVIDENCE_COLUMN, EVIDENCE_RESTORED, VCF_FACET_NAME, CallsetScope
-from just_dna_pipelines.module_config import QualityFilters
+from just_dna_pipelines.module_config import QualityFilters, _load_config
 from species_fixtures import (
     CANFAM3_1,
     CAT_CALL_CHROMS,
@@ -259,8 +273,9 @@ def test_a_file_none_of_whose_contigs_can_be_read_is_refused_naming_them(tmp_pat
     other_version = _refseq(18723, 2, chroms)
     calls = synthetic_calls(FELIS_CATUS_9_0, CAT_CALL_CHROMS)
     vcf = write_vcf(tmp_path / "cat.vcf", FELIS_CATUS_9_0, calls, row_names=other_version)
-    with pytest.raises(UnsupportedBuildError, match="none of this file's 5 contig") as raised:
+    with pytest.raises(ContigNamesError, match="none of this file's 5 contig") as raised:
         normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", species="cat")
+    assert type(raised.value) is ContigNamesError and isinstance(raised.value, UnsupportedBuildError)
     assert all(other_version[c] in str(raised.value) for c in CAT_CALL_CHROMS)
     assert not (tmp_path / "out" / "user_vcf_normalized.parquet").exists()
     # One readable chromosome among them is enough to read the file; the rest are counted and named.
@@ -291,6 +306,117 @@ def test_a_file_of_several_samples_is_refused_with_their_names_unless_one_is_nam
         normalize_vcf(vcf, FILTERS, tmp_path / "wrong", run_tag="t", species=DOG_TEXT, vcf_sample="stallion")
     named = normalize_vcf(vcf, FILTERS, tmp_path / "named", run_tag="t", species=DOG_TEXT, vcf_sample="mare_2")
     assert named.row_count == len(calls)
+    # The refusal names the ways a person can name the sample, each of which exists.
+    for way in ("--vcf-sample", "vcf_samples", "start_annotation", "POST /api/annotations", "vcf_sample"):
+        assert way in str(raised.value), way
+
+
+def test_the_refusal_of_several_samples_survives_a_format_whose_samples_cannot_be_listed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """just-vcf's `vcf_samples` raises for a several-sample file that is not a VCF; that error replaced ours."""
+    calls = synthetic_calls(CANFAM3_1, DOG_CALL_CHROMS, per_chrom=5)
+    vcf = write_vcf(tmp_path / "herd.vcf", CANFAM3_1, calls, samples=("mare_1", "mare_2"))
+
+    (tmp_path / "not_a_genome.txt").write_text("nothing a loader reads\n", encoding="utf-8")
+
+    def cannot_list(path: Path) -> list[str]:
+        raise just_vcf.UnsupportedFormatError(just_vcf.sniff(tmp_path / "not_a_genome.txt"))
+
+    monkeypatch.setattr(just_vcf, "vcf_samples", cannot_list)
+    with pytest.raises(MultiSampleVcfError, match="holds several samples") as raised:
+        normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", species=DOG_TEXT)
+    assert "--vcf-sample" in str(raised.value)
+
+
+def _herd(path: Path) -> list[Call]:
+    """Three horses in one file; each column carries the calls' genotype."""
+    calls = synthetic_calls(CANFAM3_1, DOG_CALL_CHROMS, per_chrom=5)
+    write_vcf(path, CANFAM3_1, calls, samples=("mare_1", "mare_2", "foal"))
+    return calls
+
+
+def test_a_named_sample_column_is_saved_read_by_the_job_and_reused(roots: Path) -> None:
+    """`AnnotationRequest.vcf_sample` (the CLI's `--vcf-sample`, the MCP's and the API's `vcf_samples`) is saved in
+    the sample's details by `run_annotation`, which is where the normalization asset reads it: the run after
+    needs no option, and the saved species is not lost by the save."""
+    partition = f"{USER}/herd"
+    vcf = roots / "input" / USER / "herd.vcf"
+    calls = _herd(vcf)
+    instance = DagsterInstance.ephemeral()
+    _save_details(instance, partition, species=DOG_TEXT)
+    request = AnnotationRequest(vcf_path=vcf, user_name=USER, modules=[], species=DOG_TEXT)
+    normalize_only = {"ops": {"user_vcf_normalized": {"config": {"vcf_path": str(vcf)}}}}
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(annotation_runner, "species_refusal", lambda species, modules: "")
+        patch.setattr(annotation_runner, "select_job", lambda req, inst: ("normalize_vcf_job", False))
+        patch.setattr(annotation_runner, "build_run_config", lambda req, job: normalize_only)
+        refused = annotation_runner.run_annotation(request, instance, defs)
+        assert not refused.success and "holds 3 samples (mare_1, mare_2, foal)" in refused.error
+        assert "--vcf-sample" in refused.error
+        named = annotation_runner.run_annotation(request.model_copy(update={"vcf_sample": "mare_2"}), instance, defs)
+        assert named.success, named.error
+        statement = normalization_assets.saved_sample_statement(instance, partition)
+        assert (statement.vcf_sample, statement.species) == ("mare_2", DOG_TEXT)
+        parquet = roots / "output" / partition / "user_vcf_normalized.parquet"
+        assert pl.read_parquet(parquet).height == len(calls)
+        assert normalized_parquet_is_current(instance, partition, parquet)
+        # A later run without the option reads the saved column.
+        again = annotation_runner.run_annotation(request, instance, defs)
+        assert again.success, again.error
+    # Another column makes the prepared copy stale; the same one does not.
+    normalization_assets.save_vcf_sample(instance, partition, "foal")
+    assert not normalized_parquet_is_current(instance, partition, parquet)
+    normalization_assets.save_vcf_sample(instance, partition, "mare_2")
+    assert normalized_parquet_is_current(instance, partition, parquet)
+
+
+def test_the_worker_passes_each_samples_named_column_and_the_cli_has_the_option(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    seen: list[AnnotationRequest] = []
+    vcf = tmp_path / "herd.vcf"
+
+    def run(request: AnnotationRequest, instance, definitions, run_id=None) -> AnnotationOutcome:
+        seen.append(request)
+        return AnnotationOutcome(run_id="r", success=True, job_name="j", partition_key=request.partition_key,
+                                 normalized_reused=False, sample_output_dir=str(tmp_path), modules_dir=str(tmp_path),
+                                 started_at="", finished_at="")
+
+    monkeypatch.setattr(worker, "run_annotation", run)
+    monkeypatch.setattr(worker, "resolve_sample", lambda requested, user: (vcf, USER, {}))
+    monkeypatch.setattr(worker, "snapshot_results", lambda *args: None)
+    monkeypatch.setattr(worker, "save_job", lambda record: None)
+    record = JobRecord(
+        job_id="j1", created_at="", log_path=str(tmp_path / "log"),
+        request=JobRequest(samples=["kennel/herd", "kennel/solo"], modules=["m"], vcf_samples={"kennel/herd": "mare_2"}),
+        samples=[SampleRun(requested="kennel/herd", run_id="a"), SampleRun(requested="kennel/solo", run_id="b")],
+    )
+    for sample in record.samples:
+        worker.run_sample(record, sample, DagsterInstance.ephemeral())
+    assert [r.vcf_sample for r in seen] == ["mare_2", None]
+    # A job file written before the field existed still loads, with no column named.
+    assert JobRequest.model_validate({"samples": ["a/b"], "modules": ["m"]}).vcf_samples == {}
+    command = typer.Typer()
+    command.command()(cli_annotate.annotate)
+    shown = CliRunner().invoke(command, ["--help"], env={"COLUMNS": "200", "NO_COLOR": "1", "TERM": "dumb"})
+    assert shown.exit_code == 0 and "--vcf-sample" in shown.output
+
+
+def test_a_species_only_the_run_config_gives_is_not_read(roots: Path) -> None:
+    """The asset read `saved or config.species` and its staleness test the saved one alone, so a species only
+    the config carried was normalized as a dog's and then called stale after every run. Both read the saved
+    details now: with none saved, the dog's file is refused as one of no stated species."""
+    partition = f"{USER}/config_only"
+    vcf = roots / "input" / USER / "config_only.vcf"
+    write_vcf(vcf, CANFAM3_1, synthetic_calls(CANFAM3_1, DOG_CALL_CHROMS, per_chrom=5))
+    instance = DagsterInstance.ephemeral()
+    job = defs.resolve_job_def("normalize_vcf_job")
+    instance.add_dynamic_partitions(job.partitions_def.name, [partition])
+    with pytest.raises(Exception) as raised:
+        job.execute_in_process(
+            run_config={"ops": {"user_vcf_normalized": {"config": {"vcf_path": str(vcf), "species": DOG_TEXT}}}},
+            instance=instance, partition_key=partition,
+        )
+    assert "the sample's species is not given" in _reasons(raised.value)
 
 
 def test_a_header_that_names_no_assembly_is_refused_unless_the_details_state_one_of_the_species(tmp_path: Path) -> None:
@@ -315,16 +441,70 @@ def test_a_human_file_given_as_a_dogs_is_refused(tmp_path: Path) -> None:
         normalize_vcf(vcf, FILTERS, tmp_path / "as_dog", run_tag="t", species=DOG_TEXT)
 
 
-@pytest.mark.parametrize("species", [None, "", "Homo sapiens", "N/A"])
-def test_a_human_file_is_written_as_before_whatever_spelling_says_human(tmp_path: Path, species: str | None) -> None:
+#: What the facet record of a human file holds: just-vcf's fields as normalization has kept them since it read
+#: files (RM15), and the two counts it adds. A key added for other species must not appear on a human record.
+HUMAN_FACET_KEYS = {
+    "assembly_label", "assembly_label_basis", "callset_type", "absence_means", "caller", "caller_version",
+    "vcf_version", "dropped_fields", "reference_blocks", "just_vcf_schema",
+}
+
+
+@pytest.mark.parametrize("species", [None, "", "Homo sapiens", "N/A", "human"])
+def test_a_human_file_is_written_from_just_vcfs_reading_alone(tmp_path: Path, species: str | None) -> None:
+    """The human path held to what it does not depend on: the file's own calls, and just-vcf's facet read
+    directly, with none of the species code between. A rename, a refusal or a key meant for another species
+    reaching a human file fails here."""
     calls = synthetic_calls(GRCH38_HEAD, ("1", "2", "3"), per_chrom=5)
     vcf = write_vcf(tmp_path / "person.vcf", GRCH38_HEAD, calls)
-    plain = normalize_vcf(vcf, FILTERS, tmp_path / "plain", run_tag="t")
-    told = normalize_vcf(vcf, FILTERS, tmp_path / "told", run_tag="t", species=species, stated_build="GRCh38")
-    assert told.facet == plain.facet
-    assert plain.facet["assembly_label"] == "GRCh38"
-    assert "species" not in plain.facet and "contigs_renamed" not in plain.facet
-    assert pl.read_parquet(told.output_path).equals(pl.read_parquet(plain.output_path))
+    result = normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", species=species, stated_build="GRCh38")
+    # The rows are the file's calls, column by column, in the frame every consumer reads.
+    rows = pl.read_parquet(result.output_path)
+    assert rows.columns == ["chrom", "start", "end", "rsid", "ref", "alt", "qual", "filter", "GT", "GQ", "DP", "PS",
+                            "AD", "genotype"]
+    got = sorted((r["chrom"], r["start"], r["end"], r["rsid"], r["ref"], r["alt"], r["qual"], r["filter"], r["GT"],
+                  r["GQ"], r["DP"], r["PS"], tuple(r["AD"]), tuple(r["genotype"])) for r in rows.iter_rows(named=True))
+    want = sorted((c.chrom, c.pos, c.pos, "", c.ref, c.alt, 50.0, "PASS", c.gt, 99, 30, None,
+                   (15, 15) if c.gt == "0/1" else (0, 30), tuple(c.genotype)) for c in calls)
+    assert got == want
+    # The facet record is just-vcf's own facet for the file, field for field, and holds nothing else.
+    direct = just_vcf.load(vcf).facets.collect().row(0, named=True)
+    record = json.loads(result.facet_path.read_text(encoding="utf-8"))
+    assert set(record) == HUMAN_FACET_KEYS
+    assert {k: record[k] for k in HUMAN_FACET_KEYS - {"reference_blocks", "just_vcf_schema"}} == {
+        k: (list(direct[k]) if isinstance(direct[k], (list, tuple)) else direct[k])
+        for k in HUMAN_FACET_KEYS - {"reference_blocks", "just_vcf_schema"}
+    }
+    assert (record["assembly_label"], record["reference_blocks"]) == ("GRCh38", 0)
+    # The sidecars: nothing was filtered out, and both say so with the parquet's own columns.
+    assert pl.read_parquet(result.filtered_out_path).is_empty()
+    dropped = pl.read_parquet(result.filtered_out_calls_path)
+    assert dropped.is_empty() and dropped.columns == rows.columns
+    assert (result.species_id, result.assembly_known_from, result.contigs_renamed, result.contigs_rewritten) == (
+        None, None, {}, {})
+
+
+def test_a_human_parquet_from_before_species_were_recorded_stays_current(tmp_path: Path) -> None:
+    """Why `NORMALIZATION_VERSION` was not raised: a materialization that records neither the species it was read
+    as nor a sample column is a human file of one sample, and is reused as it is. Its sample's details may say
+    human in any spelling, or nothing."""
+    parquet = tmp_path / "user_vcf_normalized.parquet"
+    pl.DataFrame({"chrom": ["1"], "start": [1]}).write_parquet(parquet)
+    instance = DagsterInstance.ephemeral()
+    partition = f"{USER}/old_human"
+    instance.report_runless_asset_event(AssetMaterialization(
+        asset_key="user_vcf_normalized", partition=partition,
+        metadata={"quality_filters_hash": _load_config().quality_filters.config_hash(),
+                  "normalization_version": NORMALIZATION_VERSION},
+    ))
+    assert normalized_parquet_is_current(instance, partition, parquet)
+    for saved in ({"species": "Homo sapiens", "reference_genome": "GRCh38"}, {"species": "human"}, {"sex": "Female"}):
+        _save_details(instance, partition, **saved)
+        assert normalized_parquet_is_current(instance, partition, parquet), saved
+    # The control: the same record is stale once the sample is said to be a dog, or one column of several.
+    _save_details(instance, partition, species="dog")
+    assert not normalized_parquet_is_current(instance, partition, parquet)
+    _save_details(instance, partition, species="human", vcf_sample="NA12878")
+    assert not normalized_parquet_is_current(instance, partition, parquet)
 
 
 # --- whether the sample can be analysed -------------------------------------------------------------------
@@ -462,11 +642,71 @@ def test_a_dogs_report_links_no_human_record_runs_no_human_step_and_says_so(
     assert 'data-q="' not in html                                          # no row carries an AI question
     assert "Look it up" not in html                                        # nor an empty row of links
     assert "This is a dog (Canis lupus familiaris) genome" in html
+    # How to read: nothing about inferred genotypes or assistant buttons, neither of which this report has.
+    assert "the report assumes so" not in html and "assistant buttons" not in html
+    assert "does not fill in the places the file leaves out" in html
     assert "ancestry could not be inferred" not in html
     record = json.loads((tmp_path / "report.manifest.json").read_text(encoding="utf-8"))
     assert (record["species"], record["reference_genome"]) == (DOG, "CanFam3.1")
     assert {"restoration", "ancestry", "prs", "ensembl", "identifier_links", "ai_prompts"} <= set(record["steps_off"])
     assert len(record["rows"]) == len(authored)
+
+
+def _lookup_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gene: str) -> str:
+    """A person's report on a synthetic GRCh38 file, from a module whose rows carry `gene` and no rsID."""
+    calls = synthetic_calls(GRCH38_HEAD, ("1", "2", "3"), per_chrom=5)
+    result = normalize_vcf(write_vcf(tmp_path / "person.vcf", GRCH38_HEAD, calls), FILTERS, tmp_path / "out", run_tag="t")
+    lead = tmp_path / "weights.parquet"
+    pl.DataFrame({
+        "module": ["panel"] * len(calls), "gene": [gene] * len(calls), "chrom": [c.chrom for c in calls],
+        "start": [c.pos for c in calls], "ref": [c.ref for c in calls], "alts": [[c.alt] for c in calls],
+        "genotype": [c.genotype for c in calls], "weight": [1.0] * len(calls), "state": ["risk"] * len(calls),
+        "conclusion": ["A synthetic row."] * len(calls),
+    }, schema_overrides={"start": pl.UInt32}).write_parquet(lead)
+    info = ModuleInfo(name="panel", repo_id="org/repo", path=str(tmp_path), weights_url=str(lead))
+    monkeypatch.setattr(hf_modules, "DISCOVERED_MODULES", ["panel"])
+    monkeypatch.setattr(hf_modules, "MODULE_INFOS", {"panel": info})
+    monkeypatch.setattr(hf_logic, "MODULE_INFOS", {"panel": info})
+    monkeypatch.setattr(report_logic, "discover_hf_modules", lambda: {"panel": info})
+    monkeypatch.setattr(report_logic, "sample_ancestry", lambda sample_dir: None)
+    monkeypatch.setattr(report_logic, "apply_variant_biology", lambda rows: None)
+    out_dir = tmp_path / "out" / "modules"
+    hf_logic.annotate_vcf_with_all_modules(
+        logging.getLogger(__name__), result.output_path,
+        HfModuleAnnotationConfig(modules=["panel"], output_dir=str(out_dir), user_name=USER), USER, "person",
+        result.output_path)
+    report = report_logic.generate_longevity_report(out_dir, tmp_path / "report.html", module_names=["panel"])
+    return report.read_text(encoding="utf-8")
+
+
+def test_a_persons_row_has_a_look_it_up_line_only_where_a_link_can_be_built(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A row whose gene is no HGNC symbol and that has no rsID had a "Look it up" line with nothing in it."""
+    unlinkable = _lookup_rows(tmp_path / "a", monkeypatch, "an unnamed region")
+    assert "an unnamed region" in unlinkable and "Look it up" not in unlinkable
+    linked = _lookup_rows(tmp_path / "b", monkeypatch, "MC1R")
+    assert "Look it up" in linked and "MC1R at HGNC" in linked
+
+
+def test_a_report_renders_for_a_module_whose_manifest_this_format_cannot_validate(tmp_path: Path) -> None:
+    """The preview dog module carried a warning code format 0.13 refuses; discovery and the engine went on
+    without the validated manifest, and the report stopped in `module_display` with a validation error."""
+    module_dir = tmp_path / "newer"
+    module_dir.mkdir()
+    (module_dir / "manifest.json").write_text(json.dumps({
+        "manifest_version": "99.0", "identity": {"name": "newer"},
+        "display": {"title": "Dog traits", "report_title": "Dog: coat and stones", "description": "What a dog's DNA says", "icon": 7},
+        "compilation": {"warnings_summary": {"a_code_from_the_future": 1}},
+    }), encoding="utf-8")
+    lead = module_dir / "weights.parquet"
+    pl.DataFrame({"module": ["newer"], "chrom": ["1"], "start": [1], "ref": ["A"], "genotype": [["A", "A"]]}).write_parquet(lead)
+    info = ModuleInfo(name="newer", repo_id="org/repo", path=str(module_dir), weights_url=str(lead))
+    assert hf_modules.check_module_files(info)[0] is None                 # the format refuses this manifest
+    assert report_logic.module_display("newer", info) == ("Dog: coat and stones", "What a dog's DNA says")
+    # Not JSON at all, or no display: the configured defaults, never an error.
+    (module_dir / "manifest.json").write_text("{not json", encoding="utf-8")
+    assert report_logic.module_display("newer", info)[0] == report_logic.get_module_display_name("newer")
 
 
 def test_the_same_ids_are_linked_in_a_persons_report() -> None:

@@ -28,6 +28,13 @@ from just_dna_pipelines.annotation.annotation_runner import REUSE_NORMALIZED_JOB
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.builds import ParquetBuild, analysed_build, build_refusal, prediction_refusal
 from just_dna_pipelines.species import capability_refusal
+from webui.species_choices import (
+    default_reference_genome,
+    reference_genome_options,
+    shown_reference_genome,
+    species_options,
+    stated_reference_genome,
+)
 from just_dna_pipelines.annotation.hf_modules import (
     DISCOVERED_MODULES,
     MODULE_INFOS,
@@ -169,34 +176,14 @@ def _backend_api_url() -> str:
 
 # Module metadata with titles, descriptions, and icons
 # This maps module names to human-readable information
-# Species options for VCF metadata (Latin/scientific names)
-SPECIES_OPTIONS: List[str] = [
-    "Homo sapiens",       # Human
-    "Mus musculus",       # Mouse
-    "Rattus norvegicus",  # Rat
-    "Canis lupus familiaris",  # Dog
-    "Felis catus",        # Cat
-    "Danio rerio",        # Zebrafish
-    "Other",
-]
+# Species and assembly choices of the sample form come from the one vocabulary (`webui.species_choices`):
+# picking a species other than human fills in no assembly, since a saved assembly is read as the person's word.
 
 # Which build a sample is analysed on, and why one is refused, is `builds.build_refusal`'s call: the
 # parquet's build (normalization lifts a GRCh37 file to GRCh38) where it is recorded, else the declared one.
 # A file on a build the app cannot convert is refused rather than read as GRCh38, which gave wrong or empty
 # results with no warning (docs/INVESTIGATE_GRCH37_UI.md; desk #59).
 
-
-# Reference genome options by species (Latin names)
-# For humans: GRCh38 and T2T-CHM13 are the main modern assemblies
-REFERENCE_GENOMES: Dict[str, List[str]] = {
-    "Homo sapiens": ["GRCh38", "T2T-CHM13v2.0", "GRCh37"],
-    "Mus musculus": ["GRCm39", "GRCm38"],
-    "Rattus norvegicus": ["mRatBN7.2", "Rnor_6.0"],
-    "Canis lupus familiaris": ["ROS_Cfam_1.0", "CanFam3.1"],
-    "Felis catus": ["Felis_catus_9.0", "Felis_catus_8.0"],
-    "Danio rerio": ["GRCz11", "GRCz10"],
-    "Other": ["custom"],
-}
 
 # Sex options (biological sex for genomic analysis)
 SEX_OPTIONS: List[str] = [
@@ -584,7 +571,12 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
     @rx.var
     def new_sample_available_genomes(self) -> List[str]:
         """Get available reference genomes for the new sample's species."""
-        return REFERENCE_GENOMES.get(self.new_sample_species, ["custom"])
+        return reference_genome_options(self.new_sample_species)
+
+    @rx.var
+    def new_sample_shown_genome(self) -> str:
+        """The assembly option shown as chosen in the new-sample form (`shown_reference_genome`)."""
+        return shown_reference_genome(self.new_sample_species, self.new_sample_reference_genome)
 
     # Note: species_options, sex_options, tissue_options are defined below
     # (shared with file metadata editing)
@@ -605,13 +597,14 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         self.new_sample_tissue = value
 
     def set_new_sample_species(self, value: str):
-        """Set species for new sample and reset reference genome."""
+        """Set species for new sample and reset reference genome: GRCh38 for human, nothing stated for any
+        other species (an assembly counts as declared only when a person chose it)."""
         self.new_sample_species = value
-        self.new_sample_reference_genome = REFERENCE_GENOMES.get(value, ["custom"])[0]
+        self.new_sample_reference_genome = default_reference_genome(value)
 
     def set_new_sample_reference_genome(self, value: str):
-        """Set reference genome for new sample."""
-        self.new_sample_reference_genome = value
+        """Set reference genome for new sample; the "not stated" choice is saved as nothing."""
+        self.new_sample_reference_genome = stated_reference_genome(value)
 
     def set_new_sample_study_name(self, value: str):
         """Set study name for new sample."""
@@ -1645,8 +1638,8 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         if not self.selected_file or self.selected_file not in self.file_metadata:
             return
         
-        # Get default reference genome for this species
-        default_ref = REFERENCE_GENOMES.get(species, ["custom"])[0]
+        # GRCh38 for human; for any other species nothing is stated until a person chooses an assembly.
+        default_ref = default_reference_genome(species)
         
         # Update metadata - need to create new dict for reactivity
         updated = dict(self.file_metadata)
@@ -1665,7 +1658,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         # Create new dict for reactivity
         updated = dict(self.file_metadata)
         updated[self.selected_file] = dict(updated[self.selected_file])
-        updated[self.selected_file]["reference_genome"] = ref_genome
+        updated[self.selected_file]["reference_genome"] = stated_reference_genome(ref_genome)
         self.file_metadata = updated
         
         # Auto-save to Dagster
@@ -1782,6 +1775,10 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             metadata["species"] = MetadataValue.text(file_info["species"])
         if file_info.get("reference_genome"):
             metadata["reference_genome"] = MetadataValue.text(file_info["reference_genome"])
+        # Which sample column of a several-sample VCF this sample is: set by the CLI, the MCP or the API,
+        # carried through a save of the form so it is not lost.
+        if file_info.get("vcf_sample"):
+            metadata["vcf_sample"] = MetadataValue.text(file_info["vcf_sample"])
         if file_info.get("subject_id"):
             metadata["subject_id"] = MetadataValue.text(file_info["subject_id"])
         if file_info.get("sex"):
@@ -1940,7 +1937,9 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         """Get reference genome for the currently selected file."""
         if not self.selected_file:
             return "GRCh38"
-        return self.file_metadata.get(self.selected_file, {}).get("reference_genome", "GRCh38")
+        meta = self.file_metadata.get(self.selected_file, {})
+        # The option shown as chosen: for a species other than human, "not stated" unless a person chose one.
+        return shown_reference_genome(meta.get("species", "Homo sapiens"), meta.get("reference_genome", "GRCh38"))
 
     @rx.var
     def prs_comparable_samples(self) -> List[Dict[str, str]]:
@@ -2007,7 +2006,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
     @rx.var
     def species_options(self) -> List[str]:
         """Get available species options."""
-        return SPECIES_OPTIONS
+        return species_options()
 
     @rx.var
     def sex_options(self) -> List[str]:
@@ -2022,8 +2021,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
     @rx.var
     def available_reference_genomes(self) -> List[str]:
         """Get available reference genomes for the current species."""
-        species = self.current_species
-        return REFERENCE_GENOMES.get(species, ["custom"])
+        return reference_genome_options(self.current_species)
 
     def select_file(self, filename: str):
         """Select a file — reset sibling grids first, then remount the workspace.

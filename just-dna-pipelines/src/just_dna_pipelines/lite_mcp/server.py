@@ -319,6 +319,7 @@ def start_annotation(
     ensembl: Annotated[bool, Field(description="Also run the Ensembl DuckDB annotation (slow; needs the Ensembl cache)")] = False,
     reuse_normalized: Annotated[bool, Field(description="Skip re-normalizing a genome whose normalized parquet is current")] = True,
     pgs_ids: Annotated[list[str], Field(description="PGS Catalog score ids (e.g. PGS000018) to compute for each genome's report, shown in its polygenic-scores section; about a minute per score")] = [],
+    vcf_samples: Annotated[dict[str, str], Field(description="Only for a VCF that holds several samples: which sample column to read, keyed by the entry of `samples` it is for. Saved in the sample's details, so later runs need not repeat it")] = {},
 ) -> JobView:
     """Start annotating the given genomes with the given modules. Returns a job id at once.
 
@@ -343,9 +344,12 @@ def start_annotation(
     refusals = {s: r for s in samples if (r := species_refusal(species[s], resolved))}
     if refusals:
         raise _fail("; ".join(f"{s}: {r}" for s, r in refusals.items()))
+    stray = sorted(set(vcf_samples) - set(samples))
+    if stray:
+        raise _fail(f"vcf_samples names {', '.join(stray)}, which {'is' if len(stray) == 1 else 'are'} not in samples.")
     record = jobs.create_job(
         JobRequest(samples=samples, modules=resolved, user=user, ensembl=ensembl, reuse_normalized=reuse_normalized,
-                   pgs_ids=scores)
+                   pgs_ids=scores, vcf_samples={k: v.strip() for k, v in vcf_samples.items() if v.strip()})
     )
     return _view(record)
 

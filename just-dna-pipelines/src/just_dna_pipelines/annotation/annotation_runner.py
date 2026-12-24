@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from just_dna_pipelines.annotation.assets import (
     NORMALIZATION_VERSION,
     normalization_species,
+    save_vcf_sample,
     saved_sample_statement,
     user_vcf_partitions,
 )
@@ -115,9 +116,17 @@ def normalized_parquet_is_current(
     stored_version = int(version.value) if version is not None and hasattr(version, "value") else 1
     if stored_hash != current_hash or stored_version != NORMALIZATION_VERSION or not normalized_path.exists():
         return False
-    read_as = materialization.metadata.get("normalized_as_species")
-    stored_species = str(read_as.value) if read_as is not None and hasattr(read_as, "value") else ""
-    if stored_species != normalization_species(saved_sample_statement(instance, partition_key)[0]):
+    # What the asset read from the sample's saved details, against what they say now. A materialization
+    # from before either was recorded has neither key and reads as `""`: a human file of one sample, which
+    # is what every such parquet is, so none of them goes stale.
+    def recorded(name: str) -> str:
+        value = materialization.metadata.get(name)
+        return str(value.value) if value is not None and hasattr(value, "value") else ""
+
+    statement = saved_sample_statement(instance, partition_key)
+    if recorded("normalized_as_species") != normalization_species(statement.species):
+        return False
+    if recorded("vcf_sample") != statement.vcf_sample:
         return False
     return not parquet_is_empty(normalized_path)
 
@@ -140,6 +149,9 @@ class AnnotationRequest(BaseModel):
     source_tag: str = "cli"
     # PGS Catalog scores the report computes and shows in its polygenic-scores section (RM16).
     pgs_ids: list[str] = Field(default_factory=list)
+    # The sample column to read when the VCF holds several samples. Saved in the sample's details before the
+    # run (`assets.save_vcf_sample`), so normalization and every later run read the same column.
+    vcf_sample: Optional[str] = None
 
     @property
     def sample_name(self) -> str:
@@ -238,6 +250,19 @@ def latest_report(reports_dir: Path, not_before: Optional[float] = None) -> Opti
     return max(reports, key=lambda p: p.stat().st_mtime)
 
 
+def _failure_reason(error: Any) -> str:
+    """A step failure's message down to what raised it. Dagster wraps the asset's exception, and the wrapper's
+    own message ("Error occurred while executing op …") was all a caller saw: a refusal that says what to do
+    (a file of several samples, a build that cannot be named) reached nobody."""
+    said: list[str] = []
+    while error is not None:
+        message = (error.message or "").strip()
+        if message and message not in said:
+            said.append(message)
+        error = getattr(error, "cause", None)
+    return " ".join(said)
+
+
 def run_annotation(
     request: AnnotationRequest,
     instance: DagsterInstance,
@@ -265,6 +290,8 @@ def run_annotation(
     existing = instance.get_dynamic_partitions(user_vcf_partitions.name)
     if request.partition_key not in existing:
         instance.add_dynamic_partitions(user_vcf_partitions.name, [request.partition_key])
+    if request.vcf_sample:
+        save_vcf_sample(instance, request.partition_key, request.vcf_sample)
 
     error: Optional[str] = None
     result = None
@@ -290,7 +317,7 @@ def run_annotation(
     success = bool(result is not None and result.success)
     if result is not None and not success:
         failures = [
-            f"{event.step_key}: {event.event_specific_data.error.message.strip()}"
+            f"{event.step_key}: {_failure_reason(event.event_specific_data.error)}"
             for event in result.all_events
             if event.is_step_failure and event.event_specific_data is not None
         ]

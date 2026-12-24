@@ -64,6 +64,8 @@ class JobRequest(BaseModel):
     reuse_normalized: bool = True
     # PGS Catalog scores each sample's report computes (RM16); a job written before this field reads as none.
     pgs_ids: list[str] = []
+    # For a VCF of several samples: which sample column each requested sample reads, keyed as in `samples`.
+    vcf_samples: dict[str, str] = {}
 
 
 class ComparisonRequest(BaseModel):

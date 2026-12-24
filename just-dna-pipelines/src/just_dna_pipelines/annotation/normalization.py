@@ -69,6 +69,7 @@ from just_dna_pipelines.annotation.restoration import (
 from just_dna_pipelines.annotation.species_assemblies import (
     KNOWN_FROM_WORDS,
     PLINK_CODES,
+    NotATextVcf,
     chrom_renames,
     conflated_contigs,
     decide_build,
@@ -90,6 +91,23 @@ PREPARE_LIFTOVER_COMMAND = "uv run pipelines prepare-liftover"
 
 class MultiSampleVcfError(ValueError):
     """The file holds several samples and none was named to read (`normalize_vcf`'s `vcf_sample`)."""
+
+
+#: Where a person names the sample column of a several-sample file; every one saves it in the sample's details.
+HOW_TO_NAME_A_SAMPLE = (
+    "Name the one to read: `pipelines annotate FILE --vcf-sample NAME`, `vcf_samples` (sample to name) in the "
+    "MCP's start_annotation or in POST /api/annotations, or `vcf_sample` in the sample's details "
+    "(PATCH /api/samples/USER/SAMPLE/details). Or add a file that holds that one sample."
+)
+
+
+def _sample_names(vcf_path: Path) -> list[str]:
+    """The sample columns of a several-sample file, or [] where just-vcf cannot list them (a format other
+    than VCF): the refusal is then made without the names, never replaced by this lookup's own error."""
+    try:
+        return list(just_vcf.vcf_samples(vcf_path))
+    except just_vcf.UnsupportedFormatError:
+        return []
 
 
 #: How many unmapped contig names a facet record and a refusal list by name; the count is always whole.
@@ -223,7 +241,7 @@ def normalize_vcf(
     # copy that writes those names with a prefix. The copy lies beside the output and is removed whatever happens.
     copy_path = output_dir / f".contigs.{run_tag}.vcf"
     try:
-        rewrite_contigs(vcf_path, copy_path, sorted(conflated))
+        _rewrite(vcf_path, copy_path, sorted(conflated))
         rewritten = {name: f"chr{name}" for name in sorted(conflated)}
         loaded, flagged, left_as_written = _load(copy_path, vcf_sample)
         return _write(vcf_path, loaded, flagged, left_as_written, sample, rewritten, filters, output_dir, run_tag,
@@ -232,17 +250,28 @@ def normalize_vcf(
         copy_path.unlink(missing_ok=True)
 
 
+def _rewrite(vcf_path: Path, copy_path: Path, names: list[str]) -> None:
+    """`rewrite_contigs`, with a BCF's refusal said as what it is for the sample: chromosomes not kept apart."""
+    try:
+        rewrite_contigs(vcf_path, copy_path, names)
+    except NotATextVcf as binary:
+        raise ContigNamesError(
+            f"just-vcf reads this file's chromosomes {', '.join(names)} as PLINK's codes for other "
+            f"chromosomes, and they could not be renamed to keep them apart: {binary}"
+        ) from binary
+
+
 def _load(vcf_path: Path, vcf_sample: str | None) -> tuple["just_vcf.Loaded", int, int]:
     """The file as just-vcf reads it, its split rows rejoined: `(loaded, rows flagged, rows left as written)`."""
     try:
         loaded = just_vcf.load(vcf_path, sample=vcf_sample)
     except just_vcf.MultiSampleError as refused:
-        names = just_vcf.vcf_samples(vcf_path)
+        names = _sample_names(vcf_path)
+        held = f"{len(names)} samples ({', '.join(names)})" if names else "several samples"
         raise MultiSampleVcfError(
-            f"{vcf_path.name} holds {len(names)} samples ({', '.join(names)})"
+            f"{vcf_path.name} holds {held}"
             + (f", and {vcf_sample!r} is not one of them" if vcf_sample else "")
-            + ". One genome is read at a time: name the sample to read, or add a file of that one sample. "
-            "None is taken by its position in the file"
+            + f". One genome is read at a time, and none is taken by its position in the file. {HOW_TO_NAME_A_SAMPLE}"
         ) from refused
     flagged = loaded.calls.filter(pl.col("split_signal").is_not_null()).select(pl.len()).collect().item()
     left_as_written = 0

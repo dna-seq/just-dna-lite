@@ -58,6 +58,7 @@ _PLAIN_METADATA_KEYS = (
     "sex",
     "tissue",
     "study_name",
+    "vcf_sample",
     "path",
     "size_mb",
     "upload_date",

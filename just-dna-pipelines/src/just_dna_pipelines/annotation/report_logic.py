@@ -17,6 +17,7 @@ from typing import Optional
 import jinja2
 import polars as pl
 from eliot import log_message, start_action
+from pydantic import BaseModel
 from just_dna_format.alleles import split_genotype
 from just_dna_format.derive import clin_sig_from_booleans, direction_from_state
 from just_dna_format.manifest import read_manifest
@@ -3987,6 +3988,37 @@ def phenotype_members(genes: list[dict]) -> list[dict]:
     return rows
 
 
+class OwnDisplay(BaseModel):
+    """What a module's manifest says the reader should see of it."""
+
+    title: Optional[str] = None
+    report_title: Optional[str] = None
+    description: Optional[str] = None
+
+
+def _own_display(manifest_path: Path) -> Optional[OwnDisplay]:
+    """The manifest's `display`, validated where this app's format can read the manifest, else as written.
+
+    A manifest a newer compiler wrote can carry a code this format refuses (the preview dog module's
+    `missing_species`, 2026-12-24). Discovery and the engine go on without the validated manifest, and the
+    report then stopped with a validation error in the middle of rendering. The three display texts are plain
+    strings whatever the format; nothing else of an unvalidated manifest is read here. None when the file is
+    not JSON or states no display."""
+    try:
+        return OwnDisplay.model_validate(read_manifest(manifest_path).display, from_attributes=True)
+    except (ValueError, OSError) as refused:
+        log_message(message_type="warning", action="module_display_from_unvalidated_manifest",
+                    path=str(manifest_path), reason=str(refused)[:300])
+    try:
+        written = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        return None
+    stated = written.get("display") if isinstance(written, dict) else None
+    if not isinstance(stated, dict):
+        return None
+    return OwnDisplay(**{k: v for k, v in stated.items() if k in OwnDisplay.model_fields and isinstance(v, str)})
+
+
 def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, str]:
     """A module's title and description for the report: the module's own manifest first, then modules.yaml.
 
@@ -3996,7 +4028,7 @@ def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, s
     "APOE ε2/ε3/ε4" about itself. A remote module has no local manifest and keeps the config defaults.
     """
     module_dir = local_module_dir(info)
-    display = (read_manifest(module_dir / "manifest.json").display
+    display = (_own_display(module_dir / "manifest.json")
                if module_dir is not None and (module_dir / "manifest.json").exists() else None)
     # The module's own description travels with its version and is the curator's reader-facing scope; a
     # modules.yaml entry is a default written for an older build ("Lipid metabolism and cardiovascular risk

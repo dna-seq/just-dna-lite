@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from just_vcf import schema as just_vcf_schema
+from just_vcf.bgzf import compress_block
 from just_vcf.assembly import ASSEMBLY_LENGTHS as HUMAN_LENGTHS
 from just_vcf.assembly import infer_assembly as just_vcf_infer_assembly
 
@@ -21,6 +22,8 @@ from just_dna_pipelines.species import SPECIES_BY_ID
 from species_fixtures import CANFAM3_1, FELIS_CATUS_9_0, contig_name
 
 DOG = "canis_lupus_familiaris"
+#: BGZF's end-of-file marker, an empty block (the SAM specification, section 4.1.2).
+BGZF_EOF = bytes.fromhex("1f8b08040000000000ff0600424302001b0003000000000000000000")
 CAT = "felis_catus"
 COW = "bos_taurus"
 
@@ -216,16 +219,95 @@ def test_the_reference_file_a_header_names_gives_the_assembly_only_by_an_assembl
     assert sa.build_named_in(DOG, "--reference /ref/GCF_014441545.1/genome.fna") == "ROS_Cfam_1.0"
     assert sa.build_named_in(DOG, "##reference=file:///refs/canfam3.1/ref.fa") == "CanFam3.1"
     assert sa.build_named_in("equus_caballus", "-f /refs/EquCab3.0.fa") == "EquCab3.0"
-    for silent in ("", None, "genome.fa", "canFam3.fa", "GCA_0000022851", "liftover CanFam3.1 to ROS_Cfam_1.0"):
+    for silent in ("", None, "genome.fa", "canFam31.fa", "mycanfam3.fa", "GCA_0000022851",
+                   "liftover CanFam3.1 to ROS_Cfam_1.0", "canFam3_to_canFam4.fa"):
         assert sa.build_named_in(DOG, silent) is None, silent
+    # UCSC's names for the same assemblies, as a reference file is often called.
+    for species_id, name, build in (
+        (DOG, "/refs/canFam3.fa", "CanFam3.1"), (DOG, "canFam4.fa.gz", "UU_Cfam_GSD_1.0"),
+        (CAT, "felCat9.fa", "Felis_catus_9.0"), (COW, "bosTau9.fa", "ARS-UCD1.2"),
+        ("equus_caballus", "EQUCAB3.fasta", "EquCab3.0"), ("mus_musculus", "mm10.fa", "GRCm38"),
+        ("mus_musculus", "/idx/mm39/genome.fa", "GRCm39"),
+    ):
+        assert sa.build_named_in(species_id, name) == build, name
+    assert sa.build_named_in("mus_musculus", "mm100.fa") is None
     # The cow pair shares its accession number: only a label tells them apart.
     assert sa.build_named_in(COW, "GCF_002263795.1_ARS-UCD1.2_genomic.fna") == "ARS-UCD1.2"
     assert sa.build_named_in(COW, "GCF_002263795.3.fna") is None
 
 
+def test_only_a_callers_reference_argument_names_the_reference(tmp_path: Path) -> None:
+    """An annotation against `CanFam3.1_dbsnp.vcf.gz` on a file aligned to another assembly named CanFam3.1."""
+    # The review's case from the file itself: aligned to ROS_Cfam_1.0, later annotated against a CanFam3.1 database.
+    vcf = tmp_path / "ros.vcf"
+    vcf.write_text(
+        "##fileformat=VCFv4.2\n##bcftoolsCommand=mpileup -f /refs/ROS_Cfam_1.0.fa x.bam\n"
+        "##bcftools_annotateCommand=annotate -a /db/CanFam3.1_dbsnp.vcf.gz -c ID in.vcf\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n", encoding="utf-8")
+    no_lengths = [{"name": contig_name(chrom, "ucsc"), "length": None, "md5": None} for chrom in CANFAM3_1]
+    from_file = sa.decide_build(DOG, no_lengths, None, sa.reference_statements(vcf))
+    assert (from_file.label, from_file.known_from) == ("ROS_Cfam_1.0", "caller_reference")
+    not_a_caller = [
+        "##bcftools_annotateCommand=annotate -a /db/CanFam3.1_dbsnp.vcf.gz -c ID in.vcf; Date=Mon",
+        "##bcftools_viewCommand=view -f PASS -R /regions/CanFam3.1.bed in.vcf",
+        "##bcftools_normCommand=norm -f /refs/CanFam3.1.fa -m- in.vcf",
+        "##SnpEffCmd=\"SnpEff CanFam3.1.99 in.vcf\"",
+        "##source=CanFam3.1 pipeline",
+        "##liftOverCommand=liftOver in.vcf canFam3ToCanFam4.over.chain out.vcf",
+        "##GATKCommandLine=<ID=SelectVariants,CommandLine=\"SelectVariants --variant CanFam3.1.vcf --output o.vcf\">",
+    ]
+    assert sa.reference_arguments(not_a_caller) == []
+    callers = {
+        '##GATKCommandLine=<ID=HaplotypeCaller,CommandLine="HaplotypeCaller --output o.vcf --reference /r/ROS_Cfam_1.0.fa --x 1">': "/r/ROS_Cfam_1.0.fa",
+        '##GATKCommandLine=<ID=GenotypeGVCFs,CommandLine="GenotypeGVCFs -V a.g.vcf -R /r/canFam4.fa">': "/r/canFam4.fa",
+        "##GATKCommandLine.HaplotypeCaller=<ID=HaplotypeCaller,CommandLineOptions=\"reference_sequence=/r/canFam3.fa nt=4\">": "/r/canFam3.fa",
+        "##bcftoolsCommand=mpileup -q 1 -a DP -f /r/bosTau9.fa -R regions.bed x.bam": "/r/bosTau9.fa",
+        "##bcftools_mpileupCommand=mpileup --fasta-ref=/r/mm10.fa x.bam": "/r/mm10.fa",
+        "##samtoolsCommand=mpileup -u -f /r/equCab3.fa x.bam": "/r/equCab3.fa",
+        '##commandline="freebayes -f /r/felCat9.fa -b x.bam"': "/r/felCat9.fa",
+        '##DRAGENCommandLine=<ID=dragen,CommandLine="dragen -r /refs/mm39 --enable-variant-caller true">': "/refs/mm39",
+        '##DeepVariant_commandline="run_deepvariant --model_type=WGS --ref=/r/GRCm39.fa --reads=x.bam"': "/r/GRCm39.fa",
+        "##reference=file:///r/UU_Cfam_GSD_1.0.fa": "file:///r/UU_Cfam_GSD_1.0.fa",
+    }
+    for line, reference in callers.items():
+        assert sa.reference_arguments([line]) == [reference], line
+    # `bcftools call` takes no reference, so its line gives none.
+    assert sa.reference_arguments(["##bcftools_callCommand=call -mO z -o /out/CanFam3.1/raw.vcf.gz"]) == []
+    # The review's case end to end: a ROS-aligned file annotated against a CanFam3.1 database.
+    said = "\n".join(sa.reference_arguments([
+        not_a_caller[0], "##bcftoolsCommand=mpileup -f /refs/ROS_Cfam_1.0.fa x.bam"]))
+    bare = [{"name": contig_name(chrom, "ucsc"), "length": None, "md5": None} for chrom in CANFAM3_1]
+    decision = sa.decide_build(DOG, bare, None, said)
+    assert (decision.label, decision.known_from) == ("ROS_Cfam_1.0", "caller_reference")
+
+
+def test_a_statement_the_lengths_overrule_is_named_in_the_reason() -> None:
+    quiet = sa.decide_build(DOG, _header(CANFAM3_1), "CanFam3.1", "/r/canFam3.fa")
+    assert "overrule" not in quiet.reason
+    declared = sa.decide_build(DOG, _header(CANFAM3_1), "ROS_Cfam_1.0")
+    assert declared.label == "CanFam3.1" and declared.known_from == "contig_lengths"
+    assert "the sample's details state ROS_Cfam_1.0" in declared.reason and "overrule" in declared.reason
+    both = sa.decide_build(DOG, _header(CANFAM3_1), "ROS_Cfam_1.0", "/r/canFam4.fa")
+    assert "ROS_Cfam_1.0" in both.reason and "UU_Cfam_GSD_1.0" in both.reason and both.label == "CanFam3.1"
+    # The upload form's GRCh38 is no dog assembly: nothing was declared, so nothing is said to be overruled.
+    assert "overrule" not in sa.decide_build(DOG, _header(CANFAM3_1), "GRCh38").reason
+
+
+def test_one_or_two_lengths_that_match_nothing_are_too_few_to_tell_not_a_misfit() -> None:
+    one = sa.decide_build(DOG, [{"name": "chr5", "length": 12345, "md5": None}], "CanFam3.1")
+    assert (one.label, one.outcome) == (None, "too_few")
+    assert "only 1 chromosome" in one.reason and "too few to tell" in one.reason and "fit none" not in one.reason
+    two = sa.decide_build(DOG, [{"name": "5", "length": 1, "md5": None}, {"name": "X", "length": 2, "md5": None}])
+    assert two.outcome == "too_few" and "5, X" in two.reason
+    three = sa.decide_build(DOG, [{"name": str(n), "length": n, "md5": None} for n in (1, 2, 3)])
+    assert three.outcome == "conflicting" and "fit none" in three.reason
+
+
 def test_without_lengths_the_headers_reference_decides_before_the_details_and_a_disagreement_is_refused() -> None:
     bare = [{"name": contig_name(chrom, "ucsc"), "length": None, "md5": None} for chrom in CANFAM3_1]
-    said = "##GATKCommandLine=<ID=HaplotypeCaller,CommandLine=\"--reference GCA_000002285.2_CanFam3.1_genomic.fna\">"
+    said = "\n".join(sa.reference_arguments(
+        ["##GATKCommandLine=<ID=HaplotypeCaller,CommandLine=\"--reference GCA_000002285.2_CanFam3.1_genomic.fna\">"]))
+    assert said == "GCA_000002285.2_CanFam3.1_genomic.fna"
     from_file = sa.decide_build(DOG, bare, None, said)
     assert (from_file.label, from_file.known_from) == ("CanFam3.1", "caller_reference")
     assert sa.decide_build(DOG, bare, "CanFam3.1", said).known_from == "caller_reference"
@@ -259,12 +341,23 @@ def test_the_rewrite_prefixes_only_the_named_contigs_in_header_and_rows(tmp_path
     want[8] = "chr" + want[8]
     want[10] = "chr" + want[10]
     assert got == want
-    assert sa.reference_statements(source) == "##reference=file:///23/ref.fa"
-    bcf = tmp_path / "x.bcf"
-    bcf.write_bytes(b"BCF\x02\x02")
+    assert sa.reference_statements(source) == "file:///23/ref.fa"
+
+
+@pytest.mark.parametrize("wrapped", [True, False], ids=["bgzf", "bare"])
+def test_a_bcf_is_refused_before_anything_is_written(tmp_path: Path, wrapped: bool) -> None:
+    """A BCF on disk is BGZF: it starts with gzip's magic, like a `.vcf.gz`, and `BCF` shows only once it is
+    unpacked. Checked on the raw bytes, a real BCF was unpacked and copied as if it were text."""
+    header = b"##fileformat=VCFv4.2\n##contig=<ID=23>\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n\x00"
+    body = b"BCF\x02\x02" + len(header).to_bytes(4, "little") + header + bytes(range(256)) * 4
+    bcf = tmp_path / "real.bcf"
+    bcf.write_bytes(compress_block(body) + BGZF_EOF if wrapped else body)
+    assert bcf.read_bytes()[:2] == (b"\x1f\x8b" if wrapped else b"BC")
+    with pytest.raises(ValueError, match="is a BCF") as raised:
+        sa.rewrite_contigs(bcf, tmp_path / "copy" / "never.vcf", ["23"])
+    assert type(raised.value) is sa.NotATextVcf
+    assert not (tmp_path / "copy").exists()
     assert sa.reference_statements(bcf) == ""
-    with pytest.raises(ValueError, match="BCF"):
-        sa.rewrite_contigs(bcf, tmp_path / "never.vcf", ["23"])
 
 
 def test_a_sample_of_another_species_is_never_shown_as_grch38_before_normalization() -> None:

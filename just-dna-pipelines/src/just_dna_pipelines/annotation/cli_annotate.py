@@ -205,6 +205,14 @@ def annotate(
                  "polygenic-scores section, beside scores computed in the web UI. About a minute per score.",
         ),
     ] = None,
+    vcf_sample: Annotated[
+        Optional[str],
+        typer.Option(
+            "--vcf-sample",
+            help="For a VCF that holds several samples: the sample column to read. Saved in the sample's details, "
+                 "so later runs read the same one. Without it such a file is refused with the names it holds.",
+        ),
+    ] = None,
     sex: Annotated[
         Optional[str],
         typer.Option(
@@ -268,6 +276,7 @@ def annotate(
         subject_id=sample_meta.get("subject_id") or None,
         source_tag="cli",
         pgs_ids=pgs_ids,
+        vcf_sample=vcf_sample,
     )
 
     console.print("\n[bold]Annotation run[/bold]")
