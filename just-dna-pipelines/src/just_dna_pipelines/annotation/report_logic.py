@@ -1965,6 +1965,22 @@ _BAR_GREY = (156, 163, 175)
 _BAR_TONES = {"risk": (220, 38, 38), "protective": (22, 163, 74)}
 
 
+def bar_tone(variant: dict, offset: float) -> str:
+    """The colour family of a bar about the reader: the module's direction where it gives one (risk, protective);
+    else, for a disease (a `MONDO_` trait), the way the reader's own copies move the chance, red toward higher and
+    green toward lower (Anton, 2026-12-24: "if a trait is bad, higher risk is red, lower is green ... with
+    exceptions for SNPs where direction does not mean bad/good"). Grey for no copy of the counted letter, for a
+    direction the module calls contested, and for every trait that is not a disease: there neither end is the
+    bad one. The *Higher risk* badge and the section's counts still follow the module's direction alone."""
+    direction = variant.get("direction")
+    if direction in _SIGNED_DIRECTIONS:
+        return direction
+    disease = str(variant.get("trait_efo_id") or "").startswith(_DISEASE_ONTOLOGY_PREFIX)
+    if not disease or direction == "contested" or not offset:
+        return "neutral"
+    return "risk" if offset > 0 else "protective"
+
+
 def _bar_colour(tone: str, offset: float) -> str:
     """Grey at no effect, shading to red (risk) or green (protective) as the bar lengthens (the maintainer,
     2026-12-14: "Very protective - neutral - Very risky (green to red)"); a trait module stays grey."""
@@ -2221,7 +2237,7 @@ def apply_effect_bars(variants: list[dict]) -> bool:
         span = spans[key]
         effect = (per_copy if copies else 0.0) if model is not None else copies * per_copy
         offset = (effect / span) if span else 0.0
-        direction = v.get("direction") if v.get("direction") in _SIGNED_DIRECTIONS else "neutral"
+        direction = bar_tone(v, offset)
         v["effect_bar"] = {
             "offset": round(offset, 4),
             "left": round(50 + min(offset, 0.0) * 50, 2),

@@ -2248,8 +2248,10 @@ window.addEventListener("scroll", function() {
     copies of the allele the study measured add up to: the study's effect for one copy, times the copies you
     have. Its length is relative to the strongest effect two copies could have among the rows of this table that
     share its measure and trait, so a full bar is the largest effect here, not a large effect in general.
-    {% if "risk" in toned or "protective" in toned %}Red bars are rows the module marks as raising risk, green
-    as lowering it, grey as neither; the longer the bar, the deeper its colour.{% else %}This module does not call either end better, so every bar is grey.{% endif %}
+    {% if "risk" in toned or "protective" in toned %}Red bars raise risk and green bars lower it: as the
+    module marks the row, or, for a disease where the module marks neither, by which way your own copies move
+    the odds. Grey is neither. The longer the bar, the deeper its colour. The <em>Higher risk</em> label follows
+    the module's own marking only, so a red bar can stand on a row without it.{% else %}This module does not call either end better, so every bar is grey.{% endif %}
     {% set beta_units = variants | selectattr("effect_bar") | map(attribute="effect_bar") | rejectattr("kind", "equalto", "log-ratio") | map(attribute="unit") | unique | list %}
     {% if beta_units %}A + value moves toward the higher end of the scale the study's unit names, a − value toward the lower end. Units: {% for u in beta_units %}{% if u %}{{ u }}{% else %}not stated by the module (each bar is relative to the others on its trait only){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}
     {% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("model", "equalto", "genotype") | list %}A bar

@@ -2584,7 +2584,9 @@ def test_a_row_without_a_usable_effect_has_no_bar(size, measure, allele, flags) 
 
 
 def test_a_trait_module_bar_is_neutral_and_the_key_says_so() -> None:
-    rows = [_build_variant(_effect_row(f"rs{i}", ["T", "T"], 0.2, "beta", direction="neutral"), {}) for i in range(2)]
+    # a trait that is no disease (an EFO measurement): neither end is the bad one, whatever the number's sign
+    rows = [_build_variant(_effect_row(f"rs{i}", ["T", "T"], 0.2, "beta", direction="neutral", trait="EFO_0004340"), {})
+            for i in range(2)]
     data = _module_data(rows)   # applies the module's directionality first
     apply_effect_bars(rows)
     assert {v["effect_bar"]["tone"] for v in rows} == {"neutral"}
@@ -4049,3 +4051,30 @@ def test_a_heritability_figure_is_drawn_only_where_the_cell_opens_with_one(cell,
     assert (bar["low"], bar["high"], bar["text"]) == (low, high, text)
     assert bar["text"] + " " + bar["note"] != " " and (bar["note"] in cell)   # nothing of the cell is dropped
 
+
+
+@pytest.mark.parametrize(("direction", "trait", "offset", "tone"), [
+    ("neutral", "MONDO_0005148", 0.4, "risk"),          # a disease, the reader's copies raise the odds
+    ("neutral", "MONDO_0005148", -0.4, "protective"),
+    (None, "MONDO_0005148", 0.4, "risk"),
+    ("neutral", "MONDO_0005148", 0.0, "neutral"),       # no copy of the counted letter
+    ("contested", "MONDO_0005148", 0.4, "neutral"),     # the module says the direction is disputed
+    ("neutral", "EFO_0004340", 0.4, "neutral"),         # a trait that is no disease: neither end is the bad one
+    ("neutral", "", 0.4, "neutral"),
+    ("protective", "MONDO_0005148", 0.4, "protective"), # the module's own direction is never overruled
+    ("risk", "EFO_0004340", -0.4, "risk"),
+])
+def test_a_disease_bar_without_a_module_direction_is_coloured_by_which_way_the_readers_copies_move_it(direction, trait, offset, tone) -> None:
+    """Anton, 2026-12-24, of a grey thrombophilia bar at 1.68× the odds: higher risk red, lower green, in every
+    module, except where a direction is no good or bad."""
+    assert report_logic.bar_tone({"direction": direction, "trait_efo_id": trait}, offset) == tone
+
+
+def test_a_drawn_disease_bar_takes_its_colour_from_the_readers_copies() -> None:
+    rows = [_build_variant({**_effect_row("rs1", ["C", "T"], 1.68, "OR", unit="per copy of the effect allele"),
+                            "direction": "neutral", "trait_efo_id": trait}, {}) for trait in ("MONDO_0005148", "EFO_0004340")]
+    for v in rows:
+        v["direction"] = "neutral"
+    apply_effect_bars(rows)
+    assert [v["effect_bar"]["tone"] for v in rows] == ["risk", "neutral"]
+    assert rows[0]["effect_bar"]["colour"] != rows[1]["effect_bar"]["colour"]
