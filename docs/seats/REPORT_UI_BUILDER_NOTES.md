@@ -10,8 +10,8 @@ beside this file.
   words. Answered with the "to follow" answers (654737163). The lead renders thinking and skin from the tip.
   Check scripts in `runs/final7/`: `holds4.py` (items 2, 4), `gridprobe.py` (badges in drawn grids), `hairsort.py`
   (scroll to draw lazy grids, then sort), `folds.py`. Grids draw only near the window: scroll before probing.
-- **Open:** a test for the key's whole unit (item 2), beside
-  `test_the_collapsed_row_shows_a_short_unit_and_the_key_names_it`. Desk #249 (push) and #250 (By gene tab) wait on Anton;
+- **Done:** the key's whole unit has its test (`test_the_key_names_a_unit_with_commas_whole`, fails on the old
+  `short_unit` key). **Open:** Desk #249 (push) and #250 (By gene tab) wait on Anton;
   rebase again if main moves. Livia may want the page itself (offered, 654727823). The lead's ancient-DNA model as a
   fourth ancestry model: check the tab shows it once on main.
 

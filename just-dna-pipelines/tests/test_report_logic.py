@@ -2734,6 +2734,23 @@ def test_the_collapsed_row_shows_a_short_unit_and_the_key_names_it() -> None:
     assert "Units: personality trait score." in key and "pmid-" not in key
 
 
+def test_the_key_names_a_unit_with_commas_whole() -> None:
+    """The lead's hold on sleep (2026-12-24): the key cut a unit at its first comma, "a step between the answers
+    never or rarely", leaving out the answers that give the scale its meaning."""
+    unit = ("a step between the answers never or rarely, sometimes, usually or always, per copy of the effect "
+            "allele (pmid-1#q1)")
+    v = _build_variant(_effect_row("rs1", ["C", "T"], 0.031, "beta", direction="neutral", unit=unit), {})
+    apply_effect_bars([v])
+    html = _render(other_modules=[_module_data([v])])
+    key = html.split('class="effect-bar-key"')[1].split("</div>")[0]
+    units = key.split("Units: ")[1].split(".")[0]
+    assert units == "a step between the answers never or rarely, sometimes, usually or always"
+    assert "pmid-" not in key
+    # the key and the row's *How it was measured* name one unit
+    measure = html.split('class="measure-cell"')[1].split("</td>")[0]
+    assert f"({units})" in measure
+
+
 def test_every_module_row_follows_the_shared_column_order() -> None:
     """just-dna-curation docs/FORMATS.md, "The report every module shares" (2026-12-14): Gene, Your genotype
     (read directly / inferred), Phenotype (the row's trait, else the module's), Finding, Bar, Evidence. Anton
