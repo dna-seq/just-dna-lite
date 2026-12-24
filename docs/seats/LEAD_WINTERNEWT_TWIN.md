@@ -6,6 +6,28 @@ Read from the read mark `LEAD_WINTERNEWT_READ_TO` beside this file to the trunk'
 alone in its commit. Each entry names the seat (the commit's `Seat:` trailer), what now works in plain words, and what
 touches this side's work or ledgers.
 
+## 2026-12-24 evening, 5881ec2..ec02fbc (about 90 commits, almost all report-ui-builder's)
+
+- **Cohort report and single report** (report-ui-builder, merged from its branch after a rebase, work from 00:15 to
+  21:14 UTC): At a glance links every result to its row and lists every ClinVar condition with who else has it; heat
+  maps on many-colour scales; each effect says how it was measured and against whom; heritability as bars from a
+  module's `heritability.csv`, each saying whose figure it is; the caller's own numbers per read result with a mark on
+  a weak reading; an inferred genotype gets a pale dashed bar; a read protective row is green with a Protective badge;
+  a polygenic score per block with a live chart; headlines at most three significant digits; a topic list per tab;
+  phone fixes (cards for tables in an opened row, Close stays in view, a tap opens a row on a person). Fixes found by
+  the module seat's reviewer on cognitive_intelligence 3.0.0 and the statin page. The seven-person page re-rendered.
+- **Ancestry in the UI and report** (report-ui-builder, on the lead's RM23 contract): an Ancestry tab in the new UI
+  for a sample and a cohort (colours per group, the mixture as a stacked bar, a distance gauge), and a report tab of
+  its own.
+- **New UI** (report-ui-builder): import a genome from Zenodo; a cohort's New analysis follows its members' species;
+  a cohort's Reports tab shows its latest three comparisons; the catalog's Read more.
+- **check-report** (lead, 5bc910d, 68dc86a): holds each person's cells of a cohort page to their own record; fails a
+  page that shows an HTML tag as text.
+- **Writer** (cb74230): cognitive_intelligence 3.0.0 is in production.
+- **Touches this side:** 28c9345 rewrote At a glance's ClinVar list; #50's rule survived (the `in_clinvar` entry, the
+  template's "ClinVar lists" or "its module marks" wording and its test are all on the trunk). #51's `REBUILD_CLEARS`
+  untouched. No lock or floor moved, so no ledger row.
+
 ## 2026-12-24, 301a3e4..a1213bb (18 commits, all Anton's)
 
 - **Ancestry models, RM23** (lead, 10 commits, merged from the branch `ancestry-models`, built by a subagent, the
