@@ -33,6 +33,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     HF_REPO_ID,
     DISCOVERED_MODULES,
     MODULE_INFOS,
+    module_kind,
     get_all_modules,
     validate_module,
     validate_modules,
@@ -565,12 +566,18 @@ class TestHfModuleLoading:
         """
         required_cols = {"rsid", "genotype", "module"}
 
-        for module_name in DISCOVERED_MODULES:
+        # Asked at run time: the `store_modules` fixture registers modules after this file is imported.
+        joined = [n for n in DISCOVERED_MODULES if module_kind(MODULE_INFOS[n]) == "variant"]
+        assert joined, "no per-position module is installed, so nothing was checked"
+        for module_name in joined:
             lf = scan_module_table(module_name, ModuleTable.LEAD)
             schema = lf.collect_schema()
 
             missing = required_cols - set(schema.names())
             assert not missing, f"Module {module_name} missing columns: {missing}"
+        # Every other installed module is one a caller of its own reads, never an unclassified one.
+        others = {n: module_kind(MODULE_INFOS[n]) for n in DISCOVERED_MODULES if n not in joined}
+        assert set(others.values()) <= {"phenotype", "model"}, others
     
     @pytest.mark.integration
     def test_genotype_is_sorted_list(self):
@@ -688,7 +695,12 @@ class TestAnnotationWithRealData:
 # list rather than skipping inside the test keeps a 0.4-led module from reporting as "passed" for a
 # contract it was never asked to meet.
 WEIGHTS_LED_MODULES = [n for n, i in MODULE_INFOS.items() if i.lead_table == "weights"]
-TABLE_LED_MODULES = [n for n, i in MODULE_INFOS.items() if i.lead_table != "weights"]
+# Modules the per-position engine joins by rsID and genotype: led by another table than `weights`, and not a
+# gene-pair or prediction-model module. Those two kinds have no per-variant genotype rows at all (a haplotype
+# line states one allele, a model term a weight); the diplotype caller and the model caller read them, and
+# demanding `rsid` + `genotype` of them failed on `just_dna_seq__drug_response` for as long as it was installed.
+TABLE_LED_MODULES = [n for n, i in MODULE_INFOS.items()
+                     if i.lead_table != "weights" and module_kind(i) == "variant"]
 
 
 class TestModuleWeightsSchema:
