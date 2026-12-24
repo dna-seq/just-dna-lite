@@ -690,3 +690,20 @@ body:has(.faq-page) { background: #f9fafb; }
   .phone-labelled.ui.table:not(.unstackable) tbody tr > td[data-empty] { display: none !important; }
   .phone-labelled.ui.table:not(.unstackable) tbody tr > td:first-child { font-weight: 700; }
 }
+
+/* The Ancestry tab: a block per model, its caveats visible, each person's answer beside the others. */
+.ancestry-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin-bottom: 1rem; }
+.ancestry-intervals { color: var(--muted, #5d6b7a); }
+.ancestry-caveats { list-style: none; padding: 0; margin: 0.4rem 0; color: #7a5a00; }
+.ancestry-caveats li { margin: 0.2rem 0; }
+.ancestry-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; margin-top: 0.8rem; }
+.ancestry-person h5 { margin: 0 0 0.4rem; }
+.ancestry-ranked { list-style: none; padding: 0; margin: 0.3rem 0; }
+.ancestry-ranked li { display: grid; grid-template-columns: minmax(8rem, 1.3fr) 1fr 5.5rem; align-items: center; gap: 0.5rem; margin: 0.25rem 0; }
+.ancestry-bar { position: relative; height: 0.7rem; border-radius: 0.35rem; background: #e5e7eb; overflow: hidden; }
+.ancestry-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #6435c9; border-radius: 0.35rem; }
+.ancestry-interval { position: absolute; top: 0.15rem; bottom: 0.15rem; background: rgba(251, 189, 8, 0.75); }
+.ancestry-value { text-align: right; font-variant-numeric: tabular-nums; }
+.ancestry-lead { margin-bottom: 0.4rem; }
+.ancestry-stale { color: #b5651d; }
+@media (max-width: 600px) { .ancestry-ranked li { grid-template-columns: 1fr 5rem; } .ancestry-bar { grid-column: 1 / -1; } }

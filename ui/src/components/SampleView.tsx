@@ -1,3 +1,4 @@
+import { AncestryTab } from "./AncestryTab";
 import { createResource, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
 import LocalModelSettings from "./LocalModelSettings";
 import { getPrsSummary, getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, reportDownloadUrl, buildText, canDo, speciesProblem, type ReportFile, type SampleInfo } from "../api/client";
@@ -267,6 +268,9 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
         <Show when={showPrs()}>
           <TabButton id="prs" current={tab()} onSelect={setTab} icon="chart bar" label="Polygenic scores" colour="orange" />
         </Show>
+        <Show when={canDo(props.sample, "ancestry")}>
+          <TabButton id="ancestry" current={tab()} onSelect={setTab} icon="globe" label="Ancestry" colour="violet" />
+        </Show>
         <TabButton id="files" current={tab()} onSelect={setTab} icon="folder open outline" label="Files"
                    count={props.sample.annotated_modules.length} colour="grey" title="Modules annotated" />
         <TabButton id="runs" current={tab()} onSelect={setTab} icon="history" label="Analysis runs" colour="blue"
@@ -324,6 +328,10 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
                           emptyHint={props.sample.normalized
                             ? "No score has been computed for this sample yet."
                             : "Scores are computed once this sample's file has been read (normalized)."} />
+          </Match>
+          <Match when={tab() === "ancestry" && canDo(props.sample, "ancestry")}>
+            <AncestryTab target={{ sample: props.sample }} members={[{ id: props.sample.sample_id, label: sampleTitle(props.sample) }]}
+                         readOnly={props.readOnly || !props.sample.normalized} />
           </Match>
           <Match when={tab() === "files"}>
             <Show when={props.sample.normalized}>

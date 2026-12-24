@@ -757,3 +757,65 @@ export function followJob(jobId: string, onJob: (job: JobView) => void, onEnd: (
   });
   return () => { stopped = true; source.close(); clearTimeout(timer); };
 }
+
+// ---- Ancestry (the lead's contract, 654694787; the backend is built on its branch `ancestry-models`) ----
+
+/** One ancestry model the installation knows (`GET /api/ancestry/models`). */
+export interface AncestryModel {
+  id: string;
+  title: string;
+  description: string;
+  kind: "population" | "mixture";
+  groups: { id: string; name: string }[];
+  caveats: string[];
+  installed: boolean;
+  reference: { name: string; licence: string; source: string };
+}
+
+export interface PopulationResult {
+  ranked: { label: string; name: string; probability: number }[];
+  broad_group: string | null;
+  distance: number | null;
+  close_to_panel: boolean;
+}
+
+export interface MixtureResult {
+  shares: { group: string; name: string; share: number; low: number | null; high: number | null }[];
+  markers: { called: number; restored: number; absent: number };
+}
+
+export interface AncestryAnswer {
+  id: string;
+  status: "computed" | "not_computed" | "not_installed" | "not_assessed";
+  reason: string | null;
+  computed_at: string | null;
+  stale: boolean;
+  result: PopulationResult | MixtureResult | null;
+}
+
+/** One sample's answers; `species_refusal` set (and no models run) for a sample that is not human. */
+export interface SampleAncestry {
+  sample_id?: string;
+  species_refusal: string | null;
+  models: AncestryAnswer[];
+}
+
+export const listAncestryModels = (): Promise<AncestryModel[]> => get("/api/ancestry/models");
+
+const ancestryBase = (target: { sample: SampleInfo } | { user: string; cohortId: string }): string =>
+  "sample" in target
+    ? `${samplePath(target.sample)}/ancestry`
+    : `/api/users/${encodeURIComponent(target.user)}/cohorts/${encodeURIComponent(target.cohortId)}/ancestry`;
+
+/** Every member's answers in member order: one sample's answer is read as a cohort of one. */
+export async function getAncestry(target: { sample: SampleInfo } | { user: string; cohortId: string }): Promise<SampleAncestry[]> {
+  const answer = await get<SampleAncestry | { members: SampleAncestry[] } | SampleAncestry[]>(ancestryBase(target));
+  if (Array.isArray(answer)) return answer;
+  if ("members" in answer) return answer.members;
+  return [{ ...answer, sample_id: "sample" in target ? target.sample.sample_id : answer.sample_id }];
+}
+
+/** Runs the chosen models (202, a job of kind `ancestry`); intervals take minutes per genome, so they are asked for. */
+export const startAncestry = (target: { sample: SampleInfo } | { user: string; cohortId: string }, models: string[],
+                              intervals: boolean): Promise<JobView> =>
+  request(ancestryBase(target), { method: "POST", body: { models, intervals } });

@@ -27,6 +27,7 @@ import { CohortPrsTab, seriesNames } from "./CohortPrs";
 import { Notice } from "./Fomantic";
 import { SampleQualityTable } from "./SampleQuality";
 import { ModulePicker } from "./ModulePicker";
+import { AncestryTab } from "./AncestryTab";
 import { RunsTab } from "./Runs";
 import { CURRENT_APP, dateFormat, NewAnalysisMenu, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
 
@@ -338,6 +339,9 @@ export function CohortView(props: ViewProps) {
                    running={running()} />
         <TabButton id="prs" current={tab()} onSelect={setTab} icon="chart bar" label="Polygenic scores" colour="orange"
                    running={prsRunning()} />
+        <Show when={props.cohort !== null && members().length > 0}>
+          <TabButton id="ancestry" current={tab()} onSelect={setTab} icon="globe" label="Ancestry" colour="violet" />
+        </Show>
         <TabButton id="runs" current={tab()} onSelect={setTab} icon="history" label="Analysis runs" colour="blue"
                    running={runsActive()} />
       </nav>
@@ -495,6 +499,10 @@ export function CohortView(props: ViewProps) {
               </Match>
             </Switch>
             </Show>
+          </Match>
+          <Match when={tab() === "ancestry" && props.cohort !== null}>
+            <AncestryTab target={{ user: props.user, cohortId: props.cohort!.cohort_id }}
+                         members={members().map((id) => ({ id, label: memberLabel(id) }))} readOnly={props.readOnly} />
           </Match>
           <Match when={tab() === "prs"}>
             <Show when={props.cohort} fallback={
