@@ -956,8 +956,11 @@ def test_a_comparison_shows_each_score_once_with_every_persons_percentile(monkey
     feed = iter(builts)
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
     html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
-    module_table = html.split('class="ui prs-scores module-pgs compare-scores"')[1].split("</table>")[0]
-    assert module_table.count("PGS000018</a>") == 1 and module_table.count('<th class="score-person">') == 2
+    # The module's score is one block: named once, then a column per person.
+    assert html.count('<figure class="score-chart"') == 1
+    block = html.split('<figure class="score-chart"')[1].split("</figure>")[0]
+    module_table = block.split('class="ui prs-scores module-pgs compare-scores"')[1].split("</table>")[0]
+    assert block.count("PGS000018</a>") == 1 and module_table.count('<th class="score-person">') == 2
     assert "<strong>12th</strong>" in module_table and "<strong>88th</strong>" in module_table
     assert "not in their ancestry (EAS)" in module_table and "your" not in module_table.lower()
     section = html.split('id="polygenic-scores"')[1].split("</section>")[0]
@@ -985,58 +988,82 @@ def test_scores_are_drawn_together_by_concept_then_mapped_trait_then_reported_tr
 
 def test_nothing_is_drawn_without_a_score_or_without_a_reference_curve() -> None:
     no_curves = pl.DataFrame({"pgs_id": ["PGS000009"], "superpopulation": ["EUR"]})
-    assert score_chart.trait_chart_spec({"Anton": [_scored("PGS000001", None)]}, no_curves) is None    # not scored
-    assert score_chart.trait_chart_spec({"Anton": [_scored("PGS000001", 1.2)]}, no_curves) is None     # no curve
-    assert score_chart.trait_chart_spec({}, no_curves) is None
-    assert score_chart.trait_charts({}) == [] and score_chart.trait_charts({"Anton": []}) == []
+    assert score_chart.chart_spec({"Anton": [_scored("PGS000001", None)]}, no_curves) is None    # not scored
+    assert score_chart.chart_spec({"Anton": [_scored("PGS000001", 1.2)]}, no_curves) is None     # no curve
+    assert score_chart.chart_spec({}, no_curves) is None
+    assert score_chart.score_charts({}) == {} and score_chart.score_charts({"Anton": []}) == {}
 
 
-def test_a_real_trait_is_drawn_as_one_image_with_every_person_in_it() -> None:
+def test_a_real_score_is_drawn_as_one_picture_and_one_live_spec_with_every_person_in_them() -> None:
     """On this machine's reference distributions: two people's scores for one real score id come back as one SVG
-    image naming both. Skipped where just-prs's distributions are not cached (nothing is downloaded for a test)."""
+    image and one spec, each naming both. Skipped where just-prs's distributions are not cached (nothing is
+    downloaded for a test)."""
     if score_chart.vl_convert is None:
         pytest.skip("vl-convert is not installed")
     try:
         distributions = score_chart.reference_distributions()
     except Exception as exc:  # noqa: BLE001 - no cache on this machine
         pytest.skip(f"no reference distributions cached: {exc}")
-    row = distributions.filter(pl.col("superpopulation") == "EUR").row(0, named=True)
+    rows = distributions.filter(pl.col("superpopulation") == "EUR").head(2).rows(named=True)
     people = {name: [{"pgs_id": row["pgs_id"], "score": row["mean"] + shift * row["std"], "z_score": shift,
                       "percentile": pct, "reference_panel_ancestry": "EUR", "trait_reported": "A trait",
-                      "quality_label": "Moderate"}]
+                      "quality_label": "Moderate"} for row in rows]
               for name, shift, pct in (("Anton", 1.0, 84.1), ("Livia", -1.0, 15.9))}
-    charts = score_chart.trait_charts(people)
-    assert [c["trait"] for c in charts] == ["A trait"] and charts[0]["pgs_ids"] == [row["pgs_id"]]
-    svg = base64.b64decode(charts[0]["image"].split("base64,")[1]).decode("utf-8")
-    assert svg.lstrip().startswith("<svg") and "Anton" in svg and "Livia" in svg
+    charts = score_chart.score_charts(people)
+    assert set(charts) == {row["pgs_id"] for row in rows}                 # one chart per score, never per trait
+    for chart in charts.values():
+        assert chart["trait"] == "A trait"
+        svg = base64.b64decode(chart["image"].split("base64,")[1]).decode("utf-8")
+        assert svg.lstrip().startswith("<svg") and "Anton" in svg and "Livia" in svg
+        spec = json.loads(chart["spec"].replace("<\\/", "</"))
+        assert spec["width"] == "container" and "</" not in chart["spec"]
+        assert "Anton" in chart["spec"] and "Livia" in chart["spec"]
 
 
-def test_a_comparison_shows_its_charts_above_the_score_table(monkeypatch, tmp_path) -> None:
+def test_a_live_spec_cannot_end_the_script_element_it_is_written_in() -> None:
+    text = score_chart.live_spec({"width": 520, "title": "a </script><b>bold</b> trait"})
+    assert "</" not in text
+    assert json.loads(text)["title"] == "a </script><b>bold</b> trait" and json.loads(text)["width"] == "container"
+
+
+def test_a_comparison_shows_one_block_per_score_its_chart_over_each_person_s_numbers(monkeypatch, tmp_path) -> None:
     same = {"m": ("1.0.0", "sha256:aa")}
     seen: list[dict] = []
 
-    def fake_charts(per_person: dict) -> list[dict]:
+    def fake_charts(per_person: dict) -> dict[str, dict]:
         seen.append(per_person)
-        return [{"trait": "grip strength", "pgs_ids": ["PGS000018"], "image": "data:image/svg+xml;base64,AAAA"}]
+        return {"PGS000018": {"trait": "grip strength", "image": "data:image/svg+xml;base64,AAAA",
+                              "spec": '{"width":"container"}'}}
 
-    monkeypatch.setattr(compare_report, "trait_charts", fake_charts)
+    monkeypatch.setattr(compare_report, "score_charts", fake_charts)
     builts = []
     for percentile in ("12th", ""):                               # Livia's is not assessed: never drawn
         module = _module([_row("rs1", ["A", "G"])])
-        module["pgs_scores"] = [_score("PGS000018", "Grip", percentile, scored=_scored("PGS000018", 1.0))]
+        module["pgs_scores"] = [_score("PGS000018", "Grip", percentile, scored=_scored("PGS000018", 1.0)),
+                                _score("PGS000019", "Grip", percentile, scored=_scored("PGS000019", 1.0))]
         builts.append(_built([module], same))
     feed = iter(builts)
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
     html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
-    assert [[r["pgs_id"] for r in rows] for rows in seen[0].values()] == [["PGS000018"], []] and list(seen[0]) == ["Anton", "Livia"]
-    assert html.index('class="score-chart"') < html.index('class="ui prs-scores module-pgs compare-scores"')
-    assert 'src="data:image/svg+xml;base64,AAAA"' in html and "Grip strength · 1 score" in html
+    assert [[r["pgs_id"] for r in rows] for rows in seen[0].values()] == [["PGS000018", "PGS000019"], []]
+    assert list(seen[0]) == ["Anton", "Livia"]
+    blocks = html.split('<figure class="score-chart"')[1:]
+    assert [b.split('data-pgs-id="')[1].split('"')[0] for b in blocks] == ["PGS000018", "PGS000019"]
+    drawn, bare = (b.split("</figure>")[0] for b in blocks)
+    # The picture, then the spec the page draws live, then that score's own numbers.
+    assert drawn.index('src="data:image/svg+xml;base64,AAAA"') < drawn.index('class="score-chart-spec">{"width":"container"}')
+    assert drawn.index('class="score-chart-spec"') < drawn.index('class="ui prs-scores module-pgs compare-scores"')
+    assert drawn.count('class="score-person" data-pgs-status=') == 2 and ">12th<" in drawn
+    # A score with nothing to draw says so and keeps its numbers.
+    assert "score-chart-spec" not in bare and "No chart" in bare and 'class="ui prs-scores module-pgs compare-scores"' in bare
+    # The page says it asks for the chart library, since it draws a chart.
+    assert "jsdelivr" in html.split("How to read this report")[-1] or "asks a public file server" in html
 
 
 def test_an_install_without_the_chart_library_draws_nothing_and_still_imports(monkeypatch) -> None:
     """The container image has no vl-convert: every `pipelines` command failed on the import (2026-12-23)."""
     monkeypatch.setattr(score_chart, "vl_convert", None)
-    assert score_chart.trait_charts({"Anton": [_scored("PGS000001", 1.0)]}) == []
+    assert score_chart.score_charts({"Anton": [_scored("PGS000001", 1.0)]}) == {}
 
 
 # --- combined results side by side (Anton, 2026-12-23: "instead of Anton vs Livia ... I see anton only") ---------

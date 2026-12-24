@@ -9,30 +9,34 @@
     higher score than 80 in 100 people there. A percentile is a comparison, not a diagnosis, and it is kept apart
     from the variant results above. Each person is placed among the reference group named under their percentile.
 </p>
-{% if pgs_mod.pgs_charts %}
-<div class="score-charts">
-    {% for ch in pgs_mod.pgs_charts %}<figure class="score-chart"><figcaption>{{ ch.trait | capitalize }} · {{ ch.pgs_ids | length }} score{% if ch.pgs_ids | length != 1 %}s{% endif %}</figcaption><img src="{{ ch.image }}" alt="Distribution chart for {{ ch.trait }}: the reference group's curve, a dot for each score ({{ ch.pgs_ids | join(', ') }}) and a line for each person at the middle of their scores." loading="lazy"></figure>{% endfor %}
-</div>
-<p class="section-intro">How to read a chart: the curve is the reference group, the dashed lines its percentiles. Each dot is one score for one person, and each person's line is the middle of their scores for that trait. The table below has every number.</p>
-{% endif %}
-<div class="table-shell"><div class="table-scroll">
-<table class="ui prs-scores module-pgs compare-scores">
-    <thead><tr><th>Trait</th><th>Score</th><th>What a higher score means</th><th>Who the score was trained in</th>{% for pp in pgs_mod.people %}<th class="score-person">{{ pp.label }}</th>{% endfor %}</tr></thead>
-    <tbody>
-        {% for record in pgs_mod.pgs_compare %}{% set s = record.lead %}
-        <tr>
-            <td>{{ s.trait }}</td>
-            <td><a href="https://www.pgscatalog.org/score/{{ s.pgs_id | urlencode }}/" target="_blank" rel="noopener">{{ s.pgs_id }}</a>{% if s.tier_text %}<br><small>{{ s.tier_text }}</small>{% endif %}</td>
-            <td>{% if s.curated %}{{ s.higher_means }}{% else %}<small><em>{{ s.higher_means }}</em></small>{% endif %}</td>
-            <td>{% if s.training_ancestry %}{{ s.training_ancestry | join(", ") }}{% else %}<small><em>not stated</em></small>{% endif %}</td>
-            {% for c in record.cells %}
-            <td class="score-person" data-pgs-status="{{ c.status if c else 'absent' }}">{% if not c %}<small class="muted-note">Not scored for {{ pgs_mod.people[loop.index0].label }}</small>{% elif c.status == "assessed" %}<strong>{{ c.percentile }}</strong>{% if c.panel %}<br><small>among {{ c.panel }} reference</small>{% endif %}{% if c.reliable is sameas false %}<br><small>{{ c.caveat or "less reliable" }}</small>{% endif %}{% else %}<em>Not assessed</em><br><small>{{ c.reason }}</small>{% endif %}{% if c and c.ancestry_mismatch %}<br><small class="ancestry-match not-included">⚠ {{ c.ancestry_note | replace("yours", "theirs") | replace("your ", "their ") }}</small>{% endif %}{% if c and c.matched %}<br><small class="muted-note">{{ c.matched }} positions in the file</small>{% endif %}</td>
-            {% endfor %}
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
-</div></div>
+<p class="section-intro">One score per block. In a chart the curve is the reference group and the dashed lines its percentiles; each person's line stands where their score falls. Under the chart are each person's numbers.{% if pgs_mod.pgs_compare | selectattr("chart") | list %} On a wide screen, when the page can load its chart library, a chart answers to the pointer: hover a line for its numbers, click a group in the legend to show or hide its curve. Without a connection the same chart stays as a picture.{% endif %}</p>
+{% for record in pgs_mod.pgs_compare %}{% set s = record.lead %}
+<figure class="score-chart" id="module-{{ pgs_mod.module_name }}-pgs-{{ s.pgs_id }}" data-pgs-id="{{ s.pgs_id }}">
+    <figcaption>{{ s.trait }} · <a href="https://www.pgscatalog.org/score/{{ s.pgs_id | urlencode }}/" target="_blank" rel="noopener">{{ s.pgs_id }}</a>{% if s.tier_text %} <small>{{ s.tier_text }}</small>{% endif %}</figcaption>
+    {% if record.chart %}
+    <div class="score-chart-view"><img src="{{ record.chart.image }}" alt="Distribution chart for {{ s.trait }}, score {{ s.pgs_id }}: the reference group's curve and a line for each person where their score falls." loading="lazy"><div class="score-chart-live" hidden></div></div>
+    <script type="application/json" class="score-chart-spec">{{ record.chart.spec | safe }}</script>
+    {% else %}
+    <p class="muted-note score-chart-none">No chart: there is no reference curve to draw this score against, or no one has a score to place on it.</p>
+    {% endif %}
+    <dl class="score-facts">
+        <div><dt>What a higher score means</dt><dd>{% if s.curated %}{{ s.higher_means }}{% else %}<em>{{ s.higher_means }}</em>{% endif %}</dd></div>
+        <div><dt>Who the score was trained in</dt><dd>{% if s.training_ancestry %}{{ s.training_ancestry | join(", ") }}{% else %}<em>not stated</em>{% endif %}</dd></div>
+    </dl>
+    <div class="table-shell"><div class="table-scroll">
+    <table class="ui prs-scores module-pgs compare-scores">
+        <thead><tr>{% for pp in pgs_mod.people %}<th class="score-person">{{ pp.label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+            <tr>
+                {% for c in record.cells %}
+                <td class="score-person" data-pgs-status="{{ c.status if c else 'absent' }}">{% if not c %}<small class="muted-note">Not scored for {{ pgs_mod.people[loop.index0].label }}</small>{% elif c.status == "assessed" %}<strong>{{ c.percentile }}</strong>{% if c.panel %}<br><small>among {{ c.panel }} reference</small>{% endif %}{% if c.reliable is sameas false %}<br><small>{{ c.caveat or "less reliable" }}</small>{% endif %}{% else %}<em>Not assessed</em><br><small>{{ c.reason }}</small>{% endif %}{% if c and c.ancestry_mismatch %}<br><small class="ancestry-match not-included">⚠ {{ c.ancestry_note | replace("yours", "theirs") | replace("your ", "their ") }}</small>{% endif %}{% if c and c.matched %}<br><small class="muted-note">{{ c.matched }} positions in the file</small>{% endif %}</td>
+                {% endfor %}
+            </tr>
+        </tbody>
+    </table>
+    </div></div>
+</figure>
+{% endfor %}
 {% elif pgs_mod and pgs_mod.pgs_scores %}
 <h3 class="module-group" id="module-{{ pgs_mod.module_name }}-pgs">Polygenic scores this module selects · {{ pgs_mod.pgs_scores | length }}</h3>
 <p class="section-intro">

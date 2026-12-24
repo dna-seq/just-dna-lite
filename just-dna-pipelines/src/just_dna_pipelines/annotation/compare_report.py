@@ -26,7 +26,7 @@ from just_dna_pipelines.annotation.grid_library import inline_grid_library
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, unread_sites_path
 from just_dna_pipelines.annotation.run_manifest import report_code_revision
-from just_dna_pipelines.annotation.score_chart import trait_charts
+from just_dna_pipelines.annotation.score_chart import score_charts
 from just_dna_pipelines.annotation.site_genotypes import SiteGenotype, site_genotypes
 
 # Pairs are ordered by what a reader compares first: a difference read from both files, then one resting on an
@@ -278,13 +278,15 @@ def merge_module(mods: list[dict], labels: list[str],
     pgs = [{**s, "name": f"{s.get('name') or s.get('pgs_id')} · {label}"}
            for m, label in zip(mods, labels) for s in (m.get("pgs_scores") or [])]
     scores = compare_scores([m.get("pgs_scores") or [] for m in mods])
-    # The PRS tab's distribution chart per trait, each person a marker (Anton, 2026-12-23: "proper prs charts like
-    # in old ui"); only rows the table shows as assessed are drawn.
-    charts = trait_charts({label: [s["scored"] for s in m.get("pgs_scores") or []
+    # The PRS tab's distribution chart, one per score, each person a marker (Anton, 2026-12-23: "proper prs charts
+    # like in old ui"; 2026-12-24: larger, "one score per row"); only rows shown as assessed are drawn.
+    charts = score_charts({label: [s["scored"] for s in m.get("pgs_scores") or []
                                    if s.get("status") == "assessed" and s.get("scored")]
                            for m, label in zip(mods, labels)})
+    for record in scores:
+        record["chart"] = charts.get(record["pgs_id"])
     return {**mods[0], "variants": merged, "positions": positions, "groups": groups, "people": people,
-            "uncovered": None, "pgs_scores": pgs, "pgs_compare": scores, "pgs_charts": charts, "risk_rows": [v for v in merged if v.get("higher_risk")]}
+            "uncovered": None, "pgs_scores": pgs, "pgs_compare": scores, "risk_rows": [v for v in merged if v.get("higher_risk")]}
 
 
 def _first_sentence(text: object) -> str:
@@ -795,6 +797,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     context = {**ctxs[0], "other_modules": other, "phenotype_modules": phenotype, "pgx_modules": pgx,
                "longevity": None, "coverage_notes": coverage, "prs_traits": [], "prs_compare": prs,
                "pgx_compare": pgx_compare,
+               "has_score_charts": any(r.get("chart") for m in other for r in m.get("pgs_compare") or []),
                "combined_compare": combined,
                "opening_summaries": summaries,
                "comparison_overview": comparison_overview(other, summaries, ctxs, labels, sample_dirs),

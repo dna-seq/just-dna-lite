@@ -583,10 +583,19 @@ table.gene-pairs tr.pair-gene > td { background: #f4f7fb; border-top: 2px solid 
 article.trait-module { scroll-margin-top: calc(var(--tabbar-h, 0px) + 0.6rem); }
 .pair-versions { font-weight: 600; color: #334e68; margin-left: 0.3rem; }
 .pair-undecided { display: inline-block; padding: 0 0.4rem; border-radius: 4px; background: #fff2cc; color: #6b4e00; font-size: 0.82rem; font-weight: 700; }
-.score-charts { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.5rem 0 0.8rem; }
-.score-chart { flex: 0 1 38rem; min-width: 0; margin: 0; padding: 0.6rem 0.8rem; border: 1px solid var(--line, #d9e2ec); border-radius: 8px; background: #fff; }
-.score-chart figcaption { font-weight: 700; margin-bottom: 0.3rem; }
-.score-chart img { display: block; width: 100%; height: auto; }
+/* One score per block, as wide as the page: its chart, then each person's numbers (Anton, 2026-12-24). */
+.score-chart { margin: 0 0 1.4rem; padding: 0.7rem 0.9rem; border: 1px solid var(--line, #d9e2ec); border-radius: 8px; background: #fff; scroll-margin-top: calc(var(--tabbar-h, 0px) + 0.6rem); }
+.score-chart figcaption { font-weight: 700; font-size: 1.05rem; margin-bottom: 0.4rem; }
+.score-chart figcaption small { font-weight: 400; margin-left: 0.4rem; }
+.score-chart-view { max-width: 1300px; }
+.score-chart-view img { display: block; width: 100%; height: auto; }
+.score-chart-view img[hidden], .score-chart-live[hidden] { display: none; }
+.score-chart-live { width: 100%; }
+.score-chart-live .vega-embed { width: 100%; }
+.score-facts { display: flex; flex-wrap: wrap; gap: 0.3rem 2rem; margin: 0.5rem 0; }
+.score-facts dt { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; color: #627d98; }
+.score-facts dd { margin: 0; max-width: 60ch; }
+.score-chart .table-shell { margin: 0; }
 .standouts { margin: 0 0 1.2rem; max-width: 900px; line-height: 1.55; }
 .standout { font-weight: 600; }
 .standout-risk { color: #8b1414; }
@@ -1442,6 +1451,61 @@ function setupCompareGrids() {
     bodies.forEach(function(tbody) { watch.observe(tbody.closest(".compare-shell") || tbody.closest("table").parentElement); });
 }
 document.addEventListener("DOMContentLoaded", setupCompareGrids);
+
+/* A score's chart is a picture in the page; where the chart library can be fetched it is drawn again live from the
+   spec beside it (hover for numbers, the legend shows and hides a reference group), as the PRS tab draws it. The
+   library is asked for only when a chart comes near the window, and a failure leaves the picture. */
+const SCORE_CHART_SCRIPTS = ["https://cdn.jsdelivr.net/npm/vega@6", "https://cdn.jsdelivr.net/npm/vega-lite@6", "https://cdn.jsdelivr.net/npm/vega-embed@7"];
+let scoreChartLibrary = null;
+function loadScoreChartLibrary() {
+    if (window.vegaEmbed) return Promise.resolve(window.vegaEmbed);
+    if (!scoreChartLibrary) {
+        scoreChartLibrary = SCORE_CHART_SCRIPTS.reduce(function(chain, src) {
+            return chain.then(function() {
+                return new Promise(function(resolve, reject) {
+                    const tag = document.createElement("script");
+                    tag.src = src; tag.onload = resolve; tag.onerror = function() { reject(new Error(src)); };
+                    document.head.appendChild(tag);
+                });
+            });
+        }, Promise.resolve()).then(function() { return window.vegaEmbed; });
+    }
+    return scoreChartLibrary;
+}
+function drawScoreChart(figure) {
+    const source = figure.querySelector("script.score-chart-spec");
+    const live = figure.querySelector(".score-chart-live");
+    const picture = figure.querySelector(".score-chart-view img");
+    if (!source || !live || figure.dataset.live) return;
+    // On a phone the picture stays: drawn live, the legend left the curve a fifth of the width.
+    if (figure.getBoundingClientRect().width < 640) { figure.dataset.live = "picture"; return; }
+    figure.dataset.live = "loading";
+    loadScoreChartLibrary().then(function(embed) {
+        live.hidden = false;
+        return embed(live, JSON.parse(source.textContent), {actions: false, renderer: "svg"});
+    }).then(function() {
+        if (picture) picture.hidden = true;
+        figure.dataset.live = "drawn";
+    }).catch(function() {
+        live.hidden = true;
+        if (picture) picture.hidden = false;
+        figure.dataset.live = "picture";
+    });
+}
+function setupScoreCharts() {
+    const figures = Array.from(document.querySelectorAll("figure.score-chart")).filter(function(f) { return f.querySelector("script.score-chart-spec"); });
+    if (!figures.length) return;
+    if (typeof IntersectionObserver === "undefined") { figures.forEach(drawScoreChart); return; }
+    const watch = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+            if (!entry.isIntersecting) return;
+            watch.unobserve(entry.target);
+            drawScoreChart(entry.target);
+        });
+    }, {rootMargin: "400px 0px"});
+    figures.forEach(function(figure) { watch.observe(figure); });
+}
+document.addEventListener("DOMContentLoaded", setupScoreCharts);
 
 function deferredDetailText(detailRow) {
     if (!detailRow.hasAttribute("data-deferred") || detailRow.hasAttribute("data-filled")) return detailRow.textContent;
@@ -2493,7 +2557,7 @@ window.addEventListener("scroll", function() {
             The assistant buttons beside a result open ChatGPT, Claude, Perplexity or Grok with a
             question about that one result already written. The question contains your DNA letters at
             those positions, so it leaves this file and goes to the assistant you pick. Nothing is sent
-            until you click, and opening this report sends none of your DNA or results anywhere.{% if umami_script_tag %} On open the
+            until you click, and opening this report sends none of your DNA or results anywhere.{% if has_score_charts %} Where this report draws a polygenic score's chart, the page asks a public file server (jsdelivr) for the chart library when the chart comes into view; that request carries nothing from this report, and without it the chart stays a picture.{% endif %}{% if umami_script_tag %} On open the
             page does request one small visit-counting script from the project's site; it counts visits to that
             site only and carries nothing from this report.{% endif %} When you open the report
             from the app and a local model is set up there, a fifth, purple button sends the same
