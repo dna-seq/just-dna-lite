@@ -136,8 +136,9 @@ The fine model is confident for both although neither population is in the panel
 people, and the nearest people of a Romanian are Tuscans. The "not close" mark is what tells a reader that, and a
 page should show it with the list, not after it.
 
-Time per genome: 36 to 49 seconds for the three models together (the mixture 17 to 30 s, the fine model 2 s, the
-continental group already stored), 1.9 GB of memory at the peak. About 17 seconds of that is the program starting.
+Time per genome, two runs: 30 to 49 seconds for the three models together (the mixture 15 to 30 s, the fine model 1 to 2 s, the
+continental group already stored, else 6 to 8 s more), 1.9 GB of memory at the peak. About 14 seconds of that is the program
+starting. The older copies without a facet record took 44 to 65 s (the mixture 29 to 38 s, read from listed markers only).
 
 ## Files a run needs
 

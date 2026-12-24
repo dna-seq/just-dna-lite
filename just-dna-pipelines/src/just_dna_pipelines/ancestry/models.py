@@ -4,8 +4,7 @@ Each entry says what the model is, in words for a reader, what its groups are ca
 data comes from, which files a run needs on this machine and what its answer does not mean. A new model is a
 new entry here plus its function in ``compute.RUNNERS``.
 
-Nothing here reads a genome, and nothing here imports the numeric code, so the HTTP API can list the models
-without loading them.
+Nothing here reads a genome.
 """
 
 from typing import Literal
@@ -289,9 +288,9 @@ GNOMAD_MIXTURE = AncestryModel(
     ),
     caveats=(
         MIXTURE_READING,
-        "gnomAD has no eastern or south-eastern European group. A south-eastern European is fitted partly as "
-        "its Ashkenazi Jewish and Middle Eastern groups, and an eastern European partly as its Finnish group; "
-        "such a share is not evidence of Ashkenazi, Middle Eastern or Finnish ancestry.",
+        "gnomAD has no eastern or south-eastern European group. The one Romanian genome tried was fitted partly "
+        "as its Ashkenazi Jewish and Middle Eastern groups, and the one Ukrainian genome partly as its Finnish "
+        "group; such a share is not evidence of Ashkenazi, Middle Eastern or Finnish ancestry.",
         "gnomAD's Admixed American group is itself a mixture; a share of it is not an Indigenous American share.",
         "No accuracy on real people of known ancestry has been measured. On simulated people who are exactly a "
         "mixture of the groups a share is recovered within about one percentage point; a real person is not "
