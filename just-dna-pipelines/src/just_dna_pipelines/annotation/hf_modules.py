@@ -215,6 +215,25 @@ def _build_url(protocol: str, path: str) -> str:
 _MANIFEST_NAME: str = "manifest.json"
 
 
+def _manifest_as_written(fs: "AbstractFileSystem", base_path: str) -> Optional[dict]:
+    """A source's `manifest.json` as plain JSON, for what it states even when this app cannot validate it.
+
+    A manifest a newer format wrote (a 0.13 reader refuses one carrying 0.14's warning codes) fell back to
+    probing, and with it went the module's own statement of its species and build: a dog module's manifest with
+    one unknown code was discovered as human on GRCh38 and offered to a person (the preview trial, 2026-12-24).
+    What the file states about whom it is for is read as written; nothing else of an unvalidated manifest is.
+    """
+    manifest_path = f"{base_path}/{_MANIFEST_NAME}"
+    if not fs.exists(manifest_path):
+        return None
+    try:
+        stated = json.loads(fs.cat_file(manifest_path))
+    except (OSError, ValueError) as exc:
+        log_message(message_type="warning", action="unparseable_remote_manifest", path=manifest_path, reason=str(exc))
+        return None
+    return stated if isinstance(stated, dict) else None
+
+
 def _remote_manifest(fs: "AbstractFileSystem", base_path: str) -> Optional["ModuleManifest"]:
     """The source's validated `manifest.json`, or `None` when it publishes none / an unreadable one.
 
@@ -415,7 +434,11 @@ def _probe_module_at_path(
         resolved_metadata_url = _build_url(protocol, metadata_yaml_path)
 
     lead_url = _build_url(protocol, lead_path)
-    requirement = module_requirement(manifest, MODULES_CONFIG.module_metadata.get(module_name))
+    # The validated manifest, else the file as written: whom a module is for is never lost with its validation.
+    requirement = module_requirement(
+        manifest if manifest is not None else _manifest_as_written(fs, base_path),
+        MODULES_CONFIG.module_metadata.get(module_name),
+    )
     return ModuleInfo(
         name=module_name,
         repo_id=repo_id,

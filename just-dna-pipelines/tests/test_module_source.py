@@ -12,6 +12,7 @@ import json
 import shutil
 from pathlib import Path
 
+import polars as pl
 import pytest
 from fsspec.implementations.local import LocalFileSystem
 
@@ -96,3 +97,38 @@ class TestRemoteSources:
 
     def test_an_unknown_module_has_no_source(self) -> None:
         assert module_source(None) is None
+
+
+@pytest.mark.parametrize(("stated", "expected"), [
+    ({"species": 9615, "genome_build": "CanFam3.1"}, ("canis_lupus_familiaris", "CanFam3.1", "manifest")),
+    ({"identity": {"species": "Felis catus"}, "genome_build": "Felis_catus_9.0"}, ("felis_catus", "Felis_catus_9.0", "manifest")),
+    ({"genome_build": "GRCh38"}, ("homo_sapiens", "GRCh38", "manifest")),
+], ids=["dog-number", "cat-under-identity", "human-build-only"])
+def test_a_manifest_this_app_cannot_validate_still_says_whom_the_module_is_for(tmp_path, stated, expected) -> None:
+    """A dog module's manifest carrying one code a 0.13 reader refuses was discovered as human on GRCh38 and
+    offered to a person (2026-12-24). Species and build are read from the file as written."""
+    from just_dna_pipelines.annotation.hf_modules import _probe_module_at_path, _remote_manifest
+
+    module = tmp_path / "m"
+    module.mkdir()
+    pl.DataFrame({"rsid": ["rs1"], "chrom": ["1"], "start": [100], "ref": ["A"], "genotype": [["A", "G"]],
+                  "module": ["m"]}).write_parquet(module / "weights.parquet")
+    # Valid JSON that is no valid manifest for this reader: fields it requires are missing or of another shape.
+    (module / "manifest.json").write_text(json.dumps({**stated, "manifest_version": "9.9", "warnings_from_the_future": ["x"]}))
+    fs = LocalFileSystem()
+    assert _remote_manifest(fs, str(module)) is None                       # it cannot be validated here
+    info = _probe_module_at_path(fs, str(module), "file", "m", str(module), str(module))
+    assert info is not None                                                # and the module is still discovered
+    assert (info.species, info.assembly, info.species_source) == expected
+
+
+def test_a_manifest_that_is_not_json_states_nothing(tmp_path) -> None:
+    from just_dna_pipelines.annotation.hf_modules import _manifest_as_written
+
+    module = tmp_path / "m"
+    module.mkdir()
+    assert _manifest_as_written(LocalFileSystem(), str(module)) is None    # none published
+    (module / "manifest.json").write_text("{ not json")
+    assert _manifest_as_written(LocalFileSystem(), str(module)) is None
+    (module / "manifest.json").write_text("[1, 2]")
+    assert _manifest_as_written(LocalFileSystem(), str(module)) is None

@@ -348,7 +348,7 @@ read as human (nothing saved, `N/A`, `unknown`); `other`, the form's own "Other"
 other species yet"; or `unrecognised`, never human, no capability, the one case told to set the species. A module
 states `ModuleInfo.species` / `assembly` / `species_source`, filled at discovery by `species.module_requirement`: the
 manifest's `species` (a name, or the NCBI taxon id as a whole number, as format 0.14 writes it: 9615 is dog) and `assembly` or `genome_build` (top level or `identity`; the format's `T2T-CHM13` is our `T2T-CHM13v2.0`), else `modules.yaml`
-`module_metadata.<key>.species` / `.assembly`, else human on GRCh38; the source is the species', else the assembly's.
+`module_metadata.<key>.species` / `.assembly`, else human on GRCh38; a manifest this app cannot validate (one a newer format wrote) is still read for those two as written (`hf_modules._manifest_as_written`), since probing alone made a dog module human; the source is the species', else the assembly's.
 **`<key>` is the name discovery finds the module by**, which for a store module is its install key
 (`module_store.local_key`, `{namespace}__{name}`), never its bare name; the store listing looks up the same key, in
 `module_config.MODULES_CONFIG` as it is when asked (a refresh rebinds it; a name imported from the module goes stale).
