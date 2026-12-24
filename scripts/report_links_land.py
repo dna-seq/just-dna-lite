@@ -11,7 +11,7 @@ target are drawn as they come near the window and grow, so a link once stopped 8
 earlier section, with no test seeing it (the module seat's substitute reviewer on a cohort page, 2026-12-24). For
 each link this opens the page afresh, opens the link's tab, clicks the link, waits for the tables to draw and
 measures how far the target stands from its place under the tab bar (its `scroll-margin-top`). A link off by more
-than 4 px fails. Exit 0 every link landed, 1 one missed, 4 not assessed (no Chromium, or no such link in the page).
+than 4 px fails, unless the page is scrolled to its end with the target in view. Exit 0 every link landed, 1 one missed, 4 not assessed (no Chromium, or no such link in the page).
 Chromium: `$JUST_DNA_CHROMIUM`, else the newest one Playwright downloaded.
 """
 import os
@@ -77,10 +77,13 @@ def main(
                     page.wait_for_timeout(800)
                 page.locator(f'a[href="#{target}"]').first.click()
                 page.wait_for_timeout(int(wait * 1000))
-                off = page.evaluate(f"""() => {{ const e = document.getElementById({target!r});
-                    return Math.round(e.getBoundingClientRect().top - (parseFloat(getComputedStyle(e).scrollMarginTop) || 0)); }}""")
+                off, at_end = page.evaluate(f"""() => {{ const e = document.getElementById({target!r}); const top = e.getBoundingClientRect().top;
+                    const room = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+                    return [Math.round(top - (parseFloat(getComputedStyle(e).scrollMarginTop) || 0)), room <= 1 && top >= 0 && top < window.innerHeight]; }}""")
                 checked += 1
-                landed = abs(off) <= TOLERANCE_PX
+                # A target near the page's end cannot reach the top: the page is scrolled as far as it goes and the
+                # target is in view (the seven-person page's last Eyes table stood 370 px down).
+                landed = abs(off) <= TOLERANCE_PX or at_end
                 missed += not landed
                 print(f"{w}px {target}: {'landed' if landed else f'MISSED by {off} px'}", flush=True)
             page.close()
