@@ -1,4 +1,4 @@
-"""The admixture estimator (scripts/ancestry/admixture_estimate.py) on a small synthetic frequency table.
+"""The admixture estimator (just_dna_pipelines.ancestry.mixture) on a small synthetic frequency table.
 
 Every truth is the simulation's own parameter or is worked out here; seeds are fixed.
 """
@@ -6,18 +6,14 @@ Every truth is the simulation's own parameter or is worked out here; seeds are f
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
+from just_dna_pipelines.ancestry import mixture as ae
 from just_dna_pipelines.annotation import restoration
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ancestry"))
-
-import admixture_estimate as ae  # noqa: E402
 
 GROUPS = ("north", "south", "east", "west")
 

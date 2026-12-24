@@ -9,14 +9,14 @@ stretches of the genome (which allows for linkage between markers) and from the 
 information (which does not, so it is the narrower of the two).
 
 **A variant-only VCF has no record where the sample matches the reference.** Three ways to read an absent
-marker, chosen with ``--absent``:
+marker (``ABSENT_MODES``):
 
-``restore`` (default)
+``restore`` (what a run asks for)
     the repository's own restoration rules decide (`just_dna_pipelines.annotation.restoration`): on a
     whole-genome, variant-only callset an absent marker is homozygous reference when no record was dropped
     there by the quality filter, the position lies outside the hard-region mask, and a passing call sits
     within the flank; every other absent marker is missing and leaves the likelihood. When the callset
-    cannot be restored at all (an exome, a gVCF, a lifted file) the run falls back to ``truncated``.
+    cannot be restored at all (an exome, a gVCF, a lifted file) `estimate_sample` falls back to ``truncated``.
 ``truncated``
     only markers the file calls with at least one alternate copy are read, each through the likelihood
     conditional on carrying the allele, ``P(g | g >= 1)``. Nothing is assumed about absent positions, so
@@ -25,22 +25,18 @@ marker, chosen with ``--absent``:
     every absent marker is read as homozygous reference. Biased whenever part of the genome was not
     read; kept to show that bias in the simulation, not for use.
 
-Commands: ``estimate`` (a sample's normalized parquet and the marker table) and ``simulate`` (people drawn
-from the marker table itself, to measure bias and error).
+How it was measured, and what a share does and does not mean: ``docs/ancestry/gnomad_admixture.md``.
+``pipelines ancestry simulate-mixture`` draws people from a marker table to measure bias and error.
 """
 
 from __future__ import annotations
 
-import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import Optional
 
 import numpy as np
 import polars as pl
-import typer
-from rich.console import Console
-from rich.table import Table
 
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.restoration import (
@@ -50,10 +46,6 @@ from just_dna_pipelines.annotation.restoration import (
     build_restoration_context,
     restorable_sites,
 )
-from just_dna_pipelines.runtime import load_env
-
-app = typer.Typer(add_completion=False, help=__doc__)
-console = Console()
 
 #: Source groups of the mixture. gnomAD's ``remaining`` is no population; ``ami`` (Amish) is a founder
 #: group of a few hundred people inside European ancestry.
@@ -374,6 +366,10 @@ def likelihood_inputs(frame: pl.DataFrame, mode: str) -> tuple[pl.DataFrame, np.
     raise ValueError(f"unknown --absent mode {mode!r}; one of {', '.join(ABSENT_MODES)}")
 
 
+class TooFewMarkers(ValueError):
+    """The file shows fewer markers than there are groups to estimate."""
+
+
 @dataclass
 class Estimate:
     groups: list[str]
@@ -399,7 +395,7 @@ def estimate_from_frame(
     """Fit ``q`` on ``frame`` (markers with ``copies`` and ``status``) under one way of reading absences."""
     used, truncated = likelihood_inputs(frame, mode)
     if used.height < len(groups):
-        raise ValueError(f"only {used.height} markers can be read under --absent {mode}: nothing to estimate")
+        raise TooFewMarkers(f"only {used.height} markers can be read with absent markers {mode}: nothing to estimate")
     copies = used["copies"].to_numpy().astype(np.float64)
     freqs = frequency_matrix(used, groups)
     fit = fit_admixture(copies, freqs, truncated)
@@ -415,6 +411,51 @@ def estimate_from_frame(
         groups=list(groups), proportions=[float(x) for x in fit.q], bootstrap_low=low, bootstrap_high=high,
         fisher_se=[None if np.isnan(e) else float(e) for e in errors], mode=mode, markers_used=used.height,
         log_likelihood=fit.log_likelihood, iterations=fit.iterations, converged=fit.converged,
+    )
+
+
+@dataclass
+class SampleEstimate:
+    """One sample's mixture, with how its file was read."""
+
+    estimate: Estimate
+    requested_absent: str
+    note: str  # why the run fell back from `restore`, or ""
+    marker_status: dict[str, int]
+    restoration: str
+    markers_in_table: int
+
+
+def estimate_sample(
+    markers_path: Path,
+    normalized: Path,
+    groups: tuple[str, ...] = DEFAULT_GROUPS,
+    absent: str = "restore",
+    bootstrap: int = 0,
+    block_bp: int = 5_000_000,
+    seed: int = 0,
+) -> SampleEstimate:
+    """A sample's mixture over `groups` from its normalized parquet and the marker table.
+
+    ``restore`` is asked for and kept where the repository's restoration allows it for this file; where it
+    does not (the facet record refuses, an exome, a gVCF, a lifted file) the markers the file calls are read
+    through the truncated likelihood instead, and `note` says so. Raises `TooFewMarkers` when nothing can be
+    estimated.
+    """
+    table = read_markers(markers_path, groups)
+    sample = read_sample(table, normalized)
+    mode = absent
+    note = ""
+    if absent == "restore" and not sample.restoration_enabled:
+        mode = "truncated"
+        note = (
+            f"A position this file does not list cannot be read as matching the reference "
+            f"({sample.restoration_reason}), so only the markers the file lists were read."
+        )
+    result = estimate_from_frame(sample.frame, groups, mode, bootstrap, block_bp, seed)
+    return SampleEstimate(
+        estimate=result, requested_absent=absent, note=note, marker_status=sample.counts,
+        restoration=sample.restoration_reason, markers_in_table=table.height,
     )
 
 
@@ -514,94 +555,3 @@ def run_simulation(
     return pl.DataFrame(rows)
 
 
-# --------------------------------------------------------------------------- commands
-
-
-def _parse_groups(text: str) -> tuple[str, ...]:
-    return tuple(g.strip() for g in text.split(",") if g.strip())
-
-
-GroupsOpt = Annotated[str, typer.Option(help="Source groups, comma-separated, as the table's AF_<group> columns.")]
-MarkersOpt = Annotated[Path, typer.Option(help="The marker table (gnomad_aims.py merge).")]
-
-
-@app.command()
-def estimate(
-    normalized: Annotated[Path, typer.Argument(help="The sample's user_vcf_normalized.parquet (GRCh38).")],
-    markers: MarkersOpt,
-    groups: GroupsOpt = ",".join(DEFAULT_GROUPS),
-    absent: Annotated[str, typer.Option(help="How an absent marker is read: restore, truncated or hom-ref.")] = "restore",
-    bootstrap: Annotated[int, typer.Option(help="Bootstrap replicates (0: none).")] = 100,
-    block_bp: Annotated[int, typer.Option(help="Bootstrap block length, bp.")] = 5_000_000,
-    seed: Annotated[int, typer.Option(help="Bootstrap seed.")] = 0,
-    output: Annotated[Optional[Path], typer.Option(help="Write the result as JSON here.")] = None,
-) -> None:
-    """Mixture proportions of one sample over the groups, with intervals."""
-    load_env()
-    chosen = _parse_groups(groups)
-    table = read_markers(markers, chosen)
-    sample = read_sample(table, normalized)
-    mode = absent
-    note = ""
-    if absent == "restore" and not sample.restoration_enabled:
-        mode = "truncated"
-        note = f"absent markers cannot be read as reference in this file ({sample.restoration_reason}); read as truncated"
-    result = estimate_from_frame(sample.frame, chosen, mode, bootstrap, block_bp, seed)
-    record = {
-        **asdict(result), "requested_absent": absent, "note": note, "marker_status": sample.counts,
-        "restoration": sample.restoration_reason, "markers_in_table": table.height,
-        "chromosomes": table["chrom"].unique(maintain_order=True).to_list(),
-    }
-    view = Table(title=f"{normalized.parent.name}: {result.markers_used:,} markers, absent read as {mode}")
-    for column in ("group", "share", "95% bootstrap", "Fisher SE"):
-        view.add_column(column)
-    for i, group in enumerate(result.groups):
-        interval = ("" if result.bootstrap_low[i] is None
-                    else f"{result.bootstrap_low[i]:.3f} to {result.bootstrap_high[i]:.3f}")
-        error = "" if result.fisher_se[i] is None else f"{result.fisher_se[i]:.4f}"
-        view.add_row(group, f"{result.proportions[i]:.3f}", interval, error)
-    console.print(view)
-    console.print(f"marker status: {sample.counts}")
-    if note:
-        console.print(note)
-    if output is not None:
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
-
-
-@app.command()
-def simulate(
-    markers: MarkersOpt,
-    groups: GroupsOpt = ",".join(DEFAULT_GROUPS),
-    pairs: Annotated[str, typer.Option(help="Pairs to mix, 'a:b,c:d'.")] = "nfe:afr,nfe:eas,nfe:fin,nfe:asj,sas:eas",
-    missing: Annotated[str, typer.Option(help="Shares of markers not covered, comma-separated.")] = "0,0.3,0.6",
-    replicates: Annotated[int, typer.Option(help="Simulated people per mixture and share.")] = 10,
-    seed: Annotated[int, typer.Option(help="Seed.")] = 20261223,
-    group_alleles: Annotated[Optional[str], typer.Option(
-        help="Alleles genotyped per group, 'afr=41000,mid=290,...': draw people from frequencies with that sampling noise.",
-    )] = None,
-    output: Annotated[Optional[Path], typer.Option(help="Write the table as CSV here.")] = None,
-) -> None:
-    """Bias and error on people drawn from the marker table itself."""
-    chosen = _parse_groups(groups)
-    table = read_markers(markers, chosen)
-    pair_list = [tuple(p.split(":")) for p in pairs.split(",") if p]
-    mixtures = scenario_mixtures(chosen, [(a, b) for a, b in pair_list])
-    alleles = None if not group_alleles else {k: int(v) for k, v in (item.split("=") for item in group_alleles.split(","))}
-    result = run_simulation(table, chosen, mixtures, tuple(float(x) for x in missing.split(",")), replicates, seed,
-                            group_alleles=alleles)
-    with pl.Config(tbl_rows=-1, tbl_cols=-1, float_precision=4):
-        console.print(result)
-        console.print(
-            result.group_by(["absent", "missing"], maintain_order=True).agg(
-                worst_bias=pl.col("bias").abs().max(), mean_rmse=pl.col("rmse").mean(),
-                worst_error=pl.col("max_abs_error").max(), worst_wrongly_assigned=pl.col("wrongly_assigned").max(),
-            ).sort(["absent", "missing"])
-        )
-    if output is not None:
-        output.parent.mkdir(parents=True, exist_ok=True)
-        result.write_csv(output)
-
-
-if __name__ == "__main__":
-    app()

@@ -60,6 +60,7 @@ from just_dna_pipelines.annotation.module_cache import (
 from just_dna_pipelines.agents.cli import app as agent_app
 from just_dna_pipelines.module_compiler.cli import app as module_compiler_app
 from just_dna_pipelines.v1_port.cli import app as v1_port_app
+from just_dna_pipelines.ancestry.cli import app as ancestry_app
 from just_dna_pipelines.predictions.cli import app as predict_app
 from just_dna_enricher.cli import app as enricher_app
 from just_dna_pipelines.lite_mcp.server import DEFAULT_HTTP_PORT as DEFAULT_MCP_PORT
@@ -86,6 +87,8 @@ app.add_typer(module_compiler_app, name="module")
 app.add_typer(v1_port_app, name="v1-port")
 # Genome prediction models: `pipelines predict run --user U --sample S` (variant effects, own report).
 app.add_typer(predict_app, name="predict")
+# Ancestry models: `pipelines ancestry run SAMPLE_DIR` (nearest populations, gnomAD mixture; RM23).
+app.add_typer(ancestry_app, name="ancestry")
 app.add_typer(agent_app, name="agent")
 # The enricher's own Typer app, mounted whole rather than re-declared. It is the authoring
 # tier that fills `resolution.csv` and the 0.5 fact sidecars, which `module compile` then

@@ -1,0 +1,134 @@
+"""What the ancestry models said about one sample: the ``ancestry.json`` beside it, and its state for a reader.
+
+One record per model, each keyed on the normalized file it was computed from (size and modification time) and
+on the model's version, as ``sample_ancestry.json`` is. Reading a state computes nothing: the HTTP API serves
+it from the file, the registry and what is installed.
+"""
+
+import json
+import os
+from pathlib import Path
+from typing import Any, Literal, Optional
+
+from pydantic import BaseModel, Field
+
+from just_dna_pipelines.ancestry.artefacts import is_installed, not_installed_reason
+from just_dna_pipelines.ancestry.models import MODELS, AncestryModel
+from just_dna_pipelines.sample_ancestry import NORMALIZED_PARQUET_NAME
+from just_dna_pipelines.species import capability_refusal
+
+ANCESTRY_FILENAME = "ancestry.json"
+ANCESTRY_FILE_VERSION = 1
+
+RecordStatus = Literal["computed", "not_assessed"]
+StateStatus = Literal["computed", "not_computed", "not_installed", "not_assessed"]
+
+NOT_PREPARED = "not prepared yet: annotate it first (download it first if the cohort lists it as not downloaded)"
+
+
+class NormalizedFile(BaseModel):
+    """The normalized parquet a result was computed from."""
+
+    size: int
+    mtime: int = Field(description="Modification time in nanoseconds")
+
+
+class ModelRecord(BaseModel):
+    """One model's stored answer for one sample."""
+
+    model: str
+    model_version: int
+    status: RecordStatus
+    reason: str = Field("", description="Why nothing was assessed; empty for a computed result")
+    computed_at: str = Field(description="ISO-8601, UTC")
+    normalized_file: NormalizedFile
+    seconds: Optional[float] = Field(None, description="How long the run took")
+    result: Optional[dict[str, Any]] = None
+
+
+class ModelState(BaseModel):
+    """One model for one sample, as a reader is shown it."""
+
+    id: str
+    status: StateStatus
+    reason: str = ""
+    computed_at: Optional[str] = None
+    stale: bool = Field(False, description="The stored result is of another normalized file or model version")
+    result: Optional[dict[str, Any]] = None
+
+
+class SampleAncestry(BaseModel):
+    """Every model's state for one sample."""
+
+    species_refusal: str = Field("", description="Why ancestry is not offered for this sample's species; empty for a human sample")
+    models: list[ModelState]
+
+
+def normalized_key(sample_dir: Path) -> Optional[NormalizedFile]:
+    """The key of the sample's normalized parquet, or None when it has none."""
+    normalized = sample_dir / NORMALIZED_PARQUET_NAME
+    if not normalized.is_file():
+        return None
+    stat = normalized.stat()
+    return NormalizedFile(size=stat.st_size, mtime=stat.st_mtime_ns)
+
+
+def read_records(sample_dir: Path) -> dict[str, ModelRecord]:
+    """The stored records by model id; empty when nothing was computed."""
+    path = sample_dir / ANCESTRY_FILENAME
+    if not path.is_file():
+        return {}
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    return {key: ModelRecord.model_validate(value) for key, value in stored.get("models", {}).items()}
+
+
+def write_record(sample_dir: Path, record: ModelRecord) -> None:
+    """Put one model's record into the sample's ``ancestry.json``, leaving the other models' as they are."""
+    records = read_records(sample_dir)
+    records[record.model] = record
+    path = sample_dir / ANCESTRY_FILENAME
+    partial = path.with_name(path.name + ".tmp")
+    partial.write_text(
+        json.dumps({"version": ANCESTRY_FILE_VERSION,
+                    "models": {key: value.model_dump() for key, value in records.items()}}, indent=1),
+        encoding="utf-8",
+    )
+    os.replace(partial, path)
+
+
+def is_current(record: ModelRecord, model: AncestryModel, key: Optional[NormalizedFile]) -> bool:
+    """True when the record answers for this normalized file and this version of the model."""
+    return key is not None and record.normalized_file == key and record.model_version == model.version
+
+
+def model_state(model: AncestryModel, record: Optional[ModelRecord], key: Optional[NormalizedFile]) -> ModelState:
+    """A model's state from its stored record (if any), the sample's normalized file and what is installed.
+
+    A stored result is shown even when it has gone stale or the model's files have since been removed: it
+    is still what was computed, and `stale` says it is not of the file as it is now.
+    """
+    if record is not None:
+        return ModelState(
+            id=model.id, status=record.status, reason=record.reason, computed_at=record.computed_at,
+            stale=not is_current(record, model, key), result=record.result,
+        )
+    if not is_installed(model):
+        return ModelState(id=model.id, status="not_installed", reason=not_installed_reason(model))
+    return ModelState(id=model.id, status="not_computed", reason="" if key is not None else NOT_PREPARED)
+
+
+def sample_state(sample_dir: Path, species: Optional[str]) -> SampleAncestry:
+    """Every registered model's state for the sample in `sample_dir`, whose species text is `species`.
+
+    A sample of a species ancestry is not offered for gets the reason once and every model as
+    ``not_assessed``; nothing stored is shown for it.
+    """
+    refusal = capability_refusal(species, "ancestry")
+    if refusal:
+        return SampleAncestry(
+            species_refusal=refusal,
+            models=[ModelState(id=m.id, status="not_assessed", reason=refusal) for m in MODELS.values()],
+        )
+    records = read_records(sample_dir)
+    key = normalized_key(sample_dir)
+    return SampleAncestry(models=[model_state(m, records.get(m.id), key) for m in MODELS.values()])

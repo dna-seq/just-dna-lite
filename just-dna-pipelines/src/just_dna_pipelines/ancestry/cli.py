@@ -1,0 +1,178 @@
+"""``pipelines ancestry``: the ancestry models from the command line (roadmap RM23)."""
+
+import json
+from pathlib import Path
+from typing import Annotated, Optional
+
+import polars as pl
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from just_dna_pipelines.ancestry import fine, mixture
+from just_dna_pipelines.ancestry.artefacts import artefact_path, install_artefact, is_installed, sha256_of
+from just_dna_pipelines.ancestry.compute import run_models
+from just_dna_pipelines.ancestry.models import FINE_POPULATION, MODELS, get_model
+from just_dna_pipelines.ancestry.results import ModelRecord, sample_state
+from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
+from just_dna_pipelines.annotation.resources import get_user_output_dir
+from just_dna_pipelines.lite_mcp import samples
+from just_dna_pipelines.runtime import load_env
+
+app = typer.Typer(name="ancestry", help="Ancestry models: nearest populations and mixtures (RM23).", no_args_is_help=True)
+console = Console()
+
+
+def saved_species(sample_dir: Path) -> Optional[str]:
+    """The species saved for the sample this folder is the output of, or None when it is no user's sample
+    folder of this installation (read as human, as everywhere)."""
+    resolved = sample_dir.resolve()
+    if resolved.parent.parent != get_user_output_dir().resolve():
+        return None
+    ensure_dagster_home()
+    sample_id = f"{resolved.parent.name}/{resolved.name}"
+    return samples.member_species([sample_id])[sample_id]
+
+
+def _print_record(record: ModelRecord) -> None:
+    model = get_model(record.model)
+    took = "" if record.seconds is None else f", {record.seconds:.0f} s"
+    console.print(f"[bold]{model.title}[/bold] ({model.id}): {record.status}{took}")
+    if record.reason:
+        console.print(f"  {record.reason}")
+    result = record.result or {}
+    if "ranked" in result:
+        table = Table("label", "name", "probability")
+        for row in result["ranked"]:
+            table.add_row(row["label"], row["name"], f"{row['probability']:.3f}")
+        console.print(table)
+        distance = "" if result["distance"] is None else (
+            f", distance {result['distance']} (close to the panel: {result['close_to_panel']})")
+        console.print(f"  broad group: {result['broad_group']}{distance}")
+    if "shares" in result:
+        table = Table("group", "name", "share", "95% interval")
+        for row in result["shares"]:
+            interval = "" if row["low"] is None else f"{row['low']:.3f} to {row['high']:.3f}"
+            table.add_row(row["group"], row["name"], f"{row['share']:.3f}", interval)
+        console.print(table)
+        console.print(f"  markers: {result['markers']}; absent read as {result['absent_read_as']}")
+        console.print(f"  {result['reading']}")
+    if result.get("note"):
+        console.print(f"  {result['note']}")
+
+
+@app.command("models")
+def list_models() -> None:
+    """List the ancestry models, what each needs on this machine and whether it is there."""
+    load_env()
+    table = Table("id", "title", "kind", "groups", "artefacts", "installed", title="Ancestry models")
+    for model in MODELS.values():
+        files = ", ".join(f"{a.filename} ({a.size_bytes / 1e6:.1f} MB)" for a in model.artefacts) or "none"
+        table.add_row(model.id, model.title, model.kind, str(len(model.groups)), files, "yes" if is_installed(model) else "no")
+    console.print(table)
+
+
+@app.command("run")
+def run(
+    sample_dir: Annotated[Path, typer.Argument(help="A sample's output folder (holds user_vcf_normalized.parquet).")],
+    model: Annotated[Optional[list[str]], typer.Option("--model", "-m", help="Model id (repeat); default every model.")] = None,
+    intervals: Annotated[bool, typer.Option("--intervals", help="Bootstrap intervals for the mixture (8 to 17 minutes).")] = False,
+    force: Annotated[bool, typer.Option("--force", help="Recompute even when a current result is stored.")] = False,
+    species: Annotated[Optional[str], typer.Option(help="The sample's species; default what its details say, else human.")] = None,
+) -> None:
+    """Run ancestry models on one sample and keep the results in its ancestry.json."""
+    load_env()
+    records = run_models(sample_dir, model, species=species if species is not None else saved_species(sample_dir),
+                         intervals=intervals, force=force)
+    for record in records:
+        _print_record(record)
+
+
+@app.command("show")
+def show(
+    sample_dir: Annotated[Path, typer.Argument(help="A sample's output folder.")],
+    as_json: Annotated[bool, typer.Option("--json", help="Print the state as JSON.")] = False,
+) -> None:
+    """Show what is stored for a sample; computes nothing."""
+    load_env()
+    state = sample_state(sample_dir, saved_species(sample_dir))
+    if as_json:
+        typer.echo(state.model_dump_json(indent=1))
+        return
+    if state.species_refusal:
+        console.print(state.species_refusal)
+    for entry in state.models:
+        stale = " (stale: of another normalized file or model version)" if entry.stale else ""
+        console.print(f"[bold]{entry.id}[/bold]: {entry.status}{stale} {entry.computed_at or ''}")
+        if entry.reason:
+            console.print(f"  {entry.reason}")
+        if entry.result is not None:
+            console.print_json(json.dumps(entry.result))
+
+
+@app.command("install-artefact")
+def install(
+    model: Annotated[str, typer.Argument(help="Model id.")],
+    path: Annotated[Path, typer.Argument(help="A local copy of the model's file.")],
+) -> None:
+    """Copy a model's file into this machine's cache, after checking its SHA-256 against the registry."""
+    load_env()
+    target = install_artefact(get_model(model), path)
+    console.print(f"[green]Installed[/green] {target}")
+
+
+@app.command("build-fine-model")
+def build_fine_model(
+    out: Annotated[Optional[Path], typer.Option(help="Where to write the model file; default its place in the cache.")] = None,
+) -> None:
+    """Build the fine-population model file from the installed HGDP + 1000 Genomes panel.
+
+    Prints the file's size and SHA-256 and whether they are the registry's. A file that is not the
+    registry's is not used by a run: the registry entry names one build.
+    """
+    load_env()
+    artefact = FINE_POPULATION.artefacts[0]
+    target = out if out is not None else artefact_path(FINE_POPULATION, artefact)
+    panel = fine.load_panel()
+    fine.save_fine_model(fine.build_from_panel(panel), target)
+    size, digest = target.stat().st_size, sha256_of(target)
+    console.print(f"{target}: {size} bytes, sha256 {digest}")
+    if (size, digest) == (artefact.size_bytes, artefact.sha256):
+        console.print("[green]This is the registry's file.[/green]")
+    else:
+        console.print(f"[yellow]Not the registry's file[/yellow] ({artefact.size_bytes} bytes, sha256 {artefact.sha256}).")
+        raise typer.Exit(code=1)
+
+
+@app.command("simulate-mixture")
+def simulate_mixture(
+    markers: Annotated[Path, typer.Option(help="The marker table.")],
+    groups: Annotated[str, typer.Option(help="Source groups, comma-separated, as the table's AF_<group> columns.")] = ",".join(mixture.DEFAULT_GROUPS),
+    pairs: Annotated[str, typer.Option(help="Pairs to mix, 'a:b,c:d'.")] = "nfe:afr,nfe:eas,nfe:fin,nfe:asj,sas:eas",
+    missing: Annotated[str, typer.Option(help="Shares of markers not covered, comma-separated.")] = "0,0.3,0.6",
+    replicates: Annotated[int, typer.Option(help="Simulated people per mixture and share.")] = 10,
+    seed: Annotated[int, typer.Option(help="Seed.")] = 20261223,
+    group_alleles: Annotated[Optional[str], typer.Option(
+        help="Alleles genotyped per group, 'afr=41000,mid=290,...': draw people from frequencies with that sampling noise.",
+    )] = None,
+    output: Annotated[Optional[Path], typer.Option(help="Write the table as CSV here.")] = None,
+) -> None:
+    """Bias and error of the mixture estimate on people drawn from the marker table itself."""
+    chosen = tuple(g.strip() for g in groups.split(",") if g.strip())
+    table = mixture.read_markers(markers, chosen)
+    pair_list = [tuple(p.split(":")) for p in pairs.split(",") if p]
+    mixtures = mixture.scenario_mixtures(chosen, [(a, b) for a, b in pair_list])
+    alleles = None if not group_alleles else {k: int(v) for k, v in (item.split("=") for item in group_alleles.split(","))}
+    result = mixture.run_simulation(table, chosen, mixtures, tuple(float(x) for x in missing.split(",")), replicates,
+                                    seed, group_alleles=alleles)
+    with pl.Config(tbl_rows=-1, tbl_cols=-1, float_precision=4):
+        console.print(result)
+        console.print(
+            result.group_by(["absent", "missing"], maintain_order=True).agg(
+                worst_bias=pl.col("bias").abs().max(), mean_rmse=pl.col("rmse").mean(),
+                worst_error=pl.col("max_abs_error").max(), worst_wrongly_assigned=pl.col("wrongly_assigned").max(),
+            ).sort(["absent", "missing"])
+        )
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        result.write_csv(output)

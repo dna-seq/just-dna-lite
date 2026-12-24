@@ -3,7 +3,7 @@
 gnomAD's genome sites VCFs carry, for every variant, the allele frequency (``AF_<group>``) and the number
 of alleles genotyped (``AN_<group>``) in each genetic-ancestry group, and no individuals. This script turns
 one chromosome's file into a small table of markers whose frequencies differ between groups, which
-``admixture_estimate.py`` reads to estimate a sample's mixture over the groups.
+``just_dna_pipelines.ancestry.mixture`` reads to estimate a sample's mixture over the groups.
 
 Three steps, each resumable through a done marker beside its output:
 
