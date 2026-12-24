@@ -706,4 +706,10 @@ body:has(.faq-page) { background: #f9fafb; }
 .ancestry-value { text-align: right; font-variant-numeric: tabular-nums; }
 .ancestry-lead { margin-bottom: 0.4rem; }
 .ancestry-stale { color: #b5651d; }
+.ancestry-not-close { color: #7a4a00; }
+.ancestry-note, .ancestry-reading { margin: 0.3rem 0; }
+.ancestry-reading { color: #3d4a57; }
+.ancestry-list-head { margin: 0.6rem 0 0.2rem; font-size: 0.9rem; color: var(--muted, #5d6b7a); }
+.ancestry-muted .ancestry-fill { background: #b8bec6; }
+.ancestry-muted .ancestry-value { color: var(--muted, #5d6b7a); }
 @media (max-width: 600px) { .ancestry-ranked li { grid-template-columns: 1fr 5rem; } .ancestry-bar { grid-column: 1 / -1; } }

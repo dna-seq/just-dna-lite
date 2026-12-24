@@ -758,7 +758,7 @@ export function followJob(jobId: string, onJob: (job: JobView) => void, onEnd: (
   return () => { stopped = true; source.close(); clearTimeout(timer); };
 }
 
-// ---- Ancestry (the lead's contract, 654694787; the backend is built on its branch `ancestry-models`) ----
+// ---- Ancestry (the lead's backend on branch `ancestry-models`, 6601f94; its 654709595 lists the fields) ----
 
 /** One ancestry model the installation knows (`GET /api/ancestry/models`). */
 export interface AncestryModel {
@@ -766,37 +766,54 @@ export interface AncestryModel {
   title: string;
   description: string;
   kind: "population" | "mixture";
+  version: number;
   groups: { id: string; name: string }[];
   caveats: string[];
   installed: boolean;
   reference: { name: string; licence: string; source: string };
+  artefacts: { filename: string; size_bytes: number; description: string }[];
 }
 
+/** A population model's answer. `close_to_panel` and `distance` are null for a model that does not measure them
+ * (the superpopulation model, which says `confident` instead); `ranked` holds at most ten labels of 0.005 or more. */
 export interface PopulationResult {
   ranked: { label: string; name: string; probability: number }[];
   broad_group: string | null;
+  broad_group_name?: string | null;
+  broad_groups?: { group: string; name: string; probability: number }[];
   distance: number | null;
-  close_to_panel: boolean;
+  distance_threshold?: number | null;
+  close_to_panel: boolean | null;
+  confident?: boolean | null;
+  note?: string;
+  sites?: { panel: number; used: number; observed: number; absent_read_as_reference: number; unusable: number };
 }
 
+/** A mixture model's answer. Each share's `name` already reads "like gnomAD's ... group"; `reading` is the sentence
+ * that must be shown with it. */
 export interface MixtureResult {
   shares: { group: string; name: string; share: number; low: number | null; high: number | null }[];
-  markers: { called: number; restored: number; absent: number };
+  markers: { in_table: number; used: number; called: number; restored: number; absent: number; unreadable: number };
+  absent_read_as?: string;
+  intervals?: boolean;
+  converged?: boolean;
+  note?: string;
+  reading?: string;
 }
 
 export interface AncestryAnswer {
   id: string;
   status: "computed" | "not_computed" | "not_installed" | "not_assessed";
-  reason: string | null;
+  reason: string;
   computed_at: string | null;
   stale: boolean;
   result: PopulationResult | MixtureResult | null;
 }
 
-/** One sample's answers; `species_refusal` set (and no models run) for a sample that is not human. */
+/** One sample's answers; `species_refusal` non-empty (and every model `not_assessed`) for a sample that is not human. */
 export interface SampleAncestry {
   sample_id?: string;
-  species_refusal: string | null;
+  species_refusal: string;
   models: AncestryAnswer[];
 }
 
@@ -809,13 +826,14 @@ const ancestryBase = (target: { sample: SampleInfo } | { user: string; cohortId:
 
 /** Every member's answers in member order: one sample's answer is read as a cohort of one. */
 export async function getAncestry(target: { sample: SampleInfo } | { user: string; cohortId: string }): Promise<SampleAncestry[]> {
-  const answer = await get<SampleAncestry | { members: SampleAncestry[] } | SampleAncestry[]>(ancestryBase(target));
-  if (Array.isArray(answer)) return answer;
+  const answer = await get<SampleAncestry | { cohort_id: string; members: SampleAncestry[] }>(ancestryBase(target));
   if ("members" in answer) return answer.members;
   return [{ ...answer, sample_id: "sample" in target ? target.sample.sample_id : answer.sample_id }];
 }
 
-/** Runs the chosen models (202, a job of kind `ancestry`); intervals take minutes per genome, so they are asked for. */
+/** Runs the chosen models (202, a job of kind `ancestry`; an empty list runs every installed one); intervals take
+ * minutes per genome, so they are asked for. 400: a model unknown or not installed, a sample not prepared; 409: no
+ * member of a species ancestry is offered for. */
 export const startAncestry = (target: { sample: SampleInfo } | { user: string; cohortId: string }, models: string[],
                               intervals: boolean): Promise<JobView> =>
   request(ancestryBase(target), { method: "POST", body: { models, intervals } });

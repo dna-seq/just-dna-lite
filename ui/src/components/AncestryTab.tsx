@@ -22,49 +22,99 @@ const percent = (x: number): string => {
   return p >= 99.5 ? "over 99 %" : p > 0 && p < 1 ? "under 1 %" : `${Math.round(p)} %`;
 };
 
-/** A population model's answer. Not close to any population of the panel (both public genomes, the lead's contract):
- * it leads with that, and the ranked list is the nearest ones, never the answer. */
+const count = (n: number | undefined): string => (n ?? 0).toLocaleString();
+
+/** The note without an opening that restates the bold line above it ("This genome is not close to any population in
+ * the panel: it lies further..." reads "It lies further..."). */
+const restOfNote = (note: string | undefined, lead: string): string => {
+  if (!note) return "";
+  const colon = note.indexOf(": ");
+  if (colon > 0 && note.slice(0, colon).toLowerCase().includes(lead.toLowerCase())) {
+    const rest = note.slice(colon + 2);
+    return rest.charAt(0).toUpperCase() + rest.slice(1);
+  }
+  return note;
+};
+
+/** A population model's answer, read three ways (the lead's 654709595, from both public genomes' real results):
+ * - `close_to_panel: false`: the genome lies outside every panel population. That leads, above the list; the list is
+ *   headed "Nearest populations" and its probabilities are muted, since a 92 % there is no answer.
+ * - `close_to_panel: true`: the first population is the answer.
+ * - `close_to_panel: null` (the superpopulation model measures no distance): `confident` decides. */
 function PopulationAnswer(props: { result: PopulationResult }) {
-  const top = () => props.result.ranked.slice(0, 5);
+  const r = () => props.result;
+  const top = () => r().ranked.slice(0, 5);
+  const notClose = () => r().close_to_panel === false;
+  const unsure = () => r().close_to_panel === null && r().confident === false;
+  const muted = () => notClose() || unsure();
+  const broad = () => r().broad_group_name || r().broad_group;
   return (
-    <div class="ancestry-population">
-      <Show when={props.result.close_to_panel} fallback={
-        <p class="ancestry-lead"><strong>Not close to any population in the panel.</strong> The nearest ones are listed
-          below as the nearest, not as an answer.</p>
-      }>
-        <p class="ancestry-lead">Closest population in the panel: <strong>{top()[0]?.name ?? "none"}</strong>
-          {top()[0] ? ` (${percent(top()[0].probability)})` : ""}.</p>
+    <div class={`ancestry-population${muted() ? " ancestry-muted" : ""}`}>
+      <Switch>
+        <Match when={notClose()}>
+          <p class="ancestry-lead ancestry-not-close"><i class="compass outline icon" aria-hidden="true" />
+            <strong>Not close to any population in the panel.</strong></p>
+          <Show when={restOfNote(r().note, "not close to any population")}>
+            <p class="ancestry-note">{restOfNote(r().note, "not close to any population")}</p></Show>
+        </Match>
+        <Match when={unsure()}>
+          <p class="ancestry-lead ancestry-not-close"><i class="compass outline icon" aria-hidden="true" />
+            <strong>No confident answer.</strong> The groups below are the most likely ones, not an answer.</p>
+          <Show when={r().note}><p class="ancestry-note">{r().note}</p></Show>
+        </Match>
+        <Match when={true}>
+          <p class="ancestry-lead">Closest in the panel: <strong>{top()[0]?.name ?? "none"}</strong>
+            {top()[0] ? ` (${percent(top()[0].probability)})` : ""}.</p>
+          <Show when={r().note}><p class="ancestry-note">{r().note}</p></Show>
+        </Match>
+      </Switch>
+      <Show when={broad() && r().ranked.length > 1}>
+        <p class="ancestry-broad">{muted() ? "Broad group of the nearest populations" : "Broad group"}: {broad()}</p>
       </Show>
-      <Show when={props.result.broad_group}>
-        <p class="ancestry-broad">Broad group: {props.result.broad_group}</p>
+      <Show when={r().ranked.length > 1 || muted()}>
+        <h6 class="ancestry-list-head">{muted() ? "Nearest populations" : "Populations in the panel, most likely first"}</h6>
+        <ol class="ancestry-ranked">
+          <For each={top()}>
+            {(row) => (
+              <li>
+                <span class="ancestry-name" title={row.label}>{row.name}</span>
+                <span class="ancestry-bar" role="img" aria-label={percent(row.probability)}>
+                  <span class="ancestry-fill" style={{ width: `${Math.max(1, row.probability * 100)}%` }} />
+                </span>
+                <span class="ancestry-value">{percent(row.probability)}</span>
+              </li>
+            )}
+          </For>
+        </ol>
       </Show>
-      <ol class="ancestry-ranked">
-        <For each={top()}>
-          {(row) => (
-            <li>
-              <span class="ancestry-name" title={row.label}>{row.name}</span>
-              <span class="ancestry-bar" role="img" aria-label={percent(row.probability)}>
-                <span class="ancestry-fill" style={{ width: `${Math.max(1, row.probability * 100)}%` }} />
-              </span>
-              <span class="ancestry-value">{percent(row.probability)}</span>
-            </li>
-          )}
-        </For>
-      </ol>
+      <Show when={r().sites}>
+        <p class="muted ancestry-markers">Positions: {count(r().sites!.used)} of the panel's {count(r().sites!.panel)} used,
+          {" "}{count(r().sites!.observed)} read from the file and {count(r().sites!.absent_read_as_reference)} taken as the
+          reference where the file is silent.</p>
+      </Show>
     </div>
   );
 }
 
-/** A mixture model's answer: each share is "like gnomAD's group X", never "ancestors from X" (the contract). */
-function MixtureAnswer(props: { result: MixtureResult; reference: string }) {
-  const shares = () => [...props.result.shares].sort((a, b) => b.share - a.share);
+/** A mixture model's answer. Each share's name comes from the server ("like gnomAD's non-Finnish European group"),
+ * and the model's `reading` sentence (a share is no evidence of that ancestry) leads unless the model's caveats, shown
+ * above every person, already say it word for word. */
+function MixtureAnswer(props: { result: MixtureResult; caveats: string[] }) {
+  const r = () => props.result;
+  const shares = () => [...r().shares].sort((a, b) => b.share - a.share);
   return (
     <div class="ancestry-mixture">
+      <Show when={r().reading && !props.caveats.includes(r().reading!)}><p class="ancestry-reading">{r().reading}</p></Show>
+      <Show when={r().converged === false}>
+        <p class="ancestry-stale"><i class="exclamation triangle icon" aria-hidden="true" />The fit did not settle: read
+          these shares as rough.</p>
+      </Show>
+      <Show when={r().note}><p class="ancestry-note">{r().note}</p></Show>
       <ul class="ancestry-ranked">
         <For each={shares()}>
           {(row) => (
             <li>
-              <span class="ancestry-name">like {props.reference}'s group <strong>{row.name}</strong></span>
+              <span class="ancestry-name" title={row.group}>{row.name}</span>
               <span class="ancestry-bar" role="img" aria-label={percent(row.share)}>
                 <span class="ancestry-fill" style={{ width: `${row.share * 100}%` }} />
                 <Show when={row.low !== null && row.high !== null}>
@@ -81,30 +131,31 @@ function MixtureAnswer(props: { result: MixtureResult; reference: string }) {
           )}
         </For>
       </ul>
-      <p class="ancestry-markers">Positions used: {props.result.markers.called.toLocaleString()} read from the file,
-        {" "}{props.result.markers.restored.toLocaleString()} inferred, {props.result.markers.absent.toLocaleString()} not in the file.</p>
+      <p class="muted ancestry-markers">Positions: {count(r().markers.used)} of the table's {count(r().markers.in_table)}
+        {" "}used, {count(r().markers.called)} read from the file and {count(r().markers.restored)} taken as the reference
+        where the file is silent; {count(r().markers.absent)} left out.</p>
     </div>
   );
 }
 
 function AnswerCell(props: { model: AncestryModel; answer: AncestryAnswer | undefined; refusal: string | null;
-                             readOnly: boolean; busy: boolean; onRun: () => void }) {
+                             loading: boolean; readOnly: boolean; busy: boolean; onRun: () => void }) {
   const a = () => props.answer;
   return (
     <div class="ancestry-cell">
-      <Switch fallback={<p class="muted">No answer from the server for this model.</p>}>
+      <Switch fallback={<p class="muted">{props.loading ? "Reading the stored answers…" : "No answer from the server for this model."}</p>}>
         <Match when={props.refusal}>
           <p class="muted">{props.refusal}</p>
         </Match>
-        <Match when={!props.model.installed || a()?.status === "not_installed"}>
-          <p class="muted">This model's files are not on this machine.</p>
+        <Match when={a()?.status === "not_installed" || (!props.model.installed && a()?.status !== "computed")}>
+          <p class="muted">{a()?.reason || "This model's files are not on this machine."}</p>
         </Match>
         <Match when={a()?.status === "not_assessed"}>
-          <p class="muted">Not assessed: {a()?.reason ?? "no reason given"}</p>
+          <p class="muted">Not assessed: {a()?.reason || "no reason given"}</p>
         </Match>
         <Match when={a()?.status === "not_computed"}>
-          <p class="muted">Not computed yet.</p>
-          <Show when={!props.readOnly}>
+          <p class="muted">Not computed yet.<Show when={a()?.reason}> {a()?.reason}</Show></p>
+          <Show when={!props.readOnly && !a()?.reason}>
             <button type="button" class="ui mini teal button" disabled={props.busy} onClick={() => props.onRun()}>
               <i class="play icon" aria-hidden="true" />Run
             </button>
@@ -116,7 +167,7 @@ function AnswerCell(props: { model: AncestryModel; answer: AncestryAnswer | unde
               last changed: run it again for an answer about the file as it is.</p>
           </Show>
           <Show when={props.model.kind === "population"}
-                fallback={<MixtureAnswer result={a()!.result as MixtureResult} reference={props.model.reference.name} />}>
+                fallback={<MixtureAnswer result={a()!.result as MixtureResult} caveats={props.model.caveats} />}>
             <PopulationAnswer result={a()!.result as PopulationResult} />
           </Show>
           <Show when={a()?.computed_at}>
@@ -157,7 +208,11 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
     }
   };
   const runnable = () => (models() ?? []).filter((m) => m.installed).map((m) => m.id)
-    .filter((id) => props.members.some((_, i) => answerOf(i, id).answer?.status !== "computed" && !answerOf(i, id).refusal));
+    .filter((id) => props.members.some((_, i) => {
+      const { answer, refusal } = answerOf(i, id);
+      if (refusal || !answer) return false;
+      return answer.status === "computed" ? answer.stale : answer.status === "not_computed" && !answer.reason;
+    }));
 
   return (
     <div class="ancestry-tab">
@@ -166,8 +221,8 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
       </Show>
       <Show when={!props.readOnly && (models() ?? []).some((m) => m.installed)}>
         <div class="ancestry-controls">
-          <button type="button" class="ui teal button" disabled={running() || runnable().length === 0} onClick={() => void run(runnable())}>
-            <i class="play icon" aria-hidden="true" />{runnable().length ? "Run the models not computed yet" : "Every installed model is computed"}
+          <button type="button" class="ui teal button" disabled={running() || answers.loading || runnable().length === 0} onClick={() => void run(runnable())}>
+            <i class="play icon" aria-hidden="true" />{answers.loading ? "Reading the stored answers…" : runnable().length ? "Run the models not computed yet or out of date" : "Every installed model is computed"}
           </button>
           <label class="ancestry-intervals">
             <input type="checkbox" checked={intervals()} onChange={(e) => setIntervals(e.currentTarget.checked)} />
@@ -201,7 +256,7 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
                   <div class="ancestry-person">
                     <h5>{member.label}</h5>
                     <AnswerCell model={model} answer={answerOf(i(), model.id).answer} refusal={answerOf(i(), model.id).refusal}
-                                readOnly={props.readOnly} busy={running()} onRun={() => void run([model.id])} />
+                                loading={answers.loading} readOnly={props.readOnly} busy={running()} onRun={() => void run([model.id])} />
                   </div>
                 )}
               </For>
