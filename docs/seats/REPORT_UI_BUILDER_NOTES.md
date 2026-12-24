@@ -3,19 +3,17 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State at ~18:30 CET, 2026-12-24 (Anton away, unattended; read this first)
+## State at ~18:45 CET, 2026-12-24 (Anton away, unattended; read this first)
 
-- **The lead's four holds on sleep and skin (654730635): f3f00be.** "Read for … only" counts read genotypes only; the
-  effect-bar key's units are whole (`key_unit` = `measured_unit`); a person's column sorts by risk, effect, direction,
-  then the finding's words, and offers no sort where every row ties; a heritability bound after its number ("85 % at
-  most", "an upper value") is words only. Render at f3f00be: job 7018329 into `runs/final7/fixed8/`; check with
-  `runs/final7/holds4.py PAGE OUT` (absolute path), then answer the lead under 654730635: which of the four are fixed,
-  and its "to follow" questions: skin's effect-bar folds in Hair colour, Acne, Hand eczema (count them on the page);
-  "(how chosen)" on tap (a655276 made it open on focus and tap, say so after checking); cells with no unit ("-5.2,
-  2 copies (-2.6 each)") are module text without `effect_unit`, the module seat's; 0.97302× is covered by 65bf301's
-  three digits. The lead then renders thinking (121dcb959215) and skin (c8f748e2cc4e) from the tip.
-- No test yet for item 2 (the key's whole unit); add one in `test_report_logic.py` beside
-  `test_the_collapsed_row_shows_a_short_unit_and_the_key_names_it`.
+- **The lead's four holds (654730635): f3f00be, verified on the render at f3f00be** (`runs/final7/fixed8/`, 141,595
+  passed): badge counts read only, units whole (36 keys, none cut), Hair colour sorts for all 7, acne "at most 85 %" in
+  words. Answered with the "to follow" answers (654737163). The lead renders thinking and skin from the tip.
+  Check scripts in `runs/final7/`: `holds4.py` (items 2, 4), `gridprobe.py` (badges in drawn grids), `hairsort.py`
+  (scroll to draw lazy grids, then sort), `folds.py`. Grids draw only near the window: scroll before probing.
+- **Open:** a test for the key's whole unit (item 2), beside
+  `test_the_collapsed_row_shows_a_short_unit_and_the_key_names_it`. Desk #249 (push) and #250 (By gene tab) wait on Anton;
+  rebase again if main moves. Livia may want the page itself (offered, 654727823). The lead's ancient-DNA model as a
+  fourth ancestry model: check the tab shows it once on main.
 
 ## State at ~17:30 CET, 2026-12-24 (Anton away, unattended; read this first)
 
