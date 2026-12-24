@@ -546,6 +546,7 @@ table.compare-overview th.person-group { text-align: center; }
 .detail-group.risk-group { border-left-color: #c62828; }
 .detail-group.protective-group { border-left-color: #15803d; }
 .detail-group.group-focus { outline: 2px solid #1a69a4; outline-offset: 1px; }
+tr.variant-summary { cursor: pointer; }
 .clicked-person { margin: 0 0 0.4rem; font-size: 0.85rem; font-weight: 700; color: #1a4f7a; }
 .detail-group.plain-group { flex: 0 1 22rem; }
 .detail-group table.detail-table { table-layout: fixed; width: 100%; }
@@ -1575,7 +1576,7 @@ function deferredDetailText(detailRow) {
     return html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 }
 
-function setVariantDetails(button, expanded) {
+function setVariantDetails(button, expanded, after) {
     const summaryRow = button.closest("tr");
     const detailRow = summaryRow ? summaryRow.nextElementSibling : null;
     if (!detailRow || !detailRow.classList.contains("variant-detail")) return;
@@ -1588,7 +1589,7 @@ function setVariantDetails(button, expanded) {
             // studies table of an opened comparison row was 760 px wide in a 338 px box (the module seat's review,
             // 2026-12-24).
             detailRow.querySelectorAll(PHONE_CARD_TABLES).forEach(labelPhoneTable);
-            setVariantDetails(button, true);
+            setVariantDetails(button, true, after);
         });
         return;
     }
@@ -1596,7 +1597,48 @@ function setVariantDetails(button, expanded) {
     button.setAttribute("aria-expanded", expanded ? "true" : "false");
     button.textContent = expanded ? "−" : "+";
     button.title = expanded ? "Close variant details" : "Open variant details";
+    if (expanded && after) after(detailRow);
 }
+
+// A tap or click anywhere on a row opens it, as the help above each comparison table says; only the small "+" did, so
+// on a phone, where every row is a card, a tap did nothing (the lead, thinking 3.0.0 at 390 px, 2026-12-24). A link,
+// button, field, fold or column note keeps its own click, and selecting text opens nothing. In a comparison a tap on a
+// person's cell opens the row on that person: their block first and marked, as the grid does.
+function focusDetailGroups(detailRow, slot) {
+    const groups = Array.from(detailRow.querySelectorAll(".detail-group[data-slots]"));
+    let first = null;
+    groups.forEach(function(g) {
+        const mine = slot !== null && (" " + g.getAttribute("data-slots") + " ").indexOf(" " + slot + " ") !== -1;
+        g.classList.toggle("group-focus", mine);
+        if (mine && !first) first = g;
+    });
+    if (first && first.parentNode && first !== first.parentNode.firstElementChild) {
+        first.parentNode.insertBefore(first, first.parentNode.firstElementChild);
+    }
+}
+
+function rowTapSlot(cell) {
+    const m = cell ? /(?:^|\s)person-(\d+)(?:\s|$)/.exec(cell.className) : null;
+    return m ? m[1] : null;
+}
+
+function setupRowTaps() {
+    document.addEventListener("click", function(event) {
+        const target = event.target;
+        if (!target.closest || event.defaultPrevented) return;
+        const row = target.closest("tr.variant-summary");
+        if (!row || target.closest("a, button, input, select, textarea, summary, label, .col-info")) return;
+        const selection = window.getSelection ? String(window.getSelection()) : "";
+        if (selection.trim()) return;
+        const button = row.querySelector(".detail-toggle");
+        if (!button) return;
+        const slot = rowTapSlot(target.closest("td"));
+        const open = button.getAttribute("aria-expanded") === "true";
+        if (open && slot === null) { setVariantDetails(button, false); return; }
+        setVariantDetails(button, true, function(detailRow) { if (slot !== null) focusDetailGroups(detailRow, slot); });
+    });
+}
+document.addEventListener("DOMContentLoaded", setupRowTaps);
 
 function toggleVariantDetails(event, button) {
     event.stopPropagation();
@@ -2471,7 +2513,7 @@ window.addEventListener("scroll", function() {
 {% set show_measure = positions | map(attribute="lead") | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list | length > 0 %}
 {% set per = 1 + (1 if show_result else 0) + (1 if show_bar else 0) %}
 {# How to read the table, beside it rather than in the page's header (astra's round 2, 2026-12-22). #}
-<p class="compare-help">One row per position and a column per person; the badge under the gene says how they compare. Click a row to see what the module says, once per genotype, and the studies behind the position; click a person's result to open the row on that person.<span class="grid-only"> Click a person's name to sort by their results.</span></p>
+<p class="compare-help">One row per position and a column per person; the badge under the gene says how they compare. Click a row to see what the module says, once per genotype, and the studies behind the position; click a person's result to open the row on that person (on a phone, tap the row or the person's result).<span class="grid-only"> Click a person's name to sort by their results.</span></p>
 <noscript><p class="empty-message">This table is drawn by the page's script: turn JavaScript on to see its rows.</p></noscript>
 <div class="table-shell compare-shell">
     <div class="table-scroll">
