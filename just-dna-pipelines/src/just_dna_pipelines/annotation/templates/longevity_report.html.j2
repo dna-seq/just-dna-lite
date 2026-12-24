@@ -1902,7 +1902,7 @@ window.addEventListener("scroll", function() {
             {% if v.effect_bar %}<tr><th>{{ "Effect for this genotype" if group else "Effect for your genotype" }}</th><td>{{ group.effect_text if group else v.effect_bar.text }}</td></tr>{% endif %}
             {% if v.effect_study %}<tr><th>Study estimate</th><td class="study-estimate-raw">{{ v.effect_study.raw }}</td></tr>{% endif %}
             {% if v.clin_sig_label %}
-            <tr><th>ClinVar</th><td>{{ v.clin_sig_label }}</td></tr>
+            <tr><th>{{ "ClinVar" if v.clinvar else "Clinical significance" }}</th><td>{{ v.clin_sig_label }}</td></tr>
             {% elif v.clinvar %}
             <tr><th>ClinVar</th><td>Yes</td></tr>
             {% endif %}
@@ -2222,7 +2222,7 @@ window.addEventListener("scroll", function() {
             {% for f in s.clinvar %}
             <li>
                 <strong>{{ f.gene or f.rsid }}</strong> ({{ f.rsid }}, {{ f.genotype_str }}):
-                {% if f.zygosity == "hom" %}two copies{% else %}one copy{% endif %} of a variant ClinVar lists as
+                {% if f.zygosity == "hom" %}two copies{% else %}one copy{% endif %} of a variant {% if f.in_clinvar %}ClinVar lists{% else %}its module marks{% endif %} as
                 {{ f.clin_sig_label | lower }}{% if f.conditions %}, for {{ f.conditions[:3] | join("; ") }}{% if f.conditions | length > 3 %} and {{ f.conditions | length - 3 }} more{% endif %}{% endif %}.
                 {% if f.review %}ClinVar's review: {{ clinvar_stars(f.review) }}{% if f.review.stars == 1 %}, one lab's call not yet confirmed by another{% endif %}.{% endif %}
                 {% if f.inheritance %}<span class="inherit-badge inherit-{{ f.inheritance.kind }}" title="{{ f.inheritance.hint }}" tabindex="0">{{ f.inheritance.label }}</span>{% endif %}
@@ -2453,7 +2453,7 @@ window.addEventListener("scroll", function() {
         <table class="ui glance-table">
             <thead><tr><th>Kind of result</th>{% for os_ in opening_summaries %}<th id="summary{{ os_.label }}">{{ os_.label }}</th>{% endfor %}</tr></thead>
             <tbody>
-                {% for key, heading in [("clinvar", "Variants ClinVar lists as disease-causing"), ("strong", "Results in a module's top evidence tier"), ("phenotype_calls", "Combined results"), ("phenotype_undecided", "Not decided from the file"), ("drugs", "Drugs with a prescribing guideline for a genotype read in the file"), ("inferred", "Inferred from positions the file does not list")] %}
+                {% for key, heading in [("clinvar", "Variants listed as disease-causing"), ("strong", "Results in a module's top evidence tier"), ("phenotype_calls", "Combined results"), ("phenotype_undecided", "Not decided from the file"), ("drugs", "Drugs with a prescribing guideline for a genotype read in the file"), ("inferred", "Inferred from positions the file does not list")] %}
                 {% set every_s = opening_summaries | map(attribute="s") | list %}
                 {% set shown = (every_s | selectattr(key) | list) if key != "inferred" else ((every_s | selectattr("inferred_strong") | list) + (every_s | selectattr("inferred_calls") | list) + (every_s | selectattr("inferred_drugs") | list)) %}
                 {% if shown %}
@@ -2499,7 +2499,7 @@ window.addEventListener("scroll", function() {
             marked <span class="restored-badge">inferred</span>, and deserves less weight.{% endif %}
         </p>
         {% if s.clinvar %}
-        <h3 class="summary-heading">Variants ClinVar lists as disease-causing</h3>
+        <h3 class="summary-heading">Variants listed as disease-causing</h3>
         {{ glance_clinvar(s, os_, whose, whom, whom_is) }}
         {% endif %}
         {% if s.strong %}
@@ -2528,7 +2528,7 @@ window.addEventListener("scroll", function() {
         {% else %}
         <p class="section-intro">
             No module found a result, read from {{ whose }} file or inferred, that it rates in its top evidence tier,
-            no variant ClinVar lists as disease-causing, and no drug with a prescribing guideline. The sections
+            no variant listed as disease-causing, and no drug with a prescribing guideline. The sections
             below list everything that was matched.
         </p>
         {% endif %}

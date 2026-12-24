@@ -4311,9 +4311,12 @@ def build_opening_summary(
                     "clin_sig_label": v["clin_sig_label"], "one_copy": v["one_copy_pathogenic"],
                     "zygosity": v["zygosity"], "conditions": _conditions(v), "modules": [],
                     "inheritance": inheritance_label(inheritance_of(_conditions(v)), v["zygosity"]),
-                    "review": None,
+                    "review": None, "in_clinvar": False,
                 })
                 entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
+                # ClinVar is named only for a row its module marks as in ClinVar: from format 0.13 the
+                # pathogenic flag and `clin_sig` mirror whichever source made the call (RM640, RM641; #50).
+                entry["in_clinvar"] = entry["in_clinvar"] or bool(v.get("clinvar"))
                 # The best-reviewed record any module carries for it (modules built without the
                 # assertion pass have none).
                 review = v.get("clinvar_review")

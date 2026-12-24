@@ -1855,7 +1855,7 @@ def test_the_opening_summary_names_top_tier_or_pathogenic_results_read_first_and
     its own and marked (Anton, 2026-12-23: "Why do we exclude inferred results? We should just have to mark
     them"), never among the read ones; an inferred pathogenic row is never named."""
     clinical = _summary_module("pathogenic", [
-        _summary_row("rs61751374", "ABCA4", ["A", "G"], clin_sig="pathogenic",
+        _summary_row("rs61751374", "ABCA4", ["A", "G"], clin_sig="pathogenic", clinvar=True,
                      phenotype="autosomal recessive ABCA4-related retinopathy|not provided|Retinitis pigmentosa"),
         _summary_row("rs1", "HOMP", ["T", "T"], clin_sig="likely_pathogenic"),
         _summary_row("rs2", "INFP", ["G", "G"], "restored_hom_ref", clin_sig="pathogenic"),
@@ -1869,7 +1869,7 @@ def test_the_opening_summary_names_top_tier_or_pathogenic_results_read_first_and
         _summary_row("rs6", "NEUS", ["C", "T"], weight=0.0, state="neutral", direction="neutral", flags=["tier:S"]),
     ])
     # The same read variant in a second module is named once, with both modules.
-    other = _summary_module("cardio", [_summary_row("rs61751374", "ABCA4", ["A", "G"], clin_sig="pathogenic")])
+    other = _summary_module("cardio", [_summary_row("rs61751374", "ABCA4", ["A", "G"], clin_sig="pathogenic", clinvar=True)])
     pgx = _pgx_module([
         _summary_row("rs4244285", "CYP2C19", ["A", "G"], drug="clopidogrel", evidence_level="1A"),
         _summary_row("rs7", "VKORC1", ["C", "C"], "restored_hom_ref", drug="warfarin", evidence_level="1A"),
@@ -1881,6 +1881,9 @@ def test_the_opening_summary_names_top_tier_or_pathogenic_results_read_first_and
     abca4 = s["clinvar"][0]
     assert abca4["conditions"] == ["autosomal recessive ABCA4-related retinopathy", "Retinitis pigmentosa"]
     assert [m["name"] for m in abca4["modules"]] == ["pathogenic", "cardio"]
+    # ClinVar is named only where the row is marked as in ClinVar: from format 0.13 `clin_sig` and the
+    # pathogenic flag mirror any source's call (RM640, RM641; #50). HOMP's call carries no such mark.
+    assert [(f["gene"], f["in_clinvar"]) for f in s["clinvar"]] == [("ABCA4", True), ("HOMP", False)]
     assert [(f["gene"], f["sentence"]) for f in s["strong"]] == [("F5", "CT carriers have 3.5-4.4x risk of thrombosis.")]
     assert [(d["drug"], d["evidence"]) for d in s["drugs"]] == [("clopidogrel", "1A")]
     assert [f["gene"] for f in s["inferred_strong"]] == ["INFS"]
@@ -1891,6 +1894,8 @@ def test_the_opening_summary_names_top_tier_or_pathogenic_results_read_first_and
     html = _render(other_modules=[clinical, thrombo, other], opening_summary=s)
     assert html.index('id="summary"') < html.index('id="module-pathogenic"')
     assert "one copy of a variant ClinVar lists as\n                pathogenic, for autosomal recessive" in html
+    assert "two copies of a variant its module marks as\n                likely pathogenic" in html
+    assert "ClinVar lists as\n                likely pathogenic" not in html
     # the condition is named recessive, so the summary says carrier outright, never both branches (Anton, 2026-12-22)
     assert "Carrier: recessive condition, one copy</span>" in html
     assert "If the condition is recessive" not in html and "can tell which applies" not in html
