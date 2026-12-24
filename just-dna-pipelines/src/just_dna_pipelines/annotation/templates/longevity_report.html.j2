@@ -2291,17 +2291,17 @@ window.addEventListener("scroll", function() {
         {% if show_measure %}{{ measure_cell(v) }}{% endif %}
         {% for c in pos.cells %}{% set slot = loop.index0 %}
         {% if c %}
-        <td class="genotype-cell person-start person-{{ slot }}" data-label="{{ people[slot].label }}" data-rank="{{ 0 if c.higher_risk else (2 if c.restored else 1) }}"{% if c.lower_risk and not c.restored %} data-side="prot"{% endif %} data-effect="{{ c.effect_bar.width if c.effect_bar else 0 }}">{{ compare_genotype(c) }}</td>
-        {% if show_result %}<td class="finding-cell person-{{ slot }}" data-label="Finding">{% if c.higher_risk %}<span class="risk-badge">Higher risk</span> {% elif c.lower_risk %}<span class="protective-badge">Protective</span> {% endif %}{% if c.restored and c.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ c.phenotype }}</td>{% endif %}
-        {% if show_bar %}<td class="effect-column person-{{ slot }}" data-label="Effect">{{ effect_bar(c) }}</td>{% endif %}
+        <td class="genotype-cell person-start person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="{{ people[slot].label }}" data-rank="{{ 0 if c.higher_risk else (2 if c.restored else 1) }}"{% if c.lower_risk and not c.restored %} data-side="prot"{% endif %} data-effect="{{ c.effect_bar.width if c.effect_bar else 0 }}">{{ compare_genotype(c) }}</td>
+        {% if show_result %}<td class="finding-cell person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Finding">{% if c.higher_risk %}<span class="risk-badge">Higher risk</span> {% elif c.lower_risk %}<span class="protective-badge">Protective</span> {% endif %}{% if c.restored and c.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ c.phenotype }}</td>{% endif %}
+        {% if show_bar %}<td class="effect-column person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Effect">{{ effect_bar(c) }}</td>{% endif %}
         {% elif pos.filled[slot] %}{% set f = pos.filled[slot] %}
         {# The outer join (Anton, 2026-12-22): this person's own file at the position, read or inferred, though the
            module has no entry for that genotype, so no finding and no effect. #}
-        <td class="genotype-cell person-start person-{{ slot }}" data-label="{{ people[slot].label }}" data-rank="3">{{ f.genotype_str }}<br>{% if f.restored %}<span class="restored-badge" title="No variant is listed here in {{ people[slot].label }}'s file, and the file reads the DNA around it, so the usual (reference) version is assumed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
-        {% if show_result %}<td class="finding-cell person-{{ slot }} filled-finding" data-label="Finding"><small class="muted-note">{% if f.restored %}The usual version; the module gives no result for it{% else %}A version the module gives no result for{% endif %}</small></td>{% endif %}
-        {% if show_bar %}<td class="effect-column person-{{ slot }}" data-label="Effect"></td>{% endif %}
+        <td class="genotype-cell person-start person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="{{ people[slot].label }}" data-rank="3">{{ f.genotype_str }}<br>{% if f.restored %}<span class="restored-badge" title="No variant is listed here in {{ people[slot].label }}'s file, and the file reads the DNA around it, so the usual (reference) version is assumed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
+        {% if show_result %}<td class="finding-cell person-{{ slot }} filled-finding" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Finding"><small class="muted-note">{% if f.restored %}The usual version; the module gives no result for it{% else %}A version the module gives no result for{% endif %}</small></td>{% endif %}
+        {% if show_bar %}<td class="effect-column person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Effect"></td>{% endif %}
         {% else %}
-        <td class="person-start person-{{ slot }} person-missing" data-label="{{ people[slot].label }}" data-rank="4" colspan="{{ 1 + (1 if show_result else 0) + (1 if show_bar else 0) }}"><small class="muted-note">{{ pos.missing[slot] or ("No result for " ~ people[slot].label) }}</small></td>
+        <td class="person-start person-{{ slot }} person-missing" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="{{ people[slot].label }}" data-rank="4" colspan="{{ 1 + (1 if show_result else 0) + (1 if show_bar else 0) }}"><small class="muted-note">{{ pos.missing[slot] or ("No result for " ~ people[slot].label) }}</small></td>
         {% endif %}
         {% endfor %}
     </tr>

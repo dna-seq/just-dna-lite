@@ -25,7 +25,7 @@ from just_dna_pipelines.annotation import report_logic
 from just_dna_pipelines.annotation.grid_library import inline_grid_library
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, unread_sites_path
-from just_dna_pipelines.annotation.run_manifest import report_code_revision
+from just_dna_pipelines.annotation.run_manifest import _variant_record, report_code_revision
 from just_dna_pipelines.annotation.score_chart import score_charts
 from just_dna_pipelines.annotation.site_genotypes import SiteGenotype, site_genotypes
 
@@ -812,8 +812,34 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "module_exclusions": [e for c in ctxs for e in c.get("module_exclusions") or []]}
     return {"context": context, "labels": labels, "mismatched": mismatched, "not_compared": not_compared,
             "modules": [m["module_name"] for m in other], "per_person": separate,
+            "rows": manifest_rows(other + pgx_compare, labels),
             "counts": {m["module_name"]: {k: sum(1 for v in m["variants"] if v.get("pair_first") and v["compare_kind"] == k)
                                           for k in COMPARE_ORDER} for m in other}}
+
+
+def manifest_rows(modules: list[dict], labels: list[str]) -> list[dict]:
+    """One record per compared position, as the page shows it, for check-report (the lead, 2026-12-24: a comparison's
+    bars and study figures were not checked at all). Each person's row is the single report's own record
+    (`run_manifest._variant_record`) or None, with why there is none; the page's cell carries the same `row_target`
+    as `data-row` and the label as `data-person`. Modules shown one table per trait are walked per trait, as rendered."""
+    rows: list[dict] = []
+    for mod in modules:
+        tables = ([(g.get("title"), g.get("positions") or []) for g in mod["groups"]] if mod.get("groups")
+                  else [(None, mod.get("positions") or [])])
+        for group, positions in tables:
+            for pos in positions:
+                people: dict[str, Optional[dict]] = {}
+                why: dict[str, str] = {}
+                for slot, label in enumerate(labels):
+                    cell = pos["cells"][slot]
+                    people[label] = _variant_record(mod["module_name"], cell) if cell is not None else None
+                    if cell is None:
+                        filled = (pos.get("filled") or {}).get(slot)
+                        why[label] = ("a genotype the module gives no result for" if filled
+                                      else (pos.get("missing") or {}).get(slot) or "no result")
+                rows.append({"module": mod["module_name"], "group": group, "row_target": pos.get("row_target"),
+                             "people": people, "why_none": why})
+    return rows
 
 
 def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, user_name: str = "",
@@ -836,6 +862,9 @@ def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, 
                     "per_person": built["per_person"],
                     "versions_differ": {k: {label: list(v) for label, v in per.items()}
                                         for k, per in built["mismatched"].items()},
-                    "counts": built["counts"]}
+                    "counts": built["counts"],
+                    # Each person's row at each compared position, for check-report; a manifest without this key
+                    # predates it.
+                    "rows_recorded": True, "rows": built["rows"]}
         path.with_suffix(".manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
         return path

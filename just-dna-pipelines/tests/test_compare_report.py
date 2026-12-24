@@ -116,6 +116,17 @@ def test_the_comparison_renders_every_persons_row_and_writes_a_manifest(monkeypa
     assert manifest["labels"] == ["Anton", "Livia"] and manifest["modules"] == ["m"]
     assert manifest["counts"]["m"] == {"differ": 1, "differ-inf": 0, "one": 1, "same": 0}
     assert manifest["not_compared"] == ["only_a"] and manifest["versions_differ"] == {}
+    # Each person's row at each compared position, for check-report (the lead, 2026-12-24): the single report's own
+    # record, in the page's column order, and the page's cells carry the same row and person.
+    assert manifest["rows_recorded"] is True
+    rows = {r["people"]["Anton"]["rsid"]: r for r in manifest["rows"]}
+    assert set(rows) == {"rs1", "rs2"} and all(list(r["people"]) == ["Anton", "Livia"] for r in rows.values())
+    assert rows["rs1"]["people"]["Livia"]["genotype"] == "G/G" and rows["rs1"]["why_none"] == {}
+    assert rows["rs2"]["people"]["Livia"] is None and rows["rs2"]["why_none"]["Livia"]
+    assert set(rows["rs1"]["people"]["Anton"]) >= {"variant_key", "genotype", "call_status", "effect"}
+    for r in manifest["rows"]:
+        for label in ("Anton", "Livia"):
+            assert f'data-row="{r["row_target"]}" data-person="{label}"' in html, (r["row_target"], label)
 
 
 @pytest.mark.parametrize(("modules", "pairs", "named"), [(1, False, True), (1, True, True), (2, False, False)],
