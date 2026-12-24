@@ -2673,7 +2673,10 @@ def test_no_dosage_bar_without_a_per_copy_model() -> None:
     per = "per" if unit == "per copy of the effect allele" else "for allele"  # "per T" only with a per-copy model
     assert f"Study: 7× the odds {per} T" in html and "per copy" not in row_text  # the study's value; the tooltip names the reason
     assert "OR 7" not in row_text and "as reported" not in html  # issue 47: no acronym, no "as reported"
-    assert 'class="effect-bar-key"' not in html and "no change" not in html
+    assert "How to read the effect bars" not in html and "no change" not in html
+    # A table with study figures and no bar still has a key for its Effect column (the lead, 2026-12-24).
+    key = re.sub(r"\s+", " ", html.split("How to read the effect column</summary>")[1].split("</details>")[0])
+    assert "A grey dot places the study's figure" in key and "is not multiplied by your copies" in key
 
 
 def test_a_poor_per_copy_model_flag_shows_the_study_value_with_its_caveat_and_no_bar() -> None:
@@ -3361,9 +3364,11 @@ def test_one_copy_of_each_mirror_letter_is_one_copy_whichever_strand(genotype: l
     if not settled:
         assert v["effect_copies"] is None and not v.get("effect_bar")
         return
-    assert v["effect_copies"] == 1 and v["effect_bar"]["text"] == "1.04× the odds, 1 copy"
+    # The bar says why it stands where the key says no bar stands (the lead, 2026-12-24), and so does the key.
+    assert v["effect_copies"] == 1 and v["effect_bar"]["text"] == "1.04× the odds, 1 copy whichever strand the study used"
     html = _render(other_modules=[_module_data([v])])
     assert "One copy of the version studied, whichever strand was used" in html
+    assert "except at a position read as one copy of each of two mirror letters" in re.sub(r"\s+", " ", html)
     assert 'class="effect-allele"' not in html.split("<style>")[0] + html.split("</style>")[-1]
     assert "cannot be matched to yours" not in html
 
@@ -3378,7 +3383,7 @@ def test_a_protective_beta_on_a_one_of_each_site_is_drawn_once_with_its_unit(gen
     bar = v["effect_bar"]
     assert v["strand_settled"] and v["effect_copies"] == 1 and not any(m["effect"] for m in v["genotype_marks"])
     assert bar["effect"] == pytest.approx(-0.0143) and bar["tone"] == "protective" and bar["model"] == "per_copy"
-    assert bar["unit"] == report_logic.short_unit(unit) and bar["text"].endswith(", 1 copy")
+    assert bar["unit"] == report_logic.short_unit(unit) and bar["text"].endswith(", 1 copy whichever strand the study used")
     assert report_logic._reader_sign(v) == report_logic._variant_sign(0.0, "significant", "protective")
 
 

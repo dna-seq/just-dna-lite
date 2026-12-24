@@ -491,7 +491,11 @@ table.compare-overview th.person-group { text-align: center; }
 .grid-toggle { border: 1px solid #bcccdc; border-radius: 999px; padding: 0.25rem 0.8rem; font: inherit; font-size: 0.86rem; background: #f5f7fa; color: #243b53; cursor: pointer; }
 .compare-grid.tabulator .tabulator-row.tabulator-group { background: #eef2f7; border-top: 2px solid #9fb3c8; border-bottom: 1px solid #d9e2ec; padding: 0.45rem 0.7rem; font-weight: 700; color: #102a43; min-width: 100%; }
 .compare-grid.tabulator .tabulator-row.tabulator-group .grid-group-count { margin-left: 0.4rem; padding: 0.05rem 0.5rem; border-radius: 999px; background: #fff; border: 1px solid #bcccdc; font-weight: 600; font-size: 0.82rem; }
-.grid-why { border-bottom: 1px dotted currentColor; cursor: help; }
+/* A tap or the Tab key shows it too, not hover alone (the lead, 2026-12-24: unreachable on a phone and by keyboard). */
+.table-toggle { scroll-margin-top: calc(var(--tabbar-h, 0px) + 0.75rem); }
+.grid-why { position: relative; border-bottom: 1px dotted currentColor; cursor: help; }
+.grid-why:focus { outline: 2px solid var(--blue, #2185d0); outline-offset: 2px; }
+.grid-why:hover::after, .grid-why:focus::after { content: attr(data-tip); position: absolute; top: 1.4rem; left: 0; z-index: 60; width: max-content; max-width: min(19rem, 80vw); padding: 0.5rem 0.65rem; border-radius: 6px; background: #1f2933; color: #fff; font-size: 0.8rem; font-weight: 400; line-height: 1.4; white-space: normal; }
 .grid-toggle[aria-pressed=true] { background: #e3f0fa; border-color: #1a69a4; color: #1a4f7a; font-weight: 700; }
 .grid-count { margin-left: auto; color: var(--muted, #52606d); font-size: 0.88rem; }
 .compare-grid.tabulator { border: 1px solid #bcccdc; border-radius: 8px; font-size: 0.86rem; background: #fff; overflow: visible; margin: 0; position: relative; z-index: 0; }
@@ -1346,7 +1350,7 @@ function showCompareGrid(tbody, part) {
             gridFilter(grid);
         });
     });
-    more.addEventListener("click", function() { grid.showAll = !grid.showAll; gridFilter(grid); });
+    more.addEventListener("click", function() { grid.showAll = !grid.showAll; gridFilter(grid); if (!grid.showAll) keepInView(more); });
     bar.addEventListener("scroll", function() { const h = holder(); if (h && h.scrollLeft !== bar.scrollLeft) h.scrollLeft = bar.scrollLeft; });
     grid.ready = new Promise(function(resolve) {
         grid.table.on("tableBuilt", function() {
@@ -1431,7 +1435,7 @@ function gridStatus(grid, shown) {
     grid.count.innerHTML = grid.narrowed ? "<strong>" + shown + "</strong> of " + total + noun + " match"
         : shown === total ? "Showing all <strong>" + total + "</strong>" + noun
         : "Showing the <strong>" + shown + "</strong> that matter most of " + total + noun
-          + ' <span class="grid-why" title="Read from a file, and, where the module marks higher risk or protection, among the strongest such results; or in this table\'s best evidence tier, or among its largest effects.">(how chosen)</span>';
+          + ' <span class="grid-why" tabindex="0" role="note" aria-label="How chosen: Read from a file, and, where the module marks higher risk or protection, among the strongest such results; or in this table\'s best evidence tier, or among its largest effects." data-tip="Read from a file, and, where the module marks higher risk or protection, among the strongest such results; or in this table\'s best evidence tier, or among its largest effects.">(how chosen)</span>';
     grid.more.hidden = grid.narrowed || !grid.important;
     // A table short enough to show whole has no such button: hidden, and without words a reader of the page's text meets
     // ("Show the 0 that matter most": the module seat's reviewer, 2026-12-24).
@@ -1814,13 +1818,21 @@ function revealRow(event, id, loaded) {
         fold.open = true;
         fold = fold.parentElement ? fold.parentElement.closest("details") : null;
     }
-    row.scrollIntoView({block: "center"});
+    // A row taller than most of the window (a phone's card for several people) is brought in by its top, so its gene
+    // name shows: centred, the gene landed 400 to 530 px above the window (the lead, 2026-12-24).
+    const place = function() {
+        const tall = row.getBoundingClientRect && row.getBoundingClientRect().height > window.innerHeight * 0.7;
+        row.scrollIntoView({block: tall ? "start" : "center"});
+        return tall;
+    };
+    const tall = place();
     row.focus({preventScroll: true});
     // A grid that is still drawing its rows moves the row after the first scroll: bring it back until it stays.
     if (row.getBoundingClientRect) [400, 1200, 2500].forEach(function(ms) {
         setTimeout(function() {
             const box = row.getBoundingClientRect();
-            if (document.activeElement === row && (box.top < 0 || box.bottom > window.innerHeight)) row.scrollIntoView({block: "center"});
+            if (document.activeElement === row && (box.top < 0 || (!tall && box.bottom > window.innerHeight)
+                                                   || (tall && box.top > window.innerHeight * 0.3))) place();
         }, ms);
     });
     try { history.replaceState(null, "", "#" + id); } catch (e) {}
@@ -1847,6 +1859,9 @@ function toggleLoadedTableRows(button, tbodyId) {
     button.setAttribute("aria-expanded", openAll ? "true" : "false");
     button.textContent = openAll ? "Close" : "Open all";
     setTableStatus(tbodyId, rows.length, openAll);
+    // Closing a long table shrinks the page above the reader: bring its button back (the lead, 2026-12-24: on a phone
+    // Close left the reader about 24,000 px down).
+    if (!openAll) keepInView(button);
 }
 
 /* A row opened past the preview (from a link) joins the rows shown: the status counts what is visible. */
@@ -2303,7 +2318,7 @@ window.addEventListener("scroll", function() {
 {% set show_phenotype = variants | selectattr("trait_label") | map(attribute="trait_label") | unique | list | length > 1 %}
 {# Tier is its own column (Anton, 2026-12-21: "make tier a separate column"), shown where a row carries one. #}
 {% set show_tier = variants | selectattr("tier") | list | length > 0 %}
-{% if variants | selectattr("effect_bar") | list %}{{ effect_bar_key(variants) }}{% endif %}
+{% if variants | selectattr("effect_bar") | list %}{{ effect_bar_key(variants) }}{% elif (variants | selectattr("effect_study") | list) or (variants | selectattr("effect_reported") | list) %}{{ effect_study_key(variants) }}{% endif %}
 {% if variants and not (variants | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list) %}<p class="no-size-note">No effect bar is drawn in this table: the module gives these positions no effect size in a form the report can draw. Where a result's own words name a size, that size is the study's, not one measured for the person.</p>{% endif %}
 {# Read rows in the table, inferred rows folded under it (RM14 item 2): about 1,400 inferred rows per
    public-genome report, half in definite second-person wording, led the tables as if they were findings. #}
@@ -2401,7 +2416,7 @@ window.addEventListener("scroll", function() {
 {% set show_evidence = rows | selectattr("evidence_summary") | list | length > 0 %}
 {% set show_phenotype = rows | selectattr("trait_label") | map(attribute="trait_label") | unique | list | length > 1 %}
 {% set show_tier = rows | selectattr("tier") | list | length > 0 %}
-{% if rows | selectattr("effect_bar") | list %}{{ effect_bar_key(rows) }}{% endif %}
+{% if rows | selectattr("effect_bar") | list %}{{ effect_bar_key(rows) }}{% elif (rows | selectattr("effect_study") | list) or (rows | selectattr("effect_reported") | list) %}{{ effect_study_key(rows) }}{% endif %}
 {% if rows and not (rows | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list) %}<p class="no-size-note">No effect bar is drawn in this table: the module gives these positions no effect size in a form the report can draw. Where a result's own words name a size, that size is the study's, not one measured for the person.</p>{% endif %}
 {% set read = positions | rejectattr("all_inferred") | list %}
 {% set inferred = positions | selectattr("all_inferred") | list %}
@@ -2451,6 +2466,23 @@ window.addEventListener("scroll", function() {
 
 {# One key per table with bars: what the centre, the length and the colours mean (the model reviewer,
    2026-12-14: "a shared key explaining the adjusted ... scale"). #}
+{# A table with study figures and no bar still says how to read its Effect column (the lead, 2026-12-24: the
+   lipoprotein(a) section had no fold). #}
+{% macro effect_study_key(variants) %}
+{% set many = comparison_labels is defined and comparison_labels %}
+{% set kinds = variants | selectattr("effect_study") | map(attribute="effect_study.kind") | unique | list %}
+<details class="section-howto effect-key-fold"><summary>How to read the effect column</summary><div class="effect-bar-key effect-study-key">
+    <p><strong>How to read the effect column.</strong> No bar is drawn in this table: each study gave its effect without
+    saying how it changes with each copy{% if "unresolved" in kinds %}, or the module could not confirm which strand the study used{% endif %}, so the figure is the study's own and
+    is not multiplied by {{ "anyone's" if many else "your" }} copies.
+    {% if "dot" in kinds %}A grey dot places the study's figure on a scale from the lowest to the highest figure in this
+    module, with no difference in the middle; the words above it give the figure and which way it points.{% endif %}
+    {% if "words" in kinds %}Where the study's measure has no scale to draw, its direction is said in words.{% endif %}
+    {% if variants | selectattr("effect_reported") | list %}"Study figure" gives the study's number as a multiple of the odds or risk, or as a change on its own scale.{% endif %}
+    "2× the odds" means twice the odds of the people the study compared with; it is not {{ "anyone's" if many else "your" }} chance.</p>
+</div></details>
+{% endmacro %}
+
 {% macro effect_bar_key(variants) %}
 {% set toned = variants | selectattr("effect_bar") | map(attribute="effect_bar.tone") | unique | list %}
 {# A comparison's key speaks of a person, never "your" (the lead, 2026-12-24). #}
@@ -2473,7 +2505,9 @@ window.addEventListener("scroll", function() {
     "2× the odds" means twice the odds of the people the study compared with; it is not {{ "anyone's" if many else "your" }} chance.
     No bar where the study gave no size, where it states its effect neither per copy nor for {{ "the person's" if many else "your" }} genotype (its
     figure is then shown as a dot or in words), or where the allele orientation
-    is not confirmed.{% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("inferred") | list %}
+    is not confirmed{% if variants | selectattr("effect_bar") | selectattr("strand_settled") | list %}, except at a
+    position read as one copy of each of two mirror letters (A and T, or C and G): that is one copy of the version
+    studied whichever strand the study used, so its bar is drawn and says so{% endif %}.{% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("inferred") | list %}
     A pale bar with a dashed edge stands on an inferred genotype: the file does not list that position, so it
     was taken to carry the usual letters, and the bar is a weaker reading than a solid one.{% endif %}</p>
 </div></details>
@@ -2636,8 +2670,9 @@ window.addEventListener("scroll", function() {
         </p>
         {% if longevity or other_modules or pgx_modules %}
         <p>
-            Tables show their first rows at first. <strong>Open all</strong> (in a table of several people,
-            <strong>Show all</strong>) shows the full table, and <strong>Close</strong> returns to the first rows. The
+            Tables show their first rows at first. <strong>Open all</strong> shows the full table and <strong>Close</strong>
+            returns to the first rows; a table of several people on a wide screen opens on the positions that matter most,
+            and its <strong>Show all</strong> and <strong>Show the … that matter most</strong> switch between the two. The
             <strong>+</strong> beside a variant opens its evidence.
         </p>
         <p id="inferred">

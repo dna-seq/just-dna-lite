@@ -1948,6 +1948,10 @@ def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
         return f"None of your copies is the effect allele ({times(per_copy)} per copy in the study)"
     # The effect once (three simulated readers, 2026-12-21: "1.04× for 1 copy (1.04× per copy)" said it twice).
     if copies == 1:
+        # Mirror letters, one of each (`_strand_settled`): one copy whichever strand, said on the bar itself, since the
+        # key says no bar where the strand is unconfirmed (the lead, 2026-12-24, of a grey "+0.017, 1 copy").
+        if variant.get("strand_settled"):
+            return f"{times(per_copy)}, 1 copy whichever strand the study used"
         return f"{times(per_copy)}, 1 copy"
     return f"{times(copies * per_copy)}, {copies} {plural} ({times(per_copy)} each)"
 
