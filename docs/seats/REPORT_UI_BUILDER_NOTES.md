@@ -3,16 +3,21 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State at 11:00 CET, 2026-12-24 (read this first; the 09:10 block below still holds)
+## State at 11:45 CET, 2026-12-24 (read this first; the 09:10 block below still holds)
 
-- **Branch `cohort-ui`: 37 commits on origin/main f6dcfce, not pushed** (desk #249's command unchanged).
+- **Branch `cohort-ui`: 39 commits on origin/main f6dcfce, not pushed** (desk #249's command unchanged).
 - **Zenodo import in the new app landed (a7fc9aa)**, posted with six pictures in `new ui` (654639137): the Sample
   editor's form, `POST .../zenodo-imports`, a `download` job with `zenodo_url`, `samples.import_zenodo_record`;
   per-record download cache (the flat one gave two records' `genome.vcf` one file: test fails on it); the old app
   accepts a DOI too. Clicked against real Zenodo with the data disk's `runs/zenodo-ui/click_import.py` (a scratch
   installation there; the browser needs `--proxy-server` with a localhost bypass, or the CDN stylesheet is missing).
-- **Next:** a `partial` model result in the new app's views, then a cohort's New analysis by species, then the phone
-  tables in About cohort and Sequencing quality.
+- **Phone tables in About cohort and Sequencing quality landed (c5e48c4)**, posted with three pictures (654640348):
+  `phone-labelled` tables get `data-label` / `data-empty` per cell, CSS under 768 px in `global.css`'s last block.
+  Script `runs/app-phone/tables.py BASE OUT USER COHORT SAMPLE` (read-only). To serve this worktree's build over the
+  main data: `JUST_DNA_PIPELINES_ROOT=<main clone> JUST_DNA_UI_DIST=<worktree>/ui/dist python -m just_dna_lite.api --port N`.
+- **Next:** a cohort's New analysis items by its members' species; then a view of a run's module results (the new
+  app shows none; the lead's "a `partial` model result in the views" has nothing to land in until it exists, and no
+  published module carries a model as of 2026-12-24 morning: reordered by me, say so to the lead when it lands).
 
 ## State at 09:10 CET, 2026-12-24
 
