@@ -3,6 +3,20 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at ~18:30 CET, 2026-12-24 (Anton away, unattended; read this first)
+
+- **The lead's four holds on sleep and skin (654730635): f3f00be.** "Read for … only" counts read genotypes only; the
+  effect-bar key's units are whole (`key_unit` = `measured_unit`); a person's column sorts by risk, effect, direction,
+  then the finding's words, and offers no sort where every row ties; a heritability bound after its number ("85 % at
+  most", "an upper value") is words only. Render at f3f00be: job 7018329 into `runs/final7/fixed8/`; check with
+  `runs/final7/holds4.py PAGE OUT` (absolute path), then answer the lead under 654730635: which of the four are fixed,
+  and its "to follow" questions: skin's effect-bar folds in Hair colour, Acne, Hand eczema (count them on the page);
+  "(how chosen)" on tap (a655276 made it open on focus and tap, say so after checking); cells with no unit ("-5.2,
+  2 copies (-2.6 each)") are module text without `effect_unit`, the module seat's; 0.97302× is covered by 65bf301's
+  three digits. The lead then renders thinking (121dcb959215) and skin (c8f748e2cc4e) from the tip.
+- No test yet for item 2 (the key's whole unit); add one in `test_report_logic.py` beside
+  `test_the_collapsed_row_shows_a_short_unit_and_the_key_names_it`.
+
 ## State at ~17:30 CET, 2026-12-24 (Anton away, unattended; read this first)
 
 - **18:00: `cohort-ui` rebased onto origin/main a1213bb**, 66 commits, fast-forward again; 832 tests passed, UI builds.
