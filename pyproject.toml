@@ -35,6 +35,10 @@ compat = ["just-dna-pipelines[compat]"]
 [tool.uv.sources]
 just-dna-pipelines = { workspace = true }
 webui = { workspace = true }
+# TRIAL BRANCH ONLY (format 0.14 preview, never merged or released): upstream build/014-rm652.
+just-dna-format = { git = "https://github.com/dna-seq/just-dna-compiler", rev = "242dc2469e790cc89f9aa8cc45569d50ea106fc4", subdirectory = "schema" }
+just-dna-compiler = { git = "https://github.com/dna-seq/just-dna-compiler", rev = "242dc2469e790cc89f9aa8cc45569d50ea106fc4", subdirectory = "compiler" }
+just-dna-enricher = { git = "https://github.com/dna-seq/just-dna-compiler", rev = "242dc2469e790cc89f9aa8cc45569d50ea106fc4", subdirectory = "enricher" }
 # No `path =` / `editable =` sources outside this repo, ever. They make `uv sync` fail on every
 # machine that lacks the sibling checkout ("Distribution not found at: file:///..."), including CI
 # and containers. Workspace members only; everything else comes from PyPI with a version pin.
