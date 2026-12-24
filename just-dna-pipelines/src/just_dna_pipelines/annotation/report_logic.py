@@ -4032,6 +4032,9 @@ def readme_lines(module_dir: Optional[Path]) -> list[str]:
     return (module_dir / "README.md").read_text(encoding="utf-8").splitlines()
 
 
+_TIER_ITEM = re.compile(r"[-*]\s+\*\*Tiers?\s*[.:]?\s*\*\*\s*[.:]?\s*(.+?)(?:\n\s*\n|$)", re.S | re.I)
+
+
 def readme_tier_text(module_dir: Optional[Path]) -> str:
     """The README's own words on what its tier letters mean: the first paragraph outside a table that speaks of
     "the tier" or "tiers" (statin's "The tier says what kind of evidence stands behind a row. **G** is ..."), with
@@ -4041,6 +4044,13 @@ def readme_tier_text(module_dir: Optional[Path]) -> str:
     if module_dir is None or not (module_dir / "README.md").exists():
         return ""
     text = (module_dir / "README.md").read_text(encoding="utf-8")
+    # A list item labelled "**Tiers.**" (or "**Tier:**") is the module's own key, wherever its section is: cognitive
+    # 3.0.0 defines A, B and E under "How the rows were chosen", and the report said it explained none (the lead,
+    # 654686412).
+    for item in re.split(r"\n(?=\s*[-*] )", text):
+        found = _TIER_ITEM.match(item.strip())
+        if found:
+            return re.sub(r"(\*\*|__|\*|`)", "", " ".join(found.group(1).split()))
     for block in re.split(r"\n\s*\n", text):
         lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
         if not lines or any(ln.startswith(("|", "#", "```")) for ln in lines):

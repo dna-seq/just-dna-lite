@@ -4344,3 +4344,26 @@ def test_a_drawn_disease_bar_takes_its_colour_from_the_readers_copies() -> None:
     apply_effect_bars(rows)
     assert [v["effect_bar"]["tone"] for v in rows] == ["risk", "neutral"]
     assert rows[0]["effect_bar"]["colour"] != rows[1]["effect_bar"]["colour"]
+
+
+@pytest.mark.parametrize(("readme", "said"), [
+    ("# M\n\n## How the rows were chosen\n\n- **Tiers.** A: repeated (2 rows). E: a candidate gene,\n  pooled (1 row).\n"
+     "- **Effect alleles.** As printed.\n", "A: repeated (2 rows). E: a candidate gene, pooled (1 row)."),
+    ("# M\n\n- **Tier:** G is a guideline.\n", "G is a guideline."),
+    ("# M\n\nThe tier says what kind of evidence stands behind a row. **G** is a guideline.\n",
+     "The tier says what kind of evidence stands behind a row. G is a guideline."),
+    ("# M\n\n- **Effect alleles.** As printed.\n", ""),
+], ids=["list-item-in-any-section", "colon-label", "paragraph", "none"])
+def test_the_module_s_tier_key_is_read_wherever_its_readme_states_it(tmp_path, readme, said) -> None:
+    """The lead, 654686412: cognitive 3.0.0 defines A, B and E as a list item under "How the rows were chosen", and
+    the report said the module explains none of its letters."""
+    (tmp_path / "README.md").write_text(readme, encoding="utf-8")
+    assert report_logic.readme_tier_text(tmp_path) == said
+
+
+def test_no_tier_tooltip_states_a_fixed_scale() -> None:
+    """An E badge was explained by "S the strongest, then A, B, C, D" (the lead, 654686412)."""
+    variants = [_build_variant({**_trait_row("rs1", 0.0, "risk"), "flags": ["tier:E"]}, {})]
+    html = " ".join(_render(other_modules=[_module_data(variants)]).split())
+    assert "S the strongest" not in html and "from S, its strongest" not in html
+    assert "this module's own letters" in html
