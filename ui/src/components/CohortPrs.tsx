@@ -14,6 +14,8 @@ import {
 } from "../api/client";
 import { Notice } from "./Fomantic";
 import { PrsByTrait } from "./PrsByTrait";
+import { useWide } from "./DataGrid";
+import { PrsScoreGrid } from "./PrsScoreGrid";
 import { PrsTraitPicker } from "./PrsTraitPicker";
 
 const PGS_ID = /^PGS\d{6}$/;
@@ -108,6 +110,7 @@ export function CohortPrsTab(props: {
   /** Whom a score is computed for, in the buttons' words: a sample alone is "this sample". */
   const everyone = () => (props.members.length === 1 ? "this sample" : "everyone");
   const [selected, setSelected] = createSignal<Set<string>>(new Set());
+  const wide = useWide();
   const [typed, setTyped] = createSignal("");
   const [query, setQuery] = createSignal("");
   const [job, setJob] = createSignal<JobView | null>(null);
@@ -280,7 +283,14 @@ export function CohortPrsTab(props: {
           <Show when={view() === "traits"}>
             <PrsByTrait prs={prs()!} query={query()} label={props.label} ordinal={ordinal} chart={props.chart} summary={props.summary} />
           </Show>
-          <Show when={view() === "scores"}>
+          <Show when={view() === "scores" && wide()}>
+            {/* Remade when the people or the right to score change: a grid's columns are fixed when it is made. */}
+            <Show when={`${props.members.join("|")}#${canScore()}`} keyed>
+              <PrsScoreGrid scores={scores()} members={props.members} label={props.label} notReady={prs()?.not_ready ?? {}}
+                            ordinal={ordinal} canScore={canScore()} selected={selected()} onSelect={setSelected} />
+            </Show>
+          </Show>
+          <Show when={view() === "scores" && !wide()}>
           <div class="prs-table-wrap">
             <table class="ui very basic compact table prs-table">
               <thead>
@@ -317,7 +327,7 @@ export function CohortPrsTab(props: {
                         </Show>
                       </td>
                       <For each={props.members}>
-                        {(id) => <td><PrsResult cell={score.results[id]} notReady={prs()?.not_ready[id]} /></td>}
+                        {(id) => <td data-label={props.label(id)}><PrsResult cell={score.results[id]} notReady={prs()?.not_ready[id]} /></td>}
                       </For>
                     </tr>
                   )}

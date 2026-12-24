@@ -1,5 +1,5 @@
 import { createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
-import { cellText, DataGrid } from "./DataGrid";
+import { cellText, DataGrid, useWide } from "./DataGrid";
 import {
   ApiError,
   exportVcf,
@@ -18,16 +18,10 @@ const whenFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", tim
 const size = (bytes: number): string => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.ceil(bytes / 1e3))} kB`);
 const count = (n: number | null | undefined): string => (n === null || n === undefined ? "not recorded" : n.toLocaleString());
 
-const WIDE = "(min-width: 601px)";
-
 /** A table file: Tabulator on a screen wider than 600 px, a card per row on a phone (the lead's scope for Tabulator,
  * 2026-12-24: small screens keep cards, as the report does). */
 export function FileTable(props: { load: (ask: TableAsk) => Promise<TablePage>; label: string }) {
-  const query = window.matchMedia(WIDE);
-  const [wide, setWide] = createSignal(query.matches);
-  const follow = (e: MediaQueryListEvent) => setWide(e.matches);
-  query.addEventListener("change", follow);
-  onCleanup(() => query.removeEventListener("change", follow));
+  const wide = useWide();
   return (
     <Show when={wide()} fallback={<PagedTable load={props.load} label={props.label} />}>
       <DataGrid load={props.load} label={props.label} pageSize={PAGE} />

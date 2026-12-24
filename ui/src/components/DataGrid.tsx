@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, onCleanup, onMount, Show, type Accessor } from "solid-js";
 import { TabulatorFull as Tabulator, type ColumnDefinition } from "tabulator-tables";
 import "tabulator-tables/dist/css/tabulator_simple.min.css";
 import type { TableAsk, TablePage } from "../api/client";
@@ -11,6 +11,16 @@ export function cellText(value: unknown): string {
   if (Array.isArray(value)) return value.map(cellText).join(", ");
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
+}
+
+/** Whether the window is wider than 600 px, where large tables are grids; under it they are cards, as in the report. */
+export function useWide(): Accessor<boolean> {
+  const query = window.matchMedia("(min-width: 601px)");
+  const [wide, setWide] = createSignal(query.matches);
+  const follow = (e: MediaQueryListEvent) => setWide(e.matches);
+  query.addEventListener("change", follow);
+  onCleanup(() => query.removeEventListener("change", follow));
+  return wide;
 }
 
 const NUMERIC = /^(u?int|float|decimal)/i;

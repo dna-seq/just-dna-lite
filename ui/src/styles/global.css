@@ -623,6 +623,16 @@ body:has(.faq-page) { background: #f9fafb; }
 .data-grid .tabulator .tabulator-row.tabulator-row-even .tabulator-frozen { background: #f8fafc; }
 .data-grid .tabulator .tabulator-footer { background: #f3f6f8; border-top: 1px solid #d9e2ec; }
 .data-grid .tabulator .tabulator-footer .tabulator-page.active { background: #00b5ad; color: #fff; border-color: #00b5ad; }
+.prs-score-grid.tabulator .tabulator-cell { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+.prs-score-grid.tabulator .tabulator-cell .prs-cell { white-space: nowrap; }
+.prs-score-grid.tabulator .tabulator-cell[tabulator-field="trait"] { flex-direction: column; align-items: flex-start !important; justify-content: center !important; }
+/* The plain By score table on a phone: Fomantic stacks it; each person's result names them, the header row goes. */
+@media (max-width: 600px) {
+  .ui.table.prs-table:not(.unstackable) > thead > tr > th:not(.tick) { display: none !important; }
+  .prs-table td[data-label]::before { content: attr(data-label); display: block; font-size: 0.85em; font-weight: 700; color: #52606d; }
+}
+.prs-score-grid.tabulator .tabulator-row.tabulator-selected, .prs-score-grid.tabulator .tabulator-row.tabulator-selected .tabulator-frozen { background: #d5f0ee; }
+.prs-score-grid.tabulator .tabulator-row.tabulator-selected:hover, .prs-score-grid.tabulator .tabulator-row.tabulator-selected:hover .tabulator-frozen { background: #c3e8e5; }
 /* On a phone a table file is a card per row, each cell naming its column; the column names above stay as sort chips. */
 @media (max-width: 600px) {
   .paged-table-scroll { max-height: none; border: 0; }
