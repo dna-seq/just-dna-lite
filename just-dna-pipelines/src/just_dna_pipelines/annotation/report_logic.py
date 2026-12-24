@@ -2317,6 +2317,9 @@ def apply_effect_bars(variants: list[dict]) -> bool:
             # The genotype under the bar was inferred, not read: the template draws it paler and says so.
             "inferred": bool(v.get("restored")),
             "unit": short_unit(str(v.get("effect_unit") or "")) if kind != "log-ratio" else "",
+            # The key under the table names the whole unit, as *How it was measured* does: cut at its first comma it
+            # read "Units: a step between the answers never or rarely." (the lead, sleep, 2026-12-24).
+            "key_unit": measured_unit(str(v.get("effect_unit") or "")) if kind != "log-ratio" else "",
             "ends": bar_ends(kind, str(v.get("effect_unit") or "")),
         }
     return bool(placed)
@@ -4236,6 +4239,12 @@ def heritability_bar(name: str, kind: str, cell: str) -> dict:
         return {**bar, "scale": "bound", "text": head.strip(" ,.:"), "note": note}
     low, high = (float(found.group(1)), float(found.group(2))) if found else (float(one.group(1)),) * 2
     percent = (found.group(3) if found else one.group(2)) or "%" in head
+    after = _HERITABILITY_BOUND_AFTER.search(text)
+    if after and not found and (percent or high > 1):
+        # A bound said after its number ("85 % at most", "(twins, an upper value)"): still a bound, never a bar (the
+        # lead on skin's acne, 2026-12-24: a ceiling of 85 % was drawn as a measured 85 %). Words only.
+        word = "at most" if after.group("most") else "at least"
+        return {**bar, "scale": "bound", "text": f"{word} {high:g} %", "note": note}
     if not percent and high <= 1:
         low, high = low * 100, high * 100
     elif not percent:
@@ -4254,6 +4263,12 @@ def heritability_bar(name: str, kind: str, cell: str) -> dict:
 # A figure given as one side of a bound ("under 20 %", "< 0.2", "at least 40 %"), before its number.
 _HERITABILITY_BOUND = re.compile(
     r"(?:\b(?:under|below|less\s+than|up\s+to|at\s+most|over|above|more\s+than|at\s+least|exceeds?)\b|[<>≤≥])\s*~?\s*\d",
+    re.IGNORECASE,
+)
+
+# The same bound said after the figure, anywhere in the cell: "85 % at most", "(twins, an upper value from twin studies)".
+_HERITABILITY_BOUND_AFTER = re.compile(
+    r"\b(?:(?P<most>at\s+most|upper\s+(?:value|bound|limit|estimate)|ceiling)|(?P<least>at\s+least|lower\s+(?:value|bound|limit|estimate)|floor))\b",
     re.IGNORECASE,
 )
 

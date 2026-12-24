@@ -2730,7 +2730,8 @@ def test_the_collapsed_row_shows_a_short_unit_and_the_key_names_it() -> None:
     row = html.split('class="variant-summary')[1].split("</tr>")[0]
     assert "pmid-" not in row and "-0.024, 1 copy" in row
     key = html.split('class="effect-bar-key"')[1].split("</div>")[0]
-    assert "personality trait score per copy of the effect allele" in key and "pmid-" not in key
+    # the key names the whole unit without its dose clause, as *How it was measured* does (the lead, 2026-12-24)
+    assert "Units: personality trait score." in key and "pmid-" not in key
 
 
 def test_every_module_row_follows_the_shared_column_order() -> None:
@@ -2835,7 +2836,7 @@ def test_a_scale_keeps_its_named_ends_and_shows_under_the_effect_header() -> Non
     header = re.search(r'<table class="ui variants">\s*<thead>(.*?)</thead>', html, re.S).group(1)
     assert 'class="effect-scale"' not in header  # two units: the key lists both, the header names neither
     key = html.split('class="effect-bar-key"')[1].split("</div>")[0]
-    assert "cm per copy" in key and "dark brown" in key
+    assert "; cm." in key and "dark brown" in key
 
 
 @pytest.mark.parametrize(("kind", "unit", "ends"), [

@@ -1165,14 +1165,15 @@ function gridRowData(tr, n, people) {
     people.forEach(function(_, slot) {
         const cells = Array.from(tr.querySelectorAll("td.person-" + slot));
         const first = cells[0];
-        if (!first) { data.people.push({html: "", rank: 4, effect: 0}); return; }
+        if (!first) { data.people.push({html: "", rank: 4, effect: 0, finding: ""}); return; }
         const parts = cells.map(function(td) {
             const kind = td.classList.contains("person-missing") ? "pc-missing" : td.classList.contains("genotype-cell") ? "pc-geno"
                 : td.classList.contains("finding-cell") ? "pc-finding" : "pc-effect";
             return '<div class="' + kind + '">' + td.innerHTML + "</div>";
         });
         data.people.push({html: parts.join(""), rank: Number(first.getAttribute("data-rank") || 4), effect: Number(first.getAttribute("data-effect") || 0),
-            side: first.getAttribute("data-rank") === "0" ? "risk" : first.getAttribute("data-side") || ""});
+            side: first.getAttribute("data-rank") === "0" ? "risk" : first.getAttribute("data-side") || "",
+            finding: cells.filter(function(td) { return td.classList.contains("finding-cell"); }).map(function(td) { return td.textContent.trim().toLowerCase(); }).join(" ")});
     });
     data.prot = data.people.some(function(p) { return p.side === "prot"; });
     return data;
@@ -1217,14 +1218,24 @@ function showCompareGrid(tbody, part) {
     // An "i" beside each column name that has an explanation; hovering the header shows it (Anton, 2026-12-24).
     // A tap or a Tab key shows it too (focus), and a click on it never sorts the column (`setupColumnInfo`).
     columns.forEach(function(col) { if (col.headerTooltip && col.title) col.title += '<span class="col-info" tabindex="0" role="note" aria-label="' + gridEscape(col.headerTooltip) + '" data-tip="' + gridEscape(col.headerTooltip) + '"></span>'; });
+    // A person's sort: higher risk first, then the larger effect, then the direction, then the finding's words. Rows
+    // with a direction and no size (skin's Hair colour) tied on the first two, so the sort moved nothing (the lead,
+    // 2026-12-24): where even the words tie for every row, the column offers no sort at all.
+    const SIDE_ORDER = {risk: 0, prot: 1};
+    const personOrder = function(x, y) {
+        return x.rank - y.rank || y.effect - x.effect || (SIDE_ORDER[x.side] ?? 2) - (SIDE_ORDER[y.side] ?? 2)
+            || (x.finding < y.finding ? -1 : x.finding > y.finding ? 1 : 0);
+    };
     people.forEach(function(name, slot) {
         const read = rows.filter(function(r) { return r.people[slot].rank < 2; }).length;
+        const sortable = rows.some(function(r) { return personOrder(r.people[slot], rows[0].people[slot]) !== 0; });
         const risk = rows.filter(function(r) { return r.people[slot].rank === 0; }).length;
         columns.push({
             // The person's file in one line (`compare_report.sample_facts`), its details on hover.
             title: gridEscape(name) + '<span class="grid-sub">' + read + " read" + (risk ? " · <b>" + risk + " higher risk</b>" : "") + "</span>"
                 + (facts[slot] ? '<span class="grid-facts' + (facts[slot].warn ? " facts-warn" : "") + '" title="' + gridEscape(facts[slot].hover) + '">' + (facts[slot].warn ? "&#9888; " : "") + gridEscape(facts[slot].short) + "</span>" : ""),
-            field: "p" + slot, minWidth: 210, cssClass: "person-cell", headerTooltip: "Click to sort by " + name + "'s results: higher risk first, then the larger effect.",
+            field: "p" + slot, minWidth: 210, cssClass: "person-cell", headerSort: sortable,
+            headerTooltip: sortable ? "Click to sort by " + name + "'s results: higher risk first, then the larger effect, then the direction and the result's words." : name + "'s results here all read alike, so there is nothing to sort them by.",
             formatter: function(c) {
                 const person = c.getData().people[slot];
                 const el = c.getElement();
@@ -1232,8 +1243,7 @@ function showCompareGrid(tbody, part) {
                 return person.html;
             },
             sorter: function(a, b, rowA, rowB) {
-                const x = rowA.getData().people[slot], y = rowB.getData().people[slot];
-                return x.rank - y.rank || y.effect - x.effect;
+                return personOrder(rowA.getData().people[slot], rowB.getData().people[slot]);
             }
         });
     });
@@ -2499,7 +2509,7 @@ window.addEventListener("scroll", function() {
     the odds. Grey is neither. The longer the bar, the deeper its colour. The <em>Higher risk</em> and
     <em>Protective</em> labels and the red or green tint of a row follow the module's own marking only, so a
     coloured bar can stand on a row without them.{% else %}This module does not call either end better, so every bar is grey.{% endif %}
-    {% set beta_units = variants | selectattr("effect_bar") | map(attribute="effect_bar") | rejectattr("kind", "equalto", "log-ratio") | map(attribute="unit") | unique | list %}
+    {% set beta_units = variants | selectattr("effect_bar") | map(attribute="effect_bar") | rejectattr("kind", "equalto", "log-ratio") | map(attribute="key_unit") | unique | list %}
     {% if beta_units %}A + value moves toward the higher end of the scale the study's unit names, a − value toward the lower end. Units: {% for u in beta_units %}{% if u %}{{ u }}{% else %}not stated by the module (each bar is relative to the others on its trait only){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}
     {% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("model", "equalto", "genotype") | list %}A bar
     that says "for carriers" is the study's figure for people with {{ "that" if many else "your" }} genotype, compared with people who carry

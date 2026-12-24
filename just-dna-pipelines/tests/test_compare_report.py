@@ -66,6 +66,17 @@ def test_how_two_peoples_rows_at_one_position_compare(rows, kind) -> None:
         assert "inferred" in words
 
 
+@pytest.mark.parametrize(("rows", "words"), [
+    ([None, {"genotype_str": "A/A", "restored": True}, None], "Inferred for Livia only, read for no one"),
+    ([{"genotype_str": "A/G"}, {"genotype_str": "A/A", "restored": True}, None], "Read for Anton only; inferred for Livia"),
+    ([{"genotype_str": "A/A", "restored": True}, {"genotype_str": "A/A", "restored": True}, None],
+     "Inferred for Anton, Livia only, read for no one"),
+])
+def test_a_position_some_people_lack_never_calls_an_inferred_genotype_read(rows, words) -> None:
+    """The lead, 2026-12-24: the badge counted inferred genotypes as read ("Read for Mom only" over "A/A inferred")."""
+    assert compare_report.compare_kind(rows, ["Anton", "Livia", "Mia"]) == ("one", words)
+
+
 def test_rows_are_joined_by_position_labelled_and_differences_come_first() -> None:
     anton = _module([_row("rs1", ["A", "G"]), _row("rs2", ["G", "G"]), _row("rs3", ["C", "T"])])
     livia = _module([_row("rs1", ["A", "G"]), _row("rs2", ["A", "G"]), _row("rs4", ["T", "T"])])

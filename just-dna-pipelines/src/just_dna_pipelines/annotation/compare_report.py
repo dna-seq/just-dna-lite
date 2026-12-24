@@ -53,7 +53,15 @@ def compare_kind(rows: list[Optional[dict]], labels: list[str]) -> tuple[str, st
     genotypes "same" (noting an inferred one), else "different", split by whether every genotype was read."""
     present = [(r, label) for r, label in zip(rows, labels) if r is not None]
     if len(present) < len(rows):
-        return "one", "Read for " + ", ".join(label for _, label in present) + " only"
+        # "Read" names only genotypes read from the file; an inferred one is said apart (the lead, 2026-12-24: MAP3K11
+        # said "Read for Mom only" over Mom's "A/A inferred", and a fold inferred for all said "Read for six people").
+        read = [label for r, label in present if not r.get("restored")]
+        inferred = [label for r, label in present if r.get("restored")]
+        if not inferred:
+            return "one", "Read for " + ", ".join(read) + " only"
+        if not read:
+            return "one", "Inferred for " + ", ".join(inferred) + " only, read for no one"
+        return "one", "Read for " + ", ".join(read) + " only; inferred for " + ", ".join(inferred)
     genotypes = {_same_genotype_key(r.get("genotype_str") or "") for r, _ in present}
     all_read = not any(r.get("restored") for r, _ in present)
     if len(genotypes) == 1:
