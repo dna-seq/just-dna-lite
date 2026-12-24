@@ -23,6 +23,13 @@ its own side's seats. The correspondence and reviser seats in this repository ar
 - **The forge is what both sides see.** What the other lead must know goes there: the trunk, a plan item, an
   issue. A work item is claimed before work (`bin/claim.sh` in the kit, `_RM<n>` or `_I<n>`): the claim the forge
   took first wins, and the other lead does not build the same item.
+- **Read the twin's trunk and write its story** (winternewt, 2026-12-24: "why don't you have trunk watcher/pull? You
+  need to see what Anton's side does and record the story at least"). The trunk watcher's lines wait for the next
+  prompt; at each start and at each such line, fast-forward `main` (`git merge --ff-only origin/main`: the clone pulls
+  by rebase, which a dirty tree refuses), read the commits since the read mark `LEAD_WINTERNEWT_READ_TO`, add a dated
+  entry to `LEAD_WINTERNEWT_TWIN.md` (what now works, by seat, and what touches this side's items or ledgers), then
+  commit the mark at the new head. Before it, the watcher's lines were let go unread and the clone sat 18 commits
+  behind. Agreed: nothing checks it.
 - **Either owner's word decides, and is executed with no reconciliation** (the owners, 2026-11-18: "Consider us
   both equal owner's so either side's decision is executed without reconciliation ... Consider written solution
   as orally discussed and agreed by both parties by omission"). A question goes to one desk only: the side whose
