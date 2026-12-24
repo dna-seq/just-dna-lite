@@ -11,9 +11,10 @@ beside this file.
   (654811818). I asked the lead (654811885) to have the backend serve `family_role`/`family_id` on `GET /api/samples`.
   Scratch: the data disk's `runs/kinship/` (`stub.py PORT`, the API with the contract's routes stubbed in front, a
   made-up seven-person family; `shots.py BASE OUT`). Server stopped.
+- **Anton asked (654814418) whether relatedness was validated on the O-family: no, the backend is not pushed anywhere; answered (654814605), asked the lead for a run on the seven (module-review-sleep6 has them). The stub's red rows were invented; label invented data as such in pictures.**
 - **When `exomes-kinship` lands:** click the Family tab, Run and Details through on real pairs (not the stub); style the
   comparison report's relatedness table (item 4) once the lead's template has it.
-- **Sleep items committed, tests pass (601), NOT yet viewed on the page:** the data disk's `runs/sleep-items/` has the pair rendered with them (`out/`) and `check.py PAGE OUT` (pass an absolute PAGE; its grid row click still needs fixing). View, post pictures to the lead (654805276), then: column filters, check-report's 50 failures, the map.
+- **Sleep items done (495c690), viewed on the pair and posted to the lead (654814896).** Next: column filters, check-report's 50 failures, the map.
 
 ## State at ~00:00 CET, 2026-12-25 (Anton present; read this first)
 
