@@ -360,6 +360,56 @@
 </div>
 {% endmacro %}
 
+{#- A module with a tab of its own (its per-position rows; Longevity Map reads APOE as its pair) shows its gene types
+    inside that tab, beside its other findings; this section keeps a line per result linking there (Anton,
+    2026-12-24: "if a module has multiallelic variant it should be also rendered as a subsection inside those
+    modules"). Only on a tabbed page: on one long page the blocks stay here. The blocks move, never copied, so every
+    id stays one. -#}
+{% set home_tabs = {} %}
+{% if multi_section %}
+    {% if longevity %}{% set _ = home_tabs.update({"longevitymap": module_display_names.get("longevitymap", "Longevity Variants")}) %}{% endif %}
+    {% for m in other_modules or [] %}{% set _ = home_tabs.update({m.module_name: m.display_name}) %}{% endfor %}
+    {% for m in pgx_compare | default([]) %}{% set _ = home_tabs.update({m.module_name: m.display_name}) %}{% endfor %}
+{% endif %}
+
+{% macro trait_module(mod, who) %}
+    <article class="trait-module" id="{{ mod.anchor or ("module-" ~ mod.module_name) }}">
+        {% if multi_section %}
+        <h3>{{ mod.display_name }}</h3>
+        {% if mod.description %}<p class="section-intro">{{ mod.description }}</p>{% endif %}
+        {% endif %}
+        {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
+
+        {% if mod.genes|length > 1 %}
+        <div class="trait-glance">
+            <p class="trait-glance-title">{{ who.results }}</p>
+            <ul>
+                {% for gene in mod.genes %}<li><a href="#phenotype-{{ gene.gene }}{{ who.id }}">{{ result_headline(gene) }}</a></li>{% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% for gene in mod.genes %}
+        {{ trait_result(gene, who) }}
+        {% endfor %}
+
+        {#- After the results and closed: each result already explains its own terms (it is often read
+            alone), so an open explanation above it read as the same paragraph twice. The result comes
+            first; the rule is one click away for a reader who wants it. -#}
+        {% if mod.how_it_works %}
+        <details class="trait-how">
+            <summary>How this works</summary>
+            {% for para in mod.how_it_works %}<p>{{ para }}</p>{% endfor %}
+        </details>
+        {% endif %}
+
+        {% if mod.members %}
+        <p class="trait-glance-title">The DNA positions this trait reads</p>
+        {{ members_table(mod, who) }}
+        {% endif %}
+    </article>
+{% endmacro %}
+
 {% if phenotype_modules %}
 <section class="report-section" id="phenotypes" data-tab-label="{{ gene_results_title }}">
     {% if multi_section %}
@@ -407,41 +457,29 @@
     {% for mod in phenotype_modules %}{% set pl = mod.person_label %}
     {#- In a comparison each module's block is one named person's (their file, their DNA), never "you". -#}
     {% set who = {"file": (pl ~ "'s file") if pl else "your file", "File": (pl ~ "'s file") if pl else "Your file", "DNA": (pl ~ "'s DNA") if pl else "Your DNA", "you": pl or "you", "your": (pl ~ "'s") if pl else "your", "yours": (pl ~ "'s") if pl else "yours", "Yours_letters": (pl ~ "'s letters") if pl else "Your letters", "results": (pl ~ "'s results") if pl else "Your results", "id": ("-" ~ mod.person_slot) if pl else ""} %}
-    <article class="trait-module" id="{{ mod.anchor or ("module-" ~ mod.module_name) }}">
-        {% if multi_section %}
+    {% if home_tabs.get(mod.module_name) %}
+    {#- Its blocks sit in the module's own tab: here a line per result, each a link that opens that tab. -#}
+    <article class="trait-module trait-elsewhere">
         <h3>{{ mod.display_name }}</h3>
-        {% if mod.description %}<p class="section-intro">{{ mod.description }}</p>{% endif %}
-        {% endif %}
-        {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
-
-        {% if mod.genes|length > 1 %}
-        <div class="trait-glance">
-            <p class="trait-glance-title">{{ who.results }}</p>
-            <ul>
-                {% for gene in mod.genes %}<li><a href="#phenotype-{{ gene.gene }}{{ who.id }}">{{ result_headline(gene) }}</a></li>{% endfor %}
-            </ul>
-        </div>
-        {% endif %}
-
-        {% for gene in mod.genes %}
-        {{ trait_result(gene, who) }}
-        {% endfor %}
-
-        {#- After the results and closed: each result already explains its own terms (it is often read
-            alone), so an open explanation above it read as the same paragraph twice. The result comes
-            first; the rule is one click away for a reader who wants it. -#}
-        {% if mod.how_it_works %}
-        <details class="trait-how">
-            <summary>How this works</summary>
-            {% for para in mod.how_it_works %}<p>{{ para }}</p>{% endfor %}
-        </details>
-        {% endif %}
-
-        {% if mod.members %}
-        <p class="trait-glance-title">The DNA positions this trait reads</p>
-        {{ members_table(mod, who) }}
-        {% endif %}
+        <p class="trait-text">These results sit in the <a href="#{{ mod.anchor or ("module-" ~ mod.module_name) }}">{{ home_tabs[mod.module_name] }}</a> tab, beside the module's other findings:</p>
+        <ul>
+            {% for gene in mod.genes %}<li><a href="#phenotype-{{ gene.gene }}{{ who.id }}">{{ result_headline(gene) }}</a></li>{% endfor %}
+        </ul>
     </article>
+    {% else %}
+    {{ trait_module(mod, who) }}
+    {% endif %}
     {% endfor %}
 </section>
+
+{% for mod in phenotype_modules if home_tabs.get(mod.module_name) %}{% set pl = mod.person_label %}
+{% set who = {"file": (pl ~ "'s file") if pl else "your file", "File": (pl ~ "'s file") if pl else "Your file", "DNA": (pl ~ "'s DNA") if pl else "Your DNA", "you": pl or "you", "your": (pl ~ "'s") if pl else "your", "yours": (pl ~ "'s") if pl else "yours", "Yours_letters": (pl ~ "'s letters") if pl else "Your letters", "results": (pl ~ "'s results") if pl else "Your results", "id": ("-" ~ mod.person_slot) if pl else ""} %}
+<section class="report-section trait-in-module" id="{{ mod.anchor or ("module-" ~ mod.module_name) }}-tab" data-tab-label="{{ home_tabs[mod.module_name] }}">
+    <p class="section-kicker">{{ gene_results_title }}</p>
+    <p class="section-intro">Some results of this module are read from several positions of one gene together, the pair of
+        gene versions {% if pl %}{{ pl }} carries{% else %}you carry{% endif %} deciding the result. They are also listed in the
+        <a href="#phenotypes">{{ gene_results_title }}</a> tab with every other module's.</p>
+    {{ trait_module(mod, who) }}
+</section>
+{% endfor %}
 {% endif %}

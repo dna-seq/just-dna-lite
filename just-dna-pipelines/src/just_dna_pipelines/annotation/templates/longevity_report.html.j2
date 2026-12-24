@@ -350,7 +350,7 @@ h2 {
 /* The sticky tab bar covers the top of the window: anything scrolled to stops below it (`--tabbar-h`, set by
    setupReportTabs). */
 main.tabs-on .report-section, main.tabs-on .table-toolbar, main.tabs-on .table-search, main.tabs-on tr[id],
-main.tabs-on :is(h2, h3, h4)[id], main.tabs-on summary[id] {
+main.tabs-on :is(h2, h3, h4)[id], main.tabs-on summary[id], main.tabs-on article[id] {
     scroll-margin-top: calc(var(--tabbar-h, 3.5rem) + 0.75rem);
 }
 .table-search { scroll-margin-bottom: 1rem; }
@@ -1860,6 +1860,9 @@ function setupReportTabs() {
     };
     measureBar();
     window.addEventListener("resize", measureBar);
+    // The bar wraps to another row when the topic list opens beside a tab (main narrows by its width) and no window
+    // resize follows: a link then landed under the fourth row at 1500 px. Measure whenever the bar's own size changes.
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(measureBar).observe(bar);
     const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
     if (target) activateTabFor(target); else activateReportTab("overview");
     const deferredTable = !target && location.hash ? deferredIndex()[location.hash.slice(1)] : null;

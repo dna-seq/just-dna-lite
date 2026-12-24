@@ -1535,3 +1535,31 @@ class TestASetAsideReadingIsShownNotUsed:
         assert sites[int(C19_4244285.split(":")[1])]["dropped"]["qual"] == 12.4
         assert sites[int(C19_4244285.split(":")[1])]["dropped"]["AD"] == [25, 8]
         assert sites[int(C19_3758581.split(":")[1])]["dropped"] is None
+
+
+def test_a_module_with_a_tab_of_its_own_shows_its_gene_types_there_and_the_shared_tab_links_to_them(tmp_path) -> None:
+    """Anton, 2026-12-24: a module whose results include gene types shows them inside its own tab too. Its blocks move
+    into a section labelled with the module's tab, and the shared tab keeps a link per result; every id stays one. (Such
+    a page always has two sections, so it is always tabbed.)"""
+    gene = _cyp_panel()
+    ref_all = {_S1: ["G", "G"], _S2: ["G", "G"], _S3: ["C", "C"], _S4: ["G", "G"], _S5: ["A", "A"]}
+    path = tmp_path / "drug_response_phenotypes.parquet"
+    _write_calls([call_gene("drug_response", gene, _evidence(gene, ref_all))], path)
+    manifest = SimpleNamespace(modules=[SimpleNamespace(module="drug_response", kind="variant", phenotypes_path=str(path))])
+    mods = report_logic.build_phenotype_report_data(manifest, tmp_path, {})
+    anchor = mods[0]["anchor"]
+    assert anchor == "module-drug_response-pairs"
+    html = report_logic.report_environment().get_template("longevity_report.html.j2").render(
+        report_title="t", report_description="d", preview_row_limit=10, user_name="t", sample_name="s",
+        longevity=None, pgx_modules=[], phenotype_modules=mods, credits=[],
+        other_modules=[{"module_name": "drug_response", "display_name": "Drug Panel", "variants": [], "summary": {}}],
+        module_provenance=[], module_exclusions=[], module_display_names={}, umami_script_tag="")
+    ids = re.findall(r'\sid="([^"]+)"', html)
+    assert len(ids) == len(set(ids)), sorted(i for i in set(ids) if ids.count(i) > 1)
+    sections = re.split(r"(?=<section )", html)
+    holder = next(s for s in sections if f'id="{anchor}"' in s)
+    shared = next(s for s in sections if 'id="phenotypes"' in s)
+    assert 'data-tab-label="Drug Panel"' in holder.split(">", 1)[0]
+    assert holder is not shared and 'id="phenotype-CYP2C19"' in holder
+    assert f'href="#{anchor}"' in shared and 'href="#phenotype-CYP2C19"' in shared
+    assert "These results sit in the" in shared

@@ -1,4 +1,5 @@
 import { createResource, createSignal, For, Show } from "solid-js";
+import { SpeciesIcon } from "./SpeciesIcon";
 import { changeSampleDetails, getSampleDetails, listSpecies, type SampleDetails, type SampleInfo, type Species } from "../api/client";
 import { SaveNote, type SaveState } from "./CohortPanel";
 
@@ -116,9 +117,14 @@ export function SampleDetailsForm(props: {
                 {(field) => (
                   <div class="field">
                     <label for={id(field.key)}>{field.label}</label>
-                    <input id={id(field.key)} type="text" value={value(field.key)} readOnly={props.readOnly}
-                           list={optionsFor(field) ? id(`${field.key}-options`) : undefined}
-                           onInput={(event) => set(field.key, event.currentTarget.value)} />
+                    <div classList={{ "species-field": field.key === "species" }}>
+                      <Show when={field.key === "species" && value("species").trim()}>
+                        <SpeciesIcon id={chosen()?.id ?? null} label={chosen()?.common_name ?? value("species")} size={26} />
+                      </Show>
+                      <input id={id(field.key)} type="text" value={value(field.key)} readOnly={props.readOnly}
+                             list={optionsFor(field) ? id(`${field.key}-options`) : undefined}
+                             onInput={(event) => set(field.key, event.currentTarget.value)} />
+                    </div>
                     <Show when={optionsFor(field)}>
                       {(options) => <datalist id={id(`${field.key}-options`)}><For each={options()}>{(o) => <option value={o} />}</For></datalist>}
                     </Show>

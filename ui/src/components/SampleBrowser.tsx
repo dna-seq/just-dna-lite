@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { SpeciesIcon } from "./SpeciesIcon";
 import {
   addExampleCohort,
   changeCohort,
@@ -241,6 +242,7 @@ function SampleEditor(props: {
                     <div class="sample-card-head">
                       <button type="button" class="sample-select" onClick={() => props.onOpen(sample.sample_id)}>
                         <i class="chevron right icon" aria-hidden="true" />
+                        <SpeciesIcon id={sample.species_id} label={sample.species || (sample.species_id === "homo_sapiens" ? "Human (no species given)" : null)} size={30} />
                         <span class="sample-name">
                           <span class="sample-title">{sample.label ?? sample.sample}</span>
                           <span class="sample-sub">

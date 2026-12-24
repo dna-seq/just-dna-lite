@@ -3,6 +3,40 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at ~22:15 CET, 2026-12-24 (Anton present again since ~21:50; read this first)
+
+- **Pushed 9e24f14: species icons, option B** (`ui/src/components/SpeciesIcon.tsx`, generated from the data disk's
+  `runs/species-icons/src/`; licences in `ui/public/third-party-notices.txt`). Shown in editor rows, banner, cohort
+  chips, details form, Catalog. Posted under Anton's pick (654798306). Scratch installation with eight species:
+  `runs/species-icons/inst/` (`serve.sh`, port 3919), click script `runs/species-icons/shots.py`.
+- **The writer's documentation pictures: sent** (654800960, ten JPGs; facts on the old features answered in 654797283).
+  Scripts `runs/doc-shots/shots.py`, `retake.py`; Anton's single report at today's code `runs/doc-shots/single/`.
+  Re-scored the cohort's eight PGS ids (job 20261224T210511Z-f71e45b4) because its old cohort job had gone.
+- **Next, in order:**
+  1. **Tabulator in the app** (the lead's 654797111, Anton's word "let's rebuild large tables to tabulator"; answered
+     654799697): 6.7.1 bundled as an npm dependency of `ui/` (Anton's word relayed is the go for the dependency), one
+     Solid wrapper; data-file viewer (`PagedTable`, remote mode on the existing routes) first, then By score, then the
+     score picker; cards under 600 px; extend `scripts/ui_click`'s click-through.
+  2. **check-report on a single report of every module: 50 failures**, `ancestry` and `bars` on variants several modules
+     list (rs429358, rs7412, rs10455872, rs738408): it seems to pair a row with the same variant's row in another
+     module. Pre-existing (the 07:50 report of the same sample failed them too). Log `runs/doc-shots/single-7021882.log`.
+  3. **The app's live score chart puts a person's label over the percentile marks** (picture 8 of 654800960): give the
+     app the report's `_percentile_labels_on_top` treatment, or ask the lead to apply it in the served spec.
+  4. The map, when the lead serves `lat`/`lon`.
+
+## State at ~22:00 CET, 2026-12-24 (Anton away, unattended since ~21:15)
+
+- **Pushed a2744f8: a module's gene types inside its own tab** (Anton's 654775740, done; posted with five pictures under
+  it, 654796458). Longevity genetics and the statins module hold their pairs; the shared tab lists links. Also fixed: a
+  result block (`article[id]`) had no scroll margin, and the tab bar's height was not measured again when the topic
+  list made it wrap (now a ResizeObserver on the bar). Render at a2744f8: the data disk's `runs/gene-types-home/`
+  (`pair.sbatch`, `click.py PAGE OUT`), check-report 45,535 passed, 0 failed.
+- **Answered the curation lead (654791838):** the dose of a unit cut at its first comma is not lost; *How it was
+  measured* reads the whole unit and the bar counts copies. Offered to test units naming a dose in other words.
+- Anton's PLINK question was answered by correspondence (just-vcf roadmap link); nothing of mine.
+- **Next:** the map (item 6) still waits on the lead's `lat`/`lon` (654785680; origin had no such commit at 21:55).
+  Meanwhile species icons, option B (decided by Anton, 654772518; block below at ~21:00), `unattended`.
+
 ## State at ~22:45 CET, 2026-12-24 (Anton present; read this first)
 
 - **Pushed 7a9afd5: the Ancestry tab, items 1 to 5 of the lead's 654778202** (the report has 1 to 4; on a phone it
