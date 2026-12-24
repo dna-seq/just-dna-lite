@@ -129,6 +129,70 @@ def test_the_comparison_renders_every_persons_row_and_writes_a_manifest(monkeypa
             assert f'data-row="{r["row_target"]}" data-person="{label}"' in html, (r["row_target"], label)
 
 
+def _two_person_page(monkeypatch, tmp_path) -> Path:
+    same = {"m": ("1.0.0", "sha256:aa")}
+    a = _built([_module([_row("rs1", ["A", "G"]), _row("rs2", ["C", "T"])])], same)
+    b = _built([_module([_row("rs1", ["G", "G"])])], same)
+    builts = iter([a, b])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    return compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out")
+
+
+def test_check_report_holds_each_persons_cells_to_their_own_record(monkeypatch, tmp_path) -> None:
+    """A cohort page's bars and study figures were not checked at all: 790 of 793 findings on a seven-person page
+    read "row not in the manifest" (2026-12-24). With the rows recorded, each person's cells are checked."""
+    from just_dna_pipelines.annotation import report_check
+
+    path = _two_person_page(monkeypatch, tmp_path)
+    findings = report_check.check_report(path, layout=False)
+    assert not [f for f in findings if f.outcome == "failed"], [f for f in findings if f.outcome == "failed"]
+    assert not [f for f in findings if "row not in the manifest" in f.detail]
+    assert not [f for f in findings if f.check == "manifest"]            # the manifest is read, not set aside
+    cohort = [f for f in findings if f.check == "cohort"]
+    # rs2 is Anton's alone: Livia's cell there is checked to show no result of hers.
+    assert any(f.where.endswith("· Livia") and f.detail == "no row, and no effect shown" for f in cohort)
+    assert any("every recorded cell is on the page (4)" in f.detail for f in cohort)
+
+
+@pytest.mark.parametrize("tamper", ["drop_a_cell", "unknown_person", "old_manifest", "effect_without_a_row"])
+def test_check_report_catches_a_cohort_page_that_disagrees_with_its_record(monkeypatch, tmp_path, tamper) -> None:
+    from just_dna_pipelines.annotation import report_check
+
+    # The effect case needs rows that draw a bar: the fixture the other checker tests use.
+    path = (_checked_comparison(monkeypatch, tmp_path) if tamper == "effect_without_a_row"
+            else _two_person_page(monkeypatch, tmp_path))
+    manifest_path = path.with_suffix(".manifest.json")
+    manifest = json.loads(manifest_path.read_text())
+    html = _page(path)
+    if tamper == "drop_a_cell":
+        # The page loses every cell of one person at one position, while the record still holds it.
+        target = next(r["row_target"] for r in manifest["rows"] if r["people"]["Livia"] is not None)
+        mark = f'data-row="{target}" data-person="Livia"'
+        assert mark in html
+        path.write_text(html.replace(mark, f'data-row="{target}" data-person="Somebody"'))
+        expected = ("failed", "the manifest has no entry")
+    elif tamper == "unknown_person":
+        for row in manifest["rows"]:
+            row["people"]["Ghost"] = None
+        manifest_path.write_text(json.dumps(manifest))
+        expected = ("failed", "recorded cell(s) are not on the page")
+    elif tamper == "effect_without_a_row":
+        # The record says Anton has no row at a position where the page draws his effect.
+        row = next(r for r in manifest["rows"] if r["people"]["Anton"] is not None
+                   and (r["people"]["Anton"].get("effect") or {}).get("model"))
+        row["people"]["Anton"] = None
+        manifest_path.write_text(json.dumps(manifest))
+        expected = ("failed", "an effect is shown where the run has no row")
+    else:
+        manifest.pop("rows_recorded")
+        manifest.pop("rows")
+        manifest_path.write_text(json.dumps(manifest))
+        expected = ("not_assessed", "records no rows")
+    findings = report_check.check_report(path, layout=False)
+    assert any(f.outcome == expected[0] and expected[1] in f.detail for f in findings), [
+        (f.check, f.outcome, f.detail) for f in findings if f.outcome != "passed"]
+
+
 @pytest.mark.parametrize(("modules", "pairs", "named"), [(1, False, True), (1, True, True), (2, False, False)],
                          ids=["one-module", "one-module-with-gene-pairs", "two-modules"])
 def test_a_comparison_of_one_module_names_it_in_its_title(monkeypatch, tmp_path, modules, pairs, named) -> None:
@@ -777,7 +841,9 @@ def test_check_report_reads_a_comparison_per_person(monkeypatch, tmp_path, anton
     assert {w.split("(")[-1].rstrip(")") for w in summaries} == {"Anton", "Livia"}
     # The position's studies table, shown once under everyone's results, is set against the shared Evidence cell.
     assert {f.where for f in findings if f.check == "evidence"} == {"rs1 C/T", "rs2 C/T"}
-    assert exit_code(findings) == 4  # the comparison's manifest has no rows: not assessed, never passed
+    # The comparison's manifest records each person's rows, so every check ran: nothing is left not assessed.
+    assert not [f for f in findings if f.outcome == "not_assessed"]
+    assert exit_code(findings) == 0
 
 
 @pytest.mark.parametrize(("old", "new", "check", "said"), [

@@ -248,9 +248,64 @@ def _check_per_copy_agreement(where: str, record: Optional[dict]) -> list[Findin
                     + ("" if ok else f" ({effect.get('missing') or 'no reason'})"))]
 
 
+@dataclass
+class _PersonCells:
+    """One person's cells of a comparison row (`data-row`, `data-person`), read where a single report's row is
+    read: the checks ask it for the same marks. It has no expanded row of its own, since a comparison's holds
+    everyone's side by side, so what is read from an expanded row is not judged per person."""
+
+    cells: list[Node]
+    parent: Optional[Node] = None
+
+    def find_all(self, tag: Optional[str] = None, cls: Optional[str] = None) -> list[Node]:
+        found = []
+        for cell in self.cells:
+            if (tag is None or cell.tag == tag) and (cls is None or cls in cell.classes()):
+                found.append(cell)
+            found.extend(cell.find_all(tag, cls))
+        return found
+
+
+def _recorded_people(manifest: dict) -> dict[tuple[str, str], Optional[dict]]:
+    """A comparison manifest's rows (`rows_recorded`): each person's record at each position, by the row's target on
+    the page and the person's label; None where that person has no row there."""
+    return {(row["row_target"], label): record
+            for row in manifest.get("rows") or [] for label, record in (row.get("people") or {}).items()}
+
+
+def _check_comparison_row(where: str, tr: Node, people: dict[tuple[str, str], Optional[dict]]) -> list[Finding]:
+    """Each person's cells of one comparison row against that person's own record, as a single report's row is."""
+    by_person: dict[tuple[str, str], list[Node]] = {}
+    for cell in tr.find_all():
+        if "data-row" in cell.attrs and "data-person" in cell.attrs:
+            by_person.setdefault((cell.attrs["data-row"], cell.attrs["data-person"]), []).append(cell)
+    out: list[Finding] = []
+    if not by_person:
+        return [Finding("cohort", "not_assessed", where, "the row's cells name no person; the page predates the record")]
+    for (target, label), cells in by_person.items():
+        mine = f"{where} · {label}"
+        if (target, label) not in people:
+            out.append(Finding("cohort", "failed", mine, f"the page shows a cell the manifest has no entry for ({target})"))
+            continue
+        record = people[(target, label)]
+        own = _PersonCells(cells)
+        shows_result = bool(own.find_all("span", "effect-bar") or own.find_all("div", "study-estimate"))
+        if record is None:
+            # No row for this person at the position: no bar and no study figure may be theirs. Their own reading
+            # may still be shown (a genotype the module gives no result for is said, not hidden).
+            out.append(Finding("cohort", "failed" if shows_result else "passed", mine,
+                               "an effect is shown where the run has no row" if shows_result else "no row, and no effect shown"))
+            continue
+        out.extend(_check_bar(mine, own, record))
+        out.extend(_check_weak_reading(mine, own, record))
+        out.extend(_check_per_copy_agreement(mine, record))
+        out.extend(_check_study_estimate(mine, own, record))
+    return out
+
+
 def _detail_row(row: Node) -> Optional[Node]:
     """The expanded row right after a summary row, or None."""
-    if row.parent is None:
+    if isinstance(row, _PersonCells) or row.parent is None:
         return None
     siblings = row.parent.elements()
     i = siblings.index(row)
@@ -585,11 +640,16 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
     manifest_file = run_manifest_path(report)
     manifest = json.loads(manifest_file.read_text(encoding="utf-8")) if manifest_file.exists() else None
     findings: list[Finding] = []
+    people: Optional[dict[tuple[str, str], Optional[dict]]] = None
     if manifest is not None and manifest.get("kind") == "comparison":
-        # A comparison's manifest names its people and modules, never rows or coverage: the page is checked by
-        # itself, and every check against a run's records is said not assessed.
-        findings.append(Finding("manifest", "not_assessed", str(report.name),
-                                "a comparison's manifest records no rows; checks against a run's rows not run"))
+        # A comparison's manifest is its own kind (people, module names, no coverage). Since `rows_recorded` it
+        # holds each person's row at each position, and each person's cells are checked against their own; one
+        # written before that names no rows, and every check against a run's records is said not assessed.
+        if manifest.get("rows_recorded"):
+            people = _recorded_people(manifest)
+        else:
+            findings.append(Finding("manifest", "not_assessed", str(report.name),
+                                    "a comparison's manifest records no rows; checks against a run's rows not run"))
         manifest = None
     elif manifest is None:
         findings.append(Finding("manifest", "not_assessed", str(report.name), "no run manifest beside the report"))
@@ -610,10 +670,20 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
                 # A comparison shows a position's studies once, under everyone's results, like a single report's row.
                 findings.extend(_check_evidence(where, evidence[0], _studies(detail) if detail is not None else []))
                 findings.extend(_check_ancestry(where, evidence[0], record))
+            if people is not None:
+                findings.extend(_check_comparison_row(where, tr, people))
+                continue
             findings.extend(_check_bar(where, tr, record))
             findings.extend(_check_weak_reading(where, tr, record))
             findings.extend(_check_per_copy_agreement(where, record))
             findings.extend(_check_study_estimate(where, tr, record))
+    if people is not None:
+        shown = {(c.attrs["data-row"], c.attrs["data-person"]) for c in root.find_all()
+                 if "data-row" in c.attrs and "data-person" in c.attrs}
+        absent = sorted(set(people) - shown)
+        findings.append(Finding("cohort", "failed" if absent else "passed", str(report.name),
+                                f"{len(absent)} recorded cell(s) are not on the page, first {absent[0]}" if absent
+                                else f"every recorded cell is on the page ({len(people)})"))
     if manifest is not None and tables:
         findings.extend(_check_columns(rows, tables))
     findings.extend(_check_ancestry_summaries(root))
