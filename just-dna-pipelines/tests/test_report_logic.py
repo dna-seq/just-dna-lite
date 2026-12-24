@@ -3279,7 +3279,7 @@ def test_a_combined_result_lands_in_the_summary_by_what_was_read(status, evidenc
         assert "function unknown" not in html and "Normal Function" in html
         # Anton and the model reviewer, 2026-12-23 (statin 0.3.0): it stands under the inferred heading, marked,
         # never under a sentence saying inferred results are left out, and the section table counts it as inferred
-        assert "are not listed here" not in html and "<h3 class=\"summary-heading\">Combined results</h3>" not in html
+        assert "are not listed here" not in html and f"<h3 class=\"summary-heading\">{report_logic.GENE_RESULTS_TITLE}</h3>" not in html
         inferred = html.split('id="glance-inferred"')[1].split("What each section read")[0]
         assert "Normal Function" in inferred and 'class="restored-badge"' in inferred
         assert [(p["read"], p["inferred"]) for p in summary["panels"]] == [(0, 1)]
@@ -3554,7 +3554,12 @@ def test_a_weak_reading_is_marked_in_the_row_and_its_numbers_sit_in_the_details(
     html = _render(other_modules=[_module_data([weak, fine])])
     assert html.count('class="weak-call"') == 1 and html.count("A weak reading: only 9 reads") == 2  # the mark's hint, the details
     assert html.count('<tr class="caller-row">') == 2
-    assert "G: 21, A: 19" in html and "G: 8, A: 1" in html
+    assert "G: 21, A: 19, the rarer letter in 48% of them" in html and "G: 8, A: 1, the rarer letter in 11% of them" in html
+    # a field the file does not state shows nothing, never a zero or "not recorded"
+    bare = _build_variant({**_effect_row("rs3", ["G", "A"], 1.3, "OR", unit="per copy"), **_called(GQ=None, qual=None)}, {})
+    apply_effect_bars([bare])
+    line = re.search(r'<ul class="caller-list">(.*?)</ul>', _render(other_modules=[_module_data([bare])]), re.S).group(1)
+    assert "40 reads here" in line and "confidence in the letters" not in line and "call quality" not in line and "not recorded" not in line
 
 
 def test_a_trait_module_marks_nothing() -> None:

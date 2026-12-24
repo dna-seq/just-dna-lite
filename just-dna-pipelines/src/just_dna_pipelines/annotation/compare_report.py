@@ -752,7 +752,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     separate = sorted({p["display_name"] for c in ctxs for p in c.get("pgx_modules") or []
                        if p["module_name"] not in pgx_shared})
     if any(c.get("phenotype_modules") for c in ctxs):
-        separate.append("Combined results")
+        separate.append(report_logic.GENE_RESULTS_TITLE)
     compared = len(other) + len(pgx_compare)
     count = f"{compared} {'module' if compared == 1 else 'modules'} compared side by side"
     if separate:

@@ -361,12 +361,13 @@
 {% endmacro %}
 
 {% if phenotype_modules %}
-<section class="report-section" id="phenotypes" data-tab-label="Combined results">
+<section class="report-section" id="phenotypes" data-tab-label="{{ gene_results_title }}">
     {% if multi_section %}
     <p class="section-kicker">Module results</p>
-    <h2>Combined results</h2>
+    <h2>{{ gene_results_title }}</h2>
     {% endif %}
     <p class="section-intro">
+        Each result here is one gene read from several of its positions together; nothing is combined across this report's other sections.
         Some traits are not read from one place in {% if comparison_labels %}a person's{% else %}your{% endif %} DNA but from several read together. A blood
         group is the familiar case: {% if comparison_labels %}everyone carries{% else %}you carry{% endif %} two versions of the gene, one from each parent, and the
         pair decides the result. For each trait below, we name a result only when {% if comparison_labels %}a person's{% else %}your{% endif %} DNA points to one

@@ -2454,6 +2454,11 @@ def _display_tiebreak(variant: dict) -> tuple[str, ...]:
     )
 
 
+# What the section of gene pairs is called, on the page, its tab and At a glance. It was "Combined results", which a
+# reader took for "combined from every category" (Livia, 2026-12-24); the name now says what is combined.
+GENE_RESULTS_TITLE = "Gene results from several positions"
+
+
 # Under these a reading is marked weak (the lead, 2026-12-24, on Anton's "the caller's confidence must be shown").
 # Marks only: nothing is dropped or re-judged here, the quality filter already decided what counts as read.
 WEAK_DEPTH = 15           # fewer reads than this cover the position
@@ -3534,7 +3539,7 @@ def build_phenotype_report_data(
             {
                 "module_name": output.module,
                 "anchor": f"module-{output.module}-pairs" if with_variants else f"module-{output.module}",
-                "panel_name": f"{display_name} (combined results)" if with_variants else display_name,
+                "panel_name": f"{display_name} ({GENE_RESULTS_TITLE.lower()})" if with_variants else display_name,
                 "display_name": display_name,
                 "description": description,
                 "how_it_works": readme_section(local_module_dir(info), "How this works"),
@@ -3863,6 +3868,8 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
         loader=jinja2.FileSystemLoader(str(Path(__file__).parent / "templates")),
         autoescape=True,
     )
+    env.globals["gene_results_title"] = GENE_RESULTS_TITLE
+    env.globals["weak_share"] = round(WEAK_HET_SHARE * 100)
     env.globals["weak_depth"] = WEAK_DEPTH
     env.globals["weak_gq"] = WEAK_GENOTYPE_QUALITY
     env.filters["weight_color"] = _weight_color
