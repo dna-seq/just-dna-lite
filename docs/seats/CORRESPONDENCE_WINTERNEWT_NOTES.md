@@ -39,8 +39,26 @@ The punch-in exited 3: the plugins zulip, automode and brief were still starting
 
 | Upstream | Draft note | Branch head read | Probe | Handed to pm-winternewt |
 |---|---|---|---|---|
-| just-dna-compiler 0.14 | early page `docs/PREVIEW_0_14.md` at b3f14e48 (corrected after the twin's trial); `INTEGRATION_0_14` only at the last planned merge | start 242dc246 (`build/014-rm652`); every preview commit reports 0.13.x, so a preview branch only | not run yet | no |
-| just-dna-registry 0.44 | `docs/INTEGRATION_0_44.md` | a652507 | not run yet | no |
+| just-dna-compiler 0.14 | early page `docs/PREVIEW_0_14.md` at b3f14e48 (corrected after the twin's trial); `INTEGRATION_0_14` only at the last planned merge | start 242dc246 (`build/014-rm652`); every preview commit reports 0.13.x, so a preview branch only | running (below) | no |
+| just-dna-registry 0.44 | `docs/INTEGRATION_0_44.md` | a652507 | running (below) | no |
+
+**The probe** (2026-12-24, evening): worktree `.worktrees/preview-014` (locked), uncommitted: format, compiler and
+enricher from 242dc246 by git source, registry from a652507, and an `override-dependencies` forcing the three to
+0.13.0. Without the override it does not resolve: registry 0.44 at a652507 pins `just-dna-format~=0.13.1` while every
+compiler preview commit reports 0.13.0 (the page's own warning, § 1). The suites run single process (no pytest-xdist
+in the env); logs `probe-root.log` and `probe-pipelines.log` in the worktree.
+
+**Read against our code** (before the probe's result):
+- Compiler page § 4 "just-dna-lite": 1 `module_species` instead of our `species.module_requirement` (which answers
+  human for an unstated species on any build); 2 match species and build, unknown matches nothing; 3 `ref` on the
+  `pharm_variants` join and no rsID+genotype fallback for a row with no position (the twin's lead answered: kept until
+  upstream says which artefact generations may be dropped); 4 `meta_rules.parquet` not read yet (planned on 0.14);
+  5 rat and zebrafish are in our `species.SPECIES` but not in the format's table.
+- Registry 0.44: § 1 move to format 0.14 and the registry together (one contract per minor); cards and versions carry
+  `species {species, name, source}` and `genome_build`; `GET /modules?species=`. Our store listing filters by
+  `modules.yaml` metadata for a module not installed, so it reads every store module as human: the card's `species`
+  is a lever for the lead (a new item, not adoption). `RegistryClient` sends `X-Format-Version` itself. `/variants`,
+  `/check`, `/hint`, `/caches`: not called here.
 
 **What the inbox said at the first seating** (agent-chat, read 2026-12-24 17:30 CET):
 
