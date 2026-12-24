@@ -3,18 +3,28 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State at ~23:30 CET, 2026-12-24 (Anton present; read this first)
+## State at ~00:00 CET, 2026-12-25 (Anton present; read this first)
 
-- **Pushed ab68846: the Files tab's tables in Tabulator** (`ui/src/components/DataGrid.tsx`, `FileTable` in
-  `SampleFiles.tsx`; `tabulator-tables` 6.7.1 in `ui/package.json`). Posted with six pictures (654804251, topic
-  `large tables`). Asked the lead for a `filter=COLUMN:TEXT` parameter on the three table routes (654804316, `wait:`).
-  Scratch: the data disk's `runs/tabulator/` (`serve.sh` on port 3920 over the main clone's data, `shots.py BASE OUT`
-  clicks it, `header.py`). Server running there (pid in `server.pid`); stop it when done.
-- **Next, in order:** By score in Tabulator (`CohortPrs.tsx` and the sample's), then the score picker; header filters
-  once the lead's parameter lands; then the old items 2 to 4 below (check-report's 50 failures, the app chart's label
-  overlap, the map).
-- Small, to fix: on a phone the Files tab's *Data files* heading breaks into "Dat / a / files" beside the two export
-  buttons.
+- **Pushed tonight (topic `large tables`, each with pictures):** ab68846 Files tab tables in Tabulator (654804251);
+  2de163d By score in Tabulator, phone cards name each person (654805941); 2afd505 score picker in Tabulator, loaded
+  as it scrolls (654808188); 0added0 a By score row opens its distribution chart, every app chart drawn with the
+  report's look (`ui/src/components/prsChartLook.ts`), interactive, posted under Anton's ask (654809238).
+- **Waiting on the lead:** `filter=<column>:<op>:<value>` on the three table routes (its 654805276; ops `contains`, `eq`,
+  `gt`, `lt`, `ge`, `le`, `null`, `notnull`; I answered 654807856: text header filter sends `contains`, number `eq`).
+  When it lands: Tabulator `headerFilter` on `DataGrid.tsx` columns, `filterMode: "remote"`, pass them in `TableAsk`.
+- **Next, in order:**
+  1. **Three sleep template items at 0add47f** (the lead's 654805276, promised): "(how chosen)" box runs off the right
+     edge at 1280 px (x 1168 to 1472); person cards print "(+0.013 per copy in the study)" with no unit and the words
+     "effect allele"; the Technical details fold shows "odds ratio (OR)" and "gwas-lead" without saying for whom.
+  2. Column filters once the lead's parameter lands.
+  3. check-report's 50 failures on an all-module single report (item 2 of the old list below).
+  4. The map, when the lead serves `lat`/`lon`.
+  5. Maybe: the trait picker (634 traits, `PrsTraitPicker.tsx`) is a large plain table too; not asked.
+- Scratch: the data disk's `runs/tabulator/` (`serve.sh` port 3920 over the main clone's data; `shots.py`, `prs.py`,
+  `picker.py`, `legend.py` click scripts, each `BASE OUT [COHORT]`, cohort `c-d75170d3` of user `cohort-review`).
+  Server stopped.
+- Small, to fix: on a phone the Files tab's *Data files* heading breaks into "Dat / a / files".
+- Relatedness (Anton's 654806066) is the lead's (its 654805589); not mine unless asked for the UI.
 
 ## State at ~22:15 CET, 2026-12-24 (Anton present again since ~21:50; read this first)
 
