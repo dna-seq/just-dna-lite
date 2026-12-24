@@ -1950,7 +1950,8 @@ document.addEventListener("DOMContentLoaded", labelPhoneTables);
    section (the module seat's substitute reviewer, cognitive cohort page, 2026-12-24). The target is put back under the tab bar whenever
    the page changes size, until it has kept its size for 1.5 s (15 s at most), or the reader scrolls, taps or types. */
 let anchorHold = 0;
-function holdAnchor(el) {
+// `wantedTop` says where the target's top belongs, in px from the window's top; without it, just under the tab bar.
+function holdAnchor(el, wantedTop) {
     const token = ++anchorHold;
     const events = ["wheel", "touchstart", "keydown", "pointerdown"];
     let watch = null;
@@ -1964,8 +1965,8 @@ function holdAnchor(el) {
     const place = function() {
         if (token !== anchorHold || !el.getBoundingClientRect) return;
         settle();
-        const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
-        const off = el.getBoundingClientRect().top - margin;
+        const wanted = wantedTop ? wantedTop() : (parseFloat(getComputedStyle(el).scrollMarginTop) || 0);
+        const off = el.getBoundingClientRect().top - wanted;
         if (Math.abs(off) > 2) window.scrollBy({top: off, behavior: "instant"});
     };
     events.forEach(function(name) { window.addEventListener(name, stop, {capture: true, passive: true}); });
@@ -1980,7 +1981,7 @@ function setupAnchorHold() {
     const hold = function(id) { const el = id ? document.getElementById(id) : null; if (el) holdAnchor(el); };
     document.addEventListener("click", function(event) {
         const link = event.target.closest ? event.target.closest('a[href^="#"]') : null;
-        // A row link centres its row itself (revealRow); the page's own tab code runs first, so hold after it.
+        // A row link holds its row itself (revealRow); the page's own tab code runs first, so hold after it.
         if (!link || (link.getAttribute("onclick") || "").indexOf("revealRow") >= 0) return;
         const id = decodeURIComponent(link.getAttribute("href").slice(1));
         setTimeout(function() { hold(id); }, 0);
@@ -2029,20 +2030,14 @@ function revealRow(event, id, loaded) {
     }
     // A row taller than most of the window (a phone's card for several people) is brought in by its top, so its gene
     // name shows: centred, the gene landed 400 to 530 px above the window (the lead, 2026-12-24).
-    const place = function() {
-        const tall = row.getBoundingClientRect && row.getBoundingClientRect().height > window.innerHeight * 0.7;
-        row.scrollIntoView({block: tall ? "start" : "center"});
-        return tall;
-    };
-    const tall = place();
+    const tall = function() { return !!row.getBoundingClientRect && row.getBoundingClientRect().height > window.innerHeight * 0.7; };
+    row.scrollIntoView({block: tall() ? "start" : "center"});
     row.focus({preventScroll: true});
-    // A grid that is still drawing its rows moves the row after the first scroll: bring it back until it stays.
-    if (row.getBoundingClientRect) [400, 1200, 2500].forEach(function(ms) {
-        setTimeout(function() {
-            const box = row.getBoundingClientRect();
-            if (document.activeElement === row && (box.top < 0 || (!tall && box.bottom > window.innerHeight)
-                                                   || (tall && box.top > window.innerHeight * 0.3))) place();
-        }, ms);
+    // Tables above the row draw as they near the window and push it down, for longer than any fixed wait: seven of 36
+    // links on the seven-person Bones page ended 2,800 to 23,900 px from their row (2026-12-25). Held like any link.
+    if (row.getBoundingClientRect) holdAnchor(row, function() {
+        return tall() ? (parseFloat(getComputedStyle(row).scrollMarginTop) || 0)
+                      : (window.innerHeight - row.getBoundingClientRect().height) / 2;
     });
     try { history.replaceState(null, "", "#" + id); } catch (e) {}
 }

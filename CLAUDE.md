@@ -1085,7 +1085,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   estimate whose additive model fits poorly, Skin's MC1R sites; shown "study figure: 2.97× the odds (per-copy model fits poorly)").
   No acronym and no "as reported" where a reader looks (issue 47): a ratio is "× the odds" (OR) or "× the risk" (HR, RR,
   `ratio_words`), the details name the measure in words (`measure_name`).
-  A headline or collapsed cell shows a multiple at most three significant digits (`_headline_number`: "1.05× the odds", more only where three would read as no effect; the lead, 2026-12-24, of a "1.04702×"); the study's own digits (up to six) stay in the row's details (`raw`) and the run manifest (`effect.study_value`); one key per table and names each beta's short unit
+  A headline or collapsed cell shows a multiple at most three significant digits (`_headline_number`: "1.05× the odds", more only where three would read as no effect; the lead, 2026-12-24, of a "1.04702×"); the details' *Study estimate* reads at the same digits; the study's own (up to six) stay in Technical details' Effect size and the run manifest (`effect.study_value`); one key per table and names each beta's short unit
   (`short_unit`). Numbers start at two significant digits and gain digits until the shown value stays on the
   source's side of no effect (`_effect_number`; at two digits 117 coronary sites showed OR 1). A row's studies are those keyed by its rsID plus those keyed by its `chrom:start:ref` (`_row_studies`: eyes_ears 0.1.1 keys a deletion's study by position while its row carries an rsID). The Evidence column counts papers by distinct PMID,
   analyses apart, and names the studies' structured `ancestry`, else *Population not specified* (never the
@@ -1126,8 +1126,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
 - **Faults of the cohort pages at f10be85** (the module seat's substitute reviewer, cognitive, bones and sleep,
   2026-12-24). An in-page link lands where its target ends up: tables above it draw as they near the window and grow,
   so a trait link stopped up to 16,000 px short; `holdAnchor` keeps the target under the tab bar while the page
-  resizes, until its size holds for 1.5 s (15 s at most) or the reader scrolls, taps or types (`setupAnchorHold`, listening in the capture phase, since an opened grid row's panel stops its clicks from bubbling; a row link keeps `revealRow`).
-  `uv run --script scripts/report_links_land.py PAGE` clicks every trait index link at 1280 and 390 px and fails one
+  resizes, until its size holds for 1.5 s (15 s at most) or the reader scrolls, taps or types (`setupAnchorHold`, listening in the capture phase, since an opened grid row's panel stops its clicks from bubbling; a row link holds its row the same way from `revealRow`, centred: 11 of 86 missed by up to 51,485 px on three fixed waits, 2026-12-25).
+  `uv run --script scripts/report_links_land.py PAGE` clicks every trait index link and a sample of row links at 1280 and 390 px and fails one
   more than 4 px off. **Never build markup as a string in a template**: with autoescape on, `~` escapes its string
   operands, so the caller line (`caller_rows`) showed `<span title=...>` as text on every opened row; write the
   tags out, and check-report now fails a tag shown as text. A unit's short form ends at the first `,` or `;` outside

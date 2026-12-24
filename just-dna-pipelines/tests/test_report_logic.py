@@ -2543,7 +2543,7 @@ def _effect_row(rsid: str, genotype: list[str], size: float | None, measure: str
 
 @pytest.mark.parametrize("unit, shown", [
     ("hours of sleep duration, per copy of G", "+0.013 hours of sleep duration per copy in the study"),
-    ("per copy of the effect allele", "+0.013 per copy in the study"),
+    ("per copy of the effect allele", "+0.013 per copy in the study; the module gives no unit"),
 ])
 def test_a_person_with_no_copy_reads_the_letter_and_the_beta_s_unit(unit: str, shown: str) -> None:
     """The module seat's sleep review, 2026-12-24: a card read "(+0.013 per copy in the study)" without its unit, and
@@ -2719,15 +2719,30 @@ def test_a_poor_per_copy_model_flag_shows_the_study_value_with_its_caveat_and_no
 
 @pytest.mark.parametrize(("size", "shown"), [(1.04702, "1.05"), (2.97, "2.97"), (1.00041, "1.0004"),
                                              (0.99962, "0.9996"), (12.345, "12.3"), (1234.5, "1234")])
-def test_a_headline_shows_at_most_three_significant_digits_and_the_details_keep_the_study_s(size: float,
+def test_a_headline_shows_at_most_three_significant_digits_and_technical_details_keep_the_study_s(size: float,
                                                                                             shown: str) -> None:
     """The lead, 2026-12-24: "1.04702× the odds" in a collapsed cell; at most three digits, more only where three
-    would read as no effect, the study's own digits in the details and the manifest's `study_value`."""
+    would read as no effect; the *Study estimate* line too (2026-12-25). The study's own digits are Technical
+    details' Effect size and the manifest's `study_value`."""
     v = _build_variant(_effect_row("rs7", ["C", "T"], size, "OR", unit=None), {})
     apply_effect_bars([v])
     assert v["effect_reported"] == f"study figure: {shown}× the odds"
     assert v["effect_study"]["number"] == shown and v["effect_study"]["label"].startswith(f"Study: {shown}×")
-    assert v["effect_study"]["raw"].startswith(f"{size:.6g}×") and v["effect_study_value"] == f"{size:.6g}"
+    assert v["effect_study"]["raw"].startswith(f"{shown}×") and v["effect_study_value"] == f"{size:.6g}"
+    html = _render(other_modules=[_module_data([v])])
+    assert re.search(rf"<th>Effect size</th>\s*<td>{re.escape(str(size))}</td>", html)
+
+
+@pytest.mark.parametrize(("genotype", "copies"), [(["C", "C"], 0), (["C", "T"], 1), (["T", "T"], 2)])
+@pytest.mark.parametrize(("unit", "stated"), [("per copy of the effect allele", False),
+                                              ("number of painful sites, per copy of the effect allele", True)])
+def test_a_shift_without_a_unit_says_the_module_gives_none(genotype: list[str], copies: int, unit: str,
+                                                           stated: bool) -> None:
+    """Bones 0.1.1 showed "-0.014, 1 copy" with nothing saying of what (the lead, 2026-12-25)."""
+    v = _build_variant(_effect_row("rs7", genotype, -0.014, "beta", unit=unit), {})
+    apply_effect_bars([v])
+    assert v["effect_copies"] == copies
+    assert ("the module gives no unit" in v["effect_bar"]["text"]) is not stated
 
 
 @pytest.mark.parametrize(("value", "null", "shown"), [

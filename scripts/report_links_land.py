@@ -12,10 +12,14 @@ target are drawn as they come near the window and grow, so a link once stopped 8
 earlier section, with no test seeing it (the module seat's substitute reviewer on a cohort page, 2026-12-24). For
 each link this opens the page afresh, opens the link's tab, clicks the link, waits for the tables to draw and
 measures how far the target stands from its place under the tab bar (its `scroll-margin-top`). A link off by more
-than 4 px fails, unless the page is scrolled to its end with the target in view. Exit 0 every link landed, 1 one missed, 4 not assessed (no Chromium, or no such link in the page).
+than 4 px fails, unless the page is scrolled to its end with the target in view. It also clicks a fixed-seed
+sample of the links to single rows (`--row-links`, 12 a width; the chips in "Each person's counts..." and the like),
+which must end with the row's top in the window: 11 of 86 stood up to 51,485 px off on the seven-person Bones page
+(2026-12-25). Exit 0 every link landed, 1 one missed, 4 not assessed (no Chromium, or no such link in the page).
 Chromium: `$JUST_DNA_CHROMIUM`, else the newest one Playwright downloaded.
 """
 import os
+import random
 import sys
 from pathlib import Path
 from typing import Annotated, Optional
@@ -27,6 +31,17 @@ TOLERANCE_PX = 4
 CHROMIUM_ENV = "JUST_DNA_CHROMIUM"
 # Every trait index link names a table of its own module: `module-<name>-<title as a slug>`.
 INDEX_LINKS = "p.trait-index a[href^='#module-'], .trait-index a[href^='#module-']"
+
+# Every link to one row goes through the page's `revealRow`.
+ROW_LINKS = 'a[onclick^="revealRow"]'
+# Open the tab and the folds a link sits in, as a reader does before clicking it, and give the row it names.
+OPEN_AROUND_LINK = """([links, nth]) => { const a = document.querySelectorAll(links)[nth];
+    const tabbed = a.closest('[data-tab-label], [data-tab="overview"]');
+    const label = tabbed && tabbed.dataset.tabLabel;
+    const tab = label && [...document.querySelectorAll('.report-tab')].find(t => t.textContent.trim().startsWith(label));
+    if (tab) tab.click();
+    for (let f = a.closest('details'); f; f = f.parentElement.closest('details')) f.open = true;
+    a.scrollIntoView({block: 'center'}); return a.getAttribute('href').slice(1); }"""
 
 cli = typer.Typer(add_completion=False, help=__doc__)
 
@@ -54,6 +69,7 @@ def main(
     report: Annotated[Path, typer.Argument(help="A rendered report or comparison page")],
     width: Annotated[list[int], typer.Option(help="Window widths, px")] = [1280, 390],
     wait: Annotated[float, typer.Option(help="Seconds to wait after a click for the tables to draw")] = 6.0,
+    row_links: Annotated[int, typer.Option(help="How many links to single rows to click per width, a fixed-seed sample")] = 12,
     rows_only: Annotated[bool, typer.Option(help="Click only the links inside opened rows, not the trait indexes")] = False,
 ) -> None:
     chromium = find_chromium()
@@ -74,7 +90,8 @@ def main(
                 page.wait_for_timeout(1500)
                 tab = page.evaluate(f"""() => {{ const s = document.getElementById({target!r}); const t = s && s.closest('[data-tab-label]');
                     return t ? t.getAttribute('data-tab-label') : null; }}""")
-                if tab:
+                # A page of one module draws no tab bar.
+                if tab and page.locator(".report-tab").count():
                     page.locator(".report-tab", has_text=tab).first.click()
                     page.wait_for_timeout(800)
                 page.locator(f'a[href="#{target}"]').first.click()
@@ -88,6 +105,23 @@ def main(
                 landed = abs(off) <= TOLERANCE_PX or at_end
                 missed += not landed
                 print(f"{w}px {target}: {'landed' if landed else f'MISSED by {off} px'}", flush=True)
+            page.goto(url)
+            page.wait_for_timeout(1500)
+            found = page.locator(ROW_LINKS).count()
+            for nth in sorted(random.Random(1).sample(range(found), min(row_links, found))):
+                page.goto(url)
+                page.wait_for_timeout(1000)
+                row_id = page.evaluate(OPEN_AROUND_LINK, [ROW_LINKS, nth])
+                page.wait_for_timeout(700)
+                page.locator(ROW_LINKS).nth(nth).click()
+                page.wait_for_timeout(int(wait * 1000))
+                box = page.evaluate("""id => { const e = document.getElementById(id); if (!e) return null;
+                    const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.height), window.innerHeight]; }""", row_id)
+                checked += 1
+                landed = box is not None and box[1] > 0 and -TOLERANCE_PX <= box[0] < box[2]
+                missed += not landed
+                where = "no such row" if box is None else f"its top {box[0]} px from the window's"
+                print(f"{w}px row {row_id}: {'landed' if landed else f'MISSED, {where}'}", flush=True)
             # A link inside an opened row ("What inferred means"): the row's panel stops its clicks from bubbling, so
             # this is a path of its own (the module seat's substitute reviewer, sleep 1.0.9: 7,429 px short).
             tabs = page.locator(".report-tab").all_inner_texts()
@@ -116,7 +150,7 @@ def main(
             page.close()
         browser.close()
     if checked == 0:
-        print("not assessed: no trait index link in the page")
+        print("not assessed: no trait index link and no row link in the page")
         raise typer.Exit(4)
     print(f"{checked - missed} of {checked} links landed")
     raise typer.Exit(1 if missed else 0)

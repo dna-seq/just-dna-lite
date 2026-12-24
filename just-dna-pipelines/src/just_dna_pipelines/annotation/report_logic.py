@@ -1942,17 +1942,21 @@ def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
     measure = str(variant.get("effect_measure") or "")
     plural = "copy" if copies == 1 else "copies"
     # A beta's unit is named once, in the table's key, beside the bar's ends; the number keeps its sign.
+    no_unit = ""
     if kind == "log-ratio":
         words = ratio_words(measure)
         times = lambda x: f"{_ratio_number(math.exp(x))}× {words}"  # noqa: E731
     else:
+        # A bare "-0.014, 1 copy" says nothing of what was measured: where the module gives no unit, so does the line
+        # (the lead, Bones, 2026-12-25).
+        no_unit = "" if measured_unit(str(variant.get("effect_unit") or "")) else " (the module gives no unit)"
         times = lambda x: ("+" if x > 0 else "") + _effect_number(x, 0)  # noqa: E731
     if model is not None:
         who = _carrier_words(model)
         if copies == 0:
             allele = str(variant.get("effect_allele") or "the effect allele")
             return f"You carry no {allele}: the study's {times(per_copy)} is for {who}"
-        return f"{times(per_copy)} for {who}, like you"
+        return f"{times(per_copy)} for {who}, like you{no_unit}"
     if copies == 0:
         # The version by its letter and a beta with its unit (the module seat's sleep review, 2026-12-24: a phone card
         # read "(+0.013 per copy in the study)" with no unit, and "effect allele" is a term no reader was told).
@@ -1960,15 +1964,15 @@ def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
         version = f"{allele}, the version studied" if allele else "the version studied"
         unit = "" if kind == "log-ratio" else short_unit(measured_unit(str(variant.get("effect_unit") or "")))
         figure = f"{times(per_copy)} {unit}".strip() if unit else times(per_copy)
-        return f"You carry no copy of {version} ({figure} per copy in the study)"
+        return f"You carry no copy of {version} ({figure} per copy in the study{'; the module gives no unit' if no_unit else ''})"
     # The effect once (three simulated readers, 2026-12-21: "1.04× for 1 copy (1.04× per copy)" said it twice).
     if copies == 1:
         # Mirror letters, one of each (`_strand_settled`): one copy whichever strand, said on the bar itself, since the
         # key says no bar where the strand is unconfirmed (the lead, 2026-12-24, of a grey "+0.017, 1 copy").
         if variant.get("strand_settled"):
-            return f"{times(per_copy)}, 1 copy whichever strand the study used"
-        return f"{times(per_copy)}, 1 copy"
-    return f"{times(copies * per_copy)}, {copies} {plural} ({times(per_copy)} each)"
+            return f"{times(per_copy)}, 1 copy whichever strand the study used{no_unit}"
+        return f"{times(per_copy)}, 1 copy{no_unit}"
+    return f"{times(copies * per_copy)}, {copies} {plural} ({times(per_copy)} each){no_unit}"
 
 
 def _reported_number(variant: dict) -> str:
@@ -2104,9 +2108,12 @@ def _study_estimate(variant: dict) -> Optional[dict]:
     measure = str(variant.get("effect_measure") or "").strip()
     size = float(variant["effect_size"])
     unit = str(variant.get("effect_unit") or "").strip()
-    # The details' value in words, the acronym only in the measure's name (issue 47).
-    raw = (f"{size:.6g}× {ratio_words(measure)}" if EFFECT_MEASURE_NULLS.get(measure) == 1
-           else f"{_raw_measure_words(measure)} {size:+.6g}") + (f"; {unit}" if unit else "")
+    # The details' value in words, the acronym only in the measure's name (issue 47), at the headline's digits: "Study
+    # estimate 1.04702×" (the lead, sleep, 2026-12-25). Technical details' Effect size keeps the study's own digits.
+    number = _shown_reported_number(variant) or f"{size:.6g}"
+    signed = number if number.startswith("-") else f"+{number}"
+    raw = (f"{number}× {ratio_words(measure)}" if EFFECT_MEASURE_NULLS.get(measure) == 1
+           else f"{_raw_measure_words(measure)} {signed}") + (f"; {unit}" if unit else "")
     allele = str(variant.get("effect_allele") or "").strip()
     if variant.get("no_bar") == "strand_unconfirmed" or not allele:
         mirror = _is_mirror_site(variant)
@@ -2120,8 +2127,7 @@ def _study_estimate(variant: dict) -> Optional[dict]:
     note = _STUDY_NOTES.get(_study_note_key(variant), "")
     if kind == "log-ratio" and EFFECT_MEASURE_NULLS.get(measure) == 1:
         # At most three significant digits in the headline (rs1805006's OR 2.97, never "3"; 1.04702 reads 1.05):
-        # the study's own digits are the details' raw value and the manifest's `study_value`.
-        number = _shown_reported_number(variant)
+        # the study's own digits are Technical details' Effect size and the manifest's `study_value`.
         side = "Higher odds" if value > 0 else "Lower odds" if value < 0 else "No difference"
         # "per A" claims a per-copy model; with none stated it is "for allele A" (the model reviewer, 2026-12-19:
         # "Study OR 7.15 per A" beside "The study did not specify how the effect changes with each copy").
