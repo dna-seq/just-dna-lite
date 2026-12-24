@@ -152,6 +152,16 @@ def test_the_registry_names_exactly_the_merged_labels() -> None:
     assert {models.LABEL_MERGES[twin] for twin in ("Yoruba", "Japanese", "Tuscan", "Dai")} == {"YRI", "JPT", "TSI", "CDX"}
 
 
+def test_each_group_names_the_region_the_ui_groups_it_under() -> None:
+    """A fine population's region is its own broad group, a continental group is its own region, and gnomAD's
+    groups name none (they are not regions; the UI must not invent one for them)."""
+    for group in models.FINE_POPULATION.groups:
+        assert group.region == models.broad_group_of(group.id)
+    assert {g.region for g in models.FINE_POPULATION.groups} == {g.id for g in models.BROAD_GROUPS}
+    assert [(g.id, g.region) for g in models.SUPERPOPULATION.groups] == [(g.id, g.id) for g in models.SUPERPOPULATIONS]
+    assert {g.region for g in models.GNOMAD_MIXTURE.groups} == {None}
+
+
 def test_a_genome_far_from_every_population_is_said_to_be_so(synthetic: Synthetic) -> None:
     coordinates = fine.panel_coordinates(synthetic.pca, DIM)
     inside = fine.classify(synthetic.model, coordinates[0], merges={})

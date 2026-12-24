@@ -149,7 +149,7 @@ def test_the_models_are_listed_with_their_groups_caveats_and_whether_they_are_in
         registered = models.MODELS[entry["id"]]
         assert {"id", "title", "description", "kind", "groups", "caveats", "installed", "reference"} <= set(entry)
         assert set(entry["reference"]) == {"name", "licence", "source"}
-        assert entry["groups"] == [{"id": g.id, "name": g.name} for g in registered.groups] and entry["groups"]
+        assert entry["groups"] == [{"id": g.id, "name": g.name, "region": g.region} for g in registered.groups] and entry["groups"]
         assert entry["caveats"] == list(registered.caveats) and all(entry["caveats"])
         assert (entry["title"], entry["description"], entry["kind"]) == (registered.title, registered.description, registered.kind)
     by_id = {m["id"]: m for m in listed}

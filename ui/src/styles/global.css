@@ -712,6 +712,16 @@ body:has(.faq-page) { background: #f9fafb; }
 .ancestry-note, .ancestry-reading { margin: 0.3rem 0; }
 .ancestry-reading { color: #3d4a57; }
 .ancestry-list-head { margin: 0.6rem 0 0.2rem; font-size: 0.9rem; color: var(--muted, #5d6b7a); }
-.ancestry-muted .ancestry-fill { background: #b8bec6; }
+/* A muted answer (not close to the panel, or no confident call) keeps its colours, faded: a near population is no
+   answer, and must not look like one. */
+.ancestry-muted .ancestry-fill, .ancestry-muted .ancestry-swatch { opacity: 0.5; }
+.ancestry-swatch { display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 3px; margin-right: 0.45rem; vertical-align: -0.1rem; flex: none; }
+.ancestry-name { display: flex; align-items: baseline; }
+.ancestry-name .ancestry-swatch { align-self: center; }
+.ancestry-region { display: flex; justify-content: space-between; margin: 0.7rem 0 0.1rem; padding-bottom: 0.15rem;
+  border-bottom: 1px solid #e3e6ea; font-size: 0.85rem; font-weight: 700; color: #3d4a57; max-width: 100%; }
+.ancestry-stack { display: flex; height: 1.1rem; border-radius: 0.55rem; overflow: hidden; background: #e5e7eb; margin: 0.5rem 0 0.6rem; }
+.ancestry-stack > span { height: 100%; }
+.ancestry-stack > span + span { border-left: 2px solid #fff; }
 .ancestry-muted .ancestry-value { color: var(--muted, #5d6b7a); }
-@media (max-width: 600px) { .ancestry-ranked li { grid-template-columns: 1fr 5rem; } .ancestry-bar { grid-column: 1 / -1; } }
+@media (max-width: 600px) { .ancestry-ranked li { grid-template-columns: 1fr 5rem; } .ancestry-bar { grid-column: 1 / -1; grid-row: 2; } .ancestry-value { grid-column: 2; grid-row: 1; } }

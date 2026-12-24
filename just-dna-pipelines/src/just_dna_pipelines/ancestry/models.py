@@ -15,10 +15,13 @@ ModelKind = Literal["population", "mixture"]
 
 
 class Group(BaseModel):
-    """One label a model can give, with the name a reader sees."""
+    """One label a model can give, with the name a reader sees, and the broad group it belongs to where the model
+    knows it (a fine population's, or a broad group's own id); None for a group the model places nowhere (gnomAD's,
+    whose groups are not regions). The UI groups and colours a list by it."""
 
     id: str
     name: str
+    region: str | None = None
 
 
 class Reference(BaseModel):
@@ -211,7 +214,7 @@ SUPERPOPULATION = AncestryModel(
     ),
     kind="population",
     version=1,
-    groups=SUPERPOPULATIONS,
+    groups=tuple(group.model_copy(update={"region": group.id}) for group in SUPERPOPULATIONS),
     reference=Reference(
         name="1000 Genomes, and HGDP + 1000 Genomes (just-prs's reference panels)",
         licence="The panels' own terms; fetched by just-prs",
@@ -234,7 +237,8 @@ FINE_POPULATION = AncestryModel(
     ),
     kind="population",
     version=1,
-    groups=tuple(group for groups in FINE_POPULATIONS.values() for group in groups),
+    groups=tuple(group.model_copy(update={"region": broad}) for broad, groups in FINE_POPULATIONS.items()
+                 for group in groups),
     reference=Reference(
         name="HGDP + 1000 Genomes (gnomAD v3.1.2 joint callset, as processed by the PGS Catalog: pgsc_HGDP+1kGP_v1)",
         licence="As released by gnomAD and the PGS Catalog; the licence of this derived model file has not been reviewed",

@@ -767,7 +767,8 @@ export interface AncestryModel {
   description: string;
   kind: "population" | "mixture";
   version: number;
-  groups: { id: string; name: string }[];
+  /** `region`: the broad group a population belongs to (a continental group is its own); null where the model names none. */
+  groups: { id: string; name: string; region?: string | null }[];
   caveats: string[];
   installed: boolean;
   reference: { name: string; licence: string; source: string };

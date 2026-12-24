@@ -24,6 +24,32 @@ const percent = (x: number): string => {
 
 const count = (n: number | undefined): string => (n ?? 0).toLocaleString();
 
+/** Colours a group keeps everywhere within one model, both people included (Anton, 2026-12-24, of commercial
+ * ancestry pages: "they are usually more colorful"). Assigned in the order groups first appear in the answers, so a
+ * page's leading groups get the first, most distinct colours; a 13th group reuses the first. */
+const PALETTE = ["#2e9e44", "#e8572a", "#3a78c9", "#d0598f", "#c9a227", "#7b4fc4", "#1aa3a3", "#b8473e", "#5b6abf",
+                 "#8c5a3c", "#4f9a7f", "#e08a1e"];
+
+export type Colours = (group: string) => string;
+
+/** Regions, by the panels' broad-group codes, worded where the result gives no name of its own. */
+const REGION_WORDS: Record<string, string> = {
+  AFR: "African", AMR: "American", CSA: "Central and South Asian", SAS: "South Asian", EAS: "East Asian",
+  EUR: "European", MID: "Middle Eastern and North African", OCE: "Oceanian",
+};
+
+/** A colour per group of one model, from every person's answer in the order they rank them. */
+function modelColours(groupsInOrder: string[]): Colours {
+  const assigned = new Map<string, string>();
+  for (const g of groupsInOrder) if (!assigned.has(g)) assigned.set(g, PALETTE[assigned.size % PALETTE.length]);
+  return (g) => assigned.get(g) ?? "#9aa3ad";
+}
+
+/** A coloured square naming a group's colour, as a key beside its name. */
+const Swatch = (props: { colour: string }) => (
+  <span class="ancestry-swatch" style={{ background: props.colour }} aria-hidden="true" />
+);
+
 /** The note without an opening that restates the bold line above it ("This genome is not close to any population in
  * the panel: it lies further..." reads "It lies further..."). */
 const restOfNote = (note: string | undefined, lead: string): string => {
@@ -41,13 +67,29 @@ const restOfNote = (note: string | undefined, lead: string): string => {
  *   headed "Nearest populations" and its probabilities are muted, since a 92 % there is no answer.
  * - `close_to_panel: true`: the first population is the answer.
  * - `close_to_panel: null` (the superpopulation model measures no distance): `confident` decides. */
-function PopulationAnswer(props: { result: PopulationResult }) {
+function PopulationAnswer(props: { result: PopulationResult; colours: Colours; regionOf: (label: string) => string | null }) {
   const r = () => props.result;
   const top = () => r().ranked.slice(0, 5);
   const notClose = () => r().close_to_panel === false;
   const unsure = () => r().close_to_panel === null && r().confident === false;
   const muted = () => notClose() || unsure();
   const broad = () => r().broad_group_name || r().broad_group;
+  /** The listed populations under their region, regions in the order of their share (the result's own
+   * `broad_groups` where it gives them, else the sum of the listed rows); one region alone still gets its heading. */
+  const regions = () => {
+    const byRegion = new Map<string, PopulationResult["ranked"]>();
+    for (const row of top()) {
+      const region = props.regionOf(row.label) ?? "";
+      byRegion.set(region, [...(byRegion.get(region) ?? []), row]);
+    }
+    const stated = new Map((r().broad_groups ?? []).map((g) => [g.group, g]));
+    return [...byRegion.entries()].map(([region, rows]) => ({
+      region, rows,
+      name: stated.get(region)?.name ?? REGION_WORDS[region] ?? region,
+      share: stated.get(region)?.probability ?? rows.reduce((sum, row) => sum + row.probability, 0),
+    })).sort((a, b) => b.share - a.share);
+  };
+  const showRegions = () => regions().some((g) => g.region) && r().ranked.length > 1;
   return (
     <div class={`ancestry-population${muted() ? " ancestry-muted" : ""}`}>
       <Switch>
@@ -73,19 +115,28 @@ function PopulationAnswer(props: { result: PopulationResult }) {
       </Show>
       <Show when={r().ranked.length > 1 || muted()}>
         <h6 class="ancestry-list-head">{muted() ? "Nearest populations" : "Populations in the panel, most likely first"}</h6>
-        <ol class="ancestry-ranked">
-          <For each={top()}>
-            {(row) => (
-              <li>
-                <span class="ancestry-name" title={row.label}>{row.name}</span>
-                <span class="ancestry-bar" role="img" aria-label={percent(row.probability)}>
-                  <span class="ancestry-fill" style={{ width: `${Math.max(1, row.probability * 100)}%` }} />
-                </span>
-                <span class="ancestry-value">{percent(row.probability)}</span>
-              </li>
-            )}
-          </For>
-        </ol>
+        <For each={regions()}>
+          {(group) => (
+            <>
+              <Show when={showRegions()}>
+                <div class="ancestry-region"><span>{group.name || "Other"}</span><span>{percent(group.share)}</span></div>
+              </Show>
+              <ol class="ancestry-ranked">
+                <For each={group.rows}>
+                  {(row) => (
+                    <li>
+                      <span class="ancestry-name" title={row.label}><Swatch colour={props.colours(row.label)} />{row.name}</span>
+                      <span class="ancestry-bar" role="img" aria-label={percent(row.probability)}>
+                        <span class="ancestry-fill" style={{ width: `${Math.max(1, row.probability * 100)}%`, background: props.colours(row.label) }} />
+                      </span>
+                      <span class="ancestry-value">{percent(row.probability)}</span>
+                    </li>
+                  )}
+                </For>
+              </ol>
+            </>
+          )}
+        </For>
       </Show>
       <Show when={r().sites}>
         <p class="muted ancestry-markers">Positions: {count(r().sites!.used)} of the panel's {count(r().sites!.panel)} used,
@@ -99,9 +150,10 @@ function PopulationAnswer(props: { result: PopulationResult }) {
 /** A mixture model's answer. Each share's name comes from the server ("like gnomAD's non-Finnish European group"),
  * and the model's `reading` sentence (a share is no evidence of that ancestry) leads unless the model's caveats, shown
  * above every person, already say it word for word. */
-function MixtureAnswer(props: { result: MixtureResult; caveats: string[] }) {
+function MixtureAnswer(props: { result: MixtureResult; caveats: string[]; colours: Colours }) {
   const r = () => props.result;
   const shares = () => [...r().shares].sort((a, b) => b.share - a.share);
+  const shown = () => shares().filter((row) => row.share >= 0.005);
   return (
     <div class="ancestry-mixture">
       <Show when={r().reading && !props.caveats.includes(r().reading!)}><p class="ancestry-reading">{r().reading}</p></Show>
@@ -110,13 +162,18 @@ function MixtureAnswer(props: { result: MixtureResult; caveats: string[] }) {
           these shares as rough.</p>
       </Show>
       <Show when={r().note}><p class="ancestry-note">{r().note}</p></Show>
+      <div class="ancestry-stack" role="img" aria-label={shown().map((row) => `${row.name} ${percent(row.share)}`).join(", ")}>
+        <For each={shown()}>
+          {(row) => <span style={{ width: `${row.share * 100}%`, background: props.colours(row.group) }} title={`${row.name}: ${percent(row.share)}`} />}
+        </For>
+      </div>
       <ul class="ancestry-ranked">
         <For each={shares()}>
           {(row) => (
             <li>
-              <span class="ancestry-name" title={row.group}>{row.name}</span>
+              <span class="ancestry-name" title={row.group}><Swatch colour={row.share > 0 ? props.colours(row.group) : "#d4d8dd"} />{row.name}</span>
               <span class="ancestry-bar" role="img" aria-label={percent(row.share)}>
-                <span class="ancestry-fill" style={{ width: `${row.share * 100}%` }} />
+                <span class="ancestry-fill" style={{ width: `${row.share * 100}%`, background: props.colours(row.group) }} />
                 <Show when={row.low !== null && row.high !== null}>
                   <span class="ancestry-interval" title={`From ${percent(row.low ?? 0)} to ${percent(row.high ?? 0)}`}
                         style={{ left: `${(row.low ?? 0) * 100}%`, width: `${((row.high ?? 0) - (row.low ?? 0)) * 100}%` }} />
@@ -139,7 +196,8 @@ function MixtureAnswer(props: { result: MixtureResult; caveats: string[] }) {
 }
 
 function AnswerCell(props: { model: AncestryModel; answer: AncestryAnswer | undefined; refusal: string | null;
-                             loading: boolean; readOnly: boolean; busy: boolean; onRun: () => void }) {
+                             loading: boolean; readOnly: boolean; busy: boolean; onRun: () => void; colours: Colours }) {
+  const regionOf = (label: string) => props.model.groups.find((g) => g.id === label)?.region ?? null;
   const a = () => props.answer;
   return (
     <div class="ancestry-cell">
@@ -167,8 +225,8 @@ function AnswerCell(props: { model: AncestryModel; answer: AncestryAnswer | unde
               last changed: run it again for an answer about the file as it is.</p>
           </Show>
           <Show when={props.model.kind === "population"}
-                fallback={<MixtureAnswer result={a()!.result as MixtureResult} caveats={props.model.caveats} />}>
-            <PopulationAnswer result={a()!.result as PopulationResult} />
+                fallback={<MixtureAnswer result={a()!.result as MixtureResult} caveats={props.model.caveats} colours={props.colours} />}>
+            <PopulationAnswer result={a()!.result as PopulationResult} colours={props.colours} regionOf={regionOf} />
           </Show>
           <Show when={a()?.computed_at}>
             <p class="muted ancestry-when">Computed {new Date(a()!.computed_at!).toLocaleString()}</p>
@@ -207,6 +265,17 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
       setError(String((e as Error).message));
     }
   };
+  /** One model's colours: its groups as every person's answer ranks them, the first person's first. */
+  const coloursOf = (model: AncestryModel): Colours => {
+    const order: string[] = [];
+    props.members.forEach((_, i) => {
+      const result = answerOf(i, model.id).answer?.result;
+      if (!result) return;
+      if ("ranked" in result) order.push(...result.ranked.map((row) => row.label));
+      else order.push(...[...result.shares].sort((a, b) => b.share - a.share).filter((row) => row.share > 0).map((row) => row.group));
+    });
+    return modelColours(order);
+  };
   const runnable = () => (models() ?? []).filter((m) => m.installed).map((m) => m.id)
     .filter((id) => props.members.some((_, i) => {
       const { answer, refusal } = answerOf(i, id);
@@ -237,7 +306,7 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
       </Show>
       <Show when={error()}><div class="ui negative message">{error()}</div></Show>
       <For each={models() ?? []}>
-        {(model) => (
+        {(model) => { const colours = () => coloursOf(model); return (
           <section class="ui segment ancestry-model">
             <h4 class="ui header">{model.title}
               <div class="sub header">{model.description}</div>
@@ -256,13 +325,14 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
                   <div class="ancestry-person">
                     <h5>{member.label}</h5>
                     <AnswerCell model={model} answer={answerOf(i(), model.id).answer} refusal={answerOf(i(), model.id).refusal}
-                                loading={answers.loading} readOnly={props.readOnly} busy={running()} onRun={() => void run([model.id])} />
+                                loading={answers.loading} readOnly={props.readOnly} busy={running()} onRun={() => void run([model.id])}
+                                colours={colours()} />
                   </div>
                 )}
               </For>
             </div>
           </section>
-        )}
+        ); }}
       </For>
       <Show when={models() && models()!.length === 0}>
         <p class="muted">No ancestry model is known to this installation.</p>
