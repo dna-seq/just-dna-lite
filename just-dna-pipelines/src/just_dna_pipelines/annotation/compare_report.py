@@ -24,7 +24,7 @@ from just_prs.viz import FINE_POPULATION_LABELS, fine_population_label
 from just_dna_pipelines.annotation import report_logic
 from just_dna_pipelines.annotation.grid_library import inline_grid_library
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
-from just_dna_pipelines.annotation.restoration import unread_sites_path
+from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, unread_sites_path
 from just_dna_pipelines.annotation.run_manifest import report_code_revision
 from just_dna_pipelines.annotation.score_chart import trait_charts
 from just_dna_pipelines.annotation.site_genotypes import SiteGenotype, site_genotypes
@@ -508,6 +508,58 @@ def check_module_versions(builts: list[dict], labels: list[str]) -> dict[str, di
     return {name: per for name, per in seen.items() if len(set(per.values())) > 1}
 
 
+# A file whose typical depth is under this is marked in its column head: half of its positions have fewer reads.
+LOW_TYPICAL_DEPTH = 20
+SAMPLE_QC_NAME = "sample_qc.json"
+
+
+def sample_facts(sample_dir: Path) -> dict:
+    """What a reader should know of one person's file before comparing columns (Anton through the lead,
+    2026-12-24): typical depth, the share of records the quality filter set aside, whether the file was lifted from
+    GRCh37, and whether inferred results are switched off with the reason.
+
+    Read from what is already beside the sample, never computed here: the cached quality record (`SAMPLE_QC_NAME`,
+    written by the app's Sequencing quality view) and just-vcf's facet record. ``short`` is the column head's line,
+    ``lines`` the hover's, ``warn`` the reasons for a warning sign (a low typical depth under `LOW_TYPICAL_DEPTH`, a
+    lifted file, inferred results off). A fact with no record is left out, never guessed.
+    """
+    qc_path, facet_path = sample_dir / SAMPLE_QC_NAME, sample_dir / VCF_FACET_NAME
+    qc = (json.loads(qc_path.read_text(encoding="utf-8")).get("qc") or {}) if qc_path.exists() else {}
+    facet = json.loads(facet_path.read_text(encoding="utf-8")) if facet_path.exists() else {}
+    short: list[str] = []
+    lines: list[str] = []
+    warn: list[str] = []
+    depth = (qc.get("depth") or {}).get("median")
+    if depth is not None:
+        spread = qc["depth"]
+        short.append(f"typical depth {depth:.0f}")
+        lines.append(f"Typical depth: {depth:.0f} reads at a position (1 position in 10 has under {spread['p10']:.0f}, "
+                     f"1 in 10 over {spread['p90']:.0f})")
+        if depth < LOW_TYPICAL_DEPTH:
+            warn.append(f"low typical depth ({depth:.0f} reads, under {LOW_TYPICAL_DEPTH})")
+    total, dropped = qc.get("records_in_vcf"), qc.get("records_dropped")
+    if total and dropped is not None:
+        short.append(f"{round(100 * dropped / total)}% of records set aside")
+        lines.append(f"Set aside by the quality filter: {dropped:,} of {total:,} records in the file "
+                     f"({round(100 * dropped / total)}%); they are not read as results")
+    caller = " ".join(str(x) for x in (facet.get("caller"), facet.get("caller_version")) if x)
+    if caller:
+        lines.append(f"Variant caller: {caller}")
+    lifted = facet.get("lifted_from") or qc.get("lifted_from")
+    if lifted:
+        short.append(f"lifted from {lifted}")
+        warn.append(f"lifted from {lifted} to GRCh38: positions the lift could not carry are missing")
+    refusal = absence_refusal(facet_path)
+    scope = qc.get("callset_scope")
+    if refusal:
+        warn.append(f"inferred results are switched off: {refusal}")
+    elif scope and scope != "wgs":
+        warn.append(f"inferred results are switched off: the file is not a whole genome ({qc.get('callset_scope_reason') or scope})")
+    if refusal or (scope and scope != "wgs"):
+        short.append("no inferred results")
+    return {"short": " · ".join(short), "lines": lines + [w[:1].upper() + w[1:] for w in warn], "warn": warn}
+
+
 def comparison_overview(other: list[dict], summaries: list[dict], ctxs: list[dict], labels: list[str],
                         sample_dirs: list[Path]) -> dict:
     """The comparison's first screen (Anton, 2026-12-22: "it should mention which samples went to report and how do
@@ -526,7 +578,7 @@ def comparison_overview(other: list[dict], summaries: list[dict], ctxs: list[dic
         fine = field("fine_population") if broad else None
         panel = field("fine_panel")
         panel_names = {"1000g": "1000 Genomes", "hgdp_1kg": "HGDP + 1000 Genomes", "aadr_ho": "AADR Human Origins"}
-        people.append({"label": label, "sample": d.name, "superpopulation": broad,
+        people.append({"label": label, "sample": d.name, "facts": sample_facts(d), "superpopulation": broad,
                        "words": c.get("sample_ancestry_words") or "", "confidence": field("confidence") or 0,
                        "fine_label": fine_population_label(fine) if fine else None,
                        "fine_description": FINE_POPULATION_LABELS.get(fine, (None, None))[1],
@@ -649,6 +701,10 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     fills = [site_genotypes(d, wanted) for d, wanted in zip(sample_dirs, sites_without_rows(mods_by_module, len(labels)))]
     other = [merge_module(mods, labels, [read_unread_sites(d / "modules", name) for d in sample_dirs], fills)
              for name, mods in zip(names, mods_by_module)]
+    facts = [sample_facts(d) for d in sample_dirs]
+    for mod in other:
+        for person, fact in zip(mod["people"], facts):
+            person["facts"] = fact
     for mod in other:
         for person, c in zip(mod["people"], ctxs):
             person["superpopulation"] = c.get("sample_superpopulation")

@@ -496,6 +496,8 @@ table.compare-overview th.person-group { text-align: center; }
 .compare-grid.tabulator .tabulator-header .tabulator-col .tabulator-col-title { white-space: normal; overflow: visible; }
 .compare-grid.tabulator .tabulator-header .tabulator-col .tabulator-col-content .tabulator-col-title { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
 .compare-grid.tabulator .grid-sub b { color: #b3261e; }
+.compare-grid.tabulator .grid-facts, .person-facts { display: block; font-weight: 400; color: #52606d; font-size: 0.74rem; white-space: normal; cursor: help; }
+.compare-grid.tabulator .grid-facts.facts-warn, .person-facts.facts-warn { color: #92400e; }
 /* The grid library writes a fixed height on the rows' holder when it draws, and a holder that scrolls sideways clips
    downwards too: a row opened after that had its details cut off inside the holder until the next redraw (Anton,
    2026-12-24: "when I click nothing changes ... when I click and then scroll down it extends properly"). The holder
@@ -1145,7 +1147,9 @@ function showCompareGrid(tbody, part) {
         let fold = table.closest("details");
         while (fold) { fold.open = true; fold = fold.parentElement ? fold.parentElement.closest("details") : null; }
     }
-    const people = Array.from(table.tHead.rows[0].querySelectorAll("th.person-group")).map(function(th) { return th.textContent.trim(); });
+    const heads = Array.from(table.tHead.rows[0].querySelectorAll("th.person-group"));
+    const people = heads.map(function(th) { const name = th.querySelector(".person-name"); return (name || th).textContent.trim(); });
+    const facts = heads.map(function(th) { const short = th.getAttribute("data-facts"); return short ? {short: short, hover: th.getAttribute("data-facts-hover") || "", warn: th.hasAttribute("data-facts-warn")} : null; });
     const rows = gridRowsFrom(tbody, part).map(function(tr, n) { return gridRowData(tr, n, people); });
     const grid = compareGrids[tbody.id] = {id: tbody.id, rows: rows, people: people, details: part ? part.details : null,
         showAll: rows.length <= TABLE_PREVIEW_ROWS, only: {differ: false, risk: false, prot: false}, query: ""};
@@ -1174,7 +1178,9 @@ function showCompareGrid(tbody, part) {
         const read = rows.filter(function(r) { return r.people[slot].rank < 2; }).length;
         const risk = rows.filter(function(r) { return r.people[slot].rank === 0; }).length;
         columns.push({
-            title: gridEscape(name) + '<span class="grid-sub">' + read + " read" + (risk ? " · <b>" + risk + " higher risk</b>" : "") + "</span>",
+            // The person's file in one line (`compare_report.sample_facts`), its details on hover.
+            title: gridEscape(name) + '<span class="grid-sub">' + read + " read" + (risk ? " · <b>" + risk + " higher risk</b>" : "") + "</span>"
+                + (facts[slot] ? '<span class="grid-facts' + (facts[slot].warn ? " facts-warn" : "") + '" title="' + gridEscape(facts[slot].hover) + '">' + (facts[slot].warn ? "&#9888; " : "") + gridEscape(facts[slot].short) + "</span>" : ""),
             field: "p" + slot, minWidth: 210, cssClass: "person-cell", headerTooltip: "Click to sort by " + name + "'s results: higher risk first, then the larger effect.",
             formatter: function(c) {
                 const person = c.getData().people[slot];
@@ -2251,7 +2257,7 @@ window.addEventListener("scroll", function() {
                     {% if show_phenotype %}<th class="phenotype-head" rowspan="2">{{ phenotype_head }}</th>{% endif %}
                     {% if show_evidence %}<th class="evidence-head" rowspan="2" title="The studies' population; papers counted by PubMed id; whether the evidence rests on one source; whose ancestry the studies include.">Evidence</th>{% endif %}
                     {% if show_measure %}<th class="measure-head" rowspan="2" title="What kind of number the effect is (odds, risk, or a shift in a measured value), for how many copies, and which people it is compared with. It does not say how common the condition is to begin with: the modules do not record that yet.">How it was measured</th>{% endif %}
-                    {% for p in people %}<th class="person-group person-start person-{{ loop.index0 }}" colspan="{{ per }}">{{ p.label }}</th>{% endfor %}
+                    {% for p in people %}<th class="person-group person-start person-{{ loop.index0 }}" colspan="{{ per }}"{% if p.facts and p.facts.short %} data-facts="{{ p.facts.short }}" data-facts-hover="{{ p.facts.lines | join('. ') }}."{% if p.facts.warn %} data-facts-warn="1"{% endif %}{% endif %}><span class="person-name">{{ p.label }}</span>{% if p.facts and p.facts.short %}<small class="person-facts{% if p.facts.warn %} facts-warn{% endif %}" title="{{ p.facts.lines | join('. ') }}.">{% if p.facts.warn %}&#9888; {% endif %}{{ p.facts.short }}</small>{% endif %}</th>{% endfor %}
                 </tr>
                 <tr>
                     {% for p in people %}
@@ -2513,7 +2519,7 @@ window.addEventListener("scroll", function() {
             <thead><tr><th>Person</th><th>Sample file</th><th>Ancestry inferred from the file</th></tr></thead>
             <tbody>
                 {% for pp in co.people %}
-                <tr><td><strong>{{ pp.label }}</strong></td><td>{{ pp.sample }}</td>
+                <tr><td><strong>{{ pp.label }}</strong></td><td>{{ pp.sample }}{% if pp.facts and pp.facts.short %}<div class="person-facts{% if pp.facts.warn %} facts-warn{% endif %}" title="{{ pp.facts.lines | join('. ') }}.">{% if pp.facts.warn %}&#9888; {% endif %}{{ pp.facts.short }}</div>{% endif %}</td>
                     <td>{% if pp.superpopulation %}{{ pp.words }} ({{ pp.superpopulation }}), confidence {{ "%.0f" | format(pp.confidence * 100) }}%
                         <div class="closest">Closest reference group: <strong>{{ pp.fine_label or "unavailable" }}</strong>{% if pp.fine_confidence is not none %} · score {{ "%.2f" | format(pp.fine_confidence) }}{% endif %}</div>
                         {% else %}not inferred with enough confidence{% endif %}

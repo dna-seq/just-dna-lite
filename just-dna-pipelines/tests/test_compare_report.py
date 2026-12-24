@@ -280,8 +280,8 @@ def test_longevity_maps_pathway_tables_are_compared_not_left_out(monkeypatch, tm
 def _assert_column_groups(html: str) -> None:
     """rs1 read for both people, rs2 for Anton only: one row per position, a column group per person (the maintainer,
     2026-12-21), Livia's cell at rs2 saying why she has no result there, never a row of her own."""
-    assert re.findall(r'<th class="person-group person-start person-\d" colspan="\d">(\w+)</th>', html)[:2] == ["Anton", "Livia"]
-    heads = re.findall(r'<th class="person-group person-start person-\d" colspan="\d">(\w+)</th>', html)
+    assert re.findall(r'<th class="person-group person-start person-\d" colspan="\d"[^>]*><span class="person-name">(\w+)</span>', html)[:2] == ["Anton", "Livia"]
+    heads = re.findall(r'<th class="person-group person-start person-\d" colspan="\d"[^>]*><span class="person-name">(\w+)</span>', html)
     assert heads == ["Anton", "Livia"] * (len(heads) // 2)         # one header pair per table
     assert len(re.findall(r'<tr class="variant-summary compare-row', html)) == 2
     cells = re.findall(r'<td class="genotype-cell person-start person-(\d)"[^>]*>', html)
@@ -802,7 +802,7 @@ def test_the_overview_opens_on_who_is_compared_and_how_their_sections_compare(mo
     assert "Utah residents" in people and "score 0.75" in people and "1000 Genomes" in people
     assert people.count('class="population-help"') == 2 and "Slavic ancestry" in people
     assert "IBS" not in people and "not inferred with enough confidence" in people
-    assert re.findall(r"<td><strong>([^<]+)</strong></td><td>([^<]+)</td>", people) == [
+    assert re.findall(r"<td><strong>([^<]+)</strong></td><td>([^<]+)<", people) == [
         ("Anton", "anton.vcf"), ("Livia", "livia.vcf")]
     # the folded table of numbers under the heat map is gone (Livia, 2026-12-24); the counts it gave stay in the data
     assert "compare-overview" not in overview and "numbers, section by section" not in html
@@ -1194,6 +1194,45 @@ def test_a_section_of_a_comparison_counts_its_positions_not_every_persons_rows()
         **{**_built([merged], {})["context"], "preview_row_limit": 10})
     heads = dict(re.findall(r'<h3 class="module-group" id="[^"]*">([^·<]+) · (\d+ positions?)</h3>', html))
     assert {k.strip(): v for k, v in heads.items()} == {"Schooling": "2 positions", "Memory": "1 position"}
+
+
+def _sample_folder(path: Path, *, depth: float = 29.0, dropped: int = 300, total: int = 1000, facet: dict | None = None,
+                   scope: str = "wgs") -> Path:
+    path.mkdir()
+    (path / compare_report.SAMPLE_QC_NAME).write_text(json.dumps({"qc": {
+        "depth": {"median": depth, "p10": depth - 10, "p90": depth + 12}, "records_in_vcf": total,
+        "records_dropped": dropped, "callset_scope": scope, "callset_scope_reason": "clustered calls"}}), encoding="utf-8")
+    if facet is not None:
+        (path / compare_report.VCF_FACET_NAME).write_text(json.dumps(facet), encoding="utf-8")
+    return path
+
+
+_WGS_FACET = {"absence_means": "weak_reference", "caller": "DeepVariant", "caller_version": "1.1.0"}
+
+
+def test_a_persons_file_is_described_from_the_records_beside_it(tmp_path: Path) -> None:
+    """Anton through the lead, 2026-12-24: sample facts in each person's column head, a warning sign where needed."""
+    fine = compare_report.sample_facts(_sample_folder(tmp_path / "fine", facet=_WGS_FACET))
+    assert fine["short"] == "typical depth 29 · 30% of records set aside" and fine["warn"] == []
+    assert any("DeepVariant 1.1.0" in line for line in fine["lines"]) and any("300 of 1,000" in line for line in fine["lines"])
+    low = compare_report.sample_facts(_sample_folder(tmp_path / "low", depth=compare_report.LOW_TYPICAL_DEPTH - 1, facet=_WGS_FACET))
+    at = compare_report.sample_facts(_sample_folder(tmp_path / "at", depth=compare_report.LOW_TYPICAL_DEPTH, facet=_WGS_FACET))
+    assert len(low["warn"]) == 1 and "low typical depth" in low["warn"][0] and at["warn"] == []
+    lifted = compare_report.sample_facts(_sample_folder(tmp_path / "lifted", facet={**_WGS_FACET, "absence_means": "unknown", "lifted_from": "GRCh37"}))
+    assert "lifted from GRCh37" in lifted["short"] and "no inferred results" in lifted["short"]
+    assert [w.split(":")[0] for w in lifted["warn"]] == ["lifted from GRCh37 to GRCh38", "inferred results are switched off"]
+    blocks = compare_report.sample_facts(_sample_folder(tmp_path / "gvcf", facet={**_WGS_FACET, "absence_means": "blocks"}))
+    assert "no inferred results" in blocks["short"] and "lifted" not in blocks["short"]
+    panel = compare_report.sample_facts(_sample_folder(tmp_path / "panel", facet=_WGS_FACET, scope="targeted"))
+    assert "not a whole genome (clustered calls)" in panel["warn"][0]
+
+
+def test_a_file_with_no_quality_record_states_no_depth_and_never_a_guess(tmp_path: Path) -> None:
+    folder = tmp_path / "bare"
+    folder.mkdir()
+    (folder / compare_report.VCF_FACET_NAME).write_text(json.dumps(_WGS_FACET), encoding="utf-8")
+    facts = compare_report.sample_facts(folder)
+    assert facts["short"] == "" and facts["warn"] == [] and facts["lines"] == ["Variant caller: DeepVariant 1.1.0"]
 
 
 def test_a_shared_drug_table_keeps_its_id_so_drug_links_are_not_dead() -> None:
