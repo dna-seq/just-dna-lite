@@ -1096,6 +1096,22 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   heading in a tabbed report and a comparison (`mod.description`; a single-module report has it in the page header);
   `measure_note["ratio"]` decides whether *What heritability means* names an odds figure; a hidden *Show all* button
   carries no words.
+- **Four more, on the statin page** (the same reviewer, 2026-12-24): both overview heat maps fit a phone (shared
+  columns, each name upright in its narrow head; measured 366 px in a 390 px window with seven people); a module's
+  *They differ at* is `compare_report.read_differences`, counted as `pairwise_differences` counts a pair (genotypes
+  read from the files, a person's own file where the module has no entry, never inferred ones), out of the positions
+  read from at least two files, so the row and the pairs table agree; a pair or a module with nothing read from two
+  files reads *unknown*, never 0 %; a comparison of one module names it in the page's heading and tab title
+  (`only_module`, its own gene pairs not counting as a second section), and the tab title names the people once.
+- **Each person's column head says what their file is like** (`compare_report.sample_facts`; Anton through the lead,
+  2026-12-24): typical depth and the share of records the quality filter set aside, lifted from GRCh37, inferred
+  results off and why, a warning sign for a typical depth under `LOW_TYPICAL_DEPTH` (20), a lifted file or inferred
+  results off, the details on hover; the overview's *Who is compared* table carries the same line. Read from the
+  cached `sample_qc.json` and the facet record beside the sample, never computed in the report: a sample whose
+  quality view was never opened states no depth.
+- **The section of gene pairs is *Gene results from several positions*** (`report_logic.GENE_RESULTS_TITLE`: the
+  section, its tab, At a glance; Livia, 2026-12-24, read "Combined results" as combined from every category). Where
+  this file says *Combined results* it means that section.
 - **The collapsed row follows just-dna-curation's shared standard** (its `docs/FORMATS.md`, "The report every module
   shares", 2026-12-14): Gene (rsID under it), Your genotype (*read directly* or *inferred*), Phenotype, Finding (the
   genotype's `phenotype`, whole), the effect bar, Evidence (population, papers, agreement label). Phenotype is

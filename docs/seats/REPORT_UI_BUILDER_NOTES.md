@@ -6,7 +6,7 @@ beside this file.
 ## State at 05:00 CET, 2026-12-24 (read this first; Anton and Livia asleep since about 03:00)
 
 **Nothing of tonight is on main.** The branch `cohort-ui` (this worktree, `.worktrees/cohort-ui`) is ahead of
-origin/main 41688ae by about 20 commits. My push was refused by the session's safety check; desk
+origin/main 41688ae by about 23 commits. My push was refused by the session's safety check; desk
 [#249](https://github.com/longevity-genie/desk/issues/249) holds the command as Anton's move. Do not push, and do not
 ask another seat to. The lead found the likely cause (654517425): two notes commits named family members' results and a
 family recipient; both rewritten on the branch with `git filter-branch` (never pushed), every added line searched, said
@@ -25,9 +25,16 @@ page:**
   and no worded hidden button where a module lacks them. Checked on cognitive_intelligence over the seven. Told the
   lead (654521216): it renders from the branch for the module seat.
 - Sample facts in each person's column head (`compare_report.sample_facts`: typical depth, share set aside, lifted,
-  inferred results off). Tests pass; **not yet looked at rendered**.
+  inferred results off). Looked at on the pair page.
 - *Combined results* renamed *Gene results from several positions* (`report_logic.GENE_RESULTS_TITLE`), one opening
-  sentence. **Not committed yet when this was written; not yet looked at rendered.**
+  sentence; the caller line gives the rarer letter's share. Committed; **not yet looked at rendered.**
+- Four more faults from the same reviewer on the statin page (the lead's 654522948): heat maps fit a phone, *They
+  differ at* counted as the pairs table counts, *unknown* for nothing shared, the title names the one module. Checked
+  on the statin page over the seven at 390 and 1500 px. Told the module seat (654527759) and the lead (654527796):
+  the fixes are at `cb01d84`, the lead renders from it.
+- Pictures of the inferred bars, file facts, green rows, weak readings and the description posted to Anton and Livia
+  (654523566). The seven-person page with all of it is not rendered and not clicked: submit it again
+  (`submit.sh`; the pending job was for an older commit), then `click.py` and `look.py`.
 
 **Left of Anton's list, in order:** the polygenic score charts (654504190: larger, one score per row, interactive as
 in the old app, maybe no table; look at the old PRS tab first, post a picture before the final run. Where I
@@ -39,9 +46,6 @@ seven-person report on the newest published modules, in `comparison report` and 
 as last time (654505393). The lipid module's direction is in curation's source (its commit abf46565: LDL,
 triglycerides and Lp(a) rows that raise the value are risk, HDL stays grey); it needs a build and a publish by the
 module seat before any report shows red there. Told Anton (654510758).
-
-**Not posted to Anton yet:** pictures of tonight's later items (inferred bars, green rows, weak readings, sample
-facts). His rule: every UI step with a screenshot. Post them in `comparison report` from the pair page.
 
 **Renders:** `runs/cohort7-work/` on the data disk. `submit.sh` snapshots HEAD and renders the seven (job per commit,
 `out-<sha>/`); the pair is rendered on the login node at nice 15 into `pair-<sha>/` (5 minutes). Browser scripts there:
