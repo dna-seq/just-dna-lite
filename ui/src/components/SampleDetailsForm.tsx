@@ -1,6 +1,8 @@
 import { createResource, createSignal, For, Show } from "solid-js";
 import { SpeciesIcon } from "./SpeciesIcon";
-import { changeSampleDetails, getSampleDetails, listSpecies, type SampleDetails, type SampleInfo, type Species } from "../api/client";
+import {
+  changeSampleDetails, getKinshipVocabulary, getSampleDetails, listSpecies, type SampleDetails, type SampleInfo, type Species,
+} from "../api/client";
 import { SaveNote, type SaveState } from "./CohortPanel";
 
 // The suggestions the Reflex sample form offers (webui/src/webui/state.py: SPECIES_OPTIONS, REFERENCE_GENOMES,
@@ -13,7 +15,8 @@ const SEXES = ["N/A", "Male", "Female", "Other"];
 const TISSUES = ["Sample tissue", "Saliva", "Blood", "Buccal swab", "Skin", "Hair follicle", "Muscle", "Liver", "Brain", "Tumor",
                  "Cell line", "Other"];
 
-type TextField = Exclude<keyof SampleDetails, "custom_fields" | "notes">;
+type FamilyField = "family_id" | "family_role" | "family_note" | "father" | "mother";
+type TextField = Exclude<keyof SampleDetails, "custom_fields" | "notes" | FamilyField>;
 
 const FIELDS: { key: TextField; label: string; options?: string[]; hint?: string }[] = [
   { key: "subject_id", label: "Person or subject" },
@@ -44,6 +47,8 @@ export function draftAfterSave(draft: DetailsDraft, sent: DetailsDraft): Details
 export function SampleDetailsForm(props: {
   sample: SampleInfo; readOnly: boolean; justSaved?: boolean; onSaved?: () => void;
   draft: DetailsDraft; onDraft: (draft: DetailsDraft) => void;
+  /** Every sample on this machine: a father or mother is picked from them, the sample's own folder first. */
+  samples?: SampleInfo[];
 }) {
   const [stored, { mutate }] = createResource(() => props.sample.sample_id, () => getSampleDetails(props.sample));
   const [known] = createResource(listSpecies);
@@ -52,8 +57,9 @@ export function SampleDetailsForm(props: {
   const setEdits = (draft: DetailsDraft) => props.onDraft(draft);
   // A save refreshes the sample list, which builds this form again: the editor says it was just saved.
   const [state, setState] = createSignal<SaveState>(props.justSaved ? "saved" : "idle");
-  const value = (key: TextField | "notes"): string => (edits()[key] as string | undefined) ?? stored()?.[key] ?? "";
-  const set = (key: TextField | "notes", text: string) => {
+  const [kinship] = createResource(getKinshipVocabulary);
+  const value = (key: TextField | FamilyField | "notes"): string => (edits()[key] as string | undefined) ?? stored()?.[key] ?? "";
+  const set = (key: TextField | FamilyField | "notes", text: string) => {
     setState("idle");
     setEdits({ ...edits(), [key]: text });
   };
@@ -106,6 +112,19 @@ export function SampleDetailsForm(props: {
     if (!can.annotation_modules && !can.prs && !can.predictions) return `Kept and read, but no analysis exists for ${found.common_name} genomes yet.`;
     return undefined;
   };
+  // The family fields come with the server's relatedness features: a server without them sends none, and the
+  // section is not offered (a field it does not know would be refused on Save).
+  const hasFamily = () => stored() !== undefined && "family_role" in (stored() as object);
+  const roles = () => (kinship.error ? [] : (kinship()?.family_roles ?? []));
+  /** The samples a parent may be: never this one; its own folder first, then the rest, each by its name. */
+  const parentChoices = (): SampleInfo[] => {
+    const others = (props.samples ?? []).filter((s) => s.sample_id !== props.sample.sample_id);
+    const name = (s: SampleInfo) => (s.label ?? s.sample).toLowerCase();
+    return others.sort((x, y) => Number(x.user !== props.sample.user) - Number(y.user !== props.sample.user) || name(x).localeCompare(name(y)));
+  };
+  const sampleName = (s: SampleInfo) => (s.user === props.sample.user ? (s.label ?? s.sample) : `${s.label ?? s.sample} (${s.user})`);
+  /** Families already named on this machine, offered as the family field's suggestions. */
+  const families = () => [...new Set((props.samples ?? []).map((s) => s.family_id ?? "").filter((f) => f))].sort();
   const id = (key: string) => `${props.sample.sample_id}-${key}`.replace(/[^A-Za-z0-9_-]/g, "_");
   return (
     <div class="sample-details">
@@ -144,6 +163,53 @@ export function SampleDetailsForm(props: {
                 )}
               </For>
             </div>
+            <Show when={hasFamily()}>
+              <fieldset class="family-fields">
+                <legend><i class="sitemap icon" aria-hidden="true" />Family</legend>
+                <p class="muted">Who this person is in a family. A cohort's Family tab sets these labels against what the DNA says.</p>
+                <div class="details-grid">
+                  <div class="field">
+                    <label for={id("family_id")}>Family name or code</label>
+                    <input id={id("family_id")} type="text" value={value("family_id")} readOnly={props.readOnly}
+                           list={id("family_id-options")} placeholder="The same text for everyone in one family"
+                           onInput={(event) => set("family_id", event.currentTarget.value)} />
+                    <datalist id={id("family_id-options")}><For each={families()}>{(f) => <option value={f} />}</For></datalist>
+                  </div>
+                  <div class="field">
+                    <label for={id("family_role")}>Role in the family</label>
+                    <select id={id("family_role")} class="ui dropdown" disabled={props.readOnly} value={value("family_role")}
+                            onChange={(event) => set("family_role", event.currentTarget.value)}>
+                      <option value="">Not given</option>
+                      <For each={roles()}>{(role) => <option value={role.id}>{role.label}</option>}</For>
+                      <Show when={value("family_role") && !roles().some((r) => r.id === value("family_role"))}>
+                        <option value={value("family_role")}>{value("family_role")}</option>
+                      </Show>
+                    </select>
+                  </div>
+                  <For each={["father", "mother"] as const}>
+                    {(parent) => (
+                      <div class="field">
+                        <label for={id(parent)}>{parent === "father" ? "Father, if his genome is here" : "Mother, if her genome is here"}</label>
+                        <select id={id(parent)} class="ui dropdown" disabled={props.readOnly} value={value(parent)}
+                                onChange={(event) => set(parent, event.currentTarget.value)}>
+                          <option value="">Not here or not given</option>
+                          <For each={parentChoices()}>{(s) => <option value={s.sample_id}>{sampleName(s)}</option>}</For>
+                          <Show when={value(parent) && !parentChoices().some((s) => s.sample_id === value(parent))}>
+                            <option value={value(parent)}>{value(parent)} (not on this machine)</option>
+                          </Show>
+                        </select>
+                      </div>
+                    )}
+                  </For>
+                </div>
+                <div class="field">
+                  <label for={id("family_note")}>Family note</label>
+                  <input id={id("family_note")} type="text" value={value("family_note")} readOnly={props.readOnly}
+                         placeholder="Anything else about how this person is related"
+                         onInput={(event) => set("family_note", event.currentTarget.value)} />
+                </div>
+              </fieldset>
+            </Show>
             <div class="field">
               <label for={id("notes")}>Notes</label>
               <textarea id={id("notes")} rows={3} value={value("notes")} readOnly={props.readOnly}

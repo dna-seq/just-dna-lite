@@ -28,6 +28,9 @@ export interface SampleInfo {
   species_status?: "recognised" | "not_given" | "other" | "unrecognised";
   /** What the app can do for this sample's species; absent from a server that does not say. */
   capabilities?: SpeciesCapabilities;
+  /** The family role and family its details give (the relatedness contract); absent or "" when not given. */
+  family_role?: string | null;
+  family_id?: string | null;
 }
 
 export interface SpeciesCapabilities {
@@ -451,6 +454,14 @@ export interface SampleDetails {
   study_name: string;
   notes: string;
   custom_fields: Record<string, string>;
+  /** The family fields (the relatedness contract, the lead's 654808963); absent from a server before them. */
+  family_id?: string;
+  /** One of `GET /api/kinship/vocabulary`'s `family_roles` ids, or "" for not given. */
+  family_role?: string;
+  family_note?: string;
+  /** Sample ids, "user/sample", or "". */
+  father?: string;
+  mother?: string;
 }
 
 const samplePath = (sample: SampleInfo): string =>
@@ -842,3 +853,59 @@ export async function getAncestry(target: { sample: SampleInfo } | { user: strin
 export const startAncestry = (target: { sample: SampleInfo } | { user: string; cohortId: string }, models: string[],
                               intervals: boolean): Promise<JobView> =>
   request(ancestryBase(target), { method: "POST", body: { models, intervals } });
+
+// ---- Relatedness (the backend on branch `exomes-kinship`; the lead's 654808963 is the contract) ----
+
+/** The words the relatedness features use (`GET /api/kinship/vocabulary`), so the UI hardcodes none. */
+export interface KinshipVocabulary {
+  family_roles: { id: string; label: string }[];
+  relations: { id: string; label: string }[];
+  agreements: { id: string; label: string }[] | string[];
+}
+
+let vocabulary: Promise<KinshipVocabulary> | null = null;
+
+/** Read once per page; a failed read is asked again next time. */
+export function getKinshipVocabulary(): Promise<KinshipVocabulary> {
+  if (!vocabulary) vocabulary = get<KinshipVocabulary>("/api/kinship/vocabulary").catch((e) => { vocabulary = null; throw e; });
+  return vocabulary;
+}
+
+/** One unordered pair of a cohort's members: what the DNA says, what the labels expect, and whether they agree. */
+export interface KinshipPair {
+  a: string;
+  b: string;
+  status: "computed" | "not_computed" | "not_assessed";
+  reason: string;
+  estimated_relation: string | null;
+  estimated_relation_words: string;
+  kinship: number | null;
+  ibs0: number | null;
+  sites: number | null;
+  expected_relation: string | null;
+  expected_relation_words: string;
+  expected_from: "pedigree_links" | "family_roles" | "";
+  agreement: "agrees" | "disagrees" | "no_label" | "not_assessed";
+  agreement_words: string;
+  region?: string;
+  notes: string[];
+  computed_at: string | null;
+}
+
+export interface CohortKinship {
+  cohort_id: string;
+  members: string[];
+  disagreements: number;
+  pairs: KinshipPair[];
+}
+
+const kinshipPath = (user: string, cohortId: string): string =>
+  `/api/users/${encodeURIComponent(user)}/cohorts/${encodeURIComponent(cohortId)}/kinship`;
+
+/** The stored pairs; reading computes nothing. */
+export const getCohortKinship = (user: string, cohortId: string): Promise<CohortKinship> => get(kinshipPath(user, cohortId));
+
+/** Estimates every pair (202, a job of kind `kinship`); `force` computes pairs already stored again. 400 with fewer
+ * than two prepared members, 403 on the public demo. */
+export const startKinship = (user: string, cohortId: string, force = false): Promise<JobView> =>
+  request(kinshipPath(user, cohortId), { method: "POST", body: { force } });

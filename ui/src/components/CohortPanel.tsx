@@ -29,6 +29,7 @@ import { Notice } from "./Fomantic";
 import { SampleQualityTable } from "./SampleQuality";
 import { ModulePicker } from "./ModulePicker";
 import { AncestryTab } from "./AncestryTab";
+import { FamilyLabel, KinshipTab } from "./KinshipTab";
 import { RunsTab } from "./Runs";
 import { CURRENT_APP, dateFormat, NewAnalysisMenu, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
 
@@ -141,6 +142,7 @@ export function CohortView(props: ViewProps) {
 
   const editable = () => !props.readOnly && props.cohort !== null;
   const [tab, setTab] = createSignal<string>("about");
+  const [kinshipRunning, setKinshipRunning] = createSignal(false);
   const [run, setRun] = createSignal<ComparisonRun | null>(null);
   const [download, setDownload] = createSignal<JobView | null>(null);
   const [startError, setStartError] = createSignal<string | null>(null);
@@ -309,6 +311,7 @@ export function CohortView(props: ViewProps) {
           {(id) => (
             <button type="button" class="ui basic label chip-button" title={`Open ${id}`} onClick={() => props.onOpenSample(id)}>
               <SpeciesIcon id={sampleOf(id)?.species_id ?? null} label={sampleOf(id)?.species || null} size={22} />{memberLabel(id)}
+              <FamilyLabel sample={sampleOf(id)} />
               <Show when={members().filter((m) => memberLabel(m) === memberLabel(id)).length > 1}>
                 <span class="chip-folder">{id.split("/")[0]}</span>
               </Show>
@@ -348,6 +351,8 @@ export function CohortView(props: ViewProps) {
                    running={prsRunning()} />
         <Show when={props.cohort !== null && members().length > 0}>
           <TabButton id="ancestry" current={tab()} onSelect={setTab} icon="globe" label="Ancestry" colour="violet" />
+          <TabButton id="family" current={tab()} onSelect={setTab} icon="sitemap" label="Family" colour="purple"
+                     running={kinshipRunning()} />
         </Show>
         <TabButton id="runs" current={tab()} onSelect={setTab} icon="history" label="Analysis runs" colour="blue"
                    running={runsActive()} />
@@ -512,6 +517,10 @@ export function CohortView(props: ViewProps) {
               </Match>
             </Switch>
             </Show>
+          </Match>
+          <Match when={tab() === "family" && props.cohort !== null}>
+            <KinshipTab user={props.user} cohortId={props.cohort!.cohort_id} label={memberLabel} readOnly={props.readOnly}
+                        memberCount={members().length} onRunning={setKinshipRunning} />
           </Match>
           <Match when={tab() === "ancestry" && props.cohort !== null}>
             <AncestryTab target={{ user: props.user, cohortId: props.cohort!.cohort_id }}

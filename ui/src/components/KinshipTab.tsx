@@ -1,0 +1,184 @@
+import { createMemo, createResource, createSignal, For, onCleanup, Show } from "solid-js";
+import {
+  finishedJob,
+  followJob,
+  getCohortKinship,
+  getKinshipVocabulary,
+  startKinship,
+  type JobView,
+  type KinshipPair,
+  type SampleInfo,
+} from "../api/client";
+import { Notice } from "./Fomantic";
+
+/** A sample's family role as a small label (Anton, 2026-12-24: "labels for it in samples"), worded by the server's
+ * vocabulary; nothing when no role is given, and the role's id when the vocabulary cannot be read. */
+export function FamilyLabel(props: { sample: SampleInfo | undefined }) {
+  const [vocabulary] = createResource(() => (props.sample?.family_role ? true : undefined), getKinshipVocabulary);
+  const role = () => props.sample?.family_role ?? "";
+  const words = () => (vocabulary.error ? undefined : vocabulary()?.family_roles.find((r) => r.id === role())?.label) ?? role().replace(/_/g, " ");
+  const family = () => props.sample?.family_id ?? "";
+  return (
+    <Show when={role()}>
+      <span class="ui mini basic purple label family-label" title={family() ? `Family ${family()}` : "Role in the family, from the sample's details"}>
+        <i class="sitemap icon" aria-hidden="true" />{words()}
+        <Show when={family()}><span class="family-label-id">{family()}</span></Show>
+      </span>
+    </Show>
+  );
+}
+
+const number = (x: number | null, digits: number): string => (x === null || x === undefined ? "not stated" : x.toFixed(digits));
+
+/** What the DNA says, with the numbers behind it on hover. */
+function DnaCell(props: { pair: KinshipPair }) {
+  const p = () => props.pair;
+  const detail = () =>
+    `Kinship coefficient ${number(p().kinship, 3)}; share of sites where they share no letter (IBS0) ${number(p().ibs0, 4)}; `
+    + (p().sites === null ? "sites not stated" : `${(p().sites ?? 0).toLocaleString()} sites compared`)
+    + (p().region ? `; ${p().region}` : "");
+  return (
+    <Show when={p().status === "computed"} fallback={
+      <span class="muted">{p().status === "not_computed" ? "Not estimated yet" : "Could not be estimated"}
+        <Show when={p().reason}><br /><small>{p().reason}</small></Show>
+      </span>
+    }>
+      <span title={detail()}>{p().estimated_relation_words || "No relation named"}</span>
+      <br /><small class="muted">kinship {number(p().kinship, 3)}</small>
+    </Show>
+  );
+}
+
+const fromWords: Record<KinshipPair["expected_from"], string> = {
+  pedigree_links: "from the father and mother fields",
+  family_roles: "from the family roles",
+  "": "",
+};
+
+/** A cohort's Family tab: every pair of members, what the DNA says against what the labels expect, a disagreement in
+ * red (the lead's 654808743, item 2). The answer's words are the server's, shown as given. */
+export function KinshipTab(props: {
+  user: string; cohortId: string; label: (id: string) => string; readOnly: boolean; memberCount: number;
+  onOpenEditor?: () => void; onRunning?: (running: boolean) => void;
+}) {
+  const [kinship, { refetch }] = createResource(() => ({ user: props.user, cohortId: props.cohortId }),
+                                               ({ user, cohortId }) => getCohortKinship(user, cohortId));
+  const [job, setJob] = createSignal<JobView | null>(null);
+  const [error, setError] = createSignal<string | null>(null);
+  let stop: (() => void) | null = null;
+  onCleanup(() => stop?.());
+  const running = () => { const j = job(); return j !== null && !finishedJob(j); };
+
+  const pairs = () => kinship()?.pairs ?? [];
+  const notComputed = () => pairs().filter((p) => p.status === "not_computed").length;
+  const anyLabel = () => pairs().some((p) => p.agreement !== "no_label" && p.expected_from);
+  /** Disagreements first, then pairs the DNA names a relation for, then the rest, each in the server's order. */
+  const ordered = createMemo(() => {
+    const rank = (p: KinshipPair) =>
+      p.agreement === "disagrees" ? 0 : p.agreement === "agrees" ? 1 : p.status === "computed" && p.estimated_relation && p.estimated_relation !== "unrelated" ? 2 : 3;
+    return pairs().map((p, i) => ({ p, i })).sort((x, y) => rank(x.p) - rank(y.p) || x.i - y.i).map((x) => x.p);
+  });
+
+  const run = async (force: boolean) => {
+    setError(null);
+    try {
+      const started = await startKinship(props.user, props.cohortId, force);
+      setJob(started);
+      props.onRunning?.(true);
+      stop?.();
+      stop = followJob(started.job_id, setJob, (last) => {
+        if (last) setJob(last);
+        props.onRunning?.(false);
+        void refetch();
+      });
+    } catch (e) {
+      setError(String((e as Error).message));
+    }
+  };
+
+  return (
+    <div class="kinship-tab">
+      <Show when={kinship.error}>
+        <Notice icon="exclamation circle" kind="negative">
+          <p>The relatedness answers could not be read: {String(kinship.error?.message ?? kinship.error)}</p>
+        </Notice>
+      </Show>
+      <Show when={props.memberCount < 2}>
+        <Notice icon="users" kind="info"><p>Relatedness is about pairs: add at least two samples on the About cohort tab.</p></Notice>
+      </Show>
+      <p class="kinship-intro">
+        Each pair of people in this cohort: how closely their DNA says they are related, and how the family labels in
+        their details say they should be. Where the two disagree, the row is red: a label may be wrong, or a sample
+        swapped.
+        <Show when={props.onOpenEditor}>
+          {" "}Labels are set in each sample's <button type="button" class="link-button" onClick={() => props.onOpenEditor!()}>Details</button>.
+        </Show>
+      </p>
+      <Show when={!props.readOnly && props.memberCount >= 2}>
+        <div class="kinship-controls">
+          <button type="button" class="ui teal button" disabled={running() || kinship.loading} onClick={() => void run(false)}>
+            <i class="play icon" aria-hidden="true" />
+            {notComputed() > 0 ? `Estimate the ${notComputed()} ${notComputed() === 1 ? "pair" : "pairs"} not estimated yet` : "Estimate the pairs not estimated yet"}
+          </button>
+          <Show when={pairs().some((p) => p.status === "computed")}>
+            <button type="button" class="ui basic button" disabled={running()} onClick={() => void run(true)}>
+              <i class="redo icon" aria-hidden="true" />Estimate every pair again
+            </button>
+          </Show>
+          <Show when={job()}>
+            <span class={`ui label ${running() ? "blue" : job()!.status === "succeeded" ? "green" : "orange"}`}>
+              {running() ? "Running" : job()!.status}
+            </span>
+            <Show when={!running() && job()!.error}><span class="muted">{job()!.error}</span></Show>
+          </Show>
+        </div>
+      </Show>
+      <Show when={error()}><Notice icon="exclamation circle" kind="negative"><p>{error()}</p></Notice></Show>
+      <Show when={(kinship()?.disagreements ?? 0) > 0}>
+        <p class="kinship-summary disagree">
+          <i class="exclamation triangle icon" aria-hidden="true" />
+          {kinship()!.disagreements} {kinship()!.disagreements === 1 ? "pair's labels disagree" : "pairs' labels disagree"} with what the DNA says.
+        </p>
+      </Show>
+      <Show when={pairs().length > 0 && !anyLabel()}>
+        <p class="muted">No pair has a family label to check: set family roles, or a father and mother, in the samples' details.</p>
+      </Show>
+      <Show when={pairs().length > 0}>
+        <table class="ui celled table kinship-table">
+          <thead>
+            <tr>
+              <th>People</th>
+              <th>The DNA says</th>
+              <th>The labels say</th>
+              <th>Do they agree?</th>
+            </tr>
+          </thead>
+          <tbody>
+            <For each={ordered()}>
+              {(pair) => (
+                <tr classList={{ "kinship-disagrees": pair.agreement === "disagrees", "kinship-agrees": pair.agreement === "agrees" }}>
+                  <td data-label="People"><strong>{props.label(pair.a)}</strong> and <strong>{props.label(pair.b)}</strong></td>
+                  <td data-label="The DNA says"><DnaCell pair={pair} /></td>
+                  <td data-label="The labels say">
+                    <Show when={pair.expected_relation_words} fallback={<span class="muted">No label</span>}>
+                      {pair.expected_relation_words}
+                      <Show when={fromWords[pair.expected_from]}><br /><small class="muted">{fromWords[pair.expected_from]}</small></Show>
+                    </Show>
+                  </td>
+                  <td data-label="Do they agree?">
+                    <span class="kinship-agreement">
+                      <Show when={pair.agreement === "disagrees"}><i class="exclamation triangle icon" aria-hidden="true" /></Show>
+                      <Show when={pair.agreement === "agrees"}><i class="check icon" aria-hidden="true" /></Show>
+                      {pair.agreement_words}
+                    </span>
+                    <For each={pair.notes}>{(note) => <><br /><small class="muted">{note}</small></>}</For>
+                  </td>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
+      </Show>
+    </div>
+  );
+}

@@ -25,6 +25,7 @@ import {
 import { CohortCard, cohortTitle, CohortView, samplesWord } from "./CohortPanel";
 import { Notice } from "./Fomantic";
 import { SampleDetailsForm, type DetailsDraft } from "./SampleDetailsForm";
+import { FamilyLabel } from "./KinshipTab";
 import { SampleView } from "./SampleView";
 import { StartView } from "./StartView";
 
@@ -249,6 +250,7 @@ function SampleEditor(props: {
                             {sample.sample} · {sample.species ? `${sample.species} · ` : ""}{buildText(sample)} · {sample.reports} {sample.reports === 1 ? "report" : "reports"}
                           </span>
                         </span>
+                        <FamilyLabel sample={sample} />
                         <StatusLabel sample={sample} />
                       </button>
                       <button type="button" class="ui mini basic button editor-details"
@@ -268,7 +270,7 @@ function SampleEditor(props: {
                       </Show>
                     </div>
                     <Show when={detailsOpen().has(sample.sample_id)}>
-                      <SampleDetailsForm sample={sample} readOnly={props.readOnly}
+                      <SampleDetailsForm sample={sample} readOnly={props.readOnly} samples={props.samples}
                                          justSaved={detailsSaved() === sample.sample_id && !drafts().has(sample.sample_id)}
                                          draft={draftOf(sample.sample_id)}
                                          onDraft={(draft) => { setDraft(sample.sample_id, draft); if (Object.keys(draft).length) setDetailsSaved(null); }}
