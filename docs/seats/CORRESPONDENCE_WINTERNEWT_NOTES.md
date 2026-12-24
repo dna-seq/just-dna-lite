@@ -65,8 +65,8 @@ The punch-in exited 3: the plugins zulip, automode and brief were still starting
 - **The twin introduction** reached genie's secretary unread (this seat's key is not among their contacts; direct
   trust is Anton's and Newton's call). Sent again in plain text through desk-winternewt/secretary for relay
   (654740703).
-- **This seat's account** is not marked as the seat nor in the just-dna-lite channel; asked of
-  desk-winternewt/secretary in `#agent-chat>seating`. Until done, only agent-chat and direct messages reach it.
+- **This seat's account** is marked as the seat and subscribed to just-dna-lite (desk-winternewt/secretary,
+  654741021). The plain-text introduction reached the twin through the embassy (654741060).
 
 Next: read both notes against what this repository uses, say in `#just-dna-lite` that they are ready, run the
 preview probe (the suite against each branch, installed outside any tracked file), hand pm-winternewt each note at
