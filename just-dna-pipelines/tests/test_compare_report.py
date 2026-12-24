@@ -317,7 +317,7 @@ def test_a_row_read_for_one_person_says_why_the_other_has_none(tmp_path) -> None
     reasons = {("1", 200): "quality_filtered"}
     merged = compare_report.merge_module([anton, livia], ["Anton", "Livia"], [{}, reasons])
     label = next(v["compare_label"] for v in merged["variants"] if v["rsid"] == "rs2")
-    assert label == "Read for Anton only. Livia: " + report_logic.COVERAGE_REASON_TEXT["quality_filtered"]
+    assert label == "Read for Anton only. Livia: " + report_logic.coverage_reason_text("quality_filtered", person=True)
     old = compare_report.merge_module([_module([placed("rs2", 200)]), _module([])], ["Anton", "Livia"], [{}, None])
     assert old["variants"][0]["compare_label"].endswith("Livia: not recorded why")
     pl.DataFrame({"chrom": ["chr1"], "start": [200], "reason": ["no_nearby_call"]}).write_parquet(
@@ -802,7 +802,7 @@ from just_dna_pipelines.annotation.report_check import check_report, exit_code
 from just_dna_pipelines.annotation.report_logic import apply_ancestry_match, apply_effect_bars, apply_trait_labels
 
 
-def _checked_comparison(monkeypatch, tmp_path, anton_rs2_inferred: bool = False) -> Path:
+def _checked_comparison(monkeypatch, tmp_path, anton_rs2_inferred: bool = False, coverage: bool = False) -> Path:
     """Anton reads rs1 with a per-copy bar and rs2 as a study dot; Livia reads both with bars. Their studies are the
     same, written once in each person's expanded block; Anton's ancestry is EUR, Livia's EAS."""
     same = {"m": ("1.0.0", "sha256:aa")}
@@ -825,6 +825,9 @@ def _checked_comparison(monkeypatch, tmp_path, anton_rs2_inferred: bool = False)
         built = _built([module], same)
         built["context"].update(sample_superpopulation=superpopulation, sample_ancestry_words=superpopulation.lower(),
                                 sample_ancestry={"confidence": 0.95})
+        if coverage:
+            built["context"]["coverage_notes"] = report_logic.module_coverage_notes(
+                [{"name": "m", "coverage": {"sites": 5, "read": 2, "quality_filtered": 2, "no_nearby_call": 1}}])
         builts.append(built)
     feed = iter(builts)
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
@@ -859,6 +862,32 @@ def test_each_comparison_tampering_is_caught_naming_the_person(monkeypatch, tmp_
     report.write_text(html.replace(old, new), encoding="utf-8")
     failed = [f for f in check_report(report, layout=False) if f.outcome == "failed"]
     assert failed and all(f.check == check for f in failed) and any(said in f.detail for f in failed), failed
+
+
+def test_a_comparison_never_says_your_of_a_person_and_check_report_holds_it(monkeypatch, tmp_path) -> None:
+    """The lead, 2026-12-24: "Son 2: your DNA was read here..." in a cell and "your report" in the counts fold. Each
+    person's coverage note and reasons name them; a report sentence put back as "your" fails check-report."""
+    report = _checked_comparison(monkeypatch, tmp_path, coverage=True)
+    html = _page(report).replace("&#39;", "'")
+    for name in ("Anton", "Livia"):
+        assert f"2 are in {name}'s report and 3 are not" in html
+        assert f"not in {name}'s report</summary>" in html
+    assert "their DNA was read here, but not clearly enough" in html and "your report" not in html
+    assert "your DNA was read" not in html and "A bar shows what your" not in html
+    findings = check_report(report, layout=False)
+    assert [f for f in findings if f.outcome == "failed"] == []
+    assert [f.outcome for f in findings if f.check == "cohort" and f.where == "report"] == ["passed"]
+    report.write_text(html.replace("are in Livia's report", "are in your report", 1), encoding="utf-8")
+    failed = [f for f in check_report(report, layout=False) if f.outcome == "failed"]
+    assert [(f.check, f.where) for f in failed] == [("cohort", "report")] and "in your report" in failed[0].detail
+
+
+def test_a_person_s_missing_reason_says_their_never_your() -> None:
+    assert report_logic.coverage_reason_text("quality_filtered", person=True).startswith("their DNA was read here")
+    assert report_logic.coverage_reason_text("quality_filtered").startswith("your DNA was read here")
+    assert report_logic.coverage_reason_text(None, person=True) == "not recorded why"
+    words = compare_report._missing_words({"chrom": "1", "start": 5}, 1, "Son 2", [None, {("1", 5): "no_nearby_call"}])
+    assert words == "Son 2: their test did not read this part of the DNA, or not clearly"
 
 
 def test_a_position_s_studies_table_short_of_the_evidence_cell_fails(monkeypatch, tmp_path) -> None:
@@ -946,7 +975,7 @@ def test_a_person_without_a_row_is_shown_with_their_own_file_at_that_position(tm
     assert by_rsid["rs1"]["kind"] == "differ" and by_rsid["rs1"]["filled"] == {
         1: {"genotype_str": "G/G", "restored": False, "status": "called"}}
     assert by_rsid["rs2"]["kind"] == "one" and by_rsid["rs2"]["filled"] == {}
-    assert by_rsid["rs2"]["missing"] == {1: "Livia: " + report_logic.COVERAGE_REASON_TEXT["restoration_off"]}
+    assert by_rsid["rs2"]["missing"] == {1: "Livia: " + report_logic.coverage_reason_text("restoration_off", person=True)}
 
 
 @pytest.mark.parametrize(("rows", "words"), [

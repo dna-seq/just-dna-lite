@@ -1967,10 +1967,32 @@ def _reported_number(variant: dict) -> str:
     return text
 
 
+def _headline_number(value: float, null: float) -> str:
+    """A number where a reader looks (a headline, a collapsed cell): at most three significant digits ("1.05×
+    the odds", never "1.04702×"), more only where three would land on or across no effect (`_effect_number`).
+    The study's own digits stay in the row's details and the run manifest (the lead, 2026-12-24)."""
+    text = f"{value:.3g}"
+    if "e" in text:
+        text = f"{value:.0f}"
+    if value != null and (float(text) - null) * (value - null) <= 0:
+        text = _effect_number(value, null)
+    return text
+
+
+def _shown_reported_number(variant: dict) -> str:
+    """`_reported_number` cut to what a headline shows; "" without a usable size."""
+    full = _reported_number(variant)
+    if not full:
+        return ""
+    null = EFFECT_MEASURE_NULLS[str(variant.get("effect_measure") or "")]
+    return _headline_number(float(variant["effect_size"]), null)
+
+
 def _reported_effect_text(variant: dict) -> str:
     """A size with no per-copy model, in words and without copy arithmetic: "study figure: 4.22× the odds", or a
-    beta's sign and unit; never an acronym or "as reported" (issue 47)."""
-    number = _reported_number(variant)
+    beta's sign and unit; never an acronym or "as reported" (issue 47). At most three significant digits: the
+    study's own are in the details' raw value."""
+    number = _shown_reported_number(variant)
     if not number:
         return ""
     measure = str(variant.get("effect_measure") or "")
@@ -2078,8 +2100,9 @@ def _study_estimate(variant: dict) -> Optional[dict]:
     kind, value = per_copy
     note = _STUDY_NOTES.get(_study_note_key(variant), "")
     if kind == "log-ratio" and EFFECT_MEASURE_NULLS.get(measure) == 1:
-        # The study's own digits, as an as-reported value keeps them (rs1805006's OR 2.97, never "3").
-        number = _reported_number(variant)
+        # At most three significant digits in the headline (rs1805006's OR 2.97, never "3"; 1.04702 reads 1.05):
+        # the study's own digits are the details' raw value and the manifest's `study_value`.
+        number = _shown_reported_number(variant)
         side = "Higher odds" if value > 0 else "Lower odds" if value < 0 else "No difference"
         # "per A" claims a per-copy model; with none stated it is "for allele A" (the model reviewer, 2026-12-19:
         # "Study OR 7.15 per A" beside "The study did not specify how the effect changes with each copy").
@@ -2247,12 +2270,14 @@ def apply_effect_bars(variants: list[dict]) -> bool:
     for v in variants:
         v["effect_bar"] = None
         v["effect_reported"] = ""
+        v["effect_study_value"] = ""
         v["effect_measure_words"] = measure_name(str(v.get("effect_measure") or "")) if v.get("effect_measure") else ""
         v["effect_missing"] = _bar_missing_reason(v)
         v["measure_note"] = measure_note(v)
         if v["effect_missing"] is not None:
             # A size with no per-copy model is shown as reported, with no dosage arithmetic.
             v["effect_reported"] = _reported_effect_text(v)
+            v["effect_study_value"] = _reported_number(v)
             caveat = _NO_BAR_FLAGS[v["no_bar"]][1] if v.get("no_bar") else ""
             if v["effect_reported"] and caveat:
                 v["effect_reported"] += f" ({caveat})"
@@ -4583,6 +4608,18 @@ COVERAGE_REASON_TEXT: dict[str, str] = {
     # A comparison's outer join only (`site_genotypes`): two records at the position that disagree.
     "conflicting_calls": "your file has more than one result here, and they disagree",
 }
+
+
+def coverage_reason_text(reason: Optional[str], person: bool = False) -> str:
+    """`COVERAGE_REASON_TEXT` for one reason; about a named person (a comparison's cell, which names them before it),
+    "their DNA", never "your DNA" (the lead, 2026-12-24: "Son 2: your DNA was read here...")."""
+    text = COVERAGE_REASON_TEXT.get(reason or "", "not recorded why")
+    return about_person(text) if person else text
+
+
+def about_person(text: str) -> str:
+    """A reason worded for the reader, reworded about a person named just before it: "your" becomes "their"."""
+    return re.sub(r"\b([Yy])our\b", lambda m: "Their" if m.group(1) == "Y" else "their", text)
 
 
 def module_coverage_notes(module_provenance: list[dict]) -> dict[str, dict]:

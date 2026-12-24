@@ -1048,7 +1048,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   estimate whose additive model fits poorly, Skin's MC1R sites; shown "study figure: 2.97× the odds (per-copy model fits poorly)").
   No acronym and no "as reported" where a reader looks (issue 47): a ratio is "× the odds" (OR) or "× the risk" (HR, RR,
   `ratio_words`), the details name the measure in words (`measure_name`).
-  An as-reported value keeps the study's digits (up to six); one key per table says so and names each beta's short unit
+  A headline or collapsed cell shows a multiple at most three significant digits (`_headline_number`: "1.05× the odds", more only where three would read as no effect; the lead, 2026-12-24, of a "1.04702×"); the study's own digits (up to six) stay in the row's details (`raw`) and the run manifest (`effect.study_value`); one key per table and names each beta's short unit
   (`short_unit`). Numbers start at two significant digits and gain digits until the shown value stays on the
   source's side of no effect (`_effect_number`; at two digits 117 coronary sites showed OR 1). A row's studies are those keyed by its rsID plus those keyed by its `chrom:start:ref` (`_row_studies`: eyes_ears 0.1.1 keys a deletion's study by position while its row carries an rsID). The Evidence column counts papers by distinct PMID,
   analyses apart, and names the studies' structured `ancestry`, else *Population not specified* (never the

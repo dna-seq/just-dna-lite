@@ -3,14 +3,15 @@
    the module; `coverage_notes` comes from `report_logic.module_coverage_notes`. #}
 {% set cov = (coverage_notes | default({})).get(coverage_module) %}
 {% if cov %}
+{% set report_of = (cov.person ~ "'s report") if cov.person else "your report" %}
 <p class="section-intro coverage-note">
     This module looks at {{ "{:,}".format(cov.sites) }} variant{% if cov.sites != 1 %}s{% endif %} in the DNA{% if cov.not_read %};
-    {{ "{:,}".format(cov.read) }} {% if cov.read == 1 %}is{% else %}are{% endif %} in your report and {{ "{:,}".format(cov.not_read) }} {% if cov.not_read == 1 %}is{% else %}are{% endif %} not{% else %}, and all of them are in your report{% endif %}.
-    {% if cov.not_read %}That is normal for a DNA file, and a variant that is not in the report says nothing about you.{% endif %}
+    {{ "{:,}".format(cov.read) }} {% if cov.read == 1 %}is{% else %}are{% endif %} in {{ report_of }} and {{ "{:,}".format(cov.not_read) }} {% if cov.not_read == 1 %}is{% else %}are{% endif %} not{% else %}, and all of them are in {{ report_of }}{% endif %}.
+    {% if cov.not_read %}That is normal for a DNA file, and a variant that is not in the report says nothing about {{ "them" if cov.person else "you" }}.{% endif %}
 </p>
 {% if cov.reasons %}
 <details class="appendix coverage-reasons">
-    <summary>Why {{ "{:,}".format(cov.not_read) }} of this module's variants {% if cov.not_read != 1 %}are{% else %}is{% endif %} not in your report</summary>
+    <summary>Why {{ "{:,}".format(cov.not_read) }} of this module's variants {% if cov.not_read != 1 %}are{% else %}is{% endif %} not in {{ report_of }}</summary>
     <ul>
         {% for r in cov.reasons %}<li>{{ "{:,}".format(r.count) }}: {{ r.text }}.</li>{% endfor %}
     </ul>

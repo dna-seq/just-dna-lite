@@ -81,7 +81,7 @@ def _missing_words(row: dict, slot: int, label: str, unread: Optional[list[Optio
     if reasons is None or not row.get("chrom") or row.get("start") is None:
         return f"{label}: not recorded why"
     reason = reasons.get((normalize_chrom(str(row["chrom"])), int(row["start"])))
-    return f"{label}: {report_logic.COVERAGE_REASON_TEXT.get(reason, 'not recorded why')}"
+    return f"{label}: {report_logic.coverage_reason_text(reason, person=True)}"
 
 
 def _site(row: dict) -> Optional[Site]:
@@ -220,7 +220,7 @@ def merge_module(mods: list[dict], labels: list[str],
         if kind == "one":
             # Why the others have no reading here (MULTI_SAMPLE_REPORT blocker 3): their file's own answer where it
             # was read, else their run's record.
-            missing = {slot: (f"{labels[slot]}: {report_logic.COVERAGE_REASON_TEXT.get(no_reading[slot], 'not recorded why')}"
+            missing = {slot: (f"{labels[slot]}: {report_logic.coverage_reason_text(no_reading[slot], person=True)}"
                               if slot in no_reading else _missing_words(anchor, slot, labels[slot], unread))
                        for slot, rows in enumerate(rows_each) if not rows and slot not in filled}
             text += ". " + "; ".join(missing.values())
@@ -737,7 +737,11 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
             mod["version_note"] = "versions differ: " + ", ".join(
                 f"{label} {v}" for label, (v, _) in mismatched[mod["module_name"]].items())
     not_compared = sorted(set.union(*names_each) - common)
-    coverage = {f"{name}@{label}": note for c, label in zip(ctxs, labels)
+    # Each person's note names them, and its reasons say "their", never "your" (the lead, 2026-12-24).
+    coverage = {f"{name}@{label}": {**note, "person": label,
+                                    "reasons": [{**r, "text": report_logic.about_person(r["text"])}
+                                                for r in note.get("reasons") or []]}
+                for c, label in zip(ctxs, labels)
                 for name, note in (c.get("coverage_notes") or {}).items()}
     # Each person's gene pairs speak of that person's file, and their result anchors carry the person's slot so two
     # people's APOE results are two ids (`phenotype_section.html.j2`).

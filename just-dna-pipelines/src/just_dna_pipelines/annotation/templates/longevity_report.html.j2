@@ -1211,7 +1211,8 @@ function showCompareGrid(tbody, part) {
     if (measureHead) columns.push({title: "How it was measured", field: "measureSort", width: 210, cssClass: "measure-cell",
         formatter: function(c) { return c.getData().measure; }, headerTooltip: measureHead.getAttribute("title")});
     // An "i" beside each column name that has an explanation; hovering the header shows it (Anton, 2026-12-24).
-    columns.forEach(function(col) { if (col.headerTooltip && col.title) col.title += '<span class="col-info" aria-hidden="true"></span>'; });
+    // A tap or a Tab key shows it too (focus), and a click on it never sorts the column (`setupColumnInfo`).
+    columns.forEach(function(col) { if (col.headerTooltip && col.title) col.title += '<span class="col-info" tabindex="0" role="note" aria-label="' + gridEscape(col.headerTooltip) + '" data-tip="' + gridEscape(col.headerTooltip) + '"></span>'; });
     people.forEach(function(name, slot) {
         const read = rows.filter(function(r) { return r.people[slot].rank < 2; }).length;
         const risk = rows.filter(function(r) { return r.people[slot].rank === 0; }).length;
@@ -1774,6 +1775,21 @@ function setupAnchorHold() {
     if (location.hash) setTimeout(function() { hold(decodeURIComponent(location.hash.slice(1))); }, 0);
 }
 document.addEventListener("DOMContentLoaded", setupAnchorHold);
+
+// A column's "i" explains the column and does nothing else: a click, tap or Enter on it shows its text and never
+// reaches the header, which sorts the grid on a click (the lead, 2026-12-24). Capture, so it runs before the grid's.
+function setupColumnInfo() {
+    const stop = function(event) {
+        const info = event.target.closest ? event.target.closest(".col-info") : null;
+        if (!info) return;
+        if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+        event.stopPropagation();
+        if (event.type !== "mousedown") event.preventDefault();
+        if (event.type !== "mousedown" && info.focus) info.focus();
+    };
+    ["click", "mousedown", "mouseup", "keydown"].forEach(function(type) { document.addEventListener(type, stop, true); });
+}
+document.addEventListener("DOMContentLoaded", setupColumnInfo);
 
 function revealRow(event, id, loaded) {
     const row = document.getElementById(id);
@@ -2437,24 +2453,25 @@ window.addEventListener("scroll", function() {
    2026-12-14: "a shared key explaining the adjusted ... scale"). #}
 {% macro effect_bar_key(variants) %}
 {% set toned = variants | selectattr("effect_bar") | map(attribute="effect_bar.tone") | unique | list %}
+{# A comparison's key speaks of a person, never "your" (the lead, 2026-12-24). #}
+{% set many = comparison_labels is defined and comparison_labels %}
 <details class="section-howto effect-key-fold"><summary>How to read the effect bars</summary><div class="effect-bar-key">
     <span class="effect-bar" aria-hidden="true"><span class="effect-bar-centre"></span></span>
-    <p><strong>How to read the effect bars.</strong> The line in the middle is no effect. A bar shows what your
-    copies of the allele the study measured add up to: the study's effect for one copy, times the copies you
-    have. Its length is relative to the strongest effect two copies could have among the rows of this table that
+    <p><strong>How to read the effect bars.</strong> The line in the middle is no effect. A bar shows what {{ "a person's" if many else "your" }}
+    copies of the allele the study measured add up to: the study's effect for one copy, times the copies {{ "they have" if many else "you have" }}. Its length is relative to the strongest effect two copies could have among the rows of this table that
     share its measure and trait, so a full bar is the largest effect here, not a large effect in general.
     {% if "risk" in toned or "protective" in toned %}Red bars raise risk and green bars lower it: as the
-    module marks the row, or, for a disease where the module marks neither, by which way your own copies move
+    module marks the row, or, for a disease where the module marks neither, by which way {{ "the person's" if many else "your" }} own copies move
     the odds. Grey is neither. The longer the bar, the deeper its colour. The <em>Higher risk</em> and
     <em>Protective</em> labels and the red or green tint of a row follow the module's own marking only, so a
     coloured bar can stand on a row without them.{% else %}This module does not call either end better, so every bar is grey.{% endif %}
     {% set beta_units = variants | selectattr("effect_bar") | map(attribute="effect_bar") | rejectattr("kind", "equalto", "log-ratio") | map(attribute="unit") | unique | list %}
     {% if beta_units %}A + value moves toward the higher end of the scale the study's unit names, a − value toward the lower end. Units: {% for u in beta_units %}{% if u %}{{ u }}{% else %}not stated by the module (each bar is relative to the others on its trait only){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}
     {% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("model", "equalto", "genotype") | list %}A bar
-    that says "for carriers" is the study's figure for people with your genotype, compared with people who carry
+    that says "for carriers" is the study's figure for people with {{ "that" if many else "your" }} genotype, compared with people who carry
     none, and is not multiplied by copies.{% endif %}
-    "2× the odds" means twice the odds of the people the study compared with; it is not your chance.
-    No bar where the study gave no size, where it states its effect neither per copy nor for your genotype (its
+    "2× the odds" means twice the odds of the people the study compared with; it is not {{ "anyone's" if many else "your" }} chance.
+    No bar where the study gave no size, where it states its effect neither per copy nor for {{ "the person's" if many else "your" }} genotype (its
     figure is then shown as a dot or in words), or where the allele orientation
     is not confirmed.{% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("inferred") | list %}
     A pale bar with a dashed edge stands on an inferred genotype: the file does not list that position, so it

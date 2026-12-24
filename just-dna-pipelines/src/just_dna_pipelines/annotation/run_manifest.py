@@ -96,7 +96,9 @@ def _effect_record(variant: dict) -> dict:
     # words, or nothing about the reader for an unresolved allele.
     study = (variant.get("effect_study") or {}).get("kind")
     return {"model": "as_reported" if reported else None, "text": reported or None, "offset": None,
-            "tone": None, "unit": None, "missing": variant.get("effect_missing") or None, "study": study}
+            "tone": None, "unit": None, "missing": variant.get("effect_missing") or None, "study": study,
+            # The study's own digits (up to six); the page shows at most three significant ones.
+            "study_value": variant.get("effect_study_value") or None}
 
 
 def _variant_record(module: str, variant: dict) -> dict:

@@ -2695,6 +2695,19 @@ def test_a_poor_per_copy_model_flag_shows_the_study_value_with_its_caveat_and_no
     assert "Study: <strong>2.97×</strong> the odds per T" in html  # a per-copy model is stated, only a poor fit and "per-copy model fits poorly" in html and "OR 8.8" not in html
 
 
+@pytest.mark.parametrize(("size", "shown"), [(1.04702, "1.05"), (2.97, "2.97"), (1.00041, "1.0004"),
+                                             (0.99962, "0.9996"), (12.345, "12.3"), (1234.5, "1234")])
+def test_a_headline_shows_at_most_three_significant_digits_and_the_details_keep_the_study_s(size: float,
+                                                                                            shown: str) -> None:
+    """The lead, 2026-12-24: "1.04702× the odds" in a collapsed cell; at most three digits, more only where three
+    would read as no effect, the study's own digits in the details and the manifest's `study_value`."""
+    v = _build_variant(_effect_row("rs7", ["C", "T"], size, "OR", unit=None), {})
+    apply_effect_bars([v])
+    assert v["effect_reported"] == f"study figure: {shown}× the odds"
+    assert v["effect_study"]["number"] == shown and v["effect_study"]["label"].startswith(f"Study: {shown}×")
+    assert v["effect_study"]["raw"].startswith(f"{size:.6g}×") and v["effect_study_value"] == f"{size:.6g}"
+
+
 @pytest.mark.parametrize(("value", "null", "shown"), [
     (1.0425, 1, "1.04"), (0.996, 1, "0.996"), (1.0, 1, "1"), (1.19, 1, "1.2"), (0.0041, 0, "0.0041"),
     (-0.00049, 0, "-0.00049"), (7.0, 1, "7"), (1.00001, 1, "1.00001"),

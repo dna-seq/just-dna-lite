@@ -619,6 +619,25 @@ def _check_shown_markup(root: Node) -> list[Finding]:
     return [Finding("markup", "failed", "report", f"{len(hits)} HTML tag(s) shown as text, first {hits[0][:60]!r}")]
 
 
+#: The report's own wordings that address a reader as "your" (coverage reasons, the coverage note, the effect-bar
+#: key). A comparison speaks of several people, so none may stand there, in a cell or a fold (the lead, 2026-12-24:
+#: "Son 2: your DNA was read here..."). Module-authored text is the module's and is not matched.
+_REPORT_YOUR = re.compile(
+    r"\byour (?:DNA (?:was read here|has a version)|test (?:gave|did not)|file has more than one result"
+    r"|own copies move)|\b(?:in|not in) your report\b|A bar shows what your\b"
+)
+
+
+def _check_comparison_your(root: Node) -> list[Finding]:
+    hits = [m.group(0) for text in _visible_text(root) for m in _REPORT_YOUR.finditer(text)]
+    hits += [m.group(0) for n in root.find_all() for name in ("title", "aria-label") if name in n.attrs
+             for m in _REPORT_YOUR.finditer(n.attrs[name] or "")]
+    if not hits:
+        return [Finding("cohort", "passed", "report", "no sentence of the report's own says 'your' to several people")]
+    return [Finding("cohort", "failed", "report",
+                    f"{len(hits)} sentence(s) of the report's own say 'your' on a comparison, first {hits[0]!r}")]
+
+
 def _chromium() -> Optional[str]:
     for name in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable"):
         found = shutil.which(name)
@@ -668,6 +687,7 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
     manifest = json.loads(manifest_file.read_text(encoding="utf-8")) if manifest_file.exists() else None
     findings: list[Finding] = []
     people: Optional[dict[tuple[str, str], Optional[dict]]] = None
+    comparison = (manifest is not None and manifest.get("kind") == "comparison") or re.search(r'<table[^>]*class="[^"]*\bcompare-table\b', html) is not None
     if manifest is not None and manifest.get("kind") == "comparison":
         # A comparison's manifest is its own kind (people, module names, no coverage). Since `rows_recorded` it
         # holds each person's row at each position, and each person's cells are checked against their own; one
@@ -714,6 +734,8 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
     if manifest is not None and tables:
         findings.extend(_check_columns(rows, tables))
     findings.extend(_check_shown_markup(root))
+    if comparison:
+        findings.extend(_check_comparison_your(root))
     findings.extend(_check_ancestry_summaries(root))
     findings.extend(_check_empty_displays(root, manifest))
     findings.extend(_check_predictions(root, manifest))
