@@ -823,6 +823,23 @@ def step_other_species(walk: Walk) -> str:
         walk.see(page.get_by_role("tab", name=name), f"the {name} tab").click()
     page.screenshot(path=str(walk.settings.shots / "06c-dog-sample.png"))
 
+    # A cohort of the dog alone: every New analysis item stays, turned off, saying it is the species.
+    made = walk.api.post(f"/api/users/{quote(walk.settings.user)}/cohorts",
+                         json={"name": "Dog alone", "members": [walk.sample_id(sample)]})
+    check(made.status_code == 201, "POST .../cohorts to answer 201 for the dog's cohort", f"{made.status_code} {short(made.text)}")
+    cohort_id = made.json()["cohort_id"]
+    walk.open_app(f"cohort={cohort_id}")
+    for item in ("Polygenic scores for everyone", "Choose annotation modules"):
+        entry = walk.new_analysis(item)
+        check(entry.is_disabled(), f"“{item}” turned off for a cohort of a dog", "it can be clicked")
+        check("species of" in entry.inner_text() and "Canis lupus familiaris" in entry.inner_text(),
+              f"“{item}” to name the species as the reason", short(entry.inner_text()))
+        page.keyboard.press("Escape")
+        walk.open_app(f"cohort={cohort_id}")
+    page.screenshot(path=str(walk.settings.shots / "06c-dog-cohort.png"))
+    gone = walk.api.delete(f"/api/users/{quote(walk.settings.user)}/cohorts/{cohort_id}")
+    check(gone.status_code == 204, "the dog's cohort deleted", gone.status_code)
+
     saved = set_species("Homo sapiens")
     check(saved["species"] == "Homo sapiens", "the saved species to be human again", saved.get("species"))
     walk.open_app(f"sample={quote(walk.sample_id(sample), safe='')}")

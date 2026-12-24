@@ -20,6 +20,8 @@ import {
   type PublicSample,
   type ReportFile,
   type SampleInfo,
+  type SpeciesCapabilities,
+  canDo,
 } from "../api/client";
 import { CohortPrsTab, seriesNames } from "./CohortPrs";
 import { Notice } from "./Fomantic";
@@ -162,6 +164,14 @@ export function CohortView(props: ViewProps) {
     if (ids.length === 0) return [];
     return modulesOf(ids[0]).filter((module) => ids.every((id) => modulesOf(id).includes(module))).sort();
   });
+  // What a member's species allows, as the API decides it (`species.comparison_refusal`, the PRS and annotation
+  // refusals): a member whose species lacks a capability is named, never silently run or silently left out.
+  const lacking = (what: keyof SpeciesCapabilities) =>
+    members().filter((id) => { const s = sampleOf(id); return s !== undefined && !canDo(s, what); });
+  const speciesWord = (id: string) => sampleOf(id)?.species?.trim() || "a species the app does not know";
+  const namedWithSpecies = (ids: string[]) => ids.map((id) => `${memberLabel(id)} (${speciesWord(id)})`).join(", ");
+  const speciesIds = () => [...new Set(members().map((id) => sampleOf(id)?.species_id ?? "homo_sapiens"))];
+  const canAnnotate = () => members().filter((id) => !lacking("annotation_modules").includes(id));
   const running = () => {
     const current = run();
     return current !== null && !finishedJob(current.job);
@@ -225,6 +235,9 @@ export function CohortView(props: ViewProps) {
     if (props.readOnly) return "Turned off on this public demo: a comparison holds a CPU for minutes.";
     if (props.cohort === null) return "Make this example your own cohort first (About cohort), then compare.";
     if (members().length < 2) return "Add at least two samples on this machine to compare them (About cohort, Add samples).";
+    if (lacking("annotation_modules").length > 0)
+      return `No modules exist yet for the species of ${namedWithSpecies(lacking("annotation_modules"))}, so there is nothing to compare.`;
+    if (speciesIds().length > 1) return "The samples are not of one species: a comparison needs samples of one species.";
     if (shared().length === 0) return "No module was run on every sample yet: a comparison needs one they all have.";
     if (running()) return "A comparison is running: its progress is on the Analysis runs tab.";
     return undefined;
@@ -241,10 +254,14 @@ export function CohortView(props: ViewProps) {
     {
       icon: "chart bar",
       title: "Polygenic scores for everyone",
-      description: "The same scores for each sample, side by side.",
+      description: lacking("prs").length > 0 && lacking("prs").length < members().length
+        ? `The same scores for each sample, side by side; not for ${namedWithSpecies(lacking("prs"))}: no scores exist for that species.`
+        : "The same scores for each sample, side by side.",
       tab: "Polygenic scores",
       disabled: props.cohort === null ? "Make this example your own cohort first (About cohort), then score it."
-        : members().length === 0 ? "Add samples first (About cohort, Add samples)." : undefined,
+        : members().length === 0 ? "Add samples first (About cohort, Add samples)."
+        : lacking("prs").length === members().length ? `No polygenic scores exist yet for the species of ${namedWithSpecies(members())}.`
+        : undefined,
       run: () => {
         setTab("prs");
         requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".prs-add-input input")?.focus());
@@ -253,10 +270,14 @@ export function CohortView(props: ViewProps) {
     {
       icon: "tasks",
       title: "Choose annotation modules",
-      description: "Pick modules and run them on every sample in the cohort.",
+      description: lacking("annotation_modules").length > 0 && canAnnotate().length > 0
+        ? `Pick modules and run them on ${samplesWord(canAnnotate().length)}; not on ${namedWithSpecies(lacking("annotation_modules"))}: no modules exist for that species.`
+        : "Pick modules and run them on every sample in the cohort.",
       tab: "Analysis runs",
       disabled: props.readOnly ? "Turned off on this public demo: its reports were written beforehand."
-        : members().length === 0 ? "Add samples first (About cohort, Add samples)." : undefined,
+        : members().length === 0 ? "Add samples first (About cohort, Add samples)."
+        : canAnnotate().length === 0 ? `No modules exist yet for the species of ${namedWithSpecies(members())}.`
+        : undefined,
       run: () => setPicking(true),
     },
   ];
@@ -305,7 +326,7 @@ export function CohortView(props: ViewProps) {
         </Show>
       </p>
       <Show when={picking()}>
-        <ModulePicker sampleIds={members()} user={props.user} who={samplesWord(members().length)}
+        <ModulePicker sampleIds={canAnnotate()} user={props.user} who={samplesWord(canAnnotate().length)}
                       onClose={() => setPicking(false)}
                       onStarted={() => { setPicking(false); setRunsActive(true); setTab("runs"); }} />
       </Show>
