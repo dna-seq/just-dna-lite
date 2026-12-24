@@ -142,6 +142,12 @@ EXPECTED_ROUTES = {
     ("GET", "/api/registry/local-modules"),
     ("POST", "/api/registry/stores/{key}/publish"),
     ("POST", "/api/modules/uploads"),
+    # Ancestry models (tests/test_api_ancestry.py).
+    ("GET", "/api/ancestry/models"),
+    ("GET", "/api/samples/{user}/{sample}/ancestry"),
+    ("POST", "/api/samples/{user}/{sample}/ancestry"),
+    ("GET", "/api/users/{user}/cohorts/{cohort_id}/ancestry"),
+    ("POST", "/api/users/{user}/cohorts/{cohort_id}/ancestry"),
 }
 
 

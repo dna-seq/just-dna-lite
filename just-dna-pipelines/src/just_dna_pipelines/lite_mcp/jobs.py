@@ -38,10 +38,11 @@ WORKER_MODULE = "just_dna_pipelines.lite_mcp.worker"
 COMPARE_WORKER_MODULE = "just_dna_pipelines.lite_mcp.compare_worker"
 DOWNLOAD_WORKER_MODULE = "just_dna_pipelines.lite_mcp.download_worker"
 PRS_WORKER_MODULE = "just_dna_pipelines.lite_mcp.prs_worker"
+ANCESTRY_WORKER_MODULE = "just_dna_pipelines.lite_mcp.ancestry_worker"
 PREDICTION_WORKER_MODULE = "just_dna_pipelines.lite_mcp.predict_worker"
 MODULE_BUILD_WORKER_MODULE = "just_dna_pipelines.lite_mcp.module_build_worker"
 VCF_EXPORT_WORKER_MODULE = "just_dna_pipelines.lite_mcp.vcf_export_worker"
-JobKind = Literal["annotation", "comparison", "download", "prs", "prediction", "module_build", "vcf_export"]
+JobKind = Literal["annotation", "comparison", "download", "prs", "prediction", "module_build", "vcf_export", "ancestry"]
 
 
 class SampleRun(BaseModel):
@@ -91,6 +92,18 @@ class PrsRequest(BaseModel):
                                    "sample skipped from the start (its entry says why) has none")
 
 
+class AncestryRequest(BaseModel):
+    """What an ancestry job runs (``ancestry.run_models``): these models for each sample folder, in order (RM23)."""
+
+    user: str
+    model_ids: list[str] = Field(min_length=1)
+    intervals: bool = Field(False, description="Bootstrap intervals for a mixture (minutes a genome)")
+    sample_dirs: list[str] = Field(description="One folder per sample the job runs, in order; a sample skipped "
+                                   "from the start (its entry says why) has none")
+    species: list[Optional[str]] = Field(description="Each run sample's species text, in step with sample_dirs")
+    declared_builds: list[Optional[str]] = Field(description="Each run sample's declared build, in step with sample_dirs")
+
+
 class PredictionRequest(BaseModel):
     """What a prediction job runs: ``predict_variant_effects_job`` for one sample (``predictions.run_config``)."""
 
@@ -134,6 +147,7 @@ class JobRecord(BaseModel):
     comparison: Optional[ComparisonRequest] = Field(None, description="Set on a comparison job")
     download: Optional[DownloadRequest] = Field(None, description="Set on a download job")
     prs: Optional[PrsRequest] = Field(None, description="Set on a PRS job")
+    ancestry: Optional[AncestryRequest] = Field(None, description="Set on an ancestry job")
     prediction: Optional[PredictionRequest] = Field(None, description="Set on a prediction job")
     module_build: Optional[ModuleBuildRequest] = Field(None, description="Set on a module build job")
     vcf_export: Optional[VcfExportRequest] = Field(None, description="Set on a VCF export job")
@@ -359,6 +373,33 @@ def new_prs_job(sample_ids: list[str], prs: PrsRequest, skipped: Optional[Mappin
 def create_prs_job(sample_ids: list[str], prs: PrsRequest, skipped: Optional[Mapping[str, str]] = None) -> JobRecord:
     """Record a PRS job and start its worker (``lite_mcp.prs_worker``). Returns immediately."""
     return _spawn_worker(new_prs_job(sample_ids, prs, skipped), PRS_WORKER_MODULE)
+
+
+def new_ancestry_job(sample_ids: list[str], ancestry: AncestryRequest,
+                     skipped: Optional[Mapping[str, str]] = None) -> JobRecord:
+    """Record an ancestry job (one entry per sample, in order) without starting it. *skipped* (sample id to
+    reason) are members the job does not run, e.g. one of another species or one not prepared yet: each keeps
+    an entry, `skipped` from the start with its reason, and has no folder in ``ancestry.sample_dirs``."""
+    skipped = skipped or {}
+    job_id, directory = _new_job_dir()
+    record = JobRecord(
+        job_id=job_id,
+        kind="ancestry",
+        request=JobRequest(samples=sample_ids, modules=[], user=ancestry.user),
+        samples=[SampleRun(requested=s, sample_id=s, status="skipped", error=skipped[s], finished_at=utc_now())
+                 if s in skipped else SampleRun(requested=s, sample_id=s) for s in sample_ids],
+        created_at=utc_now(),
+        log_path=str(directory / "worker.log"),
+        ancestry=ancestry,
+    )
+    save_job(record)
+    return record
+
+
+def create_ancestry_job(sample_ids: list[str], ancestry: AncestryRequest,
+                        skipped: Optional[Mapping[str, str]] = None) -> JobRecord:
+    """Record an ancestry job and start its worker (``lite_mcp.ancestry_worker``). Returns immediately."""
+    return _spawn_worker(new_ancestry_job(sample_ids, ancestry, skipped), ANCESTRY_WORKER_MODULE)
 
 
 def new_prediction_job(prediction: PredictionRequest) -> JobRecord:

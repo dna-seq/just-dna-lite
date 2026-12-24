@@ -68,11 +68,10 @@ from just_dna_lite.api.sample_files import (
     TablePage,
     VcfExportRequest,
 )
-from just_dna_lite.api import local_model, own_modules, predictions, registry
-from just_dna_lite.api.guards import immutable_refusal, refuse_when_immutable, safe_component
+from just_dna_lite.api import ancestry, local_model, own_modules, predictions, registry
+from just_dna_lite.api.guards import PUBLIC_USER, immutable_refusal, refuse_when_immutable, safe_component
+from just_dna_lite.api.guards import public_only as _public_only
 
-# The one user directory a public demo serves; the web UI's `safe_user_id` in immutable mode.
-PUBLIC_USER = "public"
 DEFAULT_POLL_SECONDS = 1.0
 # The built UI (`bun run build` in `ui/`), served at `/` when it is there.
 UI_DIST_ENV = "JUST_DNA_UI_DIST"
@@ -200,11 +199,6 @@ class VariantRows(BaseModel):
 
 def _bad_request(exc: Exception) -> HTTPException:
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-
-
-def _public_only(user: str) -> None:
-    if is_immutable_mode() and user != PUBLIC_USER:
-        raise immutable_refusal(f"Reading the samples of {user!r}")
 
 
 def reports_dir(user: str, sample: str) -> Path:
@@ -1067,6 +1061,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         return local_model.serve_report(resolve_comparison_file(user, name))
 
     app.include_router(predictions.router)
+    app.include_router(ancestry.router)
     app.include_router(local_model.router)
     app.include_router(registry.router)
     app.include_router(own_modules.router)
