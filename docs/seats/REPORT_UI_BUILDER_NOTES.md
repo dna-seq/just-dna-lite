@@ -5,6 +5,12 @@ beside this file.
 
 ## State at ~17:30 CET, 2026-12-24 (Anton away, unattended; read this first)
 
+- **18:00: `cohort-ui` rebased onto origin/main a1213bb**, 66 commits, fast-forward again; 832 tests passed, UI builds.
+  Conflicts: issue 50's `in_clinvar` kept inside the branch's At a glance (heading "Variants listed as
+  disease-causing", "its module marks" / "Its module lists" when not ClinVar's); `human_links` filters kept with
+  `badge_glossary`. Old tip kept as branch `cohort-ui-before-rebase-1224` (delete once pushed). Desk #249 updated
+  (comment 8038328363). Commit ids above this line are pre-rebase. Livia's bold "In <module>" line: 1366aa0 (now c4a8b18).
+
 - **The ancestry backend is on main (07070a8).** bef6557 fits the tab to it, clicked against the real API. Posted to the
   lead (654717253) and `new ui` (654717340). Scratch worktree removed, API stopped. Not clicked: a Run from the tab.
   The lead wires an ancient-DNA model in as a fourth model (654714923): when it lands, check the tab shows it.
