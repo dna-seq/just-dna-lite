@@ -3,6 +3,17 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at 07:55 CET, 2026-12-24 (after a /clear; read this first)
+
+- **Branch `cohort-ui` rebased onto origin/main f6dcfce: 29 commits, not pushed** (desk #249's command unchanged).
+  Report tests after the rebase: 555 passed, 6 skipped.
+- **The final seven-person report is running: job 7012991** (the data disk's `runs/final7/final7.sbatch`, log
+  `final7-<job>.log` beside it, 8 CPUs, nice 100). Its own installation: `JUST_DNA_PIPELINES_OUTPUT_DIR` and
+  `DAGSTER_HOME` under `runs/final7/inst/`, the 20 just-dna-seq modules at the store's latest (`install.py`; cognitive
+  is not in prod), users `cohort-final` and `ofamily-final`; the shared `data/interim/registered_modules` untouched.
+  Then: `click.py` on the page, check-report's line in the log, post to `comparison report` and the direct message
+  to the same people as last time (654505393).
+
 ## State at 08:30 CET, 2026-12-24 (read this first; the 07:30 block below is history)
 
 - **Branch `cohort-ui`: 28 commits on origin/main, not pushed** (desk #249, Anton's move). New since 07:30: fdbe875 and
