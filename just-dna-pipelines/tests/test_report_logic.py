@@ -3213,9 +3213,9 @@ Not a trait.
 
 
 @pytest.mark.parametrize(("category", "expected"), [
-    ("Gallstones", ["hard lumps in the gallbladder."]),                          # exact
-    ("Irritable bowel syndrome", ["a long-lasting gut condition with belly pain and changed bowel habits. It is common."]),
-    ("Liver iron", ["iron stored in the liver."]),                              # exact wins over the expansion
+    ("Gallstones", ["Hard lumps in the gallbladder."]),                          # exact
+    ("Irritable bowel syndrome", ["A long-lasting gut condition with belly pain and changed bowel habits. It is common."]),
+    ("Liver iron", ["Iron stored in the liver."]),                              # exact wins over the expansion
     ("Tooth decay", []),                                                         # absent: nothing invented
 ], ids=["exact", "expansion", "exact-before-loose", "absent"])
 def test_the_what_each_trait_is_list_gives_each_trait_its_text(tmp_path, category, expected) -> None:
@@ -3231,9 +3231,9 @@ def test_a_what_each_section_is_list_is_read_the_same_way(tmp_path) -> None:
         "- **Gallstones:**", "- **Heart disease and cholesterol: rare strong changes (PCSK9, LPA):** big effects.\n"
                              "- **Gallstones:**")
     (tmp_path / "README.md").write_text(readme, encoding="utf-8")
-    assert report_logic.readme_trait_text(tmp_path, ["Gallstones"]) == ["hard lumps in the gallbladder."]
+    assert report_logic.readme_trait_text(tmp_path, ["Gallstones"]) == ["Hard lumps in the gallbladder."]
     assert report_logic.readme_trait_text(
-        tmp_path, ["Heart disease and cholesterol: rare strong changes (PCSK9, LPA)"]) == ["big effects."]
+        tmp_path, ["Heart disease and cholesterol: rare strong changes (PCSK9, LPA)"]) == ["Big effects."]
     assert report_logic.readme_trait_text(tmp_path, ["Not a trait"]) == []
 
 
@@ -3241,7 +3241,7 @@ def test_an_ambiguous_trait_entry_shows_nothing(tmp_path) -> None:
     (tmp_path / "README.md").write_text(_TRAIT_LIST_README.replace("- **Liver iron:** iron stored in the liver.\n", ""),
                                         encoding="utf-8")
     # "Liver iron" now matches only "Liver iron (MRI)" loosely: one entry, taken.
-    assert report_logic.readme_trait_text(tmp_path, ["Liver iron"]) == ["iron measured by MRI."]
+    assert report_logic.readme_trait_text(tmp_path, ["Liver iron"]) == ["Iron measured by MRI."]
     two = _TRAIT_LIST_README.replace("- **Gallstones:**", "- **Liver iron (CT):** iron by CT.\n- **Gallstones:**")
     (tmp_path / "README.md").write_text(two.replace("- **Liver iron:** iron stored in the liver.\n", ""), encoding="utf-8")
     assert report_logic.readme_trait_text(tmp_path, ["Liver iron"]) == []
@@ -3450,7 +3450,7 @@ def test_every_table_shows_its_heritability_with_rows_closed(tmp_path, grouped) 
         # a cell the README fills with "not yet found" (the curator, 2026-12-23: read as "no genes were found")
         assert "about 66 %" in labels[0][1] and "(adult twins)" in labels[0][1]
         assert 'style="width: 66.0%"' in labels[0][1]                      # the figure drawn, 0 to 100 %
-        assert "no estimate published" in labels[0][1].split('data-kind="common DNA spots"')[1]
+        assert report_logic.HERITABILITY_NO_ESTIMATE in labels[0][1].split('data-kind="common DNA spots"')[1]
         assert "not for any single row" in labels[0][1]                    # the whole trait's, said in the label
         assert "not yet found" not in html
         # The label sits under its heading and before its table, outside any row a reader must open.
@@ -4112,7 +4112,28 @@ def test_a_row_says_how_its_effect_was_measured_and_against_whom(row, how, versu
 
 @pytest.mark.parametrize("row", [{"effect_size": None, "effect_measure": "OR"}, {"effect_size": 1.2, "effect_measure": ""}, {}])
 def test_a_row_with_no_size_says_the_module_gives_none(row) -> None:
-    assert report_logic.measure_note(row) == {"stated": False, "how": "No size given by the module", "versus": ""}
+    assert report_logic.measure_note(row) == {"stated": False, "ratio": False, "how": "No size given by the module", "versus": ""}
+
+
+@pytest.mark.parametrize(("measure", "has_odds"), [("OR", True), ("beta", False)])
+def test_heritability_is_explained_against_an_odds_figure_only_where_the_module_has_one(measure: str, has_odds: bool) -> None:
+    """The module seat's reviewer, 2026-12-24: "What heritability means" explained an odds ratio on a module of
+    betas. Text for something a module lacks is not rendered."""
+    v = _build_variant(_effect_row("rs1", ["C", "T"], 1.3 if has_odds else 0.2, measure, unit="per copy"), {})
+    apply_effect_bars([v])
+    assert v["measure_note"]["ratio"] is has_odds
+    note = re.search(r'class="section-intro heritability-note">(.*?)</p>', _render(other_modules=[_module_data([v])]), re.S).group(1)
+    assert ("odds figure" in note) is has_odds and "how much of that difference this module's spots explain" in note
+
+
+def test_a_modules_description_stands_under_its_heading_in_a_tabbed_report_only() -> None:
+    """The module seat's reviewer, 2026-12-24: "a research preview" was nowhere on the cohort page. A single-module
+    report already carries the description in its page header."""
+    mod = {**_module_data([_build_variant(_trait_row("rs1", 0.0, "neutral"), {})]), "description": "A research preview of schooling."}
+    other = {**_module_data([_build_variant(_trait_row("rs2", 0.0, "neutral"), {})]), "module_name": "other", "display_name": "Other"}
+    tabbed = _render(other_modules=[mod, other])
+    assert '<p class="section-intro module-description">A research preview of schooling.</p>' in tabbed
+    assert 'class="section-intro module-description"' not in _render(other_modules=[mod])
 
 
 @pytest.mark.parametrize(("cell", "low", "high", "text"), [

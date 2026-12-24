@@ -2168,7 +2168,7 @@ def measure_note(variant: dict) -> dict:
     """
     measure = str(variant.get("effect_measure") or "").strip()
     if variant.get("effect_size") in (None, "") or not measure:
-        return {"stated": False, "how": "No size given by the module", "versus": ""}
+        return {"stated": False, "ratio": False, "how": "No size given by the module", "versus": ""}
     allele = str(variant.get("effect_allele") or "").strip()
     key = measure.lower()
     key = key[4:-1] if key.startswith("log(") and key.endswith(")") else key
@@ -2189,7 +2189,7 @@ def measure_note(variant: dict) -> dict:
         dose = f"for {version}; the study does not say how it changes with each copy"
         versus = f"compared with people in the same study without {version}" if allele \
             else "the comparison group is not given by the module"
-    return {"stated": True, "how": f"{what}, {dose}", "versus": versus}
+    return {"stated": True, "ratio": key in _RATIO_MEASURES, "how": f"{what}, {dose}", "versus": versus}
 
 
 def apply_effect_bars(variants: list[dict]) -> bool:
@@ -3955,7 +3955,10 @@ def readme_trait_entries(module_dir: Optional[Path]) -> dict[str, str]:
         entry = _TRAIT_ENTRY.match(line.strip())
         if entry:
             label = entry.group(1).strip()
-            entries[label] = entry.group(2).strip()
+            # Shown without its label, so it opens as a sentence ("years of schooling. Six spots, ..." stood under
+            # the heading "How long people stayed in education": the module seat's reviewer, 2026-12-24).
+            prose = entry.group(2).strip()
+            entries[label] = prose[:1].upper() + prose[1:]
         elif label is not None and line.strip() and line.startswith((" ", "\t")):
             entries[label] = f"{entries[label]} {line.strip()}"
         elif not line.strip():
@@ -4032,7 +4035,9 @@ HERITABILITY_HEADING = "How heritable is it"
 # What a README cell says where no estimate exists (just-dna-curation's contract), and what the reader is shown:
 # "genes overall not yet found" read as "no genes were found" (the curator, 2026-12-23).
 HERITABILITY_NOT_FOUND = "not yet found"
-HERITABILITY_NO_ESTIMATE = "no estimate published"
+# "No estimate quoted here", not "published": often one is published and the module has not read it yet (the module
+# seat's reviewer, 2026-12-24, reversing the wording of 2026-12-23).
+HERITABILITY_NO_ESTIMATE = "no estimate quoted here"
 HERITABILITY_NO_ESTIMATE_HERE = "no estimate available for this trait"
 
 
@@ -4874,6 +4879,8 @@ def build_report_context(
             else:
                 mod_data = build_module_report_data(parquet_path, mod_name, info)
                 mod_data["display_name"] = display_name
+                # The curator's reader-facing scope ("a research preview"), shown under the section's heading.
+                mod_data["description"] = module_display(mod_name, info)[1]
                 other_modules_data.append(mod_data)
 
         other_modules_data = medical_sections_first(other_modules_data)

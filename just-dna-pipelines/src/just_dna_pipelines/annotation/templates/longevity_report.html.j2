@@ -1386,7 +1386,9 @@ function gridStatus(grid, shown) {
         : "Showing the <strong>" + shown + "</strong> that matter most of " + total + noun
           + ' <span class="grid-why" title="Read from a file, and among the strongest higher-risk or protective results, or in this table\'s best evidence tier, or among its largest effects.">(how chosen)</span>';
     grid.more.hidden = grid.narrowed || !grid.important;
-    grid.more.textContent = grid.showAll ? "Show the " + grid.important + " that matter most" : "Show all " + total + noun;
+    // A table short enough to show whole has no such button: hidden, and without words a reader of the page's text meets
+    // ("Show the 0 that matter most": the module seat's reviewer, 2026-12-24).
+    grid.more.textContent = !grid.important ? "" : grid.showAll ? "Show the " + grid.important + " that matter most" : "Show all " + total + noun;
     grid.more.setAttribute("aria-expanded", grid.showAll ? "true" : "false");
 }
 
@@ -1839,7 +1841,7 @@ window.addEventListener("scroll", function() {
    "in": written mid-sentence bare, "The well-known inherited clotting changes" read as a broken sentence. #}
 {% macro standouts_line(rows, whose="your", whom="you") %}{% if rows %}<p class="standouts"><strong>What stands out:</strong> {% if rows | length == 1 %}the largest effect read from {{ whose }} file is{% else %}the {{ rows | length }} largest effects read from {{ whose }} file are{% endif %} {% for r in rows %}{% set a = r.v.risk_anchor %}{% if a %}<a href="#{{ a }}" onclick="revealRow(event, '{{ a }}')">{% endif %}<span class="standout standout-{{ r.tone }}">{{ r.v.gene or r.v.rsid }}{% if r.v.gene and r.v.rsid %} <small>{{ r.v.rsid }}</small>{% endif %}</span>{% if a %}</a>{% endif %} ({{ r.text }}{% if r.copies %}, {% if whom == "you" %}you carry{% else %}{{ whom }} carries{% endif %} {{ r.copies }}{% endif %}{% if r.phenotype %}, in “{{ r.phenotype }}”{% endif %}){% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}{% endmacro %}
 {% macro risk_list(rows, list_id, heading, show_module=false) %}{% if rows %}<nav class="risk-list" id="{{ list_id }}" aria-label="{{ heading }}"><p>{{ heading }} ({{ rows | length }})</p><ul class="risk-chips">{% for r in rows[:8] %}{{ risk_chip(r, show_module) }}{% endfor %}</ul>{% if rows | length > 8 %}<details><summary>and {{ rows | length - 8 }} more</summary><ul class="risk-chips">{% for r in rows[8:] %}{{ risk_chip(r, show_module) }}{% endfor %}</ul></details>{% endif %}</nav>{% endif %}{% endmacro %}
-{% macro heritability_note() %}<details class="section-howto"><summary>What heritability means</summary><p class="section-intro heritability-note">Heritability, above each table, is about the whole trait: how much of the difference between people in a population comes from genes. It is one figure for the trait, never for a single row of the table. Twin or family studies give the total; the second bar is the part that common DNA spots like these can account for when measured across the genome. It describes a population, not you, and neither it nor an odds figure says how much of that difference this module's spots explain.</p></details>{% endmacro %}
+{% macro heritability_note(has_odds=true) %}<details class="section-howto"><summary>What heritability means</summary><p class="section-intro heritability-note">Heritability, above each table, is about the whole trait: how much of the difference between people in a population comes from genes. It is one figure for the trait, never for a single row of the table. Twin or family studies give the total; the second bar is the part that common DNA spots like these can account for when measured across the genome. It describes a population, not you, and {% if has_odds %}neither it nor an odds figure says{% else %}it does not say{% endif %} how much of that difference this module's spots explain.</p></details>{% endmacro %}
 {# One bar per kind of estimate, 0 to 100 % (Anton, 2026-12-24: "progress bars per each heritability: twin, snp ... a
    yellow subsegment to show uncertainty"): blue to the lowest figure the sources give, yellow on to the highest. #}
 {% macro heritability_label(h) %}
@@ -2815,6 +2817,9 @@ window.addEventListener("scroll", function() {
     <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.display_name }}">
         <p class="section-kicker">Module results</p>
         <h2>{{ mod.display_name }}</h2>
+        {# The module's own description. A single-module report already has it in the page header; a tabbed report
+           and a comparison had it nowhere (the module seat's reviewer, 2026-12-24). #}
+        {% if mod.description and (multi_section or mod.people) %}<p class="section-intro module-description">{{ mod.description }}</p>{% endif %}
         {% if mod.version_note %}<p class="section-intro"><strong>Not the same module for everyone:</strong> {{ mod.version_note }}. Rows from different versions may differ for that reason alone.</p>{% endif %}
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
         {% if mod.variants %}
@@ -2887,17 +2892,17 @@ window.addEventListener("scroll", function() {
         {% if pp.label %}</div>{% endif %}
         {% endfor %}
         {% if mod.people %}</div></details>{% endif %}
-        {{ heritability_note() }}
+        {{ heritability_note((mod.variants | selectattr("measure_note") | map(attribute="measure_note") | selectattr("ratio") | list | length) > 0) }}
         {{ meta_findings_block(mod.meta_findings or []) }}
         {% if mod.groups and mod.groups | length > 2 %}
         {# A module of several traits opens on an index of them rather than a summary (RM14). #}
         <nav class="trait-index" aria-label="Traits in {{ mod.display_name }}"><p class="section-intro">Traits in this module:
-            {% for g in mod.groups %}<a href="#module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{{ g.title }}</a> ({{ g.variants | length }}){% if not loop.last %} · {% endif %}{% endfor %}</p></nav>
+            {% for g in mod.groups %}<a href="#module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{{ g.title }}</a> ({{ (g.positions | length) if (mod.people and g.positions is defined) else (g.variants | length) }}){% if not loop.last %} · {% endif %}{% endfor %}</p></nav>
         {% endif %}
         {% if mod.groups %}
         {# A multi-trait module, one table per trait (`annotations.category`; RM14). #}
         {% for g in mod.groups %}
-        <h3 class="module-group" id="module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{{ g.title }} · {{ g.variants | length }} variant{% if g.variants | length != 1 %}s{% endif %}</h3>
+        <h3 class="module-group" id="module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{# In a comparison the count is the positions, never the rows of every person added up (40 "variants" over 6 positions: the module seat's reviewer, 2026-12-24). #}{% set group_count = (g.positions | length) if (mod.people and g.positions is defined) else (g.variants | length) %}{{ g.title }} · {{ group_count }} {{ "position" if (mod.people and g.positions is defined) else "variant" }}{% if group_count != 1 %}s{% endif %}</h3>
         {# The trait in plain words, once, before its key, table or empty state (the maintainer, 2026-12-18). #}
         {{ heritability_label(g.heritability) }}
         {% for p in g.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}

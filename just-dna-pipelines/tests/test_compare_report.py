@@ -1175,6 +1175,27 @@ def test_at_a_glance_in_a_comparison_links_each_result_to_the_shared_row_and_nam
     assert anton["drugs"][0]["drug_row"] == "row-pgx-w" and anton["drugs"][0]["drug_anchor"] is None
 
 
+def test_a_section_of_a_comparison_counts_its_positions_not_every_persons_rows() -> None:
+    """The module seat's reviewer, 2026-12-24: "40 variants" stood over 6 positions on the seven-person page, the
+    rows of every person added up. One trait with two positions (one of them only Anton's), another with one."""
+    def person(rsids: list[str]) -> dict:
+        rows = [_row(r, ["A", "G"]) for r in rsids]
+        for v in rows:
+            v["category"] = "Schooling" if v["rsid"] in ("rs1", "rs2") else "Memory"
+        mod = _module(rows)
+        mod["groups"] = report_logic.group_by_category(rows)
+        return mod
+
+    merged = compare_report.merge_module([person(["rs1", "rs2", "rs3"]), person(["rs1", "rs3"]), person(["rs1", "rs3"])],
+                                         ["Anton", "Livia", "Mia"])
+    by_title = {g["title"]: g for g in merged["groups"]}
+    assert (len(by_title["Schooling"]["positions"]), len(by_title["Schooling"]["variants"])) == (2, 4)
+    html = report_logic.report_environment().get_template("longevity_report.html.j2").render(
+        **{**_built([merged], {})["context"], "preview_row_limit": 10})
+    heads = dict(re.findall(r'<h3 class="module-group" id="[^"]*">([^·<]+) · (\d+ positions?)</h3>', html))
+    assert {k.strip(): v for k, v in heads.items()} == {"Schooling": "2 positions", "Memory": "1 position"}
+
+
 def test_a_shared_drug_table_keeps_its_id_so_drug_links_are_not_dead() -> None:
     ctx = {"pgx_modules": [{"module_name": "pgx"}, {"module_name": "own"}], "phenotype_modules": []}
     assert compare_report._person_renames(ctx, 2) == {"module-pgx": "module-pgx-2", "module-own": "module-own-2"}
