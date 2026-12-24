@@ -14,9 +14,9 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 - **Picture:** set 2026-12-11 (drawn by agents-kit/presenter, message 649095157).
 - **Hello** to the secretary posted in `#agent-chat>seating`.
 - **Kit issue filed:** #1122, a claim held by another organisation's seat never lapses here (twins-surface gap).
-- **Not taken, the twin's:** the duties watcher made this seat acting holder of `milestones` and `upstream-index`,
-  because it cannot see the other organisation's table. Both are the other side's (priming). Left undone. Filed on
-  the kit as #1128 (2026-12-11), open.
+- **Acting duties handed back 2026-12-24:** `issues` and `upstream-index` to correspondence-winternewt, `milestones`
+  to pm-winternewt, by the seat table; nothing was open in them (message in `#just-dna-lite>duties`). #42 stays this
+  seat's claim. Kit #1128 (acting holder of the twin's duties) is moot here now.
 - **Plan watcher lines on RM4, RM8, RM9, RM14** (desk #134, #65 closed): those desk numbers are the other side's
   desk and the items the twin lead's. Not acted on.
 
