@@ -1,0 +1,6 @@
+rsid,chrom,start,ref,alts,genotype,state,conclusion,gene,phenotype
+rs851828354,32,4533621,G,T,G/G,neutral,"No copy of the FGF5 long-hair change (C95F): a short coat is expected from this gene.",FGF5,Coat length
+rs851828354,32,4533621,G,T,G/T,neutral,"One copy of the FGF5 long-hair change (C95F): the dog carries it, and a short coat is still expected.",FGF5,Coat length
+rs851828354,32,4533621,G,T,T/T,neutral,"Two copies of the FGF5 long-hair change (C95F): a long coat is expected.",FGF5,Coat length
+,38,1000,A,G,A/G,neutral,"Synthetic row on dog chromosome 38, which no human build has.",SYNTH1,Synthetic trait
+,X,2000,C,T,C/T,neutral,"Synthetic row on the dog X chromosome.",SYNTH2,Synthetic trait
