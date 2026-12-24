@@ -533,6 +533,38 @@ def _flag_tier(flags: object) -> str:
     return ""
 
 
+def module_places(module_name: str, module_info: Optional[ModuleInfo]) -> list[dict]:
+    """Every placed position of a module's lead table, one record per position and `category`: ``chrom``, ``start``,
+    ``rsid``, ``gene``, ``tier`` and ``category``, as the module states them; [] where they cannot be read.
+
+    For the positions a comparison has no row at (`compare_report.unread_for_everyone`): no person's output names
+    them, so only the module can."""
+    if module_info is None:
+        return []
+    lead = scan_module_table(module_name, ModuleTable.LEAD, module_info=module_info)
+    names = lead.collect_schema().names()
+    if not {"chrom", "start"} <= set(names):
+        return []
+    if module_info.annotations_url:
+        lead = _join_annotations(lead, scan_module_table(module_name, ModuleTable.ANNOTATIONS, module_info=module_info),
+                                 module_name)
+        names = lead.collect_schema().names()
+    wanted = [c for c in ("chrom", "start", "rsid", "gene", "category", "flags") if c in names]
+    rows = (lead.filter(pl.col("chrom").is_not_null() & pl.col("start").is_not_null())
+            .select(wanted).unique().collect().sort("chrom", "start", *[c for c in ("rsid", "category") if c in wanted]))
+    places: dict[tuple, dict] = {}
+    for r in rows.iter_rows(named=True):
+        tier = _flag_tier(r.get("flags"))
+        key = (r["chrom"], r["start"], r.get("category") or "")
+        place = places.setdefault(key, {"chrom": r["chrom"], "start": int(r["start"]), "rsid": r.get("rsid") or "",
+                                        "gene": r.get("gene") or "", "tier": tier, "category": r.get("category") or ""})
+        # Genotypes of one position may carry different tiers: the strongest stands for it.
+        if tier and (not place["tier"] or _tier_rank(tier) < _tier_rank(place["tier"])):
+            place["tier"] = tier
+        place["gene"] = place["gene"] or r.get("gene") or ""
+    return list(places.values())
+
+
 def _tier_rank(tier: str) -> tuple[int, str]:
     """Sort key for a module's own evidence tier, strongest first (RM14).
 
@@ -5373,6 +5405,7 @@ def build_report_context(
             "context": context,
             "module_provenance": module_provenance,
             "registry_ids": {name: _registry_id(name, module_infos.get(name)) for name in reported_modules},
+            "module_infos": {name: module_infos[name] for name in reported_modules if name in module_infos},
             "sections": ([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data,
             "model_sections": model_modules,
             "ancestry_record": ancestry_record,

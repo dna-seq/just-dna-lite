@@ -870,6 +870,8 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
 .risk-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; padding: 0; margin: 0.3rem 0 0; }
 .risk-chips a { display: inline-block; padding: 0.1rem 0.5rem; border: 1px solid #f1b5b5; border-radius: 999px; background: #fff; text-decoration: none; font-size: 0.85rem; white-space: nowrap; }
 .risk-chips a:hover { background: #fdecec; }
+.unread-table td { vertical-align: top; }
+.unread-table td:first-child a { white-space: nowrap; }
 .tier-badge {
     display: inline-block;
     margin-left: 0.3rem;
@@ -2228,6 +2230,13 @@ window.addEventListener("scroll", function() {
 {# Anton's call B, 2026-12-21: the table keeps tier then effect size; this line names the largest effects read
    (`report_logic.standout_rows`: ratio scales only, read rows only). A row's trait is its table's heading, quoted after
    "in": written mid-sentence bare, "The well-known inherited clotting changes" read as a broken sentence. #}
+{# A comparison's positions no one has a row at (`compare_report.unread_for_everyone`; the lead, 2026-12-25): the tables
+   are built from people's rows, so these showed nowhere and read as dropped. People with one reason share a line. #}
+{% macro unread_fold(listed, count) %}{% if count %}<details class="appendix unread-by-all" data-count="{{ count }}"><summary>Positions no one's file gave a result for ({{ "{:,}".format(count) }})</summary>
+<p class="section-intro">The module covers {% if count == 1 %}this position{% else %}these positions{% endif %} too, but there is nothing to show for anyone here. That says nothing about what anyone carries.{% if listed | length < count %} The {{ listed | length }} with the strongest evidence are listed.{% endif %}</p>
+<table class="ui celled compact table unread-table"><thead><tr><th>Gene</th><th>Evidence tier</th><th>Phenotype</th><th>Why there is no result</th></tr></thead><tbody>
+{% for p in listed %}<tr data-site="{{ p.chrom }}:{{ p.start }}"><td>{% if p.gene %}{% if p.gene | hgnc_url %}<a href="{{ p.gene | hgnc_url }}" target="_blank" rel="noopener">{{ p.gene }}</a>{% else %}{{ p.gene }}{% endif %} {% endif %}<small>{% if p.rsid | dbsnp_url %}<a href="{{ p.rsid | dbsnp_url }}" target="_blank" rel="noopener">{{ p.rsid }}</a>{% else %}{{ p.rsid or (p.chrom ~ ":" ~ p.start) }}{% endif %}</small></td><td>{{ p.tier or "not stated" }}</td><td>{{ p.trait_label }}</td><td>{% for w in p.why %}<div><strong>{% if w.people | length == comparison_labels | length %}Everyone{% else %}{{ w.people | join(", ") }}{% endif %}</strong>: {{ w.text }}.</div>{% endfor %}</td></tr>
+{% endfor %}</tbody></table></details>{% endif %}{% endmacro %}
 {% macro standouts_line(rows, whose="your", whom="you") %}{% if rows %}<p class="standouts"><strong>What stands out:</strong> {% if rows | length == 1 %}the largest effect read from {{ whose }} file is{% else %}the {{ rows | length }} largest effects read from {{ whose }} file are{% endif %} {% for r in rows %}{% set a = r.v.risk_anchor %}{% if a %}<a href="#{{ a }}" onclick="revealRow(event, '{{ a }}')">{% endif %}<span class="standout standout-{{ r.tone }}">{{ r.v.gene or r.v.rsid }}{% if r.v.gene and r.v.rsid %} <small>{{ r.v.rsid }}</small>{% endif %}</span>{% if a %}</a>{% endif %} ({{ r.text }}{% if r.copies %}, {% if whom == "you" %}you carry{% else %}{{ whom }} carries{% endif %} {{ r.copies }}{% endif %}{% if r.phenotype %}, in “{{ r.phenotype }}”{% endif %}){% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}{% endmacro %}
 {% macro risk_list(rows, list_id, heading, show_module=false) %}{% if rows %}<nav class="risk-list" id="{{ list_id }}" aria-label="{{ heading }}"><p>{{ heading }} ({{ rows | length }})</p><ul class="risk-chips">{% for r in rows[:8] %}{{ risk_chip(r, show_module) }}{% endfor %}</ul>{% if rows | length > 8 %}<details><summary>and {{ rows | length - 8 }} more</summary><ul class="risk-chips">{% for r in rows[8:] %}{{ risk_chip(r, show_module) }}{% endfor %}</ul></details>{% endif %}</nav>{% endif %}{% endmacro %}
 {% macro heritability_note(has_odds=true) %}<details class="section-howto"><summary>What heritability means</summary><p class="section-intro heritability-note">Heritability, above each table, is about the whole trait: how much of the difference between people in a population comes from genes. It is one figure for the trait, never for a single row of the table. Twin or family studies give the total; the second bar is the part that common DNA spots like these can account for when measured across the genome. It describes a population, not you, and {% if has_odds %}neither it nor an odds figure says{% else %}it does not say{% endif %} how much of that difference this module's spots explain.</p></details>{% endmacro %}
@@ -3343,20 +3352,20 @@ window.addEventListener("scroll", function() {
         {% if mod.groups and mod.groups | length > 2 %}
         {# A module of several traits opens on an index of them rather than a summary (RM14). #}
         <nav class="trait-index" aria-label="Traits in {{ mod.display_name }}"><p class="section-intro">Traits in this module:
-            {% for g in mod.groups %}<a href="#module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{{ g.title }}</a> ({{ (g.positions | length) if (mod.people and g.positions is defined) else (g.variants | length) }}){% if not loop.last %} · {% endif %}{% endfor %}</p></nav>
+            {% for g in mod.groups %}<a href="#module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{{ g.title }}</a> ({% if mod.people and g.positions is defined %}{{ (g.positions | length) + (g.unread_count or 0) }}{% if g.unread_count %}, {{ g.unread_count }} with no result for anyone{% endif %}{% else %}{{ g.variants | length }}{% endif %}){% if not loop.last %} · {% endif %}{% endfor %}</p></nav>
         {% endif %}
         {% if mod.groups %}
         {# A multi-trait module, one table per trait (`annotations.category`; RM14). #}
         {% for g in mod.groups %}
-        <h3 class="module-group" id="module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{# In a comparison the count is the positions, never the rows of every person added up (40 "variants" over 6 positions: the module seat's reviewer, 2026-12-24). #}{% set group_count = (g.positions | length) if (mod.people and g.positions is defined) else (g.variants | length) %}{{ g.title }} · {{ group_count }} {{ "position" if (mod.people and g.positions is defined) else "variant" }}{% if group_count != 1 %}s{% endif %}</h3>
+        <h3 class="module-group" id="module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{# In a comparison the count is the positions, never the rows of every person added up (40 "variants" over 6 positions: the module seat's reviewer, 2026-12-24). #}{% set group_count = ((g.positions | length) + (g.unread_count or 0)) if (mod.people and g.positions is defined) else (g.variants | length) %}{{ g.title }} · {{ group_count }} {{ "position" if (mod.people and g.positions is defined) else "variant" }}{% if group_count != 1 %}s{% endif %}{% if g.unread_count %}, {{ g.unread_count }} with no result for anyone{% endif %}</h3>
         {# The trait in plain words, once, before its key, table or empty state (the maintainer, 2026-12-18). #}
         {{ heritability_label(g.heritability) }}
         {% for p in g.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
-        {% if mod.people and g.positions is defined %}{{ compare_table(g.positions, mod.module_name ~ "Group" ~ loop.index ~ "TBody", mod.people) }}{% else %}{{ variant_table(g.variants, mod.module_name ~ "Group" ~ loop.index ~ "TBody", none) }}{% endif %}
+        {% if mod.people and g.positions is defined %}{% if g.positions %}{{ compare_table(g.positions, mod.module_name ~ "Group" ~ loop.index ~ "TBody", mod.people) }}{% endif %}{{ unread_fold(g.unread or [], g.unread_count or 0) }}{% else %}{{ variant_table(g.variants, mod.module_name ~ "Group" ~ loop.index ~ "TBody", none) }}{% endif %}
         {% endfor %}
         {% else %}
         {{ heritability_label(mod.heritability) }}
-        {% if mod.people and mod.positions is defined %}{{ compare_table(mod.positions, mod.module_name ~ "TBody", mod.people) }}{% else %}{{ variant_table(mod.variants, mod.module_name ~ "TBody", none) }}{% endif %}
+        {% if mod.people and mod.positions is defined %}{{ compare_table(mod.positions, mod.module_name ~ "TBody", mod.people) }}{{ unread_fold(mod.unread or [], mod.unread_count or 0) }}{% else %}{{ variant_table(mod.variants, mod.module_name ~ "TBody", none) }}{% endif %}
         {% endif %}
         {# A comparison lists no per-person "genotypes the module does not cover" (Anton, 2026-12-22, of 180 such rows under
            the ClinVar table: "disgraceful"); its table already shows each person's own genotype where another has a row. #}
@@ -3391,6 +3400,7 @@ window.addEventListener("scroll", function() {
         {% else %}
         <p class="no-results">{% if other_species %}None of this module's places was read from this file. That is not a result: see below why each was not read.{% else %}No annotated variants were found for this module.{% endif %}</p>
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
+        {{ unread_fold(mod.unread or [], mod.unread_count or 0) }}
         {% endif %}
         {% set pgs_mod = mod %}{% include "module_pgs_scores.html.j2" %}
     </section>

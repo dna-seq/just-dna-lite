@@ -16,6 +16,8 @@ import polars as pl
 import pytest
 
 from just_dna_pipelines.annotation import compare_report, report_logic
+from just_dna_pipelines.annotation.hf_modules import ModuleInfo
+from just_dna_pipelines.annotation.restoration import unread_sites_path
 from just_dna_pipelines.annotation.deferred_rows import restore_rows
 from just_dna_pipelines.annotation.grid_library import SCRIPT_SLOT, STYLE_SLOT, inline_grid_library, without_grid_library
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
@@ -569,6 +571,8 @@ import shutil
 import subprocess
 
 from just_dna_pipelines.annotation import deferred_rows
+from just_dna_pipelines.annotation.hf_modules import ModuleInfo
+from just_dna_pipelines.annotation.restoration import unread_sites_path
 
 
 def _write_long_comparison(monkeypatch, tmp_path, n: int) -> tuple[Path, list[str]]:
@@ -1095,6 +1099,8 @@ def test_a_comparison_shows_each_score_once_with_every_persons_percentile(monkey
 # --- the distribution chart per trait (Anton, 2026-12-23: "proper prs charts like in old ui") -------------------
 
 from just_dna_pipelines.annotation import score_chart
+from just_dna_pipelines.annotation.hf_modules import ModuleInfo
+from just_dna_pipelines.annotation.restoration import unread_sites_path
 
 
 def _scored(pgs_id: str, score: Optional[float], **more) -> dict:
@@ -1431,3 +1437,64 @@ def test_a_shared_drug_table_keeps_its_id_so_drug_links_are_not_dead() -> None:
     ctx = {"pgx_modules": [{"module_name": "pgx"}, {"module_name": "own"}], "phenotype_modules": []}
     assert compare_report._person_renames(ctx, 2) == {"module-pgx": "module-pgx-2", "module-own": "module-own-2"}
     assert compare_report._person_renames(ctx, 2, frozenset({"pgx"})) == {"module-own": "module-own-2"}
+
+
+def _lead_module(folder: Path) -> ModuleInfo:
+    """A module on disk with four positions in two traits, as `module_places` reads it."""
+    folder.mkdir()
+    rows = [("rs1", 100, "Naps", "tier:B", "GA"), ("rs2", 200, "Naps", "tier:A", "GB"),
+            ("rs3", 300, "Naps", "tier:S", "GC"), ("rs4", 400, "Snoring", "tier:C", "GD")]
+    pl.DataFrame([{"rsid": r, "chrom": "1", "start": s, "ref": "A", "genotype": g, "flags": [t]}
+                  for r, s, _, t, _ in rows for g in (["A", "A"], ["A", "G"])]).write_parquet(folder / "weights.parquet")
+    pl.DataFrame([{"rsid": r, "gene": gene, "category": c, "phenotype": "p", "conclusion": "c"}
+                  for r, _, c, _, gene in rows]).write_parquet(folder / "annotations.parquet")
+    return ModuleInfo(name="m", repo_id="local", path=str(folder), weights_url=str(folder / "weights.parquet"),
+                      annotations_url=str(folder / "annotations.parquet"))
+
+
+def test_a_position_no_one_has_a_row_at_is_listed_with_why_for_each_person(monkeypatch, tmp_path) -> None:
+    """The lead, 2026-12-25: Bones' rs4988321, rs2696531 and rs12260159 stood nowhere on the seven-person page, and a
+    reviewer took them for dropped. A trait with no result at all keeps its heading and its place in the index."""
+    info = _lead_module(tmp_path / "module")
+    labels = ["Anton", "Livia", "Mia"]
+
+    def person(rows: list[dict]) -> dict:
+        return {**_built([_module(rows)], {"m": ("1.0.0", "sha256:aa")}), "module_infos": {"m": info}}
+
+    row = {**_row("rs1", ["A", "G"]), "chrom": "1", "start": 100, "category": "Naps"}
+    builts = iter([person([row]), person([dict(row)]), person([dict(row)])])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    # rs3 was read by Mia's run (its row stands elsewhere), so it is not claimed as unread by everyone.
+    unread = {"Anton": {200: "hard_region", 300: "hard_region", 400: "no_nearby_call"},
+              "Livia": {200: "hard_region", 300: "hard_region", 400: "no_nearby_call"},
+              "Mia": {200: "quality_filtered", 400: "no_nearby_call"}}
+    for label, sites in unread.items():
+        path = unread_sites_path(tmp_path / label / "modules", "m")
+        path.parent.mkdir(parents=True)
+        pl.DataFrame([{"chrom": "1", "start": s, "reason": r} for s, r in sites.items()]).write_parquet(path)
+    page = compare_report.write_comparison([tmp_path / n for n in labels], labels, tmp_path / "out")
+    html = _page(page)
+    folds = re.findall(r'<details class="appendix unread-by-all" data-count="(\d+)">(.*?)</details>', html, re.S)
+    assert [n for n, _ in folds] == ["1", "1"]
+    naps, snoring = folds[0][1], folds[1][1]
+    assert "rs2" in naps and "GB" in naps and "rs3" not in html and "rs4" in snoring
+    hard = report_logic.coverage_reason_text("hard_region", person=True)
+    assert f"<strong>Anton, Livia</strong>: {hard}." in naps and "<strong>Mia</strong>: their DNA was read here" in naps
+    assert "<strong>Everyone</strong>" in snoring and "your" not in naps + snoring
+    assert "Naps · 2 positions, 1 with no result for anyone</h3>" in html
+    assert "Snoring · 1 position, 1 with no result for anyone</h3>" in html
+    recorded = json.loads(page.with_suffix(".manifest.json").read_text())["unread_by_everyone"]["m"]
+    assert recorded["count"] == 2 and [p["rsid"] for p in recorded["listed"]] == ["rs2", "rs4"]   # tier A, then C
+
+
+def test_a_run_without_the_unread_record_says_so_and_a_long_list_is_cut_to_the_strongest(monkeypatch) -> None:
+    places = [{"chrom": "1", "start": n, "rsid": f"rs{n}", "gene": "", "tier": "C" if n else "S", "category": ""}
+              for n in range(5)]
+    mods = [_module([]), _module([])]
+    found = compare_report.unread_for_everyone(mods, ["Anton", "Livia"], [None, {("1", n): "hard_region" for n in range(5)}], places)
+    assert len(found) == 5 and found[0]["tier"] == "S"
+    assert {"people": ["Anton"], "text": "not recorded why"} in found[0]["why"]
+    monkeypatch.setattr(compare_report, "UNREAD_LISTED", 2)
+    monkeypatch.setattr(report_logic, "module_places", lambda name, info: [dict(p) for p in places])
+    merged = compare_report.merge_module(mods, ["Anton", "Livia"])
+    assert merged["unread_count"] == 5 and [p["tier"] for p in merged["unread"]] == ["S", "C"]

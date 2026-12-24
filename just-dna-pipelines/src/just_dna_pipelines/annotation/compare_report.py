@@ -24,6 +24,7 @@ from just_prs.viz import FINE_POPULATION_LABELS, fine_population_label
 from just_dna_pipelines.annotation import report_logic
 from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
 from just_dna_pipelines.annotation.grid_library import inline_grid_library
+from just_dna_pipelines.annotation.hf_modules import ModuleInfo, local_module_dir
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, unread_sites_path
 from just_dna_pipelines.annotation.run_manifest import _variant_record, report_code_revision
@@ -91,6 +92,32 @@ def _missing_words(row: dict, slot: int, label: str, unread: Optional[list[Optio
         return f"{label}: not recorded why"
     reason = reasons.get((normalize_chrom(str(row["chrom"])), int(row["start"])))
     return f"{label}: {report_logic.coverage_reason_text(reason, person=True)}"
+
+
+# At most this many positions are listed per module; a disease panel leaves tens of thousands without a result.
+UNREAD_LISTED = 300
+
+
+def unread_for_everyone(mods: list[dict], labels: list[str], unread: list[Optional[dict[Site, str]]],
+                        places: list[dict]) -> list[dict]:
+    """The module's positions no person has a row at, strongest tier first, each with why for each person.
+
+    The comparison's tables are built from people's rows, so such a position showed nowhere, and a reviewer took three
+    tier A and B variants of Bones for dropped (the lead, 2026-12-25). A position some person's run does not record as
+    unread is left out: it was read, and its row stands elsewhere (a combined result that replaces it)."""
+    shown = {_site(v) for m in mods for v in m["variants"]}
+    replaced = {rsid for m in mods for f in m.get("meta_findings") or [] for rsid in f.get("replaces") or []}
+    found = []
+    for place in places:
+        site = _site(place)
+        if site in shown or place["rsid"] in replaced or any(r is not None and site not in r for r in unread):
+            continue
+        why: dict[str, list[str]] = {}
+        for label, reasons in zip(labels, unread):
+            text = report_logic.coverage_reason_text(reasons[site] if reasons is not None else None, person=True)
+            why.setdefault(text, []).append(label)
+        found.append({**place, "why": [{"people": people, "text": text} for text, people in why.items()]})
+    return sorted(found, key=lambda p: (report_logic._tier_rank(p["tier"]), p["gene"], p["rsid"], p["start"]))
 
 
 def _site(row: dict) -> Optional[Site]:
@@ -192,7 +219,8 @@ def link_glance_to_rows(summaries: list[dict], merged: list[dict], pgx_compare: 
 
 def merge_module(mods: list[dict], labels: list[str],
                  unread: Optional[list[Optional[dict[Site, str]]]] = None,
-                 fills: Optional[list[dict[Site, SiteGenotype]]] = None) -> dict:
+                 fills: Optional[list[dict[Site, SiteGenotype]]] = None,
+                 module_info: Optional[ModuleInfo] = None) -> dict:
     """One module's section across people: rows grouped by position, each row labelled, groups ordered by how they
     compare (`COMPARE_ORDER`) and otherwise in the first person's order; groups rebuilt by category with each
     group's description and heritability carried over; per-person view models kept under ``people``."""
@@ -273,10 +301,20 @@ def merge_module(mods: list[dict], labels: list[str],
         for cell in pos["cells"]:
             if cell is not None:
                 cell["row_target"] = pos["row_target"]
-    groups = report_logic.group_by_category(merged)
+    # A trait none of whose positions gave anyone a result still gets its place in the index.
+    absent = unread_for_everyone(mods, labels, unread or [None] * len(labels),
+                                 report_logic.module_places(str(mods[0].get("module_name")), module_info))
+    report_logic.apply_trait_labels(absent, str(mods[0].get("display_name") or mods[0].get("module_name") or ""))
+    listed = absent[:UNREAD_LISTED]
+    groups = report_logic.group_by_category(merged + absent)
+    module_dir = local_module_dir(module_info)
     old = {g.get("category") or g["title"]: g for m in mods for g in (m.get("groups") or [])}
     for g in groups or []:
-        src = old.get(g.get("category") or g["title"], {})
+        no_row = [v for v in g["variants"] if "why" in v]
+        g["variants"] = [v for v in g["variants"] if "why" not in v]
+        g["unread_count"] = len(no_row)
+        g["unread"] = [p for p in listed if (p["category"] or None) == g.get("category")]
+        src = old.get(g.get("category") or g["title"]) or report_logic.describe_groups([dict(g)], module_dir)[0]
         g["title"] = src.get("title", g["title"])
         g["description"] = src.get("description", [])
         g["heritability"] = src.get("heritability", {"found": False})
@@ -294,6 +332,7 @@ def merge_module(mods: list[dict], labels: list[str],
     for record in scores:
         record["chart"] = charts.get(record["pgs_id"])
     return {**mods[0], "variants": merged, "positions": positions, "groups": groups, "people": people,
+            "unread": listed, "unread_count": len(absent),
             "uncovered": None, "pgs_scores": pgs, "pgs_compare": scores, "risk_rows": [v for v in merged if v.get("higher_risk")]}
 
 
@@ -727,7 +766,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     mods_by_module = [[next(m for m in mods if m["module_name"] == name) for mods in mods_each] for name in names]
     # Each person's own file at the positions only others have a row at, read once per person for every module.
     fills = [site_genotypes(d, wanted) for d, wanted in zip(sample_dirs, sites_without_rows(mods_by_module, len(labels)))]
-    other = [merge_module(mods, labels, [read_unread_sites(d / "modules", name) for d in sample_dirs], fills)
+    other = [merge_module(mods, labels, [read_unread_sites(d / "modules", name) for d in sample_dirs], fills,
+                          (builts[0].get("module_infos") or {}).get(name))
              for name, mods in zip(names, mods_by_module)]
     facts = [sample_facts(d) for d in sample_dirs]
     for mod in other:
@@ -828,6 +868,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     return {"context": context, "labels": labels, "mismatched": mismatched, "not_compared": not_compared,
             "modules": [m["module_name"] for m in other], "per_person": separate,
             "rows": manifest_rows(other + pgx_compare, labels),
+            "unread": {m["module_name"]: {"count": m["unread_count"], "listed": m["unread"]} for m in other},
             "counts": {m["module_name"]: {k: sum(1 for v in m["variants"] if v.get("pair_first") and v["compare_kind"] == k)
                                           for k in COMPARE_ORDER} for m in other}}
 
@@ -880,6 +921,8 @@ def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, 
                     "counts": built["counts"],
                     # Each person's row at each compared position, for check-report; a manifest without this key
                     # predates it.
-                    "rows_recorded": True, "rows": built["rows"]}
+                    "rows_recorded": True, "rows": built["rows"],
+                    # Each module's positions no one has a row at: how many, and those the page lists, with why.
+                    "unread_by_everyone": built["unread"]}
         path.with_suffix(".manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
         return path

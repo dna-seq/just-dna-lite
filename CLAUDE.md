@@ -982,7 +982,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   numbered its own from 1); Evidence names whose ancestry the studies include, once when it is everyone's; the merged rows' effect bars are rescaled on one scale, so equal lengths mean
   equal effects across people. A position read for some people only names why each other person has no row there, from
   their run's `{module}_unread_sites.parquet` (`restoration.site_coverage(..., reasons_path=)`, written by the engine beside
-  each output; the web UI's output list skips it); a run from before it says "not recorded why". **Its Overview opens on the comparison** (`comparison_overview`; Anton, 2026-12-22: "it should mention which samples
+  each output; the web UI's output list skips it); a run from before it says "not recorded why". A position no
+  person has a row at stands under its trait's table in a fold, *Positions no one's file gave a result for (N)*
+  (`unread_for_everyone`, from the module's lead table through `report_logic.module_places`): gene, rsID, tier, phenotype and
+  each person's reason; the heading and the trait index count it apart. At most `UNREAD_LISTED` (300) are listed, strongest
+  tier first; the manifest's `unread_by_everyone` keeps each module's count and the listed ones. A position some person's
+  run does not record as unread is not claimed there. **Its Overview opens on the comparison** (`comparison_overview`; Anton, 2026-12-22: "it should mention which samples
   went to report and how do they compare"): who is compared (sample file, inferred ancestry), then per section its
   positions counted by how they compare and each person's read + inferred counts side by side; since 2026-12-23 that table is
   gone (it was folded as *The numbers, section by section* until 2026-12-24) under a **heat map** (Anton: "an advanced heatmap ... instead of hard to
