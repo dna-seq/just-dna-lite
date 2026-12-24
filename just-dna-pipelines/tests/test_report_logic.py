@@ -4434,3 +4434,35 @@ def test_a_readme_cell_naming_several_traits_gives_a_named_bar_for_each() -> Non
     one = report_logic.heritability_bars("genes overall", "twin or family studies", "bad cholesterol: about 66 %")
     assert len(one) == 1 and one[0]["trait"] == "bad cholesterol" and one[0]["low"] == 66.0
     assert report_logic.heritability_bars("common DNA spots", "measured from common DNA spots", "not yet found")[0]["low"] is None
+
+
+# --- A unit that says no rule is stated for two copies states no genotype model (the lead, Skin, 2026-12-24) ------
+
+_HAIR_UNIT = ("In the usual spread of that scale (blond lowest, black highest), with no stated rule for what two "
+              "copies do")
+
+
+@pytest.mark.parametrize("unit", [
+    _HAIR_UNIT,
+    "Odds ratio, without a stated model for homozygotes",
+    "Odds ratio; no rule given for carriers",
+], ids=["skin-hair-colour", "without-stated", "no-rule-given"])
+def test_a_unit_denying_a_copy_rule_states_no_genotype_model(unit) -> None:
+    """Skin's 105 Hair colour rows read "with no stated rule for what two copies do" as an estimate for people with two
+    copies: a reader with none saw "the study's -0.064 is for carriers of two copies"."""
+    assert report_logic.genotype_model_copies({"effect_unit": unit}) is None
+    for genotype in (["C", "C"], ["C", "T"], ["T", "T"]):
+        v = _build_variant(_effect_row("rs12913832", genotype, -0.064, "BETA", unit=unit), {})
+        apply_effect_bars([v])
+        shown = json.dumps([v.get("effect_bar"), v.get("effect_study")])
+        assert "two copies" not in shown and "another genotype" not in shown and "carriers" not in shown
+
+
+@pytest.mark.parametrize(("unit", "model"), [
+    ("odds ratio for homozygotes against non-carriers", {2}),
+    ("odds ratio for carriers of one copy; the scale is not stated", None),
+    ("odds ratio for heterozygotes against people with no copy", {1}),
+])
+def test_an_affirmative_copy_phrase_still_states_its_model(unit, model) -> None:
+    got = report_logic.genotype_model_copies({"effect_unit": unit})
+    assert (set(got) if got else None) == model

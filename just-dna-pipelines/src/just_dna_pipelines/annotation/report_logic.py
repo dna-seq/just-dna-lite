@@ -1804,7 +1804,11 @@ _PER_COPY_UNIT = re.compile(
 # reviewer, 2026-12-14: 107 draft Skin hair rows read as per copy).
 _DOSAGE_DOUBT = re.compile(
     r"\b(?:not\s+(?:stated|given|reported|confirmed|clear|known|specified)|unknown|unclear|uncertain|unconfirmed|"
-    r"unspecified|assumed|presumed|presumably|probably|possibly)\b|\?",
+    r"unspecified|assumed|presumed|presumably|probably|possibly)\b|\?|"
+    # A unit saying no rule is stated ("with no stated rule for what two copies do": Skin's 105 Hair colour rows read
+    # as an estimate for two copies; the lead, 2026-12-24) names copies only to deny a model. "no copy" stays out.
+    r"\bno\s+(?:stated|given|reported|known|clear|specified|rule|model)\b|"
+    r"\bwithout\s+(?:an?\s+)?(?:stated|given|reported|specified|rule|model)\b",
     re.IGNORECASE,
 )
 
