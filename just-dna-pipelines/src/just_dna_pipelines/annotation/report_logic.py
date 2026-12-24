@@ -6,6 +6,7 @@ enriches them with annotations and studies data from HuggingFace,
 and renders HTML reports using Jinja2 templates.
 """
 
+import csv
 import json
 import math
 import re
@@ -3043,6 +3044,7 @@ def build_module_report_data(
                 only_table=True,
             ),
             "uncovered": uncovered_calls(enriched_df, module_name, module_info),
+            "tier_text": readme_tier_text(local_module_dir(module_info)),
         }
 
 
@@ -4014,6 +4016,25 @@ def readme_lines(module_dir: Optional[Path]) -> list[str]:
     return (module_dir / "README.md").read_text(encoding="utf-8").splitlines()
 
 
+def readme_tier_text(module_dir: Optional[Path]) -> str:
+    """The README's own words on what its tier letters mean: the first paragraph outside a table that speaks of
+    "the tier" or "tiers" (statin's "The tier says what kind of evidence stands behind a row. **G** is ..."), with
+    Markdown emphasis taken out. ``""`` where the README says nothing of it: the section then says the module does
+    not explain them, never that its notes do (the module seat's reviewer on Cognitive, 2026-12-24: the pointer to
+    Technical details led to "Not stated")."""
+    if module_dir is None or not (module_dir / "README.md").exists():
+        return ""
+    text = (module_dir / "README.md").read_text(encoding="utf-8")
+    for block in re.split(r"\n\s*\n", text):
+        lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
+        if not lines or any(ln.startswith(("|", "#", "```")) for ln in lines):
+            continue
+        paragraph = " ".join(lines)
+        if re.search(r"\b(?:the|each|a row's|its) tiers?\b|\btiers? (?:says?|means?|letters?)\b", paragraph, re.I):
+            return re.sub(r"(\*\*|__|\*|`)", "", paragraph)
+    return ""
+
+
 def readme_section_lines(module_dir: Optional[Path], heading: str) -> list[str]:
     """The raw lines under ``## <heading>`` (any case), up to the next ``## `` heading."""
     inside, body = False, []
@@ -4054,6 +4075,12 @@ def heritability_words(h: Optional[dict]) -> dict:
     parts nor meaning: the module states no estimate, which is not the same as none being published."""
     if not h or not h.get("found"):
         return {"found": False, "parts": [], "none": [], "meaning": ""}
+    if h.get("estimates"):
+        # The module's data file states the figures; the README's cells are their prose, never parsed for a bar.
+        bars = h["estimates"]
+        return {"found": True, "parts": [f"{b['kind']} {b['text']}" for b in bars if b["low"] is not None],
+                "none": [b["kind"] for b in bars if b["low"] is None and b["scale"] == "differences"],
+                "meaning": h.get("meaning") or "", "bars": bars}
     measures = (("genes overall", h["genes"]), ("common DNA spots", h["spots"]))
     missing = [name for name, cell in measures if cell.strip().lower() in (HERITABILITY_NOT_FOUND, "")]
     return {"found": True, "parts": [_heritability_part(name, cell) for name, cell in measures if name not in missing],
@@ -4096,7 +4123,17 @@ def heritability_bar(name: str, kind: str, cell: str) -> dict:
     if not 0 <= low <= high <= 100:
         return {**bar, "text": text}
     shown = f"{low:g} to {high:g} %" if high > low else f"{low:g} %"
+    if name == "common DNA spots" and _SHARE_OF_INHERITED.search(text):
+        # A share of what is inherited, whose whole is the twin figure: drawn beside it, Dupuytren's 67 % read as more
+        # than the paper's 38.1 % of the differences (the module seat's reviewer on Bones, 2026-12-24). Words only.
+        return {**bar, "scale": "inherited", "note": note,
+                "text": f"{shown} of the inherited part, not of all the differences between people"}
     return {**bar, "low": low, "high": high, "text": ("about " if "about" in head.lower() else "") + shown, "note": note}
+
+
+# A common-spots cell stating a share of what is inherited rather than of the differences between people: "67 % of
+# what is inherited", "two thirds of the 80 % that is inherited", "of everything inherited".
+_SHARE_OF_INHERITED = re.compile(r"\b(?:of|that is)\s+(?:what is\s+|everything\s+|all that is\s+)?inherited\b", re.I)
 
 
 def _heritability_part(name: str, cell: str) -> str:
@@ -4128,7 +4165,99 @@ def readme_heritability(module_dir: Optional[Path]) -> list[dict]:
         if len(cells) < 4 or set("".join(cells)) <= set("-: ") or cells[0].lower() == "report section":
             continue
         rows.append({"section": cells[0], "genes": cells[1], "spots": cells[2], "meaning": cells[3]})
+    # The figures of the module's `heritability.csv` for each section (`heritability_estimates`); a section the file
+    # lists and the README does not still gets a row, with no README text.
+    estimates = heritability_estimates(module_dir)
+    for row in rows:
+        if row["section"] in estimates:
+            row["estimates"] = estimates.pop(row["section"])
+    rows += [{"section": section, "genes": "", "spots": "", "meaning": "", "estimates": found}
+             for section, found in estimates.items()]
     return rows
+
+
+# The data file just-dna-curation's `curate export` writes beside a module (its module seat, 2026-12-24, 115e3734):
+# `category,kind,low,high,status,groups,pmid,note`, one line per report section and estimate, `low`/`high` shares 0-1.
+HERITABILITY_FILE = "heritability.csv"
+# Each kind as the bar names it. `twin_or_family` (also written `twin`) and `common_variants` are shares of the
+# differences between people; `share_of_heritable` is a share of what is inherited (its denominator is the twin
+# figure), so it is never drawn on their scale (the module seat, 654536035: Dupuytren's 67 % would read as twice the
+# paper's 38.1 %).
+HERITABILITY_FILE_KINDS = {
+    "twin_or_family": "twin or family studies",
+    "twin": "twin or family studies",
+    "common_variants": "measured from common DNA spots",
+    "share_of_heritable": "share of the inherited part that common DNA spots explain",
+    "one_region": "explained by one stretch of the genome",
+}
+_HERITABILITY_KIND_ORDER = ("twin_or_family", "twin", "common_variants", "share_of_heritable", "one_region")
+# Kinds on a scale of their own, written in words and never drawn beside the two shares of the differences between
+# people (just-dna-curation's lead, 171b8462: `one_region` is the share one named stretch explains, eye colour's 74 %).
+_HERITABILITY_OWN_SCALE = {
+    "share_of_heritable": ("inherited", "of the inherited part, not of all the differences between people"),
+    "one_region": ("region", "of the differences between people, explained by one stretch of the genome alone"),
+}
+# What each absence is said as: none of them is a zero.
+HERITABILITY_STATUS_WORDS = {
+    "not_yet_found": HERITABILITY_NO_ESTIMATE,
+    "not_applicable": "does not apply to this section",
+    "unknown": "not known",
+}
+
+
+def heritability_estimates(module_dir: Optional[Path]) -> dict[str, list[dict]]:
+    """The module's ``heritability.csv`` by report section, each line as one bar (`estimate_bar`), in the order
+    twin or family, common DNA spots, share of the inherited part. ``{}`` where the module has no such file."""
+    path = module_dir / HERITABILITY_FILE if module_dir is not None else None
+    if path is None or not path.exists():
+        return {}
+    with path.open(encoding="utf-8", newline="") as handle:
+        lines = list(csv.DictReader(handle))
+    by_section: dict[str, list[dict]] = {}
+    for line in lines:
+        by_section.setdefault((line.get("category") or "").strip(), []).append(estimate_bar(line))
+    order = {kind: i for i, kind in enumerate(_HERITABILITY_KIND_ORDER)}
+    return {section: sorted(bars, key=lambda b: order.get(b["source_kind"], len(order)))
+            for section, bars in by_section.items() if section}
+
+
+def _share(value: Optional[str]) -> Optional[float]:
+    """A share from 0 to 1 as a percent, None where the cell is empty or not such a share."""
+    text = (value or "").strip()
+    if not re.fullmatch(r"\d+(?:\.\d+)?", text):
+        return None
+    share = float(text)
+    return share * 100 if share <= 1 else None
+
+
+def _percent_text(value: float) -> str:
+    return f"{float(f'{value:.3g}'):g}"
+
+
+def estimate_bar(line: dict) -> dict:
+    """One line of ``heritability.csv`` as a bar, the shape `heritability_bar` gives a README cell, plus ``scale``
+    (``differences`` for a share of the differences between people, ``inherited`` for a share of the inherited part,
+    which is shown in words only, as is ``region``, one stretch's share), the line's ``pmid``, ``groups`` and ``short``
+    (the few words written for a reader beside the bar; an optional column, absent from older exports). A line with no
+    figure keeps its row and says which absence it is (`HERITABILITY_STATUS_WORDS`), never a bar at zero."""
+    source_kind = (line.get("kind") or "").strip()
+    status = (line.get("status") or "").strip()
+    low, high = _share(line.get("low")), _share(line.get("high"))
+    if low is not None and high is None:
+        high = low
+    bar = {"name": source_kind or "estimate", "source_kind": source_kind,
+           "kind": HERITABILITY_FILE_KINDS.get(source_kind, "estimate"),
+           "scale": _HERITABILITY_OWN_SCALE.get(source_kind, ("differences", ""))[0],
+           "low": None, "high": None, "text": "", "note": (line.get("note") or "").strip(),
+           "pmid": (line.get("pmid") or "").strip(), "groups": (line.get("groups") or "").strip(),
+           "short": (line.get("short") or "").strip()}
+    if status != "found" or low is None or high is None or high < low:
+        return {**bar, "text": HERITABILITY_STATUS_WORDS.get(status, HERITABILITY_STATUS_WORDS["unknown"])}
+    shown = f"{_percent_text(low)} to {_percent_text(high)} %" if high > low else f"{_percent_text(low)} %"
+    if source_kind in _HERITABILITY_OWN_SCALE:
+        # Words only: a bar beside the others would put a share of another whole on their scale.
+        return {**bar, "text": f"{shown} {_HERITABILITY_OWN_SCALE[source_kind][1]}"}
+    return {**bar, "low": low, "high": high, "text": shown}
 
 
 def heritability_for(table: list[dict], names: list[str], *, only_table: bool) -> dict:

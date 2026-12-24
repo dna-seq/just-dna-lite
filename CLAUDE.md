@@ -1074,7 +1074,16 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   modules do not record: the lead with the curation lead); a table whose module gives no size says so.
   **Heritability is a bar per kind of estimate** (`heritability_bar`: twin or family, common DNA spots; blue to the
   lowest figure the cell opens with, yellow on to the highest, the rest of the cell beside it, an empty hatched bar
-  where there is no figure), under "Heritability of the whole trait ... not for any single row". Checked by
+  where there is no figure), under "Heritability of the whole trait ... not for any single row". **The figures come
+  from the module's `heritability.csv` where it has one** (`heritability_estimates`, `estimate_bar`; just-dna-curation's
+  export, 115e3734 and 171b8462: `category,kind,low,high,status,groups,pmid,note[,short]`, shares 0 to 1), the README
+  table being the fallback and its text kept as the label's meaning: one bar per line, twin or family first; only
+  `twin_or_family` (or `twin`) and `common_variants` share the 0 to 100 % scale, while `share_of_heritable` (a share of
+  what is inherited) and `one_region` (one stretch's share) are words only, never a bar (Dupuytren's 67 % beside the
+  twin 80 % read as more than the paper's 38.1 %); a README spots cell saying "of what is inherited" is read the same
+  way (`_SHARE_OF_INHERITED`); `status` other than `found` keeps its row in words (`HERITABILITY_STATUS_WORDS`), never a
+  zero; `short` is printed beside the bar and `note` with its PubMed link sits in a fold. Published modules did not ship
+  the file on 2026-12-24 (store 404). Checked by
   clicking in Chromium (scripts beside the seat's notes). Tests: `test_report_logic.py`, `test_compare_report.py`,
   `test_variant_biology.py`.
 - **A read protective row is green as a higher-risk one is red** (Anton, 2026-12-24): `lower_risk` from

@@ -300,6 +300,8 @@ details.appendix h3 { margin: 1.6rem 0 0.4rem; color: #102a43; font-size: 1.1rem
 .contents-fold > summary.contents-title { cursor: pointer; margin: 0; }
 .contents-fold .contents { margin-top: 0.6rem; }
 @media (max-width: 600px) { .wide-only { display: none; } }
+.grid-only { display: none; }
+html.grids-on .grid-only { display: inline; }
 .compare-help { margin: 0.2rem 0 0.5rem; color: var(--muted, #52606d); font-size: 0.92rem; }
 .contents-title {
     margin: 0 0 0.65rem;
@@ -401,6 +403,8 @@ table.ui tbody tr.variant-summary.pair-first > td { border-top: 2px solid #9fb3c
 .her-value { font-weight: 700; white-space: nowrap; }
 .her-value.her-none { font-weight: 400; color: #52606d; white-space: normal; }
 .her-note { grid-column: 2 / -1; color: #52606d; line-height: 1.35; }
+.her-source { font-size: 0.85em; } .her-source > summary { cursor: pointer; }
+.her-value.her-other-scale { grid-column: 2 / -1; font-weight: 600; white-space: normal; }
 .her-swatch { display: inline-block; position: static; width: 1.1rem; height: 0.6rem; border-radius: 3px; vertical-align: middle; margin: 0 0.2rem 0 0.4rem; }
 @media (max-width: 700px) { .her-row { grid-template-columns: 1fr; } .her-note { grid-column: 1; } }
 .about-fold > summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; color: var(--blue-dark, #1a4f7a); }
@@ -1099,6 +1103,14 @@ function drawsAsGrid(tbody) {
     const table = tbody.closest ? tbody.closest("table.compare-table") : null;
     return !!table && table.tBodies[0] === tbody && typeof Tabulator !== "undefined" && !GRID_PHONE.matches;
 }
+
+// Text about the grid's own controls (sorting by a person) shows only where grids are drawn: a phone, or a page whose
+// grid library did not load, shows cards, which have no columns (the module seat's reviewer on Bones, 2026-12-24).
+function markGridsOn() {
+    if (document.documentElement) { document.documentElement.classList.toggle("grids-on", typeof Tabulator !== "undefined" && !GRID_PHONE.matches); }
+}
+markGridsOn();
+if (typeof GRID_PHONE.addEventListener === "function") { GRID_PHONE.addEventListener("change", markGridsOn); }
 
 function gridEscape(text) {
     return String(text == null ? "" : text).replace(/[&<>"]/g, function(c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; });
@@ -1927,7 +1939,7 @@ window.addEventListener("scroll", function() {
 {% macro heritability_label(h) %}
 {% set w = h | heritability_words %}
 {% if w.found %}<div class="heritability-label" data-heritability="found"><p class="her-head"><strong>Heritability of the whole trait</strong> <small>one figure for everything in this table, not for any single row</small></p>
-<div class="her-bars">{% for b in w.bars %}<div class="her-row" data-kind="{{ b.name }}"><span class="her-kind">{{ b.kind[:1] | upper }}{{ b.kind[1:] }}</span>{% if b.low is not none %}<span class="her-bar" role="img" aria-label="{{ b.text }} of 100 %"><span class="her-fill" style="width: {{ b.low }}%"></span>{% if b.high > b.low %}<span class="her-range" style="left: {{ b.low }}%; width: {{ b.high - b.low }}%" title="The sources give {{ b.text }}"></span>{% endif %}</span><span class="her-value">{{ b.text }}</span>{% else %}<span class="her-bar her-empty"></span><span class="her-value her-none">{{ b.text }}</span>{% endif %}{% if b.note %}<small class="her-note">{{ b.note }}</small>{% endif %}</div>{% endfor %}</div>
+<div class="her-bars">{% for b in w.bars %}<div class="her-row" data-kind="{{ b.name }}"><span class="her-kind">{{ b.kind[:1] | upper }}{{ b.kind[1:] }}</span>{% if b.low is not none %}<span class="her-bar" role="img" aria-label="{{ b.text }} of 100 %"><span class="her-fill" style="width: {{ b.low }}%"></span>{% if b.high > b.low %}<span class="her-range" style="left: {{ b.low }}%; width: {{ b.high - b.low }}%" title="The sources give {{ b.text }}"></span>{% endif %}</span><span class="her-value">{{ b.text }}</span>{% elif b.scale in ("inherited", "region") %}<span class="her-value her-other-scale">{{ b.text }}</span>{% else %}<span class="her-bar her-empty"></span><span class="her-value her-none">{{ b.text }}</span>{% endif %}{% if b.source_kind is defined %}{% if b.short %}<small class="her-note her-short">{{ b.short }}</small>{% endif %}{% if b.note or b.pmid %}<details class="her-note her-source"><summary>Where this figure comes from</summary>{{ b.note }}{% if b.pmid %} <a href="https://pubmed.ncbi.nlm.nih.gov/{{ b.pmid }}/" target="_blank" rel="noopener">PubMed {{ b.pmid }}</a>{% endif %}</details>{% endif %}{% elif b.note %}<small class="her-note">{{ b.note }}</small>{% endif %}</div>{% endfor %}</div>
 <p class="her-foot"><span class="her-meaning">{{ w.meaning }}</span>{% if w.bars | selectattr("low", "ne", none) | list %} <small><span class="her-swatch her-fill"></span> the figure, or the lowest the sources give{% for b in w.bars if b.low is not none and b.high > b.low %}{% if loop.first %} · <span class="her-swatch her-range"></span> up to the highest{% endif %}{% endfor %}</small>{% endif %}</p></div>
 {% else %}<p class="heritability-label" data-heritability="missing"><strong>Heritability:</strong> this module gives no estimate for this section</p>{% endif %}
 {% endmacro %}
@@ -2211,7 +2223,7 @@ window.addEventListener("scroll", function() {
 {# Tier is its own column (Anton, 2026-12-21: "make tier a separate column"), shown where a row carries one. #}
 {% set show_tier = variants | selectattr("tier") | list | length > 0 %}
 {% if variants | selectattr("effect_bar") | list %}{{ effect_bar_key(variants) }}{% endif %}
-{% if variants and not (variants | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list) %}<p class="no-size-note">No effect is drawn in this table: the module gives no effect size for these positions, only what was found.</p>{% endif %}
+{% if variants and not (variants | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list) %}<p class="no-size-note">No effect bar is drawn in this table: the module gives these positions no effect size in a form the report can draw. Where a result's own words name a size, that size is the study's, not one measured for the person.</p>{% endif %}
 {# Read rows in the table, inferred rows folded under it (RM14 item 2): about 1,400 inferred rows per
    public-genome report, half in definite second-person wording, led the tables as if they were findings. #}
 {# A comparison keeps a position's rows together: an inferred row stays beside its partner unless every row of the pair is inferred (RM20). #}
@@ -2308,7 +2320,7 @@ window.addEventListener("scroll", function() {
 {% set show_phenotype = rows | selectattr("trait_label") | map(attribute="trait_label") | unique | list | length > 1 %}
 {% set show_tier = rows | selectattr("tier") | list | length > 0 %}
 {% if rows | selectattr("effect_bar") | list %}{{ effect_bar_key(rows) }}{% endif %}
-{% if rows and not (rows | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list) %}<p class="no-size-note">No effect is drawn in this table: the module gives no effect size for these positions, only what was found.</p>{% endif %}
+{% if rows and not (rows | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list) %}<p class="no-size-note">No effect bar is drawn in this table: the module gives these positions no effect size in a form the report can draw. Where a result's own words name a size, that size is the study's, not one measured for the person.</p>{% endif %}
 {% set read = positions | rejectattr("all_inferred") | list %}
 {% set inferred = positions | selectattr("all_inferred") | list %}
 {% if read %}{{ compare_table_shell(read, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier, phenotype_head) }}
@@ -2325,7 +2337,7 @@ window.addEventListener("scroll", function() {
 {% set show_measure = positions | map(attribute="lead") | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list | length > 0 %}
 {% set per = 1 + (1 if show_result else 0) + (1 if show_bar else 0) %}
 {# How to read the table, beside it rather than in the page's header (astra's round 2, 2026-12-22). #}
-<p class="compare-help">One row per position and a column per person; the badge under the gene says how they compare. Click a row to see what the module says, once per genotype, and the studies behind the position; click a person's result to open the row on that person.<span class="wide-only"> Click a person's name to sort by their results.</span></p>
+<p class="compare-help">One row per position and a column per person; the badge under the gene says how they compare. Click a row to see what the module says, once per genotype, and the studies behind the position; click a person's result to open the row on that person.<span class="grid-only"> Click a person's name to sort by their results.</span></p>
 <noscript><p class="empty-message">This table is drawn by the page's script: turn JavaScript on to see its rows.</p></noscript>
 <div class="table-shell compare-shell">
     <div class="table-scroll">
@@ -2970,7 +2982,8 @@ window.addEventListener("scroll", function() {
 
         {# The legend names the grades the module uses: statin's are G, E and N, under "S strongest, then A to D" (the module seat, 2026-12-23). #}
         {% set tiers = mod.variants | map(attribute="tier") | select | unique | sort | list %}
-        {% if tiers and tiers | reject("in", ["S", "A", "B", "C", "D"]) | list %}<p class="section-intro">Tier is the module's own evidence grade. This module uses {{ tiers | join(", ") }}; its notes, under Technical details, say what each means.</p>
+        {% if tiers and mod.tier_text %}<p class="section-intro">Tier is the module's own evidence grade. This module uses {{ tiers | join(", ") }}. In its own words: {{ mod.tier_text }}</p>
+        {% elif tiers and tiers | reject("in", ["S", "A", "B", "C", "D"]) | list %}<p class="section-intro">Tier is the module's own evidence grade. This module uses {{ tiers | join(", ") }}, and it does not say here what each means.</p>
         {% elif tiers %}<p class="section-intro">Tier is the module's own evidence grade: S strongest, then A to D; D means reported once and not confirmed.</p>{% endif %}
         </details>
         {# How many of the module's variants are in the report, and why not the rest, stays visible: folded with the

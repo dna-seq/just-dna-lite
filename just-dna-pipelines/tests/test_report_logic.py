@@ -3421,6 +3421,94 @@ def test_a_heritability_cell_with_no_estimate_is_said_as_no_estimate_published(g
     assert report_logic.heritability_words({"found": False}) == {"found": False, "parts": [], "none": [], "meaning": ""}
 
 
+_HERITABILITY_CSV = """category,kind,low,high,status,groups,pmid,note
+LDL cholesterol,common_variants,0.2,0.2,found,ldl_lead,111,"from common spots, ""a fifth"", quoted"
+LDL cholesterol,twin_or_family,0.4,0.6,found,ldl_lead,222,twins
+Triglycerides,,,,unknown,,,no study read yet
+Dupuytren's disease,share_of_heritable,0.67,0.67,found,dup_lead,333,a share of what is inherited
+Dupuytren's disease,twin,0.8,0.8,found,dup_lead,444,
+Dupuytren's disease,twin,0.6,0.7,found,dup_lead2,,a second study
+Odd,common_variants,12,12,found,,,a figure that is no share
+"""
+
+
+@pytest.mark.parametrize(("cell", "other_scale"), [
+    ("67 % (common spots account for two thirds of the 80 % that is inherited, as the source study quotes)", True),
+    ("67 % of what is inherited, not of the differences between people", True),
+    ("4.4 % (the share common spots explain, not everything inherited)", False),
+    ("about 6 %", False),
+])
+def test_a_readme_share_of_what_is_inherited_is_never_drawn_on_the_scale_of_the_differences(cell, other_scale) -> None:
+    """The module seat's reviewer on Bones, 2026-12-24: Dupuytren's 67 % of what is inherited stood on the same bar as
+    the twin 80 % of the differences between people."""
+    bar = report_logic.heritability_bar("common DNA spots", "measured from common DNA spots", cell)
+    assert (bar["low"] is None) is other_scale and (bar.get("scale") == "inherited") is other_scale
+    if other_scale:
+        assert bar["text"].startswith("67 % of the inherited part")
+    # the twin column is never read this way, whatever it says
+    assert report_logic.heritability_bar("genes overall", "twin or family studies", cell)["low"] is not None
+
+
+def test_the_heritability_file_gives_one_bar_per_line_and_never_a_zero(tmp_path) -> None:
+    """just-dna-curation's module seat, 2026-12-24 (115e3734, 654536035): `heritability.csv` holds the figures; a
+    section with no figure says which absence it is, and a share of the inherited part never shares the scale."""
+    (tmp_path / "README.md").write_text(_HERITABILITY_README, encoding="utf-8")
+    (tmp_path / report_logic.HERITABILITY_FILE).write_text(_HERITABILITY_CSV, encoding="utf-8")
+    table = report_logic.readme_heritability(tmp_path)
+    (tmp_path / "readme_only").mkdir()
+    (tmp_path / "readme_only" / "README.md").write_text(_HERITABILITY_README, encoding="utf-8")
+    readme_sections = {r["section"] for r in report_logic.readme_heritability(tmp_path / "readme_only")}
+    file_sections = {"LDL cholesterol", "Triglycerides", "Dupuytren's disease", "Odd"}
+    # every README row stays, every section of the file gets a row, each once
+    assert {r["section"] for r in table} == readme_sections | file_sections
+    assert len(table) == len({r["section"] for r in table})
+
+    ldl = report_logic.heritability_words(report_logic.heritability_for(table, ["LDL cholesterol"], only_table=False))
+    assert [(b["source_kind"], b["low"], b["high"], b["text"]) for b in ldl["bars"]] == [
+        ("twin_or_family", 40.0, 60.0, "40 to 60 %"), ("common_variants", 20.0, 20.0, "20 %")]   # twin first
+    assert ldl["meaning"]   # the README's prose stays beside the file's figures
+
+    trig = report_logic.heritability_words(report_logic.heritability_for(table, ["Triglycerides"], only_table=False))
+    assert [(b["low"], b["text"]) for b in trig["bars"]] == [(None, "not known")]
+
+    dup = report_logic.heritability_words(report_logic.heritability_for(table, ["Dupuytren's disease"], only_table=False))
+    assert [b["source_kind"] for b in dup["bars"]] == ["twin", "twin", "share_of_heritable"]
+    other_scale = dup["bars"][-1]
+    assert other_scale["low"] is None and other_scale["scale"] == "inherited" and "67 %" in other_scale["text"]
+    odd = report_logic.heritability_words(report_logic.heritability_for(table, ["Odd"], only_table=False))
+    assert odd["bars"][0]["low"] is None   # 12 is not a share from 0 to 1, so it is not drawn
+
+    html = _render(other_modules=[{**_module_data([_build_variant(_trait_row("rs1", 0.0, "risk"), {})]),
+                                   "heritability": report_logic.heritability_for(table, ["Dupuytren's disease"], only_table=False)}])
+    label = html.split('data-heritability="found">')[1].split('<div class="table-shell')[0]
+    rows = label.split('class="her-row"')[1:]
+    assert len(rows) == 3
+    assert rows[0].count('class="her-fill"') == 1 and "PubMed 444" in rows[0]
+    assert "her-bar" not in rows[2] and "her-other-scale" in rows[2]   # words only, no bar, not even an empty one
+    assert 'href="https://pubmed.ncbi.nlm.nih.gov/333/"' in rows[2]
+    assert report_logic.heritability_estimates(None) == {} and report_logic.heritability_estimates(tmp_path / "none") == {}
+    assert all(b["short"] == "" for bars in report_logic.heritability_estimates(tmp_path).values() for b in bars)
+
+
+def test_one_regions_share_is_words_only_and_a_short_cell_is_printed_beside_its_figure(tmp_path) -> None:
+    """just-dna-curation's lead, 171b8462: a fourth kind, `one_region`, shares a scale with nothing, and the optional
+    `short` column is what a reader meets beside the bar."""
+    (tmp_path / report_logic.HERITABILITY_FILE).write_text(
+        "category,kind,low,high,status,groups,pmid,note,short\n"
+        "Eye colour,one_region,0.74,0.74,found,eye,555,the OCA2 and HERC2 stretch,one stretch explains most of it\n"
+        "Eye colour,twin_or_family,0.9,0.9,found,eye,,,twins\n", encoding="utf-8")
+    bars = report_logic.heritability_estimates(tmp_path)["Eye colour"]
+    assert [b["source_kind"] for b in bars] == ["twin_or_family", "one_region"]
+    region = bars[1]
+    assert region["low"] is None and region["scale"] == "region" and region["text"].startswith("74 % of the differences")
+    html = _render(other_modules=[{**_module_data([_build_variant(_trait_row("rs1", 0.0, "risk"), {})]),
+                                   "heritability": report_logic.heritability_for(
+                                       report_logic.readme_heritability(tmp_path), ["Eye colour"], only_table=False)}])
+    rows = html.split('data-heritability="found">')[1].split('<div class="table-shell')[0].split('class="her-row"')[1:]
+    assert "her-bar" not in rows[1] and "one stretch explains most of it" in rows[1]
+    assert "her-fill" in rows[0] and ">twins<" in rows[0]
+
+
 def test_two_rows_for_one_section_are_ambiguous(tmp_path) -> None:
     (tmp_path / "README.md").write_text(_HERITABILITY_README.replace(
         "| HDL cholesterol |", "| LDL cholesterol (LDL) | about 50 % | x | y |\n| HDL cholesterol |"), encoding="utf-8")
