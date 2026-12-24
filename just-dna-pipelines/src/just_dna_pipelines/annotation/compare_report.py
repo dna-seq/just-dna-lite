@@ -415,6 +415,8 @@ def compare_positions(variants: list[dict], people: int, labels: Optional[list[s
         pos["lead"] = present[0]
         pos["all_inferred"] = all(c.get("restored") for c in present)
         pos["higher_risk"] = any(c.get("higher_risk") for c in present)
+        # Green only where someone carries the protective version and no one the higher-risk one: red wins a row.
+        pos["lower_risk"] = not pos["higher_risk"] and any(c.get("lower_risk") for c in present)
         pos["risk_anchor"] = next((c["risk_anchor"] for c in present if c.get("risk_anchor")), None)
         pos["row_target"] = next((c["row_target"] for c in present if c.get("row_target")), None)
         pos["detail_groups"] = detail_groups(pos, labels or [])
@@ -435,7 +437,8 @@ def detail_groups(pos: dict, labels: list[str]) -> list[dict]:
         if cell is not None:
             key: tuple = ("row", cell.get("genotype_str"), bool(cell.get("restored")), cell.get("conclusion"),
                           cell.get("phenotype"), cell.get("effect_copies"), cell.get("direction"))
-            made = {"kind": "row", "cell": cell, "higher_risk": bool(cell.get("higher_risk"))}
+            made = {"kind": "row", "cell": cell, "higher_risk": bool(cell.get("higher_risk")),
+                    "lower_risk": bool(cell.get("lower_risk"))}
         elif fill:
             key = ("filled", fill.get("genotype_str"), bool(fill.get("restored")))
             made = {"kind": "filled", "fill": fill}

@@ -3494,6 +3494,24 @@ def test_read_higher_risk_rows_come_first_by_priority_and_inferred_ones_are_neve
                              if report_logic._variant_sign(v["weight"], v["state"], v.get("direction")) < 0)
 
 
+def test_a_read_protective_row_is_tinted_green_and_badged_and_an_inferred_one_is_not() -> None:
+    """Anton, 2026-12-24: protective rows get what higher-risk rows have in red. Only rows read from the file,
+    by the module's own direction; a row is never both."""
+    variants = [_risk_row("rs1", "neutral", "high"), _risk_row("rs3", "protective", "high"),
+                _risk_row("rs4", "risk", "high"), _risk_row("rs7", "protective", "high", restored=True)]
+    for v in variants:
+        v["phenotype"] = f"{v['rsid']} finding"
+    report_logic.apply_risk_order(variants, True, "thrombophilia")
+    assert {v["rsid"] for v in variants if v["lower_risk"]} == {"rs3"}
+    assert not any(v["lower_risk"] and v["higher_risk"] for v in variants)
+    html = _render(other_modules=[_module_data(variants)])
+    rows = {m.group(2): m.group(1) for m in re.finditer(r'<tr class="variant-summary([^"]*)".*?(rs\d) finding', html, re.S)}
+    assert "protective-row" in rows["rs3"] and "risk-row" not in rows["rs3"]
+    assert "risk-row" in rows["rs4"] and "protective-row" not in rows["rs4"]
+    assert "protective-row" not in rows["rs1"] and "protective-row" not in rows["rs7"]
+    assert html.count('<span class="protective-badge">Protective</span>') == 1
+
+
 def test_a_trait_module_marks_nothing() -> None:
     variants = [_risk_row("rs1", "risk"), _risk_row("rs2", "neutral")]
     assert report_logic.apply_risk_order(variants, False, "m") == []

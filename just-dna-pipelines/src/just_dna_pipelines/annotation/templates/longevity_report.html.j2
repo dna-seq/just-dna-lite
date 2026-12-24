@@ -423,6 +423,9 @@ th:last-child .col-info:hover::after, th:last-child .col-info:focus::after { lef
 td.genotype-cell { white-space: normal; overflow-wrap: anywhere; }
 table.ui tbody tr.variant-summary.risk-row > td { background: #fdecec; }
 table.ui tbody tr.variant-summary.risk-row > td:first-child { box-shadow: inset 4px 0 0 #c81e1e; }
+table.ui tbody tr.variant-summary.protective-row > td { background: #eaf7ee; }
+table.ui tbody tr.variant-summary.protective-row > td:first-child { box-shadow: inset 4px 0 0 #15803d; }
+.protective-badge { display: inline-block; padding: 0.05rem 0.45rem; border-radius: 4px; background: #15803d; color: #fff; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
 table.ui tbody tr.variant-summary.risk-row:focus { outline: 3px solid #c81e1e; outline-offset: -3px; }
 .risk-badge { display: inline-block; padding: 0.05rem 0.45rem; border-radius: 4px; background: #c81e1e; color: #fff; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
 .risk-list { margin: 0 0 1.4rem; padding: 0.75rem 1rem; border: 1px solid #f1b5b5; border-left: 4px solid #c81e1e; border-radius: 6px; background: #fff7f7; max-width: 900px; }
@@ -442,6 +445,7 @@ table.compare-table th.person-0, table.compare-table td.person-0 { background: #
 table.compare-table th.person-1, table.compare-table td.person-1 { background: #fdf8f1; }
 table.compare-table th.person-2, table.compare-table td.person-2 { background: #f3faf5; }
 table.compare-table tr.risk-row td.person-0, table.compare-table tr.risk-row td.person-1 { background: transparent; }
+table.compare-table tr.protective-row td.person-0, table.compare-table tr.protective-row td.person-1 { background: transparent; }
 .variant-detail .person-col .ai-explain-links { margin-top: .5rem; display:flex; gap:.3rem; align-items:center; flex-wrap:wrap; }
 .people-columns { display: flex; flex-wrap: wrap; gap: 1.2rem; align-items: flex-start; margin-bottom: 1rem; }
 .person-col { flex: 1 1 26rem; min-width: 0; padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
@@ -496,6 +500,7 @@ table.compare-overview th.person-group { text-align: center; }
 .compare-grid.tabulator .tabulator-row.tabulator-row-even { background: #fff; }
 .compare-grid.tabulator .tabulator-row.tabulator-selectable:hover { background: #f1f6fb; }
 .compare-grid.tabulator .tabulator-row.risk-row { box-shadow: inset 3px 0 0 #c62828; }
+.compare-grid.tabulator .tabulator-row.protective-row { box-shadow: inset 3px 0 0 #15803d; }
 .compare-grid.tabulator .tabulator-row.row-open { background: #f7fafc; }
 .compare-grid.tabulator .tabulator-cell { white-space: normal; vertical-align: top; padding: 0.4rem 0.5rem; border-right: 1px solid #edf1f5; line-height: 1.35; height: auto; }
 .compare-grid.tabulator .tabulator-cell.tabulator-frozen { background: inherit; }
@@ -519,6 +524,7 @@ table.compare-overview th.person-group { text-align: center; }
 .detail-groups { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: flex-start; margin-bottom: 0.8rem; }
 .detail-group { flex: 1 1 26rem; min-width: 0; max-width: 62rem; padding: 0.6rem 0.9rem; border: 1px solid var(--line, #d9e2ec); border-left: 4px solid #9fb3c8; border-radius: 6px; background: var(--paper, #fff); }
 .detail-group.risk-group { border-left-color: #c62828; }
+.detail-group.protective-group { border-left-color: #15803d; }
 .detail-group.group-focus { outline: 2px solid #1a69a4; outline-offset: 1px; }
 .clicked-person { margin: 0 0 0.4rem; font-size: 0.85rem; font-weight: 700; color: #1a4f7a; }
 .detail-group.plain-group { flex: 0 1 22rem; }
@@ -926,6 +932,8 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
     table.ui.variants > tbody > tr.compare-row > td.person-start::before { content: attr(data-label); display: block; margin-bottom: 0.2rem; color: #243b53; font-weight: 750; }
     table.ui.variants > tbody > tr.variant-summary.risk-row { border-left: 4px solid #c81e1e; }
     table.ui tbody tr.variant-summary.risk-row > td:first-child { box-shadow: none; }
+    table.ui.variants > tbody > tr.variant-summary.protective-row { border-left: 4px solid #15803d; }
+    table.ui tbody tr.variant-summary.protective-row > td:first-child { box-shadow: none; }
     table.ui.variants > tbody > tr.variant-detail:not([hidden]) { display: block; }
     table.ui.variants > tbody > tr.variant-detail > td { display: block; overflow-x: auto; border: 0; }
     .table-shell.compare-shell { width: auto; left: 0; transform: none; }
@@ -1096,7 +1104,7 @@ function gridRowData(tr, n, people) {
     const tier = text(".tier-cell");
     const papers = /(\d+) paper/.exec(text(".evidence-cell"));
     const data = {
-        id: n, anchor: tr.id || "", risk: tr.classList.contains("risk-row"), kind: tr.getAttribute("data-kind") || "",
+        id: n, anchor: tr.id || "", risk: tr.classList.contains("risk-row"), prot: tr.classList.contains("protective-row"), kind: tr.getAttribute("data-kind") || "",
         gene: html(".gene-cell"), geneSort: text(".gene-cell").toLowerCase(), tier: html(".tier-cell"),
         tierSort: GRID_TIERS.indexOf(tier) === -1 ? 9 : GRID_TIERS.indexOf(tier), phenotype: text(".phenotype-cell"), phenotypeHtml: html(".phenotype-cell"),
         evidence: html(".evidence-cell"), evidenceSort: papers ? Number(papers[1]) : 0, measure: html(".measure-cell"), measureSort: text(".measure-cell").toLowerCase(),
@@ -1212,6 +1220,7 @@ function showCompareGrid(tbody, part) {
         rowFormatter: function(row) {
             const el = row.getElement(), data = row.getData();
             el.classList.toggle("risk-row", data.risk);
+            el.classList.toggle("protective-row", data.prot);
             el.classList.toggle("row-open", data.open);
             if (data.anchor) { el.id = data.anchor; el.tabIndex = -1; }
             const old = el.querySelector(":scope > .grid-detail");
@@ -2050,7 +2059,7 @@ window.addEventListener("scroll", function() {
     {% for v in variants %}
     {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
     {% set study_tbody_id = tbody_id ~ "Study" ~ loop.index %}
-    <tr class="variant-summary{% if v.higher_risk %} risk-row{% endif %}{% if v.pair_first %} pair-first{% endif %}{% if v.sample_label %} sample-{{ v.sample_slot }}{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if v.risk_anchor or v.row_anchor %} id="{{ v.risk_anchor or v.row_anchor }}" tabindex="-1"{% endif %} data-preview-row>
+    <tr class="variant-summary{% if v.higher_risk %} risk-row{% elif v.lower_risk %} protective-row{% endif %}{% if v.pair_first %} pair-first{% endif %}{% if v.sample_label %} sample-{{ v.sample_slot }}{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if v.risk_anchor or v.row_anchor %} id="{{ v.risk_anchor or v.row_anchor }}" tabindex="-1"{% endif %} data-preview-row>
         <td class="detail-column">
             <button
                 type="button"
@@ -2067,7 +2076,7 @@ window.addEventListener("scroll", function() {
         <td class="genotype-cell" data-label="{{ (v.sample_label ~ "'s genotype") if v.sample_label else "Your genotype" }}">{% if v.sample_label %}<span class="sample-label">{{ v.sample_label }}</span><br>{% endif %}{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
         {% if show_phenotype %}<td data-label="Phenotype">{{ v.trait_label }}</td>{% endif %}
         {# The finding whole, never split; the outcome text stays beside the bar (the model reviewer, 2026-12-14). #}
-        {% if show_result %}<td class="finding-cell" data-label="Finding">{% if v.higher_risk %}<span class="risk-badge">Higher risk</span> {% endif %}{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
+        {% if show_result %}<td class="finding-cell" data-label="Finding">{% if v.higher_risk %}<span class="risk-badge">Higher risk</span> {% elif v.lower_risk %}<span class="protective-badge">Protective</span> {% endif %}{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
         {% if show_bar %}<td class="effect-column" data-label="Effect">{{ effect_bar(v) }}</td>{% endif %}
         {% if show_weight %}<td class="weight-cell" data-label="Weight" style="background-color:{{ v.weight_color }}">{% if v.weight_shown is not defined or v.weight_shown %}{{ v.weight }}{% endif %}</td>{% endif %}
         {# Population, papers by distinct PubMed id (analyses apart) and the agreement label. The compiled module
@@ -2143,7 +2152,7 @@ window.addEventListener("scroll", function() {
     {% for pos in positions %}
     {% set v = pos.lead %}
     {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
-    <tr class="variant-summary compare-row{% if pos.higher_risk %} risk-row{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if pos.row_target %} id="{{ pos.row_target }}" tabindex="-1"{% endif %} data-kind="{{ pos.kind }}" data-preview-row>
+    <tr class="variant-summary compare-row{% if pos.higher_risk %} risk-row{% elif pos.lower_risk %} protective-row{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if pos.row_target %} id="{{ pos.row_target }}" tabindex="-1"{% endif %} data-kind="{{ pos.kind }}" data-preview-row>
         <td class="detail-column"><button type="button" class="detail-toggle" aria-controls="{{ detail_id }}" aria-expanded="false" title="Open each person's details" onclick="toggleVariantDetails(event, this)">+</button></td>
         <td class="gene-cell">{% if v.gene %}{% set ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none)|ensembl_gene_url %}{% set gene_url = ens or v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener" title="{{ 'Ensembl' if ens else 'HGNC' }}: {{ v.gene }}">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener" title="dbSNP: {{ v.rsid }}">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small><br><span class="compare-badge compare-{{ pos.kind }}">{{ pos.label.split(". ")[0] }}</span>{% if v.biology %}<span class="consequence-badge region-{{ v.biology.region or 'between' }}{% if v.biology.protein_changing %} protein{% endif %}" title="Where and what the variant is, as Ensembl predicts it: {{ v.biology.consequence }}. A prediction, not a study result.">{{ v.biology.label }}{% if v.biology.where %} · {{ v.biology.where.replace(" of ", "/") }}{% endif %}</span>{% endif %}</td>
         {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier on this module's own scale; the module's notes say what each tier means.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
@@ -2153,7 +2162,7 @@ window.addEventListener("scroll", function() {
         {% for c in pos.cells %}{% set slot = loop.index0 %}
         {% if c %}
         <td class="genotype-cell person-start person-{{ slot }}" data-label="{{ people[slot].label }}" data-rank="{{ 0 if c.higher_risk else (2 if c.restored else 1) }}"{% if c.lower_risk and not c.restored %} data-side="prot"{% endif %} data-effect="{{ c.effect_bar.width if c.effect_bar else 0 }}">{{ compare_genotype(c) }}</td>
-        {% if show_result %}<td class="finding-cell person-{{ slot }}" data-label="Finding">{% if c.higher_risk %}<span class="risk-badge">Higher risk</span> {% endif %}{% if c.restored and c.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ c.phenotype }}</td>{% endif %}
+        {% if show_result %}<td class="finding-cell person-{{ slot }}" data-label="Finding">{% if c.higher_risk %}<span class="risk-badge">Higher risk</span> {% elif c.lower_risk %}<span class="protective-badge">Protective</span> {% endif %}{% if c.restored and c.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ c.phenotype }}</td>{% endif %}
         {% if show_bar %}<td class="effect-column person-{{ slot }}" data-label="Effect">{{ effect_bar(c) }}</td>{% endif %}
         {% elif pos.filled[slot] %}{% set f = pos.filled[slot] %}
         {# The outer join (Anton, 2026-12-22): this person's own file at the position, read or inferred, though the
@@ -2170,7 +2179,7 @@ window.addEventListener("scroll", function() {
         {# Once per genotype, with the names sharing it; then the position's studies once (Anton, 2026-12-22: the same
            conclusion stood seven times, and the studies under each person). #}
         <div class="detail-groups">
-        {% for g in pos.detail_groups %}<div class="detail-group{% if g.higher_risk %} risk-group{% endif %}{% if g.kind != 'row' %} plain-group{% endif %}" data-slots="{{ g.slots | join(' ') }}"><h4 class="group-head">{{ g.names }}{% if g.kind == "row" %} <span class="group-genotype">{{ compare_genotype(g.cell) }}</span>{% if g.higher_risk %} <span class="risk-badge">Higher risk</span>{% endif %}{% elif g.kind == "filled" %} <span class="group-genotype">{{ g.fill.genotype_str }}</span>{% endif %}</h4>
+        {% for g in pos.detail_groups %}<div class="detail-group{% if g.higher_risk %} risk-group{% elif g.lower_risk %} protective-group{% endif %}{% if g.kind != 'row' %} plain-group{% endif %}" data-slots="{{ g.slots | join(' ') }}"><h4 class="group-head">{{ g.names }}{% if g.kind == "row" %} <span class="group-genotype">{{ compare_genotype(g.cell) }}</span>{% if g.higher_risk %} <span class="risk-badge">Higher risk</span>{% elif g.lower_risk %} <span class="protective-badge">Protective</span>{% endif %}{% elif g.kind == "filled" %} <span class="group-genotype">{{ g.fill.genotype_str }}</span>{% endif %}</h4>
             {% if g.kind == "row" %}{% set c = g.cell %}{{ variant_detail_table(c, "", false, g) }}
             {% if c.ai_explain_links %}<div class="ai-explain-links" data-q="{{ c.ai_explain_links[0].q }}">Ask an AI about {{ g.labels[0] }}'s genotype: {% for link in c.ai_explain_links %}<a class="ai-explain-link {{ link.provider }}" href="{{ link.base }}" target="_blank" rel="noopener noreferrer" aria-label="{{ link.label }}" title="{{ link.label }}">{{ ai_assistant_icon(link.provider) }}</a>{% endfor %}</div>{% endif %}
             {% elif g.kind == "filled" %}<p>{% if g.fill.restored %}Inferred: no variant is listed here in {{ "these files" if g.shared else "this file" }}, and {{ "they read" if g.shared else "it reads" }} the DNA around it, so the usual (reference) version is assumed{% else %}Read directly from {{ "these files" if g.shared else "the file" }}{% endif %}. The module has no entry for this genotype, so it gives no result.</p>
@@ -2253,8 +2262,9 @@ window.addEventListener("scroll", function() {
     share its measure and trait, so a full bar is the largest effect here, not a large effect in general.
     {% if "risk" in toned or "protective" in toned %}Red bars raise risk and green bars lower it: as the
     module marks the row, or, for a disease where the module marks neither, by which way your own copies move
-    the odds. Grey is neither. The longer the bar, the deeper its colour. The <em>Higher risk</em> label follows
-    the module's own marking only, so a red bar can stand on a row without it.{% else %}This module does not call either end better, so every bar is grey.{% endif %}
+    the odds. Grey is neither. The longer the bar, the deeper its colour. The <em>Higher risk</em> and
+    <em>Protective</em> labels and the red or green tint of a row follow the module's own marking only, so a
+    coloured bar can stand on a row without them.{% else %}This module does not call either end better, so every bar is grey.{% endif %}
     {% set beta_units = variants | selectattr("effect_bar") | map(attribute="effect_bar") | rejectattr("kind", "equalto", "log-ratio") | map(attribute="unit") | unique | list %}
     {% if beta_units %}A + value moves toward the higher end of the scale the study's unit names, a − value toward the lower end. Units: {% for u in beta_units %}{% if u %}{{ u }}{% else %}not stated by the module (each bar is relative to the others on its trait only){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}
     {% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("model", "equalto", "genotype") | list %}A bar
