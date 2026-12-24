@@ -8,6 +8,11 @@ beside this file.
 - **8541f0f: catalog descriptions open whole by *Read more*** (item 7's "cut mid-sentence"). Clicked by
   `runs/catalog-more/shots.py BASE OUT` (34 cards, 11 cut at 1366 px, 17 at 390 px, each with its button);
   posted 654754089 to 654754216. Not handled: a window resized after load keeps the first measure.
+- **0956b59: the report HTML has an Ancestry tab** (Anton's 654757606): `annotation/ancestry_report.py` +
+  `ancestry_section.html.j2`, single and comparison; check-report 39,702 passed on the pair
+  (`runs/ancestry-report/out2/`). Posted 654761892, 654762088.
+- **Anton's "Yes, publish to hf org" (654755804)** answered a post this seat cannot find; asked him and the lead whose
+  question it was (654758021). If it was this seat's, do what he names.
 - **ad24f5d: Ancestry tab in colour** (Anton's 654753649, commercial pages "more colorful"): a colour per group per
   model, region headings from the new `Group.region`, mixture stacked bar, phone share on its line. Posted 654757230 to
   654757428 (lead told of the backend field). Scripts: `runs/ancestry-ui/real.py`, `runs/ancestry-colour/phone_block.py`.
