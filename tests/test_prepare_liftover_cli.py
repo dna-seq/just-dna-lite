@@ -37,3 +37,20 @@ def test_a_malformed_fasta_option_is_refused_before_anything_runs(tmp_path: Path
     result = CliRunner().invoke(pipelines_app, ["prepare-liftover", "--fasta", value])
     assert result.exit_code == 2, result.output
     assert not (tmp_path / "store").exists()
+
+
+def test_a_species_lift_is_checked_in_its_own_folder_and_an_unlisted_species_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`--species dog`: the dog's lift to its analysis build, kept apart from the human store."""
+    cache, store = tmp_path / "cache", tmp_path / "store"
+    monkeypatch.setenv("JUST_DNA_PIPELINES_CACHE_DIR", str(cache))
+    monkeypatch.setenv("JUST_VCF_REFERENCE_DIR", str(store))
+    checked = CliRunner().invoke(pipelines_app, ["prepare-liftover", "--species", "dog", "--check"])
+    assert checked.exit_code == 1, checked.output
+    assert checked.output.count("missing:") == 2 and "CanFam3.1 or ROS_Cfam_1.0" in checked.output.replace("\n", " ")
+    assert "canis_lupus_familiaris" in checked.output.replace("\n", "")
+    assert not store.exists() and not (cache / "liftover").exists()         # asked, fetched nothing
+    for unlisted in ("mouse", "Homo sapiens", "unicorn"):
+        refused = CliRunner().invoke(pipelines_app, ["prepare-liftover", "--species", unlisted, "--check"])
+        assert refused.exit_code == 2 and "dog" in refused.output, refused.output
+    bad = CliRunner().invoke(pipelines_app, ["prepare-liftover", "--species", "dog", "--fasta", "GRCh37=/dev/null"])
+    assert bad.exit_code == 2 and "CanFam3.1" in bad.output

@@ -66,8 +66,18 @@ from just_dna_pipelines.annotation.restoration import (
     FILTERED_OUT_SITES_NAME,
     VCF_FACET_NAME,
 )
+from just_dna_pipelines.annotation.species_liftover import (
+    SpeciesLiftInputs,
+    default_species_lift_inputs,
+    lift as lift_species,
+    lift_for,
+    species_lift_problems,
+    unsupported_build_reason,
+)
 from just_dna_pipelines.annotation.species_assemblies import (
     KNOWN_FROM_WORDS,
+    analysis_build,
+    same_sequences,
     PLINK_CODES,
     NotATextVcf,
     chrom_renames,
@@ -87,6 +97,11 @@ NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
 
 #: The command that puts the lift's inputs in place (`just_dna_lite.cli`).
 PREPARE_LIFTOVER_COMMAND = "uv run pipelines prepare-liftover"
+
+#: Of a lift's rows, the share that must arrive: under it the file is refused, because a lift that carries
+#: next to nothing (rows named by accession, which just-vcf cannot place on the source assembly) would leave
+#: a sample that looks analysed and holds almost none of its calls.
+MIN_LIFTED_SHARE = 0.5
 
 
 class MultiSampleVcfError(ValueError):
@@ -214,6 +229,7 @@ def normalize_vcf(
     species: str | None = None,
     stated_build: str | None = None,
     vcf_sample: str | None = None,
+    species_liftover: SpeciesLiftInputs | None = None,
 ) -> NormalizationResult:
     """Read `vcf_path`, filter it by `filters`, and write the normalized parquet into `output_dir`.
 
@@ -226,7 +242,8 @@ def normalize_vcf(
     `species` is the sample's species as its details give it (free text, `species.resolve_species`; none is
     human) and `stated_build` the assembly they state. For a species with an assembly table the build is
     `_species_build`'s, never `build_action`'s; see the module's docstring. `vcf_sample` names the sample
-    column to read in a file of several.
+    column to read in a file of several. `species_liftover` are the inputs of the species' own lift to its
+    analysis build (default: where `prepare-liftover --species` puts them).
     """
     ensure_just_vcf_cache_dir()
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -236,7 +253,7 @@ def normalize_vcf(
     conflated = _conflated(sample, loaded)
     if not conflated:
         return _write(vcf_path, loaded, flagged, left_as_written, sample, rewritten, filters, output_dir, run_tag,
-                      compression, liftover, stated_build)
+                      compression, liftover, stated_build, species_liftover)
     # just-vcf merged some of the file's chromosomes into others (bare `23` read as X): read it again from a
     # copy that writes those names with a prefix. The copy lies beside the output and is removed whatever happens.
     copy_path = output_dir / f".contigs.{run_tag}.vcf"
@@ -245,7 +262,7 @@ def normalize_vcf(
         rewritten = {name: f"chr{name}" for name in sorted(conflated)}
         loaded, flagged, left_as_written = _load(copy_path, vcf_sample)
         return _write(vcf_path, loaded, flagged, left_as_written, sample, rewritten, filters, output_dir, run_tag,
-                      compression, liftover, stated_build)
+                      compression, liftover, stated_build, species_liftover)
     finally:
         copy_path.unlink(missing_ok=True)
 
@@ -309,6 +326,7 @@ def _write(
     compression: str,
     liftover: LiftoverInputs | None,
     stated_build: str | None,
+    species_liftover: SpeciesLiftInputs | None,
 ) -> NormalizationResult:
     """`normalize_vcf` from the loaded file on: the build, the frame, the filter and the four files."""
     output_path = output_dir / NORMALIZED_PARQUET_NAME
@@ -321,6 +339,10 @@ def _write(
     unmapped: list[str] = []
     if has_table(sample.species_id):
         own_build = _species_build(sample, source_label, header, stated_build, reference_statements(vcf_path))
+        # One analysis build per species: a file on an older one is on the same coordinates already
+        # (`same_sequences`), is lifted, or is refused; never analysed on the old build.
+        loaded, lift = _to_analysis_build(sample, own_build, loaded, species_liftover)
+        source_label = own_build.get("lifted_from")
         chroms = loaded.calls.select(pl.col("chrom").unique()).collect().to_series().drop_nulls().to_list()
         renames = chrom_renames(sample.species_id or "", chroms, own_build["assembly_label"])
         unmapped = unmapped_contigs(sample.species_id or "", chroms, own_build["assembly_label"])
@@ -332,7 +354,7 @@ def _write(
     facet_row = loaded.facets.select(_FACET_FIELDS).collect().row(0, named=True)
     facet = {k: (v if not isinstance(v, (list, tuple)) else list(v)) for k, v in facet_row.items()}
     blocks = loaded.blocks.select(pl.len()).collect().item()
-    if lift is not None:
+    if lift is not None and own_build is None:
         facet["lifted_from"] = source_label
         facet["liftover"] = lift
     if own_build is not None:
@@ -458,6 +480,60 @@ def _species_build(
         "assembly_known_from_words": KNOWN_FROM_WORDS[decision.known_from or "declared"],
         "assembly_label_reason": decision.reason,
     }
+
+
+def _to_analysis_build(
+    sample: SpeciesMatch, own_build: dict, loaded: "just_vcf.Loaded", inputs: SpeciesLiftInputs | None
+) -> tuple["just_vcf.Loaded", dict | None]:
+    """The file on its species' analysis build: as it is, relabelled, or lifted; raises where it cannot be.
+
+    `own_build` is `_species_build`'s record, changed in place to say what was done: `assembly_label` becomes
+    the analysis build, `assembly_as_file` keeps the build the file is on, and a lift adds `lifted_from`.
+    """
+    species_id = sample.species_id or ""
+    found = SPECIES_BY_ID[species_id]
+    file_build = own_build["assembly_label"]
+    target = analysis_build(species_id)
+    if file_build == target:
+        return loaded, None
+    own_build["assembly_as_file"] = file_build
+    if same_sequences(species_id, file_build):
+        own_build["assembly_label"] = target
+        own_build["assembly_label_reason"] += (
+            f"; every chromosome of {file_build} is the same sequence in {target}, so its positions are {target}'s"
+        )
+        return loaded, None
+    listed = lift_for(species_id, file_build)
+    if listed is None:
+        raise UnsupportedBuildError(unsupported_build_reason(species_id, file_build))
+    inputs = inputs or default_species_lift_inputs(listed)
+    problems = species_lift_problems(inputs)
+    if problems:
+        raise UnsupportedBuildError(
+            f"{unsupported_build_reason(species_id, file_build)}, but {'; '.join(problems)}; run "
+            f"`{PREPARE_LIFTOVER_COMMAND} --species {found.common_name}` first"
+        )
+    by_accession = (
+        "A file whose rows name their chromosomes by sequence accession cannot be converted yet; one that "
+        "names them `chr1` or `1` can"
+    )
+    try:
+        lifted, record = lift_species(loaded, inputs)
+    except just_vcf.ReferenceMismatchError as unread:
+        # just-vcf found none of the file's contigs in the source assembly, so no REF could be read.
+        raise UnsupportedBuildError(
+            f"none of this file's rows could be converted from {file_build} to {target}: no contig its rows "
+            f"name is one of {file_build}'s chromosomes as just-vcf reads them ({unread}). {by_accession}"
+        ) from unread
+    if record["rows_in"] and record["rows_lifted"] < MIN_LIFTED_SHARE * record["rows_in"]:
+        raise UnsupportedBuildError(
+            f"only {record['rows_lifted']:,} of this file's {record['rows_in']:,} rows could be converted from "
+            f"{file_build} to {target} (left behind: {record['unlifted_reasons']}). {by_accession}"
+        )
+    own_build["assembly_label"] = target
+    own_build["lifted_from"] = file_build
+    own_build["liftover"] = record
+    return lifted, record
 
 
 def _refuse_unreadable_contigs(sample: SpeciesMatch, build: str, chroms: list[str], unmapped: list[str]) -> None:

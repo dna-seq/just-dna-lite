@@ -46,11 +46,10 @@ from just_dna_pipelines.annotation.hf_modules import ModuleInfo
 from just_dna_pipelines.annotation.normalization import normalize_vcf
 from just_dna_pipelines.annotation.restoration import EVIDENCE_COLUMN, EVIDENCE_RESTORED, VCF_FACET_NAME, CallsetScope
 from just_dna_pipelines.module_config import QualityFilters, _load_config
+from just_dna_pipelines.annotation.species_assemblies import ASSEMBLY_LENGTHS
 from species_fixtures import (
-    CANFAM3_1,
     CAT_CALL_CHROMS,
     DOG_CALL_CHROMS,
-    FELIS_CATUS_9_0,
     Call,
     synthetic_calls,
     write_module,
@@ -58,6 +57,12 @@ from species_fixtures import (
 )
 
 DOG = "canis_lupus_familiaris"
+# The files here are on each species' analysis build, the one a sample is analysed on (an older build is
+# lifted or refused: `test_species_liftover.py`). Their lengths are the table's; that the table's lengths are
+# the assemblies' own is held against UCSC's copy in `test_species_assemblies.py`.
+DOG_BUILD, CAT_BUILD = "ROS_Cfam_1.0", "F.catus_Fca126_mat1.0"
+ROS_CFAM_1_0 = {**ASSEMBLY_LENGTHS[DOG][DOG_BUILD], "MT": 16727}
+FCA126 = {**ASSEMBLY_LENGTHS["felis_catus"][CAT_BUILD], "MT": 17009}
 DOG_TEXT = "Canis lupus familiaris"
 USER = "kennel"
 MODULE = "dog_coat"
@@ -105,8 +110,8 @@ def _normalize_through_the_job(root: Path, sample: str, vcf_writer, **details: s
 
 def _dog_vcf(naming: str):
     def write(path: Path) -> list[Call]:
-        calls = synthetic_calls(CANFAM3_1, DOG_CALL_CHROMS)
-        write_vcf(path, CANFAM3_1, calls, naming)
+        calls = synthetic_calls(ROS_CFAM_1_0, DOG_CALL_CHROMS)
+        write_vcf(path, ROS_CFAM_1_0, calls, naming)
         return calls
     return write
 
@@ -153,7 +158,7 @@ def _facet(parquet: Path) -> dict:
 
 def test_a_dogs_file_is_normalized_on_its_own_assembly_with_every_chromosome_named_bare(dog: Sample) -> None:
     facet = _facet(dog.parquet)
-    assert facet["assembly_label"] == "CanFam3.1"
+    assert facet["assembly_label"] == DOG_BUILD
     assert (facet["species"], facet["assembly_label_basis"], facet["assembly_label_by"]) == (DOG, "inferred", "just-dna-lite")
     assert "lifted_from" not in facet
     rows = pl.read_parquet(dog.parquet)
@@ -175,7 +180,7 @@ def test_a_dogs_file_named_by_bare_numbers_keeps_chromosomes_23_to_26_apart_from
     assert per_chrom == {chrom: sum(c.chrom == chrom for c in sample.calls) for chrom in DOG_CALL_CHROMS}
     facet = _facet(sample.parquet)
     assert facet["contigs_rewritten_before_reading"] == {n: f"chr{n}" for n in ("23", "24", "25", "26")}
-    assert (facet["assembly_label"], facet["assembly_known_from"]) == ("CanFam3.1", "contig_lengths")
+    assert (facet["assembly_label"], facet["assembly_known_from"]) == (DOG_BUILD, "contig_lengths")
     assert [f.name for f in sample.parquet.parent.iterdir() if f.name.startswith(".contigs")] == []
 
 
@@ -193,11 +198,14 @@ def test_a_file_with_no_lengths_and_bare_names_is_read_on_the_declared_assembly_
 
     sample = _normalize_through_the_job(roots, "declared_cow", write, species="Bos taurus", reference_genome="ARS-UCD1.2")
     facet = _facet(sample.parquet)
-    assert (facet["assembly_label"], facet["assembly_known_from"]) == ("ARS-UCD1.2", "declared")
+    # ARS-UCD1.2's chromosomes are ARS-UCD2.0's, sequence for sequence: the file is on the analysis build's
+    # coordinates, and the record keeps what was declared.
+    assert (facet["assembly_label"], facet["assembly_as_file"], facet["assembly_known_from"]) == (
+        "ARS-UCD2.0", "ARS-UCD1.2", "declared")
     assert "declared" in facet["assembly_known_from_words"] and "not detected" in facet["assembly_known_from_words"]
     assert set(pl.read_parquet(sample.parquet)["chrom"].unique()) == set(chroms)
     recorded = sample.instance.fetch_materializations(AssetKey("user_vcf_normalized"), limit=1).records[0].asset_materialization
-    assert (recorded.metadata["assembly"].value, recorded.metadata["assembly_known_from"].value) == ("ARS-UCD1.2", "declared")
+    assert (recorded.metadata["assembly"].value, recorded.metadata["assembly_known_from"].value) == ("ARS-UCD2.0", "declared")
     # The same file with no assembly declared, or the upload form's default, is refused.
     for stated in (None, "GRCh38"):
         with pytest.raises(UnsupportedBuildError, match="state the file's assembly"):
@@ -211,7 +219,7 @@ def test_a_dogs_file_saved_without_a_species_is_refused_not_read_as_grch38(roots
     with pytest.raises(Exception) as raised:
         _normalize_through_the_job(roots, sample, _dog_vcf("ucsc"), **details)
     said = _reasons(raised.value)
-    assert "CanFam3.1" in said and "dog (Canis lupus familiaris)" in said
+    assert DOG_BUILD in said and "dog (Canis lupus familiaris)" in said
     assert not (roots / "output" / USER / sample / "user_vcf_normalized.parquet").exists()
 
 
@@ -226,10 +234,10 @@ def test_a_parquet_read_as_one_species_is_stale_once_the_sample_is_another(dog: 
 
 
 def test_a_cats_lettered_chromosomes_are_kept_and_named_bare(tmp_path: Path) -> None:
-    calls = synthetic_calls(FELIS_CATUS_9_0, CAT_CALL_CHROMS)
-    vcf = write_vcf(tmp_path / "cat.vcf", FELIS_CATUS_9_0, calls)
+    calls = synthetic_calls(FCA126, CAT_CALL_CHROMS)
+    vcf = write_vcf(tmp_path / "cat.vcf", FCA126, calls)
     result = normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", species="cat")
-    assert (result.facet["assembly_label"], result.facet["species"]) == ("Felis_catus_9.0", "felis_catus")
+    assert (result.facet["assembly_label"], result.facet["species"]) == (CAT_BUILD, "felis_catus")
     rows = pl.read_parquet(result.output_path)
     assert set(rows["chrom"].unique()) == set(CAT_CALL_CHROMS)
     assert rows.height == len(calls)
@@ -241,15 +249,15 @@ def _refseq(first: int, version: int, chroms: list[str]) -> dict[str, str]:
 
 
 def test_contigs_named_by_accession_are_written_as_the_species_chromosomes(tmp_path: Path) -> None:
-    """A file aligned to NCBI's FASTA: `NC_018723.3` is the cat's A1 on Felis_catus_9.0. Read from NCBI's
-    report: A1 to F2 and X are NC_018723.3 to NC_018741.3."""
-    chroms = [c for c in FELIS_CATUS_9_0 if c != "MT"]
-    names = _refseq(18723, 3, chroms)
-    assert (names["A1"], names["X"]) == ("NC_018723.3", "NC_018741.3")
-    calls = synthetic_calls(FELIS_CATUS_9_0, CAT_CALL_CHROMS)
-    vcf = write_vcf(tmp_path / "cat.vcf", FELIS_CATUS_9_0, calls, header_names=names, row_names=names)
+    """A file aligned to NCBI's FASTA: `NC_058368.1` is the cat's A1 on F.catus_Fca126_mat1.0. Read from NCBI's
+    report (and met in a real cat file): A1 to F2 and X are NC_058368.1 to NC_058386.1."""
+    chroms = [c for c in FCA126 if c != "MT"]
+    names = _refseq(58368, 1, chroms)
+    assert (names["A1"], names["X"]) == ("NC_058368.1", "NC_058386.1")
+    calls = synthetic_calls(FCA126, CAT_CALL_CHROMS)
+    vcf = write_vcf(tmp_path / "cat.vcf", FCA126, calls, header_names=names, row_names=names)
     result = normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", species="Felis catus")
-    assert (result.facet["assembly_label"], result.facet["assembly_known_from"]) == ("Felis_catus_9.0", "contig_lengths")
+    assert (result.facet["assembly_label"], result.facet["assembly_known_from"]) == (CAT_BUILD, "contig_lengths")
     rows = pl.read_parquet(result.output_path)
     assert {(r["chrom"], r["start"]) for r in rows.iter_rows(named=True)} == {(c.chrom, c.pos) for c in calls}
     assert result.facet["contigs_renamed"] == {names[c]: c for c in CAT_CALL_CHROMS}
@@ -257,22 +265,24 @@ def test_contigs_named_by_accession_are_written_as_the_species_chromosomes(tmp_p
 
 
 def test_a_header_of_accessions_with_rows_named_chr_is_one_assembly(tmp_path: Path) -> None:
-    """The real dog file's shape: `##contig=<ID=CM000001.3,…>` (GenBank, 1 to 38 then X) and rows on `chr1`."""
-    chroms = [c for c in CANFAM3_1 if c != "MT"]
-    genbank = {chrom: f"CM{index + 1:06d}.3" for index, chrom in enumerate(chroms)}
-    calls = synthetic_calls(CANFAM3_1, DOG_CALL_CHROMS)
-    vcf = write_vcf(tmp_path / "dog.vcf", CANFAM3_1, calls, header_names=genbank)
+    """The real dog file's shape, a header of GenBank accessions and rows on `chr1`, on the analysis build:
+    ROS_Cfam_1.0's chromosomes 1 to 38, X and Y are CM025100.1 to CM025139.1 (NCBI's report)."""
+    chroms = [c for c in ROS_CFAM_1_0 if c != "MT"]
+    genbank = {chrom: f"CM{25100 + index:06d}.1" for index, chrom in enumerate(chroms)}
+    assert (genbank["1"], genbank["Y"]) == ("CM025100.1", "CM025139.1")
+    calls = synthetic_calls(ROS_CFAM_1_0, DOG_CALL_CHROMS)
+    vcf = write_vcf(tmp_path / "dog.vcf", ROS_CFAM_1_0, calls, header_names=genbank)
     result = normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", species=DOG_TEXT)
-    assert (result.facet["assembly_label"], result.facet["assembly_known_from"]) == ("CanFam3.1", "contig_lengths")
+    assert (result.facet["assembly_label"], result.facet["assembly_known_from"]) == (DOG_BUILD, "contig_lengths")
     assert set(pl.read_parquet(result.output_path)["chrom"].unique()) == set(DOG_CALL_CHROMS)
 
 
 def test_a_file_none_of_whose_contigs_can_be_read_is_refused_naming_them(tmp_path: Path) -> None:
     """Accessions of another version than the assembly's: no row would lie on a chromosome a module names."""
-    chroms = [c for c in FELIS_CATUS_9_0 if c != "MT"]
-    other_version = _refseq(18723, 2, chroms)
-    calls = synthetic_calls(FELIS_CATUS_9_0, CAT_CALL_CHROMS)
-    vcf = write_vcf(tmp_path / "cat.vcf", FELIS_CATUS_9_0, calls, row_names=other_version)
+    chroms = [c for c in FCA126 if c != "MT"]
+    other_version = _refseq(58368, 2, chroms)
+    calls = synthetic_calls(FCA126, CAT_CALL_CHROMS)
+    vcf = write_vcf(tmp_path / "cat.vcf", FCA126, calls, row_names=other_version)
     with pytest.raises(ContigNamesError, match="none of this file's 5 contig") as raised:
         normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", species="cat")
     assert type(raised.value) is ContigNamesError and isinstance(raised.value, UnsupportedBuildError)
@@ -280,24 +290,24 @@ def test_a_file_none_of_whose_contigs_can_be_read_is_refused_naming_them(tmp_pat
     assert not (tmp_path / "out" / "user_vcf_normalized.parquet").exists()
     # One readable chromosome among them is enough to read the file; the rest are counted and named.
     mixed = {c: other_version[c] for c in CAT_CALL_CHROMS if c != "X"}
-    partly = normalize_vcf(write_vcf(tmp_path / "mixed.vcf", FELIS_CATUS_9_0, calls, row_names=mixed), FILTERS,
+    partly = normalize_vcf(write_vcf(tmp_path / "mixed.vcf", FCA126, calls, row_names=mixed), FILTERS,
                            tmp_path / "mixed", run_tag="t", species="cat")
     assert partly.facet["contigs_unmapped"] == {"count": 4, "names": sorted(mixed.values())}
 
 
 def test_the_reference_file_the_header_names_gives_the_assembly_when_no_length_does(tmp_path: Path) -> None:
-    calls = synthetic_calls(CANFAM3_1, DOG_CALL_CHROMS)
-    said = '##GATKCommandLine=<ID=HaplotypeCaller,CommandLine="HaplotypeCaller --reference GCA_000002285.2_CanFam3.1_genomic.fna">'
-    vcf = write_vcf(tmp_path / "dog.vcf", CANFAM3_1, calls, contig_lengths=False, extra_header=(said,))
+    calls = synthetic_calls(ROS_CFAM_1_0, DOG_CALL_CHROMS)
+    said = '##GATKCommandLine=<ID=HaplotypeCaller,CommandLine="HaplotypeCaller --reference GCF_014441545.1_ROS_Cfam_1.0_genomic.fna">'
+    vcf = write_vcf(tmp_path / "dog.vcf", ROS_CFAM_1_0, calls, contig_lengths=False, extra_header=(said,))
     result = normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", species=DOG_TEXT)
-    assert (result.facet["assembly_label"], result.facet["assembly_known_from"]) == ("CanFam3.1", "caller_reference")
-    with pytest.raises(UnsupportedBuildError, match="ROS_Cfam_1.0"):
-        normalize_vcf(vcf, FILTERS, tmp_path / "clash", run_tag="t", species=DOG_TEXT, stated_build="ROS_Cfam_1.0")
+    assert (result.facet["assembly_label"], result.facet["assembly_known_from"]) == (DOG_BUILD, "caller_reference")
+    with pytest.raises(UnsupportedBuildError, match="details state CanFam3.1"):
+        normalize_vcf(vcf, FILTERS, tmp_path / "clash", run_tag="t", species=DOG_TEXT, stated_build="CanFam3.1")
 
 
 def test_a_file_of_several_samples_is_refused_with_their_names_unless_one_is_named(tmp_path: Path) -> None:
-    calls = synthetic_calls(CANFAM3_1, DOG_CALL_CHROMS, per_chrom=5)
-    vcf = write_vcf(tmp_path / "herd.vcf", CANFAM3_1, calls, samples=("mare_1", "mare_2", "foal"))
+    calls = synthetic_calls(ROS_CFAM_1_0, DOG_CALL_CHROMS, per_chrom=5)
+    vcf = write_vcf(tmp_path / "herd.vcf", ROS_CFAM_1_0, calls, samples=("mare_1", "mare_2", "foal"))
     with pytest.raises(ValueError, match="holds 3 samples") as raised:
         normalize_vcf(vcf, FILTERS, tmp_path / "none", run_tag="t", species=DOG_TEXT)
     assert "mare_1, mare_2, foal" in str(raised.value)
@@ -315,8 +325,8 @@ def test_the_refusal_of_several_samples_survives_a_format_whose_samples_cannot_b
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """just-vcf's `vcf_samples` raises for a several-sample file that is not a VCF; that error replaced ours."""
-    calls = synthetic_calls(CANFAM3_1, DOG_CALL_CHROMS, per_chrom=5)
-    vcf = write_vcf(tmp_path / "herd.vcf", CANFAM3_1, calls, samples=("mare_1", "mare_2"))
+    calls = synthetic_calls(ROS_CFAM_1_0, DOG_CALL_CHROMS, per_chrom=5)
+    vcf = write_vcf(tmp_path / "herd.vcf", ROS_CFAM_1_0, calls, samples=("mare_1", "mare_2"))
 
     (tmp_path / "not_a_genome.txt").write_text("nothing a loader reads\n", encoding="utf-8")
 
@@ -331,8 +341,8 @@ def test_the_refusal_of_several_samples_survives_a_format_whose_samples_cannot_b
 
 def _herd(path: Path) -> list[Call]:
     """Three horses in one file; each column carries the calls' genotype."""
-    calls = synthetic_calls(CANFAM3_1, DOG_CALL_CHROMS, per_chrom=5)
-    write_vcf(path, CANFAM3_1, calls, samples=("mare_1", "mare_2", "foal"))
+    calls = synthetic_calls(ROS_CFAM_1_0, DOG_CALL_CHROMS, per_chrom=5)
+    write_vcf(path, ROS_CFAM_1_0, calls, samples=("mare_1", "mare_2", "foal"))
     return calls
 
 
@@ -407,7 +417,7 @@ def test_a_species_only_the_run_config_gives_is_not_read(roots: Path) -> None:
     details now: with none saved, the dog's file is refused as one of no stated species."""
     partition = f"{USER}/config_only"
     vcf = roots / "input" / USER / "config_only.vcf"
-    write_vcf(vcf, CANFAM3_1, synthetic_calls(CANFAM3_1, DOG_CALL_CHROMS, per_chrom=5))
+    write_vcf(vcf, ROS_CFAM_1_0, synthetic_calls(ROS_CFAM_1_0, DOG_CALL_CHROMS, per_chrom=5))
     instance = DagsterInstance.ephemeral()
     job = defs.resolve_job_def("normalize_vcf_job")
     instance.add_dynamic_partitions(job.partitions_def.name, [partition])
@@ -420,18 +430,19 @@ def test_a_species_only_the_run_config_gives_is_not_read(roots: Path) -> None:
 
 
 def test_a_header_that_names_no_assembly_is_refused_unless_the_details_state_one_of_the_species(tmp_path: Path) -> None:
-    calls = synthetic_calls(CANFAM3_1, DOG_CALL_CHROMS)
-    vcf = write_vcf(tmp_path / "bare.vcf", CANFAM3_1, calls, contig_lengths=False)
+    calls = synthetic_calls(ROS_CFAM_1_0, DOG_CALL_CHROMS)
+    vcf = write_vcf(tmp_path / "bare.vcf", ROS_CFAM_1_0, calls, contig_lengths=False)
     for stated in (None, "GRCh38", "Felis_catus_9.0"):
         with pytest.raises(UnsupportedBuildError, match="never as GRCh38"):
             normalize_vcf(vcf, FILTERS, tmp_path / f"out_{stated}", run_tag="t", species=DOG_TEXT, stated_build=stated)
-    result = normalize_vcf(vcf, FILTERS, tmp_path / "stated", run_tag="t", species=DOG_TEXT, stated_build="UU_Cfam_GSD_1.0")
-    assert (result.facet["assembly_label"], result.facet["assembly_label_basis"]) == ("UU_Cfam_GSD_1.0", "stated")
+    result = normalize_vcf(vcf, FILTERS, tmp_path / "stated", run_tag="t", species=DOG_TEXT, stated_build=DOG_BUILD)
+    assert (result.facet["assembly_label"], result.facet["assembly_label_basis"]) == (DOG_BUILD, "stated")
     assert result.facet["assembly_known_from"] == "declared"
     # A header whose lengths are another dog assembly's overrules what the details state.
-    named = write_vcf(tmp_path / "named.vcf", CANFAM3_1, calls)
+    named = write_vcf(tmp_path / "named.vcf", ROS_CFAM_1_0, calls)
     overruled = normalize_vcf(named, FILTERS, tmp_path / "named", run_tag="t", species=DOG_TEXT, stated_build="UU_Cfam_GSD_1.0")
-    assert (overruled.facet["assembly_label"], overruled.facet["assembly_label_basis"]) == ("CanFam3.1", "inferred")
+    assert (overruled.facet["assembly_label"], overruled.facet["assembly_label_basis"]) == (DOG_BUILD, "inferred")
+    assert "UU_Cfam_GSD_1.0" in overruled.facet["assembly_label_reason"] and "overrule" in overruled.facet["assembly_label_reason"]
 
 
 def test_a_human_file_given_as_a_dogs_is_refused(tmp_path: Path) -> None:
@@ -512,8 +523,8 @@ def test_a_human_parquet_from_before_species_were_recorded_stays_current(tmp_pat
 
 def test_a_dog_is_still_refused_while_no_dog_module_exists() -> None:
     """Today's verdict, unchanged: the capability is off in `species.SPECIES`."""
-    for parquet in (None, ParquetBuild(assembly_label="CanFam3.1")):
-        assert "No modules exist yet for dog" in build_refusal(DOG_TEXT, "CanFam3.1", parquet)
+    for parquet in (None, ParquetBuild(assembly_label=DOG_BUILD, species=DOG)):
+        assert "No modules exist yet for dog" in build_refusal(DOG_TEXT, DOG_BUILD, parquet)
 
 
 def test_with_modules_a_dog_is_analysable_only_on_a_dog_assembly_it_was_normalized_as(dog_has_modules: None, dog: Sample) -> None:
@@ -522,9 +533,9 @@ def test_with_modules_a_dog_is_analysable_only_on_a_dog_assembly_it_was_normaliz
     assert build_refusal(DOG_TEXT, "GRCh38", recorded) == ""              # the form's default says nothing of a dog
     assert build_refusal(DOG_TEXT, None, None) == ""                      # not normalized yet: normalization decides
     # A parquet with no label, a human label, or another species' assembly is never analysed as a dog's.
-    for label in (None, "GRCh38", "Felis_catus_9.0"):
+    for label in (None, "GRCh38", "Felis_catus_9.0", "CanFam3.1"):
         refused = build_refusal(DOG_TEXT, None, recorded.model_copy(update={"assembly_label": label}))
-        assert "switched off" in refused and "CanFam3.1" in refused, label
+        assert "switched off" in refused and f"the analysis build for dog is {DOG_BUILD}" in refused, label
     # Prepared while the sample was read as a person's (no species in the record): prepared again, not analysed.
     as_human = ParquetBuild(assembly_label=None, lifted_from=None)
     assert "prepared (normalized) again" in build_refusal(DOG_TEXT, None, as_human)
@@ -535,7 +546,7 @@ def test_with_modules_a_dog_is_analysable_only_on_a_dog_assembly_it_was_normaliz
 # --- the engine --------------------------------------------------------------------------------------------
 
 
-def _annotate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sample: Sample, assembly: str = "CanFam3.1",
+def _annotate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sample: Sample, assembly: str = DOG_BUILD,
               extra: list[dict] | None = None, wgs: bool = False):
     """Run the engine on the dog's parquet with a dog module on `assembly` authoring every fifth call."""
     authored = sample.calls[::5]
@@ -575,9 +586,9 @@ def test_a_dog_module_matches_its_rows_on_every_chromosome_and_the_run_names_its
     assert {(r["chrom"], r["start"]) for r in rows.iter_rows(named=True)} == {(c.chrom, c.pos) for c in authored}
     assert {c.chrom for c in authored} == set(DOG_CALL_CHROMS)             # 23 to 26 and X among them
     assert manifest.total_variants_annotated == len(authored)
-    assert metadata["reference_genome"].value == "CanFam3.1"
+    assert metadata["reference_genome"].value == DOG_BUILD
     assert (metadata["assembly_known_from"].value, manifest.assembly_known_from) == ("contig_lengths", "contig_lengths")
-    assert (manifest.species_id, manifest.reference_genome) == (DOG, "CanFam3.1")
+    assert (manifest.species_id, manifest.reference_genome) == (DOG, DOG_BUILD)
     # Each human-only step is named with its reason, in the manifest and in the run's metadata.
     assert set(manifest.steps_off) == {"restoration", "ancestry", "prs", "ensembl", "predictions", "liftover"}
     assert all("dog (Canis lupus familiaris)" in why for why in manifest.steps_off.values())
@@ -604,9 +615,9 @@ def test_nothing_is_restored_for_a_dog_and_the_human_mask_is_never_asked_for(
 def test_a_module_on_another_assembly_of_the_species_is_left_out_with_both_assemblies_named(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dog_has_modules: None, dog: Sample
 ) -> None:
-    manifest, _, out_dir, _, _ = _annotate(tmp_path, monkeypatch, dog, assembly="ROS_Cfam_1.0")
+    manifest, _, out_dir, _, _ = _annotate(tmp_path, monkeypatch, dog, assembly="CanFam3.1")
     assert manifest.modules == []
-    assert "ROS_Cfam_1.0" in manifest.skipped_modules[MODULE] and "CanFam3.1" in manifest.skipped_modules[MODULE]
+    assert "CanFam3.1" in manifest.skipped_modules[MODULE] and DOG_BUILD in manifest.skipped_modules[MODULE]
     assert not (out_dir / f"{MODULE}_weights.parquet").exists()
 
 
@@ -646,8 +657,12 @@ def test_a_dogs_report_links_no_human_record_runs_no_human_step_and_says_so(
     assert "the report assumes so" not in html and "assistant buttons" not in html
     assert "does not fill in the places the file leaves out" in html
     assert "ancestry could not be inferred" not in html
+    # No row carries an ancestry mark, not even "unknown": the question is not asked of a dog.
+    built = report_logic.build_report_context(out_dir, [MODULE])
+    marks = {v["ancestry_match"] for section in built["sections"] for v in section["variants"]}
+    assert marks == {None} and len(built["sections"][0]["variants"]) == len(authored)
     record = json.loads((tmp_path / "report.manifest.json").read_text(encoding="utf-8"))
-    assert (record["species"], record["reference_genome"]) == (DOG, "CanFam3.1")
+    assert (record["species"], record["reference_genome"]) == (DOG, DOG_BUILD)
     assert {"restoration", "ancestry", "prs", "ensembl", "identifier_links", "ai_prompts"} <= set(record["steps_off"])
     assert len(record["rows"]) == len(authored)
 
@@ -687,6 +702,40 @@ def test_a_persons_row_has_a_look_it_up_line_only_where_a_link_can_be_built(
     assert "an unnamed region" in unlinkable and "Look it up" not in unlinkable
     linked = _lookup_rows(tmp_path / "b", monkeypatch, "MC1R")
     assert "Look it up" in linked and "MC1R at HGNC" in linked
+
+
+def test_a_place_the_dogs_file_does_not_list_is_said_so_place_by_place_never_as_not_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dog_has_modules: None, dog: Sample
+) -> None:
+    """A variant-only file with no row at a module's place: for another species nothing is inferred there, so
+    the report says the place is not listed, for each place, and never that no variant was found."""
+    near = dog.calls[0]
+    elsewhere = [
+        {"module": MODULE, "rsid": None, "gene": "SLC2A9", "chrom": near.chrom, "start": near.pos + offset,
+         "ref": "A", "alts": ["G"], "genotype": genotype, "weight": 0.0, "state": "neutral", "conclusion": "Synthetic."}
+        for offset in (200, 900) for genotype in (["A", "A"], ["A", "G"])
+    ]
+    lead = write_module(tmp_path / "weights.parquet", MODULE, [], elsewhere)
+    info = ModuleInfo(name=MODULE, repo_id="org/repo", path=str(tmp_path), weights_url=str(lead),
+                      species=DOG, assembly=DOG_BUILD, species_source="manifest")
+    monkeypatch.setattr(hf_modules, "DISCOVERED_MODULES", [MODULE])
+    monkeypatch.setattr(hf_modules, "MODULE_INFOS", {MODULE: info})
+    monkeypatch.setattr(hf_logic, "MODULE_INFOS", {MODULE: info})
+    monkeypatch.setattr(report_logic, "discover_hf_modules", lambda: {MODULE: info})
+    out_dir = tmp_path / "modules"
+    manifest, _ = hf_logic.annotate_vcf_with_all_modules(
+        logging.getLogger(__name__), dog.parquet,
+        HfModuleAnnotationConfig(modules=[MODULE], output_dir=str(out_dir), user_name=USER, species=DOG_TEXT),
+        USER, "rex", dog.parquet)
+    assert manifest.modules[0].coverage["restoration_off"] == 2 and manifest.total_variants_annotated == 0
+    html = report_logic.generate_longevity_report(out_dir, tmp_path / "report.html", module_names=[MODULE]).read_text(encoding="utf-8")
+    text = " ".join(html.split())
+    assert "No annotated variants were found" not in text
+    assert "None of this module's places was read from this file. That is not a result" in text
+    for offset in (200, 900):
+        assert f"Chromosome {near.chrom}, position {near.pos + offset:,}: the file does not list this place." in text
+    assert text.count("for a dog (Canis lupus familiaris) genome nothing is inferred at a place it leaves out, so this is not a result") == 3
+    assert "says nothing about this animal" in text and "your test gave no result here" not in text
 
 
 def test_a_report_renders_for_a_module_whose_manifest_this_format_cannot_validate(tmp_path: Path) -> None:

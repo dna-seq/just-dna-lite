@@ -397,7 +397,7 @@ def user_vcf_normalized(
         )
     if result.lifted_from is not None:
         logger.info(
-            f"Lifted from {result.lifted_from} to GRCh38: {result.rows_lifted} rows carried, "
+            f"Lifted from {result.lifted_from} to {result.facet.get('assembly_label')}: {result.rows_lifted} rows carried, "
             f"left behind by reason: {result.unlifted_reasons}; restoration stays off for this sample"
         )
 

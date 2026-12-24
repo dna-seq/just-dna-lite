@@ -49,6 +49,7 @@ from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_COLUMN,
     EVIDENCE_RESTORED,
     FLANK_COLUMN,
+    unread_sites_path,
 )
 from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
 from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, apply_variant_biology
@@ -4707,6 +4708,38 @@ def module_coverage_notes(module_provenance: list[dict]) -> dict[str, dict]:
     return notes
 
 
+#: How many of a module's unread places a section of another species' report lists one by one.
+UNLISTED_PLACES_SHOWN = 50
+
+
+def say_unlisted_places(coverage_notes: dict[str, dict], modules_dir: Path, species_label: str) -> None:
+    """For a report about another species: say of each place a module could not read why, place by place.
+
+    Nothing is inferred for such a genome (restoration is off for it), so a place its file does not list is
+    exactly that, and never "not found": the reason's words say so with the species named, and the section
+    lists the places (`places`: chromosome, position and the reason, from the run's own
+    `{module}_unread_sites.parquet`, the first `UNLISTED_PLACES_SHOWN`). Changes `coverage_notes` in place.
+    """
+    unlisted = (
+        f"the file does not list this place. It lists only where the DNA differs from the reference, and for a "
+        f"{species_label} genome nothing is inferred at a place it leaves out, so this is not a result"
+    )
+    for module, note in coverage_notes.items():
+        for reason in note["reasons"]:
+            if reason["text"] == COVERAGE_REASON_TEXT["restoration_off"]:
+                reason["text"] = unlisted
+        note["other_species"] = species_label
+        path = unread_sites_path(modules_dir, module)
+        if not path.exists():
+            continue
+        sites = pl.read_parquet(path).sort(["chrom", "start"]).head(UNLISTED_PLACES_SHOWN)
+        note["places"] = [
+            {"chrom": row["chrom"], "start": row["start"],
+             "why": unlisted if row["reason"] == "restoration_off" else COVERAGE_REASON_TEXT.get(row["reason"], row["reason"])}
+            for row in sites.iter_rows(named=True)
+        ]
+
+
 def files_mismatch_warnings(module_provenance: list[dict]) -> dict[str, str]:
     """Module name to the library's reason, for every module whose files did not match (RM7).
 
@@ -5241,6 +5274,11 @@ def build_report_context(
             counts = apply_ancestry_match(rows, superpopulation)
             # No counts where ancestry was not asked: "could not be inferred" would be said of a step not run.
             section["summary"]["ancestry_counts"] = None if "ancestry" in off else counts
+            if "ancestry" in off:
+                # Nor a mark on a row: "? ancestry match unknown" stood beside a dog's result, an answer to a
+                # question nobody asked of it (the preview dog module on a real carrier, 2026-12-24).
+                for row in rows:
+                    row["ancestry_match"] = None
             # What kind of variant each row is, from the local Ensembl snapshot (RM19; Anton, 2026-12-14).
             if "ensembl" not in off:
                 apply_variant_biology(rows)
@@ -5275,6 +5313,8 @@ def build_report_context(
             report_description = phenotype_modules[0]["description"] or report_description
 
         coverage_notes = module_coverage_notes(module_provenance)
+        if other_species:
+            say_unlisted_places(coverage_notes, modules_dir, other_species["label"])
         opening_summary = build_opening_summary(
             longevity_data, other_modules_data, pgx_modules_data, phenotype_modules, coverage_notes,
             MODULE_DISPLAY_NAMES,

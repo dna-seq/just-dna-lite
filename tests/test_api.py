@@ -64,7 +64,7 @@ from just_dna_pipelines.annotation.annotation_runner import AnnotationRequest, r
 from just_dna_pipelines.lite_mcp import worker as annotation_worker
 from just_dna_lite.api import store as store_api
 from webui.dagster_reads import file_info_from_metadata
-from webui import state as webui_state
+from webui.species_choices import species_options
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MODULE = "hfe_compound_het"
@@ -1269,6 +1269,7 @@ def test_sample_details_changed_over_http_keep_what_the_reflex_ui_wrote_and_it_r
                       "custom/cohort": MetadataValue.text("A"), "saved_from": MetadataValue.text("webui")}))
     assert client.get("/api/samples/alice/s1/details").json() == {
         "species": "", "reference_genome": "", "subject_id": "", "sex": "Female", "tissue": "Blood", "study_name": "",
+        "vcf_sample": "",
         "notes": "", "custom_fields": {"cohort": "A"}}
 
     changed = client.patch("/api/samples/alice/s1/details", json={"notes": " Twin of s2 ", "tissue": "Saliva"}).json()
@@ -2478,10 +2479,10 @@ def test_a_species_written_as_not_known_reads_as_not_given(client: TestClient, h
 def test_every_species_the_sample_form_offers_is_answered_in_its_own_words() -> None:
     """The review of RM22: rat, zebrafish and "Other" come from our own dropdown, and were told to "set the
     species in the sample's details"."""
-    offered = [s for s in webui_state.SPECIES_OPTIONS if s != "Other"]
+    offered = [s for s in species_options() if s != "Other"]
     assert {species_vocab.resolve_species(s).status for s in offered} == {"recognised"}
     assert len({species_vocab.resolve_species(s).species_id for s in offered}) == len(offered)
-    for text in webui_state.SPECIES_OPTIONS:
+    for text in species_options():
         match = species_vocab.resolve_species(text)
         for refusal in (species_vocab.no_modules_refusal(text), species_vocab.capability_refusal(text, "prs"),
                         species_vocab.annotation_refusal(text, {})):

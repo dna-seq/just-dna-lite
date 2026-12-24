@@ -387,19 +387,53 @@ species=, stated_build=)` takes none of the human path for it (`_species_build`)
 whose assembly cannot be named. How the assembly is known is recorded (`assembly_known_from` in the facet record, the
 normalization's metadata, the annotation manifest and the run's metadata): `contig_lengths` (at least three
 chromosome lengths match one assembly and none contradicts, just-vcf's own rule), else `caller_reference` (the
-reference file the header names, read from the header because just-vcf's facet withholds the path), else `declared`
+reference file the header names, read from the header because just-vcf's facet withholds the path: **only**
+`##reference=` and the reference argument of a known caller's command line, `species_assemblies.reference_arguments`,
+GATK, bcftools/samtools mpileup, freebayes, DeepVariant, DRAGEN; an annotation against `CanFam3.1_dbsnp.vcf.gz` once
+named the assembly; UCSC's names, `canFam3`, `mm10`, are read as ours), else `declared`
 (the sample's details; the only source for a header without lengths). Lengths that fit no assembly are refused
-whatever is stated; ARS-UCD1.2 and ARS-UCD2.0 share every length but the Y, so a cow's header without one needs a
-statement. **The asset reads the species from the sample's saved details** (`assets.saved_sample_statement`): no
-caller passes it in the run config. A human sample, or one of no stated species, whose header names a dog's assembly
+whatever is stated, a statement the lengths overrule is named in the recorded reason, and one or two unmatched
+lengths are "too few to tell", never "fit none"; ARS-UCD1.2 and ARS-UCD2.0 share every length but the Y, so a cow's
+header without one needs a statement. **An assembly is declared only when a person chose it**: the Reflex form's
+species picker filled in the species' first assembly, and a CanFam3.1 dog file without lengths was read on
+ROS_Cfam_1.0 "as declared" (the review, 2026-12-24). Picking a species other than human now states none
+(`webui.species_choices`, which also gives the form its species and assemblies from the one vocabulary); never
+default-fill an assembly for another species anywhere. **The asset reads species, assembly and sample column from the
+sample's saved details and nothing from its run config** (`assets.saved_sample_statement`, the one source its
+staleness test reads too): no caller passes them in the run config, and a value only the config carried made the
+parquet stale after every run.
+**One analysis build per species, its newest** (Anton, 2026-12-24: "let's just use latest highest qualities and
+recompute coordinates to them, too much headache to support old builds"): `species_assemblies.analysis_build`, the
+first of `species.SPECIES`' assemblies (dog ROS_Cfam_1.0, cat F.catus_Fca126_mat1.0, cattle ARS-UCD2.0, horse
+EquCab3.0, mouse GRCm39). A file on an older build is, at normalization (`normalization._to_analysis_build`): on the
+same coordinates already and relabelled (`same_sequences`: ARS-UCD1.2, whose chromosomes are ARS-UCD2.0's by
+accession; the record keeps `assembly_as_file`); **lifted** where `species_liftover.SPECIES_LIFTS` lists the pair
+and its inputs are in place (today the dog's CanFam3.1 to ROS_Cfam_1.0; `uv run pipelines prepare-liftover --species
+dog`, UCSC's chain and NCBI's two FASTAs pinned by SHA-256, kept under `<cache>/liftover/<species id>/` in a store
+of their own so the human store is untouched); else **refused** ("not supported; the analysis build for mouse is
+GRCm39"), never read on the old build. just-vcf's lift matches contigs by its human canonical names, so both FASTAs
+are reduced to the chromosomes and named as UCSC names them and the chain's target side is renamed
+(`chromosomes_fasta`, `named_chain`); it reads REF only from a collection it can show is the facet's, so the label
+we decided is written into the facet before `resolve_ref` (`species_liftover.lift`). Rows named by accession are
+not lifted (refused, never an emptied sample: `MIN_LIFTED_SHARE`). A lifted sample's record carries `lifted_from`
+and `liftover` (rows in, lifted, left behind by reason, the source REF check), and restoration is off for it twice
+over. `builds._species_refusal` analyses a sample only on its species' analysis build. Tests:
+`just-dna-pipelines/tests/test_species_liftover.py` (a synthetic pair of dog assemblies, prepared by the command's
+own functions from accession-named files). A human sample, or one of no stated species, whose header names a dog's assembly
 is refused (`_refuse_another_species_file`). **Chromosome names**: just-vcf reads bare `23`, `24`, `25`, `26` as
 PLINK's X, Y, XY and MT, which merges a dog's, cow's or horse's chromosome 23 into its X; such a file is read again
 from a copy that writes the four with `chr` (`rewrite_contigs`, beside the output, removed after; a copy and not a
 setting, because just-vcf's spill is keyed by the file). A `chr` just-vcf leaves on (`chr23`, `chrA1`) and a sequence
 accession of the file's assembly (`NC_058368.1`) are written as the species' bare chromosome name, one batch at a
 time; a file none of whose contigs is a chromosome of the species is refused by name (`_refuse_unreadable_contigs`),
-never annotated at nothing. **A VCF of several samples** is refused with their names (`MultiSampleVcfError`) unless
-`vcf_sample` names one (`NormalizeVcfConfig.vcf_sample`; no UI field yet). A parquet is stale once the sample's
+never annotated at nothing. A BCF cannot be copied as text: it is BGZF, so `BCF` shows only once unpacked
+(`_open_text`, `NotATextVcf`), and it is refused before anything is written. **A VCF of several samples** is refused
+with their names (`MultiSampleVcfError`) unless a sample column is named, which every way of starting a run can do:
+`pipelines annotate --vcf-sample`, `vcf_samples` (requested sample to column) in the MCP's `start_annotation` and
+`POST /api/annotations`, `AnnotationRequest.vcf_sample`, or `vcf_sample` in the sample's details. It is **saved in
+the details** (`assets.save_vcf_sample`, by `run_annotation` before the run) and read from there by the asset, so
+later runs reuse it and a changed column makes the parquet stale; neither UI has a field for it yet.
+`run_annotation` reports a failed step with the asset's own reason (`_failure_reason`), not Dagster's wrapper. A parquet is stale once the sample's
 species differs from the one it was read as (`normalized_as_species` on the materialization,
 `normalized_parquet_is_current`), so no `NORMALIZATION_VERSION` bump was needed and no human genome is prepared again.
 **The verdict** (`builds._species_refusal`): a sample of a species that has modules is analysable on a parquet
@@ -411,10 +445,13 @@ steps are off in their own code path**, each with its reason in `species.steps_o
 since it is the human rule and no other species' callset was measured against it), ancestry, polygenic scores (the
 report's three sources, and the Reflex PRS set-up), the Ensembl annotation and the variant-biology badges (the new
 `ensembl` capability; both Ensembl functions raise), liftover, predictions. A report about another species builds no
-link to dbSNP, HGNC or Ensembl (`report_environment(human_links=False)`) and carries no AI prompt links. **No species
+link to dbSNP, HGNC or Ensembl (`report_environment(human_links=False)`), carries no AI prompt links, and its *How
+to read* says the file's unlisted places are not filled in instead of explaining inferred genotypes and assistant
+buttons. A module whose manifest this format cannot validate (a newer compiler's warning code) still renders:
+`report_logic._own_display` reads its three display texts as written. **No species
 but human has `annotation_modules`**: the tests turn the dog's on for themselves, so turning it on is one line once a
 module exists. Tests: `just-dna-pipelines/tests/test_species_assemblies.py`, `test_other_species_samples.py` (synthetic
-files from `species_fixtures.py`; nothing from a real animal's genome is in the repository).
+files from `species_fixtures.py`; nothing from a real animal's genome is in the repository), `tests/test_species_form.py`.
 
 ## MCP server (`just_dna_pipelines.lite_mcp`)
 

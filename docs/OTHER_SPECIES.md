@@ -4,12 +4,55 @@ What happens to a VCF of a dog, cat, cow, horse or mouse between the file and th
 (roadmap RM22). The module side (a module's own species and assembly, format 0.14) is described in CLAUDE.md,
 "Other species"; this page is about the sample.
 
-**No species other than human can be analysed yet.** No module exists for another species, so every such
+**No species other than human can be analysed yet.** No released module exists for another species, so every such
 sample is still refused before annotation ("No modules exist yet for dog"). What changed is what happens
 around that refusal: the file is read as its own species' file, on its own assembly, and the code a species
 needs once it has modules is in place and tested.
 
 Each statement is marked **measured** (run here, on the files named) or **assumed** (reasoned, not run).
+
+## One analysis build per species
+
+The maintainer's ruling of 2026-12-24: each species is analysed on one build, its newest, and modules are
+written on it. Dog ROS_Cfam_1.0, cat F.catus_Fca126_mat1.0, cattle ARS-UCD2.0, horse EquCab3.0, mouse GRCm39
+(`species_assemblies.analysis_build`, the first assembly `species.SPECIES` lists). A file on an older build of
+its species is handled at normalization, one of three ways, and is never analysed on the old build:
+
+| The file's build | What happens | State |
+|---|---|---|
+| ARS-UCD1.2 (cattle) | Read as ARS-UCD2.0: every chromosome of 1.2 is the same sequence in 2.0, by accession; 2.0 only added a Y. The record keeps `assembly_as_file` | Measured on the real cow file |
+| CanFam3.1 (dog) | Lifted to ROS_Cfam_1.0 through UCSC's chain, once `uv run pipelines prepare-liftover --species dog` has put the inputs in place; refused with that command named until then | Measured on the real dog file, below |
+| UU_Cfam_GSD_1.0, Felis_catus_9.0, UMD3.1, EquCab2.0, GRCm38 | Refused: "this file is on GRCm38, which is not supported: the analysis build for mouse is GRCm39" | Measured on synthetic headers. UCSC serves a chain for each of these pairs (checked, HTTP 200); none is wired, because none was run on a real file |
+
+**The dog's lift, on the real genome** (6,045,274 records, CanFam3.1, low coverage):
+
+- Preparing the inputs from local copies of the three files (their pinned SHA-256 held): 86 s, 1.76 GB kept.
+- The file's REF agrees with CanFam3.1 on every row just-vcf could read: 5,905,078 of 5,905,078. The other
+  140,196 are on scaffolds, which the lift does not carry.
+- **5,548,195 lifted (91.8%)**, 497,079 left behind: 160,431 span the edge of a chain block, 140,196 on
+  scaffolds, 88,246 where ROS_Cfam_1.0's base is none of the row's alleles, 61,568 in no chain block, 26,637
+  whose change crosses a gap, 19,578 with an allele that is not a sequence, 119 across a large gap, 304 split
+  between chains.
+- 1,854,012 lifted rows had the newer assembly's base as their ALT, so REF and ALT changed places and the
+  genotype was re-indexed (the two assemblies are different dogs: a boxer and a Labrador). 37,883 were on a
+  minus-strand block and complemented; 3,838 moved to another chromosome.
+- A lifted row's REF is ROS_Cfam_1.0's own base at its new place; a row for which that cannot hold is one of
+  the 88,246 left behind.
+- After the quality filter 3,198,412 rows remain, on 1 to 38 and X. Normalization took 137 s on 8 cores.
+- The SLC2A9 position of the preview dog module, CanFam3.1 3:69,456,869 (REF G), lifts to
+  **ROS_Cfam_1.0 3:70,212,531**, REF G there too.
+
+What a lift costs a sample: the rows left behind; indels not left-aligned on the new assembly; and **absence
+means nothing**. A place where the dog matched CanFam3.1 has no row in its file, and if the two assemblies
+differ there the dog differs from ROS_Cfam_1.0 with no row to say so. Restoration is off for a lifted sample
+and for every other species, so nothing is inferred there, but a module's row for a variant relative to the
+new reference can be missed for the same reason. Not measured how often.
+
+Why the inputs are rewritten: just-vcf's lift matches contigs by its human canonical names and reads REF only
+from an assembly it can show is the file's. UCSC's chain names its target by RefSeq accession and NCBI's FASTA
+names every sequence so; both FASTAs are reduced to the chromosomes under UCSC's names, the chain's target is
+renamed, and the build this app decided is written into the facet before the lift. Rows named by accession
+on an older build are not lifted; such a file is refused, not emptied.
 
 ## The files it was measured on
 
@@ -18,6 +61,10 @@ Each statement is marked **measured** (run here, on the files named) or **assume
 - **Five public genomes**, one per species, read on this machine only. They are not in the repository, nothing
   derived from them is, and they are not redistributed (four state no licence). Each was run whole through
   `normalize_vcf` with the repository's quality filters, then through the engine.
+
+The runs in this table were made before the one-build ruling, each file read on the build it is on. Under the
+ruling the dog file is lifted (above), the cow file is read as ARS-UCD2.0, the cat and horse files are on their
+analysis builds already, and the mouse file, on GRCm38, is refused.
 
 | Species | File's shape | Assembly, and how it was known | Records kept by the quality filter | Time |
 |---|---|---|---|---|
@@ -75,10 +122,12 @@ loading with its build unknown and never guessed. So naming the build and the ch
   1. `contig_lengths`: the header's chromosome lengths against the species' own assemblies, at least three
      matching and none contradicting (the rule just-vcf uses for human). A header that names its contigs by
      accession is read too.
-  2. `caller_reference`: where the lengths cannot decide, the reference file the header itself names
-     (`##reference`, a caller's command line), when its name holds an assembly's label or NCBI assembly
-     accession (`GCA_000002285.2_CanFam3.1_genomic.fna`). Measured on synthetic headers only: none of the five
-     real files needed it.
+  2. `caller_reference`: where the lengths cannot decide, the reference file the header itself names: the
+     `##reference` line, or the reference argument of a known caller's command line (GATK, bcftools and
+     samtools mpileup, freebayes, DeepVariant, DRAGEN), when its name holds an assembly's label, its NCBI
+     assembly accession or UCSC's name for it (`canFam3`, `mm10`). No other header line is read: an
+     annotation against a `CanFam3.1` database says nothing of what the file is aligned to. Measured on
+     synthetic headers only: none of the five real files needed it.
   3. `declared`: the assembly the sample's details state, when it is one of the species' assemblies.
 
   Lengths that fit no assembly are refused whatever is stated. Where the header's reference and the details
@@ -100,9 +149,14 @@ loading with its build unknown and never guessed. So naming the build and the ch
 - **Refused, with the reason**: no contig of the file is a chromosome of the species as the app can read it
   (the names are listed); no assembly can be named; the lengths are a human assembly's while the sample is a
   dog; the lengths are a dog's assembly while the sample is human or has no species.
-- **A file of several samples** is refused with the samples' names unless one is named
-  (`NormalizeVcfConfig.vcf_sample`, `normalize_vcf(vcf_sample=)`). None is taken by its position. Neither UI
-  has a field for the name yet.
+- **A file of several samples** is refused with the samples' names unless one is named: `pipelines annotate
+  --vcf-sample NAME`, `vcf_samples` in the MCP's `start_annotation` and in `POST /api/annotations`, or
+  `vcf_sample` in the sample's details. The name is saved in the details, so later runs read the same column.
+  None is taken by its position. Neither UI has a field for the name yet.
+- **An assembly counts as declared only when a person chose it.** The Reflex form's species picker used to
+  fill in the species' first assembly; it now states none for a species other than human, and offers the
+  vocabulary's species and assemblies. The new UI's details form offers assemblies without filling one in
+  (read in its source, not changed).
 - A sample whose species changes after it was prepared is prepared again
   (`normalized_parquet_is_current` compares the species the parquet was read as).
 - A human file is written exactly as before: same parquet, same facet record (measured on a synthetic GRCh38
@@ -145,15 +199,77 @@ human has it.
 No Ensembl link was added for other species. Ensembl has pages for all five, but no URL form was verified
 against a real identifier, so none is built.
 
+## The preview dog module on the real dog (2026-12-24)
+
+Curation's preview `dog_traits` 0.1.0 (three rows, the three genotypes of SLC2A9 3:69,456,869 G>T on
+CanFam3.1; an unreleased artifact, not in the repository) was run on the real dog genome with the dog's
+`annotation_modules` turned on inside a throwaway script. The module will move to ROS_Cfam_1.0; this run was on
+CanFam3.1 before the lift existed, and then against the lifted sample.
+
+- **Format 0.13.1 refuses its manifest**: `compilation.warnings_summary` carries codes this format does not
+  know (the artifact has `missing_species`, `module_not_closed`, `non_grch38_variant_keys`,
+  `population_without_ancestry`). Discovery goes on: the lead table is found by probing, and the
+  as-written manifest still gives the build, CanFam3.1. Its files are "not checked".
+- **The manifest states no species**, so the module is discovered as human on CanFam3.1 and refused for a dog
+  ("dog_traits is for human"). The run overrode that in the script. A dog module must state its species.
+- **The dog's file has no row at 3:69,456,869**: none kept, none set aside by the filter; 25 kept calls lie
+  within 10 kb, the nearest 496 and 800 bases away. With restoration off the module's G/G row cannot be read,
+  so **none of the three rows matched**, and the section says 0 of 1 places were read.
+- **Against the lifted sample** the CanFam3.1 module is left out: "the module's positions are on CanFam3.1
+  and this dog genome is on ROS_Cfam_1.0". At the lifted place, 3:70,212,531, the file again has no row.
+- **The report stopped** with a validation error where it reads the module's title from the manifest. Fixed:
+  the three display texts are read as written when the manifest cannot be validated.
+- **What the rendered report shows that is about people, not dogs**: the *How to read* text explained
+  inferred genotypes ("the report assumes so when another variant was read nearby") and the assistant buttons,
+  neither of which a dog's report has (fixed: replaced for another species); "your DNA", "says nothing about
+  you" and "your test gave no result here" in the section's coverage sentences, and "a qualified healthcare
+  professional" in the interpretation notice (not fixed: report voice, for a veterinary wording).
+- **Nothing human ran**: ancestry, Ensembl badges and polygenic scores were not asked for; no link to dbSNP,
+  HGNC or Ensembl; no row carries an ancestry mark. The run manifest lists each step left out with its reason.
+  With no matched row, the row-level parts (evidence line, effect bar, allele identity) were not exercised
+  on real dog data.
+
+### The five-position preview and a positive control
+
+The later preview (fifteen rows over five places on CanFam3.1: SLC2A9 3:69,456,869 G>T; PDE6B 3:91,747,713
+C>T, 3:91,747,685 T>TACTTCAGG and 3:91,747,727 TGTT>T; ABCB1 14:13,726,593 GCTAT>G) was run the same way,
+with CanFam3.1 made the dog's analysis build inside the script, since the artifact is on it. Its manifest
+states no species either and is refused by format 0.13.1 for the same codes.
+
+A run on the first dog cannot fail, so a positive control was added: the European Variation Archive's study
+PRJEB24066 (219 dogs in one VCF, GATK, CanFam3.1 by its header's chromosome lengths and by its reference's
+name, bare chromosome names, per-dog genotypes with reference calls written out). Only the header and three
+40 kb windows were read from it, by byte ranges. One dog at a time was read with the sample column named.
+
+| Place | E419 (variant-only, low coverage) | SRS833812 (carrier) | LJ8 (carrier) | AC023 (non-carrier) |
+|---|---|---|---|---|
+| SLC2A9 3:69,456,869 | Not listed in the file; nothing inferred for another species | Read, G/T at depth 34: **one copy** | Read, G/T at depth 12: **one copy** | Read, G/G at depth 21: no copies |
+| ABCB1 14:13,726,593 | Not listed; nothing inferred | Read, reference at depth 31: no copies | Read at depth 7 and set aside by the depth floor of 10 | Read, reference at depth 32: no copies |
+| PDE6B 3:91,747,713 | Not listed; nothing inferred | Not listed in this file for any dog; nothing inferred | Same | Same |
+| PDE6B 3:91,747,685 | Not listed; nothing inferred | Same | Same | Same |
+| PDE6B 3:91,747,727 | Not listed; nothing inferred | Same | Same | Same |
+
+What still shows on a matched dog row that is about people: an empty "AI explain" column (its links are
+left out, the column is not), the heritability sentences ("between people in a population") with "this module
+gives no estimate", and "Your genotype". The "? ancestry match unknown" mark that stood beside the carrier's
+result is gone: no ancestry mark is set for another species.
+
+A report about another species now says this place by place ("Chromosome 3, position 69,456,869: the file does
+not list this place … this is not a result") and never "No annotated variants were found".
+
+**An indel is matched under the module's own spelling only.** A synthetic carrier of the ABCB1 deletion written
+left-aligned (14:13,726,593 GCTAT>G) matched, with one copy and with two. The same deletion written two bases to
+the right (14:13,726,595 TATCT>T, an equal spelling in that repeat) did **not** match, and the place was counted
+as not listed. The per-position engine joins on position and REF; only the phenotype caller accepts an equal
+respelling within 10 bp (`phenotype_caller._same_event`). Callers left-align, so a module keyed left-aligned
+meets real files; a file written otherwise is missed, for human modules too. Not changed here: it alters what
+every human module matches and needs the regression run.
+
 ## Not turned on
 
-`annotation_modules` stays off for every species but human. No module of another species exists in the store
-yet (the first dog module, on CanFam3.1, is being written), and the Reflex and new UI paths were not run in a
-browser. Turning a species on is one line in `species.SPECIES`; the
-tests in `test_other_species_samples.py` run with it on.
-
-For that first dog module: CanFam3.1 has no assembled Y (the table has none), its five genes are on
-chromosomes 3, 11, 14 and 16, all of which the real dog file carries rows on.
+`annotation_modules` stays off for every species but human. No released module of another species exists, and
+the Reflex and new UI paths were not run in a browser. Turning a species on is one line in `species.SPECIES`;
+the tests run with it on.
 
 ## What we would report to just-vcf
 
@@ -198,7 +314,13 @@ not requests.
 - The other five samples of the horse file; what a single sample's rows of a joint call look like where it is
   homozygous for the reference (they are in the file as called rows, and were not examined).
 - A dog's X: the real dog file has no row on it.
-- A BCF with bare `23` to `26`: it cannot be copied as text and is refused.
+- A BCF with bare `23` to `26` cannot be copied as text and is refused (tested on a BGZF-wrapped blob with
+  a BCF's magic, not on a file bcftools wrote).
+- How often a lifted sample misses a module's variant because the two assemblies differ where the file has no
+  row.
+- The dog's lift on a file with good coverage, on indels in particular, and against another liftover tool.
+- `prepare-liftover --species dog` fetching from UCSC and NCBI: the run used local copies whose pinned
+  SHA-256 held; the download path is the human command's, exercised there.
 - A sample named in a file of several from either UI: there is no field for it.
 - Seven assemblies' lengths have one source only, NCBI's report (ROS_Cfam_1.0, F.catus_Fca126_mat1.0,
   ARS-UCD2.0, ARS-UCD1.2, EquCab3.0, EquCab2.0, GRCm39); two of them were then met in a real file's header
@@ -213,9 +335,11 @@ not requests.
 
 | What | Where |
 |---|---|
-| Assembly table, accessions, contig rules, the copy for bare names | `annotation/species_assemblies.py` |
+| Assembly table, accessions, contig rules, the copy for bare names, the analysis build | `annotation/species_assemblies.py` |
+| A species' lift to its analysis build, and preparing its inputs | `annotation/species_liftover.py`, `pipelines prepare-liftover --species` |
+| The form's species and assembly choices | `webui/src/webui/species_choices.py` |
 | Build decision at normalization, several samples | `annotation/normalization.py` (`_species_build`, `_refuse_unreadable_contigs`, `_refuse_another_species_file`, `_load`) |
 | The sample's saved species for the asset; staleness on a species change | `annotation/assets.py`, `annotation/annotation_runner.py` |
 | Verdicts | `annotation/builds.py` (`_species_refusal`, `module_assembly_refusal`) |
 | Steps off | `species.py` (`steps_off`, the `ensembl` capability), `annotation/hf_logic.py`, `annotation/restoration.py`, `annotation/logic.py`, `annotation/report_logic.py` (`species_report_notes`) |
-| Tests | `just-dna-pipelines/tests/test_species_assemblies.py`, `test_other_species_samples.py`, fixtures in `species_fixtures.py` |
+| Tests | `just-dna-pipelines/tests/test_species_assemblies.py`, `test_other_species_samples.py`, `test_species_liftover.py`, fixtures in `species_fixtures.py`; `tests/test_species_form.py` |

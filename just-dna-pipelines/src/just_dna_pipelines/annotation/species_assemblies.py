@@ -582,6 +582,24 @@ def unmapped_contigs(species_id: str, chroms: Sequence[str], build: Optional[str
     return sorted(chrom for chrom in chroms if chromosome_of(species_id, chrom, build) is None)
 
 
+def analysis_build(species_id: Optional[str]) -> Optional[str]:
+    """The one build a species is analysed on: its newest, the first of `species.SPECIES`' assemblies (Anton,
+    2026-12-24: one build per species, older files converted to it). None for a species without a table."""
+    return SPECIES_BY_ID[species_id].assemblies[0] if species_id is not None and has_table(species_id) else None
+
+
+def same_sequences(species_id: str, build: str) -> bool:
+    """Whether every chromosome of `build` is, sequence for sequence, a chromosome of the species' analysis
+    build: the same GenBank and RefSeq accessions, version included. ARS-UCD1.2 is so within ARS-UCD2.0 (which
+    added a Y), and no other pair. A file on such a build is on the analysis build's coordinates already."""
+    target = analysis_build(species_id)
+    if target is None or build == target or build not in ACCESSIONS[species_id]:
+        return False
+    newer = ACCESSIONS[species_id][target]
+    return all(newer.get(accession) == chrom
+               for accession, chrom in ACCESSIONS[species_id][build].items() if chrom != MITOCHONDRION)
+
+
 def known_builds(species_id: Optional[str]) -> tuple[str, ...]:
     """The assemblies a sample of this species can be analysed on: the table's, which are `species.SPECIES`'."""
     return tuple(ASSEMBLY_LENGTHS.get(species_id or "", {}))

@@ -45,6 +45,14 @@ from just_dna_lite.process import (
 )
 from just_dna_pipelines.annotation.cli_annotate import annotate as annotate_cmd
 from just_dna_pipelines.annotation.cli_annotate import annotate_main
+from just_dna_pipelines.annotation.species_liftover import (
+    SPECIES_LIFTS,
+    default_species_lift_inputs,
+    fetched,
+    prepare_species_lift,
+    species_lift_problems,
+)
+from just_dna_pipelines.species import SPECIES_BY_ID, resolve_species
 from just_dna_pipelines.annotation.hard_regions import HARD_REGIONS_DESCRIPTION, ensure_hard_regions
 from just_dna_pipelines.annotation.liftover import (
     STORE_BUILDS,
@@ -748,9 +756,21 @@ def prepare_liftover_cmd(
         help="BUILD=PATH: add this local FASTA (plain or gzipped) for BUILD instead of fetching it (repeatable).",
     ),
     check: bool = typer.Option(False, "--check", help="Only say what is missing; fetch nothing."),
+    species: Optional[str] = typer.Option(
+        None,
+        "--species",
+        help="Prepare another species' lift to its analysis build instead of the human one (today: dog, "
+             "CanFam3.1 to ROS_Cfam_1.0). With it, --fasta takes that species' builds and --chain a local chain.",
+    ),
+    chain: Optional[Path] = typer.Option(None, "--chain", help="With --species: a local copy of the UCSC chain, instead of fetching it."),
 ) -> None:
     """
     Put in place what lifting a GRCh37 sample to GRCh38 reads: the chain and both reference assemblies.
+
+    With `--species dog`: what lifting a CanFam3.1 dog file to ROS_Cfam_1.0 reads, under
+    `<cache>/liftover/canis_lupus_familiaris/` (UCSC's chain, 7 MB, and NCBI's two assemblies, 750 MB each,
+    fetched, checked against their pinned SHA-256, reduced to the chromosomes and deleted; about 1.3 GB of
+    store is kept). Without it, a dog file on CanFam3.1 is refused at normalization.
 
     The chain (Ensembl's GRCh37 to GRCh38, 285 KB) goes to `<cache>/liftover/`; just-vcf's reference store
     (`JUST_VCF_REFERENCE_DIR`, else `<cache>/just-vcf/reference`) gets one GRCh37 and one GRCh38 collection,
@@ -764,6 +784,9 @@ def prepare_liftover_cmd(
         uv run pipelines prepare-liftover --fasta GRCh37=/data/Homo_sapiens.GRCh37.dna.primary_assembly.fa.gz
     """
     console = Console()
+    if species is not None:
+        _prepare_species_liftover(console, species, fasta or [], chain, check)
+        return
     local: dict[str, Path] = {}
     for item in fasta or []:
         build, sep, path = item.partition("=")
@@ -789,6 +812,47 @@ def prepare_liftover_cmd(
         f"{' (fetched)' if prepared.chain_fetched else ''}, store {inputs.reference}"
         f"{' (added ' + ', '.join(prepared.builds_added) + ')' if prepared.builds_added else ''}"
     )
+
+
+def _prepare_species_liftover(console: Console, species: str, fasta: list[str], chain: Optional[Path], check: bool) -> None:
+    """`prepare-liftover --species`: the listed lifts of that species, each prepared or checked."""
+    species_id = resolve_species(species).species_id
+    lifts = [lift for (lift_species, _), lift in SPECIES_LIFTS.items() if lift_species == species_id]
+    if not lifts:
+        known = ", ".join(sorted({SPECIES_BY_ID[s].common_name for s, _ in SPECIES_LIFTS}))
+        typer.secho(f"--species {species}: no conversion between assemblies exists for it here (there is one for: {known})", fg=typer.colors.RED, err=True)
+        raise typer.Exit(2)
+    local: dict[str, Path] = {"chain": chain} if chain is not None else {}
+    builds = {build for lift in lifts for build in (lift.source_build, lift.target_build)}
+    for item in fasta:
+        build, sep, path = item.partition("=")
+        if not sep or build not in builds or not Path(path).is_file():
+            typer.secho(f"--fasta {item}: expected BUILD=PATH, BUILD one of {', '.join(sorted(builds))}, PATH a file", fg=typer.colors.RED, err=True)
+            raise typer.Exit(2)
+        local[build] = Path(path)
+    if chain is not None and not chain.is_file():
+        typer.secho(f"--chain {chain}: not a file", fg=typer.colors.RED, err=True)
+        raise typer.Exit(2)
+    missing = False
+    for lift in lifts:
+        inputs = default_species_lift_inputs(lift)
+        problems = species_lift_problems(inputs)
+        if problems and not check:
+            prepared = prepare_species_lift(
+                lift, inputs,
+                fetched(lift, local, on_bytes=lambda written: console.print(f"{written / 1e9:.1f} GB written")),
+                on_progress=console.print,
+            )
+            console.print(f"[green]Prepared:[/green] added {', '.join(prepared.builds_added) or 'no assembly'}"
+                          f"{', wrote the chain' if prepared.chain_written else ''}")
+            problems = []
+        for problem in problems:
+            console.print(f"[yellow]missing:[/yellow] {problem}")
+        missing = missing or bool(problems)
+        if not problems:
+            console.print(f"[green]Liftover ready:[/green] {lift.source_build} to {lift.target_build}, chain {inputs.chain}, store {inputs.reference}")
+    if missing:
+        raise typer.Exit(1)
 
 
 @app.command("build-duckdb")

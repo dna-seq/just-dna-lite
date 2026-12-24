@@ -7,7 +7,7 @@
 <p class="section-intro coverage-note">
     This module looks at {{ "{:,}".format(cov.sites) }} variant{% if cov.sites != 1 %}s{% endif %} in the DNA{% if cov.not_read %};
     {{ "{:,}".format(cov.read) }} {% if cov.read == 1 %}is{% else %}are{% endif %} in {{ report_of }} and {{ "{:,}".format(cov.not_read) }} {% if cov.not_read == 1 %}is{% else %}are{% endif %} not{% else %}, and all of them are in {{ report_of }}{% endif %}.
-    {% if cov.not_read %}That is normal for a DNA file, and a variant that is not in the report says nothing about {{ "them" if cov.person else "you" }}.{% endif %}
+    {% if cov.not_read %}That is normal for a DNA file, and a variant that is not in the report says nothing about {% if cov.other_species %}this animal{% else %}{{ "them" if cov.person else "you" }}{% endif %}.{% endif %}
 </p>
 {% if cov.reasons %}
 <details class="appendix coverage-reasons">
@@ -16,5 +16,12 @@
         {% for r in cov.reasons %}<li>{{ "{:,}".format(r.count) }}: {{ r.text }}.</li>{% endfor %}
     </ul>
 </details>
+{% if cov.places %}
+{# A report about another species: each place not read, and why, one by one (`say_unlisted_places`). #}
+<ul class="unlisted-places">
+    {% for place in cov.places %}<li>Chromosome {{ place.chrom }}, position {{ "{:,}".format(place.start) }}: {{ place.why }}.</li>
+    {% endfor %}
+</ul>
+{% endif %}
 {% endif %}
 {% endif %}

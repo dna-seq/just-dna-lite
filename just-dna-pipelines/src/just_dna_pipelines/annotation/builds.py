@@ -28,7 +28,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
-from just_dna_pipelines.annotation.species_assemblies import known_builds
+from just_dna_pipelines.annotation.species_assemblies import analysis_build, known_builds
 from just_dna_pipelines.species import (
     HUMAN_ID,
     Species,
@@ -182,12 +182,16 @@ def _species_refusal(found: Species, parquet: ParquetBuild | None) -> str:
         return ""
     if parquet.species != found.id:
         return _prepared_as_another_species(found.label, parquet.species)
-    if parquet.assembly_label in builds:
+    # One analysis build per species (Anton, 2026-12-24): normalization converts a file on an older build to
+    # it or refuses the file, so a record on any other build is from before that, or not this species' at all.
+    target = analysis_build(found.id)
+    if parquet.assembly_label == target:
         return ""
     return (
-        f"This {found.common_name} genome is on {parquet.assembly_label or 'an assembly the file does not name'}, "
-        f"and the app reads {', '.join(builds)} for {found.common_name}. It is not read as another assembly, so "
-        f"analysis of this file is switched off."
+        f"This {found.common_name} genome is on {parquet.assembly_label or 'an assembly the file does not name'}; "
+        f"the analysis build for {found.common_name} is {target}, and modules are written on it. A file on an "
+        f"older build ({', '.join(b for b in builds if b != target)}) is converted when it is prepared, where a "
+        f"conversion exists; it is not read on another build, so analysis of this file is switched off."
     )
 
 

@@ -3379,7 +3379,7 @@ window.addEventListener("scroll", function() {
             genetic counsellor can say whether a clinical test is worth doing, whatever this section shows.</p>
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% else %}
-        <p class="no-results">No annotated variants were found for this module.</p>
+        <p class="no-results">{% if other_species %}None of this module's places was read from this file. That is not a result: see below why each was not read.{% else %}No annotated variants were found for this module.{% endif %}</p>
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% endif %}
         {% set pgs_mod = mod %}{% include "module_pgs_scores.html.j2" %}
@@ -3444,7 +3444,7 @@ window.addEventListener("scroll", function() {
         </article>
         {% endfor %}
         {% else %}
-        <p class="no-results">No annotated variants were found for this module.</p>
+        <p class="no-results">{% if other_species %}None of this module's places was read from this file. That is not a result: see below why each was not read.{% else %}No annotated variants were found for this module.{% endif %}</p>
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% endif %}
     </section>
