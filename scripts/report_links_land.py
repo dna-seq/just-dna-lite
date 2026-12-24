@@ -2,7 +2,8 @@
 # requires-python = ">=3.11"
 # dependencies = ["playwright", "typer"]
 # ///
-"""Click every in-page link of a rendered report's trait indexes and say whether each one lands on its target.
+"""Click every in-page link of a rendered report's trait indexes, and each tab's "What inferred means" inside an opened
+row, and say whether each one lands on its target.
 
     uv run --script scripts/report_links_land.py REPORT.html [--width 1280 --width 390] [--wait 6]
 
@@ -53,6 +54,7 @@ def main(
     report: Annotated[Path, typer.Argument(help="A rendered report or comparison page")],
     width: Annotated[list[int], typer.Option(help="Window widths, px")] = [1280, 390],
     wait: Annotated[float, typer.Option(help="Seconds to wait after a click for the tables to draw")] = 6.0,
+    rows_only: Annotated[bool, typer.Option(help="Click only the links inside opened rows, not the trait indexes")] = False,
 ) -> None:
     chromium = find_chromium()
     if chromium is None:
@@ -66,7 +68,7 @@ def main(
             page = browser.new_page(viewport={"width": w, "height": 844 if w < 600 else 900})
             page.goto(url)
             page.wait_for_timeout(1500)
-            targets = link_targets(page)
+            targets = [] if rows_only else link_targets(page)
             for target in targets:
                 page.goto(url)
                 page.wait_for_timeout(1500)
@@ -86,6 +88,31 @@ def main(
                 landed = abs(off) <= TOLERANCE_PX or at_end
                 missed += not landed
                 print(f"{w}px {target}: {'landed' if landed else f'MISSED by {off} px'}", flush=True)
+            # A link inside an opened row ("What inferred means"): the row's panel stops its clicks from bubbling, so
+            # this is a path of its own (the module seat's substitute reviewer, sleep 1.0.9: 7,429 px short).
+            tabs = page.locator(".report-tab").all_inner_texts()
+            for tab in tabs:
+                page.goto(url)
+                page.wait_for_timeout(1500)
+                page.locator(".report-tab", has_text=tab).first.click()
+                page.wait_for_timeout(1200)
+                rows = page.locator(".tabulator-row:visible", has=page.locator(".restored-badge"))
+                if rows.count() == 0:
+                    continue
+                rows.first.locator(".detail-toggle").first.click()
+                page.wait_for_timeout(800)
+                link = page.locator('.grid-detail a[href="#inferred"]:visible').first
+                if link.count() == 0:
+                    continue
+                link.click()
+                page.wait_for_timeout(int(wait * 1000))
+                off, at_end = page.evaluate("""() => { const e = document.getElementById('inferred'); const top = e.getBoundingClientRect().top;
+                    const room = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+                    return [Math.round(top - (parseFloat(getComputedStyle(e).scrollMarginTop) || 0)), room <= 1 && top >= 0 && top < window.innerHeight]; }""")
+                checked += 1
+                landed = abs(off) <= TOLERANCE_PX or at_end
+                missed += not landed
+                print(f"{w}px {tab}, an opened row's 'What inferred means': {'landed' if landed else f'MISSED by {off} px'}", flush=True)
             page.close()
         browser.close()
     if checked == 0:

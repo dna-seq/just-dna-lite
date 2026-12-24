@@ -2422,8 +2422,8 @@ def test_a_heading_s_anchor_is_made_of_its_words(title, slug) -> None:
 
 
 @pytest.mark.parametrize(("design", "shown"), [
-    ("gwas", "GWAS"), ("gwas_meta_analysis", "GWAS meta analysis"), ("meta-analysis of gwas", "meta-analysis of GWAS"),
-    ("GWAS", "GWAS"), ("Mr Smith's cohort", "Mr Smith's cohort"), ("case-control", "case-control"), ("", ""), (None, ""),
+    ("gwas", "genome-wide scan (GWAS)"), ("gwas_meta_analysis", "genome-wide scan (GWAS) meta analysis"),
+    ("meta-analysis of gwas", "meta-analysis of genome-wide scan (GWAS)"), ("GWAS", "genome-wide scan (GWAS)"), ("Mr Smith's cohort", "Mr Smith's cohort"), ("case-control", "case-control"), ("", ""), (None, ""),
     ("gwast", "gwast"), ("rct", "RCT"),
 ])
 def test_a_study_design_code_is_written_as_the_acronym_it_is(design, shown) -> None:
@@ -2440,7 +2440,7 @@ def test_the_expanded_row_opens_pubmed_in_a_new_tab_and_words_an_unassessed_agre
     html = " ".join(_render(other_modules=[_module_data([v])]).split())
     links = re.findall(r'<a href="https://pubmed\.ncbi\.nlm\.nih\.gov/\d+/"[^>]*>', html)
     assert links and all('target="_blank"' in a and 'rel="noopener"' in a for a in links)
-    assert "<td>GWAS</td>" in html and "<td>gwas</td>" not in html
+    assert "<td>genome-wide scan (GWAS)</td>" in html and "<td>gwas</td>" not in html
     assert 'class="agreement-label">unknown<' not in html
     assert html.count("agreement between papers not assessed</small>") == 1
     assert "sends nothing anywhere" not in html and "sends none of your DNA or results anywhere." in html
@@ -4367,3 +4367,19 @@ def test_no_tier_tooltip_states_a_fixed_scale() -> None:
     html = " ".join(_render(other_modules=[_module_data(variants)]).split())
     assert "S the strongest" not in html and "from S, its strongest" not in html
     assert "this module's own letters" in html
+
+
+@pytest.mark.parametrize(("unit", "shown"), [
+    ("a step between the answers slow, steady and brisk, per copy of the effect allele",
+     "a step between the answers slow, steady and brisk"),
+    ("the usual spread between people in how steady their reactions were, per copy of the effect allele)",
+     "the usual spread between people in how steady their reactions were"),
+    ("points (pmid-1#q1) per copy of T", "points"),
+    ("cm of height", "cm of height"),
+    ("", ""),
+], ids=["scale-with-commas", "long-with-stray-bracket", "source-key", "no-dose", "blank"])
+def test_how_it_was_measured_keeps_the_whole_unit_but_its_dose(unit, shown) -> None:
+    """The module seat's substitute reviewer, sleep 1.0.9: the unit was cut at its first comma, or dropped past 60."""
+    assert report_logic.measured_unit(unit) == shown
+    row = {"effect_measure": "beta", "effect_size": 0.1, "effect_allele": "T", "effect_unit": unit}
+    assert (f"({shown})" in report_logic.measure_note(row)["how"]) is bool(shown)

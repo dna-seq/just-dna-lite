@@ -1089,12 +1089,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
 - **Faults of the cohort pages at f10be85** (the module seat's substitute reviewer, cognitive, bones and sleep,
   2026-12-24). An in-page link lands where its target ends up: tables above it draw as they near the window and grow,
   so a trait link stopped up to 16,000 px short; `holdAnchor` keeps the target under the tab bar while the page
-  resizes, until its size holds for 1.5 s (15 s at most) or the reader scrolls, taps or types (`setupAnchorHold`; a row link keeps `revealRow`).
+  resizes, until its size holds for 1.5 s (15 s at most) or the reader scrolls, taps or types (`setupAnchorHold`, listening in the capture phase, since an opened grid row's panel stops its clicks from bubbling; a row link keeps `revealRow`).
   `uv run --script scripts/report_links_land.py PAGE` clicks every trait index link at 1280 and 390 px and fails one
   more than 4 px off. **Never build markup as a string in a template**: with autoescape on, `~` escapes its string
   operands, so the caller line (`caller_rows`) showed `<span title=...>` as text on every opened row; write the
   tags out, and check-report now fails a tag shown as text. A unit's short form ends at the first `,` or `;` outside
-  brackets (`short_unit`). A unit naming the allele ("per G allele", "per C (13-T) allele") states a per-copy model
+  brackets (`short_unit`); *How it was measured* keeps the whole unit but its dose clause (`measured_unit`). A unit naming the allele ("per G allele", "per C (13-T) allele") states a per-copy model
   (`_PER_COPY_UNIT`). A heritability cell giving a bound ("under 20 %", "< 0.2", "at least 40 %") is words only,
   never a bar (`_HERITABILITY_BOUND`, scale `bound`). The tier legend names the module's own grades; an empty Study
   design column is left out; a grid search that leaves nothing says so.

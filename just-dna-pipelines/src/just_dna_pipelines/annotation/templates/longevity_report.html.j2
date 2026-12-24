@@ -1430,7 +1430,7 @@ function gridStatus(grid, shown) {
     grid.count.innerHTML = grid.narrowed ? "<strong>" + shown + "</strong> of " + total + noun + " match"
         : shown === total ? "Showing all <strong>" + total + "</strong>" + noun
         : "Showing the <strong>" + shown + "</strong> that matter most of " + total + noun
-          + ' <span class="grid-why" title="Read from a file, and among the strongest higher-risk or protective results, or in this table\'s best evidence tier, or among its largest effects.">(how chosen)</span>';
+          + ' <span class="grid-why" title="Read from a file, and, where the module marks higher risk or protection, among the strongest such results; or in this table\'s best evidence tier, or among its largest effects.">(how chosen)</span>';
     grid.more.hidden = grid.narrowed || !grid.important;
     // A table short enough to show whole has no such button: hidden, and without words a reader of the page's text meets
     // ("Show the 0 that matter most": the module seat's reviewer, 2026-12-24).
@@ -1770,7 +1770,7 @@ function setupAnchorHold() {
         if (!link || (link.getAttribute("onclick") || "").indexOf("revealRow") >= 0) return;
         const id = decodeURIComponent(link.getAttribute("href").slice(1));
         setTimeout(function() { hold(id); }, 0);
-    });
+    }, true);  // capture: an opened grid row's panel stops its clicks from bubbling ("What inferred means" missed by 7,429 px)
     if (location.hash) setTimeout(function() { hold(decodeURIComponent(location.hash.slice(1))); }, 0);
 }
 document.addEventListener("DOMContentLoaded", setupAnchorHold);
@@ -2074,7 +2074,7 @@ window.addEventListener("scroll", function() {
 
 {# A size drawn without a personal bar (`report_logic._study_estimate`): the study's estimate, never the reader's.
    A dot sits on a log axis centred on no effect; the reader's allele count is a separate line, never multiplied in. #}
-{% macro study_estimate(v) %}{% set e = v.effect_study %}<div class="study-estimate study-estimate-{{ e.kind }}" data-kind="{{ e.kind }}" title="No effect is drawn for you: {{ v.effect_missing }}.">{% if e.kind == "dot" %}<small class="study-dot-head">Study: <strong>{{ e.number }}×</strong> {{ e.words }} {{ e.per }} {{ e.allele }} · {{ e.side }}</small><span class="effect-dot-scale" role="img" aria-label="{{ e.label }}" title="{{ e.label }}: the study's estimate for one copy, not multiplied by yours"><span class="effect-bar-centre"></span><span class="effect-dot" style="left:{{ e.left }}%"></span></span><span class="effect-bar-ends"><span>{{ e.ends[0] }}×</span><span>1× · no difference</span><span>{{ e.ends[1] }}×</span></span><small class="dot-axis-note">Scale: {{ e.words }} in the study, from the lowest to the highest figure in this table</small>{% endif %}{% if e.text %}<small class="muted-note">{{ e.text }}</small>{% endif %}{% if e.kind != "unresolved" and v.effect_copies is not none and v.effect_allele %}<small class="muted-note">{% if v.restored %}Inferred, not read: {% elif v.sample_label %}{{ v.sample_label }} carries {% else %}You carry {% endif %}{% if v.strand_settled %}one copy of the version studied, whichever strand was used{% else %}{{ v.effect_copies }} of 2 {{ v.effect_allele }}{% endif %}</small>{% endif %}</div>{% endmacro %}
+{% macro study_estimate(v) %}{% set e = v.effect_study %}<div class="study-estimate study-estimate-{{ e.kind }}" data-kind="{{ e.kind }}" title="No effect is drawn for you: {{ v.effect_missing }}.">{% if e.kind == "dot" %}<small class="study-dot-head">Study: <strong>{{ e.number }}×</strong> {{ e.words }} {{ e.per }} {{ e.allele }} · {{ e.side }}</small><span class="effect-dot-scale" role="img" aria-label="{{ e.label }}" title="{{ e.label }}: the study's estimate for one copy, not multiplied by yours"><span class="effect-bar-centre"></span><span class="effect-dot" style="left:{{ e.left }}%"></span></span><span class="effect-bar-ends"><span>{{ e.ends[0] }}×</span><span>1× · no difference</span><span>{{ e.ends[1] }}×</span></span><small class="dot-axis-note">Scale: {{ e.words }} in the study, from the lowest to the highest figure in this module</small>{% endif %}{% if e.text %}<small class="muted-note">{{ e.text }}</small>{% endif %}{% if e.kind != "unresolved" and v.effect_copies is not none and v.effect_allele %}<small class="muted-note">{% if v.restored %}Inferred, not read: {% elif v.sample_label %}{{ v.sample_label }} carries {% else %}You carry {% endif %}{% if v.strand_settled %}one copy of the version studied, whichever strand was used{% else %}{{ v.effect_copies }} of 2 {{ v.effect_allele }}{% endif %}</small>{% endif %}</div>{% endmacro %}
 {# A module named in a sentence: "the Lipid Metabolism module", but a title that opens with "Your" stands alone
    ("Your genes and thinking", never "The Your genes and thinking module"; the module seat's review, 2026-12-24). #}
 {% macro module_named(name, capital=false) %}{% if name.startswith("Your ") %}<strong>{{ name }}</strong>{% else %}{% if capital %}The{% else %}the{% endif %} <strong>{{ name }}</strong> module{% endif %}{% endmacro %}

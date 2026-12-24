@@ -1861,7 +1861,10 @@ def study_design_words(design: object) -> str:
     ("gwas" under Study design on every row; the module seat's click-through, 2026-12-23) and its underscores as
     spaces. Text a module wrote in its own capitals is left alone."""
     text = str(design or "").replace("_", " ")
-    return _DESIGN_WORD.sub(lambda m: _DESIGN_ACRONYMS.get(m.group(0), m.group(0)), text)
+    # A genome-wide scan is said in words, the acronym kept after it for professionals: "GWAS" alone still stood under
+    # Study design (the module seat's substitute reviewer, sleep 1.0.9, 2026-12-24).
+    text = _DESIGN_WORD.sub(lambda m: _DESIGN_ACRONYMS.get(m.group(0), m.group(0)), text)
+    return re.sub(r"\bGWAS\b", "genome-wide scan (GWAS)", text)
 
 
 _NOT_SLUG = re.compile(r"[^a-z0-9]+")
@@ -2174,6 +2177,23 @@ def apply_study_estimates(variants: list[dict]) -> None:
         d["ends"] = (f"{math.exp(-span):.2f}", f"{math.exp(span):.2f}")
 
 
+_DOSE_CLAUSE = re.compile(
+    r"[,;]?\s*\b[Pp][Ee][Rr]\s+(?:[ACGT]+\s+(?:\([^)]*\)\s+)?)?(?i:copy|allele|effect\s+allele|additional\s+allele)\b.*$", re.S
+)
+
+
+def measured_unit(unit: str) -> str:
+    """What a measured value is measured in, for *How it was measured*: the whole unit without its source key and
+    without its dose clause, which the note states itself. Its commas stay: "a step between the answers slow, steady
+    and brisk, per copy of the effect allele" was cut to "a step between the answers slow", and a unit over 60
+    characters (reaction time's) was dropped (the module seat's substitute reviewer, sleep 1.0.9, 2026-12-24)."""
+    text = re.sub(r"\s*\((?:pmid|doi)-[^)]*\)", "", unit or "")
+    text = _DOSE_CLAUSE.sub("", text).strip(" ,;")
+    while text.endswith(")") and text.count(")") > text.count("("):
+        text = text[:-1].rstrip(" ,;")
+    return text
+
+
 def measure_note(variant: dict) -> dict:
     """How a row's effect was measured and against whom, from what the module states (Anton, 2026-12-24: "people by
     default think that odds are compared with heritability ... odds ratios say nothing" without their comparison).
@@ -2192,8 +2212,8 @@ def measure_note(variant: dict) -> dict:
     if key in _RATIO_MEASURES:
         what = ratio_words(measure).removeprefix("the ").capitalize()   # "Odds" or "Risk"
     else:
-        unit = short_unit(str(variant.get("effect_unit") or ""))
-        what = "A shift in a measured value" + (f" ({unit})" if unit and len(unit) <= 60 else "")
+        unit = measured_unit(str(variant.get("effect_unit") or ""))
+        what = "A shift in a measured value" + (f" ({unit})" if unit else "")
     model = None if _states_per_copy(variant) else genotype_model_copies(variant)
     version = f"the {allele} version" if allele else "the version studied"
     if _states_per_copy(variant):
