@@ -3,7 +3,21 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State at ~15:00 CET, 2026-12-24 (read this first; Anton present since ~14:15)
+## State at ~17:00 CET, 2026-12-24 (read this first; the 15:00 block below still holds where not replaced)
+
+- **The lead's 654699912 done in 65bf301** (headlines at most three significant digits, `effect.study_value` in the
+  manifest; no "your" on a cohort page, check-report's `_check_comparison_your`, 1,786 hits on the morning's
+  corrected page; a column's (i) never sorts). Replied 654705874.
+- **The lead's "to follow" items done in a655276**: mirror-letter bar says "whichever strand", key names it; a
+  study-figures-only table gets *How to read the effect column* (`effect_study_key`); "(how chosen)" on tap and Tab;
+  Close keeps its button in view, help names both buttons; a tall row link aligns to its top. Not done: the "only ,
+  per copy of T" tail (module text) and "GWAS meta analysis" gloss.
+- **Render round for lipid and skin:** job 7017202 renders the seven-person page at a655276 into
+  `runs/final7/fixed5/` (script `fixed7e.sbatch`). Then: `runs/final7/click5.py PAGE OUT` on the login node under
+  `nice -n 15` (`uv run --script`), pictures, post to the lead (the module seat's round) and in `new ui`/`comparison
+  report` with screenshots.
+
+## State at ~15:00 CET, 2026-12-24 (Anton present since ~14:15)
 
 - **Branch `cohort-ui`, not pushed** (desk #249 waits on Anton; it needs a rebase onto origin/main first: issue 50's
   fbecd77 and the 0.13.1 / registry 0.43.6 bumps are there). Today's commits on it, newest first: b019842 (README
