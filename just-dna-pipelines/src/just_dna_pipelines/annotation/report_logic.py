@@ -4179,6 +4179,8 @@ def readme_heritability(module_dir: Optional[Path]) -> list[dict]:
 # The data file just-dna-curation's `curate export` writes beside a module (its module seat, 2026-12-24, 115e3734):
 # `category,kind,low,high,status,groups,pmid,note`, one line per report section and estimate, `low`/`high` shares 0-1.
 HERITABILITY_FILE = "heritability.csv"
+# A note this short is printed beside its bar; a longer one waits in the fold.
+HERITABILITY_CAPTION_CHARS = 100
 # Each kind as the bar names it. `twin_or_family` (also written `twin`) and `common_variants` are shares of the
 # differences between people; `share_of_heritable` is a share of what is inherited (its denominator is the twin
 # figure), so it is never drawn on their scale (the module seat, 654536035: Dupuytren's 67 % would read as twice the
@@ -4251,6 +4253,9 @@ def estimate_bar(line: dict) -> dict:
            "low": None, "high": None, "text": "", "note": (line.get("note") or "").strip(),
            "pmid": (line.get("pmid") or "").strip(), "groups": (line.get("groups") or "").strip(),
            "short": (line.get("short") or "").strip()}
+    # What a reader sees beside the bar: the `short` cell, else a note short enough to read there. Several lines of one
+    # kind in one section (Lipid's three twin figures) were three identical labels until each said whose figure it is.
+    bar["caption"] = bar["short"] or (bar["note"] if len(bar["note"]) <= HERITABILITY_CAPTION_CHARS else "")
     if status != "found" or low is None or high is None or high < low:
         return {**bar, "text": HERITABILITY_STATUS_WORDS.get(status, HERITABILITY_STATUS_WORDS["unknown"])}
     shown = f"{_percent_text(low)} to {_percent_text(high)} %" if high > low else f"{_percent_text(low)} %"
