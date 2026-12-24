@@ -349,7 +349,8 @@ h2 {
 }
 /* The sticky tab bar covers the top of the window: anything scrolled to stops below it (`--tabbar-h`, set by
    setupReportTabs). */
-main.tabs-on .report-section, main.tabs-on .table-toolbar, main.tabs-on .table-search, main.tabs-on tr[id] {
+main.tabs-on .report-section, main.tabs-on .table-toolbar, main.tabs-on .table-search, main.tabs-on tr[id],
+main.tabs-on :is(h2, h3, h4)[id], main.tabs-on summary[id] {
     scroll-margin-top: calc(var(--tabbar-h, 3.5rem) + 0.75rem);
 }
 .table-search { scroll-margin-bottom: 1rem; }
@@ -365,6 +366,25 @@ main.tabs-on .report-section, main.tabs-on .table-toolbar, main.tabs-on .table-s
    360 px phone's 336, with no way to swipe to its end) wraps inside its own button. */
 .report-tab { flex: 0 1 auto; max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; border: 1px solid #b8c7d6; background: #fff; color: #243b53; border-radius: 5px; padding: 0.2rem 0.55rem; cursor: pointer; font: inherit; font-size: 0.82rem; line-height: 1.35; }
 main.tabs-on > [hidden] { display: none !important; }
+/* Each tab's topics in a list on the right (Livia, 2026-12-24: "for each tab in the report do a sidebar on the right where
+   we have main topics so we can click and not scroll all day through them"). Fixed beside the page on a wide window, a
+   fold at the top of the tab on a narrower one. Built by setupTabTopics from the tab's own headings. */
+.tab-topics { margin: 0 0 1rem; font-size: 0.84rem; }
+.tab-topics[hidden] { display: none !important; }
+.tab-topics > details { border: 1px solid #d9e2ec; border-radius: 6px; background: #fff; padding: 0.45rem 0.7rem; }
+.tab-topics summary { cursor: pointer; font-weight: 700; color: #243b53; }
+.tab-topics ol { list-style: none; margin: 0.4rem 0 0; padding: 0; }
+.tab-topics li { margin: 0; }
+.tab-topics li.topic-sub a { padding-left: 1.1rem; font-size: 0.8rem; }
+.tab-topics a { display: block; padding: 0.2rem 0.35rem; border-radius: 4px; color: #1f4f7a; text-decoration: none; line-height: 1.3; overflow-wrap: anywhere; }
+.tab-topics a:hover, .tab-topics a:focus { background: #e8f1fa; }
+.tab-topics a[aria-current="true"] { background: #1667a8; color: #fff; }
+@media screen and (min-width: 1280px) {
+    main.topics-on { padding-right: 262px; }
+    .tab-topics { position: fixed; right: max(16px, calc((100vw - 2000px) / 2)); width: 240px; top: var(--topics-top, 12px); max-height: calc(100vh - var(--topics-top, 12px) - 16px); overflow-y: auto; z-index: 4; margin: 0; }
+    .tab-topics summary { list-style: none; pointer-events: none; }
+    .tab-topics summary::-webkit-details-marker { display: none; }
+}
 .report-tab[aria-selected="true"] { background: #1667a8; border-color: #1667a8; color: #fff; }
 .report-tab:focus-visible { outline: 3px solid #6435c9; outline-offset: 2px; }
 .sample-label { display:inline-block; padding:0 .4rem; border-radius:4px; font-size:.78rem; font-weight:700; background:#e6ebfb; color:#243b8f; }
@@ -1678,6 +1698,89 @@ function activateReportTab(key) {
         button.tabIndex = on ? 0 : -1;
         if (on) showTabInBar(button);
     });
+    buildTabTopics(main);
+}
+
+// The open tab's headings (h2, h3, and anything marked data-topic) as links, read from the page each time a tab opens,
+// so a module's trait tables, the overview's parts and each person's gene results list themselves. A heading inside an
+// opened row, a closed fold or a drawn grid is not a topic; one with no id gets one. Fewer than two topics: no list.
+const TOPIC_SELECTOR = "h2, h3, [data-topic]";
+let topicLinks = [];
+
+function topicTitle(el) {
+    const text = (el.getAttribute("data-topic") || el.textContent || "").replace(/\s+/g, " ").trim();
+    return text.length > 70 ? text.slice(0, 67).replace(/\s+\S*$/, "") + "…" : text;
+}
+
+function buildTabTopics(main) {
+    const nav = main.querySelector ? main.querySelector(".tab-topics") : null;
+    if (!nav) return;
+    const list = nav.querySelector("ol");
+    list.innerHTML = "";
+    topicLinks = [];
+    let n = 0;
+    reportTabSections(main).filter(function(s) { return !s.hidden; }).forEach(function(section) {
+        section.querySelectorAll(TOPIC_SELECTOR).forEach(function(el) {
+            if (el.closest("tr.variant-detail, .tabulator, .tab-topics")) return;
+            const fold = el.closest("details");
+            if (fold && !fold.open && !(el.tagName === "SUMMARY" && el.parentElement === fold)) return;
+            const title = topicTitle(el);
+            if (!title) return;
+            if (!el.id) el.id = "topic-" + (section.id || "s") + "-" + (++n);
+            const li = document.createElement("li");
+            if (el.tagName === "H3") li.className = "topic-sub";
+            const a = document.createElement("a");
+            a.href = "#" + el.id;
+            a.textContent = title;
+            li.appendChild(a);
+            list.appendChild(li);
+            topicLinks.push({link: a, target: el});
+        });
+    });
+    nav.hidden = topicLinks.length < 2;
+    main.classList.toggle("topics-on", !nav.hidden);
+    nav.querySelector("summary").textContent = "In this tab (" + topicLinks.length + ")";
+    placeTabTopics();
+}
+
+function placeTabTopics() {
+    const main = document.querySelector("main.report-main.tabs-on");
+    const nav = main ? main.querySelector(".tab-topics") : null;
+    if (!nav || nav.hidden) return;
+    const wide = window.matchMedia("(min-width: 1280px)").matches;
+    const fold = nav.querySelector("details");
+    if (wide && !fold.open) fold.open = true;
+    const bar = main.querySelector(".report-tabs");
+    const top = Math.max(12, bar ? bar.getBoundingClientRect().bottom + 8 : 12);
+    main.style.setProperty("--topics-top", Math.round(top) + "px");
+    // The topic under the top of the window is marked, so the list says where the reader is.
+    let current = null;
+    topicLinks.forEach(function(t) {
+        if (t.target.offsetParent !== null && t.target.getBoundingClientRect().top < top + 60) current = t;
+    });
+    topicLinks.forEach(function(t) { t.link.setAttribute("aria-current", t === current ? "true" : "false"); });
+}
+
+function setupTabTopics(main, bar) {
+    if (!main.querySelector || !window.matchMedia) return;  // a page without a full DOM (the tests' stand-in) gets no list
+    const nav = document.createElement("nav");
+    nav.className = "tab-topics";
+    nav.setAttribute("aria-label", "Topics in this tab");
+    nav.hidden = true;
+    nav.innerHTML = "<details><summary>In this tab</summary><ol></ol></details>";
+    // A topic chosen on a narrow window folds the list again, so the page shows what was chosen.
+    nav.addEventListener("click", function(event) {
+        if (event.target.closest("a") && !window.matchMedia("(min-width: 1280px)").matches) nav.querySelector("details").open = false;
+    });
+    main.insertBefore(nav, bar.nextSibling);
+    let queued = false;
+    const later = function() {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(function() { queued = false; placeTabTopics(); });
+    };
+    window.addEventListener("scroll", later, {passive: true});
+    window.addEventListener("resize", later);
 }
 
 /* The bar scrolls sideways: bring the open tab into it without moving the page (scrollIntoView would). */
@@ -1738,8 +1841,12 @@ function setupReportTabs() {
     });
     main.insertBefore(bar, main.firstChild);
     main.classList.add("tabs-on");
+    setupTabTopics(main, bar);
+    // The bar covers the window's top only where it sticks (a wide, tall window); elsewhere it scrolls away, and a link
+    // that kept its height as a margin landed a phone's heading hundreds of pixels down.
     const measureBar = function() {
-        main.style.setProperty("--tabbar-h", bar.offsetHeight + "px");
+        const sticks = typeof getComputedStyle === "function" && getComputedStyle(bar).position === "sticky";
+        main.style.setProperty("--tabbar-h", (sticks ? bar.offsetHeight : 0) + "px");
     };
     measureBar();
     window.addEventListener("resize", measureBar);
@@ -2790,7 +2897,7 @@ window.addEventListener("scroll", function() {
     {% if multi_section %}
     <section class="report-section about-first" id="about" data-tab="overview">
         <details class="about-fold">
-            <summary>How to read this report</summary>
+            <summary data-topic="How to read this report">How to read this report</summary>
             {{ about_inner }}
         </details>
     </section>
