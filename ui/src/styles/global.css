@@ -670,3 +670,23 @@ body:has(.faq-page) { background: #f9fafb; }
 .local-model-settings .ui.form { max-width: 560px; }
 .local-model-settings .field small { display: block; margin-top: 3px; }
 .local-model-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+
+/* Under 768 px Fomantic stacks a table's cells; a table marked phone-labelled then names each cell after its column
+   (`data-label`, the person in the quality table) and leaves out a cell with nothing in it (`data-empty`), as the
+   report's phone cards do. Without it the members and quality tables read as loose values (the phone review,
+   2026-12-23). */
+@media (max-width: 767px) {
+  /* The label sits in the cell's left 38 %, the value flows as one text beside it (flex split a value of several
+     parts, a file name and its folder, into columns). */
+  .phone-labelled.ui.table:not(.unstackable) tbody tr > td[data-label] {
+    position: relative; padding-left: calc(38% + 1.2em) !important; overflow-wrap: anywhere;
+  }
+  .phone-labelled.ui.table:not(.unstackable) tbody tr > td[data-label]::before {
+    content: attr(data-label); position: absolute; left: 0.8em; width: 38%; font-size: 0.85em; font-weight: 700;
+    color: rgba(0, 0, 0, 0.55); overflow-wrap: anywhere;
+  }
+  /* The header's words are on every cell now; stacked, the header row read as a loose list above the cards. */
+  .phone-labelled.ui.table:not(.unstackable):has(tbody td[data-label]) > thead { display: none !important; }
+  .phone-labelled.ui.table:not(.unstackable) tbody tr > td[data-empty] { display: none !important; }
+  .phone-labelled.ui.table:not(.unstackable) tbody tr > td:first-child { font-weight: 700; }
+}

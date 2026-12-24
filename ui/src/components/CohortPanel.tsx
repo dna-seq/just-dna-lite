@@ -724,7 +724,7 @@ function AboutCohort(props: ViewProps & {
         )}
       </Show>
       <Show when={props.allIds.length > 0} fallback={<p class="muted">No sample yet. Add samples to compare them.</p>}>
-        <table class="ui very basic table members-table">
+        <table class="ui very basic table members-table phone-labelled">
           <thead>
             <tr><th>Sample</th><th>File</th><th>Genome</th><th>Sex</th><th>Licence</th><th>Modules</th><th>Where</th><th /></tr>
           </thead>
@@ -735,12 +735,12 @@ function AboutCohort(props: ViewProps & {
                 return (
                   <tr>
                     <td><b>{props.memberLabel(id)}</b></td>
-                    <td class="file-cell">{sample()?.sample ?? id.split("/").pop()} <span class="muted">({id.split("/")[0]})</span></td>
-                    <td>{(() => { const s = sample(); return s ? buildText(s) : "?"; })()}</td>
-                    <td>{sample()?.sex ?? ""}</td>
-                    <td>{sample()?.license ?? ""}</td>
-                    <td>{sample()?.annotated_modules.length ?? 0}</td>
-                    <td><i class="green check icon" aria-hidden="true" />On this machine</td>
+                    <td class="file-cell" data-label="File">{sample()?.sample ?? id.split("/").pop()} <span class="muted">({id.split("/")[0]})</span></td>
+                    <td data-label="Genome">{(() => { const s = sample(); return s ? buildText(s) : "?"; })()}</td>
+                    <td data-label="Sex" data-empty={sample()?.sex ? undefined : ""}>{sample()?.sex ?? ""}</td>
+                    <td data-label="Licence" data-empty={sample()?.license ? undefined : ""}>{sample()?.license ?? ""}</td>
+                    <td data-label="Modules">{sample()?.annotated_modules.length ?? 0}</td>
+                    <td data-label="Where"><i class="green check icon" aria-hidden="true" />On this machine</td>
                     <td class="row-actions">
                       <button type="button" class="ui mini basic button" onClick={() => props.onOpenSample(id)}>Open sample</button>
                       <Show when={props.editable}>
@@ -759,14 +759,14 @@ function AboutCohort(props: ViewProps & {
                 return (
                   <tr class="pending-row" classList={{ "gone-row": gone() }}>
                     <td><b>{props.memberLabel(id)}</b></td>
-                    <td class="file-cell">{id.split("/").pop()} <span class="muted">({id.split("/")[0]})</span></td>
+                    <td class="file-cell" data-label="File">{id.split("/").pop()} <span class="muted">({id.split("/")[0]})</span></td>
                     <td colspan="4" class="muted">{gone() ? "This sample was removed from this machine" : "Known once downloaded"}</td>
-                    <td>
+                    <td data-label="Where">
                       <Show when={gone()} fallback={<><i class="orange cloud download icon" aria-hidden="true" />To download</>}>
                         <i class="grey ban icon" aria-hidden="true" />Not here any more
                       </Show>
                     </td>
-                    <td class="row-actions">
+                    <td class="row-actions" data-empty={props.editable ? undefined : ""}>
                       <Show when={props.editable}>
                         <button type="button" class="ui mini basic button" disabled={busy()} onClick={() => void remove(id)}>
                           <i class="delete icon" aria-hidden="true" />Remove from cohort

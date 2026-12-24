@@ -174,7 +174,7 @@ export function SampleQualityTable(props: { members: { id: string; label: string
         <Match when={columns()}>
           {(cols) => (
             <div class="table-scroll-x">
-              <table class="ui celled compact definition table quality-table">
+              <table class="ui celled compact definition table quality-table phone-labelled">
                 <thead>
                   <tr>
                     <th />
@@ -191,7 +191,11 @@ export function SampleQualityTable(props: { members: { id: string; label: string
                         </td>
                         <For each={cols()}>
                           {(c) => (
-                            <td classList={{ muted: !c.qc || c.qc.status !== "ready" }}>
+                            // Stacked on a phone, each cell names its person (with more than one) and a cell with
+                            // nothing in it is left out: a member not read says so on the first measure only.
+                            <td classList={{ muted: !c.qc || c.qc.status !== "ready" }}
+                                data-label={cols().length > 1 ? c.label : undefined}
+                                data-empty={i() > 0 && (c.error || (c.qc && c.qc.status !== "ready")) ? "" : undefined}>
                               <Switch>
                                 <Match when={c.error}>{i() === 0 ? `Could not be read: ${c.error}` : ""}</Match>
                                 <Match when={c.qc && c.qc.status !== "ready"}>{i() === 0 ? "Not read yet: the file has not been normalized" : ""}</Match>
