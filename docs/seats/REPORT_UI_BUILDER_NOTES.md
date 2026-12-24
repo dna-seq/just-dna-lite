@@ -3,6 +3,22 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at ~16:50 CET, 2026-12-24 (read this first; the 17:00 block below was written before it and still holds where not replaced)
+
+- **Ancestry tab on the real backend: bef6557.** Fitted to `ancestry-models` 6601f94 (the lead's 654709595), clicked in the
+  scratch worktree `.worktrees/ancestry-try` (cohort-ui with ancestry-models merged, conflicts in report files taken from
+  cohort-ui; never commit there), API on port 3917 started by this session, script `runs/ancestry-ui/real.py BASE OUT`.
+  The sample list takes ~33 s on the main data, so wait. Posted to the lead (654717253) and `new ui` (654717340). Not
+  clicked: a Run from the tab (both genomes computed). Remove the scratch worktree and stop the API once the lead lands
+  its branch.
+- **Livia's three (comparison report):** a52bcab (no "They differ at" column; "Also in" lines bold), c7de1c8 (the tab is
+  *Gene types: positions read together*; she read it as a synthesis). **Asked Anton** (654714569, copy in human decisions
+  654714657): a cross-module *By gene* tab (b) or rename only (a). Default a, done; b built tonight unless he says no.
+  The curation lead offered its per-pair list of the 110 shared positions (654713422).
+- **Render round:** 890b3d3 job finished (`runs/final7/fixed5/`, 141,595 passed, 0 failed) but predates Livia's changes;
+  job 7017329 renders at c7de1c8 into `runs/final7/fixed6/` (`fixed7f.sbatch`). Then `click5.py`, post to the lead
+  (lipid/skin round, under 654699912) and in `comparison report` for Livia.
+
 ## State at ~17:00 CET, 2026-12-24 (read this first; the 15:00 block below still holds where not replaced)
 
 - **The lead's 654699912 done in 65bf301** (headlines at most three significant digits, `effect.study_value` in the
