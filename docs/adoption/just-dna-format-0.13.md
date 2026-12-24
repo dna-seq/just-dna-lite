@@ -24,10 +24,10 @@ ledger of its own.
 | 14 | Wrapped enricher CLI gains `alphagenome expression --plan` (RM610; § 3 pipelines 1) | adopted | `pipelines enrich` mounts `just_dna_enricher.cli` whole. The installed 0.13.0 carries `--plan` (`just_dna_enricher/cli/alphagenome_commands.py`) |
 | 15 | Injected clients and whole-result serialisation: `GwasClient` (RM616), `own_verification_records` (RM613), `SupplementDraftResult.report` and `group_kinds` (RM611, RM615) | not applicable | we inject no client and never `dataclasses.asdict` an enricher result |
 | 16 | ClinVar, MITOMAP, PubMind and CIViC drafts write `direction` and `stat_significance` (RM624) | not applicable now | existing rows are untouched. The next ClinVar panel rebuild drafts `direction` (`risk` or `neutral`), which makes those panels directional in the report (`module_is_directional`). Read its rendered page then |
-| 17 | `pathogenic` / `benign` mirror `clin_sig` from any source; read `clinvar` for ClinVar membership (RM640, RM641; § 2 change 5) | open | At a glance heads every (likely) pathogenic row "Variants ClinVar lists as disease-causing" from the effective `clin_sig`, never the `clinvar` flag (`report_logic.build_opening_summary`): [#50](https://github.com/dna-seq/just-dna-lite/issues/50). Its reach today was not measured |
+| 17 | `pathogenic` / `benign` mirror `clin_sig` from any source; read `clinvar` for ClinVar membership (RM640, RM641; § 2 change 5) | adopted | fbecd77 ([#50](https://github.com/dna-seq/just-dna-lite/issues/50)): At a glance and a row's detail name ClinVar only where the row's `clinvar` flag is set; `test_the_opening_summary_names_top_tier_or_pathogenic_results_read_first_and_inferred_apart`. No module built here had such a row (all ClinVar panels' pathogenic rows carry the flag) |
 | 18 | Match `citation_not_open_access` by code (RM634) | not applicable | just-module-creator's. Nothing here calls `lookup_citation` |
 | 19 | Warning text reworded, codes unchanged (RM632, RM635, RM636, RM649, RM655, RM657, RM662) | not applicable | nothing here matches warning prose (CLAUDE.md, "Never match warning prose") |
 | 20 | 0.13.1: the lock moves to the patch (RM664, RM602, RM651; no reader break) | open | the lock holds 0.13.0 as of f6dcfce (2026-12-24 08:40 UTC). The bump is the twin correspondence seat's, as 4cfacdc was |
 | 21 | 0.13.1: re-derive `resolution.csv` (RM602, and RM601 now in the derivation record) | not applicable | as row 4 |
 
-As of 2026-12-24 08:40 UTC two rows are open: 17 and 20.
+As of 2026-12-24 08:40 UTC one row is open: 20.
