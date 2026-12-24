@@ -76,7 +76,7 @@ leaves them alone. Agreed:
 | module releases | `docs/MODULE_RELEASE_0_7.md` and its predecessors (runbook, publish record, changelogs to publish); `docs/V1_PARITY.md`, each module's state |
 | the paper | `docs/manuscript/` (one folder per round, its comment ledger `comments.yaml`), worked through the manuscript plugin; benchmarks under `docs/manuscript/benchmarks/`, each with its protocol |
 | handoffs in | `plans/handoffs/` |
-| adoption ledgers | `docs/adoption/<package>-<version>.md`, one per upstream release this side adopts (below) |
+| adoption ledgers | `docs/adoption/<package>-<version>.md`, the pm's (`pm-winternewt`); this seat supplies the commits and tests |
 | upstream reports | the upstream's own inbox, below |
 
 ## Handing to other repositories
@@ -93,7 +93,7 @@ leaves them alone. Agreed:
 ## Receiving upstream releases: preview, adoption, ledger
 
 just-dna-lite receives from two producers, just-dna-compiler (format, compiler, enricher) and just-dna-registry, and
-has no pm on either side. The owner, 2026-12-21, through the seat-builder (handoff hand-1a1825f57cbc7bac41b1934b):
+has one pm, this side's `pm-winternewt` (from 2026-12-24), which holds the adoption ledgers. The owner, 2026-12-21, through the seat-builder (handoff hand-1a1825f57cbc7bac41b1934b):
 "release produces integration artifact, repo corr notifies downstream (who subscribed?) on preview ... downstream
 takes preview and release integration docs (liaison and pm/lead), builds the preview branch (on preview) which turns
 into adoption branch (on release cut)". The kit carries it as duties (kit D366, in the presets from the release after
@@ -101,7 +101,8 @@ v0.1.398); until this clone's pin carries them, these lines are the procedure. A
 
 - **Who hands what.** This side's correspondence, `correspondence-winternewt`, watches each upstream's draft
   integration note, runs the preview probe (our suite against the upstream's release branch, pins outside any tracked
-  file) and hands this seat the note at a named commit with the probe's result. A defect the probe finds goes to the
+  file) and hands the pm the note at a named commit with the probe's result. The pm sizes the adopting release, and this seat
+  builds an adoption it claimed. A defect the probe finds goes to the
   upstream's suggestions inbox before its cut. Whether this repository is on a producer's subscriber list is that
   producer's priming, changed there, never asked for by message.
 - **Preview branch.** On a handed preview, claim the adoption (`bin/claim.sh`, `_RM<n>` of its plan item) and build on
@@ -112,13 +113,13 @@ v0.1.398); until this clone's pin carries them, these lines are the procedure. A
   compiler, enricher, with the registry client where the format minor moves; CLAUDE.md "Dependency pins"), `uv lock`
   in the same commit, the note's "what changed since the preview" section worked, the suite at nice 18, the upstream's
   "After upgrading" steps read before the next cache pull, then merged and pushed as the grant says.
-- **Adoption ledger** (duty `adoption-ledger`, the overlay table on winternewt's desk). `docs/adoption/<package>-<version>.md`
+- **Adoption ledger**, the pm's (duty `adoption-ledger`, held by `pm-winternewt` from 2026-12-24): this seat gives it each row's commit and test as it builds. `docs/adoption/<package>-<version>.md`
   holds a row for every item of the upstream's note: **adopted** (the commit, and the test that pins it), **not
   applicable** (why), or **decided against** (where it was decided). The adoption is done only when every row is
   filled; the plan item's `done in` names the ledger.
 - **The twin.** Anton's side adopts the same releases (the 0.12 bump, 95d5a6e, came from its correspondence). The
   claim decides who builds an adoption, as for any item: when the twin claimed it first, this seat builds nothing of
-  it, but still fills its ledger, the rows naming the twin's commits (D9; winternewt, 2026-12-23: "b for now"). What
+  it, and the pm still fills its ledger, the rows naming the twin's commits (D9, D10). What
   this side adopts the twin learns from the forge and, where it moves the twin's work, through the embassy; no
   reconciliation (D4).
 

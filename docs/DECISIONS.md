@@ -125,3 +125,17 @@ the claim (D4). "For now": open to change once the twin's side has a seat for it
 
 Rejected: (a), which would put a duty on Anton's lead that its priming does not hold; (c), which would leave the
 adoptions the twin builds (format 0.12.1 in 95d5a6e) with no record of which upstream items were worked.
+
+## D10 — The adoption ledgers move to this side's pm, `pm-winternewt` (2026-12-24)
+
+Amends D9 in who holds the ledger, not in what it covers. winternewt, 2026-12-24, about 16:45 CET: "Add pm to
+just-dna-lite, just-vcf based". The seat-builder seated `pm-winternewt` and moved the duty `adoption-ledger` to it
+(the overlay table on winternewt's desk, 0f7ec21; handoff hand-7bbc8329c17c1f4d872521a8). Which duties an existing
+seat holds is the seat-builder's call (the kit's base, "Only a real fork goes to the person").
+
+Decided: `pm-winternewt` fills `docs/adoption/<package>-<version>.md` for every upstream release this repository
+adopts, the twin's builds included, as D9 says; `lead-winternewt` gives it each row's commit and test as it builds an
+adoption it claimed. Every ledger was filled at the move (87151f2).
+
+Rejected: keeping the ledger with `lead-winternewt`, which would leave the seat table and its priming disagreeing and
+two seats holding one duty.
