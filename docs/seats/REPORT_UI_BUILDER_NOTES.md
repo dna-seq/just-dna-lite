@@ -12,7 +12,19 @@ beside this file.
   study-figures-only table gets *How to read the effect column* (`effect_study_key`); "(how chosen)" on tap and Tab;
   Close keeps its button in view, help names both buttons; a tall row link aligns to its top. Not done: the "only ,
   per copy of T" tail (module text) and "GWAS meta analysis" gloss.
-- **Render round for lipid and skin:** job 7017202 renders the seven-person page at a655276 into
+- **Ancestry tab against the real backend: taken (654710038), not started.** The lead's 654709595 lists seven
+  differences from the contract on branch `ancestry-models` (tip 6601f94, local, not pushed): cohort GET
+  `{cohort_id, members: [{sample_id, species_refusal, models}]}`; population `result.ranked` (+ `broad_group_name`,
+  `note`; fine model `broad_groups`, `distance_threshold`, `sites`; superpopulation has `distance`/`close_to_panel`
+  null and `confident`); mixture `result.shares`, `markers{in_table,used,called,restored,absent,unreadable}`,
+  `absent_read_as`, `intervals`, `converged`, `note`, `reading` (the mandatory sentence); models list adds `version`,
+  `artefacts`; POST without `models` runs all installed, 400/409/404 as listed; cohort job `skipped`/`partial`;
+  `stale: true` still served. Must-have: with `close_to_panel: false` the "not close" line above, list headed
+  "nearest populations", probabilities muted (fine model: CEU/GBR 0.92 Anton, Tuscan 0.89 Livia). Try it: merge or
+  check out `ancestry-models` into a scratch worktree with this branch's `ui/`, the two public genomes under
+  `cohort-review/` have `ancestry.json`; `runs/ancestry-ui/shots.py` without `page.route`; post real pictures to the
+  lead and in `new ui`.
+- **Render round for lipid and skin:** job 7017202 (pending on the 320-core cap at 17:15) renders at 890b3d3 into
   `runs/final7/fixed5/` (script `fixed7e.sbatch`). Then: `runs/final7/click5.py PAGE OUT` on the login node under
   `nice -n 15` (`uv run --script`), pictures, post to the lead (the module seat's round) and in `new ui`/`comparison
   report` with screenshots.
