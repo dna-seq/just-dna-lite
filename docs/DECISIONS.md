@@ -139,3 +139,19 @@ adoption it claimed. Every ledger was filled at the move (87151f2).
 
 Rejected: keeping the ledger with `lead-winternewt`, which would leave the seat table and its priming disagreeing and
 two seats holding one duty.
+
+## D11 — One analysis build per species, the newest; everything older is lifted onto it (2026-12-24)
+
+Anton, 2026-12-24, in `#just-dna-lite > other species`, when the compiler team chose to enrich animal modules on the
+newest build only while curation's dog module and our test genomes sat on older ones: "let's just use latest highest
+qualities and recompute coordinates to them, too much headache to support old builds".
+
+Decided: each species has one analysis build: dog ROS_Cfam_1.0, cat F.catus_Fca126_mat1.0, cattle ARS-UCD2.0, horse
+EquCab3.0, mouse GRCm39 (human stays GRCh38). A module is written on that build, with the papers' positions
+recomputed and each row's reference base checked after the lift. A sample on an older build is lifted at
+normalization where a chain is installed (the dog's CanFam3.1 today) and refused naming the analysis build where
+none is. The per-species Ensembl files are built and published for these builds only.
+
+Rejected: publishing and matching older builds beside the newest (two sets of modules, files and tests per species).
+The cost taken: a lifted sample loses the rows the chain cannot carry (8 % of a real dog genome) and gets no
+inferred results, and a paper's position is no longer the one a reader finds in the module.
