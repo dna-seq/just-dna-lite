@@ -1279,6 +1279,34 @@ class TestPositionJoinRequiresRefAgreement:
         assert result["start"].to_list() == [206773552]
         assert result["clin_sig"].to_list() == ["pathogenic"]
 
+    def test_the_rsid_join_requires_ref_agreement_too(self, tmp_path):
+        """A lead table with no positions joins on rsID and genotype; a deletion row and an SNV under one rsID
+        can spell the same genotype, and the module's `ref` is what tells them apart."""
+        from just_dna_pipelines.annotation.hf_logic import annotate_vcf_with_module_weights
+
+        lead = tmp_path / "weights.parquet"
+        pl.DataFrame({
+            "module": ["panel", "panel", "panel"],
+            "rsid": ["rs1", "rs2", "rs3"],
+            "chrom": [None, None, None], "start": [None, None, None],
+            "ref": ["ATCT", "T", None],                  # rs1 is a deletion ATCT>A; rs3 states no ref
+            "genotype": [["A", "A"], ["C", "T"], ["G", "G"]],
+            "clin_sig": ["pathogenic", "benign", "benign"],
+        }, schema_overrides={"chrom": pl.String, "start": pl.Int64, "ref": pl.String}).write_parquet(lead)
+        info = ModuleInfo(name="panel", repo_id="org/repo", path=str(tmp_path), weights_url=str(lead))
+        vcf = pl.LazyFrame({
+            "chrom": ["7", "1", "2"], "start": [100, 200, 300],
+            "rsid": ["rs1", "rs2", "rs3"],
+            "ref": ["A", "T", "C"],                       # rs1 here is an A/A reference-like record, no deletion
+            "alt": ["G", "C", "G"],
+            "genotype": [["A", "A"], ["C", "T"], ["G", "G"]],
+        })
+        out, _, _ = annotate_vcf_with_module_weights(vcf, "panel", tmp_path / "out.parquet", module_info=info)
+        result = pl.read_parquet(out).filter(pl.col("module").is_not_null())
+        # rs1 matched on rsID and letters alone and would read as two copies of the deletion; rs3 states no ref.
+        assert sorted(result["rsid_panel"].to_list() if "rsid_panel" in result.columns else result["rsid"].to_list()) == ["rs2", "rs3"]
+        assert "pathogenic" not in result["clin_sig"].to_list()
+
     @pytest.mark.parametrize(
         "vcf_ref,vcf_alt,mod_ref,mod_alt,ref_agrees",
         [

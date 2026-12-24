@@ -610,7 +610,9 @@ was lost in the report, not here.
 - **Contigs go through `just_dna_format.vrs.normalize_chrom`**, mapped over distinct contigs as one
   vectorized replace. A `^chr` strip turns `chrM` into `M` and silently drops all mtDNA.
 - **The rsid join explodes semicolon-separated VCF IDs** (`_vcf_rsid_join_keys` → `_rsid_join_key`,
-  dropped after the join).
+  dropped after the join). It requires `ref` agreement too, where the module states one: an rsID and a genotype say
+  which letters, not which event, so a deletion row and an SNV under one rsID can spell the same genotype (the compiler
+  team's note on format 0.14, 2026-12-24). `TestPositionJoinRequiresRefAgreement` holds both joins.
 - **A local module URL is a bare path, never `file://`** (`hf_modules._build_url`): `file://C:/…` parses
   `C:` as a host. Ask `local_module_path` / `is_local_module_url`, never `startswith("/")`. Tests:
   `just-dna-pipelines/tests/test_local_module_urls.py`.

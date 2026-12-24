@@ -391,6 +391,23 @@ def annotate_vcf_with_module_weights(
                 how="left",
                 suffix=f"_{module_name}"
             ).drop(_RSID_KEY)
+            # The rsID and genotype say which letters, not which event: a deletion row and an SNV under one
+            # rsID can spell the same genotype. Where the module states a `ref`, the record's must agree, as
+            # on the position join (the compiler team's note on format 0.14, 2026-12-24: without it a person
+            # lacking a deletion can read as carrying two copies). A table that states no `ref` joins as before.
+            module_ref = f"ref_{module_name}"
+            if module_ref in annotated_lf.collect_schema().names():
+                ref_agrees = pl.col(module_ref).is_null() | (pl.col(module_ref) == pl.col("ref"))
+                discarded = annotated_lf.filter(~ref_agrees).select(pl.len()).collect().item()
+                if discarded:
+                    action.log(
+                        message_type="info",
+                        step="ref_mismatch_discarded",
+                        module=module_name,
+                        num_discarded=discarded,
+                        reason="matched rsID and genotype but the module states a different ref allele",
+                    )
+                annotated_lf = annotated_lf.filter(ref_agrees)
         else:
             # Join on position (chrom, start) + genotype
             # HF modules use 'start' for position, VCF also uses 'start' after polars-bio parsing
