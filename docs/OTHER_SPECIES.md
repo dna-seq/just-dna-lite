@@ -16,24 +16,28 @@ Each statement is marked **measured** (run here, on the files named) or **assume
 - **Synthetic** VCFs written by `just-dna-pipelines/tests/species_fixtures.py`: real chromosome lengths
   (CanFam3.1, Felis_catus_9.0), seeded calls. These are what the tests run.
 - **Five public genomes**, one per species, read on this machine only. They are not in the repository, nothing
-  derived from them is, and they are not redistributed (four state no licence). Each was run thinned to one
-  record in 200 (the horse one in 400), header whole, through `normalize_vcf` and the engine; the full files
-  are listed under "Not checked" unless a line says otherwise.
+  derived from them is, and they are not redistributed (four state no licence). Each was run whole through
+  `normalize_vcf` with the repository's quality filters, then through the engine.
 
-| Species | File's shape | Assembly, and how it was known | Records kept by the quality filter |
-|---|---|---|---|
-| Dog | GATK HaplotypeCaller, 1 sample. Header contigs are GenBank accessions (`CM000001.3`) with lengths; rows say `chr1`. No row on X | CanFam3.1, from the chromosome lengths (39 match) | 17,230 of 30,227 (57%); all 12,997 dropped have depth under 10 |
-| Cat | GATK GenotypeGVCFs, 1 sample. Header and rows are RefSeq accessions (`NC_058368.1`), with lengths | F.catus_Fca126_mat1.0, from the lengths (19 match) | 50,065 of 51,967 (96%) |
-| Cow | bcftools, 1 sample. Bare names (`1` … `29`, `X`), no length in the header, reference called `genome.fa` | ARS-UCD1.2, **declared** in the sample's details; refused without it | 22,336 of 25,730 (87%) |
-| Horse | GATK joint calls, 6 samples. `chr1` names with lengths | EquCab3.0, from the lengths (32 match); refused until one sample is named | Sample `ARB`: 25,446 of 48,710 (52%); 19,452 dropped have depth under 10 |
-| Mouse | bcftools (Mouse Genomes Project, an inbred strain). Bare names with lengths | GRCm38, from the lengths (21 match) | 25,383 of 29,362 (86%) |
+| Species | File's shape | Assembly, and how it was known | Records kept by the quality filter | Time |
+|---|---|---|---|---|
+| Dog | GATK HaplotypeCaller, 1 sample. Header contigs are GenBank accessions (`CM000001.3`) with lengths; rows say `chr1`. No row on X | CanFam3.1, from the chromosome lengths (39 match) | 3,432,093 of 6,045,274 (57%); all 2,613,181 dropped have depth under 10 | 39 s |
+| Cat | GATK GenotypeGVCFs, 1 sample. Header and rows are RefSeq accessions (`NC_058368.1`), with lengths | F.catus_Fca126_mat1.0, from the lengths (19 match) | 10,020,229 of 10,393,328 (96%) | 110 s |
+| Cow | bcftools, 1 sample. Bare names (`1` … `29`, `X`), no length in the header, reference called `genome.fa` | ARS-UCD1.2, **declared** in the sample's details; refused without it | 4,480,990 of 5,145,948 (87%) | 73 s, the copy and second read included |
+| Horse | GATK joint calls, 6 samples. `chr1` names with lengths | EquCab3.0, from the lengths (32 match); refused in 0.2 s until one sample is named | Sample `ARB`: 10,123,460 of 19,483,661 (52%); 7,812,840 dropped have depth under 10 | 194 s |
+| Mouse | bcftools (an inbred strain). Bare names with lengths | GRCm38, from the lengths (21 match) | 5,079,699 of 5,872,394 (87%) | 53 s |
+
+Times are one run each on 8 cores of a shared cluster node.
 
 The default depth floor of 10 was left as it is. On the two low-coverage files it drops about half the
 records; the count is in the normalization's metadata (`rows_before_filter`, `rows_after_filter`) and the
 dropped records are kept beside the parquet, as for a human file.
 
 On each of the five, a module made from 200 of the file's own calls matched 200 of 200 rows, on every
-chromosome it touched (measured; the dog's `annotation_modules` and the others' turned on inside the check).
+chromosome it touched: the cow's 23 to 26 and X, the cat's A1 to F2 (measured; each species'
+`annotation_modules` turned on inside the check). Nothing was restored and the human mask was not asked for,
+although just-vcf typed the dog, cow and horse files `wgs` with `absence_means: weak_reference`, which for a
+human file allows restoration.
 
 ## What was found before the change
 
@@ -144,8 +148,8 @@ against a real identifier, so none is built.
 ## Not turned on
 
 `annotation_modules` stays off for every species but human. No module of another species exists in the store
-yet (the first dog module, on CanFam3.1, is being written), the Reflex and new UI paths were not run in a
-browser, and the real files were run thinned. Turning a species on is one line in `species.SPECIES`; the
+yet (the first dog module, on CanFam3.1, is being written), and the Reflex and new UI paths were not run in a
+browser. Turning a species on is one line in `species.SPECIES`; the
 tests in `test_other_species_samples.py` run with it on.
 
 For that first dog module: CanFam3.1 has no assembled Y (the table has none), its five genes are on
@@ -166,9 +170,9 @@ not requests.
 3. **The facet withholds the reference's file name** (`reference: "<file>"`, and `<file>` in
    `method_steps`), which for a file without contig lengths is the only place the header names its assembly.
    Meanwhile we read the header's `##reference` and command lines ourselves.
-4. **`callset_type` counts human autosomes**: a synthetic cat file's reason reads "0 autosome(s)". We do not
-   read `callset_type` for another species. (The thinned real files were typed `wes` or left untyped, which
-   the thinning alone may explain.)
+4. **`callset_type` counts human autosomes**: a synthetic cat file's reason reads "0 autosome(s)", and the
+   real cat and mouse whole genomes came out untyped (`callset_type` null) where the dog, cow and horse ones
+   were typed `wgs`. We do not read `callset_type` for another species.
 5. The spill cache is keyed by the source file, so a file read once with the PLINK aliases keeps that reading;
    this is why our copy is a new file and not a changed setting.
 
@@ -187,8 +191,9 @@ not requests.
 
 ## Not checked
 
-- The five real files at full size, unless the hand-over of this work says they finished: time, memory, and
-  the size of the copy a bare-named file needs (as large as the file unpacked).
+- Memory during normalization of the real files, and the size of the copy a bare-named file needs (as large
+  as the file unpacked; the cow's was not measured).
+- A report rendered from a real file: the engine was run on them, the report only on the synthetic dog.
 - The cat's INDEL file and the mouse's indel file (only the SNV files were run).
 - The other five samples of the horse file; what a single sample's rows of a joint call look like where it is
   homozygous for the reference (they are in the file as called rows, and were not examined).
