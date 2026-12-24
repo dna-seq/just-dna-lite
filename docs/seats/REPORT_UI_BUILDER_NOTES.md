@@ -3,16 +3,25 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State at 07:55 CET, 2026-12-24 (after a /clear; read this first)
+## State at 08:40 CET, 2026-12-24 (read this first)
 
-- **Branch `cohort-ui` rebased onto origin/main f6dcfce: 29 commits, not pushed** (desk #249's command unchanged).
-  Report tests after the rebase: 555 passed, 6 skipped.
-- **The final seven-person report is running: job 7013022** (7012991 canceled: HF offline stopped the PRS distributions download) (the data disk's `runs/final7/final7.sbatch`, log
-  `final7-<job>.log` beside it, 8 CPUs, nice 100). Its own installation: `JUST_DNA_PIPELINES_OUTPUT_DIR` and
-  `DAGSTER_HOME` under `runs/final7/inst/`, the 20 just-dna-seq modules at the store's latest (`install.py`; cognitive
-  is not in prod), users `cohort-final` and `ofamily-final`; the shared `data/interim/registered_modules` untouched.
-  Then: `click.py` on the page, check-report's line in the log, post to `comparison report` and the direct message
-  to the same people as last time (654505393).
+- **Branch `cohort-ui`: 32 commits on origin/main f6dcfce, not pushed** (desk #249's command unchanged).
+- **Final seven-person report:** annotations done by job 7013022 in the run's own installation (the data disk's
+  `runs/final7/`: `install.py` put the 20 just-dna-seq store modules at their latest there; `final7.sbatch`; users
+  `cohort-final`, `ofamily-final`; no module skipped or failed; check-report on its page 41159 passed, 0 failed, 6161
+  not assessed). The comparison is being rendered again from 2f79271 (job 7013356, `compare7.sbatch`), so it carries
+  the three fixes below. **Next:** click it (`runs/cohort7-work/click.py`), look at 390 px (studies table in an
+  opened row, the dot axis), then post to `#just-dna-lite > comparison report` and one direct message to the same
+  people as last time (654505393), with the zip.
+- **2f79271** (the lead's 654605468, the module seat's reviewer): tables in an opened row labelled for a phone, no
+  "The Your ... module", the study dot's axis ends labelled. Told the lead (654607758); it relays to the module seat.
+- **Comparison manifest rows for check-report (the lead's 654601748, 654602512), agreed, not built:** manifest
+  `rows`: one per compared position, `{"module", "group", "row_target", "people": {label: run_manifest._variant_record
+  or null}, "why_none": {label: reason}}`, plus `"rows_recorded": true`; `people` in the page's column order, labels
+  exactly the column heads; each person's cell on the page carries `data-row` (= row_target) and `data-person` (=
+  label). The lead writes the checker once I name the commit. Build after the render above.
+- An unfinished thought: a run with `HF_HUB_OFFLINE=1` cannot fetch just-prs's `prs-percentiles` distributions, so
+  never set it for a run that scores.
 
 ## State at 08:30 CET, 2026-12-24 (read this first; the 07:30 block below is history)
 
