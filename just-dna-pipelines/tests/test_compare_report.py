@@ -478,7 +478,7 @@ def test_a_person_with_no_copy_of_the_effect_allele_is_named_too() -> None:
             for genotype in (["C", "T"], ["C", "C"])]
     merged = compare_report.merge_module([_module([rows[0]]), _module([rows[1]])], ["Anton", "Livia"])
     texts = {v["sample_label"]: v["effect_bar"]["text"] for v in merged["variants"]}
-    assert texts["Livia"].startswith("Livia carries no copy of the effect allele") and "your" not in " ".join(texts.values()).lower()
+    assert texts["Livia"].startswith("Livia carries no copy of T, the version studied") and "your" not in " ".join(texts.values()).lower()
 
 
 def test_each_persons_block_names_them_and_reads_their_own_ancestry(monkeypatch, tmp_path) -> None:

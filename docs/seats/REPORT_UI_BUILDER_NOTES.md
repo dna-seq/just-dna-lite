@@ -13,7 +13,7 @@ beside this file.
   made-up seven-person family; `shots.py BASE OUT`). Server stopped.
 - **When `exomes-kinship` lands:** click the Family tab, Run and Details through on real pairs (not the stub); style the
   comparison report's relatedness table (item 4) once the lead's template has it.
-- **Next:** the three sleep items (below), then column filters, check-report's 50 failures, the map.
+- **Sleep items committed, tests pass (601), NOT yet viewed on the page:** the data disk's `runs/sleep-items/` has the pair rendered with them (`out/`) and `check.py PAGE OUT` (pass an absolute PAGE; its grid row click still needs fixing). View, post pictures to the lead (654805276), then: column filters, check-report's 50 failures, the map.
 
 ## State at ~00:00 CET, 2026-12-25 (Anton present; read this first)
 

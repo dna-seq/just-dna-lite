@@ -1954,7 +1954,13 @@ def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
             return f"You carry no {allele}: the study's {times(per_copy)} is for {who}"
         return f"{times(per_copy)} for {who}, like you"
     if copies == 0:
-        return f"None of your copies is the effect allele ({times(per_copy)} per copy in the study)"
+        # The version by its letter and a beta with its unit (the module seat's sleep review, 2026-12-24: a phone card
+        # read "(+0.013 per copy in the study)" with no unit, and "effect allele" is a term no reader was told).
+        allele = str(variant.get("effect_allele") or "")
+        version = f"{allele}, the version studied" if allele else "the version studied"
+        unit = "" if kind == "log-ratio" else short_unit(measured_unit(str(variant.get("effect_unit") or "")))
+        figure = f"{times(per_copy)} {unit}".strip() if unit else times(per_copy)
+        return f"You carry no copy of {version} ({figure} per copy in the study)"
     # The effect once (three simulated readers, 2026-12-21: "1.04× for 1 copy (1.04× per copy)" said it twice).
     if copies == 1:
         # Mirror letters, one of each (`_strand_settled`): one copy whichever strand, said on the bar itself, since the

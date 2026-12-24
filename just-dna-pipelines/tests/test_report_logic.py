@@ -2541,6 +2541,21 @@ def _effect_row(rsid: str, genotype: list[str], size: float | None, measure: str
             "trait_efo_id": trait, "effect_unit": unit, "flags": flags or ["tier:B"]}
 
 
+@pytest.mark.parametrize("unit, shown", [
+    ("hours of sleep duration, per copy of G", "+0.013 hours of sleep duration per copy in the study"),
+    ("per copy of the effect allele", "+0.013 per copy in the study"),
+])
+def test_a_person_with_no_copy_reads_the_letter_and_the_beta_s_unit(unit: str, shown: str) -> None:
+    """The module seat's sleep review, 2026-12-24: a card read "(+0.013 per copy in the study)" without its unit, and
+    named the "effect allele", a term no reader was told."""
+    rows = [_build_variant(_effect_row("rs1", ["C", "C"], 0.013, "beta", allele="G", unit=unit), {}),
+            _build_variant(_effect_row("rs2", ["G", "G"], 0.02, "beta", allele="G", unit=unit), {})]
+    apply_effect_bars(rows)
+    text = rows[0]["effect_bar"]["text"]
+    assert text == f"You carry no copy of G, the version studied ({shown})"
+    assert "effect allele" not in text
+
+
 def test_an_odds_ratio_bar_is_copies_times_log_or_scaled_to_the_largest_two_copy_effect() -> None:
     rows = [_build_variant(_effect_row("rs1", ["T", "T"], 2.0, "OR"), {}),
             _build_variant(_effect_row("rs2", ["C", "T"], 1.1, "OR"), {}),
@@ -2555,7 +2570,8 @@ def test_an_odds_ratio_bar_is_copies_times_log_or_scaled_to_the_largest_two_copy
     assert rows[2]["effect_bar"]["width"] == 0 and rows[2]["effect_bar"]["tone"] == "neutral"
     assert rows[3]["effect_bar"]["offset"] < 0 < rows[0]["effect_bar"]["offset"]
     assert "4× the odds, 2 copies (2× the odds each)" in rows[0]["effect_bar"]["text"] and "OR" not in rows[0]["effect_bar"]["text"]
-    assert rows[2]["effect_bar"]["text"].startswith("None of your copies is the effect allele")
+    assert rows[2]["effect_bar"]["text"].startswith("You carry no copy of ")
+    assert "effect allele" not in rows[2]["effect_bar"]["text"]
     assert "no change" not in rows[2]["effect_bar"]["text"]
 
 
@@ -2612,6 +2628,9 @@ def test_the_bar_is_the_first_column_and_the_database_fields_are_folded() -> Non
     for label in ("Ref allele", "Known alt alleles", "Method", "Priority, on the module's own scale",
                   "Effect measure", "Trait ontology term (EFO or MONDO)"):
         assert f">{label}</th>" in fold
+    # Whom the measure compares and whose the method is (the module seat's sleep review, 2026-12-24).
+    assert "each copy compared with one copy fewer of the T version" in fold or "compared with people" in fold
+    assert "GWAS (how the source study found this position" in fold
     assert html.count('class="effect-bar-key"') == 1
     assert int(re.search(r'<tr class="variant-detail"[^>]*><td colspan="(\d+)"', html).group(1)) == header.count("<th")
 

@@ -515,6 +515,7 @@ table.compare-overview th.person-group { text-align: center; }
 .table-toggle { scroll-margin-top: calc(var(--tabbar-h, 0px) + 0.75rem); }
 .grid-why { position: relative; border-bottom: 1px dotted currentColor; cursor: help; }
 .grid-why:focus { outline: 2px solid var(--blue, #2185d0); outline-offset: 2px; }
+.grid-why.tip-end:hover::after, .grid-why.tip-end:focus::after { left: auto; right: 0; }
 .grid-why:hover::after, .grid-why:focus::after { content: attr(data-tip); position: absolute; top: 1.4rem; left: 0; z-index: 60; width: max-content; max-width: min(19rem, 80vw); padding: 0.5rem 0.65rem; border-radius: 6px; background: #1f2933; color: #fff; font-size: 0.8rem; font-weight: 400; line-height: 1.4; white-space: normal; }
 .grid-toggle[aria-pressed=true] { background: #e3f0fa; border-color: #1a69a4; color: #1a4f7a; font-weight: 700; }
 .grid-count { margin-left: auto; color: var(--muted, #52606d); font-size: 0.88rem; }
@@ -1495,6 +1496,17 @@ function markImportantRows(rows) {
     return marked === rows.length ? 0 : marked;
 }
 
+// A "(how chosen)" note near the window's right edge opens its tip leftward: anchored at its left it ran past the edge at
+// 1280 px, x 1168 to 1472 (the module seat's sleep review, 2026-12-24).
+function placeGridWhyTip(event) {
+    const why = event.target && event.target.closest ? event.target.closest(".grid-why") : null;
+    if (!why) return;
+    const tip = Math.min(19 * 16, window.innerWidth * 0.8);
+    why.classList.toggle("tip-end", why.getBoundingClientRect().left + tip > document.documentElement.clientWidth - 8);
+}
+document.addEventListener("mouseover", placeGridWhyTip);
+document.addEventListener("focusin", placeGridWhyTip);
+
 function gridStatus(grid, shown) {
     const total = grid.rows.length;
     const noun = total === 1 ? " position" : " positions";
@@ -2432,12 +2444,15 @@ window.addEventListener("scroll", function() {
                 {% if v.alt %}<tr><th title="Every alternate allele the variant record lists at this position; the study may have compared only one of them.">Known alt alleles</th><td>{{ v.alt }}</td></tr>{% endif %}
                 {{ variant_detail_row("Effect allele", v.effect_allele) }}
                 {{ variant_detail_row("Effect size", v.effect_size) }}
-                {{ variant_detail_row("Effect measure", v.effect_measure_words or v.effect_measure) }}
+                {# Who a measure compares and whose a method is (the module seat's sleep review, 2026-12-24: "odds ratio (OR)" and
+                   "gwas-lead" said nothing of whom they were about). #}
+                {% set measure_versus = v.measure_note.versus if v.measure_note and v.measure_note.stated else "" %}
+                {{ variant_detail_row("Effect measure", ((v.effect_measure_words or v.effect_measure) ~ "; " ~ measure_versus) if (v.effect_measure and measure_versus) else (v.effect_measure_words or v.effect_measure)) }}
                 {{ variant_detail_row("Effect unit", v.effect_unit) }}
                 {{ variant_detail_row("Statistical significance", v.stat_significance) }}
                 {{ variant_detail_row("p-value", v.p_value) }}
                 {{ variant_detail_row("Population", v.population) }}
-                {{ variant_detail_row("Method", v.method) }}
+                {{ variant_detail_row("Method", (v.method ~ " (how the source study found this position, not how your file was read)") if v.method else "") }}
                 {# The format gives `priority` no meaning (free text; Longevity Map writes numbers like 0.14),
                    so it is named as the module's own scale, like the tier badge (RM14). #}
                 {{ variant_detail_row("Priority, on the module's own scale", v.priority) }}

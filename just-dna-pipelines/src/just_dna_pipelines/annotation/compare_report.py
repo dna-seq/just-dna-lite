@@ -251,8 +251,7 @@ def merge_module(mods: list[dict], labels: list[str],
         bar = v.get("effect_bar")
         if bar and bar.get("text"):
             bar["text"] = bar["text"].replace("You carry", f"{v['sample_label']} carries").replace(
-                ", like you", f", like {v['sample_label']}").replace(
-                "None of your copies is", f"{v['sample_label']} carries no copy of")
+                ", like you", f", like {v['sample_label']}")
         _name_in_ai_links(v.get("ai_explain_links"), v["sample_label"])
     # Each person's risk anchors were numbered in their own report, so two people shared ids; one anchor per position
     # now, the row every person's higher-risk chip at that position opens.
