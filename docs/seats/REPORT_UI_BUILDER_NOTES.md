@@ -3,6 +3,19 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at ~23:30 CET, 2026-12-24 (Anton present; read this first)
+
+- **Pushed ab68846: the Files tab's tables in Tabulator** (`ui/src/components/DataGrid.tsx`, `FileTable` in
+  `SampleFiles.tsx`; `tabulator-tables` 6.7.1 in `ui/package.json`). Posted with six pictures (654804251, topic
+  `large tables`). Asked the lead for a `filter=COLUMN:TEXT` parameter on the three table routes (654804316, `wait:`).
+  Scratch: the data disk's `runs/tabulator/` (`serve.sh` on port 3920 over the main clone's data, `shots.py BASE OUT`
+  clicks it, `header.py`). Server running there (pid in `server.pid`); stop it when done.
+- **Next, in order:** By score in Tabulator (`CohortPrs.tsx` and the sample's), then the score picker; header filters
+  once the lead's parameter lands; then the old items 2 to 4 below (check-report's 50 failures, the app chart's label
+  overlap, the map).
+- Small, to fix: on a phone the Files tab's *Data files* heading breaks into "Dat / a / files" beside the two export
+  buttons.
+
 ## State at ~22:15 CET, 2026-12-24 (Anton present again since ~21:50; read this first)
 
 - **Pushed 9e24f14: species icons, option B** (`ui/src/components/SpeciesIcon.tsx`, generated from the data disk's
