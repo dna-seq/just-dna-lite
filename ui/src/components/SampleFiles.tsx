@@ -185,7 +185,7 @@ export function SampleFiles(props: { sample: SampleInfo; readOnly: boolean }) {
       </Switch>
 
       <div class="list-heading files-heading">
-        Data files <Show when={files()}>{(list) => <span class="ui mini circular label">{list().length}</span>}</Show>
+        <span class="files-title">Data files <Show when={files()}>{(list) => <span class="ui mini circular label">{list().length}</span>}</Show></span>
         <span class="spacer" />
         <Show when={!props.readOnly && (files()?.length ?? 0) > 0}>
           <button type="button" class="ui small basic button" classList={{ loading: exporting() }} disabled={exporting()}

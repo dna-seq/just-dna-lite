@@ -590,7 +590,8 @@ body:has(.faq-page) { background: #f9fafb; }
 .filter-stats .ui.label { margin: 0; }
 .files-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .files-actions .ui.button, .files-heading .ui.button { margin: 0; }
-.files-heading { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
+.files-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
+.files-heading .files-title { white-space: nowrap; }
 .files-heading .spacer { flex: 1; }
 .file-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .file-row { padding: 8px 2px; border-top: 1px solid #eee; }
@@ -830,3 +831,9 @@ body:has(.faq-page) { background: #f9fafb; }
 }
 .family-fields input, .family-fields select { box-sizing: border-box; max-width: 100%; width: 100%; }
 .family-fields select { height: 38px; padding: 0 10px; border: 1px solid rgba(34, 36, 38, 0.15); border-radius: 4px; background: #fff; }
+/* On a phone a data file's buttons go under its name: beside it they squeezed the name to a few letters a line. */
+@media (max-width: 600px) {
+  .file-row-top { flex-wrap: wrap; }
+  .file-row-top .file-name { flex: 1 1 calc(100% - 48px); min-width: 0; overflow-wrap: anywhere; }
+  .file-row-top .ui.button:first-of-type { margin-left: 38px; }
+}
