@@ -197,6 +197,11 @@ class RestorationContext:
     # reference genotypes included, so a position it does not list was not tested, and nothing is inferred
     # there. Coverage then says `not_on_chip`, never `restoration_off`: the reason is the chip, not a gate.
     chip_refused: str = ""
+    # Positions where the file itself gives the reference genotype as a record (`reference_genotype_expr`):
+    # every other row of a chip export, the `0/0` records of a VCF that writes them. A module with no row for
+    # the reference genotype there has nothing to say, which coverage counts as `reference_genotype`, apart
+    # from a genotype the module does not know (`other_genotype`). None when the frame cannot say (no `ref`).
+    reference_sites: Optional[pl.DataFrame] = None
 
     @property
     def enabled(self) -> bool:
@@ -325,6 +330,16 @@ def infer_genotype_input_mode(vcf_lf: pl.LazyFrame) -> GenotypeInputMode:
     return GenotypeInputMode.VARIANT_ONLY
 
 
+def reference_genotype_expr() -> pl.Expr:
+    """True for a row whose called genotype is the reference's on every copy: `genotype` (the called alleles,
+    sorted) starts and ends with `ref`. A no-call (an empty list) and a row without `ref` are not one."""
+    return (
+        (pl.col("genotype").list.len() > 0)
+        & (pl.col("genotype").list.first() == pl.col("ref"))
+        & (pl.col("genotype").list.last() == pl.col("ref"))
+    ).fill_null(False)
+
+
 def build_restoration_context(
     vcf_lf: pl.LazyFrame,
     max_flank_bp: int,
@@ -355,6 +370,9 @@ def build_restoration_context(
         .collect()
     )
     scope, reason = detect_callset_scope(called_sites, max_flank_bp)
+    reference_sites: Optional[pl.DataFrame] = None
+    if {"ref", "genotype"} <= set(vcf_lf.collect_schema().names()):
+        reference_sites = vcf_lf.filter(reference_genotype_expr()).select("chrom", "start").unique().collect()
     hard_regions: Optional[pl.DataFrame] = None
     hard_regions_reason = "not loaded: this callset does not support restoration"
     filtered_out: Optional[pl.DataFrame] = None
@@ -385,6 +403,7 @@ def build_restoration_context(
         absence_refused=absence_refused,
         species_refused=species_refused,
         chip_refused=chip_refused,
+        reference_sites=reference_sites,
     )
 
 
@@ -693,6 +712,7 @@ def restored_rows(
 #: Why a module position has no row in a run's output, in the order `site_coverage` tests them.
 #: Each key is one rule of the engine or of restoration; `report_logic.COVERAGE_REASON_TEXT` words it.
 COVERAGE_REASONS: tuple[str, ...] = (
+    "reference_genotype",
     "other_genotype",
     "nearby_indel_unresolved",
     "quality_filtered",
@@ -827,9 +847,17 @@ def site_coverage(
     def spelled_elsewhere(frame: pl.DataFrame) -> pl.DataFrame:
         return frame.select("chrom", pl.col("start").cast(start_type))
 
+    respelled_here = spelled_elsewhere(respellings.respelled_sites) if respellings is not None else None
+    if context.reference_sites is not None and context.reference_sites.height:
+        # The file reads the reference genotype here and the module has no row for it: read, nothing to say.
+        # Not where the file spells the module's indel at another position: that is a genotype read here.
+        reference_here = remaining.join(context.reference_sites, on=["chrom", "start"], how="semi")
+        if respelled_here is not None:
+            reference_here = reference_here.join(respelled_here, on=["chrom", "start"], how="anti")
+        take("reference_genotype", reference_here)
     called_here = context.called_sites.select("chrom", "start")
-    if respellings is not None:
-        called_here = pl.concat([called_here, spelled_elsewhere(respellings.respelled_sites)], how="vertical_relaxed")
+    if respelled_here is not None:
+        called_here = pl.concat([called_here, respelled_here], how="vertical_relaxed")
     take("other_genotype", remaining.join(called_here, on=["chrom", "start"], how="semi"))
     if respellings is not None and respellings.refused.height:
         take("nearby_indel_unresolved", remaining.join(
@@ -839,7 +867,7 @@ def site_coverage(
     # "none found" is read against how much was looked at (just-dna-curation's model reviewer, 2026-12-18).
     called_rows = (matched.filter(pl.col(EVIDENCE_COLUMN).is_null() | (pl.col(EVIDENCE_COLUMN) != EVIDENCE_RESTORED))
                    if EVIDENCE_COLUMN in out_names else matched)
-    coverage["called"] = _sites(called_rows).collect().height + counts["other_genotype"]
+    coverage["called"] = _sites(called_rows).collect().height + counts["other_genotype"] + counts["reference_genotype"]
     dropped_here = [context.filtered_out_sites.select("chrom", "start")] if (
         context.filtered_out_sites is not None and context.filtered_out_sites.height) else []
     if respellings is not None and respellings.set_aside.height:

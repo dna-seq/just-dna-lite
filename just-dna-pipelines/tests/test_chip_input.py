@@ -242,7 +242,8 @@ def test_a_chip_file_of_another_species_sample_is_refused(tmp_path: Path, inputs
 
 def _lead(tmp_path: Path) -> Path:
     """A module authoring the reference genotype at a position the chip read as reference, at one it read as
-    heterozygous, at one it gave no result, at one it does not list, and the other genotype at the first."""
+    heterozygous, at one it gave no result, at one it does not list, and the other genotype at the first; and, at
+    a second position the chip read as reference, only the other genotype (a panel of variants, as ClinVar's)."""
     def site(pos: int) -> tuple[str, int, str]:
         chrom, start = cf.target_of("1", pos)
         return chrom, start, cf.TARGET[chrom][start - 1]
@@ -254,6 +255,8 @@ def _lead(tmp_path: Path) -> Path:
         alt = cf.other(ref)
         rows.append((name + "_ref", chrom, start, ref, [alt], [ref, ref]))
         rows.append((name + "_alt", chrom, start, ref, [alt], [alt, alt]))
+    chrom, start, ref = site(cf.MINUS_REF_POS)
+    rows.append(("variants_only_alt", chrom, start, ref, [cf.other(ref)], [cf.other(ref)] * 2))
     lead = tmp_path / "weights.parquet"
     pl.DataFrame({
         "module": [MODULE] * len(rows), "rsid": [r[0] for r in rows], "chrom": [r[1] for r in rows],
@@ -308,12 +311,20 @@ def test_a_called_reference_genotype_matches_the_module_s_reference_row_as_calle
     reasons = {(row["chrom"], row["start"]): row["reason"] for row in unread.iter_rows(named=True)}
     assert reasons == {
         where(cf.HET_POS): "other_genotype",            # read, a genotype the module does not author
+        where(cf.MINUS_REF_POS): "reference_genotype",  # read as the reference, which the module has no row for
         where(cf.CONFLICT_POS): "quality_filtered",     # read by two probes that disagree
         where(cf.NO_CALL_POS): "not_on_chip",           # the chip gave no result: nothing to read
         where(cf.NOT_LISTED_POS): "not_on_chip",        # the chip does not list it: not tested
     }
-    assert coverage["sites"] == 5 and coverage["read"] == 1 and coverage["called"] == 2
+    assert coverage["sites"] == 6 and coverage["read"] == 1 and coverage["called"] == 3
     assert (coverage["not_on_chip"], coverage["restoration_off"], coverage["unexplained"]) == (2, 0, 0)
+    assert (coverage["reference_genotype"], coverage["other_genotype"]) == (1, 1)
+    # A reference genotype with no module row is the common version, read: never listed as a version the module
+    # does not cover, as the heterozygous call the module has no row for is (a chip's report held thousands).
+    uncovered = report_logic.uncovered_calls(output, MODULE, None)
+    assert [(u["chrom"], u["start"]) for u in uncovered] == [where(cf.HET_POS)]
+    with_reference = output.filter(pl.col("module").is_null())
+    assert set(with_reference.select("chrom", "start").rows()) == {where(cf.HET_POS), where(cf.MINUS_REF_POS)}
 
 
 def test_a_chip_that_was_not_lifted_is_not_restored_either(
@@ -328,6 +339,20 @@ def test_a_chip_that_was_not_lifted_is_not_restored_either(
     output, coverage, _ = _annotate(tmp_path, monkeypatch, result.output_path)
     assert EVIDENCE_RESTORED not in set(output[EVIDENCE_COLUMN].to_list())
     assert (coverage["not_on_chip"], coverage["restoration_off"]) == (2, 0)
+
+
+def test_a_chip_s_view_of_a_score_under_coverage_is_not_assessed_where_a_genome_s_keeps_its_caveat() -> None:
+    declared = [{"pgs_id": "PGS000001", "trait_efo_ids": [], "match_rate_floor": None, "training_ancestry": []}]
+    scored = [{"pgs_id": "PGS000001", "percentile": 100.0, "percentile_reliable": False, "match_rate": 0.1,
+               "percentile_caveat": "Only 9% of this score's effect-weight mass was matched", "variants_matched": 10,
+               "variants_total": 100}]
+    [genome] = module_prs.module_prs_view(declared, scored, "EUR")
+    [chip] = module_prs.module_prs_view(declared, scored, "EUR", chip=True)
+    assert (genome["status"], genome["percentile"], genome["reliable"]) == ("assessed", "100", False)
+    assert (chip["status"], chip["percentile"]) == ("not_assessed", "") and "10% of the score's variants" in chip["reason"]
+    # A percentile just-prs stands behind is shown for a chip as for a genome.
+    reliable = [{**scored[0], "percentile_reliable": True, "percentile": 43.0}]
+    assert module_prs.module_prs_view(declared, reliable, "EUR", chip=True)[0]["percentile"] == "43"
 
 
 def test_the_same_positions_in_a_vcf_of_variants_are_restored_so_the_chip_gate_is_what_holds(

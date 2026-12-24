@@ -35,6 +35,7 @@ from just_dna_pipelines.annotation.restoration import (
     VCF_FACET_NAME,
     RestorationContext,
     absence_refusal,
+    chip_refusal,
     build_restoration_context,
     restorable_sites,
 )
@@ -110,7 +111,8 @@ def site_genotypes(sample_dir: Path, sites: dict[Site, str],
     context = build_restoration_context(
         vcf_lf, flank, filtered_lf,
         "" if filtered_lf is not None else f"no {FILTERED_OUT_SITES_NAME} beside the normalized parquet",
-        absence_refusal(parquet.with_name(VCF_FACET_NAME)))
+        absence_refusal(parquet.with_name(VCF_FACET_NAME)),
+        chip_refused=chip_refusal(parquet.with_name(VCF_FACET_NAME)))
     out.update(_absent_genotypes(absent, wanted_cast.schema["start"], context))
     return out
 
@@ -120,12 +122,15 @@ def _absent_genotypes(absent: dict[Site, str], start_type: pl.DataType,
     """Sites the file emitted no passing call at: the reference, inferred, where restoration's gates allow it."""
     frame = pl.DataFrame({"chrom": [c for c, _ in absent], "start": [s for _, s in absent]},
                          schema={"chrom": pl.String, "start": pl.Int64}).with_columns(pl.col("start").cast(start_type))
-    if not context.enabled:
+    if not context.enabled and not context.chip_refused:
         return {s: SiteGenotype("none", reason="restoration_off") for s in absent}
     filtered = set()
     if context.filtered_out_sites is not None and context.filtered_out_sites.height:
         filtered = {(c, int(s)) for c, s in frame.join(context.filtered_out_sites.select("chrom", "start"),
                                                        on=["chrom", "start"], how="semi").iter_rows()}
+    if context.chip_refused:
+        # A chip export: a position it set aside (probes that disagree) was read, any other was not tested.
+        return {s: SiteGenotype("none", reason="quality_filtered" if s in filtered else "not_on_chip") for s in absent}
     restorable = {(c, int(s)) for c, s in
                   restorable_sites(frame.lazy(), context.called_sites, context).select("chrom", "start").collect().iter_rows()}
     hard = set()

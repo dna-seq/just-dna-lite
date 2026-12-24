@@ -317,8 +317,14 @@ def _percentile_text(value: object) -> str:
 
 def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
                     superpopulation: Optional[str], failure: str = "",
-                    covariates: Optional[dict[str, str]] = None) -> list[dict]:
+                    covariates: Optional[dict[str, str]] = None, chip: bool = False) -> list[dict]:
     """One table row per declared score: the percentile, or why it is not assessed, with the module's caveats.
+
+    ``chip`` says the sample's file is a genotyping-chip export. A chip tests a fraction of a score's variants
+    as a rule, so a percentile just-prs itself marks unreliable there (`percentile_reliable` false: too little
+    of the score's weight was found) is not shown as a number with a caveat under it, as it is for a genome
+    where that is the exception: it is not assessed, with the share found as the reason. On a real 23andMe
+    export two scores of one module read "100th percentile" at a tenth of their variants (2026-12-25).
 
     `superpopulation` is the reader's inferred superpopulation when confident (`usable_superpopulation`), else
     None. A score scored but under the module's `match_rate_floor` is not assessed; an id the scorer returned
@@ -340,6 +346,10 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
                       f"{floor:.0%}")
         elif not _percentile_text(r.get("percentile")):
             status, reason = "not_assessed", "no reference distribution for a percentile"
+        elif chip and r.get("percentile_reliable") is False:
+            status = "not_assessed"
+            found = f"{match:.0%} of the score's variants" if isinstance(match, (int, float)) else "too few of the score's variants"
+            reason = f"your file is from a genotyping chip, which tested {found}: too little of the score for a percentile"
         training = d.get("training_ancestry") or []
         if not training or not superpopulation:
             ancestry_note = ""
@@ -398,7 +408,8 @@ def module_prs_for_report(sample_dir: Path, module: str, pgs: Optional[pl.DataFr
     ancestry = superpopulation or "EUR"
     scored, failure = _score_or_failure(
         lambda: scored_rows(sample_dir, module, declared, ancestry, scorer), module)
-    return module_prs_view(declared, scored, superpopulation, failure, published_test_covariates())
+    return module_prs_view(declared, scored, superpopulation, failure, published_test_covariates(),
+                           chip=not restores_reference(sample_dir / NORMALIZED_PARQUET_NAME))
 
 
 def _score_or_failure(score: Callable[[], Optional[list[dict]]], label: str) -> tuple[Optional[list[dict]], str]:
