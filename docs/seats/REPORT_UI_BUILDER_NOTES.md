@@ -26,6 +26,22 @@ beside this file.
 - After everything: one render, click every link, fold and plus, post pictures in `comparison report`, push
   (cherry-pick onto origin/main if the branch moved), update CLAUDE.md's report section for what changed.
 
+### 02:45 CET: seven-person page clicked, posted; what is next
+
+- The seven-person render of the first batch is `runs/cohort7-work/out-32a4555/seven.html` (11.9 MB), clicked with
+  `click.py`: all 80 At a glance targets open (the script's "not shown" list is its own haste: `probe.py` waits
+  3.5 s and they are there), no script errors. Posted with two pictures (654510190 or near; my post before it
+  654505383). It lacks the disease bar colours (built after its snapshot).
+- Lipid module: the curator marked direction (abf46565 in just-dna-curation: LDL, triglycerides, Lp(a) risk; HDL
+  stays neutral on purpose). Needs a build; the module seat tells me the version on the polygon. Then render.
+- The lead (654506766): the final seven-person report goes by direct message to the same people as the last one,
+  Winternewt and Anton, and in the topic. A module release is now reviewed on one cohort report over the seven; the
+  lead renders those.
+- Next to build, in order: paler bars for inferred results (reverses `_bar_missing_reason`'s inferred rule; the
+  manifest says the bar is from an inferred genotype, check-report allows it, the label stays); green tint and
+  *Protective* badge; caller confidence (the lead's 654497474); sample facts in column heads (654500285); a plainer
+  name for *Combined results* (654497600); polygon charts larger, one score per row, interactive (654504190).
+
 ### NOT PUSHED: the classifier refused the push (02:25 CET)
 
 The branch `cohort-ui` (this worktree) is 10 commits ahead of origin/main 41688ae, rebased, tests passing, and holds
