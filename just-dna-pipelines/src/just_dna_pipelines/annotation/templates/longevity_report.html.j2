@@ -5,7 +5,8 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     {% set document_title = report_title | default("Genomic Analysis Report", true) %}
-    <title>{{ document_title }}{% if sample_name %} — {{ sample_name }}{% endif %}</title>
+    {# A comparison's title already names its people: not twice in the tab. #}
+    <title>{{ document_title }}{% if sample_name and sample_name not in document_title %} — {{ sample_name }}{% endif %}</title>
 <style>
 :root {
     --blue: #2185d0;

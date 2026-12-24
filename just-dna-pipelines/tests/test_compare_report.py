@@ -118,6 +118,25 @@ def test_the_comparison_renders_every_persons_row_and_writes_a_manifest(monkeypa
     assert manifest["not_compared"] == ["only_a"] and manifest["versions_differ"] == {}
 
 
+@pytest.mark.parametrize(("modules", "pairs", "named"), [(1, False, True), (1, True, True), (2, False, False)],
+                         ids=["one-module", "one-module-with-gene-pairs", "two-modules"])
+def test_a_comparison_of_one_module_names_it_in_its_title(monkeypatch, tmp_path, modules, pairs, named) -> None:
+    """The module seat's reviewer, 2026-12-24: the page's heading and tab title named seven people and no trait."""
+    versions = {"m": ("1.0.0", "sha256:aa"), "n": ("1.0.0", "sha256:bb")}
+    builts = []
+    for _ in range(2):
+        mods = [_module([_row("rs1", ["A", "G"])]), _module([_row("rs2", ["A", "G"])], "n")][:modules]
+        built = _built(mods, {k: versions[k] for k in list(versions)[:modules]})
+        if pairs:
+            built["context"]["phenotype_modules"] = [{"module_name": "m", "display_name": "M", "anchor": "module-m-pairs",
+                                                      "genes": [], "members": []}]
+        builts.append(built)
+    it = iter(builts)
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(it))
+    title = compare_report.build_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"])["context"]["report_title"]
+    assert title == ("M: Anton and Livia, side by side" if named else "Anton and Livia, side by side")
+
+
 @pytest.mark.parametrize("only_anton", [False, True], ids=["everyone-ran-it", "one-person-ran-it"])
 def test_the_description_counts_the_compared_modules_and_names_those_shown_per_person(monkeypatch, tmp_path,
                                                                                        only_anton) -> None:

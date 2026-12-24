@@ -776,7 +776,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     if separate:
         count += f"; {_join_words(separate)} shown separately for each person"
     shown = [m["display_name"] for m in other] + [m["display_name"] for m in pgx_compare]
-    only_module = shown[0] if len(shown) == 1 and not separate else ""
+    # Its own gene pairs, shown per person under their own heading, are still that one module's.
+    only_module = shown[0] if len(shown) == 1 and set(separate) <= {report_logic.GENE_RESULTS_TITLE} else ""
     # How to read a row sits beside each table (`compare_table_shell`), so the header stays one line.
     description = f"{count}."
     if not_compared:
