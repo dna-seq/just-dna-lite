@@ -3,25 +3,21 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State at 08:40 CET, 2026-12-24 (read this first)
+## State at 09:10 CET, 2026-12-24 (read this first)
 
-- **Branch `cohort-ui`: 32 commits on origin/main f6dcfce, not pushed** (desk #249's command unchanged).
-- **Final seven-person report:** annotations done by job 7013022 in the run's own installation (the data disk's
-  `runs/final7/`: `install.py` put the 20 just-dna-seq store modules at their latest there; `final7.sbatch`; users
-  `cohort-final`, `ofamily-final`; no module skipped or failed; check-report on its page 41159 passed, 0 failed, 6161
-  not assessed). The comparison is being rendered again from 2f79271 (job 7013356, `compare7.sbatch`), so it carries
-  the three fixes below. **Next:** click it (`runs/cohort7-work/click.py`), look at 390 px (studies table in an
-  opened row, the dot axis), then post to `#just-dna-lite > comparison report` and one direct message to the same
-  people as last time (654505393), with the zip.
-- **2f79271** (the lead's 654605468, the module seat's reviewer): tables in an opened row labelled for a phone, no
-  "The Your ... module", the study dot's axis ends labelled. Told the lead (654607758); it relays to the module seat.
-- **Comparison manifest rows for check-report (the lead's 654601748, 654602512), agreed, not built:** manifest
-  `rows`: one per compared position, `{"module", "group", "row_target", "people": {label: run_manifest._variant_record
-  or null}, "why_none": {label: reason}}`, plus `"rows_recorded": true`; `people` in the page's column order, labels
-  exactly the column heads; each person's cell on the page carries `data-row` (= row_target) and `data-person` (=
-  label). The lead writes the checker once I name the commit. Build after the render above.
-- An unfinished thought: a run with `HF_HUB_OFFLINE=1` cannot fetch just-prs's `prs-percentiles` distributions, so
-  never set it for a run that scores.
+- **Branch `cohort-ui`: 35 commits on origin/main f6dcfce, not pushed** (desk #249's command unchanged).
+- **Final seven-person report sent** on Anton's ask 654505393: under it in `comparison report` (654617372) and by
+  direct message to Livia, Oksana, Winternewt, Anton and the lead (654617447), zip from the data disk's
+  `runs/final7/send/`. Rendered at f10be85 (job 7013479) over job 7013022's annotations: the 20 just-dna-seq store
+  modules at their latest in the run's own installation (`runs/final7/inst/`, `install.py`); check-report 41159
+  passed, 0 failed; 21 tabs and every At a glance link clicked (13 needed a longer wait, all land); 390 px: no table
+  in an opened row wider than its box (`runs/final7/check/phone_rows.py`). Not built: the starting chance (curation).
+- **Landed today on the branch:** 2f79271 (phone cards in an opened row, no "The Your ... module", the dot's axis
+  labelled; the lead relays to the module seat), 6d2bde6 (comparison manifest `rows` and cell `data-row` /
+  `data-person` for the lead's checker; told it 654611824), f10be85 (an empty cell is no line of a phone card).
+- **Next:** the lead's list (Zenodo import in the new app, a `partial` model result, a cohort's New analysis by
+  species, the phone tables in About cohort and Sequencing quality).
+- Never set `HF_HUB_OFFLINE=1` for a run that scores: just-prs's `prs-percentiles` cannot be fetched then.
 
 ## State at 08:30 CET, 2026-12-24 (read this first; the 07:30 block below is history)
 
