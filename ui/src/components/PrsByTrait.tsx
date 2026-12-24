@@ -1,6 +1,7 @@
 import { createEffect, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import type { CohortPrs, CohortPrsScore, PrsPersonSummary, VegaLiteSpec } from "../api/client";
 import { Notice } from "./Fomantic";
+import { reportLook } from "./prsChartLook";
 
 /** The three scripts just-prs's own HTML reports load (`just_prs.viz`, vega 6, vega-lite 6, vega-embed 7): drawn
  * from the CDN as the old app's PRS tab does, so the UI adds no npm dependency for one chart. */
@@ -43,7 +44,7 @@ export function VegaChart(props: { spec: VegaLiteSpec }) {
   const [error, setError] = createSignal<string | null>(null);
   let view: { finalize: () => void } | null = null;
   createEffect(() => {
-    const spec = props.spec;
+    const spec = reportLook(props.spec, window.matchMedia("(max-width: 600px)").matches);
     setError(null);
     loadVega()
       .then((embed) => embed(el, spec, { actions: { export: true, source: false, compiled: false, editor: false }, renderer: "svg" }))
@@ -200,7 +201,7 @@ function TraitSummary(props: {
   );
 }
 
-function TraitChart(props: { pgsIds: string[]; chart: (pgsIds: string[]) => Promise<VegaLiteSpec> }) {
+export function TraitChart(props: { pgsIds: string[]; chart: (pgsIds: string[]) => Promise<VegaLiteSpec> }) {
   const [spec] = createResource(() => props.pgsIds.join(","), () => props.chart(props.pgsIds));
   return (
     <div class="prs-trait-body">

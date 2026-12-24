@@ -630,6 +630,8 @@ body:has(.faq-page) { background: #f9fafb; }
 .score-picker-grid.tabulator .tabulator-row.ticked, .score-picker-grid.tabulator .tabulator-row.ticked .tabulator-frozen { background: #d5f0ee; }
 .score-picker-grid.tabulator .tabulator-cell { white-space: normal; line-height: 1.35; }
 .score-picker-grid.tabulator .tabulator-cell[tabulator-field="concept"], .score-picker-grid.tabulator .tabulator-cell[tabulator-field="pgs_id"] { flex-direction: column; align-items: flex-start !important; justify-content: center !important; }
+.prs-score-grid.tabulator .tabulator-row { cursor: pointer; }
+.prs-score-grid.tabulator .prs-row-chart { display: block; padding: 8px 12px 12px; background: #fff; border-top: 1px dashed #d9e2ec; cursor: default; white-space: normal; }
 /* The plain By score table on a phone: Fomantic stacks it; each person's result names them, the header row goes. */
 @media (max-width: 600px) {
   .ui.table.prs-table:not(.unstackable) > thead > tr > th:not(.tick) { display: none !important; }

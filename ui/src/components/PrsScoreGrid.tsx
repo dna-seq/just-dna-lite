@@ -1,7 +1,9 @@
 import { createEffect, onCleanup, onMount } from "solid-js";
+import { render } from "solid-js/web";
 import { TabulatorFull as Tabulator, type ColumnDefinition, type RowComponent } from "tabulator-tables";
 import "tabulator-tables/dist/css/tabulator_simple.min.css";
-import type { CohortPrsScore, PrsCell } from "../api/client";
+import type { CohortPrsScore, PrsCell, VegaLiteSpec } from "../api/client";
+import { TraitChart } from "./PrsByTrait";
 
 const escape = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
@@ -35,11 +37,24 @@ export function PrsScoreGrid(props: {
   canScore: boolean;
   selected: Set<string>;
   onSelect: (ids: Set<string>) => void;
+  chart: (pgsIds: string[]) => Promise<VegaLiteSpec>;
 }) {
   let holder!: HTMLDivElement;
   let grid: Tabulator | undefined;
   let built = false;
   let syncing = false;
+  // A row clicked opens the score's distribution chart under itself (Anton, 2026-12-24: "rendering of the
+  // distributions, same as in reports, and it must be interactive"); a second click closes it.
+  const open = new Map<string, { panel: HTMLElement; dispose: () => void; watch: ResizeObserver }>();
+  const closeChart = (id: string) => {
+    const shown = open.get(id);
+    if (!shown) return;
+    shown.watch.disconnect();
+    shown.dispose();
+    shown.panel.remove();
+    open.delete(id);
+    grid?.redraw();
+  };
 
   const rows = () => props.scores.map((score) => {
     const row: Record<string, unknown> = {
@@ -101,11 +116,29 @@ export function PrsScoreGrid(props: {
       layout: "fitColumns",
       height: props.scores.length > 14 ? "560px" : undefined,
       placeholder: "No score matches",
-      selectableRows: props.canScore ? true : false,
+      selectableRows: props.canScore ? "highlight" as unknown as boolean : false,
+      // Every row in the page, never recycled while scrolling: a row's opened chart lives inside it.
+      renderVertical: "basic",
       columnDefaults: { resizable: true, vertAlign: "middle" },
       initialSort: [{ column: "trait", dir: "asc" }],
     });
     grid.on("tableBuilt", () => { built = true; placeTicks(); });
+    grid.on("rowClick", (event: UIEvent, row: RowComponent) => {
+      const target = event.target as HTMLElement;
+      if (target.closest("a, input, .tabulator-row-header") || target.closest(".prs-row-chart")) return;
+      const cellField = target.closest(".tabulator-cell")?.getAttribute("tabulator-field");
+      if (cellField === null || cellField === undefined) return;
+      const id = String(row.getData().pgs_id);
+      if (open.has(id)) { closeChart(id); return; }
+      const panel = document.createElement("div");
+      panel.className = "prs-row-chart";
+      row.getElement().appendChild(panel);
+      const dispose = render(() => <TraitChart pgsIds={[id]} chart={props.chart} />, panel);
+      // The grid measures its rows once; a chart drawn later in a row is measured again as it grows.
+      const watch = new ResizeObserver(() => grid?.redraw());
+      watch.observe(panel);
+      open.set(id, { panel, dispose, watch });
+    });
     grid.on("rowSelectionChanged", (data: Record<string, unknown>[], _rows: RowComponent[]) => {
       if (syncing) return;
       // Ticks on scores a search hides stay ticked: only the rows shown are read from the grid.
@@ -120,12 +153,13 @@ export function PrsScoreGrid(props: {
   createEffect(() => {
     const data = rows();
     if (grid && built) {
+      for (const id of [...open.keys()]) closeChart(id);
       syncing = true;
       void grid.replaceData(data).then(() => { syncing = false; placeTicks(); });
     }
   });
   createEffect(() => { void props.selected; placeTicks(); });
-  onCleanup(() => grid?.destroy());
+  onCleanup(() => { for (const id of [...open.keys()]) closeChart(id); grid?.destroy(); });
 
   return <div class="data-grid"><div class="prs-score-grid" ref={holder} /></div>;
 }

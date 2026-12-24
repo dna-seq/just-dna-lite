@@ -288,7 +288,7 @@ export function CohortPrsTab(props: {
             {/* Remade when the people or the right to score change: a grid's columns are fixed when it is made. */}
             <Show when={`${props.members.join("|")}#${canScore()}`} keyed>
               <PrsScoreGrid scores={scores()} members={props.members} label={props.label} notReady={prs()?.not_ready ?? {}}
-                            ordinal={ordinal} canScore={canScore()} selected={selected()} onSelect={setSelected} />
+                            ordinal={ordinal} canScore={canScore()} selected={selected()} onSelect={setSelected} chart={props.chart} />
             </Show>
           </Show>
           <Show when={view() === "scores" && !wide()}>
