@@ -948,7 +948,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   each output; the web UI's output list skips it); a run from before it says "not recorded why". **Its Overview opens on the comparison** (`comparison_overview`; Anton, 2026-12-22: "it should mention which samples
   went to report and how do they compare"): who is compared (sample file, inferred ancestry), then per section its
   positions counted by how they compare and each person's read + inferred counts side by side; since 2026-12-23 that table is
-  folded (*The numbers, section by section*) under a **heat map** (Anton: "an advanced heatmap ... instead of hard to
+  gone (it was folded as *The numbers, section by section* until 2026-12-24) under a **heat map** (Anton: "an advanced heatmap ... instead of hard to
   read table"; `section_heat`, `pairwise_differences`, `table.heatmap`): modules down, people across, each cell the
   higher-risk results among those read from that person's file, red by their share, grey for a module that marks no
   risk, and for three or more people a second map, people by people, of the share of positions read from both files
@@ -1021,7 +1021,11 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   a ratio measure, a `beta` or `log(OR)` as written, read through the format's `EFFECT_MEASURE_NULLS`), divided
   by the largest two-copy effect among the table's rows on the same scale (one trait; for a beta, one
   `effect_unit`), centred on no effect. Colour is the row's effective direction, shading from grey to red
-  (risk) or green (protective) as the bar lengthens (`_bar_colour`), grey for a trait module, never the sign;
+  (risk) or green (protective) as the bar lengthens (`_bar_colour`); where the module gives no direction and the
+  trait is a disease (`MONDO_`), the way the reader's own copies move the odds (`bar_tone`; Anton, 2026-12-24: "if a
+  trait is bad, higher risk is red, lower is green"); grey for no copy, a contested direction and any trait that is
+  no disease (a measurement such as LDL: the module must mark its direction). The *Higher risk* badge and the counts
+  still follow the module's direction alone, and the key says so;
   the row's result text stays beside it. A bar only where `effect_unit` (the row's, else the one its studies state for
   the same effect allele, `_study_effect_unit`) states a per-copy model (`_states_per_copy`; a carrier estimate drawn per copy doubled rs5742904's OR 7), or a
   genotype-level one matching the reader's copies (`genotype_model_copies`: "heterozygotes"/"one copy" {1}, "homozygotes"/"two copies" {2},
@@ -1049,6 +1053,28 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   free-text `population`); agreement between studies is not computed. The expanded row opens on the conclusion,
   and ref/alt alleles, effect numbers, significance, method, priority, ontology term and flags sit in a closed
   *Technical details* fold. The *Inferred* count carries one plain sentence. Tests: `tests/test_report_logic.py`.
+- **What Anton and Livia asked of the cohort page on 2026-12-24** (all in `longevity_report.html.j2` unless named).
+  *At a glance* (`glance_*` macros): the gene links to its page, the rsID to dbSNP, *Open its row* to the result's own
+  row; every row has an id (`report_logic.set_row_anchors`: `row_anchor` from module and variant key, `row_target` the
+  id to link, the risk anchor where there is one), and a comparison points each person's entries at the shared row and
+  says who else has the variant (`compare_report.link_glance_to_rows`; a per-category table keeps the id because each
+  person's row carries `row_target`). Every ClinVar condition is listed under "ClinVar lists this variant for N
+  conditions", with what the copies mean per condition where their names differ (`inheritance_label(...,
+  conditions)["per_condition"]`, `copies_meaning`); a drug links to its own block, or to its first row in a
+  comparison's one drug table, which keeps its id (`_person_renames(..., shared)`); each kind of result is explained
+  in the first column. *Overview*: *How to read this report* is first and folded on a tabbed report (`about_inner`,
+  written once) with a glossary of the badge words (`variant_biology.BADGE_GLOSSARY`, one entry per `LABELS` word,
+  fenced by a test); no *Report contents*, no folded table of numbers; both heat maps on many-colour scales
+  (`compare_report.RISK_SCALE`, `DIFFERENCE_SCALE`, `heat_colour`), a cell with nothing read neutral. *Tables*: the
+  column is *Evidence tier* in the tier-list colours (S red to D green); each column name carries an "i"
+  (`col_info`, the grid's from `headerTooltip`); **How it was measured** (`report_logic.measure_note`: odds, risk or
+  a shift in a measured value, per copy or for carriers, and compared with whom; never a starting chance, which
+  modules do not record: the lead with the curation lead); a table whose module gives no size says so.
+  **Heritability is a bar per kind of estimate** (`heritability_bar`: twin or family, common DNA spots; blue to the
+  lowest figure the cell opens with, yellow on to the highest, the rest of the cell beside it, an empty hatched bar
+  where there is no figure), under "Heritability of the whole trait ... not for any single row". Checked by
+  clicking in Chromium (scripts beside the seat's notes). Tests: `test_report_logic.py`, `test_compare_report.py`,
+  `test_variant_biology.py`.
 - **The collapsed row follows just-dna-curation's shared standard** (its `docs/FORMATS.md`, "The report every module
   shares", 2026-12-14): Gene (rsID under it), Your genotype (*read directly* or *inferred*), Phenotype, Finding (the
   genotype's `phenotype`, whole), the effect bar, Evidence (population, papers, agreement label). Phenotype is

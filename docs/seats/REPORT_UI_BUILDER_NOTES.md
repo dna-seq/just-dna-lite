@@ -5,13 +5,13 @@ beside this file.
 
 ## 2026-12-24, after the clear (the handoff's clock was an hour ahead: it is CET = UTC+1)
 
-- **Done, committed b6bcfc6, not pushed, not yet seen rendered:** items 1 and 2 below (At a glance links, conditions,
+- **Done, committed b71ac26, not pushed, not yet seen rendered:** items 1 and 2 below (At a glance links, conditions,
   who else has it, kinds explained; heat maps on many-colour scales, the numbers fold removed). Tests pass
   (`just-dna-pipelines/tests/test_compare_report.py`, `test_report_logic.py`; both live under `just-dna-pipelines/tests`).
   Missing test: `compare_report.link_glance_to_rows`.
 - **Render:** `runs/cohort7-work/submit.sh` (the data disk) snapshots HEAD's `just-dna-pipelines/src` and renders the
   seven from the snapshot (PYTHONPATH), so the worktree can be edited meanwhile; output `cohort7-work/out-<sha>/`,
-  log `render-<sha>-<job>.log`. Job 7008835 (b6bcfc6) was pending on the 320-core cap.
+  log `render-<sha>-<job>.log`. Job 7008835 (b71ac26) was pending on the 320-core cap.
 - **Left of the list:** item 3 (How to read first and folded, Report contents removed, glossary of badge words in
   `variant_biology`), item 4 as Anton now words it (654493578: a progress bar per kind of heritability, twin or
   family and common DNA spots, a second colour for the range), item 5 (Evidence tier header, an "i" per column),
@@ -28,11 +28,11 @@ beside this file.
 
 ### State at 02:10 CET (read this first)
 
-Commits on the worktree branch, in order: b6bcfc6, fdd08b9 (items 1 to 6 of the night's list), d22b98e (row ids kept
-in per-category tables, re-scroll), 32a4555 (grid column names wrap), edb6782 (item 1 of the queue below: disease
+Commits on the worktree branch, in order: b71ac26, ef2b12e (items 1 to 6 of the night's list), 7b44b87 (row ids kept
+in per-category tables, re-scroll), 5444dbe (grid column names wrap), 562f1b3 (item 1 of the queue below: disease
 bars red or green). Pictures of the first batch posted (654505383) from the two-person page,
 `runs/cohort7-work/pair/` and `shots/`. Browser scripts beside them: `click.py REPORT OUTDIR` (every At a glance
-link, folds, a tab, a row), `probe.py`, `crop.py`. The seven-person render is job 7009101 at 32a4555
+link, folds, a tab, a row), `probe.py`, `crop.py`. The seven-person render is job 7009101 (snapshot of 5444dbe before the rebase, named 32a4555)
 (`runs/cohort7-work/submit.sh` again for a newer commit; it waits on the 320-core cap).
 
 New from Anton at 01:55 (answered 654507014):
@@ -46,11 +46,11 @@ New from Anton at 01:55 (answered 654507014):
 - **At the end (654505393):** produce the report again, on newly published modules if any, post it in
   `comparison report` and send it by direct message to the same people as last time.
 
-### Queue after fdd08b9 (01:20 CET), in order
+### Queue after ef2b12e (01:20 CET), in order
 
-fdd08b9 holds items 1 to 6 of the night's list plus tier colours, heritability bars, the "no size" note. Not pushed,
+ef2b12e holds items 1 to 6 of the night's list plus tier colours, heritability bars, the "no size" note. Not pushed,
 not yet seen rendered: a local Anton and Livia render goes to `runs/cohort7-work/pair/`, the seven-person one is job
-7008943 (`runs/cohort7-work/out-fdd08b9/`). Look, click everything, post pictures, then push.
+7008943 (`runs/cohort7-work/out-ef2b12e/`). Look, click everything, post pictures, then push.
 
 1. The lead's colour rule (654496836): a bar about the reader on a disease row (`MONDO_` trait) with no direction is
    coloured by the sign of its drawn offset; zero stays grey; contested, strand-unconfirmed, trait modules and the
