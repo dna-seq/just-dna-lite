@@ -703,6 +703,11 @@ export const addExampleCohort = (user: string, exampleId: string): Promise<Cohor
 export const startDownloads = (user: string, samples: string[]): Promise<JobView> =>
   request(`${userPath(user)}/downloads`, { method: "POST", body: { samples } });
 
+/** Import the VCF of a Zenodo record (its address, DOI or number) into a user's folder; answers at once with the job,
+ * a download whose one entry names the sample once the record is read, or the reason it failed. */
+export const importFromZenodo = (user: string, record: string): Promise<JobView> =>
+  request(`${userPath(user)}/zenodo-imports`, { method: "POST", body: { record } });
+
 /** Remove a cohort from the list; its comparisons stay. */
 export const deleteCohort = (user: string, cohortId: string): Promise<void> =>
   request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}`, { method: "DELETE" });

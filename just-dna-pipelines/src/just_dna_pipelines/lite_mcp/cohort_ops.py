@@ -18,7 +18,7 @@ from typing import Any, Optional
 from eliot import log_message
 from pydantic import BaseModel, Field
 
-from just_dna_pipelines.annotation.resources import get_user_output_dir
+from just_dna_pipelines.annotation.resources import get_user_output_dir, zenodo_record_url
 from just_dna_pipelines.lite_mcp import catalog, cohort_prs, cohorts, examples, jobs, sample_qc, samples
 from just_dna_pipelines.lite_mcp.catalog import SampleInfo
 from just_dna_pipelines.lite_mcp.cohorts import COHORT_ID_PATTERN, Cohort, CohortNotFound, CohortState, NoPreviousCohort
@@ -255,6 +255,18 @@ def start_download(user: str, sample_ids: list[str]) -> JobRecord:
         raise Invalid(f"Not a public genome {user} lacks: {', '.join(unknown)}. See a cohort's not_downloaded.")
     aliases = [examples.alias_of(pending[s]) for s in sample_ids]
     return jobs.create_download_job(sample_ids, DownloadRequest(user=user, aliases=aliases))
+
+
+def start_zenodo_import(user: str, record: str) -> JobRecord:
+    """A job importing the VCF of one Zenodo record into *user*'s folder (the Reflex UI's *Import from Zenodo*).
+    *record* is the record's address, its DOI or its number; anything else is `Invalid` before a job exists. Whether
+    the record is open, permissively licensed and holds a VCF is read by the worker, since that asks Zenodo."""
+    plain_component(user, "user")
+    try:
+        record_url = zenodo_record_url(record)
+    except ValueError as exc:
+        raise Invalid(str(exc)) from exc
+    return jobs.create_zenodo_import_job(user, record_url)
 
 
 def cohort_scores(user: str, cohort_id: str) -> cohort_prs.CohortPrs:

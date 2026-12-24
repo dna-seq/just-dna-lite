@@ -7,6 +7,7 @@ determining cache, input, and output directories.
 
 import logging
 import os
+import re
 import shutil
 from functools import lru_cache
 from pathlib import Path
@@ -190,6 +191,7 @@ def download_vcf_from_zenodo(
     zenodo_url: str,
     filename: Optional[str] = None,
     logger: Optional[Any] = None,
+    per_record: bool = False,
 ) -> Path:
     """Download a VCF file from Zenodo.
 
@@ -198,11 +200,15 @@ def download_vcf_from_zenodo(
     - Direct file URLs: ``https://zenodo.org/api/records/.../files/.../content``
 
     Downloaded files are cached in ``~/.cache/just-dna-pipelines/zenodo/``
-    and are not re-downloaded on subsequent calls.
+    and are not re-downloaded on subsequent calls. With *per_record* the cache is
+    ``zenodo/records/<record id>/``: a record a person names may share a file name
+    (``genome.vcf.gz``) with another, and the flat cache would hand back the other's file.
     """
     _log = logger or LOGGER
 
     cache_dir = get_cache_dir() / "zenodo"
+    if per_record:
+        cache_dir = cache_dir / "records" / zenodo_record_id(zenodo_url)
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     if filename:
@@ -336,6 +342,33 @@ def ensure_vcf_in_user_input_dir(
     return expected_vcf_path
 
 
+_ZENODO_RECORD_PATTERNS = (
+    re.compile(r"^(\d+)$", re.ASCII),
+    re.compile(r"^(?:https?://)?(?:www\.)?zenodo\.org/(?:records?|api/records)/(\d+)(?:[/?#].*)?$", re.ASCII),
+    re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)?10\.5281/zenodo\.(\d+)$", re.IGNORECASE | re.ASCII),
+)
+
+
+def zenodo_record_id(text: str) -> str:
+    """The record number a person's text names: a record address (``zenodo.org/records/N``, the older
+    ``/record/N``), a Zenodo DOI (``10.5281/zenodo.N``, with or without ``https://doi.org/``) or the bare number.
+    ``ValueError`` for anything else, so no other site is ever fetched."""
+    value = text.strip()
+    for pattern in _ZENODO_RECORD_PATTERNS:
+        found = pattern.match(value)
+        if found:
+            return found.group(1)
+    raise ValueError(
+        f"{value!r} does not name a Zenodo record. Give its address (https://zenodo.org/records/18370498), "
+        "its DOI (10.5281/zenodo.18370498) or its number."
+    )
+
+
+def zenodo_record_url(text: str) -> str:
+    """The record's canonical address, ``https://zenodo.org/records/<id>``, for any form ``zenodo_record_id`` reads."""
+    return f"https://zenodo.org/records/{zenodo_record_id(text)}"
+
+
 def validate_zenodo_record(zenodo_url: str) -> dict[str, Any]:
     """Validate a Zenodo record for open-access VCF import.
 
@@ -348,6 +381,7 @@ def validate_zenodo_record(zenodo_url: str) -> dict[str, Any]:
 
         {
             "record_id": str,
+            "record_url": str,   # https://zenodo.org/records/<id>, whatever form was given
             "title": str,
             "creator": str,
             "license": str,
@@ -358,16 +392,12 @@ def validate_zenodo_record(zenodo_url: str) -> dict[str, Any]:
 
     Raises ``ValueError`` with a user-friendly message on failure.
     """
-    if "/records/" not in zenodo_url:
-        raise ValueError(
-            "Not a valid Zenodo record URL. "
-            "Expected format: https://zenodo.org/records/<record_id>"
-        )
-
-    record_id = zenodo_url.split("/records/")[-1].split("?")[0].split("/")[0]
+    record_id = zenodo_record_id(zenodo_url)
     api_url = f"https://zenodo.org/api/records/{record_id}"
 
     resp = requests.get(api_url, timeout=15)
+    if resp.status_code in (404, 410):
+        raise ValueError(f"Zenodo has no record {record_id} (or it was removed). Check the address or DOI.")
     resp.raise_for_status()
     data = resp.json()
 
@@ -401,6 +431,7 @@ def validate_zenodo_record(zenodo_url: str) -> dict[str, Any]:
 
     return {
         "record_id": record_id,
+        "record_url": f"https://zenodo.org/records/{record_id}",
         "title": metadata.get("title", ""),
         "creator": creator_name,
         "license": license_id,

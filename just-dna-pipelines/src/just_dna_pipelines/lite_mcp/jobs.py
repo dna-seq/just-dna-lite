@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Literal, Mapping, Optional
 
 import psutil
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from just_dna_pipelines.annotation.annotation_runner import AnnotationOutcome
 from just_dna_pipelines.annotation.resources import get_workspace_root
@@ -77,10 +77,20 @@ class ComparisonRequest(BaseModel):
 
 
 class DownloadRequest(BaseModel):
-    """What a download job fetches: configured public genomes, each placed in ``user``'s input folder."""
+    """What a download job fetches, placed in ``user``'s input folder: configured public genomes by alias, or the VCF
+    of one Zenodo record a person named (``zenodo_url``, canonical; its entry's sample id is known once the record
+    is read)."""
 
     user: str
-    aliases: list[str] = Field(min_length=1, description="One alias per genome (resources.default_sample_aliases)")
+    aliases: list[str] = Field(default_factory=list,
+                               description="One alias per genome (resources.default_sample_aliases)")
+    zenodo_url: Optional[str] = Field(None, description="https://zenodo.org/records/<id>: import its VCF")
+
+    @model_validator(mode="after")
+    def _one_source(self) -> "DownloadRequest":
+        if bool(self.aliases) == bool(self.zenodo_url):
+            raise ValueError("A download names configured genomes (aliases) or one Zenodo record, not both or neither")
+        return self
 
 
 class PrsRequest(BaseModel):
@@ -348,6 +358,29 @@ def new_download_job(sample_ids: list[str], download: DownloadRequest) -> JobRec
 def create_download_job(sample_ids: list[str], download: DownloadRequest) -> JobRecord:
     """Record a download job and start its worker (``lite_mcp.download_worker``). Returns immediately."""
     return _spawn_worker(new_download_job(sample_ids, download), DOWNLOAD_WORKER_MODULE)
+
+
+def new_zenodo_import_job(user: str, record_url: str) -> JobRecord:
+    """Record a download job importing one Zenodo record's VCF, without starting it. Its one entry is requested as the
+    record's address; the sample id is set by the worker once the record says which file it holds."""
+    job_id, directory = _new_job_dir()
+    download = DownloadRequest(user=user, zenodo_url=record_url)
+    record = JobRecord(
+        job_id=job_id,
+        kind="download",
+        request=JobRequest(samples=[record_url], modules=[], user=user),
+        samples=[SampleRun(requested=record_url)],
+        created_at=utc_now(),
+        log_path=str(directory / "worker.log"),
+        download=download,
+    )
+    save_job(record)
+    return record
+
+
+def create_zenodo_import_job(user: str, record_url: str) -> JobRecord:
+    """Record a Zenodo import and start its worker (``lite_mcp.download_worker``). Returns immediately."""
+    return _spawn_worker(new_zenodo_import_job(user, record_url), DOWNLOAD_WORKER_MODULE)
 
 
 def new_prs_job(sample_ids: list[str], prs: PrsRequest, skipped: Optional[Mapping[str, str]] = None) -> JobRecord:

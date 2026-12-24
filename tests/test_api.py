@@ -50,6 +50,8 @@ from just_dna_pipelines.annotation import hf_modules, module_prs, report_logic, 
 from just_dna_pipelines.annotation.deferred_rows import restore_rows
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
+from just_dna_pipelines.annotation import resources
+from just_dna_pipelines.annotation.resources import zenodo_record_id
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.lite_mcp import catalog, compare_worker, download_worker, jobs, prs_worker, server
 from just_dna_pipelines.lite_mcp import samples as samples_store
@@ -114,6 +116,7 @@ EXPECTED_ROUTES = {
     ("GET", "/api/users/{user}/example-cohorts"),
     ("POST", "/api/users/{user}/cohorts/from-example/{example_id}"),
     ("POST", "/api/users/{user}/downloads"),
+    ("POST", "/api/users/{user}/zenodo-imports"),
     ("POST", "/api/users/{user}/samples"),
     ("DELETE", "/api/samples/{user}/{sample}"),
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs"),
@@ -805,6 +808,165 @@ def test_the_download_worker_places_each_genome_and_names_the_one_that_failed(ho
     listed = {s.sample_id for s in catalog.list_samples().samples}
     assert ids[0] in listed and ids[1] not in listed
     assert examples.pending_public_samples("alice", catalog.list_samples().samples).keys() == {ids[1]}
+
+
+@pytest.mark.parametrize("text", [
+    "https://zenodo.org/records/18370498", "zenodo.org/records/18370498/", "https://zenodo.org/record/18370498",
+    "https://zenodo.org/records/18370498?preview=1", "https://zenodo.org/api/records/18370498",
+    "10.5281/zenodo.18370498", "https://doi.org/10.5281/zenodo.18370498", "doi:10.5281/ZENODO.18370498",
+    "  18370498 ",
+])
+def test_every_way_a_person_names_a_zenodo_record_gives_its_number(text: str) -> None:
+    assert zenodo_record_id(text) == "18370498"
+
+
+@pytest.mark.parametrize("text", [
+    "", "zenodo", "https://zenodo.org/records/abc", "https://evil.example/records/18370498",
+    "https://zenodo.org.evil.example/records/1", "10.5281/other.1", "https://doi.org/10.1000/zenodo.1", "1 2",
+    "https://zenodo.org/records/１２",
+])
+def test_text_that_names_no_zenodo_record_is_refused_before_anything_is_fetched(text: str) -> None:
+    with pytest.raises(ValueError, match="does not name a Zenodo record"):
+        zenodo_record_id(text)
+
+
+class _ZenodoResponse:
+    def __init__(self, status: int, body: bytes) -> None:
+        self.status_code, self._body = status, body
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise resources.requests.HTTPError(f"{self.status_code}")
+
+    def json(self) -> dict:
+        return json.loads(self._body)
+
+    def iter_content(self, chunk_size: int) -> Iterator[bytes]:
+        for start in range(0, len(self._body), chunk_size):
+            yield self._body[start:start + chunk_size]
+
+
+class FakeZenodo:
+    """zenodo.org's record and file addresses over a dict of records: number -> (metadata, {file name: bytes}).
+    ``stated_size`` overrides a file's size in the record (a record that disagrees with its download)."""
+
+    def __init__(self) -> None:
+        self.records: dict[str, tuple[dict, dict[str, bytes]]] = {}
+        self.stated_size: dict[str, int] = {}
+        self.fetched: list[str] = []
+
+    def add(self, number: str, files: dict[str, bytes], access: str = "open", licence: str = "cc-by-4.0") -> None:
+        self.records[number] = ({"access_right": access, "license": {"id": licence}, "title": f"Genome {number}",
+                                 "creators": [{"name": "Doe, Jane"}], "doi": f"10.5281/zenodo.{number}"}, files)
+
+    def get(self, url: str, timeout: float | None = None, stream: bool = False) -> _ZenodoResponse:
+        self.fetched.append(url)
+        prefix = "https://zenodo.org/api/records/"
+        assert url.startswith(prefix), url                            # nothing but Zenodo's API is asked
+        number, _, rest = url.removeprefix(prefix).partition("/")
+        if number not in self.records:
+            return _ZenodoResponse(404, b"{}")
+        metadata, files = self.records[number]
+        if not rest:
+            listed = [{"key": k, "size": self.stated_size.get(k, len(v)),
+                       "links": {"self": f"{prefix}{number}/files/{k}/content"}} for k, v in files.items()]
+            return _ZenodoResponse(200, json.dumps({"metadata": metadata, "files": listed}).encode())
+        name = rest.removeprefix("files/").removesuffix("/content")
+        return _ZenodoResponse(200, files[name]) if name in files else _ZenodoResponse(404, b"")
+
+
+@pytest.fixture
+def zenodo(home: Path, monkeypatch: pytest.MonkeyPatch) -> FakeZenodo:
+    fake = FakeZenodo()
+    monkeypatch.setenv("JUST_DNA_PIPELINES_CACHE_DIR", str(home / "cache"))
+    monkeypatch.setattr(resources.requests, "get", fake.get)
+    return fake
+
+
+def _import(user: str, record: str) -> jobs.JobRecord:
+    started = jobs.new_zenodo_import_job(user, resources.zenodo_record_url(record))
+    return download_worker.run_download(jobs.job_dir(started.job_id))
+
+
+def test_a_zenodo_import_starts_a_job_for_the_record_s_canonical_address(client: TestClient, home: Path,
+                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    """The old app's *Import from Zenodo*, in the new one. The job is recorded, not spawned; nothing is fetched yet."""
+    monkeypatch.setattr(jobs, "create_zenodo_import_job", jobs.new_zenodo_import_job)
+    started = client.post("/api/users/alice/zenodo-imports", json={"record": "https://doi.org/10.5281/zenodo.77"})
+    assert started.status_code == 202, started.text
+    job = started.json()
+    assert job["kind"] == "download" and started.headers["Location"] == f"/api/jobs/{job['job_id']}"
+    record = jobs.read_job(job["job_id"])
+    assert record.download.zenodo_url == "https://zenodo.org/records/77" and record.download.aliases == []
+    assert [s.requested for s in record.samples] == ["https://zenodo.org/records/77"]
+    assert record.samples[0].sample_id is None                        # the record says its file name, read later
+
+    refused = client.post("/api/users/alice/zenodo-imports", json={"record": "https://example.org/records/77"})
+    assert refused.status_code == 400 and "does not name a Zenodo record" in refused.json()["detail"]
+    assert client.post("/api/users/alice/zenodo-imports", json={"record": ""}).status_code == 422
+    assert client.post("/api/users/../zenodo-imports", json={"record": "77"}).status_code in (400, 404)
+    with pytest.raises(ValueError):
+        jobs.DownloadRequest(user="alice", aliases=["anton"], zenodo_url="https://zenodo.org/records/77")
+    with pytest.raises(ValueError):
+        jobs.DownloadRequest(user="alice")
+
+
+def test_a_zenodo_import_places_the_record_s_vcf_and_registers_it_as_the_reflex_ui_does(
+        client: TestClient, home: Path, zenodo: FakeZenodo) -> None:
+    zenodo.add("77", {"README.md": b"notes", "child.vcf.gz": VCF_BYTES})
+    done = _import("alice", "77")
+
+    assert (done.status, done.samples[0].status, done.samples[0].sample_id) == ("succeeded", "succeeded", "alice/child")
+    assert (home / "input" / "alice" / "child.vcf.gz").read_bytes() == VCF_BYTES
+    assert "alice/child" in {s.sample_id for s in catalog.list_samples().samples}
+    details = client.get("/api/samples/alice/child/details").json()
+    assert details["study_name"] == "Genome 77"
+    assert "https://zenodo.org/records/77" in details["notes"] and "cc-by-4.0" in details["notes"]
+    with DagsterInstance.get() as instance:
+        event = instance.get_latest_materialization_event(AssetKey("user_vcf_source"))
+    metadata = {k: getattr(v, "value", v) for k, v in event.asset_materialization.metadata.items()}
+    assert metadata["source"] == "zenodo" and metadata["uploaded_via"] == "zenodo_import"
+    assert (metadata["zenodo_url"], metadata["zenodo_doi"], metadata["zenodo_license"], metadata["zenodo_creator"]) == (
+        "https://zenodo.org/records/77", "10.5281/zenodo.77", "cc-by-4.0", "Doe, Jane")
+
+
+def test_two_records_whose_vcfs_share_a_file_name_each_import_their_own_bytes(home: Path, zenodo: FakeZenodo) -> None:
+    """The flat cache keyed on the file name alone would hand the second record the first one's genome."""
+    other = VCF_BYTES.replace(b"rs1\tA\tG", b"rs2\tC\tT")
+    zenodo.add("1", {"genome.vcf": VCF_BYTES})
+    zenodo.add("2", {"genome.vcf": other})
+    assert _import("alice", "1").status == "succeeded"
+    assert _import("bob", "2").status == "succeeded"
+    assert (home / "input" / "alice" / "genome.vcf").read_bytes() == VCF_BYTES
+    assert (home / "input" / "bob" / "genome.vcf").read_bytes() == other
+
+
+def test_a_zenodo_import_fails_with_the_reason_and_changes_nothing(home: Path, zenodo: FakeZenodo) -> None:
+    zenodo.add("10", {"a.vcf": VCF_BYTES}, access="restricted")
+    zenodo.add("11", {"b.vcf": VCF_BYTES}, licence="other-closed")
+    zenodo.add("12", {"notes.txt": b"no genome here"})
+    zenodo.add("13", {"mine.vcf": VCF_BYTES})
+    zenodo.add("14", {"cut.vcf": VCF_BYTES})
+    zenodo.stated_size["cut.vcf"] = len(VCF_BYTES) + 1
+    add_sample(home, "alice", "mine.vcf")
+    mine = home / "input" / "alice" / "mine.vcf"
+    before = mine.read_bytes()
+
+    reasons = {}
+    for number in ("10", "11", "12", "13", "14", "99"):
+        done = _import("alice", number)
+        assert (done.status, done.samples[0].status) == ("failed", "failed"), number
+        reasons[number] = done.samples[0].error
+    assert "not open-access" in reasons["10"]
+    assert "other-closed" in reasons["11"]
+    assert "does not contain a .vcf" in reasons["12"]
+    assert "already has a file named mine.vcf; it was not replaced" in reasons["13"]
+    assert "states" in reasons["14"] and "start the import again" in reasons["14"]
+    assert reasons["99"].startswith("Zenodo has no record 99")         # plain words, no exception class or URL
+    assert not any("Error" in reason for reason in reasons.values()), reasons
+    assert mine.read_bytes() == before                                # a sample of that name is never replaced
+    assert sorted(p.name for p in (home / "input" / "alice").iterdir()) == ["mine.vcf"]
+    assert not list((home / "cache").rglob("cut.vcf"))                # a copy of the wrong size is not kept
 
 
 VCF_BYTES = b"##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n1\t100\trs1\tA\tG\t50\tPASS\t.\n"

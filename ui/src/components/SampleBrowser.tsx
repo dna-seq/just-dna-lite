@@ -1,10 +1,12 @@
-import { createEffect, createMemo, createResource, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import {
   addExampleCohort,
   changeCohort,
   createCohort,
   deleteCohort,
   deleteSample,
+  followJob,
+  importFromZenodo,
   listModules,
   uploadSample,
   ApiError,
@@ -128,6 +130,36 @@ function SampleEditor(props: {
       setBusy(null);
     }
   };
+  // Import from Zenodo (the old app's form): a record's address, DOI or number; the job's one entry names the
+  // sample it placed, or why not (closed record, licence, no VCF, a file of that name already here).
+  const [record, setRecord] = createSignal("");
+  const [importing, setImporting] = createSignal<string | null>(null);
+  let stopImport: (() => void) | undefined;
+  onCleanup(() => stopImport?.());
+  const importRecord = async () => {
+    const text = record().trim();
+    if (!text || importing()) return;
+    setNote(null);
+    setImporting("starting");
+    try {
+      const started = await importFromZenodo(folder(), text);
+      setImporting(started.status);
+      stopImport = followJob(started.job_id, (job) => setImporting(job.status), (last) => {
+        setImporting(null);
+        const entry = last?.samples?.[0];
+        if (last?.status === "succeeded" && entry?.sample_id) {
+          setNote({ kind: "positive", text: `Added ${entry.sample_id} from Zenodo. It is read before its first analysis.` });
+          setRecord("");
+          props.onChanged();
+        } else {
+          setNote({ kind: "negative", text: `Nothing was imported from ${text}: ${entry?.error ?? last?.error ?? "the import stopped without saying why"}` });
+        }
+      });
+    } catch (error) {
+      setImporting(null);
+      setNote({ kind: "negative", text: `Nothing was imported from ${text}: ${String((error as Error).message)}` });
+    }
+  };
   const remove = async (sample: SampleInfo) => {
     if (!window.confirm(`Remove ${sample.label ?? sample.sample} (${sample.user}) from this machine? Its reports and results stay; a cohort that names it shows it as not here any more.`)) return;
     setNote(null);
@@ -171,6 +203,21 @@ function SampleEditor(props: {
           </label>
         </Show>
       </div>
+      <Show when={!props.readOnly}>
+        <form class="zenodo-import" onSubmit={(event) => { event.preventDefault(); void importRecord(); }}>
+          <label for="zenodo-record"><i class="cloud download icon" aria-hidden="true" />Import from Zenodo to {folder()}</label>
+          <div class="ui action input">
+            <input id="zenodo-record" type="text" placeholder="https://zenodo.org/records/18370498, a DOI or the number"
+                   value={record()} disabled={importing() !== null}
+                   onInput={(event) => setRecord(event.currentTarget.value)} />
+            <button type="submit" class="ui teal button" classList={{ loading: importing() !== null }}
+                    disabled={importing() !== null || record().trim() === ""}>Import</button>
+          </div>
+          <Show when={importing()} fallback={<span class="muted">An open record with a permissive licence and a VCF file; the file keeps its name.</span>}>
+            <span class="muted">Fetching the record ({importing()})… a whole genome takes a few minutes.</span>
+          </Show>
+        </form>
+      </Show>
       <Show when={note()}>
         {(n) => <div class={`ui ${n().kind} message`}>{n().text}</div>}
       </Show>
@@ -233,7 +280,11 @@ function SampleEditor(props: {
         )}
       </For>
       <Show when={groups().length === 0}>
-        <Notice icon="search" kind="info"><p>No sample matches “{query()}”.</p></Notice>
+        <Show when={query().trim()} fallback={
+          <Notice icon="database" kind="info"><p>No sample on this machine yet. Upload a VCF or import one from Zenodo above.</p></Notice>
+        }>
+          <Notice icon="search" kind="info"><p>No sample matches “{query()}”.</p></Notice>
+        </Show>
       </Show>
     </section>
   );

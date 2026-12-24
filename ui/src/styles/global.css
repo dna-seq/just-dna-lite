@@ -388,6 +388,10 @@ body { background: var(--tint); }
 .report-item.item > .content { flex: 1; }
 .report-item .report-open.ui.button { margin: 0; pointer-events: none; }
 .upload-button.ui.button { margin: 0; background: #fff; color: #333; }
+/* Import from Zenodo, under the Sample editor's banner: label, the record field with its button, a line of help. */
+.zenodo-import { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin: 0 0 12px; }
+.zenodo-import > label { font-weight: 600; white-space: nowrap; }
+.zenodo-import .ui.action.input { flex: 1; min-width: min(28rem, 100%); }
 .editor-delete.ui.button { margin: 0; flex-shrink: 0; }
 
 /* The cohort's Polygenic scores tab: add by id, filter, tick to rerun, one column per sample with a percentile bar. */

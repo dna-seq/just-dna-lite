@@ -21,7 +21,11 @@ from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home, sample_name_from_vcf
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
-from just_dna_pipelines.annotation.resources import get_user_input_dir
+from just_dna_pipelines.annotation.resources import (
+    download_vcf_from_zenodo,
+    get_user_input_dir,
+    validate_zenodo_record,
+)
 from just_dna_pipelines.module_config import get_immutable_config
 
 VCF_SUFFIXES = (".vcf", ".vcf.gz")
@@ -97,8 +101,10 @@ def store_upload(user: str, filename: str, source: BinaryIO, replace: bool = Fal
     return target
 
 
-def register_source(user: str, path: Path) -> str:
-    """Record the upload as the Reflex UI does: the partition, and a ``user_vcf_source`` materialization."""
+def register_source(user: str, path: Path, uploaded_via: str = "api",
+                    extra: Optional[Mapping[str, str]] = None) -> str:
+    """Record the upload as the Reflex UI does: the partition, and a ``user_vcf_source`` materialization. *extra*
+    adds metadata under the Reflex UI's own keys (a Zenodo import's ``source``, ``zenodo_url``, ...)."""
     ensure_dagster_home()
     partition_key = f"{user}/{sample_name_from_vcf(path)}"
     with DagsterInstance.get() as instance:
@@ -110,11 +116,49 @@ def register_source(user: str, path: Path) -> str:
             metadata={
                 "path": str(path.absolute()),
                 "size_bytes": path.stat().st_size,
-                "uploaded_via": "api",
+                "uploaded_via": uploaded_via,
                 "upload_date": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"),
+                **(extra or {}),
             },
         ))
     return partition_key
+
+
+class ZenodoSizeMismatch(ValueError):
+    """The downloaded file is not the size the record states: cut short, or another record's file."""
+
+
+def import_zenodo_record(user: str, record_url: str) -> str:
+    """Fetch the VCF of the Zenodo record at *record_url* into *user*'s folder under the record's own file name and
+    register it as the Reflex UI's Zenodo import does (``UploadState.handle_zenodo_import``: source, record address,
+    DOI, licence, creator, title). The record must be open access under a permissive licence and hold a VCF
+    (``validate_zenodo_record``). Returns the sample id. ``SampleExists`` when the folder has a file of that name:
+    it is never replaced. The download is cached per record and checked against the size the record states."""
+    meta = validate_zenodo_record(record_url)
+    filename = meta["vcf_filename"]
+    if Path(filename).name != filename or filename.startswith("."):
+        raise ValueError(f"Zenodo record {meta['record_id']} names its VCF {filename!r}, which is no plain file name")
+    if vcf_path(user, filename).exists():
+        raise SampleExists(filename)
+    cached = download_vcf_from_zenodo(meta["record_url"], filename=filename, per_record=True)
+    stated = int(meta.get("vcf_size_bytes") or 0)
+    if stated and cached.stat().st_size != stated:
+        found = cached.stat().st_size
+        cached.unlink()
+        raise ZenodoSizeMismatch(f"{filename} came as {found} bytes; record {meta['record_id']} states {stated}. "
+                                 "The copy was removed; start the import again.")
+    with cached.open("rb") as source:
+        placed = store_upload(user, filename, source)
+    return register_source(user, placed, uploaded_via="zenodo_import", extra={
+        "source": "zenodo",
+        "zenodo_url": meta["record_url"],
+        "zenodo_doi": meta.get("doi", ""),
+        "zenodo_license": meta.get("license", ""),
+        "zenodo_creator": meta.get("creator", ""),
+        "zenodo_title": meta.get("title", ""),
+        "study_name": meta.get("title", "")[:DETAIL_TEXT_MAX],
+        "description": f"Imported from Zenodo: {meta['record_url']} (licence: {meta.get('license') or 'not stated'})",
+    })
 
 
 def delete_vcf(path: Path) -> None:

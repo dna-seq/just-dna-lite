@@ -895,7 +895,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             self.progress_status = f"Downloading from Zenodo ({size_mb:.0f} MB)..."
 
         try:
-            cached_path = await loop.run_in_executor(None, download_vcf_from_zenodo, url)
+            cached_path = await loop.run_in_executor(None, download_vcf_from_zenodo, zenodo_meta["record_url"])
         except Exception as exc:
             async with self:
                 self.zenodo_importing = False

@@ -163,6 +163,13 @@ class DownloadStart(BaseModel):
     samples: list[str] = Field(min_length=1, description="Sample ids from a cohort's not_downloaded (or an example's)")
 
 
+class ZenodoImportStart(BaseModel):
+    """The body of ``POST /api/users/{user}/zenodo-imports``: the record whose VCF to import."""
+
+    record: str = Field(min_length=1, max_length=300,
+                        description="The record's address (https://zenodo.org/records/N), its DOI or its number")
+
+
 class ComparisonStart(BaseModel):
     """The body of ``POST /api/users/{user}/comparisons``: the samples of a cohort, compared in one report (RM20)."""
 
@@ -801,6 +808,24 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         with ops_errors():
             record = cohort_ops.start_download(safe_component(user, "user"), body.samples)
         log_message(message_type="api:download_started", job_id=record.job_id, samples=body.samples)
+        response.headers["Location"] = f"/api/jobs/{record.job_id}"
+        return server._view(record)
+
+    @app.post(
+        "/api/users/{user}/zenodo-imports",
+        tags=["samples"],
+        operation_id="importFromZenodo",
+        status_code=status.HTTP_202_ACCEPTED,
+        dependencies=[refuse_when_immutable("Importing a genome from Zenodo")],
+    )
+    def import_from_zenodo(user: str, body: ZenodoImportStart, response: Response) -> JobView:
+        """Import the VCF of an open, permissively licensed Zenodo record into *user*'s folder, in a worker process
+        (a job of kind ``download``); answers at once with the job. A text naming no Zenodo record is a 400 here;
+        a closed record, one under another licence, one without a VCF or a file name *user* already has fails the
+        job with the reason."""
+        with ops_errors():
+            record = cohort_ops.start_zenodo_import(safe_component(user, "user"), body.record)
+        log_message(message_type="api:zenodo_import_started", job_id=record.job_id, record=record.samples[0].requested)
         response.headers["Location"] = f"/api/jobs/{record.job_id}"
         return server._view(record)
 

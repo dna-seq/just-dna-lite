@@ -20,6 +20,7 @@ from eliot import start_action
 
 from just_dna_pipelines.annotation.resources import resolve_default_sample
 from just_dna_pipelines.lite_mcp.jobs import JobRecord, cancel_marker, read_job_at, save_job, utc_now
+from just_dna_pipelines.lite_mcp.samples import SampleExists, import_zenodo_record
 from just_dna_pipelines.runtime import load_env
 
 
@@ -44,7 +45,17 @@ def run_download(job_dir: Path) -> JobRecord:
             sample.started_at = utc_now()
             save_job(record)
             try:
-                resolve_default_sample(sample.requested, user_name=user, log=None)
+                if record.download.zenodo_url:
+                    sample.sample_id = import_zenodo_record(user, record.download.zenodo_url)
+                else:
+                    resolve_default_sample(sample.requested, user_name=user, log=None)
+            except SampleExists as exc:
+                sample.status = "failed"
+                sample.error = (f"{user} already has a file named {exc}; it was not replaced. Remove it in the "
+                                "Sample editor first if this record should take its place.")
+            except ValueError as exc:  # a refusal written for a person (closed record, licence, no VCF, no such record)
+                sample.status = "failed"
+                sample.error = str(exc)
             except Exception as exc:  # one genome's failure must not stop the others; each says why
                 traceback.print_exc()
                 sample.status = "failed"
