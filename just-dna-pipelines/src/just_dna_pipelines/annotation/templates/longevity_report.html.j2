@@ -1935,7 +1935,9 @@ function keepInView(input) {
     window.requestAnimationFrame(function() {
         const box = input.getBoundingClientRect();
         const bar = document.querySelector(".report-tabs");
-        const barBottom = bar ? bar.getBoundingClientRect().bottom : 0;
+        // On a phone the tab bar is not sticky and scrolls away; its bottom far above the window hid every button
+        // there (the a655276 check at 390 px: Close left its button 2,451 px up).
+        const barBottom = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
         if (box.top < barBottom || box.bottom > window.innerHeight) {
             input.scrollIntoView({block: "nearest", behavior: "instant"});
         }
