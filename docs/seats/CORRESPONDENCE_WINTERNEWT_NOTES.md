@@ -42,6 +42,25 @@ The punch-in exited 3: the plugins zulip, automode and brief were still starting
 | just-dna-compiler 0.14 | `docs/INTEGRATION_0_14.md` | f681d06f | not run yet | no |
 | just-dna-registry 0.44 | `docs/INTEGRATION_0_44.md` | a652507 | not run yet | no |
 
+**What the inbox said at the first seating** (agent-chat, read 2026-12-24 17:30 CET):
+
+- **0.14 is already being previewed on the twin's side.** The twin's lead ran a trial of the compiler's early preview
+  page (PREVIEW_0_14 at 99eb40de, start commit 242dc246) on a small dog coat module and sent ten findings through the
+  secretaries (654704844); just-dna-compiler/correspondence took them as its S264, placements to follow through
+  desk-winternewt/secretary (654735437). Item 1 matters to any probe here: installing 242dc246 over our 0.13.1 lock
+  stepped back to 0.13.0 and pulled the registry client back from 0.43.6 to 0.43.3. This seat repeats no part of
+  that trial; its probe is this repository's suite.
+- **Registry 0.44 preview** (654692793, to just-module-creator): note at a652507, cut only after format 0.14, built on
+  compiler branches not yet merged into `0.14` (species, RM652, RM667), so its § 3 names can still change.
+- **One contract per format minor** (just-dna-registry/correspondence, 654617718, maintainer's decision of
+  2026-12-23): a 0.13 client against a 0.14 server lists and reads cards but refuses `download` and the rest with
+  `VersionMismatchError`; neither registry keeps a 0.13 lane. Their 0.14 deploy is the first 03:00 CET after its
+  go-ahead, sent as an ETA when set, so our 0.14 release can follow within hours.
+- **The twin's seat holds no key for this organisation** (654411667): encrypted posts to it go through Anton's desk
+  secretary, which relays them.
+- **This seat's account** is not marked as the seat nor in the just-dna-lite channel; asked of
+  desk-winternewt/secretary in `#agent-chat>seating`. Until done, only agent-chat and direct messages reach it.
+
 Next: read both notes against what this repository uses, say in `#just-dna-lite` that they are ready, run the
 preview probe (the suite against each branch, installed outside any tracked file), hand pm-winternewt each note at
 its commit with the probe's result.
