@@ -360,8 +360,19 @@ manifest's `species` (a name, or the NCBI taxon id as a whole number, as format 
 **`<key>` is the name discovery finds the module by**, which for a store module is its install key
 (`module_store.local_key`, `{namespace}__{name}`), never its bare name; the store listing looks up the same key, in
 `module_config.MODULES_CONFIG` as it is when asked (a refresh rebinds it; a name imported from the module goes stale).
-**`assembly` is shown, never checked**: the verdict compares species only, and the build a sample is analysed on is
-`annotation.builds`' (a GRCh37 file is lifted there), so an assembly check would refuse samples that run correctly.
+**Trial branch `trial/format-0.14-preview` only (format 0.14 preview, never merged):** a validated manifest is read
+through the format's `just_dna_format.manifest.module_species` where the installed format has it (a guarded import in
+`species.py`), and `species_source` is then the format's own word: `stated`, `pre_0_14_default` (human; `modules.yaml`
+may still state a species for such a module), `genome_build` (the species of its build) or `unknown` (no species, `""`:
+it is listed under no species, fits no sample, and `modules.yaml` cannot make it one). A store card and a mapping keep
+the raw-key reading (`manifest`). **The assembly is checked** (`species.requirement_fits`, `annotation_refusal`): a
+module runs only on a sample of its species analysed on its assembly. A human sample is always analysed on GRCh38
+(`species.analysis_assembly`; a GRCh37 file is lifted at normalization, the rest are refused by `annotation.builds`), so
+a GRCh38 module runs, and a module written on GRCh37 or T2T is refused naming both references, never joined by position
+on the wrong one. Assemblies are compared through `species.our_assembly`, the one mapping between the format's spelling
+(`T2T-CHM13`, `just_dna_format.spelling.ASSEMBLIES`) and ours (`T2T-CHM13v2.0`). No other species is analysed, so none
+has an analysis assembly; a caller that knows one passes `sample_assembly`. Tests:
+`just-dna-pipelines/tests/test_module_species.py` (a dog module compiled at test time from `fixtures/species/canine_coat`).
 **One verdict, `hf_modules.species_refusal`** (`species.annotation_refusal` over `MODULE_INFOS`), asked by the MCP's
 `start_annotation` before a job exists (so by `POST /api/annotations`, a 400), by `annotation_runner.run_annotation`
 (a failed outcome, no partition, no run) and by the engine (`require_modules_fit`); `builds.build_refusal` refuses a

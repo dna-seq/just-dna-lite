@@ -69,7 +69,7 @@ class StoreModule(BaseModel):
     is_default: bool
     local_key: str
     species: str = Field(description="The species the module is for: a vocabulary id (GET /api/species), or the stated text when it names no known species")
-    assembly: str = Field(description="The reference assembly the module's positions are on. Shown, not checked")
+    assembly: str = Field(description="The reference assembly the module's positions are on. An installed module runs only on a sample analysed on it")
     species_source: RequirementSource = Field(description="Where that was stated: the store's card (manifest), modules.yaml under the module's `local_key` (config), or the default, human on GRCh38")
 
 
