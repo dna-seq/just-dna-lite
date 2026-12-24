@@ -987,6 +987,7 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
        header into data-label), so nothing on a phone needs a sideways drag (Anton, 2026-12-22). */
     table.phone-cards { display: block; min-width: 0 !important; width: 100%; }
     table.phone-cards > thead { display: none; }
+    table.phone-cards > tbody > tr > [data-empty] { display: none; }
     table.phone-cards > tbody { display: block; }
     table.phone-cards > tbody > tr { display: block; padding: 0.45rem 0.2rem; border-top: 2px solid var(--line-strong); }
     table.phone-cards > tbody > tr > td,
@@ -1717,6 +1718,9 @@ function labelPhoneTable(table) {
                 if (!cell.hasAttribute("data-label") && (cell.colSpan || 1) < heads.length && heads[col]) {
                     cell.setAttribute("data-label", heads[col]);
                 }
+                // An empty cell is no line of its card: a study with no population read "POPULATION" and nothing
+                // (the seven-person page at 390 px, 2026-12-24).
+                if (!cell.textContent.trim() && !cell.querySelector("img, svg, input, button")) cell.setAttribute("data-empty", "");
                 col += cell.colSpan || 1;
             });
         });

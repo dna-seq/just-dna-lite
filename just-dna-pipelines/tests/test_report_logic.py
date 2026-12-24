@@ -3916,7 +3916,7 @@ def test_sections_of_one_label_share_one_tab() -> None:
 _PHONE_TABLES_JS = r"""
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 const cell = (c) => { const attrs = {}; return {colSpan: c.span || 1, rowSpan: c.rows || 1, textContent: c.text || '', attrs,
-  hasAttribute: (k) => k in attrs, setAttribute: (k, v) => { attrs[k] = v; }}; };
+  hasAttribute: (k) => k in attrs, setAttribute: (k, v) => { attrs[k] = v; }, querySelector: () => null}; };
 const tables = input.tables.map(t => { const classes = new Set(t.classes);
   return {classes, classList: {add: (c) => classes.add(c)},
     tHead: t.head ? {rows: t.head.map(r => ({cells: r.map(cell)}))} : null,
@@ -3927,7 +3927,8 @@ global.window = {addEventListener: () => {}, location: {hash: ''}};
 eval(input.script);
 labelPhoneTables();
 console.log(JSON.stringify(tables.map(t => ({cards: t.classes.has('phone-cards'),
-  labels: t.tBodies[0].rows.map(r => r.cells.map(c => c.attrs['data-label'] ?? null))}))));
+  labels: t.tBodies[0].rows.map(r => r.cells.map(c => c.attrs['data-label'] ?? null)),
+  empty: t.tBodies[0].rows.map(r => r.cells.map(c => 'data-empty' in c.attrs))}))));
 """
 
 
@@ -3940,7 +3941,7 @@ def test_on_a_phone_every_other_table_names_each_cell_after_its_column() -> None
     tables = [
         {"classes": ["ui", "summary-panels"],
          "head": [[{"text": "Section", "rows": 2}, {"text": "Read", "span": 2}], [{"text": " Anton "}, {"text": "Livia"}]],
-         "body": [[{"text": "Coronary"}, {"text": "3"}, {"text": "4"}], [{"text": "note", "span": 3}]]},
+         "body": [[{"text": "Coronary"}, {"text": "3"}, {"text": " "}], [{"text": "note", "span": 3}]]},
         {"classes": ["ui", "variants"], "head": [[{"text": "Gene"}]], "body": [[{"text": "APOE"}]]},
         {"classes": ["ui", "plain"], "head": None, "body": [[{"text": "x"}]]},
     ]
@@ -3949,9 +3950,11 @@ def test_on_a_phone_every_other_table_names_each_cell_after_its_column() -> None
     assert run.returncode == 0, run.stderr[-2000:]
     summary, variants, headless = json.loads(run.stdout)
     # the lowest header cell over each column, merged cells counted; a full-width cell keeps none
-    assert summary == {"cards": True, "labels": [["Section", "Anton", "Livia"], [None]]}
-    assert variants == {"cards": False, "labels": [[None]]}                               # variant tables have their own cards
-    assert headless == {"cards": False, "labels": [[None]]}
+    # an empty cell is no line of its card (a study with no population read "POPULATION" and nothing, 2026-12-24)
+    assert summary == {"cards": True, "labels": [["Section", "Anton", "Livia"], [None]],
+                       "empty": [[False, False, True], [False]]}
+    assert variants == {"cards": False, "labels": [[None]], "empty": [[False]]}           # variant tables have their own cards
+    assert headless == {"cards": False, "labels": [[None]], "empty": [[False]]}
 
 
 @pytest.mark.parametrize(("flags", "shown"), [
