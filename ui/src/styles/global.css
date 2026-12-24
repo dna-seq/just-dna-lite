@@ -564,6 +564,8 @@ body:has(.faq-page) { background: #f9fafb; }
 .store-card-name { display: flex; flex-direction: column; min-width: 0; }
 .store-card-name small { overflow-wrap: anywhere; }
 .store-card-text { flex: 1; margin: 0; color: #555; font-size: 0.92rem; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.store-card-text.open { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.store-card-more { align-self: flex-start; font-size: 0.85rem; margin: 2px 0 4px; }
 .store-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .store-card-foot .spacer { flex: 1; }
 .store-card-foot .ui.button, .store-card-foot .ui.label { margin: 0; }

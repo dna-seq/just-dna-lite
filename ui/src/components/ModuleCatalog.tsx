@@ -1,4 +1,4 @@
-import { createEffect, createResource, createSignal, For, Match, Show, Switch, untrack } from "solid-js";
+import { createEffect, createResource, createSignal, For, Match, onMount, Show, Switch, untrack } from "solid-js";
 import {
   ApiError,
   getStatus,
@@ -14,6 +14,25 @@ import {
   type ModuleSummary,
   type StoreModule,
 } from "../api/client";
+
+/** A card's description, four lines at first; where that cuts it, *Read more* shows the rest (the catalog cut
+ * descriptions mid-sentence, with no way to read them whole). */
+function CardText(props: { text: string }) {
+  const [open, setOpen] = createSignal(false);
+  const [cut, setCut] = createSignal(false);
+  let el: HTMLParagraphElement | undefined;
+  onMount(() => requestAnimationFrame(() => { if (el) setCut(el.scrollHeight > el.clientHeight + 1); }));
+  return (
+    <>
+      <p ref={el} class="store-card-text" classList={{ open: open() }}>{props.text}</p>
+      <Show when={cut()}>
+        <button type="button" class="link-button store-card-more" aria-expanded={open()} onClick={() => setOpen(!open())}>
+          {open() ? "Show less" : "Read more"}
+        </button>
+      </Show>
+    </>
+  );
+}
 
 const KIND_WORDS: Record<string, string> = {
   weights: "variant effects",
@@ -225,7 +244,7 @@ export default function ModuleCatalog() {
                               <small class="muted">{m.namespace}/{m.name}</small>
                             </div>
                           </div>
-                          <p class="store-card-text">{m.description ?? "No description."}</p>
+                          <CardText text={m.description ?? "No description."} />
                           <Show when={m.first_released || m.last_updated || m.license}>
                             <small class="muted store-card-dates">
                               <Show when={m.first_released}>First released {day(m.first_released)}</Show>
