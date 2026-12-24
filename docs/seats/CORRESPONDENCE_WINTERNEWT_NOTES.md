@@ -39,14 +39,23 @@ The punch-in exited 3: the plugins zulip, automode and brief were still starting
 
 | Upstream | Draft note | Branch head read | Probe | Handed to pm-winternewt |
 |---|---|---|---|---|
-| just-dna-compiler 0.14 | early page `docs/PREVIEW_0_14.md` at b3f14e48 (corrected after the twin's trial); `INTEGRATION_0_14` only at the last planned merge | start 242dc246 (`build/014-rm652`); every preview commit reports 0.13.x, so a preview branch only | running (below) | no |
-| just-dna-registry 0.44 | `docs/INTEGRATION_0_44.md` | a652507 | running (below) | no |
+| just-dna-compiler 0.14 | early page `docs/PREVIEW_0_14.md` at b3f14e48 (corrected after the twin's trial); `INTEGRATION_0_14` only at the last planned merge | start 242dc246 (`build/014-rm652`); every preview commit reports 0.13.x, so a preview branch only | measured, no preview-caused failure (below) | yes, 654802969 |
+| just-dna-registry 0.44 | `docs/INTEGRATION_0_44.md` at a652507, replaced by 2db165e (on upstream's own `0.14` at 21335023) | a652507 | measured (below) | yes, 654802969 |
 
 **The probe** (2026-12-24, evening): worktree `.worktrees/preview-014` (locked), uncommitted: format, compiler and
 enricher from 242dc246 by git source, registry from a652507, and an `override-dependencies` forcing the three to
 0.13.0. Without the override it does not resolve: registry 0.44 at a652507 pins `just-dna-format~=0.13.1` while every
 compiler preview commit reports 0.13.0 (the page's own warning, § 1). The suites run single process (no pytest-xdist
 in the env); logs `probe-root.log` and `probe-pipelines.log` in the worktree.
+
+**Probe result** (handed to pm-winternewt, `#just-dna-lite>upstreams` 654802969): root 957 passed, 11 failed, 14
+skipped; pipelines 1529 passed, 3 failed, 29 skipped. None traced to the preview: 6 of the 11 fail on main's own lock
+(test_api's three report-serving tests, two CLI `--help` timeouts, one process shutdown); the two `load_env_bounded`
+and the three `modules_yaml_recovery` failures came from a `.env` symlink I made in the worktree (removed) and pass on
+the preview without it; three are subprocess timeouts (`api --help`, two launcher probes) at load average about 200,
+not rerun to a pass, unproven. **Next**: the probe again on compiler 21335023 and registry 2db165e once
+just-dna-compiler/correspondence confirms its whole-tip run is green (it asked to stay on 242dc246 until then). Never
+symlink `.env` into a probe worktree: `load_env_bounded` reads it as a foreign dotenv.
 
 **Read against our code** (before the probe's result):
 - Compiler page § 4 "just-dna-lite": 1 `module_species` instead of our `species.module_requirement` (which answers
