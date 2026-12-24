@@ -4131,13 +4131,52 @@ def heritability_words(h: Optional[dict]) -> dict:
     missing = [name for name, cell in measures if cell.strip().lower() in (HERITABILITY_NOT_FOUND, "")]
     return {"found": True, "parts": [_heritability_part(name, cell) for name, cell in measures if name not in missing],
             "none": missing, "meaning": h["meaning"],
-            "bars": [heritability_bar(name, kind, cell) for (name, cell), kind in zip(measures, HERITABILITY_KINDS)]}
+            "bars": [b for (name, cell), kind in zip(measures, HERITABILITY_KINDS) for b in heritability_bars(name, kind, cell)]}
 
 
 # The two kinds of estimate a README row gives, as the bars name them.
 HERITABILITY_KINDS = ("twin or family studies", "measured from common DNA spots")
 _HERITABILITY_RANGE = re.compile(r"(\d+(?:\.\d+)?)\s*%?\s*(?:to|-|–|—)\s*(\d+(?:\.\d+)?)\s*(%|percent)?")
 _HERITABILITY_ONE = re.compile(r"(\d+(?:\.\d+)?)\s*(%|percent)?")
+
+
+_NAMED_FIGURE = re.compile(r"^\s*([^:;()\d][^:;()]{0,60}?)\s*:\s*(.*\d.*)$", re.S)
+
+
+def _top_level_parts(cell: str) -> list[str]:
+    """A cell split at each ";" outside brackets."""
+    parts, depth, start = [], 0, 0
+    for i, ch in enumerate(cell):
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth = max(depth - 1, 0)
+        elif ch == ";" and depth == 0:
+            parts.append(cell[start:i])
+            start = i + 1
+    parts.append(cell[start:])
+    return [part.strip() for part in parts if part.strip()]
+
+
+def heritability_bars(name: str, kind: str, cell: str) -> list[dict]:
+    """One README cell as its bars: a cell naming several traits ("bad cholesterol: about 66 % (Chinese adult
+    twins); good cholesterol: about 27 %; ...") gives one bar per named figure, each carrying its trait's name, never
+    one unnamed bar for the first figure (the module seat's substitute reviewer, lipid 3.0.10, 2026-12-24: "about
+    66 %" stood over every lipid, the first name cut off). A cell of one figure is `heritability_bar` as before, its
+    trait named where the cell names one."""
+    parts = _top_level_parts(cell)
+    named = [_NAMED_FIGURE.match(part) for part in parts]
+    if not parts or not all(named):
+        return [heritability_bar(name, kind, cell)]
+    bars = []
+    for found in named:
+        trait, figure = found.group(1).strip(), found.group(2).strip()
+        bar = heritability_bar(name, kind, figure)
+        detail = bar.get("note", "").strip().strip("()").strip()
+        bar["note"] = trait[:1].upper() + trait[1:] + (f" ({detail})" if detail else "")
+        bar["trait"] = trait
+        bars.append(bar)
+    return bars
 
 
 def heritability_bar(name: str, kind: str, cell: str) -> dict:

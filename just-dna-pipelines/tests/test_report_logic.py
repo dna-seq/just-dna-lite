@@ -4383,3 +4383,18 @@ def test_how_it_was_measured_keeps_the_whole_unit_but_its_dose(unit, shown) -> N
     assert report_logic.measured_unit(unit) == shown
     row = {"effect_measure": "beta", "effect_size": 0.1, "effect_allele": "T", "effect_unit": unit}
     assert (f"({shown})" in report_logic.measure_note(row)["how"]) is bool(shown)
+
+
+def test_a_readme_cell_naming_several_traits_gives_a_named_bar_for_each() -> None:
+    """The module seat's substitute reviewer, lipid 3.0.10, 2026-12-24: one unnamed "about 66 %" stood over every lipid."""
+    cell = ("bad cholesterol: about 66 % (Chinese adult twins); good cholesterol: about 27 % (Chinese adult twins); "
+            "blood fats: 54 to 65 % (twins raised together and apart, as cited by Williams 2020)")
+    bars = report_logic.heritability_bars("genes overall", "twin or family studies", cell)
+    assert [b["trait"] for b in bars] == ["bad cholesterol", "good cholesterol", "blood fats"]
+    assert [(b["low"], b["high"]) for b in bars] == [(66.0, 66.0), (27.0, 27.0), (54.0, 65.0)]
+    assert bars[0]["note"] == "Bad cholesterol (Chinese adult twins)"
+    # a single figure, named or not, is one bar; a cell of words only is one bar with no figure
+    assert len(report_logic.heritability_bars("genes overall", "twin or family studies", "about 66 %")) == 1
+    one = report_logic.heritability_bars("genes overall", "twin or family studies", "bad cholesterol: about 66 %")
+    assert len(one) == 1 and one[0]["trait"] == "bad cholesterol" and one[0]["low"] == 66.0
+    assert report_logic.heritability_bars("common DNA spots", "measured from common DNA spots", "not yet found")[0]["low"] is None

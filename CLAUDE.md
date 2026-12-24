@@ -1095,7 +1095,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   operands, so the caller line (`caller_rows`) showed `<span title=...>` as text on every opened row; write the
   tags out, and check-report now fails a tag shown as text. A unit's short form ends at the first `,` or `;` outside
   brackets (`short_unit`); *How it was measured* keeps the whole unit but its dose clause (`measured_unit`). A unit naming the allele ("per G allele", "per C (13-T) allele") states a per-copy model
-  (`_PER_COPY_UNIT`). A heritability cell giving a bound ("under 20 %", "< 0.2", "at least 40 %") is words only,
+  (`_PER_COPY_UNIT`). A README heritability cell naming several traits ("bad cholesterol: about 66 % (...); good cholesterol: ...") gives one bar per named figure, each labelled (`heritability_bars`). A heritability cell giving a bound ("under 20 %", "< 0.2", "at least 40 %") is words only,
   never a bar (`_HERITABILITY_BOUND`, scale `bound`). The tier legend names the module's own grades; an empty Study
   design column is left out; a grid search that leaves nothing says so.
 - **A read protective row is green as a higher-risk one is red** (Anton, 2026-12-24): `lower_risk` from
