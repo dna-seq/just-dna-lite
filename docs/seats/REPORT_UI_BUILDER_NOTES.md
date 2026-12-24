@@ -3,7 +3,18 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State at 09:10 CET, 2026-12-24 (read this first)
+## State at 11:00 CET, 2026-12-24 (read this first; the 09:10 block below still holds)
+
+- **Branch `cohort-ui`: 37 commits on origin/main f6dcfce, not pushed** (desk #249's command unchanged).
+- **Zenodo import in the new app landed (a7fc9aa)**, posted with six pictures in `new ui` (654639137): the Sample
+  editor's form, `POST .../zenodo-imports`, a `download` job with `zenodo_url`, `samples.import_zenodo_record`;
+  per-record download cache (the flat one gave two records' `genome.vcf` one file: test fails on it); the old app
+  accepts a DOI too. Clicked against real Zenodo with the data disk's `runs/zenodo-ui/click_import.py` (a scratch
+  installation there; the browser needs `--proxy-server` with a localhost bypass, or the CDN stylesheet is missing).
+- **Next:** a `partial` model result in the new app's views, then a cohort's New analysis by species, then the phone
+  tables in About cohort and Sequencing quality.
+
+## State at 09:10 CET, 2026-12-24
 
 - **Branch `cohort-ui`: 35 commits on origin/main f6dcfce, not pushed** (desk #249's command unchanged).
 - **Final seven-person report sent** on Anton's ask 654505393: under it in `comparison report` (654617372) and by
