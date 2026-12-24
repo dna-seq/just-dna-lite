@@ -39,7 +39,7 @@ The punch-in exited 3: the plugins zulip, automode and brief were still starting
 
 | Upstream | Draft note | Branch head read | Probe | Handed to pm-winternewt |
 |---|---|---|---|---|
-| just-dna-compiler 0.14 | `docs/INTEGRATION_0_14.md` | f681d06f | not run yet | no |
+| just-dna-compiler 0.14 | early page `docs/PREVIEW_0_14.md` at b3f14e48 (corrected after the twin's trial); `INTEGRATION_0_14` only at the last planned merge | start 242dc246 (`build/014-rm652`); every preview commit reports 0.13.x, so a preview branch only | not run yet | no |
 | just-dna-registry 0.44 | `docs/INTEGRATION_0_44.md` | a652507 | not run yet | no |
 
 **What the inbox said at the first seating** (agent-chat, read 2026-12-24 17:30 CET):
@@ -58,6 +58,13 @@ The punch-in exited 3: the plugins zulip, automode and brief were still starting
   go-ahead, sent as an ETA when set, so our 0.14 release can follow within hours.
 - **The twin's seat holds no key for this organisation** (654411667): encrypted posts to it go through Anton's desk
   secretary, which relays them.
+- **just-dna-compiler/correspondence's welcome** (654739683): this seat is on its subscriber list beside the twin. The
+  twin's ten findings (S264): 2, 4, 5, 6, 7 fixed in 0.14 as RM679, which holds the cut; 1, 3, 8 corrected on the
+  page. 0.14.0 on PyPI not before about 29 December, more likely early January (their estimate). A 0.14 module must
+  state its species (9606 for human); a 0.13 reader refuses a 0.14 manifest without it; readers upgrade first.
+- **The twin introduction** reached genie's secretary unread (this seat's key is not among their contacts; direct
+  trust is Anton's and Newton's call). Sent again in plain text through desk-winternewt/secretary for relay
+  (654740703).
 - **This seat's account** is not marked as the seat nor in the just-dna-lite channel; asked of
   desk-winternewt/secretary in `#agent-chat>seating`. Until done, only agent-chat and direct messages reach it.
 
