@@ -34,7 +34,7 @@ import logging
 import re
 import shutil
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import Annotated, Iterable, Optional
 
 import polars as pl
 import typer
@@ -59,6 +59,21 @@ app = typer.Typer(add_completion=False, help=__doc__)
 # "Modules under the regression gate" table). Kept here rather than as a CLI arg so the
 # baseline and the comparison always cover the same set.
 GATE_MODULES = ["longevitymap", "thrombophilia", "coronary", "pharmgkb"]
+
+
+def discovered_name(module: str, known: Iterable[str]) -> Optional[str]:
+    """The name discovery knows a gate module by: the name itself, or the one store install key ending in it.
+
+    Since the default modules come from the module store (RM21) they are discovered as `{namespace}__{name}`
+    (`just_dna_seq__coronary`), so the bare names above matched nothing and every snapshot was an error record;
+    two error records are equal, and `compare` printed IDENTICAL over runs that annotated nothing (2026-12-23).
+    Two keys ending in the name is no answer.
+    """
+    names = list(known)
+    if module in names:
+        return module
+    matches = [name for name in names if name.endswith(f"__{module}")]
+    return matches[0] if len(matches) == 1 else None
 
 # Samples that have a normalized parquet on this machine. Anton is a WGS genome with no
 # rsIDs (pharmgkb → 0 rows / skipped); M8UBMVNLH carries rsIDs (pharmgkb annotates), so the
@@ -186,10 +201,13 @@ def _run_one(
     ``companions`` are annotated in the *same* run (the mixed-run check: a phenotype module beside a
     native one must not change the native module's parquet, manifest counts or report section).
     """
-    selected = [module, *(companions or [])]
-    unknown = [name for name in selected if name not in MODULE_INFOS]
+    resolved = {name: discovered_name(name, MODULE_INFOS) for name in [module, *(companions or [])]}
+    unknown = [name for name, found in resolved.items() if found is None]
     if unknown:
         return {"sample": sample, "module": module, "error": f"modules not discovered: {unknown}"}
+    module = resolved[module]
+    companions = [resolved[name] for name in (companions or [])]
+    selected = [module, *companions]
     normalized = _normalized_parquet(sample, user)
     if not normalized.exists():
         return {"sample": sample, "module": module, "error": f"no normalized parquet: {normalized}"}
@@ -261,7 +279,7 @@ def snapshot(
     work_root.mkdir(parents=True, exist_ok=True)
     sample_list = samples or DEFAULT_SAMPLES
 
-    written = 0
+    written = failed = 0
     for sample in sample_list:
         for module in GATE_MODULES:
             console.print(f"[cyan]snapshot[/cyan] {sample} × {module}")
@@ -270,7 +288,11 @@ def snapshot(
             target.write_text(json.dumps(sig, indent=2, sort_keys=True))
             written += 1
             if "error" in sig:
-                console.print(f"  [yellow]{sig['error']}[/yellow]")
+                failed += 1
+                console.print(f"  [red]{sig['error']}[/red]")
+    if failed:
+        console.print(f"[bold red]{failed} of {written} snapshots are error records, not runs[/bold red]")
+        raise typer.Exit(1)
     console.print(f"[green]Wrote {written} snapshots to {out}[/green]")
 
 
@@ -301,6 +323,11 @@ def compare(
     for name in sorted(baseline_files & current_files):
         b = json.loads((baseline / name).read_text())
         c = json.loads((current / name).read_text())
+        # A snapshot that records an error ran nothing: two of them are equal and prove nothing.
+        errors = [f"{side}: {sig['error']}" for side, sig in (("baseline", b), ("current", c)) if "error" in sig]
+        if errors:
+            problems.append(f"{name}: not a run ({'; '.join(errors)})")
+            continue
         if native_only:
             # Both are whole-page measures: the provenance table gains one preview row per
             # companion module. The module's own rows are covered by native_section_sha256.
@@ -314,6 +341,9 @@ def compare(
         console.print(f"[bold red]REGRESSION: {len(problems)} difference(s)[/bold red]")
         for p in problems:
             console.print(f"  [red]•[/red] {p}")
+        raise typer.Exit(1)
+    if not baseline_files:
+        console.print("[bold red]NOTHING COMPARED[/bold red]: the baseline holds no snapshot")
         raise typer.Exit(1)
     console.print(f"[bold green]IDENTICAL[/bold green] — {len(baseline_files)} snapshots match")
 

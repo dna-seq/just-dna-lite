@@ -623,7 +623,10 @@ was lost in the report, not here.
   `phenotype_category` and `annotation_id` (the format's `PharmVariantRow` key) joined them. A new lead
   family on this path needs its key columns added there. `restoration._with_flanking_distance` sorts its `join_asof` inputs for the same reason.
   After touching the engine, report or restoration, run `scripts/regression_snapshot.py`
-  (`snapshot` / `compare`; baseline in `data/interim/regression_baseline/`).
+  (`snapshot --user USER --samples NAME` / `compare`; baseline in `data/interim/regression_baseline/`). Its four gate
+  modules are found by their store install key (`just_dna_seq__coronary` for `coronary`); a snapshot that ran nothing
+  is an error record, `snapshot` exits 1 on any and `compare` never calls two of them identical (on 2026-12-23 it
+  printed IDENTICAL over eight runs that had found no module). Tests: `tests/test_regression_snapshot.py`.
 - `AnnotationManifest` records `output_dir`, per-module `lead_table`, `skipped_modules` and
   `failed_modules`. Never derive the output dir from `modules[0]`.
 
