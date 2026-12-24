@@ -3,6 +3,22 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at ~22:45 CET, 2026-12-24 (Anton present; read this first)
+
+- **Pushed 7a9afd5: the Ancestry tab, items 1 to 5 of the lead's 654778202** (the report has 1 to 4; on a phone it
+  still stacks by model). Posted to `population detection` (654789677, pictures 654789478 to 654789585). Asked the lead
+  (654785680) for three optional API fields: `groups[].short_name`, `groups[].lat`/`lon`, a per-model `headline`. The
+  UI and the report read them where present (`shortName`/`short_name`, `headlineOf`/`headline`), so nothing to change
+  when they land except checking the pictures.
+- **Next: the map (item 6)** once `lat`/`lon` are served: a world outline bundled in the page (Natural Earth 110 m land,
+  public domain, equirectangular SVG path, no tile server, no npm dependency), a marker per panel population, each
+  person's nearest highlighted; in the app tab and in `ancestry_section.html.j2`.
+- **Then Anton's 654775740:** each module's gene types also inside its own module tab, the shared tab linking to them.
+- Scratch seven-person instance: the data disk's `runs/ancestry-fold/` (`out/seven` symlinks to the lead's final7
+  samples, `input/seven` empty VCFs, cohort `c-0000a7a7`); start the API with `JUST_DNA_PIPELINES_INPUT_DIR`,
+  `JUST_DNA_UI_DIST=<worktree>/ui/dist`, `JUST_DNA_PIPELINES_OUTPUT_DIR`, port 3918; `shots.py BASE OUT` clicks the tab,
+  `report_section.py OUT.html` renders the report section. Server stopped.
+
 ## State at ~21:45 CET, 2026-12-24 (Anton present; read this first)
 
 - **Pushed to main today, evening:** bdc8d81 (Skin Hair colour: "no stated rule for two copies" names no genotype
