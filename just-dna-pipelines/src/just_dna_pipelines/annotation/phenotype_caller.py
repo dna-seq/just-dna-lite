@@ -47,6 +47,7 @@ from just_dna_pipelines.annotation.hf_modules import (
 )
 from just_dna_pipelines.annotation.hard_regions import fraction_in_hard_regions
 from just_dna_pipelines.annotation.restoration import (
+    DROPPED_CALL_COLUMNS,
     FLANK_COLUMN,
     RestorationContext,
     restorable_sites,
@@ -145,6 +146,9 @@ class SiteEvidence(BaseModel):
     # `observed` list is sorted, so it has already lost which allele sits on which chromosome copy.
     phased_alleles: Optional[list[str]] = None
     phase_set: Optional[int] = None
+    # At a site with no reading, the record the quality filter set aside there, with the caller's own numbers
+    # (`restoration.DROPPED_CALL_COLUMNS`): what a page shows as "a weak reading was set aside", never a call.
+    dropped: Optional[dict] = None
 
 
 StructuralReading = Literal["copy_present", "both_deleted"]
@@ -471,10 +475,35 @@ def _translate(alleles: list[str], record_ref: str, record_alts: list[str], meta
     return [mapping.get(a, a) for a in alleles]
 
 
+def _dropped_at_sites(dropped_calls: Optional[pl.LazyFrame], keys: list[str]) -> dict[str, dict]:
+    """The set-aside record at each of a gene's sites, the surest where a site had several; filtered before it is
+    collected, since a genome's dropped records run to millions."""
+    if dropped_calls is None or not keys:
+        return {}
+    names = dropped_calls.collect_schema().names()
+    kept = [c for c in DROPPED_CALL_COLUMNS if c in names]
+    chroms = sorted({k.split(":")[0] for k in keys})
+    starts = sorted({int(k.split(":")[1]) for k in keys})
+    frame = (
+        dropped_calls.filter(pl.col("chrom").is_in(chroms) & pl.col("start").cast(pl.Int64).is_in(starts))
+        .select("chrom", "start", *kept)
+        .collect()
+    )
+    if "qual" in kept:
+        frame = frame.sort("qual", descending=True, nulls_last=True)
+    found: dict[str, dict] = {}
+    for row in frame.iter_rows(named=True):
+        key = _site_key(row["chrom"], int(row["start"]))
+        if key in keys:
+            found.setdefault(key, {c: row[c] for c in kept})
+    return found
+
+
 def gather_site_evidence(
     vcf_lf: pl.LazyFrame,
     gene_def: GeneDefinition,
     context: RestorationContext,
+    dropped_calls: Optional[pl.LazyFrame] = None,
 ) -> list[SiteEvidence]:
     """Resolve every defining site of a gene against the callset.
 
@@ -662,6 +691,12 @@ def gather_site_evidence(
         else:
             evidence.append(SiteEvidence(**base, observed=None, evidence="no_call",
                                          matched_by=None, restored_flank_bp=None))
+    unread = [_site_key(e.chrom, e.start) for e in evidence if e.evidence == "no_call"]
+    dropped = _dropped_at_sites(dropped_calls, unread)
+    if dropped:
+        evidence = [e.model_copy(update={"dropped": dropped[k]})
+                    if e.evidence == "no_call" and (k := _site_key(e.chrom, e.start)) in dropped else e
+                    for e in evidence]
     return evidence
 
 
@@ -1162,6 +1197,7 @@ def call_phenotype_module(
     info: ModuleInfo,
     context: RestorationContext,
     output_path: Path,
+    dropped_calls: Optional[pl.LazyFrame] = None,
 ) -> tuple[Path, int]:
     """Call every gene of a phenotype module and write ``{module}_phenotypes.parquet``.
 
@@ -1171,7 +1207,7 @@ def call_phenotype_module(
         definition = load_phenotype_definition(module_name, info)
         calls: list[PhenotypeCall] = []
         for gene, gene_def in definition.genes.items():
-            evidence = gather_site_evidence(vcf_lf, gene_def, context)
+            evidence = gather_site_evidence(vcf_lf, gene_def, context, dropped_calls)
             structural = gather_structural_evidence(gene_def, context)
             call = call_gene(module_name, gene_def, evidence, structural)
             call.compiler_warnings = definition.compiler_warnings
@@ -1213,6 +1249,8 @@ _SITE_STRUCT = pl.Struct(
         "restored_flank_bp": pl.Int64,
         "phased_alleles": pl.List(pl.String),
         "phase_set": pl.Int64,
+        "dropped": pl.Struct({"ref": pl.String, "alt": pl.String, "qual": pl.Float64, "filter": pl.String,
+                              "GT": pl.String, "GQ": pl.Int64, "DP": pl.Int64, "AD": pl.List(pl.Int64)}),
     }
 )
 _DRUG_STRUCT = pl.Struct(

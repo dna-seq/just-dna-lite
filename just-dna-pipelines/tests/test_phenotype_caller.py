@@ -1449,3 +1449,46 @@ class TestEitherAsTwoLines:
         assert either_letters(gene.haplotype_alleles[single["haplotype_name"]][key]) == {single["allele"], other}
         assert {single["allele"], other, single["ref"]} <= gene.site_meta[key]["alleles"]
         assert not any(len(a) == 1 and a not in "ACGT" for a in gene.site_meta[key]["alleles"])   # no code among letters
+
+
+class TestASetAsideReadingIsShownNotUsed:
+    """A site whose only record the quality filter dropped stays unread, and carries that record's numbers."""
+
+    def _dropped(self, start: int, qual: float, alt: str = "A") -> dict:
+        return {"chrom": "10", "start": start, "ref": "G", "alt": alt, "qual": qual, "filter": "PASS",
+                "GT": "0/1", "GQ": 12, "DP": 33, "AD": [25, 8]}
+
+    def test_the_numbers_ride_on_the_unread_site_and_change_no_call(self) -> None:
+        gene = _cyp2c19("R")
+        start = int(C19_4244285.split(":")[1])
+        dropped = pl.DataFrame(
+            [self._dropped(start, 3.0, "T"), self._dropped(start, 12.4), self._dropped(start + 5, 9.0)],
+            schema_overrides={"start": pl.UInt32, "GQ": pl.Int32, "DP": pl.Int32, "AD": pl.List(pl.Int32)},
+        ).lazy()
+        vcf = _vcf([("10", int(C19_3758581.split(":")[1]), "A", "G", "1/1")])
+        context = _wgs(vcf)
+        plain = gather_site_evidence(vcf, gene, context)
+        shown = gather_site_evidence(vcf, gene, context, dropped)
+        strip = lambda evidence: [e.model_copy(update={"dropped": None}) for e in evidence]
+        assert strip(shown) == plain                                   # nothing but the numbers differs
+        by_key = {f"{e.chrom}:{e.start}": e for e in shown}
+        site = by_key[C19_4244285]
+        # The fixture's three calls are no genome, so nothing is restored and the site is simply unread.
+        assert (site.evidence, site.observed) == ("no_call", None)
+        assert (site.dropped["qual"], site.dropped["alt"], site.dropped["DP"], site.dropped["AD"]) == (12.4, "A", 33, [25, 8])
+        assert all(e.dropped is None for k, e in by_key.items() if k != C19_4244285)
+        assert call_gene("m", gene, shown).status == call_gene("m", gene, plain).status
+
+    def test_it_is_written_to_the_parquet_and_read_back(self, tmp_path: Path) -> None:
+        from just_dna_pipelines.annotation.phenotype_caller import _write_calls
+
+        gene = _cyp2c19("R")
+        evidence = _evidence(gene, {C19_3758581: ["G", "G"], C19_12248560: "restored"})
+        evidence = [e.model_copy(update={"dropped": self._dropped(e.start, 12.4) | {"chrom": None, "start": None}})
+                    if f"{e.chrom}:{e.start}" == C19_4244285 else e for e in evidence]
+        _write_calls([call_gene("m", gene, evidence)], tmp_path / "m_phenotypes.parquet")
+        [row] = pl.read_parquet(tmp_path / "m_phenotypes.parquet").to_dicts()
+        sites = {s["start"]: s for s in row["sites"]}
+        assert sites[int(C19_4244285.split(":")[1])]["dropped"]["qual"] == 12.4
+        assert sites[int(C19_4244285.split(":")[1])]["dropped"]["AD"] == [25, 8]
+        assert sites[int(C19_3758581.split(":")[1])]["dropped"] is None

@@ -843,7 +843,7 @@ def annotate_vcf_with_all_modules(
                 phenotypes_path = output_dir / f"{module_name}_phenotypes.parquet"
                 try:
                     phenotypes_path, n_called = call_phenotype_module(
-                        vcf_lf, module_name, info, restoration, phenotypes_path
+                        vcf_lf, module_name, info, restoration, phenotypes_path, dropped_calls_lf
                     )
                 except Exception as exc:
                     failed[module_name] = f"{type(exc).__name__}: {exc}"
@@ -954,7 +954,7 @@ def annotate_vcf_with_all_modules(
                 pairs_path = output_dir / f"{module_name}_phenotypes.parquet"
                 try:
                     pairs_path, n_pairs_called = call_phenotype_module(
-                        vcf_lf, module_name, info, restoration, pairs_path
+                        vcf_lf, module_name, info, restoration, pairs_path, dropped_calls_lf
                     )
                 except Exception as exc:
                     failed[f"{module_name} (haplotype pairs)"] = f"{type(exc).__name__}: {exc}"
