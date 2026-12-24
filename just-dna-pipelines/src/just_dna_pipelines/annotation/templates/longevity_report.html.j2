@@ -257,7 +257,7 @@ h3.summary-heading { margin: 1.4rem 0 0.4rem; color: #102a43; font-size: 1.05rem
 .summary-list > li { margin: 0.9rem 0 0; padding-bottom: 0.9rem; border-bottom: 1px solid #e3e9ef; }
 .summary-list > li:first-child { margin-top: 0; }
 .summary-list > li:last-child { border-bottom: 0; padding-bottom: 0.2rem; }
-.summary-also { display: block; margin-top: 0.3rem; font-size: 0.9em; color: #243b53; }
+.summary-also { display: block; margin-top: 0.3rem; font-size: 0.9em; color: #243b53; font-weight: 700; }
 .row-link { white-space: nowrap; font-size: 0.9em; }
 .condition-block { margin: 0.4rem 0 0.3rem; }
 .condition-head { display: block; font-size: 0.9em; color: var(--muted); }
@@ -2781,18 +2781,18 @@ window.addEventListener("scroll", function() {
         </script>
         <div class="how-block{% if co.people | length > 3 %} how-wide{% endif %}">
         <h2 class="how-head">How they compare</h2>
-        {# A heat map first (Anton, 2026-12-23: "an advanced heatmap for comparison of samples in the first page with
+        {# Livia, 2026-12-24 (654710678): the "They differ at" column went; the pairs table below says how far any two differ.
+           A heat map first (Anton, 2026-12-23: "an advanced heatmap for comparison of samples in the first page with
            each other instead of hard to read table"); the numbers it is drawn from stay in a fold under it. #}
         <p class="section-intro how-intro">Each cell: of the results read from that person's file in a module, how many the module marks as higher risk. The colour follows that share, from pale yellow (none) to dark red (all). It is a share of rows, not a chance of illness. Click a module to open it.</p>
         <div class="table-shell heat-shell"><div class="table-scroll">
         <table class="heatmap">
-            <thead><tr><th>Module</th>{% for pp in co.people %}<th>{{ pp.label }}</th>{% endfor %}<th class="heat-diff" title="Of the positions read from at least two people's files, those where the genotypes read differ. Inferred genotypes are not counted.">They differ at</th></tr></thead>
+            <thead><tr><th>Module</th>{% for pp in co.people %}<th>{{ pp.label }}</th>{% endfor %}</tr></thead>
             <tbody>
                 {% for sec in co.sections %}{% if sec.heat %}
                 <tr>
                     <th scope="row"><a href="#{{ sec.anchor }}">{{ sec.display_name }}</a></th>
                     {% for h in sec.heat %}<td class="heat-cell{% if not h.colour %} heat-plain{% endif %}{% if h.dark %} heat-dark{% endif %}"{% if h.colour %} style="background: {{ h.colour }}"{% endif %} title="{{ co.people[loop.index0].label }}: {{ h.read }} results read from the file{% if h.risk is not none and h.read %}, {{ h.risk }} of them higher risk{% endif %}">{% if h.risk is not none and h.read %}<strong>{{ h.risk }}</strong> <small>of {{ h.read }}</small>{% elif h.read %}<small>{{ h.read }} read</small>{% else %}<small>none read</small>{% endif %}</td>{% endfor %}
-                    <td class="heat-diff">{% if sec.read_differences.comparable %}{{ sec.read_differences.differ }} <small>of {{ sec.read_differences.comparable }}</small>{% else %}<small title="No position of this module was read from two people's files, so whether they differ is not known.">unknown</small>{% endif %}</td>
                 </tr>
                 {% endif %}{% endfor %}
             </tbody>
