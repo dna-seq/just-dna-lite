@@ -17,7 +17,7 @@ ledger of its own.
 | 7 | `weights.parquet` `effect_unit` may move from null to a stated unit (RM605; § 3 lite 4) | adopted, no change needed | the effect bar reads `effect_unit`, the row's first and else its studies', through `_states_per_copy`. A row that gains a per-copy unit gains a bar, as intended. Its effect on rendered pages was not compared |
 | 8 | Coordinate-only haplotype sites: re-derive, `symbolic_deletion_spellable` (RM601) | not applicable | we re-derive no module. The phenotype caller reads a haplotype's `alts` as given |
 | 9 | CIViC drafts fold evidence; `DraftReport.repeated_in_batch`, `RowOutcome.covered` (RM562) | not applicable | `v1_port` drafts ClinVar only (`draft_gene_panel`) and reads no `DraftReport` count |
-| 10 | Drafting writes the local `draft_rows.csv` (RM560) | open | `v1_port/clinvar_panel.py` clears its tables before a rebuild but not `draft_rows.csv`, which the 0.13 drafter reads back and appends to: [#51](https://github.com/dna-seq/just-dna-lite/issues/51) |
+| 10 | Drafting writes the local `draft_rows.csv` (RM560) | adopted | a6542df ([#51](https://github.com/dna-seq/just-dna-lite/issues/51)): a ClinVar panel rebuild clears it with its other tables, since the 0.13 drafter reads it back and appends; `test_a_clinvar_panel_rebuild_clears_what_the_last_build_would_carry_forward` |
 | 11 | `LaneStatus` gains `built_at` and `builder_version` (RM561); `verify_lanes` (RM612) | not applicable | neither is read here. `prepare-caches` calls `caches.prepare_caches` |
 | 12 | `py.typed` in all three packages; `HintReport` by keyword; private names made public with aliases (RM544) | not applicable | no type checker runs over this repository, and nothing here builds a `HintReport` |
 | 13 | Network clients raise their own error, never a bare `TypeError` (RM646; § 3 pipelines 2) | adopted, no change needed | we hold no `except` around enricher passes (CLAUDE.md), and no `except TypeError` or `except AttributeError` exists under `just-dna-pipelines/src` |
@@ -30,4 +30,4 @@ ledger of its own.
 | 20 | 0.13.1: the lock moves to the patch (RM664, RM602, RM651; no reader break) | open | the lock holds 0.13.0 as of f6dcfce (2026-12-24 08:40 UTC). The bump is the twin correspondence seat's, as 4cfacdc was |
 | 21 | 0.13.1: re-derive `resolution.csv` (RM602, and RM601 now in the derivation record) | not applicable | as row 4 |
 
-As of 2026-12-24 08:40 UTC three rows are open: 10, 17 and 20.
+As of 2026-12-24 08:40 UTC two rows are open: 17 and 20.
