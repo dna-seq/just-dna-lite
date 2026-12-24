@@ -27,7 +27,7 @@ ledger of its own.
 | 17 | `pathogenic` / `benign` mirror `clin_sig` from any source; read `clinvar` for ClinVar membership (RM640, RM641; § 2 change 5) | adopted | fbecd77 ([#50](https://github.com/dna-seq/just-dna-lite/issues/50)): At a glance and a row's detail name ClinVar only where the row's `clinvar` flag is set; `test_the_opening_summary_names_top_tier_or_pathogenic_results_read_first_and_inferred_apart`. No module built here had such a row (all ClinVar panels' pathogenic rows carry the flag) |
 | 18 | Match `citation_not_open_access` by code (RM634) | not applicable | just-module-creator's. Nothing here calls `lookup_citation` |
 | 19 | Warning text reworded, codes unchanged (RM632, RM635, RM636, RM649, RM655, RM657, RM662) | not applicable | nothing here matches warning prose (CLAUDE.md, "Never match warning prose") |
-| 20 | 0.13.1: the lock moves to the patch (RM664, RM602, RM651; no reader break) | open | the lock holds 0.13.0 as of f6dcfce (2026-12-24 08:40 UTC). The bump is the twin correspondence seat's, as 4cfacdc was |
+| 20 | 0.13.1: the lock moves to the patch (RM664, RM602, RM651; no reader break) | adopted | 86598e9, the twin correspondence seat's (lock only, floors stay `>=0.13.0`): registry stores, error messages, catalog UI, module store, format 0.6, local module URLs, module files check, module roundtrip, consumer handoff, meta table and known answer tests, 177 passed and 64 skipped, as the commit records |
 | 21 | 0.13.1: re-derive `resolution.csv` (RM602, and RM601 now in the derivation record) | not applicable | as row 4 |
 
-As of 2026-12-24 08:40 UTC one row is open: 20.
+Every row is filled; nothing here is open as of 2026-12-24 16:30 UTC.
