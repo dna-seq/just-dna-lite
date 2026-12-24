@@ -2109,7 +2109,7 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
 
 ## Ancestry models (`just_dna_pipelines.ancestry`)
 
-Three models read a sample's ancestry (RM23; what each answer means and how it was measured:
+Four models read a sample's ancestry (RM23; what each answer means and how it was measured:
 [docs/ANCESTRY.md](docs/ANCESTRY.md)). `ancestry/models.py` is the list, one `AncestryModel` entry each (title,
 description, kind `population` or `mixture`, groups with a reader's name, reference, artefacts with size and
 SHA-256, caveats); a new model is an entry plus its function in `compute.RUNNERS`.
@@ -2136,6 +2136,39 @@ SHA-256, caveats); a new model is an entry plus its function in `compute.RUNNERS
   group X", never evidence of that ancestry**: `models.MIXTURE_READING` is in the entry's caveats, every group's
   name and every result's `reading`; anything that shows a mixture shows it. Intervals (`intervals=True`, a block
   bootstrap, 8 to 17 minutes) are off by default.
+- **Both mixtures leave out every marker inside the hard-region mask under `restore`, called or absent**
+  (`mixture.read_sample` marks `in_hard_region`, `likelihood_inputs` drops it; the independent review, 2026-12-24).
+  An absent marker there is never restored, so keeping the called ones kept carriers and dropped non-carriers, and
+  missingness that depends on the genotype biased the gnomAD shares by about a point on both public genomes
+  (`gnomad_mixture` is version 2 for it). The truncated reading keeps them: it conditions on carrying the allele.
+  **When the mask cannot be loaded restoration runs without it, and the result says so**: `markers.hard_region_mask`
+  is `false` (true: it ran; null: nothing was restored) and `note` carries `mixture.no_mask_note`; never let such a
+  run look like a masked one. `markers.left_out_in_hard_regions` counts the called markers dropped. Still open: a
+  called marker with no passing call within the flank is read, an absent one there is not.
+- **`ancient_mixture`** (`ancestry/ancient.py`; the prototype's measurements: docs/ancestry/ancient_mixture.md):
+  shares of Western hunter-gatherers, early farmers and Steppe herders (`whg`, `farmer`, `steppe`) from allele
+  counts of 366 ancient people of AADR v62.0 at 166,087 transversion sites. **The estimator is least squares with
+  each source's sampling variance subtracted** (`moment_fit`; a source's frequency rests on 33 to 150 alleles, and
+  the gnomAD mixture's likelihood, which takes frequencies as exact, gave a wholly Steppe person 72 to 81 %):
+  never swap in `mixture.fit_admixture` here. Its 200-draw block bootstrap takes two seconds, so `low` and `high`
+  are always filled and `intervals=` changes nothing. `fit_verdict` turns the distance from the model (an F2-like
+  distance over heterozygosity) into `fit`: `inside`; `edge` (a source's share or lower interval end under 0.01)
+  is `computed` with `models.ANCIENT_EDGE_NOTE` in `note`; **`outside` (distance above `DISTANCE_LIMIT`, 0.06) is
+  `not_assessed` with `models.ANCIENT_OUTSIDE_REASON`, and its `result` holds `fit`, `distance`, `distance_limit`
+  and `markers` but no `shares`** (the one `not_assessed` record with a result: never show a share from it).
+  **Where restoration is off for the file (a gVCF, an exome, a lifted file, no facet record) it is `not_assessed`**,
+  never the truncated fallback the gnomAD mixture takes: only the biased estimator could run there and the check
+  could not. Absent sites are read by `mixture.read_sample` itself, so both mixtures share the gates and the mask
+  rule. Under `compute.MIN_ANCIENT_SITES` (50,000, chosen) nothing is given. A mixed-ancestry person can pass the
+  check; the caveats say so and must be shown.
+- **The ancient panel is built by `pipelines ancestry build-ancient-panel AADR_DIR`** (`ancestry/ancient_panel.py`)
+  from the Poseidon packages named in `SOURCE_PACKAGES`: the 1240K `.bim` is GRCh37 and is lifted with the chain
+  `prepare-liftover` fetches, each marker's `ref` is the GRCh38 base at the lifted position (the FASTA of `predict
+  fetch-reference`), never a `.bim` column; A/T and C/G markers are dropped; the source people come from
+  `SOURCE_DEFINITIONS`; **a pseudo-haploid person (no heterozygous site) counts one allele a site**, and the count
+  of `alt` is taken from whichever `.bim` column holds that letter. The rebuild gave the registered file byte for
+  byte (one minute, 2.5 GB). Before the panel is published the publications of its 366 people must be listed
+  beside it (the AADR is CC0 and asks for them); that list is not compiled.
 - **`ancestry.run_models(sample_dir, model_ids, species=, declared_build=, intervals=, force=)`** reads
   `user_vcf_normalized.parquet` only, refuses another species (`species.capability_refusal(.., "ancestry")`) and
   another build (`builds.build_refusal`) with every model `not_assessed` and nothing stored, and writes
@@ -2152,7 +2185,7 @@ SHA-256, caveats); a new model is an entry plus its function in `compute.RUNNERS
   machine gives one hash; after any change to `fit_fine_model` or `save_fine_model`, rebuild, put the new size
   and hash in the entry and raise its `version`. Publishing them is the maintainer's call.
 - CLI: `pipelines ancestry models | run SAMPLE_DIR [-m MODEL] [--intervals] [--force] | show SAMPLE_DIR |
-  install-artefact | build-fine-model | simulate-mixture`, registered in both apps.
+  install-artefact | build-fine-model | build-ancient-panel AADR_DIR | simulate-mixture`, registered in both apps.
 - **HTTP API** (`just_dna_lite.api.ancestry`, `lite_mcp.ancestry_ops`): `GET /api/ancestry/models`; `GET` and
   `POST /api/samples/{user}/{sample}/ancestry`; the same on `/api/users/{user}/cohorts/{cohort_id}/ancestry`
   (each member as the sample route answers, in member order). A run is a job of kind `ancestry`
@@ -2161,10 +2194,15 @@ SHA-256, caveats); a new model is an entry plus its function in `compute.RUNNERS
   gave no answer is named in the entry, and any of these makes the job `partial`. A non-human sample's `GET` is
   200 with `species_refusal` and every model `not_assessed`, showing nothing stored. 400 for an unknown or
   not-installed model and an unprepared sample, 409 for a run on another species, 403 for any run on the public
-  demo, which reads the `public` user only.
+  demo, which reads the `public` user only. Neither the routes nor the worker name a model: a new registry entry
+  is served and run with no change to them.
 - The report has no ancestry section and the MCP server no ancestry tool.
 - Tests: `just-dna-pipelines/tests/test_ancestry.py` (a synthetic panel written by just-vcf's builder and a
-  synthetic frequency table; the truth is the simulation's), `tests/test_ancestry_admixture.py` (the estimator),
+  synthetic frequency table; the truth is the simulation's), `just-dna-pipelines/tests/test_ancestry_ancient.py`
+  (the ancient estimator against the likelihood on sources as thin as the real ones, the fit verdicts, the panel
+  build on a Poseidon package written by the test, and the hard-region rule of both mixtures on synthetic
+  whole-genome files, with `restoration.MIN_WGS_SITES` lowered and the mask the test's own),
+  `tests/test_ancestry_admixture.py` (the estimator),
   `tests/test_api_ancestry.py` (the routes and the worker, in process and spawned), `tests/test_gnomad_aims.py`
   (the marker builder, still a script).
 

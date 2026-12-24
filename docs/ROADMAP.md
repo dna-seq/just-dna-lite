@@ -61,11 +61,22 @@ distance-weighted vote, unknown sites left out of the projection, CEU and GBR an
 "not close to any population in the panel" beyond a measured distance) and `gnomad_mixture` (shares of eight gnomAD
 v4.1 groups, each "like gnomAD's group", never evidence of that ancestry), beside today's `superpopulation`. They run
 as `pipelines ancestry run`, as a job of kind `ancestry` for a sample or a cohort, and store `ancestry.json` beside
-the sample (`docs/ANCESTRY.md`). Left: the new UI's Ancestry tab (another seat, against that API); publishing
-the two files a run needs (9.5 MB; they are installed by hand until then, and the licence of each as a derived file
-is not reviewed); a report section; any accuracy on files made unlike the panel's, and any on real people for the
-mixture; a Ukrainian or Romanian label (the one Ukrainian class tried learned its cohort's processing and is not
-shipped); the ancient-DNA track, which waits for Harvard Dataverse. Building since 2026-12-23 (Anton, 654274476,
+the sample (`docs/ANCESTRY.md`). **A fourth model, `ancient_mixture`, is on the unmerged branch `ancient-model`
+(2026-12-24, a subagent of the lead; not reviewed):** shares of Western hunter-gatherers, early farmers and Steppe
+herders from allele counts of 366 ancient people of AADR v62.0 (taken from the Poseidon archive's packaging, so it
+no longer waits for Harvard Dataverse), by least squares with each source's sampling noise subtracted, always with
+bootstrap intervals, and with its own check: a genome too far from every mixture of the three gets no shares, one
+with a source at zero gets them with a warning, and a file whose absent positions cannot be read (gVCF, exome,
+lifted) gets no answer. Its panel (1.4 MB) is rebuilt by `pipelines ancestry build-ancient-panel`. The same branch
+makes both mixtures leave out markers a file lists inside hard-to-read regions and say when the map of those regions
+could not be loaded (two findings of an independent review; `gnomad_mixture` is version 2). Left: the new UI's
+Ancestry tab (another seat, against that API); publishing
+the three files a run needs (10.9 MB; they are installed by hand until then, the licence of the first two as derived
+files is not reviewed, and the ancient panel needs the list of the publications behind its 366 people, which is not
+compiled); a report section; any accuracy on files made unlike the panel's, and any on real people for the
+gnomAD mixture; a Ukrainian or Romanian label (the one Ukrainian class tried learned its cohort's processing and is not
+shipped); for the ancient model, the 5 to 10 point gap to published shares (cause not established), its limit on
+people it was not set on, and people of mixed ancestry, who pass its check. Building since 2026-12-23 (Anton, 654274476,
 654275387: train the models now, in parallel agents) · **Owner:** the lead (the models), report-ui-builder (the report and
 `sample_ancestry.py`); the panel's build belongs upstream (just-vcf's panel builder, just-prs's inference),
 reached through correspondence; astra checks the compact format and the validation

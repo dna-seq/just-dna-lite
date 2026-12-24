@@ -1,12 +1,12 @@
 # Ancestry models
 
-Three models read a sample's ancestry (roadmap RM23). Each reads the sample's normalized parquet, never the raw
+Four models read a sample's ancestry (roadmap RM23). Each reads the sample's normalized parquet, never the raw
 VCF, and each answers either with a result or with the reason it has none. They run from the command line
 (`pipelines ancestry`), through the HTTP API (a job of kind `ancestry`) and from Python
 (`just_dna_pipelines.ancestry.run_models`). The report shows the answers already computed for a sample in a tab of
 its own (`annotation/ancestry_report.py`), with the people side by side in a report for several; it computes none.
 
-All three are for human samples on GRCh38. A sample of another species, or on a build the app does not analyse,
+All four are for human samples on GRCh38. A sample of another species, or on a build the app does not analyse,
 gets no result and is told why.
 
 | Model | What it gives | Reference | Needs on this machine |
@@ -14,6 +14,7 @@ gets no result and is told why.
 | `superpopulation` | One of five continental groups | 1000 Genomes; HGDP + 1000 Genomes | the panels just-prs fetches itself |
 | `fine_population` | Probabilities over 68 reference populations | HGDP + 1000 Genomes, 3,330 people | `fine_population.npz` (0.4 MB), and the `hgdp_1kg` panel just-prs fetches (18 MB) |
 | `gnomad_mixture` | Shares of eight of gnomAD's groups | gnomAD v4.1 allele frequencies | `gnomad_aims.parquet` (9.1 MB) |
+| `ancient_mixture` | Shares of three ancient source populations of Europe, or a refusal | AADR v62.0, 366 ancient people | `ancient_panel.parquet` (1.4 MB) |
 
 ## What each answer means, and what it does not
 
@@ -87,8 +88,77 @@ from GRCh37), only the markers the file lists are read, through a likelihood tha
 only; the result's `absent_read_as` is then `truncated` and its `note` says why. Under 5,000 markers read, no
 mixture is given (a floor that was chosen, not measured).
 
+**A marker inside a hard-to-read region is left out whatever the file shows there** (model version 2, after an
+independent review on 2026-12-24). An absent marker there is never read as reference, so keeping the ones the file
+lists would keep the people who carry the allele and drop those who do not, and a marker that is missing or not
+according to the genotype biases the shares. About 3,300 of 250,292 markers are left out for this on each public
+genome (`markers.left_out_in_hard_regions`); the largest share moved by 0.8 and 0.9 points (see "The two public
+genomes"). The map of those regions (GIAB's low-mappability and segmental-duplication mask) is fetched once; when
+it cannot be loaded, restoration runs without it, absent markers inside such regions are read as reference, and
+the result says so: `markers.hard_region_mask` is `false` and `note` gives the reason. It is `true` when the map
+was used and `null` when nothing was restored. The same rule and the same two fields hold for `ancient_mixture`.
+
 Intervals are optional (`intervals: true`, `--intervals`): a block bootstrap over 5 Mb stretches, 100 draws, 8 to
 17 minutes a genome. They are about 10 points wide for a large share.
+
+### `ancient_mixture`: three ancient sources of European ancestry
+
+The genome is compared with ancient people whose DNA has been read, and fitted as a mixture of three groups of
+them: Western hunter-gatherers (84 people, 8885 to 4762 BCE), early farmers (230 people of north-west Anatolia and
+the first farming cultures of central Europe and the Balkans, 6366 to 4922 BCE) and Steppe herders (52 people,
+Yamnaya, Afanasievo and Poltavka, 3155 to 2350 BCE), all from the Allen Ancient DNA Resource v62.0. The panel
+holds each group's allele counts at 166,087 sites. How it was built and measured:
+[docs/ancestry/ancient_mixture.md](ancestry/ancient_mixture.md).
+
+What a result says, in words for a reader: "Compared with ancient people whose DNA has been read, your genome
+resembles a mixture of about 16 % Western hunter-gatherers, 40 % early farmers and 44 % Steppe herders. The
+method's own uncertainty is about 3 points; other published methods give shares that differ by 5 to 10 points, so
+read these as rough proportions. They describe populations of 5,000 to 9,000 years ago, not your recent family,
+and nearly every European has all three."
+
+What it does not mean (the entry's `caveats`, to be shown with every result):
+
+- **The shares describe populations of 5,000 to 9,000 years ago, not recent family** (`reading`, in every result).
+  Nearly every European has all three, so a share says nothing about a country, a people or a family.
+- **The interval is the method's own error, about 3 points, not the model's.** Against published values for 21
+  present-day populations (Haak et al. 2015) the shares differ by 5 to 8 points on average and up to 20 for single
+  populations; the hunter-gatherer share is the weakest. Two people's shares should not be compared more finely
+  than about 5 points.
+- **It is for European ancestry only**, and it checks that itself, see `fit` below.
+- **A person of mixed ancestry can pass that check**: all 25 Puerto Ricans, 18 of 25 Colombians and 12 of 25
+  Mexicans tried were given shares that mean nothing for the African and Native American parts of their genomes.
+  The check is necessary, not sufficient.
+- It is a research result, not a measurement.
+
+**`fit`** is the model's own answer to "does this apply to you". The `distance` is an estimate of how far the
+genome's population lies from the best mixture of the three sources (a squared frequency difference over
+heterozygosity; near zero for a mixture of them).
+
+| `fit` | When | What is served |
+|---|---|---|
+| `inside` | distance up to 0.06, every source above zero | `computed`: the shares |
+| `edge` | distance up to 0.06, a source at zero (its share or the lower end of its interval under 0.01) | `computed`: the shares, with the warning in `note`: "One of the three sources is at zero, which usually means ancestry this model has no source for (for example from the Caucasus or the Near East)." |
+| `outside` | distance above 0.06 | `not_assessed`, **no shares**: "This model describes ancestry in Europe. Your genome is too different from any mixture of its three sources for the numbers to mean anything." The record's `result` holds `fit`, `distance`, `distance_limit` and `markers` only |
+
+The limit of 0.06 lies just above the largest distance among 254 present-day Europeans read from whole genomes
+(0.054), and was set on those same people. Every person tried from outside West Eurasia was beyond it (563 people:
+East Asian, Siberian, African, African American, Papuan, Native American groups) and nearly all South Asians.
+People of the Caucasus and the Near East are mostly not beyond it and come out as `edge`.
+
+**The estimator subtracts the sources' sampling noise.** A source's frequency at a site rests on a few dozen
+alleles (median 62, 150 and 33 for the three), most ancient people giving one allele each. A fit that takes such
+frequencies as exact, as the gnomAD mixture's likelihood does, gives the thinnest source too little: a person
+wholly of the Steppe source came back as 72 to 81 % Steppe. The shares here are a least-squares fit with each
+source's sampling variance subtracted (the correction the f-statistics of ADMIXTOOLS make), which brought such
+people back at 98 % or more. Intervals are a block bootstrap over 5 Mb stretches, 200 draws; they take about two seconds,
+so every result has them and `--intervals` changes nothing here.
+
+**A file whose absent positions cannot be read gets no answer.** The fit needs a genotype at every site it uses,
+so it needs restoration as the gnomAD mixture uses it (same gates, same hard-region rule). Where restoration is
+refused for the file (no facet record, an exome, a gVCF, a file lifted from GRCh37) the gnomAD mixture falls back
+to the listed markers; here only the biased estimator could run on those and the check could not run at all, so
+the model is `not_assessed` with that reason. Under 50,000 sites read no mixture is given either (a floor that was
+chosen, not measured: the fewest the model was measured on is about 92,000).
 
 ## Measured accuracy
 
@@ -119,6 +189,22 @@ exactly a mixture of the groups (`docs/ancestry/gnomad_admixture.md`), a share i
 percentage point on average and within 3.4 points for the worst of 180 people with 30 % of markers uncovered.
 A real person is not such a mixture.
 
+**`ancient_mixture`** (`docs/ancestry/ancient_mixture.md`; measured with the prototype's scripts before the model
+was moved into the package):
+
+- On simulated people who are exactly a mixture of the sources, drawn against counts with the sources' real
+  numbers of alleles, a share is off by 0.003 on average at most and by 0.018 for the worst of 70 people. The
+  likelihood estimator on the same people is off by up to 0.19.
+- Each of the 366 source people, taken out of their source's counts, comes back as their own source at 0.98
+  (Steppe), 0.99 (farmers) and 0.95 (hunter-gatherers) on average. The hunter-gatherer source is not one
+  population: the Iron Gates people come back with 0.075 Steppe.
+- Against Haak et al. 2015 for 21 present-day populations: the ordering is right for farmer and Steppe (rank
+  correlation 0.98 and 0.88) and weak for hunter-gatherers (0.70); the scale is compressed (mean absolute
+  difference 0.075, 0.053 and 0.066; largest 0.20). Why the scale differs was not established.
+- Restoration reading a carried site as reference raises the distance quickly (3 % of carrier sites misread puts a
+  European at 0.054), so a file with many such errors would be refused for no ancestral reason. How often that
+  happens on real files is not measured beyond the two public genomes (0.021 and 0.012).
+
 **`superpopulation`**: just-prs's consensus call was not scored in that run. The 10-axis vote it rests on names
 the right broad group for 0.99 of the same held-out people.
 
@@ -130,16 +216,31 @@ Run on 2026-12-24 on a compute node with 4 cores; the copies normalized on 2026-
 |---|---|---|
 | `superpopulation` | EUR, 0.98 | EUR, 0.97 |
 | `fine_population` | CEU_GBR 0.92, FIN 0.01; EUR; distance 9.29, **not close to the panel** | TSI 0.89, CEU_GBR 0.06, IBS 0.01; EUR; distance 8.63, **not close to the panel** |
-| `gnomad_mixture` | nfe 0.78, fin 0.17, sas 0.02, asj 0.02, mid 0.01 | nfe 0.62, asj 0.24, mid 0.09, fin 0.05 |
-| Sites or markers read | 51,474 of 51,802; 243,728 of 250,292 | 51,206 of 51,802; 245,127 of 250,292 |
+| `gnomad_mixture` (version 2) | nfe 0.79, fin 0.16, sas 0.02, asj 0.02, mid 0.01 | nfe 0.63, asj 0.24, mid 0.09, fin 0.05 |
+| `ancient_mixture` | Steppe 0.441 (0.409 to 0.479), farmers 0.400 (0.369 to 0.432), hunter-gatherers 0.159 (0.132 to 0.181); `inside`, distance 0.021 | farmers 0.499 (0.469 to 0.532), Steppe 0.418 (0.385 to 0.447), hunter-gatherers 0.084 (0.060 to 0.106); `inside`, distance 0.012 |
+| Sites or markers read | 51,474 of 51,802; 240,482 of 250,292; 162,948 of 166,087 | 51,206 of 51,802; 241,804 of 250,292; 163,898 of 166,087 |
 
 The fine model is confident for both although neither population is in the panel: the vote counts the nearest
 people, and the nearest people of a Romanian are Tuscans. The "not close" mark is what tells a reader that, and a
 page should show it with the list, not after it.
 
+Leaving out the markers the file lists inside hard-to-read regions (3,246 and 3,323 of them) moved the gnomAD
+shares by under a point: non-Finnish European 0.783 to 0.792 and 0.620 to 0.628, Finnish 0.168 to 0.163 and 0.050
+to 0.046, Ashkenazi Jewish 0.019 to 0.018 and 0.242 to 0.238, South Asian 0.020 to 0.018 for the first genome,
+Middle Eastern 0.087 to 0.088 for the second (measured 2026-12-24 on the same read of each file, without
+intervals). The ancient mixture, with 495 and 542 such sites, moved by 0.0003 at most and its distance from 0.020
+to 0.021 and from 0.010 to 0.012.
+
+The ancient shares agree with array-genotyped people of the same countries in the AADR's present-day package: 13
+Ukrainians average 0.166 / 0.376 / 0.459 (hunter-gatherers, farmers, Steppe) and 10 Romanians 0.089 / 0.513 /
+0.398. They do not agree with the published values for Ukrainians (Haak et al.: 0.279 / 0.285 / 0.435), which is
+the model's error the interval does not hold.
+
 Time per genome, two runs: 30 to 49 seconds for the three models together (the mixture 15 to 30 s, the fine model 1 to 2 s, the
 continental group already stored, else 6 to 8 s more), 1.9 GB of memory at the peak. About 14 seconds of that is the program
 starting. The older copies without a facet record took 44 to 65 s (the mixture 29 to 38 s, read from listed markers only).
+The ancient mixture alone, on the login node at low priority: 18 seconds from start to result for each genome, 2 to
+3 seconds of it the model with its 200 bootstrap draws.
 
 ## Files a run needs
 
@@ -152,12 +253,25 @@ everywhere (the CLI's `models`, the API's `installed` and `not_installed` status
 uv run pipelines ancestry models                                   # what is installed
 uv run pipelines ancestry install-artefact gnomad_mixture PATH     # copy a file in, checked against its SHA-256
 uv run pipelines ancestry build-fine-model                         # build fine_population.npz from the panel
+uv run pipelines ancestry build-ancient-panel AADR_DIR             # build ancient_panel.parquet from the AADR
 ```
 
 | File | Size | SHA-256 | Made by |
 |---|---|---|---|
 | `fine_population/fine_population.npz` | 388,907 bytes | `27283fab0b2c4fcbef1273f16da346c0bd87c8d470454ecefe73aa3b4bac6311` | `pipelines ancestry build-fine-model`, from the installed `hgdp_1kg` panel |
 | `gnomad_mixture/gnomad_aims.parquet` | 9,124,367 bytes | `88fcf39eed015fe11de5de2d279af18dac353e970eaead25e77a5d169394f383` | `scripts/ancestry/gnomad_aims.py` from gnomAD v4.1's genome sites files (72 minutes of cluster time over 540 GB) |
+| `ancient_mixture/ancient_panel.parquet` | 1,433,664 bytes | `fd1c98bb4c7a09aea88b8d184e57309ebd491232aa6442e2b2d07392d3feb77f` | `pipelines ancestry build-ancient-panel`, from AADR v62.0's Poseidon packages (one minute, 2.5 GB of memory) |
+
+`build-ancient-panel AADR_DIR` takes the folder that holds the unpacked packages
+`AADR_v62_1240K_EuropeAncientNorth`, `AADR_v62_1240K_EuropeAncientSouth` and `AADR_v62_1240K_BeyondAncient` (the
+Poseidon community archive's packaging of the AADR, about 4 GB of PLINK files). It carries the 1240K markers from
+GRCh37 to GRCh38 through the chain `pipelines prepare-liftover` fetches and names each marker's alleles by the
+GRCh38 reference base (the FASTA `pipelines predict fetch-reference` fetches; `--chain` and `--fasta` take others),
+chooses the source people by the rules in `ancestry/ancient_panel.py` (`SOURCE_DEFINITIONS`), counts their alleles
+(a pseudo-haploid person as one allele a site) and keeps the transversions where every source has 20 alleles. It
+prints what the lift dropped, the people per source, and the file's size and hash, and says whether the file is
+the registry's. The rebuild on 2026-12-24 gave the registered file byte for byte (the parquet writer's version is
+part of that; another polars may write other bytes for the same table).
 
 `install-artefact` accepts a file only when its hash is the registry entry's (`ancestry/models.py`), and a run
 checks the hash again before reading it.
@@ -168,15 +282,24 @@ takes its two measured constants, the temperature (0.447) and the distance thres
 library may round a last digit differently and give another hash, which the command reports; the registered file
 is the one built here.
 
-To publish: these two files, 9.5 MB together. Before that, the licence of each as a derived file needs a look
+To publish: these three files, 10.9 MB together. Before that, the licence of each as a derived file needs a look
 (the HGDP + 1000 Genomes callset as gnomAD and the PGS Catalog release it; gnomAD's allele frequencies). The fine
 model's file holds each panel person's position on 30 axes and their population, no genotypes and no identifiers.
+
+The ancient panel holds allele counts of three groups of people and nothing of any one person. The AADR's
+Dataverse release (doi:10.7910/DVN/FFIDCW) is CC0 1.0 by its DataCite record; the Dataverse page itself could not
+be fetched, so any further terms on it were not read. The AADR asks for two citations (Mallick et al. 2024,
+*Scientific Data* 11:182, and the Dataverse record with its version) and says that citing it is no substitute for
+citing the publications that produced the data. **Before the panel is published, the list of those publications
+for its 366 people has to be compiled** (each Poseidon package ships a `.bib`) and put beside the file. That is
+not done.
 
 ## Command line
 
 ```bash
 uv run pipelines ancestry run SAMPLE_DIR                       # every model; results kept in SAMPLE_DIR/ancestry.json
 uv run pipelines ancestry run SAMPLE_DIR -m gnomad_mixture --intervals
+uv run pipelines ancestry run SAMPLE_DIR -m ancient_mixture    # always with its intervals
 uv run pipelines ancestry show SAMPLE_DIR [--json]             # what is stored; computes nothing
 uv run pipelines ancestry simulate-mixture --markers TABLE     # the mixture's error on simulated people
 ```
@@ -190,7 +313,7 @@ Beside the sample, one record per model:
 
 ```json
 {"version": 1, "models": {"gnomad_mixture": {
-  "model": "gnomad_mixture", "model_version": 1, "status": "computed", "reason": "",
+  "model": "gnomad_mixture", "model_version": 2, "status": "computed", "reason": "",
   "computed_at": "2026-12-24T13:46:10+00:00", "normalized_file": {"size": 64835967, "mtime": 1798245000000000000},
   "seconds": 30.1, "result": {}}}}
 ```
@@ -206,8 +329,17 @@ Beside the sample, one record per model:
 A mixture's `result`:
 
 - `shares`: `[{group, name, share, low, high}]`, largest first; `low` and `high` are `null` without intervals;
-- `markers`: in the table, used, called, restored, absent, unreadable;
+- `markers`: `in_table`, `used`, `called`, `restored`, `absent`, `unreadable`, and how the hard-to-read regions
+  were handled: `hard_region_mask` (`true` the map was used, `false` it could not be loaded and `note` says so,
+  `null` nothing was restored) and `left_out_in_hard_regions` (markers the file lists inside them, not used);
 - `absent_read_as` (`restore` or `truncated`), `intervals`, `converged`, `note`, `reading` (the sentence above).
+
+The ancient mixture's `result` has the same `shares` (always with `low` and `high`), `markers`, `absent_read_as`
+(always `restore`), `intervals` (always `true`), `note` and `reading`, and adds `fit` (`inside` or `edge`),
+`distance` and `distance_limit` (0.06). A genome `outside` the model has `status: "not_assessed"`, the refusal as
+its `reason`, and a `result` of `{fit: "outside", distance, distance_limit, markers}` with no `shares` key: a page
+can say how far outside, and has no number to show by mistake. It is the one `not_assessed` record that carries a
+`result`.
 
 ## HTTP API
 
@@ -241,3 +373,10 @@ A mixture's `result`:
 - The fine model on a file made unlike the panel's (another caller, an exome, a chip) is not measured, nor is the
   mixture on real people of known ancestry.
 - The `1000g` panel, the X chromosome and GRCh37 files are not read by these models.
+- The ancient mixture: the publications its panel must cite are not compiled; the prototype's validation commands
+  (leave-out, present-day groups, a variant-only file imitated) stayed on the prototype's branch and are not in
+  the package, only the estimator, the panel's build and their tests are; the limit of 0.06 was not tested on
+  people it was not set on; no gVCF, exome, lifted or chip file can be read by it; a fourth source (Iran and the
+  Caucasus) was tried and is not offered.
+- Both mixtures still read a listed marker that has no passing call within 10 kb, where an absent one would not be
+  restored. That is the same kind of genotype-dependent gap as the hard regions were, and was not measured.
