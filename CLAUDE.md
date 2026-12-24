@@ -1130,8 +1130,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   results off, the details on hover; the overview's *Who is compared* table carries the same line. Read from the
   cached `sample_qc.json` and the facet record beside the sample, never computed in the report: a sample whose
   quality view was never opened states no depth.
-- **The section of gene pairs is *Gene results from several positions*** (`report_logic.GENE_RESULTS_TITLE`: the
-  section, its tab, At a glance; Livia, 2026-12-24, read "Combined results" as combined from every category). Where
+- **The section of gene pairs is *Gene types: positions read together*** (`report_logic.GENE_RESULTS_TITLE`: the
+  section, its tab, At a glance; Livia, 2026-12-24, read "Combined results", then "Gene results from several
+  positions", as a synthesis of every module; it holds only modules with haplotype tables). Where
   this file says *Combined results* it means that section.
 - **The collapsed row follows just-dna-curation's shared standard** (its `docs/FORMATS.md`, "The report every module
   shares", 2026-12-14): Gene (rsID under it), Your genotype (*read directly* or *inferred*), Phenotype, Finding (the

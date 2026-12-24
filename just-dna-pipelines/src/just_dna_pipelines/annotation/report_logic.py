@@ -2524,7 +2524,7 @@ def _display_tiebreak(variant: dict) -> tuple[str, ...]:
 
 # What the section of gene pairs is called, on the page, its tab and At a glance. It was "Combined results", which a
 # reader took for "combined from every category" (Livia, 2026-12-24); the name now says what is combined.
-GENE_RESULTS_TITLE = "Gene results from several positions"
+GENE_RESULTS_TITLE = "Gene types: positions read together"
 
 
 # Under these a reading is marked weak (the lead, 2026-12-24, on Anton's "the caller's confidence must be shown").
