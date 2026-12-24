@@ -3,7 +3,51 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State at 06:45 CET, 2026-12-24 (read this first)
+## State at 08:30 CET, 2026-12-24 (read this first; the 07:30 block below is history)
+
+- **Branch `cohort-ui`: 28 commits on origin/main, not pushed** (desk #249, Anton's move). New since 07:30: fdbe875 and
+  b8008f2 (heritability from `heritability.csv` with the README as fallback, words-only for a share of the inherited part
+  and `one_region`, a short note beside each bar; the reviewer's four items), 7aee393 (score charts: percentile labels
+  on top, a phone picture, names over each number). Report tests: 550 passed.
+- **Landed by the lead:** the Catalog-step fix as 8197e2d on main; the worktree `catalog-step` is removed. The lead
+  rebuilds cognitive, sleep and bones pages from b8008f2 for the module seat.
+- **Posted:** chart pictures under 654504190 (654582528, then the fixes 654595033); asked the curator for `short` cells
+  naming the trait on Lipid's three twin lines (654595170). heritability.csv **will not ship**: the module seat's
+  polygon rehearsal shows the registry keeps only the files the format names (654589954); the README stays the source.
+- **Next: the final seven-person report on the newest modules.** 12 installed modules are behind the store (cancer,
+  cardio, lipidmetabolism, longevitymap, pathogenic, pharmgkb, skin_looks, sleep_rhythm_quirks, statin_response 0.2.2 to
+  0.3.0, superhuman, thrombophilia, vo2max), and newer modules (bones_joints_pain, cognitive) are not installed. My
+  default: a separate installation for the run (its own output and modules folders), never the shared
+  `data/interim/registered_modules`, install the store's latest there, annotate the seven on SLURM, render, `click.py`,
+  check-report, then post to `comparison report` and send by direct message to the same people as last time (654505393).
+  Not started.
+- Seen, not fixed: a report opened on a hash in headless Chromium shows the page header blank above the tab bar
+  (`runs/heritability-bars/shots/lipid.png`); the same page opened plainly shows the header (`top.png`).
+
+## State at 07:30 CET, 2026-12-24
+
+- **Branch `cohort-ui`: 25 commits on origin/main, not pushed** (desk [#249](https://github.com/longevity-genie/desk/issues/249)
+  is Anton's move). The tooling seat added no rule (654585365): the refusal was right, the family's data had been in two
+  notes commits (rewritten). Never write the family's results or names anywhere tracked.
+- **Done this session:** chart pictures posted under 654504190 (654582528), with two faults named: Livia's label sits on
+  the 50th and 75th marks; on a phone the still chart is too small and the number row loses Anton's name. Not yet fixed.
+- **The lead's browser-test failure (654581641): fixed in 4056da9 on branch `catalog-step`** (worktree
+  `.worktrees/catalog-step`, from origin/main 184f43a). The cause was the empty-search sentence 899c17a reworded, never
+  the store's speed. The full click-through passed here; handed to the lead to cherry-pick (654585131). Remove the
+  worktree once it is on main.
+- **Heritability from `heritability.csv`, uncommitted in the worktree when this was written** (`report_logic`:
+  `heritability_estimates`, `estimate_bar`; template: a words-only row for `share_of_heritable`, a fold with each
+  figure's note and PubMed link). The README stays the fallback; a README spots cell stating a share "of what is
+  inherited" is now words only too (`_SHARE_OF_INHERITED`). **Published modules do not ship the file** (store 404 for
+  eyes_ears 0.3.2; curation keeps it in `modules/<name>/`, beside `spec/`, so a publish from `spec/` leaves it out):
+  asked the module seat (654585338). Render with the curation files linked in: `runs/heritability-bars/render_pair.py`.
+- **The lead's four items from the module seat's reviewer (654585166), built in the same uncommitted change:** the bones
+  67 % (above); the no-size note reworded so it agrees with sized headlines; the tier pointer now quotes the README's
+  own tier paragraph (`readme_tier_text`) or says the module does not explain its letters; the sort hint shows only where
+  a grid is drawn (`html.grids-on`, `markGridsOn`). To do: run the four report test files, commit, tell the module seat
+  the commit (the lead rebuilds both pages from it), and post pictures.
+
+## State at 06:45 CET, 2026-12-24
 
 - **Branch `cohort-ui` was rebased onto origin/main 72a5028 (06:00) and now holds 24 commits; nothing is pushed.** The push waits
   on Anton, desk [#249](https://github.com/longevity-genie/desk/issues/249) (its command still works: `git -C <worktree> push
