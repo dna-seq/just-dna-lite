@@ -3,7 +3,27 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State at 05:00 CET, 2026-12-24 (read this first; Anton and Livia asleep since about 03:00)
+## State at 06:45 CET, 2026-12-24 (read this first)
+
+- **Branch `cohort-ui` was rebased onto origin/main 72a5028 (06:00) and now holds 24 commits; nothing is pushed.** The push waits
+  on Anton, desk [#249](https://github.com/longevity-genie/desk/issues/249) (its command still works: `git -C <worktree> push
+  origin HEAD:main`). If main moves, rebase again before he runs it.
+- **The polygenic score charts, Anton's 654504190: built, c913906.** One block per score (`score_chart.score_charts`, each score
+  record's `chart`, `module_pgs_scores.html.j2`): an SVG picture at full width, redrawn live by vega from jsdelivr on screens
+  640 px or wider (`setupScoreCharts`; the picture stays on a phone and offline); then that score's numbers per person. The
+  privacy sentence names jsdelivr when charts exist (`has_score_charts`). Clicked by `runs/score-charts/charts.py REPORT OUT
+  [WIDTH]` on a pair render (`runs/score-charts/pair-2/`): offline picture, live chart, a tooltip on hover, the legend
+  toggling, 0 px past the window at 1500 and 390. **Pictures in `runs/score-charts/shots/` not posted yet: post them to
+  `comparison report` under 654504190 first.** Not changed: the per-sample scores section (`prs_section.html.j2`) has no chart.
+- **Seven-person page at 963aebc** (before the charts): `runs/cohort7-work/out-963aebc/`, clicked: 56 of 57 row links and 12 of
+  23 section links showed their target in `click.py`; the misses checked by hand (`deadlinks.py`, `WAIT=5000`) all land:
+  `click.py` waits too briefly for a section in a newly opened tab. Make `click.py` wait for the target instead of a fixed time.
+- **Next, in order:** (1) post the chart pictures; (2) the heritability data the curation seats announced (curator 654535250,
+  module seat 654536035: a data file per module, three kinds of estimate, the third on a scale of its own); read both
+  whole (`watchdog.sh read ID`); (3) the final seven-person report on the newest published modules (`submit.sh`, then
+  `click.py`, check-report), sent to `comparison report` and by direct message to the same people as last time (654505393).
+
+## State at 05:00 CET, 2026-12-24 (Anton and Livia asleep since about 03:00)
 
 **Nothing of tonight is on main.** The branch `cohort-ui` (this worktree, `.worktrees/cohort-ui`) is ahead of
 origin/main 41688ae by about 23 commits. My push was refused by the session's safety check; desk
