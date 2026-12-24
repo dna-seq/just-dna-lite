@@ -16,6 +16,7 @@ from typing import Any
 
 import reflex as rx
 from just_dna_pipelines.annotation.resources import get_user_output_dir
+from just_dna_pipelines.input_formats import sample_stem
 from just_dna_pipelines.module_config import is_immutable_mode
 from just_dna_pipelines.predictions.models import DEFAULT_PREDICTION_MODEL, PREDICTION_MODELS
 from just_dna_pipelines.predictions.run_config import (
@@ -159,7 +160,7 @@ class PredictionState(rx.State):
             auth_state = await self.get_state(AuthState)
             upload.safe_user_id = upload._get_safe_user_id(auth_state.user_email)
 
-        sample_name = upload.selected_file.replace(".vcf.gz", "").replace(".vcf", "")
+        sample_name = sample_stem(upload.selected_file)
         partition_key = f"{upload.safe_user_id}/{sample_name}"
         sample_dir = get_user_output_dir() / partition_key
         if not (sample_dir / "user_vcf_normalized.parquet").is_file():

@@ -59,6 +59,7 @@ from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, apply_
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.sample_ancestry import ancestry_match, ancestry_text, sample_ancestry, usable_superpopulation
 from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
+from just_dna_pipelines.input_formats import INPUT_FORMAT_KEY, format_by_id, input_kind_of_record
 from just_dna_pipelines.species import HUMAN_ID, resolve_species, steps_off
 from just_dna_pipelines.module_config import (
     MODULES_CONFIG,
@@ -4800,6 +4801,8 @@ COVERAGE_REASON_TEXT: dict[str, str] = {
     "other_genotype": "your DNA has a version of this variant that the module has no information about",
     "nearby_indel_unresolved": "your file has a change of the same kind a few letters away, and it could not be told whether it is this one",
     "quality_filtered": "your DNA was read here, but not clearly enough to trust the result",
+    # A genotyping-chip export (`restoration.chip_refusal`): no "probe", "array" or "position".
+    "not_on_chip": "your file comes from a genotyping chip, which did not test this place in the DNA or gave no result there, so nothing is known here",
     "restoration_off": "your test gave no result here, and with this kind of file no result cannot be taken to mean the common version",
     "no_reference_row": "your test gave no result here, which usually means the common version, but the module says nothing about the common version",
     "ambiguous_position": "your test gave no result here, and this variant sits in more than one place in the DNA, so nothing can be assumed",
@@ -4810,6 +4813,36 @@ COVERAGE_REASON_TEXT: dict[str, str] = {
     # A comparison's outer join only (`site_genotypes`): two records at the position that disagree.
     "conflicting_calls": "your file has more than one result here, and they disagree",
 }
+
+
+def chip_file_notes(sample_dir: Path) -> dict:
+    """What a report says of a sample whose file is a genotyping-chip export, read from the record normalization
+    kept beside its parquet (`restoration.VCF_FACET_NAME`); `{}` for any other sample, and for one with no record.
+
+    ``label`` is the format in a reader's words (`input_formats`), ``positions`` how many places the file gives a
+    result at, ``lifted_from`` and ``left_behind`` what the conversion to GRCh38 cost, ``no_result`` the places the
+    chip tested and gave no result at, ``indel_codes`` the insertion and deletion results that cannot be read
+    without the chip maker's own list.
+    """
+    path = sample_dir / VCF_FACET_NAME
+    if not path.exists():
+        return {}
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if input_kind_of_record(record) != "chip":
+        return {}
+    chip = record.get("chip") or {}
+    lift = record.get("liftover") or {}
+    described = format_by_id(record.get(INPUT_FORMAT_KEY))
+    unlifted = lift.get("unlifted_reasons") or {}
+    return {
+        "label": described.label if described is not None else "a genotyping-chip export",
+        "positions": chip.get("rows_kept"),
+        "lifted_from": record.get("lifted_from"),
+        # Rows the conversion itself could not carry; rows with no result or an unread code never reached it.
+        "left_behind": sum(count for reason, count in unlifted.items() if reason != "ref_unread") if unlifted else None,
+        "no_result": chip.get("no_calls"),
+        "indel_codes": chip.get("indel_codes"),
+    }
 
 
 def coverage_reason_text(reason: Optional[str], person: bool = False) -> str:
@@ -5617,6 +5650,9 @@ def build_report_context(
                 requested_prs_rows(modules_dir.parent, pgs_ids or [], superpopulation))),
             # Empty for a human sample; else the species in words and what the report leaves out for it.
             other_species=other_species,
+            # Empty unless the sample's file is a genotyping-chip export: then nothing is inferred, and the
+            # report says what a chip reads and what it does not.
+            chip_file=chip_file_notes(modules_dir.parent),
             # The run's species as its manifest states it (None when unstated), for a comparison's ancestry view.
             run_species=manifest.species if manifest else None,
             # The ancestry models' stored answers, as the new UI's Ancestry tab shows them (Anton, 2026-12-24).

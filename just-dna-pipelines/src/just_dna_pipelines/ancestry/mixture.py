@@ -44,6 +44,7 @@ from just_dna_pipelines.annotation.restoration import (
     VCF_FACET_NAME,
     absence_refusal,
     build_restoration_context,
+    chip_refusal,
     restorable_sites,
 )
 
@@ -318,9 +319,10 @@ def read_sample(markers: pl.DataFrame, normalized: Path, max_flank_bp: Optional[
         vcf_lf, flank, filtered_lf,
         "" if filtered_lf is not None else f"no {FILTERED_OUT_SITES_NAME} beside the normalized parquet",
         absence_refusal(normalized.with_name(VCF_FACET_NAME)),
+        chip_refused=chip_refusal(normalized.with_name(VCF_FACET_NAME)),
     )
     reason = (
-        context.absence_refused or context.filtered_out_unknown
+        context.chip_refused or context.absence_refused or context.filtered_out_unknown
         or f"{context.mode.value}, {context.scope.value}: {context.scope_reason}"
     )
     if context.enabled:

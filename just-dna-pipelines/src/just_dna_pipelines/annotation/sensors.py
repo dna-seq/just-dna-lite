@@ -16,6 +16,7 @@ from dagster import (
 
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.resources import get_user_input_dir
+from just_dna_pipelines.input_formats import sample_files, sample_stem
 
 
 @sensor(
@@ -46,12 +47,12 @@ def discover_user_vcf_sensor(context: SensorEvaluationContext):
             
         user_name = user_dir.name
         
-        # Find all VCF files in this user's directory
-        vcf_files = list(user_dir.glob("*.vcf")) + list(user_dir.glob("*.vcf.gz"))
+        # Every sample file of this user's directory: VCFs and recognised chip exports (input_formats)
+        vcf_files = sample_files(user_dir)
         
         for vcf_file in vcf_files:
             # Sample name is the filename without extension(s)
-            sample_name = vcf_file.name.replace(".vcf.gz", "").replace(".vcf", "")
+            sample_name = sample_stem(vcf_file.name)
             partition_key = f"{user_name}/{sample_name}"
             discovered_partitions.append(partition_key)
     

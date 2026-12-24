@@ -28,6 +28,7 @@ from just_dna_pipelines.annotation.assets import (
 )
 from just_dna_pipelines.annotation.hf_modules import AnnotationManifest, species_refusal
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
+from just_dna_pipelines.input_formats import sample_stem
 from just_dna_pipelines.module_config import _load_config
 
 DEFAULT_DAGSTER_HOME = "data/interim/dagster"
@@ -95,13 +96,9 @@ def create_dagster_storage_once(dagster_home: Path) -> None:
 
 
 def sample_name_from_vcf(vcf_path: Path) -> str:
-    """Match partition discovery: strip ``.vcf`` / ``.vcf.gz`` from the filename."""
-    name = vcf_path.name
-    if name.endswith(".vcf.gz"):
-        return name[: -len(".vcf.gz")]
-    if name.endswith(".vcf"):
-        return name[: -len(".vcf")]
-    return vcf_path.stem
+    """The sample a genotype file is, as partition discovery names it: its name without the suffix it was taken
+    by (``.vcf``, ``.vcf.gz``, or a chip export's ``.txt``, ``.txt.gz``, ``.zip``; `input_formats.sample_stem`)."""
+    return sample_stem(vcf_path.name)
 
 
 def parquet_is_empty(path: Path) -> bool:

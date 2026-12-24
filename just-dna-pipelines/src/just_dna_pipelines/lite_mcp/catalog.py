@@ -22,6 +22,14 @@ from pydantic import BaseModel, Field
 from just_dna_pipelines.annotation import hf_modules
 from just_dna_pipelines.annotation.annotation_runner import sample_name_from_vcf
 from just_dna_pipelines.annotation.builds import read_parquet_build
+from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
+from just_dna_pipelines.input_formats import (
+    INPUT_FORMAT_KEY,
+    InputKind,
+    input_kind_of_record,
+    recognise,
+    sample_files,
+)
 from just_dna_pipelines.lite_mcp.samples import (
     configured_species,
     first_stated_species,
@@ -65,17 +73,21 @@ from just_dna_pipelines.module_registry import (
     unregister_custom_module,
 )
 
-VCF_SUFFIXES = (".vcf", ".vcf.gz")
-
-
 class SampleInfo(BaseModel):
     """One genome this installation can annotate."""
 
     sample_id: str = Field(description="`user/sample`; pass this to start_annotation")
     user: str
     sample: str
-    vcf_path: Optional[str] = None
+    vcf_path: Optional[str] = Field(None, description="The sample's file: a VCF, or a genotyping-chip export")
     vcf_size_mb: Optional[float] = None
+    input_format: Optional[str] = Field(None, description="What the file is, by its content: an id of GET "
+                                        "/api/samples/formats (vcf, 23andme, ancestrydna, ...); the normalized "
+                                        "file's record when there is one, else read from the file's head; null "
+                                        "when its content is none the app knows")
+    input_kind: Optional[InputKind] = Field(None, description="sequencing, or chip: a genotyping chip, where a "
+                                            "position the file does not list was not tested and nothing is "
+                                            "inferred; null with input_format")
     normalized: bool = Field(description="A normalized parquet exists (it may still be stale for new QC filters)")
     label: Optional[str] = None
     aliases: list[str] = Field(default_factory=list)
@@ -115,9 +127,21 @@ class SampleListing(BaseModel):
 
 
 def _vcf_files(directory: Path) -> list[Path]:
-    if not directory.is_dir():
-        return []
-    return sorted(p for p in directory.iterdir() if p.is_file() and p.name.endswith(VCF_SUFFIXES))
+    """The sample files of a user's input folder: VCFs by name, chip exports by content (`input_formats`)."""
+    return sample_files(directory)
+
+
+def input_of(sample_file: Path, sample_dir: Path) -> tuple[Optional[str], Optional[InputKind]]:
+    """What a sample's file is: `(format id, sequencing or chip)`. The record normalization kept beside the
+    parquet says it for a normalized sample; before that, and for a record written before the keys existed,
+    the file's own content does (`input_formats.recognise`, read once per file version)."""
+    facet = sample_dir / VCF_FACET_NAME
+    if facet.is_file():
+        record = json.loads(facet.read_text(encoding="utf-8"))
+        if record.get(INPUT_FORMAT_KEY):
+            return record[INPUT_FORMAT_KEY], input_kind_of_record(record) or "sequencing"
+    found = recognise(sample_file)
+    return (found.format.id, found.format.kind) if found.format is not None else (None, None)
 
 
 def _clean_sex(value: str | None) -> Optional[str]:
@@ -173,6 +197,7 @@ def _sample_infos(found: list[tuple[str, Path]]) -> tuple[list[SampleInfo], set[
         analysed = parquet_build.assembly_label if parquet_build else None
         species_text = given.species or (default.species if default else "")
         species = resolve_species(species_text)
+        input_format, input_kind = input_of(vcf, out)
         samples.append(
             SampleInfo(
                 sample_id=f"{user_name}/{sample}",
@@ -180,6 +205,8 @@ def _sample_infos(found: list[tuple[str, Path]]) -> tuple[list[SampleInfo], set[
                 sample=sample,
                 vcf_path=str(vcf),
                 vcf_size_mb=round(vcf.stat().st_size / 1e6, 1),
+                input_format=input_format,
+                input_kind=input_kind,
                 normalized=(out / "user_vcf_normalized.parquet").exists(),
                 label=default.label if default else None,
                 aliases=sorted(default_sample_aliases(default)) if default else [],

@@ -26,7 +26,7 @@ from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
 from just_dna_pipelines.annotation.grid_library import inline_grid_library
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo, local_module_dir
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
-from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, unread_sites_path
+from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, chip_refusal, unread_sites_path
 from just_dna_pipelines.annotation.run_manifest import _variant_record, report_code_revision
 from just_dna_pipelines.annotation.score_chart import score_charts
 from just_dna_pipelines.annotation.site_genotypes import SiteGenotype, site_genotypes
@@ -606,8 +606,13 @@ def sample_facts(sample_dir: Path) -> dict:
     if lifted:
         short.append(f"lifted from {lifted}")
         warn.append(f"lifted from {lifted} to GRCh38: positions the lift could not carry are missing")
-    refusal = absence_refusal(facet_path)
-    scope = qc.get("callset_scope")
+    chip = chip_refusal(facet_path)
+    if chip:
+        # A chip export: nothing is inferred, and a position it does not list was not tested.
+        short.append("genotyping chip")
+        warn.append("a genotyping chip: a position it does not test is missing from the file, and nothing is inferred there")
+    refusal = "" if chip else absence_refusal(facet_path)
+    scope = None if chip else qc.get("callset_scope")
     if refusal:
         warn.append(f"inferred results are switched off: {refusal}")
     elif scope and scope != "wgs":

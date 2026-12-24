@@ -2960,6 +2960,22 @@ window.addEventListener("scroll", function() {
             result that rests on the reference letters at such a place is not shown, and the section says how
             many of a module's places were not read.
         </p>
+        {% elif chip_file %}
+        {# A genotyping-chip export (`chip_file_notes`): every result is read, none inferred, and a place the
+           chip does not list was not tested. #}
+        <p id="inferred" class="chip-file-note">
+            Your file comes from a genotyping chip ({{ chip_file.label }}). A chip tests a fixed list of places in
+            the DNA{% if chip_file.positions %}, {{ "{:,}".format(chip_file.positions) }} in your file,{% endif %} and at each one it
+            says which letters you have, the common ones included. A place the chip does not test is simply not in
+            the file, so this report says nothing about it and assumes nothing: no result here is inferred, and each
+            section says how many of a module's variants your chip did not test.
+            {% if chip_file.no_result %}At {{ "{:,}".format(chip_file.no_result) }} places the chip tested, it gave no result.{% endif %}
+            {% if chip_file.indel_codes %}{{ "{:,}".format(chip_file.indel_codes) }} results are short insertions or deletions that the
+            file writes as a code, which cannot be read without the chip maker's own list, so they are left out.{% endif %}
+            {% if chip_file.lifted_from %}The chip gives its positions on an older map of the genome ({{ chip_file.lifted_from }});
+            they were converted to the map the modules use (GRCh38){% if chip_file.left_behind %}, and
+            {{ "{:,}".format(chip_file.left_behind) }} places that could not be converted are left out{% endif %}.{% endif %}
+        </p>
         {% else %}
         <p id="inferred">
             A genotype marked <span class="restored-badge">inferred</span> was not read in {% if comparison_labels %}that person's file. A
@@ -3458,11 +3474,19 @@ window.addEventListener("scroll", function() {
             entry, or none clear enough to trust.</p>
         {% endif %}
         {% endfor %}
+        {% if chip_file and not comparison_labels %}
+        <p class="section-intro">This is not a clean bill of health. A genotyping chip tests only the places on its own
+            list, so most of the variants that can cause these conditions were never tested, and a chip cannot
+            see larger deletions, duplications and repeat changes, which cause some of them. If these
+            conditions run in your family, a doctor or genetic counsellor can say whether a clinical test is
+            worth doing, whatever this section shows.</p>
+        {% else %}
         <p class="section-intro">This is not a clean bill of health{% if comparison_labels %} for anyone here{% endif %}. A file that lists only where {% if comparison_labels %}a person's{% else %}your{% endif %} DNA
             differs from the reference cannot show whether a position without an entry was read at all,
             and sequencing of this kind often misses larger deletions, duplications and repeat changes,
             which cause some of these conditions. If these conditions run in {% if comparison_labels %}someone's{% else %}your{% endif %} family, a doctor or
             genetic counsellor can say whether a clinical test is worth doing, whatever this section shows.</p>
+        {% endif %}
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% else %}
         <p class="no-results">{% if other_species %}None of this module's places was read from this file. That is not a result: see below why each was not read.{% else %}No annotated variants were found for this module.{% endif %}</p>

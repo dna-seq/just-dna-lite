@@ -34,6 +34,7 @@ from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.hf_modules import module_kind, species_refusal
 from just_dna_pipelines.annotation.model_caller import prediction_status_counts, prediction_summaries
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
+from just_dna_pipelines.input_formats import InputFormat, accepted_formats
 from just_dna_pipelines.module_config import is_immutable_mode
 from just_dna_pipelines.lite_mcp import catalog, cohort_ops, jobs, prs_catalog
 from just_dna_pipelines.lite_mcp.cohort_ops import ComparisonFile
@@ -149,6 +150,18 @@ def list_samples(
     works; the worker downloads it on first use (hundreds of MB).
     """
     return catalog.list_samples(user)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def list_input_formats() -> list[InputFormat]:
+    """The genotype files this installation takes as a sample: VCFs, and genotyping-chip exports (23andMe,
+    AncestryDNA), recognised by content.
+
+    A chip export's `kind` is `chip`: it lists the positions the chip tested, reference genotypes included, so a
+    position it does not list was not tested and nothing is inferred there. start_annotation takes such a file
+    by its path like a VCF.
+    """
+    return accepted_formats()
 
 
 @mcp.tool(annotations=READ_ONLY)

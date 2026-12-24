@@ -411,7 +411,9 @@ def add_sample_form() -> rx.Component:
                 accept={
                     "application/vcf": [".vcf", ".vcf.gz"],
                     "text/vcf": [".vcf", ".vcf.gz"],
-                    "application/gzip": [".vcf.gz"],
+                    "application/gzip": [".vcf.gz", ".txt.gz"],
+                    "text/plain": [".txt"],
+                    "application/zip": [".zip"],
                 },
             ),
             style={"display": "flex", "alignItems": "center", "marginBottom": "8px"},

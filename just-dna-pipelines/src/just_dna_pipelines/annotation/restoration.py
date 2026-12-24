@@ -67,6 +67,7 @@ from just_dna_pipelines.annotation.hard_regions import (
     load_hard_regions,
     mark_hard_regions,
 )
+from just_dna_pipelines.input_formats import input_kind_of_record
 
 # Column names added to an annotated parquet by this module. Held here so the report and the
 # manifest agree with the engine on one spelling.
@@ -192,6 +193,10 @@ class RestorationContext:
     # off, never run under the "mask unavailable" rule: that rule is the human one without its mask, and no
     # callset of another species has been measured against it.
     species_refused: str = ""
+    # Non-empty for a genotyping-chip export (`chip_refusal`): the file lists the positions the chip tested,
+    # reference genotypes included, so a position it does not list was not tested, and nothing is inferred
+    # there. Coverage then says `not_on_chip`, never `restoration_off`: the reason is the chip, not a gate.
+    chip_refused: str = ""
 
     @property
     def enabled(self) -> bool:
@@ -214,6 +219,7 @@ class RestorationContext:
             and not self.filtered_out_unknown
             and not self.absence_refused
             and not self.species_refused
+            and not self.chip_refused
         )
 
     @property
@@ -326,6 +332,7 @@ def build_restoration_context(
     filtered_out_unknown: str = "",
     absence_refused: str = "",
     species_refused: str = "",
+    chip_refused: str = "",
 ) -> RestorationContext:
     """Collect the sample-side inputs restoration needs, once per run.
 
@@ -337,7 +344,8 @@ def build_restoration_context(
     ``filtered_out_sites`` are the ``(chrom, start)`` the quality filter dropped, which restoration
     must treat as emitted; ``filtered_out_unknown`` says why they cannot be known, and turns
     restoration off (see :class:`RestorationContext`), as does ``absence_refused`` (`absence_refusal`)
-    and ``species_refused`` (a sample of another species: the human mask is then never loaded).
+    and ``species_refused`` (a sample of another species: the human mask is then never loaded) and
+    ``chip_refused`` (`chip_refusal`: a chip export, where an absent position was not tested).
     """
     mode = infer_genotype_input_mode(vcf_lf)
     called_sites = (
@@ -361,6 +369,7 @@ def build_restoration_context(
         and not filtered_out_unknown
         and not absence_refused
         and not species_refused
+        and not chip_refused
     ):
         hard_regions, hard_regions_reason = load_hard_regions()
     return RestorationContext(
@@ -375,6 +384,7 @@ def build_restoration_context(
         filtered_out_unknown=filtered_out_unknown,
         absence_refused=absence_refused,
         species_refused=species_refused,
+        chip_refused=chip_refused,
     )
 
 
@@ -686,6 +696,7 @@ COVERAGE_REASONS: tuple[str, ...] = (
     "other_genotype",
     "nearby_indel_unresolved",
     "quality_filtered",
+    "not_on_chip",
     "restoration_off",
     "no_reference_row",
     "ambiguous_position",
@@ -836,6 +847,10 @@ def site_coverage(
     if dropped_here:
         take("quality_filtered", remaining.join(
             pl.concat(dropped_here, how="vertical_relaxed"), on=["chrom", "start"], how="semi"))
+    if context.chip_refused:
+        # A chip export: the position is not among those the chip read (not on the chip, or no result there).
+        take("not_on_chip", remaining)
+        return done()
     if not context.enabled:
         take("restoration_off", remaining)
         return done()
@@ -881,6 +896,18 @@ def build_unknown(facet_path: Path) -> bool:
     absence = record.get("absence_means")
     blocks = absence is not None and absence not in ABSENCE_ALLOWS_RESTORATION
     return not record.get("lifted_from") and not blocks and _label_missing(record)
+#: Why nothing is inferred for a chip export, as the engine's log and the run's metadata say it.
+CHIP_REFUSAL = "this file is a genotyping chip: a position it does not list was not tested"
+
+
+def chip_refusal(facet_path: Path) -> str:
+    """`CHIP_REFUSAL` when the sample whose facet record is `facet_path` is a genotyping-chip export, else `""`
+    (a missing record included: `absence_refusal` speaks for that). The record's `input_kind` says so, else
+    just-vcf's callset type `array` (`input_formats.input_kind_of_record`)."""
+    if not facet_path.exists():
+        return ""
+    record = json.loads(facet_path.read_text(encoding="utf-8"))
+    return CHIP_REFUSAL if input_kind_of_record(record) == "chip" else ""
 
 
 def absence_refusal(facet_path: Path) -> str:

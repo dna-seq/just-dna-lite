@@ -5,6 +5,8 @@ Utility functions for managing Dagster partitions and VCF discovery.
 from pathlib import Path
 from dagster import DagsterEventType, DagsterInstance, success_hook, HookContext
 
+from just_dna_pipelines.input_formats import sample_files, sample_stem
+
 
 @success_hook
 def resource_summary_hook(context: HookContext) -> None:
@@ -110,12 +112,12 @@ def discover_vcf_partitions(verbose: bool = True) -> list[str]:
             
         user_name = user_dir.name
         
-        # Find all VCF files in this user's directory
-        vcf_files = list(user_dir.glob("*.vcf")) + list(user_dir.glob("*.vcf.gz"))
+        # Every sample file of this user's directory: VCFs and recognised chip exports (input_formats)
+        vcf_files = sample_files(user_dir)
         
         for vcf_file in vcf_files:
             # Sample name is the filename without extension(s)
-            sample_name = vcf_file.name.replace(".vcf.gz", "").replace(".vcf", "")
+            sample_name = sample_stem(vcf_file.name)
             partition_key = f"{user_name}/{sample_name}"
             discovered_partitions.append(partition_key)
             

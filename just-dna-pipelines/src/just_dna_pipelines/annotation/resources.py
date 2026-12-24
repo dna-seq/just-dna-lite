@@ -18,6 +18,7 @@ import requests
 from just_dna_enricher.locations import default_ensembl_cache_dir
 from platformdirs import user_cache_dir
 
+from just_dna_pipelines.input_formats import is_candidate_name, is_vcf_name, sample_stem
 from just_dna_pipelines.module_config import DefaultSample, get_immutable_config
 from just_dna_pipelines.runtime import load_env
 
@@ -235,13 +236,9 @@ def download_vcf_from_zenodo(
             response.raise_for_status()
             data = response.json()
 
-            vcf_file = next(
-                (f for f in data["files"]
-                 if f["key"].endswith(".vcf") or f["key"].endswith(".vcf.gz")),
-                None,
-            )
+            vcf_file = pick_record_file(data["files"])
             if not vcf_file:
-                raise ValueError(f"No VCF file found in Zenodo record {record_id}")
+                raise ValueError(f"No VCF or chip export found in Zenodo record {record_id}")
 
             download_url = vcf_file["links"]["self"]
             resolved_filename = vcf_file["key"]
@@ -251,7 +248,7 @@ def download_vcf_from_zenodo(
             resolved_filename = filename
         else:
             resolved_filename = zenodo_url.split("/")[-1].split("?")[0]
-            if not (resolved_filename.endswith(".vcf") or resolved_filename.endswith(".vcf.gz")):
+            if not is_candidate_name(resolved_filename):
                 resolved_filename = "genome.vcf"
 
     vcf_path = cache_dir / resolved_filename
@@ -279,6 +276,17 @@ def download_vcf_from_zenodo(
     return vcf_path
 
 
+def pick_record_file(files: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The file of a Zenodo record to take as the sample: the first VCF by name, else the largest file named
+    as a chip export is (a record of an export usually holds a small README.txt beside it; the export is the
+    large one). None when the record has neither. A chip-named file's content is read once it is here."""
+    vcf = next((f for f in files if is_vcf_name(f["key"])), None)
+    if vcf is not None:
+        return vcf
+    chips = [f for f in files if is_candidate_name(Path(f["key"]).name)]
+    return max(chips, key=lambda f: f.get("size", 0)) if chips else None
+
+
 def _cached_default_sample_path(sample: Any, user_input_dir: Path, cache_dir: Path) -> Path | None:
     """Find a cached default sample without calling Zenodo."""
     identifiers = [
@@ -292,7 +300,7 @@ def _cached_default_sample_path(sample: Any, user_input_dir: Path, cache_dir: Pa
         if not directory.exists():
             continue
 
-        for path in list(directory.glob("*.vcf")) + list(directory.glob("*.vcf.gz")):
+        for path in sorted(p for p in directory.iterdir() if p.is_file() and is_candidate_name(p.name)):
             path_name = path.name.lower()
             if any(identifier in path_name for identifier in identifiers):
                 return path
@@ -375,7 +383,9 @@ def validate_zenodo_record(zenodo_url: str) -> dict[str, Any]:
     Checks that the record:
     - Has ``access_right == "open"``
     - Has a permissive license
-    - Contains at least one ``.vcf`` or ``.vcf.gz`` file
+    - Contains at least one file the app may read as a sample (`pick_record_file`): a ``.vcf`` or ``.vcf.gz``,
+      else a file named as a chip export is (``.txt``, ``.txt.gz``, ``.zip``); what a chip-named file holds is
+      read after the download (`input_formats.recognise`), never taken from its name
 
     Returns a metadata dict on success::
 
@@ -416,14 +426,11 @@ def validate_zenodo_record(zenodo_url: str) -> dict[str, Any]:
             f"in the allowed list. Allowed licenses: {', '.join(sorted(PERMISSIVE_LICENSES))}"
         )
 
-    vcf_file = next(
-        (f for f in data.get("files", [])
-         if f["key"].endswith(".vcf") or f["key"].endswith(".vcf.gz")),
-        None,
-    )
+    vcf_file = pick_record_file(data.get("files", []))
     if vcf_file is None:
         raise ValueError(
-            f"Zenodo record {record_id} does not contain a .vcf or .vcf.gz file."
+            f"Zenodo record {record_id} does not contain a .vcf or .vcf.gz file, nor a file named as a "
+            f"genotyping-chip export is (.txt, .txt.gz, .zip)."
         )
 
     creators = metadata.get("creators", [])
@@ -515,12 +522,7 @@ def default_sample_aliases(sample: DefaultSample) -> frozenset[str]:
 
     filename = (sample.filename or "").strip()
     if filename:
-        if filename.endswith(".vcf.gz"):
-            stem = filename[: -len(".vcf.gz")]
-        elif filename.endswith(".vcf"):
-            stem = filename[: -len(".vcf")]
-        else:
-            stem = Path(filename).stem
+        stem = sample_stem(filename)
         aliases.add(stem.lower())
         aliases.add(stem.split(".", 1)[0].lower())
 

@@ -28,6 +28,7 @@ from just_prs import resolve_cache_dir
 from just_prs.enrich import enrich_prs_result
 from just_prs.prs_catalog import PRSCatalog
 
+from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, chip_refusal
 from just_dna_pipelines.prs_files import normalize_pgs_ids
 from just_dna_pipelines.sample_ancestry import ancestry_text
 
@@ -221,13 +222,23 @@ def _genotypes(normalized: Path) -> pl.LazyFrame:
     return lf
 
 
+def restores_reference(normalized: Path) -> bool:
+    """Whether just-prs may read a score's variant absent from this sample as the reference genotype: never
+    for a genotyping-chip export (`restoration.chip_refusal`, from the record beside the parquet)."""
+    return not chip_refusal(normalized.with_name(VCF_FACET_NAME))
+
+
 def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list[dict]:
     """just-prs's batch scoring and enrichment, the PRS tab's path (on GRCh38, reference alleles restored as the
-    tab does for a whole genome), plus each score's curated direction."""
+    tab does for a whole genome), plus each score's curated direction.
+
+    **A genotyping-chip export is scored without restoration** (`restores_reference`): a score's variant the
+    chip does not list was not tested, and restored as the reference it would read as a genotype the person
+    has, with a match rate near 100 % over a score the chip covers a fraction of."""
     catalog = PRSCatalog(cache_dir=resolve_cache_dir())
     batch = catalog.compute_prs_batch(
         normalized, pgs_ids, genome_build="GRCh38", genotypes_lf=_genotypes(normalized),
-        reference_restoration=True, sample_build="GRCh38",
+        reference_restoration=restores_reference(normalized), sample_build="GRCh38",
         # Its published-result lookup hashes the parquet as read from disk, where polars-bio names the
         # position `start`, and fails ("missing columns for identity hash: ['pos']"): compute instead.
         precomputed_policy="off",

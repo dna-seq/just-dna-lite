@@ -3,7 +3,10 @@
 
 An upload is written under ``<input>/<user>/<file name>`` through a temp name in the same folder and renamed once
 complete, so a listing never shows half a file, and registered as a ``user_vcf_source`` materialization of its
-partition ``<user>/<sample>``, the record the Reflex UI writes and reads. A delete removes the VCF only, as the
+partition ``<user>/<sample>``, the record the Reflex UI writes and reads. The file is a VCF or a genotyping-chip
+export (`input_formats`): a name the app does not look at is refused, and a chip-named file (``.txt``,
+``.txt.gz``, ``.zip``) is read for what it holds before it is placed, so a text file that is no genotype file is
+never listed as a genome (`NotASample`, whose message is the sentence to show). A delete removes the VCF only, as the
 Reflex UI does: the sample's outputs and reports stay, and a cohort that lists it says so (``Cohort.missing``).
 """
 
@@ -26,9 +29,17 @@ from just_dna_pipelines.annotation.resources import (
     get_user_input_dir,
     validate_zenodo_record,
 )
+from just_dna_pipelines.input_formats import (
+    INPUT_SUFFIXES,
+    describe_unreadable,
+    is_candidate_name,
+    is_vcf_name,
+    recognise,
+    sample_file_for,
+    sample_stem,
+)
 from just_dna_pipelines.module_config import get_immutable_config
 
-VCF_SUFFIXES = (".vcf", ".vcf.gz")
 DETAIL_TEXT_MAX = 200
 NOTES_MAX = 4000
 
@@ -71,8 +82,15 @@ class SampleExists(FileExistsError):
     """A sample of that file name is already in the user's folder."""
 
 
-class NotAVcf(ValueError):
-    """The file name does not end in .vcf or .vcf.gz."""
+class NotASample(ValueError):
+    """The file is not one the app takes as a sample: its name is none it looks at, or (a chip-named file) its
+    content is no genotype file in an accepted format. The message is the sentence to show."""
+
+
+NAMES_TAKEN = (
+    "The app takes a VCF (.vcf, .vcf.gz) or a genotyping-chip export of 23andMe or AncestryDNA "
+    "(.txt, .txt.gz, or the .zip as downloaded)"
+)
 
 
 def vcf_path(user: str, filename: str) -> Path:
@@ -80,18 +98,29 @@ def vcf_path(user: str, filename: str) -> Path:
 
 
 def store_upload(user: str, filename: str, source: BinaryIO, replace: bool = False) -> Path:
-    """Copy *source* to the user's folder under *filename*; NotAVcf, or SampleExists unless *replace*."""
-    if not filename.endswith(VCF_SUFFIXES):
-        raise NotAVcf(filename)
+    """Copy *source* to the user's folder under *filename*; NotASample, or SampleExists unless *replace*.
+
+    One sample has one file: a name that would be the sample another file of the folder already is (``a.txt``
+    beside ``a.vcf``) is SampleExists whatever *replace* says, since replacing would leave both.
+    """
+    if not is_candidate_name(filename):
+        raise NotASample(f"{filename!r} is not taken by its name. {NAMES_TAKEN}.")
     target = vcf_path(user, filename)
     if target.exists() and not replace:
         raise SampleExists(filename)
+    other = sample_file_for(target.parent, sample_stem(filename))
+    if other is not None and other.name != filename:
+        raise SampleExists(other.name)
     target.parent.mkdir(parents=True, exist_ok=True)
     # A name per upload: two uploads of one file name once wrote into one shared partial file (the review, 2026-12-22).
     partial = target.with_name(f".{filename}.{uuid.uuid4().hex}.uploading")
     try:
         with partial.open("wb") as out:
             shutil.copyfileobj(source, out, COPY_CHUNK_BYTES)
+        # A VCF's name is taken on its word, as ever (normalization reads it). Any other name says nothing of
+        # the content, so the content is read now, and a file that is no accepted genotype file is not kept.
+        if not is_vcf_name(filename) and not recognise(partial):
+            raise NotASample(describe_unreadable(partial, shown_as=filename))
         if replace:
             partial.replace(target)
         else:
@@ -226,7 +255,7 @@ def member_species(sample_ids: Iterable[str]) -> dict[str, Optional[str]]:
     scores, a chart or a comparison asks of its members."""
     ids = list(dict.fromkeys(sample_ids))
     saved = species_by_partition(ids)
-    return {m: saved[m] or next((c for suffix in VCF_SUFFIXES
+    return {m: saved[m] or next((c for suffix in INPUT_SUFFIXES
                                  if (c := configured_species(m.split("/", 1)[-1] + suffix))), "") or None
             for m in ids}
 

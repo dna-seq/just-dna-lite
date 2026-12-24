@@ -36,6 +36,7 @@ from just_dna_pipelines.module_config import (
 from just_dna_pipelines.annotation.liftover import default_liftover_inputs
 from just_dna_pipelines.annotation.normalization import normalize_vcf
 from just_dna_pipelines.annotation.species_assemblies import has_table
+from just_dna_pipelines.input_formats import sample_files
 from just_dna_pipelines.species import resolve_species
 from just_dna_pipelines.annotation.configs import (
     EnsemblAnnotationsConfig,
@@ -107,9 +108,9 @@ def get_vcf_source_observation_data(partition_key: str) -> tuple[DataVersion, di
     # Find VCF files
     if sample_name:
         # Match specific sample name (e.g. sample1 matches sample1.vcf or sample1.vcf.gz)
-        vcf_files = [f for f in user_vcf_dir.glob("*") if f.name.startswith(sample_name) and (f.name.endswith(".vcf") or f.name.endswith(".vcf.gz"))]
+        vcf_files = [f for f in sample_files(user_vcf_dir) if f.name.startswith(sample_name)]
     else:
-        vcf_files = list(user_vcf_dir.glob("*.vcf")) + list(user_vcf_dir.glob("*.vcf.gz"))
+        vcf_files = sample_files(user_vcf_dir)
     
     if not vcf_files:
         return DataVersion("no_vcf_files"), {

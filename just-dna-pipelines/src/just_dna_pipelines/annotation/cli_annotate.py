@@ -148,10 +148,10 @@ def _resolve_vcf_target(
     )
     hint = f" Did you mean: {', '.join(suggestions)}?" if suggestions else ""
     console.print(
-        f"[red]Error:[/red] {vcf!r} is not a VCF path and not a known sample alias.{hint}"
+        f"[red]Error:[/red] {vcf!r} is not a file and not a known sample alias.{hint}"
     )
     console.print(
-        f"[dim]Pass a .vcf/.vcf.gz path, or a default-sample alias "
+        f"[dim]Pass the path of a .vcf/.vcf.gz or of a 23andMe or AncestryDNA export (.txt, .txt.gz, .zip), or a default-sample alias "
         f"({shortcuts}).[/dim]"
     )
     raise typer.Exit(1)
@@ -162,7 +162,7 @@ def annotate(
         str,
         typer.Argument(
             help=(
-                "Path to a .vcf/.vcf.gz file, or a default-sample alias "
+                "Path to a .vcf/.vcf.gz file or to a genotyping-chip export (23andMe, AncestryDNA: .txt, .txt.gz, .zip), or a default-sample alias "
                 "(e.g. anton, livia)."
             ),
         ),
