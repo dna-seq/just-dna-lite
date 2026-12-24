@@ -3,6 +3,20 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at ~11:00 CET, 2026-12-24 (after a /clear; Anton away, unattended; the "11:45" heading below was written at ~10:40)
+
+- **The curator's `short` cells (f2607f68, 654640559) render where asked**: Lipid's three twin lines read "Good cholesterol,
+  twin study" and so on; answered with a picture (654643427). Pair at `runs/heritability-bars/pair5/` (job script
+  `pair5.sbatch`, picture script `shot_short.py`). No code change: `estimate_bar` reads `short` since fdbe875.
+- **A cohort's New analysis by its members' species** (this commit): Compare refused naming a member whose species has no
+  modules, or samples of two species (the API's `comparison_refusal`); scores and modules run for the members that can,
+  the item naming those left out, turned off when none can. Pictures `runs/cohort-species/*.png` (script `shots.py`,
+  `picker.py` over the scratch installation `runs/ui-click/run-20261223-205737`, cohorts "Human and dog", "Dog alone"
+  made there); browser step `06c-other-species` checks a dog's cohort.
+- **Chat questions to Anton, unattended check**: nothing filed. The drop-down box (654432769) is a taste choice with the
+  searchable list built, default stands; the six mockups (654279987) were mostly built since; Livia's "cut column" was
+  done (the numbers fold removed). Only desk #249 (the push) waits on him.
+
 ## State at 11:45 CET, 2026-12-24 (read this first; the 09:10 block below still holds)
 
 - **Branch `cohort-ui`: 39 commits on origin/main f6dcfce, not pushed** (desk #249's command unchanged).
