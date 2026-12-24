@@ -3,6 +3,27 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at ~01:15 CET, 2026-12-25 (Anton present, restarting the session; read this first)
+
+- **Anton's rule (654826364, in CORRECTIONS.md):** a picture from invented data carries a bold red "Not real data:
+  invented" banner on the picture itself. Answered.
+- **Next, in order (the lead's 654826264 and 654826512):**
+  1. **Bones 0.1.1 HELD:** position links in "Each person's counts…" land far from their rows (LTBP3 24,813 px off,
+     FOXP2 lands on the carpal tunnel table). Likely the anchor hold / grid drawing; reproduce with
+     `scripts/report_links_land.py` on the bones comparison in `data/output/users/module-review-bb1/comparisons/`.
+  2. **Sleep:** the lead's "(how chosen)" note was at 0add47f, before 495c690 (verified fixed there): tell it. Still
+     to fix: "Study estimate" shows 1.04702×: apply `_headline_number` (three significant digits) there too. Bones:
+     effect lines with no unit ("-0.014, 1 copy") where the module gives none.
+  3. **Unread by everyone:** per section a fold "Positions no one's file gave a result for (N)" (gene, rsID, tier,
+     phenotype from the lead table; each person's reason from `{module}_unread_sites.parquet` in
+     `COVERAGE_REASON_TEXT` words, else "not recorded why"); heading count and trait index include them, said apart.
+     Bones' rs4988321, rs2696531, rs12260159. Ask the lead to record them in the comparison manifest for check-report.
+  4. **Chips UI**, on the lead's contract: listing `input_format` + `input_kind` ("sequencing" | "chip"),
+     `GET /api/samples/formats` (labels) for the editor's accepted files.
+  5. **Trait picker in Tabulator:** built (`TraitPickerGrid.tsx`, uncommitted in the worktree, tsc and build pass);
+     the click script `runs/tabulator/trait.py BASE OUT c-d75170d3` timed out finding the Polygenic scores tab: run
+     again (server `runs/tabulator/serve.sh`, port 3920), view, then commit and post.
+
 ## State at ~00:50 CET, 2026-12-25 (Anton unattended since ~00:45; read this first)
 
 - **Pushed since 00:10:** 495c690 the three sleep items (viewed, sent to the lead 654814896); 2accec5 check-report
