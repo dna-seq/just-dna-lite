@@ -7,7 +7,7 @@ beside this file.
 
 - **Branch `cohort-ui` rebased onto origin/main f6dcfce: 29 commits, not pushed** (desk #249's command unchanged).
   Report tests after the rebase: 555 passed, 6 skipped.
-- **The final seven-person report is running: job 7012991** (the data disk's `runs/final7/final7.sbatch`, log
+- **The final seven-person report is running: job 7013022** (7012991 canceled: HF offline stopped the PRS distributions download) (the data disk's `runs/final7/final7.sbatch`, log
   `final7-<job>.log` beside it, 8 CPUs, nice 100). Its own installation: `JUST_DNA_PIPELINES_OUTPUT_DIR` and
   `DAGSTER_HOME` under `runs/final7/inst/`, the 20 just-dna-seq modules at the store's latest (`install.py`; cognitive
   is not in prod), users `cohort-final` and `ofamily-final`; the shared `data/interim/registered_modules` untouched.
