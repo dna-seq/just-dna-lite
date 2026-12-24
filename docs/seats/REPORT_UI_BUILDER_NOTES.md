@@ -12,6 +12,7 @@ beside this file.
   Scratch: the data disk's `runs/kinship/` (`stub.py PORT`, the API with the contract's routes stubbed in front, a
   made-up seven-person family; `shots.py BASE OUT`). Server stopped.
 - **Anton asked (654814418) whether relatedness was validated on the O-family: no, the backend is not pushed anywhere; answered (654814605), asked the lead for a run on the seven (module-review-sleep6 has them). The stub's red rows were invented; label invented data as such in pictures.**
+- **Chip files (Anton 654817654):** claimed the UI half (654818073). just-vcf 0.1.0 reads 23andMe etc. already; the lead owns upload suffixes, normalization and restoration-off for chips. Waiting for its listing field naming the format; then: editor accepts chip files, card says the kind, chip results say they cover tested positions only.
 - **When `exomes-kinship` lands:** click the Family tab, Run and Details through on real pairs (not the stub); style the
   comparison report's relatedness table (item 4) once the lead's template has it.
 - **Sleep items done (495c690), viewed on the pair and posted to the lead (654814896).** Next: column filters, check-report's 50 failures, the map.
