@@ -13,10 +13,10 @@ from typing import Optional
 import numpy as np
 import polars as pl
 import pytest
+from concurrent.futures import ThreadPoolExecutor
 from just_vcf.ancestry._projection import DEFAULT_MISSING, build_reference_pca
 from just_vcf.ancestry.pca import build_pca_panel
 
-from just_dna_pipelines import ancestry
 from just_dna_pipelines.ancestry import artefacts, compute, fine, mixture, models, results
 from just_dna_pipelines.ancestry.compute import Outcome, run_models
 from just_dna_pipelines.ancestry.models import Artefact, UnknownModel
@@ -415,8 +415,24 @@ def test_an_unknown_model_and_a_sample_without_its_normalized_file_are_errors(tm
     assert {m.id: (m.status, m.reason) for m in state.models}["superpopulation"] == ("not_computed", results.NOT_PREPARED)
 
 
-def test_run_models_is_the_package_s_own_name() -> None:
-    assert ancestry.run_models is run_models
+def test_two_writers_of_one_sample_s_results_lose_nothing(tmp_path: Path) -> None:
+    def record(model: str) -> results.ModelRecord:
+        return results.ModelRecord(model=model, model_version=1, status="computed", reason="",
+                                   computed_at="2026-01-01T00:00:00+00:00",
+                                   normalized_file=results.NormalizedFile(size=1, mtime=1), result={})
+
+    for _ in range(40):
+        (tmp_path / results.ANCESTRY_FILENAME).unlink(missing_ok=True)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            for done in [pool.submit(results.write_record, tmp_path, record(m)) for m in ("a", "b")]:
+                done.result()                                   # neither writer fails
+        assert set(results.read_records(tmp_path)) == {"a", "b"}
+
+
+@pytest.mark.parametrize("text", ["{ not json", "[1]", '{"models": {"a": {"model": "a"}}}', '{"version": 1}'])
+def test_a_results_file_that_cannot_be_read_is_nothing_computed(tmp_path: Path, text: str) -> None:
+    (tmp_path / results.ANCESTRY_FILENAME).write_text(text)
+    assert results.read_records(tmp_path) == {}
 
 
 # --- the superpopulation wrapper ---------------------------------------------------------------

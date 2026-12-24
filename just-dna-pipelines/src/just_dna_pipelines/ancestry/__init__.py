@@ -5,6 +5,8 @@
 groups, ``compute.run_models`` runs them on a sample's normalized parquet, and ``results`` keeps what they
 said in ``ancestry.json`` beside the sample and tells a reader its state. docs/ANCESTRY.md has what each
 answer means.
-"""
 
-from just_dna_pipelines.ancestry.compute import run_models  # noqa: F401
+Nothing is imported here: the API reads `models`, `artefacts` and `results` only, and a re-export of
+`compute` made every route depend on private names of just-vcf and just-prs that `fine` uses (an import that
+failed took the whole API down; the independent review, 2026-12-24).
+"""

@@ -7,10 +7,12 @@ it from the file, the registry and what is installed.
 
 import json
 import os
+import uuid
 from pathlib import Path
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field
+from filelock import FileLock
+from pydantic import BaseModel, Field, ValidationError
 
 from just_dna_pipelines.ancestry.artefacts import is_installed, not_installed_reason
 from just_dna_pipelines.ancestry.models import MODELS, AncestryModel
@@ -74,26 +76,38 @@ def normalized_key(sample_dir: Path) -> Optional[NormalizedFile]:
 
 
 def read_records(sample_dir: Path) -> dict[str, ModelRecord]:
-    """The stored records by model id; empty when nothing was computed."""
+    """The stored records by model id; empty when nothing was computed.
+
+    A file that does not parse, or a record of another shape, reads as nothing computed: raised, it made every
+    read of the sample a 500 and every new run fail on its first step, so the file never healed.
+    """
     path = sample_dir / ANCESTRY_FILENAME
     if not path.is_file():
         return {}
-    stored = json.loads(path.read_text(encoding="utf-8"))
-    return {key: ModelRecord.model_validate(value) for key, value in stored.get("models", {}).items()}
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8"))
+        return {key: ModelRecord.model_validate(value) for key, value in stored["models"].items()}
+    except (ValueError, KeyError, TypeError, AttributeError, ValidationError):
+        return {}
 
 
 def write_record(sample_dir: Path, record: ModelRecord) -> None:
-    """Put one model's record into the sample's ``ancestry.json``, leaving the other models' as they are."""
-    records = read_records(sample_dir)
-    records[record.model] = record
+    """Put one model's record into the sample's ``ancestry.json``, leaving the other models' as they are.
+
+    Read, change and write under a file lock, through a temporary file of its own name: two jobs on one
+    sample (a sample's run beside a cohort's) lost a record or failed on the other's temporary file.
+    """
     path = sample_dir / ANCESTRY_FILENAME
-    partial = path.with_name(path.name + ".tmp")
-    partial.write_text(
-        json.dumps({"version": ANCESTRY_FILE_VERSION,
-                    "models": {key: value.model_dump() for key, value in records.items()}}, indent=1),
-        encoding="utf-8",
-    )
-    os.replace(partial, path)
+    with FileLock(str(path.with_name(path.name + ".lock"))):
+        records = read_records(sample_dir)
+        records[record.model] = record
+        partial = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+        partial.write_text(
+            json.dumps({"version": ANCESTRY_FILE_VERSION,
+                        "models": {key: value.model_dump() for key, value in records.items()}}, indent=1),
+            encoding="utf-8",
+        )
+        os.replace(partial, path)
 
 
 def is_current(record: ModelRecord, model: AncestryModel, key: Optional[NormalizedFile]) -> bool:
