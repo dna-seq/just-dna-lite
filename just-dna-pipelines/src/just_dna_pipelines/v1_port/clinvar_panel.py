@@ -47,7 +47,7 @@ from just_dna_enricher.clinvar_draft import (
     multi_allelic_rsids,
 )
 from just_dna_enricher.locations import resolve_clinvar_reference
-from just_dna_format.layout import SOURCES_CSV, sidecar_candidates
+from just_dna_format.layout import DRAFT_ROWS_CSV, SOURCES_CSV, sidecar_candidates
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.v1_port.sources import GENERATION_I_PANEL_AUTHORSHIP, REGISTRY, display_meta
@@ -466,6 +466,28 @@ def _count_rows(path: Path) -> int:
         return sum(1 for _ in csv.DictReader(handle))
 
 
+# A rebuild must not append to the previous run's tables: draft_gene_panel is deliberately additive,
+# so the authored tables are cleared here rather than by it. The parquet artifacts and the superseded
+# raw-VCF route's log go too: leaving them would ship a mixture of two builds.
+REBUILD_CLEARS: tuple[str, ...] = (
+    "variants.csv", "studies.csv", "resolution.csv",
+    "weights.parquet", "annotations.parquet", "studies.parquet", "manifest.json",
+    "v1_port.log",
+    # The assertion pass merges into an existing table and never clobbers it, so a rebuild that
+    # kept the old one would carry the previous release's review stars forward.
+    "clinical_assertions.csv", "clinical_assertions.parquet",
+    # Enricher 0.13 (RM560) records the drafted rows here and reads the file back to append, so a
+    # kept one would carry the previous run's rows into this build's verification record (#51).
+    DRAFT_ROWS_CSV,
+)
+
+
+def clear_previous_build(out_dir: Path) -> None:
+    """Remove what an earlier build left in ``out_dir`` that this build would append to or ship."""
+    for stale in REBUILD_CLEARS:
+        (out_dir / stale).unlink(missing_ok=True)
+
+
 def build_clinvar_module(
     name: str,
     genes: list[str],
@@ -492,18 +514,7 @@ def build_clinvar_module(
         )
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    # A rebuild must not append to the previous run's tables — draft_gene_panel is deliberately
-    # additive, so the authored tables are cleared here rather than by it. The parquet artifacts and
-    # the superseded raw-VCF route's log go too: leaving them would ship a mixture of two builds.
-    for stale in (
-        "variants.csv", "studies.csv", "resolution.csv",
-        "weights.parquet", "annotations.parquet", "studies.parquet", "manifest.json",
-        "v1_port.log",
-        # The assertion pass merges into an existing table and never clobbers it, so a rebuild that
-        # kept the old one would carry the previous release's review stars forward.
-        "clinical_assertions.csv", "clinical_assertions.parquet",
-    ):
-        (out_dir / stale).unlink(missing_ok=True)
+    clear_previous_build(out_dir)
     # The licence sidecar is cleared through `layout`, not by name, because "the file to delete" now
     # has four legal locations: format 0.6 renamed it `sources.csv` -> `licensing.csv` (RM51), reads
     # both, and tolerates either under `derived/`.

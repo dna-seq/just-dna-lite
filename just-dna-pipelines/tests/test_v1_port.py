@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from just_dna_format.layout import DRAFT_ROWS_CSV
 from just_dna_format.spec import ModuleSpecConfig
 
 from just_dna_pipelines.v1_port import clinvar_panel, pharmgkb
@@ -503,3 +504,22 @@ def test_database_derived_ports_credit_their_gen_i_authors_and_state_their_curat
     assert not any("ai" in a.kind for a in spec.authorship), label
     placeholder = ModuleSpecConfig.model_fields["defaults"].default_factory()
     assert (spec.defaults.curator, spec.defaults.method) != (placeholder.curator, placeholder.method), label
+
+
+def test_a_clinvar_panel_rebuild_clears_what_the_last_build_would_carry_forward(tmp_path: Path) -> None:
+    """Every file a rebuild appends to or would ship goes, the drafter's own row record included.
+
+    Enricher 0.13 (RM560) writes `draft_rows.csv` beside the spec and reads it back to append; kept,
+    the previous run's rows reached this build's verification record (#51). A file the list does
+    not name is left alone.
+    """
+    assert DRAFT_ROWS_CSV in clinvar_panel.REBUILD_CLEARS
+    for name in clinvar_panel.REBUILD_CLEARS:
+        (tmp_path / name).write_text("left by the previous build\n", encoding="utf-8")
+    kept = tmp_path / "curator_notes.txt"
+    kept.write_text("not the build's\n", encoding="utf-8")
+
+    clinvar_panel.clear_previous_build(tmp_path)
+
+    assert sorted(p.name for p in tmp_path.iterdir()) == [kept.name]
+    clinvar_panel.clear_previous_build(tmp_path)  # a fresh directory: nothing to remove, no error
