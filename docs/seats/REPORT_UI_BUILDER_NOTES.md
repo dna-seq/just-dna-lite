@@ -8,6 +8,10 @@ beside this file.
 - **8541f0f: catalog descriptions open whole by *Read more*** (item 7's "cut mid-sentence"). Clicked by
   `runs/catalog-more/shots.py BASE OUT` (34 cards, 11 cut at 1366 px, 17 at 390 px, each with its button);
   posted 654754089 to 654754216. Not handled: a window resized after load keeps the first measure.
+- **ad24f5d: Ancestry tab in colour** (Anton's 654753649, commercial pages "more colorful"): a colour per group per
+  model, region headings from the new `Group.region`, mixture stacked bar, phone share on its line. Posted 654757230 to
+  654757428 (lead told of the backend field). Scripts: `runs/ancestry-ui/real.py`, `runs/ancestry-colour/phone_block.py`.
+  Not built: a map (no map library loaded); offer it if Anton asks.
 - Stale items checked and closed: the phone tables landed in c5e48c4; `pair_diff` lives as `scripts/report_pair_diff.py`
   (c311798); the chart label and phone picture faults are fixed (`_percentile_labels_on_top`, `phone_spec`).
 - Still open as in the block below (push, By gene tab, Livia's page, the fourth ancestry model).
