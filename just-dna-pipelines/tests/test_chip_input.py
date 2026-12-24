@@ -28,7 +28,7 @@ import polars as pl
 import pytest
 
 from just_dna_pipelines import input_formats
-from just_dna_pipelines.annotation import hf_logic, hf_modules, restoration
+from just_dna_pipelines.annotation import hf_logic, hf_modules, module_prs, report_logic, restoration
 from just_dna_pipelines.annotation.builds import TARGET_BUILD, UnsupportedBuildError, read_parquet_build
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
@@ -316,10 +316,24 @@ def test_a_called_reference_genotype_matches_the_module_s_reference_row_as_calle
     assert (coverage["not_on_chip"], coverage["restoration_off"], coverage["unexplained"]) == (2, 0, 0)
 
 
+def test_a_chip_that_was_not_lifted_is_not_restored_either(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inputs: LiftoverInputs) -> None:
+    """A lifted sample is refused restoration for the lift alone, which would hide a missing chip gate: here the
+    record says the chip was never lifted (a GRCh38 export), and every other gate is forced open."""
+    result = _normalize(tmp_path, inputs, "23andme")
+    record = json.loads(result.facet_path.read_text())
+    record.pop("lifted_from")
+    result.facet_path.write_text(json.dumps(record))
+    assert restoration.absence_refusal(result.facet_path) == ""              # nothing but the chip refuses now
+    output, coverage, _ = _annotate(tmp_path, monkeypatch, result.output_path)
+    assert EVIDENCE_RESTORED not in set(output[EVIDENCE_COLUMN].to_list())
+    assert (coverage["not_on_chip"], coverage["restoration_off"]) == (2, 0)
+
+
 def test_the_same_positions_in_a_vcf_of_variants_are_restored_so_the_chip_gate_is_what_holds(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inputs: LiftoverInputs) -> None:
     """The control: the chip's parquet with a facet record that says it is a sequenced whole genome is restored
-    at the absent positions. So in the test above it is the record's chip that keeps them `not_on_chip`."""
+    at the absent positions. So in the tests above it is the record's chip that keeps them `not_on_chip`."""
     result = _normalize(tmp_path, inputs, "23andme")
     record = json.loads(result.facet_path.read_text())
     record.update(input_kind="sequencing", callset_type="wgs", absence_means="weak_reference", lifted_from=None)
@@ -329,3 +343,126 @@ def test_the_same_positions_in_a_vcf_of_variants_are_restored_so_the_chip_gate_i
     assert set(restored.select("chrom", "start").rows()) == {cf.target_of("1", cf.NO_CALL_POS),
                                                              cf.target_of("1", cf.NOT_LISTED_POS)}
     assert coverage["not_on_chip"] == 0
+
+
+def test_a_record_from_before_the_kind_was_written_is_a_chip_by_just_vcf_s_callset_type(tmp_path: Path) -> None:
+    facet = tmp_path / restoration.VCF_FACET_NAME
+    assert chip_refusal(facet) == ""                                         # no record: `absence_refusal` speaks
+    for record, refused in (({"callset_type": "array"}, True), ({"callset_type": "wgs"}, False),
+                            ({"input_kind": "chip", "callset_type": None}, True),
+                            ({"input_kind": "sequencing", "callset_type": "array"}, False), ({}, False)):
+        facet.write_text(json.dumps(record))
+        assert bool(chip_refusal(facet)) is refused, record
+
+
+# --- a VCF takes none of the chip path -------------------------------------------------------------------
+
+VCF_ROWS = [(cf.REF_POS, "PASS", "0/1"), (cf.HET_POS, "LowQual", "0/1"), (cf.HOM_ALT_POS, "PASS", "1/1")]
+
+
+def _write_vcf(path: Path) -> Path:
+    header = [
+        "##fileformat=VCFv4.2", "##reference=GRCh37", f"##contig=<ID=1,length={len(cf.S1)}>",
+        '##FILTER=<ID=LowQual,Description="Low quality">',
+        '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1",
+    ]
+    body = [f"1\t{pos}\trs{pos}\t{cf.source_base('1', pos)}\t{cf.other(cf.source_base('1', pos))}\t50\t{flt}\t.\tGT\t{gt}"
+            for pos, flt, gt in VCF_ROWS]
+    path.write_text("\n".join(header + body) + "\n")
+    return path
+
+
+def test_a_vcf_takes_none_of_the_chip_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                           inputs: LiftoverInputs) -> None:
+    def never(*args: object, **kwargs: object) -> None:
+        raise AssertionError("a VCF went through the chip path")
+
+    monkeypatch.setattr("just_dna_pipelines.annotation.normalization._chip_calls", never)
+    result = normalize_vcf(_write_vcf(tmp_path / "sample.vcf"), FILTERS, tmp_path / "out", run_tag="t", liftover=inputs)
+    record = json.loads(result.facet_path.read_text())
+    assert (record["input_format"], record["input_kind"]) == ("vcf", "sequencing") and "chip" not in record
+    assert (result.input_kind, result.chip) == ("sequencing", {})
+    assert chip_refusal(result.facet_path) == ""
+    frame = pl.read_parquet(result.output_path)
+    # Its FILTER is judged as ever (a chip's is not: it states none), and no reference row is made up.
+    passing = {cf.target_of("1", pos) for pos, flt, _ in VCF_ROWS if flt == "PASS"}
+    assert set(frame.select("chrom", "start").rows()) == passing
+    assert pl.read_parquet(result.filtered_out_path).rows() == [cf.target_of("1", cf.HET_POS)]
+    assert set(frame["GT"]) == {"0/1", "1/1"} and "" not in set(frame["alt"])
+
+
+# --- names -----------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name,stem,taken", [
+    ("a.vcf", "a", True), ("a.vcf.gz", "a", True), ("a.b.vcf.gz", "a.b", True), ("A.VCF.GZ", "A", True),
+    ("genome_Me_v5_Full.txt", "genome_Me_v5_Full", True), ("a.txt.gz", "a", True), ("dna-data.zip", "dna-data", True),
+    ("a.vcf.txt", "a.vcf", True),                     # the suffix it was taken by, once
+    ("notes.csv", "notes", False), ("a.bam", "a", False), (".hidden.vcf", ".hidden", False), ("vcf", "vcf", False),
+])
+def test_a_sample_is_named_by_its_file_without_the_suffix_it_was_taken_by(name: str, stem: str, taken: bool) -> None:
+    assert input_formats.sample_stem(name) == stem
+    assert input_formats.is_candidate_name(name) is taken
+
+
+# --- polygenic scores: nothing restored for a chip ------------------------------------------------------
+
+
+def test_a_chip_is_scored_without_reference_restoration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                        inputs: LiftoverInputs) -> None:
+    """A score's variant the chip does not list was not tested. Restored as the reference it would count as a
+    genotype the person has, and the score would show a match rate near 100 % over what the chip covers."""
+    asked: list[object] = []
+
+    class Batch:
+        outcomes: list = []
+        results: list = []
+
+    class Catalog:
+        def __init__(self, cache_dir: object) -> None:
+            pass
+
+        def compute_prs_batch(self, normalized: Path, pgs_ids: list[str], **kwargs: object) -> Batch:
+            asked.append(kwargs["reference_restoration"])
+            return Batch()
+
+        def best_performance(self) -> pl.LazyFrame:
+            return pl.LazyFrame()
+
+    monkeypatch.setattr(module_prs, "PRSCatalog", Catalog)
+    chip = _normalize(tmp_path, inputs, "ancestrydna")
+    genome = normalize_vcf(_write_vcf(tmp_path / "sample.vcf"), FILTERS, tmp_path / "out_vcf", run_tag="t", liftover=inputs)
+    assert (module_prs.restores_reference(chip.output_path), module_prs.restores_reference(genome.output_path)) == (False, True)
+    module_prs.just_prs_scorer(chip.output_path, ["PGS000001"], "EUR")
+    module_prs.just_prs_scorer(genome.output_path, ["PGS000001"], "EUR")
+    assert asked == [False, True]
+
+
+# --- the report says what a chip is ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_the_report_s_notes_on_a_chip_come_from_its_record(tmp_path: Path, inputs: LiftoverInputs, layout: str) -> None:
+    result = _normalize(tmp_path, inputs, layout)
+    notes = report_logic.chip_file_notes(result.output_path.parent)
+    assert notes["label"] == input_formats.format_by_id(layout).label
+    assert (notes["positions"], notes["lifted_from"]) == (result.row_count, "GRCh37")
+    kinds = [p.kind for p in cf.PROBES]
+    assert (notes["no_result"], notes["indel_codes"]) == (kinds.count("no_call"), kinds.count("indel_code"))
+    assert notes["left_behind"] == kinds.count("unmapped")              # what the conversion itself could not carry
+    genome = normalize_vcf(_write_vcf(tmp_path / "sample.vcf"), FILTERS, tmp_path / "out_vcf", run_tag="t", liftover=inputs)
+    assert report_logic.chip_file_notes(genome.output_path.parent) == {}
+    assert report_logic.chip_file_notes(tmp_path / "nowhere") == {}
+
+
+def test_the_chip_reason_is_worded_for_a_reader_and_rendered_in_the_coverage_note() -> None:
+    text = report_logic.COVERAGE_REASON_TEXT["not_on_chip"]
+    assert set(report_logic.COVERAGE_REASON_TEXT) >= set(restoration.COVERAGE_REASONS)      # every reason has words
+    assert "chip" in text and not any(word in text for word in ("position", "probe", "array", "call ", "genotype"))
+    notes = report_logic.module_coverage_notes([{"name": "m", "coverage": {
+        "sites": 5, "read": 1, "called": 2, "other_genotype": 1, "quality_filtered": 1, "not_on_chip": 2}}])
+    assert [(r["count"], r["text"]) for r in notes["m"]["reasons"] if "chip" in r["text"]] == [(2, text)]
+    html = report_logic.report_environment().get_template("coverage_note.html.j2").render(
+        coverage_notes=notes, coverage_module="m")
+    assert f"2: {text}." in html
