@@ -35,6 +35,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     has_pair_combiner,
     is_local_module_url,
     local_module_dir,
+    module_readme_hash,
     module_kind,
     read_module_provenance,
     scan_module_table,
@@ -4063,6 +4064,10 @@ def build_module_provenance(
                 "files_match": output.files_match if output else None,
                 "files_check": (output.files_check if output else None) or "",
                 "coverage": output.coverage if output else None,
+                # The README this report read its section texts and heritability from: it sits outside the
+                # digest, so the record names it by the publisher's own hash, and says whether the file here
+                # is that one (None: not checked).
+                **dict(zip(("readme_sha256", "readme_matches"), module_readme_hash(local_module_dir(info)))),
             }
         )
     return rows

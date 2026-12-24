@@ -207,6 +207,10 @@ def build_run_manifest(
             "digest": p.get("digest") or None,
             "source": p.get("source_url") or None,
             "files_match": p.get("files_match"),
+            # The README the report's texts came from (outside the digest): the publisher's hash of it, and
+            # whether the file read was that one. Two renders of one digest are told apart by this.
+            "readme_sha256": p.get("readme_sha256"),
+            "readme_matches": p.get("readme_matches"),
             # How many of its positions the run read and why not the rest (`restoration.site_coverage`),
             # `called` among them: what an empty panel's sentence says, which check-report holds to it.
             "coverage": p.get("coverage"),

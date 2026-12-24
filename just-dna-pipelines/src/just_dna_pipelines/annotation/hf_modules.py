@@ -6,6 +6,7 @@ Discovers available annotation modules by scanning configured sources
 Sources are configured in modules.yaml (see module_config.py).
 """
 
+import hashlib
 import json
 import re
 from enum import Enum
@@ -1158,6 +1159,33 @@ def read_module_provenance(
         weighting = weighting or info.manifest_weighting
 
     return (version, digest, weighting)
+
+
+def module_readme_hash(module_dir: Optional[Path]) -> tuple[Optional[str], Optional[bool]]:
+    """The README a report read, as the module's publisher recorded it, and whether the file here is that one.
+
+    A module's README sits outside ``artifact.digest`` and ``content_signature`` on purpose (correcting a caveat is
+    a patch, never a new content identity), and its own hash is ``manifest.readme.sha256``. The report takes
+    section intros, the heritability table and trait descriptions from it, so two renders of one digest can say
+    different things: on 2026-12-24 a copy downloaded at 03:27 and one at 12:30 had the same digest, the same
+    tables and different READMEs, and a report's record could not tell them apart.
+
+    Returns ``(recorded sha256, matches)``: the recorded hash without its ``sha256:`` prefix, None where the
+    manifest states none; ``matches`` is None where there is no recorded hash or no README to compare, so a
+    reader of the record never takes "not checked" for "the same". Read from the JSON as written: a manifest one
+    strict field fails still states this hash plainly.
+    """
+    if module_dir is None or not (module_dir / "manifest.json").exists():
+        return (None, None)
+    entry = json.loads((module_dir / "manifest.json").read_text(encoding="utf-8")).get("readme")
+    recorded = entry.get("sha256") if isinstance(entry, dict) else None
+    if not isinstance(recorded, str) or not recorded:
+        return (None, None)
+    recorded = recorded.removeprefix("sha256:")
+    readme = module_dir / "README.md"
+    if not readme.exists():
+        return (recorded, None)
+    return (recorded, hashlib.sha256(readme.read_bytes()).hexdigest() == recorded)
 
 
 def check_module_files(info: Optional[ModuleInfo]) -> tuple[Optional[bool], str]:

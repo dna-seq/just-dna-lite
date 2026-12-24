@@ -821,7 +821,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   remote source, or one with no readable manifest, is *Files not checked*, never "fine". A mismatch is
   desk #92's default: a warning at the top of the module's section (`files_mismatch.html.j2`, included
   in all four section kinds) and in the table, results still shown; leaving the module out instead is
-  `skipped[...]; continue` beside the check in `annotate_vcf_with_all_modules`. Tests:
+  `skipped[...]; continue` beside the check in `annotate_vcf_with_all_modules`. **The README is outside the digest**, by the format's design (`manifest.readme` is hashed on its own, so correcting a caveat is a patch): the report reads section intros, the heritability table and trait descriptions from it, so two renders of one digest can differ (2026-12-24: one digest, identical tables, two READMEs). `hf_modules.module_readme_hash` gives the publisher's `readme.sha256` and whether the file read matches it, and the run manifest records both per module (`readme_sha256`, `readme_matches`; None is not checked). **Download a module again before every render**, whatever its digest says. Tests:
   `just-dna-pipelines/tests/test_module_files_check.py`.
 - **Each variant section says how many of the module's positions this run read, and why not the rest**
   (`coverage_note.html.j2`, RM14 item 6; the sentence stays visible, never inside the *How to read this section*

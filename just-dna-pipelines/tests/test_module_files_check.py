@@ -192,3 +192,28 @@ def test_the_variant_and_drug_sections_carry_the_warning(section: str) -> None:
     # No entry for the module, or no dict at all (a template caller from before RM7), means no warning.
     assert 'class="files-mismatch"' not in _render(**{section: [mod]}, files_mismatch={"other": reason})
     assert 'class="files-mismatch"' not in _render(**{section: [mod]})
+
+
+def test_the_readme_is_named_by_the_publishers_hash_and_checked_against_the_file(tmp_path: Path) -> None:
+    """Two downloads of one digest carried different READMEs (2026-12-24); the record must tell them apart."""
+    import hashlib
+    import json
+
+    from just_dna_pipelines.annotation.hf_modules import module_readme_hash
+
+    module = tmp_path / "m"
+    module.mkdir()
+    assert module_readme_hash(None) == (None, None)
+    assert module_readme_hash(module) == (None, None)                       # no manifest
+    (module / "README.md").write_text("# Bones\n\nFirst text.\n", encoding="utf-8")
+    first = hashlib.sha256((module / "README.md").read_bytes()).hexdigest()
+    (module / "manifest.json").write_text(json.dumps({"artifact": {"digest": "sha256:aa"}, "readme": None}))
+    assert module_readme_hash(module) == (None, None)                       # a manifest that states none
+    (module / "manifest.json").write_text(json.dumps(
+        {"artifact": {"digest": "sha256:aa"}, "readme": {"name": "README.md", "sha256": f"sha256:{first}", "size": 22}}))
+    assert module_readme_hash(module) == (first, True)
+    # The same digest, another README: the recorded hash no longer matches the file read.
+    (module / "README.md").write_text("# Bones\n\nWhole-sentence intros.\n", encoding="utf-8")
+    assert module_readme_hash(module) == (first, False)
+    (module / "README.md").unlink()
+    assert module_readme_hash(module) == (first, None)                      # nothing to compare: not checked

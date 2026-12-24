@@ -42,6 +42,7 @@ def test_each_shown_row_is_recorded_with_its_status_model_and_reason(tmp_path: P
     )
     assert manifest["modules"] == [{"name": "m", "registry_id": "ns/m@2.3.8", "version": "2.3.8",
                                     "digest": "sha256:ab", "source": "x", "files_match": True,
+                                    "readme_sha256": None, "readme_matches": None,
                                     "coverage": {"sites": 9, "read": 4, "called": 3}}]
     by_rsid = {r["rsid"]: r for r in manifest["rows"]}
     # Every shown row and every uncovered call, nothing else.
