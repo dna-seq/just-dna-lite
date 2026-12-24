@@ -8,11 +8,11 @@
 [![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-blue.svg)](https://www.python.org/downloads/)
 [![GitHub](https://img.shields.io/badge/github-dna--seq%2Fjust--dna--lite-blue.svg)](https://github.com/dna-seq/just-dna-lite)
 
-![just-dna-lite interface](images/just_dna_lite_annotations.jpg)
+![A cohort of two public genomes open in just-dna-lite: the cohort list on the left, and on the right who is in the cohort, which modules ran, and the tabs for reports, polygenic scores, ancestry and runs](images/cohort_about.jpg)
 
 [![Watch the tutorial: Unlocking Your DNA](https://img.youtube.com/vi/NcOiEUaIpUk/maxresdefault.jpg)](https://www.youtube.com/watch?v=NcOiEUaIpUk)
 
-Upload a genome file, pick a topic, and read a report in ordinary language. The app runs on your computer. The file stays there.
+Upload a genome file, pick a topic, and read a report in ordinary language. Put several people in a cohort, a family for example, and read their results side by side. The app runs on your computer. The files stay there.
 
 The topics that come with it cover longevity, heart disease, cholesterol, fitness, and clotting. You can install more from the [public catalog](https://module-registry.just-dna.life). You can also write a new topic from a paper, with an assistant, and run it on the same file. That assistant is [just-module-creator](https://github.com/dna-seq/just-module-creator).
 
@@ -39,13 +39,39 @@ It runs on Linux, macOS, and Windows the same way. Install [uv](https://github.c
 git clone https://github.com/dna-seq/just-dna-lite.git
 cd just-dna-lite
 uv sync
-uv run start
+uv run start-next
 ```
 
-Open the address the terminal prints, usually `http://localhost:3000`. The first start writes its own settings and folders automatically; there is nothing to configure.
+Open the address the terminal prints, usually `http://127.0.0.1:3007`. The first start writes its own settings and folders automatically; there is nothing to configure. It builds the interface with [bun](https://bun.sh); if bun is missing, it stops and prints the one command that installs it.
+
+`uv run start` opens the previous interface, at `http://localhost:3000`. A few things live only there for now: uploading your own module as a zip file, publishing a module to the catalog, and the in-app module creator.
+
+## What you see
+
+**A cohort is a named group of samples.** The left side lists your cohorts and an example one, Anton & Livia, made of the two public genomes above; if they are not on your machine yet, the card offers to download them. The first picture on this page is a cohort open on **About cohort**: who is in it, where each file is, which modules ran on everyone, and the sequencing quality of each file. **New analysis** runs modules or polygenic scores on every member, or compares everyone.
+
+![A cohort's Reports tab: the comparisons of everyone side by side first, then each person's own reports](images/cohort_reports.jpg)
+
+**Reports** lists the comparisons of the whole cohort first, then each person's own reports.
+
+![A comparison report on its Coronary Artery Disease tab, one position opened: one column for each person, with the genotype, whether it was read or inferred, the conclusion and the size of the effect](images/comparison_report_row.jpg)
+
+**A comparison has a column for each person.** Every module is a tab. A row is one position in the genome; open it and each person's result stands next to the other's, with the conclusion in plain words, the size of the effect as the study reported it, and whether the genotype was read from the file or inferred from the positions around it.
+
+![One person's report, opened on At a glance: the best-supported results first, each linking to its section](images/report_at_a_glance.jpg)
+
+**One person's report opens on At a glance:** the results the modules rate best supported, each linking to its section. Results read directly from the file come first, and anything inferred is marked.
+
+![One sample open, with its New analysis menu and its tabs: Reports, Polygenic scores, Ancestry, Files, Analysis runs](images/sample_new_analysis.jpg)
+
+**A sample on its own** has the same tabs, plus its files.
+
+![The Sample editor: Import from Zenodo, Upload a VCF, a search box, and the samples grouped by folder](images/sample_editor.jpg)
+
+**Sample editor**, at the foot of the left side, is where files come in: upload a VCF, or paste a Zenodo address, DOI or record number into **Import from Zenodo**.
 
 <details>
-<summary><strong>First-time setup, and when <code>uv run start</code> complains</strong></summary>
+<summary><strong>First-time setup, and when a start command complains</strong></summary>
 
 **Memory:** 8 GB of RAM is enough for the default analysis of a whole genome; the app uses about 4.3 GB at its peak. Measurements: [FAQ, "How much memory does it need?"](docs/FAQ.md#how-much-memory-does-it-need).
 
@@ -69,7 +95,9 @@ Close the terminal and open a new one afterwards, or the shell will not see `uv`
 uv python install 3.13
 ```
 
-**Node.js 22.22 or newer** is what `uv run start` uses for the web interface when Node is installed. Check with `node --version`. With no Node at all, Reflex uses its own Bun instead and `uv run start` works as is. If an older Node is installed, install the current LTS from [nodejs.org](https://nodejs.org) (on Windows: `winget install OpenJS.NodeJS.LTS`) and open a new terminal. If you cannot upgrade Node, `uv run serve` runs the app without that development server.
+**bun** builds the interface `uv run start-next` serves. Install it once from [bun.sh](https://bun.sh); the start command prints the install line for your system when it cannot find it.
+
+**Node.js 22.22 or newer** is what `uv run start`, the previous interface, uses when Node is installed. Check with `node --version`. With no Node at all, Reflex uses its own Bun instead and `uv run start` works as is. If an older Node is installed, install the current LTS from [nodejs.org](https://nodejs.org) (on Windows: `winget install OpenJS.NodeJS.LTS`) and open a new terminal. If you cannot upgrade Node, `uv run serve` runs the app without that development server.
 
 On Linux, `uv run start` also checks that your user has free inotify instances, the file watchers hot reload uses (`fs.inotify.max_user_instances`, often 128). A busy desktop can use them up, and the start then fails with "Too many open files (os error 24)". The check prints how many are in use, which programs hold them and the `sysctl` command that raises the limit.
 

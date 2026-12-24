@@ -54,7 +54,7 @@ The workshop is useful across several participant profiles:
 - **AI/ML researchers** interested in how LLM agents are applied in bioinformatics — the AI Module Creator segment is a concrete example of automated literature extraction and structured data generation
 - **Students** in biology, bioinformatics, or computational biology who want to see what genome annotation looks like end to end
 
-<img src="../../images/just_dna_lite_annotations.jpg" alt="just-dna-lite annotation interface" width="690" />
+<img src="../../images/cohort_about.jpg" alt="A cohort of two public genomes open in just-dna-lite" width="690" />
 
 ---
 

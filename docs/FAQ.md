@@ -8,7 +8,9 @@
 
 just-dna-lite is an open-source platform for personal genome annotation. You upload a genome file (VCF), pick what you want to know, and get results in minutes. It runs entirely on your machine — nothing leaves your computer. The source code is on [GitHub](https://github.com/dna-seq/just-dna-lite) under the AGPL v3 license.
 
-![just-dna-lite annotation interface](/images/just_dna_lite_annotations.jpg)
+![A cohort of two public genomes open in just-dna-lite: the cohort list on the left, and on the right who is in the cohort, which modules ran, and the tabs for reports, polygenic scores, ancestry and runs](/images/cohort_about.jpg)
+
+Samples can be grouped into a cohort, a family for example, and compared side by side in one report. The interface is described with pictures in the [README](https://github.com/dna-seq/just-dna-lite#what-you-see).
 
 ### Who is behind this project?
 
@@ -51,7 +53,7 @@ Yes. Some of our authors have voluntarily open-sourced their genomes under permi
 - **Anton Kulaga** (CC-Zero): `https://zenodo.org/records/18370498`
 - **Livia Zaharia** (CC-BY-4.0): `https://zenodo.org/records/19487816`
 
-Paste these URLs into the "Import from Zenodo" field in the app, or download the VCF and upload it manually. You can also find other public genomes on platforms like [Open Humans](https://www.openhumans.org/).
+Paste these URLs into the "Import from Zenodo" field in the app (in the Sample editor), or download the VCF and upload it manually. You can also find other public genomes on platforms like [Open Humans](https://www.openhumans.org/).
 
 ---
 
@@ -225,6 +227,8 @@ The honest lesson of these stories is *not* "you can cure yourself at home." It 
 ## AI Module Creator
 
 ### What is the AI Module Creator?
+
+*The in-app creator described here is part of the previous interface, opened with `uv run start`; the pictures below show that interface. The cohort interface (`uv run start-next`) does not carry it. For writing a module with your own assistant, use [just-module-creator](https://github.com/dna-seq/just-module-creator).*
 
 An agentic pipeline that turns a research paper (PDF, CSV, or text description) into a validated annotation module. You upload a paper, describe what you want, and the AI reads it, queries biomedical databases (EuropePMC, Open Targets, BioRxiv), extracts variants, and produces a ready-to-use module.
 
