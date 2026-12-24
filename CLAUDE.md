@@ -914,9 +914,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `heritability_for` matches each group's category the way trait descriptions are matched (exact, then expansion set
   aside; two matches read as not found); a one-table module takes a README's only row, and Longevity Map's pathway
   tables share one label. A section with no row keeps the label, "Heritability: this module gives no estimate for this
-  section", never a neighbour's figure or a zero; a README cell "not yet found" is shown as "no estimate published for
+  section", never a neighbour's figure or a zero; a README cell "not yet found" is shown as "no estimate quoted here" (the module seat's reviewer, 2026-12-24: often one is published and curation has not read it yet; on 2026-12-23 it was "no estimate published for
   genes overall" (or "for common DNA spots", `heritability_words`; the curator, 2026-12-23: "genes overall not yet
-  found" read as "no genes were found"). One sentence per section (`heritability_note`) says it describes a population, not the reader,
+  found" read as "no genes were found")). One sentence per section (`heritability_note`) says it describes a population, not the reader,
   and is not what the panel explains. The run manifest lists each table's label under `heritability`. Tests:
   `tests/test_report_logic.py`.
 - **Higher-risk rows are red and first, and reachable from the summary** (issue 46; the maintainer, 2026-12-20, of
@@ -1030,8 +1030,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the same effect allele, `_study_effect_unit`) states a per-copy model (`_states_per_copy`; a carrier estimate drawn per copy doubled rs5742904's OR 7), or a
   genotype-level one matching the reader's copies (`genotype_model_copies`: "heterozygotes"/"one copy" {1}, "homozygotes"/"two copies" {2},
   "carriers" {1, 2}; drawn once for the reader's genotype, never multiplied, "4.2× the odds for carriers of one copy, like you",
-  bar `model: genotype`; issue 47, Factor V Leiden), and the genotype was read, not
-  inferred; otherwise a stated size is the study's, never the reader's (`_study_estimate`; the manifest keeps it as
+  bar `model: genotype`; issue 47, Factor V Leiden); **an inferred genotype gets its bar too, paler with a dashed
+  edge and the words "inferred genotype, so a weaker reading"** (`effect_bar["inferred"]`, the manifest's
+  `effect.inferred`; Anton, 2026-12-24: "they have to have progress bars"; until then such a row had none, since a
+  reviewer read an inferred bar as a measured one); otherwise a stated size is the study's, never the reader's (`_study_estimate`; the manifest keeps it as
   `as_reported` with `study` naming what showed): a ratio as a grey dot on a log axis centred on 1 headed "Study: 1.3× the odds for allele T ·
   Higher odds" in the study's digits ("per T" only where a per-copy model is stated; check-report fails "per <allele>" beside
   "did not specify how the effect changes with each copy"), numbered axis ends, the reader's allele count on its own line and why there is no bar
@@ -1075,6 +1077,25 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   where there is no figure), under "Heritability of the whole trait ... not for any single row". Checked by
   clicking in Chromium (scripts beside the seat's notes). Tests: `test_report_logic.py`, `test_compare_report.py`,
   `test_variant_biology.py`.
+- **A read protective row is green as a higher-risk one is red** (Anton, 2026-12-24): `lower_risk` from
+  `apply_risk_order` gives the row a green tint and a *Protective* badge, read rows only, by the module's own
+  direction; in a comparison each protected person's cell is green (`side-prot`) and red wins the row's edge where
+  someone else is at higher risk.
+- **Each read result carries the caller's own numbers, and a weak reading is marked** (`report_logic.caller_confidence`;
+  Anton, 2026-12-24: the caller's confidence must be shown). From the run's output row: QUAL, FILTER, GT, GQ, DP, AD,
+  PS. Weak for fewer than `WEAK_DEPTH` (15) reads, a GQ under `WEAK_GENOTYPE_QUALITY` (20), or a two-letter result
+  whose rarer letter has under `WEAK_HET_SHARE` (a quarter) of the reads of the two letters called; a field the file
+  does not state is unknown, never weak; an inferred genotype has none. The genotype cell carries *weak reading* with
+  the reasons on hover, the row's Technical details one line per person (`caller_rows`, a list: a nested table was
+  cut off in its cell), the run manifest the record (`rows[].caller`), and check-report holds the mark to the record
+  (`_check_weak_reading`). Marks only: nothing is dropped or judged again. Not yet told apart: a man's X chromosome,
+  where half the depth is expected. On Anton and Livia's page 64 results are marked.
+- **Five faults of the cohort page** (the module seat's reviewer on cognitive_intelligence 3.0.0, 2026-12-24): a
+  comparison's section heading and trait index count its positions, never every person's rows; a trait's README text
+  opens with a capital once its label is cut (`readme_trait_entries`); the module's own description stands under its
+  heading in a tabbed report and a comparison (`mod.description`; a single-module report has it in the page header);
+  `measure_note["ratio"]` decides whether *What heritability means* names an odds figure; a hidden *Show all* button
+  carries no words.
 - **The collapsed row follows just-dna-curation's shared standard** (its `docs/FORMATS.md`, "The report every module
   shares", 2026-12-14): Gene (rsID under it), Your genotype (*read directly* or *inferred*), Phenotype, Finding (the
   genotype's `phenotype`, whole), the effect bar, Evidence (population, papers, agreement label). Phenotype is
