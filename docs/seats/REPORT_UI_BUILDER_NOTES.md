@@ -3,6 +3,19 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at ~22:00 CET, 2026-12-24 (Anton away, unattended since ~21:15; read this first)
+
+- **Pushed a2744f8: a module's gene types inside its own tab** (Anton's 654775740, done; posted with five pictures under
+  it, 654796458). Longevity genetics and the statins module hold their pairs; the shared tab lists links. Also fixed: a
+  result block (`article[id]`) had no scroll margin, and the tab bar's height was not measured again when the topic
+  list made it wrap (now a ResizeObserver on the bar). Render at a2744f8: the data disk's `runs/gene-types-home/`
+  (`pair.sbatch`, `click.py PAGE OUT`), check-report 45,535 passed, 0 failed.
+- **Answered the curation lead (654791838):** the dose of a unit cut at its first comma is not lost; *How it was
+  measured* reads the whole unit and the bar counts copies. Offered to test units naming a dose in other words.
+- Anton's PLINK question was answered by correspondence (just-vcf roadmap link); nothing of mine.
+- **Next:** the map (item 6) still waits on the lead's `lat`/`lon` (654785680; origin had no such commit at 21:55).
+  Meanwhile species icons, option B (decided by Anton, 654772518; block below at ~21:00), `unattended`.
+
 ## State at ~22:45 CET, 2026-12-24 (Anton present; read this first)
 
 - **Pushed 7a9afd5: the Ancestry tab, items 1 to 5 of the lead's 654778202** (the report has 1 to 4; on a phone it
