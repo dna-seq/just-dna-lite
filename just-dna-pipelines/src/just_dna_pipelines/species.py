@@ -12,11 +12,13 @@ forms included ("Human (Homo sapiens)", "NCBITaxon:9606"). Text that names no kn
 own words; no text at all (or "N/A", "unknown") is `not_given` and read as human, the upload form's default.
 
 A module states the species and assembly it is for (`ModuleInfo.species`, `ModuleInfo.assembly`, filled by
-`module_requirement`): from its manifest once the format has such a field, else from `modules.yaml`'s
-`module_metadata`, else human on GRCh38, which every module compiled so far is. `annotation_refusal` is the one
-verdict on whether a set of modules may run on a sample; `capability_refusal` the one on a single capability.
+`module_requirement`): from its manifest through the format's own `module_species` where the installed format has
+it (0.14), else from the manifest's raw keys, else from `modules.yaml`'s `module_metadata`, else human on GRCh38,
+which every module compiled before 0.14 is. `annotation_refusal` is the one verdict on whether a set of modules may
+run on a sample, by species **and** assembly; `capability_refusal` the one on a single capability.
 
-This module imports nothing heavy, so the web UI, the API and the workers all load it cheaply.
+Besides pydantic this module imports only the format's manifest models, so the web UI, the API and the workers all
+load it cheaply.
 """
 
 from __future__ import annotations
@@ -24,14 +26,26 @@ from __future__ import annotations
 import re
 from typing import Any, Literal, Mapping, Optional
 
+from just_dna_format.manifest import ModuleManifest
 from pydantic import BaseModel, Field
+
+try:  # format 0.14: the format's own reading of a manifest's species
+    from just_dna_format.manifest import module_species
+except ImportError:  # an older format: the raw keys are read, as before
+    module_species = None
 
 HUMAN_ID = "homo_sapiens"
 DEFAULT_ASSEMBLY = "GRCh38"
 
 Capability = Literal["annotation_modules", "prs", "ancestry", "restoration", "predictions", "liftover", "ensembl"]
 SpeciesStatus = Literal["recognised", "not_given", "other", "unrecognised"]
-RequirementSource = Literal["manifest", "config", "default"]
+#: Where a module's species was stated. `stated`, `pre_0_14_default`, `genome_build` and `unknown` are the
+#: format's own (`just_dna_format.manifest.module_species`, 0.14), kept as it gives them; `manifest` is a manifest's
+#: raw keys (a store card, a mapping, or a format without the helper), `config` is `modules.yaml`, `default` is
+#: nothing stated anywhere.
+RequirementSource = Literal["manifest", "config", "default", "stated", "pre_0_14_default", "genome_build", "unknown"]
+#: The species of a module whose manifest does not say and whose build tells nothing: no species, never human.
+UNKNOWN_SPECIES = ""
 
 
 class SpeciesCapabilities(BaseModel):
@@ -202,15 +216,19 @@ def species_filter(text: str) -> str:
 class ModuleRequirement(BaseModel):
     """The species and assembly a module is for, and where that was stated."""
 
-    species: str = Field(HUMAN_ID, description="A vocabulary id, or the stated text when it names no known species")
-    assembly: str = Field(DEFAULT_ASSEMBLY, description="The assembly the module's positions are on. Shown, not "
-                          "checked: `annotation_refusal` compares species only, and which build a sample is "
-                          "analysed on is `annotation.builds`' verdict")
+    species: str = Field(HUMAN_ID, description="A vocabulary id, or the stated text when it names no known "
+                         "species; empty when the species is unknown (source `unknown`), which fits no sample")
+    assembly: str = Field(DEFAULT_ASSEMBLY, description="The assembly the module's positions are on, in this "
+                          "vocabulary's spelling. Checked: a module runs only on a sample analysed on it "
+                          "(`annotation_refusal`); empty when none is stated, which fits no sample")
     source: RequirementSource = Field("default", description="Where the species, or failing that the assembly, "
                                       "was stated")
 
     @property
     def label(self) -> str:
+        # Never through `resolve_species` for an unknown one: no text reads as human there.
+        if self.source == "unknown" or not self.species.strip():
+            return "a species its manifest does not state"
         return resolve_species(self.species).label
 
 
@@ -226,21 +244,61 @@ def _stated(holder: Any, name: str) -> Optional[str]:
 
 # The names a manifest may give its assembly under: ours, and the format's own (`genome_build`, format 0.14).
 _ASSEMBLY_KEYS: tuple[str, ...] = ("assembly", "genome_build")
-# Spellings of one assembly that differ between the format and this vocabulary.
+# Spellings of one assembly that differ between the format (`just_dna_format.spelling.ASSEMBLIES`) and this
+# vocabulary: the one mapping, read through `our_assembly` only.
 _ASSEMBLY_SPELLINGS: dict[str, str] = {"T2T-CHM13": "T2T-CHM13v2.0"}
+
+
+def our_assembly(text: Optional[str]) -> str:
+    """An assembly label in this vocabulary's spelling (the format's `T2T-CHM13` is `T2T-CHM13v2.0` here);
+    `""` for none. Every comparison of two assemblies goes through it."""
+    given = (text or "").strip()
+    return _ASSEMBLY_SPELLINGS.get(given, given)
 
 
 def _stated_assembly(holder: Any) -> Optional[str]:
     for name in _ASSEMBLY_KEYS:
         if (found := _stated(holder, name)) is not None:
-            return _ASSEMBLY_SPELLINGS.get(found, found)
+            return our_assembly(found)
     return None
+
+
+def _species_of_taxon(taxon: int) -> str:
+    """A taxon id as a vocabulary id, or as its own digits when the vocabulary does not know it."""
+    match = resolve_species(str(taxon))
+    return match.species_id or match.text
+
+
+def _format_requirement(manifest: ModuleManifest, config: Any) -> Optional[ModuleRequirement]:
+    """A validated manifest read through the format's `module_species` (0.14). `None` leaves the reading to the
+    raw keys: the installed format has no such helper, or the module is from before 0.14 and `modules.yaml`
+    states a species for it (the only way to say one then).
+
+    The assembly is the manifest's own `genome_build`. `unknown` (compiled by 0.14, no species, a build the
+    format does not know) is no species at all: `modules.yaml` cannot make it one, and it fits no sample.
+    """
+    if module_species is None:
+        return None
+    read = module_species(manifest)
+    assembly = our_assembly(manifest.genome_build)
+    if read.source == "pre_0_14_default":
+        if config is not None and _stated(config, "species") is not None:
+            return None
+        return ModuleRequirement(species=HUMAN_ID, assembly=assembly or DEFAULT_ASSEMBLY, source="pre_0_14_default")
+    if read.species is None:
+        return ModuleRequirement(species=UNKNOWN_SPECIES, assembly=assembly, source="unknown")
+    return ModuleRequirement(species=_species_of_taxon(read.species), assembly=assembly, source=read.source)
 
 
 def module_requirement(manifest: Any = None, config: Any = None) -> ModuleRequirement:
     """A module's requirement from its *manifest* (a model or a mapping; `species`, as a name or an NCBI taxon id,
     and `assembly` or `genome_build`, at its top level or under `identity`), else from its `modules.yaml` entry
-    (*config*), else human on GRCh38. The first holder that states a species gives the assembly too."""
+    (*config*), else human on GRCh38. The first holder that states a species gives the assembly too.
+
+    A validated manifest (`ModuleManifest`) is read through the format's own `module_species` where the installed
+    format offers it, and the result's `source` is the format's word for it (`_format_requirement`)."""
+    if isinstance(manifest, ModuleManifest) and (read := _format_requirement(manifest, config)) is not None:
+        return read
     holders: list[tuple[RequirementSource, Any]] = []
     if manifest is not None:
         # The manifest is one holder, its top level before its `identity`: a species stated under `identity`
@@ -338,17 +396,36 @@ def no_modules_refusal(sample_species: Optional[str]) -> str:
     )
 
 
-def annotation_refusal(sample_species: Optional[str], modules: Mapping[str, ModuleRequirement]) -> str:
-    """Why *modules* (name to requirement) may not run on a sample of this species, or `""` when they may.
+def analysis_assembly(sample_species: Optional[str]) -> str:
+    """The assembly a sample of this species is analysed on, or `""` when that is not known here.
 
-    A species with no modules at all is refused first, then each module that is for another species; the
-    message names the sample's species and the modules' species both. **Species only**: a requirement's
-    `assembly` is not compared here. The build a sample is analysed on, and a file on another build, are
-    `annotation.builds`' (a GRCh37 file is lifted to GRCh38 there), so an assembly check here would refuse
-    samples that run correctly.
+    A human sample is always analysed on GRCh38: normalization reads a GRCh38 file as written, lifts a GRCh37
+    one and refuses the rest (`annotation.builds`), so the build the file was written on never reaches a
+    module. No other species is analysed yet, so none has an answer; a caller that knows one passes it."""
+    return DEFAULT_ASSEMBLY if resolve_species(sample_species).species_id == HUMAN_ID else ""
+
+
+def requirement_fits(requirement: ModuleRequirement, species_id: Optional[str], assembly: str) -> bool:
+    """Whether a module fits a sample of this species analysed on this assembly: both must agree, and a module
+    whose species is unknown, or a side that states no assembly, fits nothing."""
+    if requirement.source == "unknown" or not requirement.species or requirement.species != species_id:
+        return False
+    return bool(assembly) and our_assembly(requirement.assembly) == our_assembly(assembly)
+
+
+def annotation_refusal(sample_species: Optional[str], modules: Mapping[str, ModuleRequirement],
+                       sample_assembly: Optional[str] = None) -> str:
+    """Why *modules* (name to requirement) may not run on this sample, or `""` when they may.
+
+    A species with no modules at all is refused first, then each module that is for another species (or whose
+    species is unknown), then each module of the sample's species whose positions are on another assembly than
+    the one the sample is analysed on (*sample_assembly*, else `analysis_assembly`: GRCh38 for a human sample,
+    whatever build its file was written on, since a GRCh37 file is lifted at normalization). The message names
+    the sample's species and the modules' species, or the two assemblies.
     """
     match = resolve_species(sample_species)
-    other = {name: req for name, req in modules.items() if req.species != match.species_id}
+    other = {name: req for name, req in modules.items()
+             if req.source == "unknown" or not req.species or req.species != match.species_id}
     by_species: dict[str, list[str]] = {}
     for name, req in sorted(other.items()):
         by_species.setdefault(req.label, []).append(name)
@@ -357,9 +434,22 @@ def annotation_refusal(sample_species: Optional[str], modules: Mapping[str, Modu
     refused = no_modules_refusal(sample_species)
     if refused:
         return f"{refused} Of the modules asked for, {asked}." if asked else refused
-    if not other:
+    if other:
+        return (f"This is a {match.label} genome, and of the modules asked for, {asked}. "
+                f"A module runs only on its own species.")
+    analysed = our_assembly(sample_assembly) or analysis_assembly(sample_species)
+    off_build = {name: req for name, req in modules.items()
+                 if not requirement_fits(req, match.species_id, analysed)}
+    if not off_build:
         return ""
-    return f"This is a {match.label} genome, and of the modules asked for, {asked}. A module runs only on its own species."
+    by_assembly: dict[str, list[str]] = {}
+    for name, req in sorted(off_build.items()):
+        by_assembly.setdefault(our_assembly(req.assembly) or "no stated reference", []).append(name)
+    placed = "; ".join(f"{', '.join(names)} {'is' if len(names) == 1 else 'are'} on {assembly}"
+                       for assembly, names in by_assembly.items())
+    on = f"analysed on the {analysed} reference" if analysed else "on a reference the app cannot name"
+    return (f"This {match.label} genome is {on}, and of the modules asked for, {placed}. "
+            f"A module's positions are read only on the reference they were written for.")
 
 
 def comparison_refusal(members: Mapping[str, Optional[str]]) -> str:
