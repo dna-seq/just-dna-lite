@@ -632,8 +632,10 @@ const tbody = element(input.tbody, { insertAdjacentHTML(where, html) {
 } });
 element(input.tbody + "Deferred", { textContent: input.block });
 element("deferredIndex", { textContent: input.index });
+let asked_tables = null;
 const detail = element(input.detail_id, { attrs: { "data-deferred": "" }, classList: { contains: c => c === "variant-detail" },
-    closest: s => s === "tbody" ? tbody : null, innerHTML: "" });
+    closest: s => s === "tbody" ? tbody : null, innerHTML: "",
+    querySelectorAll(s) { asked_tables = s; return []; } });
 const summary = { nextElementSibling: detail };
 const button = { attrs: {}, closest: () => summary, setAttribute(a, v) { this.attrs[a] = v; }, getAttribute(a) { return this.attrs[a]; } };
 global.window = { addEventListener: () => {}, scrollY: 0 };
@@ -643,7 +645,8 @@ eval(input.script);
 setVariantDetails(button, true);
 setTimeout(function() {
     const opened = { filled: detail.innerHTML === input.detail_html, shown: !detail.hidden,
-                     block_gone: !byId[input.tbody + "Deferred"], tail: inserted === input.tail };
+                     block_gone: !byId[input.tbody + "Deferred"], tail: inserted === input.tail,
+                     tables_labelled: typeof asked_tables === "string" && asked_tables.includes("table.ui") };
     revealRow({ preventDefault: () => {} }, input.reveal);
     setTimeout(function() { console.log(JSON.stringify(Object.assign(opened, { revealed: focused === input.reveal }))); }, 50);
 }, 200);
@@ -667,7 +670,10 @@ def test_the_page_fills_an_opened_row_and_reveals_a_deferred_one_from_its_own_bl
     run = subprocess.run(["node", "-e", _DEFERRED_DOM_JS], input=payload, capture_output=True, text=True,
                          timeout=60)
     assert run.returncode == 0, run.stderr[-2000:]
-    assert json.loads(run.stdout) == {"filled": True, "shown": True, "block_gone": True, "tail": True, "revealed": True}
+    # `tables_labelled`: the tables inside the filled row are turned into phone cards as they arrive (the studies table
+    # of an opened row was 760 px wide in a 338 px box, the module seat's review, 2026-12-24).
+    assert json.loads(run.stdout) == {"filled": True, "shown": True, "block_gone": True, "tail": True,
+                                      "tables_labelled": True, "revealed": True}
 
 
 _IMPORTANT_ROWS_JS = r"""

@@ -59,6 +59,8 @@ button { font: inherit; }
    the right label 735 px out while the bar ended at 128 px). */
 .effect-bar-ends { display: flex; justify-content: space-between; align-self: flex-start; width: 10rem; font-size: 0.68rem; color: var(--muted); line-height: 1.1; gap: 0.5rem; }
 .effect-bar-ends span { white-space: nowrap; }
+/* What the study dot's numbered ends measure (the module seat's review, 2026-12-24: "0.21" and "4.72" carried no label). */
+.dot-axis-note { display: block; font-size: 0.68rem; color: var(--muted); line-height: 1.2; max-width: 14rem; }
 .consequence-badge { display: inline-block; margin-left: 0.35rem; padding: 0 0.35rem; border-radius: 0.3rem; font-size: 0.7rem; background: #eef2f6; color: var(--muted); white-space: nowrap; }
 .consequence-badge.protein { background: #fdf2e7; color: var(--amber); }
 /* Where the variant lies, as a colour (Anton, 2026-12-21): coding, splice, UTR, intron, non-coding RNA, near a gene, between genes. */
@@ -1539,6 +1541,10 @@ function setVariantDetails(button, expanded) {
         withTableLoaded(tbody.id, function() {
             detailRow.innerHTML = (deferredDetails[tbody.id] || {})[detailRow.id] || "";
             detailRow.setAttribute("data-filled", "");
+            // A table inside a row's details arrives after the page loaded, so it is labelled for a phone here: the
+            // studies table of an opened comparison row was 760 px wide in a 338 px box (the module seat's review,
+            // 2026-12-24).
+            detailRow.querySelectorAll(PHONE_CARD_TABLES).forEach(labelPhoneTable);
             setVariantDetails(button, true);
         });
         return;
@@ -2018,7 +2024,10 @@ window.addEventListener("scroll", function() {
 
 {# A size drawn without a personal bar (`report_logic._study_estimate`): the study's estimate, never the reader's.
    A dot sits on a log axis centred on no effect; the reader's allele count is a separate line, never multiplied in. #}
-{% macro study_estimate(v) %}{% set e = v.effect_study %}<div class="study-estimate study-estimate-{{ e.kind }}" data-kind="{{ e.kind }}" title="No effect is drawn for you: {{ v.effect_missing }}.">{% if e.kind == "dot" %}<small class="study-dot-head">Study: <strong>{{ e.number }}×</strong> {{ e.words }} {{ e.per }} {{ e.allele }} · {{ e.side }}</small><span class="effect-dot-scale" role="img" aria-label="{{ e.label }}" title="{{ e.label }}: the study's estimate for one copy, not multiplied by yours"><span class="effect-bar-centre"></span><span class="effect-dot" style="left:{{ e.left }}%"></span></span><span class="effect-bar-ends"><span>{{ e.ends[0] }}</span><span>1 · no difference</span><span>{{ e.ends[1] }}</span></span>{% endif %}{% if e.text %}<small class="muted-note">{{ e.text }}</small>{% endif %}{% if e.kind != "unresolved" and v.effect_copies is not none and v.effect_allele %}<small class="muted-note">{% if v.restored %}Inferred, not read: {% elif v.sample_label %}{{ v.sample_label }} carries {% else %}You carry {% endif %}{% if v.strand_settled %}one copy of the version studied, whichever strand was used{% else %}{{ v.effect_copies }} of 2 {{ v.effect_allele }}{% endif %}</small>{% endif %}</div>{% endmacro %}
+{% macro study_estimate(v) %}{% set e = v.effect_study %}<div class="study-estimate study-estimate-{{ e.kind }}" data-kind="{{ e.kind }}" title="No effect is drawn for you: {{ v.effect_missing }}.">{% if e.kind == "dot" %}<small class="study-dot-head">Study: <strong>{{ e.number }}×</strong> {{ e.words }} {{ e.per }} {{ e.allele }} · {{ e.side }}</small><span class="effect-dot-scale" role="img" aria-label="{{ e.label }}" title="{{ e.label }}: the study's estimate for one copy, not multiplied by yours"><span class="effect-bar-centre"></span><span class="effect-dot" style="left:{{ e.left }}%"></span></span><span class="effect-bar-ends"><span>{{ e.ends[0] }}×</span><span>1× · no difference</span><span>{{ e.ends[1] }}×</span></span><small class="dot-axis-note">Scale: {{ e.words }} in the study, from the lowest to the highest figure in this table</small>{% endif %}{% if e.text %}<small class="muted-note">{{ e.text }}</small>{% endif %}{% if e.kind != "unresolved" and v.effect_copies is not none and v.effect_allele %}<small class="muted-note">{% if v.restored %}Inferred, not read: {% elif v.sample_label %}{{ v.sample_label }} carries {% else %}You carry {% endif %}{% if v.strand_settled %}one copy of the version studied, whichever strand was used{% else %}{{ v.effect_copies }} of 2 {{ v.effect_allele }}{% endif %}</small>{% endif %}</div>{% endmacro %}
+{# A module named in a sentence: "the Lipid Metabolism module", but a title that opens with "Your" stands alone
+   ("Your genes and thinking", never "The Your genes and thinking module"; the module seat's review, 2026-12-24). #}
+{% macro module_named(name, capital=false) %}{% if name.startswith("Your ") %}<strong>{{ name }}</strong>{% else %}{% if capital %}The{% else %}the{% endif %} <strong>{{ name }}</strong> module{% endif %}{% endmacro %}
 {% macro col_info(tip) %}<span class="col-info" tabindex="0" role="note" aria-label="{{ tip }}" data-tip="{{ tip }}"></span>{% endmacro %}
 {% macro measure_cell(v) %}<td class="measure-cell" data-label="How it was measured">{% set m = v.measure_note %}{% if m and m.stated %}{{ m.how }}<small class="measure-versus">{{ m.versus }}</small>{% else %}<small class="muted-note">no size given by the module</small>{% endif %}</td>{% endmacro %}
 {% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"{% if bar.inferred %} data-inferred="1"{% endif %}><span class="effect-bar{% if bar.inferred %} inferred{% endif %}" role="img" aria-label="{% if bar.inferred %}From an inferred genotype, not read from the file: {% endif %}{{ bar.text }}" title="{% if bar.inferred %}From an inferred genotype, not read from the file: {% endif %}{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small>{% if bar.inferred %}<small class="effect-bar-inferred-note">inferred genotype, so a weaker reading</small>{% endif %}</div>{% elif v.effect_study %}{{ study_estimate(v) }}{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing or 'no bar' }}.">{{ v.effect_reported }}</small>{% elif v.effect_missing and v.effect_missing.startswith("no estimate given") %}<small class="muted-note" title="The module gives no effect size for evidence it rates tier D on its own scale; the module's notes say what each tier means.">no estimate: evidence tier D</small>{% else %}<small class="muted-note" title="The module's data gives this row no effect size, even where its finding text quotes one.">no size in the module's data</small>{% endif %}{% endmacro %}
@@ -2938,13 +2947,13 @@ window.addEventListener("scroll", function() {
         <p class="section-intro section-reads" data-read="{{ read_count }}" data-inferred="{{ mod.summary.total_restored or 0 }}">
             {% if read_count == 0 %}
             Nothing in this section was read from {{ whose }} file. All {{ mod.summary.total_variants }} result{% if mod.summary.total_variants != 1 %}s{% endif %}
-            of the <strong>{{ mod.display_name }}</strong> module {% if mod.summary.total_variants != 1 %}are{% else %}is{% endif %} inferred: {{ whose }} file has
+            of {{ module_named(mod.display_name) }} {% if mod.summary.total_variants != 1 %}are{% else %}is{% endif %} inferred: {{ whose }} file has
             no entry at {% if mod.summary.total_variants != 1 %}these positions{% else %}this position{% endif %}, so the common version is assumed, not measured.
             {% elif mod.summary.total_restored %}
-            The <strong>{{ mod.display_name }}</strong> module has {{ read_count }} result{% if read_count != 1 %}s{% endif %}
+            {{ module_named(mod.display_name, true) }} has {{ read_count }} result{% if read_count != 1 %}s{% endif %}
             read from {{ whose }} file and {{ mod.summary.total_restored }} inferred, not read.
             {% else %}
-            The <strong>{{ mod.display_name }}</strong> module matched {{ mod.summary.total_variants }}
+            {{ module_named(mod.display_name, true) }} matched {{ mod.summary.total_variants }}
             variant{% if mod.summary.total_variants != 1 %}s{% endif %}, all read from {{ whose }} file.
             {% endif %}
         </p>

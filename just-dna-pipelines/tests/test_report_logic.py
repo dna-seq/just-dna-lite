@@ -3133,6 +3133,25 @@ def test_a_ratio_without_a_per_copy_model_is_a_study_dot_with_the_allele_count_a
     html = _render(other_modules=[_module_data([risk, low, inferred, barred])])
     assert "You carry 2 of 2 T" in html and "Inferred, not read: 0 of 2 T" in html
     assert html.count('class="effect-dot"') == 3
+    # The numbered ends say what they measure (the module seat's review, 2026-12-24: "0.21" and "4.72" bare).
+    assert html.count("Scale: the odds in the study") == 3 and "1× · no difference" in html
+
+
+@pytest.mark.parametrize("name, expected, unwanted", [
+    ("Your genes and thinking", "<strong>Your genes and thinking</strong> matched", "The <strong>Your"),
+    ("Lipid Metabolism", "The <strong>Lipid Metabolism</strong> module matched", None),
+])
+def test_a_module_title_opening_with_your_takes_no_article(name, expected, unwanted) -> None:
+    """The module seat's review, 2026-12-24: "The Your genes and thinking module has 17 results"."""
+    row = _build_variant(_effect_row("rs1", ["C", "T"], 1.2, "OR"), {})
+    apply_effect_bars([row])
+    module = _module_data([row])
+    module["display_name"] = name
+    html = _render(other_modules=[module])
+    squashed = " ".join(html.split())
+    assert expected in squashed, "the section's opening line names the module wrongly"
+    if unwanted:
+        assert unwanted not in squashed, "an article stands before a title that opens with Your"
 
 
 # --- A plain-language explanation under each trait heading (the maintainer, through the model reviewer, 2026-12-18)
