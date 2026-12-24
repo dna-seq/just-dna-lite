@@ -301,3 +301,19 @@ def test_a_comparison_manifest_is_read_as_one_not_a_run_manifest(tmp_path: Path)
     assert ("manifest", "not_assessed") in {(f.check, f.outcome) for f in findings}
     assert any("comparison" in f.detail for f in findings if f.check == "manifest")
     assert [(f.outcome, f.where) for f in findings if f.check == "empty"] == [("passed", "empty section cancer")]
+
+
+def test_a_tag_shown_as_text_is_a_failure_and_look_alikes_are_not() -> None:
+    """The sleep cohort page showed `<span title="…">35 reads here</span>` as text on 332 rows (2026-12-24)."""
+    from just_dna_pipelines.annotation.report_check import _check_shown_markup, parse_html
+
+    def outcome(body: str) -> tuple[str, str]:
+        [finding] = _check_shown_markup(parse_html(f"<html><body>{body}</body></html>"))
+        return finding.outcome, finding.detail
+
+    assert outcome('<td>&lt;span title="How many reads"&gt;35 reads here&lt;/span&gt;</td>')[0] == "failed"
+    assert "2 HTML tag(s)" in outcome("<p>&lt;span&gt;x&lt;/span&gt;</p>")[1]
+    # Rendered markup, a symbolic allele, a comparison sign and a script's own text are no finding.
+    assert outcome('<td><span title="How many reads">35 reads here</span></td>')[0] == "passed"
+    assert outcome("<td>&lt;DEL:1&gt; and &lt;CNV:TR:7&gt;, p &lt; 0.05 &gt; 0</td>")[0] == "passed"
+    assert outcome('<script>var t = "<span>x</span>";</script><p>fine</p>')[0] == "passed"

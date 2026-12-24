@@ -592,6 +592,33 @@ def _check_predictions(root: Node, manifest: Optional[dict]) -> list[Finding]:
     return out
 
 
+# A tag a reader can see as text: markup that was escaped where it should have been rendered. Only real HTML tag
+# names count, so a symbolic allele (`<DEL:1>`) or "p < 0.05" is no finding.
+_SHOWN_TAG = re.compile(
+    r"</?(?:span|div|a|b|i|em|strong|p|br|td|tr|th|table|small|code|ul|ol|li|sup|sub|details|summary|abbr)\b[^<>]*>",
+    re.I)
+
+
+def _visible_text(node: Node) -> list[str]:
+    """Every text node a reader can see: not a script's, a style's or a template's."""
+    found = []
+    for child in node.children:
+        if isinstance(child, str):
+            found.append(child)
+        elif child.tag not in ("script", "style", "template"):
+            found.extend(_visible_text(child))
+    return found
+
+
+def _check_shown_markup(root: Node) -> list[Finding]:
+    """No text on the page shows an HTML tag: the caller-confidence line of 332 rows read
+    `<span title="…">35 reads here</span>` on two renders before a reviewer saw it (2026-12-24)."""
+    hits = [m.group(0) for text in _visible_text(root) for m in _SHOWN_TAG.finditer(text)]
+    if not hits:
+        return [Finding("markup", "passed", "report", "no HTML tag is shown as text")]
+    return [Finding("markup", "failed", "report", f"{len(hits)} HTML tag(s) shown as text, first {hits[0][:60]!r}")]
+
+
 def _chromium() -> Optional[str]:
     for name in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable"):
         found = shutil.which(name)
@@ -686,6 +713,7 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
                                 else f"every recorded cell is on the page ({len(people)})"))
     if manifest is not None and tables:
         findings.extend(_check_columns(rows, tables))
+    findings.extend(_check_shown_markup(root))
     findings.extend(_check_ancestry_summaries(root))
     findings.extend(_check_empty_displays(root, manifest))
     findings.extend(_check_predictions(root, manifest))
