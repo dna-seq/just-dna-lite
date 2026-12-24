@@ -590,6 +590,7 @@ def comparison_overview(other: list[dict], summaries: list[dict], ctxs: list[dic
         kinds = {k: sum(1 for pos in m["positions"] if pos["kind"] == k) for k in COMPARE_ORDER}
         sections.append({"display_name": m["display_name"], "anchor": f"module-{m['module_name']}",
                          "positions": len(m["positions"]), "kinds": kinds,
+                         "read_differences": read_differences(m, len(labels)),
                          "people": [panels.get(m["display_name"]) for panels in panels_each],
                          "heat": section_heat(m, len(labels))})
     merged = {m["display_name"] for m in other}
@@ -643,16 +644,33 @@ def section_heat(module: dict, people: int) -> list[dict]:
     return cells
 
 
+def read_genotype(pos: dict, slot: int) -> Optional[tuple[str, ...]]:
+    """One person's genotype at a position as their file reads it: their row, else their file's own genotype where
+    the module has no entry for it; None when it is inferred or not read. An assumed genotype is no measurement."""
+    cell = pos["cells"][slot] or (pos.get("filled") or {}).get(slot)
+    if not cell or cell.get("restored"):
+        return None
+    return _same_genotype_key(cell.get("genotype_str") or "")
+
+
+def read_differences(module: dict, people: int) -> dict:
+    """A module's positions where the genotypes read from the files differ, out of those read from at least two
+    files (``differ``, ``comparable``): the overview's "They differ at", counted the way `pairwise_differences`
+    counts a pair, so the two never disagree (the module seat's reviewer, 2026-12-24: "They differ at 0 of 9" over a
+    pairs table of 50 % and 100 %; the row had counted only positions where every person has a module entry)."""
+    differ = comparable = 0
+    for pos in module["positions"]:
+        read = [g for g in (read_genotype(pos, slot) for slot in range(people)) if g is not None]
+        if len(read) >= 2:
+            comparable += 1
+            differ += len(set(read)) > 1
+    return {"differ": differ, "comparable": comparable}
+
+
 def pairwise_differences(modules: list[dict], people: int) -> list[list[Optional[dict]]]:
     """How much any two people differ, over every compared module: of the positions read from both files, at how
     many their genotypes differ. A matrix, people by people; the diagonal is None. A position inferred for either
-    person is not counted: an assumed genotype is no measured difference."""
-    def read_genotype(pos: dict, slot: int) -> Optional[tuple[str, ...]]:
-        cell = pos["cells"][slot] or (pos.get("filled") or {}).get(slot)
-        if not cell or cell.get("restored"):
-            return None
-        return _same_genotype_key(cell.get("genotype_str") or "")
-
+    person is not counted (`read_genotype`). A pair with no position read from both is unknown, never 0 %."""
     matrix: list[list[Optional[dict]]] = [[None] * people for _ in range(people)]
     for a in range(people):
         for b in range(a + 1, people):
@@ -757,6 +775,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     count = f"{compared} {'module' if compared == 1 else 'modules'} compared side by side"
     if separate:
         count += f"; {_join_words(separate)} shown separately for each person"
+    shown = [m["display_name"] for m in other] + [m["display_name"] for m in pgx_compare]
+    only_module = shown[0] if len(shown) == 1 and not separate else ""
     # How to read a row sits beside each table (`compare_table_shell`), so the header stays one line.
     description = f"{count}."
     if not_compared:
@@ -777,7 +797,10 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "combined_compare": combined,
                "opening_summaries": summaries,
                "comparison_overview": comparison_overview(other, summaries, ctxs, labels, sample_dirs),
-               "sample_name": who, "report_title": f"{who}, side by side", "report_description": description,
+               # One module compared: the heading and the tab's title name it, not only the people (the module seat's
+               # reviewer, 2026-12-24, of a page headed by seven names and no trait).
+               "sample_name": who, "report_title": (f"{only_module}: {who}, side by side" if only_module else f"{who}, side by side"),
+               "report_description": description,
                # The people compared, so shared text speaks of their files, never of "your file" (astra's round 2).
                "comparison_labels": labels,
                # Any member of another species makes the page one without human identifier links.

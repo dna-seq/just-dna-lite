@@ -1235,6 +1235,29 @@ def test_a_file_with_no_quality_record_states_no_depth_and_never_a_guess(tmp_pat
     assert facts["short"] == "" and facts["warn"] == [] and facts["lines"] == ["Variant caller: DeepVariant 1.1.0"]
 
 
+def test_a_modules_difference_count_agrees_with_the_pairs_table_and_no_shared_reading_is_unknown() -> None:
+    """The module seat's reviewer, 2026-12-24: "They differ at 0 of 9" stood over a pairs table of 50 % and 100 %,
+    and a pair with nothing read from both printed "0% 0 of 0". One way of counting, and unknown where there is none."""
+    def person(genotypes: dict[str, tuple[list[str], bool]]) -> dict:
+        return _module([_row(rsid, gt, restored) for rsid, (gt, restored) in genotypes.items()])
+
+    # rs1: all three read, Mia differs. rs2: Anton and Livia read and differ, Mia inferred. rs3: only Anton read.
+    mods = [person({"rs1": (["A", "G"], False), "rs2": (["A", "A"], False), "rs3": (["C", "T"], False)}),
+            person({"rs1": (["A", "G"], False), "rs2": (["A", "G"], False), "rs3": (["C", "C"], True)}),
+            person({"rs1": (["G", "G"], False), "rs2": (["A", "A"], True)})]
+    merged = compare_report.merge_module(mods, ["Anton", "Livia", "Mia"])
+    row = compare_report.read_differences(merged, 3)
+    assert row == {"differ": 2, "comparable": 2}
+    pairs = compare_report.pairwise_differences([merged], 3)
+    assert (pairs[0][1]["differ"], pairs[0][1]["both"]) == (1, 2) and (pairs[0][2]["differ"], pairs[0][2]["both"]) == (1, 1)
+    # the module row never counts fewer differing positions than its most different pair
+    assert row["differ"] >= max(c["differ"] for r in pairs for c in r if c)
+    alone = compare_report.merge_module([person({"rs1": (["A", "G"], False)}), person({"rs1": (["A", "A"], True)})], ["Anton", "Livia"])
+    assert compare_report.read_differences(alone, 2) == {"differ": 0, "comparable": 0}
+    none = compare_report.pairwise_differences([alone], 2)[0][1]
+    assert none["both"] == 0 and none["colour"] is None
+
+
 def test_a_shared_drug_table_keeps_its_id_so_drug_links_are_not_dead() -> None:
     ctx = {"pgx_modules": [{"module_name": "pgx"}, {"module_name": "own"}], "phenotype_modules": []}
     assert compare_report._person_renames(ctx, 2) == {"module-pgx": "module-pgx-2", "module-own": "module-own-2"}

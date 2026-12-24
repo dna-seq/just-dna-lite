@@ -561,8 +561,17 @@ table.heatmap td.heat-self { background: none; color: #9aa5b1; }
 @media (max-width: 600px) {
     table.heatmap { font-size: 0.8rem; border-spacing: 2px; }
     table.heatmap th { white-space: normal; padding: 0.25rem 0.3rem; }
-    table.heatmap td { min-width: 3.3rem; padding: 0.3rem 0.2rem; }
+    table.heatmap td { min-width: 0; padding: 0.3rem 0.1rem; }
     table.heatmap td small { display: block; }
+    /* Seven people must fit 366 px without a sideways drag (the module seat's reviewer, 2026-12-24): the columns share
+       the width, and each person's name reads upward in its narrow head. */
+    .heat-shell .table-scroll { overflow-x: visible; }
+    table.heatmap { table-layout: fixed; width: 100%; font-size: 0.72rem; border-spacing: 1px; }
+    table.heatmap th { padding: 0.2rem 0.1rem; overflow-wrap: anywhere; }
+    table.heatmap thead th { max-width: none; font-size: 0.7rem; }
+    table.heatmap thead th:not(:first-child) { writing-mode: vertical-rl; transform: rotate(180deg); text-align: left; vertical-align: bottom; white-space: nowrap; padding: 0.3rem 0; }
+    table.heatmap thead th:first-child, table.heatmap tbody th { width: 24%; }
+    table.heatmap.heat-pairs thead th:first-child, table.heatmap.heat-pairs tbody th { width: 18%; }
 }
 .heat-key { font-size: 0.82rem; color: var(--muted, #52606d); margin: 0.3rem 0 1rem; }
 .heat-ramp { display: inline-flex; vertical-align: middle; margin: 0 0.4rem; border: 1px solid #d9e2ec; border-radius: 3px; overflow: hidden; }
@@ -1924,7 +1933,7 @@ window.addEventListener("scroll", function() {
 {% macro ancestry_note(v, e) %}{% set m = v.ancestry_match %}{% if m == "included" %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of your inferred ancestry.">✓ studies include your ancestry ({{ sample_superpopulation }})</small>{% elif m == "not_included" %}<br><small class="ancestry-match not-included" title="Every study of this result names its ancestry, and none is yours.">⚠ no study in your ancestry ({{ sample_superpopulation }})</small>{% elif m == "no_match_coded" %}<br><small class="ancestry-match partial" title="The studies that name their ancestry are not of yours; the others do not say.">no match among coded studies; {{ e.uncoded }} uncoded</small>{% elif m == "unknown" %}<br><small class="ancestry-match unknown" title="{% if sample_superpopulation %}No study of this result names its ancestry.{% else %}Your ancestry could not be inferred with enough confidence.{% endif %}">? ancestry match unknown</small>{% endif %}{% endmacro %}
 
 {# One sentence per section: how many read results rest on studies including the reader's ancestry. #}
-{% macro ancestry_summary(counts, person=none, whose="your", whom="you") %}{% if person %}{% set sp = person.superpopulation %}{% set words = person.words %}{% set conf = person.confidence or 0 %}{% else %}{% set sp = sample_superpopulation %}{% set words = sample_ancestry_words %}{% set conf = (sample_ancestry.confidence or 0) if sample_ancestry else 0 %}{% endif %}{% if counts and counts.read %}<p class="section-intro ancestry-summary">{% if not sp %}{% if whose == "your" %}Your{% else %}{{ whom }}'s{% endif %} ancestry could not be inferred from {{ whose }} file with enough confidence, so results are not matched to the ancestry of their studies.{% elif not counts.assessable and counts.text_only %}Study populations are described in the details, but no ancestry codes are available for comparison with {{ whose }} ancestry, {{ words }} ({{ sp }}), inferred from {{ whose }} file by just-prs with confidence {{ "%.0f" | format(conf * 100) }}%.{% elif counts.assessable %}Of the {{ counts.assessable }} results read from {{ whose }} file whose studies carry ancestry codes, {{ counts.included }} include {{ whose }} ancestry, {{ words }} ({{ sp }}), inferred from {{ whose }} file by just-prs with confidence {{ "%.0f" | format(conf * 100) }}%.{% if counts.not_included %} {{ counts.not_included }} rest only on studies in other ancestries.{% endif %}{% if counts.no_match_coded %} {{ counts.no_match_coded }} have no match among the coded studies and other studies without a code.{% endif %}{% if counts.text_only %} For {{ counts.text_only }} more, the studies describe their populations in words only (see the details), so they are not compared.{% endif %}{% else %}The studies behind these results do not say which population they studied, so they cannot be set against {{ whose }} ancestry, {{ words }} ({{ sp }}).{% endif %}{% if counts.no_population and (counts.assessable or counts.text_only) %} For {{ counts.no_population }}, no population is given.{% endif %} This is about where the evidence comes from, not about whether a result applies to {{ whom }}.</p>{% endif %}{% endmacro %}
+{% macro ancestry_summary(counts, person=none, whose="your", whom="you") %}{% if person %}{% set sp = person.superpopulation %}{% set words = person.words %}{% set conf = person.confidence or 0 %}{% else %}{% set sp = sample_superpopulation %}{% set words = sample_ancestry_words %}{% set conf = (sample_ancestry.confidence or 0) if sample_ancestry else 0 %}{% endif %}{% if counts and counts.read %}<p class="section-intro ancestry-summary">{% if not sp %}{% if whose == "your" %}Your{% else %}{{ whom }}'s{% endif %} ancestry could not be inferred from {{ whose }} file with enough confidence, so results are not matched to the ancestry of their studies.{% elif not counts.assessable and counts.text_only %}Study populations are described in the details, but no ancestry codes are available for comparison with {{ whose }} ancestry, {{ words }} ({{ sp }}), inferred from {{ whose }} file by just-prs with confidence {{ "%.0f" | format(conf * 100) }}%.{% elif counts.assessable %}Of the {{ counts.assessable }} result{{ "s" if counts.assessable != 1 }} read from {{ whose }} file whose studies carry ancestry codes, {{ counts.included }} include{{ "s" if counts.included == 1 }} {{ whose }} ancestry, {{ words }} ({{ sp }}), inferred from {{ whose }} file by just-prs with confidence {{ "%.0f" | format(conf * 100) }}%.{% if counts.not_included %} {{ counts.not_included }} rest only on studies in other ancestries.{% endif %}{% if counts.no_match_coded %} {{ counts.no_match_coded }} have no match among the coded studies and other studies without a code.{% endif %}{% if counts.text_only %} For {{ counts.text_only }} more, the studies describe their populations in words only (see the details), so they are not compared.{% endif %}{% else %}The studies behind these results do not say which population they studied, so they cannot be set against {{ whose }} ancestry, {{ words }} ({{ sp }}).{% endif %}{% if counts.no_population and (counts.assessable or counts.text_only) %} For {{ counts.no_population }}, no population is given.{% endif %} This is about where the evidence comes from, not about whether a result applies to {{ whom }}.</p>{% endif %}{% endmacro %}
 
 {# A size drawn without a personal bar (`report_logic._study_estimate`): the study's estimate, never the reader's.
    A dot sits on a log axis centred on no effect; the reader's allele count is a separate line, never multiplied in. #}
@@ -2582,13 +2591,13 @@ window.addEventListener("scroll", function() {
         <p class="section-intro how-intro">Each cell: of the results read from that person's file in a module, how many the module marks as higher risk. The colour follows that share, from pale yellow (none) to dark red (all). It is a share of rows, not a chance of illness. Click a module to open it.</p>
         <div class="table-shell heat-shell"><div class="table-scroll">
         <table class="heatmap">
-            <thead><tr><th>Module</th>{% for pp in co.people %}<th>{{ pp.label }}</th>{% endfor %}<th class="heat-diff" title="Positions where the people's genotypes differ, all of them read from the files">They differ at</th></tr></thead>
+            <thead><tr><th>Module</th>{% for pp in co.people %}<th>{{ pp.label }}</th>{% endfor %}<th class="heat-diff" title="Of the positions read from at least two people's files, those where the genotypes read differ. Inferred genotypes are not counted.">They differ at</th></tr></thead>
             <tbody>
                 {% for sec in co.sections %}{% if sec.heat %}
                 <tr>
                     <th scope="row"><a href="#{{ sec.anchor }}">{{ sec.display_name }}</a></th>
                     {% for h in sec.heat %}<td class="heat-cell{% if not h.colour %} heat-plain{% endif %}{% if h.dark %} heat-dark{% endif %}"{% if h.colour %} style="background: {{ h.colour }}"{% endif %} title="{{ co.people[loop.index0].label }}: {{ h.read }} results read from the file{% if h.risk is not none and h.read %}, {{ h.risk }} of them higher risk{% endif %}">{% if h.risk is not none and h.read %}<strong>{{ h.risk }}</strong> <small>of {{ h.read }}</small>{% elif h.read %}<small>{{ h.read }} read</small>{% else %}<small>none read</small>{% endif %}</td>{% endfor %}
-                    <td class="heat-diff">{{ sec.kinds["differ"] }} <small>of {{ sec.positions }}</small></td>
+                    <td class="heat-diff">{% if sec.read_differences.comparable %}{{ sec.read_differences.differ }} <small>of {{ sec.read_differences.comparable }}</small>{% else %}<small title="No position of this module was read from two people's files, so whether they differ is not known.">unknown</small>{% endif %}</td>
                 </tr>
                 {% endif %}{% endfor %}
             </tbody>
@@ -2604,7 +2613,7 @@ window.addEventListener("scroll", function() {
             <tbody>
                 {% for row in co.pairwise %}{% set a = loop.index0 %}
                 <tr><th scope="row">{{ co.people[a].label }}</th>
-                    {% for c in row %}{% if c is none %}<td class="heat-self">&ndash;</td>{% else %}<td class="heat-cell{% if not c.colour %} heat-plain{% endif %}{% if c.dark %} heat-dark{% endif %}"{% if c.colour %} style="background: {{ c.colour }}"{% endif %} title="{{ co.people[a].label }} and {{ co.people[loop.index0].label }}: {{ c.differ }} of {{ c.both }} positions read from both files differ">{% if c.both %}<strong>{{ "%.0f" | format(c.share * 100) }}%</strong> <small>{{ c.differ }} of {{ c.both }}</small>{% else %}<small>none read from both</small>{% endif %}</td>{% endif %}{% endfor %}
+                    {% for c in row %}{% if c is none %}<td class="heat-self">&ndash;</td>{% else %}<td class="heat-cell{% if not c.colour %} heat-plain{% endif %}{% if c.dark %} heat-dark{% endif %}"{% if c.colour %} style="background: {{ c.colour }}"{% endif %} title="{{ co.people[a].label }} and {{ co.people[loop.index0].label }}: {% if c.both %}{{ c.differ }} of {{ c.both }} positions read from both files differ{% else %}no position was read from both files, so how much they differ is not known{% endif %}">{% if c.both %}<strong>{{ "%.0f" | format(c.share * 100) }}%</strong> <small>{{ c.differ }} of {{ c.both }}</small>{% else %}<small>unknown</small>{% endif %}</td>{% endif %}{% endfor %}
                 </tr>
                 {% endfor %}
             </tbody>
@@ -2612,7 +2621,7 @@ window.addEventListener("scroll", function() {
         </div></div>
         <p class="heat-key">least different pair <span class="heat-ramp">{% for c in co.difference_key %}<span style="background: {{ c }}"></span>{% endfor %}</span> most different pair</p>
         {% elif co.pairwise[0][1] %}{% set c = co.pairwise[0][1] %}
-        <p class="section-intro how-intro">Of the {{ c.both }} positions read from both files, {{ co.people[0].label }} and {{ co.people[1].label }} differ at {{ c.differ }} ({{ "%.0f" | format(c.share * 100) }}%).</p>
+        <p class="section-intro how-intro">{% if c.both %}Of the {{ c.both }} position{{ "s" if c.both != 1 }} read from both files, {{ co.people[0].label }} and {{ co.people[1].label }} differ at {{ c.differ }} ({{ "%.0f" | format(c.share * 100) }}%).{% else %}No position was read from both files, so how much {{ co.people[0].label }} and {{ co.people[1].label }} differ is not known.{% endif %}</p>
         {% endif %}
         </div>
     </section>
