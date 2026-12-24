@@ -6,6 +6,19 @@ Read from the read mark `LEAD_WINTERNEWT_READ_TO` beside this file to the trunk'
 alone in its commit. Each entry names the seat (the commit's `Seat:` trailer), what now works in plain words, and what
 touches this side's work or ledgers.
 
+## 2026-12-25 morning, ec02fbc..de87cb9 (25 commits)
+
+- **Other species** (lead, ed33027, cba432f): an assembly is declared only by a person's choice (the review's faults);
+  one analysis build per species, an older dog file lifted to ROS_Cfam_1.0, other older builds refused. Upstream
+  (just-dna-compiler D38, relayed by correspondence-winternewt): the compiler builds no animal database; a per-species
+  Ensembl variation parquet, if either side builds one, follows the human snapshot's layout.
+- **New UI** (report-ui-builder): relatedness built against its contract (family fields, role labels, a cohort's
+  Family tab); Tabulator for large tables in the Files tab, By score and the score picker; each By score row opens its
+  distribution chart; species icons; gene types inside their module's tab in the report; three sleep review items.
+- **Docs** (writer): README and FAQ on the cohort interface with pictures; a claim plan of checks against public people.
+- **This side**: correspondence-winternewt measured the 0.14 / 0.44 preview probe and handed it to pm-winternewt
+  (b69a99a). Nothing touches this seat's items; no lock moved.
+
 ## 2026-12-24 evening, 5881ec2..ec02fbc (about 90 commits, almost all report-ui-builder's)
 
 - **Cohort report and single report** (report-ui-builder, merged from its branch after a rebase, work from 00:15 to
