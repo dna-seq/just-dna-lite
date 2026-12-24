@@ -2657,13 +2657,11 @@ def test_a_directional_bar_shades_from_grey_and_keeps_the_result_text() -> None:
     assert "Moderately higher risk" in summaries[0] and "shown by the bar" not in html
 
 
-@pytest.mark.parametrize(("unit", "restored"), [(None, False), ("per copy of the effect allele", True)],
-                         ids=["no-unit", "inferred"])
-def test_no_dosage_bar_without_a_per_copy_model_or_on_an_inferred_genotype(unit, restored) -> None:
-    """The model reviewer, 2026-12-14: rs5742904's carrier OR 7.0 drawn as a per-copy bar; an inferred
-    reference genotype read as "no change"."""
+def test_no_dosage_bar_without_a_per_copy_model() -> None:
+    """The model reviewer, 2026-12-14: rs5742904's carrier OR 7.0 drawn as a per-copy bar. (An inferred genotype
+    had no bar either until Anton asked for one, 2026-12-24: `test_an_inferred_genotype_gets_a_bar_...`.)"""
+    unit = None
     v = _build_variant(_effect_row("rs5742904", ["C", "T"], 7.0, "OR", unit=unit), {})
-    v["restored"] = restored
     assert apply_effect_bars([v]) is False
     assert v["effect_bar"] is None and v["effect_reported"] == "study figure: 7× the odds"
     html = _render(other_modules=[_module_data([v])])
@@ -2767,9 +2765,8 @@ def test_a_row_without_a_unit_takes_its_studies_unit_for_its_own_allele(studies,
 
 @pytest.mark.parametrize(("flags", "restored", "unit", "reason"), [
     (["strand_unconfirmed"], False, "per copy", "orientation as unconfirmed"),
-    (None, True, "per copy", "genotype inferred, not read"),
     (None, False, None, "structured study unit (effect_unit) is missing"),
-], ids=["strand", "inferred", "no-model"])
+], ids=["strand", "no-model"])
 def test_a_value_shown_as_reported_says_its_own_reason(flags, restored, unit, reason) -> None:
     """The model reviewer, 2026-12-14: Skin 0.2.1 told 38 rows "the module states no per-copy model", while
     rs17184180 states one and lacks a bar only for its unconfirmed strand."""
@@ -2779,8 +2776,27 @@ def test_a_value_shown_as_reported_says_its_own_reason(flags, restored, unit, re
     html = _render(other_modules=[_module_data([v])])
     tip = re.search(r'data-kind="[a-z]+" title="No effect is drawn for you: ([^"]*)">', html)
     assert tip is not None and reason in tip.group(1)
-    others = {"orientation as unconfirmed", "genotype inferred, not read", "structured study unit (effect_unit) is missing"} - {reason}
+    others = {"orientation as unconfirmed", "structured study unit (effect_unit) is missing"} - {reason}
     assert not any(o in tip.group(1) for o in others)
+
+
+@pytest.mark.parametrize("restored", [False, True], ids=["read", "inferred"])
+def test_an_inferred_genotype_gets_a_bar_drawn_paler_and_marked(restored: bool) -> None:
+    """Anton, 2026-12-24: "why do you not draw progress bars for inferred? ... they have to have progress bars".
+    The bar is the same length and colour rule as a read one; only its mark differs, on the page and in the key."""
+    v = _build_variant(_effect_row("rs17184180", ["T", "T"], 0.271, "beta", unit="per copy"), {})
+    v["restored"] = restored
+    apply_effect_bars([v])
+    bar = v["effect_bar"]
+    assert bar is not None and bar["inferred"] is restored and v["effect_missing"] is None
+    read = _build_variant(_effect_row("rs17184180", ["T", "T"], 0.271, "beta", unit="per copy"), {})
+    apply_effect_bars([read])
+    assert {k: bar[k] for k in ("offset", "left", "width", "text")} == {k: read["effect_bar"][k] for k in ("offset", "left", "width", "text")}
+    html = _render(other_modules=[_module_data([v])])
+    cells = re.findall(r'<div class="effect-bar-cell"( data-inferred="1")?><span class="effect-bar( inferred)?"', html)
+    assert cells and all((bool(a), bool(b)) == (restored, restored) for a, b in cells)
+    assert ("inferred genotype, so a weaker reading" in html) is restored
+    assert ("A pale bar with a dashed edge stands on an inferred genotype" in html) is restored
 
 
 def test_a_scale_keeps_its_named_ends_and_shows_under_the_effect_header() -> None:

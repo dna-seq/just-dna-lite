@@ -88,7 +88,9 @@ def _effect_record(variant: dict) -> dict:
     bar = variant.get("effect_bar")
     if bar:
         return {"model": bar.get("model", "per_copy"), "text": bar["text"], "offset": bar["offset"], "tone": bar["tone"],
-                "unit": bar.get("unit") or None, "missing": None}
+                "unit": bar.get("unit") or None, "missing": None,
+                # The bar stands on an inferred genotype (drawn paler); the row's `call_status` says the same.
+                "inferred": bool(bar.get("inferred"))}
     reported = variant.get("effect_reported") or ""
     # What the row showed instead of a bar (`report_logic._study_estimate`): a study dot, the study's direction in
     # words, or nothing about the reader for an unresolved allele.

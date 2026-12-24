@@ -53,7 +53,9 @@ def test_each_shown_row_is_recorded_with_its_status_model_and_reason(tmp_path: P
                                         "tone": None, "unit": None,
                                         "missing": "the structured study unit (effect_unit) is missing or does not say per copy",
                                         "study": "dot"}
-    assert by_rsid["rs3"]["effect"]["missing"] == "genotype inferred, not read"
+    # An inferred genotype has its bar too (Anton, 2026-12-24), recorded as standing on an inference.
+    assert by_rsid["rs3"]["effect"]["model"] == "per_copy" and by_rsid["rs3"]["effect"]["inferred"] is True
+    assert by_rsid["rs3"]["effect"]["missing"] is None and by_rsid["rs1"]["effect"]["inferred"] is False
     assert by_rsid["rs4"]["effect"]["model"] is None and by_rsid["rs4"]["effect"]["missing"] == "no effect size"
     assert by_rsid["rs1"]["variant_key"] == "rs1" and by_rsid["rs1"]["result"] == "rs1 result"
     path = write_run_manifest(manifest, report)

@@ -2002,8 +2002,8 @@ def _bar_missing_reason(variant: dict) -> Optional[str]:
         return _NO_BAR_FLAGS[variant["no_bar"]][0]
     if variant.get("effect_copies") is None:
         return "no effect allele to count"
-    if variant.get("restored"):
-        return "genotype inferred, not read"
+    # An inferred genotype gets its bar too, drawn paler and marked (Anton, 2026-12-24: "why do you not draw
+    # progress bars for inferred? ... they have to have progress bars"); `effect_bar["inferred"]` says so.
     if not _states_per_copy(variant):
         model = genotype_model_copies(variant)
         if model is None:
@@ -2098,8 +2098,6 @@ def _disease_words(variant: dict) -> str:
 
 _STUDY_NOTES: dict[str, str] = {
     "unit": "The study did not specify how the effect changes with each copy. The dot shows the study estimate.",
-    # The genotype cell already says "inferred"; the dot needs no second sentence (the readers, 2026-12-21).
-    "inferred": "",
     "dosage_model_poor": "The study's per-copy model fits poorly here. The dot shows its estimate for one copy.",
     "genotype": "The study's figure is for another genotype than yours. The dot shows the study estimate.",
 }
@@ -2109,8 +2107,6 @@ def _study_note_key(variant: dict) -> str:
     reason = variant.get("effect_missing") or ""
     if variant.get("no_bar") == "dosage_model_poor":
         return "dosage_model_poor"
-    if "inferred" in reason:
-        return "inferred"
     if "not your genotype" in reason:
         return "genotype"
     return "unit" if "effect_unit" in reason else ""
@@ -2202,9 +2198,10 @@ def apply_effect_bars(variants: list[dict]) -> bool:
     Position = copies of the effect allele × the per-copy effect (`_effect_per_copy`), divided by the
     largest two-copy effect among the rows sharing its scale (`_effect_scale_key`), so the bar's edge is
     the strongest effect this table could show on that scale. A row gets no bar without an effect allele
-    it can count, a usable size, an `effect_unit` stating a per-copy model (`_states_per_copy`), a read
-    (not inferred) genotype, or with a flag in `_NO_BAR_FLAGS`; such a row with a size shows it as
-    reported (`effect_reported`). Colour comes from the row's effective
+    it can count, a usable size, an `effect_unit` stating a per-copy model (`_states_per_copy`), or with a
+    flag in `_NO_BAR_FLAGS`; such a row with a size shows it as reported (`effect_reported`). A bar on an
+    inferred genotype carries `inferred: True` and is drawn paler with a dashed edge (Anton, 2026-12-24;
+    until then such a row had none, since a reviewer read an inferred bar as a measured one). Colour comes from the row's effective
     direction (risk, protective), never from the sign: a trait module's rows, whose direction
     `apply_directionality` already cleared, stay neutral. Call it after `apply_directionality`.
     """
@@ -2217,8 +2214,7 @@ def apply_effect_bars(variants: list[dict]) -> bool:
         v["effect_missing"] = _bar_missing_reason(v)
         v["measure_note"] = measure_note(v)
         if v["effect_missing"] is not None:
-            # A size with no per-copy model, or on an inferred genotype (never "no change": the model
-            # reviewer, 2026-12-14), is shown as reported, with no dosage arithmetic.
+            # A size with no per-copy model is shown as reported, with no dosage arithmetic.
             v["effect_reported"] = _reported_effect_text(v)
             caveat = _NO_BAR_FLAGS[v["no_bar"]][1] if v.get("no_bar") else ""
             if v["effect_reported"] and caveat:
@@ -2250,6 +2246,8 @@ def apply_effect_bars(variants: list[dict]) -> bool:
             "effect": effect,
             # `per_copy`: copies × the per-copy effect; `genotype`: the study's figure for the reader's genotype.
             "model": "genotype" if model is not None else "per_copy",
+            # The genotype under the bar was inferred, not read: the template draws it paler and says so.
+            "inferred": bool(v.get("restored")),
             "unit": short_unit(str(v.get("effect_unit") or "")) if kind != "log-ratio" else "",
             "ends": bar_ends(kind, str(v.get("effect_unit") or "")),
         }
