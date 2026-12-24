@@ -212,42 +212,56 @@ class ModuleRequirement(BaseModel):
 
 
 def _stated(holder: Any, name: str) -> Optional[str]:
+    """A value a manifest or a config entry states, as text. A whole number is kept (format 0.14 writes a
+    module's species as its NCBI taxon id, 9615 for dog): read as text only, it was dropped and a dog module
+    read as human on GRCh38, silently (the compiler team's trial, 2026-12-23). A bool is no number here."""
     value = holder.get(name) if isinstance(holder, Mapping) else getattr(holder, name, None)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
+# The names a manifest may give its assembly under: ours, and the format's own (`genome_build`, format 0.14).
+_ASSEMBLY_KEYS: tuple[str, ...] = ("assembly", "genome_build")
+# Spellings of one assembly that differ between the format and this vocabulary.
+_ASSEMBLY_SPELLINGS: dict[str, str] = {"T2T-CHM13": "T2T-CHM13v2.0"}
+
+
+def _stated_assembly(holder: Any) -> Optional[str]:
+    for name in _ASSEMBLY_KEYS:
+        if (found := _stated(holder, name)) is not None:
+            return _ASSEMBLY_SPELLINGS.get(found, found)
+    return None
+
+
 def module_requirement(manifest: Any = None, config: Any = None) -> ModuleRequirement:
-    """A module's requirement from its *manifest* (a model or a mapping; `species` / `assembly` at its top level
-    or under `identity`, wherever the format puts them once it has them), else from its `modules.yaml` entry
-    (*config*), else human on GRCh38. Each of the two values falls through on its own."""
+    """A module's requirement from its *manifest* (a model or a mapping; `species`, as a name or an NCBI taxon id,
+    and `assembly` or `genome_build`, at its top level or under `identity`), else from its `modules.yaml` entry
+    (*config*), else human on GRCh38. The first holder that states a species gives the assembly too."""
     holders: list[tuple[RequirementSource, Any]] = []
     if manifest is not None:
         identity = manifest.get("identity") if isinstance(manifest, Mapping) else getattr(manifest, "identity", None)
         holders += [("manifest", manifest), ("manifest", identity)]
     if config is not None:
         holders.append(("config", config))
-    species: Optional[str] = None
-    assembly: Optional[str] = None
-    species_source: Optional[RequirementSource] = None
-    assembly_source: Optional[RequirementSource] = None
+    # The species and its assembly are one statement: where a holder states the species, the assembly is that
+    # holder's own, else the species' first known one, never another holder's. Today's manifests all state
+    # `genome_build: GRCh38` and no species, so a `modules.yaml` entry saying "cat" must not inherit GRCh38.
     for where, holder in holders:
-        if holder is None:
+        if holder is None or (species := _stated(holder, "species")) is None:
             continue
-        if species is None and (found := _stated(holder, "species")) is not None:
-            species, species_source = found, where
-        if assembly is None and (found := _stated(holder, "assembly")) is not None:
-            assembly, assembly_source = found, where
-    # The source is the species' own, else the assembly's: a module stating only its assembly did state something.
-    source: RequirementSource = species_source or assembly_source or "default"
-    if species is None:
-        return ModuleRequirement(assembly=assembly or DEFAULT_ASSEMBLY, source=source)
-    match = resolve_species(species)
-    known = match.species
-    return ModuleRequirement(
-        species=match.species_id or match.text,
-        assembly=assembly or (known.assemblies[0] if known is not None else ""),
-        source=source,
-    )
+        match = resolve_species(species)
+        known = match.species
+        return ModuleRequirement(
+            species=match.species_id or match.text,
+            assembly=_stated_assembly(holder) or (known.assemblies[0] if known is not None else ""),
+            source=where,
+        )
+    # No species anywhere: human, on the assembly the first holder states, which is then the source.
+    for where, holder in holders:
+        if holder is not None and (assembly := _stated_assembly(holder)) is not None:
+            return ModuleRequirement(assembly=assembly, source=where)
+    return ModuleRequirement(assembly=DEFAULT_ASSEMBLY, source="default")
 
 
 _CAPABILITY_WORDS: dict[str, tuple[str, str]] = {

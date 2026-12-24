@@ -2314,8 +2314,9 @@ def test_every_species_the_sample_form_offers_is_answered_in_its_own_words() -> 
 def test_each_module_states_its_species_and_the_listing_filters_by_it(client: TestClient, module: str,
                                                                       dog_module: str) -> None:
     listed = {m["name"]: m for m in client.get("/api/modules").json()}
+    # Its manifest states `genome_build` and no species: the assembly's source is the manifest's, the species human.
     assert (listed[module]["species"], listed[module]["assembly"], listed[module]["species_source"]) == (
-        HUMAN, "GRCh38", "default")
+        HUMAN, "GRCh38", "manifest")
     assert (listed[dog_module]["species"], listed[dog_module]["assembly"], listed[dog_module]["species_source"]) == (
         DOG, "ROS_Cfam_1.0", "config")
 
@@ -2346,9 +2347,28 @@ def test_a_module_s_requirement_is_its_manifest_s_then_modules_yaml_s_then_human
     odd = read(None, ModuleMetadata(species="Unicornus rex"))
     assert (odd.species, odd.source) == ("Unicornus rex", "config")
     assert species_vocab.annotation_refusal("Homo sapiens", {"myth": odd}) != ""
-    # A manifest of today's format states neither, so every discovered module is human on GRCh38 unless configured.
-    assert {(i.species, i.assembly) for i in hf_modules.MODULE_INFOS.values() if i.species_source == "default"} <= {
+    # A manifest of today's format states its build and no species, so every discovered module is human unless configured.
+    assert {(i.species, i.assembly) for i in hf_modules.MODULE_INFOS.values() if i.species_source != "config"} <= {
         (HUMAN, "GRCh38")}
+
+
+def test_a_manifest_of_format_0_14_states_its_species_as_a_taxon_id_and_its_assembly_as_genome_build() -> None:
+    """The compiler team's trial of 2026-12-23: a dog manifest (`species: 9615`, `genome_build`) read as human on
+    GRCh38, because a number was not text and `genome_build` was not looked at. Silently wrong, not refused."""
+    read = species_vocab.module_requirement
+    dog = read({"species": 9615, "genome_build": "CanFam3.1"}, None)
+    assert dog.model_dump() == {"species": DOG, "assembly": "CanFam3.1", "source": "manifest"}
+    assert species_vocab.annotation_refusal("Homo sapiens", {"dogs": dog}) != ""           # a person's file is refused
+    assert read({"species": 9606, "genome_build": "GRCh37"}, None).model_dump() == {
+        "species": HUMAN, "assembly": "GRCh37", "source": "manifest"}
+    # A taxon id the vocabulary does not know is kept as written, so the module fits no sample, human least of all.
+    odd = read({"species": 4932}, None)
+    assert (odd.species, odd.source) == ("4932", "manifest")
+    assert species_vocab.annotation_refusal("Homo sapiens", {"yeast": odd}) != ""
+    # The format's spelling of the T2T assembly is ours; `assembly` wins where both keys are stated.
+    assert read({"genome_build": "T2T-CHM13"}, None).assembly == "T2T-CHM13v2.0"
+    assert read({"assembly": "GRCh38", "genome_build": "GRCh37"}, None).assembly == "GRCh38"
+    assert read({"species": True, "genome_build": 38}, None).species == HUMAN                # a bool states nothing
 
 
 def test_a_requirement_that_states_only_its_assembly_says_where_that_was_stated() -> None:
@@ -2358,9 +2378,13 @@ def test_a_requirement_that_states_only_its_assembly_says_where_that_was_stated(
     assert read(None, ModuleMetadata(assembly="GRCh37")).source == "config"
     assert read({"assembly": "T2T-CHM13v2.0"}, None).source == "manifest"
     assert read({"identity": {"assembly": "GRCh37"}}, ModuleMetadata()).source == "manifest"
-    # The species' own source wins where both are stated in different places.
-    both = read({"assembly": "GRCm39"}, ModuleMetadata(species="mouse"))
-    assert (both.species, both.assembly, both.source) == ("mus_musculus", "GRCm39", "config")
+    # The species and its assembly are one statement: a config entry naming the species does not inherit the
+    # assembly a manifest states for itself (every manifest of today says `genome_build: GRCh38`).
+    both = read({"genome_build": "GRCh38"}, ModuleMetadata(species="mouse"))
+    assert (both.species, both.assembly, both.source) == (
+        "mus_musculus", species_vocab.SPECIES_BY_ID["mus_musculus"].assemblies[0], "config")
+    own = read({"genome_build": "GRCh38"}, ModuleMetadata(species="mouse", assembly="GRCm38"))
+    assert (own.assembly, own.source) == ("GRCm38", "config")
     assert read({"assembly": "  "}, {"assembly": ""}).source == "default"
 
 
@@ -2792,8 +2816,8 @@ def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_fi
         return ((card["species"], card["assembly"], card["species_source"]),
                 (found.species, found.assembly, found.species_source))
 
-    human = (HUMAN, "GRCh38", "default")
-    assert both() == (human, human)
+    # The store's card states nothing; the installed manifest states its `genome_build`, so discovery's source is it.
+    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "manifest"))
     # The configuration as a refresh leaves it (`hf_modules.refresh_modules`, run by every install): a new object
     # in `module_config`, which discovery reads. The store listing must read that one too, not the one it imported.
     in_force = module_config.MODULES_CONFIG.model_copy(deep=True)
@@ -2803,7 +2827,7 @@ def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_fi
     # (Set in the object the store module imported as well, where the lookup by bare name used to find it.)
     for config in (in_force, store_api.MODULES_CONFIG):
         monkeypatch.setitem(config.module_metadata, "whiskers", ModuleMetadata(species="cat"))
-    assert both() == (human, human)
+    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "manifest"))
     # Stated under the install key: both say cat, and the species filter follows.
     monkeypatch.setitem(in_force.module_metadata, key, ModuleMetadata(species="Felis catus", assembly="Felis_catus_9.0"))
     cat = ("felis_catus", "Felis_catus_9.0", "config")

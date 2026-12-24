@@ -347,7 +347,7 @@ species stays the free text of its details; `resolve_species` maps it, label for
 read as human (nothing saved, `N/A`, `unknown`); `other`, the form's own "Other", refused with "No analysis exists for
 other species yet"; or `unrecognised`, never human, no capability, the one case told to set the species. A module
 states `ModuleInfo.species` / `assembly` / `species_source`, filled at discovery by `species.module_requirement`: the
-manifest's `species` / `assembly` (top level or `identity`) once the format has them, else `modules.yaml`
+manifest's `species` (a name, or the NCBI taxon id as a whole number, as format 0.14 writes it: 9615 is dog) and `assembly` or `genome_build` (top level or `identity`; the format's `T2T-CHM13` is our `T2T-CHM13v2.0`), else `modules.yaml`
 `module_metadata.<key>.species` / `.assembly`, else human on GRCh38; the source is the species', else the assembly's.
 **`<key>` is the name discovery finds the module by**, which for a store module is its install key
 (`module_store.local_key`, `{namespace}__{name}`), never its bare name; the store listing looks up the same key, in
