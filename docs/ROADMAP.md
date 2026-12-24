@@ -28,7 +28,9 @@ each module's species and assembly, one refusal before any annotation starts, `G
 filter on the module and store listings, 409 from the PRS routes for a sample that is not human), and the review's
 fixes the same day (a VCF given by its path keeps its sample's species; rat, zebrafish and the form's "Other"; a
 cohort with a member of another species is scored and shown for its people; a comparison needs one species); no
-species other than human can be analysed yet. Open: the new UI (species filter in the catalog, tabs hidden by capability), the
+species other than human can be analysed yet. The sample side followed 2026-12-24 (a dog, cat, cow, horse or mouse
+file is normalized on its own assembly, never as GRCh38, and every human-only step is off for it with its reason:
+[OTHER_SPECIES.md](OTHER_SPECIES.md)). Open: the new UI (species filter in the catalog, tabs hidden by capability), the
 format's own species field (filed upstream by another repo; until then `modules.yaml` states it), a reference store
 per species and assembly, and the first non-human module · **Owner:** lead
 

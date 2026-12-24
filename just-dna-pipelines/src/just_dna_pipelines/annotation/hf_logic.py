@@ -35,7 +35,13 @@ from just_dna_pipelines.annotation.hf_modules import (
     require_modules_fit,
     ModuleInfo,
 )
-from just_dna_pipelines.annotation.builds import build_metadata, require_analysable
+from just_dna_pipelines.annotation.builds import (
+    analysed_build,
+    build_metadata,
+    module_assembly_refusal,
+    require_analysable,
+)
+from just_dna_pipelines.species import capability_refusal, resolve_species, steps_off
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.annotation.phenotype_caller import call_phenotype_module
@@ -752,8 +758,12 @@ def annotate_vcf_with_all_modules(
         # Sample-side inputs for reference-genotype restoration, computed once for all modules: the
         # callset's own (chrom, start) set is a 4.3M-row frame on a WGS genome and every module
         # would otherwise rebuild it.
+        # Off for a sample of a species restoration is not built for, with the reason (human mask, human
+        # thresholds); the mask is then never loaded.
+        species_refused = capability_refusal(config.species, "restoration")
         restoration = build_restoration_context(
-            vcf_lf, config.restoration_max_flank_bp, filtered_out_lf, filtered_out_unknown, absence_refused
+            vcf_lf, config.restoration_max_flank_bp, filtered_out_lf, filtered_out_unknown, absence_refused,
+            species_refused,
         )
         logger.info(
             f"Reference-genotype restoration: "
@@ -762,6 +772,7 @@ def annotate_vcf_with_all_modules(
             + (f" (flank <= {config.restoration_max_flank_bp:,} bp)" if restoration.enabled else "")
             + (f"; {restoration.filtered_out_unknown}" if restoration.filtered_out_unknown else "")
             + (f"; {restoration.absence_refused}" if restoration.absence_refused else "")
+            + (f"; {restoration.species_refused}" if restoration.species_refused else "")
         )
         if restoration.enabled:
             logger.info(f"Restoration hard-region mask: {restoration.hard_regions_reason}")
@@ -787,6 +798,14 @@ def annotate_vcf_with_all_modules(
             # result is recorded under another key than the module's, so the old predictions read as this run's.
             for stale in (output_dir / f"{module_name}_phenotypes.parquet", output_dir / f"{module_name}_model.parquet"):
                 stale.unlink(missing_ok=True)
+
+            # A module on another assembly of the sample's species shares no coordinate with it, and nothing
+            # here converts between them: left out with the reason, the other modules run.
+            other_assembly = module_assembly_refusal(config.species, parquet_build, info.requirement.assembly)
+            if other_assembly:
+                skipped[module_name] = other_assembly
+                logger.warning(f"  Skipping {module_name}: {other_assembly}")
+                continue
 
             # Do the module's files match its own manifest (RM7)? Desk #92's default: a mismatch is
             # a warning on the module in the report, and the run goes on. Leaving the module out
@@ -1030,6 +1049,11 @@ def annotate_vcf_with_all_modules(
         sample_name=sample_name,
         source_vcf=str(vcf_path),
         output_dir=str(output_dir),
+        species=config.species or None,
+        species_id=resolve_species(config.species).species_id,
+        reference_genome=analysed_build(config.reference_genome, parquet_build),
+        assembly_known_from=parquet_build.known_from if parquet_build is not None else None,
+        steps_off=steps_off(config.species),
         modules=module_outputs,
         skipped_modules=skipped,
         failed_modules=failed,
@@ -1094,6 +1118,8 @@ def annotate_vcf_with_all_modules(
     # Add sample/subject metadata from SampleInfo base class
     if config.species:
         metadata_dict["species"] = MetadataValue.text(config.species)
+    if manifest.steps_off:
+        metadata_dict["steps_off"] = MetadataValue.json(manifest.steps_off)
     for key, value in build_metadata(config.reference_genome, parquet_build).items():
         metadata_dict[key] = MetadataValue.text(value)
     if config.sample_description:

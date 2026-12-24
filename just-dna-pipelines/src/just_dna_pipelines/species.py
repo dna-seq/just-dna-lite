@@ -2,7 +2,8 @@
 
 One checked vocabulary (`SPECIES`): an id, the names, the NCBI taxon id, the assemblies known for it and its
 capabilities. Only human has any capability today: the modules, the PGS Catalog, the ancestry panels, the GIAB mask
-restoration reads, the prediction models and the liftover chain are all human.
+restoration reads, the prediction models, the liftover chain and the Ensembl snapshot are all human. What a species
+lacks is off for its samples, each step saying so (`steps_off`), never run with the human data.
 
 A sample's species is free text (the sample form's `species`, stored on its `user_vcf_source` materialization as the
 Reflex UI writes it, e.g. "Homo sapiens"). `resolve_species` maps that text to the vocabulary tolerantly, label
@@ -28,7 +29,7 @@ from pydantic import BaseModel, Field
 HUMAN_ID = "homo_sapiens"
 DEFAULT_ASSEMBLY = "GRCh38"
 
-Capability = Literal["annotation_modules", "prs", "ancestry", "restoration", "predictions", "liftover"]
+Capability = Literal["annotation_modules", "prs", "ancestry", "restoration", "predictions", "liftover", "ensembl"]
 SpeciesStatus = Literal["recognised", "not_given", "other", "unrecognised"]
 RequirementSource = Literal["manifest", "config", "default"]
 
@@ -42,6 +43,8 @@ class SpeciesCapabilities(BaseModel):
     restoration: bool = Field(False, description="Reference genotypes can be restored from a variant-only file")
     predictions: bool = Field(False, description="A prediction model can score the sample's variants")
     liftover: bool = Field(False, description="A file on an older assembly can be converted")
+    ensembl: bool = Field(False, description="Ensembl's variation data can be joined: the Ensembl annotation and "
+                          "what kind of variant a report row is")
 
 
 class Species(BaseModel):
@@ -65,7 +68,7 @@ SPECIES: tuple[Species, ...] = (
         id=HUMAN_ID, common_name="human", scientific_name="Homo sapiens", taxon_id=9606,
         assemblies=["GRCh38", "GRCh37", "T2T-CHM13v2.0"],
         capabilities=SpeciesCapabilities(annotation_modules=True, prs=True, ancestry=True, restoration=True,
-                                         predictions=True, liftover=True),
+                                         predictions=True, liftover=True, ensembl=True),
         aliases=["homo sapiens sapiens", "h sapiens", "hs"],
     ),
     Species(
@@ -279,6 +282,7 @@ _CAPABILITY_WORDS: dict[str, tuple[str, str]] = {
     "restoration": ("Restoring reference genotypes is", "the mask it reads is human"),
     "predictions": ("Prediction models are", "the models here were trained on the human genome"),
     "liftover": ("Converting between assemblies is", "the only chain here is human GRCh37 to GRCh38"),
+    "ensembl": ("Ensembl's variant annotation is", "the Ensembl snapshot here is the human one"),
 }
 
 _OTHER_REFUSAL = (
@@ -306,6 +310,16 @@ def capability_refusal(sample_species: Optional[str], capability: Capability) ->
         return ""
     what, why = _CAPABILITY_WORDS[capability]
     return f"{what} not available for {match.label} genomes yet: {why}."
+
+
+#: The steps of an annotation run and its report that a capability stands for, in the order a report names them.
+RUN_STEPS: tuple[Capability, ...] = ("restoration", "ancestry", "prs", "ensembl", "predictions", "liftover")
+
+
+def steps_off(sample_species: Optional[str]) -> dict[str, str]:
+    """The steps not run for a sample of this species, each with its reason (`capability_refusal`'s words);
+    empty for a human sample. A run's manifest and its report carry it, so a step left out is said, not missed."""
+    return {step: refused for step in RUN_STEPS if (refused := capability_refusal(sample_species, step))}
 
 
 def no_modules_refusal(sample_species: Optional[str]) -> str:

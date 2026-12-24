@@ -340,7 +340,7 @@ compile never run in the API; the API sees it after `GET /api/modules?refresh=tr
 **Other species** (RM22; Anton, 2026-12-23: cow, mouse, cat, dog and horse prepared, a dog never run with human
 modules, what a species lacks not shown). `just_dna_pipelines.species` is the one vocabulary (`SPECIES`: id such as
 `canis_lupus_familiaris`, common and scientific name, NCBI taxon id, assemblies, `SpeciesCapabilities`:
-`annotation_modules`, `prs`, `ancestry`, `restoration`, `predictions`, `liftover`; only human has any). It holds eight:
+`annotation_modules`, `prs`, `ancestry`, `restoration`, `predictions`, `liftover`, `ensembl`; only human has any). It holds eight:
 the six named, and rat and zebrafish because the Reflex sample form offers them (no capability, no plan). A sample's
 species stays the free text of its details; `resolve_species` maps it, label forms included (`Human (Homo sapiens)`,
 `Homo sapiens (human)`, `NCBITaxon:9606`; a label whose two names disagree names nothing): `recognised`; `not_given`,
@@ -377,6 +377,44 @@ is of a species without modules or the samples are not of one species, naming ea
 **The new UI follows the listing** (`ui/src/api/client.ts`: `canDo`, `speciesProblem`): a sample's Polygenic scores tab and each *New analysis* item show only where the sample's `capabilities` say so, a sample with none left gets one notice instead of the menu, `other` and `unrecognised` say why in the API's words; the Details form offers the species of `GET /api/species` and that species' assemblies, with a note under a species that has no analysis or is not known; the Catalog has a species choice kept in the address (`/catalog/?species=ID`) that narrows both the store and this machine's modules. The browser test's step `06c-other-species` clicks it. The QC view shows no cached ancestry for a sample without `ancestry`. A species gains a capability in
 `species.SPECIES` alone, never by a check elsewhere. Tests: `tests/test_api.py` ("Other species"),
 `tests/test_reference_build_refusal.py`, `tests/test_api_settings_and_runs.py` (the prediction refusal).
+
+**The sample side of another species** ([docs/OTHER_SPECIES.md](docs/OTHER_SPECIES.md), with what was measured and
+on which files; the lead's subagent, 2026-12-24). just-vcf names human assemblies only and its authors do not plan
+other species, so `annotation/species_assemblies.py` names the build and the chromosomes of a dog, cat, cow, horse or
+mouse file (twelve assemblies: NCBI's chromosome lengths and GenBank and RefSeq accessions; held to
+`species.SPECIES` by `vocabulary_gaps`). **A file of such a species is never read as GRCh38**: `normalize_vcf(...,
+species=, stated_build=)` takes none of the human path for it (`_species_build`), never lifts it, and refuses a file
+whose assembly cannot be named. How the assembly is known is recorded (`assembly_known_from` in the facet record, the
+normalization's metadata, the annotation manifest and the run's metadata): `contig_lengths` (at least three
+chromosome lengths match one assembly and none contradicts, just-vcf's own rule), else `caller_reference` (the
+reference file the header names, read from the header because just-vcf's facet withholds the path), else `declared`
+(the sample's details; the only source for a header without lengths). Lengths that fit no assembly are refused
+whatever is stated; ARS-UCD1.2 and ARS-UCD2.0 share every length but the Y, so a cow's header without one needs a
+statement. **The asset reads the species from the sample's saved details** (`assets.saved_sample_statement`): no
+caller passes it in the run config. A human sample, or one of no stated species, whose header names a dog's assembly
+is refused (`_refuse_another_species_file`). **Chromosome names**: just-vcf reads bare `23`, `24`, `25`, `26` as
+PLINK's X, Y, XY and MT, which merges a dog's, cow's or horse's chromosome 23 into its X; such a file is read again
+from a copy that writes the four with `chr` (`rewrite_contigs`, beside the output, removed after; a copy and not a
+setting, because just-vcf's spill is keyed by the file). A `chr` just-vcf leaves on (`chr23`, `chrA1`) and a sequence
+accession of the file's assembly (`NC_058368.1`) are written as the species' bare chromosome name, one batch at a
+time; a file none of whose contigs is a chromosome of the species is refused by name (`_refuse_unreadable_contigs`),
+never annotated at nothing. **A VCF of several samples** is refused with their names (`MultiSampleVcfError`) unless
+`vcf_sample` names one (`NormalizeVcfConfig.vcf_sample`; no UI field yet). A parquet is stale once the sample's
+species differs from the one it was read as (`normalized_as_species` on the materialization,
+`normalized_parquet_is_current`), so no `NORMALIZATION_VERSION` bump was needed and no human genome is prepared again.
+**The verdict** (`builds._species_refusal`): a sample of a species that has modules is analysable on a parquet
+normalized as that species on one of its assemblies; a module on another assembly of the species is skipped with both
+named (`builds.module_assembly_refusal`; for human the module's assembly is still shown, not checked). **Human-only
+steps are off in their own code path**, each with its reason in `species.steps_off` (the annotation manifest's
+`steps_off`, the run's metadata, the report's run manifest and its "This is a dog genome" section): restoration
+(`RestorationContext.species_refused`; the human mask is never loaded, and the "mask unavailable" rule is not used,
+since it is the human rule and no other species' callset was measured against it), ancestry, polygenic scores (the
+report's three sources, and the Reflex PRS set-up), the Ensembl annotation and the variant-biology badges (the new
+`ensembl` capability; both Ensembl functions raise), liftover, predictions. A report about another species builds no
+link to dbSNP, HGNC or Ensembl (`report_environment(human_links=False)`) and carries no AI prompt links. **No species
+but human has `annotation_modules`**: the tests turn the dog's on for themselves, so turning it on is one line once a
+module exists. Tests: `just-dna-pipelines/tests/test_species_assemblies.py`, `test_other_species_samples.py` (synthetic
+files from `species_fixtures.py`; nothing from a real animal's genome is in the repository).
 
 ## MCP server (`just_dna_pipelines.lite_mcp`)
 

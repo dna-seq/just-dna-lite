@@ -1,7 +1,9 @@
 """Which reference genome a sample is analysed on, and why a sample cannot be.
 
-A sample of a species without modules is refused first (`species.no_modules_refusal`); what follows is about
-human samples.
+A sample of a species without modules is refused first (`species.no_modules_refusal`). A sample of another
+species that has modules is analysed on its own assembly, the one normalization named for it from the species'
+table (`species_assemblies`), never lifted and never read as GRCh38 (`_species_refusal`); a module on another
+assembly of that species is left out of its run (`module_assembly_refusal`). What follows is about human samples.
 
 Every annotation path reads GRCh38 positions (`TARGET_BUILD`): module coordinates, the Ensembl snapshot,
 the GIAB mask, the polygenic scores the web UI computes. Normalization (`normalization.normalize_vcf`)
@@ -26,7 +28,14 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
-from just_dna_pipelines.species import HUMAN_ID, capability_refusal, no_modules_refusal, resolve_species
+from just_dna_pipelines.annotation.species_assemblies import known_builds
+from just_dna_pipelines.species import (
+    HUMAN_ID,
+    Species,
+    capability_refusal,
+    no_modules_refusal,
+    resolve_species,
+)
 
 #: The build every annotation path reads.
 TARGET_BUILD = "GRCh38"
@@ -40,19 +49,35 @@ LIFTABLE_BUILDS: frozenset[str] = frozenset({LIFT_SOURCE_BUILD})
 HUMAN = "Homo sapiens"
 
 
+#: `assembly_label_by` in the facet record when the label is ours (`species_assemblies`), not just-vcf's.
+LABELLED_BY_US = "just-dna-lite"
+
+
 class UnsupportedBuildError(ValueError):
-    """The sample's build is neither `TARGET_BUILD` nor one normalization lifts to it."""
+    """The sample's build is neither `TARGET_BUILD` nor one normalization lifts to it; for a sample of
+    another species, no assembly of that species could be named for its file."""
+
+
+class ContigNamesError(UnsupportedBuildError):
+    """The file's chromosome names could not be kept apart when it was read
+    (`species_assemblies.conflated_contigs`)."""
 
 
 class ParquetBuild(BaseModel):
     """The build recorded beside a sample's normalized parquet.
 
     `assembly_label` is just-vcf's label for the parquet's positions (null when it could not tell);
-    `lifted_from` names the build the file was lifted from, when it was.
+    `lifted_from` names the build the file was lifted from, when it was. `species` is the vocabulary id the
+    file was normalized as when that was a species with its own assemblies (dog, cat, cow, horse, mouse);
+    null for a file normalized as a person's, which is every record written before other species were read.
     """
 
     assembly_label: str | None = None
     lifted_from: str | None = None
+    species: str | None = None
+    # For such a species, how the assembly is known: `contig_lengths` (detected), `caller_reference` (the
+    # reference file the header names) or `declared` (the sample's details alone).
+    known_from: str | None = None
 
 
 def read_parquet_build(sample_dir: Path) -> ParquetBuild | None:
@@ -65,7 +90,12 @@ def read_parquet_build(sample_dir: Path) -> ParquetBuild | None:
     if not facet_path.is_file():
         return None
     record = json.loads(facet_path.read_text(encoding="utf-8"))
-    return ParquetBuild(assembly_label=record.get("assembly_label"), lifted_from=record.get("lifted_from"))
+    return ParquetBuild(
+        assembly_label=record.get("assembly_label"),
+        lifted_from=record.get("lifted_from"),
+        species=record.get("species"),
+        known_from=record.get("assembly_known_from"),
+    )
 
 
 def analysed_build(declared: str | None, parquet: ParquetBuild | None) -> str:
@@ -90,8 +120,11 @@ def build_refusal(species: str | None, declared: str | None, parquet: ParquetBui
     refused = no_modules_refusal(species)
     if refused:
         return refused
-    if resolve_species(species).species_id != HUMAN_ID:
-        return ""
+    found = resolve_species(species).species
+    if found is not None and found.id != HUMAN_ID:
+        return _species_refusal(found, parquet)
+    if parquet is not None and parquet.species:
+        return _prepared_as_another_species(HUMAN, parquet.species)
     if parquet is not None and parquet.assembly_label == TARGET_BUILD:
         # Read as GRCh38, or lifted to it: the parquet is on GRCh38 whatever the form says.
         return ""
@@ -122,6 +155,62 @@ def build_refusal(species: str | None, declared: str | None, parquet: ParquetBui
     return _not_convertible(build)
 
 
+def _prepared_as_another_species(now: str, then: str | None) -> str:
+    was = resolve_species(then).label if then else "human (or none was given)"
+    return (
+        f"This genome's prepared copy was made while its species was {was}; it is now given as {now}, and a "
+        f"file is read by its species' own chromosomes and assemblies. It is prepared (normalized) again when "
+        f"the sample is selected; analysis opens once that is done."
+    )
+
+
+def _species_refusal(found: Species, parquet: ParquetBuild | None) -> str:
+    """Why a sample of a non-human species that has modules cannot be analysed, or `""`.
+
+    Its assembly is the one normalization recorded: one of the species' own (`species_assemblies`), named
+    from the file's header or from the sample's details. Before normalization nothing is refused here:
+    normalization names the assembly or refuses the file. A record written while the sample was read as
+    another species' (a dog's file first saved without a species) is not this species' reading of it.
+    """
+    builds = known_builds(found.id)
+    if not builds:
+        return (
+            f"This is a {found.label} genome, and the app cannot yet tell which {found.common_name} assembly a "
+            f"file is on, so its positions cannot be matched to a module's. Analysis of this file is switched off."
+        )
+    if parquet is None:
+        return ""
+    if parquet.species != found.id:
+        return _prepared_as_another_species(found.label, parquet.species)
+    if parquet.assembly_label in builds:
+        return ""
+    return (
+        f"This {found.common_name} genome is on {parquet.assembly_label or 'an assembly the file does not name'}, "
+        f"and the app reads {', '.join(builds)} for {found.common_name}. It is not read as another assembly, so "
+        f"analysis of this file is switched off."
+    )
+
+
+def module_assembly_refusal(species: str | None, parquet: ParquetBuild | None, module_assembly: str) -> str:
+    """Why a module on `module_assembly` cannot be matched to this sample's positions, or `""`.
+
+    Asked for samples of another species only: there is no conversion between a species' assemblies here, so
+    a module on CanFam3.1 and a sample on ROS_Cfam_1.0 share no coordinate. A human sample is always on
+    `TARGET_BUILD` after normalization, as every human module is, and is not asked (`species.annotation_refusal`
+    explains why a human module's stated assembly is shown, not checked).
+    """
+    found = resolve_species(species).species
+    if found is None or found.id == HUMAN_ID or parquet is None or not parquet.assembly_label:
+        return ""
+    if module_assembly == parquet.assembly_label:
+        return ""
+    return (
+        f"the module's positions are on {module_assembly or 'an assembly it does not state'} and this "
+        f"{found.common_name} genome is on {parquet.assembly_label}; there is no conversion between "
+        f"{found.common_name} assemblies here, so the module was not matched to this file"
+    )
+
+
 def prediction_refusal(species: str | None, declared: str | None, parquet: ParquetBuild | None) -> str:
     """Why a prediction model cannot score the sample, or `""` when it can: its species first, in words about
     prediction models (`build_refusal` speaks of modules, which a prediction does not run), then its build."""
@@ -147,6 +236,10 @@ def build_metadata(declared: str | None, parquet: ParquetBuild | None) -> dict[s
     metadata = {"reference_genome": analysed_build(declared, parquet)}
     if parquet is not None and parquet.lifted_from:
         metadata["lifted_from"] = parquet.lifted_from
+    if parquet is not None and parquet.species:
+        metadata["normalized_as_species"] = parquet.species
+    if parquet is not None and parquet.known_from:
+        metadata["assembly_known_from"] = parquet.known_from
     return metadata
 
 

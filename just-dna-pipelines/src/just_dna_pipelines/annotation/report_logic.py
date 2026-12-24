@@ -52,6 +52,7 @@ from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write
 from just_dna_pipelines.annotation.variant_biology import apply_variant_biology
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.sample_ancestry import ancestry_match, sample_ancestry, usable_superpopulation
+from just_dna_pipelines.species import HUMAN_ID, resolve_species, steps_off
 from just_dna_pipelines.module_config import (
     MODULES_CONFIG,
     Source,
@@ -3682,11 +3683,56 @@ def ensembl_variant_url(rsid: object) -> Optional[str]:
             if isinstance(rsid, str) and RSID_PATTERN.match(rsid) else None)
 
 
-def report_environment() -> jinja2.Environment:
+def _no_link(_identifier: object) -> None:
+    """The link filter of a report about another species: no identifier builds a link to a human record."""
+    return None
+
+
+def species_report_notes(species_text: Optional[str]) -> dict:
+    """What a report leaves out because its sample is not human: `{}` for a human sample (or a run from
+    before the species was recorded), else `label`, the species in words, and `notes`, one sentence per step.
+
+    The steps are `species.steps_off`'s (restoration, ancestry, polygenic scores, Ensembl's variant data,
+    prediction models, liftover), then two that are the report's own: links to dbSNP, HGNC and Ensembl's
+    human pages, which name human records only, and the AI prompt links, whose prompt is worded for a
+    person's genome and cites dbSNP.
+    """
+    match = resolve_species(species_text)
+    if match.species_id == HUMAN_ID or not species_text:
+        return {}
+    notes = dict(steps_off(species_text))
+    notes["identifier_links"] = (
+        "Gene and variant names are not linked: dbSNP, HGNC and the Ensembl pages the report links to "
+        "describe human records, and an identifier of the same spelling there is another variant or gene."
+    )
+    notes["ai_prompts"] = (
+        "The links that send a result to an AI assistant are left out: their question is worded for a "
+        "person's genome and cites dbSNP."
+    )
+    return {"label": match.label, "species_id": match.species_id, "notes": notes}
+
+
+def _without_ai_links(value: object) -> None:
+    """Empty every `ai_explain_links` list inside a report's view models, in place."""
+    if isinstance(value, dict):
+        if "ai_explain_links" in value:
+            value["ai_explain_links"] = []
+        for inner in value.values():
+            _without_ai_links(inner)
+    elif isinstance(value, list):
+        for inner in value:
+            _without_ai_links(inner)
+
+
+def report_environment(human_links: bool = True) -> jinja2.Environment:
     """The Jinja environment the report renders in, with every filter and global its templates use.
 
     One definition for the generator and the tests: a template that gains a filter must not render
     in production and fail in a test's hand-built environment, or the other way round.
+
+    `human_links=False` is the environment of a report about another species (`species_report_notes`): the
+    four identifier filters build no link, so every template shows the identifier as plain text, as it does
+    for a malformed one.
     """
     env = jinja2.Environment(
         loader=jinja2.FileSystemLoader(str(Path(__file__).parent / "templates")),
@@ -3700,10 +3746,10 @@ def report_environment() -> jinja2.Environment:
     env.filters["anchor_slug"] = anchor_slug
     env.filters["pgx_evidence_hint"] = pgx_evidence_hint
     env.filters["genotype_str"] = _genotype_str
-    env.filters["dbsnp_url"] = dbsnp_url
-    env.filters["hgnc_url"] = hgnc_url
-    env.filters["ensembl_gene_url"] = ensembl_gene_url
-    env.filters["ensembl_variant_url"] = ensembl_variant_url
+    env.filters["dbsnp_url"] = dbsnp_url if human_links else _no_link
+    env.filters["hgnc_url"] = hgnc_url if human_links else _no_link
+    env.filters["ensembl_gene_url"] = ensembl_gene_url if human_links else _no_link
+    env.filters["ensembl_variant_url"] = ensembl_variant_url if human_links else _no_link
     return env
 
 
@@ -4635,16 +4681,25 @@ def build_report_context(
         # The sample's inferred ancestry, once per normalized file (Anton, 2026-12-14: "why did you not
         # highlight correspondence with it in reports?"). Each section counts its read rows by whether their
         # studies include it; a row says so beside its population.
-        ancestry_record = sample_ancestry(modules_dir.parent)
+        #
+        # A sample of another species gets none of the three steps below (`species_report_notes`): the
+        # ancestry panels, the Ensembl snapshot and the PGS Catalog are human, and each would answer for a
+        # dog's file with a human answer. The species is the run's own, from its manifest.
+        other_species = species_report_notes(manifest.species if manifest else None)
+        off = other_species.get("notes", {})
+        ancestry_record = None if "ancestry" in off else sample_ancestry(modules_dir.parent)
         superpopulation = usable_superpopulation(ancestry_record)
         for section in ([longevity_data] if longevity_data else []) + other_modules_data:
             rows = section["variants"] if "variants" in section else [
                 v for c in section["categories"].values() for v in c["variants"]]
-            section["summary"]["ancestry_counts"] = apply_ancestry_match(rows, superpopulation)
+            counts = apply_ancestry_match(rows, superpopulation)
+            # No counts where ancestry was not asked: "could not be inferred" would be said of a step not run.
+            section["summary"]["ancestry_counts"] = None if "ancestry" in off else counts
             # What kind of variant each row is, from the local Ensembl snapshot (RM19; Anton, 2026-12-14).
-            apply_variant_biology(rows)
+            if "ensembl" not in off:
+                apply_variant_biology(rows)
             # The polygenic scores the module declares, scored for this sample (RM16; Anton, 2026-12-16).
-            section["pgs_scores"] = module_pgs_scores(
+            section["pgs_scores"] = [] if "prs" in off else module_pgs_scores(
                 modules_dir.parent, section["module_name"], module_infos.get(section["module_name"]), superpopulation)
 
         # Phenotype modules are named in the provenance table too, so a saved report ties a phenotype
@@ -4702,10 +4757,14 @@ def build_report_context(
             module_display_names=MODULE_DISPLAY_NAMES,
             umami_script_tag=umami_script_tag(),
             # The sample's directory holds `modules/` and the PRS checkpoint side by side.
-            prs_traits=build_prs_section(merge_prs_rows(
+            prs_traits=build_prs_section([] if "prs" in off else merge_prs_rows(
                 load_prs_results(modules_dir.parent),
                 requested_prs_rows(modules_dir.parent, pgs_ids or [], superpopulation))),
+            # Empty for a human sample; else the species in words and what the report leaves out for it.
+            other_species=other_species,
         )
+        if other_species:
+            _without_ai_links(context)
 
         return {
             "context": context,
@@ -4714,6 +4773,8 @@ def build_report_context(
             "sections": ([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data,
             "model_sections": model_modules,
             "ancestry_record": ancestry_record,
+            "other_species": other_species,
+            "reference_genome": manifest.reference_genome if manifest else None,
         }
 
 
@@ -4729,7 +4790,8 @@ def generate_longevity_report(
     manifest beside it. Returns the report's path."""
     with start_action(action_type="generate_longevity_report", modules_dir=str(modules_dir)):
         built = build_report_context(modules_dir, module_names, user_name, sample_name, pgs_ids)
-        html = report_environment().get_template("longevity_report.html.j2").render(**built["context"])
+        environment = report_environment(human_links=not built["other_species"])
+        html = environment.get_template("longevity_report.html.j2").render(**built["context"])
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(strip_indentation(html), encoding="utf-8")
         write_run_manifest(
@@ -4741,6 +4803,8 @@ def generate_longevity_report(
                 sections=built["sections"],
                 sample_ancestry=built["ancestry_record"],
                 model_sections=built["model_sections"],
+                other_species=built["other_species"],
+                reference_genome=built["reference_genome"],
             ),
             output_path,
         )

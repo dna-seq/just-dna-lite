@@ -195,6 +195,8 @@ def build_run_manifest(
     sections: list[dict],
     sample_ancestry: Optional[dict] = None,
     model_sections: Optional[list[dict]] = None,
+    other_species: Optional[dict] = None,
+    reference_genome: Optional[str] = None,
 ) -> dict:
     """The manifest for one report. ``sections`` are the per-module view models the template rendered
     (generic, Longevity Map's pathway form, pharmacogenomics); ``registry_ids`` maps a module name to
@@ -233,6 +235,12 @@ def build_run_manifest(
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "report_code": report_code_revision(),
         "sample_ancestry": sample_ancestry,
+        # The assembly the run's positions were read on, and, for a sample of another species, the species
+        # and each step the report left out for it with its reason (`report_logic.species_report_notes`);
+        # null for a human sample.
+        "reference_genome": reference_genome,
+        "species": (other_species or {}).get("species_id"),
+        "steps_off": (other_species or {}).get("notes") or None,
         "modules": modules,
         "rows": rows,
         # A module's own polygenic scores (its pgs.parquet), as its section showed them; RM16.

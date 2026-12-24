@@ -17,7 +17,8 @@ from just_dna_pipelines.annotation.chromosomes import (
     rewrite_chromosome_column_to_chr_prefixed,
     get_input_chrom_style_and_values,
 )
-from just_dna_pipelines.annotation.builds import build_metadata, require_analysable
+from just_dna_pipelines.annotation.builds import UnsupportedBuildError, build_metadata, require_analysable
+from just_dna_pipelines.species import capability_refusal
 from just_dna_pipelines.annotation.configs import AnnotationConfig, remove_duckdb_temp_dir
 from just_dna_enricher.locations import EnsemblGroupReleaseError, ensembl_group_dir
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_ensembl_parquet_dir
@@ -169,6 +170,11 @@ def annotate_vcf_with_ensembl(
                 "(normalize_vcf_job, or select it in the web UI)."
             )
         parquet_build = require_analysable(config.species, config.reference_genome, normalized_parquet.parent)
+        # The Ensembl snapshot is the human one: joined to another species' positions it would annotate a dog's
+        # variant with whatever human variant sits at the same number.
+        no_ensembl = capability_refusal(config.species, "ensembl")
+        if no_ensembl:
+            raise UnsupportedBuildError(no_ensembl)
         logger.info(f"Using normalized parquet: {normalized_parquet}")
         input_dataframe = pl.scan_parquet(normalized_parquet)
 
@@ -343,6 +349,11 @@ def annotate_vcf_with_duckdb(
                 "(normalize_vcf_job, or select it in the web UI)."
             )
         parquet_build = require_analysable(config.species, config.reference_genome, normalized_parquet.parent)
+        # The Ensembl snapshot is the human one: joined to another species' positions it would annotate a dog's
+        # variant with whatever human variant sits at the same number.
+        no_ensembl = capability_refusal(config.species, "ensembl")
+        if no_ensembl:
+            raise UnsupportedBuildError(no_ensembl)
         logger.info(f"Using normalized parquet: {normalized_parquet}")
         input_lf = pl.scan_parquet(normalized_parquet)
         

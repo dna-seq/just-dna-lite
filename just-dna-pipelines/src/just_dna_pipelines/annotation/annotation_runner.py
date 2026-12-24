@@ -19,7 +19,12 @@ from dagster import AssetKey, AssetRecordsFilter, DagsterInstance, Definitions
 from filelock import FileLock
 from pydantic import BaseModel, Field
 
-from just_dna_pipelines.annotation.assets import NORMALIZATION_VERSION, user_vcf_partitions
+from just_dna_pipelines.annotation.assets import (
+    NORMALIZATION_VERSION,
+    normalization_species,
+    saved_sample_statement,
+    user_vcf_partitions,
+)
 from just_dna_pipelines.annotation.hf_modules import AnnotationManifest, species_refusal
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
 from just_dna_pipelines.module_config import _load_config
@@ -87,7 +92,9 @@ def normalized_parquet_is_current(
     this code's `NORMALIZATION_VERSION` (none recorded reads as 1, written before the version existed),
     the file is on disk, and it is not empty. An empty normalized genome is never legitimate — it is
     the signature of an earlier broken run whose config hash did not change, so it is treated as
-    stale and the run self-heals.
+    stale and the run self-heals. It was also read as the species the sample's details give now
+    (`assets.normalization_species`): a dog's file prepared before its species was set was read as a person's,
+    and is prepared again.
     """
     current_hash = _load_config().quality_filters.config_hash()
     result = instance.fetch_materializations(
@@ -107,6 +114,10 @@ def normalized_parquet_is_current(
     version = materialization.metadata.get("normalization_version")
     stored_version = int(version.value) if version is not None and hasattr(version, "value") else 1
     if stored_hash != current_hash or stored_version != NORMALIZATION_VERSION or not normalized_path.exists():
+        return False
+    read_as = materialization.metadata.get("normalized_as_species")
+    stored_species = str(read_as.value) if read_as is not None and hasattr(read_as, "value") else ""
+    if stored_species != normalization_species(saved_sample_statement(instance, partition_key)[0]):
         return False
     return not parquet_is_empty(normalized_path)
 

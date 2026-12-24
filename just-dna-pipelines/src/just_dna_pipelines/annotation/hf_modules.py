@@ -1290,6 +1290,16 @@ class AnnotationManifest(BaseModel):
     # Where the outputs were written. Stated rather than reconstructed from `modules[0]`, which is
     # not there to reconstruct from when every selected module was skipped.
     output_dir: str = ""
+    # The sample's species as its details gave it, the vocabulary id it resolves to, and the assembly its
+    # positions were read on (`builds.analysed_build`). `steps_off` names each step this run and its report
+    # leave out for the species, with the reason (`species.steps_off`); empty for a human sample. All absent
+    # from a manifest written before other species were read, which was a human run.
+    species: Optional[str] = None
+    species_id: Optional[str] = None
+    reference_genome: Optional[str] = None
+    # For a sample of another species, how its assembly is known (`species_assemblies.KnownFrom`).
+    assembly_known_from: Optional[str] = None
+    steps_off: dict[str, str] = {}
     modules: list[ModuleOutputMapping]
     # Modules asked for that produced no output, by name → reason: an unjoinable lead family
     # (skipped) or an error (failed). Absent from `modules`, so recorded here instead of lost.

@@ -22,6 +22,23 @@ that restoration would read as a reference call. The lift path does not run `jus
 splits multi-allelic sites: the frame's `genotype` is the site's called alleles, and a split site reads
 its `0` as REF where it is the other ALT (the fault `rejoin_split` undoes).
 
+**A sample of another species** (`species`, one `species_assemblies` has a table for: dog, cat, cow, horse,
+mouse) takes none of that path. just-vcf names human assemblies only, so its label is null for such a file,
+and a null label read as GRCh38 is what this must never be: the assembly is named from the header's chromosome
+lengths against the species' own assemblies, else from the reference file the header itself names, else from
+the assembly the sample's details state (`species_assemblies.decide_build`), and a file whose assembly cannot
+be named is refused. It is never lifted. A file whose chromosomes just-vcf renamed to another's (bare `23`
+read as PLINK's X) is read again from a copy that names them apart (`rewrite_contigs`, removed afterwards);
+a chromosome it left its `chr` on, or one named by its sequence accession (`NC_058368.1`), is written by the
+species' own name; a file none of whose contigs is a chromosome of the species is refused, naming them. The
+facet record then carries `species`, our `assembly_label` with `assembly_label_by: "just-dna-lite"`,
+`assembly_known_from` (`contig_lengths`, `caller_reference` or `declared`), `contigs_renamed`,
+`contigs_rewritten_before_reading` and `contigs_unmapped`. The other way round, a human sample (or one of no
+stated species) whose header names a dog's assembly is refused, not read as GRCh38.
+
+**A file of several samples** is refused with their names (`MultiSampleVcfError`) unless `vcf_sample` names
+the one to read; none is taken silently.
+
 The frame: `chrom` canonical (`MT` for the mitochondrion, `chr` gone from the primary contigs), `start`
 and `end` UInt32 and 1-based, `rsid` the IDs joined with `;`, `ref` as the file wrote it, `alt` the ALTs
 joined with `|` (a gVCF's `<NON_REF>` is `<*>`), `qual` Float64, `filter` joined with `;` (`""` for
@@ -30,24 +47,53 @@ only), `PS`, `AD`, and `genotype`, the called alleles sorted.
 """
 import json
 from pathlib import Path
+from typing import Callable
 
 import just_vcf
 import polars as pl
 from pydantic import BaseModel, Field
 
-from just_dna_pipelines.annotation.builds import LIFTABLE_BUILDS, TARGET_BUILD, UnsupportedBuildError
+from just_dna_pipelines.annotation.builds import (
+    LABELLED_BY_US,
+    LIFTABLE_BUILDS,
+    TARGET_BUILD,
+    ContigNamesError,
+    UnsupportedBuildError,
+)
 from just_dna_pipelines.annotation.liftover import LiftoverInputs, ensure_just_vcf_cache_dir, liftover_problems
 from just_dna_pipelines.annotation.restoration import (
     FILTERED_OUT_CALLS_NAME,
     FILTERED_OUT_SITES_NAME,
     VCF_FACET_NAME,
 )
+from just_dna_pipelines.annotation.species_assemblies import (
+    KNOWN_FROM_WORDS,
+    PLINK_CODES,
+    chrom_renames,
+    conflated_contigs,
+    decide_build,
+    has_table,
+    known_builds,
+    reference_statements,
+    rewrite_contigs,
+    species_of_header,
+    unmapped_contigs,
+)
 from just_dna_pipelines.module_config import QualityFilters, build_quality_filter_expr
+from just_dna_pipelines.species import HUMAN_ID, SPECIES_BY_ID, SpeciesMatch, resolve_species
 
 NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
 
 #: The command that puts the lift's inputs in place (`just_dna_lite.cli`).
 PREPARE_LIFTOVER_COMMAND = "uv run pipelines prepare-liftover"
+
+
+class MultiSampleVcfError(ValueError):
+    """The file holds several samples and none was named to read (`normalize_vcf`'s `vcf_sample`)."""
+
+
+#: How many unmapped contig names a facet record and a refusal list by name; the count is always whole.
+UNMAPPED_NAMES_SHOWN = 12
 
 
 def build_action(assembly_label: str | None) -> str:
@@ -93,6 +139,11 @@ class NormalizationResult(BaseModel):
     split_rows_left_as_written: int = 0
     reference_blocks: int = 0
     lifted_from: str | None = None
+    species_id: str | None = None
+    assembly_known_from: str | None = None
+    contigs_renamed: dict[str, str] = Field(default_factory=dict)
+    contigs_rewritten: dict[str, str] = Field(default_factory=dict)
+    contigs_unmapped: int = 0
     rows_lifted: int | None = None
     unlifted_reasons: dict[str, int] = Field(default_factory=dict)
     facet: dict = Field(default_factory=dict)
@@ -142,6 +193,9 @@ def normalize_vcf(
     run_tag: str,
     compression: str = "zstd",
     liftover: LiftoverInputs | None = None,
+    species: str | None = None,
+    stated_build: str | None = None,
+    vcf_sample: str | None = None,
 ) -> NormalizationResult:
     """Read `vcf_path`, filter it by `filters`, and write the normalized parquet into `output_dir`.
 
@@ -150,12 +204,46 @@ def normalize_vcf(
     from the site. `run_tag` names the temp files (two runs of one sample can overlap, and a shared temp
     name made one read the other's half-written file). The last replace wins. A GRCh37 file is lifted
     through `liftover`, and refused without it (`build_action`).
+
+    `species` is the sample's species as its details give it (free text, `species.resolve_species`; none is
+    human) and `stated_build` the assembly they state. For a species with an assembly table the build is
+    `_species_build`'s, never `build_action`'s; see the module's docstring. `vcf_sample` names the sample
+    column to read in a file of several.
     """
     ensure_just_vcf_cache_dir()
     output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / NORMALIZED_PARQUET_NAME
+    sample = resolve_species(species)
+    loaded, flagged, left_as_written = _load(vcf_path, vcf_sample)
+    rewritten: dict[str, str] = {}
+    conflated = _conflated(sample, loaded)
+    if not conflated:
+        return _write(vcf_path, loaded, flagged, left_as_written, sample, rewritten, filters, output_dir, run_tag,
+                      compression, liftover, stated_build)
+    # just-vcf merged some of the file's chromosomes into others (bare `23` read as X): read it again from a
+    # copy that writes those names with a prefix. The copy lies beside the output and is removed whatever happens.
+    copy_path = output_dir / f".contigs.{run_tag}.vcf"
+    try:
+        rewrite_contigs(vcf_path, copy_path, sorted(conflated))
+        rewritten = {name: f"chr{name}" for name in sorted(conflated)}
+        loaded, flagged, left_as_written = _load(copy_path, vcf_sample)
+        return _write(vcf_path, loaded, flagged, left_as_written, sample, rewritten, filters, output_dir, run_tag,
+                      compression, liftover, stated_build)
+    finally:
+        copy_path.unlink(missing_ok=True)
 
-    loaded = just_vcf.load(vcf_path)
+
+def _load(vcf_path: Path, vcf_sample: str | None) -> tuple["just_vcf.Loaded", int, int]:
+    """The file as just-vcf reads it, its split rows rejoined: `(loaded, rows flagged, rows left as written)`."""
+    try:
+        loaded = just_vcf.load(vcf_path, sample=vcf_sample)
+    except just_vcf.MultiSampleError as refused:
+        names = just_vcf.vcf_samples(vcf_path)
+        raise MultiSampleVcfError(
+            f"{vcf_path.name} holds {len(names)} samples ({', '.join(names)})"
+            + (f", and {vcf_sample!r} is not one of them" if vcf_sample else "")
+            + ". One genome is read at a time: name the sample to read, or add a file of that one sample. "
+            "None is taken by its position in the file"
+        ) from refused
     flagged = loaded.calls.filter(pl.col("split_signal").is_not_null()).select(pl.len()).collect().item()
     left_as_written = 0
     if flagged:
@@ -163,9 +251,54 @@ def normalize_vcf(
         left_as_written = (
             loaded.calls.filter(pl.col("split_signal").is_not_null()).select(pl.len()).collect().item()
         )
+    return loaded, flagged, left_as_written
+
+
+def _conflated(sample: SpeciesMatch, loaded: "just_vcf.Loaded") -> dict[str, str]:
+    if not has_table(sample.species_id):
+        return {}
+    contig_map = loaded.facets.select("contig_map").collect().row(0, named=True)["contig_map"]
+    return conflated_contigs(sample.species_id or "", contig_map or [])
+
+
+def _rename_batch(renames: dict[str, str]) -> Callable[[pl.Series], pl.Series]:
+    def rename(names: pl.Series) -> pl.Series:
+        return names.cast(pl.String).replace(renames)
+    return rename
+
+
+def _write(
+    vcf_path: Path,
+    loaded: "just_vcf.Loaded",
+    flagged: int,
+    left_as_written: int,
+    sample: SpeciesMatch,
+    rewritten: dict[str, str],
+    filters: QualityFilters,
+    output_dir: Path,
+    run_tag: str,
+    compression: str,
+    liftover: LiftoverInputs | None,
+    stated_build: str | None,
+) -> NormalizationResult:
+    """`normalize_vcf` from the loaded file on: the build, the frame, the filter and the four files."""
+    output_path = output_dir / NORMALIZED_PARQUET_NAME
+
     source_label = loaded.facets.select("assembly_label").collect().item()
     lift: dict | None = None
-    if build_action(source_label) == "lift":
+    header = loaded.facets.select("header_contigs", "contig_map").collect().row(0, named=True)
+    own_build: dict | None = None
+    renames: dict[str, str] = {}
+    unmapped: list[str] = []
+    if has_table(sample.species_id):
+        own_build = _species_build(sample, source_label, header, stated_build, reference_statements(vcf_path))
+        chroms = loaded.calls.select(pl.col("chrom").unique()).collect().to_series().drop_nulls().to_list()
+        renames = chrom_renames(sample.species_id or "", chroms, own_build["assembly_label"])
+        unmapped = unmapped_contigs(sample.species_id or "", chroms, own_build["assembly_label"])
+        _refuse_unreadable_contigs(sample, own_build["assembly_label"], chroms, unmapped)
+    elif sample.species_id == HUMAN_ID and source_label is None:
+        _refuse_another_species_file(sample, header)
+    if own_build is None and build_action(source_label) == "lift":
         loaded, lift = _lift(loaded, source_label, liftover)
     facet_row = loaded.facets.select(_FACET_FIELDS).collect().row(0, named=True)
     facet = {k: (v if not isinstance(v, (list, tuple)) else list(v)) for k, v in facet_row.items()}
@@ -173,8 +306,21 @@ def normalize_vcf(
     if lift is not None:
         facet["lifted_from"] = source_label
         facet["liftover"] = lift
+    if own_build is not None:
+        facet.update(own_build)
+        facet["contigs_renamed"] = renames
+        facet["contigs_rewritten_before_reading"] = rewritten
+        # Scaffolds, and any name that is no chromosome of the species on this assembly: kept as written, on
+        # no module's coordinates. The count is whole, the names the first few.
+        facet["contigs_unmapped"] = {"count": len(unmapped), "names": unmapped[:UNMAPPED_NAMES_SHOWN]}
 
     lf = _frame(loaded.calls)
+    if renames:
+        # One batch at a time, as just-vcf maps its own names (`schema.canonical_chrom_expr`): a plain
+        # `replace` with a mapping is one in-memory step of a streaming plan.
+        lf = lf.with_columns(
+            pl.col("chrom").map_batches(_rename_batch(renames), return_dtype=pl.String, is_elementwise=True)
+        )
     rows_before_filter: int | None = None
     filter_expr = build_quality_filter_expr(filters, lf.collect_schema().names())
     # `filter` keeps only rows where the expression is true, so a null verdict is a drop too.
@@ -227,10 +373,92 @@ def normalize_vcf(
         split_rows_left_as_written=left_as_written,
         reference_blocks=blocks,
         lifted_from=source_label if lift is not None else None,
+        species_id=sample.species_id if own_build is not None else None,
+        assembly_known_from=own_build["assembly_known_from"] if own_build is not None else None,
+        contigs_renamed=renames,
+        contigs_rewritten=rewritten,
+        contigs_unmapped=len(unmapped),
         rows_lifted=lift["rows_lifted"] if lift is not None else None,
         unlifted_reasons=lift["unlifted_reasons"] if lift is not None else {},
         facet=facet_record,
         warnings=list(loaded.warnings),
+    )
+
+
+def _species_build(
+    sample: SpeciesMatch, source_label: str | None, header: dict, stated_build: str | None, reference_said: str
+) -> dict:
+    """What the facet record says of a non-human file's build (`species`, `assembly_label`, how it is known
+    and why); raises where the file cannot be read as that species' on a named assembly.
+
+    Three refusals, each a file that would otherwise be read wrongly: just-vcf named a human assembly for it;
+    just-vcf still gives some of its chromosomes another chromosome's name after the rewrite
+    (`ContigNamesError`); no assembly of the species can be named for it.
+    """
+    species_id = sample.species_id or ""
+    found = SPECIES_BY_ID[species_id]
+    if source_label is not None:
+        raise UnsupportedBuildError(
+            f"the sample is given as {found.label}, but the file's chromosome lengths are those of the human "
+            f"assembly {source_label} (just-vcf); correct the species in the sample's details, or the file"
+        )
+    conflated = conflated_contigs(species_id, header["contig_map"] or [])
+    if conflated:
+        said = ", ".join(f"{source} as {chrom}" for source, chrom in sorted(conflated.items()))
+        raise ContigNamesError(
+            f"this {found.common_name} file names chromosomes in a way just-vcf reads as other chromosomes "
+            f"({', '.join(PLINK_CODES)} are PLINK's codes for the sex chromosomes and the mitochondrion): it "
+            f"read {said}, and a copy with those names prefixed did not keep them apart either. Write the "
+            f"chromosome names with a `chr` prefix (for example `bcftools annotate --rename-chrs`) and add "
+            f"the file again"
+        )
+    decision = decide_build(species_id, header["header_contigs"] or [], stated_build, reference_said)
+    if not decision:
+        raise UnsupportedBuildError(
+            f"no {found.common_name} assembly can be named for this file: {decision.reason}. The app reads "
+            f"{', '.join(known_builds(species_id))} for {found.common_name}; state the file's assembly in the "
+            f"sample's details if it is one of them. It is not read as another assembly, and never as {TARGET_BUILD}"
+        )
+    return {
+        "species": species_id,
+        "assembly_label": decision.label,
+        # just-vcf's two words, for readers of its field: `inferred` from the lengths, else `stated`.
+        "assembly_label_basis": "inferred" if decision.known_from == "contig_lengths" else "stated",
+        "assembly_label_by": LABELLED_BY_US,
+        "assembly_known_from": decision.known_from,
+        "assembly_known_from_words": KNOWN_FROM_WORDS[decision.known_from or "declared"],
+        "assembly_label_reason": decision.reason,
+    }
+
+
+def _refuse_unreadable_contigs(sample: SpeciesMatch, build: str, chroms: list[str], unmapped: list[str]) -> None:
+    """Raise when none of the file's contigs is a chromosome of the species on `build`: every row would lie on
+    a name no module uses, and the run would end with nothing found, as if the animal carried nothing."""
+    if not chroms or len(unmapped) < len(chroms):
+        return
+    found = SPECIES_BY_ID[sample.species_id or ""]
+    shown = ", ".join(unmapped[:UNMAPPED_NAMES_SHOWN]) + (", …" if len(unmapped) > UNMAPPED_NAMES_SHOWN else "")
+    raise ContigNamesError(
+        f"none of this file's {len(unmapped)} contig name(s) is a {found.common_name} chromosome on {build} as "
+        f"the app can read it ({shown}). It reads a chromosome by its name, with or without `chr`, and by its "
+        f"GenBank or RefSeq accession with the version {build} has; with none readable, every result would be "
+        f"empty, so the file is not annotated"
+    )
+
+
+def _refuse_another_species_file(sample: SpeciesMatch, header: dict) -> None:
+    """Raise when a human sample's unlabelled header names another species' assembly: a dog's file saved
+    without a species was read as GRCh38 and matched with the human modules."""
+    named = species_of_header(header["header_contigs"] or [])
+    if named is None:
+        return
+    species_id, build = named
+    found = SPECIES_BY_ID[species_id]
+    given = "human" if sample.status == "recognised" else "not given, which is read as human"
+    raise UnsupportedBuildError(
+        f"the file's chromosome lengths are those of the {found.common_name} assembly {build}, and the "
+        f"sample's species is {given}; set the species to {found.label} in the sample's details. A "
+        f"{found.common_name} file is never read as {TARGET_BUILD}"
     )
 
 

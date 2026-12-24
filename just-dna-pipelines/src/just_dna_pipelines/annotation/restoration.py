@@ -176,6 +176,12 @@ class RestorationContext:
     # Non-empty when the file itself says an absent position is not reference (just-vcf's
     # `absence_means`, VCF_FACET_NAME), or when that record is missing. Restoration is then off.
     absence_refused: str = ""
+    # Non-empty for a sample of a species restoration is not built for (`species.capability_refusal`): the
+    # mask is GIAB's for the human GRCh38, and the whole-genome thresholds (`MIN_WGS_SITES`,
+    # `MIN_WGS_BREADTH`) and the primary contigs were measured on human callsets alone. Restoration is then
+    # off, never run under the "mask unavailable" rule: that rule is the human one without its mask, and no
+    # callset of another species has been measured against it.
+    species_refused: str = ""
 
     @property
     def enabled(self) -> bool:
@@ -197,6 +203,7 @@ class RestorationContext:
             and self.scope == CallsetScope.WGS
             and not self.filtered_out_unknown
             and not self.absence_refused
+            and not self.species_refused
         )
 
     @property
@@ -308,6 +315,7 @@ def build_restoration_context(
     filtered_out_sites: Optional[pl.LazyFrame] = None,
     filtered_out_unknown: str = "",
     absence_refused: str = "",
+    species_refused: str = "",
 ) -> RestorationContext:
     """Collect the sample-side inputs restoration needs, once per run.
 
@@ -318,7 +326,8 @@ def build_restoration_context(
 
     ``filtered_out_sites`` are the ``(chrom, start)`` the quality filter dropped, which restoration
     must treat as emitted; ``filtered_out_unknown`` says why they cannot be known, and turns
-    restoration off (see :class:`RestorationContext`), as does ``absence_refused`` (`absence_refusal`).
+    restoration off (see :class:`RestorationContext`), as does ``absence_refused`` (`absence_refusal`)
+    and ``species_refused`` (a sample of another species: the human mask is then never loaded).
     """
     mode = infer_genotype_input_mode(vcf_lf)
     called_sites = (
@@ -341,6 +350,7 @@ def build_restoration_context(
         and scope == CallsetScope.WGS
         and not filtered_out_unknown
         and not absence_refused
+        and not species_refused
     ):
         hard_regions, hard_regions_reason = load_hard_regions()
     return RestorationContext(
@@ -354,6 +364,7 @@ def build_restoration_context(
         filtered_out_sites=filtered_out,
         filtered_out_unknown=filtered_out_unknown,
         absence_refused=absence_refused,
+        species_refused=species_refused,
     )
 
 

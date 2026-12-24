@@ -45,7 +45,9 @@ from just_dna_pipelines.annotation.resources import (
 )
 from just_dna_pipelines import module_config
 from just_dna_pipelines.species import (
+    HUMAN_ID,
     RequirementSource,
+    Species,
     SpeciesCapabilities,
     SpeciesStatus,
     resolve_species,
@@ -78,7 +80,9 @@ class SampleInfo(BaseModel):
     label: Optional[str] = None
     aliases: list[str] = Field(default_factory=list)
     license: Optional[str] = None
-    reference_genome: str = Field("GRCh38", description="analysed_build, else declared_build, else GRCh38")
+    reference_genome: str = Field("GRCh38", description="analysed_build, else declared_build, else GRCh38; for a "
+                                  "sample of another species never GRCh38: its declared build when that is one "
+                                  "of the species' assemblies, else empty until normalization names it")
     analysed_build: Optional[str] = Field(None, description="The build the normalized parquet is on; null before normalization")
     lifted_from: Optional[str] = Field(None, description="The build normalization lifted the file from, when it did")
     declared_build: Optional[str] = Field(None, description="The build the sample form, else the public genome's config, names")
@@ -135,6 +139,15 @@ def annotated_module_names(modules_dir: Path) -> list[str]:
     })
 
 
+def _declared_or_default(species: Optional[Species], declared: Optional[str]) -> str:
+    """The build to show for a sample not normalized yet: its declared one, else GRCh38, for a human sample
+    (and one whose species the app does not know, as before); for a known other species its declared build
+    only when that is one of the species' assemblies, else nothing. A dog's file is never shown as GRCh38."""
+    if species is None or species.id == HUMAN_ID:
+        return declared or "GRCh38"
+    return declared if declared in species.assemblies else ""
+
+
 def _sample_infos(found: list[tuple[str, Path]]) -> tuple[list[SampleInfo], set[str]]:
     """A `SampleInfo` for each `(user, VCF)`, their details read through one Dagster instance, and the Zenodo
     URLs of the public genomes among them."""
@@ -171,7 +184,7 @@ def _sample_infos(found: list[tuple[str, Path]]) -> tuple[list[SampleInfo], set[
                 label=default.label if default else None,
                 aliases=sorted(default_sample_aliases(default)) if default else [],
                 license=default.license or None if default else None,
-                reference_genome=analysed or declared or "GRCh38",
+                reference_genome=analysed or _declared_or_default(species.species, declared),
                 analysed_build=analysed,
                 lifted_from=parquet_build.lifted_from if parquet_build else None,
                 declared_build=declared,

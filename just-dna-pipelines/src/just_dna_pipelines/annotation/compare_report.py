@@ -634,6 +634,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "sample_name": who, "report_title": f"{who}, side by side", "report_description": description,
                # The people compared, so shared text speaks of their files, never of "your file" (astra's round 2).
                "comparison_labels": labels,
+               # Any member of another species makes the page one without human identifier links.
+               "other_species": next((c["other_species"] for c in ctxs if c.get("other_species")), {}),
                "module_exclusions": [e for c in ctxs for e in c.get("module_exclusions") or []]}
     return {"context": context, "labels": labels, "mismatched": mismatched, "not_compared": not_compared,
             "modules": [m["module_name"] for m in other], "per_person": separate,
@@ -646,7 +648,8 @@ def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, 
     """Render the comparison into ``out_dir`` (a user's folder, never a sample's) with a manifest beside it."""
     with start_action(action_type="write_comparison", samples=[str(d) for d in sample_dirs]):
         built = build_comparison(sample_dirs, labels, user_name, allow_mismatch)
-        html = report_logic.report_environment().get_template("longevity_report.html.j2").render(**built["context"])
+        environment = report_logic.report_environment(human_links=not built["context"].get("other_species"))
+        html = environment.get_template("longevity_report.html.j2").render(**built["context"])
         out_dir.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         path = out_dir / f"comparison_{'_'.join(labels)}_{stamp}.html"

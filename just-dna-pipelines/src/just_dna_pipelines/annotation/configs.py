@@ -301,6 +301,8 @@ class NormalizeVcfConfig(Config, SampleInfo):
     user_name: Optional[str] = None
     compression: str = "zstd"
     sex: Optional[str] = None  # Biological sex for chrY warning (informational only, never filters)
+    # The sample column to read in a VCF of several samples; without it such a file is refused with their names.
+    vcf_sample: Optional[str] = None
 
 
 class ReportConfig(Config):

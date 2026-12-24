@@ -27,6 +27,7 @@ from just_dna_pipelines.agents.module_creator import read_spec_meta
 from just_dna_pipelines.annotation.annotation_runner import REUSE_NORMALIZED_JOB
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.builds import ParquetBuild, analysed_build, build_refusal, prediction_refusal
+from just_dna_pipelines.species import capability_refusal
 from just_dna_pipelines.annotation.hf_modules import (
     DISCOVERED_MODULES,
     MODULE_INFOS,
@@ -1177,7 +1178,8 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         yield
         
         has_hf_modules = bool(self.selected_modules)
-        has_ensembl = self.include_ensembl
+        # The Ensembl snapshot is human: left out for a sample of another species, whatever the toggle says.
+        has_ensembl = self.include_ensembl and not self._selected_species_lacks("ensembl", filename)
 
         job_name = await run_in_compute(analysis_job_name, partition_key, has_hf_modules, has_ensembl)
 
@@ -1629,7 +1631,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         normalized_parquet = self._get_normalized_parquet_path()
         parquet_str = str(normalized_parquet) if normalized_parquet is not None else ""
         ref_genome = self.file_metadata.get(self.selected_file, {}).get("reference_genome", "GRCh38")
-        if self.selected_build_unsupported:
+        if self.selected_build_unsupported or self._selected_species_lacks("prs"):
             return []
         # Grid/sample reset already ran in select_file before remount.
         # Resetting again here would replace the remount-replay fingerprint
@@ -2142,7 +2144,9 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             self.progress_status = ""
             normalized_parquet = self._get_normalized_parquet_path()
             ref_genome = self.file_metadata.get(selected_file, {}).get("reference_genome", "GRCh38")
-            build_refused = bool(self.selected_build_unsupported)
+            # Polygenic scores are the PGS Catalog's, human: no set-up for a species without them, whatever
+            # its modules (`build_refusal` passes a species that has modules).
+            build_refused = bool(self.selected_build_unsupported or self._selected_species_lacks("prs"))
 
         if prs_init_after_normalize and normalized_parquet is not None and not build_refused:
             return [PRSState.initialize_prs_for_file(str(normalized_parquet), ref_genome)]
@@ -2554,6 +2558,13 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         """Check if any modules are selected."""
         return len(self.selected_modules) > 0
 
+    def _selected_species_lacks(self, capability: str, filename: str = "") -> str:
+        """Why the species of `filename` (the selected sample when empty) has no such step
+        (`species.capability_refusal`), or ""."""
+        name = filename or self.selected_file
+        meta = self.file_metadata.get(name, {}) if name else {}
+        return capability_refusal(meta.get("species"), capability)
+
     @rx.var
     def selected_build_unsupported(self) -> str:
         """Why the selected sample cannot be analysed on its build, or "" (`builds.build_refusal`).
@@ -2776,7 +2787,8 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         vcf_path = get_user_input_dir() / self.safe_user_id / self.selected_file
 
         has_hf_modules = bool(self.selected_modules)
-        has_ensembl = self.include_ensembl
+        # The Ensembl snapshot is human: left out for a sample of another species, whatever the toggle says.
+        has_ensembl = self.include_ensembl and not self._selected_species_lacks("ensembl")
         
         self._add_log(f"File: {self.selected_file}")
         if has_hf_modules:

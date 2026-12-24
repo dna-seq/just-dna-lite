@@ -14,7 +14,10 @@ from dagster import (
     MetadataValue,
     DynamicPartitionsDefinition,
     AssetIn,
+    AssetKey,
+    AssetRecordsFilter,
     AssetSpec,
+    DagsterInstance,
     DataVersion,
 )
 
@@ -30,6 +33,8 @@ from just_dna_pipelines.module_config import (
 )
 from just_dna_pipelines.annotation.liftover import default_liftover_inputs
 from just_dna_pipelines.annotation.normalization import normalize_vcf
+from just_dna_pipelines.annotation.species_assemblies import has_table
+from just_dna_pipelines.species import resolve_species
 from just_dna_pipelines.annotation.configs import (
     EnsemblAnnotationsConfig,
     AnnotationConfig,
@@ -226,6 +231,40 @@ def quality_filters_config(context: AssetExecutionContext) -> Output[dict]:
 NORMALIZATION_VERSION = 6
 
 
+def saved_sample_statement(instance: DagsterInstance, partition_key: str) -> tuple[str, str]:
+    """The species and the assembly the sample's details state (`""` where none): the newest
+    `user_vcf_source` materialization's `species` and `reference_genome`, as both UIs save them.
+
+    Normalization asks here, not its run config: no way of starting it passes the species (the select-time
+    run, Start Analysis, the CLI and the MCP worker give the VCF's path alone), and a dog's file must be read
+    as a dog's whichever of them started it.
+    """
+    records = instance.fetch_materializations(
+        records_filter=AssetRecordsFilter(asset_key=AssetKey("user_vcf_source"), asset_partitions=[partition_key]),
+        limit=1,
+    ).records
+    found = records[0].asset_materialization if records else None
+    metadata = found.metadata if found is not None and found.metadata else {}
+
+    def text(name: str) -> str:
+        value = metadata.get(name)
+        return str(getattr(value, "value", value) or "").strip()
+
+    return text("species"), text("reference_genome")
+
+
+def normalization_species(species_text: str | None) -> str:
+    """The species a file is normalized as when that changes how it is read (`species_assemblies`: its own
+    chromosomes and assemblies), else `""`: human, no species given, and species without a table alike.
+
+    Recorded on each `user_vcf_normalized` materialization (`normalized_as_species`) and compared by
+    `annotation_runner.normalized_parquet_is_current`, so a sample whose species was set after its file was
+    prepared is prepared again, without a `NORMALIZATION_VERSION` bump that would redo every human genome.
+    """
+    species_id = resolve_species(species_text).species_id
+    return species_id if species_id is not None and has_table(species_id) else ""
+
+
 @asset(
     description="Normalized VCF as parquet, read by just-vcf: canonical contig names, split "
                 "multi-allelic rows rejoined into sites, genotype from the call, quality-filtered "
@@ -286,6 +325,11 @@ def user_vcf_normalized(
     filters = QualityFilters.model_validate(quality_filters_config)
     logger.info(f"Quality filters: {filters.model_dump()}")
 
+    # The sample's own details first; the run config's `species` is `SampleInfo`'s default unless a caller set it.
+    saved_species, saved_build = saved_sample_statement(context.instance, partition_key)
+    species_text = saved_species or config.species
+    logger.info(f"Species: {species_text!r} (saved: {saved_species!r}); stated assembly: {saved_build!r}")
+
     with resource_tracker("Normalize VCF to Parquet", context=context):
         result = normalize_vcf(
             vcf_path,
@@ -294,6 +338,9 @@ def user_vcf_normalized(
             run_tag=context.run.run_id,
             compression=config.compression,
             liftover=default_liftover_inputs(),
+            species=species_text,
+            stated_build=saved_build or config.reference_genome,
+            vcf_sample=config.vcf_sample,
         )
     output_path = result.output_path
     row_count = result.row_count
@@ -309,6 +356,12 @@ def user_vcf_normalized(
     for warning in result.warnings:
         logger.info(f"just-vcf: {warning}")
     logger.info(f"VCF facet: {result.facet}")
+    if result.species_id is not None:
+        logger.info(
+            f"Read as a {result.species_id} file on {result.facet.get('assembly_label')}, "
+            f"{result.facet.get('assembly_known_from_words')}; contigs renamed: {len(result.contigs_renamed)}, "
+            f"rewritten before reading: {result.contigs_rewritten}, on no chromosome: {result.contigs_unmapped}"
+        )
     if result.lifted_from is not None:
         logger.info(
             f"Lifted from {result.lifted_from} to GRCh38: {result.rows_lifted} rows carried, "
@@ -358,6 +411,10 @@ def user_vcf_normalized(
     metadata_dict["reference_blocks"] = MetadataValue.int(result.reference_blocks)
     metadata_dict["vcf_facet"] = MetadataValue.json(result.facet)
     metadata_dict["lifted_from"] = MetadataValue.text(result.lifted_from or "")
+    metadata_dict["normalized_as_species"] = MetadataValue.text(normalization_species(species_text))
+    if result.assembly_known_from:
+        metadata_dict["assembly"] = MetadataValue.text(str(result.facet.get("assembly_label")))
+        metadata_dict["assembly_known_from"] = MetadataValue.text(result.assembly_known_from)
     if result.lifted_from is not None:
         metadata_dict["rows_lifted"] = MetadataValue.int(result.rows_lifted or 0)
         metadata_dict["unlifted_reasons"] = MetadataValue.json(result.unlifted_reasons)
