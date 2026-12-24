@@ -2422,8 +2422,8 @@ def test_a_heading_s_anchor_is_made_of_its_words(title, slug) -> None:
 
 
 @pytest.mark.parametrize(("design", "shown"), [
-    ("gwas", "genome-wide scan (GWAS)"), ("gwas_meta_analysis", "genome-wide scan (GWAS) meta analysis"),
-    ("meta-analysis of gwas", "meta-analysis of genome-wide scan (GWAS)"), ("GWAS", "genome-wide scan (GWAS)"), ("Mr Smith's cohort", "Mr Smith's cohort"), ("case-control", "case-control"), ("", ""), (None, ""),
+    ("gwas", "genome-wide scan (GWAS)"), ("gwas_meta_analysis", "genome-wide scan (GWAS) meta-analysis (several studies pooled)"),
+    ("meta-analysis of gwas", "meta-analysis (several studies pooled) of genome-wide scan (GWAS)"), ("GWAS", "genome-wide scan (GWAS)"), ("Mr Smith's cohort", "Mr Smith's cohort"), ("case-control", "case-control"), ("", ""), (None, ""),
     ("gwast", "gwast"), ("rct", "RCT"),
 ])
 def test_a_study_design_code_is_written_as_the_acronym_it_is(design, shown) -> None:

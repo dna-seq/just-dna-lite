@@ -1864,7 +1864,9 @@ def study_design_words(design: object) -> str:
     # A genome-wide scan is said in words, the acronym kept after it for professionals: "GWAS" alone still stood under
     # Study design (the module seat's substitute reviewer, sleep 1.0.9, 2026-12-24).
     text = _DESIGN_WORD.sub(lambda m: _DESIGN_ACRONYMS.get(m.group(0), m.group(0)), text)
-    return re.sub(r"\bGWAS\b", "genome-wide scan (GWAS)", text)
+    text = re.sub(r"\bGWAS\b", "genome-wide scan (GWAS)", text)
+    # "meta analysis" said once as what it is (the lead, 2026-12-24: "GWAS meta analysis" could be glossed).
+    return re.sub(r"\bmeta[ -]analys[ie]s\b", "meta-analysis (several studies pooled)", text, flags=re.I)
 
 
 _NOT_SLUG = re.compile(r"[^a-z0-9]+")
