@@ -3512,6 +3512,51 @@ def test_a_read_protective_row_is_tinted_green_and_badged_and_an_inferred_one_is
     assert html.count('<span class="protective-badge">Protective</span>') == 1
 
 
+def _called(**fields: object) -> dict:
+    return {"ref": "G", "alt": "A", "GT": "0/1", "GQ": 99, "DP": 40, "AD": [21, 19], "qual": 50.0, "filter": "PASS",
+            "PS": None, **fields}
+
+
+@pytest.mark.parametrize(("fields", "reasons"), [
+    ({}, []),
+    ({"DP": 14}, ["only 14 reads"]),
+    ({"DP": 15}, []),
+    ({"GQ": 19}, ["GQ 19"]),
+    ({"GQ": 20}, []),
+    ({"AD": [31, 9]}, ["only 22% of the reads"]),
+    ({"AD": [30, 10]}, []),                      # exactly a quarter is not under a quarter
+    ({"GT": "1/1", "AD": [1, 39]}, []),          # one letter twice: no share to judge
+    ({"GT": "1|2", "alt": "A|T", "AD": [0, 36, 4]}, ["only 10% of the reads"]),
+    ({"DP": 8, "GQ": 5, "AD": [7, 1]}, ["only 8 reads", "GQ 5", "only 12% of the reads"]),
+    ({"DP": None, "GQ": None, "AD": None}, []),  # a field the file does not state is unknown, never low
+], ids=["fine", "few-reads", "depth-at-limit", "low-gq", "gq-at-limit", "uneven", "share-at-limit", "hom", "two-alts",
+        "all-three", "unstated"])
+def test_a_reading_is_weak_only_for_what_the_caller_states(fields: dict, reasons: list[str]) -> None:
+    """Anton, 2026-12-24: the caller's confidence must be shown. One reason per fact, in order, none for a gap."""
+    got = report_logic.caller_confidence(_called(**fields))
+    assert got is not None and len(got["weak"]) == len(reasons)
+    assert all(want in said for want, said in zip(reasons, got["weak"]))
+
+
+def test_the_caller_numbers_name_each_letter_and_an_inferred_genotype_has_none() -> None:
+    got = report_logic.caller_confidence(_called(GT="1|2", alt="A|T", AD=[0, 36, 4], PS=1234))
+    assert got["reads_per_letter"] == [{"letter": "G", "reads": 0}, {"letter": "A", "reads": 36}, {"letter": "T", "reads": 4}]
+    assert got["phased"] is True and got["phase_set"] == 1234 and got["minor_share"] == 0.1
+    assert report_logic.caller_confidence(_called(**{report_logic.EVIDENCE_COLUMN: report_logic.EVIDENCE_RESTORED})) is None
+    assert report_logic.caller_confidence({"ref": "G"}) is None
+
+
+def test_a_weak_reading_is_marked_in_the_row_and_its_numbers_sit_in_the_details() -> None:
+    weak = _build_variant({**_effect_row("rs1", ["G", "A"], 1.3, "OR", unit="per copy"), **_called(DP=9, AD=[8, 1])}, {})
+    fine = _build_variant({**_effect_row("rs2", ["G", "A"], 1.3, "OR", unit="per copy"), **_called()}, {})
+    assert len(weak["caller"]["weak"]) == 2 and fine["caller"]["weak"] == []
+    apply_effect_bars([weak, fine])
+    html = _render(other_modules=[_module_data([weak, fine])])
+    assert html.count('class="weak-call"') == 1 and html.count("A weak reading: only 9 reads") == 2  # the mark's hint, the details
+    assert html.count('<tr class="caller-row">') == 2
+    assert "G: 21, A: 19" in html and "G: 8, A: 1" in html
+
+
 def test_a_trait_module_marks_nothing() -> None:
     variants = [_risk_row("rs1", "risk"), _risk_row("rs2", "neutral")]
     assert report_logic.apply_risk_order(variants, False, "m") == []

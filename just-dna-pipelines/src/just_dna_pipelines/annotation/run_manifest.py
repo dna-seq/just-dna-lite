@@ -107,6 +107,8 @@ def _variant_record(module: str, variant: dict) -> dict:
         "gene": variant.get("gene") or None,
         "genotype": variant.get("genotype_str") or None,
         "call_status": _call_status(variant),
+        # The caller's numbers for a read genotype and why its reading is marked weak; None when inferred.
+        "caller": variant.get("caller"),
         "effect_allele": variant.get("effect_allele") or None,
         "effect_copies": variant.get("effect_copies"),
         "result": variant.get("phenotype") or None,

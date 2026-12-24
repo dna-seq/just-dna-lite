@@ -218,6 +218,18 @@ def _check_bar(where: str, row: Node, record: Optional[dict]) -> list[Finding]:
     return out
 
 
+def _check_weak_reading(where: str, row: Node, record: Optional[dict]) -> list[Finding]:
+    """A row is marked a weak reading exactly where the run's own record of the caller's numbers gives a reason
+    (`report_logic.caller_confidence`); not judged for a row the manifest does not hold (a comparison's)."""
+    if record is None or "caller" not in record:
+        return []
+    marked = bool(row.find_all("span", "weak-call"))
+    reasons = (record.get("caller") or {}).get("weak") or []
+    ok = marked is bool(reasons)
+    return [Finding("weak_reading", "passed" if ok else "failed", where,
+                    f"marked weak: {marked}; the run records {len(reasons)} reason(s)" + (f": {'; '.join(reasons)}" if reasons else ""))]
+
+
 _PER_COPY_WORDS = re.compile(r"/\s*copy\b|per copy\b", re.I)
 
 
@@ -599,6 +611,7 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
                 findings.extend(_check_evidence(where, evidence[0], _studies(detail) if detail is not None else []))
                 findings.extend(_check_ancestry(where, evidence[0], record))
             findings.extend(_check_bar(where, tr, record))
+            findings.extend(_check_weak_reading(where, tr, record))
             findings.extend(_check_per_copy_agreement(where, record))
             findings.extend(_check_study_estimate(where, tr, record))
     if manifest is not None and tables:

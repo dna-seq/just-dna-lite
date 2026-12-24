@@ -448,7 +448,10 @@ def detail_groups(pos: dict, labels: list[str]) -> list[dict]:
             reason = text.split(": ", 1)[1] if text.startswith(f"{label}: ") else text
             key = ("missing", reason)
             made = {"kind": "missing", "text": reason}
-        group = groups.setdefault(key, {**made, "labels": [], "slots": []})
+        group = groups.setdefault(key, {**made, "labels": [], "slots": [], "callers": []})
+        if cell is not None:
+            # Each person's own numbers from the caller: people share a block, never a reading.
+            group["callers"].append({"label": label, "caller": cell.get("caller")})
         group["labels"].append(label)
         group["slots"].append(slot)
     out = list(groups.values())

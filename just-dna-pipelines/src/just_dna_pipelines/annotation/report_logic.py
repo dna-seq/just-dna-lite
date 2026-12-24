@@ -2454,6 +2454,63 @@ def _display_tiebreak(variant: dict) -> tuple[str, ...]:
     )
 
 
+# Under these a reading is marked weak (the lead, 2026-12-24, on Anton's "the caller's confidence must be shown").
+# Marks only: nothing is dropped or re-judged here, the quality filter already decided what counts as read.
+WEAK_DEPTH = 15           # fewer reads than this cover the position
+WEAK_GENOTYPE_QUALITY = 20  # GQ under this: the caller gives more than 1 chance in 100 that the genotype is wrong
+WEAK_HET_SHARE = 0.25     # a two-letter result where one letter has under this share of the reads
+
+
+def _number(value: object) -> Optional[float]:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return None if isinstance(value, float) and math.isnan(value) else float(value)
+    return None
+
+
+def caller_confidence(row: dict) -> Optional[dict]:
+    """How surely the sequencer's caller read this position, from the VCF fields the run's output keeps on every
+    row (QUAL, FILTER, GT, GQ, DP, AD, PS), with the reasons a reading is weak (Anton, 2026-12-24).
+
+    None for an inferred genotype (there is no record to quote) and for a row carrying none of the fields.
+    ``weak`` lists each reason in plain words: few reads (`WEAK_DEPTH`), a low genotype quality
+    (`WEAK_GENOTYPE_QUALITY`), or a two-letter result whose rarer letter has under `WEAK_HET_SHARE` of the reads
+    of the two letters called. A field the file does not state is None and never weak: unknown is not low.
+    """
+    if row.get(EVIDENCE_COLUMN) == EVIDENCE_RESTORED:
+        return None
+    depth, gq, qual = _number(row.get("DP")), _number(row.get("GQ")), _number(row.get("qual"))
+    reads = [int(n) for n in (row.get("AD") or []) if _number(n) is not None]
+    letters = [str(row.get("ref") or "")] + [a for a in str(row.get("alt") or "").split("|") if a]
+    gt = str(row.get("GT") or "")
+    filt = str(row.get("filter") or "").strip()
+    if depth is None and gq is None and qual is None and not reads and not gt and not filt:
+        return None
+    per_letter = [{"letter": letters[i] if i < len(letters) and letters[i] else f"letter {i + 1}", "reads": n}
+                  for i, n in enumerate(reads)]
+    weak: list[str] = []
+    if depth is not None and depth < WEAK_DEPTH:
+        weak.append(f"only {int(depth)} reads cover this position (under {WEAK_DEPTH})")
+    if gq is not None and gq < WEAK_GENOTYPE_QUALITY:
+        weak.append(f"the caller's confidence in these two letters is low (GQ {int(gq)}, under {WEAK_GENOTYPE_QUALITY})")
+    called = [int(i) for i in re.split(r"[/|]", gt) if i.isdigit()]
+    share = None
+    if len(called) == 2 and called[0] != called[1] and all(i < len(reads) for i in called):
+        pair = reads[called[0]] + reads[called[1]]
+        if pair:
+            share = min(reads[called[0]], reads[called[1]]) / pair
+            if share < WEAK_HET_SHARE:
+                weak.append(f"one of the two letters is in only {round(share * 100)}% of the reads "
+                            f"(under {round(WEAK_HET_SHARE * 100)}%)")
+    return {
+        "depth": None if depth is None else int(depth), "genotype_quality": None if gq is None else int(gq),
+        "call_quality": qual, "filter": filt or None, "reads_per_letter": per_letter,
+        "minor_share": None if share is None else round(share, 3),
+        "phased": "|" in gt, "phase_set": row.get("PS"), "weak": weak,
+    }
+
+
 def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) -> dict:
     """The view model for one annotated variant, shared by every report shape.
 
@@ -2539,6 +2596,8 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         # sequenced one carry different weight and the reader has to be able to see which is which.
         "restored": row.get(EVIDENCE_COLUMN) == EVIDENCE_RESTORED,
         "restored_flank_bp": row.get(FLANK_COLUMN),
+        # The caller's own numbers for a read genotype, and why a reading is weak (`caller_confidence`).
+        "caller": caller_confidence(row),
         # How many loci the authored key resolved onto (format 0.6, RM87 — `locus_count`, stamped by
         # the compiler, `1` on a row that was not expanded). `> 1` means the module authored **one**
         # row for an rsID that resolves to several positions, so the compiler paired that genotype
@@ -3804,6 +3863,8 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
         loader=jinja2.FileSystemLoader(str(Path(__file__).parent / "templates")),
         autoescape=True,
     )
+    env.globals["weak_depth"] = WEAK_DEPTH
+    env.globals["weak_gq"] = WEAK_GENOTYPE_QUALITY
     env.filters["weight_color"] = _weight_color
     env.filters["pgx_evidence"] = pgx_evidence_label
     env.filters["heritability_words"] = heritability_words
