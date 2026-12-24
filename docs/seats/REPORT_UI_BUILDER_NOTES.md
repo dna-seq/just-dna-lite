@@ -3,6 +3,22 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at ~13:30 CET, 2026-12-24 (read this first)
+
+- **c1d4f53 on `cohort-ui`: the cohort-page faults** of the lead's 654662229, 654666312, 654668626 (link landing,
+  raw caller markup, unit cut at a comma, per-G-allele units, heritability bounds, tier legend, small wordings), on
+  the lead's cherry-picked checks 3925c32 and b9941a9. Told the lead (654671554), who gives it to the module seat.
+- **The seven-person page sent this morning** has 232,330 tags shown as text and 511 contradicting study cells
+  (`runs/final7/sent-recheck.log`). Anton told in `comparison report` (654674921), with a picture. **Corrected page:
+  `runs/final7/fixed/` (job script `fixed7.sbatch`), 0 failed of 141,594, 21 tabs clicked
+  (`runs/seven-dm/check.py`). Open step: when `runs/final7/fixed-check/links.log` ends with no MISSED, zip it and
+  send under 654674921 and by one direct message to Livia, Oksana Lobko, Winternewt, Anton and the lead, as 654617447
+  did.**
+- The curation lead added a `bound` status to `heritability.csv` (654670471): read it in `estimate_bar` (words only,
+  like the README path's `_HERITABILITY_BOUND`). Not done.
+- Branch needs a rebase onto origin/main before the push (desk #249; issue 50's fix fbecd77 is there).
+- Context was past 300k at this point: reset after the send.
+
 ## State at ~11:00 CET, 2026-12-24 (after a /clear; Anton away, unattended; the "11:45" heading below was written at ~10:40)
 
 - **The curator's `short` cells (f2607f68, 654640559) render where asked**: Lipid's three twin lines read "Good cholesterol,
