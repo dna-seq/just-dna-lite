@@ -1,0 +1,155 @@
+"""The ancestry models' stored answers in a report (`annotation/ancestry_report.py`, `ancestry_section.html.j2`;
+Anton, 2026-12-24: "Do you also add ancestry to the report html?"). Answers are written with the store's own
+`write_record`, keyed on a normalized file made for the test, and read back through the API's reader."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from html.parser import HTMLParser
+from pathlib import Path
+
+import pytest
+
+from just_dna_pipelines.ancestry.models import FINE_POPULATION, GNOMAD_MIXTURE, MODELS, SUPERPOPULATION
+from just_dna_pipelines.ancestry.results import ModelRecord, normalized_key, write_record
+from just_dna_pipelines.annotation.ancestry_report import PALETTE, ancestry_models_view, percent_words
+from just_dna_pipelines.annotation.report_logic import report_environment
+from just_dna_pipelines.sample_ancestry import NORMALIZED_PARQUET_NAME
+
+
+def _sample(root: Path, name: str) -> Path:
+    folder = root / name
+    folder.mkdir(parents=True)
+    (folder / NORMALIZED_PARQUET_NAME).write_bytes(b"PAR1" + name.encode() + b"PAR1")
+    return folder
+
+
+def _store(folder: Path, model_id: str, result: dict) -> None:
+    key = normalized_key(folder)
+    assert key is not None
+    write_record(folder, ModelRecord(model=model_id, model_version=MODELS[model_id].version, status="computed",
+                                     computed_at=datetime(2026, 12, 24, 14, tzinfo=timezone.utc).isoformat(),
+                                     normalized_file=key, result=result))
+
+
+def _fine(ranked: list[tuple[str, float]], close: bool) -> dict:
+    name = {g.id: g.name for g in FINE_POPULATION.groups}
+    return {"ranked": [{"label": label, "name": name[label], "probability": p} for label, p in ranked],
+            "broad_group": "EUR", "broad_group_name": "European",
+            "broad_groups": [{"group": "EUR", "name": "European", "probability": 0.95}],
+            "distance": 9.3, "distance_threshold": 7.7, "close_to_panel": close,
+            "note": "" if close else "This genome is not close to any population in the panel: far.",
+            "sites": {"panel": 100, "used": 90, "observed": 50, "absent_read_as_reference": 40, "unusable": 10}}
+
+
+def _mixture(shares: dict[str, float]) -> dict:
+    name = {g.id: g.name for g in GNOMAD_MIXTURE.groups}
+    return {"shares": [{"group": g, "name": name[g], "share": s, "low": None, "high": None} for g, s in shares.items()],
+            "markers": {"in_table": 100, "used": 95, "called": 60, "restored": 35, "absent": 5, "unreadable": 0},
+            "converged": True, "reading": "A share is like a group, never evidence of that ancestry."}
+
+
+@pytest.fixture()
+def two_people(tmp_path: Path) -> list[tuple[str, Path, None]]:
+    anton, livia = _sample(tmp_path, "anton"), _sample(tmp_path, "livia")
+    eur = [g.id for g in FINE_POPULATION.groups if g.region == "EUR"]
+    _store(anton, FINE_POPULATION.id, _fine([(eur[0], 0.92), (eur[1], 0.05)], close=False))
+    _store(livia, FINE_POPULATION.id, _fine([(eur[2], 0.89), (eur[0], 0.06)], close=True))
+    _store(anton, GNOMAD_MIXTURE.id, _mixture({"nfe": 0.78, "fin": 0.17, "asj": 0.05, "eas": 0.0}))
+    _store(livia, GNOMAD_MIXTURE.id, _mixture({"nfe": 0.62, "asj": 0.24, "fin": 0.14, "eas": 0.0}))
+    return [("Anton", anton, None), ("Livia", livia, None)]
+
+
+def test_nothing_computed_shows_nothing(tmp_path: Path) -> None:
+    assert ancestry_models_view([("Anton", _sample(tmp_path, "a"), None)]) == []
+
+
+def test_every_model_is_listed_and_one_not_computed_says_so(two_people) -> None:
+    view = ancestry_models_view(two_people)
+    assert [m["id"] for m in view] == list(MODELS)
+    superpop = next(m for m in view if m["id"] == SUPERPOPULATION.id)
+    assert {p["status"] for p in superpop["people"]} <= {"not_computed", "not_installed"}
+    assert [p["label"] for p in superpop["people"]] == ["Anton", "Livia"]
+
+
+def test_a_group_has_one_colour_for_everyone_assigned_as_the_answers_rank_them(two_people) -> None:
+    view = {m["id"]: m for m in ancestry_models_view(two_people)}
+    mixture = view[GNOMAD_MIXTURE.id]["people"]
+    colour = [{r["label"]: r["colour"] for r in p["answer"]["rows"]} for p in mixture]
+    for group in ("nfe", "fin", "asj"):
+        assert colour[0][group] == colour[1][group]
+    # Anton's ranking comes first: nfe, fin, asj take the first three colours; a share of nothing is grey.
+    assert [colour[0][g] for g in ("nfe", "fin", "asj")] == list(PALETTE[:3])
+    assert colour[0]["eas"] == colour[1]["eas"] != PALETTE[3]
+    # The stacked bar holds the shares there are, largest first, in the rows' colours.
+    stack = mixture[1]["answer"]["stack"]
+    assert [r["label"] for r in stack] == ["nfe", "asj", "fin"]
+    fine = view[FINE_POPULATION.id]["people"]
+    by_label = [{r["label"]: r["colour"] for g in p["answer"]["regions"] for r in g["rows"]} for p in fine]
+    shared = set(by_label[0]) & set(by_label[1])
+    assert shared and all(by_label[0][x] == by_label[1][x] for x in shared)
+
+
+def test_a_population_answer_not_close_is_muted_and_listed_as_nearest_under_its_region(two_people) -> None:
+    fine = next(m for m in ancestry_models_view(two_people) if m["id"] == FINE_POPULATION.id)["people"]
+    anton, livia = fine[0]["answer"], fine[1]["answer"]
+    assert (anton["lead"], anton["muted"]) == ("not_close", True)
+    assert (livia["lead"], livia["muted"]) == ("closest", False)
+    assert [g["name"] for g in anton["regions"]] == ["European"] and anton["regions"][0]["words"] == "95 %"
+    # The note does not repeat the bold line it stands under.
+    assert anton["note"] == "Far." and "not close" not in anton["note"].lower()
+
+
+class _Text(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.inside, self.depth, self.text = False, 0, []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "section" and ("id", "ancestry") in attrs:
+            self.inside = True
+        if self.inside and tag == "section":
+            self.depth += 1
+
+    def handle_endtag(self, tag):
+        if self.inside and tag == "section":
+            self.depth -= 1
+            self.inside = self.depth > 0
+
+    def handle_data(self, data):
+        if self.inside:
+            self.text.append(data)
+
+
+def _page(**context) -> str:
+    ctx = {"report_title": "R", "report_description": "", "preview_row_limit": 10, "user_name": "t", "sample_name": "s",
+           "longevity": None, "other_modules": [], "pgx_modules": [], "credits": [], "module_provenance": [],
+           "module_exclusions": [], "module_display_names": {}, "umami_script_tag": ""}
+    ctx.update(context)
+    return report_environment().get_template("longevity_report.html.j2").render(**ctx)
+
+
+def test_the_page_shows_each_person_s_answer_in_its_colours(two_people) -> None:
+    html = _page(ancestry_models=ancestry_models_view(two_people))
+    parser = _Text()
+    parser.feed(html)
+    text = " ".join(" ".join(parser.text).split())
+    assert 'data-tab-label="Ancestry"' in html
+    assert "Not close to any population in the panel." in text and "Nearest populations" in text
+    assert "Closest in the panel:" in text
+    assert text.count("A share is like a group, never evidence of that ancestry.") == 2
+    assert percent_words(0.78) in text and percent_words(0.24) in text
+    assert f"background: {PALETTE[0]}" in html and 'class="anc-stack"' in html
+    assert "Not computed for this file yet" in text
+    for name in ("Anton", "Livia"):
+        assert f'data-person="{name}"' in html
+
+
+def test_a_page_without_answers_has_no_ancestry_section() -> None:
+    assert 'id="ancestry"' not in _page(ancestry_models=[])
+    assert 'id="ancestry"' not in _page()
+
+
+def test_a_sample_of_another_species_is_said_to_be_not_assessed(two_people) -> None:
+    people = [two_people[0], ("Rex", two_people[1][1], "Dog (Canis lupus familiaris)")]
+    rex = [m["people"][1] for m in ancestry_models_view(people)]
+    assert {p["status"] for p in rex} == {"not_assessed"} and all(p["reason"] for p in rex)

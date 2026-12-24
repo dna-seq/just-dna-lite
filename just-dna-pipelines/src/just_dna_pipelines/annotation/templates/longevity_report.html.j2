@@ -1050,6 +1050,31 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
     .compare-people td:nth-child(3)::before { content: "Broad group · "; color: var(--muted); }
     .compare-people tr + tr { border-top: 2px solid var(--line-strong); }
 }
+/* The ancestry models' answers (`ancestry_section.html.j2`), coloured as the new UI's Ancestry tab. */
+.anc-model { margin: 1.2rem 0 1.6rem; }
+.anc-model h3 { margin-bottom: 0.2rem; }
+.anc-desc, .anc-ref, .anc-markers { color: #5d6b7a; font-size: 0.92rem; margin: 0.25rem 0; }
+.anc-caveats { margin: 0.4rem 0; padding-left: 1.1rem; color: #7a5a00; font-size: 0.92rem; }
+.anc-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1.2rem; margin-top: 0.8rem; }
+.anc-person h4 { margin: 0 0 0.3rem; }
+.anc-lead { margin: 0.2rem 0; }
+.anc-warn { color: #7a4a00; }
+.anc-note { margin: 0.3rem 0; color: #3d4a57; }
+.anc-stale { color: #b5651d; }
+.anc-list-head { margin: 0.6rem 0 0.1rem; font-size: 0.85rem; font-weight: 700; color: #5d6b7a; }
+.anc-region { display: flex; justify-content: space-between; margin: 0.6rem 0 0.1rem; padding-bottom: 0.15rem; border-bottom: 1px solid #e3e6ea; font-size: 0.85rem; font-weight: 700; color: #3d4a57; }
+.anc-rows { list-style: none; padding: 0; margin: 0.3rem 0; }
+.anc-rows li { display: grid; grid-template-columns: minmax(8rem, 1.3fr) 1fr 5.5rem; align-items: center; gap: 0.5rem; margin: 0.25rem 0; }
+.anc-name { display: flex; align-items: baseline; }
+.anc-swatch { display: inline-block; flex: none; align-self: center; width: 0.85rem; height: 0.85rem; border-radius: 3px; margin-right: 0.45rem; }
+.anc-bar { position: relative; height: 0.7rem; border-radius: 0.35rem; background: #e5e7eb; overflow: hidden; }
+.anc-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0.35rem; }
+.anc-value { text-align: right; font-variant-numeric: tabular-nums; }
+.anc-muted .anc-fill, .anc-muted .anc-swatch { opacity: 0.5; }
+.anc-stack { display: flex; height: 1.1rem; border-radius: 0.55rem; overflow: hidden; background: #e5e7eb; margin: 0.5rem 0 0.6rem; }
+.anc-stack > span { height: 100%; }
+.anc-stack > span + span { border-left: 2px solid #fff; }
+@media (max-width: 600px) { .anc-rows li { grid-template-columns: 1fr 5rem; } .anc-bar { grid-column: 1 / -1; grid-row: 2; } .anc-value { grid-column: 2; grid-row: 1; } .anc-people { grid-template-columns: 1fr; } }
 </style>
 {% if comparison_labels %}<style id="gridLibraryStyle"></style>
 <script id="gridLibrary"></script>
@@ -3247,6 +3272,8 @@ window.addEventListener("scroll", function() {
     {% include "phenotype_section.html.j2" %}
 
     {% include "model_section.html.j2" %}
+
+    {% include "ancestry_section.html.j2" %}
 
     {% include "prs_section.html.j2" %}
 

@@ -1130,6 +1130,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   results off, the details on hover; the overview's *Who is compared* table carries the same line. Read from the
   cached `sample_qc.json` and the facet record beside the sample, never computed in the report: a sample whose
   quality view was never opened states no depth.
+- **The ancestry models' answers have a tab of their own** (`annotation/ancestry_report.py`,
+  `ancestry_section.html.j2`; Anton, 2026-12-24: "Do you also add ancestry to the report html?"): read from each sample's
+  `ancestry.json` through `ancestry.results.sample_state` (computes nothing), shown as the new UI's Ancestry tab shows
+  them: each model's description, caveats and reference, each person's answer (a not-close population answer muted,
+  nearest populations under their region, a mixture as a stacked bar), one colour per group for every person, from the
+  UI's palette. A model not computed, not installed or not assessed says so; no section when nothing is computed. A
+  comparison shows the people side by side. Tests: `just-dna-pipelines/tests/test_ancestry_report.py`.
 - **The section of gene pairs is *Gene types: positions read together*** (`report_logic.GENE_RESULTS_TITLE`: the
   section, its tab, At a glance; Livia, 2026-12-24, read "Combined results", then "Gene results from several
   positions", as a synthesis of every module; it holds only modules with haplotype tables). Where

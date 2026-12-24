@@ -22,6 +22,7 @@ from just_dna_format.vrs import normalize_chrom
 from just_prs.viz import FINE_POPULATION_LABELS, fine_population_label
 
 from just_dna_pipelines.annotation import report_logic
+from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
 from just_dna_pipelines.annotation.grid_library import inline_grid_library
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, unread_sites_path
@@ -813,6 +814,9 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "combined_compare": combined,
                "opening_summaries": summaries,
                "comparison_overview": comparison_overview(other, summaries, ctxs, labels, sample_dirs),
+               # Each person's stored ancestry answers side by side, one colour per group for everyone (Anton, 2026-12-24).
+               "ancestry_models": ancestry_models_view([(label, d, c.get("run_species"))
+                                                        for d, c, label in zip(sample_dirs, ctxs, labels)]),
                # One module compared: the heading and the tab's title name it, not only the people (the module seat's
                # reviewer, 2026-12-24, of a page headed by seven names and no trait).
                "sample_name": who, "report_title": (f"{only_module}: {who}, side by side" if only_module else f"{who}, side by side"),

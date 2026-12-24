@@ -1,0 +1,160 @@
+"""The ancestry models' stored answers as a report shows them (Anton, 2026-12-24: "Do you also add ancestry to the
+report html?").
+
+Read from each sample's ``ancestry.json`` through `ancestry.results.sample_state`, the reader the HTTP API serves:
+nothing is computed here. A report shows the same as the new UI's Ancestry tab (`ui/src/components/AncestryTab.tsx`):
+per model its description, caveats and reference, then each person's answer, a population model's nearest
+populations under their region and a mixture's shares as one stacked bar, each group in one colour for every person
+of the model, assigned in the order the answers rank them. A model not computed for someone says so.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Optional
+
+from just_dna_pipelines.ancestry.models import MODELS, AncestryModel
+from just_dna_pipelines.ancestry.results import ModelState, sample_state
+
+#: The UI's colours (`AncestryTab.tsx`, `PALETTE`), in the same order, so a page and the tab colour alike.
+PALETTE: tuple[str, ...] = ("#2e9e44", "#e8572a", "#3a78c9", "#d0598f", "#c9a227", "#7b4fc4", "#1aa3a3", "#b8473e",
+                            "#5b6abf", "#8c5a3c", "#4f9a7f", "#e08a1e")
+NO_SHARE_COLOUR = "#d4d8dd"
+#: A population model lists at most this many, as the tab does.
+TOP_POPULATIONS = 5
+#: A mixture's share under this is left out of its stacked bar (it would be a hairline).
+MIN_STACK_SHARE = 0.005
+
+REGION_WORDS: dict[str, str] = {
+    "AFR": "African", "AMR": "American", "CSA": "Central and South Asian", "SAS": "South Asian", "EAS": "East Asian",
+    "EUR": "European", "MID": "Middle Eastern and North African", "OCE": "Oceanian",
+}
+
+
+def percent_words(x: float) -> str:
+    """A share as the tab says it: never "0 %" for something there, never "100 %"."""
+    p = x * 100
+    if p >= 99.5:
+        return "over 99 %"
+    if 0 < p < 1:
+        return "under 1 %"
+    return f"{round(p)} %"
+
+
+def rest_of_note(note: str, lead: str) -> str:
+    """The note without an opening that restates the bold line above it, as the tab's `restOfNote` does ("This genome
+    is not close to any population in the panel: it lies further..." reads "It lies further...")."""
+    head, sep, rest = note.partition(": ")
+    if sep and lead.lower() in head.lower():
+        return rest[:1].upper() + rest[1:]
+    return note
+
+
+def _ranked_groups(state: ModelState) -> list[str]:
+    """The groups of one answer, most likely first."""
+    result = state.result or {}
+    if "ranked" in result:
+        return [row["label"] for row in result["ranked"]]
+    shares = sorted(result.get("shares") or [], key=lambda row: -row["share"])
+    return [row["group"] for row in shares if row["share"] > 0]
+
+
+def model_colours(states: list[Optional[ModelState]]) -> dict[str, str]:
+    """A colour per group of one model, over every person's answer in order, the first person's first."""
+    colours: dict[str, str] = {}
+    for state in states:
+        if state is None or state.status != "computed":
+            continue
+        for group in _ranked_groups(state):
+            colours.setdefault(group, PALETTE[len(colours) % len(PALETTE)])
+    return colours
+
+
+def _population_answer(result: dict[str, Any], model: AncestryModel, colours: dict[str, str]) -> dict[str, Any]:
+    """The lead line, the note and the nearest populations under their region."""
+    top = result.get("ranked", [])[:TOP_POPULATIONS]
+    not_close = result.get("close_to_panel") is False
+    unsure = result.get("close_to_panel") is None and result.get("confident") is False
+    region_of = {g.id: g.region for g in model.groups}
+    stated = {g["group"]: g for g in result.get("broad_groups") or []}
+    regions: dict[str, list[dict[str, Any]]] = {}
+    for row in top:
+        regions.setdefault(region_of.get(row["label"]) or "", []).append({
+            "name": row["name"], "label": row["label"], "colour": colours.get(row["label"], NO_SHARE_COLOUR),
+            "share": row["probability"], "words": percent_words(row["probability"]),
+            "width": max(1.0, row["probability"] * 100),
+        })
+    grouped = sorted(
+        ({"region": region,
+          "name": (stated.get(region) or {}).get("name") or REGION_WORDS.get(region, region) or "Other",
+          "share": (stated.get(region) or {}).get("probability") or sum(r["share"] for r in rows),
+          "rows": rows} for region, rows in regions.items()),
+        key=lambda g: -g["share"])
+    for g in grouped:
+        g["words"] = percent_words(g["share"])
+    lead = ("not_close" if not_close else "unsure" if unsure else "closest")
+    return {
+        "kind": "population", "lead": lead, "muted": not_close or unsure,
+        "closest": top[0]["name"] if top else "", "closest_words": percent_words(top[0]["probability"]) if top else "",
+        "note": rest_of_note(result.get("note") or "", "not close to any population") if not_close else (result.get("note") or ""),
+        "broad": result.get("broad_group_name") or result.get("broad_group") or "",
+        "show_list": len(result.get("ranked", [])) > 1 or not_close or unsure,
+        "show_regions": any(g["region"] for g in grouped) and len(result.get("ranked", [])) > 1,
+        "regions": grouped,
+        "sites": result.get("sites"),
+    }
+
+
+def _mixture_answer(result: dict[str, Any], model: AncestryModel, colours: dict[str, str]) -> dict[str, Any]:
+    """The reading sentence (unless the caveats already say it), the stacked bar and every share."""
+    shares = sorted(result.get("shares") or [], key=lambda row: -row["share"])
+    rows = [{"name": row["name"], "label": row["group"], "share": row["share"],
+             "colour": colours.get(row["group"], NO_SHARE_COLOUR) if row["share"] > 0 else NO_SHARE_COLOUR,
+             "words": percent_words(row["share"]), "width": row["share"] * 100,
+             "interval": (f"{percent_words(row['low'])} to {percent_words(row['high'])}"
+                          if row.get("low") is not None and row.get("high") is not None else "")}
+            for row in shares]
+    reading = result.get("reading") or ""
+    return {
+        "kind": "mixture", "muted": False,
+        "reading": "" if reading in model.caveats else reading,
+        "unsettled": result.get("converged") is False,
+        "note": result.get("note") or "",
+        "rows": rows,
+        "stack": [r for r in rows if r["share"] >= MIN_STACK_SHARE],
+        "markers": result.get("markers"),
+    }
+
+
+def _person_answer(state: Optional[ModelState], model: AncestryModel, colours: dict[str, str]) -> dict[str, Any]:
+    """One person's cell: an answer, or why there is none."""
+    if state is None:
+        return {"status": "not_computed", "reason": ""}
+    entry: dict[str, Any] = {"status": state.status, "reason": state.reason, "stale": state.stale,
+                             "computed_at": (state.computed_at or "")[:10]}
+    if state.status == "computed" and state.result:
+        entry["answer"] = (_population_answer if model.kind == "population" else _mixture_answer)(
+            state.result, model, colours)
+    return entry
+
+
+def ancestry_models_view(people: list[tuple[str, Path, Optional[str]]]) -> list[dict[str, Any]]:
+    """Every registered model with each person's stored answer: ``people`` is (label, sample folder, species text).
+
+    Empty when no person has any model computed: a report then says nothing about these models (its rows still name
+    the continental group the evidence is matched against).
+    """
+    # A sample of a species ancestry is not offered for comes back with every model `not_assessed` and the reason.
+    states = [{m.id: m for m in sample_state(folder, species).models} for _, folder, species in people]
+    if not any(m.status == "computed" for s in states for m in s.values()):
+        return []
+    view = []
+    for model in MODELS.values():
+        per_person = [s.get(model.id) for s in states]
+        colours = model_colours(per_person)
+        view.append({
+            "id": model.id, "title": model.title, "description": model.description, "kind": model.kind,
+            "caveats": list(model.caveats), "reference": model.reference.model_dump(),
+            "people": [{"label": label, **_person_answer(state, model, colours)}
+                       for (label, _, _), state in zip(people, per_person)],
+        })
+    return view

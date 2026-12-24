@@ -53,6 +53,7 @@ from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write
 from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, apply_variant_biology
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.sample_ancestry import ancestry_match, sample_ancestry, usable_superpopulation
+from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
 from just_dna_pipelines.species import HUMAN_ID, resolve_species, steps_off
 from just_dna_pipelines.module_config import (
     MODULES_CONFIG,
@@ -5271,6 +5272,11 @@ def build_report_context(
                 requested_prs_rows(modules_dir.parent, pgs_ids or [], superpopulation))),
             # Empty for a human sample; else the species in words and what the report leaves out for it.
             other_species=other_species,
+            # The run's species as its manifest states it (None when unstated), for a comparison's ancestry view.
+            run_species=manifest.species if manifest else None,
+            # The ancestry models' stored answers, as the new UI's Ancestry tab shows them (Anton, 2026-12-24).
+            ancestry_models=[] if "ancestry" in off else ancestry_models_view(
+                [(sample_name or "This sample", modules_dir.parent, manifest.species if manifest else None)]),
         )
         if other_species:
             _without_ai_links(context)
