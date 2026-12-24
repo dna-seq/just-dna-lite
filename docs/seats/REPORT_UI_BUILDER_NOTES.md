@@ -3,6 +3,28 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at ~21:45 CET, 2026-12-24 (Anton present; read this first)
+
+- **Pushed to main today, evening:** bdc8d81 (Skin Hair colour: "no stated rule for two copies" names no genotype
+  model), 0add47f (a tap on a row opens it; a tap on a person's cell opens it on them; `runs/tap/tap.py`, 6 of 6 at
+  390 px). Lead told (654779561); it re-renders skin and thinking.
+- **In work, not committed: Livia's topic list per tab** (654776883): `buildTabTopics` / `setupTabTopics` /
+  `placeTabTopics` in `longevity_report.html.j2`, a fixed list right of the page at >= 1280 px, a fold at the top of
+  the tab below; headings got the tab bar's scroll margin. Check: `runs/topics/topics.py PAGE OUT` on a render in
+  `runs/topics/` (the compare-report line is in `runs/topics/render.log`'s job). Then commit, push, post pictures to
+  Livia under 654776883 in `comparison report`.
+- **Next, the lead's wait 654778202 (taken, 654779688):** the Ancestry tab, app and report: fold model text to one
+  line, short population names (`short_name` from the API, the lead adds it), hide mixture shares under 1 %, a
+  distance gauge against `distance_threshold` for everyone, one compact card per person on a phone; then a world map
+  with markers (`groups[].lat`/`lon`, drawn outline bundled, no tile server).
+- **Then, from Anton (654775740):** each module's gene types also inside its own module tab (the shared tab stays and
+  links to them). Promised to Anton in 654777937, with the fixed cohort page sent to `comparison report`.
+- UI screenshots for Livia posted (654780655): `runs/topics/ui_reports.py BASE OUT` (Chromium needs the proxy for the
+  CSS: pass the cluster proxy from `~/.bashrc` as `--proxy-server`, bypassing 127.0.0.1).
+- Answered the curation lead on which fields the report prints (654777503).
+- Open as before: desk #250 (By gene tab); species icons option B (not started); the lead's three non-holding items
+  (tip off the edge at 1280, sideways scroll at 1280, "your DNA file" on a cohort page).
+
 ## State at ~21:00 CET, 2026-12-24 (Anton present; read this first)
 
 - **`cohort-ui` is on main: 654a7a2** (77 commits, fast-forward, Anton's "finalize it"; desk #249 answered and done;
