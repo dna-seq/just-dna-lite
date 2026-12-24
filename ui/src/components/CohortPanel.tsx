@@ -1,4 +1,5 @@
 import { createMemo, createResource, createSignal, For, Match, onCleanup, Show, Switch, type Resource, type Signal } from "solid-js";
+import { SpeciesIcon } from "./SpeciesIcon";
 import LocalModelSettings from "./LocalModelSettings";
 import {
   getCohortPrs,
@@ -307,7 +308,7 @@ export function CohortView(props: ViewProps) {
         <For each={members()}>
           {(id) => (
             <button type="button" class="ui basic label chip-button" title={`Open ${id}`} onClick={() => props.onOpenSample(id)}>
-              <i class="user icon" aria-hidden="true" />{memberLabel(id)}
+              <SpeciesIcon id={sampleOf(id)?.species_id ?? null} label={sampleOf(id)?.species || null} size={22} />{memberLabel(id)}
               <Show when={members().filter((m) => memberLabel(m) === memberLabel(id)).length > 1}>
                 <span class="chip-folder">{id.split("/")[0]}</span>
               </Show>

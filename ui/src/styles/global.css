@@ -748,3 +748,13 @@ body:has(.faq-page) { background: #f9fafb; }
 /* Ancestry rows: the name takes the room, the bar is short (the lead's 654778202: names wrapped over lines). */
 .ancestry-person .ancestry-ranked li, .ancestry-card .ancestry-ranked li { grid-template-columns: minmax(0, 1fr) 3.5rem 4.5rem; }
 .ancestry-person .ancestry-markers, .ancestry-person .ancestry-when { font-size: 0.85rem; margin: 0.2rem 0; }
+
+/* A species' icon in a disc of its own colour (`SpeciesIcon.tsx`; Anton's option B, 2026-12-24). */
+.species-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%;
+  vertical-align: middle; line-height: 1; }
+.species-icon svg { width: 66%; height: 66%; }
+.species-icon .species-unknown { font-weight: 700; font-size: 0.85em; }
+.ui.label .species-icon { margin: -0.3em 0.45em -0.3em -0.3em; }
+.sample-select .species-icon { margin-right: 0.6rem; }
+.species-field { display: flex; align-items: center; gap: 0.5rem; }
+.species-field input { flex: 1; min-width: 0; }

@@ -1,4 +1,5 @@
 import { createEffect, createResource, createSignal, For, Match, onMount, Show, Switch, untrack } from "solid-js";
+import { SpeciesIcon } from "./SpeciesIcon";
 import {
   ApiError,
   getStatus,
@@ -147,6 +148,7 @@ export default function ModuleCatalog() {
               <option value="">every species</option>
               <For each={knownSpecies()}>{(s) => <option value={s.id}>{s.common_name} ({s.scientific_name})</option>}</For>
             </select>
+            <Show when={species()}>{(id) => <SpeciesIcon id={id()} label={speciesName()} size={26} />}</Show>
           </label>
         </Show>
         <label class="catalog-store user-choice">

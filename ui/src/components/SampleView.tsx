@@ -1,4 +1,5 @@
 import { AncestryTab } from "./AncestryTab";
+import { SpeciesIcon } from "./SpeciesIcon";
 import { createResource, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
 import LocalModelSettings from "./LocalModelSettings";
 import { getPrsSummary, getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, reportDownloadUrl, buildText, canDo, speciesProblem, type ReportFile, type SampleInfo } from "../api/client";
@@ -231,7 +232,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
       <p class="view-meta">
         <span class="ui basic label"><i class="folder icon" aria-hidden="true" />Folder {props.sample.user}</span>
         <Show when={props.sample.species}>
-          <span class="ui basic label"><i class="paw icon" aria-hidden="true" />{props.sample.species}</span>
+          <span class="ui basic label"><SpeciesIcon id={props.sample.species_id} label={props.sample.species} size={24} />{props.sample.species}</span>
         </Show>
         <span class="ui basic label" classList={{ orange: Boolean(props.sample.lifted_from) }}
               title={props.sample.lifted_from ? `The file was written on ${props.sample.lifted_from} and lifted to ${props.sample.analysed_build} when it was read; positions the chain could not carry are left out.` : undefined}>
