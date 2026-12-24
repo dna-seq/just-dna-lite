@@ -3,6 +3,30 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at ~15:00 CET, 2026-12-24 (read this first; Anton present since ~14:15)
+
+- **Branch `cohort-ui`, not pushed** (desk #249 waits on Anton; it needs a rebase onto origin/main first: issue 50's
+  fbecd77 and the 0.13.1 / registry 0.43.6 bumps are there). Today's commits on it, newest first: b019842 (README
+  heritability cell naming several traits gives a named bar each), d434a35 (**Ancestry tab**), 427154f (in-row links
+  land: capture phase; `measured_unit`; GWAS in words), d5b73c7 (tier help names no fixed scale; README tier key as a
+  list item), c592c45, 60e88ac (anchor hold until the page stops growing; heritability.csv `bound`), c1d4f53 (link
+  landing, escaped caller markup, units, per-G-allele, bounds), lead's checks 3925c32 and b9941a9, 4b20dd7 (cohort
+  New analysis by species).
+- **Corrected seven-person page sent** (427154f, 0 failed of 141,594, 21 tabs clicked, 14 of 14 in-row links):
+  under Livia's ask (654701217) and by DM to Livia, Oksana Lobko, Winternewt, Anton, lead (654701359). Files:
+  `runs/final7/send2/`. Anton told of the morning copy's faults (654674921). **Livia's feedback on it is next.**
+- **Lead's open "to follow" items (654697630, 654690472), not done:** grey bar on strand-unresolved heterozygotes;
+  lipoprotein(a) effect-bar fold; "(how chosen)" by tap and keyboard; Close and phone jump offsets; the "only , per
+  copy of T" tail (module text); unrounded 1.04702× (the report keeps study digits by design: needs Anton's word).
+- **Ancestry tab (d434a35)** built on the lead's contract (654694787) against made-up answers: when the lead's
+  branch `ancestry-models` lands, run `runs/ancestry-ui/shots.py` without the routes faked (remove `page.route`),
+  fix moved fields, post real pictures. Posted with made-up pictures (654698832). Ancient DNA: answered Anton by DM
+  (654696886); correspondence downloaded AADR, the lead's agent builds the model.
+- **Other species:** Anton "go all in" (654690578); the lead and correspondence run it; 0.14 not released (PyPI
+  0.13.1). My part: the UI already follows species.
+- Link check: `uv run --script scripts/report_links_land.py PAGE [--rows-only]`; playwright fails on compute
+  nodes ("Connection closed while reading from the driver"): run it on the login node under `nice -n 15`.
+
 ## State at ~13:30 CET, 2026-12-24 (read this first)
 
 - **c1d4f53 on `cohort-ui`: the cohort-page faults** of the lead's 654662229, 654666312, 654668626 (link landing,
