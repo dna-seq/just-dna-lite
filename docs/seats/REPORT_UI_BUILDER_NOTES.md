@@ -3,6 +3,20 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at ~21:00 CET, 2026-12-24 (Anton present; read this first)
+
+- **`cohort-ui` is on main: 654a7a2** (77 commits, fast-forward, Anton's "finalize it"; desk #249 answered and done;
+  940 tests passed, UI built). Backup branch `cohort-ui-before-rebase-1224` deleted. Keep working on `cohort-ui`,
+  rebasing on main.
+- **Next, decided: species icons, option B** (Anton 654772518: "b is better"): two-tone Phosphor icons (MIT) in a
+  disc tinted per species; mouse and rat share Lucide's `rat` (ISC), told apart by colour. Mockup and sources:
+  `runs/species-icons/` (`mockup.html`, `src/`). Key on the API's resolved `species_id` (module: manifest species or
+  genome_build through the assembly table; sample: its details); an unrecognised species gets a neutral icon, never
+  human (curation lead 654771223). Places: sample card, Details species choice, cohort member chip, Catalog species
+  filter. Licence lines in the UI's credits. Post pictures under 654771481.
+- Open: desk #250 (By gene tab) waits on Anton; Livia's page (654727823); the lead's ancient-DNA model, and Anton's
+  PLINK point forwarded to it (654771069): show what lands in both Ancestry tabs.
+
 ## State at ~19:30 CET, 2026-12-24 (Anton away, unattended; read this first)
 
 - **8541f0f: catalog descriptions open whole by *Read more*** (item 7's "cut mid-sentence"). Clicked by
