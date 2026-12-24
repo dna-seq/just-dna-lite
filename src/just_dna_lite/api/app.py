@@ -292,6 +292,12 @@ PageOffset = Annotated[int, Query(ge=0, description="First row of the page")]
 PageLimit = Annotated[int, Query(ge=1, le=MAX_PAGE_ROWS, description="Rows in the page")]
 PageSort = Annotated[str | None, Query(description="Column to sort by (nulls last, ties in file order)")]
 PageDescending = Annotated[bool, Query(description="Sort descending")]
+PageFilters = Annotated[list[str] | None, Query(
+    alias="filter",
+    description="Keep only the rows this allows; repeat it for several, joined with AND. `column:op:value` with "
+                "op one of contains (case-insensitive substring of text; any element of a list), eq, gt, lt, ge, "
+                "le; or `column:null` / `column:notnull`. The value is read by the column's type (400 otherwise) "
+                "and may hold colons; `total` is then the count of the rows kept.")]
 
 
 def resolve_comparison_file(user: str, name: str) -> Path:
@@ -453,14 +459,14 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     @app.get("/api/samples/{user}/{sample}/outputs/{name}/table", tags=["files"], operation_id="getOutputTable")
     def get_output_table(user: str, sample: str, name: str, offset: PageOffset = 0,
                          limit: PageLimit = DEFAULT_PAGE_ROWS, sort: PageSort = None,
-                         descending: PageDescending = False) -> TablePage:
+                         descending: PageDescending = False, filters: PageFilters = None) -> TablePage:
         """A page of a listed parquet file: its columns and dtypes, the rows, and the table's row count. A sorted
         page is cut from a sorted copy made once per file version and sort, so paging stays O(page)."""
         user, sample = sample_parts(user, sample)
         _no_sort_on_demo(sort)
         with file_errors():
             path = sample_files.resolve_output(user, sample, safe_component(name, "file name"))
-            return sample_files.table_page(path, offset, limit, sort, descending)
+            return sample_files.table_page(path, offset, limit, sort, descending, filters)
 
     @app.post(
         "/api/samples/{user}/{sample}/vcf-exports",
@@ -484,24 +490,26 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
 
     @app.get("/api/samples/{user}/{sample}/input", tags=["files"], operation_id="getInputPreview")
     def get_input_preview(user: str, sample: str, offset: PageOffset = 0, limit: PageLimit = DEFAULT_PAGE_ROWS,
-                          sort: PageSort = None, descending: PageDescending = False) -> InputPreview:
+                          sort: PageSort = None, descending: PageDescending = False,
+                          filters: PageFilters = None) -> InputPreview:
         """A page of the sample's normalized genome (``user_vcf_normalized.parquet``, what every annotation reads),
         normalization's counts (records before and after the quality filter) and how many positions the filter
         dropped; ``status: not_normalized`` before normalization."""
         user, sample = sample_parts(user, sample)
         _no_sort_on_demo(sort)
         with file_errors():
-            return sample_files.input_preview(user, sample, offset, limit, sort, descending)
+            return sample_files.input_preview(user, sample, offset, limit, sort, descending, filters)
 
     @app.get("/api/samples/{user}/{sample}/input/filtered-out", tags=["files"], operation_id="getFilteredOutSites")
     def get_filtered_out_sites(user: str, sample: str, offset: PageOffset = 0, limit: PageLimit = DEFAULT_PAGE_ROWS,
-                               sort: PageSort = None, descending: PageDescending = False) -> TablePage:
+                               sort: PageSort = None, descending: PageDescending = False,
+                               filters: PageFilters = None) -> TablePage:
         """A page of the positions whose records the quality filter dropped (``chrom``, ``start``); 404 for a
         normalized file that predates the record."""
         user, sample = sample_parts(user, sample)
         _no_sort_on_demo(sort)
         with file_errors():
-            return sample_files.filtered_out_page(user, sample, offset, limit, sort, descending)
+            return sample_files.filtered_out_page(user, sample, offset, limit, sort, descending, filters)
 
     @app.get("/api/modules", tags=["modules"], operation_id="listModules")
     def list_modules(

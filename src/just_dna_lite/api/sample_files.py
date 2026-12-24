@@ -38,6 +38,8 @@ from just_dna_pipelines.lite_mcp.jobs import JobRecord
 from just_dna_pipelines.lite_mcp.sample_qc import normalization_record
 from pydantic import BaseModel, Field
 
+from just_dna_lite.api.table_filters import BadFilter, filter_expr
+
 #: Rows one table page may hold.
 MAX_PAGE_ROWS = 1000
 DEFAULT_PAGE_ROWS = 100
@@ -85,17 +87,21 @@ class TableColumn(BaseModel):
 
 
 class TablePage(BaseModel):
-    """A page of a parquet table. ``total`` is the table's row count; ``rows`` holds rows ``offset`` up to
-    ``offset + limit`` of the table in ``sort`` order (the file's own order when ``sort`` is null). NaN and
+    """A page of a parquet table. ``total`` is the count of the rows the filters keep (the table's row count
+    without filters, which ``unfiltered_total`` always is); ``rows`` holds rows ``offset`` up to
+    ``offset + limit`` of those in ``sort`` order (the file's own order when ``sort`` is null). NaN and
     infinite numbers read as null, binary values as hex, dates and times as text."""
 
     columns: list[TableColumn]
     rows: list[dict[str, Any]]
     total: int
+    unfiltered_total: int
     offset: int
     limit: int
     sort: str | None = None
     descending: bool = False
+    filters: list[str] = Field(default_factory=list, description="The filters applied, as given "
+                                                                 "(`column:op[:value]`, joined with AND)")
 
 
 class NormalizationCounts(BaseModel):
@@ -249,8 +255,14 @@ def _json_rows(frame: pl.DataFrame) -> list[dict[str, Any]]:
     return json.loads(frame.write_json()) if frame.width else [{} for _ in range(frame.height)]
 
 
-def table_page(path: Path, offset: int, limit: int, sort: str | None = None, descending: bool = False) -> TablePage:
-    """Rows ``offset`` to ``offset + limit`` of the parquet at *path*, in *sort* order when given."""
+def table_page(path: Path, offset: int, limit: int, sort: str | None = None, descending: bool = False,
+               filters: list[str] | None = None) -> TablePage:
+    """Rows ``offset`` to ``offset + limit`` of the parquet at *path*, in *sort* order when given.
+
+    *filters* (`table_filters`: ``column:op[:value]``, joined with AND) are applied lazily to the file, or to
+    its sorted copy, before the page is cut: the copy is the whole file's, shared by every filter, and the
+    scan stops once the page is full. The count of the rows kept is one scan of the filtered columns.
+    """
     if path.suffix != ".parquet":
         raise Invalid(f"{path.name} is not a table (only parquet files have a preview)")
     limit = min(limit, MAX_PAGE_ROWS)
@@ -261,12 +273,22 @@ def table_page(path: Path, offset: int, limit: int, sort: str | None = None, des
             raise Invalid(f"{path.name} has no column {sort!r}")
         if schema[sort].is_nested():
             raise Invalid(f"Column {sort!r} holds {schema[sort]} values, which have no order")
-    total = int(lf.select(pl.len()).collect().item())
+    given = list(filters or ())
+    try:
+        keep = filter_expr(given, schema)
+    except BadFilter as refused:
+        raise Invalid(f"{path.name}: {refused}") from refused
+    unfiltered_total = int(lf.select(pl.len()).collect().item())
+    total = unfiltered_total if keep is None else int(lf.filter(keep).select(pl.len()).collect().item())
     source = _sorted_copy(path, sort, descending) if sort is not None else path
-    page = pl.scan_parquet(source).slice(offset, limit).collect()
+    rows = pl.scan_parquet(source)
+    if keep is not None:
+        rows = rows.filter(keep)
+    page = rows.slice(offset, limit).collect()
     return TablePage(
         columns=[TableColumn(name=name, dtype=str(dtype)) for name, dtype in schema.items()],
-        rows=_json_rows(page), total=total, offset=offset, limit=limit, sort=sort, descending=descending,
+        rows=_json_rows(page), total=total, unfiltered_total=unfiltered_total, offset=offset, limit=limit,
+        sort=sort, descending=descending, filters=given,
     )
 
 
@@ -282,7 +304,7 @@ def _counts(record: dict[str, Any]) -> NormalizationCounts:
 
 
 def input_preview(user: str, sample: str, offset: int, limit: int, sort: str | None,
-                  descending: bool) -> InputPreview:
+                  descending: bool, filters: list[str] | None = None) -> InputPreview:
     """A page of the normalized genome, with normalization's counts and the positions the filter dropped."""
     sample_id = f"{user}/{sample}"
     folder = sample_dir(user, sample)
@@ -295,17 +317,17 @@ def input_preview(user: str, sample: str, offset: int, limit: int, sort: str | N
         sample_id=sample_id, status="ready", normalization=_counts(normalization_record(sample_id)),
         filtered_out_sites=int(pl.scan_parquet(filtered).select(pl.len()).collect().item()) if recorded else None,
         filtered_out_url=f"/api/samples/{user}/{sample}/input/filtered-out" if recorded else None,
-        table=table_page(normalized, offset, limit, sort, descending),
+        table=table_page(normalized, offset, limit, sort, descending, filters),
     )
 
 
 def filtered_out_page(user: str, sample: str, offset: int, limit: int, sort: str | None,
-                      descending: bool) -> TablePage:
+                      descending: bool, filters: list[str] | None = None) -> TablePage:
     folder = sample_dir(user, sample)
     filtered = folder / FILTERED_OUT_SITES_NAME
     if not filtered.is_file() or not _inside(filtered, folder):
         raise NotFound(f"{user}/{sample} has no record of the positions its quality filter dropped")
-    return table_page(filtered, offset, limit, sort, descending)
+    return table_page(filtered, offset, limit, sort, descending, filters)
 
 
 def export_vcfs(user: str, sample: str, request: VcfExportRequest) -> JobRecord:

@@ -23,6 +23,7 @@ import sys
 import threading
 import time
 from collections.abc import Iterator
+from datetime import date, timedelta
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -42,7 +43,7 @@ import typer
 from typer.testing import CliRunner
 
 from just_dna_pipelines.lite_mcp import cohort_prs, cohorts, examples, prs_catalog, sample_qc
-from just_dna_lite.api import sample_files
+from just_dna_lite.api import sample_files, table_filters
 from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_comparison_file, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
@@ -2195,6 +2196,150 @@ def test_a_sorted_page_is_cut_from_one_sorted_copy_made_again_only_when_the_file
     page = client.get(url, params={"sort": "start", "limit": 1000}).json()
     assert page["total"] == 60 and len(copies() - before) == 1           # a new file version, a new copy
     assert page["rows"] == _as_json(changed.sort("start", nulls_last=True, maintain_order=True))
+
+
+def _filter_table(rows: int) -> pl.DataFrame:
+    """`_table` with a boolean, lists of text and of numbers, a date, a struct, and a column named with a colon."""
+    base = _table(rows)
+    return base.with_columns(
+        pl.Series("called", [None if i % 13 == 0 else i % 3 == 0 for i in range(rows)], dtype=pl.Boolean),
+        pl.Series("genotype", [None if i % 19 == 0 else [["A", "G"], ["g", "g"], ["T"], []][i % 4] for i in range(rows)],
+                  dtype=pl.List(pl.String)),
+        pl.Series("seen", [date(2026, 1, 1) + timedelta(days=i % 40) for i in range(rows)], dtype=pl.Date),
+        pl.Series("pair", [{"a": i, "b": str(i)} for i in range(rows)]),
+        pl.Series("rsid:m", [None if i % 5 == 0 else f"rs{i}:x" for i in range(rows)], dtype=pl.String),
+    )
+
+
+# Each filter and the Polars predicate it stands for, computed on the same table at test time.
+FILTER_CASES = [
+    ("gene:contains:GÈNE1", pl.col("gene").str.to_lowercase().str.contains("gène1", literal=True)),
+    ("gene:eq:gène3", pl.col("gene") == "gène3"),
+    ("chrom:eq:MT", pl.col("chrom") == "MT"),
+    ("chrom:gt:1", pl.col("chrom") > "1"),                       # text compares as text
+    ("start:eq:7", pl.col("start") == 7),
+    ("start:gt:40", pl.col("start") > 40),
+    ("start:lt:3", pl.col("start") < 3),
+    ("start:ge:40", pl.col("start") >= 40),
+    ("start:le:3", pl.col("start") <= 3),
+    ("weight:gt:-0.5", pl.col("weight") > -0.5),
+    ("weight:le:1e-1", pl.col("weight") <= 0.1),
+    ("weight:null", pl.col("weight").is_null()),
+    ("weight:notnull", pl.col("weight").is_not_null()),
+    ("chrom:null", pl.col("chrom").is_null()),
+    ("called:eq:true", pl.col("called")),
+    ("called:eq:False", ~pl.col("called")),
+    ("genotype:contains:g", pl.col("genotype").list.eval(pl.element().str.to_lowercase() == "g").list.any()),
+    ("genotype:null", pl.col("genotype").is_null()),
+    ("alleles:contains:12", pl.col("alleles").list.contains(12)),
+    ("seen:ge:2026-02-01", pl.col("seen") >= date(2026, 2, 1)),
+    ("rsid:m:contains:RS1", pl.col("rsid:m").str.to_lowercase().str.contains("rs1", literal=True)),   # a colon in the name
+    ("rsid:m:eq:rs21:x", pl.col("rsid:m") == "rs21:x"),                                               # and in the value
+    ("rsid:m:null", pl.col("rsid:m").is_null()),
+]
+
+
+def _kept(table: pl.DataFrame, *predicates: pl.Expr) -> pl.DataFrame:
+    for predicate in predicates:
+        table = table.filter(predicate.fill_null(False))
+    return table
+
+
+def _filter_url(home: Path, table: pl.DataFrame) -> str:
+    folder = home / "output" / "alice" / "s1" / "modules"
+    folder.mkdir(parents=True)
+    table.write_parquet(folder / "m_weights.parquet")
+    return "/api/samples/alice/s1/outputs/m_weights.parquet/table"
+
+
+@pytest.mark.parametrize("text,predicate", FILTER_CASES, ids=[text for text, _ in FILTER_CASES])
+def test_a_filter_keeps_the_rows_its_operator_allows_and_counts_them(client: TestClient, home: Path, text: str,
+                                                                     predicate: pl.Expr) -> None:
+    table = _filter_table(300)
+    url = _filter_url(home, table)
+    expected = _kept(table, predicate)
+    assert 0 < expected.height < table.height, "the case must tell rows apart"
+    page = client.get(url, params={"filter": text, "limit": 1000})
+    assert page.status_code == 200, page.text
+    body = page.json()
+    assert body["rows"] == _as_json(expected)                      # the kept rows, in file order
+    assert (body["total"], body["unfiltered_total"], body["filters"]) == (expected.height, table.height, [text])
+
+
+def test_filters_join_with_and_and_keep_the_sort_and_the_paging(client: TestClient, home: Path) -> None:
+    table = _filter_table(300)
+    url = _filter_url(home, table)
+    filters = ["start:ge:10", "gene:contains:gène", "chrom:notnull", "called:eq:false"]
+    predicates = [pl.col("start") >= 10, pl.col("gene").str.contains("gène", literal=True),
+                  pl.col("chrom").is_not_null(), ~pl.col("called")]
+    kept = _kept(table, *predicates)
+    assert 30 < kept.height < table.height
+    assert kept.height < _kept(table, predicates[0]).height           # each further filter narrows
+    for sort, descending in ((None, False), ("weight", False), ("gene", True), ("start", False)):
+        expected = kept if sort is None else kept.sort(sort, descending=descending, nulls_last=True, maintain_order=True)
+        params = {"filter": filters, "limit": 25, "descending": descending, **({"sort": sort} if sort else {})}
+        pages = [client.get(url, params={**params, "offset": offset}).json() for offset in range(0, kept.height + 25, 25)]
+        assert [row for page in pages for row in page["rows"]] == _as_json(expected), (sort, descending)
+        assert all(page["total"] == kept.height and page["unfiltered_total"] == table.height for page in pages)
+        assert pages[-1]["rows"] == []                                 # past the kept rows, not past the file's
+    nothing = client.get(url, params={"filter": ["start:gt:10", "start:lt:5"]}).json()
+    assert (nothing["rows"], nothing["total"]) == ([], 0)
+
+
+def test_filtered_pages_of_one_sort_share_its_sorted_copy(client: TestClient, home: Path) -> None:
+    url = _filter_url(home, _filter_table(120))
+    cache = home / "interim" / "lite_mcp" / sample_files.SORT_CACHE_DIRNAME
+    for text in ("start:gt:5", "start:gt:10", "gene:contains:1"):
+        assert client.get(url, params={"sort": "start", "filter": text}).status_code == 200
+    assert len(list(cache.glob("*.parquet"))) == 1                     # the copy is the file's, not a filter's
+    client.get(url, params={"filter": "start:gt:5"})
+    assert len(list(cache.glob("*.parquet"))) == 1                     # an unsorted filtered page writes none
+
+
+@pytest.mark.parametrize("text,named", [
+    ("nope:eq:1", "nope"),                      # an unknown column
+    ("start", "start"),                         # no operator at all
+    ("start:near:3", "near"),                   # an unknown operator
+    ("start:eq:seven", "seven"),                # a number column, a value that is not a number
+    ("start:eq:7.5", "7.5"),                    # a whole-number column, a fraction
+    ("weight:gt:heavy", "heavy"),
+    ("called:eq:maybe", "maybe"),
+    ("seen:gt:yesterday", "yesterday"),
+    ("start:eq", "needs a value"),
+    ("start:null:3", "takes no value"),
+    ("start:contains:4", "contains"),           # contains is for text and lists
+    ("alleles:eq:3", "lists"),                  # a list has only contains, null and notnull
+    ("alleles:contains:x", "'x'"),              # a list of numbers, a value that is not one
+    ("pair:eq:1", "Struct"),
+    ("raw:eq:00", "Binary"),
+])
+def test_a_filter_the_table_cannot_apply_is_a_400_naming_what_is_wrong(client: TestClient, home: Path, text: str,
+                                                                        named: str) -> None:
+    url = _filter_url(home, _filter_table(40))
+    refused = client.get(url, params={"filter": ["start:ge:0", text]})
+    assert refused.status_code == 400, refused.text
+    assert named in refused.json()["detail"] and "m_weights.parquet" in refused.json()["detail"]
+    assert client.get(url, params={"filter": ["start:ge:0"] * (table_filters.MAX_FILTERS + 1)}).status_code == 400
+
+
+def test_the_input_preview_and_the_filtered_out_page_take_filters_too(client: TestClient, home: Path) -> None:
+    add_sample(home, "alice", "s1.vcf")
+    folder = home / "output" / "alice" / "s1"
+    folder.mkdir(parents=True, exist_ok=True)
+    genome = _filter_table(90)
+    genome.write_parquet(folder / "user_vcf_normalized.parquet")
+    dropped = genome.select("chrom", "start").unique(maintain_order=True)
+    dropped.write_parquet(folder / "user_vcf_filtered_out_sites.parquet")
+    preview = client.get("/api/samples/alice/s1/input", params={"filter": ["chrom:eq:X", "start:lt:30"], "limit": 1000})
+    assert preview.status_code == 200, preview.text
+    expected = _kept(genome, pl.col("chrom") == "X", pl.col("start") < 30)
+    assert 0 < expected.height < genome.height
+    assert preview.json()["table"]["rows"] == _as_json(expected) and preview.json()["table"]["total"] == expected.height
+    assert preview.json()["filtered_out_sites"] == dropped.height           # the file's count, whatever the filter
+    page = client.get("/api/samples/alice/s1/input/filtered-out", params={"filter": "start:ge:25", "limit": 1000}).json()
+    kept = _kept(dropped, pl.col("start") >= 25)
+    assert page["rows"] == _as_json(kept) and (page["total"], page["unfiltered_total"]) == (kept.height, dropped.height)
+    assert client.get("/api/samples/alice/s1/input", params={"filter": "nope:null"}).status_code == 400
 
 
 def _run_export(client: TestClient, url: str, body: dict) -> dict:
