@@ -26,6 +26,26 @@ beside this file.
 - After everything: one render, click every link, fold and plus, post pictures in `comparison report`, push
   (cherry-pick onto origin/main if the branch moved), update CLAUDE.md's report section for what changed.
 
+### State at 02:10 CET (read this first)
+
+Commits on the worktree branch, in order: b6bcfc6, fdd08b9 (items 1 to 6 of the night's list), d22b98e (row ids kept
+in per-category tables, re-scroll), 32a4555 (grid column names wrap), edb6782 (item 1 of the queue below: disease
+bars red or green). Pictures of the first batch posted (654505383) from the two-person page,
+`runs/cohort7-work/pair/` and `shots/`. Browser scripts beside them: `click.py REPORT OUTDIR` (every At a glance
+link, folds, a tab, a row), `probe.py`, `crop.py`. The seven-person render is job 7009101 at 32a4555
+(`runs/cohort7-work/submit.sh` again for a newer commit; it waits on the 320-core cap).
+
+New from Anton at 01:55 (answered 654507014):
+- **Inferred results get an effect bar too**, paler with a dashed edge, still marked inferred (654504568). This
+  reverses "no bar on an inferred genotype" (`_bar_missing_reason`, check-report's bar rule, the run manifest's
+  `effect_missing`, CLAUDE.md's effect-bar paragraph): change all four together.
+- **Polygenic score charts** (654504190): larger, one score per row, interactive as in the old app (vega is there),
+  maybe no table at all; look at the old UI or prs-ui first, post a picture before the final run.
+- **Lipid rows grey though "higher LDL" is bad:** the module marks no direction and its traits are measurements;
+  asked the curator to mark direction (654507134).
+- **At the end (654505393):** produce the report again, on newly published modules if any, post it in
+  `comparison report` and send it by direct message to the same people as last time.
+
 ### Queue after fdd08b9 (01:20 CET), in order
 
 fdd08b9 holds items 1 to 6 of the night's list plus tier colours, heritability bars, the "no size" note. Not pushed,
