@@ -3,21 +3,21 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State at ~16:50 CET, 2026-12-24 (read this first; the 17:00 block below was written before it and still holds where not replaced)
+## State at ~17:30 CET, 2026-12-24 (Anton away, unattended; read this first)
 
-- **Ancestry tab on the real backend: bef6557.** Fitted to `ancestry-models` 6601f94 (the lead's 654709595), clicked in the
-  scratch worktree `.worktrees/ancestry-try` (cohort-ui with ancestry-models merged, conflicts in report files taken from
-  cohort-ui; never commit there), API on port 3917 started by this session, script `runs/ancestry-ui/real.py BASE OUT`.
-  The sample list takes ~33 s on the main data, so wait. Posted to the lead (654717253) and `new ui` (654717340). Not
-  clicked: a Run from the tab (both genomes computed). Remove the scratch worktree and stop the API once the lead lands
-  its branch.
-- **Livia's three (comparison report):** a52bcab (no "They differ at" column; "Also in" lines bold), c7de1c8 (the tab is
-  *Gene types: positions read together*; she read it as a synthesis). **Asked Anton** (654714569, copy in human decisions
-  654714657): a cross-module *By gene* tab (b) or rename only (a). Default a, done; b built tonight unless he says no.
-  The curation lead offered its per-pair list of the 110 shared positions (654713422).
-- **Render round:** 890b3d3 job finished (`runs/final7/fixed5/`, 141,595 passed, 0 failed) but predates Livia's changes;
-  job 7017329 renders at c7de1c8 into `runs/final7/fixed6/` (`fixed7f.sbatch`). Then `click5.py`, post to the lead
-  (lipid/skin round, under 654699912) and in `comparison report` for Livia.
+- **The ancestry backend is on main (07070a8).** bef6557 fits the tab to it, clicked against the real API. Posted to the
+  lead (654717253) and `new ui` (654717340). Scratch worktree removed, API stopped. Not clicked: a Run from the tab.
+  The lead wires an ancient-DNA model in as a fourth model (654714923): when it lands, check the tab shows it.
+- **Livia's three:** a52bcab (no "They differ at"; "Also in" bold), c7de1c8 (tab renamed *Gene types: positions read
+  together*). By gene tab: [desk #250](https://github.com/longevity-genie/desk/issues/250), default: build it after the
+  open cohort-page fixes; the lead asked the same (654714619), aligned (654722097).
+- **21f6d14: Close on a phone keeps its button in view** (keepInView compared with a tab bar that had scrolled away). Found
+  by `click5.py` at 390 px; checked on a patched copy (`runs/final7/patched/`, `close_check.py`), 457 px down in all three
+  Lipid tables. 4b (tall row link on a phone) not checked: no visible row link on Lipid at 390 px.
+- **Render at 21f6d14:** job 7018027 into `runs/final7/fixed7/` (`fixed7g.sbatch`). Then `click5.py` (absolute path!),
+  pictures of the heat map and an "Also in" line, post to the lead under 654699912 and for Livia in `comparison report`,
+  and send the zip as 654701359 did if she wants the page.
+- Module text items (the "per copy of T" tail, "comes", stray ")") are the curation seats'; none is in report code.
 
 ## State at ~17:00 CET, 2026-12-24 (read this first; the 15:00 block below still holds where not replaced)
 
