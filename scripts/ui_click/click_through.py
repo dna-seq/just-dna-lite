@@ -872,10 +872,18 @@ def step_catalog(walk: Walk) -> str:
         check(total == str(store["total"]), f"the banner to count the store's {store['total']} modules", total)
         search = page.get_by_label("Search the store")
         search.fill("zzzz-no-such-module")
-        with page.expect_response(lambda r: "/api/store/modules" in r.url and "zzzz-no-such-module" in r.url, timeout=SEE_TIMEOUT_MS) as caught:
+        # The search waits on the store's own answer, as long as the first listing may take, and the page is then held to
+        # what that answer says. The empty state is found by its opening words and the query, never by its whole
+        # sentence: the Show, Namespace and Order choices (899c17a) reworded it, and the old sentence failed the step
+        # whenever the store answered (the lead, 2026-12-24, on 41688ae).
+        with page.expect_response(lambda r: "/api/store/modules" in r.url and "zzzz-no-such-module" in r.url, timeout=STORE_TIMEOUT_MS) as caught:
             page.get_by_role("button", name="Search").click()
         check(caught.value.status == 200, "the store search to answer 200", caught.value.status)
-        walk.see(page.get_by_text("No module in this store matches “zzzz-no-such-module”."), "the empty search result")
+        answer = caught.value.json()
+        check(answer["items"] == [], "the store to find no module for “zzzz-no-such-module”", [m.get("name") for m in answer["items"]])
+        empty = page.locator(".catalog-body p.muted", has_text="No module in this store").filter(has_text="“zzzz-no-such-module”")
+        walk.see(empty, "the empty search result, naming the search")
+        check(cards.count() == 0, "no store card under an empty search result", cards.count())
         store_words = f"{store['total']} store modules shown as cards; a search with no match says so"
         page.goto(f"{walk.settings.base}/catalog/", wait_until="networkidle")
         walk.see(cards, "the store's cards")
