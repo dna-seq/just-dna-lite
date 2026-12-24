@@ -31,6 +31,9 @@ import { AncestryTab } from "./AncestryTab";
 import { RunsTab } from "./Runs";
 import { CURRENT_APP, dateFormat, NewAnalysisMenu, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
 
+/** How many comparisons the Reports tab lists before *Show older*. */
+const SHOWN_COMPARISONS = 3;
+
 const MISMATCH = "Module versions differ between samples";
 const NAME_MAX = 80;
 const NOTES_MAX = 4000;
@@ -140,6 +143,9 @@ export function CohortView(props: ViewProps) {
   const [run, setRun] = createSignal<ComparisonRun | null>(null);
   const [download, setDownload] = createSignal<JobView | null>(null);
   const [startError, setStartError] = createSignal<string | null>(null);
+  // The latest comparisons only, the rest one click away: with 24 of them the people's own reports sat a long scroll
+  // below, and Anton could not see that the tab has a section for each (2026-12-24).
+  const [allComparisons, setAllComparisons] = createSignal(false);
   const [adding, setAdding] = createSignal(false);
   const [prsRunning, setPrsRunning] = createSignal(false);
   // About's drafts and save states live here, not in About, so a failed save and its Retry outlive a tab switch
@@ -436,7 +442,7 @@ export function CohortView(props: ViewProps) {
               {ownComparisons().length} {ownComparisons().length === 1 ? "comparison" : "comparisons"} ·{" "}
               {ownReportCount()} individual {ownReportCount() === 1 ? "report" : "reports"}
             </p>
-            <div class="list-heading">Comparison reports</div>
+            <div class="list-heading">Cohort reports: everyone side by side</div>
             <Switch>
               <Match when={props.comparisons.error}>
                 <Notice icon="exclamation circle" kind="negative">
@@ -448,7 +454,7 @@ export function CohortView(props: ViewProps) {
               </Match>
               <Match when={true}>
                 <div class="ui divided relaxed selection list">
-                  <For each={ownComparisons()}>
+                  <For each={allComparisons() ? ownComparisons() : ownComparisons().slice(0, SHOWN_COMPARISONS)}>
                     {(comparison) => (
                       <ReportItem
                         href={comparison.url}
@@ -472,7 +478,13 @@ export function CohortView(props: ViewProps) {
                 </div>
               </Match>
             </Switch>
-            <div class="list-heading">Each sample's own reports</div>
+            <Show when={ownComparisons().length > SHOWN_COMPARISONS}>
+              <button type="button" class="ui small basic button more-comparisons" onClick={() => setAllComparisons(!allComparisons())}>
+                <i class={`${allComparisons() ? "angle up" : "angle down"} icon`} aria-hidden="true" />
+                {allComparisons() ? "Show the latest only" : `Show ${ownComparisons().length - SHOWN_COMPARISONS} older comparisons`}
+              </button>
+            </Show>
+            <div class="list-heading">Individual reports: one part per person</div>
             <Switch>
               <Match when={reports.error}>
                 <Notice icon="exclamation circle" kind="negative"><p>The reports could not be read: {String(reports.error.message)}</p></Notice>

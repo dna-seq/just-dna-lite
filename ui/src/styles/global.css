@@ -248,6 +248,7 @@ body { background: var(--tint); }
 }
 .list-heading { font-weight: 700; color: #555; margin: 4px 0 6px; font-size: 1.05rem; }
 .list-heading:not(:first-child) { margin-top: 18px; }
+.more-comparisons { margin: 8px 0 4px !important; }
 
 /* New analysis: a menu in the banner, its runs explained in one line each. */
 .new-analysis { position: relative; }
