@@ -3,6 +3,16 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at ~00:50 CET, 2026-12-25 (Anton unattended since ~00:45; read this first)
+
+- **Pushed since 00:10:** 495c690 the three sleep items (viewed, sent to the lead 654814896); 2accec5 check-report
+  matches a row within its module (the 50 failures were the checker's: 31,845 passed, 0 failed on Anton's all-module
+  report; lead told 654822688); 4caac62 the Files tab on a phone (posted 654823175).
+- **Everything left waits on the lead:** the table `filter=` parameter (then column filters), the `exomes-kinship`
+  backend (then validate on the O-family seven in `module-review-sleep6` and the report's relatedness table), the chip
+  upload and its format field (then the chip screens), `lat`/`lon` (then the map). No question waits on Anton.
+- Not asked, could fill a quiet turn: the trait picker (634 traits) in Tabulator.
+
 ## State at ~00:10 CET, 2026-12-25 (Anton present; read this first)
 
 - **Pushed 611b64b: the relatedness UI** (Anton's 654806066, urgent; the lead's 654808743 items 1 to 3, contract 654808963):
