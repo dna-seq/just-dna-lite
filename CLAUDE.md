@@ -1140,7 +1140,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
 - **The section of gene pairs is *Gene types: positions read together*** (`report_logic.GENE_RESULTS_TITLE`: the
   section, its tab, At a glance; Livia, 2026-12-24, read "Combined results", then "Gene results from several
   positions", as a synthesis of every module; it holds only modules with haplotype tables). Where
-  this file says *Combined results* it means that section.
+  this file says *Combined results* it means that section. **A module with a tab of its own shows its gene types
+  there** (Longevity Map's APOE, statin's CYP2C9; Anton, 2026-12-24): `phenotype_section.html.j2` maps each module to
+  its tab label (`home_tabs`: Longevity Map, `other_modules`, `pgx_compare`), moves its blocks into a section after
+  the shared one, `data-tab-label` the module's (id `<anchor>-tab`, the blocks keeping their ids), and the shared tab
+  keeps a line per result linking to them. Moved, never copied, so every id stays one. Test:
+  `test_a_module_with_a_tab_of_its_own_shows_its_gene_types_there_and_the_shared_tab_links_to_them`.
 - **The collapsed row follows just-dna-curation's shared standard** (its `docs/FORMATS.md`, "The report every module
   shares", 2026-12-14): Gene (rsID under it), Your genotype (*read directly* or *inferred*), Phenotype, Finding (the
   genotype's `phenotype`, whole), the effect bar, Evidence (population, papers, agreement label). Phenotype is
