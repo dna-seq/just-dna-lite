@@ -14,9 +14,12 @@
     {% for m in ancestry_models %}
     <div class="anc-model">
         <h3>{{ m.title }}</h3>
+        {% if m.headline %}<p class="anc-headline">{{ m.headline }}</p>{% endif %}
+        <details class="anc-fold"><summary>How this model works and its limits</summary>
         <p class="anc-desc">{{ m.description }}</p>
-        {% if m.caveats %}<ul class="anc-caveats">{% for c in m.caveats %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+        {% if m.other_caveats %}<ul class="anc-caveats">{% for c in m.other_caveats %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
         <p class="anc-ref">Reference: {{ m.reference.name }}{% if m.reference.licence %}, {{ m.reference.licence }}{% endif %}{% if m.reference.source %} · <a href="{{ m.reference.source }}" target="_blank" rel="noopener">source</a>{% endif %}</p>
+        </details>
         <div class="anc-people">
         {% for pp in m.people %}
             <div class="anc-person" data-person="{{ pp.label }}">
@@ -27,20 +30,21 @@
                     <div class="anc-answer{% if a.muted %} anc-muted{% endif %}">
                         {% if a.lead == "not_close" %}<p class="anc-lead anc-warn"><strong>Not close to any population in the panel.</strong></p>
                         {% elif a.lead == "unsure" %}<p class="anc-lead anc-warn"><strong>No confident answer.</strong> The groups below are the most likely ones, not an answer.</p>
-                        {% else %}<p class="anc-lead">Closest in the panel: <strong>{{ a.closest or "none" }}</strong>{% if a.closest_words %} ({{ a.closest_words }}){% endif %}.</p>{% endif %}
-                        {% if a.note %}<p class="anc-note">{{ a.note }}</p>{% endif %}
+                        {% else %}<p class="anc-lead">Closest in the panel: <strong title="{{ a.closest_full }}">{{ a.closest or "none" }}</strong>{% if a.closest_words %} ({{ a.closest_words }}){% endif %}.</p>{% endif %}
+                        {% if a.note %}{% if a.muted %}<details class="anc-fold"><summary>What this means</summary><p class="anc-note">{{ a.note }}</p></details>{% else %}<p class="anc-note">{{ a.note }}</p>{% endif %}{% endif %}
+                        {% if a.gauge %}{% set gg = a.gauge %}<div class="anc-gauge" title="Distance {{ '%.2f' % gg.distance }}; close up to {{ '%.2f' % gg.threshold }}"><span class="anc-gauge-track" role="img" aria-label="Distance to the panel {{ '%.2f' % gg.distance }}, {{ gg.words }}"><span class="anc-gauge-near" style="width: {{ gg.limit_at }}%"></span><span class="anc-gauge-limit" style="left: {{ gg.limit_at }}%"></span><span class="anc-gauge-dot{% if gg.beyond %} beyond{% endif %}" style="left: {{ gg.dot_at }}%"></span></span><span class="anc-gauge-words">Distance {{ '%.1f' % gg.distance }} of {{ '%.1f' % gg.threshold }}: {{ gg.words }}</span></div>{% endif %}
                         {% if a.show_list %}
                         <p class="anc-list-head">{% if a.muted %}Nearest populations{% else %}Populations in the panel, most likely first{% endif %}</p>
                         {% for g in a.regions %}
                             {% if a.show_regions %}<div class="anc-region"><span>{{ g.name }}</span><span>{{ g.words }}</span></div>{% endif %}
                             <ol class="anc-rows">
                             {% for r in g.rows %}
-                                <li><span class="anc-name" title="{{ r.label }}"><span class="anc-swatch" style="background: {{ r.colour }}"></span>{{ r.name }}</span><span class="anc-bar" role="img" aria-label="{{ r.words }}"><span class="anc-fill" style="width: {{ '%.1f' % r.width }}%; background: {{ r.colour }}"></span></span><span class="anc-value">{{ r.words }}</span></li>
+                                <li><span class="anc-name" title="{{ r.name }}"><span class="anc-swatch" style="background: {{ r.colour }}"></span>{{ r.short }}</span><span class="anc-bar" role="img" aria-label="{{ r.words }}"><span class="anc-fill" style="width: {{ '%.1f' % r.width }}%; background: {{ r.colour }}"></span></span><span class="anc-value">{{ r.words }}</span></li>
                             {% endfor %}
                             </ol>
                         {% endfor %}
                         {% endif %}
-                        {% if a.sites %}<p class="anc-markers">Positions: {{ "{:,}".format(a.sites.used) }} of the panel's {{ "{:,}".format(a.sites.panel) }} used, {{ "{:,}".format(a.sites.observed) }} read from the file and {{ "{:,}".format(a.sites.absent_read_as_reference) }} taken as the reference where the file is silent.</p>{% endif %}
+                        {% if a.sites %}<details class="anc-fold"><summary>Positions read</summary><p class="anc-markers">Positions: {{ "{:,}".format(a.sites.used) }} of the panel's {{ "{:,}".format(a.sites.panel) }} used, {{ "{:,}".format(a.sites.observed) }} read from the file and {{ "{:,}".format(a.sites.absent_read_as_reference) }} taken as the reference where the file is silent.</p></details>{% endif %}
                     </div>
                     {% else %}
                     <div class="anc-answer">
@@ -50,10 +54,17 @@
                         <div class="anc-stack" role="img" aria-label="{% for r in a.stack %}{{ r.name }} {{ r.words }}{% if not loop.last %}, {% endif %}{% endfor %}">{% for r in a.stack %}<span style="width: {{ '%.2f' % r.width }}%; background: {{ r.colour }}" title="{{ r.name }}: {{ r.words }}"></span>{% endfor %}</div>
                         <ul class="anc-rows">
                         {% for r in a.rows %}
-                            <li><span class="anc-name" title="{{ r.label }}"><span class="anc-swatch" style="background: {{ r.colour }}"></span>{{ r.name }}</span><span class="anc-bar" role="img" aria-label="{{ r.words }}"><span class="anc-fill" style="width: {{ '%.1f' % r.width }}%; background: {{ r.colour }}"></span></span><span class="anc-value">{{ r.words }}{% if r.interval %} <small>({{ r.interval }})</small>{% endif %}</span></li>
+                            <li><span class="anc-name" title="{{ r.name }}"><span class="anc-swatch" style="background: {{ r.colour }}"></span>{{ r.short }}</span><span class="anc-bar" role="img" aria-label="{{ r.words }}"><span class="anc-fill" style="width: {{ '%.1f' % r.width }}%; background: {{ r.colour }}"></span></span><span class="anc-value">{{ r.words }}{% if r.interval %} <small>({{ r.interval }})</small>{% endif %}</span></li>
                         {% endfor %}
                         </ul>
-                        {% if a.markers %}<p class="anc-markers">Positions: {{ "{:,}".format(a.markers.used) }} of the table's {{ "{:,}".format(a.markers.in_table) }} used, {{ "{:,}".format(a.markers.called) }} read from the file and {{ "{:,}".format(a.markers.restored) }} taken as the reference where the file is silent; {{ "{:,}".format(a.markers.absent) }} left out.</p>{% endif %}
+                        {% if a.small %}<details class="anc-fold"><summary>and {{ a.small | length }} {{ "group" if a.small | length == 1 else "groups" }} under 1 %</summary>
+                        <ul class="anc-rows">
+                        {% for r in a.small %}
+                            <li><span class="anc-name" title="{{ r.name }}"><span class="anc-swatch" style="background: {{ r.colour }}"></span>{{ r.short }}</span><span class="anc-bar" role="img" aria-label="{{ r.words }}"><span class="anc-fill" style="width: {{ '%.1f' % r.width }}%; background: {{ r.colour }}"></span></span><span class="anc-value">{{ r.words }}{% if r.interval %} <small>({{ r.interval }})</small>{% endif %}</span></li>
+                        {% endfor %}
+                        </ul>
+                        </details>{% endif %}
+                        {% if a.markers %}<details class="anc-fold"><summary>Positions read</summary><p class="anc-markers">Positions: {{ "{:,}".format(a.markers.used) }} of the table's {{ "{:,}".format(a.markers.in_table) }} used, {{ "{:,}".format(a.markers.called) }} read from the file and {{ "{:,}".format(a.markers.restored) }} taken as the reference where the file is silent; {{ "{:,}".format(a.markers.absent) }} left out.</p></details>{% endif %}
                     </div>
                     {% endif %}
                     {% if pp.computed_at %}<p class="anc-markers">Computed {{ pp.computed_at }}.</p>{% endif %}

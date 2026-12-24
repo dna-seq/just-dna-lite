@@ -725,4 +725,26 @@ body:has(.faq-page) { background: #f9fafb; }
 .ancestry-stack > span { height: 100%; }
 .ancestry-stack > span + span { border-left: 2px solid #fff; }
 .ancestry-muted .ancestry-value { color: var(--muted, #5d6b7a); }
+.ancestry-title { margin-bottom: 0.2rem !important; }
+.ancestry-headline { color: #7a5a00; margin: 0.2rem 0 0.3rem; }
+.ancestry-about, .ancestry-small, .ancestry-card-more { margin: 0.3rem 0; }
+.ancestry-about > summary, .ancestry-small > summary, .ancestry-card-more > summary { cursor: pointer; color: #1a7f8e; }
+.ancestry-about > p:first-of-type { margin-top: 0.4rem; }
+.ancestry-small > summary { font-size: 0.9rem; }
+.ancestry-gauge { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; margin: 0.45rem 0; font-size: 0.85rem; }
+.ancestry-gauge-track { position: relative; width: min(12rem, 100%); height: 0.55rem; border-radius: 0.3rem; background: #f3d9b1; }
+.ancestry-gauge-near { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0.3rem 0 0 0.3rem; background: #b9dfc1; }
+.ancestry-gauge-limit { position: absolute; top: -0.2rem; bottom: -0.2rem; width: 2px; margin-left: -1px; background: #5d6b7a; }
+.ancestry-gauge-dot { position: absolute; top: 50%; width: 0.8rem; height: 0.8rem; margin: -0.4rem 0 0 -0.4rem; border-radius: 50%; background: #2e9e44; border: 2px solid #fff; box-shadow: 0 0 0 1px #5d6b7a; }
+.ancestry-gauge-dot.beyond { background: #d4761c; }
+.ancestry-gauge-words { color: var(--muted, #5d6b7a); }
+.ancestry-card h4.ui.header { margin-bottom: 0.4rem; }
+.ancestry-card-row { padding: 0.5rem 0; border-top: 1px solid #eef0f2; }
+.ancestry-card-row h5 { margin: 0 0 0.2rem; font-size: 0.95rem; color: var(--muted, #5d6b7a); }
+.ancestry-summary { margin: 0.15rem 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.ancestry-summary .ancestry-swatch { margin-right: 0.2rem; }
+.ancestry-stack-small { height: 0.7rem; margin: 0.3rem 0; }
 @media (max-width: 600px) { .ancestry-ranked li { grid-template-columns: 1fr 5rem; } .ancestry-bar { grid-column: 1 / -1; grid-row: 2; } .ancestry-value { grid-column: 2; grid-row: 1; } }
+/* Ancestry rows: the name takes the room, the bar is short (the lead's 654778202: names wrapped over lines). */
+.ancestry-person .ancestry-ranked li, .ancestry-card .ancestry-ranked li { grid-template-columns: minmax(0, 1fr) 3.5rem 4.5rem; }
+.ancestry-person .ancestry-markers, .ancestry-person .ancestry-when { font-size: 0.85rem; margin: 0.2rem 0; }

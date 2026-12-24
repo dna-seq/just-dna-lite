@@ -1,4 +1,4 @@
-import { createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { createResource, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import {
   finishedJob,
   followJob,
@@ -23,6 +23,61 @@ const percent = (x: number): string => {
 };
 
 const count = (n: number | undefined): string => (n ?? 0).toLocaleString();
+
+/** A mixture share under this sits behind "and N groups under 1 %" (the lead's 654778202). */
+const MIN_LISTED_SHARE = 0.01;
+
+/** The name a list shows: the API's `short_name`, else the name before its first bracket ("North-western European
+ * (Utah residents of ...)" reads "North-western European"); the whole name goes on hover (the lead's 654778202: names
+ * wrapped over eight lines). */
+export function shortName(model: AncestryModel, id: string, name: string): string {
+  const stated = model.groups.find((g) => g.id === id)?.short_name;
+  if (stated) return stated;
+  const cut = name.indexOf(" (");
+  return cut > 0 ? name.slice(0, cut) : name;
+}
+
+/** The sentence that stays visible when a model's text folds. */
+const headlineOf = (model: AncestryModel): string => model.headline || model.caveats[0] || "";
+
+/** How a distance stands against the limit within which a genome counts as close to the panel, in words a near case
+ * reads as near (the lead's 654778202: the flag split one family, three of seven over a line drawn at 7.68). */
+export function distanceWords(distance: number, threshold: number): string {
+  const r = distance / threshold;
+  return r <= 0.9 ? "within the panel's range" : r <= 1 ? "just within the panel's range"
+    : r <= 1.1 ? "just beyond the panel's range" : "beyond the panel's range";
+}
+
+/** A small gauge of the distance against its limit, shown for everyone: 0 to one and a half times the limit, the
+ * limit marked, the person's distance a dot (clamped at the end, with the number said). */
+function DistanceGauge(props: { distance: number; threshold: number }) {
+  const end = () => props.threshold * 1.5;
+  const at = (x: number) => `${Math.min(100, (x / end()) * 100)}%`;
+  const words = () => distanceWords(props.distance, props.threshold);
+  return (
+    <div class="ancestry-gauge" title={`Distance ${props.distance.toFixed(2)}; close up to ${props.threshold.toFixed(2)}`}>
+      <span class="ancestry-gauge-track" role="img" aria-label={`Distance to the panel ${props.distance.toFixed(2)}, ${words()}`}>
+        <span class="ancestry-gauge-near" style={{ width: at(props.threshold) }} />
+        <span class="ancestry-gauge-limit" style={{ left: at(props.threshold) }} />
+        <span class={`ancestry-gauge-dot${props.distance > props.threshold ? " beyond" : ""}`} style={{ left: at(props.distance) }} />
+      </span>
+      <span class="ancestry-gauge-words">Distance {props.distance.toFixed(1)} of {props.threshold.toFixed(1)}: {words()}</span>
+    </div>
+  );
+}
+
+/** True while the window is a phone's (the lead's 654778202: 11,000 px of tab on a phone). */
+function useNarrow(query = "(max-width: 700px)"): () => boolean {
+  const [narrow, setNarrow] = createSignal(false);
+  onMount(() => {
+    const m = window.matchMedia(query);
+    setNarrow(m.matches);
+    const on = (e: MediaQueryListEvent) => setNarrow(e.matches);
+    m.addEventListener("change", on);
+    onCleanup(() => m.removeEventListener("change", on));
+  });
+  return narrow;
+}
 
 /** Colours a group keeps everywhere within one model, both people included (Anton, 2026-12-24, of commercial
  * ancestry pages: "they are usually more colorful"). Assigned in the order groups first appear in the answers, so a
@@ -67,7 +122,7 @@ const restOfNote = (note: string | undefined, lead: string): string => {
  *   headed "Nearest populations" and its probabilities are muted, since a 92 % there is no answer.
  * - `close_to_panel: true`: the first population is the answer.
  * - `close_to_panel: null` (the superpopulation model measures no distance): `confident` decides. */
-function PopulationAnswer(props: { result: PopulationResult; colours: Colours; regionOf: (label: string) => string | null }) {
+function PopulationAnswer(props: { result: PopulationResult; model: AncestryModel; colours: Colours; regionOf: (label: string) => string | null }) {
   const r = () => props.result;
   const top = () => r().ranked.slice(0, 5);
   const notClose = () => r().close_to_panel === false;
@@ -97,7 +152,8 @@ function PopulationAnswer(props: { result: PopulationResult; colours: Colours; r
           <p class="ancestry-lead ancestry-not-close"><i class="compass outline icon" aria-hidden="true" />
             <strong>Not close to any population in the panel.</strong></p>
           <Show when={restOfNote(r().note, "not close to any population")}>
-            <p class="ancestry-note">{restOfNote(r().note, "not close to any population")}</p></Show>
+            <details class="ancestry-small"><summary>What this means</summary>
+              <p class="ancestry-note">{restOfNote(r().note, "not close to any population")}</p></details></Show>
         </Match>
         <Match when={unsure()}>
           <p class="ancestry-lead ancestry-not-close"><i class="compass outline icon" aria-hidden="true" />
@@ -105,11 +161,14 @@ function PopulationAnswer(props: { result: PopulationResult; colours: Colours; r
           <Show when={r().note}><p class="ancestry-note">{r().note}</p></Show>
         </Match>
         <Match when={true}>
-          <p class="ancestry-lead">Closest in the panel: <strong>{top()[0]?.name ?? "none"}</strong>
+          <p class="ancestry-lead">Closest in the panel: <strong title={top()[0]?.name}>{top()[0] ? shortName(props.model, top()[0].label, top()[0].name) : "none"}</strong>
             {top()[0] ? ` (${percent(top()[0].probability)})` : ""}.</p>
           <Show when={r().note}><p class="ancestry-note">{r().note}</p></Show>
         </Match>
       </Switch>
+      <Show when={r().distance != null && r().distance_threshold}>
+        <DistanceGauge distance={r().distance!} threshold={r().distance_threshold!} />
+      </Show>
       <Show when={broad() && r().ranked.length > 1}>
         <p class="ancestry-broad">{muted() ? "Broad group of the nearest populations" : "Broad group"}: {broad()}</p>
       </Show>
@@ -125,7 +184,7 @@ function PopulationAnswer(props: { result: PopulationResult; colours: Colours; r
                 <For each={group.rows}>
                   {(row) => (
                     <li>
-                      <span class="ancestry-name" title={row.label}><Swatch colour={props.colours(row.label)} />{row.name}</span>
+                      <span class="ancestry-name" title={row.name}><Swatch colour={props.colours(row.label)} />{shortName(props.model, row.label, row.name)}</span>
                       <span class="ancestry-bar" role="img" aria-label={percent(row.probability)}>
                         <span class="ancestry-fill" style={{ width: `${Math.max(1, row.probability * 100)}%`, background: props.colours(row.label) }} />
                       </span>
@@ -139,24 +198,27 @@ function PopulationAnswer(props: { result: PopulationResult; colours: Colours; r
         </For>
       </Show>
       <Show when={r().sites}>
+        <details class="ancestry-small"><summary>Positions read</summary>
         <p class="muted ancestry-markers">Positions: {count(r().sites!.used)} of the panel's {count(r().sites!.panel)} used,
           {" "}{count(r().sites!.observed)} read from the file and {count(r().sites!.absent_read_as_reference)} taken as the
-          reference where the file is silent.</p>
+          reference where the file is silent.</p></details>
       </Show>
     </div>
   );
 }
 
 /** A mixture model's answer. Each share's name comes from the server ("like gnomAD's non-Finnish European group"),
- * and the model's `reading` sentence (a share is no evidence of that ancestry) leads unless the model's caveats, shown
+ * and the model's `reading` sentence (a share is no evidence of that ancestry) leads unless the model's visible line,
  * above every person, already say it word for word. */
-function MixtureAnswer(props: { result: MixtureResult; caveats: string[]; colours: Colours }) {
+function MixtureAnswer(props: { result: MixtureResult; model: AncestryModel; colours: Colours }) {
   const r = () => props.result;
   const shares = () => [...r().shares].sort((a, b) => b.share - a.share);
   const shown = () => shares().filter((row) => row.share >= 0.005);
+  const listed = () => shares().filter((row) => row.share >= MIN_LISTED_SHARE);
+  const small = () => shares().filter((row) => row.share < MIN_LISTED_SHARE);
   return (
     <div class="ancestry-mixture">
-      <Show when={r().reading && !props.caveats.includes(r().reading!)}><p class="ancestry-reading">{r().reading}</p></Show>
+      <Show when={r().reading && r().reading !== headlineOf(props.model)}><p class="ancestry-reading">{r().reading}</p></Show>
       <Show when={r().converged === false}>
         <p class="ancestry-stale"><i class="exclamation triangle icon" aria-hidden="true" />The fit did not settle: read
           these shares as rough.</p>
@@ -168,10 +230,10 @@ function MixtureAnswer(props: { result: MixtureResult; caveats: string[]; colour
         </For>
       </div>
       <ul class="ancestry-ranked">
-        <For each={shares()}>
+        <For each={listed()}>
           {(row) => (
             <li>
-              <span class="ancestry-name" title={row.group}><Swatch colour={row.share > 0 ? props.colours(row.group) : "#d4d8dd"} />{row.name}</span>
+              <span class="ancestry-name" title={row.name}><Swatch colour={row.share > 0 ? props.colours(row.group) : "#d4d8dd"} />{shortName(props.model, row.group, row.name)}</span>
               <span class="ancestry-bar" role="img" aria-label={percent(row.share)}>
                 <span class="ancestry-fill" style={{ width: `${row.share * 100}%`, background: props.colours(row.group) }} />
                 <Show when={row.low !== null && row.high !== null}>
@@ -188,9 +250,36 @@ function MixtureAnswer(props: { result: MixtureResult; caveats: string[]; colour
           )}
         </For>
       </ul>
+      <Show when={small().length}>
+        <details class="ancestry-small">
+          <summary>and {small().length} {small().length === 1 ? "group" : "groups"} under 1 %</summary>
+          <ul class="ancestry-ranked">
+            <For each={small()}>
+          {(row) => (
+            <li>
+              <span class="ancestry-name" title={row.name}><Swatch colour={row.share > 0 ? props.colours(row.group) : "#d4d8dd"} />{shortName(props.model, row.group, row.name)}</span>
+              <span class="ancestry-bar" role="img" aria-label={percent(row.share)}>
+                <span class="ancestry-fill" style={{ width: `${row.share * 100}%`, background: props.colours(row.group) }} />
+                <Show when={row.low !== null && row.high !== null}>
+                  <span class="ancestry-interval" title={`From ${percent(row.low ?? 0)} to ${percent(row.high ?? 0)}`}
+                        style={{ left: `${(row.low ?? 0) * 100}%`, width: `${((row.high ?? 0) - (row.low ?? 0)) * 100}%` }} />
+                </Show>
+              </span>
+              <span class="ancestry-value">{percent(row.share)}
+                <Show when={row.low !== null && row.high !== null}>
+                  <small> ({percent(row.low ?? 0)} to {percent(row.high ?? 0)})</small>
+                </Show>
+              </span>
+            </li>
+          )}
+            </For>
+          </ul>
+        </details>
+      </Show>
+      <details class="ancestry-small"><summary>Positions read</summary>
       <p class="muted ancestry-markers">Positions: {count(r().markers.used)} of the table's {count(r().markers.in_table)}
         {" "}used, {count(r().markers.called)} read from the file and {count(r().markers.restored)} taken as the reference
-        where the file is silent; {count(r().markers.absent)} left out.</p>
+        where the file is silent; {count(r().markers.absent)} left out.</p></details>
     </div>
   );
 }
@@ -225,11 +314,11 @@ function AnswerCell(props: { model: AncestryModel; answer: AncestryAnswer | unde
               last changed: run it again for an answer about the file as it is.</p>
           </Show>
           <Show when={props.model.kind === "population"}
-                fallback={<MixtureAnswer result={a()!.result as MixtureResult} caveats={props.model.caveats} colours={props.colours} />}>
-            <PopulationAnswer result={a()!.result as PopulationResult} colours={props.colours} regionOf={regionOf} />
+                fallback={<MixtureAnswer result={a()!.result as MixtureResult} model={props.model} colours={props.colours} />}>
+            <PopulationAnswer result={a()!.result as PopulationResult} model={props.model} colours={props.colours} regionOf={regionOf} />
           </Show>
           <Show when={a()?.computed_at}>
-            <p class="muted ancestry-when">Computed {new Date(a()!.computed_at!).toLocaleString()}</p>
+            <p class="muted ancestry-when">Computed {new Date(a()!.computed_at!).toLocaleDateString()}</p>
           </Show>
         </Match>
       </Switch>
@@ -237,14 +326,76 @@ function AnswerCell(props: { model: AncestryModel; answer: AncestryAnswer | unde
   );
 }
 
+/** A model's title and its one visible sentence; the description, the other caveats and the reference fold under
+ * it (the lead's 654778202: four paragraphs of text before the first result). */
+function ModelAbout(props: { model: AncestryModel }) {
+  const rest = () => props.model.caveats.filter((c) => c !== headlineOf(props.model));
+  return (
+    <>
+      <h4 class="ui header ancestry-title">{props.model.title}</h4>
+      <Show when={headlineOf(props.model)}>
+        <p class="ancestry-headline"><i class="info circle icon" aria-hidden="true" />{headlineOf(props.model)}</p>
+      </Show>
+      <details class="ancestry-about">
+        <summary>How this model works and its limits</summary>
+        <p>{props.model.description}</p>
+        <Show when={rest().length}>
+          <ul class="ancestry-caveats"><For each={rest()}>{(c) => <li><i class="info circle icon" aria-hidden="true" />{c}</li>}</For></ul>
+        </Show>
+        <p class="muted ancestry-reference">Reference: {props.model.reference.name}
+          {props.model.reference.licence ? `, ${props.model.reference.licence}` : ""}
+          <Show when={props.model.reference.source}>{" · "}<a href={props.model.reference.source} target="_blank" rel="noopener">source</a></Show></p>
+      </details>
+    </>
+  );
+}
+
+/** One model's answer for one person in a line, for the phone's card: the leading population with the distance
+ * gauge, or the mixture's bar and its two largest shares; else why there is none. */
+function SummaryLine(props: { model: AncestryModel; answer: AncestryAnswer | undefined; refusal: string | null; colours: Colours }) {
+  const a = () => props.answer;
+  const pop = () => a()?.result as PopulationResult;
+  const mix = () => a()?.result as MixtureResult;
+  const top = () => pop().ranked[0];
+  const shares = () => [...mix().shares].sort((x, y) => y.share - x.share).filter((row) => row.share >= MIN_LISTED_SHARE);
+  return (
+    <Switch fallback={<p class="muted">{a()?.status === "not_computed" ? "Not computed yet." : a()?.reason || "No answer."}</p>}>
+      <Match when={props.refusal}><p class="muted">{props.refusal}</p></Match>
+      <Match when={a()?.status === "computed" && a()?.result && props.model.kind === "population"}>
+        <p class="ancestry-summary">
+          <Show when={top()}><Swatch colour={props.colours(top().label)} /></Show>
+          {pop().close_to_panel === false ? "Not close to the panel; nearest: " : pop().close_to_panel === null && pop().confident === false ? "No confident answer; most likely: " : ""}
+          <strong title={top()?.name}>{top() ? shortName(props.model, top().label, top().name) : "none"}</strong>
+          {top() ? ` (${percent(top().probability)})` : ""}
+        </p>
+        <Show when={pop().distance != null && pop().distance_threshold}>
+          <DistanceGauge distance={pop().distance!} threshold={pop().distance_threshold!} />
+        </Show>
+      </Match>
+      <Match when={a()?.status === "computed" && a()?.result}>
+        <div class="ancestry-stack ancestry-stack-small" role="img" aria-label={shares().map((row) => `${row.name} ${percent(row.share)}`).join(", ")}>
+          <For each={shares()}>{(row) => <span style={{ width: `${row.share * 100}%`, background: props.colours(row.group) }} />}</For>
+        </div>
+        <p class="ancestry-summary">
+          <For each={shares().slice(0, 2)}>
+            {(row, i) => <>{i() ? ", " : ""}<span title={row.name}>{shortName(props.model, row.group, row.name)}</span> {percent(row.share)}</>}
+          </For>
+        </p>
+      </Match>
+    </Switch>
+  );
+}
+
 /** The Ancestry tab (Anton, 2026-12-24: "ancestry tab in results with possible models"): one block per model, its
- * description, reference and caveats visible (the contract: never in a tooltip), then each person's answer. */
+ * title and one sentence visible, the rest of its text folded under it, then each person's answer; on a phone one card
+ * per person with a line per model (the lead's 654778202). */
 export function AncestryTab(props: { target: AncestryTarget; members: { id: string; label: string }[]; readOnly: boolean }) {
   const [models] = createResource(listAncestryModels);
   const [answers, { refetch }] = createResource(() => props.target, getAncestry);
   const [job, setJob] = createSignal<JobView | null>(null);
   const [error, setError] = createSignal<string | null>(null);
   const [intervals, setIntervals] = createSignal(false);
+  const narrow = useNarrow();
   let stop: (() => void) | null = null;
   onCleanup(() => stop?.());
 
@@ -305,35 +456,55 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
         </div>
       </Show>
       <Show when={error()}><div class="ui negative message">{error()}</div></Show>
-      <For each={models() ?? []}>
-        {(model) => { const colours = () => coloursOf(model); return (
-          <section class="ui segment ancestry-model">
-            <h4 class="ui header">{model.title}
-              <div class="sub header">{model.description}</div>
-            </h4>
-            <Show when={model.caveats.length}>
-              <ul class="ancestry-caveats">
-                <For each={model.caveats}>{(c) => <li><i class="info circle icon" aria-hidden="true" />{c}</li>}</For>
-              </ul>
-            </Show>
-            <p class="muted ancestry-reference">Reference: {model.reference.name}
-              {model.reference.licence ? `, ${model.reference.licence}` : ""}
-              <Show when={model.reference.source}>{" · "}<a href={model.reference.source} target="_blank" rel="noopener">source</a></Show></p>
-            <div class="ancestry-people">
-              <For each={props.members}>
-                {(member, i) => (
-                  <div class="ancestry-person">
-                    <h5>{member.label}</h5>
-                    <AnswerCell model={model} answer={answerOf(i(), model.id).answer} refusal={answerOf(i(), model.id).refusal}
-                                loading={answers.loading} readOnly={props.readOnly} busy={running()} onRun={() => void run([model.id])}
-                                colours={colours()} />
-                  </div>
-                )}
-              </For>
-            </div>
+      <Show when={!narrow()} fallback={
+        <>
+          <For each={props.members}>
+            {(member, i) => (
+              <section class="ui segment ancestry-card">
+                <h4 class="ui header">{member.label}</h4>
+                <For each={models() ?? []}>
+                  {(model) => (
+                    <div class="ancestry-card-row">
+                      <h5>{model.title}</h5>
+                      <SummaryLine model={model} answer={answerOf(i(), model.id).answer} refusal={answerOf(i(), model.id).refusal} colours={coloursOf(model)} />
+                      <details class="ancestry-card-more">
+                        <summary>All of it</summary>
+                        <AnswerCell model={model} answer={answerOf(i(), model.id).answer} refusal={answerOf(i(), model.id).refusal}
+                                    loading={answers.loading} readOnly={props.readOnly} busy={running()} onRun={() => void run([model.id])}
+                                    colours={coloursOf(model)} />
+                      </details>
+                    </div>
+                  )}
+                </For>
+              </section>
+            )}
+          </For>
+          <section class="ui segment ancestry-card ancestry-card-models">
+            <h4 class="ui header">About the models</h4>
+            <For each={models() ?? []}>{(model) => <div class="ancestry-card-row"><ModelAbout model={model} /></div>}</For>
           </section>
-        ); }}
-      </For>
+        </>
+      }>
+        <For each={models() ?? []}>
+          {(model) => { const colours = () => coloursOf(model); return (
+            <section class="ui segment ancestry-model">
+              <ModelAbout model={model} />
+              <div class="ancestry-people">
+                <For each={props.members}>
+                  {(member, i) => (
+                    <div class="ancestry-person">
+                      <h5>{member.label}</h5>
+                      <AnswerCell model={model} answer={answerOf(i(), model.id).answer} refusal={answerOf(i(), model.id).refusal}
+                                  loading={answers.loading} readOnly={props.readOnly} busy={running()} onRun={() => void run([model.id])}
+                                  colours={colours()} />
+                    </div>
+                  )}
+                </For>
+              </div>
+            </section>
+          ); }}
+        </For>
+      </Show>
       <Show when={models() && models()!.length === 0}>
         <p class="muted">No ancestry model is known to this installation.</p>
       </Show>

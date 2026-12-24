@@ -8,10 +8,18 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
+from markupsafe import escape
 
 from just_dna_pipelines.ancestry.models import FINE_POPULATION, GNOMAD_MIXTURE, MODELS, SUPERPOPULATION
 from just_dna_pipelines.ancestry.results import ModelRecord, normalized_key, write_record
-from just_dna_pipelines.annotation.ancestry_report import PALETTE, ancestry_models_view, percent_words
+from just_dna_pipelines.annotation.ancestry_report import (
+    PALETTE,
+    ancestry_models_view,
+    distance_gauge,
+    distance_words,
+    percent_words,
+    short_name,
+)
 from just_dna_pipelines.annotation.report_logic import report_environment
 from just_dna_pipelines.sample_ancestry import NORMALIZED_PARQUET_NAME
 
@@ -74,7 +82,7 @@ def test_every_model_is_listed_and_one_not_computed_says_so(two_people) -> None:
 def test_a_group_has_one_colour_for_everyone_assigned_as_the_answers_rank_them(two_people) -> None:
     view = {m["id"]: m for m in ancestry_models_view(two_people)}
     mixture = view[GNOMAD_MIXTURE.id]["people"]
-    colour = [{r["label"]: r["colour"] for r in p["answer"]["rows"]} for p in mixture]
+    colour = [{r["label"]: r["colour"] for r in p["answer"]["rows"] + p["answer"]["small"]} for p in mixture]
     for group in ("nfe", "fin", "asj"):
         assert colour[0][group] == colour[1][group]
     # Anton's ranking comes first: nfe, fin, asj take the first three colours; a share of nothing is grey.
@@ -97,6 +105,64 @@ def test_a_population_answer_not_close_is_muted_and_listed_as_nearest_under_its_
     assert [g["name"] for g in anton["regions"]] == ["European"] and anton["regions"][0]["words"] == "95 %"
     # The note does not repeat the bold line it stands under.
     assert anton["note"] == "Far." and "not close" not in anton["note"].lower()
+
+
+def test_a_share_under_one_percent_is_set_apart_and_every_share_is_kept(two_people) -> None:
+    mixture = next(m for m in ancestry_models_view(two_people) if m["id"] == GNOMAD_MIXTURE.id)["people"]
+    for person, stored in zip(mixture, ({"nfe": 0.78, "fin": 0.17, "asj": 0.05, "eas": 0.0},
+                                        {"nfe": 0.62, "asj": 0.24, "fin": 0.14, "eas": 0.0})):
+        a = person["answer"]
+        assert {r["label"] for r in a["rows"]} | {r["label"] for r in a["small"]} == set(stored)
+        assert all(r["share"] >= 0.01 for r in a["rows"]) and all(r["share"] < 0.01 for r in a["small"])
+        assert [r["label"] for r in a["small"]] == ["eas"]
+
+
+@pytest.mark.parametrize(("name", "short"), [
+    ("North-western European (Utah residents of northern and western European ancestry)", "North-western European"),
+    ("Tuscan in Italy (1000 Genomes and HGDP)", "Tuscan in Italy"),
+    ("like gnomAD's Finnish group", "like gnomAD's Finnish group"),
+    ("(bracket first)", "(bracket first)"),
+    ("Ōkinawan in Japan (HGDP)", "Ōkinawan in Japan"),
+])
+def test_a_long_name_is_shortened_before_its_bracket(name: str, short: str) -> None:
+    assert short_name(FINE_POPULATION, "not-a-listed-group", name) == short
+
+
+@pytest.mark.parametrize(("distance", "words"), [
+    (6.0, "within the panel's range"), (7.6, "just within the panel's range"), (7.7, "just within the panel's range"),
+    (7.9, "just beyond the panel's range"), (9.3, "beyond the panel's range"),
+])
+def test_a_near_distance_reads_as_near(distance: float, words: str) -> None:
+    assert distance_words(distance, 7.7) == words
+
+
+def test_the_gauge_marks_the_limit_and_clamps_a_far_dot() -> None:
+    near, far = distance_gauge(7.6, 7.7), distance_gauge(30.0, 7.7)
+    assert near["limit_at"] == far["limit_at"] == round(100 / 1.5, 1)
+    assert near["dot_at"] < near["limit_at"] and not near["beyond"]
+    assert far["dot_at"] == 100.0 and far["beyond"]
+    assert distance_gauge(None, 7.7) is None and distance_gauge(5.0, None) is None
+
+
+def test_a_model_s_text_folds_under_one_visible_sentence(two_people) -> None:
+    for m in ancestry_models_view(two_people):
+        model = MODELS[m["id"]]
+        assert m["headline"] == model.caveats[0]
+        assert m["other_caveats"] == list(model.caveats[1:])
+    html = _page(ancestry_models=ancestry_models_view(two_people))
+    section = html[html.index('id="ancestry"'):]
+    for model in MODELS.values():
+        visible = f'<p class="anc-headline">{escape(model.caveats[0])}</p>'
+        assert section.count(visible) == 1
+        # Every other caveat sits after the visible line, inside the fold.
+        start = section.index(visible)
+        fold = section[start:section.index("</details>", start)]
+        assert "How this model works and its limits" in fold
+        assert all(str(escape(c)) in fold for c in model.caveats[1:])
+    # Outside its fold the mixture's line is said once, above the people, never again in a person's block.
+    mixture = section[section.index(f'<p class="anc-headline">{escape(GNOMAD_MIXTURE.caveats[0])}</p>'):]
+    people = mixture[mixture.index("</details>"):]
+    assert str(escape(GNOMAD_MIXTURE.caveats[0])) not in people
 
 
 class _Text(HTMLParser):

@@ -768,7 +768,11 @@ export interface AncestryModel {
   kind: "population" | "mixture";
   version: number;
   /** `region`: the broad group a population belongs to (a continental group is its own); null where the model names none. */
-  groups: { id: string; name: string; region?: string | null }[];
+  /** `short_name`: the name a list shows, the whole `name` on hover; `lat`/`lon`: where a panel population was
+   * sampled, for the map (the fine model). All three optional: the UI falls back without them. */
+  groups: { id: string; name: string; region?: string | null; short_name?: string | null; lat?: number | null; lon?: number | null }[];
+  /** The one sentence that stays visible when the model's text folds; the first caveat stands in without it. */
+  headline?: string | null;
   caveats: string[];
   installed: boolean;
   reference: { name: string; licence: string; source: string };

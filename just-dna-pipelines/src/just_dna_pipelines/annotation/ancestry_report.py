@@ -23,6 +23,8 @@ NO_SHARE_COLOUR = "#d4d8dd"
 TOP_POPULATIONS = 5
 #: A mixture's share under this is left out of its stacked bar (it would be a hairline).
 MIN_STACK_SHARE = 0.005
+#: A mixture's share under this sits behind "and N groups under 1 %", as in the tab (the lead's 654778202).
+MIN_LISTED_SHARE = 0.01
 
 REGION_WORDS: dict[str, str] = {
     "AFR": "African", "AMR": "American", "CSA": "Central and South Asian", "SAS": "South Asian", "EAS": "East Asian",
@@ -47,6 +49,45 @@ def rest_of_note(note: str, lead: str) -> str:
     if sep and lead.lower() in head.lower():
         return rest[:1].upper() + rest[1:]
     return note
+
+
+def short_name(model: AncestryModel, group_id: str, name: str) -> str:
+    """The name a list shows, as the tab's `shortName`: the model's `short_name` for the group where it states one,
+    else the name before its first bracket; the whole name goes on hover."""
+    group = next((g for g in model.groups if g.id == group_id), None)
+    stated = getattr(group, "short_name", None) if group is not None else None
+    if stated:
+        return stated
+    cut = name.find(" (")
+    return name[:cut] if cut > 0 else name
+
+
+def headline(model: AncestryModel) -> str:
+    """The sentence that stays visible when the model's text folds: its `headline`, else its first caveat."""
+    return getattr(model, "headline", None) or (model.caveats[0] if model.caveats else "")
+
+
+def distance_words(distance: float, threshold: float) -> str:
+    """The distance against the limit in words a near case reads as near, as the tab's `distanceWords`."""
+    r = distance / threshold
+    if r <= 0.9:
+        return "within the panel's range"
+    if r <= 1:
+        return "just within the panel's range"
+    if r <= 1.1:
+        return "just beyond the panel's range"
+    return "beyond the panel's range"
+
+
+def distance_gauge(distance: Optional[float], threshold: Optional[float]) -> Optional[dict[str, Any]]:
+    """The gauge's positions in percent of 0 to one and a half times the limit (the dot clamped at the end), and its
+    words; None where the model measures no distance."""
+    if distance is None or not threshold:
+        return None
+    end = threshold * 1.5
+    return {"distance": distance, "threshold": threshold, "beyond": distance > threshold,
+            "limit_at": round(min(100.0, threshold / end * 100), 1), "dot_at": round(min(100.0, distance / end * 100), 1),
+            "words": distance_words(distance, threshold)}
 
 
 def _ranked_groups(state: ModelState) -> list[str]:
@@ -79,7 +120,8 @@ def _population_answer(result: dict[str, Any], model: AncestryModel, colours: di
     regions: dict[str, list[dict[str, Any]]] = {}
     for row in top:
         regions.setdefault(region_of.get(row["label"]) or "", []).append({
-            "name": row["name"], "label": row["label"], "colour": colours.get(row["label"], NO_SHARE_COLOUR),
+            "name": row["name"], "short": short_name(model, row["label"], row["name"]),
+            "label": row["label"], "colour": colours.get(row["label"], NO_SHARE_COLOUR),
             "share": row["probability"], "words": percent_words(row["probability"]),
             "width": max(1.0, row["probability"] * 100),
         })
@@ -94,7 +136,9 @@ def _population_answer(result: dict[str, Any], model: AncestryModel, colours: di
     lead = ("not_close" if not_close else "unsure" if unsure else "closest")
     return {
         "kind": "population", "lead": lead, "muted": not_close or unsure,
-        "closest": top[0]["name"] if top else "", "closest_words": percent_words(top[0]["probability"]) if top else "",
+        "closest": short_name(model, top[0]["label"], top[0]["name"]) if top else "",
+        "closest_full": top[0]["name"] if top else "",
+        "gauge": distance_gauge(result.get("distance"), result.get("distance_threshold")), "closest_words": percent_words(top[0]["probability"]) if top else "",
         "note": rest_of_note(result.get("note") or "", "not close to any population") if not_close else (result.get("note") or ""),
         "broad": result.get("broad_group_name") or result.get("broad_group") or "",
         "show_list": len(result.get("ranked", [])) > 1 or not_close or unsure,
@@ -107,7 +151,8 @@ def _population_answer(result: dict[str, Any], model: AncestryModel, colours: di
 def _mixture_answer(result: dict[str, Any], model: AncestryModel, colours: dict[str, str]) -> dict[str, Any]:
     """The reading sentence (unless the caveats already say it), the stacked bar and every share."""
     shares = sorted(result.get("shares") or [], key=lambda row: -row["share"])
-    rows = [{"name": row["name"], "label": row["group"], "share": row["share"],
+    rows = [{"name": row["name"], "short": short_name(model, row["group"], row["name"]), "label": row["group"],
+             "share": row["share"],
              "colour": colours.get(row["group"], NO_SHARE_COLOUR) if row["share"] > 0 else NO_SHARE_COLOUR,
              "words": percent_words(row["share"]), "width": row["share"] * 100,
              "interval": (f"{percent_words(row['low'])} to {percent_words(row['high'])}"
@@ -116,10 +161,11 @@ def _mixture_answer(result: dict[str, Any], model: AncestryModel, colours: dict[
     reading = result.get("reading") or ""
     return {
         "kind": "mixture", "muted": False,
-        "reading": "" if reading in model.caveats else reading,
+        "reading": "" if reading == headline(model) else reading,
         "unsettled": result.get("converged") is False,
         "note": result.get("note") or "",
-        "rows": rows,
+        "rows": [r for r in rows if r["share"] >= MIN_LISTED_SHARE],
+        "small": [r for r in rows if r["share"] < MIN_LISTED_SHARE],
         "stack": [r for r in rows if r["share"] >= MIN_STACK_SHARE],
         "markers": result.get("markers"),
     }
@@ -153,7 +199,8 @@ def ancestry_models_view(people: list[tuple[str, Path, Optional[str]]]) -> list[
         colours = model_colours(per_person)
         view.append({
             "id": model.id, "title": model.title, "description": model.description, "kind": model.kind,
-            "caveats": list(model.caveats), "reference": model.reference.model_dump(),
+            "caveats": list(model.caveats), "headline": headline(model),
+            "other_caveats": [c for c in model.caveats if c != headline(model)], "reference": model.reference.model_dump(),
             "people": [{"label": label, **_person_answer(state, model, colours)}
                        for (label, _, _), state in zip(people, per_person)],
         })
