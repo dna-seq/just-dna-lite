@@ -100,3 +100,10 @@ its result was not read yet.
   prediction job; the run lock in the web UI and comparison paths.
 - Sleep's three positions that show nowhere: bones' three were explained (unread, in hard-to-read
   stretches) and the page now lists such positions; sleep's were assumed the same and not checked.
+- **A Neanderthal share** (the maintainer, 25 December: "do we also have neandertals population?"): one
+  number of its own with an error bar, from the Neanderthal genomes in the ancient-DNA release already
+  on disk, not a fourth source of the ancient model. Promised to him after the format 0.14 move.
+- **Tonight's format move:** say "main is final for tonight" in the bumps topic by 22:00 CET;
+  correspondence then rebuilds the version raise, merges `review/format-0.14-code-3`, runs the whole
+  suite and hands the branch over by 23:00 CET. Land it when the registry posts that both stores serve
+  0.44, after checking both version addresses.
