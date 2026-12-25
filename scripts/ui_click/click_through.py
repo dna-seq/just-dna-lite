@@ -610,6 +610,12 @@ def step_compare(walk: Walk) -> str:
     check(comparison["kind"] == "comparison", "a job of kind comparison", comparison["kind"])
     done = walk.follow_job(comparison["job_id"], "Comparison report")
     compared = time.monotonic() - started
+    # The run card opens this comparison's own Dagster run, never Dagster's front page (Anton, 2026-12-25).
+    check(bool(done["run_id"]), "the comparison to be a Dagster run", done["run_id"])
+    card = page.locator("li.run-card", has_text=comparison["job_id"])
+    link = walk.see(card.get_by_role("link", name="Comparison in Dagster"), "the comparison's link to Dagster")
+    check(str(link.get_attribute("href")).endswith(f"/runs/{done['run_id']}"), "the link to open that run", link.get_attribute("href"))
+    page.screenshot(path=str(settings.shots / "05a-comparison-run.png"))
 
     folder = walk.output_dir() / "comparisons"
     on_disk = sorted(p.name for p in folder.glob("*.html"))

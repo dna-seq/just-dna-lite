@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Dict, Optional
 
 import typer
+from dagster import DagsterInstance
 from rich.console import Console
 from rich.table import Table
 
@@ -25,7 +26,11 @@ from just_dna_pipelines.predictions.cli import app as predict_app
 from just_dna_enricher.cli import app as enricher_app
 from just_dna_pipelines.runtime import environ_guard, load_env
 from just_dna_pipelines.module_store import install_default_modules
-from just_dna_pipelines.annotation.compare_report import ModuleVersionMismatch, write_comparison
+from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
+from just_dna_pipelines.annotation.compare_report import write_comparison
+from just_dna_pipelines.annotation.compare_update import plan_updates
+from just_dna_pipelines.annotation.hf_modules import MODULE_INFOS
+from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.prs_files import normalize_pgs_ids
 from just_dna_pipelines.annotation.report_check import check_report as run_report_check, exit_code as report_check_exit
 
@@ -125,17 +130,41 @@ def install_defaults_command(
     raise typer.Exit(1 if report["failed"] and not (report["installed"] or report["present"]) else 0)
 
 
+def _settle_versions(samples: list[Path], labels: list[str]) -> None:
+    """Bring the samples to the same module versions, saying what is done; exits when an annotation fails."""
+    if not plan_updates(samples, MODULE_INFOS):
+        return
+    # Building the Dagster definitions costs seconds, which no other command should pay (as `annotate` does).
+    from just_dna_pipelines.lite_mcp.version_settling import Settled, settle_versions
+
+    root = get_user_output_dir().resolve()
+    folders = [s.resolve() for s in samples]
+    ids = ["/".join(f.relative_to(root).parts) if f.is_relative_to(root) else None for f in folders]
+
+    def say(i: int, entry: Settled) -> None:
+        if entry.error:
+            console.print(f"[red]{labels[i]} could not be annotated again:[/red] {entry.error}")
+        else:
+            console.print(f"[bold]{labels[i]}[/bold]: {entry.note}")
+
+    ensure_dagster_home()
+    settled = settle_versions(ids, folders, "local", DagsterInstance.get(), say)
+    if any(entry.error for entry in settled.values()):
+        raise typer.Exit(1)
+
+
 @app.command("compare-report")
 def compare_report_command(
     samples: list[Path] = typer.Argument(..., help="Two or more sample folders (each holding modules/ from a run)."),
     label: list[str] = typer.Option(None, "--label", "-l", help="A name per sample, in order; default: folder names."),
     out_dir: Optional[Path] = typer.Option(None, "--out-dir", help="Where to write; default: <user>/comparisons beside the samples."),
-    allow_mismatch: bool = typer.Option(False, "--allow-mismatch", help="Compare even when a module's version differs, saying so in its section."),
+    allow_mismatch: bool = typer.Option(False, "--allow-mismatch", help="Compare the annotations as they are, even where module versions differ; the report says where."),
     pgs: list[str] = typer.Option(None, "--pgs", help="PGS Catalog score id to compute for everyone (repeatable); shown in the polygenic scores section. About a minute per score and person the first time."),
 ) -> None:
     """One report for several people (RM20): each person's rows of every shared module, joined by position.
 
-    Refuses when a module's version or digest differs between samples, unless --allow-mismatch.
+    Where a module's version differs between them, the outdated samples are annotated again with the installed modules
+    first (each a Dagster run, minutes a genome), unless --allow-mismatch.
     """
     labels = list(label) if label else [s.name.split(".")[0] for s in samples]
     target = out_dir or samples[0].parent / "comparisons"
@@ -148,12 +177,9 @@ def compare_report_command(
         pgs_ids = normalize_pgs_ids(pgs or [])
     except ValueError as exc:
         raise typer.BadParameter(str(exc), param_hint="--pgs") from exc
-    try:
-        path = write_comparison(samples, labels, target, allow_mismatch=allow_mismatch, pgs_ids=pgs_ids)
-    except ModuleVersionMismatch as e:
-        console.print(f"[red]Module versions differ between samples:[/red] {e}")
-        console.print("Annotate the samples with the same module versions, or pass --allow-mismatch.")
-        raise typer.Exit(1)
+    if not allow_mismatch:
+        _settle_versions(samples, labels)
+    path = write_comparison(samples, labels, target, pgs_ids=pgs_ids)
     console.print(f"[green]Comparison written:[/green] {path}")
 
 

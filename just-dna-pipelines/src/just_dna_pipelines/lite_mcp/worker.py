@@ -105,20 +105,31 @@ def _clean(value: Any) -> Any:
     return None if value in (None, "", "N/A") else value
 
 
-def run_sample(record: JobRecord, sample: SampleRun, instance: DagsterInstance) -> None:
-    sample.status = "preparing"
-    sample.started_at = utc_now()
-    save_job(record)
-    vcf, user, meta = resolve_sample(sample.requested, record.request.user)
-    request = AnnotationRequest(
+def annotation_request(requested: str, default_user: str, modules: list[str], **settings: Any) -> AnnotationRequest:
+    """One sample's annotation with everything its saved details say (sex, build, species, subject); *settings* are
+    `AnnotationRequest`'s own fields. Raises `SampleResolutionError` when the sample's file cannot be found."""
+    vcf, user, meta = resolve_sample(requested, default_user)
+    return AnnotationRequest(
         vcf_path=vcf,
         user_name=user,
-        modules=record.request.modules,
-        ensembl=record.request.ensembl,
+        modules=modules,
         sex=_clean(meta.get("sex")),
         reference_genome=meta.get("reference_genome") or "GRCh38",
         species=meta.get("species") or "Homo sapiens",
         subject_id=_clean(meta.get("subject_id")),
+        **settings,
+    )
+
+
+def run_sample(record: JobRecord, sample: SampleRun, instance: DagsterInstance) -> None:
+    sample.status = "preparing"
+    sample.started_at = utc_now()
+    save_job(record)
+    request = annotation_request(
+        sample.requested,
+        record.request.user,
+        record.request.modules,
+        ensembl=record.request.ensembl,
         reuse_normalized=record.request.reuse_normalized,
         source_tag="mcp",
         pgs_ids=record.request.pgs_ids,

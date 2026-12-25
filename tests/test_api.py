@@ -30,7 +30,7 @@ from pathlib import Path
 
 import httpx
 import uvicorn
-from dagster import AssetKey, AssetMaterialization, DagsterInstance, MetadataValue
+from dagster import AssetKey, AssetMaterialization, DagsterInstance, DagsterRunStatus, MetadataValue
 import polars as pl
 from just_prs.models import PRSBatchOutcome, PRSBatchResult
 from fastmcp import Client
@@ -65,7 +65,10 @@ from just_dna_pipelines.annotation import resources
 from just_dna_pipelines.annotation.resources import zenodo_record_id
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
-from just_dna_pipelines.lite_mcp import catalog, compare_worker, download_worker, jobs, prs_worker, server
+from just_dna_pipelines.annotation import compare_assets
+from just_dna_pipelines.annotation.annotation_runner import AnnotationOutcome, AnnotationRequest
+from just_dna_pipelines.lite_mcp.worker import SampleResolutionError
+from just_dna_pipelines.lite_mcp import catalog, compare_worker, download_worker, jobs, prs_worker, server, version_settling
 from just_dna_pipelines.lite_mcp import samples as samples_store
 from just_dna_pipelines.lite_mcp import vcf_export_worker
 from just_dna_pipelines import module_config, module_store
@@ -1672,15 +1675,26 @@ def test_a_comparison_job_writes_the_report_the_api_lists_and_serves(
     record = _comparison_job(home, ("1.0.0", "1.0.0"))
     assert jobs.read_job(record.job_id).status == "queued"
 
-    done = compare_worker.run_comparison(jobs.job_dir(record.job_id))
+    instance = DagsterInstance.ephemeral()
+    done = compare_worker.run_comparison(jobs.job_dir(record.job_id), instance)
     assert done == jobs.read_job(record.job_id)
     assert (done.status, done.error) == ("succeeded", None)
     assert [(s.sample_id, s.status) for s in done.samples] == [("alice/s1", "succeeded"), ("bob/s2", "succeeded")]
     written = Path(done.output_path)
     assert written.parent == home / "output" / "alice" / "comparisons"
 
+    # It is a Dagster run, under the id the job names, which materialized the asset for this group.
+    assert record.run_id is None                                    # nothing to link before it starts
+    run = instance.get_run_by_id(done.run_id)
+    assert (run.job_name, run.status) == (compare_assets.COMPARISON_JOB, DagsterRunStatus.SUCCESS)
+    event = instance.get_latest_materialization_event(AssetKey(compare_assets.COMPARISON_ASSET))
+    assert event.asset_materialization.partition == "alice/bob/s2+s1" == run.tags["dagster/partition"]
+    assert event.asset_materialization.metadata["report_path"].value == str(written)
+    assert event.run_id == done.run_id
+
     view = client.get(f"/api/jobs/{record.job_id}").json()
     assert (view["kind"], view["status"], view["output_path"]) == ("comparison", "succeeded", str(written))
+    assert view["run_id"] == done.run_id and [s["run_id"] for s in view["samples"]] == [None, None]
     assert [s["sample_id"] for s in view["samples"]] == ["alice/s1", "bob/s2"]
     assert read_events(client.get(f"/api/jobs/{record.job_id}/events"))[-1] == (
         "end", {"job_id": record.job_id, "status": "succeeded"})
@@ -1711,25 +1725,170 @@ def test_a_comparison_job_writes_the_report_the_api_lists_and_serves(
     assert client.get("/api/users/alice/comparisons").json()[0]["per_person"] == ["Drug response"]
 
 
-def test_a_module_version_that_differs_fails_the_job_with_the_versions(
+def _installed(monkeypatch: pytest.MonkeyPatch, **versions: str) -> None:
+    """The modules installed now, and no others: key to version, the digest following from it."""
+    infos = {key: hf_modules.ModuleInfo(name=key, repo_id="r", path="p", manifest_version=version,
+                                        manifest_digest=f"sha256:{key}-{version}") for key, version in versions.items()}
+    monkeypatch.setattr(version_settling, "MODULE_INFOS", infos)
+
+
+def _annotated_with(folder: Path, **versions: str) -> None:
+    """The manifest an annotation run with these modules leaves in the sample's folder."""
+    (folder / "modules" / "manifest.json").write_text(hf_modules.AnnotationManifest(
+        user_name=folder.parent.name, sample_name=folder.name, source_vcf="x.vcf",
+        modules=[hf_modules.ModuleOutputMapping(module=key, version=version, digest=f"sha256:{key}-{version}")
+                 for key, version in versions.items()]).model_dump_json(), encoding="utf-8")
+
+
+@pytest.fixture
+def annotator(home: Path, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, list[str]]]:
+    """`run_annotation` replaced by one that records who was annotated with what, and leaves the new manifest."""
+    ran: list[tuple[str, list[str]]] = []
+
+    def run(request: AnnotationRequest, instance: DagsterInstance, defs: object, run_id: str) -> AnnotationOutcome:
+        ran.append((request.partition_key, request.modules))
+        folder = home / "output" / request.partition_key
+        _annotated_with(folder, **{m: version_settling.MODULE_INFOS[m].manifest_version for m in request.modules})
+        return AnnotationOutcome(run_id=run_id, success=True, job_name="j", partition_key=request.partition_key,
+                                 normalized_reused=True, sample_output_dir=str(folder),
+                                 modules_dir=str(folder / "modules"), started_at="t", finished_at="t")
+
+    monkeypatch.setattr(version_settling, "run_annotation", run)
+    monkeypatch.setattr(report_logic, "build_report_context",
+                        lambda modules_dir, **kw: _view_model([("rs1", ["A", "G"])], json.loads(
+                            (Path(modules_dir) / "manifest.json").read_text(encoding="utf-8"))["modules"][0]["version"]))
+    return ran
+
+
+def _compared(home: Path, first: dict[str, str], second: dict[str, str], allow_mismatch: bool = False) -> jobs.JobRecord:
+    record = _comparison_job(home, ("", ""), allow_mismatch)
+    for folder, versions in zip(record.comparison.sample_dirs, (first, second), strict=True):
+        _annotated_with(Path(folder), **versions)
+    return compare_worker.run_comparison(jobs.job_dir(record.job_id), DagsterInstance.ephemeral())
+
+
+def test_samples_on_different_module_versions_are_annotated_again_and_then_compared(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch, annotator: list[tuple[str, list[str]]]
+) -> None:
+    """Anton, 2026-12-25: his `cancer` 2.0.0 of the retired collection against Livia's 2.1.0 ended the comparison with
+    an error telling him to annotate everyone himself. Both are behind the installed store modules here."""
+    _installed(monkeypatch, just_dna_seq__cancer="2.1.0", just_dna_seq__coronary="2.4.3", just_dna_seq__sleep="1.0.7")
+    done = _compared(home, {"cancer": "2.0.0", "coronary": "2.0.0"},
+                     {"cancer": "2.1.0", "coronary": "2.0.0", "just_dna_seq__cancer": "2.1.0", "just_dna_seq__sleep": "1.0.7"})
+    assert (done.status, done.error) == ("succeeded", None)
+    # Each with its own modules, one entry where two names are one module.
+    assert annotator == [("alice/s1", ["just_dna_seq__cancer", "just_dna_seq__coronary"]),
+                         ("bob/s2", ["just_dna_seq__cancer", "just_dna_seq__coronary", "just_dna_seq__sleep"])]
+    listed = client.get("/api/users/alice/comparisons").json()
+    assert [c["versions_differ"] for c in listed] == [{}]
+    view = client.get(f"/api/jobs/{done.job_id}").json()
+    assert "cancer 2.0.0 → 2.1.0, coronary 2.0.0 → 2.4.3" in view["samples"][0]["note"]
+    run_ids = [view["run_id"], *(s["run_id"] for s in view["samples"])]
+    assert None not in run_ids and len(set(run_ids)) == 3          # each new annotation is a run of its own
+
+
+def test_only_the_sample_that_is_behind_is_annotated_again(
+    home: Path, monkeypatch: pytest.MonkeyPatch, annotator: list[tuple[str, list[str]]]
+) -> None:
+    _installed(monkeypatch, m="1.1.0")
+    done = _compared(home, {"m": "1.0.0"}, {"m": "1.1.0"})
+    assert done.status == "succeeded" and annotator == [("alice/s1", ["m"])]
+    assert done.samples[1].note is None and done.samples[1].run_id is None
+
+
+@pytest.mark.parametrize(("first", "second"), [
+    ({"m": "1.0.0"}, {"m": "1.0.0"}),                              # both old, and equal: nothing to settle
+    ({"m": "1.0.0"}, {"other": "3.0.0"}),                          # nothing in common
+    ({"m": "1.1.0", "gone": "1.0.0"}, {"m": "1.1.0"}),             # a module only one has does not matter
+])
+def test_samples_whose_versions_agree_are_compared_as_they_are(
+    home: Path, monkeypatch: pytest.MonkeyPatch, annotator: list[tuple[str, list[str]]],
+    first: dict[str, str], second: dict[str, str]
+) -> None:
+    _installed(monkeypatch, m="1.1.0", other="3.1.0")
+    done = _compared(home, first, second)
+    assert done.status == "succeeded" and annotator == []
+    assert [s.note for s in done.samples] == [None, None]
+
+
+@pytest.mark.parametrize("missing", ["module", "file", "asked"])
+def test_versions_that_cannot_be_settled_are_marked_in_the_report_and_never_an_error(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch, annotator: list[tuple[str, list[str]]], missing: str
+) -> None:
+    """A module no longer installed (annotating again would lose its results), a genome file that is gone, or a
+    caller who asked for the annotations as they are: nobody is annotated again, and the page says what differs."""
+    _installed(monkeypatch, m="1.1.0")
+    if missing == "file":
+        monkeypatch.setattr(version_settling, "annotation_request", _no_file)
+    first = {"m": "1.0.0", "gone": "1.0.0"} if missing == "module" else {"m": "1.0.0"}
+    done = _compared(home, first, {"m": "1.1.0"}, allow_mismatch=missing == "asked")
+    assert (done.status, done.error, annotator) == ("succeeded", None, [])
+    listed = client.get("/api/users/alice/comparisons").json()
+    assert set(listed[0]["versions_differ"]["m"]) == {"Anton", "Livia"}
+    said = {"module": "gone is no longer installed", "file": "genome file is no longer on this machine"}.get(missing)
+    assert (said in done.samples[0].note) if said else done.samples[0].note is None
+
+
+def _no_file(*args: object, **kw: object) -> None:
+    raise SampleResolutionError("not a listed sample id")
+
+
+def test_an_annotation_that_fails_ends_the_comparison_with_its_reason(
+    home: Path, monkeypatch: pytest.MonkeyPatch, annotator: list[tuple[str, list[str]]]
+) -> None:
+    _installed(monkeypatch, m="1.1.0")
+    works = version_settling.run_annotation
+    monkeypatch.setattr(version_settling, "run_annotation", lambda *args, **kw: works(*args, **kw).model_copy(
+        update={"success": False, "error": "the file is cut short"}))
+    done = _compared(home, {"m": "1.0.0"}, {"m": "1.1.0"})
+    assert done.status == "failed" and done.output_path is None and done.run_id is None
+    assert done.error == "Anton could not be annotated again with the installed modules: the file is cut short"
+
+
+def test_the_comparison_asset_run_from_dagster_itself_marks_the_versions_that_differ(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Launched in the Dagster UI there is no worker to settle versions first: it still compares, and says so."""
+    builts = iter([_view_model([("rs1", ["A", "G"])], "1.0.0"), _view_model([("rs1", ["G", "G"])], "1.1.0")])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    dirs = [str(annotated(home, "alice", "s1")), str(annotated(home, "bob", "s2"))]
+    instance = DagsterInstance.ephemeral()
+    instance.add_dynamic_partitions(compare_assets.user_comparison_partitions.name, ["alice/pair"])
+    result = compare_worker.defs.resolve_job_def(compare_assets.COMPARISON_JOB).execute_in_process(
+        run_config=compare_assets.comparison_run_config(dirs, ["Anton", "Livia"], str(home / "out"), "alice"),
+        instance=instance, partition_key="alice/pair")
+    metadata = result.asset_materializations_for_node(compare_assets.COMPARISON_ASSET)[-1].metadata
+    assert metadata["versions_differ"].data == {"m": {"Anton": ["1.0.0", "sha256:1.0.0"], "Livia": ["1.1.0", "sha256:1.1.0"]}}
+
+
+def test_a_comparison_that_breaks_says_what_broke_and_not_dagster_s_wrapper(
     client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    builts = iter([_view_model([("rs1", ["A", "G"])], "1.0.0"), _view_model([("rs1", ["G", "G"])], "1.1.0"),
-                   _view_model([("rs1", ["A", "G"])], "1.0.0"), _view_model([("rs1", ["G", "G"])], "1.1.0")])
-    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
-    refused = compare_worker.run_comparison(jobs.job_dir(_comparison_job(home, ("1.0.0", "1.1.0")).job_id))
-    assert refused.status == "failed" and refused.output_path is None
-    assert refused.error.startswith(compare_worker.MISMATCH_PREFIX)
-    assert "m: Anton 1.0.0" in refused.error and "Livia 1.1.0" in refused.error
-    assert [s.status for s in refused.samples] == ["failed", "failed"]
-    assert client.get(f"/api/jobs/{refused.job_id}").json()["error"] == refused.error
-    assert client.get("/api/users/alice/comparisons").json() == []     # nothing written
+    def broken(*args: object, **kw: object) -> dict:
+        raise RuntimeError("the lead table is unreadable")
 
-    flagged = compare_worker.run_comparison(jobs.job_dir(_comparison_job(home, ("1.0.0", "1.1.0"), allow_mismatch=True).job_id))
-    assert flagged.status == "succeeded"
-    listed = client.get("/api/users/alice/comparisons").json()
-    assert [c["name"] for c in listed] == [Path(flagged.output_path).name]
-    assert listed[0]["versions_differ"] == {"m": {"Anton": ["1.0.0", "sha256:1.0.0"], "Livia": ["1.1.0", "sha256:1.1.0"]}}
+    monkeypatch.setattr(report_logic, "build_report_context", broken)
+    instance = DagsterInstance.ephemeral()
+    done = compare_worker.run_comparison(jobs.job_dir(_comparison_job(home, ("1.0.0", "1.0.0")).job_id), instance)
+    assert (done.status, done.error) == ("failed", "RuntimeError: the lead table is unreadable")
+    assert instance.get_run_by_id(done.run_id).status == DagsterRunStatus.FAILURE
+
+
+def test_a_comparison_no_run_was_made_for_names_none(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A link to a run that does not exist opens an error page."""
+    monkeypatch.setattr(compare_worker, "comparison_run_config", lambda *args, **kw: {"ops": {"no_such_op": {}}})
+    done = compare_worker.run_comparison(jobs.job_dir(_comparison_job(home, ("1.0.0", "1.0.0")).job_id),
+                                         DagsterInstance.ephemeral())
+    assert (done.status, done.run_id) == ("failed", None) and "no_such_op" in done.error
+
+
+def test_the_same_people_compared_again_are_the_same_partition() -> None:
+    key = compare_assets.comparison_partition_key
+    assert key("alice", ["alice/s1", "bob/s2"]) == key("alice", ["bob/s2", "alice/s1"]) == "alice/bob/s2+s1"
+    assert key("alice", ["alice/s1", "bob/s1"]) != key("alice", ["alice/s1", "alice/s2"])
+    many = [f"alice/genome_number_{i:03d}" for i in range(40)]
+    assert len(key("alice", many)) <= compare_assets.MAX_PARTITION_KEY
+    assert key("alice", many) == key("alice", many[::-1]) != key("alice", many[:-1] + ["alice/other"])
 
 
 def test_a_started_comparison_runs_in_a_spawned_worker(client: TestClient, home: Path) -> None:
@@ -1762,6 +1921,9 @@ def test_a_started_comparison_runs_in_a_spawned_worker(client: TestClient, home:
     assert [c["name"] for c in listed] == [Path(final["output_path"]).name]
     assert (listed[0]["labels"], listed[0]["samples"], listed[0]["modules"]) == (
         ["alice-s1", "bob-s1"], ["alice/s1", "bob/s1"], [])
+    # The run the page links to is in this machine's Dagster.
+    run = DagsterInstance.get().get_run_by_id(final["run_id"])
+    assert (run.job_name, run.status) == (compare_assets.COMPARISON_JOB, DagsterRunStatus.SUCCESS)
 
 
 @pytest.mark.parametrize("name", ["../cohorts.json", "..%2Fsecret.html", ".hidden.html", "nul\x00.html", "x.json"])

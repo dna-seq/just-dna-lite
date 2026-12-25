@@ -453,8 +453,8 @@ def comparison_labels(sample_ids: list[str], labels: Optional[list[str]]) -> lis
 
 def start_comparison(user: str, sample_ids: list[str], labels: Optional[list[str]] = None,
                      allow_mismatch: bool = False) -> JobRecord:
-    """A job comparing the samples in one report (RM20). A module whose version differs ends it as failed, naming
-    the module and each sample's version, unless *allow_mismatch*."""
+    """A job comparing the samples in one report (RM20). Where a module's version differs between them, the job
+    annotates the outdated samples again first (`compare_update`), unless *allow_mismatch*."""
     plain_component(user, "user")
     if len(sample_ids) < 2:
         raise Invalid("Compare two or more samples")

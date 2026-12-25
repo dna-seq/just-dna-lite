@@ -306,6 +306,15 @@ class NormalizeVcfConfig(Config, SampleInfo):
     # (`assets.saved_sample_statement`), the one source its staleness test can read too.
 
 
+class ComparisonConfig(Config):
+    """What one comparison report is written from (``compare_report.write_comparison``)."""
+
+    sample_dirs: list[str]  # each sample's output folder, holding modules/
+    labels: list[str]  # what each sample is called on the page, in the same order
+    out_dir: str  # the folder the page and its manifest go to
+    user_name: str = ""
+
+
 class ReportConfig(Config):
     """
     Configuration for generating HTML reports from annotated parquet files.    The report asset depends on module annotation outputs and produces

@@ -51,9 +51,10 @@ flowchart LR
 
 **Suggested.** The annotation asset takes the name of what it now reads (`user_module_annotations`, a migration of
 its run history). The report is a per-sample view model plus a renderer (`build_report_context`, on main), and a
-comparison is a new asset partitioned by a set of samples, reading each member's view model and refusing, or
-flagging, a module whose version or digest differs between members. `pipelines compare-report` is the same code from
-the command line and already exists:
+comparison is a new asset partitioned by a set of samples, reading each member's view model and
+flagging a module whose version or digest differs between members. `pipelines compare-report` is the same code from
+the command line and already exists. **Done 2026-12-25** for the comparison: `user_comparison_report`
+(`annotation/compare_assets.py`), after samples that are behind are annotated again (`lite_mcp/version_settling.py`):
 
 ```mermaid
 flowchart LR
@@ -87,7 +88,8 @@ flowchart LR
    had another genotype, filtered the call, or lacked coverage. That needs a per-position reason in the output. **Done 2026-12-21:** the engine writes `{module}_unread_sites.parquet` beside each output (`restoration.site_coverage`, `reasons_path`), and a comparison row read for some people only names each other person's reason. Runs from before then say it was not recorded.
 4. **Module versions can differ between samples.** Each sample is annotated when its owner runs it. A comparison
    must refuse or flag two different versions or digests of one module. The run manifest has what is needed
-   (version, digest), but nothing checks it today.
+   (version, digest), but nothing checks it today. **Done 2026-12-25:** the samples that are behind are annotated
+   again first; what cannot be is compared as it is and marked.
 5. **Ancestry is per person.** The Evidence column's ancestry match and the section's sentence are computed for one
    inferred ancestry. With several people, each needs a mark of their own, or the column says which person each
    mark is about.

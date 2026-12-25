@@ -190,7 +190,9 @@ export interface JobSample {
   requested: string;
   status: string;
   error: string | null;
-  /** The Dagster run of an annotation job's sample; null for a comparison, scores or a download (worker processes). */
+  /** What the job did for this sample beyond what was asked: a comparison that annotated it again first says so. */
+  note?: string | null;
+  /** The Dagster run of an annotation's or a prediction's sample, or of one a comparison annotated again first. */
   run_id?: string | null;
 }
 
@@ -208,8 +210,10 @@ export interface JobView {
   modules?: string[];
   /** The last lines of the worker's log. */
   log_tail?: string[];
-  /** Dagster's address on this machine; a sample's run is `${dagster_ui}/runs/${run_id}`. */
+  /** Dagster's address on this machine; a run is `${dagster_ui}/runs/${run_id}`. */
   dagster_ui?: string;
+  /** A comparison's Dagster run, one for all its samples; set as that run starts. */
+  run_id?: string | null;
 }
 
 /** A trait of the PGS Catalog with the scores under it (`GET /api/prs/traits`), grouped as the old trait table is. */
@@ -882,8 +886,9 @@ export const deleteCohort = (user: string, cohortId: string): Promise<void> =>
 export const listComparisons = (user: string): Promise<ComparisonFile[]> => get(`${userPath(user)}/comparisons`);
 
 /** Start comparing the samples in one report, each column headed by its label; answers at once with the job. */
-export const startComparison = (user: string, samples: string[], labels: string[], allowMismatch: boolean): Promise<JobView> =>
-  request(`${userPath(user)}/comparisons`, { method: "POST", body: { samples, labels, allow_mismatch: allowMismatch } });
+/** Samples annotated with different module versions are annotated again first, by the job itself. */
+export const startComparison = (user: string, samples: string[], labels: string[]): Promise<JobView> =>
+  request(`${userPath(user)}/comparisons`, { method: "POST", body: { samples, labels } });
 
 /** Where a comparison written by a job opens: the API route for the file the job names. */
 export const comparisonUrl = (user: string, outputPath: string): string =>

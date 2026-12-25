@@ -38,7 +38,6 @@ import { CURRENT_APP, dateFormat, NewAnalysisMenu, ReportItem, sampleReportItem,
 /** How many comparisons the Reports tab lists before *Show older*. */
 const SHOWN_COMPARISONS = 3;
 
-const MISMATCH = "Module versions differ between samples";
 const NAME_MAX = 80;
 const NOTES_MAX = 4000;
 
@@ -212,13 +211,14 @@ export function CohortView(props: ViewProps) {
     return names.map((n, i) => (names.indexOf(n) === names.lastIndexOf(n) ? n : `${n} (${ids[i].split("/")[0]})`));
   };
 
-  const compare = async (allowMismatch: boolean, ids: string[] = members()) => {
+  const compare = async () => {
+    const ids = members();
     setStartError(null);
     stopFollowing?.();
     setTab("runs");
     const labels = columnLabels(ids);
     try {
-      const started = await startComparison(props.user, ids, labels, allowMismatch);
+      const started = await startComparison(props.user, ids, labels);
       setRun({ job: started, ids, labels });
       // The run's own state only; the tab stays where the reader is when it ends (the badge says it ended).
       stopFollowing = followJob(started.job_id, (job) => setRun({ job, ids, labels }), (last) => {
@@ -265,7 +265,7 @@ export function CohortView(props: ViewProps) {
       description: `One report with a column for each sample: ${sharedWords() || "the modules every sample has"}.`,
       tab: "Reports",
       disabled: compareBlocker(),
-      run: () => void compare(false),
+      run: () => void compare(),
     },
     {
       icon: "chart bar",
@@ -433,12 +433,6 @@ export function CohortView(props: ViewProps) {
                         <Notice icon="exclamation circle" kind="negative">
                           <p>The comparison of {who()} {current().job.status}: {current().job.error ?? "no reason was given"}</p>
                         </Notice>
-                        <Show when={(current().job.error ?? "").startsWith(MISMATCH)}>
-                          <button type="button" class="ui orange button" onClick={() => void compare(true, current().ids)}>
-                            <i class="exclamation triangle icon" aria-hidden="true" />
-                            Compare anyway, noting the versions in each module
-                          </button>
-                        </Show>
                       </Match>
                     </Switch>
                   </div>

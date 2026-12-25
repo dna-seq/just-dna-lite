@@ -170,6 +170,18 @@ Or use a small script that calls `job_def.execute_in_process()` with the correct
 - `annotate_and_report_job`: Full pipeline — normalize + HF annotate + report
 - `annotate_all_job`: Full pipeline — normalize + HF annotate + Ensembl DuckDB + report
 
+### Comparing several samples (user_comparison_report)
+
+`compare_samples_job` writes one report for two or more samples (`annotation/compare_assets.py`). The asset has
+partitions of its own, `user_comparisons`: one per user and group of samples, `user/sampleA+sampleB`, the same key
+whatever order the samples were given in. It depends on `user_hf_module_annotations`; which samples a run read is in
+its config and metadata. The page and its manifest go to `data/output/users/{user}/comparisons/`.
+
+Started from the app, the comparison's worker first brings the samples to the same module versions: each one that is
+behind is annotated again with the installed modules, a run of its own on that sample's partition. Launched from the
+Dagster UI, the asset compares the annotations as they are. Either way a version that still differs is marked in the
+module's section and in the run's `versions_differ` metadata.
+
 ### 5. Genome prediction models (user_variant_effect_predictions)
 
 `predict_variant_effects_job` selects `grch38_reference_fasta` and `user_variant_effect_predictions`

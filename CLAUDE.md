@@ -291,10 +291,23 @@ member list it becomes; each a listed sample, no repeats), `POST .../cohorts/new
 `previous_name`; `PUT .../cohorts/current/name`, at most 80 characters, or `name` on `.../new`; Anton, 2026-12-21), which travels
 with its members through new and restore and heads the cohort view. A cohort may take samples of any folder. `POST /api/users/{user}/comparisons` checks each sample has
 `modules/` and starts a job of kind `comparison`: `jobs.create_comparison_job` spawns
-`python -m just_dna_pipelines.lite_mcp.compare_worker`, which runs `compare_report.write_comparison` into
-`<user>/comparisons/` and owns `job.json` like the annotation worker, so `/api/jobs/{id}` and its events follow it
-(`JobView.kind`, `output_path`). A module version that differs fails the job with the mismatch as its error unless
-`allow_mismatch`. `GET .../comparisons` lists them newest first with their manifest's labels, samples and modules, and
+`python -m just_dna_pipelines.lite_mcp.compare_worker`, which executes the Dagster job `compare_samples_job` (asset
+`user_comparison_report`, `annotation/compare_assets.py`; partition `user/sampleA+sampleB`, one per group whatever its
+order, in `user_comparisons`; it depends on `user_hf_module_annotations`) into `<user>/comparisons/` and owns
+`job.json` like the annotation worker, so `/api/jobs/{id}` and its events follow it (`JobView.kind`, `output_path`).
+**A comparison is a Dagster run** (Anton, 2026-12-25: "comparison must be a dagster asset"; the design in
+`docs/MULTI_SAMPLE_REPORT.md` said so and the first worker skipped it): one for all its samples, so its id is the job's
+own `run_id`, set as the run starts, and the runs tab links that run, never Dagster's front page.
+**Module versions are the app's to settle, never the person's** (his rule the same day: "things not working asking for
+user to manually update by default is definately no go"): `lite_mcp.version_settling.settle_versions`, which the worker
+and `pipelines compare-report` both call first, annotates each sample that is behind again with its own modules, as
+installed now, when a module two samples share differs (`annotation/compare_update.plan_updates`; a bare name of the
+retired collection, `cancer`, is the installed `just_dna_seq__cancer`). Each is a Dagster run of its own on that
+sample's entry, and its `note` says what changed. Samples that agree are left alone, however old. Nobody is redone when
+one of them cannot be (its genome file is gone, or a module is no longer installed, whose results a new annotation
+would lose): they are compared as they are, the note says why, and the report marks the module. Only an annotation
+that fails ends the job, with that reason. `allow_mismatch` compares the annotations as they are. Never add a refusal
+that tells the person to annotate again. `GET .../comparisons` lists them newest first with their manifest's labels, samples and modules, and
 `GET .../comparisons/{name}` serves one. Immutable mode refuses every cohort change and every comparison (one shared
 `public` cohort file would be every visitor's, and a comparison holds a CPU for minutes); it still lists and serves the
 public user's comparisons written beforehand with `pipelines compare-report`. **The UI** (the layout Anton approved in
@@ -1125,8 +1138,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   risk, and for three or more people a second map, people by people, of the share of positions read from both files
   where they differ (inferred genotypes never counted); At a glance follows as one table, a kind of result per row and a person per column (`glance_*` macros, shared with the single report's lists; Anton, 2026-12-22: "just at a glance table with Anton and Livia columns"), a person with nothing of a kind reading "None read from <name>'s file", and on a phone each person's name above their text; no per-person per-section table. Each
   person's summary, coverage, uncovered calls and At a glance show in turn (`people`, `opening_summaries`); sections of one tab label share one tab (`setupReportTabs`), so each person's Drug Response section sits under one Drug Response tab. Each person's At a glance, What stands out (`standout_rows` keeps the copies apart from the words, `copies`) and gene pairs in Combined results name that person, never "your file" or "you carry"; their gene-pair and Drug Response ids carry the person's slot, and their At a glance links follow (`_person_renames`). A module
-  whose version or digest differs is refused (`ModuleVersionMismatch`) unless `--allow-mismatch`, then said in its
-  section. A module only some samples ran is named as not compared; Longevity Map's pathway tables are joined like any
+  whose version or digest still differs once the samples were brought up to date (`settle_versions`, see "Cohorts";
+  `--allow-mismatch` skips that) is said in its section, never refused. A module only some samples ran is named as not compared; Longevity Map's pathway tables are joined like any
   module, one group per pathway (`longevity_as_module`). It reads
   each sample's latest run. Written to `<user>/comparisons/` with a manifest. **Its hidden rows are written once,
   compressed** (`annotation/deferred_rows.py`, Anton's desk question on the 367 MB seven-person page, 2026-12-22): each
@@ -1820,7 +1833,8 @@ Architecture and troubleshooting: [docs/DAGSTER_GUIDE.md](docs/DAGSTER_GUIDE.md)
 
 Jobs: `normalize_vcf_job` (auto on upload), `annotate_and_report_job` (default: normalize → HF modules
 → report), `annotate_all_job` (adds Ensembl DuckDB), `annotate_ensembl_only_job`,
-`predict_variant_effects_job` (prediction models, see "Predictions"). Ensembl assets
+`predict_variant_effects_job` (prediction models, see "Predictions"), `compare_samples_job` (a report for several
+samples, see "Cohorts"). Ensembl assets
 (`user_annotated_vcf`, `user_annotated_vcf_duckdb`) **must** depend on `user_vcf_normalized` and take
 `normalized_parquet=`; never re-read the raw VCF.
 

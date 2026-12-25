@@ -8,8 +8,8 @@ process, visible through either door and in the Dagster UI. No route does annota
 process.
 
 A user's cohorts (``cohorts.json``, :mod:`just_dna_pipelines.lite_mcp.cohorts`) are the sample panel's state, and a
-cohort's comparison (RM20) is a job of kind ``comparison``, rendered by its own spawned worker
-(``lite_mcp.compare_worker``) into the user's ``comparisons/`` folder.
+cohort's comparison (RM20) is a job of kind ``comparison``: its spawned worker (``lite_mcp.compare_worker``) runs the
+Dagster job ``compare_samples_job``, which writes into the user's ``comparisons/`` folder.
 
 ``create_app()`` builds the app; ``app`` is the instance ``uvicorn just_dna_lite.api.app:app``
 serves. The OpenAPI schema is FastAPI's own, at ``/openapi.json``.
@@ -1128,8 +1128,8 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     def start_comparison(user: str, body: ComparisonStart, response: Response) -> JobView:
         """Compare the samples in one report (RM20), in a worker process; answers at once with the job.
 
-        A module whose version differs between the samples ends the job as failed, naming the module and each
-        sample's version, unless ``allow_mismatch``.
+        When a module's version differs between the samples, the job annotates the outdated ones again with the
+        modules installed now, then compares; ``allow_mismatch`` compares them as they are.
         """
         with ops_errors():
             record = cohort_ops.start_comparison(safe_component(user, "user"), body.samples, body.labels,

@@ -1,31 +1,69 @@
 """The process that runs one comparison job: ``python -m just_dna_pipelines.lite_mcp.compare_worker <job_dir>``.
 
-A comparison (RM20, `compare_report.write_comparison`) builds each member's report view model with Polars, about two
-minutes on real genomes, so it runs here and never in the process that started it (the API or the MCP server). Like
-the annotation worker it owns ``job.json`` for its lifetime. It does not queue behind annotation jobs: it only reads
-annotations already written.
+It executes ``compare_samples_job`` (RM20, ``annotation.compare_assets``) in this process under the run id the job
+recorded, as the prediction worker does, so the comparison is a run in the Dagster UI with its asset, its log and its
+resource use. A comparison is one run for all its samples: the run id is the job's own, not a sample's.
 
-A module whose version or digest differs between the members ends the job as ``failed`` with the mismatch as its
-error (which module, and each member's version), unless the request allows it.
+It builds each member's report view model with Polars, minutes on real genomes, so it never runs in the process that
+started it (the API or the MCP server). It waits its turn like every heavy job (``lite_mcp.turn``) and owns
+``job.json`` from start to end.
+
+Members annotated with different versions of a module are brought to the installed ones first
+(``lite_mcp.version_settling``): each outdated one is annotated again in this process, a Dagster run of its own on its
+sample's entry. A difference that cannot be settled that way (the genome's file or a module is gone) never fails the
+job: the members are compared as they are, the entry's ``note`` says why, and the page marks the module.
 """
 
 from __future__ import annotations
 
 import sys
 import traceback
+import uuid
 from pathlib import Path
+from typing import Optional
 
-from eliot import start_action
+from dagster import DagsterEvent, DagsterInstance
 
-from just_dna_pipelines.annotation.compare_report import ModuleVersionMismatch, write_comparison
+from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
+from just_dna_pipelines.annotation.compare_assets import (
+    COMPARISON_ASSET,
+    COMPARISON_JOB,
+    comparison_partition_key,
+    comparison_run_config,
+    user_comparison_partitions,
+)
+from just_dna_pipelines.annotation.definitions import defs
 from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now
+from just_dna_pipelines.lite_mcp.version_settling import Settled, settle_versions
 from just_dna_pipelines.runtime import load_env
 
-MISMATCH_PREFIX = "Module versions differ between samples: "
+
+def _failure_words(event: DagsterEvent) -> str:
+    """What the asset itself raised, under Dagster's wrapper."""
+    error = event.step_failure_data.error
+    while error is not None and error.cause is not None:
+        error = error.cause
+    return error.message.strip() if error is not None else f"{event.step_key} failed without an error"
 
 
-def run_comparison(job_dir: Path) -> JobRecord:
-    """Render the comparison the job at *job_dir* asks for, recording each state change in its ``job.json``."""
+def update_samples(record: JobRecord, instance: DagsterInstance) -> Optional[str]:
+    """Bring everyone to the same module versions, noting on each sample's entry what was done. Returns why the
+    comparison cannot go on (an annotation that failed), else None."""
+    def note(i: int, entry: Settled) -> None:
+        sample = record.samples[i]
+        sample.note, sample.run_id, sample.error = entry.note, entry.run_id, entry.error
+        save_job(record)
+
+    request = record.comparison
+    settled = settle_versions([s.sample_id or s.requested for s in record.samples],
+                              [Path(d) for d in request.sample_dirs], request.user, instance, note)
+    failed = [f"{request.labels[i]} could not be annotated again with the installed modules: {entry.error}"
+              for i, entry in settled.items() if entry.error]
+    return failed[0] if failed else None
+
+
+def run_comparison(job_dir: Path, instance: DagsterInstance) -> JobRecord:
+    """Run the job's comparison, recording each state change in its ``job.json``."""
     record = read_job_at(job_dir)
     if record.kind != "comparison" or record.comparison is None:
         raise ValueError(f"job {record.job_id} is not a comparison job")
@@ -37,26 +75,18 @@ def run_comparison(job_dir: Path) -> JobRecord:
         sample.started_at = record.started_at
     save_job(record)
 
-    with start_action(action_type="compare_worker:run", job_id=record.job_id, labels=request.labels):
+    refused: Optional[str] = None
+    if not request.allow_mismatch:
         try:
-            path = write_comparison(
-                [Path(d) for d in request.sample_dirs],
-                request.labels,
-                Path(request.out_dir),
-                user_name=request.user,
-                allow_mismatch=request.allow_mismatch,
-            )
-        except ModuleVersionMismatch as exc:
-            record.status = "failed"
-            record.error = (f"{MISMATCH_PREFIX}{exc}. Annotate every sample with the same module versions, "
-                            "or compare with allow_mismatch to show the difference in each module's section.")
-        except Exception as exc:  # the job must end with the reason, never stay "running"
+            refused = update_samples(record, instance)
+        except Exception as exc:  # noqa: BLE001 - the job must end with the reason, never stay "running"
             traceback.print_exc()
-            record.status = "failed"
-            record.error = f"{type(exc).__name__}: {exc}"
-        else:
-            record.status = "succeeded"
-            record.output_path = str(path)
+            refused = f"The samples could not be brought to the same module versions: {type(exc).__name__}: {exc}"
+    if refused is None:
+        _compare(record, instance)
+    else:
+        record.status = "failed"
+        record.error = refused
 
     record.finished_at = utc_now()
     for sample in record.samples:
@@ -66,9 +96,44 @@ def run_comparison(job_dir: Path) -> JobRecord:
     return record
 
 
+def _compare(record: JobRecord, instance: DagsterInstance) -> None:
+    """Execute the comparison's Dagster job and put its outcome on *record*. Versions are settled by now: one that
+    still differs is marked in its section of the page, never an error."""
+    request = record.comparison
+    record.run_id = str(uuid.uuid4())
+    save_job(record)
+    partition_key = comparison_partition_key(request.user, [s.sample_id or s.requested for s in record.samples])
+    try:
+        if not instance.has_dynamic_partition(user_comparison_partitions.name, partition_key):
+            instance.add_dynamic_partitions(user_comparison_partitions.name, [partition_key])
+        result = defs.resolve_job_def(COMPARISON_JOB).execute_in_process(
+            run_config=comparison_run_config(request.sample_dirs, request.labels, request.out_dir, request.user),
+            instance=instance,
+            run_id=record.run_id,
+            raise_on_error=False,
+            tags={"dagster/partition": partition_key, "source": "api"},
+        )
+    except Exception as exc:  # noqa: BLE001 - a config error raises before a run exists; the job says why
+        traceback.print_exc()
+        record.status = "failed"
+        record.error = f"{type(exc).__name__}: {exc}"
+        if instance.get_run_by_id(record.run_id) is None:
+            record.run_id = None  # no run was made: name none, or the link opens a page that does not exist
+    else:
+        if result.success:
+            metadata = result.asset_materializations_for_node(COMPARISON_ASSET)[-1].metadata
+            record.status = "succeeded"
+            record.output_path = str(metadata["report_path"].value)
+        else:
+            failures = [_failure_words(event) for event in result.all_events if event.is_step_failure]
+            record.status = "failed"
+            record.error = "; ".join(failures) or "run failed without a step failure event"
+
+
 def main(job_dir: Path) -> int:
     load_env()
-    run_comparison(job_dir)
+    ensure_dagster_home()
+    run_comparison(job_dir, DagsterInstance.get())
     return 0
 
 

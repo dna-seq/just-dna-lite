@@ -103,7 +103,7 @@ cohort made here shows in the web UI at once, and a refusal reads the same words
 | `score_cohort` / `score_sample` | A job that scores PGS ids for every member (or one genome), each against their own inferred ancestry. |
 | `get_cohort_scores` / `get_sample_scores` | The scores already computed, side by side and grouped by trait. Reading scores nothing. |
 | `get_score_chart` | just-prs's distribution chart as a Vega-Lite spec, one series per person. |
-| `start_comparison` / `list_comparisons` | A job writing one report for several genomes, and the reports written. |
+| `start_comparison` / `list_comparisons` | A job writing one report for several genomes (a Dagster run, the job's `run_id`), and the reports written. Genomes annotated with different module versions are annotated again with the installed modules first; each sample's `note` says so. |
 | `get_sample_quality` | Depth, GQ, SNVs and indels, het/hom, Ti/Tv, callset scope, calls per chromosome and chrX heterozygosity of a genome's normalized file. |
 | `get_sample_details` / `change_sample_details` | The genome's details as either UI saved them. |
 
@@ -233,7 +233,8 @@ with `coverage_status`.
 
 - `just_dna_pipelines/lite_mcp/server.py`: the tools and the `serve` command.
 - `just_dna_pipelines/lite_mcp/jobs.py`: the on-disk job store, spawning, reconciling a dead worker, and cancellation.
-- `just_dna_pipelines/lite_mcp/worker.py`: runs one job.
+- `just_dna_pipelines/lite_mcp/worker.py`: runs one annotation job.
+- `just_dna_pipelines/lite_mcp/compare_worker.py`: runs one comparison, after `version_settling.py` brings its genomes to the same module versions.
 - `just_dna_pipelines/lite_mcp/cohort_ops.py`: cohorts, sample details and quality, scores, charts, comparisons and
   downloads, shared with the HTTP API (`cohorts.py`, `examples.py`, `cohort_prs.py`, `prs_catalog.py`,
   `sample_qc.py`, `samples.py` beneath it).

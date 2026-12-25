@@ -45,7 +45,7 @@ function took(job: JobView, now: number): string {
 
 /** Every analysis run that touches the given samples (Anton, 2026-12-22: "why I do not have a tab on Analysis runs
  * ... where the dagster link and status are"): its kind, status, times, samples, modules, error, the end of its log,
- * and for an annotation each sample's run in Dagster. Read from `GET /api/jobs` and read again every few seconds
+ * and its run in Dagster (an annotation has one per sample, a comparison one for everyone). Read from `GET /api/jobs` and read again every few seconds
  * while a run is queued or running. `onActive` tells the tab whether to show its running badge. */
 export function RunsTab(props: {
   sampleIds: string[];
@@ -132,7 +132,12 @@ export function RunsTab(props: {
             <For each={mine()}>
               {(job) => {
                 const kind = () => KIND[job.kind] ?? { words: job.kind, icon: "cog" };
-                const dagsterRuns = () => (job.samples ?? []).filter((s) => s.run_id);
+                // A run is linked by its own page, never by Dagster's front page, which says nothing about this job.
+                const dagsterRuns = () => [
+                  ...(job.samples ?? []).filter((s) => s.run_id)
+                    .map((s) => ({ run_id: s.run_id, words: `${props.label(s.sample_id ?? s.requested)} in Dagster` })),
+                  ...(job.run_id ? [{ run_id: job.run_id, words: "Comparison in Dagster" }] : []),
+                ];
                 return (
                   <li class="run-card" classList={{ "run-active": !finishedJob(job) }}>
                     <div class="run-top">
@@ -199,6 +204,14 @@ export function RunsTab(props: {
                         )}
                       </For>
                     </div>
+                    <For each={(job.samples ?? []).filter((s) => s.note)}>
+                      {(sample) => (
+                        <div class="run-row">
+                          <b>{props.label(sample.sample_id ?? sample.requested)}</b>
+                          <span class="muted">{sample.note}</span>
+                        </div>
+                      )}
+                    </For>
                     <div class="run-row">
                       <b>Modules</b>
                       <Show when={(job.modules ?? []).length > 0}
@@ -211,14 +224,13 @@ export function RunsTab(props: {
                       <Show when={dagsterRuns().length > 0}
                             fallback={
                               <span class="muted">
-                                {job.kind === "annotation" ? "its run has not been created yet" : "runs as a background worker, not as a Dagster run; its log is below"}
-                                <Show when={job.dagster_ui}>{" "}· <a href={job.dagster_ui} target="_blank" rel="noopener">open Dagster</a></Show>
+                                {job.kind === "annotation" || (job.kind === "comparison" && !finishedJob(job)) ? "its run has not been created yet" : "not a Dagster run: a background worker of this app"}
                               </span>
                             }>
                         <For each={dagsterRuns()}>
-                          {(sample) => (
-                            <a class="ui small basic blue button" href={`${job.dagster_ui}/runs/${sample.run_id}`} target="_blank" rel="noopener">
-                              <i class="external alternate icon" aria-hidden="true" />{props.label(sample.sample_id ?? sample.requested)} in Dagster
+                          {(run) => (
+                            <a class="ui small basic blue button" href={`${job.dagster_ui}/runs/${run.run_id}`} target="_blank" rel="noopener">
+                              <i class="external alternate icon" aria-hidden="true" />{run.words}
                             </a>
                           )}
                         </For>

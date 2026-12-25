@@ -237,6 +237,10 @@ class JobView(BaseModel):
     log_path: str
     log_tail: list[str] = Field(default_factory=list)
     dagster_ui: str
+    run_id: Optional[str] = Field(
+        None, description="A comparison's Dagster run, one for all its samples: `{dagster_ui}/runs/{run_id}`, set as "
+                          "the run starts. An annotation's or a prediction's is on each sample, and so is the run "
+                          "of a sample a comparison annotated again first")
     output_path: Optional[str] = Field(
         None, description="A comparison's or a prediction's report, or a built module's directory, once written")
     queue_position: Optional[int] = Field(
@@ -293,6 +297,7 @@ def _view(record: JobRecord, log_lines: int = 0, instance: Optional[DagsterInsta
             "status": s.status,
             "run_id": s.run_id,
             "error": s.error,
+            "note": s.note,
             "progress": s.progress.model_dump() if s.progress is not None else None,
         }
         if s.status == "running" and s.run_id:
@@ -322,6 +327,7 @@ def _view(record: JobRecord, log_lines: int = 0, instance: Optional[DagsterInsta
         log_path=record.log_path,
         log_tail=_tail(Path(record.log_path), log_lines),
         dagster_ui=resolve_dagster_web_public_url(),
+        run_id=record.run_id,
         output_path=record.output_path,
         queue_position=record.queue_position,
         queued_behind=record.queued_behind,
@@ -441,7 +447,10 @@ async def wait_for_job(
 def cancel_job(job_id: str) -> JobView:
     """Stop a queued or running job. Genomes already finished keep their results."""
     _refuse_on_demo('Canceling a job')
-    running = [s.run_id for s in _job(job_id).samples if s.status == "running" and s.run_id]
+    before = _job(job_id)
+    running = [s.run_id for s in before.samples if s.status == "running" and s.run_id]
+    if before.status == "running" and before.run_id:
+        running.append(before.run_id)
     record = jobs.cancel_job(job_id)
     instance = DagsterInstance.get()
     for run_id in running:
@@ -894,10 +903,11 @@ def start_comparison(
     user: Annotated[str, Field(description="The user whose comparisons folder receives the report")],
     samples: Annotated[list[str], Field(description="Two or more sample_ids, each annotated already", min_length=2)],
     labels: Annotated[Optional[list[str]], Field(description="A name per sample, in order; default: each sample's name")] = None,
-    allow_mismatch: Annotated[bool, Field(description="Compare even when a module's version differs, saying so")] = False,
+    allow_mismatch: Annotated[bool, Field(description="Compare the annotations as they are, even where module versions differ, saying so in the report")] = False,
 ) -> JobView:
     """Write one report comparing several genomes, position by position, in a worker process; returns the job at
-    once. A module whose version differs between them fails the job, naming it, unless allow_mismatch."""
+    once. When a module's version differs between them, the outdated genomes are annotated again with the modules
+    installed now before the comparison (each sample's `note` says so), unless allow_mismatch."""
     _refuse_on_demo('Starting a comparison')
     with _ops():
         return _view(cohort_ops.start_comparison(user, samples, labels, allow_mismatch))

@@ -79,6 +79,8 @@ class SampleRun(BaseModel):
     run_id: Optional[str] = Field(None, description="Dagster run id, fixed before the run starts")
     outcome: Optional[AnnotationOutcome] = None
     error: Optional[str] = None
+    note: Optional[str] = Field(None, description="What the job did for this sample beyond what was asked, or could "
+                                "not: a comparison that annotated it again first says so here")
     started_at: Optional[str] = None
     finished_at: Optional[str] = None
     progress: Optional[Progress] = Field(None, description="A PRS job: ids settled for this sample (cached, scored "
@@ -98,13 +100,15 @@ class JobRequest(BaseModel):
 
 
 class ComparisonRequest(BaseModel):
-    """What a comparison job renders (RM20, `compare_report.write_comparison`): sample folders, one label each."""
+    """What a comparison job runs: ``compare_samples_job`` (RM20, ``annotation.compare_assets``) over these sample
+    folders, one label each."""
 
     sample_dirs: list[str] = Field(min_length=2)
     labels: list[str] = Field(min_length=2)
     out_dir: str
     user: str = Field(description="The user whose comparisons folder receives the report")
-    allow_mismatch: bool = False
+    allow_mismatch: bool = Field(False, description="Compare the annotations as they are, even where module versions "
+                                 "differ; otherwise outdated samples are annotated again first")
 
 
 class DownloadRequest(BaseModel):
@@ -199,6 +203,9 @@ class JobRecord(BaseModel):
                           "worker, where the pid alone may by now be another program's")
     error: Optional[str] = None
     log_path: str
+    run_id: Optional[str] = Field(
+        None, description="The Dagster run of a job that is one run for all its samples (a comparison), set as the "
+                          "run starts; an annotation or a prediction has one per sample, on its entry")
     comparison: Optional[ComparisonRequest] = Field(None, description="Set on a comparison job")
     download: Optional[DownloadRequest] = Field(None, description="Set on a download job")
     prs: Optional[PrsRequest] = Field(None, description="Set on a PRS job")

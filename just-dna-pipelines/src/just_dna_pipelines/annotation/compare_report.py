@@ -40,10 +40,6 @@ from just_dna_pipelines.lite_mcp import samples as sample_details
 COMPARE_ORDER = {"differ": 0, "differ-inf": 1, "one": 2, "same": 3}
 
 
-class ModuleVersionMismatch(ValueError):
-    """Two samples were annotated with different versions (or digests) of one module."""
-
-
 def _key(v: dict) -> str:
     return str(v.get("merge_key") or v.get("variant_key") or v.get("rsid") or "")
 
@@ -818,8 +814,10 @@ def pairwise_differences(modules: list[dict], people: int) -> list[list[Optional
 
 
 def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str = "",
-                     allow_mismatch: bool = False, pgs_ids: Optional[list[str]] = None) -> dict:
+                     pgs_ids: Optional[list[str]] = None) -> dict:
     """The template context for a comparison of ``sample_dirs`` (each holding ``modules/``), plus what was compared.
+    A module whose version differs between them is compared and its section says so; bringing everyone to one version
+    first is the caller's (``lite_mcp.version_settling``).
 
     ``pgs_ids`` are PGS Catalog scores to compute for everyone, shown in the polygenic scores section (as a single
     run's ``--pgs``; Anton, 2026-12-25: intelligence scores beside a module that declares none)."""
@@ -828,10 +826,6 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     builts = [report_logic.build_report_context(d / "modules", user_name=user_name, sample_name=label, pgs_ids=pgs_ids)
               for d, label in zip(sample_dirs, labels)]
     mismatched = check_module_versions(builts, labels)
-    if mismatched and not allow_mismatch:
-        raise ModuleVersionMismatch("; ".join(
-            f"{name}: " + ", ".join(f"{label} {v or '?'} {(d or '')[:15]}" for label, (v, d) in per.items())
-            for name, per in mismatched.items()))
     ctxs = [b["context"] for b in builts]
     mods_each = [_other_modules(c) for c in ctxs]
     names_each = [{m["module_name"] for m in mods} for mods in mods_each]
@@ -974,10 +968,10 @@ def manifest_rows(modules: list[dict], labels: list[str]) -> list[dict]:
 
 
 def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, user_name: str = "",
-                     allow_mismatch: bool = False, pgs_ids: Optional[list[str]] = None) -> Path:
+                     pgs_ids: Optional[list[str]] = None) -> Path:
     """Render the comparison into ``out_dir`` (a user's folder, never a sample's) with a manifest beside it."""
     with start_action(action_type="write_comparison", samples=[str(d) for d in sample_dirs]):
-        built = build_comparison(sample_dirs, labels, user_name, allow_mismatch, pgs_ids)
+        built = build_comparison(sample_dirs, labels, user_name, pgs_ids)
         environment = report_logic.report_environment(human_links=not built["context"].get("other_species"))
         html = environment.get_template("longevity_report.html.j2").render(**built["context"])
         out_dir.mkdir(parents=True, exist_ok=True)

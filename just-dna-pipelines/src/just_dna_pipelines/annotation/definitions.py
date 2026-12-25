@@ -27,6 +27,7 @@ from just_dna_pipelines.annotation.hf_assets import (
     hf_module_source_assets,
 )
 from just_dna_pipelines.annotation.report_assets import user_longevity_report
+from just_dna_pipelines.annotation.compare_assets import compare_samples_job, user_comparison_report
 from just_dna_pipelines.annotation.vcf_export_assets import user_vcf_exports
 from just_dna_pipelines.annotation.jobs import (
     annotate_vcf_job, 
@@ -175,7 +176,7 @@ def _build_definitions() -> Definitions:
     
     # 4. Report generation and VCF export assets (depend on module annotation outputs)
     _reports = Definitions(
-        assets=[user_longevity_report, user_vcf_exports],
+        assets=[user_longevity_report, user_vcf_exports, user_comparison_report],
         jobs=[
             generate_longevity_report_job,
             export_vcf_job,
@@ -183,6 +184,7 @@ def _build_definitions() -> Definitions:
             annotate_modules_and_report_job,
             annotate_all_job,
             annotate_ensembl_only_job,
+            compare_samples_job,
         ],
     )
     

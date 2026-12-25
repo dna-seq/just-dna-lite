@@ -20,7 +20,7 @@ from kinship_fixtures import NO_HARD_REGIONS, child, founder, make_genome, write
 
 from just_dna_pipelines import kinship
 from just_dna_pipelines.annotation import compare_report, report_logic, restoration
-from just_dna_pipelines.annotation.hf_modules import ModuleInfo
+from just_dna_pipelines.annotation.hf_modules import AnnotationManifest, ModuleInfo
 from just_dna_pipelines.cli import app as cli_app
 from just_dna_pipelines.annotation.restoration import unread_sites_path
 from just_dna_pipelines.lite_mcp import samples as sample_details
@@ -109,14 +109,12 @@ def test_an_inferred_row_stays_beside_its_partner_unless_the_whole_group_is_infe
     assert inline[("rs1", "Livia")] is True and inline[("rs2", "Anton")] is False
 
 
-def test_a_module_version_that_differs_is_refused_or_flagged(monkeypatch, tmp_path) -> None:
+def test_a_module_version_that_differs_is_marked_in_its_section(monkeypatch, tmp_path) -> None:
     a = _built([_module([_row("rs1", ["A", "G"])])], {"m": ("1.0.0", "sha256:aa")})
     b = _built([_module([_row("rs1", ["G", "G"])])], {"m": ("1.1.0", "sha256:bb")})
-    builts = iter([a, b, a, b])
+    builts = iter([a, b])
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
-    with pytest.raises(compare_report.ModuleVersionMismatch, match="m: Anton 1.0.0"):
-        compare_report.build_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"])
-    built = compare_report.build_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], allow_mismatch=True)
+    built = compare_report.build_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"])
     assert built["context"]["other_modules"][0]["version_note"] == "versions differ: Anton 1.0.0, Livia 1.1.0"
 
 
@@ -1133,7 +1131,8 @@ def test_scores_asked_for_by_id_are_computed_for_every_person(monkeypatch, tmp_p
     monkeypatch.setattr(report_logic, "build_report_context", built)
     for name in ("a", "b"):
         (tmp_path / name / "modules").mkdir(parents=True)
-        (tmp_path / name / "modules" / "manifest.json").write_text("{}", encoding="utf-8")
+        ran = AnnotationManifest(user_name="u", sample_name=name, source_vcf=f"{name}.vcf", modules=[])
+        (tmp_path / name / "modules" / "manifest.json").write_text(ran.model_dump_json(), encoding="utf-8")
     result = CliRunner().invoke(cli_app, ["compare-report", str(tmp_path / "a"), str(tmp_path / "b"), "-l", "Anton", "-l",
                                       "Livia", "--out-dir", str(tmp_path / "out"), "--pgs", "PGS001232", "--pgs", "PGS002135"])
     assert result.exit_code == 0, result.output
