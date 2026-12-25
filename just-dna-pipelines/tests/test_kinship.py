@@ -28,7 +28,7 @@ from kinship_fixtures import (
 from just_dna_pipelines import kinship
 from just_dna_pipelines.annotation import restoration
 from just_dna_pipelines.annotation.restoration import FILTERED_OUT_SITES_NAME, VCF_FACET_NAME, CallsetScope
-from just_dna_pipelines.family import CLOSENESS, FamilyLabels
+from just_dna_pipelines.family import CLOSENESS, DIFFERENT_PERSON_MIN_IBS0, FamilyLabels
 from just_dna_pipelines.kinship import (
     DUPLICATE_MIN,
     FIRST_DEGREE_MIN,
@@ -354,6 +354,24 @@ def test_a_shallow_file_never_makes_relatives_unrelated(family: Family, share: f
         same = estimate(family.folder("kid1"), shallow)
         assert same.status == "computed" and same.lower_bound
         assert same.relation in ("first_degree", "parent_child", "duplicate_or_identical_twin"), same
+
+
+@pytest.mark.parametrize("share", [0.1, 0.2, 0.3])
+def test_a_child_whose_file_lost_calls_at_a_good_stated_depth_never_disagrees_with_its_label(family: Family,
+                                                                                            share: float) -> None:
+    """Nothing in such a file says it is damaged: the reading is clean, and it is full siblings, second or third
+    degree. Under a parent-and-child label that is not a disagreement; a stranger's file under the label is."""
+    labels = {"f/kid": FamilyLabels(father="f/dad")}
+    thinned = family.write(f"thinned{share}", "kid1", keep=_missing_hets(family, "kid1", share))
+    pair = estimate(family.folder("father"), thinned)
+    assert pair.status == "computed" and not pair.lower_bound and pair.relation != "parent_child", pair
+    labelled = with_labels([pair], ["f/dad", "f/kid"], labels)[0]
+    assert labelled.agreement == "not_assessed" and "does not contradict the label" in labelled.agreement_words
+    stranger = estimate(family.folder("father"), family.folder("stranger"))
+    swapped = with_labels([stranger], ["f/dad", "f/kid"], labels)[0]
+    assert swapped.agreement == "disagrees" and swapped.agreement_words == "labelled parent and child, DNA says unrelated"
+    # The cut stands between the two: the damaged true pair far under it, the stranger over it.
+    assert pair.ibs0 < DIFFERENT_PERSON_MIN_IBS0 < stranger.ibs0, (pair.ibs0, stranger.ibs0)
 
 
 def test_files_that_do_not_describe_the_same_positions_are_not_called_unrelated(family: Family) -> None:

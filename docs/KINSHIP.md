@@ -187,11 +187,23 @@ cousins), a grandparent, two different family ids (two branches of one family) e
 | unrelated | unrelated, third or second degree (a couple may be distant relatives) |
 | the same person | the same person |
 
-Agreement is `agrees`, `disagrees`, `no_label` (no label decides the pair) or `not_assessed`. It is `not_assessed`
-when there is a label and no estimate, and also when the estimate is a lower bound and reads *lower* than the
-label: two exomes of different kits read a true parent and child as unrelated, and that contradicts nothing. An
-estimate *closer* than the label (labelled unrelated, the DNA says parent and child) is a disagreement on any
-reading. A disagreement is worded plainly, "labelled parent and child, DNA says unrelated".
+Agreement is `agrees`, `disagrees`, `no_label` (no label decides the pair) or `not_assessed`. An estimate *closer*
+than the label (labelled unrelated, the DNA says parent and child; one file under two names) is a disagreement on
+any reading: no fault in a file makes two people look more related. An estimate *lower* than the label is
+`not_assessed`, "not contradicted", wherever a fault in a file could explain it:
+
+- on a lower-bound reading, always: two exomes of different kits read a true parent and child as unrelated;
+- **against a label of parent and child or full siblings, unless the reading is the one another person's file
+  gives**: an estimate of unrelated *and* an opposite-homozygote share of 0.06 or more (`DIFFERENT_PERSON_MIN_IBS0`).
+  Full siblings, second or third degree under a parent-and-child label never disagrees. Nothing in a file proves
+  how completely it was read: HG002's public genome with 10 %, 20 % and 30 % of its heterozygous calls removed,
+  still stating a depth of 30, reads full siblings, second degree and third degree with his father (kinship 0.201,
+  0.141, 0.064), with an opposite share of 0.010, 0.020 and 0.031. Unrelated people read 0.073 to 0.087 within one
+  ancestry and up to 0.12 across two. The cut of 0.06 is about twice the worst damaged true pair and under every
+  unrelated pair measured. (With 40 % removed the file has fewer heterozygous than homozygous calls and is refused
+  as doubted.)
+
+A disagreement is worded plainly, "labelled parent and child, DNA says unrelated".
 
 `pipelines kinship import-pedigree FILE --user U` labels a user's samples from a PLINK `.fam`, `.ped` or `.psam`
 file. A person is matched to the sample of that name, else of that subject id, else the one sample whose name starts
@@ -234,8 +246,9 @@ store. Each pair also carries `lower_bound`.
   ancestry read lower than they are: a true second-degree pair can read third degree or unrelated.
 - **A file that looks sound and is not.** The checks on a file are its stated depth and its balance of
   heterozygous to homozygous calls. A file that states a good depth and still misses a tenth of its heterozygous
-  calls is read as clean, and its relatives read lower than they are (a child with 10 % missing read full siblings
-  with its father in the review's simulation). Such a pair can show as a disagreement.
+  calls is read as clean, and its relatives read lower than they are: the relation named is then wrong (full
+  siblings, second or third degree for a true parent and child). It is not shown as a disagreement with a
+  first-degree label; against a label of second or third degree a lower clean estimate still is.
 - **Capture kits are unknown.** Two exomes of different kits, read without regions, look less related than they
   are. The pair is a lower bound and never contradicts a label by reading low, but its relation is still named.
 - **Read from one side** (an exome beside a genome), the estimate assumes equal heterozygosity. Between people of

@@ -701,7 +701,7 @@ def with_labels(pairs: list[PairKinship], sample_ids: list[str],
     for pair, (a_id, b_id) in zip(pairs, combinations(sample_ids, 2), strict=True):
         expected = expected_relation(a_id, b_id, labels)
         verdict, words = agreement(expected.relation, pair.relation if pair.status == "computed" else None,
-                                   pair.lower_bound)
+                                   pair.lower_bound, pair.ibs0)
         out.append(LabelledPair(
             a=pair.a, b=pair.b, status=pair.status, reason=pair.reason, estimated_relation=pair.relation,
             estimated_relation_words=pair.relation_words, kinship=pair.kinship, ibs0=pair.ibs0, sites=pair.sites,

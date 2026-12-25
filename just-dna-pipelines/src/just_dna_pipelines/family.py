@@ -80,6 +80,16 @@ COMPATIBLE: dict[str, frozenset[str]] = {
     # Two people labelled unrelated may be distant relatives (a related couple): only a close estimate contradicts.
     "unrelated": frozenset({"unrelated", "third_degree", "second_degree"}),
 }
+#: Against a first-degree label only the reading a *different person* gives is a disagreement: unrelated, and
+#: with at least this share of opposite homozygotes among the informative sites. Nothing in a file proves how
+#: completely it was read, and a true parent and child whose file lost calls reads as siblings, second or third
+#: degree with a low share: 0.010, 0.020 and 0.031 with 10, 20 and 30 % of the child's heterozygous calls gone
+#: (a public genome; with 40 % gone the file's own balance of calls refuses it). Two unrelated people read
+#: 0.073 to 0.087 within one ancestry and up to 0.12 across two (docs/KINSHIP.md). The cut is about twice the
+#: worst damaged true pair measured and under every unrelated pair measured.
+DIFFERENT_PERSON_MIN_IBS0 = 0.06
+_FIRST_DEGREE = frozenset({"parent_child", "full_siblings", "first_degree"})
+
 #: How close each relation is, to say whether an estimate reads lower than a label.
 CLOSENESS: dict[str, int] = {"unrelated": 0, "third_degree": 1, "second_degree": 2, "parent_child": 3,
                              "full_siblings": 3, "first_degree": 3, "duplicate_or_identical_twin": 4}
@@ -198,27 +208,38 @@ def link_problem(sample_id: str, labels: FamilyLabels, everyone: Mapping[str, Fa
     return ""
 
 
-def agreement(expected: Optional[str], estimated: Optional[str], lower_bound: bool = False) -> tuple[Agreement, str]:
+def agreement(expected: Optional[str], estimated: Optional[str], lower_bound: bool = False,
+              ibs0: Optional[float] = None) -> tuple[Agreement, str]:
     """Whether the estimated relation meets the labelled one, and one plain sentence.
 
     ``estimated`` is None when the DNA estimate is missing or was not assessed. The label is met by any estimate
-    in its `COMPATIBLE` set. ``lower_bound`` says the estimate's reading can only make two people look less
-    related than they are: an estimate lower than the label then decides nothing (``not_assessed``), and only
-    one *closer* than the label is a disagreement.
+    in its `COMPATIBLE` set. An estimate *closer* than the label is a disagreement on any reading: no fault in
+    a file makes two people look more related. An estimate *lower* than the label is a disagreement only when
+    no fault in a file explains it:
+
+    * never on a ``lower_bound`` reading (two exomes of unknown kits, a lifted or shallow file);
+    * against a first-degree label, only an estimate of unrelated with an opposite-homozygote share ``ibs0`` of
+      `DIFFERENT_PERSON_MIN_IBS0` or more, the reading another person's file gives. Siblings, second or third
+      degree under a parent-and-child label is what a file that lost calls reads, and is ``not_assessed``.
     """
     if expected is None:
         return "no_label", ""
     if estimated is None:
         return "not_assessed", ""
+    said = f"labelled {RELATION_WORDS[expected]}"
     if estimated in COMPATIBLE[expected]:
         if expected == estimated:
-            return "agrees", f"labelled {RELATION_WORDS[expected]}, and the DNA says the same"
-        return "agrees", f"labelled {RELATION_WORDS[expected]}; the DNA says {RELATION_WORDS[estimated]}, which fits"
-    if lower_bound and CLOSENESS[estimated] < CLOSENESS[expected]:
-        return "not_assessed", (f"labelled {RELATION_WORDS[expected]}; the DNA reads {RELATION_WORDS[estimated]}, but "
-                                "these files can only make two people look less related than they are, so that "
-                                "does not contradict the label")
-    return "disagrees", f"labelled {RELATION_WORDS[expected]}, DNA says {RELATION_WORDS[estimated]}"
+            return "agrees", f"{said}, and the DNA says the same"
+        return "agrees", f"{said}; the DNA says {RELATION_WORDS[estimated]}, which fits"
+    understated = (f"{said}; the DNA reads {RELATION_WORDS[estimated]}, but files can make two people look less "
+                   "related than they are, so that does not contradict the label")
+    if expected in _FIRST_DEGREE and estimated == "full_siblings":      # of a parent and child whose file lost calls
+        return "not_assessed", understated
+    if CLOSENESS[estimated] < CLOSENESS[expected]:
+        another_person = estimated == "unrelated" and ibs0 is not None and ibs0 >= DIFFERENT_PERSON_MIN_IBS0
+        if lower_bound or (expected in _FIRST_DEGREE and not another_person):
+            return "not_assessed", understated
+    return "disagrees", f"{said}, DNA says {RELATION_WORDS[estimated]}"
 
 
 # --- A pedigree file ------------------------------------------------------------------------------------------------

@@ -10,6 +10,7 @@ import pytest
 from just_dna_pipelines.family import (
     CLOSENESS,
     COMPATIBLE,
+    DIFFERENT_PERSON_MIN_IBS0,
     FAMILY_ROLE_LABELS,
     RELATION_WORDS,
     FamilyLabels,
@@ -175,15 +176,21 @@ def test_a_link_decides_before_a_role_does() -> None:
     assert expected_relation("x/a", "x/nobody", labels).relation is None
 
 
+#: An opposite-homozygote share only another person's file gives, and one a damaged file of the right person gives.
+ANOTHER_PERSON, DAMAGED = 0.08, 0.03
+
+
 def test_agreement_is_four_valued_and_names_a_disagreement_plainly() -> None:
     assert agreement(None, "unrelated") == ("no_label", "")
     assert agreement(None, None) == ("no_label", "")
     assert agreement("parent_child", None) == ("not_assessed", "")
     assert agreement("parent_child", "parent_child")[0] == "agrees"
-    assert agreement("parent_child", "unrelated") == ("disagrees", "labelled parent and child, DNA says unrelated")
-    # First-degree both, yet not the same claim: a child labelled as a sibling is worth a look.
+    assert agreement("parent_child", "unrelated", ibs0=ANOTHER_PERSON) == (
+        "disagrees", "labelled parent and child, DNA says unrelated")
+    # A parent's file under a sibling label: a low opposite share is parent and child on any reading.
     assert agreement("full_siblings", "parent_child") == (
         "disagrees", "labelled full siblings, DNA says parent and child")
+    assert DAMAGED < DIFFERENT_PERSON_MIN_IBS0 < ANOTHER_PERSON
 
 
 #: What a correct family can measure for each label: realised sharing varies around a degree's mean, a couple
@@ -197,32 +204,57 @@ FITS = {
     "third_degree": {"second_degree", "third_degree", "unrelated"},
     "unrelated": {"unrelated", "third_degree", "second_degree"},
 }
+FIRST = {"parent_child", "full_siblings", "first_degree"}
 
 
 def test_a_label_is_met_by_every_estimate_a_correct_family_can_give() -> None:
     assert set(FITS) == set(RELATION_WORDS) == set(COMPATIBLE) == set(CLOSENESS)
     for expected in RELATION_WORDS:
         for estimated in RELATION_WORDS:
-            verdict, words = agreement(expected, estimated)
-            assert verdict == ("agrees" if estimated in FITS[expected] else "disagrees"), (expected, estimated)
+            verdict, words = agreement(expected, estimated, ibs0=ANOTHER_PERSON)
+            assert (verdict == "agrees") == (estimated in FITS[expected]), (expected, estimated)
             assert RELATION_WORDS[expected] in words and RELATION_WORDS[estimated] in words
-    # A label of unrelated is contradicted only by a close estimate.
-    assert {e for e in RELATION_WORDS if agreement("unrelated", e)[0] == "disagrees"} == {
-        "parent_child", "full_siblings", "first_degree", "duplicate_or_identical_twin"}
+    # A label of unrelated is contradicted only by a close estimate, and by it on any reading.
+    for bound in (False, True):
+        assert {e for e in RELATION_WORDS if agreement("unrelated", e, bound, DAMAGED)[0] == "disagrees"} == {
+            "parent_child", "full_siblings", "first_degree", "duplicate_or_identical_twin"}
+
+
+@pytest.mark.parametrize("expected", sorted(FIRST))
+def test_a_first_degree_label_is_contradicted_only_by_another_persons_file(expected: str) -> None:
+    """A true parent and child whose file lost a tenth, a fifth, three tenths of its heterozygous calls read
+    full siblings, second degree, third degree at a stated depth of 30, each once shown as a red disagreement.
+    Nothing in a file proves how completely it was read, so only what a different person gives contradicts:
+    unrelated, with the opposite-homozygote share of strangers."""
+    for estimated in ("full_siblings", "second_degree", "third_degree"):
+        if estimated in FITS[expected]:
+            continue
+        for ibs0 in (DAMAGED, ANOTHER_PERSON, None):
+            verdict, words = agreement(expected, estimated, ibs0=ibs0)
+            assert verdict == "not_assessed" and "does not contradict the label" in words, (estimated, ibs0)
+    assert agreement(expected, "unrelated", ibs0=ANOTHER_PERSON)[0] == "disagrees"
+    assert agreement(expected, "unrelated", ibs0=DIFFERENT_PERSON_MIN_IBS0)[0] == "disagrees"
+    assert agreement(expected, "unrelated", ibs0=DAMAGED)[0] == "not_assessed"      # near zero, yet few opposites
+    assert agreement(expected, "unrelated")[0] == "not_assessed"                    # the share is not known
+    assert agreement(expected, "unrelated", lower_bound=True, ibs0=ANOTHER_PERSON)[0] == "not_assessed"
+    assert agreement(expected, "duplicate_or_identical_twin", ibs0=0.0)[0] == "disagrees"   # one file twice
 
 
 def test_an_estimate_that_can_only_read_low_never_contradicts_a_label_by_reading_lower() -> None:
     """Two exomes of two kits read a true parent and child as unrelated: every error pulls the estimate down."""
     for expected in RELATION_WORDS:
         for estimated in RELATION_WORDS:
-            clean, bounded = agreement(expected, estimated)[0], agreement(expected, estimated, lower_bound=True)[0]
+            clean = agreement(expected, estimated, ibs0=ANOTHER_PERSON)[0]
+            bounded = agreement(expected, estimated, lower_bound=True, ibs0=ANOTHER_PERSON)[0]
             if clean == "agrees":
                 assert bounded == "agrees"
             elif CLOSENESS[estimated] < CLOSENESS[expected]:
                 assert bounded == "not_assessed", (expected, estimated)
+            elif expected in FIRST and estimated == "full_siblings":
+                assert bounded == clean == "not_assessed"
             else:                                   # closer than labelled: no error in a file does that
                 assert bounded == "disagrees", (expected, estimated)
-    verdict, words = agreement("parent_child", "unrelated", lower_bound=True)
+    verdict, words = agreement("parent_child", "unrelated", lower_bound=True, ibs0=ANOTHER_PERSON)
     assert verdict == "not_assessed" and "does not contradict the label" in words
     assert agreement("unrelated", "parent_child", lower_bound=True)[0] == "disagrees"
 

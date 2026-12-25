@@ -2170,7 +2170,11 @@ to be and an estimate of relatedness, never a paternity test, and every place th
   siblings or cousins, a pedigree file's "father" may be the other's grandfather or uncle, two family ids prove
   nothing). `family.agreement` is by `COMPATIBLE` sets, not equality (second degree is met by second or third;
   unrelated is contradicted only by first degree or a duplicate), and a lower-bound estimate reading *lower* than
-  the label is `not_assessed`, never `disagrees`.
+  the label is `not_assessed`, never `disagrees`. **Against a parent-child or sibling label a lower estimate
+  disagrees only as another person's file reads**: unrelated with an opposite share of `DIFFERENT_PERSON_MIN_IBS0`
+  (0.06) or more; siblings, second or third degree there is "not contradicted" (Anton's lead, 2026-12-25: nothing in
+  a file proves its depth; a public genome with 30 % of its heterozygous calls removed at a stated depth of 30 read
+  third degree with its father, share 0.031, against 0.073 and more for unrelated people).
 - **API** (`just_dna_lite.api.kinship`, `lite_mcp.kinship_ops`): `GET /api/kinship/vocabulary`; `GET
   /api/users/{user}/cohorts/{cohort_id}/kinship` (`CohortKinship`: the stored pairs as `LabelledPair`, computing
   nothing); `POST` there (202, a job of kind `kinship` run by `python -m just_dna_pipelines.lite_mcp.kinship_worker`;
