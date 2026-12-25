@@ -42,7 +42,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     read_module_provenance,
     scan_module_table,
 )
-from just_dna_pipelines.annotation.module_prs import module_prs_for_report, requested_prs_rows
+from just_dna_pipelines.annotation.module_prs import ancestry_people, module_prs_for_report, requested_prs_rows
 from just_dna_pipelines.annotation.phenotype_caller import either_letters, load_phenotype_definition
 from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_CALLED,
@@ -54,7 +54,7 @@ from just_dna_pipelines.annotation.restoration import (
 from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
 from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, apply_variant_biology
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
-from just_dna_pipelines.sample_ancestry import ancestry_match, sample_ancestry, usable_superpopulation
+from just_dna_pipelines.sample_ancestry import ancestry_match, ancestry_text, sample_ancestry, usable_superpopulation
 from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
 from just_dna_pipelines.species import HUMAN_ID, resolve_species, steps_off
 from just_dna_pipelines.module_config import (
@@ -1305,7 +1305,7 @@ def _flag_text(tag: str) -> str:
         return _FLAG_WORDS[tag]
     if tag.startswith(_ANCESTRY_FLAG) and len(tag) > len(_ANCESTRY_FLAG):
         codes = [c for c in re.split(r"[,;/ ]+|\bor\b", tag[len(_ANCESTRY_FLAG):]) if c.strip()]
-        names = " or ".join(_ancestry_text(c) for c in codes)
+        names = " or ".join(ancestry_text(c) for c in codes)
         return f"the evidence for this finding is specific to people of {names} ancestry"
     for prefix, words in _FLAG_PREFIX_WORDS.items():
         if tag.startswith(prefix) and len(tag) > len(prefix):
@@ -2421,17 +2421,6 @@ def standout_rows(variants: list[dict], module_label: str = "", limit: int = STA
     ]
 
 
-# The 1000 Genomes super-population codes the format's `ancestry` column uses, in words.
-_ANCESTRY_WORDS: dict[str, str] = {
-    "EUR": "European", "EAS": "East Asian", "SAS": "South Asian", "AFR": "African",
-    "AMR": "admixed American", "MID": "Middle Eastern", "OCE": "Oceanian",
-}
-
-
-def _ancestry_text(code: str) -> str:
-    return _ANCESTRY_WORDS.get(code.strip().upper(), code.strip())
-
-
 def _study_effect_unit(studies: list[dict], effect_allele: str, effect_size: object = None,
                        effect_measure: str = "") -> str:
     """The unit of the study whose estimate the row carries, for the row's effect allele; else "".
@@ -2505,7 +2494,7 @@ def _evidence_summary(studies: list[dict]) -> Optional[dict]:
     pmids = {s["pmid"] for s in studies if s.get("pmid")}
     coded = [s for s in studies if any(a and a.strip() for a in (s.get("ancestry") or []))]
     codes = sorted({a.strip().upper() for s in coded for a in s["ancestry"] if a and a.strip()})
-    words = sorted({_ancestry_text(c) for c in codes})
+    words = sorted({ancestry_text(c) for c in codes})
     texts = list(dict.fromkeys(_short_population(s["population"]) for s in studies
                                if (s.get("population") or "").strip()))
     if coded and len(coded) == len(studies):
@@ -3762,10 +3751,10 @@ def model_ancestry_note(training: list[str], superpopulation: Optional[str]) -> 
         return ""
     if any(c.lower() == "multi" for c in codes):
         return "The model was built from people of several ancestries."
-    words = [_ancestry_text(c) for c in codes]
+    words = [ancestry_text(c) for c in codes]
     built = f"The model was built from people of {' and '.join(words)} ancestry."
     if superpopulation and superpopulation.upper() not in {c.upper() for c in codes}:
-        return (f"{built} Your DNA looks closest to the {_ancestry_text(superpopulation)} reference group, "
+        return (f"{built} Your DNA looks closest to the {ancestry_text(superpopulation)} reference group, "
                 "which the model was not built from, so it may be less accurate for you.")
     return built
 
@@ -3780,7 +3769,7 @@ def _score_reference_lines(score: Optional[float], references: list[dict]) -> li
     for (ancestry, cohort), stats in groups.items():
         if score is None or "mean" not in stats or "sd" not in stats:
             continue
-        who = cohort or (f"the {_ancestry_text(ancestry)} reference group" if ancestry else "the reference group")
+        who = cohort or (f"the {ancestry_text(ancestry)} reference group" if ancestry else "the reference group")
         distance = (score - stats["mean"]) / stats["sd"]
         side = "above" if distance >= 0 else "below"
         lines.append(f"In {who} the published average is {stats['mean']:.3g} with a standard deviation of "
@@ -4001,6 +3990,8 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     env.tests["unmatched_to_reader"] = unmatched_to_reader
     env.filters["study_design_words"] = study_design_words
     env.filters["anchor_slug"] = anchor_slug
+    env.filters["ancestry_people"] = ancestry_people
+    env.filters["capitalize_first"] = lambda text: text[:1].upper() + text[1:]
     env.filters["pgx_evidence_hint"] = pgx_evidence_hint
     env.filters["genotype_str"] = _genotype_str
     env.filters["dbsnp_url"] = dbsnp_url if human_links else _no_link
@@ -5122,6 +5113,34 @@ def module_pgs_scores(sample_dir: Path, module: str, info: Optional[ModuleInfo],
     return module_prs_for_report(sample_dir, module, lf.collect() if lf is not None else None, superpopulation)
 
 
+def _row_trait_ids(row: dict) -> set[str]:
+    value = row.get("trait_efo_id") or []
+    return {t.strip() for t in (re.split(r"[;,|\s]+", value) if isinstance(value, str) else value) if t and t.strip()}
+
+
+def link_scores_to_sections(module_name: str, groups: Optional[list[dict]], scores: list[dict]) -> None:
+    """Join each polygenic score a module declares to the trait section it is about, in place (the module seat's
+    review of the lipid page, 2026-12-25: the scores stood in one block no section pointed to, titled "HDL
+    cholesterol" where the section says "Good cholesterol").
+
+    A section is a score's own when every trait its rows state is one the score declares, and no other section is:
+    a mixed section ("More spots for cholesterol and blood fats") is about several traits, so it is never the one.
+    The score takes the section's name (``section_title``) and a link to it; the section lists its scores under
+    ``scores``. A score without one such section keeps the catalogue's name.
+    """
+    about = [(g, {t for v in g["variants"] for t in _row_trait_ids(v)}) for g in groups or []]
+    for score in scores:
+        declared = set(score.get("trait_efo_ids") or [])
+        own = [g for g, traits in about if traits and traits <= declared]
+        if len(own) != 1:
+            continue
+        group = own[0]
+        score["section_title"] = group["title"]
+        score["section_anchor"] = f"module-{module_name}-{anchor_slug(group['title'])}"
+        if all(s["pgs_id"] != score["pgs_id"] for s in group.setdefault("scores", [])):
+            group["scores"].append({"pgs_id": score["pgs_id"], "anchor": f"module-{module_name}-pgs-{score['pgs_id']}"})
+
+
 def load_prs_results(sample_dir: Path) -> list[dict]:
     """The sample's checkpointed PRS rows (`prs_results.json`), or [] when none were computed.
 
@@ -5340,6 +5359,7 @@ def build_report_context(
             # The polygenic scores the module declares, scored for this sample (RM16; Anton, 2026-12-16).
             section["pgs_scores"] = [] if "prs" in off else module_pgs_scores(
                 modules_dir.parent, section["module_name"], module_infos.get(section["module_name"]), superpopulation)
+            link_scores_to_sections(section["module_name"], section.get("groups"), section["pgs_scores"])
 
         # Phenotype modules are named in the provenance table too, so a saved report ties a phenotype
         # call to the module bytes behind it exactly as a variant module.
@@ -5394,7 +5414,7 @@ def build_report_context(
             module_exclusions=module_exclusions,
             sample_ancestry=ancestry_record,
             sample_superpopulation=superpopulation,
-            sample_ancestry_words=_ancestry_text(superpopulation) if superpopulation else "",
+            sample_ancestry_words=ancestry_text(superpopulation) if superpopulation else "",
             module_display_names=MODULE_DISPLAY_NAMES,
             umami_script_tag=umami_script_tag(),
             # The sample's directory holds `modules/` and the PRS checkpoint side by side.

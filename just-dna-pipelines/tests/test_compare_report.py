@@ -1074,7 +1074,7 @@ def test_a_comparison_shows_each_score_once_with_every_persons_percentile(monkey
     for percentile, mismatch in (("12th", False), ("88th", True)):
         module = _module([_row("rs1", ["A", "G"])])
         module["pgs_scores"] = [_score("PGS000018", "Coronary artery disease", percentile, ancestry_mismatch=mismatch,
-                                       ancestry_note="trained in EUR, not in your ancestry (EAS)" if mismatch else "")]
+                                       ancestry_note="trained in people of European ancestry, not in your ancestry (East Asian)" if mismatch else "")]
         built = _built([module], same)
         built["context"]["prs_traits"] = [{"trait": "Height", "scores": [
             {"pgs_id": "PGS000297", "percentile": percentile, "panel": "EUR", "reliable": True, "caveat": "",
@@ -1092,7 +1092,7 @@ def test_a_comparison_shows_each_score_once_with_every_persons_percentile(monkey
     module_table = block.split('class="ui prs-scores module-pgs compare-scores"')[1].split("</table>")[0]
     assert block.count("PGS000018</a>") == 1 and module_table.count('<th class="score-person">') == 2
     assert "<strong>12th</strong>" in module_table and "<strong>88th</strong>" in module_table
-    assert "not in their ancestry (EAS)" in module_table and "your" not in module_table.lower()
+    assert "not in their ancestry (East Asian)" in module_table and "your" not in module_table.lower()
     section = html.split('id="polygenic-scores"')[1].split("</section>")[0]
     assert "Your percentile" not in html and section.count("PGS000297</a>") == 1
     assert re.findall(r"<strong>(\w+)</strong>", section.split("PGS000297</a>")[1].split("</tr>")[0]) == ["12th", "88th"]
@@ -1501,3 +1501,17 @@ def test_a_run_without_the_unread_record_says_so_and_a_long_list_is_cut_to_the_s
     monkeypatch.setattr(report_logic, "module_places", lambda name, info: [dict(p) for p in places])
     merged = compare_report.merge_module(mods, ["Anton", "Livia"])
     assert merged["unread_count"] == 5 and [p["tier"] for p in merged["unread"]] == ["S", "C"]
+
+
+def test_a_chart_label_rounds_as_the_table_does_and_its_titles_are_plain_words() -> None:
+    from just_dna_pipelines.annotation import score_chart
+
+    spec = {"layer": [{"encoding": {"x": {"title": "Z-Score (each model independently normalized)"}},
+                       "data": {"values": [{"median_for": "Livia", "label": "Livia: 94th"},
+                                           {"median_for": "Anton", "label": "Anton: 2nd"}, {"label": "50th"}]}}]}
+    score_chart._plain_titles(spec)
+    score_chart._same_rounding(spec, {"Livia": 94.6, "Anton": None})
+    layer = spec["layer"][0]
+    assert "average" in layer["encoding"]["x"]["title"] and "Z-Score" not in layer["encoding"]["x"]["title"]
+    assert [v["label"] for v in layer["data"]["values"]] == ["Livia: 95th", "Anton: 2nd", "50th"]
+    assert [score_chart._ordinal(n) for n in (1, 2.4, 3, 11, 12.6, 21, 92)] == ["1st", "2nd", "3rd", "11th", "13th", "21st", "92nd"]

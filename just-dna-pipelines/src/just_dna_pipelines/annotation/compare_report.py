@@ -329,7 +329,12 @@ def merge_module(mods: list[dict], labels: list[str],
     charts = score_charts({label: [s["scored"] for s in m.get("pgs_scores") or []
                                    if s.get("status") == "assessed" and s.get("scored")]
                            for m, label in zip(mods, labels)})
+    # Each person's own link was made to their own report's section; here the shared table's sections.
+    for g in groups or []:
+        g["scores"] = []
     for record in scores:
+        report_logic.link_scores_to_sections(str(mods[0].get("module_name")), groups, [record["lead"]])
+        record["ratings"] = list(dict.fromkeys(c["quality_text"] for c in record["cells"] if c and c.get("quality_text")))
         record["chart"] = charts.get(record["pgs_id"])
     return {**mods[0], "variants": merged, "positions": positions, "groups": groups, "people": people,
             "unread": listed, "unread_count": len(absent),

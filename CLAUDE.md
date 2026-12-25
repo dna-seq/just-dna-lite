@@ -1299,7 +1299,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `precomputed_policy="off"`: its published-result lookup hashes the parquet as read, where `pos` is `start`, and
   fails) and shown in its own section after the variant rows (`module_pgs_scores.html.j2`). The module's
   `match_rate_floor` turns a score under it into *not assessed*, `training_ancestry` is set against the reader's
-  inferred superpopulation, `research_tier` is said; the direction is just-prs's curation, `resolved` only. Scored
+  inferred superpopulation, `research_tier` is said; the direction is just-prs's curation, `resolved` only. **Each score is joined to its trait's section** (`link_scores_to_sections`; the module seat's review of the lipid
+  page, 2026-12-25): the one section whose rows state only traits the score declares gives it its name and a link both
+  ways, a mixed section or two candidates leave the catalogue's name; the trait index lists the scores; each says who it
+  was tested in (the module's `PgsRow.note`) and just-prs's rating in a sentence (`quality_text`); ancestry codes read as
+  people (`ancestry_people`), and the chart's titles and percentile labels are reworded after just-prs
+  (`_plain_titles`, `_same_rounding`: it cuts decimals off where the table rounds). Scored
   rows are cached in `<sample>/module_prs/<module>.json`, keyed on the normalized file, the ids and the reference
   ancestry. Anton's genome, PGS000018 (coronary): 43rd percentile on 2026-12-16; on 2026-12-22 just-prs's reference
   distributions give it no percentile ("no calibrated population percentile"), so the section shows that caveat. Tests:

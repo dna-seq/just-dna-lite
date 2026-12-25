@@ -30,6 +30,18 @@ MIN_ANCESTRY_CONFIDENCE = 0.8
 # Version 3 keeps the source panel for the finer match.
 SAMPLE_ANCESTRY_VERSION = 3
 
+# The 1000 Genomes super-population codes the format's `ancestry` column uses, in words.
+ANCESTRY_WORDS: dict[str, str] = {
+    "EUR": "European", "EAS": "East Asian", "SAS": "South Asian", "AFR": "African",
+    "AMR": "admixed American", "MID": "Middle Eastern", "OCE": "Oceanian",
+}
+
+
+def ancestry_text(code: str) -> str:
+    """A super-population code in words; anything else as written."""
+    return ANCESTRY_WORDS.get(code.strip().upper(), code.strip())
+
+
 Inferrer = Callable[[pl.LazyFrame], Optional[dict]]
 
 

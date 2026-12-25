@@ -2717,7 +2717,7 @@ window.addEventListener("scroll", function() {
     module marks the row, or, for a disease where the module marks neither, by which way {{ "the person's" if many else "your" }} own copies move
     the odds. Grey is neither. The longer the bar, the deeper its colour. The <em>Higher risk</em> and
     <em>Protective</em> labels and the red or green tint of a row follow the module's own marking only, so a
-    coloured bar can stand on a row without them.{% else %}This module does not call either end better, so every bar is grey.{% endif %}
+    coloured bar can stand on a row without them.{% elif variants | selectattr("higher_risk") | list or variants | selectattr("lower_risk") | list %}Every bar drawn in this table is grey: the module does not mark those rows as better or worse. The <em>Higher risk</em> and <em>Protective</em> labels stand on other rows, which the module marks and which have no bar.{% else %}This module does not call either end better, so every bar is grey.{% endif %}
     {% set beta_units = variants | selectattr("effect_bar") | map(attribute="effect_bar") | rejectattr("kind", "equalto", "log-ratio") | map(attribute="key_unit") | unique | list %}
     {% if beta_units %}A + value moves toward the higher end of the scale the study's unit names, a − value toward the lower end. Units: {% for u in beta_units %}{% if u %}{{ u }}{% else %}not stated by the module (each bar is relative to the others on its trait only){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}
     {% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("model", "equalto", "genotype") | list %}A bar
@@ -3357,7 +3357,7 @@ window.addEventListener("scroll", function() {
         {% if mod.groups and mod.groups | length > 2 %}
         {# A module of several traits opens on an index of them rather than a summary (RM14). #}
         <nav class="trait-index" aria-label="Traits in {{ mod.display_name }}"><p class="section-intro">Traits in this module:
-            {% for g in mod.groups %}<a href="#module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{{ g.title }}</a> ({% if mod.people and g.positions is defined %}{{ (g.positions | length) + (g.unread_count or 0) }}{% if g.unread_count %}, {{ g.unread_count }} with no result for anyone{% endif %}{% else %}{{ g.variants | length }}{% endif %}){% if not loop.last %} · {% endif %}{% endfor %}</p></nav>
+            {% for g in mod.groups %}<a href="#module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{{ g.title }}</a> ({% if mod.people and g.positions is defined %}{{ (g.positions | length) + (g.unread_count or 0) }}{% if g.unread_count %}, {{ g.unread_count }} with no result for anyone{% endif %}{% else %}{{ g.variants | length }}{% endif %}){% if not loop.last %} · {% endif %}{% endfor %}{% if mod.pgs_compare or mod.pgs_scores %} · <a href="#module-{{ mod.module_name }}-pgs">Polygenic scores</a> ({{ (mod.pgs_compare or mod.pgs_scores) | length }}){% endif %}</p></nav>
         {% endif %}
         {% if mod.groups %}
         {# A multi-trait module, one table per trait (`annotations.category`; RM14). #}
@@ -3366,6 +3366,7 @@ window.addEventListener("scroll", function() {
         {# The trait in plain words, once, before its key, table or empty state (the maintainer, 2026-12-18). #}
         {{ heritability_label(g.heritability) }}
         {% for p in g.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
+        {% if g.scores %}<p class="section-intro trait-scores">A polygenic score adds up many positions for this trait: {% for s in g.scores %}<a href="#{{ s.anchor }}">see {{ "each person's" if mod.people else "your" }} percentile on {{ s.pgs_id }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
         {% if mod.people and g.positions is defined %}{% if g.positions %}{{ compare_table(g.positions, mod.module_name ~ "Group" ~ loop.index ~ "TBody", mod.people) }}{% endif %}{{ unread_fold(g.unread or [], g.unread_count or 0) }}{% else %}{{ variant_table(g.variants, mod.module_name ~ "Group" ~ loop.index ~ "TBody", none) }}{% endif %}
         {% endfor %}
         {% else %}

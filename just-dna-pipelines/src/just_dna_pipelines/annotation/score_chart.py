@@ -98,8 +98,56 @@ def chart_spec(per_person: dict[str, list[dict]], distributions: pl.DataFrame) -
     # Room at the right edge: the picture cut the last letter of the longest name in the legend.
     spec["padding"] = {"left": 5, "top": 5, "right": 40, "bottom": 5}
     _uncut_legends(spec)
+    _plain_titles(spec)
+    if len(drawn) == 1:
+        _same_rounding(spec, {name: rows[0].get("percentile") for name, rows in scored.items()})
     _percentile_labels_on_top(spec)
     return spec
+
+
+# just-prs's axis, legend and pointer titles in words a reader knows (the module seat's review, 2026-12-25).
+_PLAIN_TITLES = {
+    "Z-Score (each model independently normalized)":
+        "Distance from the reference group's average (0 is average; most people are between -2 and 2)",
+    "Density": "How common a score is",
+    "Population": "Reference group",
+    "Sample": "Person",
+    "PGS ID": "Score",
+    "Variants": "Positions in the score",
+    "AUROC": "Published test (AUROC: 0.5 is chance, 1 is perfect)",
+    "Z-score": "Distance from the average",
+}
+
+
+def _plain_titles(node: object) -> None:
+    if isinstance(node, dict):
+        if isinstance(node.get("title"), str):
+            node["title"] = _PLAIN_TITLES.get(node["title"], node["title"])
+        for value in node.values():
+            _plain_titles(value)
+    elif isinstance(node, list):
+        for value in node:
+            _plain_titles(value)
+
+
+def _ordinal(value: float) -> str:
+    n = round(value)
+    return f"{n}{'th' if 11 <= n % 100 <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def _same_rounding(node: object, percentiles: dict[str, object]) -> None:
+    """A person's label at the percentile the table shows: just-prs cuts the decimals off, the table rounds, and one
+    person read "94th" in the chart over 95 in the table (the same review). Only the label's words change."""
+    if isinstance(node, dict):
+        name = node.get("median_for")
+        value = percentiles.get(name) if isinstance(name, str) else None
+        if isinstance(node.get("label"), str) and isinstance(value, (int, float)):
+            node["label"] = f"{name}: {_ordinal(value)}"
+        for child in node.values():
+            _same_rounding(child, percentiles)
+    elif isinstance(node, list):
+        for child in node:
+            _same_rounding(child, percentiles)
 
 
 def _percentile_labels_on_top(node: object) -> None:
@@ -135,7 +183,27 @@ def phone_spec(spec: dict) -> dict:
     # At 330 px the percentile labels ran together and the axis title was cut: smaller type on the phone's picture.
     phone["config"].setdefault("axis", {}).update(labelFontSize=11, titleFontSize=11)
     _shrink_percentile_labels(phone)
+    _phone_titles(phone)
     return phone
+
+
+# Titles too wide for the phone's picture: the axis title on two lines, the legend's in one word.
+_PHONE_TITLES: dict[str, object] = {
+    _PLAIN_TITLES["Z-Score (each model independently normalized)"]:
+        ["Distance from the group's average", "(most people: -2 to 2)"],
+    "Reference group": "Reference",
+}
+
+
+def _phone_titles(node: object) -> None:
+    if isinstance(node, dict):
+        if isinstance(node.get("title"), str):
+            node["title"] = _PHONE_TITLES.get(node["title"], node["title"])
+        for value in node.values():
+            _phone_titles(value)
+    elif isinstance(node, list):
+        for value in node:
+            _phone_titles(value)
 
 
 def _shrink_percentile_labels(node: object) -> None:

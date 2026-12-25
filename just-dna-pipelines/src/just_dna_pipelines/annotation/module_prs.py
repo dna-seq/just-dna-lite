@@ -28,6 +28,7 @@ from just_prs.enrich import enrich_prs_result
 from just_prs.prs_catalog import PRSCatalog
 
 from just_dna_pipelines.prs_files import normalize_pgs_ids
+from just_dna_pipelines.sample_ancestry import ancestry_text
 
 MODULE_PRS_DIRNAME = "module_prs"
 #: 3 keeps what a distribution chart draws (score, z-score, quality, each population's percentile, the concept):
@@ -69,6 +70,32 @@ _CURATION_TEXT = {
     "": "Not curated: read the percentile at face value",
 }
 _SEP = ("|", ";", ",")
+#: just-prs's quality label (`just_prs.quality.classify_model_quality`: how much of the score's weight the file
+#: covers, and how well a published test shows it separates people) in words a reader can weigh.
+_QUALITY_TEXT = {
+    "high": "High: enough of the score was found in the file, and a published test shows it separates people well.",
+    "moderate": "Moderate: a middle rating. The score lacks either a published test showing it separates people well "
+                "or enough of its positions in the file, so read the percentile as a rough guide.",
+    "low": "Low: carried over from an older version of the genome, without a strong published test. Give it little weight.",
+    "very low": "Very low: too little of the score was found in the file to rely on the percentile.",
+}
+
+
+def quality_text(label: object) -> str:
+    """A just-prs quality label as a sentence; an unknown label as written, "" for none."""
+    text = str(label or "").strip()
+    return _QUALITY_TEXT.get(text.lower(), text)
+
+
+def ancestry_people(codes: object) -> str:
+    """One code or several as the people meant: "people of European ancestry", "people of European, African and East
+    Asian ancestry", "people of several ancestries" for the format's ``multi``."""
+    words = [ancestry_text(c) for c in ([codes] if isinstance(codes, str) else codes or [])]
+    if any(w.lower() == "multi" for w in words):
+        return "people of several ancestries"
+    if not words:
+        return ""
+    return f"people of {words[0] if len(words) == 1 else ', '.join(words[:-1]) + ' and ' + words[-1]} ancestry"
 
 
 def _split_codes(value: object) -> list[str]:
@@ -98,6 +125,7 @@ def declared_scores(pgs: pl.DataFrame) -> list[dict]:
             "training_cohort": str(row.get("training_cohort") or "").strip(),
             "match_rate_floor": row.get("match_rate_floor"),
             "research_tier": str(row.get("research_tier") or "").strip(),
+            "note": str(row.get("note") or "").strip(),
         })
         for efo in _split_codes(row.get("trait_efo_id")):
             if efo not in entry["trait_efo_ids"]:
@@ -244,9 +272,9 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
         if not training or not superpopulation:
             ancestry_note = ""
         elif superpopulation in training or "multi" in training:
-            ancestry_note = f"trained in populations including yours ({superpopulation})"
+            ancestry_note = f"trained in populations including yours ({ancestry_text(superpopulation)})"
         else:
-            ancestry_note = (f"trained in {', '.join(training)}, not in your ancestry ({superpopulation}): the "
+            ancestry_note = (f"trained in {ancestry_people(training)}, not in your ancestry ({ancestry_text(superpopulation)}): the "
                              "percentile may be miscalibrated for you")
         curation = str((r or {}).get("curation_status") or "")
         means = str((r or {}).get("higher_percentile_means") or "").strip()
@@ -269,6 +297,10 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
             "ancestry_note": ancestry_note,
             "ancestry_mismatch": bool(training and superpopulation and superpopulation not in training
                                       and "multi" not in training),
+            "trait_efo_ids": list(d.get("trait_efo_ids") or []),
+            # Who the score was tested in and how large it is, in the module's own words (`PgsRow.note`).
+            "note": d.get("note") or "",
+            "quality_text": quality_text((r or {}).get("quality_label")) if status == "assessed" else "",
             "tier_text": _RESEARCH_TIER_TEXT.get(d.get("research_tier") or "", ""),
             # Raw values for the run manifest; the template shows the worded ones above.
             "match_rate": match if isinstance(match, (int, float)) else None,

@@ -12,16 +12,19 @@
 <p class="section-intro">One score per block. In a chart the curve is the reference group and the dashed lines its percentiles; each person's line stands where their score falls. Under the chart are each person's numbers.{% if pgs_mod.pgs_compare | selectattr("chart") | list %} On a wide screen, when the page can load its chart library, a chart answers to the pointer: hover a line for its numbers, click a group in the legend to show or hide its curve. Without a connection the same chart stays as a picture.{% endif %}</p>
 {% for record in pgs_mod.pgs_compare %}{% set s = record.lead %}
 <figure class="score-chart" id="module-{{ pgs_mod.module_name }}-pgs-{{ s.pgs_id }}" data-pgs-id="{{ s.pgs_id }}">
-    <figcaption>{{ s.trait }} · <a href="https://www.pgscatalog.org/score/{{ s.pgs_id | urlencode }}/" target="_blank" rel="noopener">{{ s.pgs_id }}</a>{% if s.tier_text %} <small>{{ s.tier_text }}</small>{% endif %}</figcaption>
+    <figcaption>{{ s.section_title or s.trait }} · <a href="https://www.pgscatalog.org/score/{{ s.pgs_id | urlencode }}/" target="_blank" rel="noopener">{{ s.pgs_id }}</a>{% if s.tier_text %} <small>{{ s.tier_text }}</small>{% endif %}</figcaption>
     {% if record.chart %}
-    <div class="score-chart-view"><picture>{% if record.chart.phone_image %}<source media="(max-width: 600px)" srcset="{{ record.chart.phone_image }}">{% endif %}<img src="{{ record.chart.image }}" alt="Distribution chart for {{ s.trait }}, score {{ s.pgs_id }}: the reference group's curve and a line for each person where their score falls." loading="lazy"></picture><div class="score-chart-live" hidden></div></div>
+    <div class="score-chart-view"><picture>{% if record.chart.phone_image %}<source media="(max-width: 600px)" srcset="{{ record.chart.phone_image }}">{% endif %}<img src="{{ record.chart.image }}" alt="Distribution chart for {{ s.section_title or s.trait }}, score {{ s.pgs_id }}: the reference group's curve and a line for each person where their score falls." loading="lazy"></picture><div class="score-chart-live" hidden></div></div>
     <script type="application/json" class="score-chart-spec">{{ record.chart.spec | safe }}</script>
     {% else %}
     <p class="muted-note score-chart-none">No chart: there is no reference curve to draw this score against, or no one has a score to place on it.</p>
     {% endif %}
     <dl class="score-facts">
         <div><dt>What a higher score means</dt><dd>{% if s.curated %}{{ s.higher_means }}{% else %}<em>{{ s.higher_means }}</em>{% endif %}</dd></div>
-        <div><dt>Who the score was trained in</dt><dd>{% if s.training_ancestry %}{{ s.training_ancestry | join(", ") }}{% else %}<em>not stated</em>{% endif %}</dd></div>
+        <div><dt>Who the score was trained in</dt><dd>{% if s.training_ancestry %}{{ s.training_ancestry | ancestry_people | capitalize_first }}{% else %}<em>not stated</em>{% endif %}</dd></div>
+        {% if s.note %}<div><dt>What the module says of this score</dt><dd>{{ s.note }}</dd></div>{% endif %}
+        {% if record.ratings %}<div><dt>How far to trust it</dt><dd>{{ record.ratings | join(" ") }}</dd></div>{% endif %}
+        {% if s.section_anchor %}<div><dt>Single positions for this trait</dt><dd><a href="#{{ s.section_anchor }}">{{ s.section_title }}</a></dd></div>{% endif %}
     </dl>
     <div class="table-shell"><div class="table-scroll">
     <table class="ui prs-scores module-pgs compare-scores">
@@ -29,7 +32,7 @@
         <tbody>
             <tr>
                 {% for c in record.cells %}
-                <td class="score-person" data-pgs-status="{{ c.status if c else 'absent' }}">{% if not c %}<small class="muted-note">Not scored for {{ pgs_mod.people[loop.index0].label }}</small>{% elif c.status == "assessed" %}<strong>{{ c.percentile }}</strong>{% if c.panel %}<br><small>among {{ c.panel }} reference</small>{% endif %}{% if c.reliable is sameas false %}<br><small>{{ c.caveat or "less reliable" }}</small>{% endif %}{% else %}<em>Not assessed</em><br><small>{{ c.reason }}</small>{% endif %}{% if c and c.ancestry_mismatch %}<br><small class="ancestry-match not-included">⚠ {{ c.ancestry_note | replace("yours", "theirs") | replace("your ", "their ") }}</small>{% endif %}{% if c and c.matched %}<br><small class="muted-note">{{ c.matched }} positions in the file</small>{% endif %}</td>
+                <td class="score-person" data-pgs-status="{{ c.status if c else 'absent' }}">{% if not c %}<small class="muted-note">Not scored for {{ pgs_mod.people[loop.index0].label }}</small>{% elif c.status == "assessed" %}<strong>{{ c.percentile }}</strong>{% if c.panel %}<br><small>among {{ c.panel | ancestry_people }}</small>{% endif %}{% if c.reliable is sameas false %}<br><small>{{ c.caveat or "less reliable" }}</small>{% endif %}{% else %}<em>Not assessed</em><br><small>{{ c.reason }}</small>{% endif %}{% if c and c.ancestry_mismatch %}<br><small class="ancestry-match not-included">⚠ {{ c.ancestry_note | replace("yours", "theirs") | replace("your ", "their ") }}</small>{% endif %}{% if c and c.matched %}<br><small class="muted-note">{{ c.matched }} positions in the file</small>{% endif %}</td>
                 {% endfor %}
             </tr>
         </tbody>
@@ -50,12 +53,12 @@
     <thead><tr><th>Trait</th><th>Score</th><th>Your percentile</th><th>What a higher score means</th><th>Who the score was trained in</th><th>Score positions in your file</th></tr></thead>
     <tbody>
         {% for s in pgs_mod.pgs_scores %}
-        <tr data-pgs-status="{{ s.status }}">
-            <td>{{ s.trait }}</td>
+        <tr id="module-{{ pgs_mod.module_name }}-pgs-{{ s.pgs_id }}" data-pgs-status="{{ s.status }}">
+            <td>{% if s.section_anchor %}<a href="#{{ s.section_anchor }}">{{ s.section_title }}</a>{% else %}{{ s.trait }}{% endif %}{% if s.note %}<br><small>{{ s.note }}</small>{% endif %}</td>
             <td><a href="https://www.pgscatalog.org/score/{{ s.pgs_id | urlencode }}/" target="_blank" rel="noopener">{{ s.pgs_id }}</a></td>
-            <td>{% if s.status == "assessed" %}{{ s.percentile }}{% if s.panel %}<br><small>among {{ s.panel }} reference</small>{% endif %}{% if s.reliable is sameas false %}<br><small>{{ s.caveat or "less reliable" }}</small>{% endif %}{% else %}<em>Not assessed</em><br><small>{{ s.reason }}</small>{% endif %}{% if s.tier_text %}<br><small>{{ s.tier_text }}</small>{% endif %}</td>
+            <td>{% if s.status == "assessed" %}{{ s.percentile }}{% if s.panel %}<br><small>among {{ s.panel | ancestry_people }}</small>{% endif %}{% if s.quality_text %}<br><small>{{ s.quality_text }}</small>{% endif %}{% if s.reliable is sameas false %}<br><small>{{ s.caveat or "less reliable" }}</small>{% endif %}{% else %}<em>Not assessed</em><br><small>{{ s.reason }}</small>{% endif %}{% if s.tier_text %}<br><small>{{ s.tier_text }}</small>{% endif %}</td>
             <td>{% if s.curated %}{{ s.higher_means }}{% else %}<small><em>{{ s.higher_means }}</em></small>{% endif %}</td>
-            <td>{% if s.training_ancestry %}{{ s.training_ancestry | join(", ") }}{% else %}<small><em>not stated</em></small>{% endif %}{% if s.ancestry_note %}<br><small class="ancestry-match {% if s.ancestry_mismatch %}not-included{% else %}included{% endif %}">{% if s.ancestry_mismatch %}⚠ {% else %}✓ {% endif %}{{ s.ancestry_note }}</small>{% endif %}</td>
+            <td>{% if s.training_ancestry %}{{ s.training_ancestry | ancestry_people | capitalize_first }}{% else %}<small><em>not stated</em></small>{% endif %}{% if s.ancestry_note %}<br><small class="ancestry-match {% if s.ancestry_mismatch %}not-included{% else %}included{% endif %}">{% if s.ancestry_mismatch %}⚠ {% else %}✓ {% endif %}{{ s.ancestry_note }}</small>{% endif %}</td>
             <td>{{ s.matched or "–" }}</td>
         </tr>
         {% endfor %}

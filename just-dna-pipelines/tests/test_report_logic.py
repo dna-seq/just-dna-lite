@@ -3060,7 +3060,7 @@ def test_a_modules_own_polygenic_scores_render_in_its_section_apart_from_the_var
     table = section.split('id="module-coronary-pgs"')[1]
     assert "PGS000018" in table and ">82<" in table.replace("<br>", "<")
     assert "Not assessed" in table and "under the module&#39;s floor of 80%" in table
-    assert "trained in EAS, not in your ancestry (EUR)" in table
+    assert "trained in people of East Asian ancestry, not in your ancestry (European)" in table
     variants = section.split('id="module-coronary-pgs"')[0]
     assert "PGS000018" not in variants                                          # never mixed into variant rows
 
@@ -4526,3 +4526,21 @@ def test_the_modules_data_file_gets_the_same_explanation_and_never_a_sum() -> No
     assert "Why the two figures differ" in label and "Here it is 80 % from twin or family studies and 38 %" in label
     assert "Why the two figures differ" not in report_logic.report_environment().get_template(
         "longevity_report.html.j2").module.heritability_label({"found": True, "estimates": [line("twin_or_family", "0.8")]})
+
+
+def test_a_score_is_joined_to_the_one_section_about_its_trait() -> None:
+    """The lipid page's scores stood in a block no section pointed to, under the catalogue's acronyms (2026-12-25)."""
+    def group(title: str, *traits: str) -> dict:
+        return {"title": title, "category": title, "variants": [{"trait_efo_id": t} for t in traits]}
+
+    groups = [group("Good cholesterol", "EFO_HDL", "EFO_HDL"), group("More spots", "EFO_HDL", "EFO_LDL"),
+              group("Blood fats", "EFO_TG"), group("Blood fats, rare", "EFO_TG"), group("Untold", "")]
+    scores = [{"pgs_id": "PGS000001", "trait_efo_ids": ["EFO_HDL"]}, {"pgs_id": "PGS000002", "trait_efo_ids": ["EFO_LDL"]},
+              {"pgs_id": "PGS000003", "trait_efo_ids": ["EFO_TG"]}, {"pgs_id": "PGS000004", "trait_efo_ids": []}]
+    report_logic.link_scores_to_sections("lipid", groups, scores)
+    report_logic.link_scores_to_sections("lipid", groups, scores)                       # twice lists a score once
+    assert groups[0]["scores"] == [{"pgs_id": "PGS000001", "anchor": "module-lipid-pgs-PGS000001"}]
+    assert scores[0]["section_title"] == "Good cholesterol" and scores[0]["section_anchor"] == "module-lipid-good-cholesterol"
+    # LDL has only a mixed section, triglycerides two of its own, the last score states no trait: none is guessed.
+    assert all("section_title" not in s for s in scores[1:]) and all("scores" not in g for g in groups[1:])
+    report_logic.link_scores_to_sections("lipid", None, scores)

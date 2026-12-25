@@ -71,9 +71,9 @@ def test_the_modules_match_rate_floor_decides_whether_a_percentile_is_shown(matc
 
 
 @pytest.mark.parametrize(("training", "reader", "mismatch", "note"), [
-    ("EUR", "EUR", False, "trained in populations including yours (EUR)"),
-    ("EUR", "AFR", True, "trained in EUR, not in your ancestry (AFR): the percentile may be miscalibrated for you"),
-    ("multi", "AFR", False, "trained in populations including yours (AFR)"),
+    ("EUR", "EUR", False, "trained in populations including yours (European)"),
+    ("EUR", "AFR", True, "trained in people of European ancestry, not in your ancestry (African): the percentile may be miscalibrated for you"),
+    ("multi", "AFR", False, "trained in populations including yours (African)"),
     ("EUR", None, False, ""),                                                      # ancestry not inferred: silent
     (None, "AFR", False, ""),                                                      # not declared: silent
 ], ids=["same", "other", "multi", "reader-unknown", "undeclared"])
@@ -199,3 +199,24 @@ def test_new_reference_distributions_are_scored_again(tmp_path: Path, monkeypatc
     distributions.write_bytes(b"version two")                                    # just-prs publishes new ones
     scored_rows(sample, "coronary", declared, "EUR", scorer)
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize("codes, words", [
+    ("EUR", "people of European ancestry"), (["EUR"], "people of European ancestry"),
+    (["EUR", "AFR", "EAS"], "people of European, African and East Asian ancestry"),
+    (["multi"], "people of several ancestries"), ([], ""), (None, ""), ("Finnish", "people of Finnish ancestry"),
+])
+def test_a_reference_group_is_named_in_words(codes, words) -> None:
+    assert module_prs.ancestry_people(codes) == words
+
+
+def test_a_score_carries_the_modules_note_and_its_rating_only_when_assessed() -> None:
+    declared = module_prs.declared_scores(pl.DataFrame({
+        "pgs_id": ["PGS000001", "PGS000002"], "trait_efo_id": ["EFO_1", "EFO_2"],
+        "note": ["Tested in 9,320 Europeans", None]}))
+    scored = [{"pgs_id": "PGS000001", "percentile": 94.6, "quality_label": "Moderate"},
+              {"pgs_id": "PGS000002", "percentile": None, "quality_label": "Moderate"}]
+    first, second = module_prs.module_prs_view(declared, scored, "EUR")
+    assert first["note"] == "Tested in 9,320 Europeans" and first["trait_efo_ids"] == ["EFO_1"]
+    assert first["quality_text"].startswith("Moderate: ") and second["note"] == "" == second["quality_text"]
+    assert module_prs.quality_text("Untold") == "Untold" and module_prs.quality_text(None) == ""
