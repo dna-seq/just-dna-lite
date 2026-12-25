@@ -30,7 +30,15 @@ import polars as pl
 import pytest
 
 from just_dna_pipelines import input_formats
-from just_dna_pipelines.annotation import hf_logic, hf_modules, module_prs, report_logic, restoration
+from just_dna_pipelines.annotation import (
+    compare_report,
+    hf_logic,
+    hf_modules,
+    module_prs,
+    report_logic,
+    restoration,
+    site_genotypes,
+)
 from just_dna_pipelines.annotation.builds import TARGET_BUILD, UnsupportedBuildError, read_parquet_build
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
@@ -387,6 +395,36 @@ def test_the_same_positions_in_a_vcf_of_variants_are_restored_so_the_chip_gate_i
     assert set(restored.select("chrom", "start").rows()) == {cf.target_of("1", cf.NO_CALL_POS),
                                                              cf.target_of("1", cf.NOT_LISTED_POS)}
     assert coverage["not_on_chip"] == 0
+
+
+def test_a_person_s_own_file_in_a_comparison_says_not_on_chip_and_never_infers(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inputs: LiftoverInputs) -> None:
+    """`site_genotypes` is what a comparison shows of a person's own file where the module gave them no row."""
+    result = _normalize(tmp_path, inputs, "23andme")
+    record = json.loads(result.facet_path.read_text())
+    record.pop("lifted_from")                      # the lift alone would refuse; the chip must
+    result.facet_path.write_text(json.dumps(record))
+    monkeypatch.setattr(restoration, "detect_callset_scope", lambda sites, flank: (CallsetScope.WGS, "forced"))
+    monkeypatch.setattr(restoration, "load_hard_regions", lambda: (None, "not loaded in this test"))
+
+    def site(pos: int) -> tuple[tuple[str, int], str]:
+        chrom, start = cf.target_of("1", pos)
+        return (chrom, start), cf.TARGET[chrom][start - 1]
+
+    asked = dict(site(pos) for pos in (cf.REF_POS, cf.HET_POS, cf.NO_CALL_POS, cf.NOT_LISTED_POS, cf.CONFLICT_POS))
+    found = site_genotypes.site_genotypes(result.output_path.parent, asked)
+    by_pos = {pos: found[site(pos)[0]] for pos in (cf.REF_POS, cf.HET_POS, cf.NO_CALL_POS, cf.NOT_LISTED_POS, cf.CONFLICT_POS)}
+    ref = site(cf.REF_POS)[1]
+    assert (by_pos[cf.REF_POS].status, by_pos[cf.REF_POS].genotype_str) == ("called", f"{ref}/{ref}")   # read, not inferred
+    assert by_pos[cf.HET_POS].status == "called"
+    assert {pos: (by_pos[pos].status, by_pos[pos].reason) for pos in (cf.NO_CALL_POS, cf.NOT_LISTED_POS, cf.CONFLICT_POS)} == {
+        cf.NO_CALL_POS: ("none", "not_on_chip"), cf.NOT_LISTED_POS: ("none", "not_on_chip"),
+        cf.CONFLICT_POS: ("none", "quality_filtered")}
+    assert "inferred" not in {reading.status for reading in found.values()}
+    # The column head of a comparison says what the file is.
+    facts = compare_report.sample_facts(result.output_path.parent)
+    assert "genotyping chip" in facts["short"] and any("nothing is inferred" in line for line in facts["warn"])
+    assert "no inferred results" not in facts["short"]                # said once, as what a chip is
 
 
 def test_a_record_from_before_the_kind_was_written_is_a_chip_by_just_vcf_s_callset_type(tmp_path: Path) -> None:
