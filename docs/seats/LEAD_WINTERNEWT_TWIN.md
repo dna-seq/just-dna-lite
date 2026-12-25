@@ -109,3 +109,16 @@ touches this side's work or ledgers.
   and sex (d60e36d); the study's odds beside a person without the version say they are about its carriers (a553194).
 - **Touches this side:** no lock or floor moved, so no ledger row. Release 1's conditions 6 (#54, restoration) and
   7 (#55, inheritance label) are not touched by these commits.
+
+## 2026-12-25, 1e634d6..098ec47 (7 Anton's of the commits since)
+
+- **New UI, ancestry** (report-ui-builder): a genome outside the reference panel gets its broad group, never a
+  population it is not from, and the nearest populations move to the technical details (1833aab, 098ec47); a map of
+  the nearest reference populations, and models whose first run downloads them (b35e985). Relatedness says "at least",
+  "could not tell", and why a parent link was refused (f0f8092).
+- **Decision D12** (writer, 70e7046; Anton's word): KronGenome F is no longer the default prediction model; another,
+  agreed with kron-fm's seat and published in a HuggingFace collection, replaces it. The code change waits for that
+  model; not claimed here.
+- **Lock** (correspondence, ae3e297): just-dna-registry 0.43.7, lock only, floors unchanged.
+- **Touches this side:** release 1's notes name predictions only for the Intel Mac limit, which stays true; #58
+  (just-vcf 0.2.2) untouched.
