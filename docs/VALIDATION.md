@@ -252,3 +252,35 @@ name others. `--prepare`, `--shard K/N`, `--no-run`, `--modules-from` and `--peo
 much each file type reads. *Does not show*: that a real exome or a real chip of the person would agree with the
 genome; real files differ by caller, coverage and probe failure, which the comparison with a real exome measures
 for one person and nothing here measures for chips.
+
+## Open faults the checks found
+
+Written up for a decision; nothing here is changed by the validation code.
+
+### A file that names no assembly is read as GRCh38
+
+*Rule as documented*: "an unknown label is read as GRCh38" (`normalization.build_action`; the web UI refuses such a
+file only when the upload form declares GRCh37, `builds.build_refusal`).
+
+*The case*: one of the 43 Harvard files (`VTHIVCM.vcf.gz`, participant huCE6228) begins at its `#CHROM` line: no
+`##` header at all, so no contig lengths and no reference line, and just-vcf can name no assembly
+(`assembly_label` null, `absence_means: weak_reference`). The file is on hg19 like its 42 siblings; its first
+records are the same hg19 positions as theirs. Through `pipelines annotate` (no form, nothing declared) the app:
+
+- read it as GRCh38 without lifting it and without a warning, 2,247,436 calls;
+- judged it a whole genome with weakly-reference absences, so **restoration was on**;
+- showed, as *inferred* results, two copies of the T version at the ABO position (rs8176719) to a person who
+  reports blood group A+, and two copies of the brown-eye C version at HERC2 (rs1129038) to a person who reports
+  blue eyes; both are reference genotypes inferred at GRCh38 positions the file, being on hg19, says nothing
+  about; lactase was not read (no call near);
+- recorded the run as a success, with the analysed build shown as GRCh38.
+
+Every module position in that report is an hg19 coordinate read as a GRCh38 one, so each "read" row is another
+place in the genome and each "inferred" row is an inference from the wrong neighbourhood. V8 leaves the file out
+(`assembly_unnamed`), which hides nothing about the app: this section is where it is said.
+
+*What a decision would weigh*: refusing every unlabelled file would refuse real GRCh38 files written without
+contig lines; reading them stays convenient. In between: keep reading, but never restore in a file whose assembly
+nobody named, and say on the report that the build was assumed; or check the file's REF bases against GRCh38 at
+a sample of positions before reading it (not tried here on this file).
+
