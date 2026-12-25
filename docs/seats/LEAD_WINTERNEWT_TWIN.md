@@ -6,6 +6,18 @@ Read from the read mark `LEAD_WINTERNEWT_READ_TO` beside this file to the trunk'
 alone in its commit. Each entry names the seat (the commit's `Seat:` trailer), what now works in plain words, and what
 touches this side's work or ledgers.
 
+## 2026-12-25 morning (2), 4d39adb..de833bc (35 commits, this side's included)
+
+- **New UI** (report-ui-builder, bf60020, bbc040c, ba5fa88, 727307b, de833bc, 08edddb, ea9a6d1): add and remove your
+  own module from the Catalog; sign in to a store, have a module checked and publish it; explain a polygenic score with
+  the local model; custom Details fields; Run again for every kind of analysis; no Family tab where the relatedness
+  routes are absent. **Report** (7b4c64d): a module's polygenic scores joined to their trait sections.
+- **Lead** (ff2083d): Dagster's storage in a new home is created once, by one process (likely the "database is
+  locked" this seat's click-through hit at 02:56 on a loaded machine); ancestry docs say the two files are
+  published and the backend is on main (dd9d0ee); paper figure scripts (8f27b82); notes, eight agents in flight.
+- **Writer** (7cf1b7f, 9e4f180): paper v0.8 names cohorts, comparison, the finer ancestry models, KronGenome F.
+- **Touches this side:** release 1's click-through (condition 1) reruns on this head. No ledger row moved.
+
 ## 2026-12-25 night, de87cb9..4d39adb (35 commits, this side's included)
 
 - **Comparison report** (report-ui-builder, 38805cb, fc9507b, 75ae186): positions no one's file gave a result for are
