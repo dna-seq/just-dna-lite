@@ -1044,6 +1044,8 @@ export interface KinshipPair {
   agreement: "agrees" | "disagrees" | "no_label" | "not_assessed";
   agreement_words: string;
   region?: string;
+  /** The estimate can only understate how related the two are; `notes` says why. */
+  lower_bound?: boolean;
   notes: string[];
   computed_at: string | null;
 }

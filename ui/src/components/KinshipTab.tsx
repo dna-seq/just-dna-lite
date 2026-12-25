@@ -30,6 +30,14 @@ export function FamilyLabel(props: { sample: SampleInfo | undefined }) {
 
 const number = (x: number | null, digits: number): string => (x === null || x === undefined ? "not stated" : x.toFixed(digits));
 
+/** The estimated relation in the server's words. An estimate that can only understate how related two people are says
+ * so: "at least …", or, where it found no relation or the closest one there is, what that leaves open. */
+function relationWords(p: KinshipPair): string {
+  const words = p.estimated_relation_words || "No relation named";
+  if (!p.lower_bound || !p.estimated_relation || p.estimated_relation === "duplicate_or_identical_twin") return words;
+  return p.estimated_relation === "unrelated" ? `${words}, as far as these files can show; they may be closer` : `at least ${words}`;
+}
+
 /** What the DNA says, with the numbers behind it on hover. */
 function DnaCell(props: { pair: KinshipPair }) {
   const p = () => props.pair;
@@ -43,8 +51,9 @@ function DnaCell(props: { pair: KinshipPair }) {
         <Show when={p().reason}><br /><small>{p().reason}</small></Show>
       </span>
     }>
-      <span title={detail()}>{p().estimated_relation_words || "No relation named"}</span>
-      <br /><small class="muted">kinship {number(p().kinship, 3)}</small>
+      <span title={detail()}>{relationWords(p())}</span>
+      <br /><small class="muted">kinship {p().lower_bound ? "at least " : ""}{number(p().kinship, 3)}</small>
+      <For each={p().notes}>{(note) => <><br /><small class="muted">{note}</small></>}</For>
     </Show>
   );
 }
@@ -109,7 +118,7 @@ export function KinshipTab(props: {
       <p class="kinship-intro">
         Each pair of people in this cohort: how closely their DNA says they are related, and how the family labels in
         their details say they should be. Where the two disagree, the row is red: a label may be wrong, or a sample
-        swapped.
+        swapped. Where the files cannot settle it, the row says so and is not red.
         <Show when={props.onOpenEditor}>
           {" "}Labels are set in each sample's <button type="button" class="link-button" onClick={() => props.onOpenEditor!()}>Details</button>.
         </Show>
@@ -169,9 +178,8 @@ export function KinshipTab(props: {
                     <span class="kinship-agreement">
                       <Show when={pair.agreement === "disagrees"}><i class="exclamation triangle icon" aria-hidden="true" /></Show>
                       <Show when={pair.agreement === "agrees"}><i class="check icon" aria-hidden="true" /></Show>
-                      {pair.agreement_words}
+                      {pair.agreement_words || (pair.agreement === "not_assessed" ? "Could not tell" : <span class="muted">Nothing to check</span>)}
                     </span>
-                    <For each={pair.notes}>{(note) => <><br /><small class="muted">{note}</small></>}</For>
                   </td>
                 </tr>
               )}

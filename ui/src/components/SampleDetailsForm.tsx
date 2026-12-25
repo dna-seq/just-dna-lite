@@ -1,7 +1,7 @@
 import { createResource, createSignal, For, Show } from "solid-js";
 import { SpeciesIcon } from "./SpeciesIcon";
 import {
-  changeSampleDetails, getKinshipVocabulary, getSampleDetails, listSpecies, type SampleDetails, type SampleInfo, type Species,
+  ApiError, changeSampleDetails, getKinshipVocabulary, getSampleDetails, listSpecies, type SampleDetails, type SampleInfo, type Species,
 } from "../api/client";
 import { SaveNote, type SaveState } from "./CohortPanel";
 
@@ -57,6 +57,8 @@ export function SampleDetailsForm(props: {
   const setEdits = (draft: DetailsDraft) => props.onDraft(draft);
   // A save refreshes the sample list, which builds this form again: the editor says it was just saved.
   const [state, setState] = createSignal<SaveState>(props.justSaved ? "saved" : "idle");
+  /** Why the server refused the last save, and whether that save changed a father or mother. */
+  const [refused, setRefused] = createSignal<{ why: string; parents: boolean } | null>(null);
   const [kinship] = createResource(
     () => (!stored.error && stored() && "family_role" in stored()! ? true : undefined), getKinshipVocabulary);
   const value = (key: TextField | FamilyField | "notes"): string => (edits()[key] as string | undefined) ?? stored()?.[key] ?? "";
@@ -113,13 +115,15 @@ export function SampleDetailsForm(props: {
     const change = changed();
     if (Object.keys(change).length === 0) return;
     setState("saving");
+    setRefused(null);
     try {
       mutate(await changeSampleDetails(props.sample, change));
       const left = draftAfterSave(edits(), change);
       setEdits(left);
       setState(Object.keys(left).length === 0 ? "saved" : "idle");
       props.onSaved?.();
-    } catch {
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 422) setRefused({ why: named(e.message), parents: "father" in change || "mother" in change });
       setState("failed");
     }
   };
@@ -155,6 +159,12 @@ export function SampleDetailsForm(props: {
     return others.sort((x, y) => Number(x.user !== props.sample.user) - Number(y.user !== props.sample.user) || name(x).localeCompare(name(y)));
   };
   const sampleName = (s: SampleInfo) => (s.user === props.sample.user ? (s.label ?? s.sample) : `${s.label ?? s.sample} (${s.user})`);
+  /** A refusal with each sample's name in place of its id, as the lists above show it. */
+  const named = (why: string): string => {
+    const known = [...(props.samples ?? [])].sort((x, y) => y.sample_id.length - x.sample_id.length);
+    const text = known.reduce((t, s) => t.replaceAll(s.sample_id, sampleName(s)), why);
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  };
   /** Families already named on this machine, offered as the family field's suggestions. */
   const families = () => [...new Set((props.samples ?? []).map((s) => s.family_id ?? "").filter((f) => f))].sort();
   const id = (key: string) => `${props.sample.sample_id}-${key}`.replace(/[^A-Za-z0-9_-]/g, "_");
@@ -264,6 +274,9 @@ export function SampleDetailsForm(props: {
                     )}
                   </For>
                 </div>
+                <Show when={state() === "failed" && refused()?.parents}>
+                  <p class="save-note failed" role="alert"><i class="exclamation triangle icon" aria-hidden="true" />{refused()!.why}</p>
+                </Show>
                 <div class="field">
                   <label for={id("family_note")}>Family note</label>
                   <input id={id("family_note")} type="text" value={value("family_note")} readOnly={props.readOnly}
@@ -282,7 +295,7 @@ export function SampleDetailsForm(props: {
                 <button type="submit" class="ui small primary button" disabled={(Object.keys(changed()).length === 0 && !newName().trim()) || newProblem() !== null || state() === "saving"}>
                   Save details
                 </button>
-                <SaveNote state={state()} onRetry={() => void save()} />
+                <SaveNote state={state()} reason={refused()?.why} onRetry={() => void save()} />
               </div>
             </Show>
           </form>

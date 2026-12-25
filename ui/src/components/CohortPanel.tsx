@@ -581,15 +581,16 @@ export interface AboutDraft {
 }
 
 /** Saving… / Saved / Not saved, beside a field saved on change (astra, 653706197, item 4). */
-export function SaveNote(props: { state: SaveState; onRetry: () => void }) {
+/** `reason` is why the server refused what was typed: the same text would be refused again, so no retry is offered. */
+export function SaveNote(props: { state: SaveState; onRetry: () => void; reason?: string | null }) {
   return (
     <Switch>
       <Match when={props.state === "saving"}><span class="save-note muted"><i class="notched circle loading icon" />Saving…</span></Match>
       <Match when={props.state === "saved"}><span class="save-note saved"><i class="check icon" />Saved</span></Match>
       <Match when={props.state === "failed"}>
         <span class="save-note failed">
-          <i class="exclamation triangle icon" />Not saved{" "}
-          <button type="button" class="link-button" onClick={() => props.onRetry()}>retry</button>
+          <i class="exclamation triangle icon" />Not saved{props.reason ? `: ${props.reason}` : " "}
+          <Show when={!props.reason}><button type="button" class="link-button" onClick={() => props.onRetry()}>retry</button></Show>
         </span>
       </Match>
     </Switch>
