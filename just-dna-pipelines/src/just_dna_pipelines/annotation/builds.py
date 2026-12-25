@@ -7,15 +7,17 @@ assembly of that species is left out of its run (`module_assembly_refusal`). Wha
 
 Every annotation path reads GRCh38 positions (`TARGET_BUILD`): module coordinates, the Ensembl snapshot,
 the GIAB mask, the polygenic scores the web UI computes. Normalization (`normalization.normalize_vcf`)
-decides a file's build from just-vcf's facet: a GRCh38 file is read as written, a `LIFTABLE_BUILDS` file
-is lifted to GRCh38, any other build is refused. What it decided is kept beside the normalized parquet in
-`restoration.VCF_FACET_NAME` (`assembly_label` after the lift, `lifted_from` when it lifted).
+decides a file's build from just-vcf's facet and from the file's own rows (`build_from_rows`): a GRCh38
+file is read as written, a `LIFTABLE_BUILDS` file is lifted to GRCh38, any other build is refused, and so
+is a file whose build neither its header nor its rows tell. What it decided is kept beside the normalized
+parquet in `restoration.VCF_FACET_NAME` (`assembly_label` after the lift, `lifted_from` when it lifted).
 
 So the build a sample is analysed on is **the parquet's**, read from that record (`read_parquet_build`),
-not the build the upload form or the VCF header declared. The declared build still decides where the
-record cannot: before the sample is normalized, and when just-vcf could not tell the build (a null
-`assembly_label`, which normalization reads as GRCh38). `build_refusal` is the one verdict the web UI,
-the PRS set-up and the predictions tab ask.
+not the build the upload form or the VCF header declared. The declared build speaks only before the sample
+is normalized. **A record that names no build is never read as GRCh38** (GitHub issue 57): only
+normalization before the row check wrote one for a person's file, and `build_refusal` refuses it until the
+sample is normalized again. `build_refusal` is the one verdict the web UI, the PRS set-up and the
+predictions tab ask.
 
 This module imports neither just-vcf nor Dagster, so the web UI and its compute workers load it cheaply.
 """
@@ -53,6 +55,9 @@ HUMAN = "Homo sapiens"
 #: `assembly_label_by` in the facet record when the label is ours (`species_assemblies`), not just-vcf's.
 LABELLED_BY_US = "just-dna-lite"
 
+#: What `analysed_build` answers for a prepared copy whose record names no build and whose file declares none.
+UNKNOWN_BUILD = "unknown"
+
 
 class UnsupportedBuildError(ValueError):
     """The sample's build is neither `TARGET_BUILD` nor one normalization lifts to it; for a sample of
@@ -67,7 +72,8 @@ class ContigNamesError(UnsupportedBuildError):
 class ParquetBuild(BaseModel):
     """The build recorded beside a sample's normalized parquet.
 
-    `assembly_label` is just-vcf's label for the parquet's positions (null when it could not tell);
+    `assembly_label` is the build of the parquet's positions: just-vcf's label, or the one normalization told
+    from the rows; null only in a record written before the rows were asked (normalization version 8 or older);
     `lifted_from` names the build the file was lifted from, when it was. `species` is the vocabulary id the
     file was normalized as when that was a species with its own assemblies (dog, cat, cow, horse, mouse);
     null for a file normalized as a person's, which is every record written before other species were read.
@@ -102,10 +108,15 @@ def read_parquet_build(sample_dir: Path) -> ParquetBuild | None:
 def analysed_build(declared: str | None, parquet: ParquetBuild | None) -> str:
     """The build the sample's positions are on for analysis: the parquet's label, else the declared one.
 
-    A missing declaration reads as `TARGET_BUILD`, the upload's default.
+    Before the sample is prepared a missing declaration reads as `TARGET_BUILD`, the upload's default, which
+    normalization then checks. A prepared copy whose record names no build is on the declared one at best,
+    and on `UNKNOWN_BUILD` when none is declared: it is never taken for `TARGET_BUILD` (`build_refusal`
+    refuses it either way).
     """
     if parquet is not None and parquet.assembly_label:
         return parquet.assembly_label
+    if parquet is not None:
+        return declared or UNKNOWN_BUILD
     return declared or TARGET_BUILD
 
 
@@ -113,7 +124,7 @@ def build_refusal(species: str | None, declared: str | None, parquet: ParquetBui
     """Why the sample cannot be analysed on its build, or `""` when it can.
 
     `declared` is the build the VCF header or the upload form names; `parquet` what normalization recorded
-    (None before it ran). A sample of a species no module exists for, or of one the app does not know, is
+    (None before it ran; then the declared build is only what normalization will check, never proof). A sample of a species no module exists for, or of one the app does not know, is
     refused whatever its build (`species.no_modules_refusal`, RM22): read with the human modules it gave
     results about another animal's genome. The build rules below are the human ones; a species that gains
     modules brings its own.
@@ -138,20 +149,22 @@ def build_refusal(species: str | None, declared: str | None, parquet: ParquetBui
         )
     if parquet is not None and parquet.assembly_label:
         return _not_convertible(parquet.assembly_label)
+    if parquet is not None:
+        # Only normalization before the row check wrote a record without a build: the file was read as
+        # GRCh38 on trust then. The next normalization tells its build from its rows, or refuses the file.
+        return (
+            f"This genome's file does not say which reference it is on, and its prepared copy was made before "
+            f"the app told that from the file's own rows, so it was read as {TARGET_BUILD} without proof. "
+            f"A {LIFT_SOURCE_BUILD} file read so shows false findings. It is prepared (normalized) again when "
+            f"the sample is selected; analysis opens once that is done."
+        )
     build = declared or TARGET_BUILD
     if build == TARGET_BUILD:
         return ""
-    if build in LIFTABLE_BUILDS and parquet is None:
+    if build in LIFTABLE_BUILDS:
         return (
             f"This genome is on the {build} reference. It is converted to {TARGET_BUILD} when the file is "
             f"prepared (normalized), which starts when the sample is selected; analysis opens once that is done."
-        )
-    if build in LIFTABLE_BUILDS:
-        # Prepared, yet the file itself did not say its build, so it was read as GRCh38 and not converted.
-        return (
-            f"This genome is marked as {build}, but the file itself does not say which reference it is on, "
-            f"so it could not be converted to {TARGET_BUILD}. Reading it as {TARGET_BUILD} would give wrong "
-            f"or empty results, so analysis of this file is switched off."
         )
     return _not_convertible(build)
 

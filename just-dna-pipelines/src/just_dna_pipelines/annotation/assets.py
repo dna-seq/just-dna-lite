@@ -233,9 +233,12 @@ def quality_filters_config(context: AssetExecutionContext) -> Output[dict]:
 # (FILTERED_OUT_CALLS_NAME), so a page can say what was set aside. 7: just-vcf 0.2.2 lifts a GRCh37 file without
 # 0.1.0's faults (RM335: an indel in a repeat of another length on the two assemblies got a wrong genotype; a lifted
 # reference block covered a base where the assemblies differ; GitHub issue 58). 8: a VCF whose calls just-vcf reads
-# as an array (a chip export converted to VCF) is recorded as a chip, so nothing is inferred for it. A
-# materialization that records none is version 1.
-NORMALIZATION_VERSION = 8
+# as an array (a chip export converted to VCF) is recorded as a chip, so nothing is inferred for it. 9: a human
+# file's build is told from its rows (`build_from_rows`, GitHub issue 57): one whose header names no build is no
+# longer read as GRCh38 on trust (a GRCh37 one is lifted, an undecided one refused), a header the rows contradict
+# is refused, and the facet record keeps the counts (`build_from_rows`). A materialization that records none is
+# version 1.
+NORMALIZATION_VERSION = 9
 
 
 class SampleStatement(BaseModel):

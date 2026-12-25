@@ -15,8 +15,15 @@ directory, each through a temp name replaced at the end:
 
 The build is decided here and nowhere else (`build_action`), from just-vcf's facet: a GRCh38 file is read
 as it is, a GRCh37 file is lifted to GRCh38 (`just_vcf.resolve_ref`, then `just_vcf.liftover` through
-`LiftoverInputs`), and any other build is refused with its reason (`UnsupportedBuildError`). A file whose
-build just-vcf cannot tell is read as GRCh38, as before just-vcf read it. A lifted sample's facet record
+`LiftoverInputs`), and any other build is refused with its reason (`UnsupportedBuildError`). **Nothing is
+read as GRCh38 on trust** (GitHub issue 57): a human file's rows are counted against a shipped table of
+common variants with their place on both builds (`build_from_rows`), and the record keeps the counts
+(`build_from_rows`). A file whose header names no build takes the build its rows tell (GRCh38 read as it
+is, with `assembly_label_by: "just-dna-lite"`; GRCh37 lifted like a labelled one) and is refused when they
+do not settle it; a file whose header and rows name different builds is refused, naming both. A chip
+export's own table and a file of another species do not take this check: the first is placed by
+`just_vcf.resolve_ref`, the second by its species' assemblies or, for a species without a table, kept as
+written and never analysed. A lifted sample's facet record
 says so (`lifted_from`), and restoration stays off for it: a row the chain could not carry leaves a hole
 that restoration would read as a reference call. The lift path does not run `just_vcf.normalize`, which
 splits multi-allelic sites: the frame's `genotype` is the site's called alleles, and a split site reads
@@ -66,8 +73,10 @@ from typing import Callable
 
 import just_vcf
 import polars as pl
+from just_vcf import schema as just_vcf_schema
 from pydantic import BaseModel, Field
 
+from just_dna_pipelines.annotation.build_from_rows import BuildFromRows, count_hits, decide_build, read_build_sites
 from just_dna_pipelines.annotation.builds import (
     LABELLED_BY_US,
     LIFTABLE_BUILDS,
@@ -169,13 +178,13 @@ def _sample_names(vcf_path: Path) -> list[str]:
 UNMAPPED_NAMES_SHOWN = 12
 
 
-def build_action(assembly_label: str | None) -> str:
-    """`"read"` for a file read as it is, `"lift"` for one lifted to `TARGET_BUILD`; raises for the rest.
+def build_action(assembly_label: str) -> str:
+    """`"read"` for a file on `TARGET_BUILD`, `"lift"` for one lifted to it; raises for any other build.
 
-    An unknown label (just-vcf could not tell the build from the header) is read as `TARGET_BUILD`,
-    as every file was before just-vcf read them; the facet record keeps the label null so it shows.
+    The label is a build that is known: just-vcf's from the header, or the one the rows told
+    (`_human_build`). A file whose build is not known has no action here; it is never read as `TARGET_BUILD`.
     """
-    if assembly_label is None or assembly_label == TARGET_BUILD:
+    if assembly_label == TARGET_BUILD:
         return "read"
     if assembly_label in LIFTABLE_BUILDS:
         return "lift"
@@ -224,6 +233,8 @@ class NormalizationResult(BaseModel):
     rows_lifted: int | None = None
     unlifted_reasons: dict[str, int] = Field(default_factory=dict)
     facet: dict = Field(default_factory=dict)
+    # What the rows said of the build (`build_from_rows.BuildFromRows`); empty where the check does not run.
+    build_from_rows: dict = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
 
 
@@ -274,6 +285,7 @@ def normalize_vcf(
     stated_build: str | None = None,
     vcf_sample: str | None = None,
     species_liftover: SpeciesLiftInputs | None = None,
+    build_sites: Path | None = None,
 ) -> NormalizationResult:
     """Read `vcf_path`, filter it by `filters`, and write the normalized parquet into `output_dir`.
 
@@ -287,7 +299,8 @@ def normalize_vcf(
     human) and `stated_build` the assembly they state. For a species with an assembly table the build is
     `_species_build`'s, never `build_action`'s; see the module's docstring. `vcf_sample` names the sample
     column to read in a file of several. `species_liftover` are the inputs of the species' own lift to its
-    analysis build (default: where `prepare-liftover --species` puts them).
+    analysis build (default: where `prepare-liftover --species` puts them). `build_sites` is the table a human
+    file's build is told from (default: the shipped one, `build_from_rows.BUILD_SITES_PATH`).
     """
     ensure_just_vcf_cache_dir()
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -297,7 +310,7 @@ def normalize_vcf(
     conflated = _conflated(sample, loaded)
     if not conflated:
         return _write(vcf_path, loaded, flagged, left_as_written, sample, rewritten, filters, output_dir, run_tag,
-                      compression, liftover, stated_build, species_liftover)
+                      compression, liftover, stated_build, species_liftover, build_sites)
     # just-vcf merged some of the file's chromosomes into others (bare `23` read as X): read it again from a
     # copy that writes those names with a prefix. The copy lies beside the output and is removed whatever happens.
     copy_path = output_dir / f".contigs.{run_tag}.vcf"
@@ -306,7 +319,7 @@ def normalize_vcf(
         rewritten = {name: f"chr{name}" for name in sorted(conflated)}
         loaded, flagged, left_as_written = _load(copy_path, vcf_sample)
         return _write(vcf_path, loaded, flagged, left_as_written, sample, rewritten, filters, output_dir, run_tag,
-                      compression, liftover, stated_build, species_liftover)
+                      compression, liftover, stated_build, species_liftover, build_sites)
     finally:
         copy_path.unlink(missing_ok=True)
 
@@ -374,6 +387,7 @@ def _write(
     liftover: LiftoverInputs | None,
     stated_build: str | None,
     species_liftover: SpeciesLiftInputs | None,
+    build_sites: Path | None,
 ) -> NormalizationResult:
     """`normalize_vcf` from the loaded file on: the build, the frame, the filter and the four files."""
     output_path = output_dir / NORMALIZED_PARQUET_NAME
@@ -390,6 +404,8 @@ def _write(
     conflicting = pl.DataFrame()
     header = loaded.facets.select("header_contigs", "contig_map").collect().row(0, named=True)
     own_build: dict | None = None
+    build_rows: BuildFromRows | None = None
+    told_from_rows = False
     renames: dict[str, str] = {}
     unmapped: list[str] = []
     if has_table(sample.species_id):
@@ -407,14 +423,28 @@ def _write(
     if chip_table:
         loaded, lift, chip, conflicting = _chip_calls(loaded, liftover, vcf_path.name)
         source_label = chip["stated_build"]
-    elif own_build is None and build_action(source_label) == "lift":
-        loaded, lift = _lift(loaded, source_label, liftover)
+    elif own_build is None:
+        header_label = source_label
+        if sample.species_id == HUMAN_ID:
+            source_label, build_rows = _human_build(loaded, header_label, build_sites)
+        # A species without a table of assemblies (and without modules) has no check of its own: a file whose
+        # header names a human build is treated as before, one that names none is kept as written.
+        if source_label is not None and build_action(source_label) == "lift":
+            loaded, lift = _lift(loaded, source_label, liftover, labelled=header_label is not None)
+        told_from_rows = header_label is None and source_label is not None
     facet_row = loaded.facets.select(_FACET_FIELDS).collect().row(0, named=True)
     facet = {k: (v if not isinstance(v, (list, tuple)) else list(v)) for k, v in facet_row.items()}
     facet[INPUT_FORMAT_KEY] = input_format
     facet[INPUT_KIND_KEY] = input_kind
     if chip:
         facet["chip"] = chip
+    if build_rows is not None:
+        facet["build_from_rows"] = build_rows.model_dump()
+    if told_from_rows and lift is None:
+        # The header names no build and the rows told this one: the label is ours, and says so.
+        facet["assembly_label"] = source_label
+        facet["assembly_label_basis"] = "inferred"
+        facet["assembly_label_by"] = LABELLED_BY_US
     blocks = loaded.blocks.select(pl.len()).collect().item()
     if lift is not None and own_build is None:
         facet["lifted_from"] = source_label
@@ -505,6 +535,7 @@ def _write(
         rows_lifted=lift["rows_lifted"] if lift is not None else None,
         unlifted_reasons=lift["unlifted_reasons"] if lift is not None else {},
         facet=facet_record,
+        build_from_rows=build_rows.model_dump() if build_rows is not None else {},
         warnings=list(loaded.warnings),
     )
 
@@ -640,11 +671,27 @@ def _refuse_another_species_file(sample: SpeciesMatch, header: dict) -> None:
     )
 
 
-def _lift(loaded: "just_vcf.Loaded", source_label: str, inputs: LiftoverInputs | None) -> tuple["just_vcf.Loaded", dict]:
+def _human_build(
+    loaded: "just_vcf.Loaded", header_label: str | None, build_sites: Path | None
+) -> tuple[str, BuildFromRows]:
+    """The build a human file is read on, and what its rows said (`build_from_rows`); raises where the file
+    is not read: a header naming a build that is neither read nor lifted (before any count, as ever), rows
+    that do not settle an unnamed build, and a header and rows that name different builds."""
+    if header_label is not None:
+        build_action(header_label)
+    rows = count_hits(loaded.calls, read_build_sites(build_sites))
+    return decide_build(header_label, rows), rows
+
+
+def _lift(
+    loaded: "just_vcf.Loaded", source_label: str, inputs: LiftoverInputs | None, labelled: bool = True
+) -> tuple["just_vcf.Loaded", dict]:
     """`loaded` lifted to `TARGET_BUILD`, and what the lift did, for the facet record.
 
     REF is read from the source assembly first (`resolve_ref`), as the lift requires; a row whose REF
-    disagrees with it is left behind (`source_ref_mismatch`), never lifted on the file's word.
+    disagrees with it is left behind (`source_ref_mismatch`), never lifted on the file's word. A file whose
+    header names no build (`labelled` false: the rows told `source_label`) is given it as its stated label
+    first, and its REF is read from that collection: just-vcf chooses a collection by the header alone.
     """
     problems = ["no liftover inputs were given"] if inputs is None else liftover_problems(inputs)
     if problems:
@@ -653,7 +700,14 @@ def _lift(loaded: "just_vcf.Loaded", source_label: str, inputs: LiftoverInputs |
             f"run `{PREPARE_LIFTOVER_COMMAND}` first"
         )
     store = just_vcf.ReferenceStore.open(inputs.reference)
-    return _lift_resolved(loaded, just_vcf.resolve_ref(loaded, store), source_label, inputs, store)
+    if labelled:
+        return _lift_resolved(loaded, just_vcf.resolve_ref(loaded, store), source_label, inputs, store)
+    named = loaded.model_copy(update={"facets": loaded.facets.with_columns(
+        pl.lit(source_label).alias("assembly_label"),
+        pl.lit("stated").cast(just_vcf_schema.FACETS["assembly_label_basis"]).alias("assembly_label_basis"),
+    )})
+    resolved = just_vcf.resolve_ref(named, store, collection=store.collection_for(source_label))
+    return _lift_resolved(loaded, resolved, source_label, inputs, store)
 
 
 def _lift_resolved(
