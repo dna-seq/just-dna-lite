@@ -99,3 +99,20 @@ export function readingOf(jobs: JobView[] | undefined, sampleId: string, isRead:
   }
   return null;
 }
+
+const runs = (n: number) => `${n} ${n === 1 ? "run" : "runs"}`;
+
+/** Where the reading of one file stands, in a few words; null when it is read and nothing is wrong. */
+export function readingWords(reading: Reading | null, isRead: boolean): string | null {
+  if (reading?.state === "reading") return "Normalizing now";
+  if (reading?.state === "queued") return reading.ahead > 0 ? `Waiting its turn, ${runs(reading.ahead)} first` : "Waiting its turn";
+  if (reading?.state === "failed") return `Could not be normalized: ${reading.reason}`;
+  return isRead ? null : "Not normalized yet";
+}
+
+/** What *Normalize* does, in the New analysis menu of a sample or a cohort, for *waiting* files nothing has read of *all*. */
+export const normalizeWords = (waiting: number, all: number): string => {
+  const what = "The step before every analysis: the file is read, filtered by quality and brought to GRCh38. It runs by itself after an upload.";
+  if (waiting === 0) return `${what} Done${all > 1 ? " for everyone" : ""}: this does it again from the start.`;
+  return waiting < all ? `${what} This does it for the ${waiting} of ${all} not normalized yet.` : what;
+};

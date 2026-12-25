@@ -67,11 +67,13 @@ JobKind = Literal["annotation", "comparison", "download", "prs", "prediction", "
 
 
 class Progress(BaseModel):
-    """How far a sample's work has come, in whole units: a PRS job's ids settled out of the ids asked."""
+    """How far a sample's work has come, in whole units: a PRS job's ids settled out of the ids asked, the steps of a
+    normalization done out of all."""
 
     done: int = Field(ge=0)
     total: int = Field(ge=0)
     unit: str = "scores"
+    doing: Optional[str] = Field(None, description="What is being done now: the step of a normalization")
 
 
 class SampleRun(BaseModel):

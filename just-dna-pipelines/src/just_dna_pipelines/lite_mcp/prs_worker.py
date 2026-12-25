@@ -35,7 +35,7 @@ def run_prs(job_dir: Path, instance: Optional[DagsterInstance] = None) -> JobRec
     request = record.prs
 
     def progress_of(sample: SampleRun) -> ProgressListener:
-        def write(done: int, total: int) -> None:
+        def write(done: int, total: int, _doing: Optional[str] = None) -> None:
             sample.progress = Progress(done=done, total=total)
             save_job(record)
         return write

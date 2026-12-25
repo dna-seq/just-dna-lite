@@ -188,8 +188,8 @@ export interface ComparisonFile {
 }
 
 /** One sample's part of a job; `error` may be set on a succeeded entry (a PRS job names the ids it could not score). */
-/** How far a sample's work has come: a scoring's ids settled out of those asked. */
-export interface JobProgress { done: number; total: number; unit: string }
+/** How far a sample's work has come: a scoring's ids settled out of those asked, a normalization's steps (`doing` says which). */
+export interface JobProgress { done: number; total: number; unit: string; doing?: string | null }
 
 export interface JobSample {
   sample_id: string | null;
@@ -204,6 +204,8 @@ export interface JobSample {
   /** The Dagster step going on, of a sample whose run is. */
   step_running?: string | null;
   progress?: JobProgress | null;
+  /** When the work on this sample began. */
+  started_at?: string | null;
 }
 
 export interface JobView {

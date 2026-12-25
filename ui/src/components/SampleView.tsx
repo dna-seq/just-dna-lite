@@ -11,8 +11,7 @@ import { AnnotatedTables } from "./AnnotatedTables";
 import { SampleFiles } from "./SampleFiles";
 import { Notice } from "./Fomantic";
 import { SampleQualityTable } from "./SampleQuality";
-import { normalizeWords, ReadingNotice } from "./Reading";
-import { readingOf, useJobs } from "./jobsFeed";
+import { normalizeWords, readingOf, useJobs } from "./jobsFeed";
 
 export const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -207,7 +206,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
     setReadProblem(null);
     try {
       await startReading(props.sample.user, [props.sample.sample_id]);
-      setTab("runs");
+      setTab("files");
     } catch (error) {
       setReadProblem(String((error as Error).message));
     }
@@ -218,7 +217,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
       icon: "file import",
       title: "Normalize the file",
       description: normalizeWords(props.sample.normalized ? 0 : 1, 1),
-      tab: "Analysis runs",
+      tab: "Files",
       disabled: props.readOnly ? "Turned off on this public demo." : reading() !== null && reading()?.state !== "failed" ? "The file is being read already." : undefined,
       run: () => void readFile(),
     },
@@ -280,28 +279,13 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
         <Notice icon="exclamation circle" kind="negative"><p>The normalization did not start: {readProblem()}</p></Notice>
       </Show>
       <Show when={picking()}>
-        <ModulePicker people={[{ id: props.sample.sample_id, label: sampleTitle(props.sample) }]} user={props.sample.user}
+        <ModulePicker sampleIds={[props.sample.sample_id]} user={props.sample.user} who={sampleTitle(props.sample)}
                       onClose={() => setPicking(false)}
                       onStarted={() => { setPicking(false); setRunsActive(true); setTab("runs"); }} />
       </Show>
       <Show when={predicting()}>
         <PredictionPanel sample={props.sample} who={sampleTitle(props.sample)} onClose={() => setPredicting(false)}
                          onStarted={() => { setPredicting(false); setRunsActive(true); setTab("runs"); }} />
-      </Show>
-      <Show when={!problem()}>
-        <ReadingNotice samples={[props.sample]} label={() => sampleTitle(props.sample)} user={props.sample.user}
-                       readOnly={props.readOnly} onShowRuns={() => setTab("runs")}>
-          <Show when={canDo(props.sample, "annotation_modules") && props.sample.annotated_modules.length === 0
-                      && !props.readOnly && !picking() && !runsActive()}>
-            <Notice icon="play circle outline" kind="info">
-              <div class="header">The file is read. No analysis has been run yet</div>
-              <p>Pick modules to get a report; polygenic scores and ancestry have tabs of their own below.</p>
-              <button type="button" class="ui small teal button" onClick={() => { setPredicting(false); setPicking(true); }}>
-                <i class="tasks icon" aria-hidden="true" />Choose annotation modules
-              </button>
-            </Notice>
-          </Show>
-        </ReadingNotice>
       </Show>
       <nav class="ui top attached tabular menu sample-tabs" role="tablist" aria-label="Sample views">
         <TabButton id="reports" current={tab()} onSelect={setTab} icon="file alternate outline" label="Reports"
@@ -317,7 +301,8 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
                      count={props.sample.annotated_modules.length} colour="teal" title="Modules with a table" />
         </Show>
         <TabButton id="files" current={tab()} onSelect={setTab} icon="folder open outline" label="Files"
-                   count={props.sample.annotated_modules.length} colour="grey" title="Modules annotated" />
+                   count={props.sample.annotated_modules.length} colour="grey" title="Modules annotated"
+                   running={reading() !== null && reading()?.state !== "failed"} />
         <TabButton id="runs" current={tab()} onSelect={setTab} icon="history" label="Analysis runs" colour="blue"
                    running={runsActive()} />
       </nav>
@@ -380,12 +365,8 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
             <AnnotatedTables people={[{ sample: props.sample, label: sampleTitle(props.sample) }]} moduleTitle={props.moduleTitle} />
           </Match>
           <Match when={tab() === "files"}>
-            <Show when={props.sample.normalized}>
-              <SampleQualityTable members={[{ id: props.sample.sample_id, label: sampleTitle(props.sample) }]} />
-            </Show>
-            <Show when={!props.sample.normalized}>
-              <p class="muted">The file's quality and its tables show here once it is read.</p>
-            </Show>
+            <SampleQualityTable members={[{ id: props.sample.sample_id, label: sampleTitle(props.sample) }]} sampleOf={() => props.sample}
+                                onNormalize={props.readOnly ? undefined : () => void readFile()} onChanged={() => props.onChanged?.()} />
             <Show when={props.sample.normalized}>
               <SampleFiles sample={props.sample} readOnly={props.readOnly} />
             </Show>

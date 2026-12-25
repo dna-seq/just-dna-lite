@@ -475,6 +475,22 @@ body { background: var(--tint); }
 .quality-table.ui.definition.table td:first-child { width: 17rem; cursor: help; }
 .quality-table.ui.table td { vertical-align: top; }
 .quality-note { margin-top: 0.4rem; font-size: 0.9rem; }
+.quality-table.ui.table th, .quality-table.ui.table td { min-width: 10rem; }
+/* A cohort wider than the window scrolls sideways under the names of its rows. */
+@media (min-width: 768px) {
+  .quality-table.ui.definition.table tr > :first-child { position: sticky; left: 0; z-index: 1; background: #f9fafb; }
+}
+.quality-table input, .quality-table select { width: 100%; padding: 4px 6px; border: 1px solid transparent; border-radius: 4px; background: #f3faf9; font: inherit; }
+.quality-table input:hover, .quality-table select:hover { border-color: #b5cfcc; }
+.quality-table input:focus, .quality-table select:focus { border-color: #00b5ad; background: #fff; outline: none; }
+.normalizing .ui.progress { margin: 0.35rem 0 0.4rem; }
+.normalizing span, .normalizing small { display: block; }
+.field-saved { color: #1a7f37; }
+.field-failed { color: #9f3a38; }
+/* A value on its way. */
+.value-coming { display: block; height: 0.7rem; margin: 0.3rem 0; border-radius: 4px; background: #e3eeec; animation: value-coming 1.4s ease-in-out infinite; }
+@keyframes value-coming { 50% { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .value-coming { animation: none; } }
 
 /* A comparison read inside the cohort view (Anton, 2026-12-22: "fine to use the panel"): a bar to go back or open it
    full screen, and the report in a frame a window high, so its own tables keep their sideways scroll. */
@@ -559,7 +575,6 @@ body { background: var(--tint); }
 .module-choice.chosen { border-color: #00b5ad; }
 .module-choice input { width: 1.1rem; height: 1.1rem; }
 .module-choice span { flex: 1; min-width: 0; }
-.module-picker-people { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #d5e8e6; }
 .module-picker-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
 .module-picker-foot .ui.button { margin: 0; }
 .module-picker-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 12px; }
@@ -936,16 +951,11 @@ body:has(.faq-page) { background: #f9fafb; }
 /* On a phone each pair is a card that names its own fields, so the header row would only repeat them. */
 @media (max-width: 767px) { .ui.table.kinship-table:not(.unstackable) > thead { display: none !important; } }
 
-/* What is happening to files that have just arrived (Reading.tsx), over a sample's or a cohort's tabs. */
-.reading-notice > .ui.message { margin: 0 0 12px; }
-.reading-notice .ui.message .button { margin: 6px 6px 0 0; }
-.reading-failures { margin: 4px 0 6px; padding-left: 18px; }
 .chip-button .icon.chip-state { margin: 0 0 0 6px; }
 
 /* What the app is working on, in the top bar of every page (Activity.tsx). */
 .activity { position: relative; align-self: center; flex: 0 0 auto; }
 .ui.button.activity-button { margin: 0; white-space: nowrap; }
-.activity-button .ui.label { margin-left: 8px; }
 .activity-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; width: min(440px, calc(100vw - 24px)); max-height: 70vh; overflow-y: auto; padding: 12px 16px; background: #fff; border: 1px solid #d4d4d5; border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); }
 .activity-list { list-style: none; margin: 4px 0 12px; padding: 0; }
 .activity-run { padding: 9px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
@@ -959,5 +969,3 @@ body:has(.faq-page) { background: #f9fafb; }
   .activity { width: 100%; }
   .activity-panel { left: 0; right: auto; }
 }
-.members-table .ui.button.in-cell { margin: 0 0 0 8px; }
-.members-table .red-text { color: #9f3a38; }

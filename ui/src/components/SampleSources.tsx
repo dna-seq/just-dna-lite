@@ -42,7 +42,7 @@ export function SampleSources(props: {
     const names = placed.map((s) => s.sample).join(", ");
     const where = await props.onPlaced(placed);
     if (where === null) say("negative", `${names} ${placed.length === 1 ? "is" : "are"} on this machine now, but did not join the cohort. Add ${placed.length === 1 ? "it" : "them"} from the list of samples.`);
-    else say("positive", `Added ${names}${from}${where}. The app is reading ${placed.length === 1 ? "the file" : "the files"} now.`);
+    else say("positive", `Added ${names}${from}${where}. Normalization has started.`);
   };
 
   const upload = async (files: File[]) => {
@@ -127,7 +127,7 @@ export function SampleSources(props: {
       </div>
       <p class="muted sample-sources-help" aria-live="polite">
         <Show when={busy()} fallback={
-          <Show when={importing()} fallback={<>A VCF (.vcf, .vcf.gz) or a DNA test's raw data (.txt, .zip). Files are kept on this machine, in the folder {props.folder}, and read as soon as they are here.</>}>
+          <Show when={importing()} fallback={<>A VCF (.vcf, .vcf.gz) or a DNA test's raw data (.txt, .zip). Files are kept on this machine, in the folder {props.folder}, and normalized as soon as they are here.</>}>
             Fetching the Zenodo record ({importing()})… a whole genome takes a few minutes.
           </Show>}>
           Uploading {busy()}…

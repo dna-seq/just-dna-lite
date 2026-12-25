@@ -38,7 +38,7 @@ from just_dna_pipelines.annotation.run_progress import (
     collect_answer,
     listen_to_progress,
 )
-from just_dna_pipelines.lite_mcp.jobs import JobRecord, SampleRun, cancel_marker, job_dir_of, save_job, utc_now
+from just_dna_pipelines.lite_mcp.jobs import JobRecord, Progress, SampleRun, cancel_marker, job_dir_of, save_job, utc_now
 from just_dna_pipelines.lite_mcp.worker import SampleResolutionError, resolve_sample
 
 
@@ -113,7 +113,12 @@ def read_file(record: JobRecord, sample: SampleRun, instance: DagsterInstance) -
         vcf, _, details = resolve_sample(sample_id, record.request.user)
     except SampleResolutionError:
         return RunOutcome(run_id=None, status="failed", error="its genome file is not on this machine")
-    with sample_run_lock(get_user_output_dir() / sample_id):
+
+    def step(done: int, total: int, doing: Optional[str]) -> None:
+        sample.progress = Progress(done=done, total=total, unit="steps", doing=doing)
+        save_job(record)
+
+    with sample_run_lock(get_user_output_dir() / sample_id), listen_to_progress(step):
         return execute_run(record, instance, job=NORMALIZE_JOB, asset=NORMALIZE_ASSET, partitions=user_vcf_partitions,
                            partition_key=sample_id, run_id=sample.run_id or str(uuid.uuid4()),
                            run_config={"ops": {NORMALIZE_ASSET: normalize_config(vcf, details.get("sex"))}})
@@ -128,6 +133,7 @@ def read_file_first(record: JobRecord, sample: SampleRun, instance: DagsterInsta
     sample.status, sample.run_id, sample.note = "preparing", str(uuid.uuid4()), "Its file had not been read yet: it was read first."
     save_job(record)
     outcome = read_file(record, sample, instance)
+    sample.progress = None      # the steps of the reading; the analysis counts its own units
     if outcome.status == "succeeded":
         return None
     sample.note = None

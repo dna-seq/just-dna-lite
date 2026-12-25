@@ -2,7 +2,7 @@ import { finishedJob, type JobView } from "../api/client";
 
 /** What each kind of run is called, wherever runs are shown. */
 export const KIND: Record<string, { words: string; icon: string }> = {
-  normalize: { words: "Reading the file (normalization)", icon: "file import" },
+  normalize: { words: "Normalization", icon: "file import" },
   annotation: { words: "Annotation", icon: "tasks" },
   comparison: { words: "Comparison report", icon: "columns" },
   prs: { words: "Polygenic scores", icon: "chart bar" },
@@ -48,6 +48,7 @@ export function doing(job: JobView, label: (sampleId: string) => string): string
   if (going.length !== 1) return samples.length > 1 ? `Working on ${samples.length} samples together` : "Working";
   const [now] = going;
   const step = (now.status === "preparing" ? "reading the file" : STEP[now.step_running ?? ""]) ?? null;
+  if (now.progress?.doing) return `${label(now.sample_id ?? now.requested)}: ${now.progress.doing.toLowerCase()}`;
   const share = now.progress ? `${now.progress.done} of ${now.progress.total} ${now.progress.unit}` : null;
   const place = samples.length > 1 ? `${samples.indexOf(now) + 1} of ${samples.length}` : null;
   return [`${label(now.sample_id ?? now.requested)}${place ? ` (${place})` : ""}`, step, share].filter(Boolean).join(": ");

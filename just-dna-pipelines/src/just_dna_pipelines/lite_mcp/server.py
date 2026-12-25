@@ -312,6 +312,7 @@ def _view(record: JobRecord, log_lines: int = 0, instance: Optional[DagsterInsta
             "run_id": s.run_id,
             "error": s.error,
             "note": s.note,
+            "started_at": s.started_at,
             "progress": s.progress.model_dump() if s.progress is not None else None,
         }
         if s.status == "running" and s.run_id:
@@ -355,7 +356,7 @@ def _job_progress(record: JobRecord) -> Optional[jobs.Progress]:
     if record.kind != "prs" or record.prs is None:
         return None
     scored = [s for s in record.samples if s.status != "skipped"]
-    return jobs.Progress(done=sum(s.progress.done for s in scored if s.progress is not None),
+    return jobs.Progress(done=sum(s.progress.done for s in scored if s.progress is not None and s.progress.unit == "scores"),
                          total=len(record.prs.pgs_ids) * len(scored))
 
 

@@ -16,9 +16,10 @@ from typing import Optional
 from dagster import DagsterInstance
 from eliot import start_action, write_traceback
 
+from just_dna_pipelines.annotation.normalization import PROGRESS_STEPS
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.lite_mcp.dagster_run import RunOutcome, end_job, open_instance, read_file, work_through
-from just_dna_pipelines.lite_mcp.jobs import JobRecord, SampleRun, read_job_at
+from just_dna_pipelines.lite_mcp.jobs import JobRecord, Progress, SampleRun, read_job_at, save_job
 from just_dna_pipelines.lite_mcp.sample_qc import sample_qc
 from just_dna_pipelines.runtime import load_env
 
@@ -34,6 +35,8 @@ def run_normalize(job_dir: Path, instance: Optional[DagsterInstance] = None) -> 
         outcome = read_file(record, sample, instance)
         if outcome.status == "succeeded":
             sample_id = sample.sample_id or sample.requested
+            sample.progress = Progress(done=PROGRESS_STEPS - 1, total=PROGRESS_STEPS, unit="steps", doing="Counting what is there")
+            save_job(record)
             try:
                 sample_qc(sample_id, get_user_output_dir() / sample_id)
             except Exception:  # noqa: BLE001 - the file is read; the page computes its quality when asked, and says why not

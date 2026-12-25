@@ -27,17 +27,11 @@ export function Activity() {
   const waiting = () => all().filter((job) => job.status === "queued");
   const ended = () => all().filter(finishedJob);
   const news = () => ended().filter((job) => job.finished_at && Date.parse(job.finished_at) > seen());
-  // A problem that was tried again since is the newer run's to report, not a second problem.
-  const people = (job: JobView) => (job.samples ?? []).map((s) => s.sample_id ?? s.requested).sort().join("+");
-  const triedAgain = (job: JobView) =>
-    all().some((other) => other.kind === job.kind && (other.created_at ?? "") > (job.created_at ?? "") && people(other) === people(job));
-  const failed = () => news().filter((job) => (job.status === "failed" || job.status === "partial") && !triedAgain(job));
   const words = () => {
     if (feed.error() !== null) return "The runs cannot be read";
     if (feed.jobs() === undefined) return "Reading the runs";
     const parts = [running().length > 0 ? `${running().length} running` : "", waiting().length > 0 ? `${waiting().length} waiting` : ""].filter(Boolean);
     if (parts.length > 0) return parts.join(", ");
-    if (failed().length > 0) return "Nothing running";
     return news().length > 0 ? `${news().length} finished` : "Nothing running";
   };
   // Kept at once, for a person who leaves by a link in the panel; what is new stays marked until the panel closes.
@@ -84,11 +78,10 @@ export function Activity() {
   return (
     <div class="activity" ref={box}>
       <button type="button" class="ui small basic button activity-button" aria-expanded={open()} aria-live="polite"
-              classList={{ blue: running().length + waiting().length > 0, red: failed().length > 0 }}
+              classList={{ blue: running().length + waiting().length > 0 }}
               title="What the app is working on" onClick={() => (open() ? close() : show())}>
-        <i class={`${running().length + waiting().length > 0 ? "sync alternate loading" : failed().length > 0 ? "exclamation circle" : news().length > 0 ? "check circle" : "history"} icon`} aria-hidden="true" />
+        <i class={`${running().length + waiting().length > 0 ? "sync alternate loading" : news().length > 0 ? "check circle" : "history"} icon`} aria-hidden="true" />
         {words()}
-        <Show when={failed().length > 0}><span class="ui mini red label">{failed().length} with a problem</span></Show>
       </button>
       <Show when={open()}>
         <section class="activity-panel" aria-label="What the app is working on">

@@ -22,9 +22,8 @@ import { CohortCard, cohortTitle, CohortView, samplesWord } from "./CohortPanel"
 import { Notice } from "./Fomantic";
 import { SampleDetailsForm, type DetailsDraft } from "./SampleDetailsForm";
 import { FamilyLabel } from "./KinshipTab";
-import { readingWords } from "./Reading";
 import { kindOf } from "./jobWords";
-import { readingOf, runsOf, useJobs } from "./jobsFeed";
+import { readingOf, readingWords, runsOf, useJobs } from "./jobsFeed";
 import { SampleSources } from "./SampleSources";
 import { SampleView } from "./SampleView";
 import { StartView } from "./StartView";
@@ -61,11 +60,11 @@ function StatusLabel(props: { sample: SampleInfo }) {
   return (
     <Switch>
       <Match when={reading()?.state === "failed"}>
-        <span class="ui small red label" title={readingWords(reading(), props.sample.normalized) ?? undefined}>could not be read</span>
+        <span class="ui small red label" title={readingWords(reading(), props.sample.normalized) ?? undefined}>could not be normalized</span>
       </Match>
       <Match when={reading()}>
         <span class="ui small teal label" title={readingWords(reading(), props.sample.normalized) ?? undefined}>
-          <i class="sync alternate loading icon" aria-hidden="true" />{reading()?.state === "reading" ? "being read" : "waiting to be read"}
+          <i class="sync alternate loading icon" aria-hidden="true" />{reading()?.state === "reading" ? "normalizing" : "waiting to be normalized"}
         </span>
       </Match>
       <Match when={runsOf(feed.jobs(), [props.sample.sample_id])[0]}>
@@ -79,10 +78,10 @@ function StatusLabel(props: { sample: SampleInfo }) {
         <span class="ui small green label" title="Read, and annotated by at least one module">annotated</span>
       </Match>
       <Match when={props.sample.normalized}>
-        <span class="ui small blue label" title="The file was read and normalized; no module has run yet">read</span>
+        <span class="ui small blue label" title="The file is normalized; no module has run yet">normalized</span>
       </Match>
       <Match when={true}>
-        <span class="ui small grey label" title="Nothing is reading this file: open the sample to start, or run an analysis, which reads it first">not read yet</span>
+        <span class="ui small grey label" title="Normalize it on its Files tab, or run an analysis, which does it first">not normalized yet</span>
       </Match>
     </Switch>
   );

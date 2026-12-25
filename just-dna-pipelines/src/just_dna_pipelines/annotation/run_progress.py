@@ -22,8 +22,8 @@ from typing import Any, Optional
 #: Materialization metadata: what a step that succeeded could not do, in words; absent when nothing is missing.
 SHORTFALL_KEY = "not_done"
 
-#: Units done, units in all.
-ProgressListener = Callable[[int, int], None]
+#: Units done, units in all, and what is being done now where the units do not say it.
+ProgressListener = Callable[[int, int, Optional[str]], None]
 
 _listener: ContextVar[Optional[ProgressListener]] = ContextVar("run_progress_listener", default=None)
 
@@ -38,10 +38,10 @@ def listen_to_progress(listener: ProgressListener) -> Iterator[None]:
         _listener.reset(token)
 
 
-def report_progress(done: int, total: int) -> None:
+def report_progress(done: int, total: int, doing: Optional[str] = None) -> None:
     listener = _listener.get()
     if listener is not None:
-        listener(done, total)
+        listener(done, total, doing)
 
 
 _answers: ContextVar[Optional[list[Any]]] = ContextVar("run_answers", default=None)
