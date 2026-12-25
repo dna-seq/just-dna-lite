@@ -12,8 +12,8 @@ forms included ("Human (Homo sapiens)", "NCBITaxon:9606"). Text that names no kn
 own words; no text at all (or "N/A", "unknown") is `not_given` and read as human, the upload form's default.
 
 A module states the species and assembly it is for (`ModuleInfo.species`, `ModuleInfo.assembly`, filled by
-`module_requirement`): from its manifest through the format's own `module_species` where the installed format has
-it (0.14), else from the manifest's raw keys, else from `modules.yaml`'s `module_metadata`, else human on GRCh38,
+`module_requirement`): from its manifest through the format's own `module_species`
+(0.14), else from the manifest's raw keys, else from `modules.yaml`'s `module_metadata`, else human on GRCh38,
 which every module compiled before 0.14 is. `annotation_refusal` is the one verdict on whether a set of modules may
 run on a sample of a species (a module on another assembly is `annotation.builds.module_assembly_refusal`'s); `capability_refusal` the one on a single capability.
 
@@ -26,13 +26,8 @@ from __future__ import annotations
 import re
 from typing import Any, Literal, Mapping, Optional
 
-from just_dna_format.manifest import ModuleManifest
+from just_dna_format.manifest import ModuleManifest, module_species
 from pydantic import BaseModel, Field
-
-try:  # format 0.14: the format's own reading of a manifest's species
-    from just_dna_format.manifest import module_species
-except ImportError:  # an older format: the raw keys are read, as before
-    module_species = None
 
 HUMAN_ID = "homo_sapiens"
 DEFAULT_ASSEMBLY = "GRCh38"
@@ -41,7 +36,7 @@ Capability = Literal["annotation_modules", "prs", "ancestry", "restoration", "pr
 SpeciesStatus = Literal["recognised", "not_given", "other", "unrecognised"]
 #: Where a module's species was stated. `stated`, `pre_0_14_default`, `genome_build` and `unknown` are the
 #: format's own (`just_dna_format.manifest.module_species`, 0.14), kept as it gives them; `manifest` is a manifest's
-#: raw keys (a store card, a mapping, or a format without the helper), `config` is `modules.yaml`, `default` is
+#: raw keys (a store card or a mapping), `config` is `modules.yaml`, `default` is
 #: nothing stated anywhere.
 RequirementSource = Literal["manifest", "config", "default", "stated", "pre_0_14_default", "genome_build", "unknown"]
 #: The species of a module whose manifest does not say and whose build tells nothing: no species, never human.
@@ -271,7 +266,7 @@ def _species_of_taxon(taxon: int) -> str:
 
 def _format_requirement(manifest: ModuleManifest, config: Any) -> Optional[ModuleRequirement]:
     """A validated manifest read through the format's `module_species` (0.14). `None` leaves the reading to the
-    raw keys: the installed format has no such helper, or the module is from before 0.14 and `modules.yaml`
+    raw keys: the module is from before 0.14 and `modules.yaml`
     states a species for it (the only way to say one then).
 
     The assembly is the manifest's own `genome_build`. `unknown` (compiled by 0.14, no species, a build the
@@ -299,8 +294,7 @@ def module_requirement(manifest: Any = None, config: Any = None) -> ModuleRequir
     and `assembly` or `genome_build`, at its top level or under `identity`), else from its `modules.yaml` entry
     (*config*), else human on GRCh38. The first holder that states a species gives the assembly too.
 
-    A validated manifest (`ModuleManifest`) is read through the format's own `module_species` where the installed
-    format offers it, and the result's `source` is the format's word for it (`_format_requirement`)."""
+    A validated manifest (`ModuleManifest`) is read through the format's own `module_species`, and the result's `source` is the format's word for it (`_format_requirement`)."""
     if isinstance(manifest, ModuleManifest) and (read := _format_requirement(manifest, config)) is not None:
         return read
     holders: list[tuple[RequirementSource, Any]] = []
