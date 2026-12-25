@@ -1240,6 +1240,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   everyone in a comparison agrees), marked `requested`, with the module's distribution charts in a comparison. The
   *Polygenic scores* tab keeps what no module covers and the web UI's checkpoint. A section with scores links to them
   under its heading. `plain_module_title` keeps "Your genes and ..." out of tabs and headings.
+- **Several scores for one trait open with one line per person across them** (`report_logic.score_summaries`, the
+  `score_summary_views` macro; Anton, 2026-12-25, who read the first of five intelligence charts as the answer): lowest,
+  highest and middle percentile and a dot per score, before the charts, in the page's order of people, never ranked. Only
+  scores with a curated direction are read together, "less of it" scores apart; the unchecked ones are counted and named so.
+  `compare-report` refuses a sample folder without `modules/manifest.json`. A study dot's axis is its own table's (one per
+  category), and a hover text names no data field (`without_field_names`). Tests: `tests/test_compare_report.py`,
+  `tests/test_report_logic.py`.
 - **One person's report draws the same distribution charts** (`report_logic.draw_score_charts`, the line marked "You";
   Anton, 2026-12-25: "i need proper distribution charts"), over the score table; only assessed scores are drawn. A chart
   of one score carries no score number on its line. **just-prs's "Moderate" is worded by its reason** (`_MODERATE_TEXT`):
