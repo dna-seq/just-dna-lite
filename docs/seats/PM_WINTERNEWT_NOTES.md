@@ -42,8 +42,8 @@ Format 0.12 and 0.13, registry 0.42 and 0.43: every row filled by lead-winternew
   `docs/STRATEGY.md` stands on that default, marked unconfirmed; when the answer comes, relay it to the desk, then
   rewrite that section and enter the decision in `docs/DECISIONS.md`.
 - **First three surveys**, one at a time, since october's load is a stress test
-  the person keeps (654886563). PharmCAT done 2026-12-25 (`docs/LANDSCAPE.md`, #52); next
-  OpenCRAVAT, then Personal-Genome-Pipeline. They are pushed to the private fogbank-isles/agent-seat-blueprints, branch
+  the person keeps (654886563). PharmCAT done 2026-12-25 (`docs/LANDSCAPE.md`, #52); OpenCRAVAT
+  done the same day (#53, conditions 4 and 5 of release 1); next Personal-Genome-Pipeline. They are pushed to the private fogbank-isles/agent-seat-blueprints, branch
   `just-dna-lite/pm-winternewt/surveys` (654865679). They are: OpenCRAVAT, PharmCAT, Personal-Genome-Pipeline. Start from the
   paper's Table S7 (`docs/manuscript/v0.8/`), read 2026-10-10. `docs/LANDSCAPE.md` starts with the first.
 

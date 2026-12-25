@@ -18,3 +18,19 @@ We keep the tables in modules instead.
   position as the reference by a switch, and copying the tables into this repository.
 - **Ours and not theirs:** absent positions read from coverage under measured conditions and marked as inferred, and a
   plain sentence for each kind of undecided result.
+
+## OpenCRAVAT 3.2.5 (commit 6010d514, surveyed 2026-12-25)
+
+A local app with a store of 418 modules, which are code plus data; ours are tables. Its result is a table for
+specialists. Its web interface and installers were read, not run.
+
+- **Take, now:** tell the user in plain words when the store has moved past their app, before they click install.
+- **Take, proposed:** an old app is offered the newest module version it can run. Their store publishes a list per app
+  release; ours could pick from the versions it already keeps. We would say so each time; theirs hides it.
+- **Take next:** a warning when an installed module version has been withdrawn.
+- **Learned about ourselves:** they keep user data outside the app, and our Mac app does not
+  ([#53](https://github.com/dna-seq/just-dna-lite/issues/53)).
+- **Skip:** the genome build as a choice in a menu, modules that run code, usage reporting on by default, and a hosted
+  service that takes the user's file.
+- **Ours and not theirs:** the build read from the file, a reason for every position not read, sentences instead of a
+  table, and each module's licence as a stated field.

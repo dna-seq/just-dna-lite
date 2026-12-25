@@ -40,6 +40,20 @@ Holds everything on main at the cut. For a reader of the release notes, that is 
 3. **Release notes in plain words.** There is no changelog, and GitHub's list of pull requests would miss nearly all of
    this work.
 
+4. **Nobody loses their genomes by updating on a Mac** ([#53](https://github.com/dna-seq/just-dna-lite/issues/53), added
+   2026-12-25, read from the code and not tried on a Mac). The Mac app keeps the user's files inside itself, so the
+   usual *Replace* deletes them. Two parts, both before the tag: the notes and the release page's Mac instructions say
+   how to copy the data out first; and the new app keeps its data outside the app, or release 2 repeats the loss.
+5. **The store's refusal said plainly in the new interface.** Once the stores move to 0.14, this release too is refused
+   every download, and a fresh install gets none of its default modules, with the reason only in the terminal. The
+   usual interface says "update just-dna-lite"; the new one shows a server error (`api/store.py`, `_registry_failure`).
+   Small: one case, one sentence with the link, tests. It helps only if this release ships it.
+
+**Proposed, not a condition: install the newest version this app can read.** The store keeps older versions of a module.
+For an app on format 0.12, all 19 default modules have one it could read. Where the store is newer than the app, the
+app would take that version and say so. It needs the store to serve an old manifest as it was published (today it adds
+fields an older app refuses), which is reported to the registry. From the survey of OpenCRAVAT (`docs/LANDSCAPE.md`).
+
 **Not a condition: the `drug_response` gap** ([#52](https://github.com/dna-seq/just-dna-lite/issues/52)). It was one for an
 hour on 2026-12-25. `lead-winternewt` argued it out and is right: a corrected module reaches people through the store
 without a new app, while each day without release 1 leaves the downloaded app with no store. The notes name it under
