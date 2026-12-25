@@ -1,0 +1,227 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 860" width="1400" height="860"><rect width="1400" height="860" fill="#fff"/><defs>
+<marker id="m8795A1" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8795A1"/></marker>
+<marker id="m3B5BA9" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3B5BA9"/></marker>
+<marker id="m0B7A75" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0B7A75"/></marker>
+<marker id="m6A4C93" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6A4C93"/></marker>
+<marker id="m1F6FB2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1F6FB2"/></marker>
+<marker id="mB3541E" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#B3541E"/></marker>
+<marker id="mA3245B" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#A3245B"/></marker>
+<marker id="m2F6B3A" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2F6B3A"/></marker>
+<marker id="m555E68" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555E68"/></marker>
+</defs>
+<text x="30" y="38" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" fill="#1B2733" font-weight="700" text-anchor="start">Just-DNA-Seq: from sequencing reads to a report you can trace to its sources</text>
+<text x="30" y="62" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#52616E" font-weight="400" text-anchor="start" font-style="italic">Draft graphical abstract. Schematic pictures: no one's data. Dashed = exists, not connected yet.</text>
+<text x="30" y="118" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#1B2733" font-weight="700" text-anchor="start">1  Who is sequenced</text>
+<circle cx="52" cy="138" r="6.6000000000000005" fill="#0B7A75"/><path d="M41.0,166.6 q0,-18 11.0,-18 q11.0,0 11.0,18 z" fill="#0B7A75"/>
+<ellipse cx="108" cy="156" rx="15" ry="8" fill="#0B7A75"/><circle cx="124" cy="148" r="7" fill="#0B7A75"/><path d="M120,143 l-5,8 l8,-2 z" fill="#0B7A75"/><path d="M129,149 l8,2 l-7,4 z" fill="#0B7A75"/><path d="M94,153 q-8,-10 -2,-14" stroke="#0B7A75" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M99,161 v10 M117,161 v10" stroke="#0B7A75" stroke-width="3.4" stroke-linecap="round"/>
+<ellipse cx="168" cy="158" rx="12" ry="9" fill="#0B7A75"/><circle cx="180" cy="147" r="7" fill="#0B7A75"/><path d="M174,143 l1,-9 l6,6 z M181,140 l6,-6 l1,9 z" fill="#0B7A75"/><path d="M157,160 q-12,2 -9,-14" stroke="#0B7A75" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M162,164 v8 M175,164 v8" stroke="#0B7A75" stroke-width="3.2" stroke-linecap="round"/>
+<ellipse cx="222" cy="160" rx="13" ry="8" fill="#0B7A75"/><path d="M230,157 l14,5 l-12,5 z" fill="#0B7A75"/><circle cx="229" cy="151" r="5.5" fill="#0B7A75"/><path d="M210,162 q-14,4 -16,-8" stroke="#0B7A75" stroke-width="2" fill="none" stroke-linecap="round"/>
+<text x="30" y="196.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">human · dog · cat · mouse</text>
+<line x1="38.3" y1="244.5" x2="38.3" y2="229.5" stroke="#0B7A75" stroke-width="1.2" opacity=".6"/>
+<line x1="55.0" y1="252.0" x2="55.0" y2="222.0" stroke="#0B7A75" stroke-width="1.2" opacity=".6"/>
+<line x1="71.7" y1="244.5" x2="71.7" y2="229.5" stroke="#0B7A75" stroke-width="1.2" opacity=".6"/>
+<line x1="88.3" y1="229.5" x2="88.3" y2="244.5" stroke="#0B7A75" stroke-width="1.2" opacity=".6"/>
+<line x1="105.0" y1="222.0" x2="105.0" y2="252.0" stroke="#0B7A75" stroke-width="1.2" opacity=".6"/>
+<line x1="121.7" y1="229.5" x2="121.7" y2="244.5" stroke="#0B7A75" stroke-width="1.2" opacity=".6"/>
+<line x1="138.3" y1="244.5" x2="138.3" y2="229.5" stroke="#0B7A75" stroke-width="1.2" opacity=".6"/>
+<line x1="155.0" y1="252.0" x2="155.0" y2="222.0" stroke="#0B7A75" stroke-width="1.2" opacity=".6"/>
+<line x1="171.7" y1="244.5" x2="171.7" y2="229.5" stroke="#0B7A75" stroke-width="1.2" opacity=".6"/>
+<line x1="188.3" y1="229.5" x2="188.3" y2="244.5" stroke="#0B7A75" stroke-width="1.2" opacity=".6"/>
+<line x1="205.0" y1="222.0" x2="205.0" y2="252.0" stroke="#0B7A75" stroke-width="1.2" opacity=".6"/>
+<line x1="221.7" y1="229.5" x2="221.7" y2="244.5" stroke="#0B7A75" stroke-width="1.2" opacity=".6"/>
+<polyline points="30.0,237.0 38.3,244.5 46.7,250.0 55.0,252.0 63.3,250.0 71.7,244.5 80.0,237.0 88.3,229.5 96.7,224.0 105.0,222.0 113.3,224.0 121.7,229.5 130.0,237.0 138.3,244.5 146.7,250.0 155.0,252.0 163.3,250.0 171.7,244.5 180.0,237.0 188.3,229.5 196.7,224.0 205.0,222.0 213.3,224.0 221.7,229.5 230.0,237.0" fill="none" stroke="#0B7A75" stroke-width="2.4"/><polyline points="30.0,237.0 38.3,229.5 46.7,224.0 55.0,222.0 63.3,224.0 71.7,229.5 80.0,237.0 88.3,244.5 96.7,250.0 105.0,252.0 113.3,250.0 121.7,244.5 130.0,237.0 138.3,229.5 146.7,224.0 155.0,222.0 163.3,224.0 171.7,229.5 180.0,237.0 188.3,244.5 196.7,250.0 205.0,252.0 213.3,250.0 221.7,244.5 230.0,237.0" fill="none" stroke="#0B7A75" stroke-width="2.4"/>
+<path d="M34,276 h44 l10,10 v34 h-54 z" fill="#fff" stroke="#0B7A75" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M78,276 v10 h10" fill="none" stroke="#0B7A75" stroke-width="1.4"/>
+<text x="61.0" y="303.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B7A75" font-weight="700" text-anchor="middle">FASTQ</text>
+<path d="M100,276 h44 l10,10 v34 h-54 z" fill="#fff" stroke="#0B7A75" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M144,276 v10 h10" fill="none" stroke="#0B7A75" stroke-width="1.4"/>
+<text x="127.0" y="303.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B7A75" font-weight="700" text-anchor="middle">BAM</text>
+<path d="M166,276 h44 l10,10 v34 h-54 z" fill="#fff" stroke="#0B7A75" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M210,276 v10 h10" fill="none" stroke="#0B7A75" stroke-width="1.4"/>
+<text x="193.0" y="303.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B7A75" font-weight="700" text-anchor="middle">CRAM</text>
+<text x="30" y="342.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">raw reads: short reads,</text>
+<text x="30" y="358.25" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">nanopore or PacBio HiFi</text>
+<path d="M60,398 h60 l10,10 v42 h-70 z" fill="#fff" stroke="#0B7A75" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M120,398 v10 h10" fill="none" stroke="#0B7A75" stroke-width="1.4"/>
+<text x="95.0" y="429.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B7A75" font-weight="700" text-anchor="middle">VCF</text>
+<text x="30" y="474.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">or a VCF you already have</text>
+<text x="30" y="490.25" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">(whole genome or exome;</text>
+<text x="30" y="506.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">GRCh37 is lifted to GRCh38)</text>
+<rect x="280" y="96" width="250" height="300" rx="14" fill="#EAF0FB" stroke="#3B5BA9" stroke-width="1.6"/>
+<text x="296" y="122" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#3B5BA9" font-weight="700" text-anchor="start">2  just-pipelines</text>
+<text x="296" y="141.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#52616E" font-weight="400" text-anchor="start">reads to result files, in containers</text>
+<rect x="296" y="158" width="218" height="42" rx="21" fill="#fff" stroke="#3B5BA9" stroke-width="1.4"/>
+<text x="310" y="176" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#3B5BA9" font-weight="700" text-anchor="start">dna</text>
+<text x="310" y="192" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">variants, structural, mtDNA</text>
+<path d="M236,298 C262,298 262,180 292,180" fill="none" stroke="#0B7A75" stroke-width="1.8" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
+<rect x="296" y="210" width="218" height="42" rx="21" fill="#fff" stroke="#3B5BA9" stroke-width="1.4"/>
+<text x="310" y="228" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#3B5BA9" font-weight="700" text-anchor="start">rna</text>
+<text x="310" y="244" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">counts, coverage tracks</text>
+<path d="M236,298 C262,298 262,232 292,232" fill="none" stroke="#0B7A75" stroke-width="1.8" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
+<rect x="296" y="262" width="218" height="42" rx="21" fill="#fff" stroke="#3B5BA9" stroke-width="1.4"/>
+<text x="310" y="280" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#3B5BA9" font-weight="700" text-anchor="start">methylation</text>
+<text x="310" y="296" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">methylation per CpG</text>
+<path d="M236,298 C262,298 262,284 292,284" fill="none" stroke="#0B7A75" stroke-width="1.8" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
+<rect x="296" y="314" width="218" height="42" rx="21" fill="#fff" stroke="#3B5BA9" stroke-width="1.4"/>
+<text x="310" y="332" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#3B5BA9" font-weight="700" text-anchor="start">chromatin</text>
+<text x="310" y="348" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">peaks, coverage tracks</text>
+<path d="M236,298 C262,298 262,336 292,336" fill="none" stroke="#0B7A75" stroke-width="1.8" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
+<path d="M560,152 h54 l10,10 v42 h-64 z" fill="#fff" stroke="#0B7A75" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M614,152 v10 h10" fill="none" stroke="#0B7A75" stroke-width="1.4"/>
+<text x="592.0" y="183.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B7A75" font-weight="700" text-anchor="middle">VCF</text>
+<path d="M514,178 H556" fill="none" stroke="#3B5BA9" stroke-width="2.2" marker-end="url(#m3B5BA9)" stroke-linecap="round"/>
+<polyline points="560,244 560.0,243.6 562.2,239.0 564.4,244.0 566.6,240.0 568.8,244.0 571.0,244.0 573.2,236.4 575.4,243.4 577.7,230.0 579.9,227.1 582.1,239.5 584.3,244.0 586.5,241.6 588.7,244.0 590.9,244.0 593.1,244.0 595.3,244.0 597.5,244.0 599.7,244.0 601.9,244.0 604.1,230.0 606.3,244.0 608.6,243.7 610.8,244.0 613.0,244.0 615.2,243.0 617.4,241.0 619.6,244.0 621.8,244.0 624.0,244.0 624,244" fill="#3B5BA9" opacity=".75"/>
+<path d="M514,232 H554" fill="none" stroke="#3B5BA9" stroke-width="2.2" marker-end="url(#m3B5BA9)" stroke-linecap="round"/>
+<polyline points="560,296 560.0,295.8 562.2,294.1 564.4,296.0 566.6,294.6 568.8,292.3 571.0,294.4 573.2,289.8 575.4,296.0 577.7,281.7 579.9,282.0 582.1,296.0 584.3,296.0 586.5,295.1 588.7,294.3 590.9,294.0 593.1,287.1 595.3,292.5 597.5,296.0 599.7,295.2 601.9,296.0 604.1,282.0 606.3,290.8 608.6,296.0 610.8,296.0 613.0,294.8 615.2,296.0 617.4,296.0 619.6,296.0 621.8,296.0 624.0,296.0 624,296" fill="#3B5BA9" opacity=".75"/>
+<path d="M514,284 H554" fill="none" stroke="#3B5BA9" stroke-width="2.2" marker-end="url(#m3B5BA9)" stroke-linecap="round"/>
+<polyline points="560,348 560.0,348.0 562.2,348.0 564.4,345.3 566.6,348.0 568.8,348.0 571.0,348.0 573.2,343.6 575.4,347.2 577.7,328.6 579.9,334.0 582.1,346.4 584.3,348.0 586.5,348.0 588.7,347.4 590.9,348.0 593.1,348.0 595.3,345.2 597.5,347.8 599.7,348.0 601.9,339.2 604.1,333.8 606.3,348.0 608.6,347.4 610.8,348.0 613.0,348.0 615.2,348.0 617.4,339.9 619.6,347.9 621.8,347.3 624.0,345.3 624,348" fill="#3B5BA9" opacity=".75"/>
+<path d="M514,336 H554" fill="none" stroke="#3B5BA9" stroke-width="2.2" marker-end="url(#m3B5BA9)" stroke-linecap="round"/>
+<text x="592" y="366" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3B5BA9" font-weight="700" text-anchor="middle">tracks</text>
+<text x="690" y="96" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#6A4C93" font-weight="700" text-anchor="start">A  Evidence becomes installable modules</text>
+<path d="M700,116 h36 v44 h-36 z M736,116 h36 v44 h-36 z" fill="#fff" stroke="#6A4C93" stroke-width="1.8"/><path d="M708,128 h20 M708,138 h20 M744,128 h20 M744,138 h20" stroke="#6A4C93" stroke-width="1.2"/>
+<text x="736" y="178.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#52616E" font-weight="400" text-anchor="middle">published</text>
+<text x="736" y="193.6" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#52616E" font-weight="400" text-anchor="middle">studies</text>
+<path d="M830,110 l44,0 l14,28 l-14,28 l-44,0 l-14,-28 z" fill="#fff" stroke="#6A4C93" stroke-width="1.8"/>
+<text x="852" y="134.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#6A4C93" font-weight="700" text-anchor="middle">author +</text>
+<text x="852" y="148.95" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#6A4C93" font-weight="700" text-anchor="middle">AI draft</text>
+<text x="852" y="184.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#52616E" font-weight="400" text-anchor="middle">just-module-creator</text>
+<path d="M940,138 l36,-30 l36,30 l-36,30 z" fill="#fff" stroke="#6A4C93" stroke-width="1.8"/>
+<text x="976" y="143" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#6A4C93" font-weight="700" text-anchor="middle">check</text>
+<text x="976" y="184.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#52616E" font-weight="400" text-anchor="middle">enricher +</text>
+<text x="976" y="199.6" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#52616E" font-weight="400" text-anchor="middle">compiler</text>
+<path d="M1066,114 v50 a48.0,8 0 0 0 96,0 v-50" fill="#fff" stroke="#6A4C93" stroke-width="1.8"/>
+<ellipse cx="1114.0" cy="114" rx="48.0" ry="8" fill="#F3EFF8" stroke="#6A4C93" stroke-width="1.8"/>
+<text x="1114" y="140.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#6A4C93" font-weight="700" text-anchor="middle">registry</text>
+<text x="1114" y="157.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="middle">35 modules</text>
+<text x="1176" y="128.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">fixed versions,</text>
+<text x="1176" y="142.95" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">each with</text>
+<text x="1176" y="157.9" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">a digest</text>
+<path d="M776,138 H812" fill="none" stroke="#6A4C93" stroke-width="2.2" marker-end="url(#m6A4C93)" stroke-linecap="round"/>
+<path d="M890,138 H936" fill="none" stroke="#6A4C93" stroke-width="2.2" marker-end="url(#m6A4C93)" stroke-linecap="round"/>
+<path d="M1014,138 H1062" fill="none" stroke="#6A4C93" stroke-width="2.2" marker-end="url(#m6A4C93)" stroke-linecap="round"/>
+<path d="M1270,114 v50 a50.0,8 0 0 0 100,0 v-50" fill="#fff" stroke="#1F6FB2" stroke-width="1.8"/>
+<ellipse cx="1320.0" cy="114" rx="50.0" ry="8" fill="#E9F1F9" stroke="#1F6FB2" stroke-width="1.8"/>
+<text x="1320" y="140.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1F6FB2" font-weight="700" text-anchor="middle">PGS Catalog</text>
+<text x="1320" y="157.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" fill="#52616E" font-weight="400" text-anchor="middle">published scores</text>
+<rect x="690" y="236" width="470" height="420" rx="14" fill="#E6F3F2" stroke="#0B7A75" stroke-width="1.6"/>
+<text x="706" y="262" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#0B7A75" font-weight="700" text-anchor="start">3  Just-DNA-Lite, on your own computer</text>
+<rect x="706" y="284" width="150" height="60" rx="8" fill="#fff" stroke="#0B7A75" stroke-width="1.6"/>
+<text x="781" y="308.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="middle">read the file:</text>
+<text x="781" y="323.6" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="middle">build, species, quality</text>
+<path d="M626,178 C660,178 660,304 702,304" fill="none" stroke="#0B7A75" stroke-width="2.2" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
+<path d="M132,424 C400,424 600,440 640,400 C664,376 670,326 702,324" fill="none" stroke="#0B7A75" stroke-width="2.2" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
+<polygon points="914.7,314.5 900.0,323.0 885.3,314.5 885.3,297.5 900.0,289.0 914.7,297.5" fill="#F3EFF8" stroke="#6A4C93" stroke-width="1.8"/>
+<polygon points="944.7,330.5 930.0,339.0 915.3,330.5 915.3,313.5 930.0,305.0 944.7,313.5" fill="#F3EFF8" stroke="#6A4C93" stroke-width="1.8"/>
+<polygon points="974.7,314.5 960.0,323.0 945.3,314.5 945.3,297.5 960.0,289.0 974.7,297.5" fill="#F3EFF8" stroke="#6A4C93" stroke-width="1.8"/>
+<text x="988" y="306.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">annotation modules</text>
+<text x="988" y="321.6" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">19 installed by default</text>
+<path d="M856,314 H878" fill="none" stroke="#0B7A75" stroke-width="2.2" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
+<path d="M1114,180 C1114,250 1010,250 968,288" fill="none" stroke="#6A4C93" stroke-width="2.2" marker-end="url(#m6A4C93)" stroke-linecap="round"/>
+<circle cx="745" cy="416" r="22" fill="#fff" stroke="#B3541E" stroke-width="2"/><ellipse cx="745" cy="416" rx="9.9" ry="22" fill="none" stroke="#B3541E" stroke-width="1.3"/><line x1="723" y1="416" x2="767" y2="416" stroke="#B3541E" stroke-width="1.3"/><path d="M726.08,405.0 h37.839999999999996 M726.08,427.0 h37.839999999999996" stroke="#B3541E" stroke-width="1.1"/>
+<text x="706" y="462.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">ancestry: picks the</text>
+<text x="706" y="477.6" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">reference population</text>
+<path d="M745,344 V390" fill="none" stroke="#0B7A75" stroke-width="2.2" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
+<polyline points="1040.0,441.4 1042.0,441.2 1044.0,440.7 1046.0,440.2 1048.0,439.4 1050.0,438.3 1052.0,437.0 1054.0,435.2 1056.0,433.1 1058.0,430.6 1060.0,427.8 1062.0,424.5 1064.0,421.0 1066.0,417.3 1068.0,413.5 1070.0,409.9 1072.0,406.7 1074.0,403.9 1076.0,401.8 1078.0,400.5 1080.0,400.0 1082.0,400.5 1084.0,401.8 1086.0,403.9 1088.0,406.7 1090.0,409.9 1092.0,413.5 1094.0,417.3 1096.0,421.0 1098.0,424.5 1100.0,427.8 1102.0,430.6 1104.0,433.1 1106.0,435.2 1108.0,437.0 1110.0,438.3 1112.0,439.4 1114.0,440.2 1116.0,440.7 1118.0,441.2 1120.0,441.4" fill="none" stroke="#1F6FB2" stroke-width="2.2"/><line x1="1040" y1="442" x2="1120" y2="442" stroke="#1F6FB2" stroke-width="1.4"/>
+<line x1="1094.4" y1="442" x2="1094.4" y2="410.5" stroke="#1F6FB2" stroke-width="2" stroke-dasharray="3 3"/><circle cx="1094.4" cy="410.5" r="4" fill="#1F6FB2"/>
+<text x="1006" y="464.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">polygenic scores (just-prs)</text>
+<path d="M800,344 C800,392 960,376 1036,414" fill="none" stroke="#0B7A75" stroke-width="2.2" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
+<path d="M770,418 C860,440 960,440 1034,430" fill="none" stroke="#B3541E" stroke-width="1.6" marker-end="url(#mB3541E)" stroke-linecap="round"/>
+<path d="M1300,180 C1300,330 1210,404 1126,416" fill="none" stroke="#1F6FB2" stroke-width="2.2" marker-end="url(#m1F6FB2)" stroke-linecap="round"/>
+<line x1="850" y1="504" x2="884" y2="496" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="850" y1="504" x2="884" y2="516" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="850" y1="504" x2="884" y2="536" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="850" y1="504" x2="884" y2="556" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="850" y1="526" x2="884" y2="496" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="850" y1="526" x2="884" y2="516" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="850" y1="526" x2="884" y2="536" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="850" y1="526" x2="884" y2="556" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="850" y1="548" x2="884" y2="496" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="850" y1="548" x2="884" y2="516" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="850" y1="548" x2="884" y2="536" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="850" y1="548" x2="884" y2="556" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="884" y1="496" x2="918" y2="504" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="884" y1="496" x2="918" y2="526" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="884" y1="496" x2="918" y2="548" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="884" y1="516" x2="918" y2="504" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="884" y1="516" x2="918" y2="526" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="884" y1="516" x2="918" y2="548" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="884" y1="536" x2="918" y2="504" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="884" y1="536" x2="918" y2="526" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="884" y1="536" x2="918" y2="548" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="884" y1="556" x2="918" y2="504" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="884" y1="556" x2="918" y2="526" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<line x1="884" y1="556" x2="918" y2="548" stroke="#A3245B" stroke-width=".8" opacity=".55"/>
+<circle cx="850" cy="504" r="5" fill="#fff" stroke="#A3245B" stroke-width="1.8"/>
+<circle cx="850" cy="526" r="5" fill="#fff" stroke="#A3245B" stroke-width="1.8"/>
+<circle cx="850" cy="548" r="5" fill="#fff" stroke="#A3245B" stroke-width="1.8"/>
+<circle cx="884" cy="496" r="5" fill="#fff" stroke="#A3245B" stroke-width="1.8"/>
+<circle cx="884" cy="516" r="5" fill="#fff" stroke="#A3245B" stroke-width="1.8"/>
+<circle cx="884" cy="536" r="5" fill="#fff" stroke="#A3245B" stroke-width="1.8"/>
+<circle cx="884" cy="556" r="5" fill="#fff" stroke="#A3245B" stroke-width="1.8"/>
+<circle cx="918" cy="504" r="5" fill="#fff" stroke="#A3245B" stroke-width="1.8"/>
+<circle cx="918" cy="526" r="5" fill="#fff" stroke="#A3245B" stroke-width="1.8"/>
+<circle cx="918" cy="548" r="5" fill="#fff" stroke="#A3245B" stroke-width="1.8"/>
+<text x="935" y="518.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">variant-effect model</text>
+<text x="935" y="533.6" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">KronGenome: splice, DNase</text>
+<path d="M840,344 C840,400 884,440 884,490" fill="none" stroke="#0B7A75" stroke-width="2.2" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
+<text x="940" y="584" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" fill="#52616E" font-weight="400" text-anchor="start">Human files get every analysis.</text>
+<text x="940" y="598" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" fill="#52616E" font-weight="400" text-anchor="start">Dog, cat, cow, horse and mouse</text>
+<text x="940" y="612" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" fill="#52616E" font-weight="400" text-anchor="start">files are read on their own</text>
+<text x="940" y="626" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" fill="#52616E" font-weight="400" text-anchor="start">assembly; no modules for them</text>
+<text x="940" y="640" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" fill="#52616E" font-weight="400" text-anchor="start">are published yet.</text>
+<rect x="690" y="690" width="470" height="140" rx="14" fill="#FAEAF1" stroke="#A3245B" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="706" y="714" font-family="DejaVu Sans, Arial, sans-serif" font-size="13.5" fill="#A3245B" font-weight="700" text-anchor="start">KronGenome can also predict (not used in the app yet)</text>
+<rect x="706" y="730" width="100" height="28" rx="14" fill="#fff" stroke="#A3245B" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="756" y="749" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#A3245B" font-weight="400" text-anchor="middle">RNA</text>
+<rect x="818" y="730" width="100" height="28" rx="14" fill="#fff" stroke="#A3245B" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="868" y="749" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#A3245B" font-weight="400" text-anchor="middle">ChIP</text>
+<rect x="930" y="730" width="100" height="28" rx="14" fill="#fff" stroke="#A3245B" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="980" y="749" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#A3245B" font-weight="400" text-anchor="middle">ATAC</text>
+<rect x="1042" y="730" width="100" height="28" rx="14" fill="#fff" stroke="#A3245B" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="1092" y="749" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#A3245B" font-weight="400" text-anchor="middle">CAGE</text>
+<rect x="706" y="768" width="100" height="28" rx="14" fill="#fff" stroke="#A3245B" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="756" y="787" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#A3245B" font-weight="400" text-anchor="middle">eCLIP</text>
+<rect x="818" y="768" width="100" height="28" rx="14" fill="#fff" stroke="#A3245B" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="868" y="787" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#A3245B" font-weight="400" text-anchor="middle">methylation</text>
+<rect x="930" y="768" width="100" height="28" rx="14" fill="#fff" stroke="#A3245B" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="980" y="787" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#A3245B" font-weight="400" text-anchor="middle">TSS</text>
+<rect x="1042" y="768" width="100" height="28" rx="14" fill="#fff" stroke="#A3245B" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="1092" y="787" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#A3245B" font-weight="400" text-anchor="middle">genes</text>
+<text x="706" y="822.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">16 further outputs of the model; splice and DNase are the two in use</text>
+<path d="M884,562 V684" fill="none" stroke="#A3245B" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#mA3245B)" stroke-linecap="round"/>
+<path d="M592,376 C592,640 560,760 684,760" fill="none" stroke="#3B5BA9" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#m3B5BA9)" stroke-linecap="round"/>
+<text x="300" y="726.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#3B5BA9" font-weight="400" text-anchor="start">measured tracks of the kinds KronGenome</text>
+<text x="300" y="740.95" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#3B5BA9" font-weight="400" text-anchor="start">predicts: not compared with it yet</text>
+<text x="1230" y="384" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#2F6B3A" font-weight="700" text-anchor="start">4  What you get</text>
+<path d="M1230,404 h60 l10,10 v78 h-70 z" fill="#fff" stroke="#2F6B3A" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M1290,404 v10 h10" fill="none" stroke="#2F6B3A" stroke-width="1.4"/>
+<line x1="1240" y1="424" x2="1288" y2="424" stroke="#2F6B3A" stroke-width="2"/>
+<line x1="1240" y1="438" x2="1274" y2="438" stroke="#2F6B3A" stroke-width="2"/>
+<line x1="1240" y1="452" x2="1288" y2="452" stroke="#2F6B3A" stroke-width="2"/>
+<line x1="1240" y1="466" x2="1274" y2="466" stroke="#2F6B3A" stroke-width="2"/>
+<text x="1312" y="428.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">report: each</text>
+<text x="1312" y="443.6" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">result links</text>
+<text x="1312" y="459.2" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">to its studies</text>
+<path d="M1230,522 h38 l10,10 v52 h-48 z" fill="#fff" stroke="#2F6B3A" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M1268,522 v10 h10" fill="none" stroke="#2F6B3A" stroke-width="1.4"/>
+<path d="M1258,534 h38 l10,10 v52 h-48 z" fill="#fff" stroke="#2F6B3A" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M1296,534 v10 h10" fill="none" stroke="#2F6B3A" stroke-width="1.4"/>
+<text x="1318" y="546.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">cohort:</text>
+<text x="1318" y="561.6" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">people side</text>
+<text x="1318" y="577.2" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">by side</text>
+<rect x="1230" y="622" width="78" height="56" fill="#fff" stroke="#2F6B3A" stroke-width="1.8"/><path d="M1230,640 h78 M1230,659 h78 M1256,622 v56 M1282,622 v56" stroke="#2F6B3A" stroke-width="1.2"/>
+<text x="1320" y="644.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">annotated</text>
+<text x="1320" y="659.6" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="start">tables</text>
+<path d="M1160,452 H1224" fill="none" stroke="#2F6B3A" stroke-width="2.2" marker-end="url(#m2F6B3A)" stroke-linecap="round"/>
+<path d="M1160,560 H1224" fill="none" stroke="#2F6B3A" stroke-width="2.2" marker-end="url(#m2F6B3A)" stroke-linecap="round"/>
+<path d="M1160,640 C1190,640 1196,650 1224,650" fill="none" stroke="#2F6B3A" stroke-width="2.2" marker-end="url(#m2F6B3A)" stroke-linecap="round"/>
+<rect x="280" y="470" width="250" height="216" rx="14" fill="#EEF0F2" stroke="#555E68" stroke-width="1.6"/>
+<text x="296" y="496" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#555E68" font-weight="700" text-anchor="start">Three ways to run it</text>
+<rect x="300" y="516" width="46" height="32" rx="3" fill="#fff" stroke="#555E68" stroke-width="1.8"/><path d="M300,524 h46" stroke="#555E68" stroke-width="1.4"/>
+<text x="360" y="537" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">web interface</text>
+<rect x="300" y="570" width="46" height="32" rx="3" fill="#1B2733"/><path d="M308,580 l7,6 l-7,6 M320,593 h12" stroke="#fff" stroke-width="2" fill="none"/>
+<text x="360" y="591" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">command line</text>
+<path d="M302,626 h42 v24 h-22 l-10,10 v-10 h-10 z" fill="#fff" stroke="#555E68" stroke-width="1.8" stroke-linejoin="round"/><circle cx="314" cy="638" r="2.4" fill="#555E68"/><circle cx="323" cy="638" r="2.4" fill="#555E68"/><circle cx="332" cy="638" r="2.4" fill="#555E68"/>
+<text x="360" y="643" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">AI assistant (MCP)</text>
+<path d="M530,578 H686" fill="none" stroke="#555E68" stroke-width="2.2" marker-end="url(#m555E68)" stroke-linecap="round"/>
+</svg>
