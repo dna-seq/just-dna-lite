@@ -105,7 +105,7 @@ and is refused every download ("server 0.13.1, client 0.7.1"). The draft notes' 
 
 | Item | Why not in release 1 |
 |---|---|
-| RM23, the finer ancestry models | the code is on main (07070a8), but a user still adds the two model files by hand; the download on first run is on an unlanded branch. Both sides leave it out of the notes (2026-12-25) unless that lands before the cut |
+| RM23, the finer ancestry models | the code is on main (07070a8), but a user still adds the two model files by hand; the download on first run is on an unlanded branch. Both sides leave it out of the notes (2026-12-25) unless that lands before the cut. **Landed the same evening** (edbe098; both published files checked against their pinned SHA-256), so it goes into the notes; the ancient mixture stays out, its file is not published |
 | RM24, prediction models | the reader is in; no real module has run through it. Say nothing of it in the notes |
 | RM22, other species | an animal's file is read on its own reference (cba432f), but no module runs on it. Say nothing of it in the notes |
 | The new interface as the installers' default | they start the previous one. The new one needs bun on the user's machine, and three features live only in the old one (README) |

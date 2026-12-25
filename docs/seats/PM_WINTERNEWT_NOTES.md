@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 17:45
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 18:20
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, now on format 0.14: what it waits on
@@ -26,7 +26,7 @@ side's lead builds the adoption.
 - After the 0.14 merge lead-winternewt runs `release.yml` on that commit and posts the run (655037049), and adds to the release
   notes: chip files, relatedness, every sample prepared again once. This seat reads the notes again at the cut.
 - 9, the ledger rows needed on the day; 10, a first start against the moved stores and the installers tried again.
-- **This session watches both stores' `/api/v1/version`** every 10 minutes and is woken when both serve 0.14 (started again 17:20 CET; it ends
+- **This session watches both stores' `/api/v1/version`** every 10 minutes and is woken when both serve 0.14 (started again 18:06 CET; it ends
   with the session: after a clear, start it again).
 - **Asked of the registry** (654975698) and promised (654976076): a post when both servers have switched, when the sweep is done, or if it slips.
 - **The person's part comes once, when 8 to 10 are met**: publish or not, the Windows try, who has a Mac. On the desk if
@@ -36,7 +36,9 @@ side's lead builds the adoption.
   texts differ) and [#61](https://github.com/dna-seq/just-dna-lite/issues/61) (a haplotype row without `ref`) were filed by this seat, are unclaimed,
   and were named to lead-winternewt (655043798).
 - Their lead calls main final by 22:00 CET on the 25th and lands at the stores' switch; the merged branch's rehearsal passed (655042289).
-- Ancestry stays out of the notes unless the first-run download lands before the cut (654868858).
+- Ancestry goes into the notes: its first-run download landed (edbe098), both files checked against their hashes. Wording sent to
+  lead-winternewt with two stale lines of the draft; look for all three when reading the notes. The files' licence is
+  unreviewed (`docs/ANCESTRY.md`): a point for a lawyer, with R12.
 - Proposed, not a condition, unclaimed: installing the newest module version an older app can read. It waits on
   just-dna-registry serving old manifests as published (asked, 654906410).
 
@@ -66,15 +68,15 @@ row at an indel-anchored position is skipped, not withheld. Look for all four in
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 
 First pass, 2026-12-25: ten items in `docs/ROADMAP.md`, each with an owner, all the other side's. Their lead dated its six the same
-day (496ae5c: RM17, 22, 23, 24, 25, 29). RM14, RM19 and RM20 were dated in 8b4e725. **Still without a date:** RM6 (correspondence; their lead passed the ask on; asked of
-correspondence-winternewt 2026-12-25, 655043815, default "after 0.3.27 is published").
+day (496ae5c: RM17, 22, 23, 24, 25, 29). RM14, RM19 and RM20 were dated in 8b4e725. RM6 waits on the 0.14
+move, then the next upstream pin (a4af36d), checked by the other side's correspondence. So every item has a date or a chain.
  First dates to check: RM22 and part of RM23 on 26 December, RM17 on the 27th. RM19 is checked by report-ui-builder at each format release. Also mine now: ownership questions (D407).
 
 october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan the release's checks around it.
 
 ## Trial in flight: the build told from the data (R11, sizes #57)
 
-Started 2026-12-25, 17:40 CET, one subagent. It measures the harm today (a GRCh37 file read as GRCh38: false and lost module
+Started 2026-12-25, 17:20 CET, one subagent; stopped by a client restart and resumed 18:10. It measures the harm today (a GRCh37 file read as GRCh38: false and lost module
 matches) and three ways to tell the build from the rows. **Simulated people from public allele frequencies only**: the
 priming's rule is read to the letter, so R11's "public genomes" is dropped. Known before it started: just-vcf infers a
 build from rows for chip tables and refuses it for a VCF by design (its ROADMAP, F9), so the VCF half is ours to build.
