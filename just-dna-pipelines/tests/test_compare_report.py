@@ -1230,6 +1230,14 @@ def test_gene_pairs_are_one_row_per_gene_then_per_medicine_and_setting() -> None
     assert blood["rows"][0]["cells"][0] is None and blood["rows"][0]["cells"][1]["pair"] == ""
 
 
+def test_a_gene_result_s_cell_carries_its_plain_line_and_how_much_was_assumed() -> None:
+    gene = {**_pair_gene("called", "Poor Metabolizer", ("*2", "*2"), {}), "plain": "Switched on much less",
+            "concise": "Switched on much less.", "sites": [{"evidence": e} for e in ("called", "restored_hom_ref", "no_call")]}
+    cell = compare_report._pair_cell(gene, "m-0")
+    assert (cell["headline"], cell["term"], cell["concise"]) == ("Switched on much less", "Poor Metabolizer", "")
+    assert (cell["assumed"], cell["unread"], cell["positions"]) == (1, 1, 3)
+
+
 def test_a_setting_no_one_has_a_response_for_is_left_out() -> None:
     mods = [[{"module_name": "statins", "display_name": f"Statins · {n}", "anchor": f"s-{i}", "person_slot": i,
               "genes": [_pair_gene("called", "Normal Function", ("*1", "*1"), {"general": None})]}]

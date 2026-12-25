@@ -8,6 +8,7 @@ fails across the whole table, not just a hand-picked case.
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from pathlib import Path
 from types import SimpleNamespace
@@ -1010,7 +1011,7 @@ def test_the_withheld_call_renders_with_no_pair_label_or_drug_and_names_the_site
         longevity=None, other_modules=[], pgx_modules=[], phenotype_modules=mods, credits=[],
         module_provenance=[], module_exclusions=[], module_display_names={}, umami_script_tag="")
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
-    assert "Your file has no reading at rs3758581" in text and "No pair of gene versions is shown" in text
+    assert "Your file has no clear reading at rs3758581" in text and "No pair of gene versions is shown" in text
     for withheld in ("Intermediate Metabolizer", "clopidogrel", "*1/*2", "*1 / *2"):
         assert withheld not in text
     # No possible result is listed, so the fold that would introduce them is not shown at all (the reviewer, 2026-12-20).
@@ -1082,6 +1083,45 @@ def test_a_pair_with_no_change_of_its_own_leads_with_no_tested_change_found(tmp_
     # A pair with no drug row (a trait pair, APOE e3/e3's shape) keeps its own label: the flag is not set.
     trait = gene.model_copy(update={"diplotypes": [{**d, "drug": None} for d in gene.diplotypes]})
     assert call_gene("drug_response", trait, _evidence(trait, ref_all)).tested_change_found is None
+
+
+def test_a_result_partly_assumed_says_how_many_positions_and_counts_the_unread_one(tmp_path) -> None:
+    """drug_response 0.1.3: a result resting on four assumed positions and one left open stood unmarked among the read
+    ones, and the page counted four of the five (the module seat's reviewer, 2026-12-25)."""
+    gene = _cyp_panel(requires_callable=False)
+    sites = _evidence(gene, {_S1: ["G", "G"], _S2: "restored", _S3: ["C", "T"], _S4: "restored", _S5: "restored"})
+    sites = [s if s.rsid != "rs28399504" else s.model_copy(update={
+        "observed": None, "evidence": "no_call", "restored_flank_bp": None, "unread_reason": "hard_region"}) for s in sites]
+    call = call_gene("drug_response", gene, sites)
+    assert call.status == "called"
+    text = _render_calls(tmp_path, [call])
+    assert "partly inferred: 2 of 5 positions assumed" in text
+    assert "gives no clear reading at 3 of the 5 positions" in text and "1 of them is left open" in text
+    assert "hard for any test to read" in text and "either the module requires proof" not in text
+
+
+@pytest.mark.parametrize(("reason", "said"), [
+    ("quality_filtered", "not clear enough to pass the quality filter"), ("hard_region", "hard for any test to read"),
+    ("requires_callable", "asks for proof"), ("no_nearby_call", "no DNA close enough"),
+    ("restoration_off", "with this kind of file"), (None, "did not record why")])
+def test_an_unread_position_says_its_own_reason(tmp_path, reason, said) -> None:
+    gene = _cyp_panel()
+    sites = [s.model_copy(update={"unread_reason": reason}) if s.evidence == "no_call" else s
+             for s in _evidence(gene, _CONTROL_1)]
+    assert said in _render_calls(tmp_path, [call_gene("drug_response", gene, sites)])
+
+
+def test_the_reason_a_position_was_not_assumed_is_the_gate_that_withheld_it() -> None:
+    from just_dna_pipelines.annotation.phenotype_caller import _unread_reasons
+
+    sites = pl.DataFrame({"_key": ["weak", "masked", "far"], "chrom": ["1"] * 3, "start": [100, 200, 900_000],
+                          "requires_callable": [True, True, True]}, schema_overrides={"start": pl.UInt32})
+    context = _genome_ctx([150], mask=[(190, 210)])
+    context = dataclasses.replace(context, filtered_out_sites=pl.DataFrame(
+        {"chrom": ["1"], "start": [100]}, schema_overrides={"start": pl.UInt32}))
+    assert _unread_reasons(sites, context) == {"weak": "quality_filtered", "masked": "hard_region", "far": "no_nearby_call"}
+    assert set(_unread_reasons(sites, _genome_ctx([150])).values()) == {"requires_callable"}
+    assert set(_unread_reasons(sites, _genome_ctx([150], scope=CallsetScope.TARGETED)).values()) == {"restoration_off"}
 
 
 def test_a_possible_result_drops_the_panel_line_that_restates_its_heading() -> None:

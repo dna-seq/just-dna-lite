@@ -3497,7 +3497,7 @@ def test_one_copy_of_each_mirror_letter_is_one_copy_whichever_strand(genotype: l
         assert v["effect_copies"] is None and not v.get("effect_bar")
         return
     # The bar says why it stands where the key says no bar stands (the lead, 2026-12-24), and so does the key.
-    assert v["effect_copies"] == 1 and v["effect_bar"]["text"] == "1.04× the odds, 1 copy whichever strand the study used"
+    assert v["effect_copies"] == 1 and v["effect_bar"]["text"] == "1.043× the odds, 1 copy whichever strand the study used"
     html = _render(other_modules=[_module_data([v])])
     assert "One copy of the version studied, whichever strand was used" in html
     assert "except at a position read as one copy of each of two mirror letters" in re.sub(r"\s+", " ", html)
@@ -3995,12 +3995,36 @@ def test_a_called_result_drops_the_panel_restatement_and_says_shared_sentences_o
     ("NVI", "stroke or mini-stroke"),
     ("something new", None),
 ])
-def test_a_clinical_context_code_is_said_in_words_and_kept_as_the_technical_label(code, words) -> None:
+def test_a_clinical_context_code_is_said_in_words_without_the_code(code, words) -> None:
     text = report_logic.clinical_context_words(code)
     if words is None:
         assert text == code
     else:
-        assert words in text and text.endswith(f"(CPIC: {code})")
+        assert words in text and "CPIC" not in text and code not in text
+
+
+def test_a_result_is_headed_by_the_module_s_plain_line_only_where_every_pair_agrees_on_it() -> None:
+    pair = lambda line, held=False: {"conclusion_concise": line, "not_assessable": held}
+    assert report_logic.plain_result([pair("Switched on less than usual."), pair(None)]) == "Switched on less than usual"
+    assert report_logic.plain_result([pair("Less"), pair("Much less")]) == ""
+    assert report_logic.plain_result([pair("Less"), pair("Much less", held=True)]) == "Less"
+    assert report_logic.plain_result([pair("x" * 200)]) == "" and report_logic.plain_result([]) == ""
+
+
+def test_the_assistant_question_names_no_empty_list_and_repeats_no_sentence() -> None:
+    withheld = {"gene": "CYP2C19", "status": "not_assessable", "readings": [], "sites": [
+        {"rsid": "rs4244285", "chrom": "10", "start": 94781859, "ref": "G", "observed": None, "evidence": "no_call",
+         "dropped": {"qual": 12.4}}]}
+    prompt = report_logic._build_phenotype_ai_prompt("Medicines", withheld)
+    assert "could not be read from my DNA file" in prompt and "possible results" not in prompt
+    assert "reference G): read too weakly to use" in prompt
+    fits = {**withheld, "readings": [{"phenotype": "A", "conclusions": []}, {"phenotype": "B", "conclusions": []}]}
+    assert "possible results: A; B" in report_logic._build_phenotype_ai_prompt("Medicines", fits)
+    shared = "This test reads five places."
+    called = {"gene": "CYP2C19", "status": "called", "phenotype": "P", "sites": [], "readings": [
+        {"phenotype": "P", "conclusions": [f"For a stroke use another drug. {shared}", f"For a heart attack use another drug. {shared}"]}]}
+    prompt = report_logic._build_phenotype_ai_prompt("Medicines", called)
+    assert prompt.count(shared) == 1 and "For a stroke" in prompt and "For a heart attack" in prompt
 
 
 def test_a_pair_repeated_by_drug_rows_is_listed_once() -> None:
@@ -4009,7 +4033,7 @@ def test_a_pair_repeated_by_drug_rows_is_listed_once() -> None:
     assert readings[0]["diplotypes"] == ["*1/*17"]
 
 
-@pytest.mark.parametrize(("value", "shown"), [(1.05, "1.05"), (1.1025, "1.1"), (0.995, "0.995"), (1.004, "1.004"),
+@pytest.mark.parametrize(("value", "shown"), [(1.05, "1.05"), (1.025, "1.025"), (1.02532, "1.03"), (1.1025, "1.1"), (0.995, "0.995"), (1.004, "1.004"),
                                               (4.22, "4.22"), (11.45, "11"), (0.5476, "0.548")])
 def test_a_ratio_in_the_bar_keeps_two_decimals_and_its_side_of_one(value, shown) -> None:
     """eyes_ears 0.2.0 rs612969: the Finding said 1.05, the bar 1.1 (the model reviewer, 2026-12-20)."""
@@ -4333,7 +4357,7 @@ def test_a_module_s_skipped_checks_are_named_with_why(tmp_path) -> None:
         {"name": "m", "display_name": "M", "skipped_checks": found}, {"name": "n", "display_name": "N"},
         {"name": "o", "display_name": "O", "skipped_checks": found[1:2]}])
     cells = [c.split("</td>")[0] for c in html.split('class="cell-wrap skipped-checks">')[1:]]
-    assert "Variant impact agreement</strong> (alphagenome avi): not run" in cells[0]
+    assert "Variant impact agreement</strong> (a comparison with alphagenome avi): not run" in cells[0]
     # A check with nothing to check is counted in one line, named in its tooltip, never a line of its own.
     assert "does not apply" not in cells[0] and "1 other had nothing to check" in cells[0]
     assert 'title="Clinical significance"' in cells[0] and cells[0].count("<strong>") == 2

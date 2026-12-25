@@ -60,6 +60,8 @@ from just_dna_pipelines.annotation.restoration import (
     DROPPED_CALL_COLUMNS,
     FLANK_COLUMN,
     RestorationContext,
+    _absent_sites,
+    _callability_gate,
     restorable_sites,
 )
 
@@ -144,6 +146,9 @@ class SiteEvidence(BaseModel):
     # At a site with no reading, the record the quality filter set aside there, with the caller's own numbers
     # (`restoration.DROPPED_CALL_COLUMNS`): what a page shows as "a weak reading was set aside", never a call.
     dropped: Optional[dict] = None
+    # Why a site has no reading and none was assumed, a key of `restoration.COVERAGE_REASONS`: the page said "either
+    # the module requires proof or nothing nearby was read" of a site neither was true of (2026-12-25).
+    unread_reason: Optional[str] = None
 
 
 StructuralReading = Literal["copy_present", "both_deleted"]
@@ -418,6 +423,23 @@ def _dropped_at_sites(dropped_calls: Optional[pl.LazyFrame], keys: list[str]) ->
     return found
 
 
+def _unread_reasons(sites: pl.DataFrame, context: RestorationContext) -> dict[str, str]:
+    """Why each absent site (`_key`, `chrom`, `start`, `requires_callable`) was not assumed to be the reference: the
+    first of `restorable_sites`' own gates that withheld it, in its order."""
+    if sites.is_empty():
+        return {}
+    if not context.enabled:
+        return {key: "restoration_off" for key in sites["_key"]}
+    reasons: dict[str, str] = {}
+    if context.filtered_out_sites is not None and context.filtered_out_sites.height:
+        kept = _absent_sites(sites.lazy(), context.filtered_out_sites.select("chrom", "start")).collect()
+        reasons |= {key: "quality_filtered" for key in set(sites["_key"]) - set(kept["_key"])}
+        sites = kept
+    passed = set(_callability_gate(sites.lazy(), context).select("_key").collect()["_key"])
+    withheld = "requires_callable" if context.hard_regions is None else "hard_region"
+    return reasons | {key: "no_nearby_call" if key in passed else withheld for key in sites["_key"]}
+
+
 def gather_site_evidence(
     vcf_lf: pl.LazyFrame,
     gene_def: GeneDefinition,
@@ -554,6 +576,8 @@ def gather_site_evidence(
         ).collect()
         for row in eligible.iter_rows(named=True):
             restored[row["_key"]] = int(row[FLANK_COLUMN])
+    unread_reasons = _unread_reasons(
+        still_absent.filter(~pl.col("_key").is_in(list(restored))).select("_key", "chrom", "start", "requires_callable"), context)
 
     evidence: list[SiteEvidence] = []
     for key, meta in sites:
@@ -604,8 +628,8 @@ def gather_site_evidence(
                              matched_by=None, restored_flank_bp=restored[key])
             )
         else:
-            evidence.append(SiteEvidence(**base, observed=None, evidence="no_call",
-                                         matched_by=None, restored_flank_bp=None))
+            evidence.append(SiteEvidence(**base, observed=None, evidence="no_call", matched_by=None,
+                                         restored_flank_bp=None, unread_reason=unread_reasons.get(key, "unexplained")))
     unread = [_site_key(e.chrom, e.start) for e in evidence if e.evidence == "no_call"]
     dropped = _dropped_at_sites(dropped_calls, unread)
     if dropped:
@@ -1180,6 +1204,7 @@ _SITE_STRUCT = pl.Struct(
         "phase_set": pl.Int64,
         "dropped": pl.Struct({"ref": pl.String, "alt": pl.String, "qual": pl.Float64, "filter": pl.String,
                               "GT": pl.String, "GQ": pl.Int64, "DP": pl.Int64, "AD": pl.List(pl.Int64)}),
+        "unread_reason": pl.String,
     }
 )
 _DRUG_STRUCT = pl.Struct(

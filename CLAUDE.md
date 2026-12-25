@@ -774,8 +774,15 @@ clopidogrel rows only because the panel lists five pairs (just-dna-curation's mo
 `tests/test_phenotype_caller.py`. A called result with several clinical contexts says the sentences every
 conclusion opens or ends with once (`factor_conclusions`), drops a panel line that only restates "gene pair: label"
 (`_restates_label`), lists each pair once however many drug rows repeat it, and words CPIC's context codes with the
-code kept after them (`clinical_context_words`); an empty possible-results fold is not shown (drug_response 0.1.0,
-the model reviewer, 2026-12-20). Contract and pilots (ABO, FUT2, APOE,
+code on hover only (`clinical_context_words`); an empty possible-results fold is not shown (drug_response 0.1.0,
+the model reviewer, 2026-12-20). **A result resting partly on assumed positions is marked wherever it is named** (`report_logic.positions_assumed`:
+"partly inferred: 4 of 7 positions assumed", in At a glance, the comparison's gene row and the result's own heading;
+only a wholly assumed one goes to the *Inferred* row), its closing note counts the positions left open with the assumed
+ones, and an unread position says the gate that withheld it (`SiteEvidence.unread_reason`, `_unread_reasons`, the keys
+of `COVERAGE_REASONS`; a run from before 2026-12-25 says it did not record why). A called result is headed by the
+module's concise line with the panel's term after it (`plain_result`) where every confirmed pair has the same line. A
+comparison with gene types alone shows no "0 modules" count and no maps (the module seat's review of drug_response
+0.1.3, 2026-12-25). Contract and pilots (ABO, FUT2, APOE,
 HFE): [docs/PHENOTYPE_CALLS.md](docs/PHENOTYPE_CALLS.md). Hom-ref sites reuse
 `restoration.restorable_sites`. `validate_modules` drops a module name discovery does not know without
 an error, so a script that imports discovery before `load_env()` silently runs none of the locally
@@ -1222,7 +1229,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
 - **Each person's column head says what their file is like** (`compare_report.sample_facts`; Anton through the lead,
   2026-12-24): typical depth and the share of records the quality filter set aside, lifted from GRCh37, inferred
   results off and why, a warning sign for a typical depth under `LOW_TYPICAL_DEPTH` (20), a lifted file or inferred
-  results off, the details on hover; the overview's *Who is compared* table carries the same line. Read from the
+  results off, the details on hover; the overview's *Who is compared* table carries the same line. The nearest reference group is folded under *How was this estimated?*, never in the open. Read from the
   cached `sample_qc.json` and the facet record beside the sample, never computed in the report: a sample whose
   quality view was never opened states no depth.
 - **The ancestry models' answers have a tab of their own** (`annotation/ancestry_report.py`,

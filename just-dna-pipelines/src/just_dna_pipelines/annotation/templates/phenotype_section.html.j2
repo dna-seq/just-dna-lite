@@ -34,7 +34,7 @@
 
 {% macro result_headline(gene) -%}
     {%- if gene.status == "called" and gene.tested_change_found is sameas false -%}No tested change found in {{ gene.gene }}
-    {%- elif gene.status == "called" -%}{{ gene.phenotype }}
+    {%- elif gene.status == "called" -%}{% if gene.plain %}{{ gene.plain }} ({{ gene.phenotype }}){% else %}{{ gene.phenotype }}{% endif %}
     {%- elif gene.status == "ambiguous" -%}{{ gene.topic }}: more than one result fits
     {%- elif gene.status == "unknown" -%}{{ gene.gene }} function unknown
     {%- elif gene.status == "not_assessable" -%}{{ gene.topic }}: this file cannot tell
@@ -48,7 +48,19 @@
     {%- elif site.evidence == "restored_hom_ref" -%}
         Not in {{ who.file }}. Read as matching the reference because a variant {{ site.restored_flank_bp }} bp away was read, which suggests this stretch was sequenced. It can also mean this position was not covered.
     {%- else -%}
-        No information in {{ who.file }}, and not inferred: either the module requires proof that this position was read, or nothing nearby was.
+        {%- if site.dropped or site.unread_reason == "quality_filtered" -%}
+        {{ who.File }} has a reading here that was not clear enough to pass the quality filter{% if site.dropped and site.dropped.qual is not none %} (quality {{ "%.0f"|format(site.dropped.qual) }}{% if site.dropped.AD and site.dropped.AD|length == 2 %}; {{ site.dropped.AD[1] }} of {{ site.dropped.AD|sum }} reads show another letter{% endif %}){% endif %}, so it is not used and nothing is assumed.
+        {%- elif site.unread_reason == "hard_region" -%}
+        Not in {{ who.file }}, and nothing is assumed: this stretch of DNA is hard for any test to read, so a missing entry says nothing.
+        {%- elif site.unread_reason == "requires_callable" -%}
+        Not in {{ who.file }}, and nothing is assumed: the module asks for proof that this position was read.
+        {%- elif site.unread_reason == "no_nearby_call" -%}
+        Not in {{ who.file }}, and nothing is assumed: no DNA close enough to it was read.
+        {%- elif site.unread_reason == "restoration_off" -%}
+        Not in {{ who.file }}, and nothing is assumed: with this kind of file a missing entry cannot be taken to mean the usual letters.
+        {%- else -%}
+        No clear reading in {{ who.file }}, and nothing is assumed. This run did not record why.
+        {%- endif -%}
     {%- endif -%}
 {%- endmacro %}
 
@@ -87,7 +99,7 @@
             {% elif gene.status == "unknown" %}
             No position this result reads is listed in {{ who.file }}, so no pair of gene versions is shown for {{ who.you }}.
             {% elif gene.status == "not_assessable" and gene.undecided_sites %}
-            No pair of gene versions is shown: the answer depends on {{ gene.undecided_sites|unique|join(", ") }}, which the module requires to be read and {{ who.file }} does not list.
+            No pair of gene versions is shown: the answer depends on {{ gene.undecided_sites|unique|join(", ") }}, which the module requires to be read, and {{ who.file }} gives no clear reading there.
             {% elif gene.status == "not_assessable" %}
             The pairs below would fit, but at least one depends on something this file cannot show.
             {% else %}
@@ -190,14 +202,21 @@
 </details>
 {% endmacro %}
 
+{#- The mark of a result that rests on assumed positions, wherever the result is named. -#}
+{% macro assumed_badge(assumed, positions) -%}
+    <span class="restored-badge badge-phrase" title="Not listed in the file, so the usual (reference) letters are assumed at these positions">{% if assumed == positions %}inferred{% else %}partly inferred: {{ assumed }} of {{ positions }} positions assumed{% endif %}</span>
+{%- endmacro %}
+
 {#- A result read from positions the file never listed is an inference, not an observation. The doubt belongs to this
     result, so it is visible without a click (docs/REPORT_VOICE.md): the result's last sentence when some positions
     were assumed, and, when every position was (the whole result is inferred), a mark in the title and the sentence
     before the result's text, not after five drug paragraphs (the module seat, 2026-12-23). -#}
 {% macro assumed_note(gene, assumed, who=YOU) %}
+    {% set unread = gene.sites|selectattr("evidence", "equalto", "no_call")|list|length %}
     <p class="trait-text trait-assumed">
-        {% if assumed == gene.sites|length %}{{ who.File }} does not list {% if assumed == 1 %}the position{% else %}any of the {{ assumed }} positions{% endif %} this result reads{% else %}{{ who.File }} does not list {{ assumed }} of the {{ gene.sites|length }} positions this result reads{% endif %}.
-        We read {% if assumed == 1 %}it{% else %}them{% endif %} as the usual letters because DNA close by was read, which is very likely right but not certain: a missing entry can also mean that stretch was not read at all. A lab test can confirm the result.
+        {% if assumed == gene.sites|length %}{{ who.File }} does not list {% if assumed == 1 %}the position{% else %}any of the {{ assumed }} positions{% endif %} this result reads{% elif unread %}{{ who.File }} gives no clear reading at {{ assumed + unread }} of the {{ gene.sites|length }} positions this result reads{% else %}{{ who.File }} does not list {{ assumed }} of the {{ gene.sites|length }} positions this result reads{% endif %}.
+        {% if unread %}{{ unread }} of them {{ "is" if unread == 1 else "are" }} left open{% if gene.status == "called" %}, and every pair of versions that fits the other positions gives this same result{% endif %}. {% endif %}
+        We read {% if unread %}the other {{ assumed if assumed > 1 else "one" }}{% elif assumed == 1 %}it{% else %}them{% endif %} as the usual letters because DNA close by was read, which is very likely right but not certain: a missing entry can also mean that stretch was not read at all. A lab test can confirm the result.
     </p>
 {% endmacro %}
 
@@ -206,7 +225,7 @@
 {% set all_assumed = assumed > 0 and assumed == gene.sites|length and gene.status in ("called", "ambiguous") %}
 <article class="trait-result trait-{{ gene.status }}" id="phenotype-{{ gene.gene }}{{ who.id }}">
     <header class="trait-head">
-        <h4>{{ result_headline(gene) }}{% if all_assumed %} <span class="ui mini blue label" title="Not read from the file: assumed from the usual letters">inferred</span>{% endif %}</h4>
+        <h4>{{ result_headline(gene) }}{% if assumed and gene.status in ("called", "ambiguous") %} {{ assumed_badge(assumed, gene.sites|length) }}{% endif %}</h4>
         <span class="gene-tag">{{ gene_link(gene.gene, " gene") }}</span>
     </header>
 
@@ -261,7 +280,7 @@
             directly{% if gene.structural_evidence %}; we can only read it from where {{ who.file }} has
             positions and where it has none, and here that does not settle it{% endif %}. We do not guess.
             {% elif gene.undecided_sites %}
-            {{ who.File }} has no reading at {{ gene.undecided_sites|unique|join(", ") }}, a position this result must read, and the
+            {{ who.File }} has no clear reading at {{ gene.undecided_sites|unique|join(", ") }}, a position this result must read, and the
             answer depends on it, so no result, gene-version pair or drug advice is given. We do not guess.
             {% if gene.markers_seen %}</p>
         <p class="trait-text">What {{ who.file }} does show, read directly: {% for m in gene.markers_seen %}{{ m }}{% if not loop.last %}; {% endif %}{% endfor %}.
@@ -305,7 +324,7 @@
         <thead><tr><th>Drug</th>{% if has_response %}<th>Expected response</th>{% endif %}{% if has_level %}<th>Evidence</th>{% endif %}{% if has_strength %}<th title="How strongly the guideline makes its recommendation for this result, in the guideline's own word.">Strength of the guideline's recommendation</th>{% endif %}<th>When it applies</th></tr></thead>
         <tbody>
         {% for d in gene.drug_rows %}
-            <tr><td>{{ d.drug }}</td>{% if has_response %}<td>{{ d.response or "not stated" }}</td>{% endif %}{% if has_level %}<td>{{ d.evidence_level or "not stated" }}</td>{% endif %}{% if has_strength %}<td>{{ (d.recommendation_strength or "not stated") | replace("_", " ") }}</td>{% endif %}<td class="cell-wrap">{{ d.context_words or d.clinical_context or "not stated" }}</td></tr>
+            <tr><td>{{ d.drug }}</td>{% if has_response %}<td>{{ d.response or "not stated" }}</td>{% endif %}{% if has_level %}<td>{{ d.evidence_level or "not stated" }}</td>{% endif %}{% if has_strength %}<td>{{ (d.recommendation_strength or "not stated") | replace("_", " ") }}</td>{% endif %}<td class="cell-wrap"{% if d.clinical_context and d.context_words != d.clinical_context %} title="CPIC's code for this setting: {{ d.clinical_context }}"{% endif %}>{{ d.context_words or d.clinical_context or "not stated" }}</td></tr>
         {% endfor %}
         </tbody>
     </table>
@@ -437,11 +456,11 @@
             {% for row in tbl.rows %}
             <tr class="pair-{{ row.kind }}">
                 <td>{% if row.kind == "gene" %}<strong>{{ gene_link(row.gene) }}</strong>{% else %}<small class="muted-note">{{ row.gene }}</small>{% endif %}</td>
-                <td>{% if row.kind == "gene" %}<small class="muted-note">The gene's combined result</small>{% else %}{{ row.medicine }}{% if row.setting %}<br><small>{{ row.setting }}</small>{% endif %}{% endif %}</td>
+                <td>{% if row.kind == "gene" %}<small class="muted-note">The gene's combined result</small>{% else %}{{ row.medicine }}{% if row.setting %}<br><small{% if row.code and row.code != row.setting %} title="CPIC's code for this setting: {{ row.code }}"{% endif %}>{{ row.setting }}</small>{% endif %}{% endif %}</td>
                 {% for c in row.cells %}
                 <td class="score-person">{% if c is none %}<small class="muted-note">Not run for {{ comparison_labels[loop.index0] }}</small>
-                    {%- elif row.kind == "gene" %}{% if c.called %}<strong>{{ c.headline }}</strong>{% if c.pair %} <span class="pair-versions" title="The two versions of the gene, one from each parent">{{ c.pair }}</span>{% endif %}{% else %}<span class="pair-undecided">Not decided</span> <small>{{ c.headline }}</small>{% endif %}{% if c.concise %}<br><small>{{ c.concise }}</small>{% endif %}<br><small><a href="#{{ c.anchor }}">{{ comparison_labels[loop.index0] }}'s result in full</a></small>
-                    {%- elif c.response %}{{ c.response }}{% if c.strength %}<br><small class="muted-note">Guideline's recommendation: {{ c.strength }}</small>{% endif %}
+                    {%- elif row.kind == "gene" %}{% if c.called %}<strong>{{ c.headline }}</strong>{% if c.term %} <span class="pair-term">({{ c.term }})</span>{% endif %}{% if c.pair %} <span class="pair-versions" title="The two versions of the gene, one from each parent">{{ c.pair }}</span>{% endif %}{% else %}<span class="pair-undecided">Not decided</span> <small>{{ c.headline }}</small>{% endif %}{% if c.concise %}<br><small>{{ c.concise }}</small>{% endif %}{% if c.called and c.assumed %}<br>{{ assumed_badge(c.assumed, c.positions) }}{% endif %}<br><small><a href="#{{ c.anchor }}">{{ comparison_labels[loop.index0] }}'s result in full</a></small>
+                    {%- elif c.response %}{{ c.response }}{% if c.strength %}<br><small class="muted-note">{% if c.strength in ("none", "no recommendation") %}The guideline gives no recommendation here{% else %}The guideline's advice is rated {{ c.strength }}; what it advises is in <a href="#{{ c.anchor }}">{{ comparison_labels[loop.index0] }}'s result in full</a>{% endif %}</small>{% endif %}
                     {%- elif not c.called %}<small class="muted-note">No answer: the gene's result is not decided</small>
                     {%- else %}<small class="muted-note">The module states no response here</small>{% endif %}</td>
                 {% endfor %}
