@@ -1145,7 +1145,7 @@ def test_scores_asked_for_by_id_are_computed_for_every_person(monkeypatch, tmp_p
 
 def _trait_score(pgs_id: str, percentile: Optional[float], means: str = "A higher score means more of it", **more) -> dict:
     return _score(pgs_id, "Thinking", f"{percentile}" if percentile is not None else "", higher_means=means,
-                  scored={"percentile": percentile}, **more)
+                  **{"scored": {"percentile": percentile}, **more})
 
 
 def test_several_scores_for_one_trait_are_summed_up_per_person() -> None:
@@ -1153,8 +1153,8 @@ def test_several_scores_for_one_trait_are_summed_up_per_person() -> None:
     one = [_trait_score("PGS000001", 90.4), _trait_score("PGS000002", 86.9), _trait_score("PGS000003", 98.0)]
     two = [_trait_score("PGS000001", 38.1), _trait_score("PGS000002", 74.8), _trait_score("PGS000003", 99.2)]
     summary, = report_logic.score_summaries([one, two, [_trait_score("PGS000001", None)]], ["Zoe", "Adam", "Kim"])
-    assert [(p["label"], p["low"], p["high"], p["middle"], p["count"]) for p in summary["people"]] == [
-        ("Zoe", 87, 98, 90, 3), ("Adam", 38, 99, 75, 3), ("Kim", None, None, None, 0)]        # the page's order, no rank
+    assert [(p["label"], p["low"], p["high"], p["count"]) for p in summary["people"]] == [
+        ("Zoe", 87, 98, 3), ("Adam", 38, 99, 3), ("Kim", None, None, 0)]        # the page's order, no rank
     assert summary["count"] == 3 and summary["left_out"] == 0
     assert report_logic.score_summaries([one[:1], two[:1]], ["Zoe", "Adam"]) == []             # one score needs none
 
@@ -1173,7 +1173,21 @@ def test_the_summary_opens_the_score_block_before_the_charts() -> None:
     summaries = report_logic.score_summaries(each, ["Zoe", "Adam"])
     html = template.render(pgs_mod={"module_name": "m", "pgs_scores": [], "pgs_compare": compare_report.compare_scores(each),
                                     "score_summaries": summaries, "people": [{"label": "Zoe"}, {"label": "Adam"}]})
-    assert "30 to 95, middle 62" in html and html.index("score-summary") < html.index('class="score-chart"')
+    assert "30 to 95<" in html and "middle" not in html and html.index("score-summary") < html.index('class="score-chart"')
+
+
+def test_the_summary_says_weak_scores_are_weak_and_agreement_is_no_certainty() -> None:
+    """It read as a ranking by intelligence: a narrow range looked certain (cognitive_intelligence 3.0.2, 2026-12-25)."""
+    template = report_logic.report_environment().get_template("module_pgs_scores.html.j2")
+    def block(label: str) -> str:
+        rows = [_trait_score(f"PGS00000{n}", 96.0 + n, scored={"percentile": 96.0 + n, "quality_label": label if n == 1 else "Low"}) for n in (1, 2)]
+        page = template.render(pgs_mod={"module_name": "m", "pgs_scores": [], "pgs_compare": compare_report.compare_scores([rows, rows]),
+                                        "score_summaries": report_logic.score_summaries([rows, rows], ["Zoe", "Adam"]),
+                                        "people": [{"label": "Zoe"}, {"label": "Adam"}]})
+        return page.split('class="score-summary"')[1].split('class="score-ranges"')[0]
+    weak, strong = block("Moderate"), block("High")
+    assert "weak evidence" in weak and "no certainty" in weak and "no ranking" in weak
+    assert "weak evidence" not in strong and "1 of these 2 scores is rated High" in strong and "no certainty" in strong
 
 
 def test_a_sample_without_results_is_refused_and_no_page_is_written(tmp_path) -> None:

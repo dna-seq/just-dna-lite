@@ -10,7 +10,6 @@ import csv
 import json
 import math
 import re
-import statistics
 import urllib.parse
 from pathlib import Path
 from typing import Optional
@@ -2008,7 +2007,11 @@ def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
     no_unit = ""
     if kind == "log-ratio":
         words = ratio_words(measure)
-        times = lambda x: f"{_ratio_number(math.exp(x))}× {words}"  # noqa: E731
+        # The study's own figure for a genotype keeps its digits from 10 up: "11×" stood beside the module's "11.45×" for
+        # two copies of factor V Leiden (the module seat's thrombophilia review, 2026-12-25). A figure added up here from
+        # a per-copy one is no study's, and stays at two.
+        ratio = lambda v: f"{v:.4g}" if model is not None and 10 <= v < 1000 else _ratio_number(v)  # noqa: E731
+        times = lambda x: f"{ratio(math.exp(x))}× {words}"  # noqa: E731
     else:
         # A bare "-0.014, 1 copy" says nothing of what was measured: where the module gives no unit, so does the line
         # (the lead, Bones, 2026-12-25).
@@ -5798,12 +5801,14 @@ def build_report_context(
         }
 
 
-_FEWER_MEANING = re.compile(r"^A higher score means (?:an? )?(?:less|lower|fewer|reduced|smaller)\b", re.IGNORECASE)
+_FEWER_MEANING = re.compile(r"^A higher score (?:means|went with) (?:an? )?(?:less|lower|fewer|reduced|smaller)\b", re.IGNORECASE)
 
 
 def score_summaries(scores_each: list[list[dict]], labels: list[str]) -> list[dict]:
-    """For each trait with two or more scores, one line per person across them: the lowest, highest and middle
-    percentile, and each score's place on the 0 to 100 line.
+    """For each trait with two or more scores, one line per person across them: the lowest and highest percentile,
+    and each score's place on the 0 to 100 line. No middle figure: beside weak scores it read as the answer, and the
+    block as a ranking by intelligence (the review of cognitive_intelligence 3.0.2, 2026-12-25). ``strong`` counts the
+    scores just-prs rates High in someone's file, so the block can say that the others are weak evidence.
 
     Anton opened the first of five intelligence charts and took it for the answer ("I am confused why figures change
     so much from previous results where Livia was the smartest", 2026-12-25). Only scores whose direction is curated
@@ -5820,10 +5825,12 @@ def score_summaries(scores_each: list[list[dict]], labels: list[str]) -> list[di
                 left_out.setdefault(title.casefold(), set()).add(row["pgs_id"])
                 continue
             fewer = bool(_FEWER_MEANING.match(str(row.get("higher_means") or "")))
-            trait = traits.setdefault((title.casefold(), fewer), {"title": title, "fewer": fewer, "ids": [],
+            trait = traits.setdefault((title.casefold(), fewer), {"title": title, "fewer": fewer, "ids": [], "strong": set(),
                                                                 "each": [[] for _ in labels]})
             if row["pgs_id"] not in trait["ids"]:
                 trait["ids"].append(row["pgs_id"])
+            if str((row.get("scored") or {}).get("quality_label") or "").strip().casefold() == "high":
+                trait["strong"].add(row["pgs_id"])
             percentile = (row.get("scored") or {}).get("percentile")
             if row.get("status") == "assessed" and percentile not in (None, ""):
                 trait["each"][slot].append({"pgs_id": row["pgs_id"], "percentile": float(percentile)})
@@ -5835,9 +5842,9 @@ def score_summaries(scores_each: list[list[dict]], labels: list[str]) -> list[di
         for label, points in zip(labels, trait["each"]):
             values = sorted(p["percentile"] for p in points)
             people.append({"label": label, "points": sorted(points, key=lambda p: p["percentile"]), "count": len(values),
-                           "low": round(values[0]) if values else None, "high": round(values[-1]) if values else None,
-                           "middle": round(statistics.median(values)) if values else None})
+                           "low": round(values[0]) if values else None, "high": round(values[-1]) if values else None})
         summaries.append({"title": trait["title"], "fewer": trait["fewer"], "count": len(trait["ids"]), "people": people,
+                          "strong": len(trait["strong"]),
                           "left_out": len(left_out.get(key, ()))})
     return summaries
 

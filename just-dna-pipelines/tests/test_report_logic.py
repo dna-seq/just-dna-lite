@@ -4749,3 +4749,13 @@ def test_a_score_is_joined_to_the_one_section_about_its_trait() -> None:
     # LDL has only a mixed section, triglycerides two of its own, the last score states no trait: none is guessed.
     assert all("section_title" not in s for s in scores[1:]) and all("scores" not in g for g in groups[1:])
     report_logic.link_scores_to_sections("lipid", None, scores)
+
+
+def test_a_study_s_figure_for_two_copies_keeps_its_digits() -> None:
+    """Factor V Leiden, two copies: the cell read "11×" beside the module's "11.45×" (thrombophilia 3.0.7, 2026-12-25)."""
+    row = {"effect_measure": "OR", "effect_allele": "T", "effect_unit": ""}
+    two = report_logic._effect_bar_text(row, 2, math.log(11.45), "log-ratio", frozenset({2}))
+    assert two.startswith("11.45× the odds for carriers of two copies")
+    assert report_logic._effect_bar_text(row, 1, math.log(4.22), "log-ratio", frozenset({1})).startswith("4.22× the odds")
+    # A figure added up from a per-copy one is not the study's, and claims no such precision.
+    assert "11.45" not in report_logic._effect_bar_text(row, 2, math.log(11.45) / 2, "log-ratio")

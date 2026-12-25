@@ -1250,8 +1250,11 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   *Polygenic scores* tab keeps what no module covers and the web UI's checkpoint. A section with scores links to them
   under its heading. `plain_module_title` keeps "Your genes and ..." out of tabs and headings.
 - **Several scores for one trait open with one line per person across them** (`report_logic.score_summaries`, the
-  `score_summary_views` macro; Anton, 2026-12-25, who read the first of five intelligence charts as the answer): lowest,
-  highest and middle percentile and a dot per score, before the charts, in the page's order of people, never ranked. Only
+  `score_summary_views` macro; Anton, 2026-12-25, who read the first of five intelligence charts as the answer): lowest
+  and highest percentile and a dot per score, before the charts, in the page's order of people, never ranked, no middle
+  figure; the block says whether any score is rated High, that the rest are weak evidence about one person, and that
+  agreement is no certainty (cognitive_intelligence 3.0.2's review, 2026-12-25). A trait name that promises more than its
+  test is said plainly (`module_prs.plain_trait`: "fluid intelligence score" is a reasoning test). Only
   scores with a curated direction are read together, "less of it" scores apart; the unchecked ones are counted and named so.
   `compare-report` refuses a sample folder without `modules/manifest.json`. A study dot's axis is its own table's (one per
   category), and a hover text names no data field (`without_field_names`). Tests: `tests/test_compare_report.py`,

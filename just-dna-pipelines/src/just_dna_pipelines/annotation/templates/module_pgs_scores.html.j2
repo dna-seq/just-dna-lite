@@ -10,14 +10,14 @@
 {% for t in summaries or [] %}
 <div class="score-summary" data-score-summary="{{ t.title }}">
     <h4>{{ t.title }}: {{ t.count }} scores read together</h4>
-    <p>These scores come from different studies or methods and can disagree widely. Neither one score nor the middle value settles how {% if t.people | length > 1 %}people differ{% else %}you compare{% endif %}; a wide range means the answer is uncertain.{% if t.fewer %} In these scores a higher percentile means less of the trait.{% endif %}{% if t.left_out %} {{ t.left_out }} more {{ "score is" if t.left_out == 1 else "scores are" }} not counted here, because nobody has checked what a higher score means in {{ "it" if t.left_out == 1 else "them" }}.{% endif %}</p>
+    <p>{% if not t.strong %}<strong>These scores are weak evidence about one person.</strong> None of them is rated High for trust here, and a place on the line below does not measure {{ "anyone's" if t.people | length > 1 else "your" }} trait.{% else %}<strong>A score's place does not measure {{ "anyone's" if t.people | length > 1 else "your" }} trait.</strong> {{ t.strong }} of these {{ t.count }} scores {{ "is" if t.strong == 1 else "are" }} rated High for trust.{% endif %} A wide range means the scores disagree. A narrow one is no certainty either: scores built from the same people's data can be wrong together.{% if t.people | length > 1 %} This is no ranking of people.{% endif %} What each score can and cannot tell stands under its chart.{% if t.fewer %} In these scores a higher percentile means less of the trait.{% endif %}{% if t.left_out %} {{ t.left_out }} more {{ "score is" if t.left_out == 1 else "scores are" }} not counted here, because nobody has checked what a higher score means in {{ "it" if t.left_out == 1 else "them" }}.{% endif %}</p>
     <div class="score-ranges" role="list">
     {% for p in t.people %}
         <div class="score-range" role="listitem">
             <strong>{{ p.label }}</strong>
             {% if p.count %}
             <span class="score-line" aria-hidden="true"><span class="score-span" style="left: {{ p.low }}%; width: {{ p.high - p.low }}%"></span>{% for d in p.points %}<i style="left: {{ d.percentile | round(1) }}%" title="{{ d.pgs_id }}: {{ d.percentile | round | int }}"></i>{% endfor %}</span>
-            <span class="score-words">{% if p.count > 1 %}{{ p.low }} to {{ p.high }}, middle {{ p.middle }}{% else %}{{ p.low }}, one score only{% endif %}{% if p.count > 1 and p.count < t.count %} ({{ p.count }} scores){% endif %}</span>
+            <span class="score-words">{% if p.count > 1 %}{{ p.low }} to {{ p.high }}{% else %}{{ p.low }}, one score only{% endif %}{% if p.count > 1 and p.count < t.count %} ({{ p.count }} scores){% endif %}</span>
             {% else %}<span class="score-words muted-note">Not scored</span>{% endif %}
         </div>
     {% endfor %}
