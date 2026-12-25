@@ -8,7 +8,6 @@ into ``<sample>/vcf_exports/``. The combined export reads every call of the geno
 
 from __future__ import annotations
 
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -29,7 +28,6 @@ def run_export(job_dir: Path) -> JobRecord:
         raise ValueError(f"job {record.job_id} is not a VCF export job")
     export = record.vcf_export
     folder = get_user_output_dir() / export.sample_id
-    record.pid = os.getpid()
     record.status = "running"
     record.started_at = utc_now()
     entry = record.samples[0]

@@ -34,6 +34,7 @@ from just_vcf.ancestry.pca import PcaPanel, load_pca_panel, panel_paths, project
 from just_vcf.ancestry.sites import facet_of, site_dosages
 
 from just_dna_pipelines.ancestry.models import FINE_POPULATIONS, LABEL_MERGES
+from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, chip_refusal
 
 PANEL = "hgdp_1kg"
 ASSEMBLY = "GRCh38"
@@ -371,7 +372,10 @@ def read_panel_dosage(normalized: Path, panel: PcaPanel) -> PanelDosage:
     whole_genome = True
     if absence == "weak_reference":
         share = sample.calls.select(pl.struct("chrom", "pos").n_unique()).collect().item() / panel.sites.height
-        if share < MIN_WHOLE_GENOME_SITE_SHARE:
+        # A genotyping chip is no whole genome however many of the panel's sites it lists: a position it does
+        # not list was not tested (`restoration.chip_refusal`, the record beside the parquet), so the share
+        # rule is not what decides for it.
+        if share < MIN_WHOLE_GENOME_SITE_SHARE or chip_refusal(normalized.with_name(VCF_FACET_NAME)):
             whole_genome = False
             sample = sample.model_copy(update={
                 "facets": sample.facets.with_columns(pl.lit("unknown").alias("absence_means")),

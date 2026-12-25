@@ -34,9 +34,13 @@ def upload_zone() -> rx.Component:
             },
             multiple=True,
             accept={
+                # A VCF, or a genotyping-chip export (23andMe, AncestryDNA) as text, gzipped or the zip as
+                # downloaded; what a file holds is read on upload (`input_formats.recognise`), not taken from its name.
                 "application/vcf": [".vcf", ".vcf.gz"],
                 "text/vcf": [".vcf", ".vcf.gz"],
-                "application/gzip": [".vcf.gz"],
+                "application/gzip": [".vcf.gz", ".txt.gz"],
+                "text/plain": [".txt"],
+                "application/zip": [".zip"],
             },
         ),
         rx.el.div(

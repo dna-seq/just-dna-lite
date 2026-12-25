@@ -3,7 +3,10 @@
 
 An upload is written under ``<input>/<user>/<file name>`` through a temp name in the same folder and renamed once
 complete, so a listing never shows half a file, and registered as a ``user_vcf_source`` materialization of its
-partition ``<user>/<sample>``, the record the Reflex UI writes and reads. A delete removes the VCF only, as the
+partition ``<user>/<sample>``, the record the Reflex UI writes and reads. The file is a VCF or a genotyping-chip
+export (`input_formats`): a name the app does not look at is refused, and a chip-named file (``.txt``,
+``.txt.gz``, ``.zip``) is read for what it holds before it is placed, so a text file that is no genotype file is
+never listed as a genome (`NotASample`, whose message is the sentence to show). A delete removes the VCF only, as the
 Reflex UI does: the sample's outputs and reports stay, and a cohort that lists it says so (``Cohort.missing``).
 """
 
@@ -26,15 +29,26 @@ from just_dna_pipelines.annotation.resources import (
     get_user_input_dir,
     validate_zenodo_record,
 )
+from just_dna_pipelines.input_formats import (
+    INPUT_SUFFIXES,
+    describe_unreadable,
+    is_candidate_name,
+    is_vcf_name,
+    recognise,
+    sample_file_for,
+    sample_stem,
+)
+from just_dna_pipelines.family import FAMILY_KEYS, FamilyLabels, FamilyRole, normal_role
 from just_dna_pipelines.module_config import get_immutable_config
 
-VCF_SUFFIXES = (".vcf", ".vcf.gz")
 DETAIL_TEXT_MAX = 200
 NOTES_MAX = 4000
 
 #: The details a person edits, under the keys the Reflex UI writes to ``user_vcf_source`` (`_build_dagster_metadata`;
 #: ``notes`` is stored as ``description``, custom fields as ``custom_metadata`` plus one ``custom/<key>`` each).
 DETAIL_KEYS = ("species", "reference_genome", "subject_id", "sex", "tissue", "study_name", "vcf_sample")
+#: A sample id (``user/sample``) or nothing: a pedigree link names another sample.
+SAMPLE_LINK_PATTERN = r"^$|^[^/\\]+/[^/\\]+$"
 
 
 class SampleDetails(BaseModel):
@@ -50,6 +64,17 @@ class SampleDetails(BaseModel):
                             description="The sample column to read when the VCF holds several samples")
     notes: str = Field("", max_length=NOTES_MAX)
     custom_fields: dict[str, str] = Field(default_factory=dict)
+    # Family labels (`just_dna_pipelines.family`): what the person says of the sample's place in a family. The
+    # relatedness check sets them against the DNA. Records written before them read as empty.
+    family_id: str = Field("", max_length=DETAIL_TEXT_MAX, description="Free text; samples of one family share it")
+    family_role: FamilyRole = Field("", description="father, mother, child, sibling, grandparent, other_relative, "
+                                    "unrelated, unknown, or empty")
+    family_note: str = Field("", max_length=DETAIL_TEXT_MAX, description="Free text beside the role")
+    father: str = Field("", max_length=DETAIL_TEXT_MAX, description="The father's sample id (user/sample), or empty")
+    mother: str = Field("", max_length=DETAIL_TEXT_MAX, description="The mother's sample id (user/sample), or empty")
+
+    def family(self) -> FamilyLabels:
+        return FamilyLabels(**{key: getattr(self, key) for key in FAMILY_KEYS})
 
 
 class SampleDetailsChange(BaseModel):
@@ -64,6 +89,13 @@ class SampleDetailsChange(BaseModel):
     vcf_sample: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
     notes: Optional[str] = Field(None, max_length=NOTES_MAX)
     custom_fields: Optional[dict[str, str]] = None
+    family_id: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
+    family_role: Optional[FamilyRole] = None
+    family_note: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
+    father: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX, pattern=SAMPLE_LINK_PATTERN)
+    mother: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX, pattern=SAMPLE_LINK_PATTERN)
+
+
 COPY_CHUNK_BYTES = 8 * 1024 * 1024
 
 
@@ -71,8 +103,33 @@ class SampleExists(FileExistsError):
     """A sample of that file name is already in the user's folder."""
 
 
-class NotAVcf(ValueError):
-    """The file name does not end in .vcf or .vcf.gz."""
+class NotASample(ValueError):
+    """The file is not one the app takes as a sample: its name is none it looks at, or (a chip-named file) its
+    content is no genotype file in an accepted format. The message is the sentence to show."""
+
+
+NAMES_TAKEN = (
+    "The app takes a VCF (.vcf, .vcf.gz) or a genotyping-chip export of 23andMe or AncestryDNA "
+    "(.txt, .txt.gz, or the .zip as downloaded)"
+)
+
+
+#: The most a chip-named upload (.txt, .txt.gz, .zip) may hold. The largest export seen is 19 MB of text
+#: (docs/CHIP_FILES.md); a text file or archive far over it is no chip export, and is not written to disk whole
+#: before its content is read. A VCF has no such cap: a whole genome's is gigabytes.
+MAX_CHIP_UPLOAD_BYTES = 200 * 1024 * 1024
+
+
+def _copy_capped(source: BinaryIO, out: BinaryIO, filename: str) -> None:
+    written = 0
+    while chunk := source.read(1024 * 1024):
+        written += len(chunk)
+        if written > MAX_CHIP_UPLOAD_BYTES:
+            raise NotASample(
+                f"{filename} is larger than {MAX_CHIP_UPLOAD_BYTES // (1024 * 1024)} MB, which no genotyping-chip "
+                f"export is. {NAMES_TAKEN}."
+            )
+        out.write(chunk)
 
 
 def vcf_path(user: str, filename: str) -> Path:
@@ -80,18 +137,32 @@ def vcf_path(user: str, filename: str) -> Path:
 
 
 def store_upload(user: str, filename: str, source: BinaryIO, replace: bool = False) -> Path:
-    """Copy *source* to the user's folder under *filename*; NotAVcf, or SampleExists unless *replace*."""
-    if not filename.endswith(VCF_SUFFIXES):
-        raise NotAVcf(filename)
+    """Copy *source* to the user's folder under *filename*; NotASample, or SampleExists unless *replace*.
+
+    One sample has one file: a name that would be the sample another file of the folder already is (``a.txt``
+    beside ``a.vcf``) is SampleExists whatever *replace* says, since replacing would leave both.
+    """
+    if not is_candidate_name(filename):
+        raise NotASample(f"{filename!r} is not taken by its name. {NAMES_TAKEN}.")
     target = vcf_path(user, filename)
     if target.exists() and not replace:
         raise SampleExists(filename)
+    other = sample_file_for(target.parent, sample_stem(filename))
+    if other is not None and other.name != filename:
+        raise SampleExists(other.name)
     target.parent.mkdir(parents=True, exist_ok=True)
     # A name per upload: two uploads of one file name once wrote into one shared partial file (the review, 2026-12-22).
     partial = target.with_name(f".{filename}.{uuid.uuid4().hex}.uploading")
     try:
         with partial.open("wb") as out:
-            shutil.copyfileobj(source, out, COPY_CHUNK_BYTES)
+            if is_vcf_name(filename):
+                shutil.copyfileobj(source, out, COPY_CHUNK_BYTES)
+            else:
+                _copy_capped(source, out, filename)
+        # A VCF's name is taken on its word, as ever (normalization reads it). Any other name says nothing of
+        # the content, so the content is read now, and a file that is no accepted genotype file is not kept.
+        if not is_vcf_name(filename) and not recognise(partial):
+            raise NotASample(describe_unreadable(partial, shown_as=filename))
         if replace:
             partial.replace(target)
         else:
@@ -188,6 +259,8 @@ def _details_of(metadata: dict[str, Any]) -> SampleDetails:
         custom = {k[len("custom/"):]: v for k, v in metadata.items() if k.startswith("custom/")}
     return SampleDetails(
         **{k: str(metadata.get(k) or "") for k in DETAIL_KEYS},
+        **{k: str(metadata.get(k) or "") for k in FAMILY_KEYS if k != "family_role"},
+        family_role=normal_role(metadata.get("family_role")),
         notes=str(metadata.get("description") or ""),
         custom_fields={str(k): str(v) for k, v in custom.items()},
     )
@@ -226,7 +299,7 @@ def member_species(sample_ids: Iterable[str]) -> dict[str, Optional[str]]:
     scores, a chart or a comparison asks of its members."""
     ids = list(dict.fromkeys(sample_ids))
     saved = species_by_partition(ids)
-    return {m: saved[m] or next((c for suffix in VCF_SUFFIXES
+    return {m: saved[m] or next((c for suffix in INPUT_SUFFIXES
                                  if (c := configured_species(m.split("/", 1)[-1] + suffix))), "") or None
             for m in ids}
 
@@ -259,7 +332,7 @@ def write_details(partition_key: str, change: SampleDetailsChange) -> SampleDeta
     ensure_dagster_home()
     with DagsterInstance.get() as instance:
         metadata = _latest_source_metadata(instance, partition_key)
-        for key in DETAIL_KEYS:
+        for key in (*DETAIL_KEYS, *FAMILY_KEYS):
             value = getattr(change, key)
             if value is not None:
                 metadata[key] = value.strip()

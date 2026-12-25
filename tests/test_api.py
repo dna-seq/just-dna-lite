@@ -22,6 +22,7 @@ import subprocess
 import sys
 import threading
 import time
+import zipfile
 from collections.abc import Iterator
 from datetime import date, timedelta
 from concurrent.futures import ThreadPoolExecutor
@@ -44,6 +45,15 @@ from typer.testing import CliRunner
 
 from just_dna_pipelines.lite_mcp import cohort_prs, cohorts, examples, prs_catalog, sample_qc
 from just_dna_lite.api import sample_files, table_filters
+from just_dna_pipelines import input_formats
+from just_dna_pipelines.annotation import utils as annotation_utils
+from just_dna_pipelines.annotation.normalization import normalize_vcf
+from just_dna_pipelines.module_config import QualityFilters
+import just_vcf
+from just_vcf.loaders import vcf as just_vcf_vcf_loader
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "just-dna-pipelines" / "tests"))
+import chip_files  # noqa: E402 - the synthetic chip exports and their two-assembly reference
 from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_comparison_file, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
@@ -78,6 +88,7 @@ POLL_SECONDS = 0.05
 EXPECTED_ROUTES = {
     ("GET", "/api/status"),
     ("GET", "/api/samples"),
+    ("GET", "/api/samples/formats"),
     ("GET", "/api/species"),
     ("GET", "/api/samples/{user}/{sample}/species"),
     ("GET", "/api/samples/{user}/{sample}/reports"),
@@ -164,6 +175,10 @@ EXPECTED_ROUTES = {
     ("POST", "/api/samples/{user}/{sample}/ancestry"),
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/ancestry"),
     ("POST", "/api/users/{user}/cohorts/{cohort_id}/ancestry"),
+    # Relatedness and family labels (tests/test_api_kinship.py).
+    ("GET", "/api/kinship/vocabulary"),
+    ("GET", "/api/users/{user}/cohorts/{cohort_id}/kinship"),
+    ("POST", "/api/users/{user}/cohorts/{cohort_id}/kinship"),
 }
 
 
@@ -974,7 +989,8 @@ def test_two_records_whose_vcfs_share_a_file_name_each_import_their_own_bytes(ho
 def test_a_zenodo_import_fails_with_the_reason_and_changes_nothing(home: Path, zenodo: FakeZenodo) -> None:
     zenodo.add("10", {"a.vcf": VCF_BYTES}, access="restricted")
     zenodo.add("11", {"b.vcf": VCF_BYTES}, licence="other-closed")
-    zenodo.add("12", {"notes.txt": b"no genome here"})
+    zenodo.add("12", {"notes.txt": b"no genome here"})       # named as a chip export is, and no genotype file
+    zenodo.add("15", {"README.md": b"notes", "figure.png": b"\x89PNG"})   # nothing the app would look at
     zenodo.add("13", {"mine.vcf": VCF_BYTES})
     zenodo.add("14", {"cut.vcf": VCF_BYTES})
     zenodo.stated_size["cut.vcf"] = len(VCF_BYTES) + 1
@@ -983,13 +999,15 @@ def test_a_zenodo_import_fails_with_the_reason_and_changes_nothing(home: Path, z
     before = mine.read_bytes()
 
     reasons = {}
-    for number in ("10", "11", "12", "13", "14", "99"):
+    for number in ("10", "11", "12", "15", "13", "14", "99"):
         done = _import("alice", number)
         assert (done.status, done.samples[0].status) == ("failed", "failed"), number
         reasons[number] = done.samples[0].error
     assert "not open-access" in reasons["10"]
     assert "other-closed" in reasons["11"]
-    assert "does not contain a .vcf" in reasons["12"]
+    # Read for what it holds once fetched, never taken by its name; the sentence says what it is not.
+    assert "notes.txt is not a genotype file" in reasons["12"] and "23andMe export" in reasons["12"]
+    assert "does not contain a .vcf" in reasons["15"]
     assert "already has a file named mine.vcf; it was not replaced" in reasons["13"]
     assert "states" in reasons["14"] and "start the import again" in reasons["14"]
     assert reasons["99"].startswith("Zenodo has no record 99")         # plain words, no exception class or URL
@@ -1027,6 +1045,149 @@ def test_an_uploaded_vcf_becomes_a_listed_sample_registered_as_the_reflex_ui_reg
     for name in ("notes.txt", "child.vcf.zip", ".hidden.vcf"):
         assert client.post("/api/users/alice/samples", files={"file": (name, b"x", "text/plain")}).status_code == 400
     assert sorted(p.name for p in (home / "input" / "alice").iterdir()) == ["child.vcf"]
+
+
+# --- Genotyping-chip exports as samples (input_formats) --------------------------------------------------
+
+
+def _chip_bytes(tmp: Path, layout: str) -> bytes:
+    return chip_files.write_chip(tmp / f"{layout}.txt", layout).read_bytes()
+
+
+def test_the_formats_route_lists_just_vcf_s_vcf_layouts_and_the_chip_exports_run_here(client: TestClient) -> None:
+    served = client.get("/api/samples/formats").json()
+    assert served == [f.model_dump(mode="json") for f in input_formats.accepted_formats()]
+    by_kind = {kind: {f["id"] for f in served if f["kind"] == kind} for kind in ("sequencing", "chip")}
+    assert by_kind["sequencing"] == set(just_vcf_vcf_loader.FORMATS)             # just-vcf's own registry, not a list here
+    assert by_kind["chip"] == set(input_formats.TESTED_CHIP_FORMATS) <= just_vcf.LOADABLE_FORMATS
+    labels = {f["id"]: f["label"] for f in served}
+    assert (labels["23andme"], labels["ancestrydna"], labels["vcf"]) == ("23andMe export", "AncestryDNA export", "VCF")
+    for entry in served:
+        assert "content" in entry["recognised_by"] and entry["file_patterns"] and entry["description"]
+        assert ("not tested" in entry["absent_position"]) == (entry["kind"] == "chip")
+
+
+@pytest.mark.parametrize("layout,name", [("23andme", "genome_Person_v5_Full.txt"), ("ancestrydna", "AncestryDNA.txt"),
+                                         ("23andme", "export.txt.gz"), ("ancestrydna", "dna-data.zip")])
+def test_an_uploaded_chip_export_becomes_a_listed_sample_that_says_it_is_a_chip(
+        client: TestClient, home: Path, tmp_path: Path, layout: str, name: str) -> None:
+    raw = _chip_bytes(tmp_path, layout)
+    if name.endswith(".gz"):
+        body = gzip.compress(raw)
+    elif name.endswith(".zip"):
+        packed = io.BytesIO()
+        with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("AncestryDNA.txt", raw)
+        body = packed.getvalue()
+    else:
+        body = raw
+    sent = client.post("/api/users/alice/samples", files={"file": (name, body, "application/octet-stream")})
+    assert sent.status_code == 201, sent.text
+    info = sent.json()
+    stem = input_formats.sample_stem(name)
+    assert (info["sample_id"], info["input_format"], info["input_kind"]) == (f"alice/{stem}", layout, "chip")
+    assert (home / "input" / "alice" / name).read_bytes() == body
+    assert not list((home / "input" / "alice").glob(".*"))                       # no temp file left
+    listed = {s["sample_id"]: s for s in client.get("/api/samples").json()["samples"]}
+    assert (listed[f"alice/{stem}"]["input_format"], listed[f"alice/{stem}"]["input_kind"]) == (layout, "chip")
+    assert listed[f"alice/{stem}"]["normalized"] is False                        # known from the file's head, before it
+
+
+def test_a_vcf_s_listing_says_sequencing_and_a_record_beside_the_parquet_speaks_first(client: TestClient,
+                                                                                       home: Path) -> None:
+    sent = client.post("/api/users/alice/samples", files={"file": ("child.vcf", VCF_BYTES, "text/plain")})
+    assert sent.json()["input_kind"] == "sequencing" and sent.json()["input_format"] in just_vcf_vcf_loader.FORMATS
+    out = home / "output" / "alice" / "child"
+    out.mkdir(parents=True)
+    # What normalization recorded is what the file was read as: it speaks before the file's head.
+    (out / restoration.VCF_FACET_NAME).write_text(json.dumps({"input_format": "ancestrydna", "input_kind": "chip"}))
+    listed = next(s for s in client.get("/api/samples").json()["samples"] if s["sample_id"] == "alice/child")
+    assert (listed["input_format"], listed["input_kind"]) == ("ancestrydna", "chip")
+    # A record from before the keys existed says nothing of the format: the head is read, as before normalization.
+    (out / restoration.VCF_FACET_NAME).write_text(json.dumps({"assembly_label": "GRCh38", "callset_type": "wgs"}))
+    listed = next(s for s in client.get("/api/samples").json()["samples"] if s["sample_id"] == "alice/child")
+    assert listed["input_kind"] == "sequencing"
+
+
+@pytest.mark.parametrize("name,body,said", [
+    ("notes.txt", b"Shopping list\n- milk\n", "notes.txt is not a genotype file"),
+    ("table.txt", b"gene\tscore\nAPOE\t1.5\n", "table.txt is not a genotype file"),
+    ("photos.zip", b"PK\x05\x06" + b"\x00" * 18, "photos.zip"),          # an empty archive
+    ("genome.csv", b"rsid,chromosome,position,genotype\n", "not taken by its name"),
+    ("genome.bam", b"BAM\x01", "not taken by its name"),
+])
+def test_a_file_that_is_no_genotype_file_is_refused_with_a_sentence_and_not_kept(
+        client: TestClient, home: Path, name: str, body: bytes, said: str) -> None:
+    refused = client.post("/api/users/alice/samples", files={"file": (name, body, "text/plain")})
+    assert refused.status_code == 400, refused.text
+    detail = refused.json()["detail"]
+    assert said in detail and "23andMe" in detail and "VCF" in detail and "Error" not in detail
+    folder = home / "input" / "alice"
+    assert not folder.exists() or not any(folder.iterdir())
+    assert client.get("/api/samples", params={"user": "alice"}).json()["samples"] == []
+
+
+def test_a_chip_layout_not_run_here_is_refused_by_name_on_upload(client: TestClient, home: Path, tmp_path: Path) -> None:
+    bare = chip_files.write_chip(tmp_path / "bare.txt", "23andme", preamble=False).read_bytes()
+    refused = client.post("/api/users/alice/samples", files={"file": ("bare.txt", bare, "text/plain")})
+    assert refused.status_code == 400 and "not been run with" in refused.json()["detail"]
+
+
+def test_one_sample_has_one_file_whatever_its_name(client: TestClient, home: Path, tmp_path: Path) -> None:
+    raw = _chip_bytes(tmp_path, "23andme")
+    assert client.post("/api/users/alice/samples", files={"file": ("me.vcf", VCF_BYTES, "text/plain")}).status_code == 201
+    for replace in ("false", "true"):
+        second = client.post(f"/api/users/alice/samples?replace={replace}", files={"file": ("me.txt", raw, "text/plain")})
+        assert second.status_code == 409 and "me.vcf" in second.json()["detail"]
+    assert sorted(p.name for p in (home / "input" / "alice").iterdir()) == ["me.vcf"]
+
+
+def test_a_zenodo_record_s_chip_export_is_taken_and_its_readme_is_not(client: TestClient, home: Path, tmp_path: Path,
+                                                                      zenodo: FakeZenodo) -> None:
+    raw = _chip_bytes(tmp_path, "ancestrydna")
+    zenodo.add("31", {"README.txt": b"What this record holds.", "AncestryDNA.txt": raw})
+    done = _import("alice", "31")
+    assert (done.status, done.samples[0].sample_id) == ("succeeded", "alice/AncestryDNA"), done.samples[0].error
+    assert sorted(p.name for p in (home / "input" / "alice").iterdir()) == ["AncestryDNA.txt"]
+    listed = next(s for s in catalog.list_samples("alice").samples if s.sample == "AncestryDNA")
+    assert (listed.input_format, listed.input_kind) == ("ancestrydna", "chip")
+    # A VCF in the record is taken before any chip-named file, as before.
+    zenodo.add("32", {"notes.txt": raw, "genome.vcf": VCF_BYTES})
+    assert _import("bob", "32").samples[0].sample_id == "bob/genome"
+
+
+def test_a_stray_text_file_in_the_input_folder_is_no_sample_and_a_chip_export_is(home: Path, tmp_path: Path) -> None:
+    folder = home / "input" / "alice"
+    folder.mkdir(parents=True)
+    (folder / "notes.txt").write_text("not a genome", encoding="utf-8")
+    (folder / "archive.zip").write_bytes(b"not a zip")
+    (folder / ".hidden.txt").write_bytes(_chip_bytes(tmp_path, "23andme"))
+    (folder / "chip.txt").write_bytes(_chip_bytes(tmp_path, "23andme"))
+    (folder / "genome.vcf").write_bytes(VCF_BYTES)
+    assert [p.name for p in input_formats.sample_files(folder)] == ["chip.txt", "genome.vcf"]
+    assert {s.sample_id for s in catalog.list_samples("alice").samples} == {"alice/chip", "alice/genome"}
+    assert set(annotation_utils.discover_vcf_partitions(verbose=False)) == {"alice/chip", "alice/genome"}   # Dagster's
+
+
+def test_the_quality_view_of_a_chip_counts_reference_genotypes_apart_and_calls_it_a_chip(
+        client: TestClient, home: Path, tmp_path: Path) -> None:
+    inputs = chip_files.write_store(tmp_path / "ref")
+    path = home / "input" / "alice" / "chip.txt"
+    chip_files.write_chip(path, "23andme")
+    result = normalize_vcf(path, QualityFilters(pass_filters=["PASS", "."], min_depth=10), home / "output" / "alice" / "chip",
+                           run_tag="t", liftover=inputs)
+    qc = client.get("/api/samples/alice/chip/qc").json()
+    assert (qc["status"], qc["input_format"], qc["input_kind"], qc["callset_scope"]) == ("ready", "23andme", "chip", "chip")
+    assert "genotyping chip" in qc["callset_scope_reason"] and qc["lifted_from"] == "GRCh37"
+    assert qc["chip"] == result.chip
+    assert qc["calls"] == result.row_count == qc["reference_calls"] + qc["snvs"]
+    # The chip's most common row is the reference genotype: read, and no variant of any kind.
+    assert qc["reference_calls"] == result.chip["reference_genotypes"] > 0
+    hom_alt = sum(1 for probe in chip_files.PROBES if probe.kind == "hom_alt")       # the fixture's own count
+    assert (qc["other_variants"], qc["indels"], qc["homozygous_alt"]) == (0, 0, hom_alt)
+    assert qc["depth"]["stated"] == 0 and qc["depth"]["median"] is None             # a chip states no depth
+    preview = client.get("/api/samples/alice/chip/input", params={"filter": "alt:eq:", "limit": 1000}).json()
+    assert preview["table"]["total"] == qc["reference_calls"]                       # the same rows, as the page shows them
 
 
 def test_a_deleted_sample_leaves_its_outputs_and_shows_as_missing_in_its_cohorts(client: TestClient,
@@ -1109,6 +1270,7 @@ def test_just_prs_s_failure_reaches_the_scorer_s_rows_with_its_words(monkeypatch
 
     monkeypatch.setattr(module_prs, "PRSCatalog", FailingCatalog)
     monkeypatch.setattr(module_prs, "_genotypes", lambda normalized: pl.LazyFrame())
+    monkeypatch.setattr(module_prs, "callset_scope", lambda normalized: (module_prs.CallsetScope.WGS, ""))
     rows = module_prs.just_prs_scorer(tmp_path / "n.parquet", ["PGS000027", "PGS000028"], "EUR")
     assert rows == [{"pgs_id": "PGS000027", module_prs.UNSCORED_KEY: "HTTP 404 for the scoring file"},
                     {"pgs_id": "PGS000028", module_prs.UNSCORED_KEY: "just-prs returned no result for it"}]
@@ -1283,7 +1445,9 @@ def test_sample_details_changed_over_http_keep_what_the_reflex_ui_wrote_and_it_r
     assert client.get("/api/samples/alice/s1/details").json() == {
         "species": "", "reference_genome": "", "subject_id": "", "sex": "Female", "tissue": "Blood", "study_name": "",
         "vcf_sample": "",
-        "notes": "", "custom_fields": {"cohort": "A"}}
+        "notes": "", "custom_fields": {"cohort": "A"},
+        # Family labels: a record written before them reads as empty (tests/test_api_kinship.py).
+        "family_id": "", "family_role": "", "family_note": "", "father": "", "mother": ""}
 
     changed = client.patch("/api/samples/alice/s1/details", json={"notes": " Twin of s2 ", "tissue": "Saliva"}).json()
     assert (changed["sex"], changed["tissue"], changed["notes"], changed["custom_fields"]) == (
@@ -1817,12 +1981,16 @@ def test_a_sample_s_sequencing_quality_is_read_from_its_normalized_file_once(
     assert (qc["chrx_het_share"], qc["chry_calls"], qc["mt_calls"]) == (0.5, 1, 1)
     assert qc["callset_scope"] == "targeted" and "below" in qc["callset_scope_reason"]
     assert qc["records_in_vcf"] is None and qc["build"] is None and qc["ancestry"] is None  # not stated: null
+    assert qc["callset_type"] is None                             # no facet record beside the file
 
     assert client.get("/api/samples/alice/s1/qc").json() == qc and computed == ["alice/s1"]   # from the cache
     normalized = folder / "user_vcf_normalized.parquet"
     os.utime(normalized, ns=(normalized.stat().st_atime_ns, normalized.stat().st_mtime_ns + 10**9))
-    client.get("/api/samples/alice/s1/qc")
+    # just-vcf's reading of the file's kind comes with it (docs/EXOMES.md: an exome was only ever "targeted").
+    (folder / restoration.VCF_FACET_NAME).write_text(json.dumps({"assembly_label": "GRCh38", "callset_type": "wes"}))
+    again = client.get("/api/samples/alice/s1/qc").json()
     assert computed == ["alice/s1", "alice/s1"]                     # a new normalized file is read again
+    assert (again["callset_type"], again["callset_scope"], again["build"]) == ("wes", "targeted", "GRCh38")
     assert client.get("/api/samples/alice/nope/qc").status_code == 404
 
 

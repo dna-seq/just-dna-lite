@@ -9,6 +9,7 @@ parquet's shape; on the engine as it was, the shifted spellings match nothing an
 
 from __future__ import annotations
 
+import dataclasses
 import random
 from pathlib import Path
 from typing import Optional
@@ -36,6 +37,7 @@ from just_dna_pipelines.annotation.report_logic import (
     report_environment,
 )
 from just_dna_pipelines.annotation.restoration import (
+    CHIP_REFUSAL,
     EVIDENCE_CALLED,
     EVIDENCE_COLUMN,
     EVIDENCE_RESTORED,
@@ -463,3 +465,45 @@ class TestTheReportSaysHowTheFileWroteIt:
         assert [v["file_spelling"] for v in rows] == ["14:13726595 TATCT>T", None]
         positions = compare_report.compare_positions(rows, 2, ["Rex", "Fido"])
         assert len(positions) == 1, "one position for the two people, not one per spelling"
+
+
+class TestAnArrayCallsetWithAShiftedIndel:
+    """A VCF written from a chip export (`callset_type: array`) is a chip for restoration and a VCF for its
+    records: an indel it spells at another position is read as any VCF's is, and nothing is inferred."""
+
+    def _chip(self, called: list[tuple[str, int]]) -> RestorationContext:
+        return dataclasses.replace(_context(called), chip_refused=CHIP_REFUSAL)
+
+    def test_the_shifted_spelling_is_read_as_the_module_s_row_and_nothing_is_inferred(self, tmp_path):
+        start, ref, alt = ABCB1_SHIFTED
+        other_site = ("14", 20_000_000, "GA", "G")              # a second indel site, nothing of its shape near
+        info = _lead(tmp_path, [ABCB1, other_site])
+        sample = _sample([("14", start, ref, alt, [ref, alt])])
+        context = self._chip([("14", start)])
+        assert not context.enabled                              # a chip never restores
+        lead = _normalize_lead_genotype(pl.scan_parquet(info.weights_url))
+        found = find_respellings(sample, lead)
+        out, _, _ = annotate_vcf_with_module_weights(
+            sample, MODULE, tmp_path / "out.parquet", module_info=info, restoration=context, respellings=found)
+        result = pl.read_parquet(out)
+        rows = result.filter(pl.col("module").is_not_null())
+        assert rows.select("conclusion", EVIDENCE_COLUMN).rows() == [(f"one copy of 14:{ABCB1[1]} GCTAT>G", EVIDENCE_CALLED)]
+        assert (rows["file_start"][0], rows["file_ref"][0], rows["file_alt"][0]) == (start, ref, alt)
+        assert EVIDENCE_RESTORED not in result[EVIDENCE_COLUMN].to_list()
+        reasons = tmp_path / "unread.parquet"
+        coverage = site_coverage(lead, pl.scan_parquet(out), context, reasons_path=reasons, respellings=found)
+        assert (coverage["sites"], coverage["read"], coverage["called"]) == (2, 1, 1)
+        # The site with nothing near is not on the chip: not "restoration off", not an unresolved indel.
+        assert pl.read_parquet(reasons).select("start", "reason").rows() == [(other_site[1], "not_on_chip")]
+        assert (coverage["nearby_indel_unresolved"], coverage["restoration_off"]) == (0, 0)
+
+    def test_an_unresolved_nearby_indel_keeps_its_own_reason_on_a_chip(self, tmp_path):
+        info = _lead(tmp_path, [("7", 100, "CAAA", "CAA")])
+        sample = _sample([("7", 101, "AA", "A", ["AA", "A"]), ("7", 102, "AA", "A", ["AA", "A"])])
+        context = self._chip([("7", 101), ("7", 102)])
+        lead = _normalize_lead_genotype(pl.scan_parquet(info.weights_url))
+        found = find_respellings(sample, lead)
+        out, _, _ = annotate_vcf_with_module_weights(
+            sample, MODULE, tmp_path / "out.parquet", module_info=info, restoration=context, respellings=found)
+        coverage = site_coverage(lead, pl.scan_parquet(out), context, respellings=found)
+        assert (coverage["nearby_indel_unresolved"], coverage["not_on_chip"]) == (1, 0)

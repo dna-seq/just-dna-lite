@@ -428,6 +428,14 @@ def _unread_reasons(sites: pl.DataFrame, context: RestorationContext) -> dict[st
     first of `restorable_sites`' own gates that withheld it, in its order."""
     if sites.is_empty():
         return {}
+    if context.chip_refused:
+        # A genotyping chip: a position its probes disagreed at was read and set aside; any other was not
+        # tested or gave no result (`restoration.site_coverage`'s own two reasons for a chip).
+        set_aside: set[str] = set()
+        if context.filtered_out_sites is not None and context.filtered_out_sites.height:
+            kept = _absent_sites(sites.lazy(), context.filtered_out_sites.select("chrom", "start")).collect()
+            set_aside = set(sites["_key"]) - set(kept["_key"])
+        return {key: "quality_filtered" if key in set_aside else "not_on_chip" for key in sites["_key"]}
     if not context.enabled:
         return {key: "restoration_off" for key in sites["_key"]}
     reasons: dict[str, str] = {}
@@ -922,8 +930,14 @@ def call_gene(
     gene_def: GeneDefinition,
     evidence: list[SiteEvidence],
     structural: Optional[list[StructuralEvidence]] = None,
+    absent_untested: bool = False,
 ) -> PhenotypeCall:
     """The call, withheld where a required site the file did not read could change it (issue 48).
+
+    ``absent_untested`` says the file is a genotyping chip (`RestorationContext.chip_refused`): a position
+    it gives no result at was not tested. The call stands as for any file, but "no tested change found" is
+    then said only when every position of the gene was read: a chip that lacks some of them did not look
+    everywhere the panel looks.
 
     A no_call site is a wildcard for `_call_from_evidence`. At a site the module marks `requires_callable`,
     that let a sample "fit" a listed pair it may not carry: CYP2C19 with rs3758581 unread gave *1/*2 and three
@@ -964,6 +978,8 @@ def call_gene(
     # absence (SLCO1B1 *5/*5 is rs4149056 C/C, Poor Function; the model reviewer, 2026-12-20).
     if call.status == "called" and pairs and call.drug_rows:
         call.tested_change_found = not all(a == b == "*1" for a, b in pairs)
+        if absent_untested and call.tested_change_found is False and any(e.evidence == "no_call" for e in evidence):
+            call.tested_change_found = None
     return call
 
 
@@ -1162,7 +1178,7 @@ def call_phenotype_module(
         for gene, gene_def in definition.genes.items():
             evidence = gather_site_evidence(vcf_lf, gene_def, context, dropped_calls)
             structural = gather_structural_evidence(gene_def, context)
-            call = call_gene(module_name, gene_def, evidence, structural)
+            call = call_gene(module_name, gene_def, evidence, structural, absent_untested=bool(context.chip_refused))
             call.compiler_warnings = definition.compiler_warnings
             calls.append(call)
 

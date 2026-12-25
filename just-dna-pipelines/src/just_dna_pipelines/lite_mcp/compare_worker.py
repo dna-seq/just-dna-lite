@@ -11,7 +11,6 @@ error (which module, and each member's version), unless the request allows it.
 
 from __future__ import annotations
 
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -31,7 +30,6 @@ def run_comparison(job_dir: Path) -> JobRecord:
     if record.kind != "comparison" or record.comparison is None:
         raise ValueError(f"job {record.job_id} is not a comparison job")
     request = record.comparison
-    record.pid = os.getpid()
     record.status = "running"
     record.started_at = utc_now()
     for sample in record.samples:

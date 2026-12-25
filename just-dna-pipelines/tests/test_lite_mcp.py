@@ -290,7 +290,8 @@ def test_job_ids_cannot_address_outside_the_store(bad: str) -> None:
 
 
 EXPECTED_TOOLS = {
-    "status", "list_samples", "list_modules", "install_module", "uninstall_module", "start_annotation",
+    "status", "list_samples", "list_input_formats", "list_modules", "install_module", "uninstall_module",
+    "start_annotation",
     "get_job", "list_jobs", "wait_for_job", "cancel_job", "get_results", "validate_module", "get_variant_rows",
     # cohorts and samples, the HTTP API's functions (`cohort_ops`)
     "list_cohorts", "get_cohort", "create_cohort", "change_cohort", "delete_cohort", "list_example_cohorts",

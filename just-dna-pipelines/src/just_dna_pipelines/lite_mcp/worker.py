@@ -2,17 +2,15 @@
 
 Samples run one after another in this process (each a Dagster ``execute_in_process``), because a
 whole-genome normalization is memory-heavy and two at once is how a laptop starts swapping. Jobs
-queue behind each other for the same reason: a worker waits while an earlier job is still running.
+queue behind each other for the same reason (`lite_mcp.turn`, which starts every kind of worker once its turn has come).
 
 Owns ``job.json`` for its lifetime and rewrites it after every state change.
 """
 
 from __future__ import annotations
 
-import os
 import shutil
 import sys
-import time
 import traceback
 from pathlib import Path
 from typing import Any
@@ -35,7 +33,6 @@ from just_dna_pipelines.lite_mcp.samples import vcf_species
 from just_dna_pipelines.lite_mcp.jobs import (
     JobRecord,
     SampleRun,
-    active_jobs,
     cancel_marker,
     job_dir_of,
     read_job_at,
@@ -44,9 +41,6 @@ from just_dna_pipelines.lite_mcp.jobs import (
     utc_now,
 )
 from just_dna_pipelines.runtime import load_env
-
-POLL_SECONDS = 3.0
-
 
 class SampleResolutionError(ValueError):
     """The requested sample could not be turned into a VCF in a user input directory."""
@@ -107,17 +101,6 @@ def _cancelled(job_dir: Path) -> bool:
     return cancel_marker(job_dir).exists()
 
 
-def _wait_for_turn(record: JobRecord, job_dir: Path) -> bool:
-    """Block while an earlier job is running. False when this job was cancelled meanwhile."""
-    while True:
-        if _cancelled(job_dir):
-            return False
-        earlier = [j for j in active_jobs() if j.job_id != record.job_id and j.created_at < record.created_at]
-        if not earlier:
-            return True
-        time.sleep(POLL_SECONDS)
-
-
 def _clean(value: Any) -> Any:
     return None if value in (None, "", "N/A") else value
 
@@ -158,15 +141,6 @@ def main(job_dir: Path) -> int:
     load_env()
     ensure_dagster_home()
     record = read_job_at(job_dir)
-    record.pid = os.getpid()
-    save_job(record)
-
-    if not _wait_for_turn(record, job_dir):
-        record.status = "canceled"
-        record.finished_at = utc_now()
-        save_job(record)
-        return 0
-
     record.status = "running"
     record.started_at = utc_now()
     save_job(record)

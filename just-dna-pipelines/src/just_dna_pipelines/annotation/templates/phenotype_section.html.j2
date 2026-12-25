@@ -56,6 +56,8 @@
         Not in {{ who.file }}, and nothing is assumed: the module asks for proof that this position was read.
         {%- elif site.unread_reason == "no_nearby_call" -%}
         Not in {{ who.file }}, and nothing is assumed: no DNA close enough to it was read.
+        {%- elif site.unread_reason == "not_on_chip" -%}
+        Not in {{ who.file }}, and nothing is assumed: the genotyping chip did not test this place or gave no result there.
         {%- elif site.unread_reason == "restoration_off" -%}
         Not in {{ who.file }}, and nothing is assumed: with this kind of file a missing entry cannot be taken to mean the usual letters.
         {%- else -%}
@@ -220,6 +222,18 @@
     </p>
 {% endmacro %}
 
+{#- A result read from a genotyping chip keeps its call and ends with what a chip is (the review, 2026-12-25: one
+    chip read rs429358 as T/T where the person's genome and other chip read C/T, and its report said the reference
+    APOE pair with no caveat, while the genome's correct pair carried one). -#}
+{% macro chip_note(gene, who=YOU) %}
+    <p class="trait-text trait-assumed trait-chip">
+        {{ who.File }} comes from a genotyping chip. A chip reads each position with one probe and without the repeated
+        reads sequencing has, so a single position is sometimes misread, and one misread position can change this
+        result.{% if gene.chip_missing %} The chip also gave no result at {{ gene.chip_missing }} of the {{ gene.sites|length }} positions this result reads.{% endif %}
+        A lab test confirms it.
+    </p>
+{% endmacro %}
+
 {% macro trait_result(gene, who=YOU) %}
 {% set assumed = gene.sites|selectattr("evidence", "equalto", "restored_hom_ref")|list|length %}
 {% set all_assumed = assumed > 0 and assumed == gene.sites|length and gene.status in ("called", "ambiguous") %}
@@ -311,6 +325,7 @@
     {% endif %}
 
     {% if assumed and not all_assumed and gene.status in ("called", "ambiguous") %}{{ assumed_note(gene, assumed, who) }}{% endif %}
+    {% if gene.from_chip and gene.status in ("called", "ambiguous") %}{{ chip_note(gene, who) }}{% endif %}
 
     {#- Only under a decided result: with several pairs fitting, the rows pool every pair's, and "strong" stood under a
         possibility whose text says the guideline gives no advice. A column no row fills is not printed ("not stated"

@@ -57,6 +57,7 @@ from just_dna_pipelines.annotation.restoration import (
     unread_sites_path,
     absence_refusal,
     build_restoration_context,
+    chip_refusal,
     restored_rows,
     site_coverage,
 )
@@ -776,6 +777,8 @@ def annotate_vcf_with_all_modules(
                 "rejected call; normalize the sample again"
             )
         absence_refused = absence_refusal(normalized_parquet_path.with_name(VCF_FACET_NAME))
+        # A chip export lists what the chip read, reference genotypes included: nothing is inferred beyond it.
+        chip_refused = chip_refusal(normalized_parquet_path.with_name(VCF_FACET_NAME))
 
         # Fold contig spellings onto the module's once, here, rather than per module — and on both
         # inputs, since a normalized parquet written before this existed still carries `M` for the
@@ -790,7 +793,7 @@ def annotate_vcf_with_all_modules(
         species_refused = capability_refusal(config.species, "restoration")
         restoration = build_restoration_context(
             vcf_lf, config.restoration_max_flank_bp, filtered_out_lf, filtered_out_unknown, absence_refused,
-            species_refused,
+            species_refused, chip_refused,
         )
         logger.info(
             f"Reference-genotype restoration: "
@@ -800,6 +803,7 @@ def annotate_vcf_with_all_modules(
             + (f"; {restoration.filtered_out_unknown}" if restoration.filtered_out_unknown else "")
             + (f"; {restoration.absence_refused}" if restoration.absence_refused else "")
             + (f"; {restoration.species_refused}" if restoration.species_refused else "")
+            + (f"; {restoration.chip_refused}" if restoration.chip_refused else "")
         )
         if restoration.enabled:
             logger.info(f"Restoration hard-region mask: {restoration.hard_regions_reason}")

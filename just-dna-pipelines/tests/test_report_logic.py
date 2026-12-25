@@ -1472,6 +1472,17 @@ def test_a_null_study_field_renders_empty_not_none(tmp_path: Path) -> None:
     assert all(study[k] == "" for k in ("population", "p_value", "conclusion", "study_design"))
 
 
+@pytest.mark.parametrize(("report_title", "title", "shown"), [
+    ("Your genes and statins", "Statin response genetics", "Statin response genetics"),
+    ("Your genes and medicines", "Your genes and medicines", "Medicines"),
+    ("Your genes and your skin, hair and eye colour", "", "Skin, hair and eye colour"),
+    ("Coronary Artery Disease", "Coronary", "Coronary Artery Disease"),
+    ("", "Eyes and ears", "Eyes and ears"), ("", "", ""),
+])
+def test_no_module_is_headed_your_genes_and(tmp_path: Path, report_title: str, title: str, shown: str) -> None:
+    assert report_logic.plain_module_title(report_title, title) == shown
+
+
 def test_a_paper_with_no_pubmed_id_keeps_its_doi_and_counts_as_a_paper(tmp_path: Path) -> None:
     """Longevity Map writes the id "NONE" for a preprint: its link led to pubmed.ncbi.nlm.nih.gov/NONE (2026-12-25)."""
     pl.DataFrame({"rsid": ["rs1", "rs1"], "pmid": ["NONE", "123"], "doi": ["10.21203/rs.3.rs-1/v1", None]}).write_parquet(
@@ -3149,6 +3160,29 @@ def test_a_modules_own_polygenic_scores_render_in_its_section_apart_from_the_var
     assert "trained in people of East Asian ancestry, not in your ancestry (European)" in table
     variants = section.split('id="module-coronary-pgs"')[0]
     assert "PGS000018" not in variants                                          # never mixed into variant rows
+
+
+def test_one_person_s_assessed_scores_are_drawn_as_charts_over_their_table(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Anton, 2026-12-25: "i need proper distribution charts". A comparison had them, one person's report a table only."""
+    pgs = pl.DataFrame({"pgs_id": ["PGS000018", "PGS000337"], "trait_efo_id": ["EFO_1"] * 2, "match_rate_floor": [0.8, 0.8]})
+    scored = [{"pgs_id": i, "percentile": 82.4, "match_rate": m, "variants_matched": 9, "variants_total": 10,
+               "trait_reported": "Grip"} for i, m in (("PGS000018", 0.95), ("PGS000337", 0.5))]
+    asked: list[dict] = []
+
+    def charts(per_person: dict) -> dict:
+        asked.append(per_person)
+        return {"PGS000018": {"trait": "Grip", "image": "data:image/svg+xml;base64,AAAA", "spec": "{}"}}
+
+    monkeypatch.setattr(report_logic, "score_charts", charts)
+    data = _module_data([_build_variant(_effect_row("rs1", ["C", "T"], 1.2, "OR"), {})])
+    data["pgs_scores"] = module_prs_view(declared_scores(pgs), scored, "EUR")
+    assert report_logic.draw_score_charts([data, {"module_name": "no scores"}]) is True
+    assert [[r["pgs_id"] for r in rows] for rows in asked[0].values()] == [["PGS000018"]]      # under its floor: not drawn
+    html = _render(other_modules=[data], has_score_charts=True)
+    assert html.count('<figure class="score-chart"') == 1 and 'marked "You"' in html
+    assert html.index('class="score-chart-spec"') < html.index('class="ui prs-scores module-pgs"')
+    assert "asks a public file server" in html
+    assert report_logic.draw_score_charts([{"module_name": "no scores"}]) is False and len(asked) == 1
 
 
 # --- The module's own description heads its section and a single-module report (model reviewer, 2026-12-18)

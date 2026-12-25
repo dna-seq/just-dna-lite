@@ -14,6 +14,7 @@ Scoring takes seconds to minutes per score, so the scored rows are cached beside
 (`module_prs/<module>.json`), keyed on the normalized file and the declared ids.
 """
 
+import functools
 import importlib.metadata
 import json
 import os
@@ -26,15 +27,20 @@ from pydantic import BaseModel, Field
 from eliot import log_message, start_action
 from just_prs import resolve_cache_dir
 from just_prs.enrich import enrich_prs_result
+from just_prs.models import COVERAGE_TIERS
 from just_prs.prs_catalog import PRSCatalog
 
-from just_dna_pipelines.prs_files import normalize_pgs_ids
+from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
+from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, CallsetScope, chip_refusal, detect_callset_scope
+from just_dna_pipelines.prs_files import normalize_pgs_ids, prs_chunk_size
 from just_dna_pipelines.sample_ancestry import ancestry_text
 
 MODULE_PRS_DIRNAME = "module_prs"
 #: 3 keeps what a distribution chart draws (score, z-score, quality, each population's percentile, the concept):
 #: Anton, 2026-12-22, "The prs must render with proper distribution charts like it did with just prs ui and vega".
-MODULE_PRS_VERSION = 3
+#: 4: an exome or a panel is scored like a chip, without reading its missing positions as the reference
+#: (`partial_file`); every older cache is scored again.
+MODULE_PRS_VERSION = 4
 #: The superpopulations just-prs gives a percentile against (`EnrichedPRSResult.pct_<code>`).
 SUPERPOPULATIONS = ("AFR", "AMR", "EAS", "EUR", "SAS")
 #: just-prs's reference distributions under its cache; a change to them (a score quarantined, a panel redone)
@@ -54,6 +60,8 @@ PRS_SCORES_DIRNAME = "prs_scores"
 #: `variants_matched`, `variants_total`, `reference_panel_ancestry`, `trait_reported`, `curation_status`,
 #: `higher_percentile_means`. An id it could not score is left out.
 Scorer = Callable[[Path, list[str], str], list[dict]]
+#: Told how many of the ids asked are settled (cached, scored or found unscorable) and how many were asked.
+ProgressCallback = Callable[[int, int], None]
 #: A scorer's row for an id it could not score carries only ``pgs_id`` and this key, the reason in just-prs's words
 #: (its batch outcome's error), so a job can say why instead of "not scored" (report-ui-builder, 2026-12-22:
 #: PGS000027 left a cohort job "succeeded" with no trace but the id's absence).
@@ -88,6 +96,20 @@ _QUALITY_TEXT = {
 }
 
 
+#: just-prs's "Moderate" by the reason for it (`quality_text`).
+_MODERATE_TEXT = {
+    "no figure": "Not rated: enough of the score was found in the file, but its published record lacks the measure our "
+                 "rating uses, which is how well a score tells people with a trait from people without it. Scores for a "
+                 "measured value, such as cholesterol or a test result, usually lack it. Read the percentile as a rough "
+                 "guide.",
+    "weak": "Weak: in a published test the score told people apart little better than chance. Give it little weight.",
+    "modest": "Moderate: enough of the score was found in the file, and in a published test it told people apart "
+              "modestly well. Read the percentile as a rough guide.",
+    "lowered": "Moderate: a published test told people apart well, but part of the score was not found in the file, or "
+               "it was carried over from an older version of the genome. Read the percentile as a rough guide.",
+}
+
+
 _MEANS = re.compile(r"^higher score = (more|less) (.+)$", re.DOTALL)
 _PLAIN_CHOLESTEROL = (("non-HDL cholesterol", "non-HDL cholesterol (every kind but the \"good\" one)"),
                       ("LDL cholesterol", "LDL (\"bad\") cholesterol"), ("HDL cholesterol", "HDL (\"good\") cholesterol"))
@@ -118,16 +140,24 @@ _AGE = re.compile(r"\bage|birth", re.IGNORECASE)
 _SEX = re.compile(r"\bsex|gender", re.IGNORECASE)
 
 
-def quality_text(label: object, covariates: object = None) -> str:
-    """A just-prs quality label as a sentence; an unknown label as written, "" for none.
+def quality_text(label: object, test: Optional[dict] = None) -> str:
+    """A just-prs quality label as a sentence; an unknown label as written, "" for none. *test* is the score's record in
+    `published_tests` (``covariates``, ``auroc``), {} for a score the table does not hold, None where there is no table.
+
+    "Moderate" is what just-prs gives any well-found score whose record has no AUROC, so it says which of its reasons
+    holds: five intelligence scores read as fairly good beside a grade of Low (just-dna-curation, 2026-12-25).
 
     "High" rests on a published test that most often also used each person's age and sex (*covariates*, the PGS
     Catalog's text), so it says nothing certain of the score alone: glaucoma's 0.70 is 0.60 without them (the module
     seat's review of eyes_ears 0.3.3, 2026-12-25). just-prs keeps no figure without them, so the sentence says that."""
     text = str(label or "").strip()
+    if text.lower() == "moderate" and test is not None:
+        auroc = test.get("auroc")
+        return _MODERATE_TEXT["no figure" if auroc is None else "weak" if auroc < 0.6 else "modest" if auroc < 0.7
+                              else "lowered"]
     if text.lower() != "high":
         return _QUALITY_TEXT.get(text.lower(), text)
-    used = str(covariates or "").strip()
+    used = str((test or {}).get("covariates") or "").strip()
     if not any(c.isalpha() for c in used):
         return (f"{_QUALITY_TEXT['high']} The test's record does not say whether it also used facts such as age and sex, "
                 "which can account for part of that.")
@@ -137,14 +167,15 @@ def quality_text(label: object, covariates: object = None) -> str:
             "The score by itself may do less well.")
 
 
-def published_test_covariates() -> dict[str, str]:
-    """What else the published test behind each score's rating used, by score id, from just-prs's table on this
-    machine; empty where it is not there. Read when a report is written, so no cached score is computed again."""
+def published_tests() -> Optional[dict[str, dict]]:
+    """The published test behind each score's rating, by score id: what else it used (``covariates``) and its result
+    (``auroc``), from just-prs's table on this machine; None where it is not there. Read when a report is written, so
+    no cached score is computed again."""
     path = Path(resolve_cache_dir()) / BEST_PERFORMANCE
     if not path.exists():
-        return {}
-    table = pl.scan_parquet(path).select("pgs_id", "covariates").drop_nulls().collect()
-    return dict(table.iter_rows())
+        return None
+    table = pl.scan_parquet(path).select("pgs_id", "covariates", auroc=pl.col("auroc_estimate")).collect()
+    return {row.pop("pgs_id"): row for row in table.iter_rows(named=True)}
 
 
 def ancestry_people(codes: object) -> str:
@@ -221,13 +252,70 @@ def _genotypes(normalized: Path) -> pl.LazyFrame:
     return lf
 
 
+def callset_scope(normalized: Path) -> tuple[CallsetScope, str]:
+    """Whether the normalized file is a whole genome, by the gate reference-genotype restoration itself uses
+    (`restoration.detect_callset_scope`), and why."""
+    sites = pl.scan_parquet(normalized).select("chrom", "start").unique().collect()
+    flank = HfModuleAnnotationConfig.model_fields["restoration_max_flank_bp"].default
+    return detect_callset_scope(sites, flank)
+
+
+#: What `partial_file` answers, and how a caveat names each kind of file (`chip_percentile`).
+PARTIAL_FILE_WORDS: dict[str, str] = {
+    "chip": "is from a genotyping chip, which tested",
+    "targeted": "is not a whole genome (an exome or a panel), and holds",
+}
+
+
+def partial_file(normalized: Path) -> str:
+    """**The one verdict on a sample for scoring**: ``""`` for a whole genome, whose missing positions just-prs
+    may read as the reference, else the kind of file that holds only part of a genome, a key of
+    `PARTIAL_FILE_WORDS`.
+
+    ``chip``: a genotyping-chip export (`restoration.chip_refusal`, from the record beside the parquet), asked
+    first, since a chip's record says what it is. ``targeted``: any other file that is not a whole genome by
+    restoration's own measurement (`callset_scope`): an exome, a panel. Nine public exomes scored with
+    restoration read 99.9 % of PGS000018 "matched" and got confident percentiles for sums that were mostly the
+    reference genome's (docs/EXOMES.md). Both kinds are scored on what they hold and judged by one rule,
+    `chip_percentile`.
+
+    The measurement reads the parquet's distinct positions, so it is kept per file as on disk
+    (`_measured_partial_file`): the chunked scoring path asks once per chunk and pays once per sample.
+    """
+    if chip_refusal(normalized.with_name(VCF_FACET_NAME)):
+        return "chip"
+    if not normalized.exists():       # nothing to measure, and nothing to score either
+        return ""
+    stat = normalized.stat()
+    return _measured_partial_file(str(normalized), stat.st_size, stat.st_mtime_ns)
+
+
+@functools.lru_cache(maxsize=64)
+def _measured_partial_file(normalized: str, size: int, mtime_ns: int) -> str:
+    """`partial_file`'s measurement, made once per file as it is on disk (*size* and *mtime_ns* are the key): it
+    reads every distinct position of the parquet, and scoring asks once per chunk of ids, a report once per
+    section."""
+    return "" if callset_scope(Path(normalized))[0] == CallsetScope.WGS else "targeted"
+
+
+def restores_reference(normalized: Path) -> bool:
+    """Whether just-prs may read a score's variant absent from this sample as the reference genotype: only for
+    a whole genome (`partial_file`), never for a genotyping-chip export, an exome or a panel."""
+    return not partial_file(normalized)
+
+
 def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list[dict]:
     """just-prs's batch scoring and enrichment, the PRS tab's path (on GRCh38, reference alleles restored as the
-    tab does for a whole genome), plus each score's curated direction."""
+    tab does for a whole genome), plus each score's curated direction.
+
+    **A genotyping-chip export is scored without restoration** (`restores_reference`): a score's variant the
+    chip does not list was not tested, and restored as the reference it would read as a genotype the person
+    has, with a match rate near 100 % over a score the chip covers a fraction of."""
     catalog = PRSCatalog(cache_dir=resolve_cache_dir())
+    partial = partial_file(normalized)
     batch = catalog.compute_prs_batch(
         normalized, pgs_ids, genome_build="GRCh38", genotypes_lf=_genotypes(normalized),
-        reference_restoration=True, sample_build="GRCh38",
+        reference_restoration=not partial, sample_build="GRCh38",
         # Its published-result lookup hashes the parquet as read from disk, where polars-bio names the
         # position `start`, and fails ("missing columns for identity hash: ['pos']"): compute instead.
         precomputed_policy="off",
@@ -263,7 +351,74 @@ def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list
             "trait_efo": enriched.trait_efo or "",
             **{f"pct_{code}": getattr(enriched, f"pct_{code}") for code in SUPERPOPULATIONS},
         })
-    return rows
+    return [chip_percentile(row, partial) for row in rows] if partial else rows
+
+
+#: The share of a score's variants a chip must have tested for its percentile to be given: just-prs's own bound
+#: for a coverage it calls reliable in array scoring (`just_prs.models.COVERAGE_TIERS`).
+CHIP_PERCENTILE_MIN_MATCH: float = COVERAGE_TIERS["reliable"]
+
+#: Where a chip row's raw sum is kept once `score` is withheld (`chip_percentile`).
+PARTIAL_SCORE_KEY = "partial_score"
+
+
+def variants_share(row: dict) -> Optional[float]:
+    """The share (0 to 1) of a score's variants found in the file, from a scored row of either writer: the
+    counts where the row has them, else its `match_rate`, which this module writes as a share and the web UI's
+    PRS tab as a percentage (prs-ui's row, `prs_results.json`)."""
+    matched, total = row.get("variants_matched"), row.get("variants_total")
+    if isinstance(matched, int) and isinstance(total, int) and not isinstance(matched, bool) and total > 0:
+        return matched / total
+    rate = row.get("match_rate")
+    if not isinstance(rate, (int, float)) or isinstance(rate, bool):
+        return None
+    return rate / 100 if rate > 1 else float(rate)
+
+
+def chip_rows(sample_dir: Path, rows: list[dict]) -> list[dict]:
+    """*rows* as a report or the PRS tab may show them for this sample: each through `chip_percentile` when the
+    sample's file is a genotyping chip (`restores_reference`), unchanged otherwise. Applied where rows are read,
+    so rows the PRS tab saved before the rule existed are covered too."""
+    partial = partial_file(sample_dir / NORMALIZED_PARQUET_NAME)
+    return [chip_percentile(row, partial) for row in rows] if partial else rows
+
+
+def chip_percentile(row: dict, partial: str = "chip") -> dict:
+    """A scored row of a genotyping-chip export, with no percentile where the chip tested too little of the score.
+    The same rule judges an exome or a panel (``partial`` is `partial_file`'s answer and words the caveat): on
+    nine public exomes every one of 33 scores held under 23 % of its variants (docs/EXOMES.md).
+
+    A chip is scored on the variants it tested and nothing is assumed for the rest (`restores_reference`), so
+    its sum is of part of the score, while the reference distribution a percentile is read against sums all of
+    it. Under `CHIP_PERCENTILE_MIN_MATCH` the row keeps its match rate and loses its percentile, z-score and
+    each population's percentile; its raw sum moves to `PARTIAL_SCORE_KEY`, so no chart places it on the
+    reference curve; the caveat says why. At or over the bound with variants still missing, the percentile stays
+    and is marked approximate. Measured on one person's 23andMe and AncestryDNA exports against their whole
+    genome, 20 scores (docs/CHIP_FILES.md): under the bound a chip's percentile was as far as 79 points from
+    the genome's; just-prs marked such a percentile reliable from 32 % of a score's variants up.
+    """
+    match = None if UNSCORED_KEY in row else variants_share(row)
+    if match is None or match >= 1:
+        return row
+    if match >= CHIP_PERCENTILE_MIN_MATCH:
+        if row.get("percentile") in (None, ""):
+            return row
+        return {**row, "percentile_reliable": False, "percentile_caveat": (
+            f"Approximate: this file {PARTIAL_FILE_WORDS[partial]} {match:.0%} of this score's variants; "
+            f"the others are left out of the sum."
+        )}
+    withheld = {key: None for key in row if key.startswith("pct_")}
+    if "all_population_percentiles" in row:
+        withheld["all_population_percentiles"] = None
+    return {
+        **row, **withheld, "percentile": None, "z_score": None, "score": None, PARTIAL_SCORE_KEY: row.get("score"),
+        "percentile_reliable": False,
+        "percentile_caveat": (
+            f"This file {PARTIAL_FILE_WORDS[partial]} {match:.0%} of this score's variants. The others are "
+            f"left out of the sum and nothing is assumed for them, so it cannot be placed among people scored on "
+            f"every variant: no percentile is given under {CHIP_PERCENTILE_MIN_MATCH:.0%}."
+        ),
+    }
 
 
 def scored_rows(sample_dir: Path, module: str, declared: list[dict], ancestry: str,
@@ -273,12 +428,15 @@ def scored_rows(sample_dir: Path, module: str, declared: list[dict], ancestry: s
     None when the sample has no normalized parquet (nothing to score). The cache is written whole (temp file,
     then replace); a cache from another file, other ids, another ancestry or another version is scored again.
     """
-    return _scored_rows_at(sample_dir, sample_dir / MODULE_PRS_DIRNAME / f"{module}.json", declared, ancestry,
-                           scorer, label=module)
+    scored = _scored_rows_at(sample_dir, sample_dir / MODULE_PRS_DIRNAME / f"{module}.json", declared, ancestry,
+                             scorer, label=module)
+    return scored[0] if scored is not None else None
 
 
 def _scored_rows_at(sample_dir: Path, cache: Path, declared: list[dict], ancestry: str,
-                    scorer: Optional[Scorer], label: str) -> Optional[list[dict]]:
+                    scorer: Optional[Scorer], label: str) -> Optional[tuple[list[dict], dict[str, str]]]:
+    """The scored rows, and the ids lost to a failure of the scoring itself with the error (`ScoredIds.failed`):
+    those are not the sample's doing and say so wherever they are shown. None without a normalized parquet."""
     normalized = sample_dir / NORMALIZED_PARQUET_NAME
     if not declared or not normalized.exists():
         return None
@@ -288,16 +446,23 @@ def _scored_rows_at(sample_dir: Path, cache: Path, declared: list[dict], ancestr
     if cache.exists():
         record = json.loads(cache.read_text(encoding="utf-8"))
         if record.get("key") == key:
-            return record["rows"]
+            return record["rows"], {}
+    # Scored in bounded chunks, each id cached on its own as it is scored (`score_ids_cached`), so a run that
+    # stops halfway keeps what it had and the next one scores only the rest.
     with start_action(action_type="module_prs:score", module=label, pgs_ids=ids, ancestry=ancestry):
-        rows = scored_only((scorer or just_prs_scorer)(normalized, ids, ancestry))
+        scored = score_ids_cached(sample_dir, ids, ancestry, scorer)
+    rows = [{k: v for k, v in scored.rows[i].items() if k != "ancestry"} for i in ids if i in scored.rows]
+    if scored.failed:
+        # Some ids were lost to an error, not to the scorer's own answer: show what was scored, and leave this
+        # file unwritten so the next report scores the lost ids (the others are cached one by one).
+        return rows, scored.failed
     # Scoring may have pulled newer distributions: store the key as they now are on disk.
     key = {**key, "reference": reference_key()}
     cache.parent.mkdir(parents=True, exist_ok=True)
     tmp = cache.with_suffix(f".{os.getpid()}.tmp")
     tmp.write_text(json.dumps({"key": key, "rows": rows}, indent=1), encoding="utf-8")
     tmp.replace(cache)
-    return rows
+    return rows, {}
 
 
 def _percentile_text(value: object) -> str:
@@ -306,13 +471,19 @@ def _percentile_text(value: object) -> str:
 
 def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
                     superpopulation: Optional[str], failure: str = "",
-                    covariates: Optional[dict[str, str]] = None) -> list[dict]:
+                    tests: Optional[dict[str, dict]] = None,
+                    failed: Optional[dict[str, str]] = None) -> list[dict]:
     """One table row per declared score: the percentile, or why it is not assessed, with the module's caveats.
+
+    A row scored with no percentile says the scorer's own caveat as the reason where it gave one (a chip
+    export under coverage, `chip_percentile`), else that the score has no reference distribution.
 
     `superpopulation` is the reader's inferred superpopulation when confident (`usable_superpopulation`), else
     None. A score scored but under the module's `match_rate_floor` is not assessed; an id the scorer returned
     nothing for is "not scored"; no normalized file at all is "not scored" too. ``failure`` is the reason the
-    scoring itself failed, said on every row in place of "not scored". ``covariates`` is `published_test_covariates`.
+    scoring itself failed, said on every row in place of "not scored". ``tests`` is `published_tests`.
+    ``failed`` names the ids lost to a failure partway (one chunk's download, say): those rows say scoring failed,
+    never "not scored for this file", which reads as the sample's doing; the rows around them are shown.
     """
     by_id = {r["pgs_id"]: r for r in (scored or [])}
     rows = []
@@ -322,13 +493,15 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
         match = r.get("match_rate") if r else None
         status, reason = "assessed", ""
         if r is None:
-            status, reason = "not_assessed", f"scoring failed: {failure}" if failure else "not scored for this file"
+            lost = failure or (SCORING_FAILED_TEXT if d["pgs_id"] in (failed or {}) else "")
+            status, reason = "not_assessed", f"scoring failed: {lost}" if lost else "not scored for this file"
         elif isinstance(floor, (int, float)) and isinstance(match, (int, float)) and match < floor:
             status = "not_assessed"
             reason = (f"{match:.0%} of the score's variants were found in your file, under the module's floor of "
                       f"{floor:.0%}")
         elif not _percentile_text(r.get("percentile")):
-            status, reason = "not_assessed", "no reference distribution for a percentile"
+            status = "not_assessed"
+            reason = str(r.get("percentile_caveat") or "").strip() or "no reference distribution for a percentile"
         training = d.get("training_ancestry") or []
         if not training or not superpopulation:
             ancestry_note = ""
@@ -361,7 +534,7 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
             "trait_efo_ids": list(d.get("trait_efo_ids") or []),
             # Who the score was tested in and how large it is, in the module's own words (`PgsRow.note`).
             "note": d.get("note") or "",
-            "quality_text": quality_text((r or {}).get("quality_label"), (covariates or {}).get(d["pgs_id"])) if status == "assessed" else "",
+            "quality_text": quality_text((r or {}).get("quality_label"), None if tests is None else tests.get(d["pgs_id"], {})) if status == "assessed" else "",
             "tier_text": _RESEARCH_TIER_TEXT.get(d.get("research_tier") or "", ""),
             # Raw values for the run manifest; the template shows the worded ones above.
             "match_rate": match if isinstance(match, (int, float)) else None,
@@ -385,20 +558,29 @@ def module_prs_for_report(sample_dir: Path, module: str, pgs: Optional[pl.DataFr
     if not declared:
         return []
     ancestry = superpopulation or "EUR"
-    scored, failure = _score_or_failure(
-        lambda: scored_rows(sample_dir, module, declared, ancestry, scorer), module)
-    return module_prs_view(declared, scored, superpopulation, failure, published_test_covariates())
+    scored, failure, failed = _score_or_failure(
+        lambda: _scored_rows_at(sample_dir, sample_dir / MODULE_PRS_DIRNAME / f"{module}.json", declared, ancestry,
+                                scorer, label=module), module)
+    return module_prs_view(declared, scored, superpopulation, failure, published_tests(), failed)
 
 
-def _score_or_failure(score: Callable[[], Optional[list[dict]]], label: str) -> tuple[Optional[list[dict]], str]:
-    """The scored rows and "", or None and the reason in plain words when scoring itself failed."""
+#: What a reader is told when scoring itself failed; the error as raised is in the log and in a job's entry. A
+#: failed reference download once read as "not scored for this file", which sent a reviewer looking at the sample.
+SCORING_FAILED_TEXT = "the score files or reference distributions could not be read"
+
+
+def _score_or_failure(score: Callable[[], Optional[tuple[list[dict], dict[str, str]]]], label: str,
+                      ) -> tuple[Optional[list[dict]], str, dict[str, str]]:
+    """The scored rows, "" and the ids lost to a failure partway; or None and the reason in plain words when
+    nothing could be scored at all."""
     try:
-        return score(), ""
+        scored = score()
     except Exception as exc:  # noqa: BLE001 - a scoring failure must not cost the reader the rest of the report
         log_message(message_type="module_prs:scoring_failed", module=label, error=f"{type(exc).__name__}: {exc}")
-        # Plain words for the reader; the full error is in the log. A failed reference download read as
-        # "not scored for this file", which sent a reviewer looking at the sample (2026-12-16).
-        return None, "the score files or reference distributions could not be read"
+        return None, SCORING_FAILED_TEXT, {}
+    if scored is None:
+        return None, "", {}
+    return scored[0], "", scored[1]
 
 
 def requested_prs_rows(sample_dir: Path, pgs_ids: list[str], superpopulation: Optional[str],
@@ -413,7 +595,7 @@ def requested_prs_rows(sample_dir: Path, pgs_ids: list[str], superpopulation: Op
         return []
     ancestry = superpopulation or "EUR"
     declared = [{"pgs_id": i} for i in ids]
-    scored, failure = _score_or_failure(
+    scored, failure, failed = _score_or_failure(
         lambda: _scored_rows_at(sample_dir, sample_dir / REQUESTED_PRS_FILENAME, declared, ancestry, scorer,
                                 label="requested"), "requested")
     by_id = {r["pgs_id"]: r for r in (scored or [])}
@@ -421,11 +603,36 @@ def requested_prs_rows(sample_dir: Path, pgs_ids: list[str], superpopulation: Op
     for pgs_id in ids:
         r = by_id.get(pgs_id)
         if r is None:
+            lost = failure or (SCORING_FAILED_TEXT if pgs_id in failed else "")
             rows.append({"pgs_id": pgs_id, "percentile": "", "percentile_reliable": False,
-                         "percentile_caveat": f"scoring failed: {failure}" if failure else "not scored for this file"})
+                         "percentile_caveat": f"scoring failed: {lost}" if lost else "not scored for this file"})
         else:
             rows.append({**r, "percentile": _percentile_text(r.get("percentile"))})
     return rows
+
+
+def score_trait_ids(pgs_ids: list[str]) -> dict[str, list[str]]:
+    """The trait ids the PGS Catalog gives each score, from just-prs's metadata; {} when it cannot be read."""
+    if not pgs_ids:
+        return {}
+    try:
+        table = (PRSCatalog(cache_dir=resolve_cache_dir()).scores().lazy().select("pgs_id", "trait_efo_id")
+                 .filter(pl.col("pgs_id").is_in(pgs_ids)).collect())
+    except Exception as exc:  # noqa: BLE001 - without it the scores keep their own section
+        log_message(message_type="module_prs:score_traits_unread", error=f"{type(exc).__name__}: {exc}")
+        return {}
+    return {i: _split_codes(t) for i, t in table.iter_rows()}
+
+
+def requested_score_views(rows: list[dict], traits: dict[str, list[str]], superpopulation: Optional[str]) -> list[dict]:
+    """Requested scores (`requested_prs_rows`) as a module section's score rows, marked ``requested``."""
+    scored = [r for r in rows if "variants_total" in r]
+    # The section's own rounding wants the number, which `requested_prs_rows` has already worded.
+    numbers = [{**r, "percentile": float(r["percentile"]) if r["percentile"] else None} for r in scored]
+    failed = {r["pgs_id"]: r["percentile_caveat"] for r in rows if "variants_total" not in r}
+    views = module_prs_view([{"pgs_id": r["pgs_id"], "trait_efo_ids": traits.get(r["pgs_id"], [])} for r in rows],
+                            numbers, superpopulation, tests=published_tests())
+    return [{**v, "requested": True, "reason": failed.get(v["pgs_id"], v["reason"])} for v in views]
 
 
 def _score_cache_key(normalized: Path) -> dict:
@@ -449,13 +656,23 @@ class ScoredIds(BaseModel):
     """What `score_ids_cached` found or scored, and why each other id was not scored."""
 
     rows: dict[str, dict] = Field(default_factory=dict, description="Id -> its row, the ancestry under `ancestry`")
-    unscored: dict[str, str] = Field(default_factory=dict, description="Id -> why it was not scored")
+    unscored: dict[str, str] = Field(default_factory=dict, description="Id -> why the scorer did not score it")
+    failed: dict[str, str] = Field(default_factory=dict, description="Id -> the error that cost it: scoring itself "
+                                   "failed (a download, say), for now and not for good, and not for the sample")
 
 
 def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
-                     scorer: Optional[Scorer] = None) -> ScoredIds:
-    """Each id's row for this sample, scoring in one batch only the ids not cached for this ancestry, and caching
-    each one in its own file. An id the scorer could not score is named with its reason, never cached.
+                     scorer: Optional[Scorer] = None, on_progress: Optional[ProgressCallback] = None) -> ScoredIds:
+    """Each id's row for this sample, scoring only the ids not cached for this ancestry, in chunks of
+    `prs_chunk_size()` ids, and caching each one in its own file before the next chunk starts. An id the scorer
+    could not score is named with its reason, never cached. The one path every scoring takes: a PRS job, a
+    module's own scores at report time and the scores a run asks for by id.
+
+    A chunk that raises costs only its own ids, each named in ``failed`` with the error (never in ``unscored``,
+    the scorer's own answer): the chunks before it are already on disk and the ones after it still run. When the
+    very first chunk scored here raises, nothing in this call has worked, so the chunks after it are not tried
+    and their ids are ``failed`` with the same error; ids already cached are returned all the same. Nothing is
+    raised for a chunk. *on_progress* is called once the cache is read and after every chunk.
     FileNotFoundError without a normalized parquet (nothing to score)."""
     normalized = sample_dir / NORMALIZED_PARQUET_NAME
     if not normalized.exists():
@@ -464,10 +681,27 @@ def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
     found = {i: r for i in ids if (r := cached_score(sample_dir, i)) is not None and r["ancestry"] == ancestry}
     missing = [i for i in ids if i not in found]
     unscored: dict[str, str] = {}
-    if missing:
-        with start_action(action_type="module_prs:score_ids", pgs_ids=missing, ancestry=ancestry):
-            rows = (scorer or just_prs_scorer)(normalized, missing, ancestry)
-        unscored = {r["pgs_id"]: str(r[UNSCORED_KEY]) for r in rows if UNSCORED_KEY in r}
+    failed: dict[str, str] = {}
+    size = prs_chunk_size()
+    if on_progress is not None:
+        on_progress(len(found), len(ids))
+    for number, begin in enumerate(range(0, len(missing), size)):
+        chunk = missing[begin:begin + size]
+        try:
+            with start_action(action_type="module_prs:score_ids", pgs_ids=chunk, ancestry=ancestry,
+                              chunk=number + 1, chunks=-(-len(missing) // size)):
+                rows = (scorer or just_prs_scorer)(normalized, chunk, ancestry)
+        except Exception as exc:  # noqa: BLE001 - one chunk's failure must not cost the chunks around it
+            error = f"{type(exc).__name__}: {exc}"
+            lost = missing[begin:] if number == 0 else chunk
+            log_message(message_type="module_prs:chunk_failed", pgs_ids=lost, error=error, first_chunk=number == 0)
+            failed.update({i: error for i in lost})
+            if number == 0:
+                if on_progress is not None:
+                    on_progress(len(ids), len(ids))
+                break
+            rows = []
+        unscored.update({r["pgs_id"]: str(r[UNSCORED_KEY]) for r in rows if UNSCORED_KEY in r})
         key = _score_cache_key(normalized)
         folder = sample_dir / PRS_SCORES_DIRNAME
         folder.mkdir(parents=True, exist_ok=True)
@@ -477,6 +711,9 @@ def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
             tmp.write_text(json.dumps({"key": key, "ancestry": ancestry, "row": row}, indent=1), encoding="utf-8")
             tmp.replace(cache)
             found[row["pgs_id"]] = {**row, "ancestry": ancestry}
+        if on_progress is not None:
+            on_progress(min(len(ids), len(found) + sum(1 for i in missing[:begin + size] if i not in found)), len(ids))
     returned = {i: found[i] for i in ids if i in found}
-    return ScoredIds(rows=returned, unscored={i: unscored.get(i, "the scorer returned no result for it")
-                                              for i in ids if i not in returned})
+    return ScoredIds(rows=returned, failed=failed,
+                     unscored={i: unscored.get(i, "the scorer returned no result for it")
+                               for i in ids if i not in returned and i not in failed})

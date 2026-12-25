@@ -2006,8 +2006,9 @@ items:
     independent SNVs in the panel, selected with PLINK2 (Chang et al., 2015), defines the space; the user's genome
     is projected into it with the method of FRAPOSA (Zhang et al., 2020) and is assigned the superpopulation most
     common among its nearest reference individuals. The model reads the genome at a fixed set of SNV positions (sites);
-    sites that a variant-only VCF does not list are assumed to be homozygous reference, so for exome or array input,
-    where most of them are not read, the call rests largely on assumed genotypes. When too few of the model's sites
+    sites that a variant-only VCF does not list are assumed to be homozygous reference, so for exome input,
+    where most of them are not read, the call rests largely on assumed genotypes. For a genotyping-chip file nothing is assumed at
+    the positions the chip does not test, and no ancestry is called. When too few of the model's sites
     can be used, the ancestry is reported as unknown and the user chooses the reference. Supplementary S16 gives
     the panel, its quality control, the projection and the thresholds; Section 4.4 reports how well the classifier
     separates the reference superpopulations.
@@ -2057,7 +2058,7 @@ items:
   line: 275
   status: addressed
   now: The model reads the genome at a fixed set of SNV positions (sites); sites that a variant-only VCF does not
-    list are assumed to be homozygous reference, so for exome or array input, where most of them are not read, the
+    list are assumed to be homozygous reference, so for exome input, where most of them are not read, the
     call rests largely on assumed genotypes.
   why: Accepted as suggested.
   category: Writing and clarity
@@ -2082,7 +2083,7 @@ items:
   line: 275
   status: addressed
   now: The model reads the genome at a fixed set of SNV positions (sites); sites that a variant-only VCF does not
-    list are assumed to be homozygous reference, so for exome or array input, where most of them are not read, the
+    list are assumed to be homozygous reference, so for exome input, where most of them are not read, the
     call rests largely on assumed genotypes.
   why: The main text now defines a site and says plainly what happens to unlisted sites; the detailed rule, with
     the missing verb restored, is in Supplementary S16. Applied by the reviser.
@@ -2109,7 +2110,7 @@ items:
   line: 275
   status: addressed
   now: The model reads the genome at a fixed set of SNV positions (sites); sites that a variant-only VCF does not
-    list are assumed to be homozygous reference, so for exome or array input, where most of them are not read, the
+    list are assumed to be homozygous reference, so for exome input, where most of them are not read, the
     call rests largely on assumed genotypes.
   why: A site is defined at first use (S16 gives the 53,526 positions). Applied by the reviser.
   category: Writing and clarity
@@ -2134,7 +2135,7 @@ items:
   line: 275
   status: addressed
   now: The model reads the genome at a fixed set of SNV positions (sites); sites that a variant-only VCF does not
-    list are assumed to be homozygous reference, so for exome or array input, where most of them are not read, the
+    list are assumed to be homozygous reference, so for exome input, where most of them are not read, the
     call rests largely on assumed genotypes.
   why: The missing verb is restored; the sentence now sits in Supplementary S16. Applied by the reviser.
   category: Writing and clarity

@@ -78,6 +78,7 @@ While that stack is running, the other two pages are the ones the launcher print
 |---|---|
 | `status` | Which checkout this is, its versions, `DAGSTER_HOME`, how many modules and genomes, active jobs. Call it first. |
 | `list_samples` | Genomes under `data/input/users/*`, whether each is normalized, earlier outputs, plus configured public genomes not downloaded yet. |
+| `list_input_formats` | The genotype files taken as a sample: VCF layouts, and the genotyping-chip exports run here (23andMe, AncestryDNA), each with its kind (`sequencing` or `chip`) and what a position the file does not list means. A chip export is given to `start_annotation` by its path like a VCF. |
 | `list_modules` | Discovered modules with source, lead table, and the version/digest they state. |
 | `install_module` | Copy a compiled module directory in (no recompile, so the digest you tested is the one that runs). Replaces an earlier install of the same name made through this server; refuses to shadow another source's module or overwrite a registry install. |
 | `uninstall_module` | Remove a module installed through `install_module`. |
@@ -110,9 +111,56 @@ cohort made here shows in the web UI at once, and a refusal reads the same words
 
 `start_annotation` writes `data/interim/lite_mcp/jobs/<job_id>/job.json` and starts a worker
 process (`python -m just_dna_pipelines.lite_mcp.worker`) that runs the genomes one after another
-through the same Dagster jobs as the web UI. Jobs queue behind each other, because a whole-genome
-normalization takes a lot of memory. The worker is its own process, so a job keeps running after
+through the same Dagster jobs as the web UI. The worker is its own process, so a job keeps running after
 the agent session that started it ends, and a later session can still ask about it.
+
+### One heavy job at a time
+
+Annotations, polygenic scores, comparisons, predictions, ancestry runs, kinship runs, VCF exports and module builds are heavy
+jobs: each reads whole genomes or holds gigabytes of memory. They share one queue. A heavy job starts when fewer
+than `JUST_DNA_MAX_HEAVY_JOBS` (default 1) heavy jobs are ahead of it, in the order they were started; until then
+its status is `queued` and the job says where it stands:
+
+| Field | Meaning |
+|-------|---------|
+| `queue_position` | 1 when the job is the next to start, 2 when one more is ahead, and so on. Null once it runs or ends. |
+| `queued_behind` | The ids of the jobs it waits for, in order. |
+
+`cancel_job` on a waiting job ends it without running it. Downloads of public genomes only wait on the network; they
+neither wait nor make another job wait. `uv run annotate` takes no turn: the command line runs at once, beside the
+queue.
+
+A waiting job is a small process (17 MiB and one thread, measured): it loads the pipeline libraries only when its turn
+comes, so a long queue costs little memory. A job whose worker process died is marked failed the next time the queue
+or a listing looks at it, so it does not hold the queue. A worker is recognised by its process id together with the
+time that process started, so a stale record whose process id now belongs to another program is treated as dead, and
+cancelling a job never signals a process that is not that job's worker.
+
+Raise `JUST_DNA_MAX_HEAVY_JOBS` only on a machine with memory to spare: two scoring jobs side by side took 2.9 GB
+each and ran 2.2 times slower each than one alone (4 cores, a whole genome).
+
+### Polygenic scores in bounded batches
+
+A `prs` job scores one person after another, and each person's ids in chunks of 20 (`JUST_DNA_PRS_CHUNK_SIZE`).
+Every score is saved as soon as its chunk ends, so a job that is cancelled or fails halfway keeps what it scored and
+the next job scores only the rest. While it runs, each entry of `samples` carries `progress`, and the job carries
+the sum over the people it scores:
+
+```json
+{"done": 40, "total": 120, "unit": "scores"}
+```
+
+`done` counts ids that are settled: already saved, scored now, or not scored. When the person is finished the
+entry's `error` names the ids not scored in two groups: `not scored:` for an id just-prs could not score, and
+`scoring failed:` for an id lost because scoring itself failed (a download, for example) with the error. The second
+kind is worth sending again; a report shows it as "scoring failed", never as something missing from the file.
+
+One request names at most 200 score ids (`JUST_DNA_PRS_MAX_IDS`). More is refused with the number given and the
+limit; send the ids as several requests, which queue behind each other. The limit is about time, not memory: a
+batch peaks at about 3 GB whether it holds one genome-wide score or 200 ids, because just-prs scores one at a time,
+but 200 ids take about 13 minutes a person, and the job holds the one heavy slot for every person in turn. The same
+limit applies to `start_annotation`'s `pgs_ids` and to `annotate --pgs`, whose scores are computed by the same
+chunked path.
 
 A genome whose normalized parquet is current for the quality filters in force is not normalized
 again (`annotate_modules_and_report_job`). The web UI uses the same staleness test. On the three

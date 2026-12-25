@@ -12,12 +12,13 @@ Map's pathway tables are joined the same way, one group per pathway (`longevity_
 from __future__ import annotations
 
 import json
+from itertools import combinations
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 import polars as pl
-from eliot import start_action
+from eliot import log_message, start_action
 from just_dna_format.vrs import normalize_chrom
 from just_prs.viz import FINE_POPULATION_LABELS, fine_population_label
 
@@ -26,10 +27,13 @@ from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
 from just_dna_pipelines.annotation.grid_library import inline_grid_library
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo, local_module_dir
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
-from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, unread_sites_path
+from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, chip_refusal, unread_sites_path
 from just_dna_pipelines.annotation.run_manifest import _variant_record, report_code_revision
 from just_dna_pipelines.annotation.score_chart import score_charts
 from just_dna_pipelines.annotation.site_genotypes import SiteGenotype, site_genotypes
+from just_dna_pipelines.annotation.resources import get_user_output_dir
+from just_dna_pipelines.kinship import stored_pair, with_labels
+from just_dna_pipelines.lite_mcp import samples as sample_details
 
 # Pairs are ordered by what a reader compares first: a difference read from both files, then one resting on an
 # inferred genotype, then a position read for only some people, then agreement.
@@ -441,13 +445,18 @@ def compare_scores(scores_each: list[list[dict]]) -> list[dict]:
     """Each person's polygenic-score rows as one record per score, a cell per person (``None`` where that person has
     no row for it): what a score is stands once (trait, what a higher score means, who it was trained in) and each
     person's percentile in their own column (Anton, 2026-12-22, of a section listing every score once per person
-    with the person in its name: "21 unnamed rows"). Ordered by trait, then id."""
+    with the person in its name: "21 unnamed rows"). Ordered by trait, then id.
+
+    A row's reason was worded for the reader of a single report ("your file is not a whole genome"); under a
+    person's name it is about them (`report_logic.about_person`)."""
     merged: dict[str, dict] = {}
     for slot, rows in enumerate(scores_each):
         for row in rows:
             pgs_id = str(row.get("pgs_id") or "").strip()
             if not pgs_id:
                 continue
+            if row.get("reason"):
+                row = {**row, "reason": report_logic.about_person(str(row["reason"]))}
             record = merged.setdefault(pgs_id, {"pgs_id": pgs_id, "lead": row, "cells": [None] * len(scores_each)})
             record["cells"][slot] = row
     return sorted(merged.values(), key=lambda r: (str(r["lead"].get("trait") or "").lower(), r["pgs_id"]))
@@ -570,6 +579,11 @@ LOW_TYPICAL_DEPTH = 20
 SAMPLE_QC_NAME = "sample_qc.json"
 
 
+#: just-vcf's callset types that are not a whole genome, as a column head names them. A genotyping chip (`array`)
+#: is named by the chip rule further down, from the record's `input_kind`.
+FILE_KIND_WORDS: dict[str, str] = {"wes": "an exome", "panel": "a gene panel or a region", "imputed": "an imputed file"}
+
+
 def sample_facts(sample_dir: Path) -> dict:
     """What a reader should know of one person's file before comparing columns (Anton through the lead,
     2026-12-24): typical depth, the share of records the quality filter set aside, whether the file was lifted from
@@ -586,6 +600,12 @@ def sample_facts(sample_dir: Path) -> dict:
     short: list[str] = []
     lines: list[str] = []
     warn: list[str] = []
+    # just-vcf's reading of the file's kind: said first, since an exome or a panel reads a small part of every
+    # module and nothing is inferred for it (docs/EXOMES.md).
+    kind = FILE_KIND_WORDS.get(str(facet.get("callset_type") or ""))
+    if kind:
+        short.append(kind)
+        lines.append(f"The file is {kind}: it holds results only where it was sequenced or typed")
     depth = (qc.get("depth") or {}).get("median")
     if depth is not None:
         spread = qc["depth"]
@@ -606,8 +626,13 @@ def sample_facts(sample_dir: Path) -> dict:
     if lifted:
         short.append(f"lifted from {lifted}")
         warn.append(f"lifted from {lifted} to GRCh38: positions the lift could not carry are missing")
-    refusal = absence_refusal(facet_path)
-    scope = qc.get("callset_scope")
+    chip = chip_refusal(facet_path)
+    if chip:
+        # A chip export: nothing is inferred, and a position it does not list was not tested.
+        short.append("genotyping chip")
+        warn.append("a genotyping chip: a position it does not test is missing from the file, and nothing is inferred there")
+    refusal = "" if chip else absence_refusal(facet_path)
+    scope = None if chip else qc.get("callset_scope")
     if refusal:
         warn.append(f"inferred results are switched off: {refusal}")
     elif scope and scope != "wgs":
@@ -615,6 +640,44 @@ def sample_facts(sample_dir: Path) -> dict:
     if refusal or (scope and scope != "wgs"):
         short.append("no inferred results")
     return {"short": " · ".join(short), "lines": lines + [w[:1].upper() + w[1:] for w in warn], "warn": warn}
+
+
+def relatedness(sample_dirs: list[Path], labels: list[str]) -> Optional[dict]:
+    """How the people of a comparison are related, by their DNA, beside what their family labels say.
+
+    **Read from what is stored beside the samples, never estimated here** (`kinship.stored_pair`): a report must
+    not wait for relatedness (reading a genome for it takes about ten seconds) nor fail for it. A pair nobody has
+    estimated for these files shows as not estimated; `pipelines kinship pairs` or the cohort's Relatedness run
+    fills it. The family labels are those saved in each sample's details; a folder that is no sample of this
+    installation has none. ``disagreements`` name the pairs whose labels and estimate differ, for the warning at
+    the top of the page. None when there is nothing to show: no pair estimated and no label.
+    """
+    resolved = [d.resolve() for d in sample_dirs]
+    pairs = [stored_pair(resolved[i], resolved[j], labels[i], labels[j])
+             for i, j in combinations(range(len(resolved)), 2)]
+    installed = all(d.parent.parent == get_user_output_dir().resolve() for d in resolved)
+    ids = [f"{d.parent.name}/{d.name}" for d in resolved]
+    family = ({i: details.family() for i, details in sample_details.read_details_many(ids).items()}
+              if installed else {})
+    shown = with_labels(pairs, ids, family)
+    if not any(p.status == "computed" or p.expected_relation for p in shown):
+        return None
+    return {
+        "pairs": [p.model_dump() for p in shown],
+        "labelled": any(p.expected_relation for p in shown),
+        "disagreements": [f"{p.a} and {p.b}: {p.agreement_words}" for p in shown if p.agreement == "disagrees"],
+        "notes": list(dict.fromkeys(n for p in shown for n in p.notes)),
+    }
+
+
+def relatedness_or_nothing(sample_dirs: list[Path], labels: list[str]) -> Optional[dict]:
+    """`relatedness`, and nothing when it cannot be read: the comparison is the report's subject, relatedness a
+    check beside it, and no fault in a stored pair or a label may cost the report."""
+    try:
+        return relatedness(sample_dirs, labels)
+    except Exception as exc:  # whatever it is, the report is written without the table
+        log_message(message_type="compare_report:relatedness_unavailable", reason=f"{type(exc).__name__}: {exc}")
+        return None
 
 
 def comparison_overview(other: list[dict], summaries: list[dict], ctxs: list[dict], labels: list[str],
@@ -657,6 +720,7 @@ def comparison_overview(other: list[dict], summaries: list[dict], ctxs: list[dic
         sections.append({"display_name": name, "anchor": first["anchor"], "positions": None, "kinds": None,
                          "people": cells})
     return {"people": people, "sections": sections, "pairwise": pairwise_differences(other, len(labels)),
+            "relatedness": relatedness_or_nothing(sample_dirs, labels),
             "risk_key": heat_key(RISK_SCALE), "difference_key": heat_key(DIFFERENCE_SCALE)}
 
 

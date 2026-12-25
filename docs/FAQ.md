@@ -32,11 +32,20 @@ See the [Quick start](https://github.com/dna-seq/just-dna-lite#quick-start) sect
 
 ### What file format does it accept?
 
-VCF (Variant Call Format) files with `.vcf` or `.vcf.gz` extensions from whole genome (WGS) or whole exome (WES) sequencing. GRCh38-aligned VCFs are read as they are. A GRCh37 file is converted to GRCh38 when it is prepared, once the conversion's reference data is installed (`uv run pipelines prepare-liftover`, about 2.2 GB); a small share of its variants (about 0.2% on a benchmark genome) cannot be converted and are left out, and the converted file is not used to infer reference genotypes at positions it does not list. Files on other references (T2T, older builds) are refused with the reason rather than read as GRCh38. Details: [LIFTOVER.md](LIFTOVER.md).
+VCF (Variant Call Format) files with `.vcf` or `.vcf.gz` extensions from whole genome (WGS) or whole exome (WES) sequencing, and raw downloads from 23andMe and AncestryDNA (see the next question). GRCh38-aligned VCFs are read as they are. A GRCh37 file is converted to GRCh38 when it is prepared, once the conversion's reference data is installed (`uv run pipelines prepare-liftover`, about 2.2 GB); a small share of its variants (about 0.2% on a benchmark genome) cannot be converted and are left out, and the converted file is not used to infer reference genotypes at positions it does not list. Files on other references (T2T, older builds) are refused with the reason rather than read as GRCh38. Details: [LIFTOVER.md](LIFTOVER.md).
 
 ### Does it work with 23andMe / AncestryDNA / MyHeritage data?
 
-Not yet. The app reads VCF files, and those services give a raw text download in their own format, which the upload does not accept; support is planned. Those chips also read only a few hundred thousand pre-selected positions, so even once supported, results will be much sparser than from whole genome or whole exome sequencing.
+A raw download from 23andMe or AncestryDNA is read: add the `.txt` file, or the `.zip` as downloaded, the way you add a VCF. Other services' files (MyHeritage, FamilyTreeDNA, Living DNA) are not taken yet; the app says so by name rather than guessing.
+
+A chip file gives much less than a sequenced genome, and the report says where:
+
+- A chip tests about 600,000 chosen positions. A position it does not test is simply not in your file, and the report assumes nothing there. On one person's files, a chip gave a result at 6 to 8 in 100 of the positions the default modules look at, and at 10 to 30 in 100 for most modules outside the large panels of disease-causing variants.
+- The chip's positions are on an older map of the genome (GRCh37) and are converted to GRCh38 first, which needs the conversion's reference data (`uv run pipelines prepare-liftover`, about 2.2 GB). Two to three in a hundred of the file's rows are left out: positions the chip gave no result at, short insertions and deletions the file writes as a code, mitochondrial positions of a 23andMe file, and a few positions that cannot be converted.
+- A chip is often wrong about rare variants. A variant listed as disease-causing in a chip report is a reason to ask for a clinical test, not a finding.
+- Polygenic scores mostly get no percentile: a chip tests too few of a score's variants for its sum to be compared with people scored on all of them.
+
+Details and the measurements: [CHIP_FILES.md](CHIP_FILES.md).
 
 ### Where can I get my genome sequenced?
 

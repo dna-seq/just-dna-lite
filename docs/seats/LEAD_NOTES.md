@@ -20,42 +20,41 @@ this file, and the kit's role. Rewritten to the present on 2026-12-25, about 05:
   loaded. Our group's core share is nearly always full, so jobs wait.
 - **Reply length:** a report to the person stays about eight lines; the watchdog counts it.
 
-## Agents of mine that were running when this was written
+## Agents and branches, as of 25 December about 16:10 CET
 
-Each works in its own agent worktree on a local branch, never pushed. State on 25 December, midday:
-
-- **`ancient-model`**: reported. The ancient mixture as a third model, hard-region markers left out of
-  both mixtures (`gnomad_mixture` becomes version 3), download of the published model files on a first
-  run, and `headline` / `downloadable` / `short_name` / `lat` / `lon` for the UI. It shortened the
-  gnomAD mixture's `reading` sentence, which was the maintainer's condition for showing a mixture: the
-  review is asked whether meaning was lost. Under independent review.
-- **`regional-ancestry`**: reported, and the answer is no. The model places a genome on its continent
-  and cannot tell neighbouring European regions apart (9 of 37 regions pass, one European). Told to
-  the maintainer in the population detection topic. The write-up is `docs/ancestry/regional_mixture.md`
-  on the branch; whether to land a negative result's write-up is open.
-- **`species-ensembl`** (in the prepare-annotations clone): done. Five datasets are published, one per
-  species on its newest build, and announced in the other-species topic. The branch is local, for the
-  maintainer to land.
-- **`exomes-kinship`**: relatedness. An independent review found it not safe to land (nine findings:
-  false alarms for correct families, low coverage read as unrelated). The fixes are committed and not
-  tested yet. The rule given: a red disagreement must be one a correct family cannot produce.
-- **`validation-phenotypes`**: still running; its jobs wait in the queue.
-- **`indel-respelling`**: reported, 22 tests, regression identical on two genomes. Under independent
-  review, which looks hardest for a false match. The phenotype caller keeps a looser letters-only match
-  (`letters_suffice`) because the ABO reading relies on it: an open fault, named in the docs.
-- **`chip-input`** and **`job-limits`**: written, waiting on their own test jobs.
-- **Open star-allele positions** (format 0.14, ledger row 11), on the local trial branch
-  `trial/format-0.14-preview`, never pushed: started when the compiler named its tested commit.
-
-When one reports: have an independent agent review it, rebase, run the touched suites, land, and say
-so where it was asked for.
-
-**A restart kills these agents, and a message to a dead one is only queued.** After the restart of
-25 December I messaged the dead agents and told the maintainer for two and a half hours that they
-were running. I then started fresh ones, and the old ones woke hours later from the queued messages
-and worked beside the new ones in the same worktrees. After a restart: check each worktree's file
-times before saying anything runs, start fresh agents from the briefs, and never message the old ids.
+Each agent works in its own agent worktree on a local branch. An agent dies with the session and
+hangs when the account's usage limit hits: after either, check each worktree's file times before
+saying anything runs, stop the hung ones and resume them. Never message a dead agent's old id beside
+a fresh one: the old one wakes hours later and both work in one worktree (it happened on 25 December).
 The briefs are kept outside the repository, in the module-review folder's `briefs/`.
+
+**Landed today, each after an independent review and its fixes:** the indel respelling (543c7ac),
+chip input (ced2e39, normalization version 8), relatedness (85c1c3d, with the module-score gate
+`module_prs.partial_file`). The API test file was started on the landed tip after the last push and
+its result was not read yet.
+
+**Still out, in landing order:**
+
+- **`job-limits`**: reviewed, four findings fixed (the queue reads an index of active jobs; a waiting
+  job costs 17 MiB through `lite_mcp/turn.py`). Rebasing onto main; `kinship` must join the heavy
+  kinds and its worker must start through `turn.py`.
+- **`ancient-model`**: reviewed and fixed (a European gate before the ancient model, the gnomAD
+  sentence restored, `coarse_shares`). The gate lets through grandchildren of a Middle Eastern or
+  Caucasian person, accepted with a written caveat. It conflicts with the builder's own European sum
+  in `ancestry_report.py`: one source, the backend's.
+- **`trial/format-0.14-preview`**: reviewed, pushed as `review/format-0.14-code-3` for correspondence
+  to merge into `bump/format-0.14`. It lands when the registry posts that both stores serve 0.44, never
+  by the clock. `refuse-open-positions` is the unused fallback.
+- **`validation-phenotypes`**: its numbers stand; its reading of a two-caller file can merge two
+  people and is being fixed. Its normalization bump must be 9.
+- **`krongenome-64bp`**: ready, hidden until the model's repository exists. The upload waits for the
+  maintainer at the KronGenome builder's terminal. Then set the revision and flip one line in
+  `predictions/models.py`; the display name is "KronGenome 64bp 10x6h".
+- **The proper ancestry classifier** (measurement only, scratch folder `rm23-proper`, its `NOTES.md`):
+  a Ukrainian is separable from western and southern Europeans and not from Belarusians, Czechs,
+  Hungarians or most Russians; the limit is reference people, not markers. Models and the family
+  table were still to come. The first run was stopped by the model's safety filter; the maintainer
+  said to restart on the same model.
 
 ## Open with the maintainer
 
@@ -101,3 +100,10 @@ The briefs are kept outside the repository, in the module-review folder's `brief
   prediction job; the run lock in the web UI and comparison paths.
 - Sleep's three positions that show nowhere: bones' three were explained (unread, in hard-to-read
   stretches) and the page now lists such positions; sleep's were assumed the same and not checked.
+- **A Neanderthal share** (the maintainer, 25 December: "do we also have neandertals population?"): one
+  number of its own with an error bar, from the Neanderthal genomes in the ancient-DNA release already
+  on disk, not a fourth source of the ancient model. Promised to him after the format 0.14 move.
+- **Tonight's format move:** say "main is final for tonight" in the bumps topic by 22:00 CET;
+  correspondence then rebuilds the version raise, merges `review/format-0.14-code-3`, runs the whole
+  suite and hands the branch over by 23:00 CET. Land it when the registry posts that both stores serve
+  0.44, after checking both version addresses.

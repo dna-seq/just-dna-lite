@@ -41,42 +41,46 @@
 <text x="193.0" y="303.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B7A75" font-weight="700" text-anchor="middle">CRAM</text>
 <text x="30" y="342.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">raw reads: short reads,</text>
 <text x="30" y="358.25" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">nanopore or PacBio HiFi</text>
-<path d="M60,398 h60 l10,10 v42 h-70 z" fill="#fff" stroke="#0B7A75" stroke-width="1.8" stroke-linejoin="round"/>
-<path d="M120,398 v10 h10" fill="none" stroke="#0B7A75" stroke-width="1.4"/>
-<text x="95.0" y="429.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B7A75" font-weight="700" text-anchor="middle">VCF</text>
-<text x="30" y="474.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">or a VCF you already have</text>
-<text x="30" y="490.25" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">(whole genome or exome;</text>
-<text x="30" y="506.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">GRCh37 is lifted to GRCh38)</text>
+<text x="30" y="410" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#1B2733" font-weight="700" text-anchor="start">or start from a VCF</text>
+<text x="30" y="430" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#1B2733" font-weight="700" text-anchor="start">you already have</text>
+<text x="30" y="452.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">from a sequencing provider or a</text>
+<text x="30" y="468.25" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">public repository: whole genome</text>
+<text x="30" y="484.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">or exome; GRCh37 is lifted.</text>
+<text x="30" y="512.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">A 23andMe or AncestryDNA</text>
+<text x="30" y="526.95" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">download is read too, as a chip.</text>
+<path d="M196,424 H366" fill="none" stroke="#0B7A75" stroke-width="2.2" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
 <rect x="280" y="96" width="250" height="300" rx="14" fill="#EAF0FB" stroke="#3B5BA9" stroke-width="1.6"/>
 <text x="296" y="122" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#3B5BA9" font-weight="700" text-anchor="start">2  just-pipelines</text>
 <text x="296" y="141.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#52616E" font-weight="400" text-anchor="start">reads to result files, in containers</text>
 <rect x="296" y="158" width="218" height="42" rx="21" fill="#fff" stroke="#3B5BA9" stroke-width="1.4"/>
-<text x="310" y="176" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#3B5BA9" font-weight="700" text-anchor="start">dna</text>
-<text x="310" y="192" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">variants, structural, mtDNA</text>
+<text x="310" y="176" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#3B5BA9" font-weight="700" text-anchor="start">rna</text>
+<text x="310" y="192" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">counts, coverage tracks</text>
 <path d="M236,298 C262,298 262,180 292,180" fill="none" stroke="#0B7A75" stroke-width="1.8" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
 <rect x="296" y="210" width="218" height="42" rx="21" fill="#fff" stroke="#3B5BA9" stroke-width="1.4"/>
-<text x="310" y="228" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#3B5BA9" font-weight="700" text-anchor="start">rna</text>
-<text x="310" y="244" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">counts, coverage tracks</text>
+<text x="310" y="228" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#3B5BA9" font-weight="700" text-anchor="start">methylation</text>
+<text x="310" y="244" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">methylation per CpG</text>
 <path d="M236,298 C262,298 262,232 292,232" fill="none" stroke="#0B7A75" stroke-width="1.8" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
 <rect x="296" y="262" width="218" height="42" rx="21" fill="#fff" stroke="#3B5BA9" stroke-width="1.4"/>
-<text x="310" y="280" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#3B5BA9" font-weight="700" text-anchor="start">methylation</text>
-<text x="310" y="296" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">methylation per CpG</text>
+<text x="310" y="280" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#3B5BA9" font-weight="700" text-anchor="start">chromatin</text>
+<text x="310" y="296" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">peaks, coverage tracks</text>
 <path d="M236,298 C262,298 262,284 292,284" fill="none" stroke="#0B7A75" stroke-width="1.8" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
 <rect x="296" y="314" width="218" height="42" rx="21" fill="#fff" stroke="#3B5BA9" stroke-width="1.4"/>
-<text x="310" y="332" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#3B5BA9" font-weight="700" text-anchor="start">chromatin</text>
-<text x="310" y="348" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">peaks, coverage tracks</text>
+<text x="310" y="332" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#3B5BA9" font-weight="700" text-anchor="start">dna</text>
+<text x="310" y="348" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">variants, structural, mtDNA</text>
 <path d="M236,298 C262,298 262,336 292,336" fill="none" stroke="#0B7A75" stroke-width="1.8" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
-<path d="M560,152 h54 l10,10 v42 h-64 z" fill="#fff" stroke="#0B7A75" stroke-width="1.8" stroke-linejoin="round"/>
-<path d="M614,152 v10 h10" fill="none" stroke="#0B7A75" stroke-width="1.4"/>
-<text x="592.0" y="183.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B7A75" font-weight="700" text-anchor="middle">VCF</text>
-<path d="M514,178 H556" fill="none" stroke="#3B5BA9" stroke-width="2.2" marker-end="url(#m3B5BA9)" stroke-linecap="round"/>
-<polyline points="560,244 560.0,243.6 562.2,239.0 564.4,244.0 566.6,240.0 568.8,244.0 571.0,244.0 573.2,236.4 575.4,243.4 577.7,230.0 579.9,227.1 582.1,239.5 584.3,244.0 586.5,241.6 588.7,244.0 590.9,244.0 593.1,244.0 595.3,244.0 597.5,244.0 599.7,244.0 601.9,244.0 604.1,230.0 606.3,244.0 608.6,243.7 610.8,244.0 613.0,244.0 615.2,243.0 617.4,241.0 619.6,244.0 621.8,244.0 624.0,244.0 624,244" fill="#3B5BA9" opacity=".75"/>
+<path d="M372,410 h60 l10,10 v40 h-70 z" fill="#fff" stroke="#0B7A75" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M432,410 v10 h10" fill="none" stroke="#0B7A75" stroke-width="1.4"/>
+<text x="407.0" y="440.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B7A75" font-weight="700" text-anchor="middle">VCF</text>
+<path d="M405,358 V404" fill="none" stroke="#3B5BA9" stroke-width="2.2" marker-end="url(#m3B5BA9)" stroke-linecap="round"/>
+<text x="452" y="432.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#0B7A75" font-weight="700" text-anchor="start">one VCF,</text>
+<text x="452" y="446.95" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#0B7A75" font-weight="700" text-anchor="start">either way</text>
+<polyline points="560,192 560.0,191.6 562.2,187.0 564.4,192.0 566.6,188.0 568.8,192.0 571.0,192.0 573.2,184.4 575.4,191.4 577.7,178.0 579.9,175.1 582.1,187.5 584.3,192.0 586.5,189.6 588.7,192.0 590.9,192.0 593.1,192.0 595.3,192.0 597.5,192.0 599.7,192.0 601.9,192.0 604.1,178.0 606.3,192.0 608.6,191.7 610.8,192.0 613.0,192.0 615.2,191.0 617.4,189.0 619.6,192.0 621.8,192.0 624.0,192.0 624,192" fill="#3B5BA9" opacity=".75"/>
+<path d="M514,180 H554" fill="none" stroke="#3B5BA9" stroke-width="2.2" marker-end="url(#m3B5BA9)" stroke-linecap="round"/>
+<polyline points="560,244 560.0,243.8 562.2,242.1 564.4,244.0 566.6,242.6 568.8,240.3 571.0,242.4 573.2,237.8 575.4,244.0 577.7,229.7 579.9,230.0 582.1,244.0 584.3,244.0 586.5,243.1 588.7,242.3 590.9,242.0 593.1,235.1 595.3,240.5 597.5,244.0 599.7,243.2 601.9,244.0 604.1,230.0 606.3,238.8 608.6,244.0 610.8,244.0 613.0,242.8 615.2,244.0 617.4,244.0 619.6,244.0 621.8,244.0 624.0,244.0 624,244" fill="#3B5BA9" opacity=".75"/>
 <path d="M514,232 H554" fill="none" stroke="#3B5BA9" stroke-width="2.2" marker-end="url(#m3B5BA9)" stroke-linecap="round"/>
-<polyline points="560,296 560.0,295.8 562.2,294.1 564.4,296.0 566.6,294.6 568.8,292.3 571.0,294.4 573.2,289.8 575.4,296.0 577.7,281.7 579.9,282.0 582.1,296.0 584.3,296.0 586.5,295.1 588.7,294.3 590.9,294.0 593.1,287.1 595.3,292.5 597.5,296.0 599.7,295.2 601.9,296.0 604.1,282.0 606.3,290.8 608.6,296.0 610.8,296.0 613.0,294.8 615.2,296.0 617.4,296.0 619.6,296.0 621.8,296.0 624.0,296.0 624,296" fill="#3B5BA9" opacity=".75"/>
+<polyline points="560,296 560.0,296.0 562.2,296.0 564.4,293.3 566.6,296.0 568.8,296.0 571.0,296.0 573.2,291.6 575.4,295.2 577.7,276.6 579.9,282.0 582.1,294.4 584.3,296.0 586.5,296.0 588.7,295.4 590.9,296.0 593.1,296.0 595.3,293.2 597.5,295.8 599.7,296.0 601.9,287.2 604.1,281.8 606.3,296.0 608.6,295.4 610.8,296.0 613.0,296.0 615.2,296.0 617.4,287.9 619.6,295.9 621.8,295.3 624.0,293.3 624,296" fill="#3B5BA9" opacity=".75"/>
 <path d="M514,284 H554" fill="none" stroke="#3B5BA9" stroke-width="2.2" marker-end="url(#m3B5BA9)" stroke-linecap="round"/>
-<polyline points="560,348 560.0,348.0 562.2,348.0 564.4,345.3 566.6,348.0 568.8,348.0 571.0,348.0 573.2,343.6 575.4,347.2 577.7,328.6 579.9,334.0 582.1,346.4 584.3,348.0 586.5,348.0 588.7,347.4 590.9,348.0 593.1,348.0 595.3,345.2 597.5,347.8 599.7,348.0 601.9,339.2 604.1,333.8 606.3,348.0 608.6,347.4 610.8,348.0 613.0,348.0 615.2,348.0 617.4,339.9 619.6,347.9 621.8,347.3 624.0,345.3 624,348" fill="#3B5BA9" opacity=".75"/>
-<path d="M514,336 H554" fill="none" stroke="#3B5BA9" stroke-width="2.2" marker-end="url(#m3B5BA9)" stroke-linecap="round"/>
-<text x="592" y="366" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3B5BA9" font-weight="700" text-anchor="middle">tracks</text>
+<text x="592" y="318" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3B5BA9" font-weight="700" text-anchor="middle">tracks</text>
 <text x="690" y="96" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#6A4C93" font-weight="700" text-anchor="start">A  Evidence becomes installable modules</text>
 <path d="M700,116 h36 v44 h-36 z M736,116 h36 v44 h-36 z" fill="#fff" stroke="#6A4C93" stroke-width="1.8"/><path d="M708,128 h20 M708,138 h20 M744,128 h20 M744,138 h20" stroke="#6A4C93" stroke-width="1.2"/>
 <text x="736" y="178.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#52616E" font-weight="400" text-anchor="middle">published</text>
@@ -108,8 +112,7 @@
 <rect x="706" y="284" width="150" height="60" rx="8" fill="#fff" stroke="#0B7A75" stroke-width="1.6"/>
 <text x="781" y="308.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="middle">read the file:</text>
 <text x="781" y="323.6" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#1B2733" font-weight="400" text-anchor="middle">build, species, quality</text>
-<path d="M626,178 C660,178 660,304 702,304" fill="none" stroke="#0B7A75" stroke-width="2.2" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
-<path d="M132,424 C400,424 600,440 640,400 C664,376 670,326 702,324" fill="none" stroke="#0B7A75" stroke-width="2.2" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
+<path d="M536,446 C620,446 620,314 702,314" fill="none" stroke="#0B7A75" stroke-width="2.2" marker-end="url(#m0B7A75)" stroke-linecap="round"/>
 <polygon points="914.7,314.5 900.0,323.0 885.3,314.5 885.3,297.5 900.0,289.0 914.7,297.5" fill="#F3EFF8" stroke="#6A4C93" stroke-width="1.8"/>
 <polygon points="944.7,330.5 930.0,339.0 915.3,330.5 915.3,313.5 930.0,305.0 944.7,313.5" fill="#F3EFF8" stroke="#6A4C93" stroke-width="1.8"/>
 <polygon points="974.7,314.5 960.0,323.0 945.3,314.5 945.3,297.5 960.0,289.0 974.7,297.5" fill="#F3EFF8" stroke="#6A4C93" stroke-width="1.8"/>
@@ -189,9 +192,9 @@
 <text x="1092" y="787" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#A3245B" font-weight="400" text-anchor="middle">genes</text>
 <text x="706" y="822.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#52616E" font-weight="400" text-anchor="start">16 further outputs of the model; splice and DNase are the two in use</text>
 <path d="M884,562 V684" fill="none" stroke="#A3245B" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#mA3245B)" stroke-linecap="round"/>
-<path d="M592,376 C592,640 560,760 684,760" fill="none" stroke="#3B5BA9" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#m3B5BA9)" stroke-linecap="round"/>
-<text x="300" y="726.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#3B5BA9" font-weight="400" text-anchor="start">measured tracks of the kinds KronGenome</text>
-<text x="300" y="740.95" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#3B5BA9" font-weight="400" text-anchor="start">predicts: not compared with it yet</text>
+<path d="M592,328 C592,640 560,772 684,772" fill="none" stroke="#3B5BA9" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#m3B5BA9)" stroke-linecap="round"/>
+<text x="300" y="746.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#3B5BA9" font-weight="400" text-anchor="start">measured tracks of the kinds KronGenome</text>
+<text x="300" y="760.95" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#3B5BA9" font-weight="400" text-anchor="start">predicts: for training it, being built</text>
 <text x="1230" y="384" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#2F6B3A" font-weight="700" text-anchor="start">4  What you get</text>
 <path d="M1230,404 h60 l10,10 v78 h-70 z" fill="#fff" stroke="#2F6B3A" stroke-width="1.8" stroke-linejoin="round"/>
 <path d="M1290,404 v10 h10" fill="none" stroke="#2F6B3A" stroke-width="1.4"/>
@@ -215,13 +218,13 @@
 <path d="M1160,452 H1224" fill="none" stroke="#2F6B3A" stroke-width="2.2" marker-end="url(#m2F6B3A)" stroke-linecap="round"/>
 <path d="M1160,560 H1224" fill="none" stroke="#2F6B3A" stroke-width="2.2" marker-end="url(#m2F6B3A)" stroke-linecap="round"/>
 <path d="M1160,640 C1190,640 1196,650 1224,650" fill="none" stroke="#2F6B3A" stroke-width="2.2" marker-end="url(#m2F6B3A)" stroke-linecap="round"/>
-<rect x="280" y="470" width="250" height="216" rx="14" fill="#EEF0F2" stroke="#555E68" stroke-width="1.6"/>
-<text x="296" y="496" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#555E68" font-weight="700" text-anchor="start">Three ways to run it</text>
-<rect x="300" y="516" width="46" height="32" rx="3" fill="#fff" stroke="#555E68" stroke-width="1.8"/><path d="M300,524 h46" stroke="#555E68" stroke-width="1.4"/>
-<text x="360" y="537" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">web interface</text>
-<rect x="300" y="570" width="46" height="32" rx="3" fill="#1B2733"/><path d="M308,580 l7,6 l-7,6 M320,593 h12" stroke="#fff" stroke-width="2" fill="none"/>
-<text x="360" y="591" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">command line</text>
-<path d="M302,626 h42 v24 h-22 l-10,10 v-10 h-10 z" fill="#fff" stroke="#555E68" stroke-width="1.8" stroke-linejoin="round"/><circle cx="314" cy="638" r="2.4" fill="#555E68"/><circle cx="323" cy="638" r="2.4" fill="#555E68"/><circle cx="332" cy="638" r="2.4" fill="#555E68"/>
-<text x="360" y="643" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">AI assistant (MCP)</text>
-<path d="M530,578 H686" fill="none" stroke="#555E68" stroke-width="2.2" marker-end="url(#m555E68)" stroke-linecap="round"/>
+<rect x="280" y="500" width="250" height="216" rx="14" fill="#EEF0F2" stroke="#555E68" stroke-width="1.6"/>
+<text x="296" y="526" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#555E68" font-weight="700" text-anchor="start">Three ways to run it</text>
+<rect x="300" y="546" width="46" height="32" rx="3" fill="#fff" stroke="#555E68" stroke-width="1.8"/><path d="M300,554 h46" stroke="#555E68" stroke-width="1.4"/>
+<text x="360" y="567" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">web interface</text>
+<rect x="300" y="600" width="46" height="32" rx="3" fill="#1B2733"/><path d="M308,610 l7,6 l-7,6 M320,623 h12" stroke="#fff" stroke-width="2" fill="none"/>
+<text x="360" y="621" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">command line</text>
+<path d="M302,656 h42 v24 h-22 l-10,10 v-10 h-10 z" fill="#fff" stroke="#555E68" stroke-width="1.8" stroke-linejoin="round"/><circle cx="314" cy="668" r="2.4" fill="#555E68"/><circle cx="323" cy="668" r="2.4" fill="#555E68"/><circle cx="332" cy="668" r="2.4" fill="#555E68"/>
+<text x="360" y="675" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">AI assistant (MCP)</text>
+<path d="M530,608 H686" fill="none" stroke="#555E68" stroke-width="2.2" marker-end="url(#m555E68)" stroke-linecap="round"/>
 </svg>

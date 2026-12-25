@@ -11,7 +11,6 @@ after its next discovery (``GET /api/modules?refresh=true``).
 
 from __future__ import annotations
 
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -30,7 +29,6 @@ def run_build(job_dir: Path) -> JobRecord:
     if record.kind != "module_build" or record.module_build is None:
         raise ValueError(f"job {record.job_id} is not a module build job")
     request = record.module_build
-    record.pid = os.getpid()
     record.status = "running"
     record.started_at = utc_now()
     save_job(record)

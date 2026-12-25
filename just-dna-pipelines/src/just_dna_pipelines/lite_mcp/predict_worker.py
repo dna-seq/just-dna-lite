@@ -9,7 +9,6 @@ sample's report listing finds it; the job keeps its path as ``output_path``.
 
 from __future__ import annotations
 
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -20,7 +19,6 @@ from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.definitions import defs
 from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now
-from just_dna_pipelines.lite_mcp.worker import _wait_for_turn
 from just_dna_pipelines.predictions.run_config import (
     PREDICTION_ASSET,
     PREDICTION_JOB,
@@ -82,15 +80,6 @@ def run_prediction(job_dir: Path, instance: DagsterInstance) -> JobRecord:
 def main(job_dir: Path) -> int:
     load_env()
     ensure_dagster_home()
-    record = read_job_at(job_dir)
-    record.pid = os.getpid()
-    save_job(record)
-    if not _wait_for_turn(record, job_dir):
-        record.status = "canceled"
-        record.samples[0].status = "canceled"
-        record.finished_at = utc_now()
-        save_job(record)
-        return 0
     run_prediction(job_dir, DagsterInstance.get())
     return 0
 

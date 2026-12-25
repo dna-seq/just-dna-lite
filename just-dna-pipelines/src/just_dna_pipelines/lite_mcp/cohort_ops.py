@@ -19,24 +19,27 @@ from eliot import log_message
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.resources import get_user_output_dir, zenodo_record_url
+from just_dna_pipelines.family import FamilyLabels, link_problem
 from just_dna_pipelines.lite_mcp import catalog, cohort_prs, cohorts, examples, jobs, sample_qc, samples
 from just_dna_pipelines.lite_mcp.catalog import SampleInfo
 from just_dna_pipelines.lite_mcp.cohorts import COHORT_ID_PATTERN, Cohort, CohortNotFound, CohortState, NoPreviousCohort
 from just_dna_pipelines.lite_mcp.examples import UnknownExample
 from just_dna_pipelines.lite_mcp.jobs import ComparisonRequest, DownloadRequest, JobRecord, PrsRequest
-from just_dna_pipelines.prs_files import normalize_pgs_ids
+from just_dna_pipelines.prs_files import check_pgs_id_count, normalize_pgs_ids
 from just_dna_pipelines.species import Capability, capability_refusal, comparison_refusal
 
 COHORT_NAME_MAX = 80
 COHORT_DESCRIPTION_MAX = 4000
-#: Ids one PRS job scores for every member.
-PRS_JOB_MAX_IDS = 50
 #: A chart's ids: one trait's scores, however many the cohort has scored over time (height had 279 in the catalog).
 CHART_MAX_PGS_IDS = 300
 
 
 class Invalid(ValueError):
     """The request cannot be met as asked; the message says why."""
+
+
+class Unprocessable(Invalid):
+    """The request is well formed and names what cannot be (a sample linked as its own ancestor); HTTP 422."""
 
 
 class NotFound(LookupError):
@@ -303,6 +306,18 @@ def _pgs_ids(pgs_ids: list[str], limit: int) -> list[str]:
     return ids
 
 
+def _job_pgs_ids(pgs_ids: list[str]) -> list[str]:
+    """The ids a PRS job scores: at least one, and no more than one request may name (`prs_files.max_pgs_ids`)."""
+    try:
+        ids = normalize_pgs_ids([i for i in pgs_ids if i.strip()])
+        check_pgs_id_count(ids)
+    except ValueError as exc:
+        raise Invalid(str(exc)) from exc
+    if not ids:
+        raise Invalid("name at least one PGS id")
+    return ids
+
+
 def _series_names(members: list[str], names: Optional[list[str]]) -> Optional[list[str]]:
     if names is None:
         return None
@@ -383,7 +398,7 @@ def _start_scoring(user: str, members: list[str], pgs_ids: list[str], refused: d
     """A job scoring the ids for each member (each against their own inferred ancestry); a member not prepared
     yet (not downloaded, not annotated) is refused, naming it. A member in *refused* (its species has no
     polygenic scores) is not scored: its entry in the job is `skipped` from the start, with the reason."""
-    ids = _pgs_ids(pgs_ids, PRS_JOB_MAX_IDS)
+    ids = _job_pgs_ids(pgs_ids)
     if not members:
         raise Invalid("The cohort has no members")
     scored = [m for m in members if m not in refused]
@@ -521,4 +536,32 @@ def sample_details(user: str, sample: str) -> samples.SampleDetails:
 
 
 def change_sample_details(user: str, sample: str, change: samples.SampleDetailsChange) -> samples.SampleDetails:
-    return samples.write_details(listed_sample(user, sample).sample_id, change)
+    """Save the change. A parent link is checked first (`family.link_problem`): `Unprocessable` for a sample
+    linked as its own parent or ancestor, one sample as both parents, or a parent that is no sample here."""
+    sample_id = listed_sample(user, sample).sample_id
+    if change.father is not None or change.mother is not None:
+        saved = samples.read_details(sample_id).family()
+        wanted = saved.model_copy(update={k: v.strip() for k in ("father", "mother")
+                                          if (v := getattr(change, k)) is not None})
+        problem = link_problem(sample_id, wanted, *_ancestors(wanted))
+        if problem:
+            raise Unprocessable(problem)
+    return samples.write_details(sample_id, change)
+
+
+def _ancestors(labels: FamilyLabels) -> tuple[dict[str, FamilyLabels], set[str]]:
+    """The saved labels of every sample the parent links reach, and which of the linked samples exist."""
+    everyone: dict[str, FamilyLabels] = {}
+    known: set[str] = set()
+    frontier = [p for p in (labels.father, labels.mother) if p]
+    while frontier:
+        parent = frontier.pop()
+        if parent in everyone:
+            continue
+        user, _, name = parent.partition("/")
+        exists = bool(user and name and "/" not in name and catalog.get_sample(user, name) is not None)
+        everyone[parent] = samples.read_details(parent).family() if exists else FamilyLabels()
+        if exists:
+            known.add(parent)
+            frontier.extend(p for p in (everyone[parent].father, everyone[parent].mother) if p)
+    return everyone, known

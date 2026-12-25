@@ -1,4 +1,4 @@
-"""A VCF read, quality-filtered and written as the normalized parquet every annotation path reads.
+"""A genotype file read, quality-filtered and written as the normalized parquet every annotation path reads.
 
 `normalize_vcf` is the whole of `user_vcf_normalized`'s work, without Dagster, so tests and scripts run
 the same code the asset runs. The file is read by just-vcf (`just_vcf.load`), which spills its rows under
@@ -36,6 +36,21 @@ facet record then carries `species`, our `assembly_label` with `assembly_label_b
 `contigs_rewritten_before_reading` and `contigs_unmapped`. The other way round, a human sample (or one of no
 stated species) whose header names a dog's assembly is refused, not read as GRCh38.
 
+**A genotyping-chip export** (23andMe, AncestryDNA: `input_formats.TESTED_CHIP_FORMATS`; just-vcf's facet says
+`callset_type: array`) is read by the same `just_vcf.load` and ends as the same frame, with three differences
+(`_chip_calls`). It states no REF, so `just_vcf.resolve_ref` reads each position's from the reference store
+(the lift's own, so `prepare-liftover` must have run even for a GRCh38 export) and names the alternate alleles
+from the letters; a GRCh37 export is then lifted like any GRCh37 file. **A genotype equal to the reference is
+kept as a row** (`alt` is `""`, `GT` is `0/0`, `genotype` the reference letter twice): on a chip it is a
+result the chip read, and the engine matches a module's reference row against it as `called`. Rows the chip
+gave no result at (`--`, `0 0`), rows just-vcf could not read (an `I`/`D` indel code without the chip's
+manifest, a contig the build's label cannot vouch for) and rows a mixed-strand export withholds are left out
+and counted; several probes at one position are one row when they agree and no row when they do not (those
+go to the dropped records as `CONFLICTING_PROBES_FILTER`). A chip states no FILTER, depth or quality: the
+FILTER list is not applied to it, and the thresholds judge only what a record states (`unstated_metrics`).
+The facet record says `input_kind: "chip"` and carries the counts under `chip`; restoration reads the kind
+(`restoration.chip_refusal`) and is off: a position the file does not list was not tested.
+
 **A file of several samples** is refused with their names (`MultiSampleVcfError`) unless `vcf_sample` names
 the one to read; none is taken silently.
 
@@ -60,7 +75,12 @@ from just_dna_pipelines.annotation.builds import (
     ContigNamesError,
     UnsupportedBuildError,
 )
-from just_dna_pipelines.annotation.liftover import LiftoverInputs, ensure_just_vcf_cache_dir, liftover_problems
+from just_dna_pipelines.annotation.liftover import (
+    STORE_BUILDS,
+    LiftoverInputs,
+    ensure_just_vcf_cache_dir,
+    liftover_problems,
+)
 from just_dna_pipelines.annotation.restoration import (
     FILTERED_OUT_CALLS_NAME,
     FILTERED_OUT_SITES_NAME,
@@ -90,6 +110,16 @@ from just_dna_pipelines.annotation.species_assemblies import (
     species_of_header,
     unmapped_contigs,
 )
+from just_dna_pipelines.input_formats import (
+    ARRAY_CALLSET,
+    CHIP_ABSENCE_WORDS,
+    INPUT_FORMAT_KEY,
+    INPUT_KIND_KEY,
+    TESTED_CHIP_FORMATS,
+    InputKind,
+    UnsupportedInputError,
+    describe_unreadable,
+)
 from just_dna_pipelines.module_config import QualityFilters, build_quality_filter_expr
 from just_dna_pipelines.species import HUMAN_ID, SPECIES_BY_ID, SpeciesMatch, resolve_species
 
@@ -102,6 +132,16 @@ PREPARE_LIFTOVER_COMMAND = "uv run pipelines prepare-liftover"
 #: next to nothing (rows named by accession, which just-vcf cannot place on the source assembly) would leave
 #: a sample that looks analysed and holds almost none of its calls.
 MIN_LIFTED_SHARE = 0.5
+
+
+#: The letters a chip export writes for an insertion or a deletion in place of bases.
+CHIP_INDEL_CODES = ("D", "I")
+
+#: The `filter` text of a chip position whose probes disagree, in the dropped records (`FILTERED_OUT_CALLS_NAME`).
+CONFLICTING_PROBES_FILTER = "conflicting_chip_probes"
+
+#: just-vcf's family of a table of genotypes at fixed sites (`just_vcf.formats.spec.Family.GENOTYPE_TABLE`).
+GENOTYPE_TABLE_FAMILY = "genotype_table"
 
 
 class MultiSampleVcfError(ValueError):
@@ -160,6 +200,10 @@ _FACET_FIELDS = (
 
 class NormalizationResult(BaseModel):
     """What `normalize_vcf` wrote and counted."""
+
+    input_format: str | None = None
+    input_kind: InputKind = "sequencing"
+    chip: dict = Field(default_factory=dict)
 
     output_path: Path
     filtered_out_path: Path
@@ -282,6 +326,9 @@ def _load(vcf_path: Path, vcf_sample: str | None) -> tuple["just_vcf.Loaded", in
     """The file as just-vcf reads it, its split rows rejoined: `(loaded, rows flagged, rows left as written)`."""
     try:
         loaded = just_vcf.load(vcf_path, sample=vcf_sample)
+    except just_vcf.UnsupportedFormatError as unknown:
+        # Not a genotype file just-vcf reads: the sentence a person is shown, never the library's own error.
+        raise UnsupportedInputError(describe_unreadable(vcf_path)) from unknown
     except just_vcf.MultiSampleError as refused:
         names = _sample_names(vcf_path)
         held = f"{len(names)} samples ({', '.join(names)})" if names else "several samples"
@@ -331,8 +378,16 @@ def _write(
     """`normalize_vcf` from the loaded file on: the build, the frame, the filter and the four files."""
     output_path = output_dir / NORMALIZED_PARQUET_NAME
 
+    input_format, input_kind, chip_table = _input_kind(vcf_path, loaded)
+    if chip_table and has_table(sample.species_id):
+        raise UnsupportedInputError(
+            f"{vcf_path.name} is a genotyping-chip export ({input_format}), and the sample's species is "
+            f"{SPECIES_BY_ID[sample.species_id or ''].label}: a chip export is read for a human sample only"
+        )
     source_label = loaded.facets.select("assembly_label").collect().item()
     lift: dict | None = None
+    chip: dict = {}
+    conflicting = pl.DataFrame()
     header = loaded.facets.select("header_contigs", "contig_map").collect().row(0, named=True)
     own_build: dict | None = None
     renames: dict[str, str] = {}
@@ -349,10 +404,17 @@ def _write(
         _refuse_unreadable_contigs(sample, own_build["assembly_label"], chroms, unmapped)
     elif sample.species_id == HUMAN_ID and source_label is None:
         _refuse_another_species_file(sample, header)
-    if own_build is None and build_action(source_label) == "lift":
+    if chip_table:
+        loaded, lift, chip, conflicting = _chip_calls(loaded, liftover, vcf_path.name)
+        source_label = chip["stated_build"]
+    elif own_build is None and build_action(source_label) == "lift":
         loaded, lift = _lift(loaded, source_label, liftover)
     facet_row = loaded.facets.select(_FACET_FIELDS).collect().row(0, named=True)
     facet = {k: (v if not isinstance(v, (list, tuple)) else list(v)) for k, v in facet_row.items()}
+    facet[INPUT_FORMAT_KEY] = input_format
+    facet[INPUT_KIND_KEY] = input_kind
+    if chip:
+        facet["chip"] = chip
     blocks = loaded.blocks.select(pl.len()).collect().item()
     if lift is not None and own_build is None:
         facet["lifted_from"] = source_label
@@ -373,9 +435,17 @@ def _write(
             pl.col("chrom").map_batches(_rename_batch(renames), return_dtype=pl.String, is_elementwise=True)
         )
     rows_before_filter: int | None = None
-    filter_expr = build_quality_filter_expr(filters, lf.collect_schema().names())
+    # A chip export states no FILTER at all, so the FILTER list has nothing to judge there (a list without
+    # "." would drop every row); the thresholds stay, and judge only what a record states.
+    applied = filters.model_copy(update={"pass_filters": None}) if chip_table else filters
+    filter_expr = build_quality_filter_expr(applied, lf.collect_schema().names())
     # `filter` keeps only rows where the expression is true, so a null verdict is a drop too.
     dropped_lf = lf.filter(~filter_expr.fill_null(False)) if filter_expr is not None else lf.head(0)
+    if conflicting.height:
+        # Positions whose probes disagree: read by the chip, and no result to trust. Kept with the dropped
+        # records, so coverage says the position was read and not clearly, never that it was not tested.
+        set_aside = _frame(conflicting.lazy()).with_columns(pl.lit(CONFLICTING_PROBES_FILTER).alias("filter"))
+        dropped_lf = pl.concat([dropped_lf, set_aside], how="vertical_relaxed")
     filtered_out_lf = dropped_lf.select("chrom", "start").unique().sort(["chrom", "start"])
     # The dropped records with the caller's numbers, for pages that say what was set aside; a total order, so
     # two runs write the same file.
@@ -423,6 +493,9 @@ def _write(
         split_rows_flagged=flagged,
         split_rows_left_as_written=left_as_written,
         reference_blocks=blocks,
+        input_format=input_format,
+        input_kind=input_kind,
+        chip=chip,
         lifted_from=source_label if lift is not None else None,
         species_id=sample.species_id if own_build is not None else None,
         assembly_known_from=own_build["assembly_known_from"] if own_build is not None else None,
@@ -580,8 +653,15 @@ def _lift(loaded: "just_vcf.Loaded", source_label: str, inputs: LiftoverInputs |
             f"run `{PREPARE_LIFTOVER_COMMAND}` first"
         )
     store = just_vcf.ReferenceStore.open(inputs.reference)
+    return _lift_resolved(loaded, just_vcf.resolve_ref(loaded, store), source_label, inputs, store)
+
+
+def _lift_resolved(
+    loaded: "just_vcf.Loaded", resolved: "just_vcf.Loaded", source_label: str, inputs: LiftoverInputs,
+    store: "just_vcf.ReferenceStore",
+) -> tuple["just_vcf.Loaded", dict]:
+    """`_lift` from the file with its REF read (`resolved`) on; `loaded` is the file as read, for the count."""
     chain = just_vcf.read_chain(inputs.chain)
-    resolved = just_vcf.resolve_ref(loaded, store)
     lifted = just_vcf.liftover(resolved, chain, store)
     target_label = lifted.loaded.facets.select("assembly_label").collect().item()
     if target_label != TARGET_BUILD:
@@ -599,3 +679,219 @@ def _lift(loaded: "just_vcf.Loaded", source_label: str, inputs: LiftoverInputs |
         "unlifted_reasons": dict(lifted.reasons),
     }
     return lifted.loaded, record
+
+
+def _input_kind(vcf_path: Path, loaded: "just_vcf.Loaded") -> tuple[str | None, InputKind, bool]:
+    """just-vcf's format id of the loaded file, whether its calls are a chip's, and whether it is a chip
+    export's own table (read through `_chip_calls`); raises for what is not read.
+
+    **An array callset is a chip whatever its container.** A VCF that just-vcf reads as an array (a chip
+    export converted to VCF: its header names the converter) states REF and is normalized as a VCF, but a
+    position it does not list was not tested either: its kind is ``chip``, so restoration, scores and
+    coverage treat it as one.
+
+    A chip is a table of genotypes at fixed sites whose callset type just-vcf gives as an array. Only the chip
+    formats run end to end here are taken (`TESTED_CHIP_FORMATS`); any other table of genotypes (an imputed
+    file, an export in a layout not run yet), and a file that holds two exports one after the other, is
+    refused with a sentence, never read as a VCF's variants.
+    """
+    facets = loaded.facets.select("format_id", "family", "callset_type").collect()
+    described = facets.row(0, named=True)
+    if described["family"] != GENOTYPE_TABLE_FAMILY:
+        return described["format_id"], "chip" if described["callset_type"] == ARRAY_CALLSET else "sequencing", False
+    if facets.height != 1:
+        raise UnsupportedInputError(
+            f"{vcf_path.name} holds {facets.height} genotype tables one after the other (just-vcf reads each as "
+            f"its own export); add a file that holds one"
+        )
+    if described["format_id"] not in TESTED_CHIP_FORMATS or described["callset_type"] != ARRAY_CALLSET:
+        raise UnsupportedInputError(
+            f"{vcf_path.name} is a table of genotypes in the format {described['format_id']!r} (just-vcf), which "
+            f"the app has not been run with yet; the chip exports it reads are {', '.join(TESTED_CHIP_FORMATS)}"
+        )
+    return described["format_id"], "chip", True
+
+
+def _called() -> pl.Expr:
+    """A row the chip gave a genotype at: at least one letter called."""
+    return pl.col("gt_alleles").list.drop_nulls().list.len() > 0
+
+
+def _has_indel_code() -> pl.Expr:
+    return pl.col("gt_alleles").list.eval(pl.element().is_in(CHIP_INDEL_CODES)).list.any().fill_null(False)
+
+
+def _half_called() -> pl.Expr:
+    """A row with one letter called and the other not (`G-`): no result, never one copy of the letter. A
+    one-copy row (a man's X, written as one letter) has no uncalled letter and is not one."""
+    return (_called() & pl.col("gt_alleles").list.eval(pl.element().is_null()).list.any()).fill_null(False)
+
+
+def _probe_key() -> pl.Expr:
+    """A row's identity through the lift, which keeps `ids`: its ids and its letters."""
+    return pl.concat_str([pl.col("ids").list.join(";", ignore_nulls=True).fill_null(""), pl.lit("|"),
+                          _genotype_key().fill_null("")])
+
+
+#: A chip file is refused when more of its heterozygous rows than this lack the reference letter, or more of
+#: its rows than `MAX_HOM_NON_REFERENCE_SHARE` are two copies of another letter: its positions are then not
+#: on the build it states (shifted, another build) or its letters not on the plus strand. Measured on one
+#: person's 23andMe v4 and AncestryDNA V2.0 exports (docs/CHIP_FILES.md): 0 of 163,939 and 0 of 193,995
+#: heterozygous rows, and 17.9 % and 18.3 % of rows; a file with every position shifted by one reads about
+#: 70 % and more. just-vcf's own strand check needs 200 heterozygous rows, so a small file needs this one.
+MAX_HET_WITHOUT_REFERENCE_SHARE = 0.05
+MAX_HOM_NON_REFERENCE_SHARE = 0.5
+#: Under these counts a share says nothing (a file of a few rows), and the file is taken as before.
+MIN_HET_ROWS_TO_JUDGE = 10
+MIN_ROWS_TO_JUDGE = 20
+
+
+def _refuse_off_reference(name: str, label: str, rows: int, counted: dict) -> None:
+    """Refuse a chip file whose letters do not fit the reference at its positions (the two shares above)."""
+    het, het_off = counted["heterozygous"], counted["heterozygous_without_reference_letter"]
+    hom_off = counted["homozygous_without_reference_letter"]
+    reasons = []
+    if het >= MIN_HET_ROWS_TO_JUDGE and het_off / het > MAX_HET_WITHOUT_REFERENCE_SHARE:
+        reasons.append(f"{het_off:,} of its {het:,} results with two different letters ({het_off / het:.0%}) "
+                       f"hold no copy of the reference genome's letter")
+    if rows >= MIN_ROWS_TO_JUDGE and hom_off / rows > MAX_HOM_NON_REFERENCE_SHARE:
+        reasons.append(f"{hom_off:,} of its {rows:,} results ({hom_off / rows:.0%}) are two copies of a letter "
+                       f"the reference genome does not have there")
+    if reasons:
+        raise UnsupportedInputError(
+            f"{name} does not fit the reference genome it states ({label}): {'; '.join(reasons)}. A real export "
+            f"reads under {MAX_HET_WITHOUT_REFERENCE_SHARE:.0%} and about 18%. Its positions are on another "
+            f"build or shifted, or its letters are not on the plus strand, so it is not read"
+        )
+
+
+def _genotype_key() -> pl.Expr:
+    return pl.col("gt_alleles").list.drop_nulls().list.sort().list.join("/")
+
+
+def _chip_calls(
+    loaded: "just_vcf.Loaded", inputs: LiftoverInputs | None, name: str = "the file"
+) -> tuple["just_vcf.Loaded", dict | None, dict, pl.DataFrame]:
+    """A chip export on `TARGET_BUILD` with its REF read: `(loaded, the lift's record or None, the chip's
+    counts, the rows of positions whose probes disagree)`.
+
+    The rows returned are the genotypes the chip read, one per position, reference genotypes included; see
+    the module's docstring for what is left out, each counted in the record. The frames are collected: a chip
+    export is under a million rows.
+    """
+    problems = ["no liftover inputs were given"] if inputs is None else liftover_problems(inputs)
+    if problems:
+        raise UnsupportedBuildError(
+            f"a chip export states no reference allele, so each position's is read from the reference genome "
+            f"(and an export on {', '.join(sorted(LIFTABLE_BUILDS))} is then lifted to {TARGET_BUILD}), but "
+            f"{'; '.join(problems)}; run `{PREPARE_LIFTOVER_COMMAND}` first"
+        )
+    store = just_vcf.ReferenceStore.open(inputs.reference)
+    as_file = loaded.calls.select(
+        pl.len().alias("rows"),
+        (~_called()).fill_null(False).sum().alias("no_calls"),
+        _half_called().sum().alias("half_calls"),
+        pl.col("gt_alleles").is_null().sum().alias("unreadable_genotypes"),
+        _has_indel_code().sum().alias("indel_codes"),
+        (pl.col("gt_alleles").list.len() == 1).sum().alias("one_letter"),
+    ).collect().row(0, named=True)
+    # One id at several positions: each row is kept where it is (modules are joined by position), and counted,
+    # since a module joined by rsID would meet both.
+    placed = loaded.calls.select(pl.col("ids").list.first().alias("id"), "chrom", "pos").collect().drop_nulls("id").unique()
+    ids_at_several_positions = int(placed.group_by("id").len().filter(pl.col("len") > 1).height)
+    described = loaded.facets.select("vendor", "chip", "chip_basis", "assembly_label").collect().row(0, named=True)
+    try:
+        resolved = just_vcf.resolve_ref(loaded, store)
+    except just_vcf.ReferenceMismatchError as unread:
+        raise UnsupportedBuildError(
+            f"the chip export's positions could not be read against the reference genomes prepared "
+            f"({', '.join(STORE_BUILDS)}): {unread}. An export on another build (the oldest 23andMe exports are "
+            f"on build 36) is not read"
+        ) from unread
+    after = resolved.facets.select("assembly_label", "assembly_label_basis", "strand_check").collect().row(0, named=True)
+    label = after["assembly_label"]
+    read = pl.col("ref").is_not_null() & pl.col("gt").is_not_null()
+    unread_rows = resolved.calls.filter(~read).select(
+        "chrom", _called().alias("called"), _has_indel_code().alias("code"), pl.col("ref").is_not_null().alias("ref_read")
+    ).collect()
+    other = unread_rows.filter(pl.col("called") & ~pl.col("code") & ~pl.col("ref_read"))
+    # Rows just-vcf withheld on a mixed-strand file (REF read, the call not written): withheld means absent.
+    # The lift writes a call for whatever row it is given, so they are taken out before it, with half-calls.
+    withheld = (pl.col("ref").is_not_null() & pl.col("gt").is_null() & _called() & ~_has_indel_code()).fill_null(False)
+    # A position where one probe reads an insertion or deletion and another reads letters: the letters alone
+    # would be a clean result the chip did not give. Those rows are set aside with the conflicting probes.
+    coded_sites = resolved.calls.filter(_has_indel_code()).select("chrom", "pos").unique()
+    beside_code = sorted(set(
+        resolved.calls.filter(~_has_indel_code() & _called()).join(coded_sites, on=["chrom", "pos"], how="semi")
+        .select(_probe_key().alias("key")).collect()["key"].to_list()
+    ))
+    resolved = resolved.model_copy(update={"calls": resolved.calls.filter(~withheld & ~_half_called())})
+    lift: dict | None = None
+    final = resolved
+    if build_action(label) == "lift":
+        final, lift = _lift_resolved(loaded, resolved, label, inputs, store)
+    rows = final.calls.filter(read & _called()).collect().with_columns(
+        # A chip's letters are unphased and its text is the vendor's: the call is written from the indexes.
+        pl.col("gt").list.sort(), pl.lit(None, dtype=pl.String).alias("source_gt")
+    )
+    keyed = rows.with_columns(
+        _genotype_key().n_unique().over(["chrom", "pos"]).alias("_readings"),
+        pl.len().over(["chrom", "pos"]).alias("_probes"),
+        _probe_key().is_in(beside_code).alias("_beside_code"),
+    )
+    unclear = (pl.col("_readings") > 1) | pl.col("_beside_code")
+    conflicting = keyed.filter(unclear).drop("_readings", "_probes", "_beside_code")
+    agreeing = keyed.filter(~unclear).drop("_beside_code")
+    merged_ids = (
+        agreeing.filter(pl.col("_probes") > 1)
+        .group_by(["chrom", "pos"], maintain_order=True)
+        .agg(pl.col("ids").explode().drop_nulls().unique(maintain_order=True).alias("_ids"))
+    )
+    kept = agreeing.unique(subset=["chrom", "pos"], keep="first", maintain_order=True)
+    if merged_ids.height:
+        kept = kept.join(merged_ids, on=["chrom", "pos"], how="left", maintain_order="left").with_columns(
+            pl.coalesce(pl.col("_ids"), pl.col("ids")).alias("ids")
+        ).drop("_ids")
+    kept = kept.drop("_readings", "_probes")
+    letters = pl.col("gt_alleles").list.drop_nulls()
+    het = letters.list.n_unique() > 1
+    without_reference = ~pl.col("gt").list.contains(0)
+    counted = kept.select(
+        (pl.col("alts").list.len() == 0).sum().alias("reference_genotypes"),
+        (pl.col("alts").list.len() > 0).sum().alias("other_genotypes"),
+        het.sum().alias("heterozygous"),
+        (het & without_reference).sum().alias("heterozygous_without_reference_letter"),
+        (~het & without_reference).sum().alias("homozygous_without_reference_letter"),
+        (letters.list.len() == 1).sum().alias("one_letter_genotypes"),
+    ).row(0, named=True)
+    counted = {key: int(value) for key, value in counted.items()}
+    _refuse_off_reference(name, label, kept.height, counted)
+    record = {
+        "vendor": described["vendor"],
+        "chip": described["chip"],
+        "chip_basis": described["chip_basis"],
+        "stated_build": label,
+        "build_known_from": "the file's header" if described["assembly_label"] else "its positions (just-vcf)",
+        "absent_position": CHIP_ABSENCE_WORDS,
+        "rows_in_file": int(as_file["rows"]),
+        "no_calls": int(as_file["no_calls"]),
+        "half_calls": int(as_file["half_calls"]),
+        "unreadable_genotypes": int(as_file["unreadable_genotypes"]),
+        "indel_codes": int(as_file["indel_codes"]),
+        "one_letter_calls": int(as_file["one_letter"]),
+        "ids_at_several_positions": ids_at_several_positions,
+        "not_read": {
+            "indel_codes": int(unread_rows.filter(pl.col("code")).height),
+            "strand_withheld": int(unread_rows.filter(pl.col("ref_read") & pl.col("called") & ~pl.col("code")).height),
+            "other_by_chromosome": {
+                str(chrom): int(count) for chrom, count in other.group_by("chrom").len().sort("chrom").iter_rows()
+            },
+        },
+        "strand_check": after["strand_check"],
+        "probes_merged": int(agreeing.height - kept.height),
+        "positions_with_conflicting_probes": int(conflicting.select("chrom", "pos").n_unique()),
+        "rows_kept": int(kept.height),
+        **counted,
+    }
+    cleaned = final.model_copy(update={"calls": kept.lazy()})
+    return cleaned, lift, record, conflicting

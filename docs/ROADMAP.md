@@ -77,6 +77,18 @@ is checked on unphased files with uneven marker coverage; a finer label is claim
 relatives kept together and whole missing regions are tested; the current broad result stays as it is beside any
 regional one until the comparison is done.
 
+## RM29 — Relatedness between samples, and family labels on them
+
+**State:** the backend landed 2026-12-25 (the estimate, the labels on sample details, the job and its routes, the
+comparison report's table, `pipelines kinship`); the new UI's Relatedness tab and the family fields of the sample
+form were built against its contract; left: the capture kit of an exome is not known to the app (two exomes of two
+kits look less related than they are, said in the pair's notes), no MCP tool, the X chromosome is not read ·
+**Owner:** lead
+
+Anton, 2026-12-24: "I DID ASK FOR RELATEDNESS FEATURE AND LABELS for it in samples". It was asked before that day
+and never entered this file, so nobody built it; this entry is dated 2026-12-25 and says so. What was built:
+[docs/KINSHIP.md](KINSHIP.md).
+
 ## RM24 — Prediction models from a module's model_terms (eye and skin colour)
 
 **State:** the reader is built and tested on synthetic models (2026-12-23, a subagent of the lead), and the twelve
@@ -93,6 +105,30 @@ scientific reviewer before anything is shown on the demo; (2) the published accu
 line), and outcome wording per class, asked of the format through curation; (3) predictions
 in *At a glance*, in the comparison report and in the web UI (the MCP's `get_results` returns them); (4) what an identity model's
 score means for a reader beyond its distance from a published mean; (5) terms on X, which are not assessed.
+
+## RM25 — Genotyping-chip files: what is left
+
+**State:** the backend landed 2026-12-25 (branch `chip-input`, the lead's subagent): 23andMe and AncestryDNA exports
+are samples through every way a file enters, recognised by content, read through just-vcf, lifted from GRCh37, with
+reference genotypes as called rows, restoration off, `not_on_chip` and `reference_genotype` in coverage, no percentile
+for a score a chip covers under 90 %, and the report saying what a chip is. Measured on one person's two chips and
+whole genome ([CHIP_FILES.md](CHIP_FILES.md)). **Owner:** the lead; the screens are the UI seat's.
+
+Left, in order:
+
+1. The new UI: the upload control's accepted names and help from `GET /api/samples/formats`, the 400's sentence,
+   a chip mark on the sample card (`input_kind`), the quality view's chip block.
+2. Polygenic scores for a chip through just-prs's own array path (`just_prs.array_scoring.compute_array_prs`: LD
+   proxies, allele-frequency fill), measured against the same person's genome before any percentile from it is shown.
+3. More people and chip generations: the Personal Genome Project's exports (its site's certificate did not verify
+   on 2026-12-25), a 23andMe v3 file, and each further vendor (FamilyTreeDNA, MyHeritage, Living DNA) run end to
+   end before its id joins `TESTED_CHIP_FORMATS`.
+4. One-copy calls: a 23andMe file's one-letter X and Y rows match no module row (nor does a VCF's haploid call).
+5. Upstream, in just-vcf: the mitochondrial rows of a build-37 23andMe export are left unread; indel codes need the
+   chip's manifest; an array's `absence_means` is `unknown` (CHIP_FILES.md, "Upstream").
+6. The gnomAD mixture reading a chip's reference genotypes too (it reads only the markers a chip carries a variant
+   at, as for an exome).
+7. A chip's stated build shown as the sample's declared build before normalization (the listing says GRCh38).
 
 ## RM6 — The open issues, sorted into plan or answered
 

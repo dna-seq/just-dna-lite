@@ -11,7 +11,6 @@ several hundred megabytes takes minutes, so it never runs in the API process. Li
 
 from __future__ import annotations
 
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -30,7 +29,6 @@ def run_download(job_dir: Path) -> JobRecord:
     if record.kind != "download" or record.download is None:
         raise ValueError(f"job {record.job_id} is not a download job")
     user = record.download.user
-    record.pid = os.getpid()
     record.status = "running"
     record.started_at = utc_now()
     save_job(record)

@@ -12,14 +12,18 @@ import re
 from pathlib import Path
 from typing import Optional
 
+import numpy as np
 import polars as pl
 import pytest
 from typer.testing import CliRunner
+from kinship_fixtures import NO_HARD_REGIONS, child, founder, make_genome, write_sample
 
-from just_dna_pipelines.annotation import compare_report, report_logic
+from just_dna_pipelines import kinship
+from just_dna_pipelines.annotation import compare_report, report_logic, restoration
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
 from just_dna_pipelines.cli import app as cli_app
 from just_dna_pipelines.annotation.restoration import unread_sites_path
+from just_dna_pipelines.lite_mcp import samples as sample_details
 from just_dna_pipelines.annotation.deferred_rows import restore_rows
 from just_dna_pipelines.annotation.grid_library import SCRIPT_SLOT, STYLE_SLOT, inline_grid_library, without_grid_library
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
@@ -1071,6 +1075,16 @@ def test_scores_are_one_record_each_with_a_cell_per_person() -> None:
     assert compare_report.compare_scores([[], []]) == [] and compare_report.compare_scores([[{"pgs_id": ""}]]) == []
 
 
+def test_a_score_not_assessed_says_why_about_the_person_it_stands_under() -> None:
+    """Nine exomes side by side each read "your file is not a whole genome ... is not your score" under a name."""
+    reason = "your file is not a whole genome: 12 of the score's 77 positions are in it, so their sum is not your score"
+    mine = _score("PGS000001", "A trait", "")
+    record, = compare_report.compare_scores([[{**mine, "reason": reason}], [_score("PGS000001", "A trait", "90th")]])
+    assert record["cells"][0]["reason"] == ("their file is not a whole genome: 12 of the score's 77 positions are in "
+                                            "it, so their sum is not their score")
+    assert record["cells"][1]["reason"] == ""
+
+
 def test_a_comparison_shows_each_score_once_with_every_persons_percentile(monkeypatch, tmp_path) -> None:
     """Anton, 2026-12-22: the scores stood as one row per person, the person in the score's name; and the section of
     scores computed in the app showed the first person's alone, as "Your percentile"."""
@@ -1178,6 +1192,7 @@ def test_a_real_score_is_drawn_as_one_picture_and_one_live_spec_with_every_perso
         spec = json.loads(chart["spec"].replace("<\\/", "</"))
         assert spec["width"] == "container" and "</" not in chart["spec"]
         assert "Anton" in chart["spec"] and "Livia" in chart["spec"]
+        assert '"text": {"field": "short_id"' not in json.dumps(spec)      # the caption names the score, not the line
 
 
 def test_every_persons_label_has_its_own_row_and_leaves_the_axis_alone() -> None:
@@ -1460,6 +1475,21 @@ def test_a_persons_file_is_described_from_the_records_beside_it(tmp_path: Path) 
     assert "not a whole genome (clustered calls)" in panel["warn"][0]
 
 
+@pytest.mark.parametrize(("callset_type", "kind"), [("wes", "an exome"), ("panel", "a gene panel or a region"),
+                                                     ("imputed", "an imputed file"), ("wgs", None), (None, None)])
+def test_a_file_that_is_not_a_whole_genome_is_named_first_in_its_column_head(tmp_path: Path, callset_type, kind) -> None:
+    """Nine public exomes were compared with nothing in a column head saying they were exomes (docs/EXOMES.md)."""
+    facet = {"assembly_label": "GRCh38", "absence_means": "unknown" if kind else "weak_reference",
+             "callset_type": callset_type}
+    facts = compare_report.sample_facts(_sample_folder(tmp_path / "s", facet=facet, scope="targeted" if kind else "wgs"))
+    if kind is None:
+        assert facts["short"] == "typical depth 29 · 30% of records set aside"
+        assert not any(line.startswith("The file is") for line in facts["lines"])
+    else:
+        assert facts["short"] == f"{kind} · typical depth 29 · 30% of records set aside · no inferred results"
+        assert facts["lines"][0] == f"The file is {kind}: it holds results only where it was sequenced or typed"
+
+
 def test_a_file_with_no_quality_record_states_no_depth_and_never_a_guess(tmp_path: Path) -> None:
     folder = tmp_path / "bare"
     folder.mkdir()
@@ -1489,6 +1519,119 @@ def test_a_modules_difference_count_agrees_with_the_pairs_table_and_no_shared_re
     assert compare_report.read_differences(alone, 2) == {"differ": 0, "comparable": 0}
     none = compare_report.pairwise_differences([alone], 2)[0][1]
     assert none["both"] == 0 and none["colour"] is None
+
+
+@pytest.fixture
+def installed_trio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
+    """A simulated father, mother, their child and a stranger as samples of user `fam` in an installation of
+    its own, so their family labels can be saved as the sample details save them."""
+    for name, folder in (("JUST_DNA_PIPELINES_OUTPUT_DIR", "output"), ("JUST_DNA_PIPELINES_INTERIM_DIR", "interim"),
+                         ("JUST_DNA_PIPELINES_INPUT_DIR", "input"), ("DAGSTER_HOME", "dagster"),
+                         ("JUST_DNA_PIPELINES_CACHE_DIR", "cache")):   # its own cache: no hard-region mask in it
+        (tmp_path / folder).mkdir()
+        monkeypatch.setenv(name, str(tmp_path / folder))
+    monkeypatch.setattr(restoration, "MIN_WGS_SITES", 5_000)           # whole genomes at the simulation's scale
+    rng = np.random.default_rng(11)
+    genome = make_genome(rng, 20_000)
+    people = {name: founder(rng, genome) for name in ("dad", "mum", "stranger")}
+    people["kid"] = child(rng, genome, people["dad"], people["mum"])
+    return {name: write_sample(tmp_path / "output" / "fam" / name, genome, person) for name, person in people.items()}
+
+
+def _estimated(dirs: list[Path]) -> None:
+    """The pairs estimated and stored, as a cohort's Relatedness run or `pipelines kinship pairs` leaves them."""
+    kinship.cohort_kinship(dirs, mask=NO_HARD_REGIONS)
+
+
+def _trio_page(monkeypatch, tmp_path: Path, dirs: list[Path]) -> str:
+    same = {"m": ("1.0.0", "sha256:aa"), "n": ("1.0.0", "sha256:bb")}   # two modules: one section has no overview
+    builts = iter([_built([_module([_row("rs1", ["A", "G"])]), _module([_row("rs9", ["T", "T"])], "n")], same)
+                   for _ in dirs])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    return _page(compare_report.write_comparison(dirs, ["Dad", "Mum", "Kid"], tmp_path / "out"))
+
+
+def test_the_overview_says_how_the_people_are_related_by_their_dna(monkeypatch, tmp_path, installed_trio) -> None:
+    dirs = [installed_trio[n] for n in ("dad", "mum", "kid")]
+    assert compare_report.relatedness(dirs, ["Dad", "Mum", "Kid"]) is None      # nothing stored, nothing labelled
+    _estimated(dirs)
+    shown = compare_report.relatedness(dirs, ["Dad", "Mum", "Kid"])
+    assert [(p["a"], p["b"], p["estimated_relation"], p["agreement"]) for p in shown["pairs"]] == [
+        ("Dad", "Mum", "unrelated", "no_label"), ("Dad", "Kid", "parent_child", "no_label"),
+        ("Mum", "Kid", "parent_child", "no_label")]
+    assert shown["labelled"] is False and shown["disagreements"] == []
+    html = _trio_page(monkeypatch, tmp_path, dirs)
+    assert "How the people are related, by their DNA" in html and "It is not a paternity test, and people of different ancestry read lower" in html
+    table = html[html.index('id="relatedness"'):html.index("</table>", html.index('id="relatedness"'))]
+    assert table.count("<tr") == 1 + 3                               # a head row and one row per pair
+    assert "<td>Dad and Kid</td>" in table and table.count("<td>parent and child</td>") == 2
+    assert "Labels say" not in table and "relatedness-warning" not in html.split("<body", 1)[1]
+    # People with no prepared file show no relatedness at all, never a table of dashes.
+    assert compare_report.relatedness([tmp_path / "x", tmp_path / "y"], ["X", "Y"]) is None
+
+
+def test_a_report_never_estimates_relatedness_and_never_fails_for_it(monkeypatch, tmp_path, installed_trio) -> None:
+    """The review: the report estimated missing pairs itself (about ten seconds a genome) and failed with a stored
+    pair it could not read. It reads what is stored; anything else is a pair not estimated, or no table."""
+    dirs = [installed_trio[n] for n in ("dad", "mum", "kid")]
+    _estimated(dirs[:2])                                             # Dad and Mum only
+
+    def never(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the report read a genome for relatedness")
+
+    monkeypatch.setattr(kinship, "prepare_sample", never)
+    monkeypatch.setattr(kinship, "cohort_kinship", never)
+    html = _trio_page(monkeypatch, tmp_path, dirs)
+    table = html[html.index('id="relatedness"'):html.index("</table>", html.index('id="relatedness"'))]
+    assert table.count("<em>not estimated yet</em>") == 2 and table.count("<td>unrelated</td>") == 1
+    # A stored pair cut short is one more pair not estimated.
+    stored = kinship.pair_cache_path(dirs[0], dirs[1])
+    stored.write_text(stored.read_text(encoding="utf-8")[:30], encoding="utf-8")
+    assert compare_report.relatedness(dirs, ["Dad", "Mum", "Kid"]) is None
+
+    # Whatever else goes wrong in it, the comparison is still written, without the table.
+    def broken(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("the labels could not be read")
+
+    monkeypatch.setattr(compare_report, "relatedness", broken)
+    (tmp_path / "again").mkdir()
+    page = _trio_page(monkeypatch, tmp_path / "again", dirs)
+    assert "Who is compared" in page and 'id="relatedness"' not in page
+
+
+def test_labels_that_the_dna_contradicts_are_a_warning_at_the_top_of_the_overview(monkeypatch, tmp_path,
+                                                                                  installed_trio) -> None:
+    """The three samples are labelled a trio; the file under the child's name is the stranger's."""
+    for sample, labels in (("dad", {"family_id": "F", "family_role": "father"}),
+                           ("mum", {"family_id": "F", "family_role": "mother"}),
+                           ("stranger", {"family_id": "F", "family_role": "child", "father": "fam/dad",
+                                         "mother": "fam/mum"})):
+        sample_details.write_details(f"fam/{sample}", sample_details.SampleDetailsChange(**labels))
+    dirs = [installed_trio[n] for n in ("dad", "mum", "stranger")]
+    _estimated(dirs)
+    shown = compare_report.relatedness(dirs, ["Dad", "Mum", "Kid"])
+    assert shown["labelled"] is True
+    assert [(p["expected_relation"], p["estimated_relation"], p["agreement"]) for p in shown["pairs"]] == [
+        ("unrelated", "unrelated", "agrees"), ("parent_child", "unrelated", "disagrees"),
+        ("parent_child", "unrelated", "disagrees")]
+    assert shown["disagreements"] == ["Dad and Kid: labelled parent and child, DNA says unrelated",
+                                      "Mum and Kid: labelled parent and child, DNA says unrelated"]
+    html = _trio_page(monkeypatch, tmp_path, dirs)
+    body = html.split("<body", 1)[1]
+    warning = body.index('id="relatedness-warning"')
+    assert warning < body.index('id="comparison-overview"')          # said before anything is compared
+    assert "The family labels and the DNA disagree." in body
+    assert body.count("<li>Dad and Kid: labelled parent and child, DNA says unrelated</li>") == 1
+    table = body[body.index('id="relatedness"'):body.index("</table>", body.index('id="relatedness"'))]
+    assert "<th>Labels say</th>" in table and table.count('class="relatedness-disagrees"') == 2
+    assert table.count("disagrees with the DNA") == 2
+
+    # The child's own file under that name: the same labels, and nothing to warn of.
+    kid_labels = sample_details.read_details("fam/stranger").family()
+    sample_details.write_details("fam/kid", sample_details.SampleDetailsChange(**kid_labels.model_dump()))
+    _estimated([installed_trio[n] for n in ("dad", "mum", "kid")])
+    honest = compare_report.relatedness([installed_trio[n] for n in ("dad", "mum", "kid")], ["Dad", "Mum", "Kid"])
+    assert [p["agreement"] for p in honest["pairs"]] == ["agrees", "agrees", "agrees"] and honest["disagreements"] == []
 
 
 def test_a_shared_drug_table_keeps_its_id_so_drug_links_are_not_dead() -> None:

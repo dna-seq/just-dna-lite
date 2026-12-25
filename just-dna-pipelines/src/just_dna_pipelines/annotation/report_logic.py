@@ -42,7 +42,15 @@ from just_dna_pipelines.annotation.hf_modules import (
     read_module_provenance,
     scan_module_table,
 )
-from just_dna_pipelines.annotation.module_prs import ancestry_people, module_prs_for_report, requested_prs_rows, score_meaning
+from just_dna_pipelines.annotation.module_prs import (
+    ancestry_people,
+    chip_rows,
+    module_prs_for_report,
+    requested_prs_rows,
+    requested_score_views,
+    score_meaning,
+    score_trait_ids,
+)
 from just_dna_pipelines.annotation.phenotype_caller import either_letters, load_phenotype_definition
 from just_dna_pipelines.annotation.indel_spelling import FILE_ALT, FILE_REF, FILE_START
 from just_dna_pipelines.annotation.restoration import (
@@ -52,13 +60,16 @@ from just_dna_pipelines.annotation.restoration import (
     FLANK_COLUMN,
     VCF_FACET_NAME,
     build_unknown,
+    reference_genotype_expr,
     unread_sites_path,
 )
 from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
+from just_dna_pipelines.annotation.score_chart import score_charts
 from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, apply_variant_biology
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.sample_ancestry import ancestry_match, ancestry_text, sample_ancestry, usable_superpopulation
 from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
+from just_dna_pipelines.input_formats import INPUT_FORMAT_KEY, format_by_id, input_kind_of_record
 from just_dna_pipelines.species import HUMAN_ID, resolve_species, steps_off
 from just_dna_pipelines.module_config import (
     MODULES_CONFIG,
@@ -226,6 +237,11 @@ def uncovered_calls(
     if EVIDENCE_COLUMN not in enriched.columns or not {"chrom", "start"} <= set(enriched.columns):
         return []
     calls = enriched.filter(~_annotated_marker(enriched) & (pl.col(EVIDENCE_COLUMN) == EVIDENCE_CALLED))
+    if {"ref", "genotype"} <= set(calls.columns):
+        # A reference genotype the file states (every other row of a chip export) is no version the module
+        # failed to cover: it is the common version, counted in the section's coverage (`reference_genotype`),
+        # never listed here. Listed, a chip's report held thousands of them per module.
+        calls = calls.filter(~reference_genotype_expr())
     if not calls.height:
         return []
     authored: dict[tuple[str, int], dict] = {}
@@ -3673,6 +3689,7 @@ def build_phenotype_report_data(
     if manifest is None:
         return []
     entries: list[dict] = []
+    from_chip = bool(chip_file_notes(modules_dir.parent))
     for output in manifest.modules:
         # A weights-led module with haplotypes and a combiner also had its pairs called (RM8).
         if output.kind != "phenotype" and output.phenotypes_path is None:
@@ -3723,6 +3740,11 @@ def build_phenotype_report_data(
         # meet what their DNA does say before the caveats. Gene symbol breaks ties so the order is
         # stable across runs (the caller's order is not).
         genes.sort(key=lambda g: (_PHENOTYPE_STATUS_ORDER.get(g["status"], 9), g["gene"]))
+        for gene in genes:
+            # Read from a genotyping chip: each position by one probe with no read depth, so every result
+            # carries a standing caveat (`phenotype_section.html.j2`), and positions the chip lacks are counted.
+            gene["from_chip"] = from_chip
+            gene["chip_missing"] = sum(1 for s in gene["sites"] if s.get("evidence") == "no_call") if from_chip else 0
         info = (module_infos or {}).get(output.module)
         rules = phenotype_rules(output.module, info)
         display_name, description = module_display(output.module, info)
@@ -4143,6 +4165,21 @@ def _own_display(manifest_path: Path) -> Optional[OwnDisplay]:
     return OwnDisplay(**{k: v for k, v in stated.items() if k in OwnDisplay.model_fields and isinstance(v, str)})
 
 
+_YOUR_GENES = re.compile(r"^your genes and (?:your )?", re.IGNORECASE)
+
+
+def plain_module_title(report_title: str, title: str) -> str:
+    """The module's report title, else its title, never one that opens "Your genes and ...".
+
+    As a tab that wording hides what the module is, and a comparison is not about one reader (Anton, 2026-12-25:
+    "Why do we have obscure 'your genes and' naming and where is cognitive intelligence module?"). Such a module
+    shows its short title; where that opens the same way, what follows the opening.
+    """
+    shown = title if title and _YOUR_GENES.match(report_title) else report_title or title
+    plain = _YOUR_GENES.sub("", shown)
+    return plain[:1].upper() + plain[1:] if plain != shown else shown
+
+
 def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, str]:
     """A module's title and description for the report: the module's own manifest first, then modules.yaml.
 
@@ -4160,7 +4197,7 @@ def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, s
     own_description = (display.description or "") if display is not None else ""
     # The title too (vo2max 3.0.2 renamed its report "Fitness: oxygen use and training gains" so no page heading is a
     # bare acronym; the modules.yaml default kept "VO2max / Athletic Performance" on every page; 2026-12-21).
-    own_title = (display.report_title or display.title or "") if display is not None else ""
+    own_title = plain_module_title(display.report_title or "", display.title or "") if display is not None else ""
     title = own_title or get_module_display_name(module_name)
     description = own_description or get_module_description(module_name)
     # Say which source won wherever ours differs from the module's own (just-dna-curation, 2026-12-21: vo2max's new
@@ -4797,9 +4834,13 @@ COVERAGE_REASON_TEXT: dict[str, str] = {
     # Plain words for a reader with no genetics background (the maintainer, 2026-12-13, of the Big Five
     # 3.1.0 report: "Will a normal non-bioinformatics user understand it?"; just-dna-curation's wording).
     # No "call", "position", "quality filter" or "map".
+    # A reference genotype the file states (a chip's most common row) with no module row for it.
+    "reference_genotype": "your DNA was read here and shows the common version, and the module describes only other versions",
     "other_genotype": "your DNA has a version of this variant that the module has no information about",
     "nearby_indel_unresolved": "your file has a change of the same kind a few letters away, and it could not be told whether it is this one",
     "quality_filtered": "your DNA was read here, but not clearly enough to trust the result",
+    # A genotyping-chip export (`restoration.chip_refusal`): no "probe", "array" or "position".
+    "not_on_chip": "your file comes from a genotyping chip, which did not test this place in the DNA or gave no result there, so nothing is known here",
     "restoration_off": "your test gave no result here, and with this kind of file no result cannot be taken to mean the common version",
     "no_reference_row": "your test gave no result here, which usually means the common version, but the module says nothing about the common version",
     "ambiguous_position": "your test gave no result here, and this variant sits in more than one place in the DNA, so nothing can be assumed",
@@ -4810,6 +4851,36 @@ COVERAGE_REASON_TEXT: dict[str, str] = {
     # A comparison's outer join only (`site_genotypes`): two records at the position that disagree.
     "conflicting_calls": "your file has more than one result here, and they disagree",
 }
+
+
+def chip_file_notes(sample_dir: Path) -> dict:
+    """What a report says of a sample whose file is a genotyping-chip export, read from the record normalization
+    kept beside its parquet (`restoration.VCF_FACET_NAME`); `{}` for any other sample, and for one with no record.
+
+    ``label`` is the format in a reader's words (`input_formats`), ``positions`` how many places the file gives a
+    result at, ``lifted_from`` and ``left_behind`` what the conversion to GRCh38 cost, ``no_result`` the places the
+    chip tested and gave no result at, ``indel_codes`` the insertion and deletion results that cannot be read
+    without the chip maker's own list.
+    """
+    path = sample_dir / VCF_FACET_NAME
+    if not path.exists():
+        return {}
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if input_kind_of_record(record) != "chip":
+        return {}
+    chip = record.get("chip") or {}
+    lift = record.get("liftover") or {}
+    described = format_by_id(record.get(INPUT_FORMAT_KEY))
+    unlifted = lift.get("unlifted_reasons") or {}
+    return {
+        "label": described.label if described is not None else "a genotyping-chip export",
+        "positions": chip.get("rows_kept"),
+        "lifted_from": record.get("lifted_from"),
+        # Rows the conversion itself could not carry; rows with no result or an unread code never reached it.
+        "left_behind": sum(count for reason, count in unlifted.items() if reason != "ref_unread") if unlifted else None,
+        "no_result": chip.get("no_calls"),
+        "indel_codes": chip.get("indel_codes"),
+    }
 
 
 def coverage_reason_text(reason: Optional[str], person: bool = False) -> str:
@@ -5245,7 +5316,9 @@ def build_opening_summary(
                 # letters (restoration's gates), and the result stands with that said (Anton, 2026-12-22: "it is
                 # full-genome sequencing and the stuff is known"; D-entry in docs/DECISIONS.md). It was hidden as
                 # "function unknown" from 2026-12-19.
-                "all_assumed": _all_assumed(g)}
+                "all_assumed": _all_assumed(g),
+                # Read from a genotyping chip: said beside the result here too (`from_chip`).
+                "from_chip": bool(g.get("from_chip"))}
 
     # Every gene the file could not decide is said, so the summary never falls back to "no drug with a prescribing
     # guideline" over an undecided pharmacogene (the model reviewer, statin 0.2.0/0.2.1, 2026-12-19).
@@ -5300,6 +5373,48 @@ def module_pgs_scores(sample_dir: Path, module: str, info: Optional[ModuleInfo],
     return module_prs_for_report(sample_dir, module, lf.collect() if lf is not None else None, superpopulation)
 
 
+def module_trait_positions(module: str, info: Optional[ModuleInfo]) -> dict[str, int]:
+    """How many positions of the module's lead table state each trait id. The module's own table, never one
+    person's matched rows, so a comparison files a score under the same module for everyone."""
+    if info is None:
+        return {}
+    lf = scan_module_table(module, ModuleTable.LEAD, module_info=info)
+    names = lf.collect_schema().names()
+    key = next((c for c in ("variant_key", "rsid") if c in names), None)
+    if key is None or "trait_efo_id" not in names:
+        return {}
+    counts: dict[str, int] = {}
+    for row in lf.select(key, "trait_efo_id").unique().collect().iter_rows(named=True):
+        for trait in _row_trait_ids(row):
+            counts[trait] = counts.get(trait, 0) + 1
+    return counts
+
+
+def place_requested_scores(sections: list[dict], module_infos: dict[str, ModuleInfo], views: list[dict]) -> set[str]:
+    """Put each requested score into the section of the module about its trait, in place, and return the ids placed.
+
+    A score apart from the module on its trait is not found: Anton looked for the intelligence scores in the
+    cognitive module's tab, and they stood in one of their own (2026-12-25). The module is the one with the most
+    positions on a trait id the score has; a score no module covers keeps the polygenic scores section, and one the
+    module declares itself stays the module's.
+    """
+    if not views:
+        return set()
+    covers = [(s, module_trait_positions(s["module_name"], module_infos.get(s["module_name"]))) for s in sections]
+    placed: set[str] = set()
+    for view in views:
+        ranked = [(sum(counts.get(t, 0) for t in view["trait_efo_ids"]), s) for s, counts in covers]
+        best = max(ranked, key=lambda r: r[0], default=(0, None))
+        if not best[0]:
+            continue
+        section = best[1]
+        placed.add(view["pgs_id"])
+        if all(v["pgs_id"] != view["pgs_id"] for v in section["pgs_scores"]):
+            section["pgs_scores"].append(view)
+            link_scores_to_sections(section["module_name"], section.get("groups"), [view])
+    return placed
+
+
 def _row_trait_ids(row: dict) -> set[str]:
     value = row.get("trait_efo_id") or []
     return {t.strip() for t in (re.split(r"[;,|\s]+", value) if isinstance(value, str) else value) if t and t.strip()}
@@ -5332,7 +5447,9 @@ def load_prs_results(sample_dir: Path) -> list[dict]:
     """The sample's checkpointed PRS rows (`prs_results.json`), or [] when none were computed.
 
     Written by the web UI's PRS tab; a report renders whatever was computed before it was generated.
-    A file that is not a list of rows is treated as absent and logged, never half-read.
+    A file that is not a list of rows is treated as absent and logged, never half-read. **A chip sample's rows
+    pass `module_prs.chip_rows`**: the tab's rows carry just-prs's percentile whatever share of the score the
+    chip tested, and rows saved before the tab applied the rule are covered here.
     """
     path = sample_dir / PRS_CHECKPOINT_FILENAME
     if not path.is_file():
@@ -5341,7 +5458,7 @@ def load_prs_results(sample_dir: Path) -> list[dict]:
     if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
         log_message(message_type="prs_checkpoint_unreadable", path=str(path))
         return []
-    return rows
+    return chip_rows(sample_dir, rows)
 
 
 def merge_prs_rows(checkpoint: list[dict], requested: list[dict]) -> list[dict]:
@@ -5552,6 +5669,10 @@ def build_report_context(
             section["pgs_scores"] = [] if "prs" in off else module_pgs_scores(
                 modules_dir.parent, section["module_name"], module_infos.get(section["module_name"]), superpopulation)
             link_scores_to_sections(section["module_name"], section.get("groups"), section["pgs_scores"])
+        requested = [] if "prs" in off else requested_prs_rows(modules_dir.parent, pgs_ids or [], superpopulation)
+        placed_scores = place_requested_scores(
+            ([longevity_data] if longevity_data else []) + other_modules_data, module_infos,
+            requested_score_views(requested, score_trait_ids([r["pgs_id"] for r in requested]), superpopulation))
 
         # Phenotype modules are named in the provenance table too, so a saved report ties a phenotype
         # call to the module bytes behind it exactly as a variant module.
@@ -5612,11 +5733,15 @@ def build_report_context(
             module_display_names=MODULE_DISPLAY_NAMES,
             umami_script_tag=umami_script_tag(),
             # The sample's directory holds `modules/` and the PRS checkpoint side by side.
-            prs_traits=build_prs_section([] if "prs" in off else merge_prs_rows(
-                load_prs_results(modules_dir.parent),
-                requested_prs_rows(modules_dir.parent, pgs_ids or [], superpopulation))),
+            # A score standing in a module's section is not shown a second time.
+            prs_traits=build_prs_section([] if "prs" in off else [
+                r for r in merge_prs_rows(load_prs_results(modules_dir.parent), requested)
+                if str(r.get("pgs_id") or "").strip().upper() not in placed_scores]),
             # Empty for a human sample; else the species in words and what the report leaves out for it.
             other_species=other_species,
+            # Empty unless the sample's file is a genotyping-chip export: then nothing is inferred, and the
+            # report says what a chip reads and what it does not.
+            chip_file=chip_file_notes(modules_dir.parent),
             # The run's species as its manifest states it (None when unstated), for a comparison's ancestry view.
             run_species=manifest.species if manifest else None,
             # The ancestry models' stored answers, as the new UI's Ancestry tab shows them (Anton, 2026-12-24).
@@ -5639,6 +5764,17 @@ def build_report_context(
         }
 
 
+def draw_score_charts(sections: list[dict]) -> bool:
+    """Give each assessed score of one person's module sections its distribution chart, in place (``chart``); whether any
+    was drawn. A comparison draws its own, everyone in one chart (`compare_report.merge_module`)."""
+    shown = [s for section in sections for s in section.get("pgs_scores") or []
+             if s.get("status") == "assessed" and s.get("scored")]
+    charts = score_charts({"You": [s["scored"] for s in shown]}) if shown else {}
+    for score in shown:
+        score["chart"] = charts.get(score["pgs_id"])
+    return bool(charts)
+
+
 def generate_longevity_report(
     modules_dir: Path,
     output_path: Path,
@@ -5652,6 +5788,7 @@ def generate_longevity_report(
     with start_action(action_type="generate_longevity_report", modules_dir=str(modules_dir)):
         built = build_report_context(modules_dir, module_names, user_name, sample_name, pgs_ids)
         environment = report_environment(human_links=not built["other_species"])
+        built["context"]["has_score_charts"] = draw_score_charts(built["sections"])
         html = environment.get_template("longevity_report.html.j2").render(**built["context"])
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(strip_indentation(html), encoding="utf-8")

@@ -15,6 +15,7 @@ import time
 import zipfile
 import yaml
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
 from typing import Any, AsyncGenerator, Callable, ClassVar, Dict, Generator, List, Optional, Sequence, Union
 
@@ -27,6 +28,7 @@ from just_dna_pipelines.agents.module_creator import read_spec_meta
 from just_dna_pipelines.annotation.annotation_runner import REUSE_NORMALIZED_JOB
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.builds import ParquetBuild, analysed_build, build_refusal, prediction_refusal
+from just_dna_pipelines.family import FAMILY_KEYS
 from just_dna_pipelines.species import capability_refusal
 from webui.species_choices import (
     default_reference_genome,
@@ -43,7 +45,10 @@ from just_dna_pipelines.annotation.hf_modules import (
     is_local_module_url,
     module_source,
 )
-from just_dna_pipelines.annotation.restoration import UNREAD_SITES_SUFFIX
+from just_dna_pipelines.annotation.module_prs import chip_percentile
+from just_dna_pipelines.annotation.restoration import UNREAD_SITES_SUFFIX, VCF_FACET_NAME, chip_refusal
+from just_dna_pipelines.input_formats import sample_files, sample_stem, unrecognised_sample_file
+from just_dna_pipelines.lite_mcp.samples import NotASample, SampleExists, store_upload
 from just_dna_pipelines.annotation.resources import (
     get_user_output_dir, get_user_input_dir, get_generated_modules_dir,
     download_vcf_from_zenodo, ensure_vcf_in_user_input_dir,
@@ -318,12 +323,8 @@ def _parquet_is_ready(path: Path) -> bool:
 
 
 def _vcf_sample_stem(filename: str) -> str:
-    """Sample folder name used under the user output directory."""
-    if filename.endswith(".vcf.gz"):
-        return filename[: -len(".vcf.gz")]
-    if filename.endswith(".vcf"):
-        return filename[: -len(".vcf")]
-    return Path(filename).stem
+    """Sample folder name used under the user output directory (`input_formats.sample_stem`)."""
+    return sample_stem(filename)
 
 
 def _sample_choice_label(display_name: str, filename: str) -> str:
@@ -660,6 +661,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             return [rx.toast.warning("File upload is disabled in public demo mode. Install locally to analyze your own genome.")]
         self.uploading = True
         new_files = []
+        refusals: list[str] = []
         try:
             auth_state = await self.get_state(AuthState)
             self.safe_user_id = self._get_safe_user_id(auth_state.user_email)
@@ -676,11 +678,21 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
                 if not content:
                     continue
 
-                file_path = upload_dir / file.filename
-                file_path.write_bytes(content)
+                # Placed as the API places an upload: a name the app does not look at, a chip-named file that is
+                # no genotype file, and a second file for a sample the folder already has are refused with a sentence.
+                try:
+                    # In a thread: a chip-named file's content is read here, off the event loop.
+                    file_path = await asyncio.to_thread(
+                        store_upload, self.safe_user_id, file.filename, BytesIO(content), True)
+                except NotASample as refused:
+                    refusals.append(str(refused))
+                    continue
+                except SampleExists as held:
+                    refusals.append(f"{file.filename}: this sample is already here as {held}; remove it first, or rename the file.")
+                    continue
 
                 # Register in Dagster
-                sample_name = file.filename.replace(".vcf.gz", "").replace(".vcf", "")
+                sample_name = sample_stem(file.filename)
                 partition_key = f"{self.safe_user_id}/{sample_name}"
                 upload_date = datetime.now().strftime("%Y-%m-%d %H:%M")
 
@@ -716,12 +728,14 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             self.uploading = False
             return [rx.toast.error(f"Upload failed: {exc}")]
         self.uploading = False
+        refused = [rx.toast.error(text, duration=20000) for text in refusals]
         if new_files:
             return [
                 *self.select_file(new_files[-1]),
                 rx.toast.success(f"Uploaded and registered {len(new_files)} files."),
+                *refused,
             ]
-        return [rx.toast.warning("No files were uploaded")]
+        return refused or [rx.toast.warning("No files were uploaded")]
 
     async def handle_upload_with_metadata(self, files: list[rx.UploadFile]) -> list[EventSpec]:
         """Handle upload of VCF files with metadata from the new sample form.
@@ -741,6 +755,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         self.uploading = True
         new_files = []
         build_warnings: list[str] = []
+        refusals: list[str] = []
         try:
             auth_state = await self.get_state(AuthState)
             self.safe_user_id = self._get_safe_user_id(auth_state.user_email)
@@ -756,10 +771,20 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
                 if not content:
                     continue
 
-                file_path = upload_dir / file.filename
-                file_path.write_bytes(content)
+                # Placed as the API places an upload: a name the app does not look at, a chip-named file that is
+                # no genotype file, and a second file for a sample the folder already has are refused with a sentence.
+                try:
+                    # In a thread: a chip-named file's content is read here, off the event loop.
+                    file_path = await asyncio.to_thread(
+                        store_upload, self.safe_user_id, file.filename, BytesIO(content), True)
+                except NotASample as refused:
+                    refusals.append(str(refused))
+                    continue
+                except SampleExists as held:
+                    refusals.append(f"{file.filename}: this sample is already here as {held}; remove it first, or rename the file.")
+                    continue
 
-                sample_name = file.filename.replace(".vcf.gz", "").replace(".vcf", "")
+                sample_name = sample_stem(file.filename)
                 partition_key = f"{self.safe_user_id}/{sample_name}"
                 upload_date = datetime.now().strftime("%Y-%m-%d %H:%M")
 
@@ -838,6 +863,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         self.uploading = False
 
         events: list[EventSpec] = [rx.toast.warning(warning) for warning in build_warnings]
+        events.extend(rx.toast.error(text, duration=20000) for text in refusals)
         if new_files:
             self._reset_new_sample_form()
             events.append(rx.clear_selected_files("vcf_upload"))
@@ -895,6 +921,15 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
                 self.progress_status = ""
             return [rx.toast.error(f"Download failed: {exc}")]
 
+        # A record's VCF is taken on its name, as ever. A file named as a chip export is (.txt, .zip) says nothing
+        # of its content, which is read before the file is placed: a README is never listed as a genome.
+        refusal = await loop.run_in_executor(None, unrecognised_sample_file, cached_path)
+        if refusal:
+            async with self:
+                self.zenodo_importing = False
+                self.progress_status = ""
+            return [rx.toast.error(refusal, duration=20000)]
+
         # 3. Place in user input dir
         async with self:
             self.progress_status = "Registering sample..."
@@ -904,7 +939,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         )
 
         filename = placed_path.name
-        sample_name = filename.replace(".vcf.gz", "").replace(".vcf", "")
+        sample_name = sample_stem(filename)
         partition_key = f"{safe_user_id}/{sample_name}"
         upload_date = datetime.now().strftime("%Y-%m-%d %H:%M")
 
@@ -1040,7 +1075,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             auth_state = await self.get_state(AuthState)
             self.safe_user_id = self._get_safe_user_id(auth_state.user_email)
         
-        sample_name = filename.replace(".vcf.gz", "").replace(".vcf", "")
+        sample_name = sample_stem(filename)
         partition_key = f"{self.safe_user_id}/{sample_name}"
         
         vcf_path = get_user_input_dir() / self.safe_user_id / filename
@@ -1159,7 +1194,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             auth_state = await self.get_state(AuthState)
             self.safe_user_id = self._get_safe_user_id(auth_state.user_email)
         
-        sample_name = filename.replace(".vcf.gz", "").replace(".vcf", "")
+        sample_name = sample_stem(filename)
         partition_key = f"{self.safe_user_id}/{sample_name}"
         
         vcf_path = get_user_input_dir() / self.safe_user_id / filename
@@ -1269,7 +1304,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             auth_state = await self.get_state(AuthState)
             self.safe_user_id = self._get_safe_user_id(auth_state.user_email)
 
-        sample_name = self.selected_file.replace(".vcf.gz", "").replace(".vcf", "")
+        sample_name = sample_stem(self.selected_file)
         partition_key = f"{self.safe_user_id}/{sample_name}"
 
         job_name = "export_vcf_job"
@@ -1343,7 +1378,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         """Map filenames to their annotation status for the UI."""
         res = {}
         for f in self.files:
-            sample_name = f.replace(".vcf.gz", "").replace(".vcf", "")
+            sample_name = sample_stem(f)
             pk = f"{self.safe_user_id}/{sample_name}"
             status = self.asset_statuses.get(pk, {}).get("annotated", "uploaded")
             res[f] = status
@@ -1536,7 +1571,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         upload_date = datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M")
         
         # Derive sample name
-        sample_name = filename.replace(".vcf.gz", "").replace(".vcf", "")
+        sample_name = sample_stem(filename)
         
         # Default species and reference genome (Latin names)
         species = "Homo sapiens"
@@ -1609,7 +1644,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         """Return the canonical normalized parquet path regardless of whether it exists yet."""
         if not self.selected_file or not self.safe_user_id:
             return None
-        sample_name = self.selected_file.replace(".vcf.gz", "").replace(".vcf", "")
+        sample_name = sample_stem(self.selected_file)
         return get_user_output_dir() / self.safe_user_id / sample_name / "user_vcf_normalized.parquet"
 
     def _get_normalized_parquet_path(self) -> Optional[Path]:
@@ -1781,6 +1816,10 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             metadata["vcf_sample"] = MetadataValue.text(file_info["vcf_sample"])
         if file_info.get("subject_id"):
             metadata["subject_id"] = MetadataValue.text(file_info["subject_id"])
+        # Family labels, set outside this form: carried through its save like `vcf_sample`, never dropped.
+        for family_key in FAMILY_KEYS:
+            if file_info.get(family_key):
+                metadata[family_key] = MetadataValue.text(file_info[family_key])
         if file_info.get("sex"):
             metadata["sex"] = MetadataValue.text(file_info["sex"])
         if file_info.get("tissue"):
@@ -1830,7 +1869,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             if not self.selected_file or self.selected_file not in self.file_metadata:
                 return
             file_info = dict(self.file_metadata[self.selected_file])
-            sample_name = file_info.get("sample_name", self.selected_file.replace(".vcf.gz", "").replace(".vcf", ""))
+            sample_name = file_info.get("sample_name", sample_stem(self.selected_file))
             partition_key = f"{self.safe_user_id}/{sample_name}"
             metadata = self._build_dagster_metadata(file_info)
 
@@ -2096,7 +2135,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             )
             self.progress_status = "Normalizing VCF (quality filtering)..."
 
-        sample_name = selected_file.replace(".vcf.gz", "").replace(".vcf", "")
+        sample_name = sample_stem(selected_file)
         partition_key = f"{safe_user_id}/{sample_name}"
 
         normalize_config = await run_in_compute(
@@ -2196,7 +2235,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         """``{user}/{sample}`` of the selected file, or "" when none is selected."""
         if not self.selected_file or not self.safe_user_id:
             return ""
-        return f"{self.safe_user_id}/{self.selected_file.replace('.vcf.gz', '').replace('.vcf', '')}"
+        return f"{self.safe_user_id}/{sample_stem(self.selected_file)}"
 
     @rx.event(background=True)
     async def refresh_output_files(self) -> None:
@@ -2224,7 +2263,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             self._clear_sample_outputs()
             return
 
-        sample_name = self.selected_file.replace(".vcf.gz", "").replace(".vcf", "")
+        sample_name = sample_stem(self.selected_file)
         annotations_mat = mat_info.get("user_hf_module_annotations", {})
         report_mat = mat_info.get("user_longevity_report", {})
         
@@ -2779,7 +2818,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             auth_state = await self.get_state(AuthState)
             self.safe_user_id = self._get_safe_user_id(auth_state.user_email)
 
-        sample_name = self.selected_file.replace(".vcf.gz", "").replace(".vcf", "")
+        sample_name = sample_stem(self.selected_file)
         partition_key = f"{self.safe_user_id}/{sample_name}"
 
         vcf_path = get_user_input_dir() / self.safe_user_id / self.selected_file
@@ -3320,7 +3359,8 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             return follow_up
 
         # Find VCF files, sorted by modification time (newest first)
-        vcf_files = list(user_dir.glob("*.vcf")) + list(user_dir.glob("*.vcf.gz"))
+        # In a thread: a chip-named file's head is read to tell what it is (once per file version).
+        vcf_files = await asyncio.to_thread(sample_files, user_dir)
         vcf_files.sort(key=lambda f: f.stat().st_mtime, reverse=True)
         self.files = [f.name for f in vcf_files]
         
@@ -3357,7 +3397,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
         async with self:
             safe_user_id = self.safe_user_id
             files = list(self.files)
-        partition_keys = [f"{safe_user_id}/{f.replace('.vcf.gz', '').replace('.vcf', '')}" for f in files]
+        partition_keys = [f"{safe_user_id}/{sample_stem(f)}" for f in files]
         try:
             snapshot = await run_in_compute(dashboard_snapshot, safe_user_id, partition_keys)
         except Exception as exc:
@@ -3369,7 +3409,7 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             if self.safe_user_id != safe_user_id:
                 return
             self._apply_vcf_source_info(snapshot.vcf_source_info)
-            stems = {f"{safe_user_id}/{f.replace('.vcf.gz', '').replace('.vcf', '')}": f for f in self.files}
+            stems = {f"{safe_user_id}/{sample_stem(f)}": f for f in self.files}
             builds = {stems[pk]: info for pk, info in snapshot.parquet_builds.items() if pk in stems}
             # A sample selected meanwhile read its own build (`load_file_data_background`), as fresh as this.
             if self.selected_file in self.parquet_builds:
@@ -3980,6 +4020,21 @@ def _classify_sample_type(variant_count: int) -> tuple[str, float]:
     return "array", 0.85
 
 
+def _parquet_is_chip(parquet_path: str) -> bool:
+    """True when the record beside a normalized parquet says its file is a genotyping-chip export."""
+    return bool(chip_refusal(Path(parquet_path).with_name(VCF_FACET_NAME)))
+
+
+def _chip_tab_row(row: dict, parquet_path: str) -> dict:
+    """A PRS row as the tab shows and saves it: for a genotyping-chip sample, through the report's own rule
+    (`module_prs.chip_percentile`: no percentile under 90 % of a score's variants, approximate from there), with
+    the withheld percentile as the empty text prs-ui's row uses. Any other sample's row is returned as it is."""
+    if not parquet_path or not _parquet_is_chip(parquet_path):
+        return row
+    judged = chip_percentile(row)
+    return {**judged, "percentile": ""} if judged.get("percentile") is None else judged
+
+
 def _restoration_settings_for_parquet(
     parquet_path: str,
     sample_type: str | None = None,
@@ -3990,6 +4045,9 @@ def _restoration_settings_for_parquet(
     Comparison peers are classified from variant density so an array is never
     restored as if it were whole-genome.
     """
+    if _parquet_is_chip(parquet_path):
+        # A chip export's absent positions were not tested (its facet record says chip): no toggle restores them.
+        return False, "auto"
     if sample_type == "wgs":
         return True, "variant_only"
     if sample_type == "array":
@@ -4751,6 +4809,9 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
             logger.debug("Sample-type detection skipped: %s", exc)
             return
         kind, confidence = _classify_sample_type(n)
+        if _parquet_is_chip(parquet_path):
+            # The file's own record says it is a genotyping chip, whatever its size: never restored as a genome.
+            kind, confidence = "array", 1.0
         self.sample_variant_count = n
         self.detected_sample_type = kind
         self.sample_type_confidence = confidence
@@ -4965,6 +5026,7 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
 
                 if row.pop("_low_match", False):
                     any_low_match = True
+                row = _chip_tab_row(row, sample_path)
                 row["_source_file"] = sample_path
                 row["computed_at"] = computed_at_now()
                 if sample_label:
@@ -5080,7 +5142,8 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
         if not checkpoint.rows:
             return None
         source_file = self.prs_initialized_for_file
-        self.prs_results = [{**row, "_source_file": source_file} for row in checkpoint.rows]
+        # A chip sample's saved rows pass the rule too: rows saved before the tab applied it carry a percentile.
+        self.prs_results = [{**_chip_tab_row(row, source_file), "_source_file": source_file} for row in checkpoint.rows]
         self.prs_results_source_file = source_file
         if checkpoint.sample_type in ("wgs", "array"):
             self.sample_type = checkpoint.sample_type

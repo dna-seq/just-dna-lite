@@ -23,6 +23,7 @@ from just_dna_pipelines.annotation.annotation_runner import (
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.builds import read_parquet_build
 from just_dna_pipelines.annotation.resources import get_user_input_dir, get_user_output_dir
+from just_dna_pipelines.input_formats import sample_stem
 from webui.dagster_env import get_dagster_instance
 
 # Jobs whose runs the dashboard lists as analyses. `annotate_modules_and_report_job` is the one
@@ -59,6 +60,13 @@ _PLAIN_METADATA_KEYS = (
     "tissue",
     "study_name",
     "vcf_sample",
+    # Family labels (`just_dna_pipelines.family.FAMILY_KEYS`): set through the HTTP API or a pedigree file. The form
+    # does not edit them, and a save of the form must carry them, or the newest record would hold none.
+    "family_id",
+    "family_role",
+    "family_note",
+    "father",
+    "mother",
     "path",
     "size_mb",
     "upload_date",
@@ -215,7 +223,7 @@ def normalize_run_config_if_stale(
 
     Runs in a `webui.compute` worker (`run_in_compute`), like everything here.
     """
-    sample_name = selected_file.replace(".vcf.gz", "").replace(".vcf", "")
+    sample_name = sample_stem(selected_file)
     normalized_path = get_user_output_dir() / safe_user_id / sample_name / "user_vcf_normalized.parquet"
     if normalized_parquet_is_current(get_dagster_instance(), partition_key, normalized_path):
         return None

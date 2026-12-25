@@ -9,7 +9,6 @@ in that person's entry with why, and makes the job ``partial``: it did not compu
 
 from __future__ import annotations
 
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -27,7 +26,6 @@ def run_ancestry(job_dir: Path) -> JobRecord:
     if record.kind != "ancestry" or record.ancestry is None:
         raise ValueError(f"job {record.job_id} is not an ancestry job")
     request = record.ancestry
-    record.pid = os.getpid()
     record.status = "running"
     record.started_at = utc_now()
     save_job(record)

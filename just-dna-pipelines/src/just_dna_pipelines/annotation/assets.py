@@ -36,6 +36,7 @@ from just_dna_pipelines.module_config import (
 from just_dna_pipelines.annotation.liftover import default_liftover_inputs
 from just_dna_pipelines.annotation.normalization import normalize_vcf
 from just_dna_pipelines.annotation.species_assemblies import has_table
+from just_dna_pipelines.input_formats import sample_files
 from just_dna_pipelines.species import resolve_species
 from just_dna_pipelines.annotation.configs import (
     EnsemblAnnotationsConfig,
@@ -107,9 +108,9 @@ def get_vcf_source_observation_data(partition_key: str) -> tuple[DataVersion, di
     # Find VCF files
     if sample_name:
         # Match specific sample name (e.g. sample1 matches sample1.vcf or sample1.vcf.gz)
-        vcf_files = [f for f in user_vcf_dir.glob("*") if f.name.startswith(sample_name) and (f.name.endswith(".vcf") or f.name.endswith(".vcf.gz"))]
+        vcf_files = [f for f in sample_files(user_vcf_dir) if f.name.startswith(sample_name)]
     else:
-        vcf_files = list(user_vcf_dir.glob("*.vcf")) + list(user_vcf_dir.glob("*.vcf.gz"))
+        vcf_files = sample_files(user_vcf_dir)
     
     if not vcf_files:
         return DataVersion("no_vcf_files"), {
@@ -231,9 +232,10 @@ def quality_filters_config(context: AssetExecutionContext) -> Output[dict]:
 # refused. 6: the dropped records themselves are kept with the caller's numbers
 # (FILTERED_OUT_CALLS_NAME), so a page can say what was set aside. 7: just-vcf 0.2.2 lifts a GRCh37 file without
 # 0.1.0's faults (RM335: an indel in a repeat of another length on the two assemblies got a wrong genotype; a lifted
-# reference block covered a base where the assemblies differ; GitHub issue 58). A materialization that records none is
-# version 1.
-NORMALIZATION_VERSION = 7
+# reference block covered a base where the assemblies differ; GitHub issue 58). 8: a VCF whose calls just-vcf reads
+# as an array (a chip export converted to VCF) is recorded as a chip, so nothing is inferred for it. A
+# materialization that records none is version 1.
+NORMALIZATION_VERSION = 8
 
 
 class SampleStatement(BaseModel):

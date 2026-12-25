@@ -56,6 +56,7 @@ from just_dna_pipelines.lite_mcp.catalog import InstallResult, ModuleSummary, Sa
 from just_dna_pipelines.lite_mcp.jobs import JobRecord
 from just_dna_pipelines.lite_mcp.server import JobView, SampleResult, ServerStatus
 from just_dna_pipelines.lite_mcp.validation import ValidationReport
+from just_dna_pipelines.input_formats import InputFormat, accepted_formats
 from just_dna_pipelines.module_config import is_immutable_mode
 from just_dna_pipelines.species import SPECIES, Species, SpeciesCapabilities, SpeciesStatus, UnknownSpecies, species_filter
 from just_dna_lite.api.table_filters import BadFilter, filter_expr
@@ -69,7 +70,16 @@ from just_dna_lite.api.sample_files import (
     TablePage,
     VcfExportRequest,
 )
-from just_dna_lite.api import ancestry, local_model, own_modules, predictions, registry, registry_account, reruns
+from just_dna_lite.api import (
+    ancestry,
+    kinship,
+    local_model,
+    own_modules,
+    predictions,
+    registry,
+    registry_account,
+    reruns,
+)
 from just_dna_lite.api.guards import PUBLIC_USER, immutable_refusal, refuse_when_immutable, safe_component
 from just_dna_lite.api.guards import public_only as _public_only
 
@@ -162,7 +172,7 @@ class PrsQuestion(BaseModel):
 class PrsStart(BaseModel):
     """The body of ``POST /api/users/{user}/cohorts/{cohort_id}/prs``: PGS Catalog ids to score for every member."""
 
-    pgs_ids: list[str] = Field(min_length=1, max_length=50, description="PGS followed by six digits each")
+    pgs_ids: list[str] = Field(min_length=1, description="PGS followed by six digits each; at most `JUST_DNA_PRS_MAX_IDS` (200) a request, a larger set is refused with 400 and sent as several")
 
 
 class DownloadStart(BaseModel):
@@ -262,6 +272,8 @@ def ops_errors(invalid_status: int = status.HTTP_400_BAD_REQUEST) -> Iterator[No
         yield
     except cohort_ops.NotFound as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except cohort_ops.Unprocessable as exc:   # narrower than Invalid: a parent link that cannot be
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
     except cohort_ops.Invalid as exc:
         raise HTTPException(status_code=invalid_status, detail=str(exc)) from exc
     except cohort_ops.NotForSpecies as exc:
@@ -407,6 +419,14 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         (annotation modules, polygenic scores, ancestry, restoration, predictions, liftover). A UI shows a tab only
         where the sample's species has the capability."""
         return list(SPECIES)
+
+    @app.get("/api/samples/formats", tags=["samples"], operation_id="listInputFormats")
+    def list_input_formats() -> list[InputFormat]:
+        """The genotype files the app takes as a sample: every VCF layout just-vcf reads (kind ``sequencing``) and
+        the genotyping-chip exports run end to end here (kind ``chip``), each with a label for a reader, the file
+        names it comes under, how it is recognised (by content, never by name) and what a position the file does
+        not list means. A listed sample's ``input_format`` is one of these ids."""
+        return accepted_formats()
 
     @app.get("/api/samples", tags=["samples"], operation_id="listSamples")
     def list_samples(
@@ -745,18 +765,25 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     )
     def upload_sample(user: str, response: Response, file: UploadFile = File(...),
                       replace: bool = Query(False, description="Overwrite a sample of the same file name")) -> SampleInfo:
-        """Add a VCF (``.vcf`` or ``.vcf.gz``) to *user*'s samples, registered as the Reflex UI registers an upload;
-        409 when one of that name is there and ``replace`` is not set."""
+        """Add a genotype file to *user*'s samples, registered as the Reflex UI registers an upload: a VCF
+        (``.vcf``, ``.vcf.gz``) or a genotyping-chip export of ``GET /api/samples/formats`` (``.txt``, ``.txt.gz``
+        or the ``.zip`` as downloaded). A chip-named file is read for what it holds before it is kept: one that
+        is no genotype file in an accepted format is a 400 whose ``detail`` is the sentence to show, and nothing
+        is kept. 409 when a file of that name is there and ``replace`` is not set, or when another file of the
+        folder already is that sample (``a.vcf`` beside an uploaded ``a.txt``)."""
         safe_component(user, "user")
         filename = safe_component(Path(file.filename or "").name, "file name")
         try:
             path = samples.store_upload(user, filename, file.file, replace=replace)
-        except samples.NotAVcf as exc:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
-                                detail=f"{filename!r} is not a VCF: the name must end in .vcf or .vcf.gz") from exc
+        except samples.NotASample as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         except samples.SampleExists as exc:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT,
-                                detail=f"{user} already has {filename}; send replace=true to overwrite it") from exc
+            held = str(exc)
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(f"{user} already has {filename}; send replace=true to overwrite it" if held == filename
+                        else f"{user} already has this sample as {held}; remove it first, or rename the file"),
+            ) from exc
         partition_key = samples.register_source(user, path)
         log_message(message_type="api:sample_uploaded", sample=partition_key, size_bytes=path.stat().st_size)
         info = next(s for s in catalog.list_samples(user).samples if s.sample_id == partition_key)
@@ -1131,6 +1158,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
 
     app.include_router(predictions.router)
     app.include_router(ancestry.router)
+    app.include_router(kinship.router)
     app.include_router(local_model.router)
     app.include_router(registry.router)
     app.include_router(registry_account.router)

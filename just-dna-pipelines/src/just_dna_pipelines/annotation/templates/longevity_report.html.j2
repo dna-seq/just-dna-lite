@@ -923,6 +923,9 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
 .files-mismatch { border: 1px solid #a02c2c; background: rgba(219, 40, 40, 0.08); border-radius: 6px; padding: 0.6rem 0.9rem; margin: 0.6rem 0 1rem; }
 .files-mismatch p { margin: 0.2rem 0; }
 .files-mismatch-label { color: #912d2b; }
+/* A pair whose family labels and DNA estimate disagree (`compare_report.relatedness`). */
+.relatedness-disagrees td { background: rgba(219, 40, 40, 0.08); }
+.relatedness-table td { white-space: normal; overflow-wrap: anywhere; }
 .exclusion-badge.skipped { border: 1px solid var(--line-strong); background: var(--paper); color: var(--muted); }
 
 #toTop {
@@ -2866,7 +2869,7 @@ window.addEventListener("scroll", function() {
         <ul class="summary-list">
             {% for f in s[key] %}
             <li>
-                {% if key == "inferred_calls" %}{{ glance_inferred_badge(whose) }} {% endif %}<strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.all_assumed %} ({% if f.positions == 1 %}its position is{% else %}all {{ f.positions }} positions are{% endif %} absent from the file and read as the usual letters, not read directly){% endif %}.{% if f.sentence %} {{ f.sentence }}{% if f.sentence[-1:] not in ".!?" %}.{% endif %}{% endif %}{% if f.assumed and not f.all_assumed %} <span class="restored-badge badge-phrase" title="Not listed in {{ whose }} file, so the usual (reference) letters are assumed at these positions. The rest of the result was read.">partly inferred: {{ f.assumed }} of {{ f.positions }} positions assumed</span>{% endif %}
+                {% if key == "inferred_calls" %}{{ glance_inferred_badge(whose) }} {% endif %}<strong>{{ f.gene }}</strong>: {{ f.headline }}{% if f.all_assumed %} ({% if f.positions == 1 %}its position is{% else %}all {{ f.positions }} positions are{% endif %} absent from the file and read as the usual letters, not read directly){% endif %}{% if f.from_chip %} (read from a genotyping chip, which sometimes misreads a single position: a lab test confirms){% endif %}.{% if f.sentence %} {{ f.sentence }}{% if f.sentence[-1:] not in ".!?" %}.{% endif %}{% endif %}{% if f.assumed and not f.all_assumed %} <span class="restored-badge badge-phrase" title="Not listed in {{ whose }} file, so the usual (reference) letters are assumed at these positions. The rest of the result was read.">partly inferred: {{ f.assumed }} of {{ f.positions }} positions assumed</span>{% endif %}
                 <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
             </li>
             {% endfor %}
@@ -2960,6 +2963,24 @@ window.addEventListener("scroll", function() {
             result that rests on the reference letters at such a place is not shown, and the section says how
             many of a module's places were not read.
         </p>
+        {% elif chip_file %}
+        {# A genotyping-chip export (`chip_file_notes`): every result is read, none inferred, and a place the
+           chip does not list was not tested. #}
+        <p id="inferred" class="chip-file-note">
+            Your file comes from a genotyping chip ({{ chip_file.label }}). A chip tests a fixed list of places in
+            the DNA{% if chip_file.positions %}, {{ "{:,}".format(chip_file.positions) }} in your file,{% endif %} and at each one it
+            says which letters you have, the common ones included. A place the chip does not test is simply not in
+            the file, so this report says nothing about it and assumes nothing: no result here is inferred, and each
+            section says how many of a module's variants your chip did not test.
+            {% if chip_file.no_result %}At {{ "{:,}".format(chip_file.no_result) }} places the chip tested, it gave no result.{% endif %}
+            {% if chip_file.indel_codes %}{{ "{:,}".format(chip_file.indel_codes) }} results are short insertions or deletions that the
+            file writes as a code, which cannot be read without the chip maker's own list, so they are left out.{% endif %}
+            {% if chip_file.lifted_from %}The chip gives its positions on an older map of the genome ({{ chip_file.lifted_from }});
+            they were converted to the map the modules use (GRCh38){% if chip_file.left_behind %}, and
+            {{ "{:,}".format(chip_file.left_behind) }} places that could not be converted are left out{% endif %}.{% endif %}
+            A chip is also less sure than sequencing about rare variants: one it reports, above all one listed as
+            disease-causing, can be a misreading, so such a result is a reason to ask for a clinical test.
+        </p>
         {% else %}
         <p id="inferred">
             A genotype marked <span class="restored-badge">inferred</span> was not read in {% if comparison_labels %}that person's file. A
@@ -3018,6 +3039,17 @@ window.addEventListener("scroll", function() {
     {# A comparison opens on the comparison: who is in it, and per section how they compare with each person's counts
        side by side (Anton, 2026-12-22: "it should mention which samples went to report and how do they compare while
        you give anton kulaga stats with no Livia"). Each person's At a glance follows, in columns. #}
+    {# Labels and DNA disagree (`compare_report.relatedness`): said before anything is compared, since every
+       difference below would be read as between the people the labels name. #}
+    {% if co.relatedness and co.relatedness.disagreements %}
+    <section class="report-section relatedness-warning" id="relatedness-warning" data-tab="overview">
+        <div class="files-mismatch" role="alert">
+            <p><strong>&#9888; The family labels and the DNA disagree.</strong> A file may be under the wrong name, or a label may be wrong. Check before reading the comparison.</p>
+            <ul>{% for d in co.relatedness.disagreements %}<li>{{ d }}</li>{% endfor %}</ul>
+            <p><small>See <a href="#relatedness">How the people are related, by their DNA</a>.</small></p>
+        </div>
+    </section>
+    {% endif %}
     <section class="report-section" id="comparison-overview" data-tab="overview">
         <p class="section-kicker">Comparison</p>
         <h2 class="who-head">Who is compared</h2>
@@ -3044,7 +3076,31 @@ window.addEventListener("scroll", function() {
                 {% endfor %}
             </tbody>
         </table>
-        </div></div>
+        </div>
+        {# How the people are related, by their DNA (`compare_report.relatedness`, docs/KINSHIP.md), beside what
+           their family labels say. Inside the who-table block, so the wide layout's grid is as it was. #}
+        {% if co.relatedness %}{% set rel = co.relatedness %}
+        <h3 class="module-group" id="relatedness">How the people are related, by their DNA</h3>
+        <p class="section-intro how-intro">An estimate of relatedness from the two files (the KING-robust kinship coefficient: about 0.5 for one person twice, 0.25 for parent and child or full siblings, 0 for unrelated people). It checks that the files are whose they are said to be. It is not a paternity test, and people of different ancestry read lower than they are.</p>
+        <div class="table-scroll">
+        <table class="ui summary-panels relatedness-table">
+            <thead><tr><th>Pair</th><th>DNA says</th>{% if rel.labelled %}<th>Labels say</th>{% endif %}<th>Kinship</th><th>Sites</th></tr></thead>
+            <tbody>
+                {% for p in rel.pairs %}
+                <tr{% if p.agreement == "disagrees" %} class="relatedness-disagrees"{% endif %}>
+                    <td>{{ p.a }} and {{ p.b }}</td>
+                    <td>{% if p.status == "computed" %}{{ p.estimated_relation_words }}{% if p.lower_bound %}<br><small class="muted-note">at least; these files can understate it</small>{% endif %}{% elif p.status == "not_computed" %}<em>not estimated yet</em>{% else %}<em>not assessed</em>{% if p.reason %}<br><small class="muted-note">{{ p.reason }}</small>{% endif %}{% endif %}</td>
+                    {% if rel.labelled %}<td>{% if p.expected_relation %}{{ p.expected_relation_words }}{% if p.agreement == "disagrees" %}<br><strong class="files-mismatch-label">&#9888; disagrees with the DNA</strong>{% elif p.agreement == "agrees" %}<br><small class="muted-note">agrees</small>{% elif p.agreement == "not_assessed" and p.status == "computed" %}<br><small class="muted-note">not contradicted: these files can only understate relatedness</small>{% endif %}{% else %}<small class="muted-note">no label</small>{% endif %}</td>{% endif %}
+                    <td>{% if p.kinship is not none %}{{ "%.3f" | format(p.kinship) }}{% else %}&ndash;{% endif %}</td>
+                    <td>{% if p.sites %}{{ "{:,}".format(p.sites) }}{% else %}&ndash;{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% for note in rel.notes %}<p class="section-intro how-intro"><small>{{ note[:1] | upper }}{{ note[1:] }}.</small></p>{% endfor %}
+        {% endif %}
+        </div>
         <script>
         document.querySelectorAll('.population-help').forEach(help => {
             const trigger = help.querySelector('summary');
@@ -3192,6 +3248,16 @@ window.addEventListener("scroll", function() {
         </p>
         {% if s.clinvar %}
         <h3 class="summary-heading">Variants listed as disease-causing</h3>
+        {% if chip_file and not os_.label %}
+        {# A chip misreads rare variants often (docs/CHIP_FILES.md: on one person's two chips against their whole
+           genome, most such calls were not in the genome). Said before the list, where it changes how it is read. #}
+        <p class="section-intro chip-rare-note">
+            Read this list with care. A genotyping chip is often wrong about rare variants, and most variants
+            listed as disease-causing are rare: a chip can report one that is not there. Sequencing reads these
+            places far more reliably. Take a result here as a reason to ask a doctor or genetic counsellor for a
+            clinical test, not as a finding.
+        </p>
+        {% endif %}
         {{ glance_clinvar(s, os_, whose, whom, whom_is) }}
         {% endif %}
         {% if s.strong %}
@@ -3342,6 +3408,9 @@ window.addEventListener("scroll", function() {
         {% if mod.description and (multi_section or mod.people) %}<p class="section-intro module-description">{{ mod.description }}</p>{% endif %}
         {% if mod.version_note %}<p class="section-intro"><strong>Not the same module for everyone:</strong> {{ mod.version_note }}. Rows from different versions may differ for that reason alone.</p>{% endif %}
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
+        {# Said at the top: the scores stand under every table, and Anton looked for them on a phone (2026-12-25). #}
+        {% set n_scores = (mod.pgs_compare or mod.pgs_scores or []) | length %}
+        {% if n_scores %}<p class="section-intro scores-jump"><a href="#module-{{ mod.module_name }}-pgs"><strong>{{ n_scores }} polygenic score{% if n_scores != 1 %}s{% endif %}{% if has_score_charts %}, with charts,{% endif %}</strong> {% if n_scores == 1 %}is{% else %}are{% endif %} at the end of this section</a></p>{% endif %}
         {% if mod.variants %}
         {# A comparison (RM20) shows each person's summary, counts and coverage in turn; a single report has no `people`. #}
         {# Side by side, one column per person (Anton, 2026-12-21: "why the hack do you show per one person only"). #}
@@ -3458,11 +3527,19 @@ window.addEventListener("scroll", function() {
             entry, or none clear enough to trust.</p>
         {% endif %}
         {% endfor %}
+        {% if chip_file and not comparison_labels %}
+        <p class="section-intro">This is not a clean bill of health. A genotyping chip tests only the places on its own
+            list, so most of the variants that can cause these conditions were never tested, and a chip cannot
+            see larger deletions, duplications and repeat changes, which cause some of them. If these
+            conditions run in your family, a doctor or genetic counsellor can say whether a clinical test is
+            worth doing, whatever this section shows.</p>
+        {% else %}
         <p class="section-intro">This is not a clean bill of health{% if comparison_labels %} for anyone here{% endif %}. A file that lists only where {% if comparison_labels %}a person's{% else %}your{% endif %} DNA
             differs from the reference cannot show whether a position without an entry was read at all,
             and sequencing of this kind often misses larger deletions, duplications and repeat changes,
             which cause some of these conditions. If these conditions run in {% if comparison_labels %}someone's{% else %}your{% endif %} family, a doctor or
             genetic counsellor can say whether a clinical test is worth doing, whatever this section shows.</p>
+        {% endif %}
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% else %}
         <p class="no-results">{% if other_species %}None of this module's places was read from this file. That is not a result: see below why each was not read.{% else %}No annotated variants were found for this module.{% endif %}</p>
