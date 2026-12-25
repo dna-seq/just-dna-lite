@@ -1179,7 +1179,8 @@ def test_the_quality_view_of_a_chip_counts_reference_genotypes_apart_and_calls_i
     assert qc["calls"] == result.row_count == qc["reference_calls"] + qc["snvs"]
     # The chip's most common row is the reference genotype: read, and no variant of any kind.
     assert qc["reference_calls"] == result.chip["reference_genotypes"] > 0
-    assert (qc["other_variants"], qc["indels"], qc["homozygous_alt"]) == (0, 0, 1)
+    hom_alt = sum(1 for probe in chip_files.PROBES if probe.kind == "hom_alt")       # the fixture's own count
+    assert (qc["other_variants"], qc["indels"], qc["homozygous_alt"]) == (0, 0, hom_alt)
     assert qc["depth"]["stated"] == 0 and qc["depth"]["median"] is None             # a chip states no depth
     preview = client.get("/api/samples/alice/chip/input", params={"filter": "alt:eq:", "limit": 1000}).json()
     assert preview["table"]["total"] == qc["reference_calls"]                       # the same rows, as the page shows them
