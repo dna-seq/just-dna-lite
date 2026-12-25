@@ -288,7 +288,7 @@ def build_european_model(
         help=f"The HGDP + 1000 Genomes sample table; default {european_build.PANEL_SAMPLE_TABLE} in the folder.")] = None,
     out: Annotated[Optional[Path], typer.Option(help="Where to write the model file; default its place in the cache.")] = None,
 ) -> None:
-    """Build the European model's file from the reference genotypes (about 3 minutes, 6 GB of memory).
+    """Build the European model's file from the reference genotypes (a minute and a half on 4 cores, 4 GB).
 
     Prints the people per group, the sites, the temperature and how many reference people the model names
     rightly when each is left out, then the file's size and SHA-256 and whether they are the registry's. A file

@@ -108,7 +108,7 @@ def _lines(path: Path) -> list[str]:
 
 
 def build_from_matrices(data_dir: Path, panel_sample_table: Path, prior_alleles: float = PRIOR_ALLELES) -> Built:
-    """The model from the reference folder described in this module's docstring (about 3 minutes, 6 GB)."""
+    """The model from the reference folder described in this module's docstring (about a minute and a half on 4 cores, 4 GB)."""
     sites = pl.read_parquet(data_dir / "sites.parquet").with_columns(pl.col("chrom").cast(pl.String))
     panel = np.load(data_dir / "G_panel.npy", mmap_mode="r")
     cohort = np.load(data_dir / "G_cohort.npy", mmap_mode="r")

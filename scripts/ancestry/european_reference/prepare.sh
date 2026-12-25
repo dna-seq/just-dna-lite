@@ -1,5 +1,5 @@
 #!/bin/bash
-# The reference folder for `pipelines ancestry build-european-model` (see README.md beside this file).
+# The reference folder for `pipelines ancestry build-european-model` (docs/ancestry/european_population.md).
 # usage: prepare.sh PANEL_DIR COHORT_VCF ARRAY_SITES.parquet WORK_DIR [THREADS]
 set -eo pipefail
 PANEL=$(realpath "$1"); COHORT_VCF=$(realpath "$2"); ARRAY_SITES=$(realpath "$3"); W=$(realpath -m "$4"); T=${5:-8}

@@ -584,8 +584,8 @@ EUROPEAN_POPULATION = AncestryModel(
     artefacts=(
         Artefact(
             filename="european_population.npz",
-            size_bytes=0,
-            sha256="",
+            size_bytes=3_502_966,
+            sha256="63dec5db801e154c0006e708ec00f3e2387b996e877b6d394d972a1d9c5e9e1f",
             description="185,292 autosomal positions (GRCh38) with each of the 11 reference groups' count of the "
                         "alternate allele and of the alleles read, the prior and the temperature. Allele counts "
                         "of groups; nothing of any one person.",

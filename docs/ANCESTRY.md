@@ -12,7 +12,7 @@ gets no result and is told why.
 | Model | What it gives | Reference | Needs on this machine |
 |---|---|---|---|
 | `superpopulation` | One of five continental groups | 1000 Genomes; HGDP + 1000 Genomes | the panels just-prs fetches itself |
-| `european_population` | For a European genome, probabilities over 11 European reference groups, or a refusal | 656 Europeans of HGDP + 1000 Genomes and 96 public Ukrainian genomes | `european_population.npz` (@@MB@@ MB) |
+| `european_population` | For a European genome, probabilities over 11 European reference groups, or a refusal | 656 Europeans of HGDP + 1000 Genomes and 96 public Ukrainian genomes | `european_population.npz` (3.5 MB) |
 | `fine_population` | Probabilities over 68 reference populations | HGDP + 1000 Genomes, 3,330 people | `fine_population.npz` (0.4 MB), and the `hgdp_1kg` panel just-prs fetches (18 MB) |
 | `gnomad_mixture` | Shares of eight of gnomAD's groups | gnomAD v4.1 allele frequencies | `gnomad_aims.parquet` (9.1 MB) |
 | `ancient_mixture` | Shares of three ancient source populations of Europe, or a refusal | AADR v62.0, 366 ancient people | `ancient_panel.parquet` (1.4 MB) |
@@ -487,7 +487,7 @@ uv run pipelines ancestry build-european-model DATA_DIR            # build europ
 | `gnomad_mixture/gnomad_aims.parquet` | 9,124,367 bytes | `88fcf39eed015fe11de5de2d279af18dac353e970eaead25e77a5d169394f383` | `scripts/ancestry/gnomad_aims.py` from gnomAD v4.1's genome sites files (72 minutes of cluster time over 540 GB) |
 | `ancient_mixture/ancient_panel.parquet` | 1,433,664 bytes | `fd1c98bb4c7a09aea88b8d184e57309ebd491232aa6442e2b2d07392d3feb77f` | `pipelines ancestry build-ancient-panel`, from AADR v62.0's Poseidon packages (one minute, 2.5 GB of memory) |
 
-| `european_population/european_population.npz` | @@SIZE@@ bytes | `@@SHA@@` | `pipelines ancestry build-european-model`, from the reference genotype matrices (@@BUILD@@) |
+| `european_population/european_population.npz` | 3,502,966 bytes | `63dec5db801e154c0006e708ec00f3e2387b996e877b6d394d972a1d9c5e9e1f` | `pipelines ancestry build-european-model`, from the reference genotype matrices (a minute and a half on 4 cores, 4 GB of memory) |
 
 `build-european-model DATA_DIR` takes a folder of genotype matrices, not raw sequence data (`sites.parquet`,
 `G_panel.npy`, `G_cohort.npy`, `panel.ids`, `cohort.ids`, `unrelated.ids` and the panel's sample table, which
@@ -524,7 +524,7 @@ library may round a last digit differently and give another hash, which the comm
 is the one built here.
 
 Still to publish: the ancient panel (1.4 MB); its registry entry then gains `published` and the pinned revision
-moves. **And the European model's file** (@@MB@@ MB), after review. Publishing it changes two things in
+moves. **And the European model's file** (3.5 MB), after review. Publishing it changes two things in
 `ancestry/models.py` and nothing else: upload the cache's `european_population/european_population.npz` to the
 dataset under that path, set `PUBLISHED_REVISION` to the commit that then holds it (the two files published
 before are in every later commit unchanged, so their entries stay right), and add
