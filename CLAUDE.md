@@ -1401,9 +1401,11 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   **A missing position is read as the reference only in a whole genome** (`module_prs.callset_scope`, restoration's
   own gate): nine public exomes each got confident percentiles with "99.9 % matched" for sums that were mostly the
   reference genome's, 504 of 594 exome and score pairs ([docs/EXOMES.md](docs/EXOMES.md)). A file that is not a whole
-  genome is scored on the positions it has, and `withhold_uncovered` keeps a percentile only where it holds half of
-  the score (`TARGETED_MIN_COVERAGE`, by weight mass where just-prs states it): under that the row carries
-  `NOT_ASSESSED_KEY` with the reason and the count, no percentile, z-score, per-population percentile or chart value
+  genome is scored on the positions it has. **One verdict per sample, `module_prs.partial_file`**: `chip` (the chip
+  rule, `restoration.chip_refusal`, asked first), `targeted` (an exome or a panel, by `callset_scope`) or `""` for a
+  whole genome; `restores_reference` is its negation, and one rule judges every partial file's rows,
+  `chip_percentile` with `CHIP_PERCENTILE_MIN_MATCH` (90 %), worded per kind (`PARTIAL_FILE_WORDS`): under it no
+  percentile, z-score, per-population percentile or chart value
   (`partial_score` keeps the sum for the record). `MODULE_PRS_VERSION` 4. The Reflex PRS tab has its own path and is
   not changed. **Each score is joined to its trait's section** (`link_scores_to_sections`; the module seat's review of the lipid
   page, 2026-12-25): the one section whose rows state only traits the score declares gives it its name and a link both

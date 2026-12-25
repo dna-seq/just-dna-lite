@@ -175,15 +175,19 @@ Moderate or High quality and 85 % to 100 % "matched". The numbers are not the pe
 45th percentile on PGS002213 where his genome reads the 22nd, the 91st to 92nd on PGS001022 where his genome reads
 the 8th, and the 1st on PGS001119 where his genome reads the 81st.
 
-Now a file that is not a whole genome (restoration's own gate) is scored on the positions it has, and a percentile
-is kept only where the file holds at least half of the score (`TARGETED_MIN_COVERAGE`, by weight where just-prs
-states it, else by count). Under that the row is *not assessed* and says why, with the count ("12,184 of the
-score's 1,745,179 positions are in it"); no percentile, z-score, per-population percentile or chart value is left.
-On these exomes that is every pair, 594 of 594. A whole genome is scored as before.
+Now a file that is not a whole genome (restoration's own gate) is scored on the positions it has, and it is judged
+by the rule a genotyping-chip export is judged by. There is one verdict per sample, `module_prs.partial_file`
+(`chip`, `targeted` for an exome or a panel, or a whole genome), and one rule for the rows of any partial file,
+`module_prs.chip_percentile`: a percentile is given only where the file holds 90 % of a score's variants
+(`CHIP_PERCENTILE_MIN_MATCH`, measured on chips, docs/CHIP_FILES.md). Under that the row has no percentile,
+z-score, per-population percentile or chart value, and its caveat says why ("This file is not a whole genome (an
+exome or a panel), and holds 1% of this score's variants"). On these exomes that is every pair, 594 of 594: the
+most any score held was 22 %. A whole genome is scored as before. (The first version of this fix had a bound of
+its own, one half; the tables above were measured with it, and no pair falls between the two bounds.)
 
 just-prs's own reading of the file as it is was already cautious for 32 of the 33 scores ("Very Low", not
 reliable). The exception is PGS001091: 20 % of its variants are in an exome and just-prs marks its percentile
-reliable for all 18 files. The floor of one half withholds it.
+reliable for all 18 files. The bound of 90 % withholds it.
 
 **Not changed, and why.** The Reflex UI's PRS tab does not go through that scorer. It decides restoration from the
 file's row count (an exome of 84,000 rows reads as an array, so nothing is restored) and shows just-prs's own
@@ -220,8 +224,8 @@ What reads wrong for exomes, in the comparison of nine:
 
 1. Each column head carried a warning sign for "no inferred results" and nothing saying the file is an exome
    (fixed: "an exome" comes first).
-2. A score not assessed said "your file is not a whole genome ... is not your score" under each person's name
-   (fixed: "their").
+2. A score not assessed spoke to "you" under each person's name (fixed: a reason is worded about the person, and
+   the caveat of a partial file now says "This file").
 3. "53 % of records set aside" in every DeepVariant column head reads as half the data being bad. It is the
    caller's own `RefCall` records. The same is true of a DeepVariant genome (42 % to 43 %). Not changed.
 4. The reason a file is not a whole genome is one long sentence of the gate's own words ("only 84,189 called sites
@@ -233,7 +237,7 @@ What reads wrong for exomes, in the comparison of nine:
 
 | # | Problem | State |
 |---|---|---|
-| 1 | An exome's polygenic scores were shown as confident percentiles computed mostly from the reference genome (504 of 594 pairs) | fixed: `module_prs.just_prs_scorer`, `withhold_uncovered`, `MODULE_PRS_VERSION` 4 so cached rows are scored again |
+| 1 | An exome's polygenic scores were shown as confident percentiles computed mostly from the reference genome (504 of 594 pairs) | fixed: `module_prs.partial_file` and `chip_percentile`, `MODULE_PRS_VERSION` 4 so cached rows are scored again |
 | 2 | A single report never says the file is an exome, so "25 of 1,568 positions" has no stated cause | open: the template's wording is another seat's; the facts are in `sample_qc.callset_type` and the facet |
 | 3 | ClinVar panels on an exome: nine in ten positions with no row were sequenced and are very likely reference, and the report cannot say so | open: needs the capture regions or a gVCF, which the app does not read |
 | 4 | A comparison did not name an exome, and worded a withheld score to "you" under a person's name | fixed |

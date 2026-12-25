@@ -371,7 +371,7 @@ def chip_rows(sample_dir: Path, rows: list[dict]) -> list[dict]:
 def chip_percentile(row: dict, partial: str = "chip") -> dict:
     """A scored row of a genotyping-chip export, with no percentile where the chip tested too little of the score.
     The same rule judges an exome or a panel (``partial`` is `partial_file`'s answer and words the caveat): on
-    nine public exomes every one of 33 scores held under 21 % of its variants (docs/EXOMES.md).
+    nine public exomes every one of 33 scores held under 23 % of its variants (docs/EXOMES.md).
 
     A chip is scored on the variants it tested and nothing is assumed for the rest (`restores_reference`), so
     its sum is of part of the score, while the reference distribution a percentile is read against sums all of
