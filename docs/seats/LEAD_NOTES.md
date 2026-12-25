@@ -20,41 +20,52 @@ this file, and the kit's role. Rewritten to the present on 2026-12-25, about 05:
   loaded. Our group's core share is nearly always full, so jobs wait.
 - **Reply length:** a report to the person stays about eight lines; the watchdog counts it.
 
-## Agents and branches, as of 25 December about 16:10 CET
+## Agents and branches, as of 25 December about 23:15 CET
 
 Each agent works in its own agent worktree on a local branch. An agent dies with the session and
-hangs when the account's usage limit hits: after either, check each worktree's file times before
-saying anything runs, stop the hung ones and resume them. Never message a dead agent's old id beside
-a fresh one: the old one wakes hours later and both work in one worktree (it happened on 25 December).
-The briefs are kept outside the repository, in the module-review folder's `briefs/`.
+HANGS whenever the account's usage limit hits (three times on 25 December): after either, check each
+worktree's last commit time and `git status` before saying anything runs, stop the hung ones and
+resume them from their own transcript with a message that says where they stand. Never message a dead
+agent's old id beside a fresh one.
 
-**Landed today, each after an independent review and its fixes:** the indel respelling (543c7ac),
-chip input (ced2e39, normalization version 8), relatedness (85c1c3d, with the module-score gate
-`module_prs.partial_file`). The API test file was started on the landed tip after the last push and
-its result was not read yet.
+**Landed on 25 December, each after an independent review and its fixes:** the indel respelling,
+chip files (normalization version 8), relatedness with the module-score gate `module_prs.partial_file`,
+the job queue (`lite_mcp/turn.py`), the ancestry update (ancient mixture, `coarse_shares`, model
+download). Decisions D12 to D15 are in `docs/DECISIONS.md`.
 
-**Still out, in landing order:**
+**Tonight: the format 0.14 move.** `origin/bump/format-0.14` (tip 7611a7e7, correspondence's, whole
+suite 3,150 passed, two failures that also fail on main) is ready and NOT landed. Both stores still
+served format 0.13.1 at 23:14 CET; their switch was planned for about 03:00 CET on 26 December. A
+background loop in the lead's session asks both version addresses every four minutes. When both answer
+0.14: merge that tip into main (it merged cleanly as of 21:22; the builder's icon commits c92ab668
+landed after its suite ran), rerun the files nearest the format on the merged result (phenotype caller,
+phenotype report, module species, format_0_6, hf_modules, report logic), push, tell correspondence in
+the bumps topic, give the pm on the other side the commit ids for the adoption ledger's rows, and ask
+the builder for its click-through of the app. Never land it before the stores switch: a 0.44 client is
+refused by the old servers.
 
-- **`job-limits`**: reviewed, four findings fixed (the queue reads an index of active jobs; a waiting
-  job costs 17 MiB through `lite_mcp/turn.py`). Rebasing onto main; `kinship` must join the heavy
-  kinds and its worker must start through `turn.py`.
-- **`ancient-model`**: reviewed and fixed (a European gate before the ancient model, the gnomAD
-  sentence restored, `coarse_shares`). The gate lets through grandchildren of a Middle Eastern or
-  Caucasian person, accepted with a written caveat. It conflicts with the builder's own European sum
-  in `ancestry_report.py`: one source, the backend's.
-- **`trial/format-0.14-preview`**: reviewed, pushed as `review/format-0.14-code-3` for correspondence
-  to merge into `bump/format-0.14`. It lands when the registry posts that both stores serve 0.44, never
-  by the clock. `refuse-open-positions` is the unused fallback.
-- **`validation-phenotypes`**: its numbers stand; its reading of a two-caller file can merge two
-  people and is being fixed. Its normalization bump must be 9.
-- **`krongenome-64bp`**: ready, hidden until the model's repository exists. The upload waits for the
-  maintainer at the KronGenome builder's terminal. Then set the revision and flip one line in
-  `predictions/models.py`; the display name is "KronGenome 64bp 10x6h".
-- **The proper ancestry classifier** (measurement only, scratch folder `rm23-proper`, its `NOTES.md`):
-  a Ukrainian is separable from western and southern Europeans and not from Belarusians, Czechs,
-  Hungarians or most Russians; the limit is reference people, not markers. Models and the family
-  table were still to come. The first run was stopped by the model's safety filter; the maintainer
-  said to restart on the same model.
+**Ready, not landed, each waits for the format move:**
+
+- **`krongenome-64bp`** (tip f9b13810): the default prediction model becomes KronGenome 64bp 10x6h,
+  checked on a real variant. One rebase, then land; tell the KronGenome builder and the maintainer in
+  the "krongenome in just-dna-lite" topic of agent-chat.
+- **`european-model`** (9 commits): the new default population model within Europe (D14), details for
+  every ancestry model. Under independent review. Its artefact is not published yet: after landing,
+  upload it to the ancestry-models dataset and add the `published=` line it names. The page must say
+  the class is central and eastern Europe north of the Balkans: 7 of 13 Germans were placed in it.
+
+**Still being built:**
+
+- **`validation-phenotypes`**: review fixes (two people must never be merged into one genome), then
+  the realigned Genome in a Bottle trio from the pipelines seat. Its normalization bump must be 9, or
+  10 if `build-from-rows` lands first.
+- **`build-from-rows`** (https://github.com/dna-seq/just-dna-lite/issues/57): a file on the old
+  reference with no reference named in its header is read as the new one; the fix tells the build
+  from the rows and refuses when it cannot. Serious; review before landing.
+
+**Promised to the maintainer and not started:** a Neanderthal share; the closest ancient individuals;
+education level against the education scores on openSNP's 365 people (the IQ test was dropped: 126
+self-selected high scorers); the Ukrainian trial genomes when their download ends on 27 December.
 
 ## Open with the maintainer
 
