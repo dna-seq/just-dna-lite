@@ -208,13 +208,13 @@ unknown for every row, and a score has no group to be placed in.
 
 ## 7. The comparison reports (measured)
 
-`pipelines compare-report` for all nine DeepVariant exomes and for the HG002 trio, then `pipelines check-report`:
-8,696 checks passed, 0 failed for the nine; 2,714 passed, 0 failed for the trio. The single report of HG002's exome
-first failed 9 of 1,257 checks, all "bar drawn; manifest model None / as_reported" on five variants (rs7412,
-rs34759087, rs738408, rs1042917, rs6224). That report was written by the annotation job of 2026-12-24 while this
-branch's code was still changing under it. Annotated again on the branch's finished code, the same exome passes
-1,259 of 1,259 checks and HG002's whole genome 27,976 of 27,976; the first run's cause was not pinned down
-beyond that.
+`pipelines compare-report` for all nine DeepVariant exomes and for the HG002 trio, then `pipelines check-report`
+(without the layout checks, there being no browser on the cluster): 8,696 checks passed, 0 failed for the nine;
+2,714 passed, 0 failed for the trio. HG002's single reports, written again with this branch's code: the exome's
+1,259 checks passed, 0 failed; the genome's 27,976 passed, 0 failed. (A first render of the exome's report, on the
+code of the day before, failed 9 bar checks; they are gone on current code, in both reports.) In the exome's
+single report all 23 scores its modules declare read *not assessed* with the count of positions held, and no
+percentile is printed.
 
 What reads wrong for exomes, in the comparison of nine:
 
