@@ -81,7 +81,7 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   it ships, 654947693; answer 654948257: just-prs 0.12.6, `just-vcf>=0.2.1,<0.3`, expected 2026-12-25 12:30-13:30 CET, posted in `#agent-chat>upstream` when on PyPI).
   **Condition 8 of 0.3.27** (pm, 654967158): limit 20:00 CET 2026-12-25; not landed by then, the release goes
   without it and Known limits says a converted file's indels can be wrong (write that line then). After #58 (or at
-  20:00), one more trial build with the try jobs (`gh workflow run release.yml`? check how c0d8271's runs were started),
+  20:00), one more trial build with the try jobs (`gh workflow run release.yml -r main -f version=0.3.27`: a dispatch, so the tag-only `release` job is skipped, as in run 51739099180),
   and its run to the pm in the releases thread; the pm then asks the owner to publish. 0.12.6's upload waited on kit #1893. Then, in worktree `just-vcf-022` (made, clean): floor `>=0.2.2`, `uv lock --upgrade-package
   just-vcf --upgrade-package just-prs`, `NORMALIZATION_VERSION` 7, liftover/normalization/species/ancestry tests, a
   CLAUDE.md line. Read against our code by correspondence-winternewt (8f54266).
