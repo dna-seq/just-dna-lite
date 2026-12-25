@@ -67,6 +67,7 @@ def count(
     files: Annotated[list[Path], typer.Argument(help="Genotype files to count (VCF, or any format just-vcf loads)")],
     sites: Annotated[Optional[Path], typer.Option("--sites", help="Another table than the packaged one")] = None,
     sample: Annotated[Optional[str], typer.Option("--sample", help="The sample column of a several-sample file")] = None,
+    shift: Annotated[int, typer.Option("--shift", help="Move every position by this many bases first: how a file of another build meets the table, by chance")] = 0,
 ) -> None:
     """Print, per file, just-vcf's build label and how many rows hit the table under each build (JSON lines)."""
     load_env()
@@ -83,8 +84,9 @@ def count(
         labels = loaded.facets.select("assembly_label").collect().to_series().to_list()
         label = labels[0] if len(set(labels)) == 1 else None
         rows = loaded.calls.select(pl.len()).collect().item()
-        counted = count_hits(loaded.calls, table)
+        calls = loaded.calls.with_columns((pl.col("pos") + shift).cast(pl.UInt32)) if shift else loaded.calls
+        counted = count_hits(calls, table)
         typer.echo(json.dumps({
-            "file": path.name, "samples": max(len(names), 1), "facets": len(labels), "rows": rows,
+            "file": path.name, "shift": shift, "samples": max(len(names), 1), "facets": len(labels), "rows": rows,
             "assembly_label": label, **counted.model_dump(),
         }))

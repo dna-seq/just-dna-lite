@@ -16,12 +16,13 @@ import polars as pl
 import pytest
 from species_fixtures import DOG_CALL_CHROMS, synthetic_calls, write_vcf
 
-from just_dna_pipelines.annotation import build_from_rows, builds, normalization
+from just_dna_pipelines.annotation import builds, normalization
 from just_dna_pipelines.annotation.build_from_rows import (
     BUILD_SITES_PATH,
     BUILD_SITES_RECORD_PATH,
     MAX_OTHER_BUILD_SHARE,
     MIN_BUILD_HITS,
+    MIN_HIT_SHARE,
     SITE_COLUMNS,
     UNDECIDED,
     BuildFromRows,
@@ -119,28 +120,35 @@ def _positions(result: normalization.NormalizationResult) -> dict[str, tuple[str
 
 
 @pytest.mark.parametrize(
-    ("grch38", "grch37", "expected"),
+    ("grch38", "grch37", "rows", "expected"),
     [
-        (70_000, 23, TARGET_BUILD),
-        (22, 70_000, LIFT_SOURCE_BUILD),
-        (MIN_BUILD_HITS, 0, TARGET_BUILD),
-        (0, MIN_BUILD_HITS, LIFT_SOURCE_BUILD),
-        (MIN_BUILD_HITS - 1, 0, UNDECIDED),
-        (0, 0, UNDECIDED),
-        (78, 60, UNDECIDED),
-        (35_375, 35_444, UNDECIDED),
+        (70_000, 23, 5_000_000, TARGET_BUILD),
+        (22, 70_000, 5_000_000, LIFT_SOURCE_BUILD),
+        (MIN_BUILD_HITS, 0, 250, TARGET_BUILD),
+        (0, MIN_BUILD_HITS, 250, LIFT_SOURCE_BUILD),
+        (MIN_BUILD_HITS - 1, 0, 250, UNDECIDED),
+        (0, 0, 0, UNDECIDED),
+        (78, 60, 5_000_000, UNDECIDED),
+        (35_375, 35_444, 5_000_000, UNDECIDED),
         # The probe's nine-to-one mix of the two builds (docs/probes/BUILD_FROM_DATA.md).
-        (63_730, 7_097, UNDECIDED),
-        (1_000, int(1_000 * MAX_OTHER_BUILD_SHARE), TARGET_BUILD),
-        (1_000, int(1_000 * MAX_OTHER_BUILD_SHARE) + 1, UNDECIDED),
+        (63_730, 7_097, 5_000_000, UNDECIDED),
+        (1_000, int(1_000 * MAX_OTHER_BUILD_SHARE), 100_000, TARGET_BUILD),
+        (1_000, int(1_000 * MAX_OTHER_BUILD_SHARE) + 1, 100_000, UNDECIDED),
+        # A whole genome of another build meets a few dozen sites by chance, on one build and not the other:
+        # enough for the floor, far too few for a file of its size.
+        (40, 0, 5_000_000, UNDECIDED),
+        (0, 40, 5_000_000, UNDECIDED),
+        (int(MIN_HIT_SHARE * 5_000_000), 0, 5_000_000, TARGET_BUILD),
+        (int(MIN_HIT_SHARE * 5_000_000) - 1, 0, 5_000_000, UNDECIDED),
     ],
 )
-def test_a_build_is_told_only_by_enough_hits_and_few_on_the_other(grch38: int, grch37: int, expected: str) -> None:
-    assert verdict_of(grch38, grch37) == expected
+def test_a_build_is_told_only_by_enough_hits_and_few_on_the_other(grch38: int, grch37: int, rows: int, expected: str) -> None:
+    assert verdict_of(grch38, grch37, rows) == expected
 
 
-def _rows(grch38: int, grch37: int) -> BuildFromRows:
-    return BuildFromRows(grch38_hits=grch38, grch37_hits=grch37, sites_tested=100, verdict=verdict_of(grch38, grch37))
+def _rows(grch38: int, grch37: int, rows_tested: int = 1_000) -> BuildFromRows:
+    return BuildFromRows(grch38_hits=grch38, grch37_hits=grch37, sites_tested=100, rows_tested=rows_tested,
+                         verdict=verdict_of(grch38, grch37, rows_tested))
 
 
 @pytest.mark.parametrize("build", [TARGET_BUILD, LIFT_SOURCE_BUILD])
@@ -153,7 +161,8 @@ def test_an_unlabelled_file_whose_rows_do_not_settle_it_is_refused_with_the_coun
     with pytest.raises(UnsupportedBuildError) as raised:
         settle_build(None, _rows(7, 3))
     said = str(raised.value)
-    assert "7 of its rows" in said and f"3 on {LIFT_SOURCE_BUILD}" in said and "not read as GRCh38 on trust" in said
+    assert "7 of its 1,000 single-base rows" in said and f"3 on {LIFT_SOURCE_BUILD}" in said
+    assert "not read as GRCh38 on trust" in said
 
 
 @pytest.mark.parametrize(
@@ -205,7 +214,7 @@ def test_a_row_hits_by_its_place_letter_and_allele_and_a_site_counts_once() -> N
         ("2", first["pos38"], first["ref38"], [first["alt"]]),          # another chromosome
         ("1", first["pos37"], first["ref37"], [first["alt"]]),          # the first site, on the other build
     ]), SITES)
-    assert (counted.grch38_hits, counted.grch37_hits, counted.sites_tested) == (3, 1, SITES.height)
+    assert (counted.grch38_hits, counted.grch37_hits, counted.sites_tested, counted.rows_tested) == (3, 1, SITES.height, 8)
     assert counted.verdict == UNDECIDED
 
 
@@ -250,7 +259,8 @@ def test_a_headerless_grch37_file_is_lifted_as_a_labelled_one_is(
     assert _positions(result) == expected
     record = json.loads(result.facet_path.read_text(encoding="utf-8"))
     assert record["build_from_rows"] == {
-        "grch38_hits": 0, "grch37_hits": len(SITE_POSITIONS), "sites_tested": SITES.height, "verdict": LIFT_SOURCE_BUILD,
+        "grch38_hits": 0, "grch37_hits": len(SITE_POSITIONS), "sites_tested": SITES.height,
+        "rows_tested": len(SITE_POSITIONS), "verdict": LIFT_SOURCE_BUILD,
     }
     assert (record["assembly_label"], record["lifted_from"], result.lifted_from) == (TARGET_BUILD, LIFT_SOURCE_BUILD, LIFT_SOURCE_BUILD)
     assert record["liftover"]["rows_lifted"] == len(SITE_POSITIONS)
@@ -280,7 +290,8 @@ def test_a_headerless_grch38_file_is_read_as_written_and_its_build_is_known(
     assert _positions(result) == {f"rs{pos}": cf.target_of("1", pos) for pos in SITE_POSITIONS}
     record = json.loads(result.facet_path.read_text(encoding="utf-8"))
     assert record["build_from_rows"] == {
-        "grch38_hits": len(SITE_POSITIONS), "grch37_hits": 0, "sites_tested": SITES.height, "verdict": TARGET_BUILD,
+        "grch38_hits": len(SITE_POSITIONS), "grch37_hits": 0, "sites_tested": SITES.height,
+        "rows_tested": len(SITE_POSITIONS), "verdict": TARGET_BUILD,
     }
     assert (record["assembly_label"], record["assembly_label_by"], record["assembly_label_basis"]) == (
         TARGET_BUILD, LABELLED_BY_US, "inferred")
@@ -326,7 +337,7 @@ def test_an_unlabelled_file_the_rows_do_not_settle_is_refused_with_its_counts(
     with pytest.raises(UnsupportedBuildError) as raised:
         normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", liftover=inputs, build_sites=sites)
     said = str(raised.value)
-    assert f"{expected.get(TARGET_BUILD, 0):,} of its rows hit" in said
+    assert f"{expected.get(TARGET_BUILD, 0):,} of its {len(positions):,} single-base rows hit" in said
     assert f"{expected.get(LIFT_SOURCE_BUILD, 0):,} on {LIFT_SOURCE_BUILD}" in said
     assert "does not say which human reference build" in said
     # Nothing is written for a refused file: no parquet a later run could take as current.
@@ -397,7 +408,8 @@ def test_a_dog_s_file_given_as_a_person_s_is_never_told_a_human_build(tmp_path: 
     bare = write_vcf(tmp_path / "bare.vcf", ROS_CFAM_1_0, calls, contig_lengths=False)
     with pytest.raises(UnsupportedBuildError, match="do not settle it") as raised:
         normalize_vcf(bare, FILTERS, tmp_path / "out_bare", run_tag="t")
-    assert "0 of its rows hit" in str(raised.value) and f"0 on {LIFT_SOURCE_BUILD}" in str(raised.value)
+    assert f"0 of its {len(calls):,} single-base rows hit" in str(raised.value)
+    assert f"0 on {LIFT_SOURCE_BUILD}" in str(raised.value)
 
 
 # ---------------------------------------------------------------------------
@@ -432,4 +444,4 @@ def test_the_real_headerless_harvard_file_is_told_grch37() -> None:
     assert counted.grch37_hits > 1_000 * MIN_BUILD_HITS
     assert counted.grch38_hits < 0.01 * counted.grch37_hits
     assert settle_build(None, counted) == LIFT_SOURCE_BUILD
-    assert build_from_rows.verdict_of(counted.grch38_hits, counted.grch37_hits) == counted.verdict
+    assert counted.grch37_hits > 5 * MIN_HIT_SHARE * counted.rows_tested

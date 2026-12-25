@@ -17,8 +17,10 @@ ALT, a reference genotype of a chip written as a VCF, hits on the letter alone).
 person has, not which reference letters the file prints, so a file whose REF was rewritten from another
 reference is still told (the probe's last row).
 
-**The verdict** (`verdict_of`): a build is told when it has at least `MIN_BUILD_HITS` hits and the other
-build has at most `MAX_OTHER_BUILD_SHARE` of that; anything else is `UNDECIDED`. `settle_build` turns the
+**The verdict** (`verdict_of`): a build is told when it has at least `MIN_BUILD_HITS` hits, those are at
+least `MIN_HIT_SHARE` of the file's single-base rows (so a large file of another build, whose rows meet a
+few dozen sites by chance, is told nothing), and the other build has at most `MAX_OTHER_BUILD_SHARE` of
+them; anything else is `UNDECIDED`. `settle_build` turns the
 verdict and just-vcf's label into the build the file is read on, or refuses: an unlabelled file whose rows
 do not settle it, and a file whose label and rows name different builds. The measured counts are in
 `docs/LIFTOVER.md`, "A file that does not name its build".
@@ -61,6 +63,11 @@ Verdict = Literal["GRCh38", "GRCh37", "undecided"]
 
 #: A build is told from the rows when this many of them hit the table under it ...
 MIN_BUILD_HITS = 25
+#: ... which is at least this share of the file's rows whose REF is one base. Measured (docs/LIFTOVER.md): the
+#: lowest real file reads 0.0083 (a whole genome with its unfiltered calls), an exome 0.05 and more; a genome
+#: with every position moved, as a file of another build is, reads 0.000002. The floor of 25 alone would be
+#: within reach of chance for such a file (up to 14 hits measured).
+MIN_HIT_SHARE = 0.001
 #: ... and the other build's hits are at most this share of them. Measured (docs/LIFTOVER.md): a whole genome
 #: gives 40,000 to 75,000 hits on its own build and under 40 on the other (a share under 0.001), an exome over
 #: 9,000 against 5 at most; a file that mixes the builds nine to one reads 0.11 and is refused.
@@ -85,12 +92,14 @@ class BuildFromRows(BaseModel):
     grch38_hits: int
     grch37_hits: int
     sites_tested: int
+    # The file's rows whose REF is one base: what the hits are a share of.
+    rows_tested: int
     verdict: Verdict
 
     def counts(self) -> str:
         return (
-            f"{self.grch38_hits:,} of its rows hit the build table's {self.sites_tested:,} sites on "
-            f"{TARGET_BUILD} and {self.grch37_hits:,} on {LIFT_SOURCE_BUILD}"
+            f"{self.grch38_hits:,} of its {self.rows_tested:,} single-base rows hit the build table's "
+            f"{self.sites_tested:,} sites on {TARGET_BUILD} and {self.grch37_hits:,} on {LIFT_SOURCE_BUILD}"
         )
 
 
@@ -99,11 +108,11 @@ def read_build_sites(path: Path | None = None) -> pl.DataFrame:
     return pl.read_parquet(path or BUILD_SITES_PATH, columns=list(SITE_COLUMNS))
 
 
-def verdict_of(grch38_hits: int, grch37_hits: int) -> Verdict:
-    """The build the two counts tell, or `UNDECIDED`: the larger must reach `MIN_BUILD_HITS` and the smaller
-    stay within `MAX_OTHER_BUILD_SHARE` of it."""
+def verdict_of(grch38_hits: int, grch37_hits: int, rows_tested: int) -> Verdict:
+    """The build the two counts tell, or `UNDECIDED`: the larger must reach `MIN_BUILD_HITS` and
+    `MIN_HIT_SHARE` of `rows_tested`, and the smaller stay within `MAX_OTHER_BUILD_SHARE` of it."""
     most, least = max(grch38_hits, grch37_hits), min(grch38_hits, grch37_hits)
-    if most < MIN_BUILD_HITS or least > MAX_OTHER_BUILD_SHARE * most:
+    if most < MIN_BUILD_HITS or most < MIN_HIT_SHARE * rows_tested or least > MAX_OTHER_BUILD_SHARE * most:
         return UNDECIDED
     return TARGET_BUILD if grch38_hits > grch37_hits else LIFT_SOURCE_BUILD
 
@@ -137,21 +146,23 @@ def count_hits(calls: pl.LazyFrame, sites: pl.DataFrame) -> BuildFromRows:
         [
             _hits(rows, sites, "pos38", "ref38").select(pl.len().alias("hits")),
             _hits(rows, sites, "pos37", "ref37").select(pl.len().alias("hits")),
+            rows.select(pl.len().alias("hits")),
         ]
     ).collect()["hits"].to_list()
-    grch38_hits, grch37_hits = int(counted[0]), int(counted[1])
+    grch38_hits, grch37_hits, rows_tested = (int(count) for count in counted)
     return BuildFromRows(
         grch38_hits=grch38_hits,
         grch37_hits=grch37_hits,
         sites_tested=sites.height,
-        verdict=verdict_of(grch38_hits, grch37_hits),
+        rows_tested=rows_tested,
+        verdict=verdict_of(grch38_hits, grch37_hits, rows_tested),
     )
 
 
 def _rule() -> str:
     return (
-        f"a build is told from at least {MIN_BUILD_HITS} hits with at most {MAX_OTHER_BUILD_SHARE:.0%} as "
-        f"many on the other"
+        f"a build is told from at least {MIN_BUILD_HITS} hits, {MIN_HIT_SHARE:.1%} of those rows or more, "
+        f"with at most {MAX_OTHER_BUILD_SHARE:.0%} as many on the other"
     )
 
 
