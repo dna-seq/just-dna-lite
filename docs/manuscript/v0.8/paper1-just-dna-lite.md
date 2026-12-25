@@ -762,6 +762,8 @@ Pain, O., Al-Chalabi, A., & Lewis, C. M. (2024). The GenoPred pipeline: a compre
 
 <!-- @/rev RC5b -->
 <!-- @rev V23 rounds=2 by=claude:2026-10-19,claude:2026-12-22 -->
+Poplin, R., et al. (2017). Scaling accurate genetic variant discovery to tens of thousands of samples. *bioRxiv*, 201178. https://doi.org/10.1101/201178
+
 Poplin, R., et al. (2018). A universal SNP and small-indel variant caller using deep neural networks. *Nature Biotechnology*, 36(10), 983–987. https://doi.org/10.1038/nbt.4235
 
 Privé, F., et al. (2022). Portability of 245 polygenic scores when derived from the UK Biobank and applied to 9 ancestry groups from the same cohort. *The American Journal of Human Genetics*, 109(1), 12–23. https://doi.org/10.1016/j.ajhg.2021.11.008
