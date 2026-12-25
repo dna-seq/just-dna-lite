@@ -357,10 +357,12 @@ main.tabs-on :is(h2, h3, h4)[id], main.tabs-on summary[id], main.tabs-on article
 /* The tabs wrap and never scroll sideways (Anton, 2026-12-22: "the tabs must not horizonscroll, they can wrap
    however"). They are small, so a 19-module report takes two rows on a wide window. The bar sticks to the top only on
    a window wide and tall enough to spare it: wrapped and sticky, it took 180 px of a 900 px window and 610 of a phone's
-   844 ("super narrow by height sections", the same day). */
+   844 ("super narrow by height sections", the same day). Larger since 2026-12-25 ("we can allow somewhat larger tabs
+   (incl. icons)"), on a phone as they were; a bar over a quarter of the window's height is not stuck (`tall`, set by
+   measureBar), so the larger tabs never take the reading room he asked for. */
 .report-tabs { display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0.5rem 0; margin-bottom: 1rem; background: var(--canvas, #f5f7fa); border-bottom: 1px solid #d9e2ec; }
 @media screen and (min-width: 1000px) and (min-height: 700px) {
-    .report-tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; }
+    .report-tabs:not(.tall) { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; }
 }
 /* A tab never outgrows the bar: a long name ("Big Five Personality Traits — Genetic Associations" wanted 344 px of a
    360 px phone's 336, with no way to swipe to its end) wraps inside its own button. */
@@ -370,6 +372,12 @@ h2 > .module-logo { height: 1.9em; width: auto; vertical-align: middle; }
 .report-tab .module-logo { height: 1.9em; width: auto; vertical-align: middle; margin: -0.35em 0.3em -0.35em -0.2em; }
 .report-tab[aria-selected="true"] .module-icon { fill: #fff !important; }
 .report-tab { flex: 0 1 auto; max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; border: 1px solid #b8c7d6; background: #fff; color: #243b53; border-radius: 5px; padding: 0.2rem 0.55rem; cursor: pointer; font: inherit; font-size: 0.82rem; line-height: 1.35; }
+@media screen and (min-width: 601px) {
+    .report-tabs { gap: 0.4rem; }
+    .report-tab { font-size: 0.92rem; padding: 0.3rem 0.7rem; border-radius: 6px; }
+    .report-tab .module-icon:not(.module-logo) { height: 1.3em; width: 1.6em; vertical-align: -0.25em; }
+    .report-tab .module-logo { height: 2.4em; margin: -0.35em 0.35em -0.35em -0.25em; }
+}
 main.tabs-on > [hidden] { display: none !important; }
 /* Each tab's topics in a list on the right (Livia, 2026-12-24: "for each tab in the report do a sidebar on the right where
    we have main topics so we can click and not scroll all day through them"). Fixed beside the page on a wide window, a
@@ -1895,6 +1903,7 @@ function setupReportTabs() {
     // The bar covers the window's top only where it sticks (a wide, tall window); elsewhere it scrolls away, and a link
     // that kept its height as a margin landed a phone's heading hundreds of pixels down.
     const measureBar = function() {
+        if (window.innerHeight) bar.classList.toggle("tall", bar.offsetHeight > window.innerHeight / 4);
         const sticks = typeof getComputedStyle === "function" && getComputedStyle(bar).position === "sticky";
         main.style.setProperty("--tabbar-h", (sticks ? bar.offsetHeight : 0) + "px");
     };

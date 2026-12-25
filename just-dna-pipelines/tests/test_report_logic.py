@@ -4132,7 +4132,8 @@ _TABS_DOM_JS = r"""
 const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
 function el(tag, attrs) {
     const e = {tagName: tag, attrs: Object.assign({}, attrs || {}), children: [], hidden: false, parent: null,
-        classList: {s: new Set(), add(c) { this.s.add(c); }, contains(c) { return this.s.has(c); }},
+        classList: {s: new Set(), add(c) { this.s.add(c); }, contains(c) { return this.s.has(c); },
+            toggle(c, on) { if (on) this.s.add(c); else this.s.delete(c); }},
         listeners: {}, get id() { return this.attrs.id || ""; },
         hasAttribute(n) { return n in this.attrs; }, getAttribute(n) { return n in this.attrs ? this.attrs[n] : null; },
         setAttribute(n, v) { this.attrs[n] = String(v); }, addEventListener(k, f) { this.listeners[k] = f; },
@@ -4140,7 +4141,7 @@ function el(tag, attrs) {
         contains(x) { while (x) { if (x === this) return true; x = x.parent; } return false; },
         querySelector() { return null; },
         querySelectorAll(sel) { const out = []; const walk = n => n.children.forEach(c => { if (c.className === "report-tab") out.push(c); walk(c); }); walk(this); return out; },
-        offsetTop: 0, offsetHeight: 40, style: {setProperty() {}}};
+        offsetTop: 0, offsetHeight: input.barHeight || 40, style: {setProperty() {}}};
     return e;
 }
 const main = el("main", {"data-tabbed": ""});
@@ -4152,7 +4153,7 @@ input.sections.forEach(function(s) {
 });
 global.location = {hash: input.hash || ""};
 global.history = {replaceState: () => {}};
-global.window = {addEventListener: () => {}, scrollTo: () => {}};
+global.window = {addEventListener: () => {}, scrollTo: () => {}, innerHeight: input.windowHeight};
 global.document = {
     querySelector: sel => sel === "main.report-main[data-tabbed]" ? main : null,
     getElementById: id => ids[id] || null, createElement: tag => el(tag), addEventListener: () => {},
@@ -4160,7 +4161,7 @@ global.document = {
 eval(input.script);
 setupReportTabs();
 const shown = () => main.children.filter(c => c.tagName === "section" && !c.hidden).map(c => c.id);
-const out = {tabs: main.children[0].children.map(b => b.textContent), first: shown()};
+const out = {tabs: main.children[0].children.map(b => b.textContent), first: shown(), tall: main.children[0].classList.contains("tall")};
 const row = ids[input.row]; row.classList = {remove: () => {}, contains: () => false}; row.closest = () => null; row.scrollIntoView = () => {}; row.focus = () => {};
 revealRow({preventDefault: () => {}}, input.row);
 out.afterReveal = shown();
@@ -4201,6 +4202,22 @@ def test_sections_of_one_label_share_one_tab() -> None:
     out = json.loads(run.stdout)
     assert out["tabs"] == ["Overview", "Alpha", "Drug Response"]
     assert out["afterReveal"] == ["module-pgx-0", "module-pgx-1"]    # a row in the second opens both, as one tab
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run the report's script")
+@pytest.mark.parametrize("bar, window, tall", [(183, 1080, False), (225, 900, False), (264, 900, True), (307, 700, True)])
+def test_a_tab_bar_over_a_quarter_of_the_window_scrolls_away(bar, window, tall) -> None:
+    """The larger tabs (Anton, 2026-12-25) must not pin a bar that takes the reading room he asked for on 2026-12-22."""
+    html = _two_module_report()
+    script = next(s for s in re.findall(r"<script>(.*?)</script>", html, re.S) if "setupReportTabs" in s)
+    sections = [{"attrs": {"id": "summary", "data-tab": "overview"}},
+                {"attrs": {"id": "module-alpha", "data-tab-label": "Alpha"}},
+                {"attrs": {"id": "module-beta", "data-tab-label": "Beta"}, "rows": ["risk-beta-1"]}]
+    payload = json.dumps({"script": script, "sections": sections, "row": "risk-beta-1", "barHeight": bar, "windowHeight": window})
+    run = subprocess.run(["node", "-e", _TABS_DOM_JS], input=payload, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr[-2000:]
+    assert json.loads(run.stdout)["tall"] is tall
+    assert ".report-tabs:not(.tall) { position: sticky;" in html
 
 
 _PHONE_TABLES_JS = r"""
