@@ -2144,7 +2144,7 @@ to be and an estimate of relatedness, never a paternity test, and every place th
   from one side. On a lower bound a high opposite share is `first_degree` ("parent and child, or full siblings"),
   never full siblings (a GATK4 child beside a DeepVariant parent, unmasked, crossed the cut in 3 of 6 real pairs);
   a low share is parent and child on any reading. A file with a stated doubt (`SampleSites.doubts`: typical depth
-  under `MIN_MEDIAN_DEPTH`, het to hom-alt under `MIN_HET_HOM_RATIO`) gives nothing at or below the first-degree
+  under `MIN_MEDIAN_DEPTH`, no depth stated unless it states its reference genotypes, het to hom-alt under `MIN_HET_HOM_RATIO`) gives nothing at or below the first-degree
   bound: `not_assessed`. A kinship under `IMPLAUSIBLE_KINSHIP` (-0.4) is never "unrelated": the files do not
   describe the same positions. A sample naming no build is refused (`None == None` once passed). The mask is
   fetched for any pair. A file that states good depth and still misses calls is not detected; say so, never claim

@@ -61,7 +61,8 @@ understate relatedness (true, with the reasons in ``notes``), and three things f
 *low* opposite share is parent and child whatever the reading, but with a high one it is full siblings only on a
 clean reading; otherwise it is named ``first_degree``, the two not told apart (a child by one caller beside a
 parent by another, read without the mask, crossed the cut in three of six real pairs). A file with a stated
-reason to doubt it (`SampleSites.doubts`: a typical depth under `MIN_MEDIAN_DEPTH`, too few heterozygous calls)
+reason to doubt it (`SampleSites.doubts`: a typical depth under `MIN_MEDIAN_DEPTH`, no depth stated at all, too
+few heterozygous calls)
 gives no "unrelated" and no distant relation at all: the pair is ``not_assessed``. And a kinship below
 `IMPLAUSIBLE_KINSHIP` is never "unrelated": no two people differ that much, the files do not describe the same
 positions (two builds, chromosomes named differently). What the files cannot show stays undetected: a file that
@@ -323,6 +324,10 @@ def prepare_sample(sample_dir: Path, name: Optional[str] = None, species: Option
     if median_depth is not None and median_depth < MIN_MEDIAN_DEPTH:
         doubts.append(f"{{name}}'s calls have a typical depth of {median_depth:.0f} reads (under "
                       f"{MIN_MEDIAN_DEPTH:.0f}), and a file that shallow misses variants")
+    if median_depth is None and not states_reference:
+        # Nothing says how deeply the file was read (a file that states its reference genotypes, an array, has
+        # no depth to state and misses no call for want of it).
+        doubts.append("{name} states no read depth, so whether it misses variants cannot be judged")
     if het_hom_ratio is not None and het_hom_ratio < MIN_HET_HOM_RATIO and not states_reference:
         doubts.append(f"{{name}} has {het_hom_ratio:.2f} heterozygous calls for each homozygous one (under "
                       f"{MIN_HET_HOM_RATIO:.1f}), as a file that misses heterozygous calls has")
@@ -398,8 +403,6 @@ def _understated(a: SampleSites, b: SampleSites) -> list[str]:
     itself was read (`pair_kinship` adds that); empty for a clean reading."""
     why = [d.format(name=s.name) for s in (a, b) for d in s.doubts]
     for s in (a, b):
-        if s.median_depth is None:
-            why.append(f"{s.name} states no read depth, so whether it misses calls cannot be judged")
         if s.lifted_from:
             why.append(f"{s.name} was lifted from {s.lifted_from}: positions the lift could not carry are missing "
                        "from it and are read as matching the reference")

@@ -80,8 +80,8 @@ whether its reading is clean or a **lower bound** (`lower_bound`, with the reaso
 | a file with its capture regions given, the same conditions | clean |
 | two files that are not whole genomes, no regions given | lower bound: two kits may differ |
 | a file that is not a whole genome beside a whole genome, no regions | lower bound: read from one side |
-| a lifted file, a file that states no depth, the mask not available | lower bound |
-| a file with a stated reason to doubt it: typical depth under 15, or fewer heterozygous calls than homozygous ones | lower bound, and see below |
+| a lifted file, the mask not available | lower bound |
+| a file with a reason to doubt it: typical depth under 15, no depth stated at all (unless it states its reference genotypes, as an array does), or fewer heterozygous calls than homozygous ones | lower bound, and see below |
 
 Three rules follow.
 
@@ -90,8 +90,8 @@ Three rules follow.
   *parent and child, or full siblings* (`first_degree`), the two not told apart. A child called by GATK4 beside a
   parent called by DeepVariant, read without the mask, had a share of 0.0066 to 0.0077 in three of six real pairs,
   over the cut of 0.006; with the mask all six were under 0.0041.
-- **A doubted file gives no distant answer.** With a file of typical depth under 15, or with fewer heterozygous
-  than homozygous calls, an estimate at or below the first-degree bound is `not_assessed`: a child whose caller
+- **A doubted file gives no distant answer.** With a file of typical depth under 15, one that states no depth, or
+  one with fewer heterozygous than homozygous calls, an estimate at or below the first-degree bound is `not_assessed`: a child whose caller
   missed 30 % of its heterozygous sites reads as unrelated to its father. An estimate still in the first-degree or
   duplicate range is given, as a lower bound.
 - **A strongly negative estimate is not "unrelated".** Unrelated people of different continents measured down to
@@ -124,6 +124,13 @@ Exomes beside whole genomes (no regions, read from the exome's side): HG002's ex
 HG002's exome against the genomes of HG003 and HG004 0.246 to 0.251, parent and child; HG003's exome against
 HG002's genome 0.251, parent and child; against HG004's genome −0.001 and HG005's genome −0.09, unrelated. One
 person's exome by two callers: 0.495.
+
+Two callers in one pair (each child's exome by GATK4 beside its parents' by DeepVariant, no regions): without the
+mask the six parent and child pairs read kinship 0.221 to 0.238 with an opposite share of 0.0053 to 0.0077, three
+of them over the cut of 0.006, and those three are named *parent and child, or full siblings*; with the mask the
+share is 0.0018 to 0.0041 and all six are parent and child (kinship 0.235 to 0.247). Before the lower-bound rule
+the three read "full siblings". These files' typical depth is 69 to 72 and their heterozygous to homozygous ratio
+1.30 to 1.80.
 
 The two public genomes of the app's example cohort (Zenodo 18370498 and 19487816): kinship −0.028, unrelated, on
 4.3 million sites.

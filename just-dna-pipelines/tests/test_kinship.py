@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from itertools import combinations
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 import polars as pl
@@ -327,24 +328,26 @@ def _missing_hets(family: Family, name: str, share: float) -> np.ndarray:
     return ~lost
 
 
+@pytest.mark.parametrize("depth", [int(MIN_MEDIAN_DEPTH) - 7, None])
 @pytest.mark.parametrize("share", [0.1, 0.2, 0.3])
-def test_a_shallow_file_never_makes_relatives_unrelated(family: Family, share: float) -> None:
+def test_a_shallow_file_never_makes_relatives_unrelated(family: Family, share: float, depth: Optional[int]) -> None:
     """The review: a child whose caller missed 10 % of its heterozygous sites read "full siblings" with its
     father, 20 % "second degree", 30 % "unrelated", each as a computed answer. The file states its depth, and a
-    file that shallow gives a relation only where the estimate is still first degree, and never siblings."""
-    shallow = family.write(f"shallow{share}", "kid1", keep=_missing_hets(family, "kid1", share),
-                           depth=int(MIN_MEDIAN_DEPTH) - 7)
+    file that shallow gives a relation only where the estimate is still first degree, and never siblings. A
+    file that states no depth at all (the review's own simulation) is doubted the same way."""
+    said = "typical depth of 8" if depth else "states no read depth"
+    shallow = family.write(f"shallow{share}_{depth}", "kid1", keep=_missing_hets(family, "kid1", share), depth=depth)
     pair = estimate(family.folder("father"), shallow)
     clean = estimate(family.folder("father"), family.folder("kid1"))
     assert pair.status == "not_assessed" or pair.kinship < clean.kinship          # the loss does pull it down
     if pair.status == "computed":
         assert pair.relation in ("parent_child", "first_degree") and pair.lower_bound, pair
-        assert any("typical depth of 8" in n for n in pair.notes)
+        assert any(said in n for n in pair.notes)
         labelled = with_labels([pair], ["f/dad", "f/kid"], {"f/kid": FamilyLabels(father="f/dad")})[0]
         assert labelled.agreement == "agrees"
     else:
         assert pair.relation is None and pair.kinship is None
-        assert "typical depth of 8" in pair.reason and "says nothing about these two" in pair.reason
+        assert said in pair.reason and "says nothing about these two" in pair.reason
     if share == 0.3:
         assert pair.status == "not_assessed"            # where the review read "unrelated"
         # The same person against that file read "full siblings": it is at least first degree, undecided.
