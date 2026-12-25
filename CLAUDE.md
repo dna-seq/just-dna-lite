@@ -1148,6 +1148,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   Polygenic scores). `setupReportTabs` builds the bar and only hides sections, so every id still resolves; the bar wraps and never scrolls sideways (Anton, 2026-12-22: "the tabs must not horizonscroll, they can wrap however"), its tabs small so a 19-module report takes two rows on a wide window, and it sticks to the top only on a window at least 1000 by 700 px (wrapped and sticky it took 610 px of a phone's 844 and 180 of a 900 px window: "super narrow by height sections", the same day); the page is `min(2000px, 100% - 32px)` wide, not 1,180 px ("so much space wasted!"); a link, a
   hash or `revealRow` opens the tab holding its target. Without the script the page reads as one. A single-section
   report is never tabbed. Tests: `tests/test_report_logic.py` (the tabs run in node).
+- **Each module's icon heads its section and its tab** (Anton, 2026-12-25): `annotation/module_icons.py` turns the
+  module's Fomantic icon name into an inline SVG path from `annotation/icons/fomantic_solid.json.gz` (built by
+  `scripts/build_icon_paths.py`), so the file needs no font or network. Tests: `tests/test_module_icons.py`.
 - **A report for several people** (RM20; Anton, 2026-12-20): `uv run pipelines compare-report SAMPLE_DIR... -l NAME
   ...` (`annotation/compare_report.py`). `report_logic.build_report_context` gives each sample's view model (the one its
   single report renders, so no field is dropped); `merge_module` joins a module's rows on `variant_key` (else rsID) and
