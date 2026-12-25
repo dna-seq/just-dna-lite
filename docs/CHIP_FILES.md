@@ -174,8 +174,8 @@ row keeps its match rate and says why; from 90 % up the percentile is shown and 
 just-prs's own bound for a coverage it calls reliable in array scoring (`COVERAGE_TIERS`). At 90 % or more the
 chip's percentile was within 10 points of the genome's on four of six scores (coronary heart disease, PGS000010,
 on AncestryDNA: the same to a tenth of a point), 11 off on one and 18 off on one (asthma on 23andMe, 93 % found). A module's own floor
-(`match_rate_floor`) is applied as before: every score of the coronary and bodybuilding modules was under it on
-the 23andMe file.
+(`match_rate_floor`) is applied as before. Of the 23 scores the default modules declare, neither chip report
+shows a percentile: 12 are under their module's floor and 11 under the 90 % bound. The genome's report shows 21.
 
 just-prs has a scoring path made for chips (`just_prs.array_scoring.compute_array_prs`: it fills untested
 variants from variants in linkage and from allele frequencies). It is not wired into the app; see "Not done".
@@ -208,6 +208,10 @@ their studies, and says that it could not.
   module describes only other versions".
 - An empty ClinVar panel says a chip never tested most of the panel.
 - No row is marked *inferred*.
+- Gene-pair results (APOE, the drug-response genes) are read from the positions the chip lists, reference
+  genotypes included; a position the chip lacks is "no result", never assumed. On these files the APOE pair was
+  called from both chips, and the AncestryDNA one differs from the genome's because of that chip's reading of
+  `rs429358`; the statin-response gene was called from the genome and left undecided on both chips.
 
 ## For the new UI
 
