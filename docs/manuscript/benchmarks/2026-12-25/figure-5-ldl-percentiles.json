@@ -1,0 +1,1920 @@
+{
+ "what": "Default-path percentiles of the 106 LDL cholesterol models, as Figure 5 shows them",
+ "scored": "2026-12-25",
+ "app_commit": "c1809b6ed",
+ "reference_group": "EUR",
+ "people": {
+  "Anton Kulaga": [
+   {
+    "pgs_id": "PGS000061",
+    "percentile": 85.68,
+    "z_score": 1.0662009402043333,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.11050000000000006,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000065",
+    "percentile": 2.06,
+    "z_score": -2.042499054571297,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": -0.6970578,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000115",
+    "percentile": 2.65,
+    "z_score": -1.934504901133604,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.11205339999999989,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000310",
+    "percentile": 0.0,
+    "z_score": -4.353516072359607,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": -2.506999999999999,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000340",
+    "percentile": 99.7,
+    "z_score": 2.750866223409085,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 1.5230000000000001,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000672",
+    "percentile": 0.01,
+    "z_score": -3.8429602231940616,
+    "match_rate": 0.9949105325190185,
+    "quality_label": "Moderate",
+    "score": -0.4262357084876897,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000688",
+    "percentile": 0.0,
+    "z_score": -4.019464233911416,
+    "match_rate": 0.9936356895699456,
+    "quality_label": "Moderate",
+    "score": -0.27263356817061923,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000824",
+    "percentile": 0.07,
+    "z_score": -3.194432651093917,
+    "match_rate": 0.9987639060568603,
+    "quality_label": "Moderate",
+    "score": -0.050399999999999945,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000886",
+    "percentile": 10.07,
+    "z_score": -1.2774580457840894,
+    "match_rate": 0.9996981145659313,
+    "quality_label": "Moderate",
+    "score": 0.28160668881179574,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000887",
+    "percentile": 5.2,
+    "z_score": -1.6256342964743415,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": -0.6478567000000003,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000888",
+    "percentile": 2.02,
+    "z_score": -2.0493626171675836,
+    "match_rate": 0.9996876977107516,
+    "quality_label": "Moderate",
+    "score": -0.7860239807142861,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000890",
+    "percentile": 0.13,
+    "z_score": -3.0025431981502297,
+    "match_rate": 0.9996997545566375,
+    "quality_label": "Moderate",
+    "score": -1.4401617577854355,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000891",
+    "percentile": 0.0,
+    "z_score": -4.679049803276103,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": -1.5805587,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000892",
+    "percentile": 0.6,
+    "z_score": -2.510512783684766,
+    "match_rate": 0.9996765578608502,
+    "quality_label": "Moderate",
+    "score": -0.48870423505634186,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000893",
+    "percentile": 0.77,
+    "z_score": -2.423105914203083,
+    "match_rate": 0.9985258890731528,
+    "quality_label": "Moderate",
+    "score": -7.073311969999998,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000894",
+    "percentile": 0.63,
+    "z_score": -2.4935990458160466,
+    "match_rate": 0.9996767594282044,
+    "quality_label": "Moderate",
+    "score": -0.8478782485664165,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000895",
+    "percentile": 0.01,
+    "z_score": -3.6228759887900255,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": -1.4598366999999999,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000896",
+    "percentile": 8.01,
+    "z_score": -1.404702977571029,
+    "match_rate": 0.9996881993923978,
+    "quality_label": "Moderate",
+    "score": -1.0629300632195489,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000897",
+    "percentile": 3.11,
+    "z_score": -1.8650787652689218,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.1834671,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS001889",
+    "percentile": 0.46,
+    "z_score": -2.603600961090054,
+    "match_rate": 0.9995870693723454,
+    "quality_label": "Moderate",
+    "score": -0.17954236534778578,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS001933",
+    "percentile": 0.23,
+    "z_score": -2.827183775219798,
+    "match_rate": 0.9997266052179347,
+    "quality_label": "Moderate",
+    "score": -0.4382970173617978,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002102",
+    "percentile": 0.13,
+    "z_score": -3.004888530284685,
+    "match_rate": 0.9998637010552074,
+    "quality_label": "Moderate",
+    "score": -0.22681838599347134,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002150",
+    "percentile": 0.13,
+    "z_score": -3.0220117863816007,
+    "match_rate": 0.9998777801542748,
+    "quality_label": "Moderate",
+    "score": -0.49594827721164203,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002274",
+    "percentile": 0.04,
+    "z_score": -3.3869282406953856,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": -1.122002,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002285",
+    "percentile": 10.76,
+    "z_score": -1.2391400551932954,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 1.6380806801656,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002369",
+    "percentile": 8.28,
+    "z_score": -1.386531098068175,
+    "match_rate": 0.9997437373090245,
+    "quality_label": "Moderate",
+    "score": -0.762878809199997,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002654",
+    "percentile": 14.9,
+    "z_score": -1.0407043827461713,
+    "match_rate": 0.9736292951180873,
+    "quality_label": "Moderate",
+    "score": 0.1371842700851088,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002703",
+    "percentile": 0.19,
+    "z_score": -2.90074599730868,
+    "match_rate": 0.9997000250494547,
+    "quality_label": "Moderate",
+    "score": 0.10498700000002098,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002782",
+    "percentile": 1.93,
+    "z_score": -2.068316397516487,
+    "match_rate": 0.9996876977107516,
+    "quality_label": "Moderate",
+    "score": -0.7939774916718214,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003029",
+    "percentile": 3.51,
+    "z_score": -1.8108573976089004,
+    "match_rate": 0.9994390943924009,
+    "quality_label": "Moderate",
+    "score": -1.6111927413122902,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003030",
+    "percentile": 5.46,
+    "z_score": -1.6021123291695167,
+    "match_rate": 0.9995159728944821,
+    "quality_label": "Moderate",
+    "score": -0.4286069000000001,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003031",
+    "percentile": 2.03,
+    "z_score": -2.04694234439828,
+    "match_rate": 0.9996167113836719,
+    "quality_label": "Moderate",
+    "score": -1.0155637999999991,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003032",
+    "percentile": 6.82,
+    "z_score": -1.4889891708169074,
+    "match_rate": 0.9993738208859563,
+    "quality_label": "Moderate",
+    "score": -0.47086275143810763,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003033",
+    "percentile": 1.5,
+    "z_score": -2.1705758381604765,
+    "match_rate": 0.9996902579388237,
+    "quality_label": "Moderate",
+    "score": 0.043967579542915775,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003034",
+    "percentile": 3.83,
+    "z_score": -1.7710428570952725,
+    "match_rate": 0.9994030876647162,
+    "quality_label": "Moderate",
+    "score": -1.6057547906638165,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003035",
+    "percentile": 6.2,
+    "z_score": -1.5385581863303066,
+    "match_rate": 0.9991258741258742,
+    "quality_label": "Moderate",
+    "score": -0.10356820000000021,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003036",
+    "percentile": 3.21,
+    "z_score": -1.8505311910751558,
+    "match_rate": 0.9993185689948892,
+    "quality_label": "Moderate",
+    "score": -0.6335152,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003037",
+    "percentile": 1.66,
+    "z_score": -2.1302393411008014,
+    "match_rate": 0.9993107562171538,
+    "quality_label": "Moderate",
+    "score": -0.7184854758950158,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003038",
+    "percentile": 1.33,
+    "z_score": -2.218707980913465,
+    "match_rate": 0.9996902579388237,
+    "quality_label": "Moderate",
+    "score": 0.015635108245364654,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003403",
+    "percentile": 5.65,
+    "z_score": -1.5852352318359226,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 1.523,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003404",
+    "percentile": 5.82,
+    "z_score": -1.5698349342618767,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 1.29,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003405",
+    "percentile": 0.32,
+    "z_score": -2.7295344158410746,
+    "match_rate": 0.9644970414201184,
+    "quality_label": "Moderate",
+    "score": -1.0736000000000003,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003474",
+    "percentile": 0.62,
+    "z_score": -2.5007387020017604,
+    "match_rate": 0.9998694382163836,
+    "quality_label": "Moderate",
+    "score": -0.1137421594811083,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003492",
+    "percentile": 0.11,
+    "z_score": -3.0635128966736813,
+    "match_rate": 0.999873435680319,
+    "quality_label": "Moderate",
+    "score": -0.329062470741717,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003517",
+    "percentile": 0.33,
+    "z_score": -2.718604313648381,
+    "match_rate": 0.999873435680319,
+    "quality_label": "Moderate",
+    "score": -1.016513232689503,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003784",
+    "percentile": 0.36,
+    "z_score": -2.6888937355715083,
+    "match_rate": 0.9997336174746937,
+    "quality_label": "Moderate",
+    "score": -0.9244834000000007,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003785",
+    "percentile": 23.14,
+    "z_score": -0.7343722210005044,
+    "match_rate": 0.9997913782185444,
+    "quality_label": "Moderate",
+    "score": -0.15848763760420903,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003786",
+    "percentile": 1.19,
+    "z_score": -2.2615518553521436,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": -1.038428,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003787",
+    "percentile": 89.54,
+    "z_score": 1.2556452647787233,
+    "match_rate": 0.9992772131625794,
+    "quality_label": "Moderate",
+    "score": 0.012790902781073022,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003789",
+    "percentile": 1.21,
+    "z_score": -2.2552931526546467,
+    "match_rate": 0.9998407426929892,
+    "quality_label": "Moderate",
+    "score": 0.13156787208353543,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003790",
+    "percentile": 14.21,
+    "z_score": -1.0710602032349112,
+    "match_rate": 0.9990607587319529,
+    "quality_label": "Moderate",
+    "score": -0.4108381692387184,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003791",
+    "percentile": 23.77,
+    "z_score": -0.7136002233860292,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.4380780999999999,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003792",
+    "percentile": 32.69,
+    "z_score": -0.448548766626849,
+    "match_rate": 0.9994467354875108,
+    "quality_label": "Moderate",
+    "score": 0.15179927689183956,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003794",
+    "percentile": 0.35,
+    "z_score": -2.694921197329996,
+    "match_rate": 0.9998407426929892,
+    "quality_label": "Moderate",
+    "score": 0.07052207216574446,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003795",
+    "percentile": 24.58,
+    "z_score": -0.6879136012468312,
+    "match_rate": 0.9992327850611026,
+    "quality_label": "Moderate",
+    "score": 0.2510850575645719,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003796",
+    "percentile": 0.52,
+    "z_score": -2.5652737548320728,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.36311410000000005,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003797",
+    "percentile": 28.82,
+    "z_score": -0.5586416295274941,
+    "match_rate": 0.9993931616279186,
+    "quality_label": "Moderate",
+    "score": 0.27073926470127196,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003799",
+    "percentile": 0.3,
+    "z_score": -2.7497299341064148,
+    "match_rate": 0.9998407426929892,
+    "quality_label": "Moderate",
+    "score": -0.08981188439435961,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003800",
+    "percentile": 0.81,
+    "z_score": -2.405894164411705,
+    "match_rate": 0.9991791171392357,
+    "quality_label": "Moderate",
+    "score": -0.18678986154508093,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003855",
+    "percentile": 1.84,
+    "z_score": -2.0887546438838185,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.15406069999999994,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003869",
+    "percentile": 24.45,
+    "z_score": -0.6920416552827925,
+    "match_rate": 0.9998454403433963,
+    "quality_label": "Moderate",
+    "score": -0.4180830198959942,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003870",
+    "percentile": 0.98,
+    "z_score": -2.3357463059167576,
+    "match_rate": 0.9998426755642376,
+    "quality_label": "Moderate",
+    "score": -1.5852463343647152,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003871",
+    "percentile": 6.06,
+    "z_score": -1.549574130363603,
+    "match_rate": 0.9999274377239935,
+    "quality_label": "Moderate",
+    "score": -0.7529762317403528,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003872",
+    "percentile": 1.52,
+    "z_score": -2.1653705981818216,
+    "match_rate": 0.999852918012745,
+    "quality_label": "Moderate",
+    "score": -0.6977319590839344,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003873",
+    "percentile": 1.21,
+    "z_score": -2.2547577757660866,
+    "match_rate": 0.9998420083819695,
+    "quality_label": "Moderate",
+    "score": -0.5846470146152624,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003874",
+    "percentile": 8.33,
+    "z_score": -1.382947817295158,
+    "match_rate": 0.9998454460635208,
+    "quality_label": "Moderate",
+    "score": -0.8312436238932412,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003974",
+    "percentile": 95.39,
+    "z_score": 1.6837751701746166,
+    "match_rate": 0.9998578290495872,
+    "quality_label": "Moderate",
+    "score": 135.70372706243688,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003975",
+    "percentile": 36.04,
+    "z_score": -0.3574993141832655,
+    "match_rate": 0.9998481988386632,
+    "quality_label": "Moderate",
+    "score": -52.66111454314743,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003976",
+    "percentile": 21.31,
+    "z_score": -0.7956584678346955,
+    "match_rate": 0.9998465536684634,
+    "quality_label": "Moderate",
+    "score": -5.955326237588798,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003977",
+    "percentile": 55.88,
+    "z_score": 0.14785161217013365,
+    "match_rate": 0.9998535548648831,
+    "quality_label": "Moderate",
+    "score": -17.66337190801401,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003978",
+    "percentile": 20.66,
+    "z_score": -0.8181322473417542,
+    "match_rate": 0.999864964258625,
+    "quality_label": "Moderate",
+    "score": -5.53729999999999,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004637",
+    "percentile": 3.71,
+    "z_score": -1.7852686403748184,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": -0.29336571151472157,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004638",
+    "percentile": 5.06,
+    "z_score": -1.6393346002398508,
+    "match_rate": 0.9992778844389442,
+    "quality_label": "Moderate",
+    "score": -0.11252001143922763,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004639",
+    "percentile": 3.34,
+    "z_score": -1.8336100884113868,
+    "match_rate": 0.9992337395349719,
+    "quality_label": "Moderate",
+    "score": -0.24741539766920762,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004640",
+    "percentile": 2.88,
+    "z_score": -1.8994782157715808,
+    "match_rate": 0.9997673314781896,
+    "quality_label": "Moderate",
+    "score": -0.25325522700457914,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004641",
+    "percentile": 3.43,
+    "z_score": -1.820694449362924,
+    "match_rate": 0.9992402675237243,
+    "quality_label": "Moderate",
+    "score": -0.022681076159552283,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004642",
+    "percentile": 2.05,
+    "z_score": -2.042940066055417,
+    "match_rate": 0.9994214971653361,
+    "quality_label": "Moderate",
+    "score": 0.12480204422309552,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004643",
+    "percentile": 1.79,
+    "z_score": -2.0984544179287385,
+    "match_rate": 0.9994465057430263,
+    "quality_label": "Moderate",
+    "score": 0.10522081124773272,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004644",
+    "percentile": 0.45,
+    "z_score": -2.6107468718762634,
+    "match_rate": 0.9994751531910464,
+    "quality_label": "Moderate",
+    "score": 0.08563302614943212,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004645",
+    "percentile": 0.01,
+    "z_score": -3.835075447614086,
+    "match_rate": 0.9997673314781896,
+    "quality_label": "Moderate",
+    "score": -0.4945264004594131,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004646",
+    "percentile": 0.77,
+    "z_score": -2.4232430833239964,
+    "match_rate": 0.9992402675237243,
+    "quality_label": "Moderate",
+    "score": 0.05478230492973829,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004647",
+    "percentile": 0.14,
+    "z_score": -2.9845831775915994,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": -0.11917122596124816,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004648",
+    "percentile": 1.48,
+    "z_score": -2.1765634650177463,
+    "match_rate": 0.9993931508771187,
+    "quality_label": "Moderate",
+    "score": 0.17704701052491056,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004649",
+    "percentile": 0.12,
+    "z_score": -3.035814755145234,
+    "match_rate": 0.9992337395349719,
+    "quality_label": "Moderate",
+    "score": -0.3683470263555888,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004650",
+    "percentile": 0.51,
+    "z_score": -2.5666445439946934,
+    "match_rate": 0.9997673314781896,
+    "quality_label": "Moderate",
+    "score": -0.0756101631709011,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004651",
+    "percentile": 0.36,
+    "z_score": -2.687370773371169,
+    "match_rate": 0.9992402675237243,
+    "quality_label": "Moderate",
+    "score": -0.10294925053147673,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004791",
+    "percentile": 0.03,
+    "z_score": -3.427317040236894,
+    "match_rate": 0.9843710894733058,
+    "quality_label": "Moderate",
+    "score": -0.5575351128671456,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004792",
+    "percentile": 0.05,
+    "z_score": -3.2998553537824598,
+    "match_rate": 0.9990245733363118,
+    "quality_label": "Moderate",
+    "score": -0.7150455946551539,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004793",
+    "percentile": 0.1,
+    "z_score": -3.084125499165924,
+    "match_rate": 0.9849947580106644,
+    "quality_label": "Moderate",
+    "score": -0.4131157430118608,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004794",
+    "percentile": 0.06,
+    "z_score": -3.238666827524082,
+    "match_rate": 0.9992284633006383,
+    "quality_label": "Moderate",
+    "score": -0.6658550993812632,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004915",
+    "percentile": 2.65,
+    "z_score": -1.9347850039117502,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.1120938,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004936",
+    "percentile": 0.07,
+    "z_score": -3.194852609289591,
+    "match_rate": 0.9997712243074174,
+    "quality_label": "Moderate",
+    "score": -0.06601801825598368,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004969",
+    "percentile": 1.13,
+    "z_score": -2.2791903949847154,
+    "match_rate": 0.9998600976829067,
+    "quality_label": "Moderate",
+    "score": -0.21603976434894814,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004970",
+    "percentile": 13.5,
+    "z_score": -1.103144586051737,
+    "match_rate": 0.9998600976829067,
+    "quality_label": "Moderate",
+    "score": 0.23315081103920512,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004971",
+    "percentile": 2.15,
+    "z_score": -2.0238734597587684,
+    "match_rate": 0.9998600976829067,
+    "quality_label": "Moderate",
+    "score": -0.7886710087309834,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004972",
+    "percentile": 0.22,
+    "z_score": -2.8533187303511434,
+    "match_rate": 0.9998600976829067,
+    "quality_label": "Moderate",
+    "score": -0.4398132074321229,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004973",
+    "percentile": 0.05,
+    "z_score": -3.296178611038143,
+    "match_rate": 0.9998600976829067,
+    "quality_label": "Moderate",
+    "score": -0.3121675725017573,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004974",
+    "percentile": 1.72,
+    "z_score": -2.115188842092543,
+    "match_rate": 0.9998600976829067,
+    "quality_label": "Moderate",
+    "score": -0.5269394686838801,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004975",
+    "percentile": 11.89,
+    "z_score": -1.1805258112596562,
+    "match_rate": 0.9999866551220389,
+    "quality_label": "Moderate",
+    "score": -0.21703231323897185,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004976",
+    "percentile": 0.41,
+    "z_score": -2.647267307158046,
+    "match_rate": 0.9999866551220389,
+    "quality_label": "Moderate",
+    "score": -0.6949687226926613,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004977",
+    "percentile": 1.23,
+    "z_score": -2.2470331720750867,
+    "match_rate": 0.9999866551220389,
+    "quality_label": "Moderate",
+    "score": -1.9079923427418115,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004978",
+    "percentile": 0.4,
+    "z_score": -2.650240546076029,
+    "match_rate": 0.9999866551220389,
+    "quality_label": "Moderate",
+    "score": -1.355340788042593,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004979",
+    "percentile": 0.02,
+    "z_score": -3.5545292355813367,
+    "match_rate": 0.9999866551220389,
+    "quality_label": "Moderate",
+    "score": -0.9624680616620529,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004980",
+    "percentile": 0.87,
+    "z_score": -2.379505350358374,
+    "match_rate": 0.9999866551220389,
+    "quality_label": "Moderate",
+    "score": -0.13309154213096042,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004981",
+    "percentile": 0.02,
+    "z_score": -3.5860686256130974,
+    "match_rate": 0.9999866961438382,
+    "quality_label": "Moderate",
+    "score": -0.602581067548404,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS005248",
+    "percentile": 10.26,
+    "z_score": -1.266672470898463,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 2.3689999999999998,
+    "ancestry": "EUR"
+   }
+  ],
+  "Livia Zaharia": [
+   {
+    "pgs_id": "PGS000061",
+    "percentile": 84.54,
+    "z_score": 1.0171072456937933,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.09630000000000005,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000065",
+    "percentile": 71.41,
+    "z_score": 0.5654176829557526,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.1955733,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000115",
+    "percentile": 22.14,
+    "z_score": -0.7676099334792853,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.42986089999999993,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000310",
+    "percentile": 64.32,
+    "z_score": 0.36709503975675756,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.12200000000000022,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000340",
+    "percentile": 99.96,
+    "z_score": 3.3394646084649287,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 1.6540000000000001,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000672",
+    "percentile": 45.55,
+    "z_score": -0.11166171550599843,
+    "match_rate": 0.9949641058609237,
+    "quality_label": "Moderate",
+    "score": -0.05761374051788018,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000688",
+    "percentile": 39.18,
+    "z_score": -0.27463834653796365,
+    "match_rate": 0.9938210578348987,
+    "quality_label": "Moderate",
+    "score": 0.07199007679260017,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000824",
+    "percentile": 13.15,
+    "z_score": -1.1194385031044063,
+    "match_rate": 0.9987639060568603,
+    "quality_label": "Moderate",
+    "score": 1.2109000000000003,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000886",
+    "percentile": 73.03,
+    "z_score": 0.613700294808382,
+    "match_rate": 0.9996932058596862,
+    "quality_label": "Moderate",
+    "score": 0.8314390811552806,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000887",
+    "percentile": 35.88,
+    "z_score": -0.36162342247223955,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.2833765,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000888",
+    "percentile": 41.12,
+    "z_score": -0.22436674872465942,
+    "match_rate": 0.9996836627974538,
+    "quality_label": "Moderate",
+    "score": -0.22083286097045374,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000890",
+    "percentile": 10.46,
+    "z_score": -1.2558975353512514,
+    "match_rate": 0.9996919812118256,
+    "quality_label": "Moderate",
+    "score": -1.0127250619317423,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000891",
+    "percentile": 2.05,
+    "z_score": -2.0438330630766117,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": -0.3174435,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000892",
+    "percentile": 44.59,
+    "z_score": -0.1359195209881409,
+    "match_rate": 0.9996703034548445,
+    "quality_label": "Moderate",
+    "score": 0.04104167719763471,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000893",
+    "percentile": 49.94,
+    "z_score": -0.0015486742013852888,
+    "match_rate": 0.9987101529390087,
+    "quality_label": "Moderate",
+    "score": -3.865012709999994,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000894",
+    "percentile": 84.19,
+    "z_score": 1.0022992097803314,
+    "match_rate": 0.999672506262786,
+    "quality_label": "Moderate",
+    "score": 0.16243274105694833,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000895",
+    "percentile": 65.79,
+    "z_score": 0.4068649460106729,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.5801020000000001,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000896",
+    "percentile": 47.94,
+    "z_score": -0.05162538081038935,
+    "match_rate": 0.999685472273381,
+    "quality_label": "Moderate",
+    "score": -0.6867100700264168,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS000897",
+    "percentile": 49.21,
+    "z_score": -0.019704224955018262,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.6308139,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS001889",
+    "percentile": 53.01,
+    "z_score": 0.07541264311520039,
+    "match_rate": 0.9996460594620104,
+    "quality_label": "Moderate",
+    "score": 0.05453587842056813,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS001933",
+    "percentile": 44.45,
+    "z_score": -0.1395266463791552,
+    "match_rate": 0.9996484924230589,
+    "quality_label": "Moderate",
+    "score": 0.2643182086750045,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002102",
+    "percentile": 67.59,
+    "z_score": 0.4562379510106532,
+    "match_rate": 0.9998383431119902,
+    "quality_label": "Moderate",
+    "score": 0.0709281188570598,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002150",
+    "percentile": 60.36,
+    "z_score": 0.2627049266186551,
+    "match_rate": 0.9998694469829753,
+    "quality_label": "Moderate",
+    "score": 0.41080529946323535,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002274",
+    "percentile": 29.73,
+    "z_score": -0.5321039239891638,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.097555,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002285",
+    "percentile": 85.83,
+    "z_score": 1.0728610528418714,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 2.9501293045268002,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002369",
+    "percentile": 6.15,
+    "z_score": -1.5426744775208927,
+    "match_rate": 0.9997426514501645,
+    "quality_label": "Moderate",
+    "score": -0.7987888351999958,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002654",
+    "percentile": 98.91,
+    "z_score": 2.2949478187037244,
+    "match_rate": 0.9755267039350293,
+    "quality_label": "Moderate",
+    "score": 1.210675307009564,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002703",
+    "percentile": 43.32,
+    "z_score": -0.1682165271233145,
+    "match_rate": 0.9996979633659457,
+    "quality_label": "Moderate",
+    "score": 0.8879919999999925,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS002782",
+    "percentile": 30.35,
+    "z_score": -0.5144780353022208,
+    "match_rate": 0.9996836627974538,
+    "quality_label": "Moderate",
+    "score": -0.2912681052681305,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003029",
+    "percentile": 26.97,
+    "z_score": -0.6136143537635957,
+    "match_rate": 0.9994354521481956,
+    "quality_label": "Moderate",
+    "score": -0.45126018653444794,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003030",
+    "percentile": 41.26,
+    "z_score": -0.2208595481049634,
+    "match_rate": 0.9995159728944821,
+    "quality_label": "Moderate",
+    "score": 0.7536908999999996,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003031",
+    "percentile": 49.36,
+    "z_score": -0.01599180422209638,
+    "match_rate": 0.9996167113836719,
+    "quality_label": "Moderate",
+    "score": 0.8649132999999997,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003032",
+    "percentile": 67.54,
+    "z_score": 0.4547897336511905,
+    "match_rate": 0.9993739549714197,
+    "quality_label": "Moderate",
+    "score": 0.18849388660055497,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003033",
+    "percentile": 52.44,
+    "z_score": 0.061112291321832685,
+    "match_rate": 0.9996830755142168,
+    "quality_label": "Moderate",
+    "score": 0.6328415147157909,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003034",
+    "percentile": 28.07,
+    "z_score": -0.5808741546783653,
+    "match_rate": 0.9994048964899745,
+    "quality_label": "Moderate",
+    "score": -0.43370249635939007,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003035",
+    "percentile": 38.23,
+    "z_score": -0.29944892122061795,
+    "match_rate": 0.9991258741258742,
+    "quality_label": "Moderate",
+    "score": 0.8450906000000001,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003036",
+    "percentile": 43.73,
+    "z_score": -0.1578908497419508,
+    "match_rate": 0.9993185689948892,
+    "quality_label": "Moderate",
+    "score": 0.7690507999999999,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003037",
+    "percentile": 77.99,
+    "z_score": 0.7717521365793805,
+    "match_rate": 0.9993094106948838,
+    "quality_label": "Moderate",
+    "score": 0.3070932948409265,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003038",
+    "percentile": 51.51,
+    "z_score": 0.03790376798614226,
+    "match_rate": 0.9996830755142168,
+    "quality_label": "Moderate",
+    "score": 0.609240886438429,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003403",
+    "percentile": 16.21,
+    "z_score": -0.9860408650667339,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 1.654,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003404",
+    "percentile": 35.4,
+    "z_score": -0.37450408210638675,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 1.5999999999999999,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003405",
+    "percentile": 97.22,
+    "z_score": 1.9141098898424571,
+    "match_rate": 0.9644970414201184,
+    "quality_label": "Moderate",
+    "score": 0.3429000000000003,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003474",
+    "percentile": 47.52,
+    "z_score": -0.06229644731583692,
+    "match_rate": 0.9998623166645499,
+    "quality_label": "Moderate",
+    "score": -0.03686121643951784,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003492",
+    "percentile": 77.22,
+    "z_score": 0.7461238539408639,
+    "match_rate": 0.9998652702403396,
+    "quality_label": "Moderate",
+    "score": -0.0036708939322207187,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003517",
+    "percentile": 72.23,
+    "z_score": 0.5896863867264382,
+    "match_rate": 0.9998652702403396,
+    "quality_label": "Moderate",
+    "score": -0.11080910751850498,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003784",
+    "percentile": 39.21,
+    "z_score": -0.27374394469166663,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.9485105099999995,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003785",
+    "percentile": 42.02,
+    "z_score": -0.20126474481374412,
+    "match_rate": 0.9997913782185444,
+    "quality_label": "Moderate",
+    "score": -0.02996993806979361,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003786",
+    "percentile": 46.87,
+    "z_score": -0.07848892804724689,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.1043634,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003787",
+    "percentile": 78.31,
+    "z_score": 0.7828151952911999,
+    "match_rate": 0.9992950744518073,
+    "quality_label": "Moderate",
+    "score": -0.07489626172170184,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003789",
+    "percentile": 68.79,
+    "z_score": 0.4899160774499852,
+    "match_rate": 0.9998372805776193,
+    "quality_label": "Moderate",
+    "score": 0.7279030809302086,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003790",
+    "percentile": 56.04,
+    "z_score": 0.15186174649359357,
+    "match_rate": 0.9990768294000373,
+    "quality_label": "Moderate",
+    "score": -0.10759258700875392,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003791",
+    "percentile": 0.86,
+    "z_score": -2.3804278633787153,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": -0.12066950000000001,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003792",
+    "percentile": 11.06,
+    "z_score": -1.2235646042555555,
+    "match_rate": 0.9994719220358791,
+    "quality_label": "Moderate",
+    "score": 0.05483353638718637,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003794",
+    "percentile": 21.06,
+    "z_score": -0.8045032180265835,
+    "match_rate": 0.9998372805776193,
+    "quality_label": "Moderate",
+    "score": 0.5494815226515841,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003795",
+    "percentile": 16.62,
+    "z_score": -0.9691173581015327,
+    "match_rate": 0.9992646785227657,
+    "quality_label": "Moderate",
+    "score": 0.20460052200455692,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003796",
+    "percentile": 73.07,
+    "z_score": 0.6147957138559982,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 1.2489287,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003797",
+    "percentile": 30.74,
+    "z_score": -0.5032665390835719,
+    "match_rate": 0.9994050994319595,
+    "quality_label": "Moderate",
+    "score": 0.27992610490195746,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003799",
+    "percentile": 53.92,
+    "z_score": 0.09832916735840624,
+    "match_rate": 0.9998372805776193,
+    "quality_label": "Moderate",
+    "score": 0.4863643078395241,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003800",
+    "percentile": 34.85,
+    "z_score": -0.38935708685585707,
+    "match_rate": 0.9991666417158198,
+    "quality_label": "Moderate",
+    "score": 0.21632997470637017,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003855",
+    "percentile": 16.52,
+    "z_score": -0.9734894723345855,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.41852530000000004,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003869",
+    "percentile": 60.6,
+    "z_score": 0.2688923465309465,
+    "match_rate": 0.9998395709893481,
+    "quality_label": "Moderate",
+    "score": -0.10050345891642795,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003870",
+    "percentile": 88.24,
+    "z_score": 1.1868270755561179,
+    "match_rate": 0.999836120379414,
+    "quality_label": "Moderate",
+    "score": -0.39122445263658073,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003871",
+    "percentile": 48.91,
+    "z_score": -0.027318335239152225,
+    "match_rate": 0.9999240363673058,
+    "quality_label": "Moderate",
+    "score": 0.16250161642770936,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003872",
+    "percentile": 1.98,
+    "z_score": -2.058485184977383,
+    "match_rate": 0.9998445729354539,
+    "quality_label": "Moderate",
+    "score": -0.6731471380893286,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003873",
+    "percentile": 31.08,
+    "z_score": -0.4935436466448935,
+    "match_rate": 0.9998354643504535,
+    "quality_label": "Moderate",
+    "score": -0.19083928369267694,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003874",
+    "percentile": 50.39,
+    "z_score": 0.009653216579005294,
+    "match_rate": 0.9998388087779051,
+    "quality_label": "Moderate",
+    "score": -0.3740455327474044,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003974",
+    "percentile": 33.23,
+    "z_score": -0.4334838860968068,
+    "match_rate": 0.9998488023225769,
+    "quality_label": "Moderate",
+    "score": 107.70365762572524,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003975",
+    "percentile": 28.22,
+    "z_score": -0.5763479376674169,
+    "match_rate": 0.9998389285387342,
+    "quality_label": "Moderate",
+    "score": -56.28176323203086,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003976",
+    "percentile": 40.06,
+    "z_score": -0.2517056471724961,
+    "match_rate": 0.9998355932162107,
+    "quality_label": "Moderate",
+    "score": 0.9370498189464134,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003977",
+    "percentile": 24.25,
+    "z_score": -0.6982856559085673,
+    "match_rate": 0.9998426622515274,
+    "quality_label": "Moderate",
+    "score": -36.73694846909887,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS003978",
+    "percentile": 52.73,
+    "z_score": 0.06840078904909591,
+    "match_rate": 0.9998620911577447,
+    "quality_label": "Moderate",
+    "score": 0.3661999999999963,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004637",
+    "percentile": 48.03,
+    "z_score": -0.04931694644657444,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.06494530770997348,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004638",
+    "percentile": 57.73,
+    "z_score": 0.19508359841845382,
+    "match_rate": 0.9992945120998895,
+    "quality_label": "Moderate",
+    "score": 0.2814945790387174,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004639",
+    "percentile": 57.39,
+    "z_score": 0.1861860639014653,
+    "match_rate": 0.9992432133007213,
+    "quality_label": "Moderate",
+    "score": 0.3821055282054279,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004640",
+    "percentile": 41.58,
+    "z_score": -0.21270878846062957,
+    "match_rate": 0.9997859449599344,
+    "quality_label": "Moderate",
+    "score": 0.12474829990637076,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004641",
+    "percentile": 46.46,
+    "z_score": -0.08872563643280118,
+    "match_rate": 0.9992514400601402,
+    "quality_label": "Moderate",
+    "score": 0.38218867881682345,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004642",
+    "percentile": 1.03,
+    "z_score": -2.314504787797905,
+    "match_rate": 0.9995371977322689,
+    "quality_label": "Moderate",
+    "score": 0.08402395567869535,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004643",
+    "percentile": 0.97,
+    "z_score": -2.3371715377215816,
+    "match_rate": 0.999469951793246,
+    "quality_label": "Moderate",
+    "score": 0.07720399516167795,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004644",
+    "percentile": 49.41,
+    "z_score": -0.014856224846403832,
+    "match_rate": 0.9994921313578621,
+    "quality_label": "Moderate",
+    "score": 0.9476239979933236,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004645",
+    "percentile": 16.72,
+    "z_score": -0.9650951179174174,
+    "match_rate": 0.9997859449599344,
+    "quality_label": "Moderate",
+    "score": 0.19847421948808747,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004646",
+    "percentile": 7.89,
+    "z_score": -1.4123955793363172,
+    "match_rate": 0.9992514400601402,
+    "quality_label": "Moderate",
+    "score": 0.3193745629895485,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004647",
+    "percentile": 50.43,
+    "z_score": 0.0106932696424797,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.3777834367644328,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004648",
+    "percentile": 51.38,
+    "z_score": 0.03449170421565264,
+    "match_rate": 0.9994044010789606,
+    "quality_label": "Moderate",
+    "score": 0.768846038668591,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004649",
+    "percentile": 57.63,
+    "z_score": 0.19244174860743243,
+    "match_rate": 0.9992432133007213,
+    "quality_label": "Moderate",
+    "score": 0.48975493614381693,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004650",
+    "percentile": 40.55,
+    "z_score": -0.239156338792156,
+    "match_rate": 0.9997859449599344,
+    "quality_label": "Moderate",
+    "score": 0.3904105003185593,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004651",
+    "percentile": 47.97,
+    "z_score": -0.05093155659140219,
+    "match_rate": 0.9992514400601402,
+    "quality_label": "Moderate",
+    "score": 0.45373857764637165,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004791",
+    "percentile": 59.54,
+    "z_score": 0.2413422213177368,
+    "match_rate": 0.9848306830106016,
+    "quality_label": "Moderate",
+    "score": 0.2614516011170177,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004792",
+    "percentile": 52.49,
+    "z_score": 0.062341784372480995,
+    "match_rate": 0.9990329310971005,
+    "quality_label": "Moderate",
+    "score": 0.5848281253028751,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004793",
+    "percentile": 78.13,
+    "z_score": 0.7765426945669851,
+    "match_rate": 0.9854709338850453,
+    "quality_label": "Moderate",
+    "score": 0.46009160496801355,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004794",
+    "percentile": 43.87,
+    "z_score": -0.15425047695941324,
+    "match_rate": 0.9992298621383285,
+    "quality_label": "Moderate",
+    "score": 0.5234991568576107,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004915",
+    "percentile": 22.16,
+    "z_score": -0.7669174227954729,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 0.4303460999999999,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004936",
+    "percentile": 38.23,
+    "z_score": -0.2994706577729245,
+    "match_rate": 0.9997712243074174,
+    "quality_label": "Moderate",
+    "score": 0.610855456958278,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004969",
+    "percentile": 57.16,
+    "z_score": 0.1803243996433101,
+    "match_rate": 0.9998554342723369,
+    "quality_label": "Moderate",
+    "score": -0.00873520886219617,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004970",
+    "percentile": 30.81,
+    "z_score": -0.501183134230123,
+    "match_rate": 0.9998554342723369,
+    "quality_label": "Moderate",
+    "score": 0.5334971407068535,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004971",
+    "percentile": 58.74,
+    "z_score": 0.22081996541859278,
+    "match_rate": 0.9998554342723369,
+    "quality_label": "Moderate",
+    "score": -0.36881328811502695,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004972",
+    "percentile": 21.35,
+    "z_score": -0.7942269594974246,
+    "match_rate": 0.9998554342723369,
+    "quality_label": "Moderate",
+    "score": -0.0654324903235616,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004973",
+    "percentile": 39.96,
+    "z_score": -0.2544314916869298,
+    "match_rate": 0.9998554342723369,
+    "quality_label": "Moderate",
+    "score": -0.007667807850799374,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004974",
+    "percentile": 72.76,
+    "z_score": 0.6056419153938088,
+    "match_rate": 0.9998554342723369,
+    "quality_label": "Moderate",
+    "score": 0.33591608685359725,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004975",
+    "percentile": 49.23,
+    "z_score": -0.019356057799493776,
+    "match_rate": 0.9999882251076814,
+    "quality_label": "Moderate",
+    "score": 0.15450854719550508,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004976",
+    "percentile": 49.73,
+    "z_score": -0.006666947437997628,
+    "match_rate": 0.9999882251076814,
+    "quality_label": "Moderate",
+    "score": -0.008560133501396283,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004977",
+    "percentile": 70.21,
+    "z_score": 0.5304176960425506,
+    "match_rate": 0.9999882251076814,
+    "quality_label": "Moderate",
+    "score": -1.048556978717827,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004978",
+    "percentile": 43.97,
+    "z_score": -0.15161670435657185,
+    "match_rate": 0.9999882251076814,
+    "quality_label": "Moderate",
+    "score": -0.17147728390802436,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004979",
+    "percentile": 80.06,
+    "z_score": 0.8438629673980317,
+    "match_rate": 0.9999882251076814,
+    "quality_label": "Moderate",
+    "score": -0.00987862363252092,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004980",
+    "percentile": 74.04,
+    "z_score": 0.6446057006979973,
+    "match_rate": 0.9999882251076814,
+    "quality_label": "Moderate",
+    "score": 0.3521157196889305,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS004981",
+    "percentile": 69.78,
+    "z_score": 0.518103242487204,
+    "match_rate": 0.9999882613033866,
+    "quality_label": "Moderate",
+    "score": 0.21875013942779914,
+    "ancestry": "EUR"
+   },
+   {
+    "pgs_id": "PGS005248",
+    "percentile": 35.65,
+    "z_score": -0.367871966494885,
+    "match_rate": 1.0,
+    "quality_label": "Moderate",
+    "score": 2.723,
+    "ancestry": "EUR"
+   }
+  ]
+ }
+}
