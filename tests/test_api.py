@@ -2855,10 +2855,10 @@ def test_every_species_the_sample_form_offers_is_answered_in_its_own_words() -> 
 def test_each_module_states_its_species_and_the_listing_filters_by_it(client: TestClient, module: str,
                                                                       dog_module: str) -> None:
     listed = {m["name"]: m for m in client.get("/api/modules").json()}
-    # Its manifest states `genome_build` and no species, and it was compiled before format 0.14: human, in the
+    # Its manifest states `genome_build` and no species, and the 0.14 compiler stamped it: human by its build, in the
     # format's own words for that reading.
     assert (listed[module]["species"], listed[module]["assembly"], listed[module]["species_source"]) == (
-        HUMAN, "GRCh38", "pre_0_14_default")
+        HUMAN, "GRCh38", "genome_build")
     assert (listed[dog_module]["species"], listed[dog_module]["assembly"], listed[dog_module]["species_source"]) == (
         DOG, "ROS_Cfam_1.0", "config")
 
@@ -2975,7 +2975,7 @@ def test_the_listing_serves_the_format_s_own_reading_of_a_module_s_species(
     listed = {m["name"]: (m["species"], m["assembly"], m["species_source"]) for m in client.get("/api/modules").json()}
     assert listed["canine_coat"] == (DOG, "ROS_Cfam_1.0", "stated")
     assert listed["unstated_rat"] == ("", "mRatBN7.2", "unknown")
-    assert listed[module] == (HUMAN, "GRCh38", "pre_0_14_default")
+    assert listed[module] == (HUMAN, "GRCh38", "genome_build")
     by_species = {s.id: {m["name"] for m in client.get("/api/modules", params={"species": s.id}).json()}
                   for s in species_vocab.SPECIES}
     assert by_species[DOG] == {"canine_coat"} and module in by_species[HUMAN]
@@ -3423,7 +3423,7 @@ def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_fi
                 (found.species, found.assembly, found.species_source))
 
     # The store's card states nothing; the installed manifest states its `genome_build`, so discovery's source is it.
-    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "pre_0_14_default"))
+    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "genome_build"))
     # The configuration as a refresh leaves it (`hf_modules.refresh_modules`, run by every install): a new object
     # in `module_config`, which discovery reads. The store listing must read that one too, not the one it imported.
     in_force = module_config.MODULES_CONFIG.model_copy(deep=True)
@@ -3433,7 +3433,7 @@ def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_fi
     # (Set in the object the store module imported as well, where the lookup by bare name used to find it.)
     for config in (in_force, store_api.MODULES_CONFIG):
         monkeypatch.setitem(config.module_metadata, "whiskers", ModuleMetadata(species="cat"))
-    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "pre_0_14_default"))
+    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "genome_build"))
     # Stated under the install key: both say cat, and the species filter follows.
     monkeypatch.setitem(in_force.module_metadata, key, ModuleMetadata(species="Felis catus", assembly="Felis_catus_9.0"))
     cat = ("felis_catus", "Felis_catus_9.0", "config")

@@ -186,6 +186,7 @@ class TestModuleTableUrl:
             pgs_url=f"hf://{base}/pgs.parquet",
             model_terms_url=f"hf://{base}/model_terms.parquet",
             score_references_url=f"hf://{base}/score_references.parquet",
+            haplotype_open_positions_url=f"hf://{base}/haplotype_open_positions.parquet",
         )
         for table in ModuleTable:
             url = get_module_table_url(module_name, table, module_info=info)
