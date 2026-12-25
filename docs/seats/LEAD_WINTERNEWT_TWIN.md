@@ -86,3 +86,15 @@ touches this side's work or ledgers.
   0.43.6 (5e99604, cd36d48, f493c3e), lock only, floors unchanged. Ledgers filled in 87151f2: format 0.13 row 20,
   registry 0.43 rows 6 to 8.
 - **Touches this side:** nothing claimed here overlaps; #50 and #51 (this side, closed) are untouched by these commits.
+
+## 2026-12-25, de833bc..873a8fe (30 commits, 9 Anton's)
+
+- **API** (lead, af8deea): the three paged table routes take `filter=column:op:value` (contains, eq, gt, lt, ge, le,
+  null, notnull), applied before the page is cut; `unfiltered_total` beside `total`.
+- **New UI** (report-ui-builder): score charts lose just-prs's title, which squeezed the plot at 106 LDL scores
+  (7a41431); Run again for ancestry tested on a cohort that changed since (56bdbe7).
+- **Paper v0.8** (writer, lead): Figure 1 is the cohort interface and a comparison report, Figure 5 the cohort's LDL
+  scores for both public genomes with the percentiles committed; the 25 December PDF builds (61 pages); Table S7
+  true as dated (7b15a79, bb0c51c, 9c18af2, 926a07a, 873a8fe, 7a9db03).
+- **Touches this side:** no lock or floor moved, so no ledger row. Release 1's condition 1 (the click-through at
+  03e, 04-cohort, 06c) is not touched by these commits.
