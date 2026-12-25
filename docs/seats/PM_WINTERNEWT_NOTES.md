@@ -5,6 +5,10 @@ CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, now on format 0.14: what it waits on
 
+**The stores moved early: both serve registry 0.44.0 / format 0.14.0 since about 00:02 CET on 2026-12-26** (checked). Said on #59 and,
+through desk-winternewt/secretary (655129084), to the other side's lead, whose merge waits on it. The registry posts again when the
+sweep ends (production over an hour); then lead-winternewt's fresh first start (condition 10). Lines below that say 03:00 are the old plan.
+
 The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section (midday 2026-12-25). Both stores are planned to move
 to format 0.14 at **03:00 CET on 2026-12-26** (registry's estimate, 654972842), so nothing is cut on 0.13. The other
 side's lead builds the adoption.
