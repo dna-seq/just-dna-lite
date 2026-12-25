@@ -179,3 +179,16 @@ touches this side's work or ledgers.
   correspondence builds it tonight; row 14 stays mine.
 - **Touches this side:** release notes gained ancestry and the Drug Response 0.1.3 fix (ccf3359). The fresh-start
   check after the merge should run one ancestry model (the pm asked, 655053893).
+
+## 2026-12-25, 9775465..9db6eb4 (Anton's: 11)
+
+- **Every heavy job is a Dagster run** (lead, 0073c53, d14b637, b6087b1): a comparison, scores, ancestry,
+  relatedness, VCF exports and module builds run as Dagster runs; the app settles module versions itself for a
+  comparison (RM20); a job whose worker died ends its run as failed.
+- **New interface** (report-ui-builder, 66e3ac6): files can be uploaded from inside a cohort.
+- **Decision D15** (872bf27): openly downloadable reference data is used as it is, no permission letter.
+- **Paper** (writer): Table S7 read again, BioVault added, the exome run as S18.
+- **Touches this side:** none of it moves 0.3.27's notes. The 0.14 raise is still not on main.
+- **From just-prs** (655087548, not the twin): its next patch release gives no absolute risk where a trait's prevalence
+  is a study's case share (every trait today); the new UI's score summary cards will then read "N/A". When it ships,
+  the PRS review gate needs the new pair in `REVIEWED_LIBRARIES` and the summary cards' wording a look.
