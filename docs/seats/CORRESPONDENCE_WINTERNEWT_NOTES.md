@@ -113,6 +113,12 @@ reads at its next punch-in. RM694 is built in 0.14 at 05e68aa1 (note, docstring,
 Worktree `.worktrees/preview-014` moved to main 1ef456d, the four git sources set, no override (all report
 0.13.1/0.43.7). Thread pools 4 (8 physical cores / 1 worker / 2), cache `/just-dna-cache`. Script in the session's
 scratchpad (`probe3.sh`), logs `probe3-sync.log`, `probe3-root.log`, `probe3-pipelines.log` in the worktree.
+**Third probe, root result**: 1080 passed, 6 failed, 13 skipped (1 h 43 min), none traced to upstream. The agent smoke
+test needs a Gemini key the worktree lacks; test_api's comparison job and report download failed on main's lock in
+both earlier probes (not re-run on main 1ef456d); test_dagster_off_loop stalled 0.64 s at load ~115 and passes when
+run again; the two `load_env_bounded` CLI cases pass alone (2 of 2) and fail only after other tests in a worktree
+under the main checkout, the outer `.env` being main's (as in probe 2; `just_dna_registry/client_cli.py:41` reads it,
+inside our `environ_guard`). Pipelines suite running.
 S278's RM710 sized by their pm (654949001): 0.15, candidate 1, `load_dotenv_file` defaults to False, `.env` loaded
 only by command entry points. The lead took just-vcf 0.2.2 as #58 (NORMALIZATION_VERSION 7), blocked on just-prs
 0.12.6, which allows just-vcf 0.2 (654948257).
