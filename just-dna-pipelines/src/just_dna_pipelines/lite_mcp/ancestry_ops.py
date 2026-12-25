@@ -133,7 +133,11 @@ def start_sample_ancestry(user: str, sample: str, body: AncestryStart) -> JobRec
 def start_cohort_ancestry(user: str, cohort_id: str, body: AncestryStart) -> JobRecord:
     """One job over every member of the cohort; each member is an entry of its own, so one that cannot be
     run (another species, not prepared) or fails says why and the others go on."""
-    members = _stored_cohort(user, cohort_id).members
+    return start_member_ancestry(user, _stored_cohort(user, cohort_id).members, body)
+
+
+def start_member_ancestry(user: str, members: list[str], body: AncestryStart) -> JobRecord:
+    """`start_cohort_ancestry` for members named one by one (a run started again, whose cohort may have changed)."""
     species = samples.member_species(members)
     refused = {m: r for m in members if (r := capability_refusal(species[m], "ancestry"))}
     return _start(plain_component(user, "user"), members, body, refused)

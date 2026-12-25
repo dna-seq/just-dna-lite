@@ -370,6 +370,10 @@ export const startAnnotation = (samples: string[], modules: string[], user: stri
 /** Stop a queued or running job (`POST /api/jobs/{id}/cancel`); samples already finished keep their results. */
 export const cancelJob = (jobId: string): Promise<JobView> => request(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST" });
 
+/** Start a finished run again with what it was asked for (`POST /api/jobs/{id}/again`): a new job, every check made again. */
+export const runJobAgain = (jobId: string, readFileAgain = false): Promise<JobView> =>
+  request(`/api/jobs/${encodeURIComponent(jobId)}/again`, { method: "POST", body: { read_file_again: readFileAgain } });
+
 /** One prediction model, as `GET /api/predictions/models` describes it (the API's ModelCard). */
 export interface PredictionModel {
   id: string;

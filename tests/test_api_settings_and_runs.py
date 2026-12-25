@@ -26,7 +26,7 @@ from fake_openai import FakeUpstream, free_port, upstream  # noqa: F401 - fixtur
 from fastapi.testclient import TestClient
 from just_dna_compiler.compiler import compile_module
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
-from just_dna_pipelines.lite_mcp import catalog, jobs
+from just_dna_pipelines.lite_mcp import catalog, jobs, server
 from just_dna_pipelines.lite_mcp.catalog import InstallError, InstallResult
 from just_dna_pipelines.module_config import default_registry_store, get_registry_stores
 from just_dna_pipelines.module_registry import copy_spec_files
@@ -155,6 +155,7 @@ def test_the_schema_lists_the_new_routes_once_each(client: TestClient) -> None:
     ("method", "url", "body"),
     [
         ("POST", "/api/samples/public/s/predictions", {}),
+        ("POST", "/api/jobs/20261222-120000-abcdef/again", {}),
         ("PUT", "/api/settings/local-model", {"base_url": "http://127.0.0.1:1/v1"}),
         ("POST", "/api/settings/local-model/test", {}),
         ("PUT", "/api/registry/stores/prod/token", {"token": SECRET}),
@@ -295,6 +296,84 @@ def test_a_prediction_needs_a_prepared_listed_sample_and_a_cap_in_range(client: 
         assert client.post("/api/samples/alice/s1/predictions", json={"max_variants": cap}).status_code == 422
     assert client.post("/api/samples/alice/..%2Fx/predictions", json={}).status_code in (400, 404)
     assert job_dirs(home) == []
+
+
+def finish(job_id: str, status: str = "succeeded") -> None:
+    jobs.save_job(jobs.read_job(job_id).model_copy(update={"status": status}))
+
+
+@pytest.mark.usefixtures("no_spawn")
+def test_a_finished_run_starts_again_with_exactly_what_it_was_asked(client: TestClient, home: Path,
+                                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Reflex UI's re-run, for every kind: a new job, the same request, the old job's record untouched."""
+    monkeypatch.setattr(jobs, "create_comparison_job", jobs.new_comparison_job)
+    monkeypatch.setattr(jobs, "create_prs_job", jobs.new_prs_job)
+    for sample in ("s1", "s2"):
+        add_prepared_sample(home, "alice", sample)
+    pair = ["alice/s2", "alice/s1"]
+    asked = {
+        "comparison": client.post("/api/users/bob/comparisons", json={
+            "samples": pair, "labels": ["Zoë", "Al"], "allow_mismatch": True}),
+        "prs": client.post("/api/samples/alice/s1/prs", json={"pgs_ids": ["PGS000018", "PGS000004"]}),
+        "prediction": client.post("/api/samples/alice/s1/predictions", json={
+            "variant_set": "region", "region": "7:117,559,000-117,560,000", "max_variants": 7}),
+    }
+    for kind, first in asked.items():
+        assert first.status_code == 202, first.text
+        old_id = first.json()["job_id"]
+        going = client.post(f"/api/jobs/{old_id}/again", json={})
+        assert going.status_code == 409 and "still going" in going.json()["detail"]
+        finish(old_id, "failed")
+        before = jobs.read_job(old_id)
+        again = client.post(f"/api/jobs/{old_id}/again", json={})
+        assert again.status_code == 202, again.text
+        new = jobs.read_job(again.json()["job_id"])
+        assert new.job_id != old_id and new.kind == kind and new.status == "queued" and new.error is None
+        assert getattr(new, kind) == getattr(before, kind) and new.request == before.request
+        assert [s.requested for s in new.samples] == [s.requested for s in before.samples]
+        assert jobs.read_job(old_id) == before
+        assert client.post(f"/api/jobs/{old_id}/again", json={"read_file_again": True}).status_code == 400
+
+
+@pytest.mark.usefixtures("no_spawn")
+def test_an_annotation_run_again_keeps_its_scores_and_columns_and_can_read_the_file_anew(
+        client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    started: list[dict] = []
+
+    def start(**asked: object) -> object:
+        started.append(asked)
+        return server._view(jobs.read_job(old.job_id))
+
+    old = jobs.JobRecord(
+        job_id="20261222-120000-abcdef", status="succeeded", created_at=jobs.utc_now(),
+        request=jobs.JobRequest(samples=["/x/family.vcf"], modules=["m"], user="alice", ensembl=True,
+                                pgs_ids=["PGS000018"], vcf_samples={"/x/family.vcf": "child"}),
+        samples=[jobs.SampleRun(requested="/x/family.vcf", sample_id="alice/family", status="succeeded")],
+        log_path=str(home / "interim" / "lite_mcp" / "jobs" / "20261222-120000-abcdef" / "worker.log"))
+    jobs.save_job(old)
+    monkeypatch.setattr(server, "start_annotation", start)
+    for anew in (False, True):
+        assert client.post(f"/api/jobs/{old.job_id}/again", json={"read_file_again": anew}).status_code == 202
+    same = {"samples": ["alice/family"], "modules": ["m"], "user": "alice", "ensembl": True, "pgs_ids": ["PGS000018"],
+            "vcf_samples": {"alice/family": "child"}}
+    assert started == [same | {"reuse_normalized": True}, same | {"reuse_normalized": False}]
+
+
+@pytest.mark.usefixtures("no_spawn")
+def test_a_run_whose_sample_no_longer_fits_and_a_kind_with_no_rerun_are_refused(client: TestClient, home: Path) -> None:
+    out = add_prepared_sample(home, "alice", "s1")
+    first = client.post("/api/samples/alice/s1/predictions", json={}).json()["job_id"]
+    finish(first)
+    (out / "modules" / "manifest.json").unlink()
+    gone = client.post(f"/api/jobs/{first}/again", json={})
+    assert gone.status_code == 400 and "Run an analysis first" in gone.json()["detail"]
+    (home / "input" / "alice" / "s1.vcf").unlink()
+    assert client.post(f"/api/jobs/{first}/again", json={}).status_code == 404
+    download = jobs.new_zenodo_import_job("alice", "https://zenodo.org/records/1").job_id
+    finish(download)
+    assert client.post(f"/api/jobs/{download}/again", json={}).status_code == 400
+    assert client.post("/api/jobs/no-such-job/again", json={}).status_code == 404
+    assert len(job_dirs(home)) == 2
 
 
 def test_a_prediction_report_is_listed_with_the_sample_s_reports_as_one(client: TestClient, home: Path) -> None:

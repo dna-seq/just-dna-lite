@@ -103,6 +103,7 @@ EXPECTED_ROUTES = {
     ("GET", "/api/jobs/{job_id}"),
     ("GET", "/api/jobs/{job_id}/events"),
     ("POST", "/api/jobs/{job_id}/cancel"),
+    ("POST", "/api/jobs/{job_id}/again"),
     ("GET", "/api/jobs/{job_id}/results"),
     ("GET", "/api/jobs/{job_id}/modules/{module}/validation"),
     ("GET", "/api/jobs/{job_id}/modules/{module}/rows"),

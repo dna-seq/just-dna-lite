@@ -397,7 +397,11 @@ def _start_scoring(user: str, members: list[str], pgs_ids: list[str], refused: d
 def start_cohort_scoring(user: str, cohort_id: str, pgs_ids: list[str]) -> JobRecord:
     """A job scoring the ids for every member of the cohort polygenic scores exist for; the others are in the
     job as skipped, each with its reason. `NotForSpecies` when no member is left."""
-    members = _stored_cohort(user, cohort_id).members
+    return start_member_scoring(user, _stored_cohort(user, cohort_id).members, pgs_ids)
+
+
+def start_member_scoring(user: str, members: list[str], pgs_ids: list[str]) -> JobRecord:
+    """`start_cohort_scoring` for members named one by one (a run started again, whose cohort may have changed)."""
     _, _, refused = _scoreable(members)
     return _start_scoring(user, members, pgs_ids, refused)
 

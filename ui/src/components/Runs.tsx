@@ -1,5 +1,5 @@
 import { createEffect, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
-import { cancelJob, comparisonUrl, finishedJob, listJobs, onJobStarted, startAnnotation, type JobView } from "../api/client";
+import { cancelJob, comparisonUrl, finishedJob, listJobs, onJobStarted, runJobAgain, type JobView } from "../api/client";
 
 /** A comparison's address from its output path: the report lies in the folder of the user who ran it
  * (`.../users/<user>/comparisons/<file>`), which need not be the folder open now. */
@@ -18,7 +18,17 @@ const KIND: Record<string, { words: string; icon: string }> = {
   download: { words: "Download of public genomes", icon: "download" },
   vcf_export: { words: "Export to VCF", icon: "file export" },
   prediction: { words: "Prediction", icon: "microchip" },
+  ancestry: { words: "Ancestry", icon: "globe" },
   module_build: { words: "Module build", icon: "cubes" },
+};
+
+/** The kinds that can be run again, with what a new run does (`lite_mcp.rerun.RERUN_KINDS`). */
+const AGAIN: Record<string, string> = {
+  annotation: "Starts a new run with the same samples and modules. The file is not read again when its earlier reading is still current.",
+  comparison: "Writes a new comparison report of the same people from their latest annotations. The earlier report stays.",
+  prs: "Scores the same people for the same scores. A score already saved and still current is kept, not computed twice.",
+  ancestry: "Runs the same ancestry models for the same people.",
+  prediction: "Runs the same model on the same choice of variants. The earlier report stays.",
 };
 
 const STATUS_COLOUR: Record<string, string> = {
@@ -97,12 +107,8 @@ export function RunsTab(props: {
       void refetch();
     }
   };
-  /** An annotation that ended can be started again with its own samples and modules; the other kinds are started
-   * from New analysis, where their choices are. */
-  const again = (job: JobView, readFileAgain: boolean) => {
-    const samples = (job.samples ?? []).map((s) => s.sample_id ?? s.requested);
-    return act(job, () => startAnnotation(samples, job.modules ?? [], props.user, { readFileAgain }));
-  };
+  /** A run that ended can be started again with what it was asked for, which the server keeps with the job. */
+  const again = (job: JobView, readFileAgain: boolean) => act(job, () => runJobAgain(job.job_id, readFileAgain));
   return (
     <div class="runs">
       <div class="runs-head">
@@ -152,18 +158,20 @@ export function RunsTab(props: {
                           <button type="button" class="ui small basic button" onClick={() => setAsking(null)}>Keep running</button>
                         </Show>
                       </Show>
-                      <Show when={finishedJob(job) && job.kind === "annotation" && (job.modules ?? []).length > 0}>
+                      <Show when={finishedJob(job) && AGAIN[job.kind] !== undefined}>
                         <button type="button" class="ui small basic button" disabled={busy() !== null}
                                 classList={{ loading: busy() === job.job_id }}
-                                title="Starts a new run with the same samples and modules. The file is not read again when its earlier reading is still current."
+                                title={AGAIN[job.kind]}
                                 onClick={() => void again(job, false)}>
                           <i class="redo icon" aria-hidden="true" />Run again
                         </button>
+                        <Show when={job.kind === "annotation"}>
                         <button type="button" class="ui small basic button" disabled={busy() !== null}
                                 title="Starts a new run with the same samples and modules, and reads each file again from the start instead of reusing its earlier reading. Slower."
                                 onClick={() => void again(job, true)}>
                           <i class="sync icon" aria-hidden="true" />Run again from the file
                         </button>
+                        </Show>
                       </Show>
                       <Show when={job.kind === "comparison" && job.status === "succeeded" && job.output_path}>
                         <a class="ui small teal button" href={reportAddress(job, props.user)} target="_blank" rel="noopener"
