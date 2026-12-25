@@ -1363,8 +1363,8 @@ items:
   where: 3.1 Longevity Variants Module (example)
   line: 216
   status: addressed
-  now: Polygenic scores for one trait in the current web interface.** A screenshot of the trait report for low-density
-    lipoprotein (LDL) cholesterol on Anton Kulaga's public genome.
+  now: Polygenic scores for one trait in a cohort.** The Polygenic scores tab for the cohort of Figure 1, opened on
+    low-density lipoprotein (LDL) cholesterol.
   why: The three drawn diagrams, the one commented on (now Figure 4) among them, are set in the PDF from their SVG
     sources as vector graphics (RM11, 129a627; checked in the built LaTeX on 2026-11-23). The two interface figures
     stay raster, and, as Livia's reply asks, their captions now say they are screenshots (Figures 1 and 5). The
@@ -1822,12 +1822,8 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 251
   status: addressed
-  now: The first summary card gives the median, over the 94 models rated High or Moderate quality, of the genome's
-    percentile in each model's reference distribution (a percentile of the score, not of risk). The others give
-    the percentile of the model the interface calls most reliable (the one ranked first by the numeric quality score
-    of Section 3.2), the number of these models (94; the chart's title counts all 101), absolute risk (shown only
-    when such a model has risk data; none here) and the spread of their percentiles, as a standard deviation in
-    percentile points.
+  now: 'the median, over the models rated High or Moderate, of the person''s percentile in each model''s reference
+    distribution'
   why: 'The caption says what the median is of: the genome''s percentile in each model''s reference distribution,
     a percentile of the score, not of risk. Applied by the reviser.'
   category: Figures and tables
@@ -1856,7 +1852,7 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 251
   status: addressed
-  now: Each dot is one model.
+  now: Each dot, with its dashed line, is one model
   why: 'The chart description is rewritten: horizontal position is the standardized score; vertical position carries
     no information. Applied by the reviser.'
   category: Figures and tables
@@ -1883,8 +1879,8 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 251
   status: addressed
-  now: Its horizontal position is the genome's standardized score for that model; its vertical position carries
-    no information, since the dots are drawn on the density curve with a small random offset that keeps them apart.
+  now: 'A dot''s height carries no information: the dots are drawn on the reference curve with a small offset that
+    keeps them apart.'
   why: '''its height is the curve'' is gone; the dots are drawn on the curve with a random offset. Applied by the
     reviser.'
   category: Figures and tables
@@ -1910,8 +1906,7 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 251
   status: addressed
-  now: 'The third, PGS000061, is an older score of 37 variants, shown beside genome-wide scores of 564,379 to 1,679,610
-    variants: small and genome-wide scores for one trait sit side by side in the same view.'
+  now: '**Figure 5. Polygenic scores for one trait in a cohort.**'
   why: 'The caption explains the third row: a 37-variant score beside genome-wide ones (counts read from the figure).
     Applied by the reviser.'
   category: Figures and tables
@@ -2980,17 +2975,17 @@ items:
   where: 5.2 Local Processing and Data Privacy
   line: 423
   status: addressed
-  now: Core annotation and PRS computation use local genome files, cached reference datasets and local result storage.
-    Downloading reference data does not require uploading the user's genome to the Internet. This architecture reduces
-    the need to disclose genomic data to a hosted analysis service. However, local execution is not a guarantee
-    against disclosure through other parts of the workflow, and the optional AI explanations and MCP clients need
-    a privacy assessment of their own. In an annotation report, each variant row with an rsID has buttons that open
-    a prepared question about it in ChatGPT, Claude, Perplexity or Grok. Following one sends that variant's genotype,
-    gene and stored interpretation to that provider. A polygenic-score trait report has the same buttons (Figure
-    5), and following one sends that trait's results, model by model, to the provider. When an assistant uses an
-    external model provider, prompts and tool outputs may transmit sensitive results even if the raw VCF remains
-    local. Privacy therefore depends on the deployment, the selected services and the information shared with them.
-    The platform's local architecture alone does not establish regulatory compliance.
+  now: 'Core annotation and PRS computation use local genome files, cached reference datasets and local result
+    storage. Downloading reference data does not require uploading the user''s genome to the Internet. This architecture
+    reduces the need to disclose genomic data to a hosted analysis service. However, local execution is not a guarantee
+    against disclosure through other parts of the workflow, and the optional AI explanations and MCP clients need a
+    privacy assessment of their own. In an annotation report, each variant row with an rsID has buttons that open a
+    prepared question about it in ChatGPT, Claude, Perplexity or Grok. Following one sends that variant''s genotype,
+    gene and stored interpretation to that provider. A polygenic-score trait report in the earlier interface has the
+    same buttons, and following one sends that trait''s results, model by model, to the provider. When an assistant uses
+    an external model provider, prompts and tool outputs may transmit sensitive results even if the raw VCF remains
+    local. Privacy therefore depends on the deployment, the selected services and the information shared with them. The
+    platform''s local architecture alone does not establish regulatory compliance.'
   why: The co-author's suggested edit, applied by the reviser on 2026-11-19 while the maintainer was away, open
     for his veto.
   category: Writing and clarity

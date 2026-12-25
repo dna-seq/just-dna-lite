@@ -10,8 +10,6 @@ A PNG has the pixels of its source, with the resolution at its print width writt
 | 2 | Figure_2.png, Figure_2.svg, Figure_2.pdf | 4205 × 3833 | 178 × 162 mm | 600 | `figures/figure-system-overview.png` | How the components of Just-DNA-Lite work together. |
 | 3 | Figure_3.png, Figure_3.svg | 2971 × 908 | 178 × 54 mm | 424 | `figures/figure-module-lifecycle.png` | The life of an annotation module. |
 | 4 | Figure_4.png, Figure_4.svg | 2007 × 2078 | 85 × 88 mm | 600 | `figures/figure-2-worked-annotation.png` | A genotype linked to its annotation and sources. |
-| 5 | Figure_5.png | 1990 × 2351 | 178 × 210 mm | 284 | `figures/figure-3-prs-ldl-trait-view.png` | Polygenic scores for one trait in the current web interface. |
-
-Figure 5 is below 300 dpi at 178 mm; it reaches 300 dpi at 168 mm wide.
+| 5 | Figure_5.png | 3154 × 3179 | 178 × 179 mm | 450 | `figures/figure-5-ldl-scores.png` | Polygenic scores for one trait in a cohort. |
 
 How each source is made: `../README.md`.
