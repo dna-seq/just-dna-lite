@@ -37,9 +37,10 @@ Format 0.12 and 0.13, registry 0.42 and 0.43: every row filled by lead-winternew
 
 - **The strategy interview**: the first question, whom the app serves first, is desk
   [#1007](https://github.com/fogbank-isles/desk/issues/1007) (2026-12-25; default: people reading their own genome).
-  `docs/STRATEGY.md` starts from the answer, or on the default marked as unconfirmed.
-- **First three surveys**, not started, held on october's load only (about 210 at 03:07 CET,
-  2026-12-25). They are pushed to the private fogbank-isles/agent-seat-blueprints, branch
+  `docs/STRATEGY.md` stands on that default, marked unconfirmed; when the answer comes, relay it to the desk, then
+  rewrite that section and enter the decision in `docs/DECISIONS.md`.
+- **First three surveys**, one at a time, since october's load is a stress test
+  the person keeps (654886563). PharmCAT started 2026-12-25 05:00 CET. They are pushed to the private fogbank-isles/agent-seat-blueprints, branch
   `just-dna-lite/pm-winternewt/surveys` (654865679). They are: OpenCRAVAT, PharmCAT, Personal-Genome-Pipeline. Start from the
   paper's Table S7 (`docs/manuscript/v0.8/`), read 2026-10-10. `docs/LANDSCAPE.md` starts with the first.
 
