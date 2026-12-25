@@ -101,6 +101,12 @@ moves those to the new table would lose the either-letter reading, and a dropped
 adoption row. RM378's `errors_summary` is new and unread here (we classify warnings only). No third probe yet: the
 compiler names no green full run.
 
+**RM669, pm-winternewt's two asks (654871389, ledger row 11)**: (1) filed upstream as just-dna-compiler **S276**,
+appended uncommitted to its `docs/CONSUMER_SUGGESTIONS.md` on october, compiler/correspondence told (654872772): the
+note's "never a worse answer" fails for a module that already has the two lines. (2) just-dna-curation/lead asked to
+keep the two lines in drug_response and statin_response until our release reads the table; that seat was dark, it
+reads at its next punch-in. **Owed**: tell curation when our release reads the table; watch for both answers.
+
 **Our org's structural-variant report** (the twin's, 654804753) is the compiler's S270 / RM688, placed in **0.15**,
 designed (`sv_extents.csv` per allele with start and length ranges and `contained_counts`; a default rule: DEL/DUP/INV
 reciprocal overlap at least 0.7 matches, 0.5 to 0.7 unknown; INS within 500 bases and size similarity 0.7; a call with
