@@ -1282,26 +1282,26 @@ class TestOneDeletionAtSeveralAnchors:
 
     @pytest.mark.parametrize("first_deleted", range(94942206, 94942214))
     def test_each_of_the_eight_placements_is_the_modules_deletion(self, first_deleted: int) -> None:
-        from just_dna_pipelines.annotation.phenotype_caller import _same_event
+        from just_dna_pipelines.annotation.indel_spelling import same_event
 
         record = _deletion_record(first_deleted)
-        assert _same_event(*STAR25_SITE, *record)
-        assert _same_event(*record, *STAR25_SITE)
+        assert same_event(*STAR25_SITE, *record)
+        assert same_event(*record, *STAR25_SITE)
 
     @pytest.mark.parametrize("first_deleted", [94942205, 94942214, 94942218])
     def test_a_ten_base_deletion_beside_them_is_another_event(self, first_deleted: int) -> None:
-        from just_dna_pipelines.annotation.phenotype_caller import _same_event
+        from just_dna_pipelines.annotation.indel_spelling import same_event
 
         record = _deletion_record(first_deleted)
-        assert not _same_event(*STAR25_SITE, *record)
-        assert not _same_event(*record, *STAR25_SITE)
+        assert not same_event(*STAR25_SITE, *record)
+        assert not same_event(*record, *STAR25_SITE)
 
     def test_spellings_that_leave_a_gap_or_disagree_on_the_reference_prove_nothing(self) -> None:
-        from just_dna_pipelines.annotation.phenotype_caller import _same_event
+        from just_dna_pipelines.annotation.indel_spelling import same_event
 
-        assert not _same_event(100, "AT", "A", 110, "AT", "A")  # no base between them is known
-        assert not _same_event(100, "ATT", "A", 101, "GTT", "G")  # position 101 read as T and as G
-        assert not _same_event(100, "AT", "A", 101, "TT", "TTT")  # a deletion against an insertion
+        assert not same_event(100, "AT", "A", 110, "AT", "A")  # no base between them is known
+        assert not same_event(100, "ATT", "A", 101, "GTT", "G")  # position 101 read as T and as G
+        assert not same_event(100, "AT", "A", 101, "TT", "TTT")  # a deletion against an insertion
 
     @pytest.mark.parametrize("first_deleted,expected", [
         (94942206, ("indel_window", ["A", "AAGAAATGGAA"])),
@@ -1393,7 +1393,7 @@ class TestEitherLetterAtAPosition:
         assert (call.status, _pairs(call)) == ("ambiguous", {("*1", "*2"), ("*2", "*38")})
 
     def test_the_either_position_never_names_the_version(self) -> None:
-        from just_dna_pipelines.annotation.phenotype_caller import _is_structural_allele, either_letters
+        from just_dna_pipelines.annotation.indel_spelling import either_letters, is_structural_allele
 
         from just_dna_pipelines.annotation.phenotype_caller import _markers_seen
 
@@ -1405,15 +1405,15 @@ class TestEitherLetterAtAPosition:
                                 "rs4244285 A on 1 copy, which marks *2"]
         assert either_letters("[AG]") == {"A", "G"} and either_letters("[CT]") == {"C", "T"}
         assert either_letters("A") is None and either_letters("<DEL:1>") is None
-        assert not _is_structural_allele("[AG]") and _is_structural_allele("<DEL:1>")
+        assert not is_structural_allele("[AG]") and is_structural_allele("<DEL:1>")
 
     @pytest.mark.parametrize("letter", ["R", "Y", "D", "B", "H", "K", "M", "S", "V", "W"])
     def test_a_bare_ambiguity_letter_in_a_table_is_not_read_as_either(self, letter: str) -> None:
         """`D` is how some sources spell a deletion: read as "A, G or T" it would match any call (the review)."""
-        from just_dna_pipelines.annotation.phenotype_caller import _is_structural_allele, either_letters
+        from just_dna_pipelines.annotation.indel_spelling import either_letters, is_structural_allele
 
         assert either_letters(letter) is None
-        assert _is_structural_allele(letter)
+        assert is_structural_allele(letter)
 
     def test_a_deletion_beside_an_either_letter_keeps_its_pair(self) -> None:
         """The review's case 1: *2 may show A or G at a site where *5 is a deletion; G/G fits *2/*2 and *2/*5."""

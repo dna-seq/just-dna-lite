@@ -61,6 +61,7 @@ from typing import Optional
 import polars as pl
 from just_prs.prs import GenotypeInputMode
 
+from just_dna_pipelines.annotation.indel_spelling import Respellings
 from just_dna_pipelines.annotation.hard_regions import (
     IN_HARD_REGION,
     load_hard_regions,
@@ -597,6 +598,7 @@ def restored_rows(
     lead_lf: pl.LazyFrame,
     module_name: str,
     context: RestorationContext,
+    seen_elsewhere: Optional[pl.DataFrame] = None,
 ) -> tuple[Optional[pl.LazyFrame], dict[str, int]]:
     """Synthesise the annotated rows for this module's reachable hom-ref sites.
 
@@ -607,6 +609,11 @@ def restored_rows(
     real VCF frame** (`vcf_lf.limit(0)`) and concatenating diagonally. That is what guarantees the
     restored rows carry exactly the annotated schema — column set, order and dtypes — rather than a
     hand-maintained copy of it that drifts the first time the VCF reader gains a column.
+
+    ``seen_elsewhere`` (``chrom``, ``start``) are sites whose indel the file writes under another spelling
+    (`indel_spelling.Respellings.sites`): the caller emitted that event, so the site is not absent and is
+    never restored, as if the record stood at the site itself. A carrier is never shown as an inferred
+    non-carrier because the file and the module spell one deletion differently.
     """
     stats = {"hom_ref_rows": 0, "absent": 0, "withheld_hard_region": 0, "restored": 0}
     if not context.enabled:
@@ -621,6 +628,9 @@ def restored_rows(
         return None, stats
 
     absent = _absent_sites(candidates, context.emitted_sites)
+    if seen_elsewhere is not None and seen_elsewhere.height:
+        start_type = candidates.collect_schema()["start"]
+        absent = _absent_sites(absent, seen_elsewhere.select("chrom", pl.col("start").cast(start_type)))
     stats["absent"] = absent.select(pl.len()).collect().item()
     if not stats["absent"]:
         return None, stats
@@ -674,6 +684,7 @@ def restored_rows(
 #: Each key is one rule of the engine or of restoration; `report_logic.COVERAGE_REASON_TEXT` words it.
 COVERAGE_REASONS: tuple[str, ...] = (
     "other_genotype",
+    "nearby_indel_unresolved",
     "quality_filtered",
     "restoration_off",
     "no_reference_row",
@@ -728,6 +739,7 @@ def site_coverage(
     context: Optional[RestorationContext],
     reasons_path: Optional[Path] = None,
     dropped_calls: Optional[pl.LazyFrame] = None,
+    respellings: Optional[Respellings] = None,
 ) -> Optional[dict[str, int]]:
     """How many of a module's positions this run read, and why each other one has no row.
 
@@ -748,6 +760,14 @@ def site_coverage(
     sample's ``FILTERED_OUT_CALLS_NAME``), a ``quality_filtered`` position also carries the dropped record's own
     numbers as ``dropped_<column>`` (``DROPPED_CALL_COLUMNS``; the best-quality record where a position had several),
     null on every other row: what was set aside, never a reading.
+
+    ``respellings`` (`indel_spelling.find_respellings`) keeps the reasons true at an indel site whose event
+    the file writes under another spelling. Read there with a genotype the module has no row for, it is
+    ``other_genotype``, as a call at the site itself would be. Not read because two records could be it, or
+    because the one record (passing, or dropped by the quality filter) is not shown to be it, it is
+    ``nearby_indel_unresolved``. Shown to be among the records the quality filter dropped, and only there, it
+    is ``quality_filtered``. None of them falls through to a reason that says
+    the file has nothing there.
     """
     names = set(lead_lf.collect_schema().names())
     if not {"chrom", "start"}.issubset(names):
@@ -791,16 +811,31 @@ def site_coverage(
     if context is None:
         return done()
 
-    take("other_genotype", remaining.join(context.called_sites, on=["chrom", "start"], how="semi"))
+    start_type = sites.schema["start"]
+
+    def spelled_elsewhere(frame: pl.DataFrame) -> pl.DataFrame:
+        return frame.select("chrom", pl.col("start").cast(start_type))
+
+    called_here = context.called_sites.select("chrom", "start")
+    if respellings is not None:
+        called_here = pl.concat([called_here, spelled_elsewhere(respellings.respelled_sites)], how="vertical_relaxed")
+    take("other_genotype", remaining.join(called_here, on=["chrom", "start"], how="semi"))
+    if respellings is not None and respellings.refused.height:
+        take("nearby_indel_unresolved", remaining.join(
+            spelled_elsewhere(respellings.refused), on=["chrom", "start"], how="semi"))
     # Positions the file has a passing call at, whatever its genotype: the read rows that were not inferred,
     # plus the calls of a genotype the module does not author. An empty ClinVar panel says this count, so
     # "none found" is read against how much was looked at (just-dna-curation's model reviewer, 2026-12-18).
     called_rows = (matched.filter(pl.col(EVIDENCE_COLUMN).is_null() | (pl.col(EVIDENCE_COLUMN) != EVIDENCE_RESTORED))
                    if EVIDENCE_COLUMN in out_names else matched)
     coverage["called"] = _sites(called_rows).collect().height + counts["other_genotype"]
-    if context.filtered_out_sites is not None and context.filtered_out_sites.height:
+    dropped_here = [context.filtered_out_sites.select("chrom", "start")] if (
+        context.filtered_out_sites is not None and context.filtered_out_sites.height) else []
+    if respellings is not None and respellings.set_aside.height:
+        dropped_here.append(spelled_elsewhere(respellings.set_aside))
+    if dropped_here:
         take("quality_filtered", remaining.join(
-            context.filtered_out_sites.select("chrom", "start"), on=["chrom", "start"], how="semi"))
+            pl.concat(dropped_here, how="vertical_relaxed"), on=["chrom", "start"], how="semi"))
     if not context.enabled:
         take("restoration_off", remaining)
         return done()
