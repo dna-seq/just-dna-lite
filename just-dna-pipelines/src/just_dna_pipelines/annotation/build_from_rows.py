@@ -18,7 +18,7 @@ person has, not which reference letters the file prints, so a file whose REF was
 reference is still told (the probe's last row).
 
 **The verdict** (`verdict_of`): a build is told when it has at least `MIN_BUILD_HITS` hits and the other
-build has at most `MAX_OTHER_BUILD_SHARE` of that; anything else is `UNDECIDED`. `decide_build` turns the
+build has at most `MAX_OTHER_BUILD_SHARE` of that; anything else is `UNDECIDED`. `settle_build` turns the
 verdict and just-vcf's label into the build the file is read on, or refuses: an unlabelled file whose rows
 do not settle it, and a file whose label and rows name different builds. The measured counts are in
 `docs/LIFTOVER.md`, "A file that does not name its build".
@@ -155,7 +155,7 @@ def _rule() -> str:
     )
 
 
-def decide_build(assembly_label: str | None, rows: BuildFromRows) -> str:
+def settle_build(assembly_label: str | None, rows: BuildFromRows) -> str:
     """The build a human file is read on, `TARGET_BUILD` or `LIFT_SOURCE_BUILD`; raises for every other case.
 
     `assembly_label` is just-vcf's, from the header (None when it names no build). A label other than these

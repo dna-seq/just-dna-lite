@@ -76,7 +76,7 @@ import polars as pl
 from just_vcf import schema as just_vcf_schema
 from pydantic import BaseModel, Field
 
-from just_dna_pipelines.annotation.build_from_rows import BuildFromRows, count_hits, decide_build, read_build_sites
+from just_dna_pipelines.annotation.build_from_rows import BuildFromRows, count_hits, read_build_sites, settle_build
 from just_dna_pipelines.annotation.builds import (
     LABELLED_BY_US,
     LIFTABLE_BUILDS,
@@ -680,7 +680,7 @@ def _human_build(
     if header_label is not None:
         build_action(header_label)
     rows = count_hits(loaded.calls, read_build_sites(build_sites))
-    return decide_build(header_label, rows), rows
+    return settle_build(header_label, rows), rows
 
 
 def _lift(

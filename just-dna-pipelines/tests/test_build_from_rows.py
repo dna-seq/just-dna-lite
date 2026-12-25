@@ -14,7 +14,7 @@ from pathlib import Path
 import chip_files as cf
 import polars as pl
 import pytest
-from species_fixtures import CANFAM3_1, DOG_CALL_CHROMS, synthetic_calls, write_vcf
+from species_fixtures import DOG_CALL_CHROMS, ROS_CFAM_1_0, synthetic_calls, write_vcf
 
 from just_dna_pipelines.annotation import build_from_rows, builds, normalization
 from just_dna_pipelines.annotation.build_from_rows import (
@@ -26,7 +26,7 @@ from just_dna_pipelines.annotation.build_from_rows import (
     UNDECIDED,
     BuildFromRows,
     count_hits,
-    decide_build,
+    settle_build,
     read_build_sites,
     verdict_of,
 )
@@ -141,12 +141,12 @@ def _rows(grch38: int, grch37: int) -> BuildFromRows:
 @pytest.mark.parametrize("build", [TARGET_BUILD, LIFT_SOURCE_BUILD])
 def test_an_unlabelled_file_takes_the_build_its_rows_tell(build: str) -> None:
     hits = (60, 0) if build == TARGET_BUILD else (0, 60)
-    assert decide_build(None, _rows(*hits)) == build
+    assert settle_build(None, _rows(*hits)) == build
 
 
 def test_an_unlabelled_file_whose_rows_do_not_settle_it_is_refused_with_the_counts() -> None:
     with pytest.raises(UnsupportedBuildError) as raised:
-        decide_build(None, _rows(7, 3))
+        settle_build(None, _rows(7, 3))
     said = str(raised.value)
     assert "7 of its rows" in said and f"3 on {LIFT_SOURCE_BUILD}" in said and "not read as GRCh38 on trust" in said
 
@@ -156,7 +156,7 @@ def test_an_unlabelled_file_whose_rows_do_not_settle_it_is_refused_with_the_coun
 )
 def test_a_label_the_rows_contradict_is_refused_naming_both(label: str, hits: tuple[int, int], told: str) -> None:
     with pytest.raises(UnsupportedBuildError) as raised:
-        decide_build(label, _rows(*hits))
+        settle_build(label, _rows(*hits))
     said = str(raised.value)
     assert f"header says {label}" in said and f"rows are on {told}" in said and "60" in said
 
@@ -164,8 +164,8 @@ def test_a_label_the_rows_contradict_is_refused_naming_both(label: str, hits: tu
 @pytest.mark.parametrize("label", [TARGET_BUILD, LIFT_SOURCE_BUILD])
 def test_a_label_the_rows_confirm_or_cannot_judge_stands(label: str) -> None:
     confirming = (60, 0) if label == TARGET_BUILD else (0, 60)
-    assert decide_build(label, _rows(*confirming)) == label
-    assert decide_build(label, _rows(2, 1)) == label
+    assert settle_build(label, _rows(*confirming)) == label
+    assert settle_build(label, _rows(2, 1)) == label
 
 
 def test_no_action_reads_an_unknown_build_as_the_target() -> None:
@@ -374,22 +374,22 @@ def test_a_chip_export_takes_none_of_the_row_check(
 @pytest.mark.parametrize("contig_lengths", [True, False], ids=["lengths", "no-lengths"])
 def test_a_dog_s_file_takes_none_of_the_row_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, contig_lengths: bool) -> None:
     monkeypatch.setattr(normalization, "count_hits", _never)
-    calls = synthetic_calls(CANFAM3_1, DOG_CALL_CHROMS)
-    vcf = write_vcf(tmp_path / "rex.vcf", CANFAM3_1, calls, contig_lengths=contig_lengths)
-    result = normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", species="dog", stated_build="CanFam3.1")
+    calls = synthetic_calls(ROS_CFAM_1_0, DOG_CALL_CHROMS)
+    vcf = write_vcf(tmp_path / "rex.vcf", ROS_CFAM_1_0, calls, contig_lengths=contig_lengths)
+    result = normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", species="dog", stated_build="ROS_Cfam_1.0")
     record = json.loads(result.facet_path.read_text(encoding="utf-8"))
     assert record["species"] == "dog" and "build_from_rows" not in record and result.build_from_rows == {}
     assert record["assembly_label"] not in (TARGET_BUILD, LIFT_SOURCE_BUILD)
 
 
 def test_a_dog_s_file_given_as_a_person_s_is_never_told_a_human_build(tmp_path: Path) -> None:
-    calls = synthetic_calls(CANFAM3_1, DOG_CALL_CHROMS, per_chrom=400)
+    calls = synthetic_calls(ROS_CFAM_1_0, DOG_CALL_CHROMS, per_chrom=400)
     # With the dog's chromosome lengths the header itself says whose file it is.
-    named = write_vcf(tmp_path / "named.vcf", CANFAM3_1, calls)
+    named = write_vcf(tmp_path / "named.vcf", ROS_CFAM_1_0, calls)
     with pytest.raises(UnsupportedBuildError, match="dog assembly"):
         normalize_vcf(named, FILTERS, tmp_path / "out_named", run_tag="t")
     # Without them nothing names it, and its rows hit the shipped table under neither build.
-    bare = write_vcf(tmp_path / "bare.vcf", CANFAM3_1, calls, contig_lengths=False)
+    bare = write_vcf(tmp_path / "bare.vcf", ROS_CFAM_1_0, calls, contig_lengths=False)
     with pytest.raises(UnsupportedBuildError, match="do not settle it") as raised:
         normalize_vcf(bare, FILTERS, tmp_path / "out_bare", run_tag="t")
     assert "0 of its rows hit" in str(raised.value) and f"0 on {LIFT_SOURCE_BUILD}" in str(raised.value)
@@ -426,5 +426,5 @@ def test_the_real_headerless_harvard_file_is_told_grch37() -> None:
     assert counted.verdict == LIFT_SOURCE_BUILD
     assert counted.grch37_hits > 1_000 * MIN_BUILD_HITS
     assert counted.grch38_hits < 0.01 * counted.grch37_hits
-    assert decide_build(None, counted) == LIFT_SOURCE_BUILD
+    assert settle_build(None, counted) == LIFT_SOURCE_BUILD
     assert build_from_rows.verdict_of(counted.grch38_hits, counted.grch37_hits) == counted.verdict
