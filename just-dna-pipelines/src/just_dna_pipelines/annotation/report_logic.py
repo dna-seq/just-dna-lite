@@ -2627,7 +2627,7 @@ def caller_confidence(row: dict) -> Optional[dict]:
         "depth": None if depth is None else int(depth), "genotype_quality": None if gq is None else int(gq),
         "call_quality": qual, "filter": filt or None, "reads_per_letter": per_letter,
         "minor_share": None if share is None else round(share, 3),
-        "phased": "|" in gt, "phase_set": row.get("PS"), "weak": weak,
+        "phased": "|" in gt, "phase_set": row.get("PS"), "gt": gt or None, "weak": weak,
     }
 
 
@@ -4877,6 +4877,75 @@ def inheritance_label(inheritance: str, zygosity: str, conditions: Optional[list
             "per_condition": per_condition}
 
 
+#: What a gene with two different one-copy findings for a recessive condition says, by what the file's phasing settles
+#: (GitHub issue 55: each was labelled "Carrier", twice "not expected to have the condition", while on opposite copies
+#: the two can cause it). ``{gene}`` and ``{others}`` are filled per row.
+_TWO_VARIANT_WORDS = {
+    "unknown": ("Two variants in this gene, one copy of each",
+                "Your file has one copy each of two different variants in {gene} listed as causing a recessive "
+                "condition (this one and {others}). If they sit on different copies of the gene, both copies are "
+                "affected and the condition can appear; if both sit on the same copy, you are a carrier. This file "
+                "does not say which; a clinical test can."),
+    "each_copy": ("Two variants in this gene, one on each copy",
+                  "Your file has two different variants in {gene} listed as causing a recessive condition (this one "
+                  "and {others}), and it places them on different copies of the gene, so both copies are affected "
+                  "and the condition can appear. A clinical test can confirm it."),
+    "same_copy": ("Carrier: two variants on the same copy",
+                  "Your file has two different variants in {gene} listed as causing a recessive condition (this one "
+                  "and {others}), and it places both on the same copy of the gene, so the other copy is intact: "
+                  "usually a carrier, as with one variant."),
+}
+
+
+def _variant_place(v: dict) -> str:
+    """One variant's identity across modules: its position where the row has one, else its rsID, else its key."""
+    if v.get("chrom") and v.get("start") is not None:
+        return f"{v['chrom']}:{v['start']}"
+    return v.get("rsid") or v.get("variant_key") or ""
+
+
+def _alt_copy(v: dict) -> Optional[tuple]:
+    """``(phase set, copy)`` carrying the variant when the caller phased it (``0|1``: copy 1), else None."""
+    caller = v.get("caller") or {}
+    gt = caller.get("gt") or ""
+    sides = gt.split("|")
+    if not caller.get("phased") or caller.get("phase_set") is None or len(sides) != 2:
+        return None
+    carrying = [i for i, side in enumerate(sides) if side not in ("0", ".")]
+    return (caller["phase_set"], carrying[0]) if len(carrying) == 1 else None
+
+
+def apply_two_variant_genes(rows: list[dict]) -> None:
+    """Relabel each read one-copy finding for a recessive condition whose gene has another such finding (GitHub
+    issue 55). Two of them in one gene are not two carrier results: on opposite copies they can cause the condition.
+    The file settles it only when the caller phased every one in one phase set (``same_copy`` or ``each_copy``);
+    otherwise the label says it is not known (``unknown``). One variant listed by several modules counts once
+    (`_variant_place`). Changes each row's ``inheritance`` in place, adding ``two_variants``: the phase verdict and
+    the other variants' names."""
+    by_gene: dict[str, dict[str, list[dict]]] = {}
+    for v in rows:
+        if (v.get("restored") or not v.get("one_copy_pathogenic") or not v.get("gene")
+                or (v.get("inheritance") or {}).get("kind") != "recessive"):
+            continue
+        by_gene.setdefault(v["gene"], {}).setdefault(_variant_place(v), []).append(v)
+    for gene, places in by_gene.items():
+        if len(places) < 2:
+            continue
+        copies = [_alt_copy(vs[0]) for vs in places.values()]
+        phase = "unknown"
+        if all(copies) and len({c[0] for c in copies}) == 1:
+            phase = "same_copy" if len({c[1] for c in copies}) == 1 else "each_copy"
+        names = {place: vs[0].get("rsid") or place for place, vs in places.items()}
+        label, hint = _TWO_VARIANT_WORDS[phase]
+        for place, vs in places.items():
+            others = [name for p, name in names.items() if p != place]
+            words = {"label": label, "hint": hint.format(gene=gene, others=" and ".join(others)),
+                     "kind": "recessive" if phase == "same_copy" else "two_variants",
+                     "two_variants": {"phase": phase, "others": others}}
+            for v in vs:
+                v["inheritance"] = {**v["inheritance"], **words}
+
+
 def medical_sections_first(modules: list[dict]) -> list[dict]:
     """Clinical sections first, then those with a direction (risk or protective), then trait sections.
 
@@ -4987,6 +5056,9 @@ def build_opening_summary(
                     "inheritance": inheritance_label(inheritance_of(_conditions(v)), v["zygosity"], _conditions(v)),
                     "review": None, "in_clinvar": False,
                 })
+                pair = {k: v["inheritance"][k] for k in ("label", "hint", "kind", "two_variants")
+                        if (v.get("inheritance") or {}).get("two_variants")}
+                entry["inheritance"].update(pair)
                 entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
                 # ClinVar is named only for a row its module marks as in ClinVar: from format 0.13 the
                 # pathogenic flag and `clin_sig` mirror whichever source made the call (RM640, RM641; #50).
@@ -5334,6 +5406,11 @@ def build_report_context(
                 other_modules_data.append(mod_data)
 
         other_modules_data = medical_sections_first(other_modules_data)
+        # Two one-copy findings in one recessive gene, across every section of this person (issue 55).
+        apply_two_variant_genes(
+            [v for c in (longevity_data or {}).get("categories", {}).values() for v in c["variants"]]
+            + [v for mod in other_modules_data for v in mod["variants"]]
+        )
 
         # The sample's inferred ancestry, once per normalized file (Anton, 2026-12-14: "why did you not
         # highlight correspondence with it in reports?"). Each section counts its read rows by whether their

@@ -1950,6 +1950,81 @@ def test_a_clinvar_finding_states_the_inheritance_its_condition_names_give(condi
     assert "counsellor" not in shown["hint"] and "doctor" not in shown["hint"]
 
 
+_CF = "Cystic fibrosis, autosomal recessive"
+
+
+def _cf_row(rsid: str, gene: str, start: int, gt: str = "0/1", ps: int | None = None, chrom: str = "7") -> dict:
+    return _summary_row(rsid, gene, ["G", "A"], clin_sig="pathogenic", clinvar=True, phenotype=_CF,
+                        chrom=chrom, start=start, ref="G", alt="A", GT=gt, PS=ps)
+
+
+def _two_variant_summary(*modules: tuple[str, list[dict]]) -> tuple[dict, list[dict]]:
+    """Each module's rows built and relabelled as the report builds them, then At a glance over them."""
+    built = [_summary_module(name, rows) for name, rows in modules]
+    report_logic.apply_two_variant_genes([v for m in built for v in m["variants"]])
+    return report_logic.build_opening_summary(None, built, [], [], {}, {}), built
+
+
+@pytest.mark.parametrize("modules, labels", [
+    # Two different one-copy variants in one recessive gene, unphased: not two carrier results (issue 55).
+    ([("pathogenic", [_cf_row("rs113993960", "CFTR", 117559590), _cf_row("rs75527207", "CFTR", 117587806)])],
+     {"rs113993960": "Two variants in this gene, one copy of each", "rs75527207": "Two variants in this gene, one copy of each"}),
+    # One alone stays a carrier.
+    ([("pathogenic", [_cf_row("rs113993960", "CFTR", 117559590)])],
+     {"rs113993960": "Carrier: recessive condition, one copy"}),
+    # Two in different genes: each its own carrier result.
+    ([("pathogenic", [_cf_row("rs113993960", "CFTR", 117559590), _cf_row("rs80338939", "GJB2", 20189511, chrom="13")])],
+     {"rs113993960": "Carrier: recessive condition, one copy", "rs80338939": "Carrier: recessive condition, one copy"}),
+    # One variant listed by two modules counts once.
+    ([("pathogenic", [_cf_row("rs113993960", "CFTR", 117559590)]), ("cancer", [_cf_row("rs113993960", "CFTR", 117559590)])],
+     {"rs113993960": "Carrier: recessive condition, one copy"}),
+    # Phased in one phase set, on opposite copies: both copies affected.
+    ([("pathogenic", [_cf_row("rs113993960", "CFTR", 117559590, "0|1", 117500000),
+                      _cf_row("rs75527207", "CFTR", 117587806, "1|0", 117500000)])],
+     {"rs113993960": "Two variants in this gene, one on each copy", "rs75527207": "Two variants in this gene, one on each copy"}),
+    # Phased in one phase set, on the same copy: the other copy is intact.
+    ([("pathogenic", [_cf_row("rs113993960", "CFTR", 117559590, "0|1", 117500000),
+                      _cf_row("rs75527207", "CFTR", 117587806, "0|1", 117500000)])],
+     {"rs113993960": "Carrier: two variants on the same copy", "rs75527207": "Carrier: two variants on the same copy"}),
+    # Phased, but in two phase sets: the file does not settle it.
+    ([("pathogenic", [_cf_row("rs113993960", "CFTR", 117559590, "0|1", 117500000),
+                      _cf_row("rs75527207", "CFTR", 117587806, "1|0", 117580000)])],
+     {"rs113993960": "Two variants in this gene, one copy of each", "rs75527207": "Two variants in this gene, one copy of each"}),
+], ids=["two-in-one-gene", "one-alone", "two-genes", "one-in-two-modules", "phased-each-copy", "phased-same-copy",
+        "two-phase-sets"])
+def test_two_variants_in_one_recessive_gene_are_not_two_carrier_results(modules, labels) -> None:
+    """GitHub issue 55: two different one-copy pathogenic CFTR rows were each labelled Carrier and "not expected to
+    have the condition", and nothing said both were in one gene; on opposite copies they can cause it. The summary
+    and every row say the same, the other variant is named, and the badge is a carrier's green only when the file
+    places both on one copy."""
+    s, built = _two_variant_summary(*modules)
+    assert {f["rsid"]: f["inheritance"]["label"] for f in s["clinvar"]} == labels
+    rows = {v["rsid"]: v["inheritance"] for m in built for v in m["variants"]}
+    assert {rsid: i["label"] for rsid, i in rows.items()} == labels
+    for rsid, label in labels.items():
+        pair = rows[rsid].get("two_variants")
+        assert (pair is not None) is label.startswith(("Two variants", "Carrier: two"))
+        if pair:
+            others = set(labels) - {rsid}
+            assert set(pair["others"]) == others and all(o in rows[rsid]["hint"] for o in others)
+            assert "CFTR" in rows[rsid]["hint"]
+            assert (rows[rsid]["kind"] == "recessive") is (pair["phase"] == "same_copy")
+            assert "not expected to have the condition" not in rows[rsid]["hint"]
+    html = _render(other_modules=built, opening_summary=s)
+    for label in set(labels.values()):
+        assert f"{label}</span>" in html
+
+
+def test_an_inferred_or_two_copy_finding_never_pairs_up() -> None:
+    """Only read one-copy findings pair: an inferred row carries no reading, and two copies of one variant is
+    already the recessive label's own case."""
+    hom = _cf_row("rs75527207", "CFTR", 117587806)
+    hom["genotype"] = ["A", "A"]
+    s, _ = _two_variant_summary(("pathogenic", [_cf_row("rs113993960", "CFTR", 117559590), hom]))
+    assert {f["rsid"]: f["inheritance"]["label"] for f in s["clinvar"]} == {
+        "rs113993960": "Carrier: recessive condition, one copy", "rs75527207": "Recessive condition, two copies"}
+
+
 def test_an_opening_summary_with_no_finding_says_so_and_still_lists_every_section() -> None:
     trait = _summary_module("bigfive", [_summary_row("rs1", "G", ["A", "T"], weight=0.2, state="significant",
                                                      direction="unknown", flags=["tier:S"])])
