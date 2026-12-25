@@ -24,7 +24,7 @@ from just_dna_pipelines.annotation.module_prs import (
 )
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
 from just_dna_pipelines.annotation.report_logic import build_prs_section, merge_prs_rows, place_requested_scores
-from just_dna_pipelines.prs_files import normalize_pgs_ids
+from just_dna_pipelines.prs_files import PRS_CHUNK_SIZE_ENV, normalize_pgs_ids, prs_chunk_size
 
 
 def _pgs(rows: list[dict]) -> pl.DataFrame:
@@ -408,3 +408,113 @@ def test_an_exome_and_a_chip_are_judged_by_one_rule(tmp_path: Path, just_prs: _J
     assert (as_chip["percentile"], as_chip["score"]) == (as_exome["percentile"], as_exome["score"])
     assert (as_chip["percentile"] == 98.55) is shown
     assert "genotyping chip" in as_chip["percentile_caveat"] and "genotyping chip" not in as_exome["percentile_caveat"]
+
+
+# --- Scoring in bounded chunks (Anton, 2026-12-25: never "hundreds of PRS-es together") -----------------------
+
+
+def _ids(count: int) -> list[str]:
+    return [f"PGS{n:06d}" for n in range(1, count + 1)]
+
+
+class _Recording:
+    """Scores every id it is given, remembering each call; `fail_on` (1-based call numbers) raise instead."""
+
+    def __init__(self, fail_on: tuple[int, ...] = (), error: BaseException | None = None) -> None:
+        self.calls: list[list[str]] = []
+        self.fail_on = fail_on
+        self.error = error or OSError("scoring file unreachable")
+
+    def __call__(self, normalized: Path, ids: list[str], ancestry: str) -> list[dict]:
+        self.calls.append(list(ids))
+        if len(self.calls) in self.fail_on:
+            raise self.error
+        return [_scored(i) for i in ids]
+
+
+def test_ids_are_scored_in_chunks_of_the_set_size_and_progress_follows_each(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sample, ids, scorer = _sample(tmp_path), _ids(45), _Recording()
+    progress: list[tuple[int, int]] = []
+    scored = module_prs.score_ids_cached(sample, ids, "EUR", scorer, on_progress=lambda d, t: progress.append((d, t)))
+    assert scorer.calls == [ids[:20], ids[20:40], ids[40:]]                      # the default: 20 a chunk
+    assert [i for call in scorer.calls for i in call] == ids                     # every id once, in order
+    assert progress == [(0, 45), (20, 45), (40, 45), (45, 45)]
+    assert list(scored.rows) == ids and scored.unscored == {}
+
+    monkeypatch.setenv(PRS_CHUNK_SIZE_ENV, "7")
+    other = _Recording()
+    (sample / "user_vcf_normalized.parquet").write_bytes(b"another file")        # nothing cached for it
+    module_prs.score_ids_cached(sample, ids, "EUR", other)
+    assert [len(call) for call in other.calls] == [7, 7, 7, 7, 7, 7, 3]
+    assert prs_chunk_size() == 7
+
+
+@pytest.mark.parametrize("raw, size", [("", 20), ("1", 1), ("0", 1), ("-3", 20), ("big", 20), (" 50 ", 50)])
+def test_the_chunk_size_is_read_from_the_setting(monkeypatch: pytest.MonkeyPatch, raw: str, size: int) -> None:
+    monkeypatch.setenv(PRS_CHUNK_SIZE_ENV, raw)
+    assert prs_chunk_size() == size
+
+
+def test_a_chunk_that_fails_costs_only_its_own_ids_and_the_next_run_scores_just_those(tmp_path: Path) -> None:
+    sample, ids = _sample(tmp_path), _ids(45)
+    scorer = _Recording(fail_on=(2,))
+    progress: list[tuple[int, int]] = []
+    scored = module_prs.score_ids_cached(sample, ids, "EUR", scorer, on_progress=lambda d, t: progress.append((d, t)))
+    assert len(scorer.calls) == 3                                                # the chunk after the failure ran
+    assert list(scored.rows) == ids[:20] + ids[40:]
+    assert scored.unscored == {i: "OSError: scoring file unreachable" for i in ids[20:40]}
+    assert progress[-1] == (45, 45)                                              # every id is settled, scored or not
+    cached = {p.stem for p in (sample / module_prs.PRS_SCORES_DIRNAME).glob("*.json")}
+    assert cached == set(ids[:20] + ids[40:])                                    # a failure is never cached
+
+    again = _Recording()
+    resumed = module_prs.score_ids_cached(sample, ids, "EUR", again)
+    assert again.calls == [ids[20:40]]                                           # only what was lost
+    assert list(resumed.rows) == ids and resumed.unscored == {}
+
+
+def test_a_run_stopped_between_chunks_keeps_the_chunks_it_finished(tmp_path: Path) -> None:
+    """The worker killed mid-job (a cancel, the machine going down): `SystemExit` stands in for it."""
+    sample, ids = _sample(tmp_path), _ids(45)
+    with pytest.raises(SystemExit):
+        module_prs.score_ids_cached(sample, ids, "EUR", _Recording(fail_on=(3,), error=SystemExit(1)))
+    assert {p.stem for p in (sample / module_prs.PRS_SCORES_DIRNAME).glob("*.json")} == set(ids[:40])
+    again = _Recording()
+    assert list(module_prs.score_ids_cached(sample, ids, "EUR", again).rows) == ids
+    assert again.calls == [ids[40:]]
+
+
+def test_a_failure_of_the_very_first_chunk_is_raised_as_one_batch_failing_was(tmp_path: Path) -> None:
+    sample, scorer = _sample(tmp_path), _Recording(fail_on=(1,))
+    with pytest.raises(OSError, match="scoring file unreachable"):
+        module_prs.score_ids_cached(sample, _ids(45), "EUR", scorer)
+    assert len(scorer.calls) == 1                                                # nothing works: do not go on
+
+
+def test_a_modules_own_scores_and_a_runs_requested_ones_take_the_chunked_path(tmp_path: Path) -> None:
+    sample, ids = _sample(tmp_path), _ids(45)
+    declared = declared_scores(_pgs([{**CAD, "pgs_id": i} for i in ids]))
+    scorer = _Recording()
+    rows = scored_rows(sample, "big_panel", declared, "EUR", scorer)
+    assert [len(call) for call in scorer.calls] == [20, 20, 5]
+    assert rows == [_scored(i) for i in ids]                                     # the rows the scorer gave, unchanged
+    assert scored_rows(sample, "big_panel", declared, "EUR", scorer) == rows and len(scorer.calls) == 3
+
+    requested = _Recording()
+    asked = _ids(50)                                                             # 45 of them scored just above
+    shown = requested_prs_rows(sample, asked, "EUR", requested)
+    assert requested.calls == [asked[45:]]                                       # one cache for every path
+    assert [r["pgs_id"] for r in shown] == asked
+
+    (tmp_path / "second").mkdir()
+    interrupted = _sample(tmp_path / "second")
+    stopped = module_prs_for_report(interrupted, "big_panel", _pgs([{**CAD, "pgs_id": i} for i in ids]), "EUR",
+                                    _Recording(fail_on=(2,)))
+    assert [r["status"] for r in stopped] == ["assessed"] * 20 + ["not_assessed"] * 20 + ["assessed"] * 5
+    assert {r["reason"] for r in stopped[20:40]} == {"not scored for this file"}
+    assert not (interrupted / MODULE_PRS_DIRNAME / "big_panel.json").exists()    # an error is not the last word
+    retry = _Recording()
+    whole = module_prs_for_report(interrupted, "big_panel", _pgs([{**CAD, "pgs_id": i} for i in ids]), "EUR", retry)
+    assert retry.calls == [ids[20:40]] and [r["status"] for r in whole] == ["assessed"] * 45
+    assert (interrupted / MODULE_PRS_DIRNAME / "big_panel.json").exists()

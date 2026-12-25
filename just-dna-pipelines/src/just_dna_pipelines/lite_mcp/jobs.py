@@ -11,6 +11,13 @@ the shared ``DAGSTER_HOME`` either way.
 The worker is a fresh interpreter started with ``sys.executable -m`` — never a fork of this
 process, which has already used Polars (see "Process Model & Fork Safety" in AGENTS.md), and never
 a console-script wrapper (locked-down Windows refuses to execute those).
+
+**One queue for heavy jobs** (Anton, 2026-12-25: scores "should be managed somehow ... to avoid running hundreds of
+PRS-es together to overflow memory"). Every worker calls `take_turn` before it does anything: a job of a kind in
+`HEAVY_KINDS` starts only when fewer than `max_heavy_jobs()` (`JUST_DNA_MAX_HEAVY_JOBS`, default 1) heavy jobs are
+ahead of it, in creation order, and until then stays `queued` with its place in ``job.json`` (`queue_position`,
+`queued_behind`). Measured on a whole genome: one batch of polygenic scores peaks near 3 GB however many ids it
+holds, and two side by side take that each and run 2.2 times slower each, so running them together buys nothing.
 """
 
 from __future__ import annotations
@@ -19,6 +26,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,6 +53,32 @@ MODULE_BUILD_WORKER_MODULE = "just_dna_pipelines.lite_mcp.module_build_worker"
 VCF_EXPORT_WORKER_MODULE = "just_dna_pipelines.lite_mcp.vcf_export_worker"
 JobKind = Literal["annotation", "comparison", "download", "prs", "prediction", "module_build", "vcf_export", "ancestry", "kinship"]
 
+#: The kinds that wait for a slot (`take_turn`), each for what it holds while it runs:
+#: `annotation` normalizes a whole-genome VCF (the reason jobs queued in the first place: two at once is how a
+#: laptop swaps); `prs` peaks near 3 GB per batch whatever its size (measured, 2026-12-25); `prediction` holds
+#: 3.3 GB and every core for minutes a variant; `vcf_export` reads every call of a genome (it once held 48 GB);
+#: `ancestry` and `comparison` each read whole samples and hold a core for minutes; `module_build` resolves a spec
+#: against the Ensembl snapshot in DuckDB (not measured: counted as heavy to stay safe).
+#: `download` only waits on the network, so it neither waits nor makes another job wait.
+HEAVY_KINDS: frozenset[str] = frozenset(
+    {"annotation", "comparison", "prs", "prediction", "module_build", "vcf_export", "ancestry"})
+MAX_HEAVY_JOBS_ENV = "JUST_DNA_MAX_HEAVY_JOBS"
+DEFAULT_MAX_HEAVY_JOBS = 1
+#: How often a waiting worker looks again (`JUST_DNA_JOB_POLL_SECONDS` overrides, for tests).
+POLL_SECONDS = 3.0
+POLL_SECONDS_ENV = "JUST_DNA_JOB_POLL_SECONDS"
+#: A job recorded this long ago that still names no worker process has none (the spawn failed between the two
+#: writes, or it was recorded by `new_*_job` and never started): it holds no place in the queue.
+SPAWN_GRACE_SECONDS = 60.0
+
+
+class Progress(BaseModel):
+    """How far a sample's work has come, in whole units: a PRS job's ids settled out of the ids asked."""
+
+    done: int = Field(ge=0)
+    total: int = Field(ge=0)
+    unit: str = "scores"
+
 
 class SampleRun(BaseModel):
     requested: str = Field(description="The sample as the caller named it: id, alias, or VCF path")
@@ -55,6 +89,8 @@ class SampleRun(BaseModel):
     error: Optional[str] = None
     started_at: Optional[str] = None
     finished_at: Optional[str] = None
+    progress: Optional[Progress] = Field(None, description="A PRS job: ids settled for this sample (cached, scored "
+                                         "or found unscorable) out of the ids asked, moving after each chunk")
 
 
 class JobRequest(BaseModel):
@@ -179,6 +215,11 @@ class JobRecord(BaseModel):
     output_path: Optional[str] = Field(
         None, description="A comparison's or a prediction's report, a built module's directory, or a VCF export's "
                           "folder, once written")
+    queue_position: Optional[int] = Field(
+        None, description="While the job waits for a heavy-job slot: 1 when it is the next to start. None once it "
+                          "runs or ends, and for a kind that never waits")
+    queued_behind: list[str] = Field(default_factory=list,
+                                     description="The jobs it waits for, in the order they started or will start")
 
 
 def utc_now() -> str:
@@ -260,6 +301,7 @@ def reconcile(record: JobRecord) -> JobRecord:
         record.status = "failed"
         record.error = record.error or f"worker process {pid} exited without finishing; see {record.log_path}"
         record.finished_at = record.finished_at or utc_now()
+        record.queue_position, record.queued_behind = None, []
         for sample in record.samples:
             if sample.status in ("queued", "preparing", "running"):
                 sample.status = "failed"
@@ -279,6 +321,77 @@ def list_jobs(limit: int = 20) -> list[JobRecord]:
 
 def active_jobs() -> list[JobRecord]:
     return [r for r in list_jobs(limit=200) if r.status in ACTIVE]
+
+
+def max_heavy_jobs() -> int:
+    """How many heavy jobs may run at once: `JUST_DNA_MAX_HEAVY_JOBS`, at least 1; 1 when unset or not a number."""
+    raw = os.environ.get(MAX_HEAVY_JOBS_ENV, "").strip()
+    return max(1, int(raw)) if raw.isdigit() else DEFAULT_MAX_HEAVY_JOBS
+
+
+def _poll_seconds() -> float:
+    raw = os.environ.get(POLL_SECONDS_ENV, "").strip()
+    return float(raw) if raw.replace(".", "", 1).isdigit() else POLL_SECONDS
+
+
+def _created(record: JobRecord) -> tuple[datetime, str]:
+    """The queue's order: when the job was recorded, the id settling a tie."""
+    return datetime.fromisoformat(record.created_at), record.job_id
+
+
+def _in_queue(record: JobRecord) -> bool:
+    """Whether an active job holds or awaits a heavy slot: a heavy kind with a worker, or recorded so recently that
+    its worker may not have been started yet."""
+    if record.kind not in HEAVY_KINDS:
+        return False
+    if worker_pid(record) is not None:
+        return True
+    age = (datetime.now(timezone.utc) - datetime.fromisoformat(record.created_at)).total_seconds()
+    return age < SPAWN_GRACE_SECONDS
+
+
+def heavy_jobs_ahead(record: JobRecord) -> list[JobRecord]:
+    """The heavy jobs *record* waits for, in order: those running, and those recorded before it that still wait.
+    A job whose worker died is reconciled to `failed` by the listing, so it is never among them."""
+    mine = _created(record)
+    ahead = [j for j in active_jobs()
+             if j.job_id != record.job_id and _in_queue(j) and (j.status == "running" or _created(j) < mine)]
+    return sorted(ahead, key=_created)
+
+
+def _mark_canceled(record: JobRecord) -> None:
+    record.status = "canceled"
+    record.finished_at = utc_now()
+    record.queue_position, record.queued_behind = None, []
+    for sample in record.samples:
+        if sample.status in ("queued", "preparing", "running"):
+            sample.status = "canceled"
+
+
+def take_turn(job_directory: Path) -> bool:
+    """A worker's first call: record its pid, then wait until the job may start. A heavy job (`HEAVY_KINDS`) waits
+    while `max_heavy_jobs()` or more heavy jobs are ahead of it, writing its place to ``job.json`` whenever it
+    changes; any other kind starts at once. False when the job was cancelled while it waited: it is then recorded
+    as `canceled` and the worker has nothing to run."""
+    record = read_job_at(job_directory)
+    record.pid = os.getpid()
+    save_job(record)
+    if record.kind not in HEAVY_KINDS:
+        return True
+    while True:
+        if cancel_marker(job_directory).exists():
+            _mark_canceled(record)
+            save_job(record)
+            return False
+        ahead = [j.job_id for j in heavy_jobs_ahead(record)]
+        waiting = len(ahead) - max_heavy_jobs() + 1
+        position, behind = (waiting, ahead) if waiting > 0 else (None, [])
+        if (record.queue_position, record.queued_behind) != (position, behind):
+            record.queue_position, record.queued_behind = position, behind
+            save_job(record)
+        if position is None:
+            return True
+        time.sleep(_poll_seconds())
 
 
 def _detached_kwargs() -> dict[str, object]:
@@ -543,11 +656,7 @@ def cancel_job(job_id: str) -> JobRecord:
             except psutil.NoSuchProcess:
                 pass
     record = read_job(job_id)
-    record.status = "canceled"
-    record.finished_at = utc_now()
-    for sample in record.samples:
-        if sample.status in ("queued", "preparing", "running"):
-            sample.status = "canceled"
+    _mark_canceled(record)
     save_job(record)
     return record
 

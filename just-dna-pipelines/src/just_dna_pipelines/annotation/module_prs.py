@@ -31,7 +31,7 @@ from just_prs.prs_catalog import PRSCatalog
 
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, CallsetScope, chip_refusal, detect_callset_scope
-from just_dna_pipelines.prs_files import normalize_pgs_ids
+from just_dna_pipelines.prs_files import normalize_pgs_ids, prs_chunk_size
 from just_dna_pipelines.sample_ancestry import ancestry_text
 
 MODULE_PRS_DIRNAME = "module_prs"
@@ -59,6 +59,8 @@ PRS_SCORES_DIRNAME = "prs_scores"
 #: `variants_matched`, `variants_total`, `reference_panel_ancestry`, `trait_reported`, `curation_status`,
 #: `higher_percentile_means`. An id it could not score is left out.
 Scorer = Callable[[Path, list[str], str], list[dict]]
+#: Told how many of the ids asked are settled (cached, scored or found unscorable) and how many were asked.
+ProgressCallback = Callable[[int, int], None]
 #: A scorer's row for an id it could not score carries only ``pgs_id`` and this key, the reason in just-prs's words
 #: (its batch outcome's error), so a job can say why instead of "not scored" (report-ui-builder, 2026-12-22:
 #: PGS000027 left a cohort job "succeeded" with no trace but the id's absence).
@@ -429,8 +431,15 @@ def _scored_rows_at(sample_dir: Path, cache: Path, declared: list[dict], ancestr
         record = json.loads(cache.read_text(encoding="utf-8"))
         if record.get("key") == key:
             return record["rows"]
+    # Scored in bounded chunks, each id cached on its own as it is scored (`score_ids_cached`), so a run that
+    # stops halfway keeps what it had and the next one scores only the rest.
     with start_action(action_type="module_prs:score", module=label, pgs_ids=ids, ancestry=ancestry):
-        rows = scored_only((scorer or just_prs_scorer)(normalized, ids, ancestry))
+        scored = score_ids_cached(sample_dir, ids, ancestry, scorer)
+    rows = [{k: v for k, v in scored.rows[i].items() if k != "ancestry"} for i in ids if i in scored.rows]
+    if scored.failed_chunks:
+        # Some ids were lost to an error, not to the scorer's own answer: show what was scored, and leave this
+        # file unwritten so the next report scores the lost ids (the others are cached one by one).
+        return rows
     # Scoring may have pulled newer distributions: store the key as they now are on disk.
     key = {**key, "reference": reference_key()}
     cache.parent.mkdir(parents=True, exist_ok=True)
@@ -618,12 +627,19 @@ class ScoredIds(BaseModel):
 
     rows: dict[str, dict] = Field(default_factory=dict, description="Id -> its row, the ancestry under `ancestry`")
     unscored: dict[str, str] = Field(default_factory=dict, description="Id -> why it was not scored")
+    failed_chunks: int = Field(0, description="Chunks that raised: their ids are unscored for now, not for good")
 
 
 def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
-                     scorer: Optional[Scorer] = None) -> ScoredIds:
-    """Each id's row for this sample, scoring in one batch only the ids not cached for this ancestry, and caching
-    each one in its own file. An id the scorer could not score is named with its reason, never cached.
+                     scorer: Optional[Scorer] = None, on_progress: Optional[ProgressCallback] = None) -> ScoredIds:
+    """Each id's row for this sample, scoring only the ids not cached for this ancestry, in chunks of
+    `prs_chunk_size()` ids, and caching each one in its own file before the next chunk starts. An id the scorer
+    could not score is named with its reason, never cached. The one path every scoring takes: a PRS job, a
+    module's own scores at report time and the scores a run asks for by id.
+
+    A chunk that raises costs only its own ids, each named with the error: the chunks before it are already on
+    disk and the ones after it still run. When the very first chunk raises, nothing in this call has worked and
+    the error is raised as before. *on_progress* is called once the cache is read and after every chunk.
     FileNotFoundError without a normalized parquet (nothing to score)."""
     normalized = sample_dir / NORMALIZED_PARQUET_NAME
     if not normalized.exists():
@@ -632,10 +648,24 @@ def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
     found = {i: r for i in ids if (r := cached_score(sample_dir, i)) is not None and r["ancestry"] == ancestry}
     missing = [i for i in ids if i not in found]
     unscored: dict[str, str] = {}
-    if missing:
-        with start_action(action_type="module_prs:score_ids", pgs_ids=missing, ancestry=ancestry):
-            rows = (scorer or just_prs_scorer)(normalized, missing, ancestry)
-        unscored = {r["pgs_id"]: str(r[UNSCORED_KEY]) for r in rows if UNSCORED_KEY in r}
+    failed_chunks = 0
+    size = prs_chunk_size()
+    if on_progress is not None:
+        on_progress(len(found), len(ids))
+    for number, begin in enumerate(range(0, len(missing), size)):
+        chunk = missing[begin:begin + size]
+        try:
+            with start_action(action_type="module_prs:score_ids", pgs_ids=chunk, ancestry=ancestry,
+                              chunk=number + 1, chunks=-(-len(missing) // size)):
+                rows = (scorer or just_prs_scorer)(normalized, chunk, ancestry)
+        except Exception as exc:  # noqa: BLE001 - one chunk's failure must not cost the chunks around it
+            if number == 0:
+                raise
+            log_message(message_type="module_prs:chunk_failed", pgs_ids=chunk, error=f"{type(exc).__name__}: {exc}")
+            unscored.update({i: f"{type(exc).__name__}: {exc}" for i in chunk})
+            failed_chunks += 1
+            rows = []
+        unscored.update({r["pgs_id"]: str(r[UNSCORED_KEY]) for r in rows if UNSCORED_KEY in r})
         key = _score_cache_key(normalized)
         folder = sample_dir / PRS_SCORES_DIRNAME
         folder.mkdir(parents=True, exist_ok=True)
@@ -645,6 +675,9 @@ def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
             tmp.write_text(json.dumps({"key": key, "ancestry": ancestry, "row": row}, indent=1), encoding="utf-8")
             tmp.replace(cache)
             found[row["pgs_id"]] = {**row, "ancestry": ancestry}
+        if on_progress is not None:
+            on_progress(min(len(ids), len(found) + sum(1 for i in missing[:begin + size] if i not in found)), len(ids))
     returned = {i: found[i] for i in ids if i in found}
     return ScoredIds(rows=returned, unscored={i: unscored.get(i, "the scorer returned no result for it")
-                                              for i in ids if i not in returned})
+                                              for i in ids if i not in returned},
+                     failed_chunks=failed_chunks)

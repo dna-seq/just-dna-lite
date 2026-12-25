@@ -18,7 +18,7 @@ from eliot import start_action
 from just_dna_pipelines.annotation.module_prs import NORMALIZED_PARQUET_NAME
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.annotation.vcf_export_logic import VCF_EXPORTS_DIRNAME, export_sample_vcfs
-from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now
+from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now, take_turn
 from just_dna_pipelines.runtime import load_env
 
 
@@ -57,7 +57,8 @@ def run_export(job_dir: Path) -> JobRecord:
 
 def main(job_dir: Path) -> int:
     load_env()
-    run_export(job_dir)
+    if take_turn(job_dir):
+        run_export(job_dir)
     return 0
 
 

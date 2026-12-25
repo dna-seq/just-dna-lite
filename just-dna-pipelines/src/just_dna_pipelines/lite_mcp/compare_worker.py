@@ -19,7 +19,7 @@ from pathlib import Path
 from eliot import start_action
 
 from just_dna_pipelines.annotation.compare_report import ModuleVersionMismatch, write_comparison
-from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now
+from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now, take_turn
 from just_dna_pipelines.runtime import load_env
 
 MISMATCH_PREFIX = "Module versions differ between samples: "
@@ -70,7 +70,8 @@ def run_comparison(job_dir: Path) -> JobRecord:
 
 def main(job_dir: Path) -> int:
     load_env()
-    run_comparison(job_dir)
+    if take_turn(job_dir):
+        run_comparison(job_dir)
     return 0
 
 

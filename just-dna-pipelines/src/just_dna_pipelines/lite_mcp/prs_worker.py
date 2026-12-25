@@ -3,8 +3,9 @@
 A PRS job scores PGS Catalog ids for each of a cohort's people (RM20 part d; Anton, 2026-12-21: a cohort has the
 same parts as a sample, its polygenic scores among them). Each person is read against their own inferred
 superpopulation (`sample_ancestry`, cached beside the sample; EUR when inconclusive, as the report does) and each
-score is cached in its own file (`module_prs.score_ids_cached`), so a person already scored for an id is not scored
-again and two cohorts never overwrite each other. Scoring is about 40 s a score uncached, hence a worker. Like the
+score is cached in its own file (`module_prs.score_ids_cached`, in chunks of `prs_files.prs_chunk_size()` ids), so a
+person already scored for an id is not scored again, a job stopped halfway keeps its finished chunks, and two cohorts
+never overwrite each other. The job waits its turn among the heavy jobs first (`jobs.take_turn`). Scoring is about 40 s a score uncached, hence a worker. Like the
 other workers it owns ``job.json``; each person is an entry, so one that fails names its reason and the rest go on.
 """
 
@@ -14,19 +15,30 @@ import os
 import sys
 import traceback
 from pathlib import Path
+from typing import Optional
 
 from eliot import start_action
 
-from just_dna_pipelines.annotation.module_prs import score_ids_cached
-from just_dna_pipelines.lite_mcp.jobs import JobRecord, cancel_marker, read_job_at, save_job, utc_now
+from just_dna_pipelines.annotation.module_prs import Scorer, score_ids_cached
+from just_dna_pipelines.lite_mcp.jobs import (
+    JobRecord,
+    Progress,
+    SampleRun,
+    cancel_marker,
+    read_job_at,
+    save_job,
+    take_turn,
+    utc_now,
+)
 from just_dna_pipelines.runtime import load_env
 from just_dna_pipelines.sample_ancestry import sample_ancestry, usable_superpopulation
 
 DEFAULT_ANCESTRY = "EUR"
 
 
-def run_prs(job_dir: Path) -> JobRecord:
-    """Score the job's ids for each of its samples, recording each state change in its ``job.json``."""
+def run_prs(job_dir: Path, scorer: Optional[Scorer] = None) -> JobRecord:
+    """Score the job's ids for each of its samples, recording each state change in its ``job.json``: a sample's
+    `progress` moves after every chunk of ids (`score_ids_cached`), each chunk cached before the next starts."""
     record = read_job_at(job_dir)
     if record.kind != "prs" or record.prs is None:
         raise ValueError(f"job {record.job_id} is not a PRS job")
@@ -49,7 +61,8 @@ def run_prs(job_dir: Path) -> JobRecord:
             try:
                 sample_dir = Path(folder)
                 ancestry = usable_superpopulation(sample_ancestry(sample_dir)) or DEFAULT_ANCESTRY
-                scored = score_ids_cached(sample_dir, request.pgs_ids, ancestry)
+                scored = score_ids_cached(sample_dir, request.pgs_ids, ancestry, scorer,
+                                          on_progress=_progress_writer(record, sample))
             except Exception as exc:  # one person's failure must not stop the others; each says why
                 traceback.print_exc()
                 sample.status = "failed"
@@ -78,9 +91,18 @@ def run_prs(job_dir: Path) -> JobRecord:
     return record
 
 
+def _progress_writer(record: JobRecord, sample: SampleRun):
+    """Write a sample's progress to the job as scoring reports it."""
+    def write(done: int, total: int) -> None:
+        sample.progress = Progress(done=done, total=total)
+        save_job(record)
+    return write
+
+
 def main(job_dir: Path) -> int:
     load_env()
-    run_prs(job_dir)
+    if take_turn(job_dir):
+        run_prs(job_dir)
     return 0
 
 

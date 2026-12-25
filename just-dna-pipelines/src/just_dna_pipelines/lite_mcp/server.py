@@ -46,7 +46,7 @@ from just_dna_pipelines.lite_mcp.samples import SampleDetails, SampleDetailsChan
 from just_dna_pipelines.lite_mcp.catalog import InstallError, InstallResult, ModuleSummary, SampleListing
 from just_dna_pipelines.lite_mcp.jobs import JobRecord, JobRequest, results_dir
 from just_dna_pipelines.lite_mcp.validation import SampleInput, ValidationReport, validate_module_run
-from just_dna_pipelines.prs_files import normalize_pgs_ids
+from just_dna_pipelines.prs_files import check_pgs_id_count, normalize_pgs_ids
 from just_dna_pipelines.species import UnknownSpecies
 from just_dna_pipelines.urls import resolve_dagster_web_public_url
 
@@ -239,6 +239,14 @@ class JobView(BaseModel):
     dagster_ui: str
     output_path: Optional[str] = Field(
         None, description="A comparison's or a prediction's report, or a built module's directory, once written")
+    queue_position: Optional[int] = Field(
+        None, description="Set while the job is `queued` behind other heavy jobs (at most JUST_DNA_MAX_HEAVY_JOBS, "
+                          "default 1, run at once): 1 when it is the next to start. Null once it runs or ends, and "
+                          "for a download, which never waits")
+    queued_behind: list[str] = Field(default_factory=list, description="The job ids it waits for, in start order")
+    progress: Optional[jobs.Progress] = Field(
+        None, description="A `prs` job: score ids settled (cached, scored or found unscorable) out of those asked, "
+                          "summed over the samples it scores; each sample carries its own under `progress`")
 
 
 def _dagster_steps(instance: DagsterInstance, run_id: str) -> dict[str, Any]:
@@ -285,6 +293,7 @@ def _view(record: JobRecord, log_lines: int = 0, instance: Optional[DagsterInsta
             "status": s.status,
             "run_id": s.run_id,
             "error": s.error,
+            "progress": s.progress.model_dump() if s.progress is not None else None,
         }
         if s.status == "running" and s.run_id:
             instance = instance or DagsterInstance.get()
@@ -314,7 +323,19 @@ def _view(record: JobRecord, log_lines: int = 0, instance: Optional[DagsterInsta
         log_tail=_tail(Path(record.log_path), log_lines),
         dagster_ui=resolve_dagster_web_public_url(),
         output_path=record.output_path,
+        queue_position=record.queue_position,
+        queued_behind=record.queued_behind,
+        progress=_job_progress(record),
     )
+
+
+def _job_progress(record: JobRecord) -> Optional[jobs.Progress]:
+    """A PRS job's progress over all the samples it scores; a sample not started yet counts its ids as not done."""
+    if record.kind != "prs" or record.prs is None:
+        return None
+    scored = [s for s in record.samples if s.status != "skipped"]
+    return jobs.Progress(done=sum(s.progress.done for s in scored if s.progress is not None),
+                         total=len(record.prs.pgs_ids) * len(scored))
 
 
 def _job(job_id: str) -> JobRecord:
@@ -349,6 +370,7 @@ def start_annotation(
         raise _fail(f"Unknown module(s): {', '.join(unknown)}. Call list_modules (or install_module first).")
     try:
         scores = normalize_pgs_ids(pgs_ids)
+        check_pgs_id_count(scores)
     except ValueError as exc:
         raise _fail(str(exc)) from exc
     # A module runs only on its own species (RM22); refused here, before any job exists.
@@ -404,8 +426,9 @@ async def wait_for_job(
     while record.status in jobs.ACTIVE and loop.time() < deadline:
         finished = sum(1 for s in record.samples if s.status not in ("queued", "preparing", "running"))
         current = next((s for s in record.samples if s.status in ("preparing", "running")), None)
+        waiting = f" (place {record.queue_position} in the queue)" if record.queue_position else ""
         message = (
-            f"{record.status}: {finished}/{total} genomes done"
+            f"{record.status}{waiting}: {finished}/{total} genomes done"
             + (f", now {current.sample_id or current.requested} ({current.status})" if current else "")
         )
         await ctx.report_progress(progress=finished, total=total, message=message)
@@ -825,10 +848,12 @@ def get_sample_scores(user: USER, sample: str) -> CohortPrs:
 def score_cohort(
     user: USER,
     cohort_id: COHORT_ID,
-    pgs_ids: Annotated[list[str], Field(description="PGS Catalog ids (PGS and six digits), from search_prs_scores", min_length=1, max_length=cohort_ops.PRS_JOB_MAX_IDS)],
+    pgs_ids: Annotated[list[str], Field(description="PGS Catalog ids (PGS and six digits), from search_prs_scores", min_length=1)],
 ) -> JobView:
-    """Score the ids for every member in a worker process, each against their own inferred ancestry (about 40 s
-    a score the first time); returns the job at once. Follow it with wait_for_job, then get_cohort_scores."""
+    """Score the ids for every member in a worker process, each against their own inferred ancestry; returns the
+    job at once. It waits its turn behind other heavy jobs (`queue_position`), then scores in chunks (`progress`).
+    A request names at most JUST_DNA_PRS_MAX_IDS ids (200): send a larger set as several requests. Follow it with
+    wait_for_job, then get_cohort_scores."""
     _refuse_on_demo('Scoring polygenic scores')
     with _ops():
         return _view(cohort_ops.start_cohort_scoring(user, cohort_id, pgs_ids))
@@ -838,7 +863,7 @@ def score_cohort(
 def score_sample(
     user: USER,
     sample: str,
-    pgs_ids: Annotated[list[str], Field(description="PGS Catalog ids, from search_prs_scores", min_length=1, max_length=cohort_ops.PRS_JOB_MAX_IDS)],
+    pgs_ids: Annotated[list[str], Field(description="PGS Catalog ids, from search_prs_scores", min_length=1)],
 ) -> JobView:
     """Score the ids for one genome in a worker process, as score_cohort does for a cohort; returns the job."""
     _refuse_on_demo('Scoring polygenic scores')

@@ -28,7 +28,7 @@ from just_dna_pipelines.annotation.resources import (
 )
 from just_dna_pipelines.lite_mcp.samples import vcf_species
 from just_dna_pipelines.module_config import get_immutable_config
-from just_dna_pipelines.prs_files import normalize_pgs_ids
+from just_dna_pipelines.prs_files import check_pgs_id_count, normalize_pgs_ids
 from just_dna_pipelines.runtime import load_env
 from just_dna_pipelines.urls import resolve_dagster_web_public_url
 
@@ -250,6 +250,7 @@ def annotate(
 
     try:
         pgs_ids = normalize_pgs_ids(pgs or [])
+        check_pgs_id_count(pgs_ids)
     except ValueError as exc:
         raise typer.BadParameter(str(exc), param_hint="--pgs") from exc
 

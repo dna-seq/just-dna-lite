@@ -25,13 +25,11 @@ from just_dna_pipelines.lite_mcp.catalog import SampleInfo
 from just_dna_pipelines.lite_mcp.cohorts import COHORT_ID_PATTERN, Cohort, CohortNotFound, CohortState, NoPreviousCohort
 from just_dna_pipelines.lite_mcp.examples import UnknownExample
 from just_dna_pipelines.lite_mcp.jobs import ComparisonRequest, DownloadRequest, JobRecord, PrsRequest
-from just_dna_pipelines.prs_files import normalize_pgs_ids
+from just_dna_pipelines.prs_files import check_pgs_id_count, normalize_pgs_ids
 from just_dna_pipelines.species import Capability, capability_refusal, comparison_refusal
 
 COHORT_NAME_MAX = 80
 COHORT_DESCRIPTION_MAX = 4000
-#: Ids one PRS job scores for every member.
-PRS_JOB_MAX_IDS = 50
 #: A chart's ids: one trait's scores, however many the cohort has scored over time (height had 279 in the catalog).
 CHART_MAX_PGS_IDS = 300
 
@@ -308,6 +306,18 @@ def _pgs_ids(pgs_ids: list[str], limit: int) -> list[str]:
     return ids
 
 
+def _job_pgs_ids(pgs_ids: list[str]) -> list[str]:
+    """The ids a PRS job scores: at least one, and no more than one request may name (`prs_files.max_pgs_ids`)."""
+    try:
+        ids = normalize_pgs_ids([i for i in pgs_ids if i.strip()])
+        check_pgs_id_count(ids)
+    except ValueError as exc:
+        raise Invalid(str(exc)) from exc
+    if not ids:
+        raise Invalid("name at least one PGS id")
+    return ids
+
+
 def _series_names(members: list[str], names: Optional[list[str]]) -> Optional[list[str]]:
     if names is None:
         return None
@@ -388,7 +398,7 @@ def _start_scoring(user: str, members: list[str], pgs_ids: list[str], refused: d
     """A job scoring the ids for each member (each against their own inferred ancestry); a member not prepared
     yet (not downloaded, not annotated) is refused, naming it. A member in *refused* (its species has no
     polygenic scores) is not scored: its entry in the job is `skipped` from the start, with the reason."""
-    ids = _pgs_ids(pgs_ids, PRS_JOB_MAX_IDS)
+    ids = _job_pgs_ids(pgs_ids)
     if not members:
         raise Invalid("The cohort has no members")
     scored = [m for m in members if m not in refused]

@@ -172,7 +172,7 @@ class PrsQuestion(BaseModel):
 class PrsStart(BaseModel):
     """The body of ``POST /api/users/{user}/cohorts/{cohort_id}/prs``: PGS Catalog ids to score for every member."""
 
-    pgs_ids: list[str] = Field(min_length=1, max_length=50, description="PGS followed by six digits each")
+    pgs_ids: list[str] = Field(min_length=1, description="PGS followed by six digits each; at most `JUST_DNA_PRS_MAX_IDS` (200) a request, a larger set is refused with 400 and sent as several")
 
 
 class DownloadStart(BaseModel):

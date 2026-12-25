@@ -19,7 +19,7 @@ from pathlib import Path
 from eliot import start_action
 
 from just_dna_pipelines.annotation.resources import resolve_default_sample
-from just_dna_pipelines.lite_mcp.jobs import JobRecord, cancel_marker, read_job_at, save_job, utc_now
+from just_dna_pipelines.lite_mcp.jobs import JobRecord, cancel_marker, read_job_at, save_job, utc_now, take_turn
 from just_dna_pipelines.lite_mcp.samples import SampleExists, import_zenodo_record
 from just_dna_pipelines.runtime import load_env
 
@@ -82,7 +82,8 @@ def run_download(job_dir: Path) -> JobRecord:
 
 def main(job_dir: Path) -> int:
     load_env()
-    run_download(job_dir)
+    if take_turn(job_dir):
+        run_download(job_dir)
     return 0
 
 
