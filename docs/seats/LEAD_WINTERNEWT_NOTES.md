@@ -57,8 +57,12 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **Release 1 (pm's [proposal](../proposals/PROPOSAL_NEXT_RELEASE.md), 2026-12-25): this seat holds conditions 1, 3, 4
   and 5.** (1) green main: pipelines and root suites green (892ad0d); the CI click-through fails at 03e, 04-cohort and
   06c-other-species, all the twin's new-UI code (kinship route not on main; Run again sends no POST), names given to
-  their lead through the pm. (2) installers: all three build by hand-started release.yml (run 51707611393, after
-  1069f52 moving x64 to macos-26-intel); trying them is the owners' (Windows by rebooting october, no Mac).
+  their lead through the pm. (2) installers: all three build (third trial 51730582406, all passed). c0d8271 adds
+  `try-*` jobs (pm's ask, 654907895): install, start to port 3000, markers, install over, start, markers kept; not a
+  release gate. First run: https://github.com/dna-seq/just-dna-lite/actions/runs/51731861573 (expect red; sort each
+  failure from `start-1.log` into script or installer; a missing bundle file is a release-1 finding); report it to the
+  pm in `#just-dna-lite>releases`. A person's try stays the owners' (Gatekeeper/SmartScreen; Windows by rebooting
+  october, no Mac). INSTALL.md's macOS 15 note: 6f1375e. Twin's 2f58464 aims at condition 1's click-through.
   (3) notes: `docs/release_notes/v0.3.27.md`, the release page is it plus `INSTALL.md` (f502d6d). (4) Mac data
   outside the bundle: b88e53d, `macos/keep_data.sh`, not tried on a Mac. (5) store refusal in words: fcd1e2b. Module
   faults (#52) are Known limits, not a condition. `unattended`: the test that leaves main's `.env` keys in the process
