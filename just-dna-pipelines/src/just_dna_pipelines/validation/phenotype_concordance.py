@@ -439,25 +439,27 @@ def compare_trait(trait: Trait, people: list[Person], instance: Instance, module
     """One trait over the cohort.
 
     `n`, `agreeing` and `disagreeing` count results read from the file only. `extra` carries what must be read
-    beside them: `asked` (people with a usable answer and a file), `with_result` (those the run gave a result,
+    beside them: `answered` (people with a usable answer, whether or not their file is here), `asked` (those of
+    them with a file), `with_result` (those the run gave a result,
     read or inferred), `inferred` (its own tally), `sensitivity` (the tally with absent positions read as
     reference added) and `people` (every person's row, for the table read by hand).
     """
     result = CheckResult(CHECK, trait.id)
     inferred, sensitivity = _tally(), _tally()
-    asked = with_result = added = 0
+    answered = asked = with_result = added = 0
     rows = []
     for person in people:
         answer = survey_answer(trait.survey[survey_key], person.survey)
         row = {"participant": person.participant, "survey": answer.raw, "survey_category": answer.category}
         rows.append(row)
-        if person.vcf is None:
-            row.update(outcome="not_assessed", reason="no file on disk")
-            result.skip("no file on disk")
-            continue
         if answer.category is None:
             row.update(outcome="not_assessed", reason=answer.reason)
             result.skip(answer.reason)
+            continue
+        answered += 1
+        if person.vcf is None:
+            row.update(outcome="not_assessed", reason="no file on disk")
+            result.skip("no file on disk")
             continue
         asked += 1
         sample = person.vcf.name.removesuffix(".gz").removesuffix(".vcf")
@@ -502,7 +504,8 @@ def compare_trait(trait: Trait, people: list[Person], instance: Instance, module
             result.disagreements.append({k: row.get(k) for k in ("participant", "survey", "genotype", "evidence", "report_text")})
     result.extra = {
         "title": trait.title, "rule": " ".join(trait.rule.split()), "limits": " ".join(trait.limits.split()),
-        "people_with_file": sum(p.vcf is not None for p in people), "asked": asked, "with_result": with_result,
+        "people_with_file": sum(p.vcf is not None for p in people), "answered": answered, "asked": asked,
+        "with_result": with_result,
         "inferred": _with_interval(inferred),
         "sensitivity": {"name": SENSITIVITY_NAME, "added": added, **_with_interval(sensitivity)},
         "people": rows,
@@ -559,12 +562,12 @@ def facet_summary(people: list[Person], instance: Instance) -> list[dict]:
 def markdown(results: list[dict], table: TraitTable, header: str, files: list[dict], unasked: Optional[list[str]] = None) -> str:
     """The table a reader checks by hand: both numbers per trait, the reasons, every disagreement, the limits."""
     lines = [header.rstrip(), "", "## How many got a result, and how many of those matched", "",
-             "| trait | people answered | got a result | read: agree / n | Wilson 95% | inferred: agree / n | not assessed |",
-             "|---|---|---|---|---|---|---|"]
+             "| trait | usable answers in the survey | people answered | got a result | read: agree / n | Wilson 95% | inferred: agree / n | not assessed |",
+             "|---|---|---|---|---|---|---|---|"]
     for r in results:
-        lines.append(f"| {r['module']} | {r['asked']} | {r['with_result']} | {r['agreeing']} / {r['n']} | "
+        lines.append(f"| {r['module']} | {r['answered']} | {r['asked']} | {r['with_result']} | {r['agreeing']} / {r['n']} | "
                      f"{_interval(r['wilson_95'])} | {r['inferred']['agreeing']} / {r['inferred']['n']} | {r['unknown']} |")
-    lines += ["", "*people answered*: people with a file and a usable survey answer. *got a result*: those of them the run "
+    lines += ["", "*usable answers in the survey*: people whose answer is one of the compared categories, whether or not their file is here. *people answered*: those of them with a file. *got a result*: those of them the run "
               "gave a result that decides the trait, read from the file or inferred. The agreement is over results read "
               "from the file; inferred ones are counted apart. Never quote the agreement without the two columns before it.",
               "", f"## Sensitivity analysis: {SENSITIVITY_NAME}", "",

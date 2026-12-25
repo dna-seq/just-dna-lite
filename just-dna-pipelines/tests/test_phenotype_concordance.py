@@ -251,8 +251,8 @@ def test_every_person_is_one_of_three_and_read_and_inferred_results_are_counted_
     assert got["p10"] == ("not_assessed", None, "file not analysable", None)
     assert got["p11"] == ("not_assessed", None, "file not analysed yet", None)
     assert got["p12"] == ("not_assessed", None, "no file on disk", None)
-    # The two numbers: of 10 people with a file and an answer, 4 got a result.
-    assert (result["asked"], result["with_result"]) == (10, 4)
+    # The two numbers: of 10 people with a file and an answer, 4 got a result; an eleventh answered and has no file.
+    assert (result["answered"], result["asked"], result["with_result"]) == (11, 10, 4)
     # Read results only in the headline tally; inferred ones in their own.
     assert (result["n"], result["agreeing"], result["disagreeing"]) == (2, 1, 1)
     assert (result["inferred"]["n"], result["inferred"]["agreeing"], result["inferred"]["disagreeing"]) == (2, 1, 1)
@@ -301,7 +301,7 @@ def test_the_written_table_keeps_both_numbers_and_every_disagreement(cohort) -> 
     instance, people = cohort
     results = [v8.compare_trait(t, people, instance, ModuleFiles(instance.modules_dir)).as_dict() for t in (ONE, COUNT)]
     text = v8.markdown(results, TraitTable(traits=[ONE, COUNT], not_testable=[{"id": "x", "why": "no module"}]), "# V8", [])
-    assert "| one_site | 10 | 4 | 1 / 2 |" in text and "| two_sites |" in text
+    assert "| one_site | 11 | 10 | 4 | 1 / 2 |" in text and "| two_sites |" in text
     assert "| one_site | 10 | 6 | 2 | 3 / 6 |" in text, "the sensitivity table has its own row"
     assert "| one_site | p02 | no | A/A | read |" in text and "position not read: restoration_off: 1" in text
     assert "- **x**: no module" in text
@@ -573,7 +573,8 @@ def test_a_new_cohort_runs_on_synthetic_genomes_and_its_table_names_what_it_was_
     results = v8.compare_cohort(table, people, instance, survey_key=described.survey_key)
     assert [r["module"] for r in results] == ["eyes"] and v8.not_asked(table, "pgp_uk") == ["one_site"]
     got = _outcomes(results[0])
-    assert got["ukA"][:3] == ("not_assessed", None, "no file on disk")
+    assert got["ukA"][:3] == ("not_assessed", None, "no survey answer"), "no answer is said before no file"
+    assert (results[0]["answered"], results[0]["asked"], results[0]["with_result"]) == (1, 1, 1)
     assert got["ukB"][:2] == ("disagrees", "read")           # says blue (both eyes), the row says brown
     assert got["ukC"][2] == "survey answer outside the compared categories"
     text = v8.markdown(results, table, f"# V8: {described.title}", [], v8.not_asked(table, "pgp_uk"))
