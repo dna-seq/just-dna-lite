@@ -187,6 +187,41 @@ def _apply_open_positions(module: str, gene: str, open_rows: Iterable[dict],
             skip(row, f"this haplotype carries another event at the position ({held})")
 
 
+def _open_rows_by_gene(module: str, open_rows: Iterable[dict],
+                       haplotypes_by_gene: dict[str, Iterable[str]]) -> dict[str, list[dict]]:
+    """Each gene's rows of `haplotype_open_positions`, in the table's order.
+
+    A row stating its gene goes to that gene. A row stating none goes to the one gene that has a haplotype of
+    that name; when several genes do (CYP2C19 and CYP2C9 both have a `*2`), nothing says whose position it
+    is, and the row is left out with its reason logged rather than opened in each of them.
+    """
+    genes = {_folded(gene): gene for gene in haplotypes_by_gene}
+    named = {gene: {_folded(name) for name in names} for gene, names in haplotypes_by_gene.items()}
+    by_gene: dict[str, list[dict]] = {gene: [] for gene in haplotypes_by_gene}
+
+    def skip(row: dict, reason: str) -> None:
+        log_message(message_type="phenotype_caller", step="open_position_not_read", module=module,
+                    gene=row.get("gene"), haplotype=row["haplotype_name"], rsid=row.get("rsid"),
+                    chrom=row.get("chrom"), start=row.get("start"), reason=reason)
+
+    for row in open_rows:
+        if row.get("gene") is not None:
+            gene = genes.get(_folded(row["gene"]))
+            if gene is None:
+                skip(row, "the haplotypes table defines no haplotype of this gene")
+            else:
+                by_gene[gene].append(row)
+            continue
+        holders = sorted(gene for gene, names in named.items() if _folded(row["haplotype_name"]) in names)
+        if len(holders) == 1:
+            by_gene[holders[0]].append(row)
+        elif holders:
+            skip(row, f"the row names no gene and {', '.join(holders)} each have a haplotype of this name")
+        else:
+            skip(row, "the row names no gene and the haplotypes table does not define this haplotype")
+    return by_gene
+
+
 def _fits_letter(allele: str, observed: str) -> bool:
     """Whether a copy described by ``allele`` (a letter, or an either-allele) can show ``observed``."""
     allowed = either_letters(allele)
@@ -376,12 +411,8 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
         scan_module_table(module_name, ModuleTable.HAPLOTYPE_OPEN_POSITIONS, module_info=info).collect().to_dicts()
         if info.haplotype_open_positions_url is not None else []
     )
-    known_genes = {_folded(g) for g in haplotypes["gene"].unique().drop_nulls().to_list()}
-    for row in open_rows:
-        if row.get("gene") is not None and _folded(row["gene"]) not in known_genes:
-            log_message(message_type="phenotype_caller", step="open_position_not_read", module=module_name,
-                        gene=row["gene"], haplotype=row["haplotype_name"], rsid=row.get("rsid"),
-                        reason="the haplotypes table defines no haplotype of this gene")
+    defined = haplotypes.filter(pl.col("gene").is_not_null()).group_by("gene").agg(pl.col("haplotype_name").unique())
+    open_by_gene = _open_rows_by_gene(module_name, open_rows, dict(defined.iter_rows()))
     combiner: Combiner = "diplotypes" if info.diplotypes_url is not None else "activity"
     if combiner == "diplotypes":
         diplotypes = scan_module_table(module_name, ModuleTable.DIPLOTYPES, module_info=info).collect()
@@ -433,11 +464,7 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
                         "allele": row["allele"],
                     }
 
-        # A row naming no gene applies to that haplotype name in every gene (the compiler's reading).
-        _apply_open_positions(
-            module_name, gene,
-            [r for r in open_rows if r.get("gene") is None or _folded(r["gene"]) == _folded(gene)],
-            haplotype_alleles, site_meta)
+        _apply_open_positions(module_name, gene, open_by_gene[gene], haplotype_alleles, site_meta)
 
         # What each site can show: an either-allele stands for its letters, never for itself.
         for key, meta in site_meta.items():
