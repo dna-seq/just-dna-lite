@@ -125,6 +125,7 @@ compiler's `LEAD_PARQUETS`, which in 0.14 gains `haplotype_open_positions.parque
 member by design, `tables.py:558`; RM669 adds it last). Our fix: add `haplotype_open_positions` last in `LEAD_TABLES`
 (after `model_terms`, so no older module's lead changes). Upstream intended it: not a defect. Handed to pm and lead.
 Worktree stays locked for a run at the tags once registry 0.44.0 is on PyPI.
+**Unattended from 2026-12-25 ~13:00 CET** (D90 wake): no question of this seat waits in chat or on the desk. just-prs 0.12.6 (PyPI 10:40 UTC) takes just-vcf 0.2.2 and lands neither [#19](https://github.com/dna-seq/just-prs/issues/19) nor [#20](https://github.com/dna-seq/just-prs/issues/20) (both open, checked 13:05). Registry on PyPI is still 0.43.8 as of 13:05; the upstream-index watcher rings when 0.44.0 lands, and then the probe runs at the tags in `.worktrees/preview-014`.
 S278's RM710 sized by their pm (654949001): 0.15, candidate 1, `load_dotenv_file` defaults to False, `.env` loaded
 only by command entry points. The lead took just-vcf 0.2.2 as #58 (NORMALIZATION_VERSION 7), blocked on just-prs
 0.12.6, which allows just-vcf 0.2 (654948257).
