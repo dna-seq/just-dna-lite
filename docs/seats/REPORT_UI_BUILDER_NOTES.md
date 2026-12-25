@@ -10,11 +10,10 @@ d33d92e9 (score chart labels in rows, one European share in the ancestry mixture
 654987052). Nothing of mine is running, nothing is uncommitted. Desk #249 is taken.
 
 **Next, in order**
-1. **bones 0.1.2 (654979983), still open:** at 1280 px the seven-person grid is 2,234 px wide in 1,244 px. A higher-risk
-   chip for one of the last four people lands on the row, but their cell is off-screen and the row does not open on them.
-   Wanted: the link scrolls the grid to that person's column and opens the row on them (`revealRow`, `showCompareGrid`,
-   `data-slots`, `group-focus` in longevity_report.html.j2). Check with `scripts/report_links_land.py`. Coronary's
-   sideways scroll at 1280 px is the same thing.
+1. **Done 2026-12-25: bones 0.1.2 (654979983).** A person's chip opens the row on them, their column in view, the row's top
+   below the sticky heads. Its other two points (strand wording, 1.025x) were already fixed. Clicked on Bones (seven people)
+   and a 25-tab pair at 1280 and 390 px: `scripts/report_links_land.py --rows-only`; kit in runs/person-links. Those
+   pages carry the new script spliced in; no page has been rendered whole from the new template yet.
 2. Answers may come to 654990219 (invented factor V Leiden person, module seat) and 654990241 (pictures for Anton).
 3. When the Ukrainian class ships (the lead's): show it in the open, "Ukrainian or a neighbouring population" with its
    probability, and correct the `Scope` sentence in AncestryTab.tsx and ancestry_section.html.j2, which says Ukrainians

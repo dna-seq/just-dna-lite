@@ -501,7 +501,10 @@ def test_each_persons_block_names_them_and_reads_their_own_ancestry(monkeypatch,
     feed = iter(builts)
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
     html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
-    blocks = html.split('class="person-col"><h3 class="module-group person-head">')[1:]
+    # A link in a person's block opens its row on that person (`linkPerson`), who is named here.
+    named = re.findall(r'class="person-col" data-person="([^"]+)"><h3 class="module-group person-head">([^<]+)<', html)
+    assert named == [("Anton", "Anton"), ("Livia", "Livia")]
+    blocks = re.split(r'class="person-col" data-person="[^"]+"><h3 class="module-group person-head">', html)[1:]
     anton = next(b for b in blocks if b.startswith("Anton")).split('class="section-howto"')[0]
     livia = next(b for b in blocks if b.startswith("Livia")).split('class="section-howto"')[0]
     flat = lambda text: " ".join(text.split())

@@ -2010,13 +2010,53 @@ function setupColumnInfo() {
 }
 document.addEventListener("DOMContentLoaded", setupColumnInfo);
 
+// A link that stands in one person's block (their higher-risk chips, their column of At a glance) opens the row on that
+// person and brings their column into view: on the seven-person page the last four people's columns lie off a 1280 px
+// screen, so a chip landed on a row that showed other people (the module seat's reviewer, Bones 0.1.2, 2026-12-25).
+function linkPerson(event) {
+    if (event.person) return event.person;
+    const block = event.target && event.target.closest ? event.target.closest("[data-person]") : null;
+    return block ? block.getAttribute("data-person") : null;
+}
+
+function openRowOnPerson(row, id, person) {
+    const grid = Object.values(compareGrids).find(function(g) { return g.rows.some(function(r) { return r.anchor === id; }); });
+    if (!grid) {
+        // A phone's cards, or a page without the grid library: the row's own details, that person's block first.
+        const cell = Array.from(row.querySelectorAll("td[data-person]")).find(function(td) { return td.getAttribute("data-person") === person; });
+        const slot = rowTapSlot(cell), button = row.querySelector(".detail-toggle");
+        if (slot !== null && button) setVariantDetails(button, true, function(detailRow) { focusDetailGroups(detailRow, slot); });
+        return null;
+    }
+    const slot = grid.people.indexOf(person);
+    if (slot === -1) return null;
+    const data = grid.rows.find(function(r) { return r.anchor === id; });
+    data.open = true;
+    data.focus = slot;
+    const drawn = grid.table.getRow(data.id);
+    drawn.reformat();
+    drawn.normalizeHeight();
+    // Sideways only as far as needed, clear of the columns that stay in place on the left.
+    return function() {
+        const cell = row.querySelector('.tabulator-cell[tabulator-field="p' + slot + '"]');
+        const holder = row.closest(".tabulator-tableholder");
+        if (!cell || !holder) return;
+        const view = holder.getBoundingClientRect(), box = cell.getBoundingClientRect();
+        const held = Array.from(row.querySelectorAll(".tabulator-cell.tabulator-frozen")).reduce(function(right, c) { return Math.max(right, c.getBoundingClientRect().right); }, view.left);
+        const viewRight = view.left + holder.clientWidth;
+        if (box.left < held - 1) holder.scrollLeft -= held - box.left;
+        else if (box.right > viewRight + 1) holder.scrollLeft += Math.min(box.right - viewRight, box.left - held);
+    };
+}
+
 function revealRow(event, id, loaded) {
     const row = document.getElementById(id);
+    const person = linkPerson(event);
     if (!row) {
         const tbodyId = loaded === "shown" ? null : deferredIndex()[id];
         if (!tbodyId) return;
         event.preventDefault();
-        const again = {preventDefault: function() {}};
+        const again = {preventDefault: function() {}, person: person};
         if (!loaded) { withTableLoaded(tbodyId, function() { revealRow(again, id, true); }); return; }
         // Loaded and still not in the page: a grid's row its filter or its first-rows limit leaves out.
         const grid = compareGrids[tbodyId];
@@ -2033,16 +2073,25 @@ function revealRow(event, id, loaded) {
         fold.open = true;
         fold = fold.parentElement ? fold.parentElement.closest("details") : null;
     }
+    const showPerson = person && row.querySelectorAll ? openRowOnPerson(row, id, person) : null;
+    if (showPerson) showPerson();
     // A row taller than most of the window (a phone's card for several people) is brought in by its top, so its gene
     // name shows: centred, the gene landed 400 to 530 px above the window (the lead, 2026-12-24).
     const tall = function() { return !!row.getBoundingClientRect && row.getBoundingClientRect().height > window.innerHeight * 0.7; };
+    // A grid's column heads stay at the window's top: a tall row stops below them, or they cover its gene and genotype.
+    const underHeads = function() {
+        const mount = row.closest ? row.closest(".compare-grid") : null, head = mount && mount.querySelector(".tabulator-header");
+        return head ? (parseFloat(getComputedStyle(mount).getPropertyValue("--grid-top")) || 0) + head.offsetHeight + 4
+                    : parseFloat(getComputedStyle(row).scrollMarginTop) || 0;
+    };
     row.scrollIntoView({block: tall() ? "start" : "center"});
     row.focus({preventScroll: true});
     // Tables above the row draw as they near the window and push it down, for longer than any fixed wait: seven of 36
     // links on the seven-person Bones page ended 2,800 to 23,900 px from their row (2026-12-25). Held like any link.
     if (row.getBoundingClientRect) holdAnchor(row, function() {
-        return tall() ? (parseFloat(getComputedStyle(row).scrollMarginTop) || 0)
-                      : (window.innerHeight - row.getBoundingClientRect().height) / 2;
+        if (showPerson) showPerson();  // a grid drawn again at another width starts from its left edge
+        return tall() ? underHeads()
+                      : Math.max(underHeads(), (window.innerHeight - row.getBoundingClientRect().height) / 2);
     });
     try { history.replaceState(null, "", "#" + id); } catch (e) {}
 }
@@ -3299,7 +3348,7 @@ window.addEventListener("scroll", function() {
         {# Folded in a comparison (Anton, 2026-12-22, of seven such blocks above the table: "a total mess"): the table's
            own header counts each person's read and higher-risk results. #}
         {% if mod.people %}<details class="section-howto people-fold"><summary>Each person's counts, ancestry match and what their file did not cover</summary><div class="people-columns">{% endif %}
-        {% for pp in (mod.people or [{"mod": mod, "label": ""}]) %}{% set mod = pp.mod %}{% if pp.label %}<div class="person-col"><h3 class="module-group person-head">{{ pp.label }}</h3>{% endif %}{# In a comparison each block is one named person's: their file, their ancestry (astra and Anton, 2026-12-22). #}{% set whose = (pp.label ~ "'s") if pp.label else "your" %}{% set whom = pp.label or "you" %}{% set risk_id = "module-" ~ mod.module_name ~ "-risk" ~ (("-" ~ loop.index0) if pp.label else "") %}
+        {% for pp in (mod.people or [{"mod": mod, "label": ""}]) %}{% set mod = pp.mod %}{% if pp.label %}<div class="person-col" data-person="{{ pp.label }}"><h3 class="module-group person-head">{{ pp.label }}</h3>{% endif %}{# In a comparison each block is one named person's: their file, their ancestry (astra and Anton, 2026-12-22). #}{% set whose = (pp.label ~ "'s") if pp.label else "your" %}{% set whom = pp.label or "you" %}{% set risk_id = "module-" ~ mod.module_name ~ "-risk" ~ (("-" ~ loop.index0) if pp.label else "") %}
         {% set read_count = mod.summary.total_variants - (mod.summary.total_restored or 0) %}
         {# A section whose every row is inferred says so first: "matched 6 variants" over six assumed
            genotypes read as six measurements (just-dna-curation's model reviewer, lactose 2.0.0, 2026-12-18). #}

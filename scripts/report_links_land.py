@@ -15,7 +15,8 @@ measures how far the target stands from its place under the tab bar (its `scroll
 than 4 px fails, unless the page is scrolled to its end with the target in view. It also clicks a fixed-seed
 sample of the links to single rows (`--row-links`, 12 a width; the chips in "Each person's counts..." and the like),
 which must end with the row's top in the window: 11 of 86 stood up to 51,485 px off on the seven-person Bones page
-(2026-12-25). Exit 0 every link landed, 1 one missed, 4 not assessed (no Chromium, or no such link in the page).
+(2026-12-25). Where such a link stands in one person's block of a comparison, the row must also be open on that person,
+with their column in view and the row's top clear of the column heads: at 1280 px the last four of seven people's columns lie off the screen. Exit 0 every link landed, 1 one missed, 4 not assessed (no Chromium, or no such link in the page).
 Chromium: `$JUST_DNA_CHROMIUM`, else the newest one Playwright downloaded.
 """
 import os
@@ -42,6 +43,26 @@ OPEN_AROUND_LINK = """([links, nth]) => { const a = document.querySelectorAll(li
     if (tab) tab.click();
     for (let f = a.closest('details'); f; f = f.parentElement.closest('details')) f.open = true;
     a.scrollIntoView({block: 'center'}); return a.getAttribute('href').slice(1); }"""
+
+# Whose block of a comparison a link stands in, and where the row it opened shows that person: "" when all is well.
+LINK_PERSON = """([links, nth]) => { const b = document.querySelectorAll(links)[nth].closest('[data-person]');
+    return b ? b.getAttribute('data-person') : null; }"""
+PERSON_FAULT = """([id, person]) => { const row = document.getElementById(id);
+    const detail = row.querySelector(':scope > .grid-detail') || (row.nextElementSibling && !row.nextElementSibling.hidden ? row.nextElementSibling : null);
+    const focus = detail && detail.querySelector('.detail-group.group-focus');
+    if (!focus) return 'the row is not open on ' + person;
+    if (!focus.querySelector('.group-head').textContent.includes(person)) return 'the row is open on someone else than ' + person;
+    const holder = row.closest('.tabulator-tableholder');
+    if (!holder) return '';
+    const under = row.closest('.tabulator').querySelector('.tabulator-header').getBoundingClientRect().bottom - row.getBoundingClientRect().top;
+    if (under > 2) return 'the column heads cover the top ' + Math.round(under) + ' px of the row';
+    const heads = [...row.closest('.tabulator').querySelectorAll('.tabulator-col')];
+    const head = heads.find(h => h.textContent.trim().startsWith(person));
+    const cell = head && row.querySelector('.tabulator-cell[tabulator-field="' + head.getAttribute('tabulator-field') + '"]');
+    if (!cell) return 'no column for ' + person;
+    const c = cell.getBoundingClientRect(), v = holder.getBoundingClientRect();
+    const left = Math.max(v.left, ...[...row.querySelectorAll('.tabulator-frozen')].map(f => f.getBoundingClientRect().right));
+    return c.left >= left - 2 && c.right <= v.left + holder.clientWidth + 2 ? '' : person + "'s column is out of view (" + Math.round(c.left) + ' to ' + Math.round(c.right) + ' px)'; }"""
 
 cli = typer.Typer(add_completion=False, help=__doc__)
 
@@ -113,15 +134,18 @@ def main(
                 page.wait_for_timeout(1000)
                 row_id = page.evaluate(OPEN_AROUND_LINK, [ROW_LINKS, nth])
                 page.wait_for_timeout(700)
+                person = page.evaluate(LINK_PERSON, [ROW_LINKS, nth])
                 page.locator(ROW_LINKS).nth(nth).click()
                 page.wait_for_timeout(int(wait * 1000))
                 box = page.evaluate("""id => { const e = document.getElementById(id); if (!e) return null;
                     const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.height), window.innerHeight]; }""", row_id)
                 checked += 1
                 landed = box is not None and box[1] > 0 and -TOLERANCE_PX <= box[0] < box[2]
+                fault = page.evaluate(PERSON_FAULT, [row_id, person]) if landed and person else ""
+                landed = landed and not fault
                 missed += not landed
-                where = "no such row" if box is None else f"its top {box[0]} px from the window's"
-                print(f"{w}px row {row_id}: {'landed' if landed else f'MISSED, {where}'}", flush=True)
+                where = "no such row" if box is None else fault or f"its top {box[0]} px from the window's"
+                print(f"{w}px row {row_id}: {'landed' if landed else f'MISSED, {where}'}{f' ({person})' if person else ''}", flush=True)
             # A link inside an opened row ("What inferred means"): the row's panel stops its clicks from bubbling, so
             # this is a path of its own (the module seat's substitute reviewer, sleep 1.0.9: 7,429 px short).
             tabs = page.locator(".report-tab").all_inner_texts()
