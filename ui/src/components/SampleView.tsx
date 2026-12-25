@@ -7,6 +7,7 @@ import { CohortPrsTab } from "./CohortPrs";
 import { ModulePicker } from "./ModulePicker";
 import { PredictionPanel } from "./PredictionPanel";
 import { RunsTab } from "./Runs";
+import { AnnotatedTables } from "./AnnotatedTables";
 import { SampleFiles } from "./SampleFiles";
 import { Notice } from "./Fomantic";
 import { SampleQualityTable } from "./SampleQuality";
@@ -187,7 +188,7 @@ type SampleTab = "reports" | "prs" | "files";
 /** The main area with one sample selected (D5): the "Results for" banner as its header, then three tabs, in the
  * order people use them: Reports (what they came for, opened first), Polygenic scores, and Files (the technical
  * view). Each badge counts what its tab lists. */
-export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onChanged?: () => void }) {
+export function SampleView(props: { sample: SampleInfo; readOnly: boolean; moduleTitle: (name: string) => string; onChanged?: () => void }) {
   const [tab, setTab] = createSignal<string>("reports");
   const [runsActive, setRunsActive] = createSignal(false);
   const [picking, setPicking] = createSignal(false);
@@ -272,6 +273,10 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
         <Show when={canDo(props.sample, "ancestry")}>
           <TabButton id="ancestry" current={tab()} onSelect={setTab} icon="globe" label="Ancestry" colour="violet" />
         </Show>
+        <Show when={props.sample.annotated_modules.length > 0}>
+          <TabButton id="tables" current={tab()} onSelect={setTab} icon="table" label="Annotated tables"
+                     count={props.sample.annotated_modules.length} colour="teal" title="Modules with a table" />
+        </Show>
         <TabButton id="files" current={tab()} onSelect={setTab} icon="folder open outline" label="Files"
                    count={props.sample.annotated_modules.length} colour="grey" title="Modules annotated" />
         <TabButton id="runs" current={tab()} onSelect={setTab} icon="history" label="Analysis runs" colour="blue"
@@ -333,6 +338,9 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; onCha
           <Match when={tab() === "ancestry" && canDo(props.sample, "ancestry")}>
             <AncestryTab target={{ sample: props.sample }} members={[{ id: props.sample.sample_id, label: sampleTitle(props.sample) }]}
                          readOnly={props.readOnly || !props.sample.normalized} />
+          </Match>
+          <Match when={tab() === "tables"}>
+            <AnnotatedTables people={[{ sample: props.sample, label: sampleTitle(props.sample) }]} moduleTitle={props.moduleTitle} />
           </Match>
           <Match when={tab() === "files"}>
             <Show when={props.sample.normalized}>

@@ -1,13 +1,14 @@
-import { createEffect, on, onCleanup, onMount } from "solid-js";
+import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { TabulatorFull as Tabulator, type ColumnDefinition, type RowComponent } from "tabulator-tables";
 import "tabulator-tables/dist/css/tabulator_simple.min.css";
 import { searchPrsTraits, type ListSort, type PrsTrait, type TraitGrouping } from "../api/client";
+import { FilterBar, GridFilters } from "./gridFilter";
 import { headerSortElement } from "./gridSort";
 
 const escape = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
-const PAGE = 50;
+const PAGE = 200;
 
 /** A trait as a reader sees it: the catalog joins the names of a score of several traits with a bare "|". */
 export const traitName = (trait: string): string => trait.split("|").join(" + ");
@@ -21,11 +22,17 @@ export function TraitPickerGrid(props: {
   chosen: ReadonlyMap<string, PrsTrait>;
   onToggle: (trait: PrsTrait) => void;
   onTotal: (total: number | null) => void;
+  onFilters?: (filters: string[]) => void;
   onError: (message: string | null) => void;
 }) {
   let holder!: HTMLDivElement;
   let grid: Tabulator | undefined;
   let built = false;
+  const [total, setTotal] = createSignal<number | null>(null);
+  const filters = new GridFilters(() => {
+    props.onFilters?.(filters.query());
+    if (grid && built) { props.onTotal(null); setTotal(null); void grid.setData(); }
+  });
 
   onMount(() => {
     const columns: ColumnDefinition[] = [
@@ -40,8 +47,8 @@ export function TraitPickerGrid(props: {
         formatter: (cell) => `<b title="${escape(traitName(String(cell.getValue() ?? "")))}">${escape(traitName(String(cell.getValue() ?? "")))}</b>` },
       { title: "Also known as", field: "also_known_as", minWidth: 220, widthGrow: 3,
         formatter: (cell) => { const v = String(cell.getValue() ?? ""); return `<small class="muted" title="${escape(v)}">${escape(v)}</small>`; } },
-      { title: "Scores", field: "n_scores", headerSortStartingDir: "desc", hozAlign: "right", minWidth: 80 },
-      { title: "With a percentile", field: "n_with_percentile", headerSortStartingDir: "desc", hozAlign: "right", minWidth: 130,
+      { title: "Scores", field: "n_scores", headerSortStartingDir: "desc", hozAlign: "right", minWidth: 110 },
+      { title: "With a percentile", field: "n_with_percentile", headerSortStartingDir: "desc", hozAlign: "right", minWidth: 175,
         headerTooltip: "Scores with a reference distribution, so a person can be placed among others" },
     ];
     grid = new Tabulator(holder, {
@@ -54,6 +61,8 @@ export function TraitPickerGrid(props: {
       rowFormatter: (row) => { row.getElement().classList.toggle("ticked", props.chosen.has(String(row.getData().trait))); },
       columnDefaults: { resizable: true, vertAlign: "middle", headerSortTristate: true },
       sortMode: "remote",
+      // The list opens largest first, and the arrow says so.
+      initialSort: [{ column: "n_scores", dir: "desc" }],
       headerSortElement,
       ajaxURL: "traits",
       progressiveLoad: "scroll",
@@ -61,8 +70,9 @@ export function TraitPickerGrid(props: {
       progressiveLoadScrollMargin: 300,
       ajaxRequestFunc: async (_url: string, _config: unknown, params: { page: number; size: number; sort?: ListSort[] }) => {
         try {
-          const page = await searchPrsTraits(props.query, props.groupBy, params.size, (params.page - 1) * params.size, params.sort?.[0]);
+          const page = await searchPrsTraits(props.query, props.groupBy, params.size, (params.page - 1) * params.size, params.sort?.[0], filters.query());
           props.onTotal(page.total);
+          setTotal(page.total);
           props.onError(null);
           return { data: page.traits, last_page: Math.max(1, Math.ceil(page.total / params.size)) };
         } catch (e) {
@@ -71,6 +81,7 @@ export function TraitPickerGrid(props: {
         }
       },
     });
+    filters.attach(grid);
     grid.on("tableBuilt", () => { built = true; });
     grid.on("rowClick", (_event: UIEvent, row: RowComponent) => {
       props.onToggle(row.getData() as PrsTrait);
@@ -88,5 +99,5 @@ export function TraitPickerGrid(props: {
   }, { defer: true }));
   onCleanup(() => grid?.destroy());
 
-  return <div class="data-grid"><div class="score-picker-grid trait-picker-grid" ref={holder} /></div>;
+  return <div class="data-grid"><FilterBar filters={filters} total={total()} /><div class="score-picker-grid trait-picker-grid" ref={holder} /></div>;
 }

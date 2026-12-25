@@ -26,6 +26,7 @@ export function PrsTraitPicker(props: { running: boolean; who: string; onScore: 
   // Over 600 px the list is a grid that loads as it scrolls (`TraitPickerGrid`); on a phone, the plain table.
   const wide = useWide();
   const [gridTotal, setGridTotal] = createSignal<number | null>(null);
+  const [gridFilters, setGridFilters] = createSignal<string[]>([]);
   const [gridError, setGridError] = createSignal<string | null>(null);
   const [page] = createResource(() => (wide() ? false : { q: query(), g: groupBy(), limit: limit() }), (k) => searchPrsTraits(k.q, k.g, k.limit, 0));
   const shown = () => (page.error ? undefined : page.latest);
@@ -41,7 +42,7 @@ export function PrsTraitPicker(props: { running: boolean; who: string; onScore: 
       const next = new Map(chosen());
       // The route serves at most 500 at a time, and the whole catalog holds more traits than that.
       for (let offset = 0; offset < n; offset += 500) {
-        for (const t of (await searchPrsTraits(query(), groupBy(), 500, offset)).traits) next.set(t.trait, t);
+        for (const t of (await searchPrsTraits(query(), groupBy(), 500, offset, undefined, wide() ? gridFilters() : [])).traits) next.set(t.trait, t);
       }
       setChosen(next);
     } catch (e) {
@@ -71,7 +72,7 @@ export function PrsTraitPicker(props: { running: boolean; who: string; onScore: 
           <i class="search icon" aria-hidden="true" />
         </div>
         <span class="muted">
-          <Show when={total() !== null} fallback="Reading the traits…">{counted(total()!, "trait")}{query() ? ` ${total() === 1 ? "matches" : "match"} “${query()}”` : ""}</Show>
+          <Show when={total() !== null} fallback="Reading the traits…">{counted(total()!, "trait")}{gridFilters().length > 0 && wide() ? " after filters" : ""}{query() ? ` ${total() === 1 ? "matches" : "match"} “${query()}”` : ""}</Show>
         </span>
         <span class="spacer" />
         <button type="button" class="ui teal button" disabled={chosen().size === 0 || props.running}
@@ -91,7 +92,7 @@ export function PrsTraitPicker(props: { running: boolean; who: string; onScore: 
           </For>
         </div>
         <button type="button" class="ui mini basic button" classList={{ loading: selecting() }} disabled={!total() || selecting()}
-                title="Tick every trait the search matches"
+                title="Tick every trait the search and the filters leave"
                 onClick={() => void selectFiltered()}>
           <i class="tasks icon" aria-hidden="true" />Select filtered
         </button>
@@ -112,7 +113,7 @@ export function PrsTraitPicker(props: { running: boolean; who: string; onScore: 
         <div class="ui negative message">The traits could not be read: {wide() ? gridError() : String(page.error?.message)}</div>
       </Show>
       <Show when={wide()}>
-        <TraitPickerGrid query={query()} groupBy={groupBy()} chosen={chosen()} onToggle={toggle} onTotal={setGridTotal} onError={setGridError} />
+        <TraitPickerGrid query={query()} groupBy={groupBy()} chosen={chosen()} onToggle={toggle} onTotal={setGridTotal} onFilters={setGridFilters} onError={setGridError} />
       </Show>
       <Show when={!wide()}>
       <div class="picker-table-wrap">

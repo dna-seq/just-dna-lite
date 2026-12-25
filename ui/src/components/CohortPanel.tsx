@@ -31,6 +31,7 @@ import { ModulePicker } from "./ModulePicker";
 import { AncestryTab } from "./AncestryTab";
 import { FamilyLabel, KinshipTab } from "./KinshipTab";
 import { RunsTab } from "./Runs";
+import { AnnotatedTables } from "./AnnotatedTables";
 import { CURRENT_APP, dateFormat, NewAnalysisMenu, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
 
 /** How many comparisons the Reports tab lists before *Show older*. */
@@ -292,6 +293,10 @@ export function CohortView(props: ViewProps) {
     },
   ];
 
+  const withTables = () => members().flatMap((id) => {
+    const sample = sampleOf(id);
+    return sample && sample.annotated_modules.length > 0 ? [{ sample, label: memberLabel(id) }] : [];
+  });
   const title = () => (props.cohort ? cohortTitle(props.cohort, props.samples, props.knownLabel) : (props.example?.name ?? ""));
   const latestName = () => ownComparisons()[0]?.name;
   // The comparison shown inside the cohort view (Anton, 2026-12-22: "it is fine to use the panel"); null shows the list.
@@ -354,6 +359,10 @@ export function CohortView(props: ViewProps) {
           <TabButton id="family" current={tab()} onSelect={setTab} icon="sitemap" label="Family" colour="purple"
                      running={kinshipRunning()} />
         </Show>
+        <Show when={withTables().length > 0}>
+          <TabButton id="tables" current={tab()} onSelect={setTab} icon="table" label="Annotated tables" colour="teal"
+                     title="The table each module wrote about each person" />
+        </Show>
         <TabButton id="runs" current={tab()} onSelect={setTab} icon="history" label="Analysis runs" colour="blue"
                    running={runsActive()} />
       </nav>
@@ -365,6 +374,9 @@ export function CohortView(props: ViewProps) {
                      onOpenReport={(url, title) => { setViewing({ url, title }); setTab("reports"); }} />
         </div>
         <Switch>
+          <Match when={tab() === "tables"}>
+            <AnnotatedTables people={withTables()} moduleTitle={props.moduleTitle} />
+          </Match>
           <Match when={tab() === "about"}>
             <AboutCohort {...props} members={members()} allIds={allIds()} pending={pending()} gone={gone()}
                          memberLabel={memberLabel} download={download()} downloading={downloading()}

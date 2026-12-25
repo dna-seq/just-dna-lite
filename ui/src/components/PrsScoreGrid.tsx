@@ -1,6 +1,7 @@
-import { createEffect, onCleanup, onMount } from "solid-js";
+import { createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { render } from "solid-js/web";
 import { TabulatorFull as Tabulator, type ColumnDefinition, type RowComponent } from "tabulator-tables";
+import { FilterBar, GridFilters } from "./gridFilter";
 import { headerSortElement } from "./gridSort";
 import "tabulator-tables/dist/css/tabulator_simple.min.css";
 import type { CohortPrsScore, PrsCell, VegaLiteSpec } from "../api/client";
@@ -83,10 +84,19 @@ export function PrsScoreGrid(props: {
     syncing = false;
   };
 
+  // Every score is in the page, so its filters run here, over all of them.
+  const [kept, setKept] = createSignal<number | null>(null);
+  const filters = new GridFilters(() => {
+    if (!grid || !built) return;
+    for (const id of [...open.keys()]) closeChart(id);
+    grid.setFilter((row: Record<string, unknown>) => filters.keeps(row));
+    setKept(grid.getDataCount("active"));
+  });
+
   onMount(() => {
     const columns: ColumnDefinition[] = [];
     if (props.canScore) {
-      columns.push({ title: "", formatter: "rowSelection", titleFormatter: "rowSelection", headerSort: false, frozen: true, hozAlign: "center", headerHozAlign: "center", width: 44, resizable: false });
+      columns.push({ title: "", formatter: "rowSelection", titleFormatter: "rowSelection", titleFormatterParams: { rowRange: "active" }, headerSort: false, frozen: true, hozAlign: "center", headerHozAlign: "center", width: 44, resizable: false });
     }
     columns.push({
       title: "Trait", field: "trait", frozen: true, minWidth: 190, widthGrow: 2, headerTooltip: "The score's trait and its PGS Catalog id",
@@ -113,7 +123,7 @@ export function PrsScoreGrid(props: {
     grid = new Tabulator(holder, {
       data: rows(),
       index: "pgs_id",
-      columns,
+      columns: columns.map((c) => (c.field ? filters.column(c, /^p\d+$/.test(c.field) ? "number" : "text") : c)),
       layout: "fitColumns",
       height: props.scores.length > 14 ? "560px" : undefined,
       placeholder: "No score matches",
@@ -124,6 +134,7 @@ export function PrsScoreGrid(props: {
       initialSort: [{ column: "trait", dir: "asc" }],
       headerSortElement,
     });
+    filters.attach(grid);
     grid.on("tableBuilt", () => { built = true; placeTicks(); });
     grid.on("rowClick", (event: UIEvent, row: RowComponent) => {
       const target = event.target as HTMLElement;
@@ -157,11 +168,11 @@ export function PrsScoreGrid(props: {
     if (grid && built) {
       for (const id of [...open.keys()]) closeChart(id);
       syncing = true;
-      void grid.replaceData(data).then(() => { syncing = false; placeTicks(); });
+      void grid.replaceData(data).then(() => { syncing = false; placeTicks(); if (filters.shown().length > 0) setKept(grid?.getDataCount("active") ?? null); });
     }
   });
   createEffect(() => { void props.selected; placeTicks(); });
   onCleanup(() => { for (const id of [...open.keys()]) closeChart(id); grid?.destroy(); });
 
-  return <div class="data-grid"><div class="prs-score-grid" ref={holder} /></div>;
+  return <div class="data-grid"><FilterBar filters={filters} total={kept()} all={props.scores.length} /><div class="prs-score-grid" ref={holder} /></div>;
 }

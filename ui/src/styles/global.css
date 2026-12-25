@@ -614,9 +614,22 @@ body:has(.faq-page) { background: #f9fafb; }
 .data-grid .tabulator { border: 1px solid #bcccdc; border-radius: 6px; font-size: 0.86rem; background: #fff; }
 .data-grid .tabulator .tabulator-header { border-bottom: 2px solid #9fb3c8; background: #eef2f6; color: #102a43; }
 .data-grid .tabulator .tabulator-header .tabulator-col { background: #eef2f6; border-right: 1px solid #d9e2ec; }
-.data-grid .grid-sort.icon { margin: 0; color: #829ab1; }
-.data-grid .tabulator-col:hover .grid-sort.icon { color: #334e68; }
-.data-grid .grid-sort.icon.active { color: #00857d; }
+.data-grid .grid-sort.icon { margin: 0; color: #bcccdc; }
+.data-grid .tabulator-col:hover .grid-sort.icon { color: #627d98; }
+.data-grid .grid-sort.icon.active, .data-grid .tabulator-col:hover .grid-sort.icon.active { color: #00857d; }
+.data-grid .tabulator-header-popup-button { float: right; padding: 0 0 0 6px; }
+.data-grid .grid-filter.icon { margin: 0; color: #829ab1; cursor: pointer; }
+.data-grid .grid-filter.icon:hover { color: #334e68; }
+.data-grid .grid-filter.icon.active { color: #00857d; }
+/* Not a Fomantic form: `.ui.form` is position: relative, which put the popup at the foot of the page. */
+.grid-filter-form { display: grid; gap: 8px; width: 210px; padding: 6px; }
+.grid-filter-form label { display: grid; gap: 3px; font-size: 0.85rem; color: #52606d; }
+.grid-filter-form input, .grid-filter-form select { width: 100%; padding: 6px 8px; border: 1px solid #bcccdc; border-radius: 4px; font: inherit; color: #102a43; background: #fff; }
+.grid-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+.data-grid .grid-columns.button { margin: 0 0 8px; }
+.annotated-tables > .annotated-people { flex-wrap: wrap; margin-bottom: 10px; }
+.annotated-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.annotated-head select { max-width: 100%; padding: 6px 8px; border: 1px solid #bcccdc; border-radius: 4px; font: inherit; }
 .data-grid .tabulator .tabulator-row { border-bottom: 1px solid #e3e9ef; }
 .data-grid .tabulator .tabulator-row.tabulator-row-even { background: #f8fafc; }
 .data-grid .tabulator .tabulator-row.tabulator-selectable:hover, .data-grid .tabulator .tabulator-row.tabulator-selectable:hover .tabulator-frozen { background: #e6f4f3; }

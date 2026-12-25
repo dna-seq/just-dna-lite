@@ -1,5 +1,6 @@
 import { createSignal, onCleanup, onMount, Show, type Accessor } from "solid-js";
 import { TabulatorFull as Tabulator, type ColumnDefinition } from "tabulator-tables";
+import { FilterBar, GridFilters, kindOf } from "./gridFilter";
 import { headerSortElement } from "./gridSort";
 import "tabulator-tables/dist/css/tabulator_simple.min.css";
 import type { TableAsk, TablePage } from "../api/client";
@@ -27,14 +28,25 @@ export function useWide(): Accessor<boolean> {
 const NUMERIC = /^(u?int|float|decimal)/i;
 
 /** A large table file in Tabulator (6.7.1, the version the comparison report draws with; Anton, 2026-12-24: "let's
- * rebuild large tables to tabulator"). Remote mode: every page and every sort is asked of the server through `load`,
+ * rebuild large tables to tabulator"). Remote mode: every page, sort and filter is asked of the server through `load`,
  * so a table of millions of rows never comes to the browser whole. Columns resize, the first stays in place while
  * the rest scroll sideways, and the header says each column's type. The columns come from the first page. */
-export function DataGrid(props: { load: (ask: TableAsk) => Promise<TablePage>; label: string; pageSize: number }) {
+export function DataGrid(props: { load: (ask: TableAsk) => Promise<TablePage>; label: string; pageSize: number; main?: (columns: string[]) => string[] }) {
   let holder!: HTMLDivElement;
   let grid: Tabulator | undefined;
   const [error, setError] = createSignal<string | null>(null);
   const [total, setTotal] = createSignal<number | null>(null);
+  const [all, setAll] = createSignal<number | null>(null);
+  const [split, setSplit] = createSignal<{ main: number; all: number } | null>(null);
+  const [whole, setWhole] = createSignal(false);
+  let rest: string[] = [];
+  const filters = new GridFilters(() => { if (grid) void grid.setData(); });
+  const showAll = (on: boolean) => {
+    setWhole(on);
+    grid?.blockRedraw();
+    for (const field of rest) { if (on) grid?.showColumn(field); else grid?.hideColumn(field); }
+    grid?.restoreRedraw();
+  };
 
   onMount(async () => {
     let first: TablePage;
@@ -45,8 +57,20 @@ export function DataGrid(props: { load: (ask: TableAsk) => Promise<TablePage>; l
       return;
     }
     setTotal(first.total);
-    const columns: ColumnDefinition[] = first.columns.map((column, i) => ({
-      title: column.name,
+    // A server that filters says how many rows there were before; without that, no funnel is offered.
+    const canFilter = first.unfiltered_total !== undefined;
+    setAll(first.unfiltered_total ?? null);
+    const names = first.columns.map((c) => c.name);
+    const main = props.main?.(names) ?? [];
+    const ordered = main.length === 0 ? first.columns
+      : [...main.flatMap((n) => first.columns.filter((c) => c.name === n)), ...first.columns.filter((c) => !main.includes(c.name))];
+    if (main.length > 0 && main.length < names.length) {
+      rest = names.filter((n) => !main.includes(n)).map((n) => n.replaceAll(".", "․"));
+      setSplit({ main: main.length, all: names.length });
+    }
+    const plain: ColumnDefinition[] = ordered.map((column, i) => ({
+      // The install name of the module is said above the table; its own rsID column is named in words.
+      title: main[0] === column.name && column.name.startsWith("rsid_") ? "rsID in the module" : column.name,
       field: column.name,
       headerTooltip: `${column.name} (${column.dtype})`,
       hozAlign: NUMERIC.test(column.dtype) ? "right" : "left",
@@ -61,7 +85,9 @@ export function DataGrid(props: { load: (ask: TableAsk) => Promise<TablePage>; l
       },
       // A row's fields are read by name; a column named with a dot would otherwise be read as a nested path.
       ...(column.name.includes(".") ? { field: column.name.replaceAll(".", "․") } : {}),
+      visible: main.length === 0 || main.includes(column.name),
     }));
+    const columns = plain.map((def, i) => { const c = ordered[i]; return canFilter && c ? filters.column(def, kindOf(c.dtype), c.name) : def; });
     const dotted = first.columns.filter((c) => c.name.includes(".")).map((c) => c.name);
     const rename = (rows: Record<string, unknown>[]) => dotted.length === 0 ? rows : rows.map((row) => {
       const copy = { ...row };
@@ -95,10 +121,12 @@ export function DataGrid(props: { load: (ask: TableAsk) => Promise<TablePage>; l
           limit: params.size,
           sort: sorter ? fieldToName.get(sorter.field) ?? sorter.field : null,
           descending: sorter?.dir === "desc",
+          filters: filters.query(),
         };
-        const page = !firstUsed && ask.offset === 0 && ask.sort === null ? first : await props.load(ask);
+        const page = !firstUsed && ask.offset === 0 && ask.sort === null && ask.filters?.length === 0 ? first : await props.load(ask);
         firstUsed = true;
         setTotal(page.total);
+        setError(null);
         return {
           data: rename(page.rows),
           last_page: Math.max(1, Math.ceil(page.total / params.size)),
@@ -106,6 +134,7 @@ export function DataGrid(props: { load: (ask: TableAsk) => Promise<TablePage>; l
         };
       },
     });
+    filters.attach(grid);
     grid.on("dataLoadError", (e: unknown) => setError(String((e as Error)?.message ?? e)));
   });
   onCleanup(() => grid?.destroy());
@@ -118,6 +147,14 @@ export function DataGrid(props: { load: (ask: TableAsk) => Promise<TablePage>; l
       <Show when={total() === null && !error()}>
         <p class="muted"><i class="notched circle loading icon" />Reading the table…</p>
       </Show>
+      <Show when={split()}>
+        {(s) => (
+          <button type="button" class="ui mini basic button grid-columns" aria-pressed={whole()} onClick={() => showAll(!whole())}>
+            <i class="columns icon" aria-hidden="true" />{whole() ? `Show the ${s().main} main columns` : `Show all ${s().all} columns`}
+          </button>
+        )}
+      </Show>
+      <FilterBar filters={filters} total={total()} all={all()} />
       <div ref={holder} classList={{ hidden: !!error() }} />
     </div>
   );

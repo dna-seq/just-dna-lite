@@ -552,7 +552,7 @@ export default function SampleBrowser() {
           {/* Keyed on the sample's id, never the object: a list read again after a run gives new objects, and the view
               must stay as it is (its tab, its open panels) while its reports and files are read again. */}
           <Match when={openSample()?.sample_id} keyed>
-            {(_id) => <SampleView sample={openSample() as SampleInfo} readOnly={readOnly()} onChanged={() => void refetchListing()} />}
+            {(_id) => <SampleView sample={openSample() as SampleInfo} readOnly={readOnly()} moduleTitle={moduleTitle} onChanged={() => void refetchListing()} />}
           </Match>
           <Match when={openCohort()?.cohort_id} keyed>
             {(_id) => (

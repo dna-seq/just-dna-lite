@@ -1,13 +1,14 @@
-import { createEffect, on, onCleanup, onMount } from "solid-js";
+import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { TabulatorFull as Tabulator, type ColumnDefinition, type RowComponent } from "tabulator-tables";
 import "tabulator-tables/dist/css/tabulator_simple.min.css";
 import { searchPrsScores, type ListSort, type PrsScoreRow } from "../api/client";
+import { FilterBar, GridFilters } from "./gridFilter";
 import { headerSortElement } from "./gridSort";
 
 const escape = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
-const PAGE = 50;
+const PAGE = 200;
 
 /** The score picker's catalog in Tabulator (the lead's scope 654797111, item 3): the catalog's own search order (names
  * first, then curated scores), 50 rows at a time loaded as the list scrolls, a tick per row (a click anywhere on the row
@@ -19,11 +20,17 @@ export function ScorePickerGrid(props: {
   chosen: Map<string, string>;
   onToggle: (row: PrsScoreRow) => void;
   onTotal: (total: number | null) => void;
+  onFilters?: (filters: string[]) => void;
   onError: (message: string | null) => void;
 }) {
   let holder!: HTMLDivElement;
   let grid: Tabulator | undefined;
   let built = false;
+  const [total, setTotal] = createSignal<number | null>(null);
+  const filters = new GridFilters(() => {
+    props.onFilters?.(filters.query());
+    if (grid && built) { props.onTotal(null); setTotal(null); void grid.setData(); }
+  });
 
   onMount(() => {
     const columns: ColumnDefinition[] = [
@@ -55,10 +62,10 @@ export function ScorePickerGrid(props: {
         },
       },
       {
-        title: "Variants", field: "n_variants", headerSortStartingDir: "desc", hozAlign: "right", minWidth: 95,
+        title: "Variants", field: "n_variants", headerSortStartingDir: "desc", hozAlign: "right", minWidth: 120,
         formatter: (cell) => { const n = cell.getValue() as number | null; return n === null || n === undefined ? "" : n.toLocaleString(); },
       },
-      { title: "Quality", field: "quality_label", headerSortStartingDir: "desc", minWidth: 95, formatter: (cell) => `<small>${escape(String(cell.getValue() ?? ""))}</small>` },
+      { title: "Quality", field: "quality_label", headerSortStartingDir: "desc", minWidth: 120, formatter: (cell) => `<small>${escape(String(cell.getValue() ?? ""))}</small>` },
       {
         title: "Higher score means", field: "higher_percentile_means", minWidth: 200, widthGrow: 3,
         formatter: (cell) => cell.getValue() ? `<small>${escape(String(cell.getValue()))}</small>` : `<small class="muted">Not reviewed yet</small>`,
@@ -80,8 +87,9 @@ export function ScorePickerGrid(props: {
       progressiveLoadScrollMargin: 300,
       ajaxRequestFunc: async (_url: string, _config: unknown, params: { page: number; size: number; sort?: ListSort[] }) => {
         try {
-          const page = await searchPrsScores(props.query, params.size, (params.page - 1) * params.size, params.sort?.[0]);
+          const page = await searchPrsScores(props.query, params.size, (params.page - 1) * params.size, params.sort?.[0], filters.query());
           props.onTotal(page.total);
+          setTotal(page.total);
           props.onError(null);
           return { data: page.scores, last_page: Math.max(1, Math.ceil(page.total / params.size)) };
         } catch (e) {
@@ -90,6 +98,7 @@ export function ScorePickerGrid(props: {
         }
       },
     });
+    filters.attach(grid);
     grid.on("tableBuilt", () => { built = true; });
     grid.on("rowClick", (event: UIEvent, row: RowComponent) => {
       if ((event.target as HTMLElement).closest("a")) return;
@@ -108,5 +117,5 @@ export function ScorePickerGrid(props: {
   }, { defer: true }));
   onCleanup(() => grid?.destroy());
 
-  return <div class="data-grid"><div class="score-picker-grid" ref={holder} /></div>;
+  return <div class="data-grid"><FilterBar filters={filters} total={total()} /><div class="score-picker-grid" ref={holder} /></div>;
 }
