@@ -24,6 +24,7 @@ from just_dna_pipelines.annotation.build_from_rows import (
     read_build_sites,
 )
 from just_dna_pipelines.annotation.liftover import default_liftover_inputs, ensure_just_vcf_cache_dir
+from just_dna_pipelines.annotation.normalization import sample_names
 from just_dna_pipelines.runtime import load_env
 
 app = typer.Typer(
@@ -72,8 +73,14 @@ def count(
     ensure_just_vcf_cache_dir()
     table = read_build_sites(sites)
     for path in files:
-        loaded = just_vcf.load(path, sample=sample)
+        # A file of several samples is counted by its first unless one is named: the rows are the file's
+        # sites whichever column is read, and this command measures, it analyses nobody.
+        names = [] if sample else sample_names(path)
+        read = sample or (names[0] if len(names) > 1 else None)
+        loaded = just_vcf.load(path, sample=read)
         label = loaded.facets.select("assembly_label").collect().item()
         rows = loaded.calls.select(pl.len()).collect().item()
         counted = count_hits(loaded.calls, table)
-        typer.echo(json.dumps({"file": path.name, "rows": rows, "assembly_label": label, **counted.model_dump()}))
+        typer.echo(json.dumps(
+            {"file": path.name, "samples": max(len(names), 1), "rows": rows, "assembly_label": label, **counted.model_dump()}
+        ))

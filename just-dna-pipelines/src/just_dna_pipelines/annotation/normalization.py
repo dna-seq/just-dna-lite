@@ -165,7 +165,7 @@ HOW_TO_NAME_A_SAMPLE = (
 )
 
 
-def _sample_names(vcf_path: Path) -> list[str]:
+def sample_names(vcf_path: Path) -> list[str]:
     """The sample columns of a several-sample file, or [] where just-vcf cannot list them (a format other
     than VCF): the refusal is then made without the names, never replaced by this lookup's own error."""
     try:
@@ -343,7 +343,7 @@ def _load(vcf_path: Path, vcf_sample: str | None) -> tuple["just_vcf.Loaded", in
         # Not a genotype file just-vcf reads: the sentence a person is shown, never the library's own error.
         raise UnsupportedInputError(describe_unreadable(vcf_path)) from unknown
     except just_vcf.MultiSampleError as refused:
-        names = _sample_names(vcf_path)
+        names = sample_names(vcf_path)
         held = f"{len(names)} samples ({', '.join(names)})" if names else "several samples"
         raise MultiSampleVcfError(
             f"{vcf_path.name} holds {held}"

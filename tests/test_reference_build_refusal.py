@@ -21,6 +21,7 @@ from just_dna_pipelines.annotation.builds import (
     HUMAN,
     LIFTABLE_BUILDS,
     TARGET_BUILD,
+    UNKNOWN_BUILD,
     ParquetBuild,
     UnsupportedBuildError,
     analysed_build,
@@ -170,22 +171,13 @@ def test_a_parquet_on_a_build_with_no_lift_is_refused(label: str) -> None:
     assert label in build_refusal(HUMAN, TARGET_BUILD, ParquetBuild(assembly_label=label))
 
 
-@pytest.mark.parametrize("declared", LIFTABLE)
-def test_a_declared_liftable_file_that_could_not_be_labelled_stays_refused(declared: str) -> None:
-    # Normalization reads an unlabelled file as GRCh38 and cannot lift it; analysing it would misread a
-    # GRCh37 file as GRCh38, the silent fault desk #59 closed.
+@pytest.mark.parametrize("declared", [None, TARGET_BUILD, *LIFTABLE, *NOT_LIFTABLE])
+def test_a_prepared_copy_whose_record_names_no_build_is_refused_whatever_is_declared(declared: str | None) -> None:
+    # GitHub issue 57: such a record was written when an unlabelled file was read as GRCh38 on trust; a GRCh37
+    # file read so shows false findings. Since normalization version 9 the build is told from the rows or the
+    # file is refused, so the record is refused until the sample is prepared again, never analysed as GRCh38.
     reason = build_refusal(HUMAN, declared, ParquetBuild(assembly_label=None))
-    assert declared in reason and "does not say" in reason
-
-
-def test_an_unlabelled_parquet_declared_as_the_target_is_analysed() -> None:
-    assert build_refusal(HUMAN, TARGET_BUILD, ParquetBuild(assembly_label=None)) == ""
-    assert build_refusal(HUMAN, None, ParquetBuild(assembly_label=None)) == ""
-
-
-@pytest.mark.parametrize("declared", NOT_LIFTABLE)
-def test_an_unlabelled_parquet_declared_on_a_build_with_no_lift_is_refused(declared: str) -> None:
-    assert declared in build_refusal(HUMAN, declared, ParquetBuild(assembly_label=None))
+    assert "does not say which reference" in reason and "prepared (normalized) again" in reason
 
 
 # --- the build a run analyses and records ------------------------------------------------------------------
@@ -199,6 +191,8 @@ def test_a_lifted_sample_is_analysed_on_the_target(source: str) -> None:
 def test_without_a_label_the_declared_build_is_the_analysed_one() -> None:
     assert analysed_build("T2T-CHM13v2.0", ParquetBuild(assembly_label=None)) == "T2T-CHM13v2.0"
     assert analysed_build(None, None) == TARGET_BUILD
+    # A prepared copy that names no build, of a file that declares none, is on no known build: never GRCh38.
+    assert analysed_build(None, ParquetBuild(assembly_label=None)) == UNKNOWN_BUILD != TARGET_BUILD
 
 
 def test_the_engines_gate_raises_with_the_same_reason(tmp_path: Path) -> None:

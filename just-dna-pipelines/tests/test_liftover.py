@@ -162,9 +162,10 @@ def lifted(tmp_path: Path, inputs: LiftoverInputs):
 
 @pytest.mark.parametrize(
     ("label", "action"),
-    [("GRCh38", "read"), (None, "read"), ("GRCh37", "lift")],
+    [("GRCh38", "read"), ("GRCh37", "lift")],
 )
-def test_build_action_reads_lifts(label: str | None, action: str) -> None:
+def test_build_action_reads_lifts(label: str, action: str) -> None:
+    # A build that is not known has no action (GitHub issue 57): `test_build_from_rows.py`.
     assert build_action(label) == action
 
 

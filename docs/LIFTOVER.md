@@ -22,7 +22,69 @@ It puts in place only what is missing, so running it again does nothing:
   Ensembl's primary assembly (870 MB download, deleted once stored); GRCh38 is the FASTA the predictions
   read (`pipelines predict fetch-reference`), kept.
 
-Until it has run, a GRCh37 file is refused at normalization with the command to run, never read as GRCh38.
+Until it has run, a GRCh37 file is refused at normalization with the command to run, never read as GRCh38. That
+holds for a file whose header does not name its build too: its rows tell GRCh37 (below), and it is lifted or
+refused the same way.
+
+## A file that does not name its build
+
+A VCF whose header names neither chromosome lengths nor a reference gives just-vcf nothing to tell its build
+by. Such a file was read as GRCh38. For a GRCh37 genome that meant about 47 false rows a person, nearly all
+"(likely) pathogenic", and about 99 % of the true results lost ([issue 57](https://github.com/dna-seq/just-dna-lite/issues/57),
+[the probe](probes/BUILD_FROM_DATA.md)). The position join's check of `ref` does not help: a common variant
+of one build often lies at the number of a rare one on the other, with the same letters.
+
+Since normalization version 9 nothing is read as GRCh38 on trust. A person's file is counted against a small
+table shipped with the app, and the count decides:
+
+| The header says | The rows say | What happens |
+|---|---|---|
+| nothing | GRCh38 | read as written; the record's `assembly_label` is ours (`assembly_label_by: "just-dna-lite"`) |
+| nothing | GRCh37 | lifted, exactly as a file whose header says GRCh37 |
+| nothing | neither clearly | refused, with the two counts |
+| GRCh38 or GRCh37 | the same, or neither clearly | read by its header |
+| GRCh38 or GRCh37 | the other build | refused, naming both |
+| another build (T2T, GRCh36) | not asked | refused, as before |
+
+The counts are kept in the sample's facet record (`user_vcf_facet.json`, `build_from_rows`: `grch38_hits`,
+`grch37_hits`, `sites_tested`, `verdict`). A chip export's own table is not counted this way (just-vcf places
+it against the reference store), and neither is a file of another species (its build is told from its
+species' own assemblies, or the file is refused).
+
+**The table** (`just_dna_pipelines/annotation/build_sites/build_sites.parquet`, 819,086 bytes): 100,000 common
+SNVs on chromosomes 1 to 22, each with its GRCh38 position and reference letter, its GRCh37 position and
+reference letter, and its other allele; 13,396 of them lie in coding sequence, so an exome hits them. A site
+is in the table when
+
+- gnomAD's genomes and the 1000 Genomes both give its other allele a frequency between 0.25 and 0.75, and no
+  second allele at that place reaches 0.01;
+- its position differs between the two builds, and the reference letter there is the same on both;
+- neither position is, on the other build, the place of any variant with a frequency of 0.01 or more;
+- its GRCh37 position, lifted forwards with the pinned chain, lands on its very GRCh38 position, on the plus strand.
+
+**A hit** is a row at a site's position on a build, with the site's reference letter as its REF and the
+site's other allele among its ALTs (a row with no ALT, a reference genotype of a chip written as a VCF, hits on
+the letter alone). The count asks which variants the person has, not which reference letters the file prints.
+
+**The verdict**: a build is told from at least 25 hits (`MIN_BUILD_HITS`) with at most a tenth as many on the
+other build (`MAX_OTHER_BUILD_SHARE`).
+
+**Sources**, all already read by the app, nothing downloaded: the Ensembl variation snapshot (release
+`ensembl-variation-2026_07_13-vep116.0`: positions and alleles from its core, frequencies from its `frequency`
+group, coding sites from its `consequence` group), Ensembl's GRCh37 to GRCh38 chain (the lift's own, read
+backwards for the GRCh37 position), and the reference store for the letters on both assemblies. To rebuild:
+
+```bash
+uv run pipelines prepare-liftover                  # the chain and both assemblies
+uv run pipelines enrich cache pull --only ensembl  # the snapshot, with its frequency and consequence groups
+uv run pipelines build-check build-table           # about 4 minutes, 1.8 GB of memory; --out for another place
+uv run pipelines build-check count FILE...         # what a file's rows hit under each build
+```
+
+The draw is a fixed order of positions, so the same snapshot, chain and reference give the same file
+(`build_sites.json` beside the table records them, with the table's SHA-256).
+
+MEASURED_TABLE
 
 ## What a lifted sample looks like
 

@@ -14,7 +14,7 @@ from pathlib import Path
 import chip_files as cf
 import polars as pl
 import pytest
-from species_fixtures import DOG_CALL_CHROMS, ROS_CFAM_1_0, synthetic_calls, write_vcf
+from species_fixtures import DOG_CALL_CHROMS, synthetic_calls, write_vcf
 
 from just_dna_pipelines.annotation import build_from_rows, builds, normalization
 from just_dna_pipelines.annotation.build_from_rows import (
@@ -43,10 +43,15 @@ from just_dna_pipelines.annotation.builds import (
 )
 from just_dna_pipelines.annotation.liftover import LiftoverInputs
 from just_dna_pipelines.annotation.normalization import build_action, normalize_vcf
+from just_dna_pipelines.annotation.species_assemblies import ASSEMBLY_LENGTHS
 from just_dna_pipelines.annotation.restoration import BUILD_UNKNOWN_REFUSAL, absence_refusal, build_unknown
 from just_dna_pipelines.module_config import QualityFilters
 
 FILTERS = QualityFilters(pass_filters=["PASS", "."])
+
+DOG, DOG_BUILD = "canis_lupus_familiaris", "ROS_Cfam_1.0"
+#: The dog's analysis build, by the lengths the app holds for it (a file on it is read without a lift).
+ROS_CFAM_1_0 = {**ASSEMBLY_LENGTHS[DOG][DOG_BUILD], "MT": 16727}
 
 # Source positions on the plus-strand block of contig 1 (0-based 100..400), seven apart: the target is 50
 # bases to the left, and 50 is no multiple of 7, so no site's place on one assembly is another's on the other.
@@ -376,9 +381,9 @@ def test_a_dog_s_file_takes_none_of_the_row_check(tmp_path: Path, monkeypatch: p
     monkeypatch.setattr(normalization, "count_hits", _never)
     calls = synthetic_calls(ROS_CFAM_1_0, DOG_CALL_CHROMS)
     vcf = write_vcf(tmp_path / "rex.vcf", ROS_CFAM_1_0, calls, contig_lengths=contig_lengths)
-    result = normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", species="dog", stated_build="ROS_Cfam_1.0")
+    result = normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", species=DOG, stated_build=DOG_BUILD)
     record = json.loads(result.facet_path.read_text(encoding="utf-8"))
-    assert record["species"] == "dog" and "build_from_rows" not in record and result.build_from_rows == {}
+    assert record["species"] == DOG and "build_from_rows" not in record and result.build_from_rows == {}
     assert record["assembly_label"] not in (TARGET_BUILD, LIFT_SOURCE_BUILD)
 
 
