@@ -3,6 +3,17 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## Gaps found against Anton's list, ~03:15 CET, 2026-12-25 (his question: "have you checked if you implemented all ui improvements?")
+
+- **Mine, server ready, no screen:** upload your own module (`POST /api/modules/uploads`); store token and publishing
+  (`/api/registry/...`); Explain by the local model on a polygenic score (654048359, the lead's list); a new custom
+  field in Details; Run again for a comparison, scores or a prediction.
+- **Waits on a branch:** filters on file tables and pickers (2ae6996, `ui-filters-next`); chip files (`chip-input`);
+  relatedness (`exomes-kinship`): the Family tab opened on "Not Found" on main, now hidden until the server has the route.
+- **Asked, not built:** interactive ancestry map (654777454), Personal Genome Project cohort (654803875), queue and
+  progress on runs (654842260, the lead's fields).
+- Method: `runs/links/routes.py` lists API routes the UI never calls; `runs/tabulator/audit.py` opens every cohort tab.
+
 ## State at ~02:30 CET, 2026-12-25 (read this first; "Open with the lead" and "Next" below still hold)
 
 - **On main:** 1f4a5cd (pickers sorted on the server), 75ae186 (why twin and common-DNA figures differ), 502a7e4 (one

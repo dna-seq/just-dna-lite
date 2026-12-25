@@ -2,6 +2,7 @@ import { createMemo, createResource, createSignal, For, Match, onCleanup, Show, 
 import { SpeciesIcon } from "./SpeciesIcon";
 import LocalModelSettings from "./LocalModelSettings";
 import {
+  getKinshipVocabulary,
   getCohortPrs,
   getCohortPrsChart,
   startCohortPrs,
@@ -144,6 +145,9 @@ export function CohortView(props: ViewProps) {
   const editable = () => !props.readOnly && props.cohort !== null;
   const [tab, setTab] = createSignal<string>("about");
   const [kinshipRunning, setKinshipRunning] = createSignal(false);
+  // A server without the relatedness routes gets no Family tab, rather than one that opens on an error.
+  const [kinshipWords] = createResource(getKinshipVocabulary);
+  const hasKinship = () => !kinshipWords.error && kinshipWords() !== undefined;
   const [run, setRun] = createSignal<ComparisonRun | null>(null);
   const [download, setDownload] = createSignal<JobView | null>(null);
   const [startError, setStartError] = createSignal<string | null>(null);
@@ -356,8 +360,10 @@ export function CohortView(props: ViewProps) {
                    running={prsRunning()} />
         <Show when={props.cohort !== null && members().length > 0}>
           <TabButton id="ancestry" current={tab()} onSelect={setTab} icon="globe" label="Ancestry" colour="violet" />
-          <TabButton id="family" current={tab()} onSelect={setTab} icon="sitemap" label="Family" colour="purple"
-                     running={kinshipRunning()} />
+          <Show when={hasKinship()}>
+            <TabButton id="family" current={tab()} onSelect={setTab} icon="sitemap" label="Family" colour="purple"
+                       running={kinshipRunning()} />
+          </Show>
         </Show>
         <Show when={withTables().length > 0}>
           <TabButton id="tables" current={tab()} onSelect={setTab} icon="table" label="Annotated tables" colour="teal"
@@ -530,7 +536,7 @@ export function CohortView(props: ViewProps) {
             </Switch>
             </Show>
           </Match>
-          <Match when={tab() === "family" && props.cohort !== null}>
+          <Match when={tab() === "family" && props.cohort !== null && hasKinship()}>
             <KinshipTab user={props.user} cohortId={props.cohort!.cohort_id} label={memberLabel} readOnly={props.readOnly}
                         memberCount={members().length} onRunning={setKinshipRunning} />
           </Match>
