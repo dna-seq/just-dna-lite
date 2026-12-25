@@ -83,7 +83,7 @@ break nothing here; the work is pm-winternewt's ledger rows.** Worktree stays lo
 **The 37 rerun** (pm-winternewt asked: unchecked until rerun with caches filled): with
 `JUST_DNA_PIPELINES_CACHE_DIR=/just-dna-cache` (the folder main's own `load_env` names), `test_module_compiler.py` and
 `test_hf_modules.py` whole gave 134 passed, 6 skipped, 0 failed: all 37 pass (log `probe2-rerun37.log`). Handed in
-reply to 654855029. The second probe is checked in full. **Next probe**: set that cache folder from the start.
+reply to 654855029. The second probe is checked in full. **Next probe**: set that cache folder from the start, and cap each worker's thread pools at physical cores / workers (`POLARS_MAX_THREADS`, `RAYON_NUM_THREADS`, `TOKIO_WORKER_THREADS`, `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`; the person's correction of 2026-12-25).
 What changed in the notes since 21335023 (read by hand, #1798): compiler RM683 (animal rsIDs placed through Ensembl's
 own species, `EnrichmentResult.species_link`), RM607 (`gwas_catalog` lane), RM608 (`draft-gwas`), RM609 producer,
 RM555 (`gtex_eqtl` lane); registry 0.44 adds the same as routes and a `404 lane_not_available`. All additive; none
@@ -105,7 +105,7 @@ compiler names no green full run.
 appended uncommitted to its `docs/CONSUMER_SUGGESTIONS.md` on october, compiler/correspondence told (654872772): the
 note's "never a worse answer" fails for a module that already has the two lines. (2) just-dna-curation/lead asked to
 keep the two lines in drug_response and statin_response until our release reads the table; that seat was dark, it
-reads at its next punch-in. S276 answered (654874111, 5050ad7c): filed as RM694, a docs fix to 0.14's upgrade note in our wording, placed by their pm under D39. **Owed**: curation's answer; tell curation when our release reads the table.
+reads at its next punch-in. RM694's text is on 0.14 at 59330b22 (with RM691: around `enrich_gwas_summary_stats` catch `SummaryStatsError` only; nothing here calls it). S276 answered (654874111, 5050ad7c): filed as RM694, a docs fix to 0.14's upgrade note in our wording, placed by their pm under D39. **Owed**: curation's answer; tell curation when our release reads the table.
 
 **Our org's structural-variant report** (the twin's, 654804753) is the compiler's S270 / RM688, placed in **0.15**,
 designed (`sv_extents.csv` per allele with start and length ranges and `contained_counts`; a default rule: DEL/DUP/INV
