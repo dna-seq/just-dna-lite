@@ -197,7 +197,7 @@ time. That stays the better fix and is asked of just-pipelines; it no longer blo
 **What still holds:** how often the class names a non-Ukrainian European as Ukrainian is measured and
 said beside the result, and the label is not shown for a genome outside the panel's range.
 
-## D15 — The likelihood model over 185,000 markers becomes the default population model, labelled "Eastern European"; every ancestry model shows its details and the user may choose between them (2026-12-25)
+## D14 — The likelihood model over 185,000 markers becomes the default population model, labelled "Eastern European"; every ancestry model shows its details and the user may choose between them (2026-12-25)
 
 **Decided:** the population model measured today (a likelihood model over about 185,000 independent
 markers, with a class learned from the 96 public Ukrainian genomes) replaces the nearest-neighbour vote
