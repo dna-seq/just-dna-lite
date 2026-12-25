@@ -320,6 +320,20 @@ def test_a_cohort_shows_every_member_in_order_and_one_job_runs_them_each_on_its_
     assert {s.sample_id: s.error for s in done.samples}["alice/bad"] == "RuntimeError: the file of bad could not be read"
     assert [name for name, _, _ in runners.asked] == ["anna", "anna", "bad", "ben", "ben"]  # one failure stops nobody else
 
+    # Run again (`lite_mcp.rerun`) asks the same models of the same people, though the cohort has changed since; who
+    # can be run is judged anew: the one not prepared then is prepared now.
+    add_sample(home, "alice", "raw")
+    assert client.patch(f"/api/users/alice/cohorts/{cohort}", json={"members": members[:2]}).status_code == 200
+    again = client.post(f"/api/jobs/{record.job_id}/again", json={})
+    assert again.status_code == 202, again.text
+    second = jobs.read_job(again.json()["job_id"])
+    assert (second.kind, second.ancestry.model_ids, second.ancestry.intervals) == (
+        "ancestry", record.ancestry.model_ids, record.ancestry.intervals)
+    assert [(s.sample_id, s.status) for s in second.samples] == [
+        (m, "skipped" if m == "alice/rex" else "queued") for m in members]
+    assert client.patch(f"/api/users/alice/cohorts/{cohort}", json={"members": members}).status_code == 200
+    (home / "output" / "alice" / "raw" / NORMALIZED_PARQUET_NAME).unlink()
+
     after = {m["sample_id"]: states(m) for m in client.get(url).json()["members"]}
     computed = {"superpopulation": "computed", "fine_population": "not_installed", "gnomad_mixture": "computed"}
     assert after["alice/anna"] == computed == after["alice/ben"]

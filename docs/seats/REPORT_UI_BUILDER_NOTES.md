@@ -9,9 +9,9 @@ beside this file.
 - **Done 2026-12-25:** store token, check and publish (`StorePublish.tsx`; clicked against a stand-in store, runs/ownmodule/stub, never a real one). Missing from the old page: new account, new namespace, withdraw a version, edit release notes and logo.
 - **Done 2026-12-25:** Explain on a polygenic score (`ExplainScore.tsx`; clicked with a stand-in model, runs/explain, never a real one).
 - **Done 2026-12-25:** a custom field in Details, added and removed (`SampleDetailsForm.tsx`).
-- **Done 2026-12-25:** Run again for every kind of analysis (`lite_mcp/rerun.py`; scores clicked to the end, a comparison started and stopped, a prediction and an ancestry run not clicked).
-- **Mine, next:** filters on phone cards; the store account's four missing features (new account, new namespace, withdraw a version, edit release notes and logo).
-- **Waits on a branch:** filters on file tables and pickers (2ae6996, `ui-filters-next`); chip files (`chip-input`);
+- **Done 2026-12-25:** Run again for every kind of analysis (`lite_mcp/rerun.py`; scores clicked to the end, a comparison started and stopped, a prediction and an ancestry run tested, not clicked).
+- **Mine, next:** the store account's four missing features (new account, new namespace, withdraw a version, edit release notes and logo).
+- **Waits on a branch:** filters on file tables, pickers and phone cards (2ae6996, `ui-filters-next`); chip files (`chip-input`);
   relatedness (`exomes-kinship`): the Family tab opened on "Not Found" on main, now hidden until the server has the route.
 - **Asked, not built:** interactive ancestry map (654777454), Personal Genome Project cohort (654803875), queue and
   progress on runs (654842260, the lead's fields).
