@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 23:55
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 23:30
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, now on format 0.14: what it waits on
