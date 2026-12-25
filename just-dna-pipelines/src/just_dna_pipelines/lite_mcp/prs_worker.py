@@ -5,7 +5,8 @@ same parts as a sample, its polygenic scores among them). Each person is read ag
 superpopulation (`sample_ancestry`, cached beside the sample; EUR when inconclusive, as the report does) and each
 score is cached in its own file (`module_prs.score_ids_cached`, in chunks of `prs_files.prs_chunk_size()` ids), so a
 person already scored for an id is not scored again, a job stopped halfway keeps its finished chunks, and two cohorts
-never overwrite each other. The job waits its turn among the heavy jobs first (`jobs.take_turn`). Scoring is about 40 s a score uncached, hence a worker. Like the
+never overwrite each other. The job waits its turn among the heavy jobs first (`jobs.take_turn`). Scoring takes about
+1.5 s for a small score and 8 s for a genome-wide one once its file is cached (2026-12-25), hence a worker. Like the
 other workers it owns ``job.json``; each person is an entry, so one that fails names its reason and the rest go on.
 """
 
@@ -19,7 +20,7 @@ from typing import Optional
 
 from eliot import start_action
 
-from just_dna_pipelines.annotation.module_prs import Scorer, score_ids_cached
+from just_dna_pipelines.annotation.module_prs import ProgressCallback, Scorer, score_ids_cached
 from just_dna_pipelines.lite_mcp.jobs import (
     JobRecord,
     Progress,
@@ -91,7 +92,7 @@ def run_prs(job_dir: Path, scorer: Optional[Scorer] = None) -> JobRecord:
     return record
 
 
-def _progress_writer(record: JobRecord, sample: SampleRun):
+def _progress_writer(record: JobRecord, sample: SampleRun) -> ProgressCallback:
     """Write a sample's progress to the job as scoring reports it."""
     def write(done: int, total: int) -> None:
         sample.progress = Progress(done=done, total=total)
