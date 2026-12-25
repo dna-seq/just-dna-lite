@@ -127,3 +127,8 @@ This seat's key is not among their contacts.
 ## Dream
 
 The dream of 2026-10-19 has its verdicts (`docs/DREAMS.md`; open questions in `docs/RESEARCH.md`, R1 to R9; R10 to R12 are from the surveys).
+
+## To file with the kit (unattended)
+
+- A release's `announcements` line tells this seat "you move this clone's pin", but the clone pins nothing: `move-to-tag.py --take v0.8.8`
+  exits 1, "this clone has no pin to move" (2026-12-26, on 0.8.7). The seats here follow the machine's release: only react to such a post.
