@@ -1,0 +1,2 @@
+haplotype_name,gene,rsid,chrom,start,ref,allowed
+*2,CYP2C19,rs3758581,10,94842866,A,"A,G"

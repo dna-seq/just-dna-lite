@@ -38,6 +38,7 @@ from typing import Iterable, Literal, Optional
 import polars as pl
 from eliot import log_message, start_action
 from just_dna_format.alleles import parse_symbolic_allele
+from just_dna_format.pgx import ALLOWED_SEP
 from pydantic import BaseModel
 
 from just_dna_pipelines.annotation.hf_modules import (
@@ -85,6 +86,11 @@ from just_dna_pipelines.annotation.restoration import (
 # brackets. A bare IUPAC letter in a module's table is NOT read as either: `D` is how some sources spell a
 # deletion, and reading it as "A, G or T" would match any call (the independent review, 2026-12-24).
 # The spelling is read by `indel_spelling.either_letters`.
+#
+# Format 0.14 gives the same fact a table of its own, `haplotype_open_positions` (RM669): one row per haplotype
+# and position, its `allowed` column the plain letters that fit. A module that takes the table drops the lines
+# from `haplotypes`, so a loader that skips the table reads the reference letter there again (RM694).
+# `_apply_open_positions` writes each row into the same `[AG]` spelling, so both forms are one behaviour.
 
 
 def either_allele(letters: Iterable[str]) -> str:
@@ -111,6 +117,79 @@ def _with_alternative(held: Optional[str], allele: str, module: str, haplotype: 
     log_message(message_type="phenotype_caller", step="haplotype_alternatives_not_read", module=module,
                 haplotype=haplotype, site=key, kept=held, ignored=allele)
     return held
+
+
+class OpenPositionConflict(ValueError):
+    """A module states one haplotype's position twice, and the two statements name different letters."""
+
+
+def _folded(text: Optional[str]) -> str:
+    """A haplotype or gene name with case and spacing set aside, as the compiler keys the open table's rows."""
+    return "".join((text or "").split()).casefold()
+
+
+def _apply_open_positions(module: str, gene: str, open_rows: Iterable[dict],
+                          haplotype_alleles: dict[str, dict[str, str]], site_meta: dict[str, dict]) -> None:
+    """Write a gene's rows of `haplotype_open_positions` (format 0.14) into its definition, in place.
+
+    A row says the haplotype may carry any letter of ``allowed`` at the position: the either-allele the two-line
+    form folds into, so everything downstream (`_fits_letter`, `_markers_seen`, the report's positions table)
+    reads one spelling. The position is the row's coordinate, else the gene's site with the row's rsID. A
+    position no line of `haplotypes` names becomes a site of the gene, and every other haplotype carries the
+    reference letter there, the convention for a site a haplotype does not list.
+
+    A haplotype that states the same position both ways is read once when the letters agree, and raises
+    `OpenPositionConflict` when they differ: one required letter beside a choice, or two different choices,
+    give no order to follow (the compiler refuses the first as ``haplotype_position_defining_and_open``).
+    A row that cannot be read is logged and leaves the definition as it was: a haplotype `haplotypes` does
+    not define, a place that cannot be found, or a position whose line is another event (an indel or a
+    symbolic allele on the same anchor), which the letter at that anchor does not contradict.
+    """
+    names = {_folded(name): name for name in haplotype_alleles}
+    opened: set[tuple[str, str]] = set()
+    by_rsid = {meta["rsid"]: key for key, meta in site_meta.items() if meta.get("rsid")}
+
+    def skip(row: dict, reason: str) -> None:
+        log_message(message_type="phenotype_caller", step="open_position_not_read", module=module, gene=gene,
+                    haplotype=row["haplotype_name"], rsid=row.get("rsid"), chrom=row.get("chrom"),
+                    start=row.get("start"), reason=reason)
+
+    for row in open_rows:
+        name = names.get(_folded(row["haplotype_name"]))
+        if name is None:
+            skip(row, "the haplotypes table does not define this haplotype")
+            continue
+        placed = row.get("chrom") is not None and row.get("start") is not None
+        key = _site_key(row["chrom"], row["start"]) if placed else by_rsid.get(row.get("rsid"))
+        if key is None:
+            skip(row, "no coordinates, and no position of this gene carries its rsID")
+            continue
+        letters = frozenset(base.strip().upper() for base in row["allowed"].split(ALLOWED_SEP) if base.strip())
+        meta = site_meta.get(key)
+        if meta is None:
+            ref = row.get("ref")
+            if ref is None or len(ref) != 1:
+                skip(row, "a position no haplotypes line names, with no one-base reference letter")
+                continue
+            meta = site_meta[key] = {"rsid": row.get("rsid"), "ref": ref, "requires_callable": None,
+                                     "alleles": {ref}}
+        elif len(meta["ref"]) != 1 or row.get("ref") not in (None, meta["ref"]):
+            skip(row, f"the haplotypes lines at this position describe another event (ref {meta['ref']})")
+            continue
+        held = haplotype_alleles[name].get(key)
+        if held is None or either_letters(held) == letters:
+            haplotype_alleles[name][key] = either_allele(letters)
+            opened.add((name, key))
+        elif either_letters(held) is not None or (len(held) == 1 and held.upper() in "ACGT"):
+            stated = " or ".join(sorted(either_letters(held) or {held.upper()}))
+            first = "another row of haplotype_open_positions" if (name, key) in opened else "the haplotypes table"
+            raise OpenPositionConflict(
+                f"{module}: {gene} {name} at {meta.get('rsid') or key} is {stated} in {first} and "
+                f"{' or '.join(sorted(letters))} in haplotype_open_positions; the two statements disagree, so "
+                f"the module is not read"
+            )
+        else:
+            skip(row, f"this haplotype carries another event at the position ({held})")
 
 
 def _fits_letter(allele: str, observed: str) -> bool:
@@ -287,6 +366,17 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
     for the module rather than recomputed here.
     """
     haplotypes = scan_module_table(module_name, ModuleTable.HAPLOTYPES, module_info=info).collect()
+    # Format 0.14: the positions a haplotype leaves open. Absent on every module compiled before it.
+    open_rows = (
+        scan_module_table(module_name, ModuleTable.HAPLOTYPE_OPEN_POSITIONS, module_info=info).collect().to_dicts()
+        if info.haplotype_open_positions_url is not None else []
+    )
+    known_genes = {_folded(g) for g in haplotypes["gene"].unique().drop_nulls().to_list()}
+    for row in open_rows:
+        if row.get("gene") is not None and _folded(row["gene"]) not in known_genes:
+            log_message(message_type="phenotype_caller", step="open_position_not_read", module=module_name,
+                        gene=row["gene"], haplotype=row["haplotype_name"], rsid=row.get("rsid"),
+                        reason="the haplotypes table defines no haplotype of this gene")
     combiner: Combiner = "diplotypes" if info.diplotypes_url is not None else "activity"
     if combiner == "diplotypes":
         diplotypes = scan_module_table(module_name, ModuleTable.DIPLOTYPES, module_info=info).collect()
@@ -337,6 +427,12 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
                         "end": int(row["start"]) + symbolic.length,
                         "allele": row["allele"],
                     }
+
+        # A row naming no gene applies to that haplotype name in every gene (the compiler's reading).
+        _apply_open_positions(
+            module_name, gene,
+            [r for r in open_rows if r.get("gene") is None or _folded(r["gene"]) == _folded(gene)],
+            haplotype_alleles, site_meta)
 
         # What each site can show: an either-allele stands for its letters, never for itself.
         for key, meta in site_meta.items():
