@@ -10,11 +10,13 @@ to format 0.14 at **03:00 CET on 2026-12-26** (registry's estimate, 654972842), 
 side's lead builds the adoption.
 
 - **The adoption is split, agreed on #59** (654978211): the other side's lead builds format rows 1 to 4 and 11 and registry 1,
-  2, 4, under review there until 20:00 CET; lead-winternewt has #58, format 14 and 17, registry 6, the check on the moved
-  stores and a second read of `review/format-0.14-code`. If the review fails the reader, row 11 closes as "refused with reason".
+  2, 4; lead-winternewt has #58, format 14 and 17, registry 6, the check on the moved
+  stores and a second read of `review/format-0.14-code`.
 - The other side merges when the registry posts that both servers serve 0.44, not by the clock (654978379), relocks after #58,
   and sends commit and test per row with the landing. If the stores slip, main stays on 0.13 and that is the fallback.
-- **This seat's read of their code** (3c1d09c) went to them for the 20:00 verdict: merged with main, a dog module is refused on
+- **Their review is back** (654978853): safe to land with the version raise, three small faults (each loses a call) being fixed. Rows
+  5, 6 and 7 are left out; no module on either store needs them (checked 2026-12-25, in the ledger).
+- **This seat's read of their code** (3c1d09c) crossed that verdict and is unanswered: merged with main, a dog module is refused on
   its own build (row 4, ran on the merged `species.py`); an open-position row that cannot be read is only logged (row 11, read
   only). Before closing rows 4 and 11, check both were answered.
 - Conditions 1 to 7 met on 0.13 (#54 and #55 run again by this seat on 2dcdb1d).
