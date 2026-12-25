@@ -1,0 +1,15 @@
+# Research list
+
+Questions not yet worth building, each dated, with what would settle it. Kept by `pm-winternewt`. An entry is not a
+plan: the plan is [ROADMAP.md](ROADMAP.md). R1 to R8 come from the dream of 2026-10-19 ([DREAMS.md](DREAMS.md)).
+
+| # | Question | Opened | What would settle it |
+|---|---|---|---|
+| R1 | Should a report tell its owner what changed since the last one, as modules and ClinVar move? | 2026-12-25 | the strategy record; then a hand-made diff of two runs of one public genome on two versions of a module: is the news worth reading? |
+| R2 | Can a child's phase be read from the parents, and does it decide pairs we now leave open? | 2026-12-25 | a count, on a public trio, of undecided gene pairs that parental genotypes would settle |
+| R3 | Percentiles against a local cohort instead of 1000 Genomes | 2026-12-25 | a cohort holder willing to publish a score distribution, and its consent terms |
+| R4 | An export a clinician can use (one page, or a standard such as Phenopacket) | 2026-12-25 | the person's decision on clinical framing; then one clinician reading a sample page |
+| R5 | Which repeat, copy-number or HLA results do consumer VCFs already state? | 2026-12-25 | a count of such records in the two public genomes |
+| R6 | A question as the way in ("my mother had a clot"), mapped to installed modules | 2026-12-25 | ten real questions mapped by hand: how many have an installed module that answers them? |
+| R7 | How many results change under another valid spelling, caller convention or reference panel? | 2026-12-25 | one public genome run under a few representations, the changed rows counted |
+| R8 | Is imputation of a chip file good enough for a sentence about a person? | 2026-12-25 | the chip upload landing first; then imputed calls against a sequenced genome of the same person |
