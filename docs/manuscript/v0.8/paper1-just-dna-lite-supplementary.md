@@ -402,3 +402,54 @@ The reference superpopulation is chosen by a k-nearest-neighbour classifier on p
 
 **Figure S3.** The three ancestry models of Section 3.2.2 on the two public genomes: (1) the nearest of five continental groups; (2) the nearest of 68 reference populations; (3) both genomes lie outside the panel's usual range, so the populations listed are the nearest ones and not an identification (Section 4.4); (4) shares that resemble gnomAD's genetic-ancestry groups, which are not evidence of that ancestry.
 <!-- @/rev UI1 -->
+
+<!-- @rev EX1 rounds=1 by=claude:2026-12-25 -->
+**S18. What the software reads from an exome.** The run behind the exome sentences of Section 5.4. It asks what a user of an exome file is shown, and it found one fault, which was then fixed. It does not measure the accuracy of any result. The full record, with every score and each statement marked as measured or assumed, is `docs/EXOMES.md` in the repository.
+
+*Data.* Nine people of the Genome in a Bottle consortium (Zook et al., 2016), whose data are public: HG001 with her parents NA12891 and NA12892, HG002 with his parents HG003 and HG004, and HG005 with his parents HG006 and HG007. Each has a 100x exome from one capture kit (IDT xGen) on GRCh38, called by two variant callers, DeepVariant 1.0 and the GATK4 HaplotypeCaller, which gives 18 files. For comparison, five of the same people (HG001 to HG005) were run as 30x whole genomes called by DeepVariant 1.0. These are full call sets, not the consortium's benchmark truth sets. The runs were made on 24 and 25 December 2026 on a private installation with the 19 default modules as the production registry served them on that day.
+
+*Reading the file.* Table S18a gives what the quality filter of Section 2.1 kept. About half of the records in a DeepVariant file are the caller's own reference calls, which the filter sets aside. Of the calls kept from an exome, 22,636 to 25,049 lie inside the kit's target regions; more than half lie outside them.
+
+**Table S18a.** Records read and kept, as ranges over the files. A record is counted under the first reason that fits, from left to right.
+
+| Files | Records in the file | Kept | Set aside: reference call | Depth under 10 | Quality under 20 |
+|---|---|---|---|---|---|
+| 9 exomes, DeepVariant | 173,226 to 179,688 | 82,830 to 84,279 | 78,429 to 86,080 | 6,348 to 9,479 | 2,301 to 2,539 |
+| 9 exomes, GATK4 | 97,222 to 101,767 | 89,898 to 91,802 | 0 | 7,324 to 10,736 | 0 |
+| 5 whole genomes, DeepVariant | 7.76 to 7.89 million | 4.49 to 4.58 million | 2.92 to 3.07 million | 104,217 to 110,959 | 211,449 to 220,830 |
+
+*Absent positions.* In a whole genome, a position the file does not list can be inferred as reference under the conditions of Supplementary S12. For all 18 exome files this inference was off, and their runs hold no inferred row; each whole genome held 2,947 to 3,364. The software turns the inference off because the file is too small to be a whole genome: an exome here has 82,830 to 91,802 called sites, and the rule asks for 1,000,000.
+
+*Annotation modules.* Table S18b gives, for each module with positions, how many of them an exome reads. Two kinds of module behave differently. A module made from association studies has most of its positions outside genes; an exome reads 2% to 8% of them where a whole genome reads 94% to 98%, and the kit never sequenced most of the rest. A module made from ClinVar or from drug-response genes has 83% to 90% of its unread positions inside the kit's targets. Those positions were sequenced and the person very likely carries the reference there, but a file that lists only differences does not say so, and the software does not know the capture kit. The report therefore gives one reason for every such position, that the file gave no result there and that no result cannot be taken to mean the common version. That sentence is true of both kinds; the report cannot tell them apart.
+
+**Table S18b.** Positions of each default module that a run read, as the median over the nine people. "Read" is a position with a row in the report. The two callers gave the same count except for the pathogenic module (2 with DeepVariant, 5 with GATK4; the smaller is shown). The last column is the share of the exome's unread positions that lie inside the kit's target regions. The three ClinVar modules hold no reference-genotype rows, so their counts are of variants found, in a whole genome as well. The drug_response module reports gene results and has no position count; on the three exome files looked at, its result was that the gene could not be assessed or that no listed pair fitted.
+
+| Module | Positions | Read from an exome | Read from a whole genome | Unread in the exome but inside the kit's targets |
+|---|---|---|---|---|
+| big_five_personality_snps | 1,568 | 25 | 1,531 | 1% |
+| bodybuilding | 244 | 19 | 234 | 6% |
+| cancer | 57,643 | 0 | 0 | 90% |
+| cardio | 52,111 | 0 | 0 | 88% |
+| coronary | 342 | 14 | 333 | 5% |
+| eyes_ears | 643 | 21 | 628 | 4% |
+| gut_liver_teeth | 595 | 25 | 581 | 4% |
+| lactose_tolerance | 6 | 0 | 6 | 0% |
+| lipidmetabolism | 1,061 | 48 | 1,040 | 7% |
+| longevitymap | 171 | 8 | 165 | 10% |
+| pathogenic | 271,814 | 2 | 3 | 86% |
+| pharmgkb | 154 | 7 | 139 | 83% |
+| skin_looks | 349 | 14 | 342 | 6% |
+| sleep_rhythm_quirks | 385 | 14 | 366 | 2% |
+| statin_response | 9 | 2 | 9 | 85% |
+| superhuman | 74 | 4 | 6 | 65% |
+| thrombophilia | 222 | 9 | 200 | 36% |
+| vo2max | 152 | 9 | 144 | 5% |
+
+*Polygenic scores.* We scored 33 scores on the 18 exome files: ten small ones and the 23 that the default modules list. The exomes held a median of 0.6% to 9% of a score's variants for 32 of the 33 scores, and 20% for one (PGS001091). This is where the run found a fault. The report, the scores asked for by identifier and the cohort's score table read every position the exome did not list as the reference. For 504 of the 594 pairs of a file and a score they showed a percentile that was marked reliable, with 85% to 100% of the score counted as matched. Those percentiles were not the person's. For HG002, one score (PGS002213) read the 45th percentile from the exome and the 22nd from the whole genome, a second (PGS001022) the 91st to 92nd against the 8th, and a third (PGS001119) the 1st against the 81st. Since 25 December 2026 a file that is not a whole genome is scored on the positions it holds and is judged by the rule already used for a genotyping chip: a percentile is shown only when the file holds at least 90% of the score's variants. No exome here held more than 22% of any score, so all 594 pairs now show no percentile, and each says why. The older Python interface scores through another path and was not run on an exome.
+
+*Ancestry.* None of the three models of Section 3.2.2 gave an answer for any of the 18 exome files, and none gave a wrong one: the model of 68 populations read 516 to 571 of its 51,802 sites, and the mixture model 3,089 to 3,457 of its 250,292 markers. Without an ancestry, the report cannot mark whether a study's population includes the reader's, and a score has no reference group. On the five whole genomes the answers fit what is known of the families (European for HG001 to HG004, East Asian for HG005), with one limit: the model of 68 populations has no Ashkenazi reference group and placed the HG002 family with the Tuscans, and only the mixture model named them as Ashkenazi.
+
+*Reports and relatedness.* A comparison report for the nine DeepVariant exomes and one for the HG002 trio passed the report checker (`pipelines check-report`; 8,696 and 2,714 checks, none failed), as did HG002's single reports from the exome (1,259 checks) and from the whole genome (27,976). The layout checks, which need a browser, were not run. The relatedness estimates for the same nine people are in Section 2.3.
+
+*What stays open.* A report on one person does not say that its file is an exome. For a ClinVar module the report cannot say that a sequenced position is very likely reference; that would need the capture regions or a file that records reference blocks (a gVCF), and the software reads neither. Exomes from another capture kit, an exome at low depth and a gene panel were not tried, and four of the nine people had no whole genome in the comparison.
+<!-- @/rev EX1 -->
