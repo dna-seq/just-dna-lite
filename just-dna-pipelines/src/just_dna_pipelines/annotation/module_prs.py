@@ -90,6 +90,20 @@ _QUALITY_TEXT = {
 }
 
 
+#: just-prs's "Moderate" by the reason for it (`quality_text`).
+_MODERATE_TEXT = {
+    "no figure": "Not rated: enough of the score was found in the file, but its published record lacks the measure our "
+                 "rating uses, which is how well a score tells people with a trait from people without it. Scores for a "
+                 "measured value, such as cholesterol or a test result, usually lack it. Read the percentile as a rough "
+                 "guide.",
+    "weak": "Weak: in a published test the score told people apart little better than chance. Give it little weight.",
+    "modest": "Moderate: enough of the score was found in the file, and in a published test it told people apart "
+              "modestly well. Read the percentile as a rough guide.",
+    "lowered": "Moderate: a published test told people apart well, but part of the score was not found in the file, or "
+               "it was carried over from an older version of the genome. Read the percentile as a rough guide.",
+}
+
+
 _MEANS = re.compile(r"^higher score = (more|less) (.+)$", re.DOTALL)
 _PLAIN_CHOLESTEROL = (("non-HDL cholesterol", "non-HDL cholesterol (every kind but the \"good\" one)"),
                       ("LDL cholesterol", "LDL (\"bad\") cholesterol"), ("HDL cholesterol", "HDL (\"good\") cholesterol"))
@@ -120,16 +134,24 @@ _AGE = re.compile(r"\bage|birth", re.IGNORECASE)
 _SEX = re.compile(r"\bsex|gender", re.IGNORECASE)
 
 
-def quality_text(label: object, covariates: object = None) -> str:
-    """A just-prs quality label as a sentence; an unknown label as written, "" for none.
+def quality_text(label: object, test: Optional[dict] = None) -> str:
+    """A just-prs quality label as a sentence; an unknown label as written, "" for none. *test* is the score's record in
+    `published_tests` (``covariates``, ``auroc``), {} for a score the table does not hold, None where there is no table.
+
+    "Moderate" is what just-prs gives any well-found score whose record has no AUROC, so it says which of its reasons
+    holds: five intelligence scores read as fairly good beside a grade of Low (just-dna-curation, 2026-12-25).
 
     "High" rests on a published test that most often also used each person's age and sex (*covariates*, the PGS
     Catalog's text), so it says nothing certain of the score alone: glaucoma's 0.70 is 0.60 without them (the module
     seat's review of eyes_ears 0.3.3, 2026-12-25). just-prs keeps no figure without them, so the sentence says that."""
     text = str(label or "").strip()
+    if text.lower() == "moderate" and test is not None:
+        auroc = test.get("auroc")
+        return _MODERATE_TEXT["no figure" if auroc is None else "weak" if auroc < 0.6 else "modest" if auroc < 0.7
+                              else "lowered"]
     if text.lower() != "high":
         return _QUALITY_TEXT.get(text.lower(), text)
-    used = str(covariates or "").strip()
+    used = str((test or {}).get("covariates") or "").strip()
     if not any(c.isalpha() for c in used):
         return (f"{_QUALITY_TEXT['high']} The test's record does not say whether it also used facts such as age and sex, "
                 "which can account for part of that.")
@@ -139,14 +161,15 @@ def quality_text(label: object, covariates: object = None) -> str:
             "The score by itself may do less well.")
 
 
-def published_test_covariates() -> dict[str, str]:
-    """What else the published test behind each score's rating used, by score id, from just-prs's table on this
-    machine; empty where it is not there. Read when a report is written, so no cached score is computed again."""
+def published_tests() -> Optional[dict[str, dict]]:
+    """The published test behind each score's rating, by score id: what else it used (``covariates``) and its result
+    (``auroc``), from just-prs's table on this machine; None where it is not there. Read when a report is written, so
+    no cached score is computed again."""
     path = Path(resolve_cache_dir()) / BEST_PERFORMANCE
     if not path.exists():
-        return {}
-    table = pl.scan_parquet(path).select("pgs_id", "covariates").drop_nulls().collect()
-    return dict(table.iter_rows())
+        return None
+    table = pl.scan_parquet(path).select("pgs_id", "covariates", auroc=pl.col("auroc_estimate")).collect()
+    return {row.pop("pgs_id"): row for row in table.iter_rows(named=True)}
 
 
 def ancestry_people(codes: object) -> str:
@@ -384,7 +407,7 @@ def _percentile_text(value: object) -> str:
 
 def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
                     superpopulation: Optional[str], failure: str = "",
-                    covariates: Optional[dict[str, str]] = None) -> list[dict]:
+                    tests: Optional[dict[str, dict]] = None) -> list[dict]:
     """One table row per declared score: the percentile, or why it is not assessed, with the module's caveats.
 
     A row scored with no percentile says the scorer's own caveat as the reason where it gave one (a chip
@@ -393,7 +416,7 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
     `superpopulation` is the reader's inferred superpopulation when confident (`usable_superpopulation`), else
     None. A score scored but under the module's `match_rate_floor` is not assessed; an id the scorer returned
     nothing for is "not scored"; no normalized file at all is "not scored" too. ``failure`` is the reason the
-    scoring itself failed, said on every row in place of "not scored". ``covariates`` is `published_test_covariates`.
+    scoring itself failed, said on every row in place of "not scored". ``tests`` is `published_tests`.
     """
     by_id = {r["pgs_id"]: r for r in (scored or [])}
     rows = []
@@ -443,7 +466,7 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
             "trait_efo_ids": list(d.get("trait_efo_ids") or []),
             # Who the score was tested in and how large it is, in the module's own words (`PgsRow.note`).
             "note": d.get("note") or "",
-            "quality_text": quality_text((r or {}).get("quality_label"), (covariates or {}).get(d["pgs_id"])) if status == "assessed" else "",
+            "quality_text": quality_text((r or {}).get("quality_label"), None if tests is None else tests.get(d["pgs_id"], {})) if status == "assessed" else "",
             "tier_text": _RESEARCH_TIER_TEXT.get(d.get("research_tier") or "", ""),
             # Raw values for the run manifest; the template shows the worded ones above.
             "match_rate": match if isinstance(match, (int, float)) else None,
@@ -469,7 +492,7 @@ def module_prs_for_report(sample_dir: Path, module: str, pgs: Optional[pl.DataFr
     ancestry = superpopulation or "EUR"
     scored, failure = _score_or_failure(
         lambda: scored_rows(sample_dir, module, declared, ancestry, scorer), module)
-    return module_prs_view(declared, scored, superpopulation, failure, published_test_covariates())
+    return module_prs_view(declared, scored, superpopulation, failure, published_tests())
 
 
 def _score_or_failure(score: Callable[[], Optional[list[dict]]], label: str) -> tuple[Optional[list[dict]], str]:
@@ -530,7 +553,7 @@ def requested_score_views(rows: list[dict], traits: dict[str, list[str]], superp
     numbers = [{**r, "percentile": float(r["percentile"]) if r["percentile"] else None} for r in scored]
     failed = {r["pgs_id"]: r["percentile_caveat"] for r in rows if "variants_total" not in r}
     views = module_prs_view([{"pgs_id": r["pgs_id"], "trait_efo_ids": traits.get(r["pgs_id"], [])} for r in rows],
-                            numbers, superpopulation, covariates=published_test_covariates())
+                            numbers, superpopulation, tests=published_tests())
     return [{**v, "requested": True, "reason": failed.get(v["pgs_id"], v["reason"])} for v in views]
 
 

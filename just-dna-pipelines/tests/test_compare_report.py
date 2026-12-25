@@ -1178,6 +1178,7 @@ def test_a_real_score_is_drawn_as_one_picture_and_one_live_spec_with_every_perso
         spec = json.loads(chart["spec"].replace("<\\/", "</"))
         assert spec["width"] == "container" and "</" not in chart["spec"]
         assert "Anton" in chart["spec"] and "Livia" in chart["spec"]
+        assert '"text": {"field": "short_id"' not in json.dumps(spec)      # the caption names the score, not the line
 
 
 def test_every_persons_label_has_its_own_row_and_leaves_the_axis_alone() -> None:

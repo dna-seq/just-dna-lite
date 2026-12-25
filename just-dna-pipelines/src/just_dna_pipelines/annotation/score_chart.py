@@ -101,6 +101,7 @@ def chart_spec(per_person: dict[str, list[dict]], distributions: pl.DataFrame) -
     _uncut_legends(spec)
     _plain_titles(spec)
     if len(drawn) == 1:
+        _drop_score_numbers(spec)
         _same_rounding(spec, {name: rows[0].get("percentile") for name, rows in scored.items()})
     _percentile_labels_on_top(spec)
     people_labels_in_rows(spec)
@@ -150,6 +151,20 @@ def _same_rounding(node: object, percentiles: dict[str, object]) -> None:
     elif isinstance(node, list):
         for child in node:
             _same_rounding(child, percentiles)
+
+
+def _drop_score_numbers(node: object) -> None:
+    """The score's own short number ("1232") off a chart of one score: its caption names the score, and the number
+    stood on the person's line (Anton's intelligence charts, 2026-12-25)."""
+    if isinstance(node, dict):
+        if isinstance(node.get("layer"), list):
+            node["layer"] = [layer for layer in node["layer"]
+                             if layer.get("encoding", {}).get("text", {}).get("field") != "short_id"]
+        for value in node.values():
+            _drop_score_numbers(value)
+    elif isinstance(node, list):
+        for value in node:
+            _drop_score_numbers(value)
 
 
 def _percentile_labels_on_top(node: object) -> None:

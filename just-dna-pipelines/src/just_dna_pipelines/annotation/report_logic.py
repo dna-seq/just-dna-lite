@@ -64,6 +64,7 @@ from just_dna_pipelines.annotation.restoration import (
     unread_sites_path,
 )
 from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
+from just_dna_pipelines.annotation.score_chart import score_charts
 from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, apply_variant_biology
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.sample_ancestry import ancestry_match, ancestry_text, sample_ancestry, usable_superpopulation
@@ -5763,6 +5764,17 @@ def build_report_context(
         }
 
 
+def draw_score_charts(sections: list[dict]) -> bool:
+    """Give each assessed score of one person's module sections its distribution chart, in place (``chart``); whether any
+    was drawn. A comparison draws its own, everyone in one chart (`compare_report.merge_module`)."""
+    shown = [s for section in sections for s in section.get("pgs_scores") or []
+             if s.get("status") == "assessed" and s.get("scored")]
+    charts = score_charts({"You": [s["scored"] for s in shown]}) if shown else {}
+    for score in shown:
+        score["chart"] = charts.get(score["pgs_id"])
+    return bool(charts)
+
+
 def generate_longevity_report(
     modules_dir: Path,
     output_path: Path,
@@ -5776,6 +5788,7 @@ def generate_longevity_report(
     with start_action(action_type="generate_longevity_report", modules_dir=str(modules_dir)):
         built = build_report_context(modules_dir, module_names, user_name, sample_name, pgs_ids)
         environment = report_environment(human_links=not built["other_species"])
+        built["context"]["has_score_charts"] = draw_score_charts(built["sections"])
         html = environment.get_template("longevity_report.html.j2").render(**built["context"])
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(strip_indentation(html), encoding="utf-8")

@@ -1145,6 +1145,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   everyone in a comparison agrees), marked `requested`, with the module's distribution charts in a comparison. The
   *Polygenic scores* tab keeps what no module covers and the web UI's checkpoint. A section with scores links to them
   under its heading. `plain_module_title` keeps "Your genes and ..." out of tabs and headings.
+- **One person's report draws the same distribution charts** (`report_logic.draw_score_charts`, the line marked "You";
+  Anton, 2026-12-25: "i need proper distribution charts"), over the score table; only assessed scores are drawn. A chart
+  of one score carries no score number on its line. **just-prs's "Moderate" is worded by its reason** (`_MODERATE_TEXT`):
+  it is also what a well-found score with no AUROC on record gets, which the page calls *Not rated*.
 - **Under 600 px every variant row is a card** (a report and a comparison alike, CSS only): gene and tier, then the genotype,
   the finding, the effect and the evidence, each cell naming itself from its `data-label` since the header is hidden; in a
   comparison each person's cells follow their name, the shared Evidence last, and the opened details stack each label over
@@ -1397,7 +1401,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   people (`ancestry_people`), and the chart's titles and percentile labels are reworded after just-prs
   (`_plain_titles`, `_same_rounding`: it cuts decimals off where the table rounds). Scored
   rows are cached in `<sample>/module_prs/<module>.json`, keyed on the normalized file, the ids and the reference
-  ancestry. just-prs's "higher score = more LDL cholesterol level" is shown as a sentence, its direction untouched (`score_meaning`). **A "High" rating names what else the published test used** (`quality_text`, `published_test_covariates`, read from just-prs's `best_performance.parquet` when the report is written, so no cached score is computed again): most tests also used age and sex; glaucoma's 0.70 is 0.60 without them, a figure just-prs does not keep (the module seat, 2026-12-25). Anton's genome, PGS000018 (coronary): 43rd percentile on 2026-12-16; on 2026-12-22 just-prs's reference
+  ancestry. just-prs's "higher score = more LDL cholesterol level" is shown as a sentence, its direction untouched (`score_meaning`). **A "High" rating names what else the published test used** (`quality_text`, `published_tests`, read from just-prs's `best_performance.parquet` when the report is written, so no cached score is computed again): most tests also used age and sex; glaucoma's 0.70 is 0.60 without them, a figure just-prs does not keep (the module seat, 2026-12-25). Anton's genome, PGS000018 (coronary): 43rd percentile on 2026-12-16; on 2026-12-22 just-prs's reference
   distributions give it no percentile ("no calibrated population percentile"), so the section shows that caveat. Tests:
   `tests/test_module_prs.py`.
 - **The Source cell never says "not published" of a local copy**: one whose manifest carries a registry's

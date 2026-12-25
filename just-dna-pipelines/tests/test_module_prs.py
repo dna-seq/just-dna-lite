@@ -274,13 +274,24 @@ def test_a_high_rating_says_what_else_the_published_test_used(tmp_path, monkeypa
     """Glaucoma's PGS001322 read "a published test shows it separates people well" on a test that also used age and
     sex (0.70; 0.60 without them): the module seat, 2026-12-25."""
     monkeypatch.setattr(module_prs, "resolve_cache_dir", lambda: tmp_path)
-    assert module_prs.published_test_covariates() == {}                                   # no table: not a failure
+    assert module_prs.published_tests() is None                                  # no table: not a failure
     table = tmp_path / module_prs.BEST_PERFORMANCE
     table.parent.mkdir(parents=True)
-    pl.DataFrame({"pgs_id": ["PGS000001"], "covariates": [covariates]}, schema={"pgs_id": pl.String, "covariates": pl.String}
+    pl.DataFrame({"pgs_id": ["PGS000001"], "covariates": [covariates], "auroc_estimate": [0.7]},
+                 schema={"pgs_id": pl.String, "covariates": pl.String, "auroc_estimate": pl.Float64}
                  ).write_parquet(table)
     declared = module_prs.declared_scores(pl.DataFrame({"pgs_id": ["PGS000001"], "trait_efo_id": ["EFO_1"]}))
     [row] = module_prs.module_prs_view(declared, [{"pgs_id": "PGS000001", "percentile": 60.0, "quality_label": "High"}],
-                                       "EUR", covariates=module_prs.published_test_covariates())
+                                       "EUR", tests=module_prs.published_tests())
     assert row["quality_text"].startswith(opens) and says in row["quality_text"]
-    assert "Moderate" in module_prs.quality_text("Moderate", covariates)                  # another rating is not touched
+
+
+@pytest.mark.parametrize("test, opens", [
+    (None, "Moderate: a middle rating"),                                  # no table on this machine: every reason named
+    ({}, "Not rated: "), ({"auroc": None, "covariates": "age, sex"}, "Not rated: "),
+    ({"auroc": 0.55}, "Weak: "), ({"auroc": 0.65}, "Moderate: enough"), ({"auroc": 0.8}, "Moderate: a published test"),
+])
+def test_a_moderate_rating_says_which_of_its_reasons_holds(test, opens) -> None:
+    """The five intelligence scores have a published test whose record gives no AUROC: "Moderate" read as fairly good
+    (just-dna-curation's lead, 2026-12-25)."""
+    assert module_prs.quality_text("Moderate", test).startswith(opens)
