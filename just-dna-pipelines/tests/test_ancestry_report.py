@@ -159,7 +159,7 @@ def test_the_european_share_and_its_range_are_the_result_s_own_coarse_shares_whe
     assert (alone[0]["group"], alone[0]["low"]) == ("eur", None) and alone[0]["share"] == pytest.approx(0.91)
 
     with_field, without = _sample(tmp_path, "new"), _sample(tmp_path, "old")
-    stored = {"shares": shares, "markers": {"in_table": 100, "used": 95}, "converged": True, "reading": MIXTURE_READING}
+    stored = {**_mixture({}), "shares": shares, "reading": MIXTURE_READING}
     _store(with_field, GNOMAD_MIXTURE.id, {**stored, "coarse_shares": coarse})
     _store(without, GNOMAD_MIXTURE.id, stored)
     people = {p["label"]: p["answer"] for p in next(
