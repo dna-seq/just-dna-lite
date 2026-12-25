@@ -923,6 +923,9 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
 .files-mismatch { border: 1px solid #a02c2c; background: rgba(219, 40, 40, 0.08); border-radius: 6px; padding: 0.6rem 0.9rem; margin: 0.6rem 0 1rem; }
 .files-mismatch p { margin: 0.2rem 0; }
 .files-mismatch-label { color: #912d2b; }
+/* A pair whose family labels and DNA estimate disagree (`compare_report.relatedness`). */
+.relatedness-disagrees td { background: rgba(219, 40, 40, 0.08); }
+.relatedness-table td { white-space: normal; overflow-wrap: anywhere; }
 .exclusion-badge.skipped { border: 1px solid var(--line-strong); background: var(--paper); color: var(--muted); }
 
 #toTop {
@@ -3036,6 +3039,17 @@ window.addEventListener("scroll", function() {
     {# A comparison opens on the comparison: who is in it, and per section how they compare with each person's counts
        side by side (Anton, 2026-12-22: "it should mention which samples went to report and how do they compare while
        you give anton kulaga stats with no Livia"). Each person's At a glance follows, in columns. #}
+    {# Labels and DNA disagree (`compare_report.relatedness`): said before anything is compared, since every
+       difference below would be read as between the people the labels name. #}
+    {% if co.relatedness and co.relatedness.disagreements %}
+    <section class="report-section relatedness-warning" id="relatedness-warning" data-tab="overview">
+        <div class="files-mismatch" role="alert">
+            <p><strong>&#9888; The family labels and the DNA disagree.</strong> A file may be under the wrong name, or a label may be wrong. Check before reading the comparison.</p>
+            <ul>{% for d in co.relatedness.disagreements %}<li>{{ d }}</li>{% endfor %}</ul>
+            <p><small>See <a href="#relatedness">How the people are related, by their DNA</a>.</small></p>
+        </div>
+    </section>
+    {% endif %}
     <section class="report-section" id="comparison-overview" data-tab="overview">
         <p class="section-kicker">Comparison</p>
         <h2 class="who-head">Who is compared</h2>
@@ -3062,7 +3076,31 @@ window.addEventListener("scroll", function() {
                 {% endfor %}
             </tbody>
         </table>
-        </div></div>
+        </div>
+        {# How the people are related, by their DNA (`compare_report.relatedness`, docs/KINSHIP.md), beside what
+           their family labels say. Inside the who-table block, so the wide layout's grid is as it was. #}
+        {% if co.relatedness %}{% set rel = co.relatedness %}
+        <h3 class="module-group" id="relatedness">How the people are related, by their DNA</h3>
+        <p class="section-intro how-intro">An estimate of relatedness from the two files (the KING-robust kinship coefficient: about 0.5 for one person twice, 0.25 for parent and child or full siblings, 0 for unrelated people). It checks that the files are whose they are said to be. It is not a paternity test.</p>
+        <div class="table-scroll">
+        <table class="ui summary-panels relatedness-table">
+            <thead><tr><th>Pair</th><th>DNA says</th>{% if rel.labelled %}<th>Labels say</th>{% endif %}<th>Kinship</th><th>Sites</th></tr></thead>
+            <tbody>
+                {% for p in rel.pairs %}
+                <tr{% if p.agreement == "disagrees" %} class="relatedness-disagrees"{% endif %}>
+                    <td>{{ p.a }} and {{ p.b }}</td>
+                    <td>{% if p.status == "computed" %}{{ p.estimated_relation_words }}{% else %}<em>not assessed</em>{% if p.reason %}<br><small class="muted-note">{{ p.reason }}</small>{% endif %}{% endif %}</td>
+                    {% if rel.labelled %}<td>{% if p.expected_relation %}{{ p.expected_relation_words }}{% if p.agreement == "disagrees" %}<br><strong class="files-mismatch-label">&#9888; disagrees with the DNA</strong>{% elif p.agreement == "agrees" %}<br><small class="muted-note">agrees</small>{% endif %}{% else %}<small class="muted-note">no label</small>{% endif %}</td>{% endif %}
+                    <td>{% if p.kinship is not none %}{{ "%.3f" | format(p.kinship) }}{% else %}&ndash;{% endif %}</td>
+                    <td>{% if p.sites %}{{ "{:,}".format(p.sites) }}{% else %}&ndash;{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% for note in rel.notes %}<p class="section-intro how-intro"><small>{{ note[:1] | upper }}{{ note[1:] }}.</small></p>{% endfor %}
+        {% endif %}
+        </div>
         <script>
         document.querySelectorAll('.population-help').forEach(help => {
             const trigger = help.querySelector('summary');

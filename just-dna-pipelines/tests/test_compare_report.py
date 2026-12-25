@@ -12,14 +12,17 @@ import re
 from pathlib import Path
 from typing import Optional
 
+import numpy as np
 import polars as pl
 import pytest
 from typer.testing import CliRunner
+from kinship_fixtures import child, founder, make_genome, write_sample
 
 from just_dna_pipelines.annotation import compare_report, report_logic
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
 from just_dna_pipelines.cli import app as cli_app
 from just_dna_pipelines.annotation.restoration import unread_sites_path
+from just_dna_pipelines.lite_mcp import samples as sample_details
 from just_dna_pipelines.annotation.deferred_rows import restore_rows
 from just_dna_pipelines.annotation.grid_library import SCRIPT_SLOT, STYLE_SLOT, inline_grid_library, without_grid_library
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
@@ -1490,6 +1493,81 @@ def test_a_modules_difference_count_agrees_with_the_pairs_table_and_no_shared_re
     assert compare_report.read_differences(alone, 2) == {"differ": 0, "comparable": 0}
     none = compare_report.pairwise_differences([alone], 2)[0][1]
     assert none["both"] == 0 and none["colour"] is None
+
+
+@pytest.fixture
+def installed_trio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
+    """A simulated father, mother, their child and a stranger as samples of user `fam` in an installation of
+    its own, so their family labels can be saved as the sample details save them."""
+    for name, folder in (("JUST_DNA_PIPELINES_OUTPUT_DIR", "output"), ("JUST_DNA_PIPELINES_INTERIM_DIR", "interim"),
+                         ("JUST_DNA_PIPELINES_INPUT_DIR", "input"), ("DAGSTER_HOME", "dagster"),
+                         ("JUST_DNA_PIPELINES_CACHE_DIR", "cache")):   # its own cache: no hard-region mask in it
+        (tmp_path / folder).mkdir()
+        monkeypatch.setenv(name, str(tmp_path / folder))
+    rng = np.random.default_rng(11)
+    genome = make_genome(rng, 20_000)
+    people = {name: founder(rng, genome) for name in ("dad", "mum", "stranger")}
+    people["kid"] = child(rng, genome, people["dad"], people["mum"])
+    return {name: write_sample(tmp_path / "output" / "fam" / name, genome, person) for name, person in people.items()}
+
+
+def _trio_page(monkeypatch, tmp_path: Path, dirs: list[Path]) -> str:
+    same = {"m": ("1.0.0", "sha256:aa"), "n": ("1.0.0", "sha256:bb")}   # two modules: one section has no overview
+    builts = iter([_built([_module([_row("rs1", ["A", "G"])]), _module([_row("rs9", ["T", "T"])], "n")], same)
+                   for _ in dirs])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    return _page(compare_report.write_comparison(dirs, ["Dad", "Mum", "Kid"], tmp_path / "out"))
+
+
+def test_the_overview_says_how_the_people_are_related_by_their_dna(monkeypatch, tmp_path, installed_trio) -> None:
+    dirs = [installed_trio[n] for n in ("dad", "mum", "kid")]
+    shown = compare_report.relatedness(dirs, ["Dad", "Mum", "Kid"], [None, None, None])
+    assert [(p["a"], p["b"], p["estimated_relation"], p["agreement"]) for p in shown["pairs"]] == [
+        ("Dad", "Mum", "unrelated", "no_label"), ("Dad", "Kid", "parent_child", "no_label"),
+        ("Mum", "Kid", "parent_child", "no_label")]
+    assert shown["labelled"] is False and shown["disagreements"] == []
+    html = _trio_page(monkeypatch, tmp_path, dirs)
+    assert "How the people are related, by their DNA" in html and "It is not a paternity test." in html
+    table = html[html.index('id="relatedness"'):html.index("</table>", html.index('id="relatedness"'))]
+    assert table.count("<tr") == 1 + 3                               # a head row and one row per pair
+    assert "<td>Dad and Kid</td>" in table and table.count("<td>parent and child</td>") == 2
+    assert "Labels say" not in table and "relatedness-warning" not in html.split("<body", 1)[1]
+    # People with no prepared file show no relatedness at all, never a table of dashes.
+    assert compare_report.relatedness([tmp_path / "x", tmp_path / "y"], ["X", "Y"], [None, None]) is None
+
+
+def test_labels_that_the_dna_contradicts_are_a_warning_at_the_top_of_the_overview(monkeypatch, tmp_path,
+                                                                                  installed_trio) -> None:
+    """The three samples are labelled a trio; the file under the child's name is the stranger's."""
+    for sample, labels in (("dad", {"family_id": "F", "family_role": "father"}),
+                           ("mum", {"family_id": "F", "family_role": "mother"}),
+                           ("stranger", {"family_id": "F", "family_role": "child", "father": "fam/dad",
+                                         "mother": "fam/mum"})):
+        sample_details.write_details(f"fam/{sample}", sample_details.SampleDetailsChange(**labels))
+    dirs = [installed_trio[n] for n in ("dad", "mum", "stranger")]
+    shown = compare_report.relatedness(dirs, ["Dad", "Mum", "Kid"], [None, None, None])
+    assert shown["labelled"] is True
+    assert [(p["expected_relation"], p["estimated_relation"], p["agreement"]) for p in shown["pairs"]] == [
+        ("unrelated", "unrelated", "agrees"), ("parent_child", "unrelated", "disagrees"),
+        ("parent_child", "unrelated", "disagrees")]
+    assert shown["disagreements"] == ["Dad and Kid: labelled parent and child, DNA says unrelated",
+                                      "Mum and Kid: labelled parent and child, DNA says unrelated"]
+    html = _trio_page(monkeypatch, tmp_path, dirs)
+    body = html.split("<body", 1)[1]
+    warning = body.index('id="relatedness-warning"')
+    assert warning < body.index('id="comparison-overview"')          # said before anything is compared
+    assert "The family labels and the DNA disagree." in body
+    assert body.count("<li>Dad and Kid: labelled parent and child, DNA says unrelated</li>") == 1
+    table = body[body.index('id="relatedness"'):body.index("</table>", body.index('id="relatedness"'))]
+    assert "<th>Labels say</th>" in table and table.count('class="relatedness-disagrees"') == 2
+    assert table.count("disagrees with the DNA") == 2
+
+    # The child's own file under that name: the same labels, and nothing to warn of.
+    kid_labels = sample_details.read_details("fam/stranger").family()
+    sample_details.write_details("fam/kid", sample_details.SampleDetailsChange(**kid_labels.model_dump()))
+    honest = compare_report.relatedness([installed_trio[n] for n in ("dad", "mum", "kid")], ["Dad", "Mum", "Kid"],
+                                        [None, None, None])
+    assert [p["agreement"] for p in honest["pairs"]] == ["agrees", "agrees", "agrees"] and honest["disagreements"] == []
 
 
 def test_a_shared_drug_table_keeps_its_id_so_drug_links_are_not_dead() -> None:
