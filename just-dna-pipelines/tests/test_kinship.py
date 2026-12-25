@@ -1,0 +1,429 @@
+"""Relatedness between two samples (`just_dna_pipelines.kinship`), on simulated families.
+
+The truth is computed at test time by the simulation (`kinship_fixtures`): the pedigree it drew, and for two
+children the share of the genome their crossovers left them in common. Every file is written as normalization
+leaves one and read by the code a cohort's job runs.
+"""
+
+from __future__ import annotations
+
+from itertools import combinations
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+from kinship_fixtures import (
+    Genome,
+    Person,
+    child,
+    founder,
+    make_genome,
+    realised_sibling_kinship,
+    write_sample,
+)
+
+from just_dna_pipelines import kinship
+from just_dna_pipelines.annotation import restoration
+from just_dna_pipelines.annotation.restoration import FILTERED_OUT_SITES_NAME, VCF_FACET_NAME, CallsetScope
+from just_dna_pipelines.family import FamilyLabels
+from just_dna_pipelines.kinship import (
+    DUPLICATE_MIN,
+    FIRST_DEGREE_MIN,
+    MIN_SITES,
+    PARENT_CHILD_MAX_IBS0,
+    SECOND_DEGREE_MIN,
+    THIRD_DEGREE_MIN,
+    classify,
+    cohort_kinship,
+    pair_cache_path,
+    pair_kinship,
+    prepare_sample,
+    stored_pair,
+    with_labels,
+    with_mask,
+)
+
+SEED = 20261224
+SITES = 150_000
+#: A simulated genome has tens of thousands of calls, not millions; the whole-genome gate's site floor is lowered
+#: to its scale so the simulation's genomes read as whole genomes and its exomes (a tenth of them) do not.
+SIMULATED_MIN_WGS_SITES = 30_000
+# What the pedigree gives each pair of the family: (expected kinship, relation).
+PEDIGREE = {
+    ("father", "mother"): (0.0, "unrelated"),
+    ("father", "kid1"): (0.25, "parent_child"),
+    ("father", "kid2"): (0.25, "parent_child"),
+    ("mother", "kid1"): (0.25, "parent_child"),
+    ("mother", "kid2"): (0.25, "parent_child"),
+    ("father", "stranger"): (0.0, "unrelated"),
+    ("mother", "stranger"): (0.0, "unrelated"),
+    ("stranger", "kid2"): (0.0, "unrelated"),
+    ("stranger", "kid1"): (0.0, "unrelated"),
+    ("kid1", "grandchild"): (0.25, "parent_child"),
+    ("stranger", "grandchild"): (0.25, "parent_child"),
+}
+
+
+class Family:
+    def __init__(self, root: Path) -> None:
+        rng = np.random.default_rng(SEED)
+        self.root = root
+        self.genome: Genome = make_genome(rng, SITES)
+        people: dict[str, Person] = {name: founder(rng, self.genome) for name in ("father", "mother", "stranger")}
+        people["kid1"] = child(rng, self.genome, people["father"], people["mother"])
+        people["kid2"] = child(rng, self.genome, people["father"], people["mother"])
+        people["grandchild"] = child(rng, self.genome, people["kid1"], people["stranger"])
+        self.people = people
+        self.rng = rng
+        for name, person in people.items():
+            write_sample(root / "genomes" / name, self.genome, person)
+        # The capture kit of the simulated exomes: 5 kb in every 50 kb.
+        self.capture = ((self.genome.start.astype(np.int64) - 1) // 5_000) % 10 == 0
+
+    def folder(self, name: str) -> Path:
+        return self.root / "genomes" / name
+
+    def write(self, folder: str, name: str, **how: object) -> Path:
+        return write_sample(self.root / folder / name, self.genome, self.people[name], **how)
+
+    def capture_bed(self) -> pl.DataFrame:
+        """The kit's targets as `kinship.read_regions` gives them (0-based, half-open)."""
+        return pl.DataFrame([
+            {"chrom": str(c), "region_start": s, "region_end": s + 5_000}
+            for c in range(1, 23) for s in range(0, 3_000_000, 50_000)
+        ]).sort("chrom", "region_start")
+
+
+@pytest.fixture(scope="module")
+def family(tmp_path_factory: pytest.TempPathFactory) -> Family:
+    return Family(tmp_path_factory.mktemp("family"))
+
+
+@pytest.fixture(autouse=True)
+def simulated_scale(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(restoration, "MIN_WGS_SITES", SIMULATED_MIN_WGS_SITES)
+
+
+def estimate(a: Path, b: Path, **how: object) -> kinship.PairKinship:
+    return pair_kinship(prepare_sample(a, **how), prepare_sample(b, **how))
+
+
+# --- the estimator against the pedigree ---------------------------------------------------------------------
+
+
+def test_every_pair_of_the_family_gets_the_relation_the_pedigree_gives_it(family: Family) -> None:
+    prepared = {name: prepare_sample(family.folder(name)) for name in family.people}
+    assert {p.scope for p in prepared.values()} == {CallsetScope.WGS}
+    drawn_pairs = {("kid1", "kid2"), ("father", "grandchild"), ("mother", "grandchild"), ("kid2", "grandchild")}
+    assert set(PEDIGREE) | drawn_pairs == {tuple(pair) for pair in combinations(family.people, 2)}
+    for (a, b), (expected, relation) in PEDIGREE.items():
+        pair = pair_kinship(prepared[a], prepared[b])
+        assert pair.status == "computed" and pair.relation == relation, (a, b, pair)
+        assert pair.kinship == pytest.approx(expected, abs=0.02), (a, b, pair.kinship)
+        assert pair.sites >= MIN_SITES and (pair.a, pair.b) == (a, b)
+    # Parent and child are never homozygous for different alleles; unrelated people often are.
+    assert pair_kinship(prepared["father"], prepared["kid1"]).opposite_homozygous == 0
+    assert pair_kinship(prepared["father"], prepared["mother"]).ibs0 > 10 * PARENT_CHILD_MAX_IBS0
+
+
+def test_full_siblings_come_out_as_siblings_with_the_kinship_their_crossovers_drew(family: Family) -> None:
+    drawn = realised_sibling_kinship(family.people["kid1"], family.people["kid2"])
+    assert 0.18 < drawn < 0.32                                      # a real draw, not the expectation typed in
+    pair = estimate(family.folder("kid1"), family.folder("kid2"))
+    assert pair.relation == "full_siblings" and pair.kinship == pytest.approx(drawn, abs=0.02)
+    # They share nothing over about a quarter of the genome, where they are as often opposite as strangers are.
+    strangers = estimate(family.folder("father"), family.folder("mother"))
+    assert PARENT_CHILD_MAX_IBS0 < pair.ibs0 < strangers.ibs0 / 2
+
+
+def test_second_degree_relatives_get_the_kinship_the_meioses_drew(family: Family) -> None:
+    """A grandchild holds a quarter of each grandparent on average and some other share in fact: the truth is
+    read off the crossovers, where the grandchild's paternal haplotype (from kid1) came from kid1's father's or
+    mother's side, and for the uncle where kid1 and kid2 inherited that side alike."""
+    people = family.people
+    from_kid1 = people["grandchild"].origin[0]                      # which of kid1's two haplotypes, per site
+    sites = np.arange(SITES)
+    drawn = {
+        "father": float((from_kid1 == 0).mean()) / 4,
+        "mother": float((from_kid1 == 1).mean()) / 4,
+        "kid2": float((people["kid1"].origin[from_kid1, sites] == people["kid2"].origin[from_kid1, sites]).mean()) / 4,
+    }
+    assert drawn["father"] + drawn["mother"] == pytest.approx(0.25)
+    for relative, truth in drawn.items():
+        pair = estimate(family.folder(relative), family.folder("grandchild"))
+        assert pair.kinship == pytest.approx(truth, abs=0.02), (relative, truth, pair.kinship)
+        assert pair.relation == classify(truth, pair.ibs0), (relative, truth, pair)
+    assert {classify(truth, 0.05) for truth in drawn.values()} <= {"second_degree", "third_degree"}
+
+
+def test_one_person_written_twice_is_a_duplicate(family: Family) -> None:
+    again = family.write("again", "kid1")
+    pair = estimate(family.folder("kid1"), again)
+    assert pair.relation == "duplicate_or_identical_twin" and pair.kinship == pytest.approx(0.5, abs=1e-9)
+    assert pair.het_a == pair.het_b == pair.het_both and pair.opposite_homozygous == 0
+
+
+def test_an_estimate_does_not_depend_on_which_sample_is_named_first(family: Family) -> None:
+    ab = estimate(family.folder("father"), family.folder("kid2"))
+    ba = estimate(family.folder("kid2"), family.folder("father"))
+    assert (ab.kinship, ab.ibs0, ab.sites, ab.het_both) == (ba.kinship, ba.ibs0, ba.sites, ba.het_both)
+    assert (ab.het_a, ab.het_b) == (ba.het_b, ba.het_a)
+
+
+# --- what a missing position means ----------------------------------------------------------------------------
+
+
+def test_files_that_state_every_site_give_the_relations_variant_only_files_give(family: Family) -> None:
+    for name in family.people:
+        family.write("all_sites", name, all_sites=True)
+    stated = {name: prepare_sample(family.root / "all_sites" / name) for name in family.people}
+    silent = {name: prepare_sample(family.folder(name)) for name in family.people}
+    assert all(p.states_reference for p in stated.values()) and not any(p.states_reference for p in silent.values())
+    for a, b in combinations(family.people, 2):
+        from_variants = pair_kinship(silent[a], silent[b])
+        from_all_sites = pair_kinship(stated[a], stated[b])
+        mixed = pair_kinship(stated[a], silent[b])
+        assert from_all_sites.relation == from_variants.relation == mixed.relation, (a, b)
+        # The same sites carry the same genotypes either way, so the counts are the same counts.
+        assert (from_all_sites.het_both, from_all_sites.opposite_homozygous, from_all_sites.het_a) == (
+            from_variants.het_both, from_variants.opposite_homozygous, from_variants.het_a), (a, b)
+        assert mixed.kinship == pytest.approx(from_variants.kinship, abs=1e-9), (a, b)
+
+
+def test_a_file_that_states_its_reference_genotypes_is_silent_only_where_it_was_not_typed(family: Family) -> None:
+    """An array types one site in three and writes every one of them, reference or not. Where it has no record
+    it was not typed: a genome's variants there are no difference between the two people."""
+    typed = np.arange(SITES) % 3 == 0
+    for name in ("kid1", "father", "stranger"):
+        family.write("arrays", name, all_sites=True, keep=typed)
+    arrays = family.root / "arrays"
+    assert prepare_sample(arrays / "kid1").states_reference
+    for array_of, genome_of, relation, expected in (("kid1", "kid1", "duplicate_or_identical_twin", 0.5),
+                                                    ("kid1", "father", "parent_child", 0.25),
+                                                    ("father", "kid1", "parent_child", 0.25),
+                                                    ("stranger", "father", "unrelated", 0.0)):
+        pair = estimate(arrays / array_of, family.folder(genome_of))
+        assert pair.relation == relation and pair.kinship == pytest.approx(expected, abs=0.03), (array_of, genome_of, pair)
+        assert "states its reference genotypes" in pair.region
+    assert estimate(arrays / "kid1", arrays / "father").relation == "parent_child"
+
+
+def test_a_position_the_quality_filter_set_aside_is_never_read_as_the_reference(family: Family) -> None:
+    """A child whose file lost one call in twelve to the filter: where the parent is homozygous alternate those
+    positions would read as opposite homozygotes and the pair as siblings."""
+    dropped = family.rng.random(SITES) < 1 / 12
+    filtered = family.write("filtered", "kid1", filtered_out=dropped)
+    lost = pl.read_parquet(filtered / FILTERED_OUT_SITES_NAME).height
+    assert lost > 3_000
+    pair = estimate(family.folder("father"), filtered)
+    assert pair.relation == "parent_child" and pair.opposite_homozygous == 0
+    assert pair.kinship == pytest.approx(0.25, abs=0.02)
+    # The same file with no record of what was dropped is refused, not read with the gaps as reference.
+    (filtered / FILTERED_OUT_SITES_NAME).unlink()
+    refused = estimate(family.folder("father"), filtered)
+    assert refused.status == "not_assessed" and "quality filter set aside" in refused.reason
+
+
+def test_positions_inside_the_hard_region_mask_are_left_out_of_both_files(family: Family) -> None:
+    """A caller that emits nothing in hard regions: one copy of a person lacks every site there. Read with the
+    mask the two copies are one person; without it the missing sites count as differences."""
+    hard = ((family.genome.start.astype(np.int64) - 1) // 20_000) % 5 == 0
+    mask = pl.DataFrame([{"chrom": str(c), "region_start": s, "region_end": s + 20_000}
+                         for c in range(1, 23) for s in range(0, 3_000_000, 100_000)]).sort("chrom", "region_start")
+    gappy = family.write("gappy", "kid2", keep=~hard)
+    whole, holed = prepare_sample(family.folder("kid2")), prepare_sample(gappy)
+    unmasked = pair_kinship(whole, holed)
+    masked = pair_kinship(with_mask(whole, mask), with_mask(holed, mask))
+    assert masked.relation == "duplicate_or_identical_twin" and masked.kinship == pytest.approx(0.5, abs=1e-9)
+    assert unmasked.kinship < masked.kinship - 0.1
+    assert masked.sites < unmasked.sites and "outside hard-to-read regions" in masked.region
+    assert any("mask was not available" in n for n in unmasked.notes)
+
+
+# --- exomes ---------------------------------------------------------------------------------------------------
+
+
+def test_an_exome_beside_a_genome_of_the_same_person_is_that_person(family: Family) -> None:
+    exome = family.write("exomes", "kid1", keep=family.capture)
+    prepared = prepare_sample(exome)
+    assert prepared.scope == CallsetScope.TARGETED and len(prepared.keys) < SITES / 5
+    pair = pair_kinship(prepared, prepare_sample(family.folder("kid1")))
+    assert pair.relation == "duplicate_or_identical_twin" and pair.kinship == pytest.approx(0.5, abs=1e-9)
+    # Read from the exome's side alone, and the result says so.
+    assert "differs from the reference at" in pair.region and any("equally heterozygous" in n for n in pair.notes)
+    assert pair.sites == int((prepared.dosage > 0).sum())
+
+
+@pytest.mark.parametrize(("exome_of", "genome_of", "relation", "expected"), [
+    ("kid1", "father", "parent_child", 0.25),
+    ("father", "kid2", "parent_child", 0.25),
+    ("father", "mother", "unrelated", 0.0),
+    ("stranger", "kid2", "unrelated", 0.0),
+])
+def test_an_exome_beside_another_persons_genome_gets_their_relation(family: Family, exome_of: str, genome_of: str,
+                                                                    relation: str, expected: float) -> None:
+    """The genome's variants outside the exome's targets must not be read as differences: nearly all of them
+    are, and counted they make any two people look less related than strangers."""
+    exome = family.write("exomes", exome_of, keep=family.capture)
+    pair = estimate(exome, family.folder(genome_of))
+    assert pair.relation == relation and pair.kinship == pytest.approx(expected, abs=0.05), pair
+    swapped = estimate(family.folder(genome_of), exome)
+    assert (swapped.relation, swapped.kinship) == (pair.relation, pair.kinship)
+
+
+def test_two_exomes_of_one_kit_and_an_exome_with_its_regions_given(family: Family) -> None:
+    for name in ("father", "kid1", "mother"):
+        family.write("exomes", name, keep=family.capture)
+    exomes = family.root / "exomes"
+    child_parent = estimate(exomes / "father", exomes / "kid1")
+    assert child_parent.relation == "parent_child" and child_parent.kinship == pytest.approx(0.25, abs=0.04)
+    assert any("as if they reached the same positions" in n for n in child_parent.notes)
+    assert estimate(exomes / "father", exomes / "mother").relation == "unrelated"
+    # With the kit's regions an exome and a genome are read from both sides, on the targets alone.
+    regions = family.capture_bed()
+    with_regions = estimate(exomes / "kid1", family.folder("mother"), regions=regions)
+    assert with_regions.relation == "parent_child" and with_regions.region == "the regions given for the capture kit"
+    assert with_regions.kinship == pytest.approx(0.25, abs=0.04) and not with_regions.notes
+    in_targets = int(family.capture.sum())
+    assert with_regions.sites < in_targets
+
+
+# --- what cannot be assessed ----------------------------------------------------------------------------------
+
+
+def test_too_few_sites_is_not_assessed_and_says_how_many(family: Family) -> None:
+    few = np.zeros(SITES, dtype=bool)
+    few[:3_000] = True
+    a, b = family.write("few", "father", keep=few), family.write("few", "kid1", keep=few)
+    pair = estimate(a, b)
+    assert pair.status == "not_assessed" and pair.kinship is None and pair.relation is None
+    assert f"at least {MIN_SITES:,} are needed" in pair.reason
+    read = int(pair.reason.split()[1].replace(",", ""))
+    assert 0 < read < MIN_SITES
+    # The same two files pass a floor set under what they hold: the reason was the count.
+    assert pair_kinship(prepare_sample(a), prepare_sample(b), min_sites=read).status == "computed"
+
+
+def test_samples_that_cannot_be_matched_say_why(family: Family, tmp_path: Path) -> None:
+    father = family.folder("father")
+    older = family.write("b37", "kid1", build="GRCh37")
+    assert "different references" in estimate(father, older).reason
+    no_record = family.write("no_record", "kid1", facet=False)
+    assert "which reference" in estimate(father, no_record).reason
+    assert not (no_record / VCF_FACET_NAME).exists()
+    dog = pair_kinship(prepare_sample(father), prepare_sample(family.folder("kid1"), species="Canis lupus familiaris"))
+    assert dog.status == "not_assessed" and "22 human autosomes" in dog.reason
+    missing = estimate(father, tmp_path / "nobody")
+    assert missing.status == "not_assessed" and "not prepared yet" in missing.reason
+    # Stated as human, or not stated, the same pair is read.
+    assert pair_kinship(prepare_sample(father, species="Homo sapiens"),
+                        prepare_sample(family.folder("kid1"))).relation == "parent_child"
+
+
+@pytest.mark.parametrize(("coefficient", "ibs0", "relation"), [
+    (0.5, 0.0, "duplicate_or_identical_twin"),
+    (DUPLICATE_MIN + 0.001, 0.0, "duplicate_or_identical_twin"),
+    (DUPLICATE_MIN, 0.0, "parent_child"),
+    (0.25, PARENT_CHILD_MAX_IBS0 / 2, "parent_child"),
+    (0.25, PARENT_CHILD_MAX_IBS0, "full_siblings"),
+    (FIRST_DEGREE_MIN, 0.0, "second_degree"),
+    (0.125, 0.03, "second_degree"),
+    (SECOND_DEGREE_MIN, 0.05, "third_degree"),
+    (0.0625, 0.05, "third_degree"),
+    (THIRD_DEGREE_MIN, 0.08, "unrelated"),
+    (0.0, 0.08, "unrelated"),
+    (-0.2, 0.2, "unrelated"),
+])
+def test_kings_bounds_name_the_relation(coefficient: float, ibs0: float, relation: str) -> None:
+    assert classify(coefficient, ibs0) == relation
+
+
+# --- the cache ------------------------------------------------------------------------------------------------
+
+
+def test_a_pair_is_stored_beside_the_samples_and_read_back_until_a_file_changes(
+        family: Family, monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("father", "kid1", "stranger"):
+        family.write("cached", name)
+    dirs = [family.root / "cached" / name for name in ("father", "kid1", "stranger")]
+    assert all(stored_pair(a, b).status == "not_computed" for a, b in combinations(dirs, 2))
+    first = cohort_kinship(dirs, names=["Dad", "Kid", "Other"], load_mask=False)
+    assert [(p.a, p.b, p.relation) for p in first] == [
+        ("Dad", "Kid", "parent_child"), ("Dad", "Other", "unrelated"), ("Kid", "Other", "unrelated")]
+    assert all(pair_cache_path(a, b).is_file() for a, b in combinations(dirs, 2))
+
+    def unread(*args: object, **kwargs: object) -> None:
+        raise AssertionError("a stored pair was computed again")
+
+    monkeypatch.setattr(kinship, "prepare_sample", unread)
+    again = cohort_kinship(dirs, names=["Dad", "Kid", "Other"])
+    assert [p.model_dump(exclude={"seconds"}) for p in again] == [p.model_dump(exclude={"seconds"}) for p in first]
+    # Read the other way round, the pair is the same pair with its two people swapped.
+    back = stored_pair(dirs[1], dirs[0], "Kid", "Dad")
+    assert (back.a, back.b, back.kinship, back.het_a, back.het_b) == (
+        "Kid", "Dad", first[0].kinship, first[0].het_b, first[0].het_a)
+    monkeypatch.undo()
+    monkeypatch.setattr(restoration, "MIN_WGS_SITES", SIMULATED_MIN_WGS_SITES)
+
+    # Another person's file under the child's name: the stored pair no longer describes it.
+    write_sample(dirs[1], family.genome, family.people["stranger"], filtered_out=family.rng.random(SITES) < 0.01)
+    assert stored_pair(dirs[0], dirs[1]).status == "not_computed"
+    assert stored_pair(dirs[0], dirs[2]).status == "computed"
+    after = cohort_kinship(dirs, load_mask=False)
+    assert [p.relation for p in after] == ["unrelated", "unrelated", "duplicate_or_identical_twin"]
+
+
+def test_a_run_with_capture_regions_neither_reads_nor_writes_the_cache(family: Family) -> None:
+    for name in ("father", "kid2"):
+        family.write("regional", name)
+    dirs = [family.root / "regional" / name for name in ("father", "kid2")]
+    in_regions = cohort_kinship(dirs, regions=family.capture_bed(), load_mask=False)[0]
+    assert in_regions.status == "computed" and not pair_cache_path(*dirs).exists()
+    whole = cohort_kinship(dirs, load_mask=False)[0]
+    assert whole.sites > 5 * in_regions.sites and pair_cache_path(*dirs).is_file()
+
+
+# --- beside the family labels ---------------------------------------------------------------------------------
+
+
+def test_a_file_under_the_wrong_name_is_reported_as_a_disagreement(family: Family) -> None:
+    """The trio is labelled by its links. Then the stranger's file is put under the child's name: the labels
+    still say parent and child, the DNA no longer does."""
+    ids = ["fam/father", "fam/mother", "fam/kid1"]
+    labels = {
+        "fam/father": FamilyLabels(family_id="F1", family_role="father"),
+        "fam/mother": FamilyLabels(family_id="F1", family_role="mother"),
+        "fam/kid1": FamilyLabels(family_id="F1", family_role="child", father="fam/father", mother="fam/mother"),
+    }
+    true_dirs = [family.folder(n) for n in ("father", "mother", "kid1")]
+    honest = with_labels(cohort_kinship(true_dirs, names=["Dad", "Mum", "Kid"], load_mask=False), ids, labels)
+    assert [(p.a, p.b, p.expected_relation, p.estimated_relation, p.agreement) for p in honest] == [
+        ("Dad", "Mum", "unrelated", "unrelated", "agrees"),
+        ("Dad", "Kid", "parent_child", "parent_child", "agrees"),
+        ("Mum", "Kid", "parent_child", "parent_child", "agrees"),
+    ]
+    assert [p.expected_from for p in honest] == ["pedigree_links", "pedigree_links", "pedigree_links"]
+
+    swapped_dirs = [family.folder(n) for n in ("father", "mother", "stranger")]
+    swapped = with_labels(cohort_kinship(swapped_dirs, names=["Dad", "Mum", "Kid"], load_mask=False), ids, labels)
+    assert [p.agreement for p in swapped] == ["agrees", "disagrees", "disagrees"]
+    assert swapped[1].agreement_words == "labelled parent and child, DNA says unrelated"
+    assert swapped[1].estimated_relation == "unrelated" and swapped[1].kinship == pytest.approx(0.0, abs=0.02)
+
+
+def test_a_pair_without_labels_or_without_an_estimate_is_not_called_a_disagreement(family: Family,
+                                                                                  tmp_path: Path) -> None:
+    dirs = [family.folder("father"), family.folder("kid1"), tmp_path / "not_prepared"]
+    ids = ["fam/father", "fam/kid1", "fam/late"]
+    pairs = cohort_kinship(dirs, load_mask=False)
+    unlabelled = with_labels(pairs, ids, {})
+    assert [p.agreement for p in unlabelled] == ["no_label", "no_label", "no_label"]
+    assert all(p.expected_relation is None and p.agreement_words == "" for p in unlabelled)
+    labels = {"fam/kid1": FamilyLabels(father="fam/father"), "fam/late": FamilyLabels(father="fam/father")}
+    labelled = with_labels(pairs, ids, labels)
+    assert [(p.status, p.expected_relation, p.agreement) for p in labelled] == [
+        ("computed", "parent_child", "agrees"),
+        ("not_assessed", "parent_child", "not_assessed"),
+        ("not_assessed", None, "no_label"),
+    ]
