@@ -278,11 +278,11 @@ Module content, for the curators rather than this repository: MTHFR C677T presen
 conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman
 claims stated as facts, and (one reading) coronary study rows citing another row's PMID.
 
-## RM17 — Validating published modules for the paper (checks V5 to V8)
+## RM17 — Validating published modules for the paper (checks V5 to V9)
 
 **Landing (the lead, as of 2026-12-25; rough):** V5 to V7 are on main. V8 and V9 (against what people report, and one person as genome, exome and chip) are built and under review fixes, landing by 27 December. The intelligence scores against openSNP's self-reported IQ, by 30 December. Realigned genomes of the UK and Austrian cohorts are **blocked** on just-pipelines' runs (its lead gives the dates).
 
-**State:** waits until 2026-12-28: then check whether just-dna-curation added eye colour to skin_looks, which V8 needs. V5 to V7 on all 27 production modules as served on 2026-12-18 are committed in `docs/validation/production_2026-12-18.md` (V7: no disagreement on any module); V8 waits until just-dna-curation adds eye colour to skin_looks. V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
+**State:** V8 (results against self-reported traits) and V9 (genome, exome and chip of one person) are built on branch `validation-phenotypes` (2026-12-24), for the lead to review and land; the eye-colour model comparison still waits until 2026-12-28: then check whether just-dna-curation added an eye-colour model to skin_looks. V5 to V7 on all 27 production modules as served on 2026-12-18 are committed in `docs/validation/production_2026-12-18.md` (V7: no disagreement on any module); V8 waits until just-dna-curation adds eye colour to skin_looks. V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
 direction and keeps single-answer scores apart, at the model reviewer's request; V5 reproduces the handoff's sleep
 counts); V8 (IrisPlex on PGP genomes) after just-dna-curation adds eye colour to skin_looks (its VALIDATION.md, V8 row) · **Owner:** lead
 
@@ -296,4 +296,19 @@ weights of our processed catalog, never a fresh download), V7 (known-answer synt
 pipeline) and V8 (eye colour on open PGP genomes, IrisPlex inputs). One command per published artifact,
 `pipelines validate-module NS/NAME@VERSION`, prints per check n, agreeing, disagreeing, unknown and a Wilson 95%
 interval, and says `not_assessed` with the reason where a check does not fit the module.
+
+**V8 and V9, 2026-12-24** (branch `validation-phenotypes`; Anton: "the validation code must be in one of our repo
+and must be more or less production quality (just have a folder path configurable) ... At least we can validate
+some modules where we have phenotypes", and "are there ways to make synthetic exomes and chips (like 23andme)
+formats from full genome to compare results?"). V8 became wider than the eye-colour check planned above and no
+longer waits for an eye-colour model: `pipelines validate-phenotypes` compares a report's result with a person's
+own survey answer on the Personal Genome Project's public participants, for every trait of
+`validation/phenotype_traits.yaml` (lactase persistence, blood group O, blue or brown eyes from the one HERC2 row,
+red hair, sex), three-valued, with "people answered" and "got a result" printed beside every agreement and the
+sensitivity analysis "absent positions read as reference" apart. V9 is new: `pipelines validate-file-types` makes an
+exome and a chip from one Genome in a Bottle truth set and requires that no position two of the three files both
+read states another genotype. Both run each file through `run_annotation` in a private instance under a work
+folder. What each check shows and how to run it with only a data folder: [VALIDATION.md](VALIDATION.md); results:
+`docs/validation/`. Still open: the eye-colour *model* comparison (IrisPlex) once a module carries `model_terms`;
+the full ABO group once an ABO module is published; chip upload itself, which V9 goes around with an all-sites VCF.
 

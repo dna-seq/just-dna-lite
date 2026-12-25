@@ -1,0 +1,151 @@
+# Validation: what each check shows, what it does not, and how to run it
+
+The checks of RM17, numbered as the paper numbers them. V1 to V4 check what a module *states* and belong to
+[just-dna-curation](https://github.com/dna-seq/just-dna-curation/blob/main/docs/VALIDATION.md). V5 to V9 check this
+software and live in `just_dna_pipelines.validation`. Each prints, per unit, how many comparisons it made (n), how
+many agree and disagree, how many it could not make and why, and a 95% Wilson interval on agreeing / n. A comparison
+that could not be made is `not_assessed` with its reason; it is never counted as agreeing.
+
+Results are committed under [`docs/validation/`](validation/), each table with a JSON of every result beside it.
+
+| check | question | command | data it needs |
+|---|---|---|---|
+| V5 | Does a module's effect point the same way in an independent cohort? | `pipelines validate-module DIR --checks v5` | FinnGen R12 and Pan-UKB, read over the network |
+| V6 | Does it point the way the PGS Catalog's scores for the trait weight the variant? | `pipelines validate-module DIR --checks v6` | our mirror of the PGS Catalog |
+| V7 | Does the engine find every genotype a module authors? | `pipelines validate-module DIR --checks v7` | none |
+| V8 | Does a report's result match what a person says about themselves? | `pipelines validate-phenotypes --data-dir D --work-dir W` | a cohort with a survey (PGP) |
+| V9 | Does one person get the same results from a genome, an exome and a chip? | `pipelines validate-file-types --truth-dir T ... --work-dir W` | truth sets (GIAB), a capture BED, a chip export |
+
+## V5 to V7: a module against other studies and against itself
+
+`uv run pipelines validate-module MODULE_DIR... [--checks v7,v6,v5] [--json OUT]`, on compiled module folders (a
+verified registry download or a local compile).
+
+- **V5, replication.** Each effect's sign against the same allele's beta in FinnGen R12 (independent of most source
+  studies) and in Pan-UKB (which overlaps them, so it is reported as its own row). *Shows*: the direction was
+  transcribed right and holds in another cohort. *Does not show*: the effect's size, or anything about a person.
+- **V6, PGS Catalog weights.** Each effect's sign against the weight of the same variant in the Catalog's scores for
+  the same trait, each score oriented by just-prs's curated direction. *Shows*: allele and sign agree with published
+  scores. *Does not show*: biology; a score is often built from the same GWAS the module cites.
+- **V7, known-answer genomes.** Every authored genotype is written into a synthetic callset and must come back
+  matched to its own row by the real engine. *Shows*: the pipeline loses or mismatches nothing a module authors.
+  *Does not show*: that what the module authors is true.
+
+None of the three compares a result with a person. V8 and V9 do.
+
+## V8: results against what people report about themselves
+
+The Harvard Personal Genome Project publishes whole genomes and a trait survey of the same participants under CC0,
+by participant code. V8 annotates each person's file through the app's own path (`annotation_runner.run_annotation`,
+in a private instance under `--work-dir`), reads from the run the result a report shows, and compares it with the
+person's survey answer.
+
+### What is compared
+
+`just_dna_pipelines/validation/phenotype_traits.yaml` is the whole definition: per trait the survey column and how
+an answer becomes a category, the module result and how it becomes a category, the rule in words and its limits.
+Only traits with one clear genetic answer; no disease-risk rows. With the production modules of December 2026:
+
+| trait | survey answer | the result compared | rule |
+|---|---|---|---|
+| lactase persistence | lactose intolerance ticked or not | `lactose_tolerance`, rs4988235 | A carriers against "not ticked", G/G against "ticked" |
+| blood group O | blood type | `thrombophilia`, rs8176719 (ABO) | T/T against O; one or two inserted bases against A, B or AB. Rh ignored |
+| blue or brown eyes | eye colour | `skin_looks`, rs1129038 (HERC2) | T/T against blue or grey, C/C against brown; C/T and mixed answers not assessed |
+| red hair | hair colour | `skin_looks`, four strong MC1R variants | two or more copies in total against red; fewer, all four read, against blond, brown or black |
+| sex | sex at birth | the sample's heterozygous share of chrX calls | under 0.25 male, over 0.40 female, between them undecided |
+
+Not testable with these modules, each with its reason in the file's `not_testable` list and in every results table:
+the full ABO group (no production module calls A, B and AB), rhesus, an eye-colour model (no module carries
+`model_terms` yet), earwax type (no trait label in the module and no survey question), hair colour other than red,
+handedness, height, colour blindness, and every disease in the survey's condition list (left out on purpose).
+
+### How a person and trait is counted
+
+One of three, never forced into two: `agrees`, `disagrees`, or `not_assessed` with the reason (no usable survey
+answer, the position not read with the engine's own reason, a genotype that does not decide, a file that could not
+be analysed). A result read from the file and one the app inferred (a restored reference genotype) are counted apart.
+
+**Two numbers per trait, always together**: how many of the people who answered got a result at all, and how many
+of those matched. Where the common answer is the reference genotype (no persistence allele, blood group O, brown
+eyes, no MC1R variant), a file that lists variants only gives a result to carriers alone unless the app infers the
+reference genotype, and the app does not infer it for a lifted file. A concordance over the assessed alone would
+then describe carriers only. The first number shows how many that is.
+
+**A named sensitivity analysis, "absent positions read as reference"**, in its own table: what the comparison
+would be if a position the file has no record at (no call, and no call the quality filter dropped) were homozygous
+reference. It changes nothing in the app. It is what a reader should look at to judge the traits whose common
+answer is the reference genotype, with the caveat that it assumes the caller looked there.
+
+### Running it
+
+```bash
+uv run pipelines prepare-liftover        # once, if the files are on GRCh37
+uv run pipelines validate-phenotypes --data-dir DATA --work-dir WORK --json out.json --md out.md
+```
+
+`DATA` holds `catalog/traits.tsv` (the survey, one row per participant), `cohort43.tsv` (participant and file, by a
+`file` column or the last part of `keepweb_url`) and `cohort43/` (the VCFs); `--survey`, `--samples` and `--vcf-dir`
+name them otherwise. `WORK` receives the private instance (its own input, output, Dagster and module folders; the
+checkout's samples and module list are never touched), one record per annotated file and the logs. A second run
+skips everyone already annotated, so an interrupted run continues. `--traits a,b` compares some traits, `--limit N`
+the first N people, `--no-run` only compares. On a cluster: `--prepare` once (installs the default modules from the
+module store into the instance; `--modules-from DIR` copies installed ones instead), then `--shard K/N` in N jobs,
+then `--no-run --json --md`. About five minutes per whole genome on eight cores, three modules.
+
+### Limits, stated wherever a number from V8 is quoted
+
+- **Self-report.** An answer is what a participant typed, once. Nobody measured a lactase level or a blood group.
+- **"Took the survey and did not tick" is not "no".** The condition list records what was ticked; an unticked
+  lactose intolerance is the absence of a report, and most adults without the persistence allele never call their
+  digestion a condition. The lactase row is expected to disagree in that direction.
+- **Small n.** Forty-three people, fewer per trait; every interval is wide and is printed.
+- **Simple traits only.** One or a few positions with a textbook reading. Nothing here says a risk result is right.
+- **Mostly one ancestry.** 38 of the 43 describe themselves as White; rs4988235 and the HERC2 position are
+  European-ancestry markers.
+- **The files.** PGP's hg19 callsets from two callers, lifted to GRCh38 at normalization; variant-only, with an
+  absent position meaning "unknown" by just-vcf's reading. See the results table for what that does to each trait.
+- The participant codes in the results JSON are PGP's public codes (CC0), with the genotype at a trait position and
+  the survey answer for that trait. Nothing else about a participant is committed.
+
+## V9: the same person as a genome, an exome and a chip
+
+A result must not depend on the kind of file a person brings, except by what the file does not hold. V9 makes the
+smaller files *from* the larger one, so a difference between them is a difference in what was kept.
+
+- **Genome**: a Genome in a Bottle benchmark VCF (GRCh38, v4.2.1), as published. **A benchmark VCF is not a full
+  callset**: it holds the variants of the confident regions of chromosomes 1 to 22 only, so it has less than a
+  sequenced genome, and no chrX, chrY or mitochondrial calls.
+- **Exome** (`downsample.make_exome`): the same records whose position lies inside a capture kit's regions (BED).
+- **Chip** (`downsample.make_chip`): a 23andMe-style export (rsid, chromosome, GRCh37 position, genotype) at the
+  positions of a real chip export. A chip states a genotype everywhere, reference genotypes included, which needs a
+  source that knows them: a position inside the truth set's confident regions with no variant is homozygous
+  reference; outside them, or where an indel or a deletion covers the position, the chip row is a no-call. The
+  positions are lifted with the chain the app lifts with, and letters are complemented where the chain changes strand.
+
+**The chip's site list** is taken from a real export, whose positions are the chip's whoever's genotypes it holds:
+a 23andMe v5 export of the openSNP data dump of 2025-04-07 (CC0, https://opensnp.org/). No openly licensed
+manufacturer manifest was used: Illumina's GSA manifests are public downloads without an open licence.
+
+**The app takes no chip file** (upload accepts `.vcf` and `.vcf.gz`; microarray input is planned, not done). For V9
+the export is converted to an all-sites VCF on GRCh38 with every genotype written out, `0/0` included
+(`downsample.chip_to_vcf`), and that file goes through the app. What the app makes of it is in the results table.
+
+Each of the three files is annotated on every installed module and a fixed list of twenty PGS Catalog scores
+(`file_types.DEFAULT_PGS`). Per module the output counts the positions each run read and, for each pair of files,
+the positions both read whose genotype differs: **that number must be zero**, and the command exits 1 when it is
+not. What a smaller file loses is counted and is not an error. Per score it gives the match rate and whether a
+percentile is shown. Where a real exome of the same person exists it is compared with the synthetic one.
+
+```bash
+uv run pipelines validate-file-types --truth-dir GIAB --capture-bed KIT.bed --chip-export EXPORT.txt \
+    --work-dir WORK [--exome-dir REAL_EXOMES] --json out.json --md out.md
+```
+
+`GIAB` holds per person `NAME_*.vcf.gz` and the one confident-regions `NAME_*.bed`. The GRCh38 FASTA and the chain
+are the app's own (`pipelines predict fetch-reference`, `pipelines prepare-liftover`) unless `--fasta` and `--chain`
+name others. `--prepare`, `--shard K/N`, `--no-run`, `--modules-from` and `--people` as for V8.
+
+*Shows*: the same position gives the same genotype and the same module row whichever file it came from, and how
+much each file type reads. *Does not show*: that a real exome or a real chip of the person would agree with the
+genome; real files differ by caller, coverage and probe failure, which the comparison with a real exome measures
+for one person and nothing here measures for chips.

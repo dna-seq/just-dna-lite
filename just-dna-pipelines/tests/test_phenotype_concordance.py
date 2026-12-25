@@ -1,0 +1,380 @@
+"""V8 (RM17): a report's result against what a person says about themselves.
+
+Three layers: the mapping file against the modules installed at test time; the comparison on run folders written
+here (every outcome, the two counts kept apart, the sensitivity analysis); and a synthetic cohort annotated through
+the real path (`validation.instance`, the worker, `run_annotation`) with planted disagreements that must be found.
+"""
+
+import gzip
+import random
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from just_dna_pipelines.annotation.resources import get_registered_modules_dir, get_workspace_root
+from just_dna_pipelines.validation import phenotype_concordance as v8
+from just_dna_pipelines.validation.instance import Instance, RunRecord
+from just_dna_pipelines.validation.phenotype_concordance import (
+    AlleleCountResult,
+    GenotypeResult,
+    ModuleFiles,
+    Person,
+    SurveyAnswer,
+    Trait,
+    TraitTable,
+    genotype_text,
+    local_module_name,
+    survey_answer,
+)
+
+SEED = 20261224
+TABLE = v8.load_traits()
+
+
+def _installed_modules_dir() -> Path | None:
+    """The folder of modules installed where the tests run: the one in force, else the checkout's own."""
+    wanted = set(TABLE.modules())
+    for folder in (get_registered_modules_dir(), get_workspace_root() / "data" / "interim" / "registered_modules"):
+        if folder.is_dir() and wanted & {p.name for p in folder.iterdir()}:
+            return folder
+    return None
+
+
+# --- the mapping file against the installed modules -----------------------------------------------------------------
+
+
+def test_the_mapping_file_names_each_trait_once_and_compares_like_with_like() -> None:
+    ids = [t.id for t in TABLE.traits] + [n.id for n in TABLE.not_testable]
+    assert len(ids) == len(set(ids)) and len(TABLE.traits) >= 3
+    for trait in TABLE.traits:
+        asked = set(trait.survey.answers.values())
+        result = trait.result
+        if isinstance(result, GenotypeResult):
+            stated = {c for c in result.categories.values() if c is not None}
+        elif isinstance(result, AlleleCountResult):
+            stated = {result.met, result.unmet}
+        else:
+            stated = {result.below.category, result.above.category}
+            assert result.below.value < result.above.value
+        # A category only one side can state could never agree: the survey's and the result's must be the same set.
+        assert stated == asked, f"{trait.id}: the survey states {sorted(asked)}, the result {sorted(stated)}"
+        assert trait.rule.strip() and trait.limits.strip()
+
+
+@pytest.mark.parametrize("trait", [t for t in TABLE.traits if not isinstance(t.result, v8.SampleQcResult)], ids=lambda t: t.id)
+def test_each_trait_reads_rows_the_installed_module_really_has(trait: Trait) -> None:
+    folder = _installed_modules_dir()
+    module = local_module_name(trait.result.module)
+    if folder is None or not (folder / module).is_dir():
+        pytest.skip(f"{module} is not installed here")
+    modules = ModuleFiles(folder)
+    if isinstance(trait.result, GenotypeResult):
+        site = modules.site(module, trait.result.rsid)
+        assert site is not None, f"{module} places no row for {trait.result.rsid}"
+        # Set equality: a genotype the module has a row for and the mapping leaves out would read as
+        # "not in the trait's mapping" for everyone who carries it.
+        assert set(trait.result.categories) == set(site["genotypes"]), (trait.id, site["genotypes"])
+        assert all(modules.phenotype(module, trait.result.rsid, g) for g in site["genotypes"]), "each genotype has a report label"
+        assert genotype_text([site["ref"], site["ref"]]) in trait.result.categories, "the reference genotype is mapped"
+    else:
+        lead = modules.table(module, "weights")
+        for counted in trait.result.sites:
+            site = modules.site(module, counted.rsid)
+            assert site is not None, f"{module} places no row for {counted.rsid}"
+            alts = lead.filter(pl.col("rsid") == counted.rsid)["alts"][0].to_list()
+            assert counted.allele in alts and counted.allele != site["ref"], (counted.rsid, site["ref"], alts)
+            # "Fewer than two copies" needs every count readable: 0, 1 and 2 copies each have a row.
+            copies = {g.split("/").count(counted.allele) for g in site["genotypes"]}
+            assert copies == {0, 1, 2}, (counted.rsid, site["genotypes"])
+
+
+def test_the_registry_id_becomes_the_name_the_store_installs_under() -> None:
+    assert local_module_name("just-dna-seq/lactose_tolerance") == "just_dna_seq__lactose_tolerance"
+    assert local_module_name("local_module") == "local_module"
+    assert TABLE.modules() == sorted(set(TABLE.modules())) and all("__" in m for m in TABLE.modules())
+
+
+# --- the survey -----------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("row", "category", "reason"), [
+    ({"eye": "blue"}, "light", ""),
+    ({"eye": "blue+gray"}, "light", ""),
+    ({"eye": " brown "}, "dark", ""),
+    ({"eye": "blue+brown"}, None, "survey answer names more than one compared category"),
+    ({"eye": "blue+green"}, None, "survey answer outside the compared categories"),
+    ({"eye": "Blau"}, None, "survey answer outside the compared categories"),
+    ({"eye": ""}, None, "no survey answer"),
+    ({"eye": "   "}, None, "no survey answer"),
+    ({}, None, "no survey answer"),
+    ({"eye": "", "eye_clinic": "brown"}, "dark", ""),
+    ({"eye": "blue", "eye_clinic": "brown"}, "light", ""),
+])
+def test_a_survey_answer_becomes_a_category_or_a_reason(row: dict, category: str | None, reason: str) -> None:
+    survey = SurveyAnswer(columns=["eye", "eye_clinic"], separator="+", answers={"blue": "light", "gray": "light", "brown": "dark"})
+    answer = survey_answer(survey, row)
+    assert (answer.category, answer.reason) == (category, reason)
+
+
+def test_an_unticked_condition_is_its_own_category_never_an_empty_cell() -> None:
+    """The lactose question: 0 is "answered, not ticked"; an empty cell is "never asked"."""
+    survey = next(t for t in TABLE.traits if t.id == "lactase_persistence").survey
+    assert survey_answer(survey, {"dx_lactose_intolerance": "0"}).category == "not_reported"
+    assert survey_answer(survey, {"dx_lactose_intolerance": ""}).category is None
+
+
+# --- the comparison on run folders written here ----------------------------------------------------------------------
+
+MODULE = "test_ns__traits"
+SITES = {"rs1": ("2", 1000, "G", "A"), "rs2": ("16", 500, "C", "T"), "rs3": ("16", 600, "C", "T")}
+ONE = Trait(id="one_site", title="t", rule="r", limits="l",
+            survey=SurveyAnswer(columns=["q"], answers={"yes": "has", "no": "lacks"}),
+            result=GenotypeResult(kind="genotype", module="test-ns/traits", rsid="rs1",
+                                  categories={"A/A": "has", "A/G": None, "G/G": "lacks"}))
+COUNT = Trait(id="two_sites", title="t", rule="r", limits="l",
+              survey=SurveyAnswer(columns=["hair"], answers={"red": "red", "brown": "not_red"}),
+              result=AlleleCountResult(kind="allele_count", module="test-ns/traits", at_least=2, met="red", unmet="not_red",
+                                       sites=[{"rsid": "rs2", "allele": "T"}, {"rsid": "rs3", "allele": "T"}]))
+
+
+def _write_module(modules_dir: Path) -> None:
+    folder = modules_dir / MODULE
+    folder.mkdir(parents=True)
+    lead, notes = [], []
+    for rsid, (chrom, start, ref, alt) in SITES.items():
+        for genotype in ([ref, ref], sorted([ref, alt]), [alt, alt]):
+            lead.append({"rsid": rsid, "chrom": chrom, "start": start, "ref": ref, "alts": [alt], "genotype": genotype})
+            notes.append({"rsid": rsid, "genotype": "/".join(genotype), "phenotype": f"{rsid}: {genotype.count(alt)} {alt}"})
+    pl.DataFrame(lead, schema_overrides={"start": pl.UInt32}).write_parquet(folder / "weights.parquet")
+    pl.DataFrame(notes).write_parquet(folder / "annotations.parquet")
+
+
+def _write_run(instance: Instance, sample: str, rows: dict[str, tuple[str, str]], unread: dict[str, str], success: bool = True) -> None:
+    """A finished run's folder: `rows` are positions with a module row (rsid to genotype and evidence), `unread`
+    positions without one and the engine's reason."""
+    folder = instance.sample_dir(v8.USER, sample) / "modules"
+    folder.mkdir(parents=True)
+    out = [{"chrom": SITES[r][0], "start": SITES[r][1], "genotype": g.split("/"), "module": MODULE, "variant_key": r,
+            "conclusion": f"conclusion for {r} {g}", "genotype_evidence": how} for r, (g, how) in rows.items()]
+    # A position the file called with a genotype the module has no row for stays in the output without module columns.
+    out.append({"chrom": "2", "start": 7777, "genotype": ["C", "T"], "module": None, "variant_key": None, "conclusion": None,
+                "genotype_evidence": None})
+    pl.DataFrame(out, schema_overrides={"start": pl.UInt32, "module": pl.String, "variant_key": pl.String,
+                                        "conclusion": pl.String, "genotype_evidence": pl.String}).write_parquet(folder / f"{MODULE}_weights.parquet")
+    pl.DataFrame([{"chrom": SITES[r][0], "start": SITES[r][1], "reason": why} for r, why in unread.items()],
+                 schema={"chrom": pl.String, "start": pl.UInt32, "reason": pl.String}).write_parquet(folder / f"{MODULE}_unread_sites.parquet")
+    record = RunRecord(sample=sample, user=v8.USER, vcf=f"{sample}.vcf.gz", success=success,
+                       sample_output_dir=str(folder.parent), error=None if success else "ValueError: not a VCF")
+    path = instance.record_path(v8.USER, sample)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(record.model_dump_json(), encoding="utf-8")
+
+
+@pytest.fixture
+def cohort(tmp_path: Path) -> tuple[Instance, list[Person]]:
+    instance = Instance(work_dir=tmp_path / "work")
+    _write_module(instance.modules_dir)
+    vcfs = tmp_path / "vcfs"
+    vcfs.mkdir()
+    people = []
+    #        sample  survey   hair      rs1 row / unread reason                      rs2, rs3
+    plan = [("p01", "yes", "red", {"rs1": ("A/A", "called"), "rs2": ("C/T", "called"), "rs3": ("C/T", "called")}, {}),
+            ("p02", "no", "brown", {"rs1": ("A/A", "called"), "rs2": ("C/T", "called")}, {"rs3": "restoration_off"}),
+            ("p03", "no", "brown", {"rs1": ("G/G", "restored_hom_ref"), "rs2": ("C/C", "restored_hom_ref"), "rs3": ("C/C", "called")}, {}),
+            ("p04", "yes", "red", {"rs1": ("G/G", "restored_hom_ref"), "rs2": ("T/T", "called")}, {"rs3": "quality_filtered"}),
+            ("p05", "no", "red", {}, {"rs1": "restoration_off", "rs2": "restoration_off", "rs3": "no_nearby_call"}),
+            ("p06", "yes", "brown", {}, {"rs1": "no_nearby_call", "rs2": "other_genotype", "rs3": "restoration_off"}),
+            ("p07", "no", "brown", {}, {"rs1": "quality_filtered", "rs2": "quality_filtered", "rs3": "quality_filtered"}),
+            ("p08", "yes", "", {"rs1": ("A/G", "called"), "rs2": ("C/C", "called"), "rs3": ("C/C", "called")}, {}),
+            ("p09", "", "grey", {"rs1": ("A/A", "called"), "rs2": ("C/C", "called"), "rs3": ("C/C", "called")}, {})]
+    for sample, answer, hair, rows, unread in plan:
+        vcf = vcfs / f"{sample}.vcf.gz"
+        vcf.write_bytes(b"")
+        _write_run(instance, sample, rows, unread)
+        people.append(Person(sample, {"q": answer, "hair": hair}, vcf))
+    broken = vcfs / "p10.vcf.gz"
+    broken.write_bytes(b"")
+    _write_run(instance, "p10", {}, {}, success=False)
+    people.append(Person("p10", {"q": "yes", "hair": "red"}, broken))
+    not_run = vcfs / "p11.vcf.gz"
+    not_run.write_bytes(b"")
+    people.append(Person("p11", {"q": "yes", "hair": "red"}, not_run))
+    people.append(Person("p12", {"q": "yes", "hair": "red"}, None))
+    return instance, people
+
+
+def _outcomes(result: dict) -> dict[str, tuple]:
+    return {p["participant"]: (p["outcome"], p.get("evidence"), p.get("reason"), p.get("if_absent_reference")) for p in result["people"]}
+
+
+def test_every_person_is_one_of_three_and_read_and_inferred_results_are_counted_apart(cohort) -> None:
+    instance, people = cohort
+    result = v8.compare_trait(ONE, people, instance, ModuleFiles(instance.modules_dir)).as_dict()
+    got = _outcomes(result)
+    assert got["p01"] == ("agrees", "read", None, None)
+    assert got["p02"] == ("disagrees", "read", None, None)
+    assert got["p03"] == ("agrees", "inferred", None, None)
+    assert got["p04"] == ("disagrees", "inferred", None, None)
+    assert got["p05"] == ("not_assessed", None, "position not read: restoration_off", "agrees")
+    assert got["p06"] == ("not_assessed", None, "position not read: no_nearby_call", "disagrees")
+    # A call the quality filter dropped is a record the file holds: never read as reference.
+    assert got["p07"] == ("not_assessed", None, "position not read: quality_filtered", None)
+    assert got["p08"] == ("not_assessed", None, "genotype A/G does not decide the trait", None)
+    assert got["p09"] == ("not_assessed", None, "no survey answer", None)
+    assert got["p10"] == ("not_assessed", None, "file not analysable", None)
+    assert got["p11"] == ("not_assessed", None, "file not analysed yet", None)
+    assert got["p12"] == ("not_assessed", None, "no file on disk", None)
+    # The two numbers: of 10 people with a file and an answer, 4 got a result.
+    assert (result["asked"], result["with_result"]) == (10, 4)
+    # Read results only in the headline tally; inferred ones in their own.
+    assert (result["n"], result["agreeing"], result["disagreeing"]) == (2, 1, 1)
+    assert (result["inferred"]["n"], result["inferred"]["agreeing"], result["inferred"]["disagreeing"]) == (2, 1, 1)
+    assert result["unknown"] == len(people) - 4 == sum(result["not_assessed"].values())
+    # The sensitivity analysis adds only the two positions the file has no record at.
+    s = result["sensitivity"]
+    assert (s["added"], s["n"], s["agreeing"], s["disagreeing"]) == (2, 6, 3, 3) and s["name"] == v8.SENSITIVITY_NAME
+    # Every disagreement is listed with what a reader needs to judge it by hand.
+    assert [(d["participant"], d["survey"], d["genotype"], d["evidence"]) for d in result["disagreements"]] == [
+        ("p02", "no", "A/A", "read"), ("p04", "yes", "G/G", "inferred")]
+    assert result["disagreements"][0]["report_text"] == "rs1: 2 A | conclusion for rs1 A/A"
+
+
+def test_copies_are_added_over_positions_and_fewer_needs_every_position_read(cohort) -> None:
+    instance, people = cohort
+    result = v8.compare_trait(COUNT, people, instance, ModuleFiles(instance.modules_dir)).as_dict()
+    got = _outcomes(result)
+    assert got["p01"] == ("agrees", "read", None, None)            # one copy at each of two positions: red
+    assert got["p03"] == ("agrees", "inferred", None, None)        # no copy, one position inferred: not red
+    assert got["p04"] == ("agrees", "read", None, None)            # two copies at one position decide, the other unread
+    # One copy read and one position with no record: not decided by the app, "not red" under the assumption.
+    assert got["p02"] == ("not_assessed", None, "position not read: restoration_off (1 of 2 positions)", "agrees")
+    assert got["p05"][0] == "not_assessed" and got["p05"][3] == "disagrees"   # says red, all reference under the assumption
+    # A position with a call of another genotype is not absent: the assumption does not apply.
+    assert got["p06"][0] == "not_assessed" and got["p06"][3] is None
+    assert got["p07"][3] is None and got["p09"][2] == "survey answer outside the compared categories"
+    assert (result["n"], result["agreeing"], result["inferred"]["n"]) == (2, 2, 1)
+    assert (result["sensitivity"]["added"], result["sensitivity"]["n"], result["sensitivity"]["agreeing"]) == (2, 5, 4)
+
+
+def test_the_written_table_keeps_both_numbers_and_every_disagreement(cohort) -> None:
+    instance, people = cohort
+    results = [v8.compare_trait(t, people, instance, ModuleFiles(instance.modules_dir)).as_dict() for t in (ONE, COUNT)]
+    text = v8.markdown(results, TraitTable(traits=[ONE, COUNT], not_testable=[{"id": "x", "why": "no module"}]), "# V8", [])
+    assert "| one_site | 10 | 4 | 1 / 2 |" in text and "| two_sites |" in text
+    assert "| one_site | 10 | 6 | 2 | 3 / 6 |" in text, "the sensitivity table has its own row"
+    assert "| one_site | p02 | no | A/A | read |" in text and "position not read: restoration_off: 1" in text
+    assert "- **x**: no module" in text
+
+
+def test_an_unknown_trait_is_refused_by_name(cohort) -> None:
+    instance, people = cohort
+    with pytest.raises(ValueError, match="unknown trait.*nonsense"):
+        v8.compare_cohort(TABLE, people, instance, ["nonsense"])
+
+
+def test_one_person_with_two_files_is_read_once_from_the_newest_on_disk(tmp_path: Path) -> None:
+    vcfs = tmp_path / "vcfs"
+    vcfs.mkdir()
+    for name in ("old.vcf.gz", "new.vcf.gz", "only.vcf.gz"):
+        (vcfs / name).write_bytes(b"")
+    (tmp_path / "survey.tsv").write_text("participant_id\tq\nhuB\tyes\nhuA\tno\nhuC\tyes\n", encoding="utf-8")
+    (tmp_path / "samples.tsv").write_text(
+        "participant_id\tkeepweb_url\tupload_date\n"
+        "huB\thttps://example.org/_/only.vcf.gz\t2016-01-01\n"
+        "huA\thttps://example.org/_/new.vcf.gz\t2016-09-28\n"
+        "huA\thttps://example.org/_/old.vcf.gz\t2016-05-09\n"
+        "huA\thttps://example.org/_/never_downloaded.vcf.gz\t2017-01-01\n"
+        "huD\thttps://example.org/_/missing.vcf.gz\t2016-01-01\n", encoding="utf-8")
+    people = v8.load_cohort(tmp_path / "survey.tsv", tmp_path / "samples.tsv", vcfs)
+    assert [(p.participant, p.vcf.name if p.vcf else None, p.survey.get("q")) for p in people] == [
+        ("huA", "new.vcf.gz", "no"), ("huB", "only.vcf.gz", "yes"), ("huD", None, None)]
+    assert [p.participant for p in v8.shard_of(people, "1/2")] == ["huA", "huD"]
+    assert [p.participant for p in v8.shard_of(people, "2/2")] == ["huB"]
+    with pytest.raises(ValueError, match="shard"):
+        v8.shard_of(people, "3/2")
+
+
+# --- a synthetic cohort through the real annotation path -------------------------------------------------------------
+
+LACTASE = next(t for t in TABLE.traits if t.id == "lactase_persistence")
+#: What a synthetic person's file holds at the lactase position: a called genotype, an explicit reference call
+#: (as an all-sites file writes it), or no record (as a variant-only file leaves a reference genotype).
+HELD = ("A/A", "A/G", "G/G called", "G/G absent")
+GT = {"A/A": "1/1", "A/G": "0/1", "G/G called": "0/0"}
+
+
+def _write_person_vcf(path: Path, held: str, site: dict, rng: random.Random) -> None:
+    """A GRCh38 VCF of a few unrelated calls on chr2, with the lactase position as `held` says."""
+    records = [(pos, rng.choice("ACGT"), "0/1") for pos in sorted(rng.sample(range(1_000_000, 100_000_000), 30))]
+    lines = ["##fileformat=VCFv4.2", "##contig=<ID=chr2,length=242193529>", "##contig=<ID=chr1,length=248956422>",
+             '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">', "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS"]
+    body = [(pos, f"chr2\t{pos}\t.\tN\t{alt}\t50\tPASS\t.\tGT\t{gt}") for pos, alt, gt in records]
+    if held in GT:
+        alt = "." if held == "G/G called" else "A"
+        body.append((site["start"], f"chr2\t{site['start']}\trs4988235\t{site['ref']}\t{alt}\t50\tPASS\t.\tGT\t{GT[held]}"))
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        handle.write("\n".join(lines + [line for _, line in sorted(body)]) + "\n")
+
+
+def test_a_synthetic_cohort_through_the_real_annotation_path_finds_the_planted_disagreements(tmp_path: Path) -> None:
+    """Six people with simulated genotypes at rs4988235 and a survey written to agree with them, three answers then
+    flipped. The files go through the instance's worker and `run_annotation`; the comparison must find exactly the
+    flipped people, as disagreements where the position was read and in the sensitivity analysis where the file
+    has no record."""
+    installed = _installed_modules_dir()
+    module = local_module_name(LACTASE.result.module)
+    if installed is None or not (installed / module).is_dir():
+        pytest.skip(f"{module} is not installed here")
+    site = ModuleFiles(installed).site(module, LACTASE.result.rsid)
+    rng = random.Random(SEED)
+    data = tmp_path / "data"
+    (data / "cohort").mkdir(parents=True)
+    # Every way a file can hold the position at least once, the rest drawn; one broken file on top.
+    held = list(HELD) + [rng.choice(HELD) for _ in range(2)]
+    rng.shuffle(held)
+    truth = {"A/A": "0", "A/G": "0", "G/G called": "1", "G/G absent": "1"}   # the rule: carriers do not report intolerance
+    flipped = {i for i, h in enumerate(held) if h in ("A/A", "G/G absent")} | {held.index("G/G called")}
+    survey, samples = ["participant_id\tdx_lactose_intolerance"], ["participant_id\tfile"]
+    for i, h in enumerate(held):
+        _write_person_vcf(data / "cohort" / f"S{i}.vcf.gz", h, site, rng)
+        answer = truth[h] if i not in flipped else str(1 - int(truth[h]))
+        survey.append(f"hu{i}\t{answer}")
+        samples.append(f"hu{i}\tS{i}.vcf.gz")
+    (data / "cohort" / "S9.vcf.gz").write_bytes(gzip.compress(b"this is not a VCF\n"))
+    survey.append("hu9\t0")
+    samples.append("hu9\tS9.vcf.gz")
+    (data / "survey.tsv").write_text("\n".join(survey) + "\n", encoding="utf-8")
+    (data / "samples.tsv").write_text("\n".join(samples) + "\n", encoding="utf-8")
+
+    instance = Instance(work_dir=tmp_path / "work")
+    assert module in instance.install_modules(installed)
+    people = v8.load_cohort(data / "survey.tsv", data / "samples.tsv", data / "cohort")
+    v8.run_cohort(people, instance, [module])
+    result = v8.compare_cohort(TABLE, people, instance, ["lactase_persistence"])[0]
+    rows = {p["participant"]: p for p in result["people"]}
+
+    assert rows["hu9"]["outcome"] == "not_assessed" and rows["hu9"]["reason"] == "file not analysable", rows["hu9"]
+    for i, h in enumerate(held):
+        row = rows[f"hu{i}"]
+        if h == "G/G absent":
+            # A small variant-only file: the app does not infer the reference genotype, and says why.
+            assert row["outcome"] == "not_assessed" and row["reason"].startswith("position not read: "), row
+            assert row["if_absent_reference"] == ("disagrees" if i in flipped else "agrees"), row
+        else:
+            assert row["genotype"] == h.split(" ")[0] and row["evidence"] == "read", row
+            assert row["outcome"] == ("disagrees" if i in flipped else "agrees"), row
+            assert row["report_text"].startswith("Lactase: "), "the module's own label for the genotype"
+    read = [i for i, h in enumerate(held) if h != "G/G absent"]
+    absent = [i for i, h in enumerate(held) if h == "G/G absent"]
+    assert (result["asked"], result["with_result"], result["n"]) == (len(held) + 1, len(read), len(read))
+    assert result["disagreeing"] == len(flipped & set(read)) > 0 and result["inferred"]["n"] == 0
+    assert sorted(d["participant"] for d in result["disagreements"]) == sorted(f"hu{i}" for i in flipped & set(read))
+    s = result["sensitivity"]
+    assert (s["added"], s["n"]) == (len(absent), len(held)) and s["disagreeing"] == len(flipped)
+    # A second invocation annotates nobody again: every record is already there.
+    before = {p.name: p.stat().st_mtime_ns for p in (tmp_path / "work" / "runs" / v8.USER).iterdir()}
+    v8.run_cohort(people, instance, [module])
+    assert {p.name: p.stat().st_mtime_ns for p in (tmp_path / "work" / "runs" / v8.USER).iterdir()} == before
+    # The checkout's own module list was never written to: the instance keeps its own.
+    assert instance.modules_yaml.exists() and str(instance.modules_dir) in instance.modules_yaml.read_text(encoding="utf-8")

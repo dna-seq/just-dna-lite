@@ -83,7 +83,15 @@ from just_dna_enricher.download import ensure_snapshot
 from just_dna_enricher.locations import ensembl_release_label
 from just_dna_enricher.resolver import EnsemblReferenceError
 from just_dna_pipelines.annotation.resources import get_default_ensembl_cache_dir
-from just_dna_pipelines.cli import check_report_command, compare_report_command, install_defaults_command, show_manifest, validate_module_command
+from just_dna_pipelines.cli import (
+    check_report_command,
+    compare_report_command,
+    install_defaults_command,
+    show_manifest,
+    validate_file_types_command,
+    validate_module_command,
+    validate_phenotypes_command,
+)
 from just_dna_registry.client_cli import app as registry_client_app
 from just_dna_lite.registry_org_cli import app as registry_org_app
 
@@ -125,6 +133,8 @@ app.command("api")(api_serve)
 # The library's own commands. This app is the installed `pipelines`, so a command added to
 # `just_dna_pipelines.cli` has to be registered here too (tests/test_cli_entrypoints.py checks it).
 app.command("validate-module")(validate_module_command)
+app.command("validate-phenotypes")(validate_phenotypes_command)
+app.command("validate-file-types")(validate_file_types_command)
 app.command("check-report")(check_report_command)
 app.command("compare-report")(compare_report_command)
 app.command("install-defaults")(install_defaults_command)

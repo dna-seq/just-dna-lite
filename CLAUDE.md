@@ -1597,6 +1597,45 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   gives found, same direction, same at P < 0.05, Wilson interval and a one-sided sign test. Sleep reproduces the
   handoff (RLS 25/25, insomnia 39/55 in FinnGen). Tests: `tests/test_replication.py` (local bgzip/tabix fixtures;
   the real FinnGen read runs with `JUST_DNA_NETWORK_TESTS=1`).
+- **V8 and V9 compare a result with a person, and run whole files through the app's own path** (Anton, 2026-12-24:
+  "the validation code must be in one of our repo and must be more or less production quality (just have a folder
+  path configurable)"). What each of V5 to V9 shows and does not, and how to run it: [docs/VALIDATION.md](docs/VALIDATION.md).
+  Both annotate in a **private instance** under `--work-dir` (`validation/instance.py`: its own input, output,
+  Dagster, module folder and `modules.yaml` working copy, by `JUST_DNA_PIPELINES_OUTPUT_DIR` / `_INPUT_DIR`,
+  `DAGSTER_HOME`, `JUST_DNA_MODULES_YAML`), one child per file, `python -m just_dna_pipelines.validation.instance_worker`:
+  the folders a process reads are fixed when its modules are imported (`CUSTOM_MODULES_DIR`), so setting the
+  environment in the running process is not enough. The child's `annotate` is `pipelines annotate` without the
+  console (`run_annotation`); a record per file under `runs/` makes a second run skip it. `--prepare` once, then
+  `--shard K/N` in N jobs, then `--no-run --json --md`.
+  **V8** (`validation/phenotype_concordance.py`, `pipelines validate-phenotypes --data-dir --work-dir`): a cohort with a
+  survey (the Personal Genome Project's, CC0). `validation/phenotype_traits.yaml` is the whole definition of what is
+  compared (survey column and answer categories, the module result, the rule, the limits, and `not_testable` with
+  reasons); a test holds it to the modules installed (each mapped genotype is a row the module has, set equality).
+  Result kinds: `genotype` (one position), `allele_count` (copies over several positions; "fewer" needs every
+  position read), `sample_qc` (a number of the quality record against two thresholds). Read from the run's
+  `{module}_weights.parquet` (the row matched to the module under its key) and `{module}_unread_sites.parquet` (the
+  engine's reason, verbatim). Three-valued per person and trait; read and inferred results counted apart. **Never
+  quote its agreement without "people answered" and "got a result" beside it**: where the common answer is the
+  reference genotype, a variant-only file the app does not restore (every lifted file) gives a result to carriers
+  only. The sensitivity analysis "absent positions read as reference" (`FILE_HAS_NO_RECORD`: never a dropped call,
+  never another genotype) is a table of its own and changes nothing in the app. Tests:
+  `just-dna-pipelines/tests/test_phenotype_concordance.py` (a synthetic cohort through the real worker with planted
+  disagreements, about 80 s).
+  **V9** (`validation/downsample.py`, `validation/file_types.py`, `pipelines validate-file-types`): one person's truth
+  set (GIAB benchmark VCF and confident-regions BED; **not a full callset**) as three files: itself, its calls
+  inside a capture BED (`make_exome`, by POS), and a 23andMe-style export at a real chip's positions (`make_chip`:
+  reference genotypes only inside the confident regions, `--` where an indel or deletion touches the position;
+  GRCh37 positions through `annotation.liftover`'s chain with `pyliftover`, letters complemented on a strand change),
+  handed to the app as an all-sites VCF (`chip_to_vcf`, `0/0` written out), since the app takes no chip file. Per
+  module: positions each run read, and per pair of files the positions both read whose genotype differs, which
+  must be 0 (exit 1). The chip's site list comes from a real export (openSNP's dump, CC0), never from a
+  manufacturer manifest without an open licence. Tests: `tests/test_downsample.py`, `tests/test_file_types.py`.
+- **A file two callers wrote is one callset** (`normalization._facet`, `_per_facet`, `_fold_absence`): just-vcf reads
+  PGP-HMS's merged freeBayes and VarScan2 genomes as one facet per caller (`caller_split`) and resolves and lifts
+  one facet at a time. Normalization requires one assembly for the file, lifts each facet and puts the rows
+  together; the facet record is the largest facet's, with `caller` naming all, `absence_means` folded (`blocks`
+  if any, else `unknown` where they differ) and each facet under `caller_facets`. It used to end on
+  "can only call `.item()` ... shape=(2, 1)". Test: `test_a_file_two_callers_wrote_is_lifted_as_the_one_callset_it_is`.
 - **`uv run pipelines check-report REPORT.html ...`** (`annotation/report_check.py`, RM18) checks a rendered report
   against its run manifest: Evidence paper and analysis counts against the expanded studies table, its population
   line, the shared columns, bars only on per-copy rows with both ends labelled and each sign held to its word, each
