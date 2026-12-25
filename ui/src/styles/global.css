@@ -872,3 +872,9 @@ body:has(.faq-page) { background: #f9fafb; }
 .own-module-warnings { margin-top: 10px; }
 .own-module-warnings summary { cursor: pointer; font-weight: 600; }
 .installed-list .link-button { align-self: flex-start; padding: 0; font-size: 0.9rem; text-align: left; }
+
+/* Publish a module: the store's account, then what to send, then a question before anything leaves. */
+.store-publish .ui.form .field { max-width: 640px; }
+.store-publish .account-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.publish-question.ui.message { display: block; }
+.publish-question .ui.button { margin: 10px 8px 0 0; }

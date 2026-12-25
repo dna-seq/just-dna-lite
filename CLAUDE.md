@@ -337,7 +337,7 @@ from the lead's `/api/store/` install routes): stores with `token_set` and the a
 .../stores/{key}/token` asks `whoami`, refuses a token the store rejects, keeps an unchecked one as `verified: false`,
 and writes that store's slot and `token_env` only; `POST .../stores/{key}/publish` sends a registered module's spec
 with the slot's token, in the request's thread (minutes for a large module: a job would put the token in `job.json`),
-wording failures with `describe_contract_mismatch` / `report_registry_failure`. *Your own module* (`api/own_modules.py`,
+wording failures with `describe_contract_mismatch` / `report_registry_failure`; `POST .../stores/{key}/check` asks the store whether it would accept the module (its full check up to `CHECK_MAX_VARIANTS` rows, else its files only, `scope`, said so; a refusal to check is never a verdict) and `DELETE .../stores/{key}/token` signs out, emptying `token_env` only where it holds the same token. **Its screen** is the Module Catalog's *Publish a module* (`StorePublish.tsx`), for the store chosen in the left panel, asking once more before a publish; not there yet, from the old page: a new account or namespace, withdrawing a version, release notes and logo of a published one. *Your own module* (`api/own_modules.py`,
 `POST /api/modules/uploads`, a zip): extracted entry by entry under size, entry and unpacked limits (absolute, `..`, link
 and device entries refused); a spec is validated now (422 with the findings, nothing kept) and compiled by
 `register_custom_module` in a `module_build` job (`lite_mcp.module_build_worker`, so the Ensembl provisioning and the

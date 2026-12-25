@@ -466,6 +466,49 @@ export async function uploadModule(file: File, replace: boolean): Promise<Module
   return answer as unknown as ModuleUpload;
 }
 
+/** One module store and the account this machine holds there; the token itself is never served. */
+export interface StoreAccount {
+  key: string;
+  label: string;
+  url: string;
+  mode: string;
+  is_default: boolean;
+  token_set: boolean;
+  account: string;
+  display_name: string;
+  namespaces: string[];
+}
+
+/** A module on this machine as a publish would send it (`registry.LocalModule`). */
+export interface PublishableModule {
+  name: string;
+  catalog_name: string;
+  version: string;
+  namespace: string;
+  title: string;
+  has_spec: boolean;
+}
+
+/** What the store says a publish would meet; `files` means its variants were not looked up. */
+export interface PublishCheck {
+  would_publish: boolean;
+  scope: "full" | "files";
+  message: string;
+  errors: string[];
+  warnings: string[];
+}
+
+const storeAccountPath = (key: string): string => `/api/registry/stores/${encodeURIComponent(key)}`;
+export const listStoreAccounts = (): Promise<{ selected: string; stores: StoreAccount[] }> => get("/api/registry/stores");
+export const saveStoreToken = (key: string, token: string): Promise<{ store: StoreAccount; verified: boolean; message: string }> =>
+  request(`${storeAccountPath(key)}/token`, { method: "PUT", body: { token } });
+export const forgetStoreToken = (key: string): Promise<StoreAccount> => request(`${storeAccountPath(key)}/token`, { method: "DELETE" });
+export const listPublishable = (): Promise<PublishableModule[]> => get("/api/registry/local-modules");
+export const checkBeforePublishing = (key: string, module: string, namespace: string): Promise<PublishCheck> =>
+  request(`${storeAccountPath(key)}/check`, { method: "POST", body: { module, namespace } });
+export const publishModule = (key: string, module: string, namespace: string, changelog: string): Promise<{ message: string }> =>
+  request(`${storeAccountPath(key)}/publish`, { method: "POST", body: { module, namespace, changelog } });
+
 /** Remove a module added on this machine; reports written with it stay. */
 export const removeOwnModule = (name: string): Promise<unknown> => request(`/api/modules/${encodeURIComponent(name)}`, { method: "DELETE" });
 

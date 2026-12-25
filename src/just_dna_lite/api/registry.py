@@ -17,8 +17,9 @@ for a large module. Failures are worded as the Reflex page words them: a contrac
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from eliot import log_message
@@ -26,6 +27,7 @@ from fastapi import APIRouter, HTTPException, status
 from just_dna_format.manifest import read_manifest
 from just_dna_pipelines.module_config import (
     RegistryStore,
+    LEAD_TABLE_CSVS,
     default_registry_store,
     get_registry_store,
     get_registry_stores,
@@ -54,6 +56,9 @@ with environ_guard():
 PACK_ABOVE_BYTES: int = 20 * 1024 * 1024
 #: Checking a token is one small request; it must not hold the request for the publish timeout.
 WHOAMI_TIMEOUT_S: float = 20.0
+
+#: The full check looks each variant up and the store caps it; a larger module gets the check of its files only.
+CHECK_MAX_VARIANTS: int = 500
 
 router = APIRouter(tags=["registry"])
 
@@ -104,6 +109,22 @@ class PublishRequest(BaseModel):
     module: str = Field(description="A `name` from GET /api/registry/local-modules")
     namespace: str = Field(min_length=1, max_length=100, description="A namespace the store's account owns")
     changelog: str = Field("", max_length=4000)
+
+
+class CheckRequest(BaseModel):
+    module: str = Field(description="A `name` from GET /api/registry/local-modules")
+    namespace: str = Field(min_length=1, max_length=100, description="A namespace the store's account owns")
+
+
+class CheckResult(BaseModel):
+    """What the store says a publish would meet. Nothing is published."""
+
+    would_publish: bool
+    scope: Literal["full", "files"] = Field(description="`files`: too large for the look-up of each variant, "
+                                                        "so only the files and the store's own rules were checked")
+    message: str
+    errors: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
 
 
 class PublishResult(BaseModel):
@@ -228,24 +249,32 @@ def set_registry_token(key: str, body: TokenChange) -> TokenSaved:
     return TokenSaved(store=store_view(store, default_registry_store().key), verified=verified, message=message)
 
 
+@router.delete(
+    "/api/registry/stores/{key}/token",
+    operation_id="forgetRegistryToken",
+    dependencies=[refuse_when_immutable("Signing out of a module store")],
+)
+def forget_registry_token(key: str) -> StoreView:
+    """Forget this store's token and account on this machine. The store's environment variable is emptied only
+    where it holds the same token: another one there was put by hand. The token stays valid at the store."""
+    store = _store(key)
+    token = load_store_identity(store.key).get("token", "")
+    save_store_identity(store.key, {})
+    if token and store.token_env and os.environ.get(store.token_env) == token:
+        set_env_var(store.token_env, "")
+    log_message(message_type="api:registry_token_forgotten", store=store.key)
+    return store_view(store, default_registry_store().key)
+
+
 @router.get("/api/registry/local-modules", operation_id="listPublishableModules")
 def list_local_modules() -> list[LocalModule]:
     """Modules installed on this machine, with the name and version a publish would use."""
     return scan_local_modules()
 
 
-@router.post(
-    "/api/registry/stores/{key}/publish",
-    operation_id="publishModule",
-    dependencies=[refuse_when_immutable("Publishing a module")],
-)
-def publish_module(key: str, body: PublishRequest) -> PublishResult:
-    """Publish a local module's spec to the store under a namespace its account owns; the store recompiles it.
-    400 without a token or a spec; 409 for a version or content the store already holds, or a contract
-    mismatch (which side is behind); 502 when the store refuses or cannot be reached, naming it."""
-    store = _store(key)
-    name = safe_component(body.module, "module name")
-    namespace = safe_component(body.namespace.strip(), "namespace")
+def _sendable(store: RegistryStore, module: str) -> tuple[LocalModule, str]:
+    """The local module to send and the store's token, or the refusal that says what is missing."""
+    name = safe_component(module, "module name")
     local = next((m for m in scan_local_modules() if m.name == name), None)
     if local is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No local module {name!r}")
@@ -259,6 +288,88 @@ def publish_module(key: str, body: PublishRequest) -> PublishResult:
     if not token:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                             detail=f"No token is set for {store.label}; sign in to it first")
+    return local, token
+
+
+def _authored_rows(module_dir: Path) -> int:
+    """Rows of the table that leads the spec, what the store's cap counts."""
+    for table in LEAD_TABLE_CSVS:
+        path = module_dir / table
+        if path.is_file():
+            with path.open(encoding="utf-8") as handle:
+                return max(sum(1 for _ in handle) - 1, 0)
+    return 0
+
+
+@router.post(
+    "/api/registry/stores/{key}/check",
+    operation_id="checkModuleBeforePublishing",
+    dependencies=[refuse_when_immutable("Checking a module at a store")],
+)
+def check_module(key: str, body: CheckRequest) -> CheckResult:
+    """Ask the store whether a publish would go through; the module's files are sent and nothing is published.
+    A refusal to check (429, 403, 413) is an error with its reason, never a verdict on the module."""
+    store = _store(key)
+    namespace = safe_component(body.namespace.strip(), "namespace")
+    local, token = _sendable(store, body.module)
+    module_dir = CUSTOM_MODULES_DIR / local.name
+    pack = _spec_bytes(module_dir) > PACK_ABOVE_BYTES
+    report: Any = None
+    try:
+        with registry_client(store.base_url, token) as client:
+            if _authored_rows(module_dir) <= CHECK_MAX_VARIANTS:
+                try:
+                    report = client.check(namespace, local.catalog_name, module_dir, pack=pack)
+                except RegistryError as exc:
+                    if not (exc.status_code == 422 and "too_many_variants" in str(exc.detail)):
+                        raise
+            validation = report.validation if report is not None else client.validate(
+                namespace, local.catalog_name, module_dir, pack=pack)
+    except VersionMismatchError as exc:
+        raise _upstream_failure("check", store, exc) from exc
+    except RegistryError as exc:
+        if exc.status_code == 429:
+            raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=(
+                f"{store.label} allows only so many checks and is not taking another yet. This says nothing about "
+                "the module; try again in a minute.")) from exc
+        if exc.status_code in (401, 403):
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=(
+                f"{store.label} refused the check (HTTP {exc.status_code}): the token may not own the namespace "
+                f"{namespace}. This says nothing about the module. {exc.detail}")) from exc
+        raise _upstream_failure("check", store, exc) from exc
+    except (httpx.HTTPError, OSError) as exc:
+        raise _upstream_failure("check", store, exc) from exc
+    full = report is not None
+    passed = bool(report.would_publish) if full else bool(validation.valid and validation.would_publish_module_level)
+    ref = f"{namespace}/{local.catalog_name}@{local.version}"
+    message = f"{store.label} would accept {ref}." if passed else f"{store.label} would refuse {ref}."
+    if not full:
+        message = (f"{ref} passes the check of its files." if passed else message) + (
+            " The module is too large for the store to look up each variant beforehand, so the publish itself can "
+            "still find a fault.")
+    elif report.skipped_reason:
+        message += f" Not every check ran: {report.skipped_reason}."
+    errors = list(validation.errors)
+    if not passed and not errors:
+        errors = [f"The same content is already published as {v.namespace}/{v.name}@{v.version}"
+                  for v in validation.published_elsewhere]
+    return CheckResult(would_publish=passed, scope="full" if full else "files", message=message, errors=errors,
+                       warnings=list(validation.warnings))
+
+
+@router.post(
+    "/api/registry/stores/{key}/publish",
+    operation_id="publishModule",
+    dependencies=[refuse_when_immutable("Publishing a module")],
+)
+def publish_module(key: str, body: PublishRequest) -> PublishResult:
+    """Publish a local module's spec to the store under a namespace its account owns; the store recompiles it.
+    400 without a token or a spec; 409 for a version or content the store already holds, or a contract
+    mismatch (which side is behind); 502 when the store refuses or cannot be reached, naming it."""
+    store = _store(key)
+    namespace = safe_component(body.namespace.strip(), "namespace")
+    local, token = _sendable(store, body.module)
+    name = local.name
     module_dir = CUSTOM_MODULES_DIR / name
     local_digest = ""
     manifest_path = module_dir / "manifest.json"

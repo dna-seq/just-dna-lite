@@ -56,7 +56,9 @@ NEW_ROUTES = {
     ("POST", "/api/explain-local"),
     ("GET", "/api/registry/stores"),
     ("PUT", "/api/registry/stores/{key}/token"),
+    ("DELETE", "/api/registry/stores/{key}/token"),
     ("GET", "/api/registry/local-modules"),
+    ("POST", "/api/registry/stores/{key}/check"),
     ("POST", "/api/registry/stores/{key}/publish"),
     ("POST", "/api/modules/uploads"),
 }
@@ -156,6 +158,8 @@ def test_the_schema_lists_the_new_routes_once_each(client: TestClient) -> None:
         ("PUT", "/api/settings/local-model", {"base_url": "http://127.0.0.1:1/v1"}),
         ("POST", "/api/settings/local-model/test", {}),
         ("PUT", "/api/registry/stores/prod/token", {"token": SECRET}),
+        ("DELETE", "/api/registry/stores/prod/token", None),
+        ("POST", "/api/registry/stores/prod/check", {"module": MODULE, "namespace": "ns"}),
         ("POST", "/api/registry/stores/prod/publish", {"module": MODULE, "namespace": "ns"}),
     ],
 )
@@ -500,6 +504,9 @@ class FakeRegistry:
         self.calls: list[tuple[str, Any]] = []
         self.whoami_answer: dict | Exception = {"account": "alice-1a2b3c", "namespaces": ["alice"],
                                                 "display_name": "Alice"}
+        self.validation = SimpleNamespace(valid=True, would_publish_module_level=True, errors=[],
+                                          warnings=["a warning"], published_elsewhere=[])
+        self.check_answer: Any = SimpleNamespace(validation=self.validation, would_publish=True, skipped_reason=None)
         self.publish_answer: Any = SimpleNamespace(artifact=SimpleNamespace(digest="sha256:server"))
 
     def client(self, url: str, token: str | None, timeout: float = 600.0) -> FakeRegistry:
@@ -517,6 +524,16 @@ class FakeRegistry:
         if isinstance(self.whoami_answer, Exception):
             raise self.whoami_answer
         return self.whoami_answer
+
+    def check(self, namespace: str, name: str, spec_dir: Path, pack: bool = False) -> Any:
+        self.calls.append(("check", (namespace, name, Path(spec_dir), pack)))
+        if isinstance(self.check_answer, Exception):
+            raise self.check_answer
+        return self.check_answer
+
+    def validate(self, namespace: str, name: str, spec_dir: Path, pack: bool = False) -> Any:
+        self.calls.append(("validate", (namespace, name, Path(spec_dir), pack)))
+        return self.validation
 
     def publish(self, namespace: str, name: str, version: str, spec_dir: Path, changelog: str = "",
                 pack: bool = False) -> Any:
@@ -673,6 +690,61 @@ def test_a_contract_mismatch_says_which_side_is_behind(
     assert response.status_code == 409
     assert response.json()["detail"] == describe_contract_mismatch(store.base_url, server, local)
     assert "server is behind" in response.json()["detail"]
+
+
+def _check(client: TestClient) -> httpx.Response:
+    store = default_registry_store()
+    registry_identity.save_store_identity(store.key, {"token": SECRET})
+    return client.post(f"/api/registry/stores/{store.key}/check", json={"module": MODULE, "namespace": "alice"})
+
+
+def test_a_check_gives_the_store_s_verdict_and_publishes_nothing(
+    client: TestClient, local_modules: Path, fake_registry: FakeRegistry
+) -> None:
+    passed = _check(client).json()
+    assert passed["would_publish"] is True and passed["scope"] == "full" and passed["warnings"] == ["a warning"]
+    fake_registry.check_answer.would_publish = False
+    fake_registry.validation.published_elsewhere = [SimpleNamespace(namespace="x", name="y", version="1.0.0")]
+    refused = _check(client).json()
+    assert refused["would_publish"] is False and "x/y@1.0.0" in refused["errors"][0]
+    assert {c for c, _ in fake_registry.calls} == {"client", "check"}
+
+
+def test_a_module_over_the_store_s_cap_is_said_to_be_checked_by_its_files_only(
+    client: TestClient, local_modules: Path, fake_registry: FakeRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_registry.check_answer = registry.RegistryError(422, "too_many_variants")
+    answer = _check(client).json()
+    assert answer["scope"] == "files" and "can still find a fault" in answer["message"]
+    fake_registry.calls.clear()
+    monkeypatch.setattr(registry, "CHECK_MAX_VARIANTS", 0)
+    fake_registry.validation.would_publish_module_level = False
+    assert _check(client).json()["would_publish"] is False
+    assert {c for c, _ in fake_registry.calls} == {"client", "validate"}
+
+
+@pytest.mark.parametrize(("status_code", "code"), [(429, 429), (403, 502)])
+def test_a_check_the_store_did_not_run_is_no_verdict_on_the_module(
+    client: TestClient, local_modules: Path, fake_registry: FakeRegistry, status_code: int, code: int
+) -> None:
+    fake_registry.check_answer = registry.RegistryError(status_code, "no")
+    response = _check(client)
+    assert response.status_code == code and "says nothing about the module" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("by_hand", [False, True])
+def test_signing_out_forgets_the_store_s_token_and_leaves_one_put_by_hand(
+    client: TestClient, env_writes: list, monkeypatch: pytest.MonkeyPatch, by_hand: bool
+) -> None:
+    target, *others = [s for s in get_registry_stores() if s.token_env]
+    for store in (target, *others):
+        registry_identity.save_store_identity(store.key, {"token": SECRET, "account": "alice"})
+    monkeypatch.setenv(target.token_env, "another" if by_hand else SECRET)
+    view = client.delete(f"/api/registry/stores/{target.key}/token").json()
+    assert view["token_set"] is False and view["account"] == ""
+    assert registry_identity.load_store_identity(target.key) == {}
+    assert all(registry_identity.load_store_identity(o.key)["token"] == SECRET for o in others)
+    assert env_writes == ([] if by_hand else [(target.token_env, "")])
 
 
 def test_a_module_without_a_spec_cannot_be_published(

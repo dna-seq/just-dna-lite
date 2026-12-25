@@ -1,5 +1,6 @@
 import { createEffect, createResource, createSignal, For, Match, onMount, Show, Switch, untrack } from "solid-js";
 import { OwnModule } from "./OwnModule";
+import { StorePublish } from "./StorePublish";
 import { SpeciesIcon } from "./SpeciesIcon";
 import {
   ApiError,
@@ -100,6 +101,7 @@ export default function ModuleCatalog() {
   });
   const [installed, { refetch: refetchInstalled }] = createResource(() => species() ?? "", (id, info: { refetching: unknown }) => listModules(id || null, info.refetching === "disk"));
   const [adding, setAdding] = createSignal(false);
+  const [publishing, setPublishing] = createSignal(false);
   const removeOwn = async (m: ModuleSummary) => {
     if (!window.confirm(`Remove ${m.title ?? m.name} from this machine? Reports written with it stay, but the module itself is deleted.`)) return;
     setBusy(m.name);
@@ -197,6 +199,9 @@ export default function ModuleCatalog() {
           <button type="button" class="ui fluid basic teal button" aria-expanded={adding()} onClick={() => { setAdding(true); window.scrollTo({ top: 0 }); }}>
             <i class="plus icon" aria-hidden="true" />Add your own module
           </button>
+          <button type="button" class="ui fluid basic teal button" aria-expanded={publishing()} onClick={() => { setPublishing(true); window.scrollTo({ top: 0 }); }}>
+            <i class="cloud upload icon" aria-hidden="true" />Publish a module
+          </button>
         </Show>
         <Switch>
           <Match when={installed.error}>
@@ -235,6 +240,7 @@ export default function ModuleCatalog() {
             <Show when={storePage()}>{(l) => <span class="catalog-url">{l().url}</span>}</Show>
           </div>
           <div class="catalog-body">
+            <Show when={publishing()}><StorePublish store={store()} onPublished={() => void refetch()} onClose={() => setPublishing(false)} /></Show>
             <Show when={adding()}><OwnModule onAdded={() => void refetchInstalled("disk")} onClose={() => setAdding(false)} /></Show>
             <Show when={note()}>{(n) => <div class={`ui ${n().kind} message`}>{n().text}</div>}</Show>
         <Switch>

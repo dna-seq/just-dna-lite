@@ -6,7 +6,8 @@ beside this file.
 ## Gaps found against Anton's list, ~03:15 CET, 2026-12-25 (his question: "have you checked if you implemented all ui improvements?")
 
 - **Done 2026-12-25:** upload your own module (`OwnModule.tsx` in the Module Catalog; clicked on an empty installation, scripts in runs/ownmodule).
-- **Mine, server ready, no screen:** store token and publishing
+- **Done 2026-12-25:** store token, check and publish (`StorePublish.tsx`; clicked against a stand-in store, runs/ownmodule/stub, never a real one). Missing from the old page: new account, new namespace, withdraw a version, edit release notes and logo.
+- **Mine, server ready, no screen:** (store token and publishing: done, above)
   (`/api/registry/...`); Explain by the local model on a polygenic score (654048359, the lead's list); a new custom
   field in Details; Run again for a comparison, scores or a prediction.
 - **Waits on a branch:** filters on file tables and pickers (2ae6996, `ui-filters-next`); chip files (`chip-input`);
