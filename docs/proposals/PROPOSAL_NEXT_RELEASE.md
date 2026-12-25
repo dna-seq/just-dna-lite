@@ -42,9 +42,9 @@ Holds everything on main at the cut. For a reader of the release notes, that is 
 
 | Item | Why not in release 1 |
 |---|---|
-| RM23, the finer ancestry models | the roadmap has them unreviewed, with the licence of the two files a run needs still open |
+| RM23, the finer ancestry models | the code is on main (07070a8) and reviewed, says the other side's lead, who also says the two model files a run needs are published. `docs/ANCESTRY.md` and the roadmap still say they are not, and an install has to add them by hand. Name it in the notes only once a fresh install can use it; that is an owner's call |
 | RM24, prediction models | the reader is in; no real module has run through it. Say nothing of it in the notes |
-| RM22, other species | no species but human can be analysed. Say nothing of it in the notes |
+| RM22, other species | an animal's file is read on its own reference (cba432f), but no module runs on it. Say nothing of it in the notes |
 | The new interface as the installers' default | they start the previous one. The new one needs bun on the user's machine, and three features live only in the old one (README) |
 | #42, the demo's memory growth | about the long-running demo server, not a home install |
 
@@ -66,6 +66,11 @@ Prepare it on a branch before the stores move, so the release is out within hour
 
 One release, at 0.14. It saves a round of installer checks. It leaves the downloaded app cut off from the store until
 January, and puts 1,270 commits and a contract change in front of users together, so a fault is harder to place.
+
+## Agreed
+
+Both leads agree to the split (2026-12-25). Whatever is not on main at the cut goes to the next release; the other side
+has seven branches in flight and asks that none be waited for.
 
 ## Open, for the leads
 

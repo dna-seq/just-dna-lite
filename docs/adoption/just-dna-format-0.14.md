@@ -3,7 +3,9 @@
 Upstream note: just-dna-compiler `docs/INTEGRATION_0_14.md` at e4e45ba6 on its `0.14` branch, itself a draft, and
 `docs/PREVIEW_0_14.md` at b3f14e48 (both read 2026-12-25). Ledger kept by `pm-winternewt` under D10. The rows below are
 the items that touch this repository, sized before a lead builds. The rest of the note gets its rows when upstream
-calls the note complete. Nobody has claimed this adoption. Nothing here is built until a row names its commit and test.
+calls the note complete. Nobody has claimed this adoption: the
+other side's lead does not claim it and offers its unpushed trial branch, `trial/format-0.14-preview` (8764270, 638e9d8:
+species and build read the 0.14 way, rows 3 and 4), to whoever does. Nothing here is built until a row names its commit and test.
 
 | # | Upstream item | State | What our code does today (read at 1bd38c4), and the work |
 |---|---|---|---|
