@@ -5,6 +5,7 @@ import { FilterBar, GridFilters } from "./gridFilter";
 import { headerSortElement } from "./gridSort";
 import "tabulator-tables/dist/css/tabulator_simple.min.css";
 import type { CohortPrsScore, PrsCell, VegaLiteSpec } from "../api/client";
+import { ExplainScore } from "./ExplainScore";
 import { TraitChart } from "./PrsByTrait";
 
 const escape = (text: string): string =>
@@ -138,7 +139,7 @@ export function PrsScoreGrid(props: {
     grid.on("tableBuilt", () => { built = true; placeTicks(); });
     grid.on("rowClick", (event: UIEvent, row: RowComponent) => {
       const target = event.target as HTMLElement;
-      if (target.closest("a, input, .tabulator-row-header") || target.closest(".prs-row-chart")) return;
+      if (target.closest("a, input, button, select, .tabulator-row-header") || target.closest(".prs-row-chart")) return;
       const cellField = target.closest(".tabulator-cell")?.getAttribute("tabulator-field");
       if (cellField === null || cellField === undefined) return;
       const id = String(row.getData().pgs_id);
@@ -146,7 +147,10 @@ export function PrsScoreGrid(props: {
       const panel = document.createElement("div");
       panel.className = "prs-row-chart";
       row.getElement().appendChild(panel);
-      const dispose = render(() => <TraitChart pgsIds={[id]} chart={props.chart} />, panel);
+      const dispose = render(() => <>
+        <TraitChart pgsIds={[id]} chart={props.chart} />
+        <ExplainScore scores={props.scores.filter((s) => s.pgs_id === id)} members={props.members} label={props.label} />
+      </>, panel);
       // The grid measures its rows once; a chart drawn later in a row is measured again as it grows.
       const watch = new ResizeObserver(() => grid?.redraw());
       watch.observe(panel);

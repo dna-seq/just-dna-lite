@@ -52,6 +52,7 @@ from just_dna_pipelines.annotation.report_logic import _build_variant, apply_dir
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
 from just_dna_pipelines.annotation import resources
 from just_dna_pipelines.annotation.resources import zenodo_record_id
+from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.lite_mcp import catalog, compare_worker, download_worker, jobs, prs_worker, server
 from just_dna_pipelines.lite_mcp import samples as samples_store
@@ -64,6 +65,7 @@ from just_dna_pipelines.annotation.annotation_runner import AnnotationRequest, r
 from just_dna_pipelines.lite_mcp import worker as annotation_worker
 from just_dna_lite.api import store as store_api
 from webui.dagster_reads import file_info_from_metadata
+from webui.local_llm import MAX_PROMPT_CHARS
 from webui.species_choices import species_options
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -124,6 +126,7 @@ EXPECTED_ROUTES = {
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs/chart"),
     ("GET", "/api/samples/{user}/{sample}/prs"),
     ("GET", "/api/samples/{user}/{sample}/prs/chart"),
+    ("GET", "/api/samples/{user}/{sample}/prs/{pgs_id}/question"),
     ("POST", "/api/samples/{user}/{sample}/prs"),
     ("GET", "/api/samples/{user}/{sample}/details"),
     ("GET", "/api/samples/{user}/{sample}/qc"),
@@ -142,7 +145,9 @@ EXPECTED_ROUTES = {
     ("POST", "/api/explain-local"),
     ("GET", "/api/registry/stores"),
     ("PUT", "/api/registry/stores/{key}/token"),
+    ("DELETE", "/api/registry/stores/{key}/token"),
     ("GET", "/api/registry/local-modules"),
+    ("POST", "/api/registry/stores/{key}/check"),
     ("POST", "/api/registry/stores/{key}/publish"),
     ("POST", "/api/modules/uploads"),
     # Ancestry models (tests/test_api_ancestry.py).
@@ -2387,6 +2392,38 @@ def test_two_uploads_of_one_name_place_one_file_and_refuse_the_other(home: Path)
     folder = home / "input" / "alice"
     assert [p.name for p in folder.iterdir()] == ["same.vcf"]          # no partial file left behind
     assert (folder / "same.vcf").read_bytes() in contents.values()
+
+
+def test_a_score_is_asked_about_in_the_units_it_is_read_in_wherever_it_was_scored(home: Path, client: TestClient) -> None:
+    """The PRS tab saves the percentile as text and the match rate as a percentage; a cohort job a number and a share.
+    Both read the same in the table and in the question, and the question names no file."""
+    folder = _prepared(home, "alice", "s1")
+    add_sample(home, "alice", "s1.vcf")
+    shared = {"variants_matched": 298, "variants_total": 313, "trait_reported": "Breast cancer", "score": -1.2829000000000002,
+              "reference_panel_ancestry": "EUR", "curation_status": "resolved", "higher_percentile_means": "more risk"}
+    module_prs.score_ids_cached(folder, ["PGS000004"], "EUR", lambda path, ids, ancestry: [
+        shared | {"pgs_id": i, "percentile": 0.0, "percentile_reliable": True, "percentile_caveat": "", "match_rate": 0.952}
+        for i in ids])
+    (folder / PRS_CHECKPOINT_FILENAME).write_text(json.dumps([
+        shared | {"pgs_id": "PGS000010", "percentile": "43.2", "match_rate": 95.2, "genome_file": "my-name.vcf",
+                  "percentile_reliable": False, "percentile_caveat": "few variants"},
+        shared | {"pgs_id": "PGS000018", "percentile": "", "match_rate": 95.2}]))
+
+    cells = {s["pgs_id"]: s["results"]["alice/s1"] for s in client.get("/api/samples/alice/s1/prs").json()["scores"]}
+    assert [cells[i]["percentile"] for i in ("PGS000004", "PGS000010", "PGS000018")] == [0.0, 43.2, None]
+    assert all(cell["match_rate"] == pytest.approx(0.952) for cell in cells.values())
+
+    asked = {i: client.get(f"/api/samples/alice/s1/prs/{i}/question").json()["question"] for i in cells}
+    assert all("298/313" in q and "(95.2%)" in q and "Trait: Breast cancer" in q for q in asked.values())
+    assert "Percentile: 0.0" in asked["PGS000004"] and "European" in asked["PGS000004"]
+    assert "Percentile: 43.2" in asked["PGS000010"] and "few variants" in asked["PGS000010"]
+    assert "my-name" not in asked["PGS000010"] and "alice" not in "".join(asked.values())
+    assert "no population percentile" in asked["PGS000018"]
+    assert all(len(q) <= MAX_PROMPT_CHARS for q in asked.values())
+    assert client.get("/api/samples/alice/s1/prs/PGS000999/question").status_code == 404
+    assert client.get("/api/samples/alice/s1/prs/PGS18/question").status_code == 422
+    set_species(client, "alice/s1", "Dog (Canis lupus familiaris)")
+    assert client.get("/api/samples/alice/s1/prs/PGS000004/question").status_code == 409
 
 
 # --- Other species (RM22) ---------------------------------------------------------------------------------

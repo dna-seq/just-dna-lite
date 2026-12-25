@@ -7,6 +7,7 @@ beside this file.
 
 - **Done 2026-12-25:** upload your own module (`OwnModule.tsx` in the Module Catalog; clicked on an empty installation, scripts in runs/ownmodule).
 - **Done 2026-12-25:** store token, check and publish (`StorePublish.tsx`; clicked against a stand-in store, runs/ownmodule/stub, never a real one). Missing from the old page: new account, new namespace, withdraw a version, edit release notes and logo.
+- **Done 2026-12-25:** Explain on a polygenic score (`ExplainScore.tsx`; clicked with a stand-in model, runs/explain, never a real one).
 - **Mine, server ready, no screen:** (store token and publishing: done, above)
   (`/api/registry/...`); Explain by the local model on a polygenic score (654048359, the lead's list); a new custom
   field in Details; Run again for a comparison, scores or a prediction.

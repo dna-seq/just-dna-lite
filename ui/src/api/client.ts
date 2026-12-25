@@ -320,6 +320,29 @@ export interface LocalModelForm { base_url: string; model: string; api_key: stri
 
 export const getLocalModelSettings = (): Promise<LocalModelSettings> => get("/api/settings/local-model");
 
+/** What a local model would be asked about one saved score result (`getPrsQuestion`); nothing is sent by reading it. */
+export const getPrsQuestion = (sample: string, pgsId: string): Promise<{ question: string }> =>
+  get(`/api/samples/${sample.split("/").map(encodeURIComponent).join("/")}/prs/${encodeURIComponent(pgsId)}/question`);
+
+/** Ask the saved local model, giving its name once it starts and its words as they arrive. */
+export async function streamLocalAnswer(
+  prompt: string, signal: AbortSignal, onModel: (name: string) => void, onText: (piece: string) => void,
+): Promise<void> {
+  const response = await fetch("/api/explain-local", {
+    method: "POST", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }),
+  });
+  if (!response.ok || response.body === null) {
+    // A model that could not start answers in plain text; every other refusal is JSON.
+    const text = await response.text();
+    let detail = text;
+    try { detail = String((JSON.parse(text) as { detail?: unknown }).detail ?? text); } catch { /* plain text */ }
+    throw new ApiError(response.status, detail || response.statusText);
+  }
+  onModel(response.headers.get("X-Local-Model") ?? "");
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  for (let part = await reader.read(); !part.done; part = await reader.read()) onText(part.value);
+}
+
 export const saveLocalModelSettings = (form: LocalModelForm): Promise<LocalModelSettings> =>
   request("/api/settings/local-model", { method: "PUT", body: form });
 

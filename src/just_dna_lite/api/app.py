@@ -152,6 +152,12 @@ class CohortChange(BaseModel):
     members: Optional[list[str]] = Field(None, description="The member list it becomes (adding or removing one is sending it)")
 
 
+class PrsQuestion(BaseModel):
+    """What a local model would be asked about one result, whole, so a reader can see what is sent."""
+
+    question: str
+
+
 class PrsStart(BaseModel):
     """The body of ``POST /api/users/{user}/cohorts/{cohort_id}/prs``: PGS Catalog ids to score for every member."""
 
@@ -995,6 +1001,14 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         _public_only(safe_component(user, "user"))
         with ops_errors():
             return cohort_ops.sample_scores(user, sample)
+
+    @app.get("/api/samples/{user}/{sample}/prs/{pgs_id}/question", tags=["samples"], operation_id="getPrsQuestion")
+    def get_prs_question(user: str, sample: str, pgs_id: str) -> PrsQuestion:
+        """The question about this sample's saved result for one score, to send to ``POST /api/explain-local``. 404
+        when it is not scored. Nothing is sent anywhere by this."""
+        _public_only(safe_component(user, "user"))
+        with ops_errors(status.HTTP_422_UNPROCESSABLE_CONTENT):
+            return PrsQuestion(question=cohort_ops.sample_question(user, sample, pgs_id))
 
     @app.get("/api/samples/{user}/{sample}/prs/chart", tags=["samples"], operation_id="getSamplePrsChart")
     def get_sample_prs_chart(

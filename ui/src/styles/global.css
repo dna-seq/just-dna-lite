@@ -878,3 +878,11 @@ body:has(.faq-page) { background: #f9fafb; }
 .store-publish .account-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
 .publish-question.ui.message { display: block; }
 .publish-question .ui.button { margin: 10px 8px 0 0; }
+
+/* Explain a score with the local model, under its distribution chart. */
+.explain-score { padding: 8px 12px 14px; cursor: default; user-select: text; }
+.explain-score-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.explain-score-controls select { max-width: 100%; min-height: 34px; padding: 4px 8px; border: 1px solid #cbd5de; border-radius: 4px; background: #fff; }
+.explain-score-answer, .explain-score-question { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 75ch; margin: 10px 0 6px; padding: 12px 14px; border-radius: 6px; }
+.explain-score-answer { border-left: 4px solid #6435c9; background: #faf8ff; line-height: 1.5; }
+.explain-score-question { max-height: 260px; overflow: auto; background: #f4f6f8; font-size: 0.85em; }
