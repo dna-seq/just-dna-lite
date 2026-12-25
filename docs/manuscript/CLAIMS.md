@@ -102,6 +102,8 @@ and the maintainer asked for layout changes to the comparison on 2026-12-22 (mes
 overview that compares the people, one outer-joined table instead of a per-person list of positions not read). The
 behaviour below is what the tests fence at 72334ce; the page's layout is not described until it settles.
 
+**Written, 2026-12-25:** the maintainer asked for the paper to follow the cohort interface, so the hold is lifted. Section 2.3 describes cohorts and the comparison report (segments R10 and CR1, 7cf1b7f), and the Abstract and a Key features entry name them (segments C2a and F1). The states in the table are those of 22 December; the last row stands: the benefit is not measured, and the text says so.
+
 | Claim | Where | Evaluation | State | Baseline |
 |---|---|---|---|---|
 | `pipelines compare-report` writes one report for two or more annotated samples: a module's rows are joined by variant, one row per position with a column group per person, positions where the people differ first | 2.3 or 3.3 (planned) | `just-dna-pipelines/tests/test_compare_report.py` (72334ce): the join, the ordering, a cell per person | tests pass on synthetic rows; no figure or count from the two public genomes read yet; text not started | each person's single report |
@@ -181,6 +183,8 @@ there are superseded by this table. Read at origin/main 1a52dff.
 | The ancestry models and KronGenome F have no MCP tool; "the same operations in three ways" is narrowed to the main operations | 1.2, 2, 5, 5.6 | `lite_mcp/server.py` read at 1a52dff: no ancestry or prediction tool | done by reading | none |
 
 ### Checks against public people (planned 2026-12-24; nothing in v0.8 claims these yet)
+
+Since 2026-12-25 Section 5.5 names this check as planned and says that no result is reported (segment R23). When a row below is done, that sentence goes and the result enters Section 4.
 
 Asked by the maintainer on 2026-12-24 ("open-cohorts that genomes with phenotypes and often relationship status can be good validations for us in the paper"). The paper's Section 4.5 compares modules with themselves and with other studies; none of its checks compares a result with the person it is about. These rows are the plan for a new subsection of Section 4. No number exists yet: each row's state is "not run", and a row enters the paper only with counts read from a committed result of the lead's validation code. The traits and the pass mark of each row are fixed here before any run, and every result is reported, misses included.
 
