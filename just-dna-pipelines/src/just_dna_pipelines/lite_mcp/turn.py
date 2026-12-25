@@ -88,6 +88,7 @@ def write_record(job_directory: Path, record: dict[str, Any]) -> None:
     """Write a job's record atomically (a temporary file named per call, then a rename) and keep the index of
     active jobs in step with its status."""
     path = job_directory / "job.json"
+    job_directory.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     try:
         tmp.write_text(json.dumps(record, indent=2, default=str), encoding="utf-8")
