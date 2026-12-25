@@ -14,3 +14,6 @@ plan: the plan is [ROADMAP.md](ROADMAP.md). R1 to R8 come from the dream of 2026
 | R7 | How many results change under another valid spelling, caller convention or reference panel? | 2026-12-25 | one public genome run under a few representations, the changed rows counted |
 | R8 | Is imputation of a chip file good enough for a sentence about a person? | 2026-12-25 | the chip upload landing first; then imputed calls against a sequenced genome of the same person |
 | R9 | Should a report accept a gene result made by another caller, such as CYP2D6? | 2026-12-25 | an owner's answer on asserting a measurement this tool did not make; then one real file from such a caller |
+| R10 | Should APOE and similar results stay closed until the reader opens them, and before an assistant reads them? | 2026-12-25 | the person's decision; today they are shown at once |
+| R11 | Can the build be told from the data when the file does not name it? | 2026-12-25 | a small table of common variants with both positions, tried on public genomes of each build with their headers removed |
+| R12 | May PGS Catalog scores with terms of their own be republished in a mirror labelled CC BY 4.0 as a whole? | 2026-12-25 | a lawyer's reading; the survey counted 93 of 7,043 scores with own terms, 39 of them limiting use |

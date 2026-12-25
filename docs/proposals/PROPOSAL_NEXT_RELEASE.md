@@ -47,7 +47,20 @@ Holds everything on main at the cut. For a reader of the release notes, that is 
 5. **The store's refusal said plainly in the new interface.** Once the stores move to 0.14, this release too is refused
    every download, and a fresh install gets none of its default modules, with the reason only in the terminal. The
    usual interface says "update just-dna-lite"; the new one shows a server error (`api/store.py`, `_registry_failure`).
-   Small: one case, one sentence with the link, tests. It helps only if this release ships it.
+   Small: one case, one sentence with the link, tests. It helps only if this release ships it. **Met: fcd1e2b.**
+6. **No filled-in results for a file whose build is unknown** ([#54](https://github.com/dna-seq/just-dna-lite/issues/54), added 2026-12-25, reproduced on
+   made-up data). Such a genome with two copies of APOE ε4 is reported as ε3/ε3. One condition and a sentence in the
+   report. A true GRCh38 file that does not name its build loses its inferred results too; that is the price.
+7. **Two variants in one recessive gene are not each called "Carrier"** ([#55](https://github.com/dna-seq/just-dna-lite/issues/55), added 2026-12-25,
+   reproduced on made-up rows). The label is new since v0.3.26, so this release would be the first to show it.
+
+**State of condition 2, 2026-12-25** ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51731861573), the first
+where GitHub's own machines install and start each build): Apple Silicon passed, the user's data kept over a reinstall.
+**The other two do not start.** Intel Mac: `onnxruntime` 1.32.0 has no build for it, so the first start stops at
+installing. Windows: npm refuses the interface's packages, because `webui/reflex.lock/package.json` asks for `postcss`
+8.5.30 and overrides it to 8.5.23. **Condition 1 is met**: the tests on main are green at 39f93be.
+
+**Not a condition:** the "absolute risk" of polygenic scores ([#56](https://github.com/dna-seq/just-dna-lite/issues/56)), mostly upstream's.
 
 **Proposed, not a condition: install the newest version this app can read.** The store keeps older versions of a module.
 For an app on format 0.12, all 19 default modules have one it could read. Where the store is newer than the app, the

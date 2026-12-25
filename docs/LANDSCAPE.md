@@ -19,6 +19,23 @@ We keep the tables in modules instead.
 - **Ours and not theirs:** absent positions read from coverage under measured conditions and marked as inferred, and a
   plain sentence for each kind of undecided result.
 
+## OwnGenome 1.0.1 (formerly Personal-Genome-Pipeline; commit bcac48d0, surveyed 2026-12-25)
+
+A command-line pipeline from raw reads to a report, with a local results website. From a VCF alone it runs about a
+dozen of its steps. Its report and assistant server were run on made-up data; the steps that need Docker were read only.
+
+- **Learned about ourselves:** an unknown build can end in a wrong result
+  ([#54](https://github.com/dna-seq/just-dna-lite/issues/54)), and two variants in one gene are each called "Carrier"
+  ([#55](https://github.com/dna-seq/just-dna-lite/issues/55)). It guards against both.
+- **Take, next:** upgrade instructions that also say how to go back and how to back up; a notice when a score was
+  built for the other sex; each score's own terms of use; styling and chart scripts shipped with the app.
+- **Research:** what changed since the last report (R1); asking before APOE and similar results are shown (R10); telling
+  the build from the data (R11).
+- **Skip:** everything that needs the raw reads, withholding every percentile from a VCF of variants only, and its gene
+  and trait lists, which are modules here.
+- **Ours and not theirs:** traits, APOE and percentiles from a VCF alone, GRCh37 files converted, installers, and
+  modules a user can add.
+
 ## OpenCRAVAT 3.2.5 (commit 6010d514, surveyed 2026-12-25)
 
 A local app with a store of 418 modules, which are code plus data; ours are tables. Its result is a table for
