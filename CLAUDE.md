@@ -1680,7 +1680,7 @@ files, and what a chip costs: [docs/CHIP_FILES.md](docs/CHIP_FILES.md).
   array (`callset_type: array`: a chip export converted to VCF, by its header's `##source` or `##workflow_type`) is
   normalized as a VCF (it states REF and FILTER) and recorded `input_kind: chip`; `input_kind_of_record` lets
   `callset_type: array` win over an older record's `sequencing`. Without it such a file was restored and scored with
-  restoration. **`NORMALIZATION_VERSION` is 7 for this**, so every sample is normalized once more.
+  restoration. **`NORMALIZATION_VERSION` is 8 for this**, so every sample is normalized once more.
 - **What a chip file must not get past** (`_chip_calls`, each counted in the record's `chip` block): a half-call
   (`G-`) is no result, never one copy (`half_calls`); text that is no letter per copy (`00`, `NN`, lower case) is
   counted (`unreadable_genotypes`); rows just-vcf withholds on a mixed-strand file are taken out **before** the lift,

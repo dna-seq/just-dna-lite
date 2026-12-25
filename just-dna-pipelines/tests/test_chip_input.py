@@ -620,7 +620,7 @@ def test_an_array_record_is_a_chip_even_where_an_older_record_says_sequencing(tm
     """Normalization before version 7 wrote `input_kind: sequencing` for every VCF, array or not."""
     assert input_formats.input_kind_of_record({"input_kind": "sequencing", "callset_type": "array"}) == "chip"
     assert input_formats.input_kind_of_record({"input_kind": "sequencing", "callset_type": "wgs"}) == "sequencing"
-    assert NORMALIZATION_VERSION >= 7                       # so array VCFs normalized before are normalized again
+    assert NORMALIZATION_VERSION >= 8                       # so array VCFs normalized before are normalized again
 
 
 def _rows_normalized(tmp_path: Path, inputs: LiftoverInputs, rows: list[tuple[str, str, int, str]],
