@@ -453,11 +453,13 @@ def test_a_human_file_given_as_a_dogs_is_refused(tmp_path: Path) -> None:
 
 
 #: What the facet record of a human file holds: just-vcf's fields as normalization has kept them since it read
-#: files (RM15), and the two counts it adds. A key added for other species must not appear on a human record.
-HUMAN_FACET_KEYS = {
+#: files (RM15), the two counts it adds, and what the file is (`input_formats`: a VCF's format id and
+#: `sequencing`). A key added for other species, or a chip's block, must not appear on a human VCF's record.
+JUST_VCF_FACET_KEYS = {
     "assembly_label", "assembly_label_basis", "callset_type", "absence_means", "caller", "caller_version",
-    "vcf_version", "dropped_fields", "reference_blocks", "just_vcf_schema",
+    "vcf_version", "dropped_fields",
 }
+HUMAN_FACET_KEYS = JUST_VCF_FACET_KEYS | {"reference_blocks", "just_vcf_schema", "input_format", "input_kind"}
 
 
 @pytest.mark.parametrize("species", [None, "", "Homo sapiens", "N/A", "human"])
@@ -481,11 +483,11 @@ def test_a_human_file_is_written_from_just_vcfs_reading_alone(tmp_path: Path, sp
     direct = just_vcf.load(vcf).facets.collect().row(0, named=True)
     record = json.loads(result.facet_path.read_text(encoding="utf-8"))
     assert set(record) == HUMAN_FACET_KEYS
-    assert {k: record[k] for k in HUMAN_FACET_KEYS - {"reference_blocks", "just_vcf_schema"}} == {
-        k: (list(direct[k]) if isinstance(direct[k], (list, tuple)) else direct[k])
-        for k in HUMAN_FACET_KEYS - {"reference_blocks", "just_vcf_schema"}
+    assert {k: record[k] for k in JUST_VCF_FACET_KEYS} == {
+        k: (list(direct[k]) if isinstance(direct[k], (list, tuple)) else direct[k]) for k in JUST_VCF_FACET_KEYS
     }
     assert (record["assembly_label"], record["reference_blocks"]) == ("GRCh38", 0)
+    assert (record["input_format"], record["input_kind"]) == (direct["format_id"], "sequencing")
     # The sidecars: nothing was filtered out, and both say so with the parquet's own columns.
     assert pl.read_parquet(result.filtered_out_path).is_empty()
     dropped = pl.read_parquet(result.filtered_out_calls_path)

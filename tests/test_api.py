@@ -88,6 +88,7 @@ POLL_SECONDS = 0.05
 EXPECTED_ROUTES = {
     ("GET", "/api/status"),
     ("GET", "/api/samples"),
+    ("GET", "/api/samples/formats"),
     ("GET", "/api/species"),
     ("GET", "/api/samples/{user}/{sample}/species"),
     ("GET", "/api/samples/{user}/{sample}/reports"),

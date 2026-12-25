@@ -47,7 +47,6 @@ from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_COLUMN,
     EVIDENCE_RESTORED,
     FILTERED_OUT_CALLS_NAME,
-    FILTERED_OUT_SITES_NAME,
     CallsetScope,
     chip_refusal,
 )
