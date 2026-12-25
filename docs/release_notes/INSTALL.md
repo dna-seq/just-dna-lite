@@ -10,6 +10,6 @@
 
 > **First launch** takes 1-3 minutes (downloads Python and dependencies). Subsequent launches are fast.
 
-> **macOS note:** Since the app is not yet notarized, you may need to right-click the app and select "Open" on first launch to bypass Gatekeeper.
+> **macOS note:** The app is not yet notarized, so macOS stops it the first time. On macOS 15 (Sequoia) and later, open the app once and close the warning, then go to System Settings > Privacy & Security, choose *Open Anyway* next to Just DNA Lite, and confirm with *Open* ([Apple's guide](https://support.apple.com/en-us/102445)). On macOS 14 and older, right-click the app and choose *Open* instead.
 
 For Linux or advanced usage, see the [README](https://github.com/dna-seq/just-dna-lite#quick-start).
