@@ -4117,7 +4117,10 @@ def phenotype_members(genes: list[dict]) -> list[dict]:
     The phenotype counterpart of a variant module's table: per position, the gene, what the file
     showed and how it was read, and which gene versions the module recognises by a letter other than
     the reference there (``marks``), taken from the module's own allele definitions so the table and
-    the rule cannot disagree. A position no version marks reads as the reference for every version.
+    the rule cannot disagree. A position no version marks reads as the reference for every version, unless
+    a version may carry either of several letters there (``either``, from two `haplotypes` lines or the 0.14
+    open-positions table): that never marks the version, and it is not the reference in every version either,
+    which is what a real drug_response page said of CYP2C19 *2 at rs3758581 (2026-12-25).
     """
     rows: list[dict] = []
     for gene in genes:
@@ -4129,7 +4132,12 @@ def phenotype_members(genes: list[dict]) -> list[dict]:
                 if str(d["chrom"]) == str(site["chrom"]) and d["start"] == site["start"] and d["allele"] != site["ref"]
                 and not d.get("either")  # a position where a version may carry either letter does not mark it
             ]
-            rows.append({**site, "gene": gene["gene"], "marks": marks})
+            either = [
+                f"{name} ({d['allele']})"
+                for name, d in defined
+                if str(d["chrom"]) == str(site["chrom"]) and d["start"] == site["start"] and d.get("either")
+            ]
+            rows.append({**site, "gene": gene["gene"], "marks": marks, "either": either})
     return rows
 
 

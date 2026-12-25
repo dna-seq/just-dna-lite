@@ -383,7 +383,7 @@
                     <td>chr{{ site.chrom }}:{{ site.start }}</td>
                     <td>{{ site.ref }}</td>
                     <td>{% if site.observed %}{{ site.observed|join("/") }}{% else %}none{% endif %}</td>
-                    <td class="cell-wrap">{% if site.marks %}{{ site.marks|join(", ") }}{% else %}reference in every version{% endif %}</td>
+                    <td class="cell-wrap">{% if site.marks %}{{ site.marks|join(", ") }}{% elif not site.either %}reference in every version{% endif %}{% if site.either %}{% if site.marks %}; {% endif %}either letter in {{ site.either|join(", ") }}{% endif %}</td>
                     <td class="cell-wrap">
                         <span class="evidence evidence-{{ site.evidence }}">{% if site.evidence == "called" %}read{% elif site.evidence == "restored_hom_ref" %}assumed{% else %}no data{% endif %}</span>
                         {{ site_reading(site, who) }}
