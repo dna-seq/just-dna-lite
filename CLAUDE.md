@@ -2163,7 +2163,7 @@ Results' `ranked` and `shares` rows carry `short_name`.
   (`mixture.read_sample` marks `in_hard_region`, `likelihood_inputs` drops it; the independent review, 2026-12-24).
   An absent marker there is never restored, so keeping the called ones kept carriers and dropped non-carriers, and
   missingness that depends on the genotype biased the gnomAD shares by about a point on both public genomes
-  (`gnomad_mixture` is version 2 for it). The truncated reading keeps them: it conditions on carrying the allele.
+  (`gnomad_mixture` is version 3 for it). The truncated reading keeps them: it conditions on carrying the allele.
   **When the mask cannot be loaded restoration runs without it, and the result says so**: `markers.hard_region_mask`
   is `false` (true: it ran; null: nothing was restored) and `note` carries `mixture.no_mask_note`; never let such a
   run look like a masked one. `markers.left_out_in_hard_regions` counts the called markers dropped. Still open: a

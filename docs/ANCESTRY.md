@@ -88,7 +88,7 @@ from GRCh37), only the markers the file lists are read, through a likelihood tha
 only; the result's `absent_read_as` is then `truncated` and its `note` says why. Under 5,000 markers read, no
 mixture is given (a floor that was chosen, not measured).
 
-**A marker inside a hard-to-read region is left out whatever the file shows there** (model version 2, after an
+**A marker inside a hard-to-read region is left out whatever the file shows there** (model version 3, after an
 independent review on 2026-12-24). An absent marker there is never read as reference, so keeping the ones the file
 lists would keep the people who carry the allele and drop those who do not, and a marker that is missing or not
 according to the genotype biases the shares. About 3,300 of 250,292 markers are left out for this on each public
@@ -216,7 +216,7 @@ Run on 2026-12-24 on a compute node with 4 cores; the copies normalized on 2026-
 |---|---|---|
 | `superpopulation` | EUR, 0.98 | EUR, 0.97 |
 | `fine_population` | CEU_GBR 0.92, FIN 0.01; EUR; distance 9.29, **not close to the panel** | TSI 0.89, CEU_GBR 0.06, IBS 0.01; EUR; distance 8.63, **not close to the panel** |
-| `gnomad_mixture` (version 2) | nfe 0.79, fin 0.16, sas 0.02, asj 0.02, mid 0.01 | nfe 0.63, asj 0.24, mid 0.09, fin 0.05 |
+| `gnomad_mixture` (version 3) | nfe 0.79, fin 0.16, sas 0.02, asj 0.02, mid 0.01 | nfe 0.63, asj 0.24, mid 0.09, fin 0.05 |
 | `ancient_mixture` | Steppe 0.441 (0.409 to 0.479), farmers 0.400 (0.369 to 0.432), hunter-gatherers 0.159 (0.132 to 0.181); `inside`, distance 0.021 | farmers 0.499 (0.469 to 0.532), Steppe 0.418 (0.385 to 0.447), hunter-gatherers 0.084 (0.060 to 0.106); `inside`, distance 0.012 |
 | Sites or markers read | 51,474 of 51,802; 240,482 of 250,292; 162,948 of 166,087 | 51,206 of 51,802; 241,804 of 250,292; 163,898 of 166,087 |
 
@@ -313,7 +313,7 @@ part of that; another polars may write other bytes for the same table).
 `install-artefact` and `fetch` accept a file only when its hash is the registry entry's (`ancestry/models.py`),
 and a run checks the hash again before reading it. **A file's published bytes and the registry's must stay one**:
 whoever publishes a changed or new file moves `PUBLISHED_REVISION` to the commit that holds it, with the entry's
-size and hash. `gnomad_mixture` version 2 changed which markers a run reads, not the table, so the published
+size and hash. `gnomad_mixture` version 3 changed which markers a run reads, not the table, so the published
 `gnomad_aims.parquet` is still the registered file.
 
 `build-fine-model` writes the same bytes each time on one machine (fixed entry order and dates in the archive). It
@@ -355,7 +355,7 @@ Beside the sample, one record per model:
 
 ```json
 {"version": 1, "models": {"gnomad_mixture": {
-  "model": "gnomad_mixture", "model_version": 2, "status": "computed", "reason": "",
+  "model": "gnomad_mixture", "model_version": 3, "status": "computed", "reason": "",
   "computed_at": "2026-12-24T13:46:10+00:00", "normalized_file": {"size": 64835967, "mtime": 1798245000000000000},
   "seconds": 30.1, "result": {}}}}
 ```

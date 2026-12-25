@@ -447,7 +447,7 @@ GNOMAD_MIXTURE = AncestryModel(
             size_bytes=9_124_367,
             sha256="88fcf39eed015fe11de5de2d279af18dac353e970eaead25e77a5d169394f383",
             description="250,292 autosomal markers with gnomAD v4.1's allele frequency in each of its ten groups.",
-            # The table's bytes are the published ones: version 2 changed which markers a run reads, not the file.
+            # The table's bytes are the published ones: version 3 changed which markers a run reads, not the file.
             published=published_as("gnomad_mixture", "gnomad_aims.parquet"),
         ),
     ),

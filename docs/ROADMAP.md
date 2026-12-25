@@ -69,7 +69,7 @@ bootstrap intervals, and with its own check: a genome too far from every mixture
 with a source at zero gets them with a warning, and a file whose absent positions cannot be read (gVCF, exome,
 lifted) gets no answer. Its panel (1.4 MB) is rebuilt by `pipelines ancestry build-ancient-panel`. The same branch
 makes both mixtures leave out markers a file lists inside hard-to-read regions and say when the map of those regions
-could not be loaded (two findings of an independent review; `gnomad_mixture` is version 2). The same branch downloads the two published files
+could not be loaded (two findings of an independent review; `gnomad_mixture` is version 3). The same branch downloads the two published files
 (https://huggingface.co/datasets/just-dna-seq/ancestry-models, pinned to a commit) on a model's first run, in the
 worker or the command line, never in the API's process (`pipelines ancestry fetch`; `downloadable` beside
 `installed`), and gives every group a `short_name` and, for the fine model, sampling coordinates, and every model a
