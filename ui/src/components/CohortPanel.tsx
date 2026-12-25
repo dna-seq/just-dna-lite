@@ -145,8 +145,9 @@ export function CohortView(props: ViewProps) {
   const editable = () => !props.readOnly && props.cohort !== null;
   const [tab, setTab] = createSignal<string>("about");
   const [kinshipRunning, setKinshipRunning] = createSignal(false);
-  // A server without the relatedness routes gets no Family tab, rather than one that opens on an error.
-  const [kinshipWords] = createResource(getKinshipVocabulary);
+  // A server without the relatedness routes gets no Family tab, and is not asked for them: it lists its samples without
+  // the family fields, and the browser logs every refused request as an error.
+  const [kinshipWords] = createResource(() => (props.samples.some((s) => "family_role" in s) ? true : undefined), getKinshipVocabulary);
   const hasKinship = () => !kinshipWords.error && kinshipWords() !== undefined;
   const [run, setRun] = createSignal<ComparisonRun | null>(null);
   const [download, setDownload] = createSignal<JobView | null>(null);

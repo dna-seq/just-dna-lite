@@ -484,7 +484,7 @@ def step_stop_and_run_again(walk: Walk) -> str:
     walk.open_tab("Analysis runs")
     ended = walk.see(page.locator("li.run-card", has_text="succeeded").first, "the run card of the annotation that ended")
     check(ended.get_by_role("button", name="Stop").count() == 0, "no Stop button on a run that ended", "a Stop button")
-    slow = walk.click_for_response(ended.get_by_role("button", name="Run again from the file"), "POST", r"^/api/annotations$", 202,
+    slow = walk.click_for_response(ended.get_by_role("button", name="Run again from the file"), "POST", r"^/api/jobs/[^/]+/again$", 202,
                                    "starting the run again from the file")
     check(slow.get("modules") == [settings.module], f"the new run to take the old run's modules {[settings.module]}", slow.get("modules"))
     check([s["requested"] for s in slow["samples"]] == [walk.sample_id(sample)], "the new run to take the old run's sample",
@@ -505,7 +505,7 @@ def step_stop_and_run_again(walk: Walk) -> str:
     walk.see(card.locator(".ui.label", has_text="canceled"), "the run card to read “canceled”", 30_000)
     walk.gone(card.get_by_role("button", name="Stop", exact=True), "the Stop button of a stopped run")
     page.screenshot(path=str(settings.shots / "03d-stopped.png"))
-    again = walk.click_for_response(card.get_by_role("button", name="Run again", exact=True), "POST", r"^/api/annotations$", 202,
+    again = walk.click_for_response(card.get_by_role("button", name="Run again", exact=True), "POST", rf"^/api/jobs/{slow['job_id']}/again$", 202,
                                     "running the stopped run again")
     check(again["job_id"] != slow["job_id"], "a new job for the run started again", again["job_id"])
     walk.follow_job(again["job_id"], "Annotation")
@@ -642,7 +642,7 @@ def step_compare(walk: Walk) -> str:
     check(str(full_screen.get_attribute("href")).endswith("/" + quote(on_disk[0])), "Full screen to link the same file", full_screen.get_attribute("href"))
     page.get_by_role("button", name="All reports").click()
     walk.gone(page.locator("iframe.report-frame"), "the comparison's frame after “All reports”")
-    walk.see(page.get_by_text("Comparison reports", exact=True), "the report lists again")
+    walk.see(page.get_by_text("Cohort reports: everyone side by side", exact=True), "the report lists again")
     return (f"both members annotated from the cohort in {annotated:.0f} s; comparison {on_disk[0]} written in {compared:.0f} s, "
             "listed and opened in the view")
 
@@ -802,7 +802,8 @@ def step_other_species(walk: Walk) -> str:
         walk.open_app("page=samples")
         row = walk.see(page.locator("li.sample-card", has_text=sample).first, f"{sample} in the Sample editor")
         row.get_by_role("button", name="Details").click()
-        field = walk.see(row.get_by_label("Species"), "the Species field")
+        # Exact: the species icon in the row's head has a label of its own that holds the word.
+        field = walk.see(row.get_by_label("Species", exact=True), "the Species field")
         offered = row.locator("datalist[id$='species-options'] option").evaluate_all("o => o.map(x => x.value)")
         known = [s["scientific_name"] for s in walk.get("/api/species")]
         check(offered == [*known, "Other"], "the Species field to offer the server's species and Other", offered)
