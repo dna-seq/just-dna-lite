@@ -30,10 +30,12 @@ export function FamilyLabel(props: { sample: SampleInfo | undefined }) {
 
 const number = (x: number | null, digits: number): string => (x === null || x === undefined ? "not stated" : x.toFixed(digits));
 
+const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+
 /** The estimated relation in the server's words. An estimate that can only understate how related two people are says
  * so: "at least …", or, where it found no relation or the closest one there is, what that leaves open. */
 function relationWords(p: KinshipPair): string {
-  const words = p.estimated_relation_words || "No relation named";
+  const words = p.estimated_relation_words || "no relation named";
   if (!p.lower_bound || !p.estimated_relation || p.estimated_relation === "duplicate_or_identical_twin") return words;
   return p.estimated_relation === "unrelated" ? `${words}, as far as these files can show; they may be closer` : `at least ${words}`;
 }
@@ -51,7 +53,7 @@ function DnaCell(props: { pair: KinshipPair }) {
         <Show when={p().reason}><br /><small>{p().reason}</small></Show>
       </span>
     }>
-      <span title={detail()}>{relationWords(p())}</span>
+      <span title={detail()}>{capital(relationWords(p()))}</span>
       <br /><small class="muted">kinship {p().lower_bound ? "at least " : ""}{number(p().kinship, 3)}</small>
       <For each={p().notes}>{(note) => <><br /><small class="muted">{note}</small></>}</For>
     </Show>
@@ -76,7 +78,9 @@ export function KinshipTab(props: {
   const [error, setError] = createSignal<string | null>(null);
   let stop: (() => void) | null = null;
   onCleanup(() => stop?.());
-  const running = () => { const j = job(); return j !== null && !finishedJob(j); };
+  const [starting, setStarting] = createSignal(false);
+  // From the click until the answers are on the page: "Done" stood over "Not estimated yet" while they were read again.
+  const running = () => { const j = job(); return starting() || (j !== null && (!finishedJob(j) || kinship.loading)); };
 
   const pairs = () => kinship()?.pairs ?? [];
   const notComputed = () => pairs().filter((p) => p.status === "not_computed").length;
@@ -90,6 +94,7 @@ export function KinshipTab(props: {
 
   const run = async (force: boolean) => {
     setError(null);
+    setStarting(true);
     try {
       const started = await startKinship(props.user, props.cohortId, force);
       setJob(started);
@@ -102,6 +107,8 @@ export function KinshipTab(props: {
       });
     } catch (e) {
       setError(String((e as Error).message));
+    } finally {
+      setStarting(false);
     }
   };
 
@@ -125,20 +132,22 @@ export function KinshipTab(props: {
       </p>
       <Show when={!props.readOnly && props.memberCount >= 2}>
         <div class="kinship-controls">
-          <button type="button" class="ui teal button" disabled={running() || kinship.loading} onClick={() => void run(false)}>
-            <i class="play icon" aria-hidden="true" />
-            {notComputed() > 0 ? `Estimate the ${notComputed()} ${notComputed() === 1 ? "pair" : "pairs"} not estimated yet` : "Estimate the pairs not estimated yet"}
-          </button>
+          <Show when={notComputed() > 0 || pairs().length === 0}>
+            <button type="button" class="ui teal button" disabled={running() || kinship.loading} onClick={() => void run(false)}>
+              <i class="play icon" aria-hidden="true" />
+              {notComputed() > 0 ? `Estimate the ${notComputed()} ${notComputed() === 1 ? "pair" : "pairs"} not estimated yet` : "Estimate the pairs not estimated yet"}
+            </button>
+          </Show>
           <Show when={pairs().some((p) => p.status === "computed")}>
             <button type="button" class="ui basic button" disabled={running()} onClick={() => void run(true)}>
               <i class="redo icon" aria-hidden="true" />Estimate every pair again
             </button>
           </Show>
-          <Show when={job()}>
-            <span class={`ui label ${running() ? "blue" : job()!.status === "succeeded" ? "green" : "orange"}`}>
-              {running() ? "Running" : job()!.status}
+          <Show when={job() || starting()}>
+            <span class={`ui label ${running() ? "blue" : job()?.status === "succeeded" ? "green" : "orange"}`}>
+              {running() ? "Running" : job()?.status === "succeeded" ? "Done" : job()?.status}
             </span>
-            <Show when={!running() && job()!.error}><span class="muted">{job()!.error}</span></Show>
+            <Show when={!running() && job()?.error}><span class="muted">{job()?.error}</span></Show>
           </Show>
         </div>
       </Show>
@@ -170,7 +179,7 @@ export function KinshipTab(props: {
                   <td data-label="The DNA says"><DnaCell pair={pair} /></td>
                   <td data-label="The labels say">
                     <Show when={pair.expected_relation_words} fallback={<span class="muted">No label</span>}>
-                      {pair.expected_relation_words}
+                      {capital(pair.expected_relation_words)}
                       <Show when={fromWords[pair.expected_from]}><br /><small class="muted">{fromWords[pair.expected_from]}</small></Show>
                     </Show>
                   </td>
@@ -178,7 +187,7 @@ export function KinshipTab(props: {
                     <span class="kinship-agreement">
                       <Show when={pair.agreement === "disagrees"}><i class="exclamation triangle icon" aria-hidden="true" /></Show>
                       <Show when={pair.agreement === "agrees"}><i class="check icon" aria-hidden="true" /></Show>
-                      {pair.agreement_words || (pair.agreement === "not_assessed" ? "Could not tell" : <span class="muted">Nothing to check</span>)}
+                      {pair.status === "not_computed" ? <span class="muted">Not checked yet</span> : pair.agreement_words || (pair.agreement === "not_assessed" ? "Could not tell" : <span class="muted">Nothing to check</span>)}
                     </span>
                   </td>
                 </tr>

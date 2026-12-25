@@ -922,3 +922,5 @@ body:has(.faq-page) { background: #f9fafb; }
 .explain-score-answer, .explain-score-question { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 75ch; margin: 10px 0 6px; padding: 12px 14px; border-radius: 6px; }
 .explain-score-answer { border-left: 4px solid #6435c9; background: #faf8ff; line-height: 1.5; }
 .explain-score-question { max-height: 260px; overflow: auto; background: #f4f6f8; font-size: 0.85em; }
+/* On a phone each pair is a card that names its own fields, so the header row would only repeat them. */
+@media (max-width: 767px) { .ui.table.kinship-table:not(.unstackable) > thead { display: none !important; } }

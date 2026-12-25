@@ -307,7 +307,10 @@ export default function SampleBrowser() {
   const readOnly = () => status()?.immutable_mode === true;
   const users = createMemo(() => usersOf(listing.error ? undefined : listing()));
   const cohortUser = (): string | null => {
-    if (status.loading || listing.loading) return null;
+    // Null only until the first answers are in. While the list was read again (a finished job does that) this gave null
+    // too, so the open cohort's tabs asked for a user named "" and a finished relatedness run read "Not estimated yet"
+    // (the click-through on seven people, 2026-12-25).
+    if (status.state === "pending" || status.state === "unresolved" || listing.state === "pending" || listing.state === "unresolved") return null;
     if (readOnly()) return PUBLIC_USER;
     const chosen = chosenUser();
     if (chosen !== null) return chosen;
