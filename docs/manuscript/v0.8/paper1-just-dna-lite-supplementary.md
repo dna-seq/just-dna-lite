@@ -101,32 +101,32 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 <!-- @/rev B23 -->
 
 
-<!-- @rev C36b rounds=9 by=robi:2026-09-25,claude:2026-10-13,codex:2026-10-19,claude:2026-10-26,claude:2026-10-26,claude:2026-10-26,claude:2026-10-27,claude:2026-12-13,claude:2026-12-22 -->
-**S7. Comparison with other tools.** The features that Just-DNA-Lite and 23 tools for personal-genome annotation, polygenic scoring and AI-assisted interpretation document for themselves, read on 10 October 2026 from each project's own documentation, README or paper; the evidence for every cell, with links, is in the repository (`docs/manuscript/v0.4/c36-tool-comparison-draft.md`). The same file lists the tools considered and not tabulated, with the reason for each.
+<!-- @rev C36b rounds=10 by=robi:2026-09-25,claude:2026-10-13,codex:2026-10-19,claude:2026-10-26,claude:2026-10-26,claude:2026-10-26,claude:2026-10-27,claude:2026-12-13,claude:2026-12-22,claude:2026-12-25 -->
+**S7. Comparison with other tools.** The features that Just-DNA-Lite and 23 tools for personal-genome annotation, polygenic scoring and AI-assisted interpretation document for themselves, read on 10 October 2026 from each project's own documentation, README or paper and read again, every cell, on 25 December 2026. The evidence for every cell, with links, is in the repository: the first reading in `docs/manuscript/v0.4/c36-tool-comparison-draft.md`, which also lists the tools considered and not tabulated with the reason for each, and the second reading, with each cell that changed and each page that could not be reached, in `docs/manuscript/v0.8/supplementary/S7_reread_2026-12-25.md`.
 
-**Table S7.** Documented features of Just-DNA-Lite and tools for personal-genome annotation, polygenic scoring and AI-assisted interpretation, as of 10 October 2026. Feature comparison only; no cell is a claim about accuracy, speed or usability.
+**Table S7.** Documented features of Just-DNA-Lite and tools for personal-genome annotation, polygenic scoring and AI-assisted interpretation, as of 25 December 2026. Feature comparison only; no cell is a claim about accuracy, speed or usability.
 
 | Tool | Runs locally (no upload) | Graphical interface | Add annotation sets without code | PRS (PGS Catalog) | Ancestry-aware percentiles | Human-readable report | AI-assistant (MCP) access | Open source (licence) | Last release (date) | Reference |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **Just-DNA-Lite** | Yes | Yes (local web UI) | Yes | Yes | Yes | Yes | Yes | Yes (AGPL-3.0) | v0.3.18 (2026-08-16) | this work |
+| **Just-DNA-Lite** | Yes | Yes (local web UI) | Yes | Yes | Yes | Yes | Yes | Yes (AGPL-3.0) | v0.3.26 (2026-10-13) | this work |
 | *Variant annotation engines* | | | | | | | | | | |
 | Ensembl VEP | Yes (also hosted) | Hosted web form only^a^ | Yes | No | n/a | Partial^b^ | No^c^ | Yes (Apache-2.0) | 116.3 (2026-10-09) | McLaren et al., 2016 |
 | ANNOVAR | Yes (also hosted: wANNOVAR) | Hosted web form only^a^ | Yes | No | n/a | No | No | No (free for non-commercial use)^kk^ | ? (2025-03-02)^d^ | Wang et al., 2010 |
-| SnpEff / SnpSift | Yes | No | Yes | No | n/a | Partial^b^ | No | Yes (MIT) | 5.4c (2026-02-23) | Cingolani et al., 2012a, 2012b |
-| vcfanno | Yes | No | Yes | No | n/a | No | No | Yes (MIT) | 0.3.9 (2026-06-16) | Pedersen et al., 2016 |
-| echtvar | Yes | No | Yes | No | n/a | No | No | Yes (MIT) | 0.2.4 (2026-04-30) | Pedersen & de Ridder, 2023 |
+| SnpEff / SnpSift | Yes | No | Yes | No | n/a | Partial^b^ | Partial^ll^ | Yes (MIT) | 5.4c (2026-02-23) | Cingolani et al., 2012a, 2012b |
+| vcfanno | Yes | No | Yes | No | n/a | No | No | Yes (MIT) | 0.3.10 (2026-11-13) | Pedersen et al., 2016 |
+| echtvar | Yes | No | Yes | No | n/a | No | No | Yes (MIT) | 0.2.4 (2026-04-30)^mm^ | Pedersen & de Ridder, 2023 |
 | *Personal-genome platforms and reports* | | | | | | | | | | |
-| OpenCRAVAT | Yes (also hosted) | Yes (local web UI; also hosted) | Partial^cc^ | No | n/a | Partial^dd^ | Partial^ee^ | Yes (MIT) | 3.2.1 (2026-10-08) | Pagel et al., 2020 |
+| OpenCRAVAT | Yes (also hosted) | Yes (local web UI; also hosted) | Partial^cc^ | No | n/a | Partial^dd^ | Partial^ee^ | Yes (MIT) | 3.2.4 (2026-10-19) | Pagel et al., 2020 |
 | OakVar^e^ | Yes | Yes (local web UI) | Partial^cc^ | ?^ff^ | ?^ff^ | Partial^dd^ | No | No (proprietary; free for non-commercial use after registration) | 2.13.1 (2026-08-30) | Oak Bioinformatics, 2026 (software) |
 | GenomeChronicler | Yes | No | ? | No | n/a | Yes (PDF) | No | ?^gg^ | 0.91 (2019-10-26); fixes merged 2026-07-09 | Guerra-Assunção et al., 2020 |
-| SNPedia / Promethease | No (upload to paid service) | Hosted web form | No | ? | ? | Yes (interactive HTML) | ? | No (closed service; SNPedia content CC BY-NC-SA 3.0) | n/a (service operating 2026-10-10)^hh^ | Cariaso & Lennon, 2012 |
+| SNPedia / Promethease | No (upload to paid service) | Hosted web form | No | ? | ? | Yes (interactive HTML) | ? | No (closed service; SNPedia content CC BY-NC-SA 3.0) | n/a (service operating 2026-12-25)^hh^ | Cariaso & Lennon, 2012 |
 | impute.me (discontinued 2022) | Partial (hosted; local Docker route documented) | Hosted web form | ? | Partial^ii^ | Yes (Z-scores per 1000 Genomes superpopulation) | Partial | n/a | Yes (LGPL-3.0; code no longer on GitHub) | 1.0.7 (2021-11-02)^jj^ | Folkersen et al., 2020 |
 | VCFshiny | Yes | Yes (local web UI) | Partial^f^ | No | n/a | Partial^g^ | No | Yes (MIT) | none tagged; last code commit 2024-10-16 | Chen et al., 2023 |
-| PharmCAT | Yes | No | Partial^h^ | No | n/a | Yes | No | Yes (MPL-2.0) | 3.4.0 (2026-07-14) | Sangkuhl et al., 2020; Li et al., 2023 |
+| PharmCAT | Yes | No | Partial^h^ | No | n/a | Yes | No | Yes (MPL-2.0) | 3.5.1 (2026-12-18) | Sangkuhl et al., 2020; Li et al., 2023 |
 | ACVI-Med | Yes (self-hosted) | Yes (local web UI) | Partial^i^ | ? | n/a | Partial^g^ | No | Yes (MIT) | none tagged; last commit 2026-05-28 | Stadler et al., 2026 |
-| Personal-Genome-Pipeline | Yes | No | Partial^j^ | Yes | Yes | Yes | No | Yes (GPL-3.0-or-later) | 0.8.2 (2026-07-01) | GeiserX, 2026 (software) |
+| OwnGenome (Personal-Genome-Pipeline until November 2026) | Yes | Partial^nn^ | Partial^j^ | Yes | Yes | Yes | Yes (experimental)^oo^ | Yes (GPL-3.0-or-later) | 1.0.1 (2026-12-14) | GeiserX, 2026 (software) |
 | *Polygenic score tools* | | | | | | | | | | |
-| PLINK 2 | Yes | No | n/a^k^ | Partial^l^ | ? | ? | No | Yes (GPL-3.0) | 2.0.0-a.7.11 (2026-10-01) | Chang et al., 2015 |
+| PLINK 2 | Yes | No | n/a^k^ | Partial^l^ | ? | ? | No | Yes (GPL-3.0) | 2.0.0-b.1.6 (2026-12-08) | Chang et al., 2015 |
 | PRSice-2 | Yes | No | n/a^k^ | No^m^ | ? | Partial^n^ | No | Yes (GPL-3.0) | 2.3.5 (2021-09-20)^o^ | Choi & O'Reilly, 2019 |
 | pgsc_calc | Yes | No | n/a^k^ | Yes^p^ | Yes (optional) | Partial^q^ | No | Yes (Apache-2.0) | 2.3.0 (2026-06-03) | Lambert et al., 2024 |
 | GenoPred | Yes | No | n/a^k^ | Yes | Partial^r^ | Yes | No | Yes (GPL-3.0) | 2.3.3 (2025-11-27) | Pain et al., 2024 |
@@ -134,8 +134,8 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 | PRSKB | Yes (CLI; web version computes in the browser) | Yes (web page, in-browser) | n/a^k^ | Partial^t^ | Partial^u^ | Partial^v^ | No | No (free for academic use) | 1.0.0 (2022-06-23); last commit 2024-08-22 | Page et al., 2022 |
 | PGS Browser / pgsb-cli | Yes (scoring); interpretation hosted | Partial^w^ | n/a^k^ | Yes | Partial^x^ | Partial^v^ | No | No (CC BY-NC-ND 4.0) | none tagged; last commit 2026-05-14 | Kolosov et al., 2026 |
 | *AI-assistant and LLM interpretation* | | | | | | | | | | |
-| GeneChat MCP | Yes^y^ | No | No | Yes (4 bundled scores) | No | Partial^z^ | Yes | Yes (MIT) | none tagged; last commit 2026-04-13 | Costello, 2026 (software) |
-| DeepRare | Partial^aa^ | Hosted web app (by request) | ? | No | n/a | Yes (hosted app) | No^bb^ | No (CC BY-NC 4.0) | none tagged; last commit 2026-04-14 | Zhao et al., 2026 |
+| GeneChat MCP | Yes^y^ | No | No | Yes (4 bundled scores) | No | Partial^z^ | Yes | Yes (MIT) | none tagged; last commit 2026-12-15 | Costello, 2026 (software) |
+| DeepRare | Partial^aa^ | Hosted web app | ? | No | n/a | Yes (hosted app) | No^bb^ | No (CC BY-NC 4.0) | none tagged; last commit 2026-04-14 | Zhao et al., 2026 |
 
 **Column definitions.** *Runs locally*: the core analysis runs on the user's machine without uploading the genome to a third-party server; "also hosted" marks tools that additionally offer an upload service. *Graphical interface*: a GUI for the core analysis, either local or hosted (stated). *Add annotation sets without code*: a user adds a new annotation source by supplying data files and configuration, without writing program code (n/a for tools that do not annotate variants). *PRS (PGS Catalog)*: computes scores from PGS Catalog scoring files; Partial when only generic user-formatted weights are accepted. *Ancestry-aware percentiles*: places the score against a reference population matched to, or chosen for, the sample's ancestry. *Human-readable report*: output meant to be read by a person (narrative or interpreted summary), beyond an annotated VCF or table; Partial for run statistics, QC dashboards or interactive tables without interpretation. *AI-assistant access*: an MCP server (or documented LLM tool interface) from the project itself. *Last release*: latest tagged release on GitHub or the official download page; where none exists, the last commit.
 
@@ -145,7 +145,7 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 
 ^b^ HTML run summary with variant-consequence statistics and charts; no interpretation of individual findings.
 
-^c^ No Ensembl MCP server; third-party wrappers exist (e.g. VEPmcp), which call the Ensembl REST API rather than a local VEP.
+^c^ Ensembl offers no MCP access to VEP: its MCP server, a pilot (Ensembl/ensembl-mcp), covers genomes and genes, and its README says variants are outside the pilot. Third-party wrappers exist (e.g. VEPmcp), which call the Ensembl REST API rather than a local VEP.
 
 ^d^ The 2025-03-02 software update is announced without a version label.
 
@@ -159,7 +159,7 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 
 ^i^ Additional sources are added at the VEP annotation step (`--custom`); the importer then indexes any INFO/CSQ field without code.
 
-^j^ A PGS Catalog score is added by one line in a configuration table; the annotation databases are a fixed set.
+^j^ A PGS Catalog score is added by one line in a configuration table (a score the Catalog licenses for academic research only also needs a change in the source code); the annotation databases are a fixed set.
 
 ^k^ Not a variant-annotation tool.
 
@@ -214,6 +214,14 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 ^jj^ The site has redirected to a commercial service (Nucleus Genomics) since June 2022; the repository now holds only a README.
 
 ^kk^ The 2010 paper calls ANNOVAR open-source and freely available to the academic community; the current download terms make it free for personal, academic and non-profit use only, with commercial licences from QIAGEN.
+
+^ll^ No MCP server. The project's documentation describes Claude Code skills shipped in its repository, which let that assistant run the local SnpEff and SnpSift commands.
+
+^mm^ The last published release. Tags 0.2.5 and 0.2.6 (both 2026-12-14) have no published release, and the project's change log lists 0.2.5 as unreleased.
+
+^nn^ A local web page shows each person's results and the progress of a run in a browser; runs are started from the command line.
+
+^oo^ An MCP server that is part of the tool's own program, documented as experimental, with two read-only tools over finished results. The boundary of note y applies: every answer goes to the assistant's model provider.
 
 **Cell convention.** "No" means the project's documentation or paper, read in full, describes the tool's scope without the feature; "?" means the material available did not settle it.
 
@@ -271,7 +279,7 @@ Software without a paper (cite as software, accessed 10 October 2026):
 
 Costello, N. (2026). GeneChat MCP server [software]. https://github.com/natecostello/genechat-mcp.
 
-GeiserX (2026). Personal-Genome-Pipeline, version 0.8.2 [software]; renamed OwnGenome in November 2026. https://github.com/GeiserX/OwnGenome.
+GeiserX (2026). OwnGenome (called Personal-Genome-Pipeline until November 2026), version 1.0.1 [software]. https://github.com/GeiserX/OwnGenome.
 
 KarchinLab (2025). OpenCRAVAT MCP server [software]. https://github.com/KarchinLab/oc-mcp.
 
