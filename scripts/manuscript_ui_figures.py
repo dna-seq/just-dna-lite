@@ -98,7 +98,7 @@ def lay_out(browser: Browser, panels: list[Panel], out: Path) -> None:
       ul{{list-style:none;margin:11px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px 20px}} ul.two{{grid-template-columns:1fr 1fr}}
       li{{display:flex;gap:9px;align-items:flex-start}} strong{{font-weight:600}}</style>{body}"""
     pixels = PRINT_MM / 25.4 * DPI
-    page = browser.new_page(viewport={"width": SHEET, "height": 800}, device_scale_factor=pixels / SHEET)
+    page = browser.new_page(viewport={"width": SHEET, "height": 100}, device_scale_factor=pixels / SHEET)
     page.set_content(html)
     page.evaluate("document.fonts.ready")
     page.wait_for_timeout(400)
@@ -113,7 +113,13 @@ def main(base: str = "http://127.0.0.1:3951", user: str = "public-genomes", coho
          chrome: Path = typer.Option(..., envvar="JUST_DNA_CHROMIUM", help="The Chromium to drive"),
          proxy: str = "", only: str = "cohort,scores,ancestry,catalog") -> None:
     out.mkdir(parents=True, exist_ok=True)
-    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+
+    # The published commit the app's code is at: a figure branch's own commits may be rewritten.
+    commit = git("merge-base", "HEAD", "origin/main")
+    if changed := git("diff", "--name-only", commit, "--", "ui", "src", "just-dna-pipelines", "modules.yaml"):
+        raise SystemExit(f"the app's code differs from the published {commit[:9]}: {changed}")
     versions = {m.parent.name.replace("__", "/", 1): json.loads(m.read_text())["identity"]["version"]
                 for m in sorted(modules.glob("*/manifest.json"))}
     if not versions:
@@ -208,7 +214,7 @@ def main(base: str = "http://127.0.0.1:3951", user: str = "public-genomes", coho
             report.close()
             save("figure-1-cohort-interface", [window, table])
         if "scores" in wanted:
-            page = cohort_page("Polygenic scores", 1500, 1400)
+            page = cohort_page("Polygenic scores", 1500, 1440)
             if trait:
                 page.get_by_placeholder("Filter by trait or id").fill(trait)
                 page.wait_for_timeout(1500)
@@ -245,10 +251,10 @@ def main(base: str = "http://127.0.0.1:3951", user: str = "public-genomes", coho
             page.wait_for_timeout(1500)
             card = page.get_by_text("just-dna-seq/coronary", exact=True).first
             save("figure-s-module-catalog", [photograph(page, "", "", {"x": 0, "y": 64, "width": 1200, "height": 696}, [
-                (page.get_by_text("Store", exact=True).first, "ml", "Filters.", "By species, publisher and order"),
+                (page.locator(".catalog-sidebar").first, "tr", "Filters.", "By species, publisher and order"),
                 (page.get_by_text("On this machine").first, "mr", "Installed modules.", "With their versions"),
-                (card, "mr", "A module.", "Publisher, description, release dates and licence"),
-                (page.get_by_text(re.compile("^installed")).first, "tr", "Version.", "The newest, and the one installed here"),
+                (card, "mr+", "A module.", "Publisher, description, release dates and licence"),
+                (page.get_by_text("default", exact=True).first, "mr+", "Version.", "The newest, and the one installed here"),
             ])])
             page.close()
         browser.close()
