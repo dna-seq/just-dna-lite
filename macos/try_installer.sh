@@ -1,0 +1,142 @@
+#!/bin/bash
+# Try a built DMG the way a person installs and updates it, on a Mac with no one at it (release 1, condition 2; #53).
+#
+#   try_installer.sh DMG [LOG_DIR]
+#
+# Installs the app from the DMG, starts it, waits for the page on port 3000, stops it, writes a marker into its data
+# folder and its settings, installs the same DMG over it (the old app replaced, as Finder's Replace does), starts it
+# again and checks both markers are still there and that data and settings live outside the bundle (keep_data.sh).
+# It does not show what a person sees: Gatekeeper's dialog never appears, since a DMG copied by hdiutil carries no
+# quarantine flag. Exit 0 when every check passed; each failure is printed with the start's log tail.
+#
+# Environment: TRY_APPS_DIR (default /Applications), TRY_START_TIMEOUT seconds per start (default 1800).
+# Ports 3000, 3001, 3005, 3006 and 8000-8010 are cleared after each stop only when CI=true.
+
+set -euo pipefail
+
+DMG="${1:?Usage: try_installer.sh DMG [LOG_DIR]}"
+LOGS="${2:-$PWD/try-installer-logs}"
+APPS="${TRY_APPS_DIR:-/Applications}"
+TIMEOUT="${TRY_START_TIMEOUT:-1800}"
+APP="$APPS/JustDNALite.app"
+APP_SRC="$APP/Contents/Resources/app"
+SUPPORT="$HOME/Library/Application Support/JustDNALite"
+MARK="try-installer-$(date +%s)-$$"
+
+if [ "${CI:-}" != true ] && { [ -e "$APP" ] || [ -e "$SUPPORT" ]; }; then
+    echo "Refusing: $APP or $SUPPORT already exists, and this script replaces the app and writes into its data." >&2
+    echo "Run it on a Mac without Just DNA Lite, or with CI=true where nothing of a person's is at stake." >&2
+    exit 2
+fi
+
+mkdir -p "$LOGS"
+DMG="$(cd "$(dirname "$DMG")" && pwd)/$(basename "$DMG")"
+
+say() { printf '\n== %s\n' "$*"; }
+fail() {
+    printf '\nFAILED: %s\n' "$*" >&2
+    for log in "$LOGS"/start-*.log; do
+        [ -f "$log" ] && { printf -- '--- last 60 lines of %s\n' "$log" >&2; tail -n 60 "$log" >&2; }
+    done
+    exit 1
+}
+
+install_app() {
+    local mnt
+    mnt="$(mktemp -d)"
+    hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$DMG" >/dev/null
+    [ -d "$mnt/JustDNALite.app" ] || { hdiutil detach "$mnt" >/dev/null; fail "the DMG holds no JustDNALite.app"; }
+    rm -rf "$APP"
+    ditto "$mnt/JustDNALite.app" "$APP"
+    hdiutil detach "$mnt" >/dev/null
+    rmdir "$mnt" 2>/dev/null || true
+}
+
+PID=""
+start_app() {
+    local n="$1" waited=0 code
+    "$APP/Contents/MacOS/just-dna-lite" >"$LOGS/start-$n.log" 2>&1 &
+    PID=$!
+    while :; do
+        if ! kill -0 "$PID" 2>/dev/null; then
+            fail "start $n: the app exited before the page answered"
+        fi
+        code="$(curl -s -o "$LOGS/page-$n.html" -w '%{http_code}' --max-time 10 http://localhost:3000/ || true)"
+        if [ "$code" = 200 ] && grep -qi '<html' "$LOGS/page-$n.html"; then
+            echo "start $n: the page answered 200 after ${waited}s"
+            return 0
+        fi
+        if [ "$waited" -ge "$TIMEOUT" ]; then
+            fail "start $n: no page on port 3000 after ${TIMEOUT}s (last answer: ${code:-none})"
+        fi
+        sleep 10
+        waited=$((waited + 10))
+    done
+}
+
+stop_app() {
+    local waited=0
+    kill -TERM "$PID" 2>/dev/null || true
+    while kill -0 "$PID" 2>/dev/null && [ "$waited" -lt 60 ]; do
+        sleep 2
+        waited=$((waited + 2))
+    done
+    kill -KILL "$PID" 2>/dev/null || true
+    if [ "${CI:-}" = true ]; then
+        for port in 3000 3001 3005 3006 8000 8001 8002 8003 8004 8005 8006 8007 8008 8009 8010; do
+            lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null | xargs kill -9 2>/dev/null || true
+        done
+    fi
+    sleep 3
+    # The next start must be answered by the next app, never by this one left running.
+    if curl -s -o /dev/null --max-time 5 http://localhost:3000/; then
+        fail "port 3000 still answers after the app was stopped"
+    fi
+}
+
+outside_bundle() {
+    local name="$1"
+    [ -L "$APP_SRC/$name" ] || fail "$name is not linked out of the bundle (keep_data.sh did not run)"
+    case "$(readlink "$APP_SRC/$name")" in
+        "$SUPPORT/$name") ;;
+        *) fail "$name points to $(readlink "$APP_SRC/$name"), not $SUPPORT/$name" ;;
+    esac
+}
+
+say "1. install $(basename "$DMG") into $APPS"
+install_app
+
+say "2. first start"
+start_app 1
+stop_app
+outside_bundle data
+outside_bundle .env
+
+say "3. a genome and a setting of the person's"
+mkdir -p "$APP_SRC/data"
+echo "$MARK" >"$APP_SRC/data/try-installer-marker.txt"
+# A person who saved a setting has a .env: the template's defaults plus their line. A .env holding the line alone
+# would hide the template's defaults from the second start.
+if [ ! -f "$APP_SRC/.env" ]; then
+    cat "$APP_SRC/.env.template" >"$APP_SRC/.env"
+fi
+echo "JUST_DNA_TRY_INSTALLER_MARKER=$MARK" >>"$APP_SRC/.env"
+
+say "4. install the same DMG over it"
+install_app
+[ -e "$APP_SRC/data" ] && fail "the new bundle already holds data before its first start"
+
+say "5. second start"
+start_app 2
+stop_app
+
+say "6. what the person had is still there"
+outside_bundle data
+outside_bundle .env
+grep -qx "$MARK" "$APP_SRC/data/try-installer-marker.txt" 2>/dev/null || fail "the data marker is gone"
+grep -qx "JUST_DNA_TRY_INSTALLER_MARKER=$MARK" "$APP_SRC/.env" 2>/dev/null || fail "the setting is gone"
+for aside in "$SUPPORT"/*.from-app-* "$SUPPORT"/.*.from-app-*; do
+    [ -e "$aside" ] && fail "a copy was set aside as $(basename "$aside"): the new bundle came with data of its own"
+done
+
+say "passed: installed, started, updated over itself, started again; data and settings kept"

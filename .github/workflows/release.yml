@@ -161,6 +161,82 @@ jobs:
           name: macos-x64-dmg
           path: dist/JustDNALite-${{ steps.version.outputs.version }}-x64.dmg
 
+  # ── Try each installer as a person installs and updates it ──────────────
+  # Install, start, see the page, keep a file and a setting, install the same build over it, start again, check both
+  # are still there (macos/try_installer.sh, windows/try-installer.ps1). Not what a person sees: no Gatekeeper or
+  # SmartScreen dialog. Not yet a gate on the release job: it reports, and the owners decide on its result.
+  try-windows:
+    needs: build-windows
+    runs-on: windows-latest
+    timeout-minutes: 80
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Download the installer
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: installer
+      - name: Install, start, update over itself, start again
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem installer -Filter '*-Setup.exe' | Select-Object -First 1).FullName
+          windows/try-installer.ps1 -Setup $setup -LogDir try-installer-logs
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: try-windows-logs
+          path: try-installer-logs
+
+  try-macos-arm:
+    needs: build-macos-arm
+    runs-on: macos-latest
+    timeout-minutes: 80
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Download the DMG
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-arm64-dmg
+          path: installer
+      - name: Install, start, update over itself, start again
+        run: bash macos/try_installer.sh installer/*.dmg try-installer-logs
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: try-macos-arm64-logs
+          path: try-installer-logs
+
+  try-macos-x64:
+    needs: build-macos-x64
+    runs-on: macos-26-intel
+    timeout-minutes: 80
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Download the DMG
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-x64-dmg
+          path: installer
+      - name: Install, start, update over itself, start again
+        run: bash macos/try_installer.sh installer/*.dmg try-installer-logs
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: try-macos-x64-logs
+          path: try-installer-logs
+
   # ── Create GitHub Release ────────────────────────────────────────────────
   release:
     needs: [build-windows, build-macos-arm, build-macos-x64]

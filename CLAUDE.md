@@ -2075,6 +2075,13 @@ annotation.
   `prepare-annotations`.
 - Runs on Linux, macOS (incl. Apple Silicon) and native Windows (`windows/` scripts). Nix:
   `nix develop`, `uv sync`, `uv run start`.
+- **Installers** (`release.yml`: Inno Setup `.exe`, two `.dmg`): the Mac app keeps `data/` and `.env` in
+  `~/Library/Application Support/JustDNALite`, linked back into the bundle at each launch (`macos/keep_data.sh`, #53);
+  Windows keeps them in the install folder, which a reinstall leaves and an uninstall deletes (`[UninstallDelete]`).
+  After each build, `try-*` jobs install it, start it until port 3000 answers, write a data and a settings marker,
+  install the same build over it, start again and check both markers (`macos/try_installer.sh`,
+  `windows/try-installer.ps1`; outside CI both refuse to run over an existing install). They report and do not gate
+  the release job. No Gatekeeper or SmartScreen dialog appears there: a person still tries the first launch.
 - The in-app AI Module Creator (Agno; OpenAI-compatible local models such as Ollama, vLLM) is latent
   code with technical debt: it lags the module-library spec. AI-assisted authoring now goes through
   the just-module-creator plugin in the user's own assistant plus our MCP server, and the paper no
