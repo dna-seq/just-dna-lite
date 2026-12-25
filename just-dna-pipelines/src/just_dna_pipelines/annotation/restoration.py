@@ -764,8 +764,9 @@ def site_coverage(
     ``respellings`` (`indel_spelling.find_respellings`) keeps the reasons true at an indel site whose event
     the file writes under another spelling. Read there with a genotype the module has no row for, it is
     ``other_genotype``, as a call at the site itself would be. Not read because two records could be it, or
-    because the one record is not shown to be it, it is ``nearby_indel_unresolved``. Among the records the
-    quality filter dropped only, it is ``quality_filtered``. None of them falls through to a reason that says
+    because the one record (passing, or dropped by the quality filter) is not shown to be it, it is
+    ``nearby_indel_unresolved``. Shown to be among the records the quality filter dropped, and only there, it
+    is ``quality_filtered``. None of them falls through to a reason that says
     the file has nothing there.
     """
     names = set(lead_lf.collect_schema().names())

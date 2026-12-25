@@ -706,12 +706,23 @@ was lost in the report, not here.
   possible (`not_shown`) are refused and logged. A respelled record is added at the module's position in the
   module's spelling (`with_respellings`; `file_start`, `file_ref`, `file_alt`, `file_genotype` keep the file's
   own, and the columns exist only in an output that has such a row), so the join, the `ref` agreement and the
-  sort below are untouched; the report row says "As your file writes it". **No site whose event was seen is
+  sort below are untouched; the report row says "As the file writes it". **No site whose event was seen is
   restored** (`restored_rows(seen_elsewhere=Respellings.sites)`): read, refused, or only among the records the
-  quality filter dropped (`set_aside`, found when the run passes its dropped calls). `site_coverage(respellings=)`
-  counts them as `other_genotype`, `nearby_indel_unresolved` and `quality_filtered`. SNV sites are never looked
-  for elsewhere. Not covered: `site_genotypes` (a comparison's outer join) and the phenotype caller still infer
-  reference where only a dropped record is the event. Tests: `just-dna-pipelines/tests/test_indel_respelling.py`.
+  quality filter dropped (found when the run passes its dropped calls). `site_coverage(respellings=)` counts a
+  respelled genotype the module has no row for as `other_genotype`, a refusal as `nearby_indel_unresolved`, and a
+  dropped record as `quality_filtered` only when it is shown to be the event (`set_aside`); a dropped record that
+  is only possibly the event is a refusal too (`dropped_not_shown`), since "read here, but not clearly enough"
+  would say it is this change. SNV sites are never looked for elsewhere. The output's schema therefore varies
+  (the `file_*` columns): a comparison joins people on the view models, not the frames, and
+  `scripts/regression_snapshot.py` reports the columns as added. **Open:** (1) a pair that is the same change but
+  whose `ref` strings leave a base between them unknown stays `unproven` and is refused, never read (29% of the
+  truly identical pairs in the independent review's fuzz, 2026-12-25; a one-base deletion written at both ends of
+  a long run of one letter is the usual case); only a reference FASTA settles it, and none is read here. (2) A
+  module that lists one deletion under two spellings gets a row at each for one record, so the change counts
+  twice in that module's section. (3) `site_genotypes` (a comparison's outer join) and the phenotype caller still
+  infer reference where only a dropped record is the event. Tests:
+  `just-dna-pipelines/tests/test_indel_respelling.py` (the proof held against thousands of seeded pairs applied to
+  a made-up reference), `tests/test_regression_snapshot.py`.
 - **Contigs go through `just_dna_format.vrs.normalize_chrom`**, mapped over distinct contigs as one
   vectorized replace. A `^chr` strip turns `chrM` into `M` and silently drops all mtDNA.
 - **The rsid join explodes semicolon-separated VCF IDs** (`_vcf_rsid_join_keys` → `_rsid_join_key`,

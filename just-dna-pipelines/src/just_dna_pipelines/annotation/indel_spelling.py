@@ -198,6 +198,8 @@ def window_candidates(meta: dict, site_start: int, records: Iterable[dict],
 
 #: Why a site whose event may be nearby was not read from that record.
 NOT_UNIQUE, NOT_SHOWN = "not_unique", "not_shown"
+#: A record the quality filter dropped may be the site's event without being shown to be.
+DROPPED_NOT_SHOWN = "dropped_not_shown"
 
 
 def window_verdict(shown: list[dict], possible: list[dict]) -> tuple[Optional[dict], str]:
@@ -249,8 +251,9 @@ class Respellings:
     rewritten into the module's spelling and ``FILE_SPELLING_COLUMNS`` holding the record as the file wrote
     it; None when there is none. ``refused``: the sites (``chrom``, ``start``, ``reason``, ``candidates``)
     where a record may be the event but was not read: more than one candidate (`NOT_UNIQUE`), or one that
-    is not shown to be it (`NOT_SHOWN`). ``set_aside``: the sites (``chrom``, ``start``) whose event, shown
-    or possible, is only among the records the quality filter dropped, written at another position.
+    is not shown to be it (`NOT_SHOWN`), or no passing candidate and a dropped record that is only possibly
+    the event (`DROPPED_NOT_SHOWN`). ``set_aside``: the sites (``chrom``, ``start``) with no passing
+    candidate whose event a record the quality filter dropped is shown to be, written at another position.
     """
 
     respelled: Optional[pl.DataFrame]
@@ -344,7 +347,8 @@ def find_respellings(vcf_lf: pl.LazyFrame, lead_lf: pl.LazyFrame, dropped_calls:
     ``ref``) is left to the exact join. For each other site the nearby records are judged by
     `window_candidates` and `window_verdict`, the phenotype caller's own rule: one record shown to be the
     event is respelled; anything less is refused with its reason. A site with no passing candidate whose
-    event is among the dropped records is ``set_aside``: read by the caller of the file, not clearly enough.
+    event a dropped record is shown to be is ``set_aside``: read by the caller of the file, not clearly
+    enough. Where the dropped record is only possibly the event, the site is refused instead.
     """
     vcf_names = vcf_lf.collect_schema().names()
     if not {"chrom", "start", "ref", "alt", "genotype"} <= set(vcf_names):
@@ -382,8 +386,13 @@ def find_respellings(vcf_lf: pl.LazyFrame, lead_lf: pl.LazyFrame, dropped_calls:
             # A dropped record at the site's own position is already the filter's (`filtered_out_sites`);
             # only one written elsewhere is news.
             elsewhere = [row for row in dropped_near.get(index, []) if row["start"] != site["start"]]
-            if any(window_candidates(site, site["start"], elsewhere)):
+            dropped_shown, dropped_possible = window_candidates(site, site["start"], elsewhere)
+            if dropped_shown:
                 set_aside.append(where)
+            elif dropped_possible:
+                # Only possibly the event: "read here, not clearly enough" would claim more than is known.
+                refused.append({**where, "reason": DROPPED_NOT_SHOWN,
+                                "candidates": "; ".join(_spelled(row) for row in dropped_possible)})
     if not respelled and not refused and not set_aside:
         return NO_RESPELLINGS
     schema = vcf_lf.collect_schema()

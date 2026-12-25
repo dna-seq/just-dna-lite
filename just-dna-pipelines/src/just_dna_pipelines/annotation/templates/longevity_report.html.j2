@@ -2393,7 +2393,7 @@ window.addEventListener("scroll", function() {
             {% endif %}
             {# Read from another spelling of the same insertion or deletion (`indel_spelling`): the row shows
                the module's spelling, and this line the file's own. #}
-            {% if v.file_spelling %}<tr><th>As your file writes it</th><td>{{ v.file_spelling }}. This is the same change as the one shown here: inside a repeated stretch of DNA, one insertion or deletion can be written at more than one place.</td></tr>{% endif %}
+            {% if v.file_spelling %}<tr><th>As the file writes it</th><td>{{ v.file_spelling }}. This is the same change as the one shown here: inside a repeated stretch of DNA, one insertion or deletion can be written at more than one place.</td></tr>{% endif %}
             {% if v.effect_copies is not none %}<tr><th>Copies of the effect allele</th><td>{% if v.strand_settled %}One copy of the version studied, whichever strand was used: the two letters here are mirror letters (A and T, or C and G), and one of each is one copy either way{% else %}{{ v.effect_copies }} of 2 ({{ v.effect_allele }}){% endif %}</td></tr>{% endif %}
             {{ variant_detail_row("Direction", "Unknown for this genotype: the study's version cannot be matched to it" if v is unmatched_to_reader else v.direction | capitalize) }}
             {% if v.effect_bar %}<tr><th>{{ "Effect for this genotype" if group else "Effect for your genotype" }}</th><td>{{ group.effect_text if group else v.effect_bar.text }}</td></tr>{% endif %}

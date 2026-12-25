@@ -4,12 +4,12 @@ Inside a repeat one deletion or insertion has several valid spellings. The per-p
 position and `ref`, so a carrier whose file wrote the other spelling read as not listed, and on a whole-genome
 file the module's reference row was then inferred for them. Every engine case below runs the real
 `annotate_vcf_with_module_weights` on a module written at test time and a sample frame in the normalized
-parquet's shape; the cases need nothing of the new module to run, so each can be shown failing on the engine
-as it was.
+parquet's shape; on the engine as it was, the shifted spellings match nothing and the carrier's reference row is inferred.
 """
 
 from __future__ import annotations
 
+import random
 from pathlib import Path
 from typing import Optional
 
@@ -17,8 +17,24 @@ import polars as pl
 import pytest
 from just_prs.prs import GenotypeInputMode
 
-from just_dna_pipelines.annotation.hf_logic import annotate_vcf_with_module_weights
+from just_dna_pipelines.annotation import compare_report, indel_spelling, phenotype_caller
+from just_dna_pipelines.annotation.hf_logic import _normalize_lead_genotype, annotate_vcf_with_module_weights
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
+from just_dna_pipelines.annotation.indel_spelling import (
+    DROPPED_NOT_SHOWN,
+    NO_RESPELLINGS,
+    NOT_SHOWN,
+    NOT_UNIQUE,
+    compare_events,
+    find_respellings,
+    site_allele_for,
+)
+from just_dna_pipelines.annotation.report_logic import (
+    _build_variant,
+    apply_directionality,
+    file_spelling,
+    report_environment,
+)
 from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_CALLED,
     EVIDENCE_COLUMN,
@@ -146,8 +162,6 @@ class TestWhatMustNotMatch:
 
     def test_the_same_letters_removed_where_the_reference_between_is_not_a_repeat(self):
         """One T removed at 100 and one at 108: the A at 108 would have to be a T for these to be one change."""
-        from just_dna_pipelines.annotation.indel_spelling import compare_events, site_allele_for
-
         site = {"ref": "AT", "alleles": {"AT", "A"}}
         assert compare_events(100, "AT", "A", 108, "AT", "A") == "different"
         assert site_allele_for(site, 100, 108, "AT", "A") is None
@@ -155,8 +169,6 @@ class TestWhatMustNotMatch:
         assert site_allele_for(site, 100, 108, "AT", "A", letters_suffice=True) == "A"
 
     def test_a_snv_site_is_never_looked_for_elsewhere(self, tmp_path):
-        from just_dna_pipelines.annotation.indel_spelling import NO_RESPELLINGS, find_respellings
-
         info = _lead(tmp_path, [("1", 500, "A", "G")])
         sample = _sample([("1", 502, "A", "G", ["A", "G"]), ("1", 503, "AT", "A", ["A", "AT"])])
         assert find_respellings(sample, pl.scan_parquet(info.weights_url)) is NO_RESPELLINGS
@@ -164,8 +176,6 @@ class TestWhatMustNotMatch:
 
     def test_two_records_that_could_each_be_the_site_are_refused_with_the_reason(self, tmp_path):
         """`AA>A` at 101 and at 102 are both the module's `CAAA>CAA`: none is picked, and the site is not inferred."""
-        from just_dna_pipelines.annotation.indel_spelling import NOT_UNIQUE, find_respellings
-
         info = _lead(tmp_path, [("7", 100, "CAAA", "CAA")])
         sample = _sample([("7", 101, "AA", "A", ["AA", "A"]), ("7", 102, "AA", "A", ["AA", "A"])])
         result = _run(tmp_path, info, sample, _context([("7", 101), ("7", 102)]))
@@ -177,8 +187,6 @@ class TestWhatMustNotMatch:
 
     def test_one_record_that_may_be_the_site_but_is_not_shown_to_be_is_refused(self, tmp_path):
         """Module `CA>C` at 100, file `AA>A` at 105: the same change only if 102-104 are all A, which no one says."""
-        from just_dna_pipelines.annotation.indel_spelling import NOT_SHOWN, compare_events, find_respellings
-
         assert compare_events(100, "CA", "C", 105, "AA", "A") == "unproven"
         info = _lead(tmp_path, [("7", 100, "CA", "C")])
         sample = _sample([("7", 105, "AA", "A", ["AA", "A"])])
@@ -227,39 +235,55 @@ class TestRestorationNeverFiresOnARespelledCarrier:
             (f"no copy of 14:{ABCB1[1]} GCTAT>G", EVIDENCE_RESTORED)
         ]
 
-    def test_a_respelled_record_the_quality_filter_dropped_blocks_restoration_and_says_so(self, tmp_path):
-        from just_dna_pipelines.annotation.hf_logic import _normalize_lead_genotype
-        from just_dna_pipelines.annotation.indel_spelling import find_respellings
-
-        start, ref, alt = ABCB1_SHIFTED
-        info = _lead(tmp_path, [ABCB1])
+    def _dropped_run(self, tmp_path: Path, info: ModuleInfo, dropped_record: tuple[str, int, str, str, list[str]],
+                     far_call: int) -> tuple[indel_spelling.Respellings, pl.DataFrame, dict]:
+        """A sample whose only record near the site was dropped by the quality filter: the findings, the
+        engine's output and the coverage, with the dropped calls passed as a run passes them."""
         lead = _normalize_lead_genotype(pl.scan_parquet(info.weights_url))
-        sample = _sample([("14", 13720000, "A", "G", ["A", "G"])])
-        dropped = _sample([("14", start, ref, alt, [ref, alt])])
-        context = _context([("14", 13720000)], dropped=[("14", start)])
-
-        found = find_respellings(sample, lead, dropped)
-        assert found.set_aside.rows() == [("14", ABCB1[1])]
-        # a dropped record at the site's own position is the filter's own record of it, not a respelling
-        at_site = _sample([("14", ABCB1[1], ABCB1[2], ABCB1[3], [ABCB1[2], ABCB1[3]])])
-        assert find_respellings(sample, lead, at_site).set_aside.height == 0
+        chrom = dropped_record[0]
+        sample = _sample([(chrom, far_call, "A", "G", ["A", "G"])])
+        context = _context([(chrom, far_call)], dropped=[(chrom, dropped_record[1])])
+        found = find_respellings(sample, lead, _sample([dropped_record]))
         out, _, _ = annotate_vcf_with_module_weights(
             sample, MODULE, tmp_path / "out.parquet", module_info=info, restoration=context, respellings=found
         )
-        assert pl.read_parquet(out).filter(pl.col("module").is_not_null()).height == 0
-        coverage = site_coverage(lead, pl.scan_parquet(out), context, respellings=found)
-        assert (coverage["read"], coverage["quality_filtered"]) == (0, 1)
+        reasons = tmp_path / "unread.parquet"
+        coverage = site_coverage(lead, pl.scan_parquet(out), context, reasons_path=reasons, respellings=found)
+        return found, pl.read_parquet(out), {**coverage, "_reasons": pl.read_parquet(reasons).select("start", "reason").rows()}
 
+    def test_a_dropped_record_shown_to_be_the_event_blocks_restoration_as_quality_filtered(self, tmp_path):
+        start, ref, alt = ABCB1_SHIFTED
+        info = _lead(tmp_path, [ABCB1])
+        found, result, coverage = self._dropped_run(tmp_path, info, ("14", start, ref, alt, [ref, alt]), 13720000)
+
+        assert found.set_aside.rows() == [("14", ABCB1[1])] and found.refused.height == 0
+        assert result.filter(pl.col("module").is_not_null()).height == 0, "neither read nor inferred"
+        assert coverage["_reasons"] == [(ABCB1[1], "quality_filtered")]
+
+        lead = _normalize_lead_genotype(pl.scan_parquet(info.weights_url))
+        sample = _sample([("14", 13720000, "A", "G", ["A", "G"])])
+        # a dropped record at the site's own position is the filter's own record of it, not a respelling
+        at_site = _sample([("14", ABCB1[1], ABCB1[2], ABCB1[3], [ABCB1[2], ABCB1[3]])])
+        assert find_respellings(sample, lead, at_site).set_aside.height == 0
         # without the dropped records the engine cannot know, and the reference row is inferred as before
-        unseen = _run(tmp_path, info, sample, context)
+        unseen = _run(tmp_path, info, sample, _context([("14", 13720000)], dropped=[("14", start)]))
         assert unseen.filter(pl.col("module").is_not_null())[EVIDENCE_COLUMN].to_list() == [EVIDENCE_RESTORED]
+
+    def test_a_dropped_record_only_possibly_the_event_blocks_restoration_as_unresolved(self, tmp_path):
+        """Module `CA>C` at 100, a dropped `AA>A` at 105: "read here, not clearly enough" would claim it is this
+        change, which nothing shows. It is not inferred as reference either."""
+        info = _lead(tmp_path, [("7", 100, "CA", "C")])
+        found, result, coverage = self._dropped_run(tmp_path, info, ("7", 105, "AA", "A", ["AA", "A"]), 5000)
+
+        assert found.set_aside.height == 0
+        assert found.refused.select("start", "reason", "candidates").rows() == [(100, DROPPED_NOT_SHOWN, "7:105 AA>A")]
+        assert result.filter(pl.col("module").is_not_null()).height == 0, "neither read nor inferred"
+        assert coverage["_reasons"] == [(100, "nearby_indel_unresolved")]
+        assert coverage["quality_filtered"] == 0
 
 
 class TestCoverageReasonsStayTrue:
     def _coverage(self, tmp_path: Path, info: ModuleInfo, sample: pl.LazyFrame, called: list[tuple[str, int]]) -> dict:
-        from just_dna_pipelines.annotation.hf_logic import _normalize_lead_genotype
-        from just_dna_pipelines.annotation.indel_spelling import find_respellings
-
         lead = _normalize_lead_genotype(pl.scan_parquet(info.weights_url))
         context = _context(called)
         found = find_respellings(sample, lead)
@@ -294,43 +318,109 @@ class TestCoverageReasonsStayTrue:
         assert coverage["called"] == 0
 
 
+def _made_up_reference(rng: random.Random, length: int = 60) -> str:
+    """Stretches of repeats of period one to four between short stretches of anything."""
+    parts: list[str] = []
+    while sum(map(len, parts)) < length:
+        if rng.random() < 0.6:
+            period = rng.randint(1, 4)
+            unit = "".join(rng.choice("ACGT") for _ in range(period))
+            parts.append(unit * rng.randint(2, 8) + unit[: rng.randint(0, period - 1)])
+        else:
+            parts.append("".join(rng.choice("ACGT") for _ in range(rng.randint(1, 6))))
+    return "".join(parts)
+
+
+def _some_spelling(rng: random.Random, reference: str, near: Optional[int] = None) -> tuple[int, str, str]:
+    """A change of length somewhere in the reference: a deletion or insertion anchored on the left, an insertion
+    after the first base, a deletion anchored on the right, or letters replaced by another number of letters; the
+    `ref` is one to nine bases, so often padded well past the change."""
+    while True:
+        start = rng.randint(1, len(reference) - 12) if near is None else near + rng.randint(-10, 10)
+        if not 1 <= start <= len(reference) - 12:
+            continue
+        size = rng.choice([1, 1, 2, 2, 3, 4, 5, 6, 9])
+        ref = reference[start:start + size]
+        kind = rng.random()
+        if kind < 0.35:
+            alt = ref[: rng.randint(1, max(1, size - 1))]
+        elif kind < 0.6:
+            copied = reference[start + size: start + size + rng.randint(1, 4)]
+            alt = ref + (copied if rng.random() < 0.6 and copied else "".join(rng.choice("ACGT") for _ in range(rng.randint(1, 4))))
+        elif kind < 0.75:
+            alt = ref[0] + "".join(rng.choice("ACGT") for _ in range(rng.randint(1, 3))) + ref[1:]
+        elif kind < 0.85:
+            alt = ref[rng.randint(0, size - 1):]
+        else:
+            alt = "".join(rng.choice("ACGT") for _ in range(rng.randint(1, 7)))
+        if len(alt) != len(ref):
+            return start, ref, alt
+
+
+def _applied(reference: str, start: int, ref: str, alt: str) -> str:
+    assert reference[start:start + len(ref)] == ref
+    return reference[:start] + alt + reference[start + len(ref):]
+
+
+def _other_spellings(reference: str, spelling: tuple[int, str, str]) -> list[tuple[int, str, str]]:
+    """Every other way to write the same change within ten bases with a `ref` of one to six bases, found by
+    trying each start and length: what is left of the result before and after must be the reference's own."""
+    result = _applied(reference, *spelling)
+    change = len(spelling[2]) - len(spelling[1])
+    found = []
+    for start in range(max(1, spelling[0] - 10), min(len(reference) - 6, spelling[0] + 10) + 1):
+        for size in range(1, 7):
+            if size + change < 1:
+                continue
+            if result[:start] == reference[:start] and result[start + size + change:] == reference[start + size:]:
+                other = (start, reference[start:start + size], result[start:start + size + change])
+                if other != spelling:
+                    found.append(other)
+    return found
+
+
 class TestOneDefinition:
-    """`compare_events` is the proof both engines ask; these hold it to an independent check on a made-up reference."""
+    """`compare_events` is the proof both engines ask. Truth here is independent of it: each spelling applied to a
+    reference the function never sees."""
 
-    REFERENCE = "TTGCACACACAGGAAAAAAACGTTAGCTATCTATCTGG"
-
-    @staticmethod
-    def _apply(reference: str, start: int, ref: str, alt: str) -> str:
-        assert reference[start:start + len(ref)] == ref
-        return reference[:start] + alt + reference[start + len(ref):]
-
-    def test_every_pair_of_small_indels_is_judged_as_applying_them_to_the_reference_judges(self):
-        from just_dna_pipelines.annotation.indel_spelling import compare_events
-
-        reference = self.REFERENCE
-        spellings = [
-            (start, reference[start:start + size + 1], reference[start] + inserted)
-            for start in range(len(reference) - 5)
-            for size in (0, 1, 2, 4)
-            for inserted in (("",) if size else ("A", "CA", "TCTA"))
-        ]
+    def test_a_proof_is_never_wrong_over_thousands_of_pairs_of_changes_in_repeats(self):
+        """Deletions, insertions, right-anchored and padded spellings and replacements, in repeats of period one
+        to four (the independent review's generator, 2026-12-25, with a fixed seed). `same` must be the same
+        sequence, `different` must not be, and the answer must not depend on which spelling is the module's;
+        `unproven` may be either, and is the price of reading no FASTA."""
+        rng = random.Random(20261225)
         verdicts = {"same": 0, "different": 0, "unproven": 0}
-        for a in spellings:
-            for b in spellings:
-                if a == b or abs(a[0] - b[0]) > 10:
+        same_in_truth = 0
+        for _ in range(150):
+            reference = _made_up_reference(rng)
+            for _ in range(30):
+                a = _some_spelling(rng, reference)
+                others = _other_spellings(reference, a)
+                # a third of the pairs are one change written twice, where it can be; the rest are two changes
+                b = rng.choice(others) if others and rng.random() < 0.33 else _some_spelling(rng, reference, near=a[0])
+                if a == b:
                     continue
-                truth = self._apply(reference, *a) == self._apply(reference, *b)
+                truth = _applied(reference, *a) == _applied(reference, *b)
                 verdict = compare_events(*a, *b)
                 verdicts[verdict] += 1
-                # a proof is never wrong in either direction; "unproven" is allowed to be either
-                assert verdict != "same" or truth, (a, b)
-                assert verdict != "different" or not truth, (a, b)
-                assert compare_events(*b, *a) == verdict
-        assert all(verdicts.values()), verdicts
+                same_in_truth += truth
+                assert verdict != "same" or truth, (reference, a, b)
+                assert verdict != "different" or not truth, (reference, a, b)
+                assert compare_events(*b, *a) == verdict, (reference, a, b)
+                # lower case in a file is the same base
+                assert compare_events(a[0], a[1].lower(), a[2].lower(), *b) == verdict
+        assert sum(verdicts.values()) > 4000 and all(verdicts.values()), verdicts
+        assert verdicts["same"] > 500, "the generator must make equal pairs often enough to test the proof"
+        assert verdicts["same"] <= same_in_truth
+
+    def test_a_record_whose_ref_contradicts_the_site_s_is_never_the_same_change(self):
+        """Two spellings that overlap must name the same bases there: `GCTAT>G` and a record reading `TACCT` two
+        bases on cannot both be this reference."""
+        assert compare_events(100, "GCTAT", "G", 102, "TATCT", "T") == "same"
+        assert compare_events(100, "GCTAT", "G", 102, "TACCT", "T") == "different"
+        assert compare_events(100, "GCTAT", "G", 102, "TATCT", "TA") == "different"   # three bases removed, not four
 
     def test_the_phenotype_caller_asks_the_same_functions(self):
-        from just_dna_pipelines.annotation import indel_spelling, phenotype_caller
-
         for name in ("window_candidates", "window_verdict", "translate", "is_indel_site", "INDEL_WINDOW_BP"):
             assert getattr(phenotype_caller, name) is getattr(indel_spelling, name)
         for gone in ("_same_event", "_site_allele_for", "_translate", "_is_indel_site"):
@@ -339,8 +429,6 @@ class TestOneDefinition:
 
 class TestTheReportSaysHowTheFileWroteIt:
     def test_a_respelled_row_names_the_file_s_own_spelling_and_any_other_row_names_none(self):
-        from just_dna_pipelines.annotation.report_logic import file_spelling, report_environment
-
         respelled = {"chrom": "14", "start": 13726593, "ref": "GCTAT", "file_start": 13726595,
                      "file_ref": "TATCT", "file_alt": "T|TATCTATCT"}
         assert file_spelling(respelled) == "14:13726595 TATCT>T,TATCTATCT"
@@ -350,5 +438,28 @@ class TestTheReportSaysHowTheFileWroteIt:
         macro = report_environment().get_template("longevity_report.html.j2").module.variant_detail_table
         shown = str(macro({"conclusion": "c", "direction": "risk", "file_spelling": file_spelling(respelled)}, "s"))
         plain = str(macro({"conclusion": "c", "direction": "risk", "file_spelling": None}, "s"))
-        assert "As your file writes it" in shown and "14:13726595 TATCT&gt;T,TATCTATCT" in shown
-        assert "As your file writes it" not in plain
+        assert "As the file writes it" in shown and "14:13726595 TATCT&gt;T,TATCTATCT" in shown
+        assert "As the file writes it" not in plain
+
+    def test_a_comparison_joins_a_person_read_from_another_spelling_with_one_read_as_written(self):
+        """One person's output has the file-spelling columns and the other's has not: the rows still meet at the
+        module's position, and only the first carries the file's spelling."""
+        base = {"rsid": None, "variant_key": "14:13726593:GCTAT:G", "gene": "ABCB1", "module": "m", "weight": 0.0,
+                "state": "significant", "direction": "risk", "phenotype": "one copy", "chrom": "14",
+                "start": 13726593, "ref": "GCTAT", "genotype": ["G", "GCTAT"]}
+        respelled = _build_variant({**base, "file_start": 13726595, "file_ref": "TATCT", "file_alt": "T",
+                                    "file_genotype": ["T", "TATCT"]}, {})
+        as_written = _build_variant(dict(base), {})
+
+        def module(rows: list[dict]) -> dict:
+            return {"module_name": "m", "display_name": "M", "variants": rows,
+                    "summary": {"total_variants": len(rows), "directional": apply_directionality(rows), "weighted": False,
+                                "total_positive": 0, "total_negative": 0, "total_weight": 0.0}}
+
+        merged = compare_report.merge_module([module([respelled]), module([as_written])], ["Rex", "Fido"])
+        rows = merged["variants"]
+        assert [(v["sample_label"], v["compare_kind"], v["genotype_str"]) for v in rows] == [
+            ("Rex", "same", "G/GCTAT"), ("Fido", "same", "G/GCTAT")]
+        assert [v["file_spelling"] for v in rows] == ["14:13726595 TATCT>T", None]
+        positions = compare_report.compare_positions(rows, 2, ["Rex", "Fido"])
+        assert len(positions) == 1, "one position for the two people, not one per spelling"
