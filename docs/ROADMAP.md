@@ -16,6 +16,8 @@ shared effect scale, per-position coverage reasons, Longevity Map's pathway tabl
 landed 2026-12-20 (`pipelines compare-report`, the position join and the version check) ·
 **Owner:** report-ui-builder (from the lead, 2026-12-21)
 
+**Landing (report-ui-builder, as of 2026-12-25; rough):** the comparison report and the cohort pages are on main. Left: the Family tab shown to users, by 27 December. **Blocked:** a comparison started on the public demo needs a way to tell visitors apart, which is not scheduled.
+
 Anton, 2026-12-20 ("can you work on blockers" of `docs/MULTI_SAMPLE_REPORT.md`): one report with a column per person
 on the real template. In the note's order: (1) the per-position join and the module-version check, with a CLI command
 writing a comparison from N samples' existing annotations; (2) a shared effect scale and per-position coverage reasons;
@@ -154,6 +156,8 @@ or a close; nothing is posted without the maintainer's word on that text.
 
 **State:** blocked: desk #228, the pathogenic 2.1.0 publish (cardio and cancer 2.1.0 and Longevity Map 3.0.1 published 2026-12-16 after desk #174); item 6 per-gene coverage needs callability data a variant-only file lacks; the curation reviews points landed 2026-12-13 (0eded09, 15fcd77, 6427215) · **Owner:** report-ui-builder (from the lead, 2026-12-21)
 
+**Landing (report-ui-builder, as of 2026-12-25; rough):** most items are on main. Left: the introduction each assistant question repeats (item 10), by 31 December. **Blocked:** item 6 per gene needs coverage data a variant-only file does not carry; checked again by report-ui-builder when just-vcf reads coverage. The pathogenic module's republish waits on [desk question 228](https://github.com/longevity-genie/desk/issues/228).
+
 On 2026-11-30 the two public genomes' reports were read as their owners would, by Codex and by
 Claude separately (the maintainer's ask; brief and both readings kept outside git in
 `data/interim/report_review/`). Where the two readings agree, in order of what matters to the reader:
@@ -258,6 +262,8 @@ claims stated as facts, and (one reading) coronary study rows citing another row
 
 **State:** parked, until just-dna-compiler S199 ends (a GTEx v8 lane in the enricher, for the expression half; the Ensembl half landed 2026-12-14) ·
 **Owner:** report-ui-builder (from the lead, 2026-12-21)
+
+**Landing (report-ui-builder, as of 2026-12-25):** the predicted kind of variant is on main. **Blocked:** the expression effect needs the enricher's GTEx lane (just-dna-compiler S199); report-ui-builder checks it at each new format release, next at 0.14 on 26 December, and builds within two days of its release.
 
 Anton, 2026-12-14, reading Longevity Map: the report "gives zero information what type of the mutation it is".
 Agreed with longevity-loci and just-dna-curation: the consequence label (collapsed row) and the protein-change
