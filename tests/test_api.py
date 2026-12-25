@@ -1501,6 +1501,14 @@ def test_the_sample_listing_names_each_file_s_analysed_and_declared_build_its_li
             lifted["old"]["reference_genome"]) == ("GRCh38", "GRCh37", "GRCh37", "GRCh38")
     assert (lifted["plain"]["lifted_from"], lifted["plain"]["species"]) == (None, None)   # one sample's record is its own
 
+    # A prepared copy whose record names no build (written before the rows were asked, GitHub issue 57) is
+    # never shown as GRCh38: nothing says it is.
+    plain = home / "output" / "alice" / "plain"
+    plain.mkdir(parents=True, exist_ok=True)
+    (plain / restoration.VCF_FACET_NAME).write_text(json.dumps({"assembly_label": None}))
+    unnamed = listed()["plain"]
+    assert (unnamed["analysed_build"], unnamed["declared_build"], unnamed["reference_genome"]) == (None, None, "unknown")
+
 
 def _prs_catalog_or_skip() -> tuple:
     """just-prs's catalog as the routes read it; a machine with no just-prs cache (GitHub's runner) has none to compare."""

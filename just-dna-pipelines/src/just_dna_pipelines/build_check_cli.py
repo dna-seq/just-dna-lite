@@ -78,9 +78,13 @@ def count(
         names = [] if sample else sample_names(path)
         read = sample or (names[0] if len(names) > 1 else None)
         loaded = just_vcf.load(path, sample=read)
-        label = loaded.facets.select("assembly_label").collect().item()
+        # A file two callers' results were merged into loads as one facet per caller; their rows are counted
+        # together, and the label is the one they share (null where they differ or name none).
+        labels = loaded.facets.select("assembly_label").collect().to_series().to_list()
+        label = labels[0] if len(set(labels)) == 1 else None
         rows = loaded.calls.select(pl.len()).collect().item()
         counted = count_hits(loaded.calls, table)
-        typer.echo(json.dumps(
-            {"file": path.name, "samples": max(len(names), 1), "rows": rows, "assembly_label": label, **counted.model_dump()}
-        ))
+        typer.echo(json.dumps({
+            "file": path.name, "samples": max(len(names), 1), "facets": len(labels), "rows": rows,
+            "assembly_label": label, **counted.model_dump(),
+        }))
