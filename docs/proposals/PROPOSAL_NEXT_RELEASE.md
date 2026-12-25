@@ -54,11 +54,17 @@ Holds everything on main at the cut. For a reader of the release notes, that is 
 7. **Two variants in one recessive gene are not each called "Carrier"** ([#55](https://github.com/dna-seq/just-dna-lite/issues/55), added 2026-12-25,
    reproduced on made-up rows). The label is new since v0.3.26, so this release would be the first to show it.
 
-**State of condition 2, 2026-12-25** ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51731861573), the first
-where GitHub's own machines install and start each build): Apple Silicon passed, the user's data kept over a reinstall.
-**The other two do not start.** Intel Mac: `onnxruntime` 1.32.0 has no build for it, so the first start stops at
-installing. Windows: npm refuses the interface's packages, because `webui/reflex.lock/package.json` asks for `postcss`
-8.5.30 and overrides it to 8.5.23. **Condition 1 is met**: the tests on main are green at 39f93be.
+8. **Converted GRCh37 files read with the corrected conversion** ([#58](https://github.com/dna-seq/just-dna-lite/issues/58), added 2026-12-25). The just-vcf
+   version main locks gives some insertions and deletions a wrong genotype after the conversion (203 rows on two
+   chromosomes of a public genome, by the upstream's count). The conversion is new in this release. It needs just-prs
+   0.12.6, expected the same day. **Time limit: 20:00 CET on 2026-12-25.** If it is not on main by then, the release goes
+   without it, and the notes say under *Known limits* that insertions and deletions of a converted file can be wrong.
+
+**State, 2026-12-25, 11:00 CET.** Conditions 1 to 7 are met. Main is green at 2dcdb1d. GitHub's own machines installed,
+started, reinstalled over the user's data and restarted all three builds
+([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51739099180), at 46dc2cf). 6 landed in dc94eac and 7 in 8537d09; this seat ran both made-up
+cases again on 2dcdb1d and both now read right. After condition 8 the installers are built and tried once more, since the
+code has moved. What no machine shows is what a person sees on first opening the app (the warnings of macOS and Windows).
 
 **Not a condition:** the "absolute risk" of polygenic scores ([#56](https://github.com/dna-seq/just-dna-lite/issues/56)), mostly upstream's.
 
