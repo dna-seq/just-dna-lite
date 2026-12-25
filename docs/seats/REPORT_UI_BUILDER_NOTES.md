@@ -3,7 +3,19 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State at ~01:10 CET, 2026-12-25, after the restart (read this first; it replaces the list under the next heading)
+## State at ~02:30 CET, 2026-12-25 (read this first; "Open with the lead" and "Next" below still hold)
+
+- **On main:** 1f4a5cd (pickers sorted on the server), 75ae186 (why twin and common-DNA figures differ), 502a7e4 (one
+  sort arrow, Annotated tables tab, filter form on the computed scores). Anton's 654843388, 654843620, 654843768 answered.
+- **Waiting on the lead (654854934):** land 2ae6996 (table route filters), or say yes to pushing it. The rest is on the
+  local branch `ui-filters-next`: 2ae6996's copy, then beb4a2d (picker routes take `filter`, funnels in the pickers, 5
+  tests). Never push it before the lead's yes. When 2ae6996 is on main: cherry-pick beb4a2d, build, click, push, and
+  post the pictures of the filters on the module tables and the trait list to Anton.
+- Not built: filters on the phone's cards.
+- Browser scripts: `runs/tabulator/`: `serve.sh` (port 3920), `filter.py BASE OUT pickers|tables`, `one.py`,
+  `partA.py`. Two status tests fail when `JUST_DNA_PIPELINES_ROOT` names another checkout; run them without it.
+
+## State at ~01:10 CET, 2026-12-25, after the restart
 
 - **Done and on main:** 861a994 (a row link holds its row; study estimate at three digits; "the module gives no unit"),
   38805cb (positions no one's file gave a result for: `unread_for_everyone`, manifest `unread_by_everyone`), fc9507b
