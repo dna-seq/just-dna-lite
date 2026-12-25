@@ -20,7 +20,7 @@ import pytest
 from phenotype_fixtures import probe_local
 
 from just_dna_compiler.compiler import compile_module
-from just_dna_format.manifest import ModuleManifest
+from just_dna_format.manifest import ModuleManifest, species_from_fields
 from just_dna_format.spelling import ASSEMBLIES
 from just_dna_pipelines import species as species_vocab
 from just_dna_pipelines.annotation import hf_modules
@@ -122,6 +122,23 @@ def test_a_0_14_module_that_states_no_species_on_a_build_the_format_does_not_kno
         ModuleManifest.model_validate_json((tmp_path / "unknown" / "manifest.json").read_text(encoding="utf-8")),
         {"species": "rat", "assembly": build})
     assert (again.species, again.source) == ("", "unknown")
+
+
+@pytest.mark.parametrize("stamp", ["0.14.0+local", "just-dna-compiler 0.14.0+local", "a build of my own"])
+def test_a_compiler_stamp_the_format_cannot_parse_reads_as_an_unknown_species_and_discovery_goes_on(
+        dog_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stamp: str) -> None:
+    """The format raises on such a stamp when no species is stated; the probe used to stop with its ValueError."""
+    with pytest.raises(ValueError, match="compiler version stamp"):
+        species_from_fields(species=None, genome_build="ROS_Cfam_1.0", compiler_version=stamp)
+    info = restated(dog_dir, tmp_path / "own_build", species=None, genome_build="ROS_Cfam_1.0",
+                    compiler_version=stamp)
+    assert stated(info) == ("", "ROS_Cfam_1.0", "unknown")
+    names = known(monkeypatch, info)
+    assert all(hf_modules.species_refusal(text, names) for text in (None, "Homo sapiens", "Canis lupus familiaris"))
+    # A stated species never depends on the stamp.
+    told = restated(dog_dir, tmp_path / "own_build_stated", species=9615, genome_build="ROS_Cfam_1.0",
+                    compiler_version=stamp)
+    assert stated(told) == (DOG, "ROS_Cfam_1.0", "stated")
 
 
 def test_a_0_14_module_that_states_no_species_takes_the_species_of_its_build(dog_dir: Path, tmp_path: Path) -> None:
