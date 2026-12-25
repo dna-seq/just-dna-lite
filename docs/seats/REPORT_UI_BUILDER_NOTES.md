@@ -3,7 +3,23 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State at ~01:15 CET, 2026-12-25 (Anton present, restarting the session; read this first)
+## State at ~01:10 CET, 2026-12-25, after the restart (read this first; it replaces the list under the next heading)
+
+- **Done and on main:** 861a994 (a row link holds its row; study estimate at three digits; "the module gives no unit"),
+  38805cb (positions no one's file gave a result for: `unread_for_everyone`, manifest `unread_by_everyone`), fc9507b
+  (a comparison's shared text names the people; whom the module table is for), ec18312 (trait picker in Tabulator). Items 1,
+  2, 3 and 5 below are closed. The lead renders Bones and Lipid from 38805cb.
+- The Bones page is `module-review-bones5` (not `-bb1`). Fresh renders of Bones, Sleep (seven people) and Skin (two):
+  check-report 0 failed without page widths; "(how chosen)" whole at 1280 px (x 959 to 1263).
+- **Not seen in a browser:** the "gives no unit" line (no such row on Bones or Sleep).
+- **Open with the lead:** `GET /api/samples` asks Dagster once per sample (`samples.read_details_many`): 7 s quiet, 46 s on
+  a busy node for 268 samples, and a cohort link shows nothing meanwhile. Asked whether I take it (654837287).
+- **Next:** the chip screens once `chip-input` is on main (contract: item 4 below); column filters on the file tables once
+  the filter commit lands (grammar in the lead's 654829030); the Family tab on the real seven once `exomes-kinship` lands.
+- Tests: `test_report_logic.py` takes over 110 s whole on a busy node; four parts by test name side by side take under 60 s.
+  A seven-person render takes 2 to 4 minutes: run it in the background, or on a compute node.
+
+## State at ~01:15 CET, 2026-12-25 (Anton present, restarting the session)
 
 - **Anton's rule (654826364, in CORRECTIONS.md):** a picture from invented data carries a bold red "Not real data:
   invented" banner on the picture itself. Answered.
