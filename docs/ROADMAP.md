@@ -23,6 +23,8 @@ writing a comparison from N samples' existing annotations; (2) a shared effect s
 
 ## RM22 — Other species, and builds other than GRCh38
 
+**Landing (the lead, as of 2026-12-25; a rough date, not a promise):** the sample side is on main. Reading a module's species lands with format 0.14, on the night of 25 to 26 December. Animal modules resolving their positions are **blocked** on the compiler's enricher reading the per-species Ensembl files (https://github.com/dna-seq/just-dna-compiler/issues/63, no date given); checked by correspondence at each compiler release.
+
 **State:** in progress: the backend half landed 2026-12-23 (the species vocabulary with per-species capabilities,
 each module's species and assembly, one refusal before any annotation starts, `GET /api/species`, the `?species=`
 filter on the module and store listings, 409 from the PRS routes for a sample that is not human), and the review's
@@ -48,6 +50,8 @@ species and assembly, and PRS and restoration staying human-only with the reason
 design is agreed.
 
 ## RM23 — Finer ancestry, as a distribution over granular populations, under 0.5 GB for the user
+
+**Landing (the lead, as of 2026-12-25; rough):** the ancient mixture, the continental sum and the download of model files by 26 December; the new default population model within Europe (D14) and each model's details by 28 December; a Neanderthal share and the closest ancient individuals by 31 December. Finer than "Eastern European" is **blocked** on reference people: correspondence downloads the public neighbours, measured within two days of their arrival.
 
 **State:** two models are in the pipeline library and the HTTP API since 2026-12-24, on main since 07070a8 after an
 independent review (2026-12-24): `fine_population` (HGDP + 1000 Genomes, 30 axes, a
@@ -79,6 +83,8 @@ regional one until the comparison is done.
 
 ## RM29 — Relatedness between samples, and family labels on them
 
+**Landing (the lead, as of 2026-12-25):** on main since 25 December (85c1c3d). Left: an MCP tool for it and a test on real files of mixed callers, by 29 December.
+
 **State:** the backend landed 2026-12-25 (the estimate, the labels on sample details, the job and its routes, the
 comparison report's table, `pipelines kinship`); the new UI's Relatedness tab and the family fields of the sample
 form were built against its contract; left: the capture kit of an exome is not known to the app (two exomes of two
@@ -90,6 +96,8 @@ and never entered this file, so nobody built it; this entry is dated 2026-12-25 
 [docs/KINSHIP.md](KINSHIP.md).
 
 ## RM24 — Prediction models from a module's model_terms (eye and skin colour)
+
+**Landing (the lead, as of 2026-12-25; rough):** not started. It needs format 0.14 on main first (26 December) and the `call_floor` rule of the 0.14 ledger; a first model read by 5 January 2027. No published module carries `model_terms` yet, so nothing waits on it.
 
 **State:** the reader is built and tested on synthetic models (2026-12-23, a subagent of the lead), and the twelve
 findings of an independent review are fixed (same day; the fixes themselves are not reviewed, and no real module has run
@@ -107,6 +115,8 @@ in *At a glance*, in the comparison report and in the web UI (the MCP's `get_res
 score means for a reader beyond its distance from a published mean; (5) terms on X, which are not assessed.
 
 ## RM25 — Genotyping-chip files: what is left
+
+**Landing (the lead, as of 2026-12-25):** 23andMe and AncestryDNA files are on main since 25 December (ced2e39). Left: other vendors' layouts, refused by name today, by 8 January 2027; the 90 % rule in the old web UI's own score computation, by 30 December.
 
 **State:** the backend landed 2026-12-25 (branch `chip-input`, the lead's subagent): 23andMe and AncestryDNA exports
 are samples through every way a file enters, recognised by content, read through just-vcf, lifted from GRCh37, with
@@ -262,6 +272,8 @@ so the three states are real; and 3 of the "not in GTEx" are there under another
 position and allele, never rsID.
 
 ## RM17 — Validating published modules for the paper (checks V5 to V8)
+
+**Landing (the lead, as of 2026-12-25; rough):** V5 to V7 are on main. V8 and V9 (against what people report, and one person as genome, exome and chip) are built and under review fixes, landing by 27 December. The intelligence scores against openSNP's self-reported IQ, by 30 December. Realigned genomes of the UK and Austrian cohorts are **blocked** on just-pipelines' runs (its lead gives the dates).
 
 **State:** waits until 2026-12-28: then check whether just-dna-curation added eye colour to skin_looks, which V8 needs. V5 to V7 on all 27 production modules as served on 2026-12-18 are committed in `docs/validation/production_2026-12-18.md` (V7: no disagreement on any module); V8 waits until just-dna-curation adds eye colour to skin_looks. V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
 direction and keeps single-answer scores apart, at the model reviewer's request; V5 reproduces the handoff's sleep
