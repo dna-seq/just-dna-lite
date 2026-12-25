@@ -7,9 +7,12 @@ v0.1.412.
 
 - The ticket on the desk (`seating/just-dna-lite/pm-winternewt/ticket`) could not be joined: its account, seat-26, was
   already in this machine's pool with a key the server refuses. The watchdog claimed the spare seat-29 instead. The
-  ticket still waits on the desk, for the desk's secretary to clear.
+  secretary cleared the ticket and marked seat-29 as this seat (654843905).
+- Introduced to the other side's lead through the genie embassy (654843863), asking whether it claims the 0.14
+  adoption; the answer comes back through the secretary. The same was asked of lead-winternewt (654843464).
 - The pypi watcher cannot fire: neither just-dna-lite nor just-dna-pipelines is on PyPI (404, 2026-12-25). Releases
-  are GitHub releases with installers. The seat table is the seat-builder's to change.
+  are GitHub releases with installers. The seat-builder was asked to watch those instead
+  (654843453).
 
 ## Scope being sized
 
@@ -18,7 +21,7 @@ v0.1.412.
 - **The 0.14 adoption** (format, compiler, enricher 0.14 with registry 0.44): ledgers opened as drafts,
   `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`. Unclaimed. The larger rows are
   `meta_rules.parquet` and matching by species and build. Upstream's estimate for the cut, as the correspondence seat
-  noted it: not before about 29 December, more likely early January.
+  noted it: not before about 29 December, more likely early January. The second probe's pipelines half is still to come.
 
 ## Ledgers
 
@@ -27,7 +30,8 @@ Format 0.12 and 0.13, registry 0.42 and 0.43: every row filled by lead-winternew
 ## Open
 
 - **The strategy interview**: its first question goes to the person in this seating's report. `docs/STRATEGY.md`
-  starts from the answer.
+  starts from the answer. Asked in chat 2026-12-25: whom the app serves first when needs conflict, people reading
+  their own genome (the default), module authors, or workshops. Goes to the desk if the person turns away.
 - **First three surveys**, unattended, not started: OpenCRAVAT, PharmCAT, Personal-Genome-Pipeline. Start from the
   paper's Table S7 (`docs/manuscript/v0.8/`), read 2026-10-10. `docs/LANDSCAPE.md` starts with the first.
 

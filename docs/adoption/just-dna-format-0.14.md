@@ -18,5 +18,9 @@ calls the note complete. Nobody has claimed this adoption. Nothing here is built
 | 9 | `gwas_summary_stats.parquet` (RM609) | open, to size | a new optional table; nothing shows it |
 | 10 | Rat and zebrafish are in our species list and not in the format's table | open, for the leads | upstream asks whether we need either. Our list holds them only because the sample form offers them |
 
-Preview probe: `correspondence-winternewt`'s, recorded in its notes (`docs/seats/CORRESPONDENCE_WINTERNEWT_NOTES.md`):
-on 242dc246 it traced no failure to the preview; three timeouts were not rerun to a pass.
+Preview probes, both `correspondence-winternewt`'s (details in `docs/seats/CORRESPONDENCE_WINTERNEWT_NOTES.md`):
+
+- First, on compiler 242dc246: no failure traced to the preview. Needed a version override.
+- Second, on compiler 1e5eeb3e with registry 36f1858 (reported 2026-12-25): the pair installs together with no override.
+  Root suite 963 passed, 6 failed, 13 skipped, none of the six traced to upstream; the three timeouts of the first
+  probe passed. The pipelines suite had not finished when this was written.
