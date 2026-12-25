@@ -14,6 +14,7 @@ Scoring takes seconds to minutes per score, so the scored rows are cached beside
 (`module_prs/<module>.json`), keyed on the normalized file and the declared ids.
 """
 
+import functools
 import importlib.metadata
 import json
 import os
@@ -277,12 +278,24 @@ def partial_file(normalized: Path) -> str:
     restoration read 99.9 % of PGS000018 "matched" and got confident percentiles for sums that were mostly the
     reference genome's (docs/EXOMES.md). Both kinds are scored on what they hold and judged by one rule,
     `chip_percentile`.
+
+    The measurement reads the parquet's distinct positions, so it is kept per file as on disk
+    (`_measured_partial_file`): the chunked scoring path asks once per chunk and pays once per sample.
     """
     if chip_refusal(normalized.with_name(VCF_FACET_NAME)):
         return "chip"
     if not normalized.exists():       # nothing to measure, and nothing to score either
         return ""
-    return "" if callset_scope(normalized)[0] == CallsetScope.WGS else "targeted"
+    stat = normalized.stat()
+    return _measured_partial_file(str(normalized), stat.st_size, stat.st_mtime_ns)
+
+
+@functools.lru_cache(maxsize=64)
+def _measured_partial_file(normalized: str, size: int, mtime_ns: int) -> str:
+    """`partial_file`'s measurement, made once per file as it is on disk (*size* and *mtime_ns* are the key): it
+    reads every distinct position of the parquet, and scoring asks once per chunk of ids, a report once per
+    section."""
+    return "" if callset_scope(Path(normalized))[0] == CallsetScope.WGS else "targeted"
 
 
 def restores_reference(normalized: Path) -> bool:

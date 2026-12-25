@@ -116,7 +116,7 @@ the agent session that started it ends, and a later session can still ask about 
 
 ### One heavy job at a time
 
-Annotations, polygenic scores, comparisons, predictions, ancestry runs, VCF exports and module builds are heavy
+Annotations, polygenic scores, comparisons, predictions, ancestry runs, kinship runs, VCF exports and module builds are heavy
 jobs: each reads whole genomes or holds gigabytes of memory. They share one queue. A heavy job starts when fewer
 than `JUST_DNA_MAX_HEAVY_JOBS` (default 1) heavy jobs are ahead of it, in the order they were started; until then
 its status is `queued` and the job says where it stands:

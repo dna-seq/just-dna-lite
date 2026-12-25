@@ -46,9 +46,11 @@ UNFINISHED_SAMPLE: frozenset[str] = frozenset({"queued", "preparing", "running"}
 #: 3.3 GB and every core for minutes a variant; `vcf_export` reads every call of a genome (it once held 48 GB);
 #: `ancestry` and `comparison` each read whole samples and hold a core for minutes; `module_build` resolves a spec
 #: against the Ensembl snapshot in DuckDB (not measured: counted as heavy to stay safe).
+#: `kinship` reads every member's whole normalized file, one after another, and compares each pair (seconds a
+#: genome; its memory is not measured: counted as heavy to stay safe).
 #: `download` only waits on the network, so it neither waits nor makes another job wait.
 HEAVY_KINDS: frozenset[str] = frozenset(
-    {"annotation", "comparison", "prs", "prediction", "module_build", "vcf_export", "ancestry"})
+    {"annotation", "comparison", "prs", "prediction", "module_build", "vcf_export", "ancestry", "kinship"})
 MAX_HEAVY_JOBS_ENV = "JUST_DNA_MAX_HEAVY_JOBS"
 DEFAULT_MAX_HEAVY_JOBS = 1
 #: How often a waiting job looks again (`JUST_DNA_JOB_POLL_SECONDS` overrides, for tests).

@@ -560,3 +560,19 @@ def test_a_modules_own_scores_and_a_runs_requested_ones_take_the_chunked_path(tm
     whole = module_prs_for_report(interrupted, "big_panel", _pgs([{**CAD, "pgs_id": i} for i in ids]), "EUR", retry)
     assert retry.calls == [ids[20:40]] and [r["status"] for r in whole] == ["assessed"] * 45
     assert (interrupted / MODULE_PRS_DIRNAME / "big_panel.json").exists()
+
+
+def test_the_partial_file_verdict_is_measured_once_per_file_however_often_it_is_asked(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The measurement reads every distinct position of the parquet; chunked scoring asks once per chunk."""
+    sample = _sample(tmp_path)
+    normalized = sample / "user_vcf_normalized.parquet"
+    measured: list[Path] = []
+    real = module_prs.callset_scope
+    monkeypatch.setattr(module_prs, "callset_scope", lambda path: measured.append(path) or real(path))
+    module_prs._measured_partial_file.cache_clear()
+    answers = {module_prs.partial_file(normalized) for _ in range(5)}
+    assert answers == {"targeted"} and measured == [normalized]                  # one position is no whole genome
+    assert not module_prs.restores_reference(normalized) and len(measured) == 1
+    pl.DataFrame({"chrom": ["1", "2"], "start": [1, 2]}).write_parquet(normalized)   # the file changed: measured again
+    assert module_prs.partial_file(normalized) == "targeted" and len(measured) == 2

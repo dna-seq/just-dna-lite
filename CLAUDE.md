@@ -257,7 +257,9 @@ just-prs and its reference distributions; the ancestry is stored and must match)
 and two cohorts never overwrite each other (`requested_prs.json` is keyed on its whole id set). **Scoring is
 bounded** (Anton, 2026-12-25: never "hundreds of PRS-es together to overflow memory"): `score_ids_cached` is the one
 path every scoring takes (a PRS job, a module's own scores at report time, `annotate --pgs`), in chunks of
-`prs_files.prs_chunk_size()` ids (`JUST_DNA_PRS_CHUNK_SIZE`, 20), each id cached before the next chunk starts; a chunk
+`prs_files.prs_chunk_size()` ids (`JUST_DNA_PRS_CHUNK_SIZE`, 20), each id cached before the next chunk starts
+(`partial_file`'s measurement, which reads the parquet's distinct positions, is kept per file as on disk, so the
+chunks of one sample pay for it once: `_measured_partial_file`); a chunk
 that raises costs only its own ids, named in `ScoredIds.failed` with the error (apart from `unscored`, the scorer's
 own answer) and shown as "scoring failed: the score files or reference distributions could not be read", in the
 report as in the job's entry, never as "not scored for this file", which reads as the sample's doing; the module's
@@ -515,7 +517,7 @@ Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it
   server records the pid in `worker.pid` rather than rewriting it. State lives on disk so a stdio
   server restarted by the next client session can still report on an earlier job.
 - **One queue for heavy jobs** (`lite_mcp.turn`; Anton, 2026-12-25). A job of a kind in `turn.HEAVY_KINDS`
-  (annotation, prs, comparison, prediction, ancestry, vcf_export, module_build: each reads whole genomes or holds
+  (annotation, prs, comparison, prediction, ancestry, kinship, vcf_export, module_build: each reads whole genomes or holds
   gigabytes; `download` only waits on the network and is not one) starts when fewer than `JUST_DNA_MAX_HEAVY_JOBS`
   (default 1) heavy jobs are ahead of it: those running, and those recorded earlier that still wait. Until then it stays
   `queued` and its process writes `queue_position` (1 = next) and `queued_behind` (job ids) to `job.json` whenever they

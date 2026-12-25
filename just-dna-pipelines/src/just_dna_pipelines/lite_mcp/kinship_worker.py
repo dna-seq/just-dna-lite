@@ -9,7 +9,6 @@ then ``partial``.
 
 from __future__ import annotations
 
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -27,7 +26,6 @@ def run_kinship(job_dir: Path) -> JobRecord:
     if record.kind != "kinship" or record.kinship is None:
         raise ValueError(f"job {record.job_id} is not a kinship job")
     request = record.kinship
-    record.pid = os.getpid()
     record.status = "running"
     record.started_at = utc_now()
     run_samples = [s for s in record.samples if s.status != "skipped"]
