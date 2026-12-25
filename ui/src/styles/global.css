@@ -223,7 +223,9 @@ body { background: var(--tint); }
     background: var(--teal);
   }
 }
-.ui.tabular.menu.sample-tabs { border-bottom: 2px solid var(--teal); }
+/* The tabs wrap at every width: kept on one row over 900 px, six or seven of them ran past the panel up to a
+   1,280 px window (the writer's paper screenshots, 2026-12-25). */
+.ui.tabular.menu.sample-tabs { border-bottom: 2px solid var(--teal); flex-wrap: wrap; row-gap: 4px; }
 .ui.tabular.menu.sample-tabs .item {
   background: #f3f4f5;
   margin-right: 4px;
@@ -331,9 +333,11 @@ body { background: var(--tint); }
 .about-table.ui.definition.table td:first-child { width: 14rem; }
 .about-table textarea { width: 100%; }
 .members-table.ui.table td, .members-table.ui.table th { vertical-align: middle; }
+/* Between a phone's cards and a wide window the eight columns need the room their padding took. */
+@media (min-width: 768px) and (max-width: 1100px) { .members-table.ui.table td, .members-table.ui.table th { padding-left: 0.35em; padding-right: 0.35em; } .members-table .row-actions .ui.button { white-space: normal; margin-left: 0; padding-left: 0.4em; padding-right: 0.4em; } }
 .file-cell { overflow-wrap: anywhere; font-size: 0.92rem; }
-.row-actions { white-space: nowrap; text-align: right; }
-.row-actions .ui.button { margin: 0 0 0 4px; }
+.row-actions { text-align: right; }
+.row-actions .ui.button { margin: 2px 0 2px 4px; white-space: nowrap; }
 .actions .spacer { flex: 1; }
 .add-samples.ui.segment { border-radius: var(--round); margin-top: 12px; }
 .add-samples-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }

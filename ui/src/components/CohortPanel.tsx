@@ -793,6 +793,7 @@ function AboutCohort(props: ViewProps & {
         )}
       </Show>
       <Show when={props.allIds.length > 0} fallback={<p class="muted">No sample yet. Add samples to compare them.</p>}>
+        <div class="table-scroll-x">
         <table class="ui very basic table members-table phone-labelled">
           <thead>
             <tr><th>Sample</th><th>File</th><th>Genome</th><th>Sex</th><th>Licence</th><th>Modules</th><th>Where</th><th /></tr>
@@ -848,6 +849,7 @@ function AboutCohort(props: ViewProps & {
             </For>
           </tbody>
         </table>
+        </div>
       </Show>
       <Show when={props.pending.length > 0 || props.download}>
         <div class="ui message download-strip" classList={{ warning: props.pending.length > 0 && !props.downloading }}>
