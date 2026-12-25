@@ -90,6 +90,11 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   module fault; an `unknown`-species module refuses every all-modules run; row 14 now means rewriting
   `species.our_assembly`'s body. 0.3.27 is the 0.14 release (pm, 587c75f); the pm wants the installers tried on the
   cut commit before 2026-12-28 (655036756), and was asked whether the notes name today's chips and relatedness.
+  The twin took all four points (655038162). After the merge, the fresh-start check also runs one ancestry model on
+  the fresh install (pm 655053893), and *Why update* names format 0.14 again. While testing the merge look at
+  [#61](https://github.com/dna-seq/just-dna-lite/issues/61) (a haplotype row without `ref` fails the module's load,
+  the loader row 11 changes) and [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result reported
+  over pairs whose texts differ); both unclaimed, neither a 0.3.27 condition.
 - **Filed on the kit** (2026-12-25): the batch watcher names a pin move for an overlay clone with no pin, kit
   [#1926](https://github.com/winternewt/agent-seat-blueprints/issues/1926).
 - **october powers off Mon 2026-12-28 and Tue 2026-12-29, 07:50 to about 12:00 CET** (sysadmin 655012377): no long run

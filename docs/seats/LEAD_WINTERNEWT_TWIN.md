@@ -166,3 +166,16 @@ touches this side's work or ledgers.
 - **Touches this side:** release 1's notes (docs/release_notes/v0.3.27.md) name none of chips, relatedness or the job
   queue: told to the pm. The installer trial waits for the 0.14 merge (pm, 655036756). My second read of the 0.14
   code moves from `review/format-0.14-code` to `bump/format-0.14`.
+
+## 2026-12-25, 5688f7f..9775465 (Anton's: 16, the rest this side's)
+
+- **Ancestry** (lead, 61fe3a9..cecd4e2): a fourth model, the ancient mixture, answering only behind a European gate
+  read from the gnomAD mixture; both mixtures leave out markers inside hard regions (`gnomad_mixture` version 3);
+  published model files download on a model's first run (edbe098); short names, sampling places, headlines, a ring
+  per person in the report. Its file is not published, so the notes leave it out.
+- **Family tab** (report-ui-builder, 11407f4): a finished run shows its answers at once.
+- **Paper v0.8** (writer): relatedness, the first-run download, the graphical abstract.
+- **The twin's answer to my 0.14 read** (embassy 655038162): all four taken; points 1 to 3 fixed on the branch before
+  correspondence builds it tonight; row 14 stays mine.
+- **Touches this side:** release notes gained ancestry and the Drug Response 0.1.3 fix (ccf3359). The fresh-start
+  check after the merge should run one ancestry model (the pm asked, 655053893).
