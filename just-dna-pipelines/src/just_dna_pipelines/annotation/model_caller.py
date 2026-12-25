@@ -43,10 +43,10 @@ from just_dna_format.vrs import normalize_chrom
 from pydantic import BaseModel
 
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo, ModuleTable, scan_module_table
+from just_dna_pipelines.annotation.indel_spelling import is_structural_allele
 from just_dna_pipelines.annotation.phenotype_caller import (
     GeneDefinition,
     SiteEvidence,
-    _is_structural_allele,
     gather_site_evidence,
 )
 from just_dna_pipelines.annotation.restoration import RestorationContext
@@ -275,7 +275,7 @@ def _unreadable_terms(definition: ModelDefinition) -> Optional[str]:
     if haploid:
         return ("the model reads a position on a sex chromosome or the mitochondrial genome "
                 f"({', '.join(haploid)}), and the module format does not say how one copy is counted there")
-    symbolic = [t.name for t in definition.terms if _is_structural_allele(t.effect_allele)]
+    symbolic = [t.name for t in definition.terms if is_structural_allele(t.effect_allele)]
     if symbolic:
         return f"the model counts a structural allele a small-variant file cannot show: {', '.join(symbolic)}"
     unlisted = [f"{t.effect_allele} at {t.name} (the module lists {', '.join([t.ref, *t.alts])})"

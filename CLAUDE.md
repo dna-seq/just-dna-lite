@@ -693,6 +693,25 @@ was lost in the report, not here.
   together.
 - **The position join requires `ref` agreement** where the module states one. Without it `G>A` matched
   `GTGTCT>A` at the same locus (6 of 9 "pathogenic" findings on one sample were that).
+- **An indel the file spells at another position is read at the module's** (`annotation/indel_spelling.py`,
+  2026-12-25). Inside a repeat one deletion has several spellings (the dog's ABCB1 deletion: `14:13726593 GCTAT>G`
+  left-aligned, `14:13726595 TATCT>T` two bases on), and position plus `ref` saw one of them: the carrier read as
+  not listed, and on a whole-genome file was then inferred as reference. `compare_events` is the one definition,
+  for this engine and the phenotype caller: both spellings applied to the reference the two `ref` strings give, no
+  FASTA; `same` only when the results are equal whatever the bases neither names, `different` on a contradiction,
+  `unproven` otherwise (the same letters some bases on are not proof: one T removed at 100 and at 108 are two
+  changes unless everything between is T). `find_respellings` collects only the sample's indel records within
+  `INDEL_WINDOW_BP` (10) of a module indel site (an equi-join on the windows, never the sample), and
+  `window_verdict` reads exactly one record shown to be the event; two candidates (`not_unique`) or one only
+  possible (`not_shown`) are refused and logged. A respelled record is added at the module's position in the
+  module's spelling (`with_respellings`; `file_start`, `file_ref`, `file_alt`, `file_genotype` keep the file's
+  own, and the columns exist only in an output that has such a row), so the join, the `ref` agreement and the
+  sort below are untouched; the report row says "As your file writes it". **No site whose event was seen is
+  restored** (`restored_rows(seen_elsewhere=Respellings.sites)`): read, refused, or only among the records the
+  quality filter dropped (`set_aside`, found when the run passes its dropped calls). `site_coverage(respellings=)`
+  counts them as `other_genotype`, `nearby_indel_unresolved` and `quality_filtered`. SNV sites are never looked
+  for elsewhere. Not covered: `site_genotypes` (a comparison's outer join) and the phenotype caller still infer
+  reference where only a dropped record is the event. Tests: `just-dna-pipelines/tests/test_indel_respelling.py`.
 - **Contigs go through `just_dna_format.vrs.normalize_chrom`**, mapped over distinct contigs as one
   vectorized replace. A `^chr` strip turns `chrM` into `M` and silently drops all mtDNA.
 - **The rsid join explodes semicolon-separated VCF IDs** (`_vcf_rsid_join_keys` → `_rsid_join_key`,
@@ -735,8 +754,8 @@ table said "reference in every version"), its pairs anchor at `module-<name>-pai
 section's `module-<name>`, and the provenance table names it once. Tests:
 `tests/test_longevitymap_v2_routing.py`. Both combiners are read; phase
 comes from `GT` `|` plus an equal non-null `PS` (already in the normalized parquet when the VCF has it,
-so do not add it to normalization); an indel site also matches its event respelled within 10 bp (the same trimmed letters, or, for a shift inside a repeat, two spellings that turn the reference into the same sequence, proven from their own `ref` strings: `_same_event`; CYP2C9 *25 has eight placements), and a
-non-unique window is `no_call`, never restored. Diploid only. **A haplotype may carry "either letter" at a position** (CPIC marks CYP2C19 *2 with `R`, A or G, at rs3758581, SLCO1B1 *45 with `Y` at rs4149056). The format refuses an ambiguity letter, so a module writes it as **two lines for one haplotype and position**, and the loader folds them into the caller's own spelling, `[AG]` (`phenotype_caller.either_allele`, `either_letters`, `_with_alternative`), only where every line at the site has the same one-base `ref` (an `A>G` and a deletion `AT>A` on one anchor are two events). That copy may show any of the letters, the position never names the haplotype, a deleted copy beside it is still compared through `_fits_letter`, and `_markers_seen` counts such a haplotype among a letter's carriers. A bare IUPAC letter in a table is **not** read as either (`D` is how some sources spell a deletion); a position a haplotype does not list at all is still the reference letter (`_allele_at`), which is how a dropped `R` refuses a *2 carrier who is G/G there (found 2026-12-24). A `<DEL:n>` allele is read from coverage only when its span is longer than the restoration flank: a shorter stretch without calls is ordinary, so it settles nothing and the pair stays unconfirmed (statin 0.3.0's one-base CYP2C9 *6 was read as deleted on both copies, 2026-12-23). **A no_call site is a wildcard except where the module marks it
+so do not add it to normalization); an indel site also matches its event respelled within 10 bp, by the per-position engine's own definition (`indel_spelling`: shown to be the same change, as CYP2C9 *25's ten bases at any of eight placements are; the same letters some bases on are not enough, and once read a T removed 8 bases on as the site's; a record found by the site's rsID still needs only the letters), and a
+window with two candidates or one unproven is `no_call`, never restored. Diploid only. **A haplotype may carry "either letter" at a position** (CPIC marks CYP2C19 *2 with `R`, A or G, at rs3758581, SLCO1B1 *45 with `Y` at rs4149056). The format refuses an ambiguity letter, so a module writes it as **two lines for one haplotype and position**, and the loader folds them into the caller's own spelling, `[AG]` (`phenotype_caller.either_allele`, `either_letters`, `_with_alternative`), only where every line at the site has the same one-base `ref` (an `A>G` and a deletion `AT>A` on one anchor are two events). That copy may show any of the letters, the position never names the haplotype, a deleted copy beside it is still compared through `_fits_letter`, and `_markers_seen` counts such a haplotype among a letter's carriers. A bare IUPAC letter in a table is **not** read as either (`D` is how some sources spell a deletion); a position a haplotype does not list at all is still the reference letter (`_allele_at`), which is how a dropped `R` refuses a *2 carrier who is G/G there (found 2026-12-24). A `<DEL:n>` allele is read from coverage only when its span is longer than the restoration flank: a shorter stretch without calls is ordinary, so it settles nothing and the pair stays unconfirmed (statin 0.3.0's one-base CYP2C9 *6 was read as deleted on both copies, 2026-12-23). **A no_call site is a wildcard except where the module marks it
 `requires_callable`** (issue 48): `call_gene` then tries every genotype the gene's alleles allow there, and when the
 answers differ the gene is `not_assessable` with no pair, label or drug row, naming the site in `undecided_sites` (a new
 parquet column; the report says the file has no reading there). CYP2C19 with rs3758581 unread fitted *1/*2 and three
@@ -862,6 +881,8 @@ person. **No on/off flag**: `RestorationContext.enabled` measures the callset. G
   Not a callability proof, so restored rows render with an `inferred` badge. Never merge the two
   categories.
 - Not an expansion member (`locus_count > 1`, plus the pre-0.6 `ref` guard). Not `requires_callable`.
+- Not an indel site whose event the file writes under another spelling within 10 bp (`indel_spelling`, see
+  "Annotation engine"): that record is the observation, whether it was read, refused or dropped by the filter.
 - Not a pathogenic assertion (`PATHOGENIC_TIERS` on the effective `clin_sig`, else the legacy `pathogenic`
   boolean): ClinVar never calls the reference genotype pathogenic, so such a hom-ref row is a misspelled indel.
   Cancer 2.0.2, cardio 2.0.2 and pathogenic 2.0.0 carry 150, 65 and 403 of them (one locus, one `ref`, so
@@ -921,7 +942,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   (`coverage_note.html.j2`, RM14 item 6; the sentence stays visible, never inside the *How to read this section*
   fold, where a curator took 23 variants for unaccounted, 2026-12-23). The engine counts distinct `(chrom, start)` with
   `restoration.site_coverage` and keeps it on `ModuleOutputMapping.coverage`; each position not read falls
-  to the first of `COVERAGE_REASONS` (a call with another genotype, a quality-filtered call, restoration off,
+  to the first of `COVERAGE_REASONS` (a call with another genotype, an indel nearby that may be this one, a quality-filtered call, restoration off,
   no authored hom-ref row, an expansion member, the mask or `requires_callable`, no call within the flank),
   else `unexplained`; `report_logic.COVERAGE_REASON_TEXT` words them. A module without coordinates has
   none. On Anton's genome Big Five 3.0.0 reads 1,519 of 1,569 (2, 8, 30, 10, 0 unexplained). Tests:

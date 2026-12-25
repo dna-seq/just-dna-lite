@@ -44,6 +44,7 @@ from just_dna_pipelines.annotation.hf_modules import (
 )
 from just_dna_pipelines.annotation.module_prs import ancestry_people, module_prs_for_report, requested_prs_rows, score_meaning
 from just_dna_pipelines.annotation.phenotype_caller import either_letters, load_phenotype_definition
+from just_dna_pipelines.annotation.indel_spelling import FILE_ALT, FILE_REF, FILE_START
 from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_CALLED,
     EVIDENCE_COLUMN,
@@ -2718,6 +2719,9 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         # sequenced one carry different weight and the reader has to be able to see which is which.
         "restored": row.get(EVIDENCE_COLUMN) == EVIDENCE_RESTORED,
         "restored_flank_bp": row.get(FLANK_COLUMN),
+        # The record as the file wrote it, when the engine read this insertion or deletion from another
+        # spelling of it (`indel_spelling`); the row itself shows the module's spelling. None otherwise.
+        "file_spelling": file_spelling(row),
         # The caller's own numbers for a read genotype, and why a reading is weak (`caller_confidence`).
         "caller": caller_confidence(row),
         # How many loci the authored key resolved onto (format 0.6, RM87 — `locus_count`, stamped by
@@ -4702,12 +4706,21 @@ def _shareable_source(url: str, info: Optional[ModuleInfo] = None, version: str 
     return url
 
 
+def file_spelling(row: dict) -> Optional[str]:
+    """How the file wrote a record the engine read at this row's position under the module's spelling
+    (`chrom:position ref>alt`), or None for a row read as the file wrote it."""
+    if row.get(FILE_START) is None:
+        return None
+    return f"{row.get('chrom')}:{row[FILE_START]} {row.get(FILE_REF)}>{(row.get(FILE_ALT) or '').replace('|', ',')}"
+
+
 #: Why a module position has no row, for a reader (keys: `restoration.COVERAGE_REASONS`).
 COVERAGE_REASON_TEXT: dict[str, str] = {
     # Plain words for a reader with no genetics background (the maintainer, 2026-12-13, of the Big Five
     # 3.1.0 report: "Will a normal non-bioinformatics user understand it?"; just-dna-curation's wording).
     # No "call", "position", "quality filter" or "map".
     "other_genotype": "your DNA has a version of this variant that the module has no information about",
+    "nearby_indel_unresolved": "your file has a change of the same kind a few letters away, and it could not be told whether it is this one",
     "quality_filtered": "your DNA was read here, but not clearly enough to trust the result",
     "restoration_off": "your test gave no result here, and with this kind of file no result cannot be taken to mean the common version",
     "no_reference_row": "your test gave no result here, which usually means the common version, but the module says nothing about the common version",
