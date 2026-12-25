@@ -1,10 +1,11 @@
 {# RM16 (Anton, 2026-12-16): the polygenic scores this module declares in its own pgs.parquet, scored for this
    file (`module_prs`), in a table of their own after the module's per-variant rows and never added to them. #}
+{% set asked = pgs_mod and (pgs_mod.pgs_scores or []) | selectattr("requested", "defined") | list | length > 0 %}
 {% if pgs_mod and pgs_mod.pgs_compare %}
 {# A comparison: a score once, a column per person (`compare_report.compare_scores`). #}
-<h3 class="module-group" id="module-{{ pgs_mod.module_name }}-pgs">Polygenic scores this module selects · {{ pgs_mod.pgs_compare | length }}</h3>
+<h3 class="module-group" id="module-{{ pgs_mod.module_name }}-pgs">Polygenic scores{% if not asked %} this module selects{% endif %} · {{ pgs_mod.pgs_compare | length }}</h3>
 <p class="section-intro">
-    The module's authors chose these published polygenic scores for its traits. Each adds up many small effects
+    {% if asked %}These are published polygenic scores for traits this module covers, some or all of them added when this report was made.{% else %}The module's authors chose these published polygenic scores for its traits.{% endif %} Each adds up many small effects
     across the genome and places a person's total among people in a reference group: a percentile of 80 means a
     higher score than 80 in 100 people there. A percentile is a comparison, not a diagnosis, and it is kept apart
     from the variant results above. Each person is placed among the reference group named under their percentile.
@@ -41,9 +42,9 @@
 </figure>
 {% endfor %}
 {% elif pgs_mod and pgs_mod.pgs_scores %}
-<h3 class="module-group" id="module-{{ pgs_mod.module_name }}-pgs">Polygenic scores this module selects · {{ pgs_mod.pgs_scores | length }}</h3>
+<h3 class="module-group" id="module-{{ pgs_mod.module_name }}-pgs">Polygenic scores{% if not asked %} this module selects{% endif %} · {{ pgs_mod.pgs_scores | length }}</h3>
 <p class="section-intro">
-    The module's authors chose these published polygenic scores for its traits. Each adds up many small effects
+    {% if asked %}These are published polygenic scores for traits this module covers, some or all of them added when this report was made.{% else %}The module's authors chose these published polygenic scores for its traits.{% endif %} Each adds up many small effects
     across the genome and places your total among people in a reference group: a percentile of 80 means a higher
     score than 80 in 100 people there. A percentile is a comparison, not a diagnosis, and it is kept apart from the
     variant results above.

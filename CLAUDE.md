@@ -1139,6 +1139,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   A link in one person's block opens the row on that person with their column in view (`linkPerson`,
   `openRowOnPerson`; `scripts/report_links_land.py` clicks a sample of them). `--pgs ID` (repeatable) scores PGS
   Catalog ids for everyone. A paper with no PubMed id is linked and counted by its DOI.
+- **A score a run asks for (`--pgs`) stands in the section of the module about its trait** (Anton, 2026-12-25: "Why the
+  fuck PRSs are done separately from modules in a separate tab"): `report_logic.place_requested_scores` gives it to the
+  module whose lead table has the most positions on a PGS Catalog trait id of the score (the module's own table, so
+  everyone in a comparison agrees), marked `requested`, with the module's distribution charts in a comparison. The
+  *Polygenic scores* tab keeps what no module covers and the web UI's checkpoint. A section with scores links to them
+  under its heading. `plain_module_title` keeps "Your genes and ..." out of tabs and headings.
 - **Under 600 px every variant row is a card** (a report and a comparison alike, CSS only): gene and tier, then the genotype,
   the finding, the effect and the evidence, each cell naming itself from its `data-label` since the header is hidden; in a
   comparison each person's cells follow their name, the shared Evidence last, and the opened details stack each label over

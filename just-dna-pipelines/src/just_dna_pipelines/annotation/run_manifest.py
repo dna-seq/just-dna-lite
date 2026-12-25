@@ -151,6 +151,8 @@ def _score_record(module: str, score: dict) -> dict:
         "curation_status": score.get("curation_status"),
         "higher_means": score.get("higher_means") if score.get("curated") else None,
         "research_tier": score.get("research_tier"),
+        # Asked for by the run (`--pgs`) and shown here for its trait, not declared by the module.
+        "requested": bool(score.get("requested")),
     }
 
 

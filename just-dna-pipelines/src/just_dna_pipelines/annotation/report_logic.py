@@ -47,7 +47,9 @@ from just_dna_pipelines.annotation.module_prs import (
     chip_rows,
     module_prs_for_report,
     requested_prs_rows,
+    requested_score_views,
     score_meaning,
+    score_trait_ids,
 )
 from just_dna_pipelines.annotation.phenotype_caller import either_letters, load_phenotype_definition
 from just_dna_pipelines.annotation.indel_spelling import FILE_ALT, FILE_REF, FILE_START
@@ -5370,6 +5372,48 @@ def module_pgs_scores(sample_dir: Path, module: str, info: Optional[ModuleInfo],
     return module_prs_for_report(sample_dir, module, lf.collect() if lf is not None else None, superpopulation)
 
 
+def module_trait_positions(module: str, info: Optional[ModuleInfo]) -> dict[str, int]:
+    """How many positions of the module's lead table state each trait id. The module's own table, never one
+    person's matched rows, so a comparison files a score under the same module for everyone."""
+    if info is None:
+        return {}
+    lf = scan_module_table(module, ModuleTable.LEAD, module_info=info)
+    names = lf.collect_schema().names()
+    key = next((c for c in ("variant_key", "rsid") if c in names), None)
+    if key is None or "trait_efo_id" not in names:
+        return {}
+    counts: dict[str, int] = {}
+    for row in lf.select(key, "trait_efo_id").unique().collect().iter_rows(named=True):
+        for trait in _row_trait_ids(row):
+            counts[trait] = counts.get(trait, 0) + 1
+    return counts
+
+
+def place_requested_scores(sections: list[dict], module_infos: dict[str, ModuleInfo], views: list[dict]) -> set[str]:
+    """Put each requested score into the section of the module about its trait, in place, and return the ids placed.
+
+    A score apart from the module on its trait is not found: Anton looked for the intelligence scores in the
+    cognitive module's tab, and they stood in one of their own (2026-12-25). The module is the one with the most
+    positions on a trait id the score has; a score no module covers keeps the polygenic scores section, and one the
+    module declares itself stays the module's.
+    """
+    if not views:
+        return set()
+    covers = [(s, module_trait_positions(s["module_name"], module_infos.get(s["module_name"]))) for s in sections]
+    placed: set[str] = set()
+    for view in views:
+        ranked = [(sum(counts.get(t, 0) for t in view["trait_efo_ids"]), s) for s, counts in covers]
+        best = max(ranked, key=lambda r: r[0], default=(0, None))
+        if not best[0]:
+            continue
+        section = best[1]
+        placed.add(view["pgs_id"])
+        if all(v["pgs_id"] != view["pgs_id"] for v in section["pgs_scores"]):
+            section["pgs_scores"].append(view)
+            link_scores_to_sections(section["module_name"], section.get("groups"), [view])
+    return placed
+
+
 def _row_trait_ids(row: dict) -> set[str]:
     value = row.get("trait_efo_id") or []
     return {t.strip() for t in (re.split(r"[;,|\s]+", value) if isinstance(value, str) else value) if t and t.strip()}
@@ -5624,6 +5668,10 @@ def build_report_context(
             section["pgs_scores"] = [] if "prs" in off else module_pgs_scores(
                 modules_dir.parent, section["module_name"], module_infos.get(section["module_name"]), superpopulation)
             link_scores_to_sections(section["module_name"], section.get("groups"), section["pgs_scores"])
+        requested = [] if "prs" in off else requested_prs_rows(modules_dir.parent, pgs_ids or [], superpopulation)
+        placed_scores = place_requested_scores(
+            ([longevity_data] if longevity_data else []) + other_modules_data, module_infos,
+            requested_score_views(requested, score_trait_ids([r["pgs_id"] for r in requested]), superpopulation))
 
         # Phenotype modules are named in the provenance table too, so a saved report ties a phenotype
         # call to the module bytes behind it exactly as a variant module.
@@ -5684,9 +5732,10 @@ def build_report_context(
             module_display_names=MODULE_DISPLAY_NAMES,
             umami_script_tag=umami_script_tag(),
             # The sample's directory holds `modules/` and the PRS checkpoint side by side.
-            prs_traits=build_prs_section([] if "prs" in off else merge_prs_rows(
-                load_prs_results(modules_dir.parent),
-                requested_prs_rows(modules_dir.parent, pgs_ids or [], superpopulation))),
+            # A score standing in a module's section is not shown a second time.
+            prs_traits=build_prs_section([] if "prs" in off else [
+                r for r in merge_prs_rows(load_prs_results(modules_dir.parent), requested)
+                if str(r.get("pgs_id") or "").strip().upper() not in placed_scores]),
             # Empty for a human sample; else the species in words and what the report leaves out for it.
             other_species=other_species,
             # Empty unless the sample's file is a genotyping-chip export: then nothing is inferred, and the

@@ -18,9 +18,11 @@ from just_dna_pipelines.annotation.module_prs import (
     module_prs_for_report,
     module_prs_view,
     requested_prs_rows,
+    requested_score_views,
     scored_rows,
 )
-from just_dna_pipelines.annotation.report_logic import build_prs_section, merge_prs_rows
+from just_dna_pipelines.annotation.hf_modules import ModuleInfo
+from just_dna_pipelines.annotation.report_logic import build_prs_section, merge_prs_rows, place_requested_scores
 from just_dna_pipelines.prs_files import normalize_pgs_ids
 
 
@@ -163,6 +165,32 @@ def test_requested_scores_are_scored_cached_and_reach_the_prs_section(tmp_path: 
     section = {s["pgs_id"]: s for t in build_prs_section(merged) for s in t["scores"]}
     assert section["PGS000018"]["percentile"] == "43" and section["PGS000018"]["curated"] is True
     assert section["PGS000999"]["reliable"] is False and section["PGS000999"]["caveat"] == "not scored for this file"
+
+
+def test_a_requested_score_stands_in_the_section_of_the_module_about_its_trait(tmp_path: Path, monkeypatch) -> None:
+    """Anton, 2026-12-25, of intelligence scores in a tab of their own: "Why do not i see prses in intelligence report?" """
+    traits = {"thinking": ["EFO_0004337"] * 3 + ["EFO_0011015"], "sleep": ["EFO_0004337", "EFO_1"], "plain": [None]}
+    infos = {}
+    for name, ids in traits.items():
+        lead = tmp_path / f"{name}.parquet"
+        pl.DataFrame({"variant_key": [f"rs{i}" for i in range(len(ids))], "trait_efo_id": ids},
+                     schema={"variant_key": pl.String, "trait_efo_id": pl.String}).write_parquet(lead)
+        infos[name] = ModuleInfo(name=name, repo_id="local", path=str(tmp_path), lead_url=str(lead))
+    sections = [{"module_name": n, "pgs_scores": [], "groups": None} for n in ("sleep", "thinking", "plain")]
+    sections[1]["pgs_scores"] = [{"pgs_id": "PGS000002", "trait": "declared"}]
+    sample = _sample(tmp_path)
+    rows = requested_prs_rows(sample, ["PGS000001", "PGS000002", "PGS000003", "PGS000999"], "EUR",
+                              lambda n, ids, a: [_scored(i, percentile=43.14) for i in ids if i != "PGS000999"])
+    views = requested_score_views(rows, {"PGS000001": ["EFO_0004337"], "PGS000002": ["EFO_0004337"],
+                                         "PGS000003": ["EFO_height"], "PGS000999": ["EFO_0004337"]}, "EUR")
+    assert place_requested_scores(sections, infos, views) == {"PGS000001", "PGS000002", "PGS000999"}
+    assert [s["pgs_id"] for s in sections[1]["pgs_scores"]] == ["PGS000002", "PGS000001", "PGS000999"]
+    assert sections[0]["pgs_scores"] == sections[2]["pgs_scores"] == []          # three positions beat one; no trait, no scores
+    declared, shown, unscored = sections[1]["pgs_scores"]
+    assert declared["trait"] == "declared"                                        # the module's own row is kept
+    assert (shown["status"], shown["percentile"], shown["requested"]) == ("assessed", "43", True) and shown["scored"]
+    assert (unscored["status"], unscored["reason"]) == ("not_assessed", "not scored for this file")
+    assert place_requested_scores(sections, infos, []) == set()
 
 
 def test_a_failed_request_keeps_its_rows_with_the_reason(tmp_path: Path) -> None:

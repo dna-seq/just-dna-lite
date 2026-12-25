@@ -3370,6 +3370,9 @@ window.addEventListener("scroll", function() {
         {% if mod.description and (multi_section or mod.people) %}<p class="section-intro module-description">{{ mod.description }}</p>{% endif %}
         {% if mod.version_note %}<p class="section-intro"><strong>Not the same module for everyone:</strong> {{ mod.version_note }}. Rows from different versions may differ for that reason alone.</p>{% endif %}
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
+        {# Said at the top: the scores stand under every table, and Anton looked for them on a phone (2026-12-25). #}
+        {% set n_scores = (mod.pgs_compare or mod.pgs_scores or []) | length %}
+        {% if n_scores %}<p class="section-intro scores-jump"><a href="#module-{{ mod.module_name }}-pgs"><strong>{{ n_scores }} polygenic score{% if n_scores != 1 %}s{% endif %}{% if has_score_charts %}, with charts,{% endif %}</strong> {% if n_scores == 1 %}is{% else %}are{% endif %} at the end of this section</a></p>{% endif %}
         {% if mod.variants %}
         {# A comparison (RM20) shows each person's summary, counts and coverage in turn; a single report has no `people`. #}
         {# Side by side, one column per person (Anton, 2026-12-21: "why the hack do you show per one person only"). #}

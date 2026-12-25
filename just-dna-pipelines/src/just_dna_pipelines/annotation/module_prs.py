@@ -510,6 +510,30 @@ def requested_prs_rows(sample_dir: Path, pgs_ids: list[str], superpopulation: Op
     return rows
 
 
+def score_trait_ids(pgs_ids: list[str]) -> dict[str, list[str]]:
+    """The trait ids the PGS Catalog gives each score, from just-prs's metadata; {} when it cannot be read."""
+    if not pgs_ids:
+        return {}
+    try:
+        table = (PRSCatalog(cache_dir=resolve_cache_dir()).scores().lazy().select("pgs_id", "trait_efo_id")
+                 .filter(pl.col("pgs_id").is_in(pgs_ids)).collect())
+    except Exception as exc:  # noqa: BLE001 - without it the scores keep their own section
+        log_message(message_type="module_prs:score_traits_unread", error=f"{type(exc).__name__}: {exc}")
+        return {}
+    return {i: _split_codes(t) for i, t in table.iter_rows()}
+
+
+def requested_score_views(rows: list[dict], traits: dict[str, list[str]], superpopulation: Optional[str]) -> list[dict]:
+    """Requested scores (`requested_prs_rows`) as a module section's score rows, marked ``requested``."""
+    scored = [r for r in rows if "variants_total" in r]
+    # The section's own rounding wants the number, which `requested_prs_rows` has already worded.
+    numbers = [{**r, "percentile": float(r["percentile"]) if r["percentile"] else None} for r in scored]
+    failed = {r["pgs_id"]: r["percentile_caveat"] for r in rows if "variants_total" not in r}
+    views = module_prs_view([{"pgs_id": r["pgs_id"], "trait_efo_ids": traits.get(r["pgs_id"], [])} for r in rows],
+                            numbers, superpopulation, covariates=published_test_covariates())
+    return [{**v, "requested": True, "reason": failed.get(v["pgs_id"], v["reason"])} for v in views]
+
+
 def _score_cache_key(normalized: Path) -> dict:
     return {"version": MODULE_PRS_VERSION, "source": _source_key(normalized), "reference": reference_key()}
 
