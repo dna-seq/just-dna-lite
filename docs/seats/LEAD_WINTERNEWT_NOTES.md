@@ -90,9 +90,8 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   module fault; an `unknown`-species module refuses every all-modules run; row 14 now means rewriting
   `species.our_assembly`'s body. 0.3.27 is the 0.14 release (pm, 587c75f); the pm wants the installers tried on the
   cut commit before 2026-12-28 (655036756), and was asked whether the notes name today's chips and relatedness.
-- **To file on the kit, unattended** (2026-12-25): the batch watcher (a51e52) told this overlay clone to run
-  `move-to-tag.py --root /sources/just-dna-lite --take v0.8.1`; the tool answers "this clone has no pin to move, and
-  its seats take what they run on as it moves". The watcher should not name a move for a clone with no pin.
+- **Filed on the kit** (2026-12-25): the batch watcher names a pin move for an overlay clone with no pin, kit
+  [#1926](https://github.com/winternewt/agent-seat-blueprints/issues/1926).
 - **october powers off Mon 2026-12-28 and Tue 2026-12-29, 07:50 to about 12:00 CET** (sysadmin 655012377): no long run
   across those mornings; everything committed and pushed by 07:45.
 - **Retros:** 2026-12-16/17's is desk epic #880. #881 and #882 were withdrawn 2026-12-19 as not questions (agents-kit/builder's
