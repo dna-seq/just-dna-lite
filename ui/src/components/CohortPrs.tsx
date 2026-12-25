@@ -23,6 +23,8 @@ const PGS_ID = /^PGS\d{6}$/;
 
 /** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st: a percentile as people say it, cut to its whole number as
  * just-prs's chart labels it (33.91 is "33rd" there), so a row and the chart under it never differ by one. */
+const counted = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 export function ordinal(n: number): string {
   const v = Math.floor(n);
   const teen = v % 100 >= 11 && v % 100 <= 13;
@@ -271,7 +273,7 @@ export function CohortPrsTab(props: {
             </div>
             <span class="muted">
               <Show when={view() === "traits"} fallback={<>{scores().length} of {prs()?.scores.length} scores</>}>
-                {prs()?.traits.length} traits, {prs()?.scores.length} scores
+                {counted(prs()?.traits.length ?? 0, "trait")}, {counted(prs()?.scores.length ?? 0, "score")}
               </Show> · percentile within each person's reference group</span>
             <span class="spacer" />
             <Show when={canScore() && view() === "scores"}>
