@@ -535,9 +535,13 @@ def test_a_chip_is_scored_without_reference_restoration(tmp_path: Path, monkeypa
 
     monkeypatch.setattr(module_prs, "PRSCatalog", Catalog)
     monkeypatch.setattr(module_prs, "enrich_prs_result", enriched)
+    # The synthetic VCF is a whole genome at the test's scale (a few records would read as a panel, which is
+    # scored like a chip: `module_prs.partial_file`).
+    monkeypatch.setattr(module_prs, "detect_callset_scope", lambda sites, flank: (CallsetScope.WGS, "forced"))
     chip = _normalize(tmp_path, inputs, "ancestrydna")
     genome = normalize_vcf(_write_vcf(tmp_path / "sample.vcf"), FILTERS, tmp_path / "out_vcf", run_tag="t", liftover=inputs)
     assert (module_prs.restores_reference(chip.output_path), module_prs.restores_reference(genome.output_path)) == (False, True)
+    assert (module_prs.partial_file(chip.output_path), module_prs.partial_file(genome.output_path)) == ("chip", "")
     [chip_row] = module_prs.just_prs_scorer(chip.output_path, ["PGS000001"], "EUR")
     [genome_row] = module_prs.just_prs_scorer(genome.output_path, ["PGS000001"], "EUR")
     assert asked == [False, True]
@@ -719,8 +723,11 @@ def _tab_row(share: float, **more: object) -> dict:
             "variants_total": 7502, "score": 2.35, "z_score": 0.4, "all_population_percentiles": {"EUR": 63.2}, **more}
 
 
-def test_the_prs_tab_s_saved_rows_pass_the_chip_rule_where_the_report_reads_them(tmp_path: Path,
-                                                                                 inputs: LiftoverInputs) -> None:
+def test_the_prs_tab_s_saved_rows_pass_the_chip_rule_where_the_report_reads_them(
+        tmp_path: Path, inputs: LiftoverInputs, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The synthetic VCF is a whole genome at the test's scale (a few records would read as a panel, which is
+    # scored like a chip: `module_prs.partial_file`).
+    monkeypatch.setattr(module_prs, "detect_callset_scope", lambda sites, flank: (CallsetScope.WGS, "forced"))
     chip = _normalize(tmp_path, inputs, "23andme")
     genome = normalize_vcf(_write_vcf(tmp_path / "sample.vcf"), FILTERS, tmp_path / "out_vcf", run_tag="t", liftover=inputs)
     saved = [_tab_row(0.404), _tab_row(0.93, pgs_id="PGS000037"), _tab_row(1.0, pgs_id="PGS000010")]

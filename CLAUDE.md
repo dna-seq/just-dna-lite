@@ -1269,7 +1269,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   results off, the details on hover; the overview's *Who is compared* table carries the same line. The nearest reference group is folded under *How was this estimated?*, never in the open. Read from the
   cached `sample_qc.json` and the facet record beside the sample, never computed in the report: a sample whose
   quality view was never opened states no depth.
-  A file just-vcf reads as an exome, a panel, an array or an imputed file is named first (`FILE_KIND_WORDS`, from the
+  A file just-vcf reads as an exome, a panel or an imputed file is named first (a chip by the chip rule) (`FILE_KIND_WORDS`, from the
   facet's `callset_type`, which `SampleQc.callset_type` also serves); a score's *not assessed* reason is worded about the
   person in a comparison (`compare_scores`).
 - **The ancestry models' answers have a tab of their own** (`annotation/ancestry_report.py`,

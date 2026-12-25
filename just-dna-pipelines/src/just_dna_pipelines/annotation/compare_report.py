@@ -579,9 +579,9 @@ LOW_TYPICAL_DEPTH = 20
 SAMPLE_QC_NAME = "sample_qc.json"
 
 
-#: just-vcf's callset types that are not a whole genome, as a column head names them.
-FILE_KIND_WORDS: dict[str, str] = {"wes": "an exome", "panel": "a gene panel or a region", "array": "a genotyping array",
-                                   "imputed": "an imputed file"}
+#: just-vcf's callset types that are not a whole genome, as a column head names them. A genotyping chip (`array`)
+#: is named by the chip rule further down, from the record's `input_kind`.
+FILE_KIND_WORDS: dict[str, str] = {"wes": "an exome", "panel": "a gene panel or a region", "imputed": "an imputed file"}
 
 
 def sample_facts(sample_dir: Path) -> dict:

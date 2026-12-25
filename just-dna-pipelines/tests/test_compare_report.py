@@ -1476,7 +1476,7 @@ def test_a_persons_file_is_described_from_the_records_beside_it(tmp_path: Path) 
 
 
 @pytest.mark.parametrize(("callset_type", "kind"), [("wes", "an exome"), ("panel", "a gene panel or a region"),
-                                                     ("array", "a genotyping array"), ("wgs", None), (None, None)])
+                                                     ("imputed", "an imputed file"), ("wgs", None), (None, None)])
 def test_a_file_that_is_not_a_whole_genome_is_named_first_in_its_column_head(tmp_path: Path, callset_type, kind) -> None:
     """Nine public exomes were compared with nothing in a column head saying they were exomes (docs/EXOMES.md)."""
     facet = {"assembly_label": "GRCh38", "absence_means": "unknown" if kind else "weak_reference",
