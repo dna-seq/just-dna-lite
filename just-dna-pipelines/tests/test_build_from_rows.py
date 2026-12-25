@@ -138,8 +138,8 @@ def _positions(result: normalization.NormalizationResult) -> dict[str, tuple[str
         # enough for the floor, far too few for a file of its size.
         (40, 0, 5_000_000, UNDECIDED),
         (0, 40, 5_000_000, UNDECIDED),
-        (int(MIN_HIT_SHARE * 5_000_000), 0, 5_000_000, TARGET_BUILD),
-        (int(MIN_HIT_SHARE * 5_000_000) - 1, 0, 5_000_000, UNDECIDED),
+        (2 * round(MIN_HIT_SHARE * 5_000_000), 0, 5_000_000, TARGET_BUILD),
+        (round(MIN_HIT_SHARE * 5_000_000) // 2, 0, 5_000_000, UNDECIDED),
     ],
 )
 def test_a_build_is_told_only_by_enough_hits_and_few_on_the_other(grch38: int, grch37: int, rows: int, expected: str) -> None:

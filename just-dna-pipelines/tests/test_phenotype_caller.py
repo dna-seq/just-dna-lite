@@ -331,6 +331,7 @@ class TestPhaseSets:
         vcf_path = tmp_path / "hfe_split.vcf"
         vcf_path.write_text(
             "##fileformat=VCFv4.2\n"
+            + GRCH38_CONTIGS +
             '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
             '##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">\n'
             "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE\n"
@@ -343,6 +344,13 @@ class TestPhaseSets:
         assert site.observed == ["A", "C"]
         assert site.phased_alleles == ["A", "C"]
         assert site.phase_set == 26092913
+
+
+#: GRCh38's lengths of four chromosomes: a header must name the build, or the file's rows must (GitHub issue 57).
+GRCH38_CONTIGS = (
+    "##contig=<ID=1,length=248956422>\n##contig=<ID=2,length=242193529>\n"
+    "##contig=<ID=3,length=198295559>\n##contig=<ID=6,length=170805979>\n"
+)
 
 
 def _normalized(vcf_path: Path, tmp_path: Path) -> pl.LazyFrame:
@@ -360,6 +368,7 @@ class TestPipeDelimitedMultiAllelicAlt:
         vcf_path = tmp_path / "hfe_multiallelic.vcf"
         vcf_path.write_text(
             "##fileformat=VCFv4.2\n"
+            + GRCH38_CONTIGS +
             '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
             '##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">\n'
             "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE\n"
@@ -383,6 +392,7 @@ class TestPipeDelimitedMultiAllelicAlt:
         vcf_path = tmp_path / "hfe_alt2.vcf"
         vcf_path.write_text(
             "##fileformat=VCFv4.2\n"
+            + GRCH38_CONTIGS +
             '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
             '##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">\n'
             "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE\n"

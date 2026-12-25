@@ -63,14 +63,15 @@ Verdict = Literal["GRCh38", "GRCh37", "undecided"]
 
 #: A build is told from the rows when this many of them hit the table under it ...
 MIN_BUILD_HITS = 25
-#: ... which is at least this share of the file's rows whose REF is one base. Measured (docs/LIFTOVER.md): the
-#: lowest real file reads 0.0083 (a whole genome with its unfiltered calls), an exome 0.05 and more; a genome
-#: with every position moved, as a file of another build is, reads 0.000002. The floor of 25 alone would be
-#: within reach of chance for such a file (up to 14 hits measured).
-MIN_HIT_SHARE = 0.001
+#: ... which is at least this share of the file's rows whose REF is one base. Measured (docs/LIFTOVER.md): of the
+#: real files measured the lowest reads 0.0067 even counted against all of its rows (a whole genome of two
+#: callers' merged calls, 10 million rows), an exome 0.05 and more; a file with every position moved, as a file of another build meets the table, reads
+#: 0.000005 to 0.00002. The floor of 25 alone is within reach of chance for a whole genome: 22 to 30 hits a
+#: build with the positions moved by 1,000, and 85 moved by 1.
+MIN_HIT_SHARE = 0.0003
 #: ... and the other build's hits are at most this share of them. Measured (docs/LIFTOVER.md): a whole genome
-#: gives 40,000 to 75,000 hits on its own build and under 40 on the other (a share under 0.001), an exome over
-#: 9,000 against 5 at most; a file that mixes the builds nine to one reads 0.11 and is refused.
+#: gives 59,000 to 69,000 hits on its own build and 11 at most on the other (a share under 0.0002), an exome
+#: over 9,000 against 1 at most; a file that mixes the builds nine to one reads 0.11 and is refused.
 MAX_OTHER_BUILD_SHARE = 0.1
 
 #: The builder's defaults. A site is common when both frequencies lie in `COMMON_AF`; a place counts as a
@@ -161,7 +162,7 @@ def count_hits(calls: pl.LazyFrame, sites: pl.DataFrame) -> BuildFromRows:
 
 def _rule() -> str:
     return (
-        f"a build is told from at least {MIN_BUILD_HITS} hits, {MIN_HIT_SHARE:.1%} of those rows or more, "
+        f"a build is told from at least {MIN_BUILD_HITS} hits, {MIN_HIT_SHARE:.2%} of those rows or more, "
         f"with at most {MAX_OTHER_BUILD_SHARE:.0%} as many on the other"
     )
 
