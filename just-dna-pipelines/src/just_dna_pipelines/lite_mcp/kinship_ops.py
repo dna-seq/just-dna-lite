@@ -17,6 +17,7 @@ from just_dna_pipelines.family import (
     RELATION_WORDS,
     FamilyLabels,
     PedigreeRow,
+    link_problem,
     pedigree_labels,
 )
 from just_dna_pipelines.kinship import LabelledPair, stored_pair, with_labels
@@ -133,8 +134,17 @@ def import_pedigree(user: str, rows: list[PedigreeRow]) -> PedigreeImport:
     details = samples.read_details_many([s.sample_id for s in listed])
     names = {s.sample: details[s.sample_id].subject_id for s in listed}
     matched, unmatched = match_individuals([r.individual for r in rows], names)
-    labels = pedigree_labels(rows, {individual: f"{user}/{sample}" for individual, sample in matched.items()})
-    for sample_id, label in labels.items():
+    sample_of = {individual: f"{user}/{sample}" for individual, sample in matched.items()}
+    labels = pedigree_labels(rows, sample_of)
+    labelled: dict[str, str] = {}
+    for individual, sample_id in sample_of.items():
+        # The file's own links may not be a pedigree (a person as their own grandparent): such a row is refused.
+        problem = link_problem(sample_id, labels[sample_id], labels, set(labels))
+        if problem:
+            unmatched[individual] = problem
+            continue
+        label = labels[sample_id]
         samples.write_details(sample_id, samples.SampleDetailsChange(
             family_id=label.family_id, family_role=label.family_role, father=label.father, mother=label.mother))
-    return PedigreeImport(labelled={i: f"{user}/{s}" for i, s in matched.items()}, unmatched=unmatched)
+        labelled[individual] = sample_id
+    return PedigreeImport(labelled=labelled, unmatched=unmatched)

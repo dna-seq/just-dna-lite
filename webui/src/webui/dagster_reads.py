@@ -60,6 +60,13 @@ _PLAIN_METADATA_KEYS = (
     "tissue",
     "study_name",
     "vcf_sample",
+    # Family labels (`just_dna_pipelines.family.FAMILY_KEYS`): set through the HTTP API or a pedigree file. The form
+    # does not edit them, and a save of the form must carry them, or the newest record would hold none.
+    "family_id",
+    "family_role",
+    "family_note",
+    "father",
+    "mother",
     "path",
     "size_mb",
     "upload_date",

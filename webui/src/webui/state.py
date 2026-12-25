@@ -28,6 +28,7 @@ from just_dna_pipelines.agents.module_creator import read_spec_meta
 from just_dna_pipelines.annotation.annotation_runner import REUSE_NORMALIZED_JOB
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.builds import ParquetBuild, analysed_build, build_refusal, prediction_refusal
+from just_dna_pipelines.family import FAMILY_KEYS
 from just_dna_pipelines.species import capability_refusal
 from webui.species_choices import (
     default_reference_genome,
@@ -1815,6 +1816,10 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             metadata["vcf_sample"] = MetadataValue.text(file_info["vcf_sample"])
         if file_info.get("subject_id"):
             metadata["subject_id"] = MetadataValue.text(file_info["subject_id"])
+        # Family labels, set outside this form: carried through its save like `vcf_sample`, never dropped.
+        for family_key in FAMILY_KEYS:
+            if file_info.get(family_key):
+                metadata[family_key] = MetadataValue.text(file_info[family_key])
         if file_info.get("sex"):
             metadata["sex"] = MetadataValue.text(file_info["sex"])
         if file_info.get("tissue"):

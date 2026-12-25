@@ -11,12 +11,14 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from dagster import MetadataValue
 
 from just_dna_pipelines.annotation import species_assemblies
 from just_dna_pipelines.annotation.builds import UnsupportedBuildError
 from just_dna_pipelines.annotation.normalization import normalize_vcf
 from just_dna_pipelines.module_config import QualityFilters
 from just_dna_pipelines.species import SPECIES
+from webui.dagster_reads import file_info_from_metadata
 from webui.state import UploadState
 
 HUMAN = "Homo sapiens"
@@ -100,3 +102,22 @@ def test_a_dog_file_that_cannot_tell_its_assembly_is_refused_after_the_species_i
         normalize_vcf(vcf, QualityFilters(), tmp_path / "out", run_tag="t", species=saved["species"],
                       stated_build=saved["reference_genome"] or None)
     assert not (tmp_path / "out" / "user_vcf_normalized.parquet").exists()
+
+
+def test_a_save_of_the_form_keeps_the_family_labels_it_does_not_edit() -> None:
+    """The review: the form built its record from the fields it knows, so a save erased the family labels set
+    through the HTTP API (the newest record is the one every reader takes). They pass through, as `vcf_sample`
+    does: read from the record into the file's info, written back from it."""
+    family = {"family_id": "Smiths", "family_role": "child", "family_note": "the younger one",
+              "father": "alice/dad", "mother": "alice/mum"}
+    stored = {"filename": MetadataValue.text(FILE), "species": MetadataValue.text(HUMAN),
+              **{key: MetadataValue.text(value) for key, value in family.items()}}
+    file_info = file_info_from_metadata(stored)
+    assert {key: file_info[key] for key in family} == family
+    state = _selected(HUMAN, "GRCh38")
+    state.file_metadata = {FILE: {**file_info, "tissue": "Saliva"}}                 # the form changes a field
+    saved = state._build_dagster_metadata(state.file_metadata[FILE])
+    assert {key: saved[key].value for key in family} == family and saved["tissue"].value == "Saliva"
+    assert {key: file_info_from_metadata(saved)[key] for key in family} == family   # and the next load reads them
+    # A sample never labelled gets no empty family keys written.
+    assert not set(family) & set(state._build_dagster_metadata({"filename": FILE}))

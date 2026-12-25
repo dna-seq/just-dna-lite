@@ -2138,17 +2138,39 @@ to be and an estimate of relatedness, never a paternity test, and every place th
   read unrelated exomes as kinship 0.17 to 0.30).
 - **Parent and child against full siblings** by the share of opposite homozygotes among the *informative* sites
   (`PARENT_CHILD_MAX_IBS0`), not KING's share of all markers, which these files cannot give.
+- **Every fault in a file pulls the estimate down, none up** (the independent review, 2026-12-25). A pair is clean
+  or a lower bound (`PairKinship.lower_bound`, reasons in `notes`; `kinship._understated`): a lifted file, one that
+  states no depth, the mask not had, two files that are not whole genomes with no regions (two kits), a reading
+  from one side. On a lower bound a high opposite share is `first_degree` ("parent and child, or full siblings"),
+  never full siblings (a GATK4 child beside a DeepVariant parent, unmasked, crossed the cut in 3 of 6 real pairs);
+  a low share is parent and child on any reading. A file with a stated doubt (`SampleSites.doubts`: typical depth
+  under `MIN_MEDIAN_DEPTH`, het to hom-alt under `MIN_HET_HOM_RATIO`) gives nothing at or below the first-degree
+  bound: `not_assessed`. A kinship under `IMPLAUSIBLE_KINSHIP` (-0.4) is never "unrelated": the files do not
+  describe the same positions. A sample naming no build is refused (`None == None` once passed). The mask is
+  fetched for any pair. A file that states good depth and still misses calls is not detected; say so, never claim
+  otherwise.
 - **Results**: `PairKinship` per pair, `computed` or `not_assessed` with the reason (under `MIN_SITES`, another
   build, another species, a sample without the filtered-out-sites record); cached as
   `<sample whose folder sorts first>/kinship/<other>.<hash>.json`, keyed on both parquets' size and mtime and
   `KINSHIP_VERSION` (raise it when the same files would get another answer). A run with `regions` neither reads nor
-  writes the cache.
+  writes the cache. **The stored text carries no names** (`FIRST_NAME`, `SECOND_NAME`; `_named` puts the reader's
+  in), and `stored_pair` never raises: a file cut short or of another shape is `not_computed`.
 - **Family labels** are five fields of a sample's details (`SampleDetails`, the `user_vcf_source` metadata, `GET` /
   `PATCH /api/samples/{user}/{sample}/details`): `family_id`, `family_role` (`family.FAMILY_ROLE_LABELS`; a stored
   role outside it reads as not given), `family_note`, `father` and `mother` (sample ids `user/sample`). A record
-  written before them reads as empty. `family.expected_relation` reads links first, then roles within one
-  `family_id`; `family.agreement` is `agrees` / `disagrees` / `no_label` / `not_assessed`, and agreement means the
-  same relation (parent and child against full siblings disagrees).
+  written before them reads as empty. The listing (`catalog.SampleInfo`) carries `family_id` and `family_role`,
+  which the new UI reads there. The Reflex form does not edit them and must carry them through its save
+  (`dagster_reads._PLAIN_METADATA_KEYS`, `UploadState._build_dagster_metadata`): the newest record is the one every
+  reader takes, and a save once erased them. A parent link is checked at the change (`family.link_problem`,
+  `cohort_ops.Unprocessable`, HTTP 422): a self-link, one sample as both parents, a parent that is no sample here,
+  a cycle.
+- **A disagreement shown in red must be one a correct family cannot produce.** `family.expected_relation`: links
+  alone speak wherever either sample is placed by one, and what they do not say is unknown; roles say only "a
+  father or mother with a child of the same family id" for samples no link places (two children may be half
+  siblings or cousins, a pedigree file's "father" may be the other's grandfather or uncle, two family ids prove
+  nothing). `family.agreement` is by `COMPATIBLE` sets, not equality (second degree is met by second or third;
+  unrelated is contradicted only by first degree or a duplicate), and a lower-bound estimate reading *lower* than
+  the label is `not_assessed`, never `disagrees`.
 - **API** (`just_dna_lite.api.kinship`, `lite_mcp.kinship_ops`): `GET /api/kinship/vocabulary`; `GET
   /api/users/{user}/cohorts/{cohort_id}/kinship` (`CohortKinship`: the stored pairs as `LabelledPair`, computing
   nothing); `POST` there (202, a job of kind `kinship` run by `python -m just_dna_pipelines.lite_mcp.kinship_worker`;
@@ -2157,8 +2179,10 @@ to be and an estimate of relatedness, never a paternity test, and every place th
 - **CLI**: `pipelines kinship pairs SAMPLE_DIR... [-l NAME ...] [--regions BED] [--force]` (exit 1 when a label
   and the DNA disagree) and `pipelines kinship import-pedigree FILE --user U` (a PLINK `.fam`, `.ped` or `.psam`;
   a person with two candidate samples is left unlabelled and named).
-- **The comparison report** (`compare_report.relatedness`) shows the pairs under *Who is compared*, estimating a
-  missing pair at report time, and opens on a warning when a label and the DNA disagree.
+- **The comparison report** (`compare_report.relatedness`) shows the stored pairs under *Who is compared* and opens
+  on a warning when a label and the DNA disagree. **It estimates nothing and never fails for relatedness**
+  (`relatedness_or_nothing`): a pair not stored reads *not estimated yet*; estimating at report time cost about ten
+  seconds a genome and a damaged stored pair once failed the report.
 - Tests: `just-dna-pipelines/tests/test_kinship.py` and `test_family.py` (families simulated at test time with
   crossovers, `kinship_fixtures.py`), `tests/test_api_kinship.py` (the routes and the worker).
 

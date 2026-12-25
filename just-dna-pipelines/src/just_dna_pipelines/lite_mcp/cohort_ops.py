@@ -19,6 +19,7 @@ from eliot import log_message
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.resources import get_user_output_dir, zenodo_record_url
+from just_dna_pipelines.family import FamilyLabels, link_problem
 from just_dna_pipelines.lite_mcp import catalog, cohort_prs, cohorts, examples, jobs, sample_qc, samples
 from just_dna_pipelines.lite_mcp.catalog import SampleInfo
 from just_dna_pipelines.lite_mcp.cohorts import COHORT_ID_PATTERN, Cohort, CohortNotFound, CohortState, NoPreviousCohort
@@ -37,6 +38,10 @@ CHART_MAX_PGS_IDS = 300
 
 class Invalid(ValueError):
     """The request cannot be met as asked; the message says why."""
+
+
+class Unprocessable(Invalid):
+    """The request is well formed and names what cannot be (a sample linked as its own ancestor); HTTP 422."""
 
 
 class NotFound(LookupError):
@@ -521,4 +526,32 @@ def sample_details(user: str, sample: str) -> samples.SampleDetails:
 
 
 def change_sample_details(user: str, sample: str, change: samples.SampleDetailsChange) -> samples.SampleDetails:
-    return samples.write_details(listed_sample(user, sample).sample_id, change)
+    """Save the change. A parent link is checked first (`family.link_problem`): `Unprocessable` for a sample
+    linked as its own parent or ancestor, one sample as both parents, or a parent that is no sample here."""
+    sample_id = listed_sample(user, sample).sample_id
+    if change.father is not None or change.mother is not None:
+        saved = samples.read_details(sample_id).family()
+        wanted = saved.model_copy(update={k: v.strip() for k in ("father", "mother")
+                                          if (v := getattr(change, k)) is not None})
+        problem = link_problem(sample_id, wanted, *_ancestors(wanted))
+        if problem:
+            raise Unprocessable(problem)
+    return samples.write_details(sample_id, change)
+
+
+def _ancestors(labels: FamilyLabels) -> tuple[dict[str, FamilyLabels], set[str]]:
+    """The saved labels of every sample the parent links reach, and which of the linked samples exist."""
+    everyone: dict[str, FamilyLabels] = {}
+    known: set[str] = set()
+    frontier = [p for p in (labels.father, labels.mother) if p]
+    while frontier:
+        parent = frontier.pop()
+        if parent in everyone:
+            continue
+        user, _, name = parent.partition("/")
+        exists = bool(user and name and "/" not in name and catalog.get_sample(user, name) is not None)
+        everyone[parent] = samples.read_details(parent).family() if exists else FamilyLabels()
+        if exists:
+            known.add(parent)
+            frontier.extend(p for p in (everyone[parent].father, everyone[parent].mother) if p)
+    return everyone, known

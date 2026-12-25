@@ -14,6 +14,7 @@ import numpy as np
 import polars as pl
 import pytest
 from kinship_fixtures import (
+    NO_HARD_REGIONS,
     Genome,
     Person,
     child,
@@ -26,10 +27,12 @@ from kinship_fixtures import (
 from just_dna_pipelines import kinship
 from just_dna_pipelines.annotation import restoration
 from just_dna_pipelines.annotation.restoration import FILTERED_OUT_SITES_NAME, VCF_FACET_NAME, CallsetScope
-from just_dna_pipelines.family import FamilyLabels
+from just_dna_pipelines.family import CLOSENESS, FamilyLabels
 from just_dna_pipelines.kinship import (
     DUPLICATE_MIN,
     FIRST_DEGREE_MIN,
+    IMPLAUSIBLE_KINSHIP,
+    MIN_MEDIAN_DEPTH,
     MIN_SITES,
     PARENT_CHILD_MAX_IBS0,
     SECOND_DEGREE_MIN,
@@ -106,7 +109,9 @@ def simulated_scale(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def estimate(a: Path, b: Path, **how: object) -> kinship.PairKinship:
-    return pair_kinship(prepare_sample(a, **how), prepare_sample(b, **how))
+    """The pair as an installation that has the hard-region mask reads it (the mask here holds no site)."""
+    return pair_kinship(with_mask(prepare_sample(a, **how), NO_HARD_REGIONS),
+                        with_mask(prepare_sample(b, **how), NO_HARD_REGIONS))
 
 
 # --- the estimator against the pedigree ---------------------------------------------------------------------
@@ -150,11 +155,15 @@ def test_second_degree_relatives_get_the_kinship_the_meioses_drew(family: Family
         "kid2": float((people["kid1"].origin[from_kid1, sites] == people["kid2"].origin[from_kid1, sites]).mean()) / 4,
     }
     assert drawn["father"] + drawn["mother"] == pytest.approx(0.25)
+    named = []
     for relative, truth in drawn.items():
         pair = estimate(family.folder(relative), family.folder("grandchild"))
         assert pair.kinship == pytest.approx(truth, abs=0.02), (relative, truth, pair.kinship)
-        assert pair.relation == classify(truth, pair.ibs0), (relative, truth, pair)
-    assert {classify(truth, 0.05) for truth in drawn.values()} <= {"second_degree", "third_degree"}
+        assert pair.relation in ("second_degree", "third_degree"), (relative, truth, pair)
+        if SECOND_DEGREE_MIN + 0.02 < truth < FIRST_DEGREE_MIN - 0.02:      # well inside the band: no excuse
+            assert pair.relation == "second_degree", (relative, truth, pair)
+            named.append(relative)
+    assert len(named) >= 2, drawn
 
 
 def test_one_person_written_twice_is_a_duplicate(family: Family) -> None:
@@ -289,6 +298,133 @@ def test_two_exomes_of_one_kit_and_an_exome_with_its_regions_given(family: Famil
     assert with_regions.sites < in_targets
 
 
+def test_two_different_variants_at_one_position_are_not_counted_as_one(family: Family) -> None:
+    """At a third of the sites the mother's file carries another alternate allele than the father's (G>A against
+    G>T). Where both vary there the two share no variant, and the position is left out, never counted as both
+    heterozygous."""
+    genome = family.genome
+    bases = np.array(["A", "C", "G", "T"])
+    third_base = np.array([next(b for b in bases if b not in (r, a)) for r, a in zip(genome.ref, genome.alt)])
+    other = family.rng.random(SITES) < 1 / 3
+    another = Genome(chrom=genome.chrom, start=genome.start, ref=genome.ref,
+                     alt=np.where(other, third_base, genome.alt), frequency=genome.frequency)
+    folder = write_sample(family.root / "another_allele" / "mother", another, family.people["mother"])
+    father, mother = family.people["father"].dosage, family.people["mother"].dosage
+    clash = other & (father > 0) & (mother > 0)
+    assert clash.sum() > 3_000
+    pair = estimate(family.folder("father"), folder)
+    assert pair.het_both == int(((father == 1) & (mother == 1) & ~clash).sum())
+    assert pair.sites == int((((father > 0) | (mother > 0)) & ~clash).sum())
+    assert pair.relation == "unrelated"
+
+
+# --- files that can only understate relatedness ---------------------------------------------------------------
+
+
+def _missing_hets(family: Family, name: str, share: float) -> np.ndarray:
+    """Which of a person's sites a shallow caller kept: every one but ``share`` of the heterozygous ones."""
+    lost = (family.people[name].dosage == 1) & (family.rng.random(SITES) < share)
+    return ~lost
+
+
+@pytest.mark.parametrize("share", [0.1, 0.2, 0.3])
+def test_a_shallow_file_never_makes_relatives_unrelated(family: Family, share: float) -> None:
+    """The review: a child whose caller missed 10 % of its heterozygous sites read "full siblings" with its
+    father, 20 % "second degree", 30 % "unrelated", each as a computed answer. The file states its depth, and a
+    file that shallow gives a relation only where the estimate is still first degree, and never siblings."""
+    shallow = family.write(f"shallow{share}", "kid1", keep=_missing_hets(family, "kid1", share),
+                           depth=int(MIN_MEDIAN_DEPTH) - 7)
+    pair = estimate(family.folder("father"), shallow)
+    clean = estimate(family.folder("father"), family.folder("kid1"))
+    assert pair.status == "not_assessed" or pair.kinship < clean.kinship          # the loss does pull it down
+    if pair.status == "computed":
+        assert pair.relation in ("parent_child", "first_degree") and pair.lower_bound, pair
+        assert any("typical depth of 8" in n for n in pair.notes)
+        labelled = with_labels([pair], ["f/dad", "f/kid"], {"f/kid": FamilyLabels(father="f/dad")})[0]
+        assert labelled.agreement == "agrees"
+    else:
+        assert pair.relation is None and pair.kinship is None
+        assert "typical depth of 8" in pair.reason and "says nothing about these two" in pair.reason
+    if share == 0.3:
+        assert pair.status == "not_assessed"            # where the review read "unrelated"
+        # The same person against that file read "full siblings": it is at least first degree, undecided.
+        same = estimate(family.folder("kid1"), shallow)
+        assert same.status == "computed" and same.lower_bound
+        assert same.relation in ("first_degree", "parent_child", "duplicate_or_identical_twin"), same
+
+
+def test_files_that_do_not_describe_the_same_positions_are_not_called_unrelated(family: Family) -> None:
+    """The review: two files on shifted coordinates gave kinship -0.99, named "unrelated"."""
+    genome = family.genome
+    shifted = Genome(chrom=genome.chrom, start=genome.start + 7, ref=genome.ref, alt=genome.alt,
+                     frequency=genome.frequency)
+    other_build = write_sample(family.root / "shifted" / "kid1", shifted, family.people["kid1"])
+    for beside in ("kid1", "father", "stranger"):
+        pair = estimate(family.folder(beside), other_build)
+        assert pair.status == "not_assessed" and pair.relation is None, pair
+        assert "do not describe the same positions" in pair.reason and "same reference build" in pair.reason
+    # Strangers of one build are far above the floor, and are unrelated.
+    strangers = estimate(family.folder("father"), family.folder("stranger"))
+    assert strangers.relation == "unrelated" and strangers.kinship > IMPLAUSIBLE_KINSHIP + 0.3
+
+
+def test_two_files_that_name_no_build_are_not_compared(family: Family) -> None:
+    """The review: `None == None` passed the build check."""
+    a = family.write("unnamed", "father", build=None)
+    b = family.write("unnamed", "kid1", build=None)
+    pair = estimate(a, b)
+    assert pair.status == "not_assessed" and "which reference" in pair.reason
+    assert "which reference" in estimate(family.folder("father"), b).reason
+
+
+def test_two_exomes_of_different_kits_never_contradict_a_label_by_reading_low(family: Family) -> None:
+    """The review: a true parent and child on two kits sharing three quarters of their targets read unrelated,
+    and the labels then "disagreed". The app does not know a kit, so such a pair is a lower bound."""
+    start = family.genome.start.astype(np.int64) - 1
+    in_bin = (start // 5_000) % 10
+    quarter = (start // 50_000) % 4
+    kit_a = in_bin == 0
+    kit_b = ((in_bin == 0) & (quarter != 0)) | ((in_bin == 1) & (quarter == 0))       # three quarters shared
+    assert (kit_a & kit_b).sum() / kit_a.sum() == pytest.approx(0.75, abs=0.03)
+    father = family.write("kit_a", "father", keep=kit_a)
+    kid = family.write("kit_b", "kid1", keep=kit_b)
+    pair = estimate(father, kid)
+    assert pair.lower_bound and any("as if they reached the same positions" in n for n in pair.notes)
+    assert pair.status == "computed" and CLOSENESS[pair.relation] < CLOSENESS["parent_child"], pair   # it does read low
+    labelled = with_labels([pair], ["f/dad", "f/kid"], {"f/kid": FamilyLabels(father="f/dad")})[0]
+    assert labelled.expected_relation == "parent_child" and labelled.agreement == "not_assessed"
+    assert "does not contradict the label" in labelled.agreement_words and labelled.lower_bound
+    # The other way stays a finding: labelled unrelated, and even such a reading says parent and child.
+    same_kit = estimate(father, family.write("kit_a", "kid1", keep=kit_a))
+    assert same_kit.relation == "parent_child"
+    as_couple = {"f/x": FamilyLabels(father="f/dad", mother="f/kid")}
+    assert with_labels([same_kit], ["f/dad", "f/kid"], as_couple)[0].agreement == "disagrees"
+
+
+@pytest.mark.parametrize("how", ["no_mask", "lifted", "no_depth"])
+def test_siblings_are_named_only_on_a_clean_reading(family: Family, how: str) -> None:
+    """The review: a child by one caller beside a parent by another, read without the mask, crossed the cut in
+    three of six real pairs and read "full siblings"; so did a lifted parent missing 3 % of its rows. Whatever
+    raises the opposite share, the two are then first degree, not told apart; a low share is still parent and
+    child."""
+    kid1, kid2, father = family.folder("kid1"), family.folder("kid2"), family.folder("father")
+    assert estimate(kid1, kid2).relation == "full_siblings" and not estimate(kid1, kid2).lower_bound
+    if how == "no_mask":
+        siblings = pair_kinship(prepare_sample(kid1), prepare_sample(kid2))
+        parent = pair_kinship(prepare_sample(father), prepare_sample(kid2))
+    else:
+        other = (family.write("lifted", "kid2", lifted_from="GRCh37") if how == "lifted"
+                 else family.write("no_depth", "kid2", depth=None))
+        siblings, parent = estimate(kid1, other), estimate(father, other)
+    assert siblings.relation == "first_degree" and siblings.lower_bound and siblings.notes
+    assert siblings.relation_words == "parent and child, or full siblings"
+    assert parent.relation == "parent_child" and parent.lower_bound
+    # A lifted parent missing 3 % of its rows: its child is not "full siblings" with it.
+    if how == "lifted":
+        holed = family.write("lifted_holed", "father", lifted_from="GRCh37", keep=family.rng.random(SITES) > 0.03)
+        assert estimate(holed, kid1).relation in ("parent_child", "first_degree")
+
+
 # --- what cannot be assessed ----------------------------------------------------------------------------------
 
 
@@ -337,6 +473,8 @@ def test_samples_that_cannot_be_matched_say_why(family: Family, tmp_path: Path) 
 ])
 def test_kings_bounds_name_the_relation(coefficient: float, ibs0: float, relation: str) -> None:
     assert classify(coefficient, ibs0) == relation
+    # A reading that can only understate relatedness changes one answer: siblings are no longer told apart.
+    assert classify(coefficient, ibs0, clean=False) == ("first_degree" if relation == "full_siblings" else relation)
 
 
 # --- the cache ------------------------------------------------------------------------------------------------
@@ -348,7 +486,7 @@ def test_a_pair_is_stored_beside_the_samples_and_read_back_until_a_file_changes(
         family.write("cached", name)
     dirs = [family.root / "cached" / name for name in ("father", "kid1", "stranger")]
     assert all(stored_pair(a, b).status == "not_computed" for a, b in combinations(dirs, 2))
-    first = cohort_kinship(dirs, names=["Dad", "Kid", "Other"], load_mask=False)
+    first = cohort_kinship(dirs, names=["Dad", "Kid", "Other"], mask=NO_HARD_REGIONS)
     assert [(p.a, p.b, p.relation) for p in first] == [
         ("Dad", "Kid", "parent_child"), ("Dad", "Other", "unrelated"), ("Kid", "Other", "unrelated")]
     assert all(pair_cache_path(a, b).is_file() for a, b in combinations(dirs, 2))
@@ -370,7 +508,7 @@ def test_a_pair_is_stored_beside_the_samples_and_read_back_until_a_file_changes(
     write_sample(dirs[1], family.genome, family.people["stranger"], filtered_out=family.rng.random(SITES) < 0.01)
     assert stored_pair(dirs[0], dirs[1]).status == "not_computed"
     assert stored_pair(dirs[0], dirs[2]).status == "computed"
-    after = cohort_kinship(dirs, load_mask=False)
+    after = cohort_kinship(dirs, mask=NO_HARD_REGIONS)
     assert [p.relation for p in after] == ["unrelated", "unrelated", "duplicate_or_identical_twin"]
 
 
@@ -378,10 +516,41 @@ def test_a_run_with_capture_regions_neither_reads_nor_writes_the_cache(family: F
     for name in ("father", "kid2"):
         family.write("regional", name)
     dirs = [family.root / "regional" / name for name in ("father", "kid2")]
-    in_regions = cohort_kinship(dirs, regions=family.capture_bed(), load_mask=False)[0]
+    in_regions = cohort_kinship(dirs, regions=family.capture_bed(), mask=NO_HARD_REGIONS)[0]
     assert in_regions.status == "computed" and not pair_cache_path(*dirs).exists()
-    whole = cohort_kinship(dirs, load_mask=False)[0]
+    whole = cohort_kinship(dirs, mask=NO_HARD_REGIONS)[0]
     assert whole.sites > 5 * in_regions.sites and pair_cache_path(*dirs).is_file()
+
+
+def test_what_is_stored_carries_no_names_and_reads_under_the_names_of_whoever_asks(family: Family) -> None:
+    """The review: the stored region and notes kept the first caller's names."""
+    exome = family.write("named", "kid1", keep=family.capture)
+    genome = family.write("named", "father")
+    first = cohort_kinship([exome, genome], names=["Zebedee", "Ysolde"], mask=NO_HARD_REGIONS)[0]
+    assert "Zebedee" in first.region and any("Zebedee" in n and "Ysolde" in n for n in first.notes)
+    text = pair_cache_path(exome, genome).read_text(encoding="utf-8")
+    assert "Zebedee" not in text and "Ysolde" not in text
+    again = cohort_kinship([genome, exome], names=["Parent", "Child"], mask=NO_HARD_REGIONS)[0]
+    assert (again.a, again.b, again.kinship) == ("Parent", "Child", first.kinship)
+    assert again.region == first.region.replace("Zebedee", "Child")
+    assert again.notes == [n.replace("Zebedee", "Child").replace("Ysolde", "Parent") for n in first.notes]
+    assert (again.het_a, again.het_b) == (first.het_b, first.het_a)
+
+
+@pytest.mark.parametrize("damage", ["cut_short", "empty", "older_shape", "not_an_object"])
+def test_a_stored_pair_that_cannot_be_read_is_a_pair_not_computed(family: Family, damage: str) -> None:
+    """The review: a truncated or old-shaped file raised, which failed a report and was a 500 on the route."""
+    dirs = [family.write(f"damaged_{damage}", name) for name in ("father", "kid1")]
+    assert cohort_kinship(dirs, mask=NO_HARD_REGIONS)[0].status == "computed"
+    path = pair_cache_path(*dirs)
+    whole = path.read_text(encoding="utf-8")
+    key = whole[whole.index('"key"'):whole.index('"pair"')]
+    path.write_text({"cut_short": whole[:len(whole) // 2], "empty": "", "not_an_object": "[1, 2]",
+                     "older_shape": "{" + key + '"pair": {"a": "x", "b": "y", "status": "computed", "sites": "many"}}'
+                     }[damage], encoding="utf-8")
+    assert stored_pair(*dirs).status == "not_computed"
+    assert cohort_kinship(dirs, mask=NO_HARD_REGIONS)[0].relation == "parent_child"      # and it is computed again
+    assert stored_pair(*dirs).status == "computed"
 
 
 # --- beside the family labels ---------------------------------------------------------------------------------
@@ -397,7 +566,7 @@ def test_a_file_under_the_wrong_name_is_reported_as_a_disagreement(family: Famil
         "fam/kid1": FamilyLabels(family_id="F1", family_role="child", father="fam/father", mother="fam/mother"),
     }
     true_dirs = [family.folder(n) for n in ("father", "mother", "kid1")]
-    honest = with_labels(cohort_kinship(true_dirs, names=["Dad", "Mum", "Kid"], load_mask=False), ids, labels)
+    honest = with_labels(cohort_kinship(true_dirs, names=["Dad", "Mum", "Kid"], mask=NO_HARD_REGIONS), ids, labels)
     assert [(p.a, p.b, p.expected_relation, p.estimated_relation, p.agreement) for p in honest] == [
         ("Dad", "Mum", "unrelated", "unrelated", "agrees"),
         ("Dad", "Kid", "parent_child", "parent_child", "agrees"),
@@ -406,7 +575,7 @@ def test_a_file_under_the_wrong_name_is_reported_as_a_disagreement(family: Famil
     assert [p.expected_from for p in honest] == ["pedigree_links", "pedigree_links", "pedigree_links"]
 
     swapped_dirs = [family.folder(n) for n in ("father", "mother", "stranger")]
-    swapped = with_labels(cohort_kinship(swapped_dirs, names=["Dad", "Mum", "Kid"], load_mask=False), ids, labels)
+    swapped = with_labels(cohort_kinship(swapped_dirs, names=["Dad", "Mum", "Kid"], mask=NO_HARD_REGIONS), ids, labels)
     assert [p.agreement for p in swapped] == ["agrees", "disagrees", "disagrees"]
     assert swapped[1].agreement_words == "labelled parent and child, DNA says unrelated"
     assert swapped[1].estimated_relation == "unrelated" and swapped[1].kinship == pytest.approx(0.0, abs=0.02)
@@ -416,7 +585,7 @@ def test_a_pair_without_labels_or_without_an_estimate_is_not_called_a_disagreeme
                                                                                   tmp_path: Path) -> None:
     dirs = [family.folder("father"), family.folder("kid1"), tmp_path / "not_prepared"]
     ids = ["fam/father", "fam/kid1", "fam/late"]
-    pairs = cohort_kinship(dirs, load_mask=False)
+    pairs = cohort_kinship(dirs, mask=NO_HARD_REGIONS)
     unlabelled = with_labels(pairs, ids, {})
     assert [p.agreement for p in unlabelled] == ["no_label", "no_label", "no_label"]
     assert all(p.expected_relation is None and p.agreement_words == "" for p in unlabelled)

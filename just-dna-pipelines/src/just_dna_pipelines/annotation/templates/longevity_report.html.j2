@@ -3081,7 +3081,7 @@ window.addEventListener("scroll", function() {
            their family labels say. Inside the who-table block, so the wide layout's grid is as it was. #}
         {% if co.relatedness %}{% set rel = co.relatedness %}
         <h3 class="module-group" id="relatedness">How the people are related, by their DNA</h3>
-        <p class="section-intro how-intro">An estimate of relatedness from the two files (the KING-robust kinship coefficient: about 0.5 for one person twice, 0.25 for parent and child or full siblings, 0 for unrelated people). It checks that the files are whose they are said to be. It is not a paternity test.</p>
+        <p class="section-intro how-intro">An estimate of relatedness from the two files (the KING-robust kinship coefficient: about 0.5 for one person twice, 0.25 for parent and child or full siblings, 0 for unrelated people). It checks that the files are whose they are said to be. It is not a paternity test, and people of different ancestry read lower than they are.</p>
         <div class="table-scroll">
         <table class="ui summary-panels relatedness-table">
             <thead><tr><th>Pair</th><th>DNA says</th>{% if rel.labelled %}<th>Labels say</th>{% endif %}<th>Kinship</th><th>Sites</th></tr></thead>
@@ -3089,8 +3089,8 @@ window.addEventListener("scroll", function() {
                 {% for p in rel.pairs %}
                 <tr{% if p.agreement == "disagrees" %} class="relatedness-disagrees"{% endif %}>
                     <td>{{ p.a }} and {{ p.b }}</td>
-                    <td>{% if p.status == "computed" %}{{ p.estimated_relation_words }}{% else %}<em>not assessed</em>{% if p.reason %}<br><small class="muted-note">{{ p.reason }}</small>{% endif %}{% endif %}</td>
-                    {% if rel.labelled %}<td>{% if p.expected_relation %}{{ p.expected_relation_words }}{% if p.agreement == "disagrees" %}<br><strong class="files-mismatch-label">&#9888; disagrees with the DNA</strong>{% elif p.agreement == "agrees" %}<br><small class="muted-note">agrees</small>{% endif %}{% else %}<small class="muted-note">no label</small>{% endif %}</td>{% endif %}
+                    <td>{% if p.status == "computed" %}{{ p.estimated_relation_words }}{% if p.lower_bound %}<br><small class="muted-note">at least; these files can understate it</small>{% endif %}{% elif p.status == "not_computed" %}<em>not estimated yet</em>{% else %}<em>not assessed</em>{% if p.reason %}<br><small class="muted-note">{{ p.reason }}</small>{% endif %}{% endif %}</td>
+                    {% if rel.labelled %}<td>{% if p.expected_relation %}{{ p.expected_relation_words }}{% if p.agreement == "disagrees" %}<br><strong class="files-mismatch-label">&#9888; disagrees with the DNA</strong>{% elif p.agreement == "agrees" %}<br><small class="muted-note">agrees</small>{% elif p.agreement == "not_assessed" and p.status == "computed" %}<br><small class="muted-note">not contradicted: these files can only understate relatedness</small>{% endif %}{% else %}<small class="muted-note">no label</small>{% endif %}</td>{% endif %}
                     <td>{% if p.kinship is not none %}{{ "%.3f" | format(p.kinship) }}{% else %}&ndash;{% endif %}</td>
                     <td>{% if p.sites %}{{ "{:,}".format(p.sites) }}{% else %}&ndash;{% endif %}</td>
                 </tr>

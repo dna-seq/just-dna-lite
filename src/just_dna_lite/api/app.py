@@ -272,6 +272,8 @@ def ops_errors(invalid_status: int = status.HTTP_400_BAD_REQUEST) -> Iterator[No
         yield
     except cohort_ops.NotFound as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except cohort_ops.Unprocessable as exc:   # narrower than Invalid: a parent link that cannot be
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
     except cohort_ops.Invalid as exc:
         raise HTTPException(status_code=invalid_status, detail=str(exc)) from exc
     except cohort_ops.NotForSpecies as exc:

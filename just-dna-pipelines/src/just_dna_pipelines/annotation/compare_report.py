@@ -12,13 +12,13 @@ Map's pathway tables are joined the same way, one group per pathway (`longevity_
 from __future__ import annotations
 
 import json
-import time
+from itertools import combinations
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 import polars as pl
-from eliot import start_action
+from eliot import log_message, start_action
 from just_dna_format.vrs import normalize_chrom
 from just_prs.viz import FINE_POPULATION_LABELS, fine_population_label
 
@@ -32,7 +32,7 @@ from just_dna_pipelines.annotation.run_manifest import _variant_record, report_c
 from just_dna_pipelines.annotation.score_chart import score_charts
 from just_dna_pipelines.annotation.site_genotypes import SiteGenotype, site_genotypes
 from just_dna_pipelines.annotation.resources import get_user_output_dir
-from just_dna_pipelines.kinship import cohort_kinship, with_labels
+from just_dna_pipelines.kinship import stored_pair, with_labels
 from just_dna_pipelines.lite_mcp import samples as sample_details
 
 # Pairs are ordered by what a reader compares first: a difference read from both files, then one resting on an
@@ -642,18 +642,19 @@ def sample_facts(sample_dir: Path) -> dict:
     return {"short": " · ".join(short), "lines": lines + [w[:1].upper() + w[1:] for w in warn], "warn": warn}
 
 
-def relatedness(sample_dirs: list[Path], labels: list[str], species: list[Optional[str]]) -> Optional[dict]:
+def relatedness(sample_dirs: list[Path], labels: list[str]) -> Optional[dict]:
     """How the people of a comparison are related, by their DNA, beside what their family labels say.
 
-    Each pair is read from the cache beside the samples and estimated now when it is missing
-    (`kinship.cohort_kinship`: a few seconds a genome, under a second a pair). The family labels are those saved
-    in each sample's details; a folder that is no sample of this installation has none. ``disagreements`` name
-    the pairs whose labels and estimate differ, for the warning at the top of the page. None when there is
-    nothing to show: no pair estimated and no label.
+    **Read from what is stored beside the samples, never estimated here** (`kinship.stored_pair`): a report must
+    not wait for relatedness (reading a genome for it takes about ten seconds) nor fail for it. A pair nobody has
+    estimated for these files shows as not estimated; `pipelines kinship pairs` or the cohort's Relatedness run
+    fills it. The family labels are those saved in each sample's details; a folder that is no sample of this
+    installation has none. ``disagreements`` name the pairs whose labels and estimate differ, for the warning at
+    the top of the page. None when there is nothing to show: no pair estimated and no label.
     """
-    started = time.monotonic()
-    pairs = cohort_kinship(sample_dirs, names=labels, species=species)
     resolved = [d.resolve() for d in sample_dirs]
+    pairs = [stored_pair(resolved[i], resolved[j], labels[i], labels[j])
+             for i, j in combinations(range(len(resolved)), 2)]
     installed = all(d.parent.parent == get_user_output_dir().resolve() for d in resolved)
     ids = [f"{d.parent.name}/{d.name}" for d in resolved]
     family = ({i: details.family() for i, details in sample_details.read_details_many(ids).items()}
@@ -666,8 +667,17 @@ def relatedness(sample_dirs: list[Path], labels: list[str], species: list[Option
         "labelled": any(p.expected_relation for p in shown),
         "disagreements": [f"{p.a} and {p.b}: {p.agreement_words}" for p in shown if p.agreement == "disagrees"],
         "notes": list(dict.fromkeys(n for p in shown for n in p.notes)),
-        "seconds": round(time.monotonic() - started, 2),
     }
+
+
+def relatedness_or_nothing(sample_dirs: list[Path], labels: list[str]) -> Optional[dict]:
+    """`relatedness`, and nothing when it cannot be read: the comparison is the report's subject, relatedness a
+    check beside it, and no fault in a stored pair or a label may cost the report."""
+    try:
+        return relatedness(sample_dirs, labels)
+    except Exception as exc:  # whatever it is, the report is written without the table
+        log_message(message_type="compare_report:relatedness_unavailable", reason=f"{type(exc).__name__}: {exc}")
+        return None
 
 
 def comparison_overview(other: list[dict], summaries: list[dict], ctxs: list[dict], labels: list[str],
@@ -710,7 +720,7 @@ def comparison_overview(other: list[dict], summaries: list[dict], ctxs: list[dic
         sections.append({"display_name": name, "anchor": first["anchor"], "positions": None, "kinds": None,
                          "people": cells})
     return {"people": people, "sections": sections, "pairwise": pairwise_differences(other, len(labels)),
-            "relatedness": relatedness(sample_dirs, labels, [c.get("run_species") for c in ctxs]),
+            "relatedness": relatedness_or_nothing(sample_dirs, labels),
             "risk_key": heat_key(RISK_SCALE), "difference_key": heat_key(DIFFERENCE_SCALE)}
 
 

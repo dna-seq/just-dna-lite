@@ -28,7 +28,7 @@ sample's quality filter are read. Where both files have a record, reference and 
 | Kinship above | Relation named |
 |---|---|
 | 0.354 | the same person or identical twins |
-| 0.177 | parent and child, or full siblings (told apart below) |
+| 0.177 | parent and child, or full siblings (told apart below, where the reading allows) |
 | 0.0884 | second-degree relatives (grandparent, half sibling, aunt or uncle) |
 | 0.0442 | third-degree relatives (first cousins) |
 | otherwise | unrelated |
@@ -67,9 +67,42 @@ One rule was tried and is not used: reading an exome's silence as reference only
 calls. It keeps a site by whether the person carries a variant beside it, neighbouring variants are inherited
 together, and unrelated exomes read as kinship 0.17 to 0.30.
 
-A pair is `not_assessed`, with the reason, when fewer than 2,000 informative sites could be read, when the two
-samples are on different reference builds, when either is not human, or when a sample has no record of the
-positions its quality filter set aside (prepare it again).
+## What can go wrong goes one way
+
+Every fault in the files pulls the estimate down and the opposite-homozygote share up: a call a shallow file
+missed, a position a lift could not carry, a target one exome kit has and the other lacks, a hard region read
+without the mask. Nothing in a file makes two people look more related than they are. Each pair therefore says
+whether its reading is clean or a **lower bound** (`lower_bound`, with the reasons in `notes`):
+
+| The reading | What it is |
+|---|---|
+| two whole genomes, the mask applied, both stating a typical depth of 15 or more, neither lifted | clean |
+| a file with its capture regions given, the same conditions | clean |
+| two files that are not whole genomes, no regions given | lower bound: two kits may differ |
+| a file that is not a whole genome beside a whole genome, no regions | lower bound: read from one side |
+| a lifted file, a file that states no depth, the mask not available | lower bound |
+| a file with a stated reason to doubt it: typical depth under 15, or fewer heterozygous calls than homozygous ones | lower bound, and see below |
+
+Three rules follow.
+
+- **Parent and child against full siblings.** A low opposite share is parent and child on any reading, since no
+  fault lowers it. A high one is full siblings only on a clean reading; on a lower bound the pair is named
+  *parent and child, or full siblings* (`first_degree`), the two not told apart. A child called by GATK4 beside a
+  parent called by DeepVariant, read without the mask, had a share of 0.0066 to 0.0077 in three of six real pairs,
+  over the cut of 0.006; with the mask all six were under 0.0041.
+- **A doubted file gives no distant answer.** With a file of typical depth under 15, or with fewer heterozygous
+  than homozygous calls, an estimate at or below the first-degree bound is `not_assessed`: a child whose caller
+  missed 30 % of its heterozygous sites reads as unrelated to its father. An estimate still in the first-degree or
+  duplicate range is given, as a lower bound.
+- **A strongly negative estimate is not "unrelated".** Unrelated people of different continents measured down to
+  −0.18; below −0.4 the two files do not describe the same positions (two reference builds, chromosomes named
+  differently), and the pair is `not_assessed` with that reason.
+
+The mask is fetched on first use for any pair, exomes included.
+
+A pair is also `not_assessed`, with the reason, when fewer than 2,000 informative sites could be read, when the two
+samples are on different reference builds or either names none, when either is not human, or when a sample has no
+record of the positions its quality filter set aside (prepare it again).
 
 ## Measured on public data (2026-12-25)
 
@@ -109,7 +142,9 @@ is read back without opening the files (nine exomes, 36 stored pairs: 4 s, most 
 ## Family labels
 
 Five fields of a sample's details (`GET` / `PATCH /api/samples/{user}/{sample}/details`), stored with the other
-details on the sample's `user_vcf_source` record. A record written before them reads as empty.
+details on the sample's `user_vcf_source` record. A record written before them reads as empty. The sample listing
+(`GET /api/samples`) carries `family_id` and `family_role` on each entry. A save of the old web UI's sample form
+keeps all five.
 
 | Field | Meaning |
 |---|---|
@@ -118,20 +153,44 @@ details on the sample's `user_vcf_source` record. A record written before them r
 | `family_note` | free text beside the role |
 | `father`, `mother` | the parent's sample id (`user/sample`), or empty: pedigree links, as in a PED file |
 
-The relation two samples are said to have (`family.expected_relation`) comes from links first: one linked as the
-other's parent (parent and child), the same father and mother (full siblings), one parent in common or a parent's
-parent (second degree), the father and the mother of one child (unrelated). Else from roles within one `family_id`:
-father and mother (unrelated), a parent and a child or sibling (parent and child), two children or siblings (full
-siblings), a grandparent and a child (second degree); two different family ids, or a role of `unrelated`, give
-unrelated. Anything else gives no expectation.
+A parent link is checked when it is saved, and refused with 422 and the reason: a sample as its own parent, one
+sample as both parents, a parent that is no sample of this installation, a link that would make the sample its
+own ancestor.
 
-Agreement is one of `agrees`, `disagrees`, `no_label` (no label decides the pair) and `not_assessed` (there is a
-label but no estimate). The two agree only when they name the same relation; a disagreement is worded plainly,
-"labelled parent and child, DNA says unrelated".
+**A disagreement is shown in red, so it must be one a correct family cannot produce.** The rules are built to
+that.
+
+*What the labels expect* (`family.expected_relation`). Where either sample is placed by a link (it names a
+parent, or another sample names it as one), only links speak: one linked as the other's parent (parent and
+child), the same father and mother (full siblings), exactly one parent in common with all four named, or a
+parent's parent (second degree), the father and the mother of one child (unrelated). What the links do not say
+is unknown and is not checked: an uncle and a nephew, cousins, two children who share a father where no mother
+is named. Roles are read only for two samples no link places, and say one thing: a father or a mother with a
+child of the same family id is parent and child. Two children of one family (full siblings, half siblings or
+cousins), a grandparent, two different family ids (two branches of one family) expect nothing.
+
+*What meets a label* (`family.COMPATIBLE`):
+
+| Labelled | Met by an estimate of |
+|---|---|
+| parent and child | parent and child; parent and child, or full siblings |
+| full siblings | full siblings; parent and child, or full siblings |
+| second degree | second or third degree |
+| third degree | second or third degree, unrelated |
+| unrelated | unrelated, third or second degree (a couple may be distant relatives) |
+| the same person | the same person |
+
+Agreement is `agrees`, `disagrees`, `no_label` (no label decides the pair) or `not_assessed`. It is `not_assessed`
+when there is a label and no estimate, and also when the estimate is a lower bound and reads *lower* than the
+label: two exomes of different kits read a true parent and child as unrelated, and that contradicts nothing. An
+estimate *closer* than the label (labelled unrelated, the DNA says parent and child) is a disagreement on any
+reading. A disagreement is worded plainly, "labelled parent and child, DNA says unrelated".
 
 `pipelines kinship import-pedigree FILE --user U` labels a user's samples from a PLINK `.fam`, `.ped` or `.psam`
 file. A person is matched to the sample of that name, else of that subject id, else the one sample whose name starts
-with the id and a dot. A person with two candidate samples is left unlabelled and named.
+with the id and a dot. A person with two candidate samples is left unlabelled and named, as is one whose links in
+the file cannot be (a cycle). The role written is for a reader: father or mother when a matched sample names the
+person as one, child when one of the person's parents is matched.
 
 ## Where it shows
 
@@ -149,20 +208,33 @@ with the id and a dot. A person with two candidate samples is left unlabelled an
   public demo.
 - The comparison report: *How the people are related, by their DNA* under *Who is compared*, with the labelled
   relation beside the estimate when any sample is labelled, and a warning at the top of the page when they
-  disagree. A pair not stored yet is estimated when the report is written.
+  disagree. **The report reads what is stored and estimates nothing**: a pair nobody has estimated for these files
+  shows as *not estimated yet* (run the cohort's Relatedness or `pipelines kinship pairs` first), and no fault in
+  a stored pair or a label stops the report; at worst it is written without the table.
 
 A pair's result is stored under the sample whose folder sorts first, in `kinship/`, keyed on both normalized files
 (size and modification time) and the estimator's version, so it is computed again when either file is prepared
-again. A run with `--regions` is neither read from nor written to that store.
+again. The stored text carries no names; each reader's own are put in. A stored file that cannot be read (cut
+short, an older shape) is a pair not computed. A run with `--regions` is neither read from nor written to that
+store. Each pair also carries `lower_bound`.
 
-## Limits
+## What the estimate cannot do
 
-- The app does not know an exome's capture kit. Two exomes of different kits, read without regions, look less
-  related than they are; the pair's notes say which reading was used.
-- Read from one side (an exome beside a genome), the estimate assumes equal heterozygosity. Between people of
+- **It is not a paternity test.** It says how much two files share, with the faults of two files; nothing about a
+  person should be decided from it.
+- **Ancestry shifts it.** KING-robust assumes the two people come from one population. Two unrelated people of
+  different continental ancestry read clearly negative (−0.09 to −0.18 here), and relatives of mixed or different
+  ancestry read lower than they are: a true second-degree pair can read third degree or unrelated.
+- **A file that looks sound and is not.** The checks on a file are its stated depth and its balance of
+  heterozygous to homozygous calls. A file that states a good depth and still misses a tenth of its heterozygous
+  calls is read as clean, and its relatives read lower than they are (a child with 10 % missing read full siblings
+  with its father in the review's simulation). Such a pair can show as a disagreement.
+- **Capture kits are unknown.** Two exomes of different kits, read without regions, look less related than they
+  are. The pair is a lower bound and never contradicts a label by reading low, but its relation is still named.
+- **Read from one side** (an exome beside a genome), the estimate assumes equal heterozygosity. Between people of
   very different ancestry that shifts it (HG002's exome against HG005's genome: −0.09, against −0.14 genome to
   genome); the relations named on the public data were the same.
 - The sex chromosomes and the mitochondrial genome are not read, so the estimate cannot tell a father from a
   mother, or which of parent and child is which.
 - Relatives beyond the third degree read as unrelated. Parents who are themselves related shift a child's figures.
-- Human samples on one reference build only.
+- Human samples on one named reference build only.

@@ -103,6 +103,8 @@ class SampleInfo(BaseModel):
     species_status: SpeciesStatus = Field("not_given", description="recognised, not_given (read as human), other (the sample form's own \"Other\": no analysis) or unrecognised")
     capabilities: SpeciesCapabilities = Field(default_factory=SpeciesCapabilities, description="What the app can do for this sample's species; all false for an unrecognised one")
     sex: Optional[str] = None
+    family_id: str = Field("", description="The sample's family label (its details hold all five family fields)")
+    family_role: str = Field("", description="One of GET /api/kinship/vocabulary's family_roles ids, or empty")
     annotated_modules: list[str] = Field(default_factory=list, description="Modules with output from an earlier run")
     reports: int = 0
 
@@ -220,6 +222,8 @@ def _sample_infos(found: list[tuple[str, Path]]) -> tuple[list[SampleInfo], set[
                 species_status=species.status,
                 capabilities=species.capabilities,
                 sex=_clean_sex(given.sex or (default.sex if default else None)),
+                family_id=given.family_id,
+                family_role=given.family_role,
                 annotated_modules=annotated,
                 reports=len(list((out / "reports").glob("*.html"))) if (out / "reports").is_dir() else 0,
             )

@@ -53,6 +53,19 @@ everywhere, so they are never opposite homozygotes; siblings share none over a q
 do not count the sites where both match the reference, so KING's share of all markers cannot be formed; the share
 used here is of the *informative* sites (those where at least one of the two differs from the reference), and
 `PARENT_CHILD_MAX_IBS0` is on that scale (docs/KINSHIP.md has the measurement behind it).
+
+**Every error in the files pulls the estimate down and the opposite-homozygote share up**: a call a shallow file
+missed, a position a lift could not carry, a target one exome kit has and the other lacks, a hard region read
+without the mask. So a pair says whether its reading is clean (`PairKinship.lower_bound` false) or can only
+understate relatedness (true, with the reasons in ``notes``), and three things follow. A first-degree pair with a
+*low* opposite share is parent and child whatever the reading, but with a high one it is full siblings only on a
+clean reading; otherwise it is named ``first_degree``, the two not told apart (a child by one caller beside a
+parent by another, read without the mask, crossed the cut in three of six real pairs). A file with a stated
+reason to doubt it (`SampleSites.doubts`: a typical depth under `MIN_MEDIAN_DEPTH`, too few heterozygous calls)
+gives no "unrelated" and no distant relation at all: the pair is ``not_assessed``. And a kinship below
+`IMPLAUSIBLE_KINSHIP` is never "unrelated": no two people differ that much, the files do not describe the same
+positions (two builds, chromosomes named differently). What the files cannot show stays undetected: a file that
+states a good depth and still misses a tenth of its heterozygous calls reads as a clean, lower estimate.
 """
 
 from __future__ import annotations
@@ -75,7 +88,6 @@ from just_dna_pipelines.annotation.builds import read_parquet_build
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.hard_regions import (
     IN_HARD_REGION,
-    hard_regions_path,
     load_hard_regions,
     mark_hard_regions,
 )
@@ -98,7 +110,7 @@ from just_dna_pipelines.species import HUMAN_ID, resolve_species
 NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
 
 #: Raise when the same two files would now get another answer; a stored pair of another version is computed again.
-KINSHIP_VERSION = 1
+KINSHIP_VERSION = 2  # 2: no names in the stored text, a reading's lower bound, first degree undecided
 #: Where a pair's result is kept: ``<first sample>/kinship/<name>.json`` (`pair_cache_path`).
 KINSHIP_DIR_NAME = "kinship"
 
@@ -116,6 +128,16 @@ THIRD_DEGREE_MIN = 0.0442
 #: the Genome in a Bottle trios, whole genomes and exomes); full siblings have a quarter of an unrelated pair's
 #: (unrelated pairs measured 0.07 to 0.11, so about 0.02). docs/KINSHIP.md.
 PARENT_CHILD_MAX_IBS0 = 0.006
+
+#: Below this the estimate is not of two people at all. Unrelated people of different continents measured down to
+#: -0.18 (Genome in a Bottle, European against Han Chinese); files on shifted coordinates read -0.6 to -0.99.
+IMPLAUSIBLE_KINSHIP = -0.4
+#: A file whose calls have a typical depth under this misses heterozygous calls, and relatives then look less
+#: related than they are.
+MIN_MEDIAN_DEPTH = 15.0
+#: Heterozygous calls per homozygous alternate one. People measure 1.3 to 2.1; a file under this has lost
+#: heterozygous calls (or its person's parents are close relatives, which shifts the estimate as well).
+MIN_HET_HOM_RATIO = 1.0
 
 #: Fewer informative sites than this and the pair is not assessed: the estimate's standard error is about
 #: 0.55 / sqrt(heterozygous sites), which at 2,000 sites is already half the width of the third-degree band.
@@ -153,6 +175,8 @@ class PairKinship(BaseModel):
     het_both: int = 0
     opposite_homozygous: int = 0
     region: str = Field("", description="Which part of the genome the pair was read on")
+    lower_bound: bool = Field(False, description="The reading can only make the two look less related than they "
+                              "are (the reasons are in notes); false for a clean reading")
     notes: list[str] = Field(default_factory=list)
     seconds: Optional[float] = None
     computed_at: Optional[str] = None
@@ -184,7 +208,14 @@ class SampleSites:
     alt: np.ndarray = field(default_factory=lambda: np.empty(0, np.int8))
     usable: np.ndarray = field(default_factory=lambda: np.empty(0, bool))
     excluded: np.ndarray = field(default_factory=lambda: np.empty(0, np.uint64))
-    notes: tuple[str, ...] = ()
+    #: Typical FORMAT/DP of the sites read, None when the file states no depth; heterozygous per homozygous
+    #: alternate sites, None when it has none of the latter.
+    median_depth: Optional[float] = None
+    het_hom_ratio: Optional[float] = None
+    lifted_from: str = ""
+    #: Reasons to doubt the file itself (`MIN_MEDIAN_DEPTH`, `MIN_HET_HOM_RATIO`), each with ``{name}`` for the
+    #: sample's name: with one, a low estimate is not assessed.
+    doubts: tuple[str, ...] = ()
 
     @property
     def reads_absence_everywhere(self) -> bool:
@@ -241,8 +272,9 @@ def prepare_sample(sample_dir: Path, name: Optional[str] = None, species: Option
     if found.species is None or found.species.id != HUMAN_ID:
         return refused(f"{name} is given as {found.label}; relatedness is read on the 22 human autosomes only")
     build = read_parquet_build(sample_dir)
-    if build is None:
-        return refused(f"{name} has no record of which reference its positions are on; prepare the sample again")
+    if build is None or not build.assembly_label:
+        return refused(f"{name} has no record of which reference its positions are on, so its positions cannot "
+                       "be matched to another file's; prepare the sample again")
     if build.species:
         return refused(f"{name} was prepared as {build.species}; relatedness is read on the 22 human autosomes only")
     filtered_path = sample_dir / FILTERED_OUT_SITES_NAME
@@ -251,6 +283,7 @@ def prepare_sample(sample_dir: Path, name: Optional[str] = None, species: Option
                        "missing from it cannot be read as matching the reference; prepare the sample again")
 
     lf = pl.scan_parquet(normalized)
+    depth = pl.col("DP").cast(pl.Float64) if "DP" in lf.collect_schema().names() else pl.lit(None, dtype=pl.Float64)
     scope, scope_reason = detect_callset_scope(lf.select("chrom", "start").unique().collect(), FLANK_BP)
     autosomal = lf.filter(pl.col("chrom").is_in(AUTOSOMES))
     gt = pl.col("GT").fill_null("").str.replace_all("|", "/", literal=True).str.split("/")
@@ -266,6 +299,7 @@ def prepare_sample(sample_dir: Path, name: Optional[str] = None, species: Option
         ((gt.list.len() == 2) & pl.col("ref").is_in(list(_BASES)) & (hom_ref | one_alt)).alias("read"),
         ((first == "1").cast(pl.Int8) + (second == "1").cast(pl.Int8)).alias("dosage"),
         (pl.len().over("chrom", "start") == 1).alias("alone"),
+        depth.alias("depth"),
     ).collect()
     # By chromosome number, not its text ("10" before "2"): the keys below must rise, every search relies on it.
     good = frame.filter(pl.col("read") & pl.col("alone")).sort(pl.col("chrom").cast(pl.UInt8), "start")
@@ -282,15 +316,23 @@ def prepare_sample(sample_dir: Path, name: Optional[str] = None, species: Option
         usable &= _in_regions(good, regions)
     single_base = int((dosage >= 0).sum())
     states_reference = bool(single_base and (dosage == 0).sum() / single_base >= STATES_REFERENCE_MIN_SHARE)
-    notes: list[str] = []
-    if build.lifted_from:
-        notes.append(f"{name} was lifted from {build.lifted_from}: positions the lift could not carry are missing "
-                     "from it and are read as matching the reference")
+    median_depth = good.filter(pl.col("dosage") > 0).get_column("depth").median()
+    hets, hom_alts = int((dosage == 1).sum()), int((dosage == 2).sum())
+    het_hom_ratio = hets / hom_alts if hom_alts else None
+    doubts: list[str] = []
+    if median_depth is not None and median_depth < MIN_MEDIAN_DEPTH:
+        doubts.append(f"{{name}}'s calls have a typical depth of {median_depth:.0f} reads (under "
+                      f"{MIN_MEDIAN_DEPTH:.0f}), and a file that shallow misses variants")
+    if het_hom_ratio is not None and het_hom_ratio < MIN_HET_HOM_RATIO and not states_reference:
+        doubts.append(f"{{name}} has {het_hom_ratio:.2f} heterozygous calls for each homozygous one (under "
+                      f"{MIN_HET_HOM_RATIO:.1f}), as a file that misses heterozygous calls has")
     return SampleSites(
+        median_depth=None if median_depth is None else float(median_depth), het_hom_ratio=het_hom_ratio,
+        lifted_from=build.lifted_from or "", doubts=tuple(doubts),
         name=name, sample_dir=sample_dir, source=source, build=build.assembly_label, scope=scope,
         scope_reason=scope_reason, states_reference=states_reference, masked=mask is not None,
         in_regions=regions is not None, keys=keys, dosage=dosage, ref=good.get_column("ref").to_numpy(),
-        alt=good.get_column("alt").to_numpy(), usable=usable, excluded=excluded, notes=tuple(notes),
+        alt=good.get_column("alt").to_numpy(), usable=usable, excluded=excluded,
     )
 
 
@@ -332,17 +374,38 @@ def _reads_absence(sample: SampleSites, other: SampleSites) -> bool:
     return other.scope != CallsetScope.WGS and not other.states_reference
 
 
-def classify(kinship: float, ibs0: float) -> Relation:
-    """The relation KING's bounds give a kinship coefficient, parent and child told from siblings by ``ibs0``."""
+def classify(kinship: float, ibs0: float, clean: bool = True) -> Relation:
+    """The relation KING's bounds give a kinship coefficient, parent and child told from siblings by ``ibs0``.
+
+    A low ``ibs0`` is parent and child on any reading, since no error lowers it. A high one is full siblings
+    only on a ``clean`` reading; on one that can only understate relatedness the same errors raise ``ibs0``, and
+    the pair is ``first_degree``, the two not told apart."""
     if kinship > DUPLICATE_MIN:
         return "duplicate_or_identical_twin"
     if kinship > FIRST_DEGREE_MIN:
-        return "parent_child" if ibs0 < PARENT_CHILD_MAX_IBS0 else "full_siblings"
+        if ibs0 < PARENT_CHILD_MAX_IBS0:
+            return "parent_child"
+        return "full_siblings" if clean else "first_degree"
     if kinship > SECOND_DEGREE_MIN:
         return "second_degree"
     if kinship > THIRD_DEGREE_MIN:
         return "third_degree"
     return "unrelated"
+
+
+def _understated(a: SampleSites, b: SampleSites) -> list[str]:
+    """Why the pair's reading can only make the two look less related than they are, apart from how the pair
+    itself was read (`pair_kinship` adds that); empty for a clean reading."""
+    why = [d.format(name=s.name) for s in (a, b) for d in s.doubts]
+    for s in (a, b):
+        if s.median_depth is None:
+            why.append(f"{s.name} states no read depth, so whether it misses calls cannot be judged")
+        if s.lifted_from:
+            why.append(f"{s.name} was lifted from {s.lifted_from}: positions the lift could not carry are missing "
+                       "from it and are read as matching the reference")
+    if not (a.masked and b.masked):
+        why.append("the hard-region mask was not available, so positions callers often miss were read too")
+    return why
 
 
 def _region_words(a: SampleSites, b: SampleSites, one_sided: Optional[SampleSites]) -> str:
@@ -412,7 +475,7 @@ def pair_kinship(a: SampleSites, b: SampleSites, min_sites: int = MIN_SITES) -> 
     # Can the pair be seen where A varies and B matches the reference, and the other way round?
     sees_b_reference = b.states_reference or _reads_absence(b, a)
     sees_a_reference = a.states_reference or _reads_absence(a, b)
-    notes = [*a.notes, *b.notes]
+    notes = _understated(a, b)
     one_sided: Optional[SampleSites] = None
 
     if sees_a_reference and sees_b_reference:
@@ -452,13 +515,23 @@ def pair_kinship(a: SampleSites, b: SampleSites, min_sites: int = MIN_SITES) -> 
             f"only {sites:,} sites could be read in both files (at least {min_sites:,} are needed), on "
             f"{_region_words(a, b, one_sided)}")
     ibs0 = (opposite_for_share if one_sided is not None else opposite) / informative
-    relation = classify(kinship, ibs0)
-    if a.scope == CallsetScope.WGS and b.scope == CallsetScope.WGS and not a.masked:
-        notes.append("the hard-region mask was not available, so positions callers often miss were read too")
+    if kinship < IMPLAUSIBLE_KINSHIP:
+        return not_assessed(
+            f"the two files differ at more positions than any two people do (kinship {kinship:.2f} over {sites:,} "
+            "sites): they do not describe the same positions. Check that both are on the same reference build and "
+            "name their chromosomes alike")
+    doubted = [d.format(name=s.name) for s in (a, b) for d in s.doubts]
+    if doubted and kinship <= FIRST_DEGREE_MIN:
+        return not_assessed(
+            f"{'; '.join(doubted)}. Relatives then look less related than they are, so a low estimate (kinship "
+            f"{kinship:.2f}) says nothing about these two")
+    lower_bound = bool(notes)
+    relation = classify(kinship, ibs0, clean=not lower_bound)
     return PairKinship(
         a=a.name, b=b.name, status="computed", kinship=round(kinship, 4), ibs0=round(ibs0, 5), relation=relation,
         relation_words=RELATION_WORDS[relation], sites=sites, het_a=het_a, het_b=het_b, het_both=het_both,
-        opposite_homozygous=opposite, region=_region_words(a, b, one_sided), notes=notes, computed_at=now,
+        opposite_homozygous=opposite, region=_region_words(a, b, one_sided), lower_bound=lower_bound, notes=notes,
+        computed_at=now,
         seconds=round(time.monotonic() - started, 3),
     )
 
@@ -488,37 +561,52 @@ def _cache_key(a: Path, b: Path) -> Optional[dict]:
     return {"version": KINSHIP_VERSION, "first": source_key(first), "second": source_key(second)}
 
 
-def _oriented(pair: PairKinship, first_is_a: bool, a_name: str, b_name: str) -> PairKinship:
-    """The stored pair (kept first sample, second sample) as the caller's (a, b), under the caller's names."""
-    if first_is_a:
-        return pair.model_copy(update={"a": a_name, "b": b_name})
-    return pair.model_copy(update={"a": a_name, "b": b_name, "het_a": pair.het_b, "het_b": pair.het_a})
+#: The names a stored pair's text carries in place of the samples': whoever reads it puts its own in.
+FIRST_NAME, SECOND_NAME = "{first}", "{second}"
+
+
+def _named(pair: PairKinship, first_is_a: bool, a_name: str, b_name: str) -> PairKinship:
+    """The stored pair (kept first sample, second sample, under `FIRST_NAME` and `SECOND_NAME`) as the caller's
+    (a, b), every text under the caller's names."""
+    first, second = (a_name, b_name) if first_is_a else (b_name, a_name)
+
+    def say(text: str) -> str:
+        return text.replace(FIRST_NAME, first).replace(SECOND_NAME, second)
+
+    update: dict = {"a": a_name, "b": b_name, "reason": say(pair.reason), "region": say(pair.region),
+                    "notes": [say(n) for n in pair.notes]}
+    if not first_is_a:
+        update |= {"het_a": pair.het_b, "het_b": pair.het_a}
+    return pair.model_copy(update=update)
 
 
 def stored_pair(a: Path, b: Path, a_name: Optional[str] = None, b_name: Optional[str] = None) -> PairKinship:
-    """What is stored for the pair and still describes both files, else ``not_computed``. Computes nothing."""
+    """What is stored for the pair and still describes both files, else ``not_computed``. Computes nothing, and
+    never raises for what it finds: a file cut short or of an older shape is a pair not computed."""
     a_name, b_name = a_name or a.name, b_name or b.name
     path, key = pair_cache_path(a, b), _cache_key(a, b)
     if key is not None and path.is_file():
-        stored = json.loads(path.read_text(encoding="utf-8"))
-        if stored.get("key") == key:
-            first, _ = _ordered(a, b)
-            return _oriented(PairKinship.model_validate(stored["pair"]), first == a.resolve(), a_name, b_name)
+        try:
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            if stored.get("key") == key:
+                first, _ = _ordered(a, b)
+                return _named(PairKinship.model_validate(stored["pair"]), first == a.resolve(), a_name, b_name)
+        except (ValueError, KeyError, AttributeError, OSError):  # ValueError: JSON cut short, or another shape
+            pass
     return PairKinship(a=a_name, b=b_name, status="not_computed",
                        reason="" if key is not None else "a sample is not prepared yet")
 
 
-def _store(a: SampleSites, b: SampleSites, pair: PairKinship) -> None:
-    """Keep a pair's result. A pair that names a sample not prepared has no key and is not kept."""
-    key = _cache_key(a.sample_dir, b.sample_dir)
+def _store(first: SampleSites, second: SampleSites, pair: PairKinship) -> None:
+    """Keep a pair's result, computed as (first, second) under `FIRST_NAME` and `SECOND_NAME`. A pair that names
+    a sample not prepared has no key and is not kept."""
+    key = _cache_key(first.sample_dir, second.sample_dir)
     if key is None:
         return
-    first, _ = _ordered(a.sample_dir, b.sample_dir)
-    kept = pair if first == a.sample_dir.resolve() else _oriented(pair, False, pair.b, pair.a)
-    path = pair_cache_path(a.sample_dir, b.sample_dir)
+    path = pair_cache_path(first.sample_dir, second.sample_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_text(json.dumps({"key": key, "pair": kept.model_dump()}, indent=1), encoding="utf-8")
+    tmp.write_text(json.dumps({"key": key, "pair": pair.model_dump()}, indent=1), encoding="utf-8")
     tmp.replace(path)
 
 
@@ -530,8 +618,11 @@ def cohort_kinship(sample_dirs: list[Path], names: Optional[list[str]] = None,
     and stored. Each sample is read once, and only when a pair of it is missing.
 
     ``regions`` (a capture kit's targets) changes the answer, so a run with them neither reads nor writes the
-    cache. The hard-region mask is ``mask`` when given, else loaded once after the samples are read, unless
-    ``load_mask`` is false.
+    cache. The hard-region mask is ``mask`` when given, else loaded (and fetched on first use) once a pair has to
+    be computed, unless ``load_mask`` is false; without it every pair is a lower bound (`_understated`).
+
+    A pair is computed in the order its folders sort and under placeholder names, so what is stored reads the
+    same whoever asks and carries no caller's names; `_named` puts this caller's in.
     """
     names = names or [d.name for d in sample_dirs]
     species = species or [None] * len(sample_dirs)
@@ -550,22 +641,23 @@ def cohort_kinship(sample_dirs: list[Path], names: Optional[list[str]] = None,
         with start_action(action_type="kinship", pairs=len(todo), samples=len(sample_dirs)):
             needed = sorted({k for pair in todo for k in pair})
             prepared = {k: prepare_sample(sample_dirs[k], names[k], species[k], regions=regions) for k in needed}
-            # Fetched for a whole genome; for exomes alone used when it is already on this machine, never fetched
-            # (hard regions cost an exome pair too: parent and child read 0.004 to 0.005 opposite without it,
-            # 0.001 to 0.002 with it).
             readable = [p for p in prepared.values() if not p.refusal]
-            if mask is None and load_mask and readable and (
-                    any(p.scope == CallsetScope.WGS for p in readable) or hard_regions_path().exists()):
+            if mask is None and load_mask and readable:
                 mask, _ = load_hard_regions()
             if mask is not None:
                 prepared = {k: with_mask(p, mask) for k, p in prepared.items()}
             for i, j in todo:
-                pair = pair_kinship(prepared[i], prepared[j])
-                # A sample's own refusal (its species, a record it lacks) is not the pair's and may be put right
-                # without the file changing, so it is not kept.
-                if regions is None and not (prepared[i].refusal or prepared[j].refusal):
-                    _store(prepared[i], prepared[j], pair)
-                pairs[(i, j)] = pair
+                if prepared[i].refusal or prepared[j].refusal:
+                    # A sample's own refusal (its species, a record it lacks) is not the pair's and may be put
+                    # right without the file changing, so it is not kept.
+                    pairs[(i, j)] = pair_kinship(prepared[i], prepared[j])
+                    continue
+                i_first = _ordered(sample_dirs[i], sample_dirs[j])[0] == sample_dirs[i].resolve()
+                first, second = (prepared[i], prepared[j]) if i_first else (prepared[j], prepared[i])
+                pair = pair_kinship(replace(first, name=FIRST_NAME), replace(second, name=SECOND_NAME))
+                if regions is None:
+                    _store(first, second, pair)
+                pairs[(i, j)] = _named(pair, i_first, names[i], names[j])
     return [pairs[key] for key in combinations(range(len(sample_dirs)), 2)]
 
 
@@ -590,6 +682,7 @@ class LabelledPair(BaseModel):
     agreement: Agreement = "no_label"
     agreement_words: str = ""
     region: str = ""
+    lower_bound: bool = Field(False, description="The estimate can only understate relatedness (reasons in notes)")
     notes: list[str] = Field(default_factory=list)
     computed_at: Optional[str] = None
 
@@ -604,13 +697,14 @@ def with_labels(pairs: list[PairKinship], sample_ids: list[str],
     out: list[LabelledPair] = []
     for pair, (a_id, b_id) in zip(pairs, combinations(sample_ids, 2), strict=True):
         expected = expected_relation(a_id, b_id, labels)
-        verdict, words = agreement(expected.relation, pair.relation if pair.status == "computed" else None)
+        verdict, words = agreement(expected.relation, pair.relation if pair.status == "computed" else None,
+                                   pair.lower_bound)
         out.append(LabelledPair(
             a=pair.a, b=pair.b, status=pair.status, reason=pair.reason, estimated_relation=pair.relation,
             estimated_relation_words=pair.relation_words, kinship=pair.kinship, ibs0=pair.ibs0, sites=pair.sites,
             expected_relation=expected.relation,
             expected_relation_words=RELATION_WORDS[expected.relation] if expected.relation else "",
             expected_from=expected.source, agreement=verdict, agreement_words=words, region=pair.region,
-            notes=pair.notes, computed_at=pair.computed_at,
+            lower_bound=pair.lower_bound, notes=pair.notes, computed_at=pair.computed_at,
         ))
     return out

@@ -6,8 +6,16 @@ and mother, as a PED file does. From the labels of two samples follows the relat
 side by side. A disagreement is the finding this exists for: a file uploaded under the wrong name, a swapped
 sample, a label typed wrong. It is never a statement about parentage beyond "the files and the labels differ".
 
-Links come first: they name samples, so nothing is guessed. Roles within one family id are read only when no link
-decides the pair. This module imports nothing heavy; the sample details, the API and the report all load it.
+**A disagreement is shown in red, so it must be one a correct family cannot produce.** Three rules follow.
+Expected relations come from pedigree links wherever either sample has one; roles alone give an expectation only
+for a father or a mother with a child of the same family id, and nothing otherwise (two "children" of one family
+may be half siblings or cousins, a "father" may be the other's grandfather or uncle, two family ids may be two
+branches of one family). Agreement is by compatible sets, not equality (`COMPATIBLE`): a label of second degree
+is met by an estimate of second or third degree, a label of unrelated is contradicted only by a first-degree or
+duplicate estimate. And an estimate that can only understate relatedness (`lower_bound`: a shallow file, two
+exomes whose kits are unknown, a lifted file) never contradicts a label by reading lower than it.
+
+This module imports nothing heavy; the sample details, the API and the report all load it.
 """
 
 from __future__ import annotations
@@ -17,8 +25,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-Relation = Literal["duplicate_or_identical_twin", "parent_child", "full_siblings", "second_degree", "third_degree",
-                   "unrelated"]
+Relation = Literal["duplicate_or_identical_twin", "parent_child", "full_siblings", "first_degree", "second_degree",
+                   "third_degree", "unrelated"]
 
 #: A relation in a reader's words, short enough for a table cell and a sentence ("labelled parent and child, DNA
 #: says unrelated"). docs/KINSHIP.md says what each degree covers.
@@ -26,6 +34,8 @@ RELATION_WORDS: dict[str, str] = {
     "duplicate_or_identical_twin": "the same person or identical twins",
     "parent_child": "parent and child",
     "full_siblings": "full siblings",
+    # First degree, the two not told apart: named by the estimate when its reading cannot decide (docs/KINSHIP.md).
+    "first_degree": "parent and child, or full siblings",
     "second_degree": "second-degree relatives",
     "third_degree": "third-degree relatives",
     "unrelated": "unrelated",
@@ -57,7 +67,22 @@ ExpectedFrom = Literal["", "pedigree_links", "family_roles"]
 FAMILY_KEYS: tuple[str, ...] = ("family_id", "family_role", "family_note", "father", "mother")
 
 _PARENTS = frozenset({"father", "mother"})
-_CHILDREN = frozenset({"child", "sibling"})
+
+#: The estimates each labelled relation is met by. Anything else contradicts the label.
+COMPATIBLE: dict[str, frozenset[str]] = {
+    "duplicate_or_identical_twin": frozenset({"duplicate_or_identical_twin"}),
+    "parent_child": frozenset({"parent_child", "first_degree"}),
+    "full_siblings": frozenset({"full_siblings", "first_degree"}),
+    "first_degree": frozenset({"parent_child", "full_siblings", "first_degree"}),
+    # A grandparent, a half sibling, an aunt or uncle share a quarter on average and less or more in fact.
+    "second_degree": frozenset({"second_degree", "third_degree"}),
+    "third_degree": frozenset({"second_degree", "third_degree", "unrelated"}),
+    # Two people labelled unrelated may be distant relatives (a related couple): only a close estimate contradicts.
+    "unrelated": frozenset({"unrelated", "third_degree", "second_degree"}),
+}
+#: How close each relation is, to say whether an estimate reads lower than a label.
+CLOSENESS: dict[str, int] = {"unrelated": 0, "third_degree": 1, "second_degree": 2, "parent_child": 3,
+                             "full_siblings": 3, "first_degree": 3, "duplicate_or_identical_twin": 4}
 
 
 class FamilyLabels(BaseModel):
@@ -102,57 +127,97 @@ def _from_links(a_id: str, a: FamilyLabels, b_id: str, b: FamilyLabels,
             if parent in everyone and other_id in _parents(everyone[parent]):
                 return "second_degree", "one is linked as the parent of the other's parent"
     for labels in everyone.values():
-        if {labels.father, labels.mother} == {a_id, b_id}:
+        if labels.father and labels.mother and {labels.father, labels.mother} == {a_id, b_id}:
             return "unrelated", "they are linked as the father and the mother of one child"
     return None
 
 
+def _in_a_pedigree(sample_id: str, labels: FamilyLabels, everyone: Mapping[str, FamilyLabels]) -> bool:
+    """Whether links place the sample: it names a parent, or another sample names it as one."""
+    return bool(_parents(labels)) or any(sample_id in _parents(other) for other in everyone.values())
+
+
 def _from_roles(a: FamilyLabels, b: FamilyLabels) -> Optional[tuple[Relation, str]]:
+    """What two roles alone say: a father or a mother with a child of the same family id, and nothing else.
+    Every other pairing of roles is one a correct family can hold in more than one relation."""
     ra, rb = normal_role(a.family_role), normal_role(b.family_role)
-    if "unrelated" in (ra, rb):
-        return "unrelated", "one is labelled unrelated"
-    if not a.family_id or not b.family_id:
+    if not a.family_id or a.family_id != b.family_id:
         return None
-    if a.family_id != b.family_id:
-        return "unrelated", "they are labelled as of two families"
-    roles = {ra, rb}
-    if roles == _PARENTS:
-        return "unrelated", "they are labelled the father and the mother of one family"
-    if roles & _PARENTS and roles & _CHILDREN and ra != rb:
+    if (ra in _PARENTS and rb == "child") or (rb in _PARENTS and ra == "child"):
         return "parent_child", "one is labelled a parent and the other a child of one family"
-    if ra in _CHILDREN and rb in _CHILDREN:
-        return "full_siblings", "both are labelled children of one family"
-    if "grandparent" in roles and roles & _CHILDREN and ra != rb:
-        return "second_degree", "one is labelled a grandparent and the other a child of one family"
     return None
 
 
 def expected_relation(a_id: str, b_id: str, everyone: Mapping[str, FamilyLabels]) -> Expected:
-    """The relation the labels of samples ``a_id`` and ``b_id`` imply. ``everyone`` holds the labels of every
-    sample that may be named (the cohort's members): a grandparent is found through the parent between."""
+    """The relation the labels of samples ``a_id`` and ``b_id`` imply, or none (``relation`` None: unknown, not
+    checked). ``everyone`` holds the labels of every sample that may be named (the cohort's members): a
+    grandparent is found through the parent between.
+
+    Links decide wherever either sample is placed by one (`_in_a_pedigree`): what they do not say is then
+    unknown, and roles are not asked, since a pedigree file's "father" is someone's father, not this sample's.
+    """
     a, b = everyone.get(a_id, FamilyLabels()), everyone.get(b_id, FamilyLabels())
     linked = _from_links(a_id, a, b_id, b, everyone)
     if linked is not None:
         return Expected(relation=linked[0], source="pedigree_links", words=linked[1])
+    if _in_a_pedigree(a_id, a, everyone) or _in_a_pedigree(b_id, b, everyone):
+        return Expected()
     by_role = _from_roles(a, b)
     if by_role is not None:
         return Expected(relation=by_role[0], source="family_roles", words=by_role[1])
     return Expected()
 
 
-def agreement(expected: Optional[str], estimated: Optional[str]) -> tuple[Agreement, str]:
-    """Whether the labelled and the estimated relation agree, and one plain sentence for a disagreement.
+def link_problem(sample_id: str, labels: FamilyLabels, everyone: Mapping[str, FamilyLabels],
+                 known: frozenset[str] | set[str]) -> str:
+    """Why ``sample_id`` cannot carry these parent links, or ``""``.
 
-    ``estimated`` is None when the DNA estimate is missing or was not assessed. The two agree only when they
-    are the same relation: parent and child against full siblings is a disagreement worth a look, though both
-    are first-degree.
+    ``everyone`` holds the labels saved for the samples the links reach (the ancestors), ``known`` the sample
+    ids that exist. Refused: a sample as its own parent, one sample as both parents, a parent that is no sample
+    of this installation, and a link that would make the sample its own ancestor.
+    """
+    for word, parent in (("father", labels.father), ("mother", labels.mother)):
+        if not parent:
+            continue
+        if parent == sample_id:
+            return f"{sample_id} cannot be its own {word}"
+        if parent not in known:
+            return f"the {word}, {parent}, is not a sample of this installation"
+    if labels.father and labels.father == labels.mother:
+        return f"{labels.father} is given as both the father and the mother"
+    seen: set[str] = set()
+    frontier = list(_parents(labels))
+    while frontier:
+        ancestor = frontier.pop()
+        if ancestor == sample_id:
+            return f"{sample_id} would be its own ancestor: one of the samples above it is linked as its descendant"
+        if ancestor in seen:
+            continue
+        seen.add(ancestor)
+        frontier.extend(_parents(everyone.get(ancestor, FamilyLabels())))
+    return ""
+
+
+def agreement(expected: Optional[str], estimated: Optional[str], lower_bound: bool = False) -> tuple[Agreement, str]:
+    """Whether the estimated relation meets the labelled one, and one plain sentence.
+
+    ``estimated`` is None when the DNA estimate is missing or was not assessed. The label is met by any estimate
+    in its `COMPATIBLE` set. ``lower_bound`` says the estimate's reading can only make two people look less
+    related than they are: an estimate lower than the label then decides nothing (``not_assessed``), and only
+    one *closer* than the label is a disagreement.
     """
     if expected is None:
         return "no_label", ""
     if estimated is None:
         return "not_assessed", ""
-    if expected == estimated:
-        return "agrees", f"labelled {RELATION_WORDS[expected]}, and the DNA says the same"
+    if estimated in COMPATIBLE[expected]:
+        if expected == estimated:
+            return "agrees", f"labelled {RELATION_WORDS[expected]}, and the DNA says the same"
+        return "agrees", f"labelled {RELATION_WORDS[expected]}; the DNA says {RELATION_WORDS[estimated]}, which fits"
+    if lower_bound and CLOSENESS[estimated] < CLOSENESS[expected]:
+        return "not_assessed", (f"labelled {RELATION_WORDS[expected]}; the DNA reads {RELATION_WORDS[estimated]}, but "
+                                "these files can only make two people look less related than they are, so that "
+                                "does not contradict the label")
     return "disagrees", f"labelled {RELATION_WORDS[expected]}, DNA says {RELATION_WORDS[estimated]}"
 
 
@@ -217,17 +282,18 @@ def pedigree_labels(rows: list[PedigreeRow], sample_of: Mapping[str, str]) -> di
     """Each matched person's labels, keyed by sample id. ``sample_of`` maps a pedigree's individual id to the
     sample id it is on this machine; a parent the mapping does not hold is left out of the link.
 
-    The role is read from the file's own links: named as someone's father or mother, else a child when it has a
-    parent, else not given.
+    The role is for a reader, the links are what is checked: father or mother when a matched sample names the
+    person as one, else child when one of its parents is matched, else not given (a grandfather whose child was
+    not uploaded is nobody's father among these samples).
     """
-    fathers = {r.father for r in rows if r.father}
-    mothers = {r.mother for r in rows if r.mother}
+    fathers = {r.father for r in rows if r.father and r.individual in sample_of}
+    mothers = {r.mother for r in rows if r.mother and r.individual in sample_of}
     labels: dict[str, FamilyLabels] = {}
     for row in rows:
         if row.individual not in sample_of:
             continue
         role = ("father" if row.individual in fathers else "mother" if row.individual in mothers
-                else "child" if row.father or row.mother else "")
+                else "child" if row.father in sample_of or row.mother in sample_of else "")
         labels[sample_of[row.individual]] = FamilyLabels(
             family_id=row.family_id, family_role=role,
             father=sample_of.get(row.father, ""), mother=sample_of.get(row.mother, ""))

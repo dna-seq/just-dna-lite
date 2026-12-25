@@ -16,9 +16,10 @@ import numpy as np
 import polars as pl
 import pytest
 from typer.testing import CliRunner
-from kinship_fixtures import child, founder, make_genome, write_sample
+from kinship_fixtures import NO_HARD_REGIONS, child, founder, make_genome, write_sample
 
-from just_dna_pipelines.annotation import compare_report, report_logic
+from just_dna_pipelines import kinship
+from just_dna_pipelines.annotation import compare_report, report_logic, restoration
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
 from just_dna_pipelines.cli import app as cli_app
 from just_dna_pipelines.annotation.restoration import unread_sites_path
@@ -1528,11 +1529,17 @@ def installed_trio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str,
                          ("JUST_DNA_PIPELINES_CACHE_DIR", "cache")):   # its own cache: no hard-region mask in it
         (tmp_path / folder).mkdir()
         monkeypatch.setenv(name, str(tmp_path / folder))
+    monkeypatch.setattr(restoration, "MIN_WGS_SITES", 5_000)           # whole genomes at the simulation's scale
     rng = np.random.default_rng(11)
     genome = make_genome(rng, 20_000)
     people = {name: founder(rng, genome) for name in ("dad", "mum", "stranger")}
     people["kid"] = child(rng, genome, people["dad"], people["mum"])
     return {name: write_sample(tmp_path / "output" / "fam" / name, genome, person) for name, person in people.items()}
+
+
+def _estimated(dirs: list[Path]) -> None:
+    """The pairs estimated and stored, as a cohort's Relatedness run or `pipelines kinship pairs` leaves them."""
+    kinship.cohort_kinship(dirs, mask=NO_HARD_REGIONS)
 
 
 def _trio_page(monkeypatch, tmp_path: Path, dirs: list[Path]) -> str:
@@ -1545,7 +1552,9 @@ def _trio_page(monkeypatch, tmp_path: Path, dirs: list[Path]) -> str:
 
 def test_the_overview_says_how_the_people_are_related_by_their_dna(monkeypatch, tmp_path, installed_trio) -> None:
     dirs = [installed_trio[n] for n in ("dad", "mum", "kid")]
-    shown = compare_report.relatedness(dirs, ["Dad", "Mum", "Kid"], [None, None, None])
+    assert compare_report.relatedness(dirs, ["Dad", "Mum", "Kid"]) is None      # nothing stored, nothing labelled
+    _estimated(dirs)
+    shown = compare_report.relatedness(dirs, ["Dad", "Mum", "Kid"])
     assert [(p["a"], p["b"], p["estimated_relation"], p["agreement"]) for p in shown["pairs"]] == [
         ("Dad", "Mum", "unrelated", "no_label"), ("Dad", "Kid", "parent_child", "no_label"),
         ("Mum", "Kid", "parent_child", "no_label")]
@@ -1557,7 +1566,36 @@ def test_the_overview_says_how_the_people_are_related_by_their_dna(monkeypatch, 
     assert "<td>Dad and Kid</td>" in table and table.count("<td>parent and child</td>") == 2
     assert "Labels say" not in table and "relatedness-warning" not in html.split("<body", 1)[1]
     # People with no prepared file show no relatedness at all, never a table of dashes.
-    assert compare_report.relatedness([tmp_path / "x", tmp_path / "y"], ["X", "Y"], [None, None]) is None
+    assert compare_report.relatedness([tmp_path / "x", tmp_path / "y"], ["X", "Y"]) is None
+
+
+def test_a_report_never_estimates_relatedness_and_never_fails_for_it(monkeypatch, tmp_path, installed_trio) -> None:
+    """The review: the report estimated missing pairs itself (about ten seconds a genome) and failed with a stored
+    pair it could not read. It reads what is stored; anything else is a pair not estimated, or no table."""
+    dirs = [installed_trio[n] for n in ("dad", "mum", "kid")]
+    _estimated(dirs[:2])                                             # Dad and Mum only
+
+    def never(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the report read a genome for relatedness")
+
+    monkeypatch.setattr(kinship, "prepare_sample", never)
+    monkeypatch.setattr(kinship, "cohort_kinship", never)
+    html = _trio_page(monkeypatch, tmp_path, dirs)
+    table = html[html.index('id="relatedness"'):html.index("</table>", html.index('id="relatedness"'))]
+    assert table.count("<em>not estimated yet</em>") == 2 and table.count("<td>unrelated</td>") == 1
+    # A stored pair cut short is one more pair not estimated.
+    stored = kinship.pair_cache_path(dirs[0], dirs[1])
+    stored.write_text(stored.read_text(encoding="utf-8")[:30], encoding="utf-8")
+    assert compare_report.relatedness(dirs, ["Dad", "Mum", "Kid"]) is None
+
+    # Whatever else goes wrong in it, the comparison is still written, without the table.
+    def broken(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("the labels could not be read")
+
+    monkeypatch.setattr(compare_report, "relatedness", broken)
+    (tmp_path / "again").mkdir()
+    page = _trio_page(monkeypatch, tmp_path / "again", dirs)
+    assert "Who is compared" in page and 'id="relatedness"' not in page
 
 
 def test_labels_that_the_dna_contradicts_are_a_warning_at_the_top_of_the_overview(monkeypatch, tmp_path,
@@ -1569,7 +1607,8 @@ def test_labels_that_the_dna_contradicts_are_a_warning_at_the_top_of_the_overvie
                                          "mother": "fam/mum"})):
         sample_details.write_details(f"fam/{sample}", sample_details.SampleDetailsChange(**labels))
     dirs = [installed_trio[n] for n in ("dad", "mum", "stranger")]
-    shown = compare_report.relatedness(dirs, ["Dad", "Mum", "Kid"], [None, None, None])
+    _estimated(dirs)
+    shown = compare_report.relatedness(dirs, ["Dad", "Mum", "Kid"])
     assert shown["labelled"] is True
     assert [(p["expected_relation"], p["estimated_relation"], p["agreement"]) for p in shown["pairs"]] == [
         ("unrelated", "unrelated", "agrees"), ("parent_child", "unrelated", "disagrees"),
@@ -1589,8 +1628,8 @@ def test_labels_that_the_dna_contradicts_are_a_warning_at_the_top_of_the_overvie
     # The child's own file under that name: the same labels, and nothing to warn of.
     kid_labels = sample_details.read_details("fam/stranger").family()
     sample_details.write_details("fam/kid", sample_details.SampleDetailsChange(**kid_labels.model_dump()))
-    honest = compare_report.relatedness([installed_trio[n] for n in ("dad", "mum", "kid")], ["Dad", "Mum", "Kid"],
-                                        [None, None, None])
+    _estimated([installed_trio[n] for n in ("dad", "mum", "kid")])
+    honest = compare_report.relatedness([installed_trio[n] for n in ("dad", "mum", "kid")], ["Dad", "Mum", "Kid"])
     assert [p["agreement"] for p in honest["pairs"]] == ["agrees", "agrees", "agrees"] and honest["disagreements"] == []
 
 

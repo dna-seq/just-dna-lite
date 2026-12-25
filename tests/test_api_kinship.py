@@ -18,7 +18,9 @@ import pytest
 from fastapi.testclient import TestClient
 from just_dna_pipelines.annotation.restoration import FILTERED_OUT_SITES_NAME, VCF_FACET_NAME
 from just_dna_pipelines.family import AGREEMENT_LABELS, FAMILY_ROLE_LABELS, RELATION_WORDS, parse_pedigree
-from just_dna_pipelines.kinship import NORMALIZED_PARQUET_NAME
+from just_dna_pipelines import kinship
+from just_dna_pipelines.annotation import restoration
+from just_dna_pipelines.kinship import NORMALIZED_PARQUET_NAME, pair_cache_path
 from just_dna_pipelines.lite_mcp import jobs, kinship_ops, kinship_worker
 
 from just_dna_lite.api.app import create_app
@@ -30,7 +32,7 @@ KINSHIP_ROUTES = {
 }
 PAIR_FIELDS = {"a", "b", "status", "reason", "estimated_relation", "estimated_relation_words", "kinship", "ibs0",
                "sites", "expected_relation", "expected_relation_words", "expected_from", "agreement",
-               "agreement_words", "region", "notes", "computed_at"}
+               "agreement_words", "region", "lower_bound", "notes", "computed_at"}
 SITES = 12_000
 BASES = np.array(["A", "C", "G", "T"])
 
@@ -49,6 +51,12 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         monkeypatch.setenv(name, str(tmp_path / folder))
     monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "false")
     monkeypatch.setattr(jobs, "create_kinship_job", jobs.new_kinship_job)
+    # The simulated files are whole genomes at their own scale, read as an installation that has fetched the
+    # hard-region mask reads them (the mask here holds no site; nothing is fetched).
+    monkeypatch.setattr(restoration, "MIN_WGS_SITES", 5_000)
+    no_hard_regions = pl.DataFrame({"chrom": ["1"], "region_start": [-10], "region_end": [-5]},
+                                   schema={"chrom": pl.String, "region_start": pl.Int64, "region_end": pl.Int64})
+    monkeypatch.setattr(kinship, "load_hard_regions", lambda: (no_hard_regions, "none"))
     return tmp_path
 
 
@@ -78,7 +86,8 @@ class People:
         called = dosage > 0
         folder.mkdir(parents=True, exist_ok=True)
         pl.DataFrame({"chrom": self.chrom[called].astype(str), "start": self.start[called], "ref": self.ref[called],
-                      "alt": self.alt[called], "GT": np.array(["0/0", "0/1", "1/1"])[dosage[called]]},
+                      "alt": self.alt[called], "GT": np.array(["0/0", "0/1", "1/1"])[dosage[called]],
+                      "DP": np.full(int(called.sum()), 30, dtype=np.int32)},
                      ).write_parquet(folder / NORMALIZED_PARQUET_NAME)
         pl.DataFrame({"chrom": [], "start": []}, schema={"chrom": pl.String, "start": pl.UInt32}).write_parquet(
             folder / FILTERED_OUT_SITES_NAME)
@@ -145,7 +154,8 @@ def test_the_kinship_routes_are_in_the_schema_and_the_vocabulary_is_served(clien
 
 
 def test_family_labels_round_trip_through_a_samples_details(client: TestClient, home: Path) -> None:
-    add_sample(home, "alice", "kid", None)
+    for user, sample in (("alice", "kid"), ("alice", "dad"), ("bob", "mum")):
+        add_sample(home, user, sample, None)
     url = "/api/samples/alice/kid/details"
     before = client.get(url).json()
     family = {"family_id", "family_role", "family_note", "father", "mother"}
@@ -165,6 +175,42 @@ def test_family_labels_round_trip_through_a_samples_details(client: TestClient, 
                 {"family_id": "x" * 201}):
         assert client.patch(url, json=bad).status_code == 422, bad
     assert client.get(url).json() == partly
+
+
+def test_a_parent_link_that_cannot_be_is_refused_with_the_reason(client: TestClient, home: Path) -> None:
+    """The review: a self-link, a cycle and a link to a sample that does not exist were saved silently."""
+    for sample in ("grandpa", "dad", "kid"):
+        add_sample(home, "alice", sample, None)
+    def change(sample: str, body: dict):
+        return client.patch(f"/api/samples/alice/{sample}/details", json=body)
+    assert change("dad", {"father": "alice/grandpa"}).status_code == 200
+    assert change("kid", {"father": "alice/dad"}).status_code == 200
+    for sample, body, why in (
+            ("kid", {"father": "alice/kid"}, "cannot be its own father"),
+            ("kid", {"mother": "alice/kid"}, "cannot be its own mother"),
+            ("kid", {"mother": "alice/dad"}, "both the father and the mother"),      # dad is the father already
+            ("kid", {"mother": "alice/nobody"}, "alice/nobody, is not a sample"),
+            ("kid", {"mother": "carol/mum"}, "carol/mum, is not a sample"),
+            ("grandpa", {"father": "alice/kid"}, "its own ancestor"),                # kid < dad < grandpa < kid
+            ("grandpa", {"mother": "alice/dad"}, "its own ancestor")):
+        refused = change(sample, {**body, "family_note": "must not be saved"})
+        assert refused.status_code == 422 and why in refused.json()["detail"], (sample, body, refused.text)
+    saved = {s: client.get(f"/api/samples/alice/{s}/details").json() for s in ("grandpa", "dad", "kid")}
+    assert [(d["father"], d["mother"], d["family_note"]) for d in saved.values()] == [
+        ("", "", ""), ("alice/grandpa", "", ""), ("alice/dad", "", "")]
+    # Taking a link away, and a change that names no link, are never checked against the rest.
+    assert change("kid", {"father": "", "family_role": "child"}).status_code == 200
+
+
+def test_the_sample_listing_carries_each_samples_family_id_and_role(client: TestClient, home: Path) -> None:
+    """The new UI reads both from each entry of the listing, where they were not served."""
+    add_sample(home, "alice", "dad", None)
+    add_sample(home, "alice", "kid", None)
+    assert client.patch("/api/samples/alice/kid/details", json={"family_id": "Smiths", "family_role": "child",
+                                                                "father": "alice/dad"}).status_code == 200
+    listed = {s["sample"]: s for s in client.get("/api/samples", params={"user": "alice"}).json()["samples"]}
+    assert (listed["kid"]["family_id"], listed["kid"]["family_role"]) == ("Smiths", "child")
+    assert (listed["dad"]["family_id"], listed["dad"]["family_role"]) == ("", "")      # not labelled: empty, present
 
 
 # --- a cohort's pairs -----------------------------------------------------------------------------------------
@@ -227,6 +273,20 @@ def test_a_file_under_the_wrong_name_is_served_as_a_disagreement(client: TestCli
     assert [p["agreement"] for p in client.get(url).json()["pairs"]] == ["agrees", "agrees", "agrees"]
 
 
+def test_a_stored_pair_that_cannot_be_read_is_served_as_not_computed(client: TestClient, home: Path) -> None:
+    """The review: a truncated cache file was a 500 on this route."""
+    _, url = trio_cohort(client, home)
+    run(client, url)
+    folders = [home / "output" / "alice" / name for name in ("dad", "mum", "kid")]
+    path = pair_cache_path(folders[0], folders[2])
+    path.write_text(path.read_text(encoding="utf-8")[:40], encoding="utf-8")
+    served = client.get(url)
+    assert served.status_code == 200, served.text
+    assert [p["status"] for p in served.json()["pairs"]] == ["computed", "not_computed", "computed"]
+    run(client, url)                                                     # and the next run estimates it again
+    assert [p["status"] for p in client.get(url).json()["pairs"]] == ["computed", "computed", "computed"]
+
+
 def test_a_member_not_prepared_is_skipped_and_its_pairs_stay_not_computed(client: TestClient, home: Path) -> None:
     add_sample(home, "alice", "dad", "father")
     add_sample(home, "alice", "kid", "child")
@@ -255,7 +315,8 @@ def test_what_the_routes_refuse(client: TestClient, home: Path, monkeypatch: pyt
     assert client.get("/api/users/alice/cohorts/c-00000000/kinship").status_code == 404
     assert client.post("/api/users/alice/cohorts/c-00000000/kinship").status_code == 404
     assert client.get("/api/users/alice/cohorts/not-an-id/kinship").status_code == 404
-    assert client.get("/api/users/..%2Fbob/cohorts/c-00000000/kinship").status_code in (400, 404)
+    escaping = client.get("/api/users/..%2Fbob/cohorts/c-00000000/kinship")
+    assert escaping.status_code == 404, escaping.text                    # the path names no such route
     folder = home / "interim" / "lite_mcp" / "jobs"
     assert not folder.is_dir() or not list(folder.iterdir())             # no refusal left a job behind
 

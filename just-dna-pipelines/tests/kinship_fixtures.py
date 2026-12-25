@@ -20,6 +20,11 @@ from just_dna_pipelines.kinship import NORMALIZED_PARQUET_NAME
 BASES = np.array(["A", "C", "G", "T"])
 CHROMOSOMES = 22
 CHROMOSOME_LENGTH = 3_000_000
+#: A hard-region mask no simulated site lies in: a pair read with it is read "with the mask", as an installation
+#: that has fetched the real one reads it, and nothing is left out.
+NO_HARD_REGIONS = pl.DataFrame({"chrom": [str(c) for c in range(1, CHROMOSOMES + 1)],
+                                "region_start": [-10] * CHROMOSOMES, "region_end": [-5] * CHROMOSOMES},
+                               schema={"chrom": pl.String, "region_start": pl.Int64, "region_end": pl.Int64})
 
 
 @dataclass(frozen=True)
@@ -90,13 +95,15 @@ def realised_sibling_kinship(a: Person, b: Person) -> float:
 
 def write_sample(folder: Path, genome: Genome, person: Person, *, all_sites: bool = False,
                  keep: Optional[np.ndarray] = None, filtered_out: Optional[np.ndarray] = None,
-                 build: str = "GRCh38", facet: bool = True) -> Path:
+                 build: Optional[str] = "GRCh38", facet: bool = True, depth: Optional[int] = 30,
+                 lifted_from: Optional[str] = None) -> Path:
     """A sample folder as normalization leaves it: the normalized parquet, the positions the quality filter set
     aside, and just-vcf's record of the build.
 
     Variant-only unless ``all_sites`` (then every site has a record, the reference ones as ``0/0``). ``keep``
     limits the file to those sites (an exome's targets); ``filtered_out`` sites are left out of the parquet and
-    written to the filter's record instead.
+    written to the filter's record instead. ``depth`` is every call's FORMAT/DP (None: the file states none);
+    ``lifted_from`` marks the file as lifted from that build.
     """
     folder.mkdir(parents=True, exist_ok=True)
     dosage = person.dosage
@@ -111,10 +118,12 @@ def write_sample(folder: Path, genome: Genome, person: Person, *, all_sites: boo
         return pl.DataFrame({
             "chrom": genome.chrom[mask].astype(str), "start": genome.start[mask].astype(np.uint32),
             "ref": genome.ref[mask], "alt": genome.alt[mask], "GT": gt[mask],
+            **({} if depth is None else {"DP": np.full(int(mask.sum()), depth, dtype=np.int32)}),
         }).sort("chrom", "start")
 
     frame(written).write_parquet(folder / NORMALIZED_PARQUET_NAME)
     frame(dropped).select("chrom", "start").write_parquet(folder / FILTERED_OUT_SITES_NAME)
     if facet:
-        (folder / VCF_FACET_NAME).write_text(json.dumps({"assembly_label": build}), encoding="utf-8")
+        record = {"assembly_label": build, **({"lifted_from": lifted_from} if lifted_from else {})}
+        (folder / VCF_FACET_NAME).write_text(json.dumps(record), encoding="utf-8")
     return folder
