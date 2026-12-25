@@ -38,6 +38,7 @@ from just_dna_pipelines.input_formats import (
     sample_file_for,
     sample_stem,
 )
+from just_dna_pipelines.family import FAMILY_KEYS, FamilyLabels, FamilyRole, normal_role
 from just_dna_pipelines.module_config import get_immutable_config
 
 DETAIL_TEXT_MAX = 200
@@ -46,6 +47,8 @@ NOTES_MAX = 4000
 #: The details a person edits, under the keys the Reflex UI writes to ``user_vcf_source`` (`_build_dagster_metadata`;
 #: ``notes`` is stored as ``description``, custom fields as ``custom_metadata`` plus one ``custom/<key>`` each).
 DETAIL_KEYS = ("species", "reference_genome", "subject_id", "sex", "tissue", "study_name", "vcf_sample")
+#: A sample id (``user/sample``) or nothing: a pedigree link names another sample.
+SAMPLE_LINK_PATTERN = r"^$|^[^/\\]+/[^/\\]+$"
 
 
 class SampleDetails(BaseModel):
@@ -61,6 +64,17 @@ class SampleDetails(BaseModel):
                             description="The sample column to read when the VCF holds several samples")
     notes: str = Field("", max_length=NOTES_MAX)
     custom_fields: dict[str, str] = Field(default_factory=dict)
+    # Family labels (`just_dna_pipelines.family`): what the person says of the sample's place in a family. The
+    # relatedness check sets them against the DNA. Records written before them read as empty.
+    family_id: str = Field("", max_length=DETAIL_TEXT_MAX, description="Free text; samples of one family share it")
+    family_role: FamilyRole = Field("", description="father, mother, child, sibling, grandparent, other_relative, "
+                                    "unrelated, unknown, or empty")
+    family_note: str = Field("", max_length=DETAIL_TEXT_MAX, description="Free text beside the role")
+    father: str = Field("", max_length=DETAIL_TEXT_MAX, description="The father's sample id (user/sample), or empty")
+    mother: str = Field("", max_length=DETAIL_TEXT_MAX, description="The mother's sample id (user/sample), or empty")
+
+    def family(self) -> FamilyLabels:
+        return FamilyLabels(**{key: getattr(self, key) for key in FAMILY_KEYS})
 
 
 class SampleDetailsChange(BaseModel):
@@ -75,6 +89,13 @@ class SampleDetailsChange(BaseModel):
     vcf_sample: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
     notes: Optional[str] = Field(None, max_length=NOTES_MAX)
     custom_fields: Optional[dict[str, str]] = None
+    family_id: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
+    family_role: Optional[FamilyRole] = None
+    family_note: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
+    father: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX, pattern=SAMPLE_LINK_PATTERN)
+    mother: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX, pattern=SAMPLE_LINK_PATTERN)
+
+
 COPY_CHUNK_BYTES = 8 * 1024 * 1024
 
 
@@ -238,6 +259,8 @@ def _details_of(metadata: dict[str, Any]) -> SampleDetails:
         custom = {k[len("custom/"):]: v for k, v in metadata.items() if k.startswith("custom/")}
     return SampleDetails(
         **{k: str(metadata.get(k) or "") for k in DETAIL_KEYS},
+        **{k: str(metadata.get(k) or "") for k in FAMILY_KEYS if k != "family_role"},
+        family_role=normal_role(metadata.get("family_role")),
         notes=str(metadata.get("description") or ""),
         custom_fields={str(k): str(v) for k, v in custom.items()},
     )
@@ -309,7 +332,7 @@ def write_details(partition_key: str, change: SampleDetailsChange) -> SampleDeta
     ensure_dagster_home()
     with DagsterInstance.get() as instance:
         metadata = _latest_source_metadata(instance, partition_key)
-        for key in DETAIL_KEYS:
+        for key in (*DETAIL_KEYS, *FAMILY_KEYS):
             value = getattr(change, key)
             if value is not None:
                 metadata[key] = value.strip()
