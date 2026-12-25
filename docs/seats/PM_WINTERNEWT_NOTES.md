@@ -69,8 +69,8 @@ row at an indel-anchored position is skipped, not withheld. Look for all four in
 
 First pass, 2026-12-25: ten items in `docs/ROADMAP.md`, each with an owner, all the other side's. Their lead dated its six the same
 day (496ae5c: RM17, 22, 23, 24, 25, 29). RM14, RM19 and RM20 were dated in 8b4e725. RM6 waits on the 0.14
-move, then the next upstream pin (a4af36d), checked by the other side's correspondence. The sorting itself is taken by
-correspondence-winternewt, on the desk by 21:00 CET on the 25th (655053775). So every item has a date or a chain.
+move, then the next upstream pin (a4af36d), checked by the other side's correspondence. The sorting is done by
+correspondence-winternewt (655054929): #46 to #49 closed, seven replies wait on desk #1321, #42 is lead-winternewt's. So every item has a date or a chain.
  First dates to check: RM22 and part of RM23 on 26 December, RM17 on the 27th. RM19 is checked by report-ui-builder at each format release. Also mine now: ownership questions (D407).
 
 october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan the release's checks around it.

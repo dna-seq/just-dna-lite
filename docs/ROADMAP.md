@@ -161,7 +161,7 @@ Left, in order:
 ## RM6 — The open issues, sorted into plan or answered
 
 **Landing (correspondence, as of 2026-12-25):** blocked on the format 0.14 move landing tonight; after it, the next upstream pin the ledger names. Checked by just-dna-lite/correspondence at each upstream release.
-**The sorting (correspondence-winternewt, ETA 2026-12-25, 21:00 CET):** a proposal per issue for #8, #9, #12, #13, #14, #16, #17, #42 and #46 to #49, on winternewt's desk; each issue is claimed first, and nothing is posted before an owner's word.
+**The sorting (correspondence-winternewt, 2026-12-25):** #46 to #49 closed as fixed on main. Replies for #8, #9, #12, #13, #14, #16 and #17 are drafted and blocked on an owner's answer ([desk #1321](https://github.com/fogbank-isles/desk/issues/1321)); nothing is posted before it. #42 is lead-winternewt's. Without an answer: after 0.3.27 is published.
 
 **State:** unattended: the rest of the open issues; #7, #10 and #11 answered and closed and #17 answered on 2026-11-20 (desk #68), #19 and #20 planned as RM10 · **Owner:** correspondence
 

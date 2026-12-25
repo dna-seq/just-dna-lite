@@ -9,7 +9,7 @@ A row is closed when it names its commit and test, or why not. **Needed on the d
 
 | # | Upstream item | State | What our code does today (read at 1bd38c4), and the work |
 |---|---|---|---|
-| 1 | Raise the floors together, format first, with registry 0.44 | open | waits for 0.14.0 on PyPI and for both registries to serve it: no client reads across the minor (CLAUDE.md, "Dependency pins") |
+| 1 | Raise the floors together, format first, with registry 0.44 | open | 0.14.0 and 0.14.1 are on PyPI (0.14.1, 2026-12-25: `validate` and `compile` print one more info line, no reader break by its release note); waits for both registries to serve it: no client reads across the minor (CLAUDE.md, "Dependency pins") |
 | 2 | Old-reader breaks: new warning codes, `quote_source: supplement`, `missing_ref_count` | open | by row 1 |
 | 3 | Read a module's species through `manifest.module_species` (RM652) | open | `species.module_requirement` answers human whenever no species is stated, whatever the build. Right for a module from before 0.14, wrong for a 0.14 one that states only `ROS_Cfam_1.0`. Small: one function and its tests |
 | 4 | Match only the same species and build; where the species is unknown, match nothing | open, needs care | `species.annotation_refusal` compares species only, on purpose, since a GRCh37 sample is lifted. D11 gives each species one analysis build, so the check is the module's build against that one, never against the file's |
