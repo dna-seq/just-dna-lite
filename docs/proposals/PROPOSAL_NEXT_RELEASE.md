@@ -10,7 +10,8 @@ below assumed January. An app on 0.13 is refused by a 0.14 store (the client's o
 install then gets no default modules at all. So:
 
 - **0.3.27 is not cut on format 0.13. It becomes the 0.14 release**, with conditions 1 to 8 below unchanged except that 8
-  has no time limit any more: just-prs 0.12.6 is out. `lead-winternewt` claimed the adoption and builds it on a branch.
+  has no time limit any more: just-prs 0.12.6 is out. The other side's `lead` builds the adoption;
+  `lead-winternewt` lands 8 and tries the moved stores (#59).
 - **9. The adoption's rows needed on the day are closed**: format ledger 1 to 4 and 11, registry ledger 1, 2 and 4.
 - **10. Tried against the real stores after they move**: a fresh first start installs all 19 default modules, and the
   installers are built and tried again on that commit.

@@ -282,7 +282,7 @@ def test_an_unresolved_allele_marked_or_counted_on_the_page_fails(tmp_path: Path
     else:
         start = html.index('class="variant-detail', html.index('data-kind="unresolved"'))
         cut = html.index("<tr>", start)
-        html = html[:cut] + "<tr><th>Copies of the effect allele</th><td>2 of 2 (T)</td></tr>" + html[cut:]
+        html = html[:cut] + "<tr><th>Copies of the version the study measured</th><td>2 of 2 (T)</td></tr>" + html[cut:]
     report.write_text(html, encoding="utf-8")
     failed = [f for f in check_report(report, layout=False) if f.outcome == "failed" and f.check == "study"]
     assert failed and said in failed[0].detail, failed

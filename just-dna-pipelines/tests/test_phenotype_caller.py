@@ -8,6 +8,7 @@ fails across the whole table, not just a hand-picked case.
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from pathlib import Path
 from types import SimpleNamespace
@@ -1010,7 +1011,7 @@ def test_the_withheld_call_renders_with_no_pair_label_or_drug_and_names_the_site
         longevity=None, other_modules=[], pgx_modules=[], phenotype_modules=mods, credits=[],
         module_provenance=[], module_exclusions=[], module_display_names={}, umami_script_tag="")
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
-    assert "Your file has no reading at rs3758581" in text and "No pair of gene versions is shown" in text
+    assert "Your file has no clear reading at rs3758581" in text and "No pair of gene versions is shown" in text
     for withheld in ("Intermediate Metabolizer", "clopidogrel", "*1/*2", "*1 / *2"):
         assert withheld not in text
     # No possible result is listed, so the fold that would introduce them is not shown at all (the reviewer, 2026-12-20).
@@ -1082,6 +1083,45 @@ def test_a_pair_with_no_change_of_its_own_leads_with_no_tested_change_found(tmp_
     # A pair with no drug row (a trait pair, APOE e3/e3's shape) keeps its own label: the flag is not set.
     trait = gene.model_copy(update={"diplotypes": [{**d, "drug": None} for d in gene.diplotypes]})
     assert call_gene("drug_response", trait, _evidence(trait, ref_all)).tested_change_found is None
+
+
+def test_a_result_partly_assumed_says_how_many_positions_and_counts_the_unread_one(tmp_path) -> None:
+    """drug_response 0.1.3: a result resting on four assumed positions and one left open stood unmarked among the read
+    ones, and the page counted four of the five (the module seat's reviewer, 2026-12-25)."""
+    gene = _cyp_panel(requires_callable=False)
+    sites = _evidence(gene, {_S1: ["G", "G"], _S2: "restored", _S3: ["C", "T"], _S4: "restored", _S5: "restored"})
+    sites = [s if s.rsid != "rs28399504" else s.model_copy(update={
+        "observed": None, "evidence": "no_call", "restored_flank_bp": None, "unread_reason": "hard_region"}) for s in sites]
+    call = call_gene("drug_response", gene, sites)
+    assert call.status == "called"
+    text = _render_calls(tmp_path, [call])
+    assert "partly inferred: 2 of 5 positions assumed" in text
+    assert "gives no clear reading at 3 of the 5 positions" in text and "1 of them is left open" in text
+    assert "hard for any test to read" in text and "either the module requires proof" not in text
+
+
+@pytest.mark.parametrize(("reason", "said"), [
+    ("quality_filtered", "not clear enough to pass the quality filter"), ("hard_region", "hard for any test to read"),
+    ("requires_callable", "asks for proof"), ("no_nearby_call", "no DNA close enough"),
+    ("restoration_off", "with this kind of file"), (None, "did not record why")])
+def test_an_unread_position_says_its_own_reason(tmp_path, reason, said) -> None:
+    gene = _cyp_panel()
+    sites = [s.model_copy(update={"unread_reason": reason}) if s.evidence == "no_call" else s
+             for s in _evidence(gene, _CONTROL_1)]
+    assert said in _render_calls(tmp_path, [call_gene("drug_response", gene, sites)])
+
+
+def test_the_reason_a_position_was_not_assumed_is_the_gate_that_withheld_it() -> None:
+    from just_dna_pipelines.annotation.phenotype_caller import _unread_reasons
+
+    sites = pl.DataFrame({"_key": ["weak", "masked", "far"], "chrom": ["1"] * 3, "start": [100, 200, 900_000],
+                          "requires_callable": [True, True, True]}, schema_overrides={"start": pl.UInt32})
+    context = _genome_ctx([150], mask=[(190, 210)])
+    context = dataclasses.replace(context, filtered_out_sites=pl.DataFrame(
+        {"chrom": ["1"], "start": [100]}, schema_overrides={"start": pl.UInt32}))
+    assert _unread_reasons(sites, context) == {"weak": "quality_filtered", "masked": "hard_region", "far": "no_nearby_call"}
+    assert set(_unread_reasons(sites, _genome_ctx([150])).values()) == {"requires_callable"}
+    assert set(_unread_reasons(sites, _genome_ctx([150], scope=CallsetScope.TARGETED)).values()) == {"restoration_off"}
 
 
 def test_a_possible_result_drops_the_panel_line_that_restates_its_heading() -> None:
@@ -1282,26 +1322,26 @@ class TestOneDeletionAtSeveralAnchors:
 
     @pytest.mark.parametrize("first_deleted", range(94942206, 94942214))
     def test_each_of_the_eight_placements_is_the_modules_deletion(self, first_deleted: int) -> None:
-        from just_dna_pipelines.annotation.phenotype_caller import _same_event
+        from just_dna_pipelines.annotation.indel_spelling import same_event
 
         record = _deletion_record(first_deleted)
-        assert _same_event(*STAR25_SITE, *record)
-        assert _same_event(*record, *STAR25_SITE)
+        assert same_event(*STAR25_SITE, *record)
+        assert same_event(*record, *STAR25_SITE)
 
     @pytest.mark.parametrize("first_deleted", [94942205, 94942214, 94942218])
     def test_a_ten_base_deletion_beside_them_is_another_event(self, first_deleted: int) -> None:
-        from just_dna_pipelines.annotation.phenotype_caller import _same_event
+        from just_dna_pipelines.annotation.indel_spelling import same_event
 
         record = _deletion_record(first_deleted)
-        assert not _same_event(*STAR25_SITE, *record)
-        assert not _same_event(*record, *STAR25_SITE)
+        assert not same_event(*STAR25_SITE, *record)
+        assert not same_event(*record, *STAR25_SITE)
 
     def test_spellings_that_leave_a_gap_or_disagree_on_the_reference_prove_nothing(self) -> None:
-        from just_dna_pipelines.annotation.phenotype_caller import _same_event
+        from just_dna_pipelines.annotation.indel_spelling import same_event
 
-        assert not _same_event(100, "AT", "A", 110, "AT", "A")  # no base between them is known
-        assert not _same_event(100, "ATT", "A", 101, "GTT", "G")  # position 101 read as T and as G
-        assert not _same_event(100, "AT", "A", 101, "TT", "TTT")  # a deletion against an insertion
+        assert not same_event(100, "AT", "A", 110, "AT", "A")  # no base between them is known
+        assert not same_event(100, "ATT", "A", 101, "GTT", "G")  # position 101 read as T and as G
+        assert not same_event(100, "AT", "A", 101, "TT", "TTT")  # a deletion against an insertion
 
     @pytest.mark.parametrize("first_deleted,expected", [
         (94942206, ("indel_window", ["A", "AAGAAATGGAA"])),
@@ -1393,7 +1433,7 @@ class TestEitherLetterAtAPosition:
         assert (call.status, _pairs(call)) == ("ambiguous", {("*1", "*2"), ("*2", "*38")})
 
     def test_the_either_position_never_names_the_version(self) -> None:
-        from just_dna_pipelines.annotation.phenotype_caller import _is_structural_allele, either_letters
+        from just_dna_pipelines.annotation.indel_spelling import either_letters, is_structural_allele
 
         from just_dna_pipelines.annotation.phenotype_caller import _markers_seen
 
@@ -1405,15 +1445,15 @@ class TestEitherLetterAtAPosition:
                                 "rs4244285 A on 1 copy, which marks *2"]
         assert either_letters("[AG]") == {"A", "G"} and either_letters("[CT]") == {"C", "T"}
         assert either_letters("A") is None and either_letters("<DEL:1>") is None
-        assert not _is_structural_allele("[AG]") and _is_structural_allele("<DEL:1>")
+        assert not is_structural_allele("[AG]") and is_structural_allele("<DEL:1>")
 
     @pytest.mark.parametrize("letter", ["R", "Y", "D", "B", "H", "K", "M", "S", "V", "W"])
     def test_a_bare_ambiguity_letter_in_a_table_is_not_read_as_either(self, letter: str) -> None:
         """`D` is how some sources spell a deletion: read as "A, G or T" it would match any call (the review)."""
-        from just_dna_pipelines.annotation.phenotype_caller import _is_structural_allele, either_letters
+        from just_dna_pipelines.annotation.indel_spelling import either_letters, is_structural_allele
 
         assert either_letters(letter) is None
-        assert _is_structural_allele(letter)
+        assert is_structural_allele(letter)
 
     def test_a_deletion_beside_an_either_letter_keeps_its_pair(self) -> None:
         """The review's case 1: *2 may show A or G at a site where *5 is a deletion; G/G fits *2/*2 and *2/*5."""

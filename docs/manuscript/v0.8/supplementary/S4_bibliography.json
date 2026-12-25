@@ -1247,6 +1247,12 @@
   "title": "Effects of the APOE ε2 allele on mortality and cognitive function in the oldest old.",
   "journal": "The journals of gerontology. Series A, Biological sciences and medical sciences"
  },
+ "23065961": {
+  "first_author": "Milnik A",
+  "year": "2012",
+  "title": "Association of KIBRA with episodic and working memory: a meta-analysis.",
+  "journal": "American journal of medical genetics. Part B, Neuropsychiatric genetics : the official publication of the International Society of Psychiatric Genetics"
+ },
  "23083789": {
   "first_author": "Ference BA",
   "year": "2012",
@@ -1499,6 +1505,12 @@
   "title": "Pharmacogenetic meta-analysis of genome-wide association studies of LDL cholesterol response to statins.",
   "journal": "Nature communications"
  },
+ "25385369": {
+  "first_author": "Ramanan VK",
+  "year": "2015",
+  "title": "FASTKD2 is associated with memory and hippocampal structure in older adults.",
+  "journal": "Molecular psychiatry"
+ },
  "25435667": {
   "first_author": "Zarebska A",
   "year": "2014",
@@ -1733,6 +1745,12 @@
   "title": "Multi-trait analysis of genome-wide association summary statistics using MTAG.",
   "journal": "Nature genetics"
  },
+ "29326435": {
+  "first_author": "Hill WD",
+  "year": "2019",
+  "title": "A combined analysis of genetically correlated traits identifies 187 loci and a role for neurogenesis and myelination in intelligence.",
+  "journal": "Molecular psychiatry"
+ },
  "29374233": {
   "first_author": "Lu AT",
   "year": "2018",
@@ -1787,6 +1805,12 @@
   "title": "Genome-wide association study in 176,678 Europeans reveals genetic loci for tanning response to sun exposure.",
   "journal": "Nature communications"
  },
+ "29844566": {
+  "first_author": "Davies G",
+  "year": "2018",
+  "title": "Study of 300,486 individuals identifies 148 independent genetic loci influencing general cognitive function.",
+  "journal": "Nature communications"
+ },
  "29890178": {
   "first_author": "Revelas M",
   "year": "2018",
@@ -1799,11 +1823,23 @@
   "title": "Meta-analysis of genome-wide association studies for neuroticism in 449,484 individuals identifies novel genetic loci and pathways.",
   "journal": "Nature genetics"
  },
+ "29942086": {
+  "first_author": "Savage JE",
+  "year": "2018",
+  "title": "Genome-wide association meta-analysis in 269,867 individuals identifies new genetic and functional links to intelligence.",
+  "journal": "Nature genetics"
+ },
  "29970889": {
   "first_author": "Day FR",
   "year": "2018",
   "title": "Elucidating the genetic basis of social interaction and isolation.",
   "journal": "Nature communications"
+ },
+ "30038396": {
+  "first_author": "Lee JJ",
+  "year": "2018",
+  "title": "Gene discovery and polygenic prediction from a genome-wide association study of educational attainment in 1.1 million individuals.",
+  "journal": "Nature genetics"
  },
  "30104761": {
   "first_author": "Zhou W",
@@ -1852,6 +1888,12 @@
   "year": "2019",
   "title": "Leveraging Polygenic Functional Enrichment to Improve GWAS Power.",
   "journal": "American journal of human genetics"
+ },
+ "30598549": {
+  "first_author": "Morris JA",
+  "year": "2019",
+  "title": "An atlas of genetic influences on osteoporosis in humans and mice.",
+  "journal": "Nature genetics"
  },
  "30621171": {
   "first_author": "Coltell O",
@@ -1918,6 +1960,12 @@
   "year": "2020",
   "title": "The genomic basis of mood instability: identification of 46 loci in 363,705 UK Biobank participants, genetic correlation with psychiatric disorders, and association with gene expression and function.",
   "journal": "Molecular psychiatry"
+ },
+ "31194737": {
+  "first_author": "Johnston KJA",
+  "year": "2019",
+  "title": "Genome-wide association study of multisite chronic pain in UK Biobank.",
+  "journal": "PLoS genetics"
  },
  "31226389": {
   "first_author": "Wilman HR",
@@ -2081,6 +2129,12 @@
   "title": "PPARGC1A rs8192678 and NRF1 rs6949152 Polymorphisms Are Associated with Muscle Fiber Composition in Women.",
   "journal": "Genes"
  },
+ "32895543": {
+  "first_author": "de la Fuente J",
+  "year": "2021",
+  "title": "A general dimension of genetic sharing across diverse cognitive traits inferred from molecular data.",
+  "journal": "Nature human behaviour"
+ },
  "32989287": {
   "first_author": "Cuellar-Partida G",
   "year": "2021",
@@ -2111,6 +2165,12 @@
   "title": "Genetic Predisposition to Coronary Artery Disease in Type 2 Diabetes Mellitus.",
   "journal": "Circulation. Genomic and precision medicine"
  },
+ "33414549": {
+  "first_author": "Demange PA",
+  "year": "2021",
+  "title": "Investigating the genetic architecture of noncognitive skills using GWAS-by-subtraction.",
+  "journal": "Nature genetics"
+ },
  "33462484": {
   "first_author": "Sinnott-Armstrong N",
   "year": "2021",
@@ -2122,6 +2182,12 @@
   "year": "2021",
   "title": "Exome-Wide Association Study Identifies FN3KRP and PGP as New Candidate Longevity Genes.",
   "journal": "The journals of gerontology. Series A, Biological sciences and medical sciences"
+ },
+ "33510174": {
+  "first_author": "Jones G",
+  "year": "2021",
+  "title": "Genome-wide meta-analysis of muscle weakness identifies 15 susceptibility loci in older men and women.",
+  "journal": "Nature communications"
  },
  "33512453": {
   "first_author": "Goumidi L",
@@ -2249,6 +2315,12 @@
   "title": "Genome-wide analysis of 53,400 people with irritable bowel syndrome highlights shared genetic pathways with mood and anxiety disorders.",
   "journal": "Nature genetics"
  },
+ "34743297": {
+  "first_author": "Kulminski AM",
+  "year": "2022",
+  "title": "Pleiotropic predisposition to Alzheimer's disease and educational attainment: insights from the summary statistics analysis.",
+  "journal": "GeroScience"
+ },
  "34887591": {
   "first_author": "Graham SE",
   "year": "2021",
@@ -2285,11 +2357,29 @@
   "title": "Identification of 90 NAFLD GWAS loci and establishment of NAFLD PRS and causal role of NAFLD in coronary artery disease.",
   "journal": "HGG advances"
  },
+ "35115687": {
+  "first_author": "Hautakangas H",
+  "year": "2022",
+  "title": "Genome-wide analysis of 102,084 migraine cases identifies 123 risk loci and subtype-specific risk alleles.",
+  "journal": "Nature genetics"
+ },
  "35152405": {
   "first_author": "Cooper-DeHoff RM",
   "year": "2022",
   "title": "The Clinical Pharmacogenetics Implementation Consortium Guideline for SLCO1B1, ABCG2, and CYP2C9 genotypes and Statin-Associated Musculoskeletal Symptoms.",
   "journal": "Clinical pharmacology and therapeutics"
+ },
+ "35332129": {
+  "first_author": "Skuladottir AT",
+  "year": "2022",
+  "title": "A genome-wide meta-analysis identifies 50 genetic loci associated with carpal tunnel syndrome.",
+  "journal": "Nature communications"
+ },
+ "35361970": {
+  "first_author": "Okbay A",
+  "year": "2022",
+  "title": "Polygenic prediction of educational attainment within and between families from genome-wide association analyses in 3 million individuals.",
+  "journal": "Nature genetics"
  },
  "35589828": {
   "first_author": "Kim S",
@@ -2345,6 +2435,18 @@
   "title": "A comprehensive pharmacogenomic study indicates roles for SLCO1B1, ABCG2 and SLCO2B1 in rosuvastatin pharmacokinetics.",
   "journal": "British journal of clinical pharmacology"
  },
+ "35974141": {
+  "first_author": "Lahti J",
+  "year": "2022",
+  "title": "Genome-wide meta-analyses reveal novel loci for verbal short-term memory and learning.",
+  "journal": "Molecular psychiatry"
+ },
+ "36043126": {
+  "first_author": "Patel B",
+  "year": "2022",
+  "title": "Shared genetic susceptibility between trigger finger and carpal tunnel syndrome: a genome-wide association study.",
+  "journal": "The Lancet. Rheumatology"
+ },
  "36154123": {
   "first_author": "Thibord F",
   "year": "2022",
@@ -2356,6 +2458,18 @@
   "year": "2023",
   "title": "Sex-Specific Genetic and Transcriptomic Liability to Neuroticism.",
   "journal": "Biological psychiatry"
+ },
+ "36260985": {
+  "first_author": "Nethander M",
+  "year": "2022",
+  "title": "Assessment of the genetic and clinical determinants of hip fracture risk: Genome-wide association and Mendelian randomization study.",
+  "journal": "Cell reports. Medicine"
+ },
+ "36378351": {
+  "first_author": "Williams CM",
+  "year": "2023",
+  "title": "A General Cognitive Ability Factor for the UK Biobank.",
+  "journal": "Behavior genetics"
  },
  "36437532": {
   "first_author": "Grgic O",
@@ -2399,6 +2513,12 @@
   "title": "Genome-wide meta-analysis identifies novel loci conferring risk of acne vulgaris.",
   "journal": "European journal of human genetics : EJHG"
  },
+ "36973338": {
+  "first_author": "Soo CC",
+  "year": "2023",
+  "title": "Genome-wide association study of population-standardised cognitive performance phenotypes in a rural South African community.",
+  "journal": "Communications biology"
+ },
  "37106081": {
   "first_author": "Schoeler T",
   "year": "2023",
@@ -2416,6 +2536,12 @@
   "year": "2023",
   "title": "The genetic and phenotypic correlates of mtDNA copy number in a multi-ancestry cohort.",
   "journal": "HGG advances"
+ },
+ "37349795": {
+  "first_author": "Kang M",
+  "year": "2023",
+  "title": "A genome-wide search for pleiotropy in more than 100,000 harmonized longitudinal cognitive domain scores.",
+  "journal": "Molecular neurodegeneration"
  },
  "37365406": {
   "first_author": "Hindley G",
@@ -2464,6 +2590,24 @@
   "year": "2023",
   "title": "Genome-wide association study in 404,302 individuals identifies 7 significant loci for reaction time variability.",
   "journal": "Molecular psychiatry"
+ },
+ "37919453": {
+  "first_author": "Nethander M",
+  "year": "2023",
+  "title": "An atlas of genetic determinants of forearm fracture.",
+  "journal": "Nature genetics"
+ },
+ "37985223": {
+  "first_author": "Archer DB",
+  "year": "2024",
+  "title": "Longitudinal change in memory performance as a strong endophenotype for Alzheimer's disease.",
+  "journal": "Alzheimer's & dementia : the journal of the Alzheimer's Association"
+ },
+ "38172110": {
+  "first_author": "Riesmeijer SA",
+  "year": "2024",
+  "title": "A genome-wide association meta-analysis implicates Hedgehog and Notch signaling in Dupuytren's disease.",
+  "journal": "Nature communications"
  },
  "38267512": {
   "first_author": "Koller A",
@@ -2525,6 +2669,12 @@
   "title": "SNP rs6543176 is associated with extreme human longevity but increased risk for cancer.",
   "journal": "GeroScience"
  },
+ "39934103": {
+  "first_author": "Stanaway IB",
+  "year": "2025",
+  "title": "Multi-ancestry meta-analysis of genome-wide association studies discovers 67 new loci associated with chronic back pain.",
+  "journal": "Nature communications"
+ },
  "40021682": {
   "first_author": "Park J",
   "year": "2025",
@@ -2542,6 +2692,12 @@
   "year": "2025",
   "title": "SLCO1B1 Functional Variants, Bilirubin, Statin-Induced Myotoxicity, and Recent Sub-Saharan African Ancestry: A Precision Medicine Health Equity Study.",
   "journal": "Clinical pharmacology and therapeutics"
+ },
+ "40205036": {
+  "first_author": "Hatzikotoulas K",
+  "year": "2025",
+  "title": "Translational genomics of osteoarthritis in 1,962,069 individuals.",
+  "journal": "Nature"
  },
  "40232348": {
   "first_author": "Kolbe D",
@@ -2596,6 +2752,12 @@
   "year": "2026",
   "title": "The HLA-B*57:01 Haplotype, Genetic Key Linking Innate Immunity and Longevity.",
   "journal": "Aging and disease"
+ },
+ "41420111": {
+  "first_author": "Gasperi M",
+  "year": "2026",
+  "title": "A multi-ancestry meta genome-wide association study of migraine among veterans: associations with traumatic brain injury, depression, and post-traumatic stress disorder.",
+  "journal": "Molecular psychiatry"
  },
  "41427385": {
   "first_author": "Putter PC",
@@ -2656,5 +2818,11 @@
   "year": "2026",
   "title": "From Single Markers to Polygenic Panels: A Systematic Review of Genetics in Athletic Performance.",
   "journal": "Sports (Basel, Switzerland)"
+ },
+ "43218619": {
+  "first_author": "Eecen CMW",
+  "year": "2026",
+  "title": "A genome-wide meta-analysis of actinic keratosis identifies 12 novel loci and overlap with keratinocyte carcinoma and pigmentation.",
+  "journal": "Communications biology"
  }
 }

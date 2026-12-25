@@ -64,6 +64,14 @@
                             <li><span class="anc-name" title="{{ r.name }}"><span class="anc-swatch" style="background: {{ r.colour }}"></span>{{ r.short }}</span><span class="anc-bar" role="img" aria-label="{{ r.words }}"><span class="anc-fill" style="width: {{ '%.1f' % r.width }}%; background: {{ r.colour }}"></span></span><span class="anc-value">{{ r.words }}{% if r.interval %} <small>({{ r.interval }})</small>{% endif %}</span></li>
                         {% endfor %}
                         </ul>
+                        {% if a.parts %}<details class="anc-fold"><summary>How the European share was fitted</summary>
+                        <p class="anc-note">gnomAD's reference has three European groups and none from eastern or south-eastern Europe. People from there are fitted partly as Finnish or Ashkenazi Jewish without being either, so only the sum is shown first.</p>
+                        <ul class="anc-rows">
+                        {% for r in a.parts %}
+                            <li><span class="anc-name" title="{{ r.name }}"><span class="anc-swatch" style="background: {{ r.colour }}"></span>{{ r.short }}</span><span class="anc-bar" role="img" aria-label="{{ r.words }}"><span class="anc-fill" style="width: {{ '%.1f' % r.width }}%; background: {{ r.colour }}"></span></span><span class="anc-value">{{ r.words }}{% if r.interval %} <small>({{ r.interval }})</small>{% endif %}</span></li>
+                        {% endfor %}
+                        </ul>
+                        </details>{% endif %}
                         {% if a.small %}<details class="anc-fold"><summary>and {{ a.small | length }} {{ "group" if a.small | length == 1 else "groups" }} under 1 %</summary>
                         <ul class="anc-rows">
                         {% for r in a.small %}

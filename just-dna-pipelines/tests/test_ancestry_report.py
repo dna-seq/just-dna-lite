@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from markupsafe import escape
 
+from just_dna_pipelines.annotation import ancestry_report
 from just_dna_pipelines.ancestry.models import FINE_POPULATION, GNOMAD_MIXTURE, MODELS, SUPERPOPULATION
 from just_dna_pipelines.ancestry.results import ModelRecord, normalized_key, write_record
 from just_dna_pipelines.annotation.ancestry_report import (
@@ -88,14 +89,12 @@ def test_a_group_has_one_colour_for_everyone_assigned_as_the_answers_rank_them(t
     view = {m["id"]: m for m in ancestry_models_view(two_people)}
     mixture = view[GNOMAD_MIXTURE.id]["people"]
     colour = [{r["label"]: r["colour"] for r in p["answer"]["rows"] + p["answer"]["small"]} for p in mixture]
-    for group in ("nfe", "fin", "asj"):
-        assert colour[0][group] == colour[1][group]
-    # Anton's ranking comes first: nfe, fin, asj take the first three colours; a share of nothing is grey.
-    assert [colour[0][g] for g in ("nfe", "fin", "asj")] == list(PALETTE[:3])
-    assert colour[0]["eas"] == colour[1]["eas"] != PALETTE[3]
+    # The three European groups are one row, first in the ranking; a share of nothing is grey.
+    assert colour[0]["eur"] == colour[1]["eur"] == PALETTE[0]
+    assert colour[0]["eas"] == colour[1]["eas"] != PALETTE[1]
     # The stacked bar holds the shares there are, largest first, in the rows' colours.
     stack = mixture[1]["answer"]["stack"]
-    assert [r["label"] for r in stack] == ["nfe", "asj", "fin"]
+    assert [r["label"] for r in stack] == ["eur"]
     fine = view[FINE_POPULATION.id]["people"]
     by_label = [{r["label"]: r["colour"] for g in p["answer"]["regions"] for r in g["rows"]} for p in fine]
     shared = set(by_label[0]) & set(by_label[1])
@@ -124,9 +123,21 @@ def test_a_share_under_one_percent_is_set_apart_and_every_share_is_kept(two_peop
     for person, stored in zip(mixture, ({"nfe": 0.78, "fin": 0.17, "asj": 0.05, "eas": 0.0},
                                         {"nfe": 0.62, "asj": 0.24, "fin": 0.14, "eas": 0.0})):
         a = person["answer"]
-        assert {r["label"] for r in a["rows"]} | {r["label"] for r in a["small"]} == set(stored)
+        assert {r["label"] for r in a["rows"] + a["small"]} == {"eur", "eas"}
+        assert {r["label"]: r["share"] for r in a["parts"]} == {g: x for g, x in stored.items() if g != "eas"}
         assert all(r["share"] >= 0.01 for r in a["rows"]) and all(r["share"] < 0.01 for r in a["small"])
         assert [r["label"] for r in a["small"]] == ["eas"]
+
+
+def test_the_european_groups_are_one_share_with_the_three_folded_and_other_shares_untouched() -> None:
+    """The fit read a Romanian as 24 % "Ashkenazi" and a Ukrainian as 17 % "Finnish" (Anton, 2026-12-25)."""
+    row = lambda group, share: {"group": group, "name": group, "share": share, "low": 0.1, "high": 0.2}
+    merged, parts = ancestry_report.merged_shares([row("mid", 0.09), row("asj", 0.24), row("nfe", 0.62), row("fin", 0.05)])
+    assert [r["group"] for r in merged] == ["eur", "mid"] and merged[0]["share"] == pytest.approx(0.91)
+    assert merged[0]["low"] is None and merged[1]["low"] == 0.1          # the parts' ranges do not add up to one
+    assert [r["group"] for r in parts] == ["nfe", "asj", "fin"]
+    ancient = [row("steppe", 0.4), row("farmer", 0.6)]                    # a model without these groups is left alone
+    assert ancestry_report.merged_shares(ancient) == (ancient[::-1], [])
 
 
 @pytest.mark.parametrize(("name", "short"), [

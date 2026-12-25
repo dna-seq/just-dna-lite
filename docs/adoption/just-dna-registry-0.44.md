@@ -2,8 +2,8 @@
 
 Upstream note: just-dna-registry `docs/INTEGRATION_0_44.md` at 4fd7e77, complete for the release and read whole 2026-12-25.
 Not on PyPI yet. **Both stores are planned to move at 03:00 CET on 2026-12-26** (an estimate by upstream's lead); a sweep
-then re-publishes each module as a patch. Ledger kept by `pm-winternewt` under D10. **Claimed by `lead-winternewt`,
-2026-12-25**, with the format ledger. Needed on the day: 1, 2 and 4.
+then re-publishes each module as a patch. Ledger kept by `pm-winternewt` under D10. **Split between the two leads,
+2026-12-25** (#59): the other side's `lead` builds rows 1, 2 and 4, `lead-winternewt` checks row 6 and the moved stores. Needed on the day: 1, 2 and 4.
 
 | # | Upstream item | State | What it means here |
 |---|---|---|---|

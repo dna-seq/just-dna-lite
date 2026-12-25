@@ -1,18 +1,28 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 06:20
-CET, before a reset. Seated 2026-12-25 on october, on the account seat-29.
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 12:00
+CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, now on format 0.14: what it waits on
 
 The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section (midday 2026-12-25). Both stores are planned to move
-to format 0.14 at **03:00 CET on 2026-12-26** (registry's estimate, 654972842), so nothing is cut on 0.13. lead-winternewt
-claimed the adoption (654975623) and builds it on a branch.
+to format 0.14 at **03:00 CET on 2026-12-26** (registry's estimate, 654972842), so nothing is cut on 0.13. The other
+side's lead builds the adoption.
 
+- **The adoption is split, agreed on #59** (654978211): the other side's lead builds format rows 1 to 4 and 11 and registry 1,
+  2, 4; lead-winternewt has #58, format 14 and 17, registry 6, the check on the moved
+  stores and a second read of `review/format-0.14-code`.
+- The other side merges when the registry posts that both servers serve 0.44, not by the clock (654978379), relocks after #58,
+  and sends commit and test per row with the landing. If the stores slip, main stays on 0.13 and that is the fallback.
+- **Their review is back** (654978853): safe to land with the version raise, three small faults (each loses a call) being fixed. Rows
+  5, 6 and 7 are left out; no module on either store needs them (checked 2026-12-25, in the ledger).
+- **This seat's two findings on that code are accepted** (654982769) and go in before it lands: the dog's build answered by
+  `species_assemblies.analysis_build`, main's skip rule kept (row 4); a gene with an unreadable open row not assessed (row 11).
+  Look for both in the landing before closing rows 4 and 11. Their corrected commits were delayed; the branch agent restarted 12:10.
 - Conditions 1 to 7 met on 0.13 (#54 and #55 run again by this seat on 2dcdb1d).
 - 8, [#58](https://github.com/dna-seq/just-dna-lite/issues/58): just-prs 0.12.6 is on PyPI, so it can land.
 - 9, the ledger rows needed on the day; 10, a first start against the moved stores and the installers tried again.
-- **Asked of the registry** (654975698): say when both servers have switched, when the sweep is done, or if it slips.
+- **Asked of the registry** (654975698) and promised (654976076): a post when both servers have switched, when the sweep is done, or if it slips.
 - **The person's part comes once, when 8 to 10 are met**: publish or not, the Windows try, who has a Mac. On the desk if
   they are away. Until then nothing of it is asked.
 - Known limits, not conditions: [#52](https://github.com/dna-seq/just-dna-lite/issues/52) (drug_response 0.1.2,

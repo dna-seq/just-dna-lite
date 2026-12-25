@@ -450,7 +450,7 @@ def test_a_trait_module_shows_no_placeholder_direction(directions: list[str], ke
         prompts = {urllib.parse.unquote(link["url"]) for link in v["ai_explain_links"]}
         assert prompts and all(("Direction:" in p) is bool(v["direction"]) for p in prompts)
     html = _render(other_modules=[_module_data(variants)])
-    assert ("<th>Direction</th><td>Neutral</td>" in html) is ("neutral" in kept)
+    assert ("<th>Direction</th><td>The module marks this result as neither higher nor lower risk</td>" in html) is ("neutral" in kept)
 
 
 def test_a_trait_module_renders_no_positive_or_negative_boxes() -> None:
@@ -2107,7 +2107,7 @@ def test_the_variant_table_counts_copies_of_the_effect_allele() -> None:
     # The count sits in the expanded row; the Finding carries it in the collapsed one (FORMATS.md).
     assert "<td>2 of 2 (A)</td>" in html and "<td>0 of 2 (T)</td>" in html
     assert ">same</span>" not in html and ">different</span>" not in html
-    assert ">Copies of the effect allele</th>" in html
+    assert ">Copies of the version the study measured</th>" in html
     # The effect allele stands out in the genotype cell (the maintainer: "a color (or bold)").
     assert '<td class="genotype-cell" data-label="Your genotype">A/<strong class="effect-allele"' in html and ">T</strong>" in html
     assert variants[3]["genotype_marks"] == []  # no effect allele named: the genotype as it is
@@ -2474,7 +2474,7 @@ def test_a_module_of_several_traits_opens_on_an_index(traits: int, indexed: bool
 @pytest.mark.parametrize(("tiers", "said", "unsaid"), [
     # The scale is named, and so are the grades this module uses: "S strongest" over a module with no S read as if
     # it had some (the module seat's substitute reviewer, sleep 1.0.9, 2026-12-24).
-    (["tier:S", "tier:B"], "from S, the strongest, down to D, reported once and not confirmed. This module uses B, S", "S strongest, then A to D"),
+    (["tier:S", "tier:B"], "from S, the strongest, down to D, the weakest: reported once and not confirmed, or tested again and not found. This module uses B, S", "S strongest, then A to D"),
     (["tier:B", "tier:C"], "This module uses B, C", "S strongest"),
     (["tier:G", "tier:E", "tier:N"], "This module uses E, G, N", "S strongest, then A to D"),
     (["tier:S", "tier:G"], "This module uses G, S", "S strongest, then A to D"),
@@ -3238,7 +3238,7 @@ def test_an_unresolved_allele_shows_no_effect_and_a_dosage_unknown_beta_says_its
     cells = " ".join(c.split("</td>")[0] for c in html.split('<td class="effect-column" data-label="Effect">')[1:])
     assert cells and "as reported" not in cells and "0.064" not in cells
     assert 'data-kind="unresolved"' in html and "cannot be matched to yours" in html
-    assert html.count('class="study-estimate-raw"') == 2 and "scale (beta): -0.064; SD of the coded hair colour scale" in html
+    assert html.count('class="study-estimate-raw"') == 2 and "scale: -0.064; SD of the coded hair colour scale" in html
     assert "<td class=\"study-estimate-raw\">beta " not in html  # never the bare acronym first (the module seat, 2026-12-23)
     # An unresolved allele never gets the reader's allele count either.
     unresolved_cell = html.split('data-kind="unresolved"')[1].split("</div>")[0]
@@ -3475,7 +3475,7 @@ def test_a_strand_unconfirmed_row_marks_and_counts_nothing_on_the_readers_genoty
     apply_effect_bars([v, plain])
     html = _render(other_modules=[_module_data([v])])
     assert 'class="effect-allele"' not in html.split("<style>")[0] + html.split("</style>")[-1]
-    assert "Copies of the effect allele" not in html
+    assert "Copies of the version the study measured" not in html
 
 
 @pytest.mark.parametrize(("genotype", "allele", "settled"), [
@@ -3497,7 +3497,7 @@ def test_one_copy_of_each_mirror_letter_is_one_copy_whichever_strand(genotype: l
         assert v["effect_copies"] is None and not v.get("effect_bar")
         return
     # The bar says why it stands where the key says no bar stands (the lead, 2026-12-24), and so does the key.
-    assert v["effect_copies"] == 1 and v["effect_bar"]["text"] == "1.04× the odds, 1 copy whichever strand the study used"
+    assert v["effect_copies"] == 1 and v["effect_bar"]["text"] == "1.043× the odds, 1 copy whichever strand the study used"
     html = _render(other_modules=[_module_data([v])])
     assert "One copy of the version studied, whichever strand was used" in html
     assert "except at a position read as one copy of each of two mirror letters" in re.sub(r"\s+", " ", html)
@@ -3856,7 +3856,7 @@ def test_a_weak_reading_is_marked_in_the_row_and_its_numbers_sit_in_the_details(
     assert len(weak["caller"]["weak"]) == 2 and fine["caller"]["weak"] == []
     apply_effect_bars([weak, fine])
     html = _render(other_modules=[_module_data([weak, fine])])
-    assert html.count('class="weak-call"') == 1 and html.count("A weak reading: only 9 reads") == 2  # the mark's hint, the details
+    assert html.count('class="weak-call"') == 1 and html.count("An uncertain reading: only 9 reads") == html.count("An uncertain reading of the DNA here: only 9 reads") == 1  # the mark's hint, the details
     assert html.count('<tr class="caller-row">') == 2
     assert "G: 21, A: 19, the rarer letter in 48% of them" in html and "G: 8, A: 1, the rarer letter in 11% of them" in html
     # a field the file does not state shows nothing, never a zero or "not recorded"
@@ -3995,12 +3995,36 @@ def test_a_called_result_drops_the_panel_restatement_and_says_shared_sentences_o
     ("NVI", "stroke or mini-stroke"),
     ("something new", None),
 ])
-def test_a_clinical_context_code_is_said_in_words_and_kept_as_the_technical_label(code, words) -> None:
+def test_a_clinical_context_code_is_said_in_words_without_the_code(code, words) -> None:
     text = report_logic.clinical_context_words(code)
     if words is None:
         assert text == code
     else:
-        assert words in text and text.endswith(f"(CPIC: {code})")
+        assert words in text and "CPIC" not in text and code not in text
+
+
+def test_a_result_is_headed_by_the_module_s_plain_line_only_where_every_pair_agrees_on_it() -> None:
+    pair = lambda line, held=False: {"conclusion_concise": line, "not_assessable": held}
+    assert report_logic.plain_result([pair("Switched on less than usual."), pair(None)]) == "Switched on less than usual"
+    assert report_logic.plain_result([pair("Less"), pair("Much less")]) == ""
+    assert report_logic.plain_result([pair("Less"), pair("Much less", held=True)]) == "Less"
+    assert report_logic.plain_result([pair("x" * 200)]) == "" and report_logic.plain_result([]) == ""
+
+
+def test_the_assistant_question_names_no_empty_list_and_repeats_no_sentence() -> None:
+    withheld = {"gene": "CYP2C19", "status": "not_assessable", "readings": [], "sites": [
+        {"rsid": "rs4244285", "chrom": "10", "start": 94781859, "ref": "G", "observed": None, "evidence": "no_call",
+         "dropped": {"qual": 12.4}}]}
+    prompt = report_logic._build_phenotype_ai_prompt("Medicines", withheld)
+    assert "could not be read from my DNA file" in prompt and "possible results" not in prompt
+    assert "reference G): read too weakly to use" in prompt
+    fits = {**withheld, "readings": [{"phenotype": "A", "conclusions": []}, {"phenotype": "B", "conclusions": []}]}
+    assert "possible results: A; B" in report_logic._build_phenotype_ai_prompt("Medicines", fits)
+    shared = "This test reads five places."
+    called = {"gene": "CYP2C19", "status": "called", "phenotype": "P", "sites": [], "readings": [
+        {"phenotype": "P", "conclusions": [f"For a stroke use another drug. {shared}", f"For a heart attack use another drug. {shared}"]}]}
+    prompt = report_logic._build_phenotype_ai_prompt("Medicines", called)
+    assert prompt.count(shared) == 1 and "For a stroke" in prompt and "For a heart attack" in prompt
 
 
 def test_a_pair_repeated_by_drug_rows_is_listed_once() -> None:
@@ -4009,7 +4033,7 @@ def test_a_pair_repeated_by_drug_rows_is_listed_once() -> None:
     assert readings[0]["diplotypes"] == ["*1/*17"]
 
 
-@pytest.mark.parametrize(("value", "shown"), [(1.05, "1.05"), (1.1025, "1.1"), (0.995, "0.995"), (1.004, "1.004"),
+@pytest.mark.parametrize(("value", "shown"), [(1.05, "1.05"), (1.025, "1.025"), (1.02532, "1.03"), (1.1025, "1.1"), (0.995, "0.995"), (1.004, "1.004"),
                                               (4.22, "4.22"), (11.45, "11"), (0.5476, "0.548")])
 def test_a_ratio_in_the_bar_keeps_two_decimals_and_its_side_of_one(value, shown) -> None:
     """eyes_ears 0.2.0 rs612969: the Finding said 1.05, the bar 1.1 (the model reviewer, 2026-12-20)."""
@@ -4273,6 +4297,42 @@ def test_standout_rows_names_the_largest_ratio_effects_read() -> None:
     assert out[1]["copies"] is None  # a drawn bar's text already says the reader's copies
 
 
+def test_a_paper_s_two_analyses_that_would_print_the_same_line_are_one_line_saying_two() -> None:
+    same = {"pmid": "23900608", "population": "European", "study_design": "case_control", "statistical_test": "logistic"}
+    out = report_logic.once_per_study([{**same, "effect_size": 4.22}, {**same, "effect_size": 11.45}, {**same, "population": "Asian"}])
+    assert [(s["population"], s["analyses_alike"]) for s in out] == [("European", 2), ("Asian", 1)]
+    v = _build_variant(_effect_row("rs6025", ["C", "T"], 4.22, "OR", unit="per copy"), {})
+    v["studies"] = [dict(same), dict(same)]
+    html = _render(other_modules=[_module_data([v])])
+    assert html.count("2 analyses with the same details") == 1 and html.count('data-analyses="2"') == 1
+
+
+def test_two_positions_side_by_side_take_one_place_among_the_largest_effects() -> None:
+    """rs4977574 and rs2891168, 45 bases apart, took two of three places (coronary 2.4.8, Son 2, 2026-12-25)."""
+    row = lambda rsid, start, effect, trait="T", chrom="9": {
+        "rsid": rsid, "chrom": chrom, "start": start, "trait_label": trait, "direction": "risk",
+        "effect_bar": {"kind": "log-ratio", "effect": effect, "text": f"{rsid} text"}}
+    rows = [row("rs1", 1000, 0.5), row("rs2", 1045, 0.5), row("rs3", 1045, 0.4, trait="Other"),
+            row("rs4", 1000, 0.3, chrom="8"), row("rs5", 1000 + report_logic.STANDOUT_NEAR_BP + 1, 0.2), row("rs6", None, 0.1)]
+    out = report_logic.standout_rows(rows, "T", limit=10)
+    assert [r["v"]["rsid"] for r in out] == ["rs1", "rs3", "rs4", "rs5", "rs6"]
+    assert [(n["v"]["rsid"], n["apart"]) for n in out[0]["near"]] == [("rs2", 45)]
+    assert all(r["near"] == [] for r in out[1:])
+    # One disease under two headings is one trait; two diseases under one heading are not.
+    pair = [{**row("rs1", 1000, 0.5, trait="Clots"), "trait_efo_id": "MONDO_1"}, {**row("rs2", 9000, 0.4, trait="Clots, smaller"), "trait_efo_id": "MONDO_1"}]
+    assert len(report_logic.standout_rows(pair, "T")) == 1
+    pair[1].update(trait_label="Clots", trait_efo_id="MONDO_2")
+    assert len(report_logic.standout_rows(pair, "T")) == 2
+
+
+def test_a_one_copy_figure_says_so_beside_a_reader_with_two_copies() -> None:
+    unit = "odds ratio per carrier of one copy (heterozygotes), against non-carriers"
+    v = _build_variant(_effect_row("rs6025", ["T", "T"], 4.22, "OR", unit=unit), {})
+    v["effect_allele"], v["effect_copies"] = "T", 2
+    est = report_logic._study_estimate(v)
+    assert est["label"] == "Study: 4.22× the odds for carriers of one copy of T"
+
+
 def test_the_standouts_line_renders_with_links_only_to_anchored_rows() -> None:
     data = _module_data([_trait_row("rs1", 0.0, "risk")])
     data["standouts"] = report_logic.standout_rows(
@@ -4333,7 +4393,7 @@ def test_a_module_s_skipped_checks_are_named_with_why(tmp_path) -> None:
         {"name": "m", "display_name": "M", "skipped_checks": found}, {"name": "n", "display_name": "N"},
         {"name": "o", "display_name": "O", "skipped_checks": found[1:2]}])
     cells = [c.split("</td>")[0] for c in html.split('class="cell-wrap skipped-checks">')[1:]]
-    assert "Variant impact agreement</strong> (alphagenome avi): not run" in cells[0]
+    assert "Variant impact agreement</strong> (a comparison with alphagenome avi): not run" in cells[0]
     # A check with nothing to check is counted in one line, named in its tooltip, never a line of its own.
     assert "does not apply" not in cells[0] and "1 other had nothing to check" in cells[0]
     assert 'title="Clinical significance"' in cells[0] and cells[0].count("<strong>") == 2

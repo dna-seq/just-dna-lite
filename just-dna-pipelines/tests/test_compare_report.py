@@ -14,9 +14,11 @@ from typing import Optional
 
 import polars as pl
 import pytest
+from typer.testing import CliRunner
 
 from just_dna_pipelines.annotation import compare_report, report_logic
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
+from just_dna_pipelines.cli import app as cli_app
 from just_dna_pipelines.annotation.restoration import unread_sites_path
 from just_dna_pipelines.annotation.deferred_rows import restore_rows
 from just_dna_pipelines.annotation.grid_library import SCRIPT_SLOT, STYLE_SLOT, inline_grid_library, without_grid_library
@@ -501,7 +503,10 @@ def test_each_persons_block_names_them_and_reads_their_own_ancestry(monkeypatch,
     feed = iter(builts)
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
     html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
-    blocks = html.split('class="person-col"><h3 class="module-group person-head">')[1:]
+    # A link in a person's block opens its row on that person (`linkPerson`), who is named here.
+    named = re.findall(r'class="person-col" data-person="([^"]+)"><h3 class="module-group person-head">([^<]+)<', html)
+    assert named == [("Anton", "Anton"), ("Livia", "Livia")]
+    blocks = re.split(r'class="person-col" data-person="[^"]+"><h3 class="module-group person-head">', html)[1:]
     anton = next(b for b in blocks if b.startswith("Anton")).split('class="section-howto"')[0]
     livia = next(b for b in blocks if b.startswith("Livia")).split('class="section-howto"')[0]
     flat = lambda text: " ".join(text.split())
@@ -1099,6 +1104,29 @@ def test_a_comparison_shows_each_score_once_with_every_persons_percentile(monkey
     assert "Not scored for Anton" in section.split("PGS000900</a>")[1].split("</tr>")[0]   # only Livia has it
 
 
+def test_scores_asked_for_by_id_are_computed_for_every_person(monkeypatch, tmp_path) -> None:
+    """`compare-report --pgs`: a comparison had no way to ask for a score no module declares (Anton, 2026-12-25,
+    intelligence scores beside cognitive_intelligence 3.0.1, which ships none)."""
+    same = {"m": ("1.0.0", "sha256:aa")}
+    asked = []
+    def built(*args, pgs_ids=None, **kw):
+        asked.append(pgs_ids)
+        b = _built([_module([_row("rs1", ["A", "G"])])], same)
+        b["context"]["prs_traits"] = [{"trait": "intelligence", "scores": [
+            {"pgs_id": i, "percentile": "50th", "panel": "EUR", "reliable": True, "caveat": "", "matched": "",
+             "higher_means": "", "curated": False} for i in pgs_ids or []]}]
+        return b
+    monkeypatch.setattr(report_logic, "build_report_context", built)
+    result = CliRunner().invoke(cli_app, ["compare-report", str(tmp_path / "a"), str(tmp_path / "b"), "-l", "Anton", "-l",
+                                      "Livia", "--out-dir", str(tmp_path / "out"), "--pgs", "PGS001232", "--pgs", "PGS002135"])
+    assert result.exit_code == 0, result.output
+    assert asked == [["PGS001232", "PGS002135"]] * 2
+    section = _page(next((tmp_path / "out").glob("*.html"))).split('id="polygenic-scores"')[1].split("</section>")[0]
+    assert section.count("PGS001232</a>") == section.count("PGS002135</a>") == 1
+    refused = CliRunner().invoke(cli_app, ["compare-report", str(tmp_path / "a"), str(tmp_path / "b"), "--pgs", "height"])
+    assert refused.exit_code == 2 and len(asked) == 2     # a wrong id stops before any work
+
+
 # --- the distribution chart per trait (Anton, 2026-12-23: "proper prs charts like in old ui") -------------------
 
 from just_dna_pipelines.annotation import score_chart
@@ -1150,6 +1178,25 @@ def test_a_real_score_is_drawn_as_one_picture_and_one_live_spec_with_every_perso
         spec = json.loads(chart["spec"].replace("<\\/", "</"))
         assert spec["width"] == "container" and "</" not in chart["spec"]
         assert "Anton" in chart["spec"] and "Livia" in chart["spec"]
+
+
+def test_every_persons_label_has_its_own_row_and_leaves_the_axis_alone() -> None:
+    """just-prs steps the labels down in density units: seven people drew an axis from 0.46 to -0.69."""
+    label = lambda i, z: {"mark": {"type": "text", "align": "left", "dx": 5}, "data": {"values": [
+        {"z_score": z, "density": 0.464 - 0.192 * i, "label": f"P{i}: 5th", "median_for": f"P{i}"}]},
+        "encoding": {"x": {"field": "z_score"}, "y": {"field": "density", "type": "quantitative"}}}
+    curve = {"mark": {"type": "line"}, "encoding": {"y": {"field": "density"}}, "data": {"values": [{"density": 0.4}]}}
+    for people in (1, 2, 7, 30):
+        spec = {"layer": [curve, {"layer": [label(i, 2.0 if i == 1 else -1.0) for i in range(people)]}]}
+        score_chart.people_labels_in_rows(spec)
+        score_chart.people_labels_in_rows(spec)                               # as the phone's picture does: no second edge
+        drawn = spec["layer"][1]["layer"]
+        assert len(drawn) == 2 * people and all(x["mark"].get("stroke") == "white" for x in drawn[:people])
+        layers = drawn[people:]                                              # names last, over everyone's lines
+        rows = [layer["encoding"]["y"]["value"] for layer in layers]
+        assert rows == sorted(set(rows)) and rows[0] > 18 and rows[-1] < score_chart.CHART_HEIGHT
+        assert spec["layer"][0]["encoding"]["y"] == {"field": "density"}     # the curve still sets the axis
+        assert [layer["mark"]["align"] for layer in layers[:2]] == ["left", "right"][:people]
 
 
 def test_a_live_spec_cannot_end_the_script_element_it_is_written_in() -> None:
@@ -1228,6 +1275,14 @@ def test_gene_pairs_are_one_row_per_gene_then_per_medicine_and_setting() -> None
     assert [c["response"] for c in nvi["cells"]] == ["", "Lower active drug, stroke setting"]
     # A module one person did not run keeps an empty cell for them; a name holding its pair does not repeat it.
     assert blood["rows"][0]["cells"][0] is None and blood["rows"][0]["cells"][1]["pair"] == ""
+
+
+def test_a_gene_result_s_cell_carries_its_plain_line_and_how_much_was_assumed() -> None:
+    gene = {**_pair_gene("called", "Poor Metabolizer", ("*2", "*2"), {}), "plain": "Switched on much less",
+            "concise": "Switched on much less.", "sites": [{"evidence": e} for e in ("called", "restored_hom_ref", "no_call")]}
+    cell = compare_report._pair_cell(gene, "m-0")
+    assert (cell["headline"], cell["term"], cell["concise"]) == ("Switched on much less", "Poor Metabolizer", "")
+    assert (cell["assumed"], cell["unread"], cell["positions"]) == (1, 1, 3)
 
 
 def test_a_setting_no_one_has_a_response_for_is_left_out() -> None:

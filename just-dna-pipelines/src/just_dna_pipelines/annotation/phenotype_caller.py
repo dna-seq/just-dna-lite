@@ -37,7 +37,7 @@ from typing import Iterable, Literal, Optional
 
 import polars as pl
 from eliot import log_message, start_action
-from just_dna_format.alleles import parse_symbolic_allele, parsimony_reduce
+from just_dna_format.alleles import parse_symbolic_allele
 from pydantic import BaseModel
 
 from just_dna_pipelines.annotation.hf_modules import (
@@ -46,10 +46,22 @@ from just_dna_pipelines.annotation.hf_modules import (
     scan_module_table,
 )
 from just_dna_pipelines.annotation.hard_regions import fraction_in_hard_regions
+from just_dna_pipelines.annotation.indel_spelling import (
+    INDEL_WINDOW_BP,
+    either_letters,
+    is_indel_site,
+    is_structural_allele,
+    split_alt,
+    translate,
+    window_candidates,
+    window_verdict,
+)
 from just_dna_pipelines.annotation.restoration import (
     DROPPED_CALL_COLUMNS,
     FLANK_COLUMN,
     RestorationContext,
+    _absent_sites,
+    _callability_gate,
     restorable_sites,
 )
 
@@ -59,8 +71,7 @@ from just_dna_pipelines.annotation.restoration import (
 # anything outside the nucleotide alphabet. An SNV VCF cannot confirm it, so a diplotype that needs it
 # is reported `not_assessable` rather than `no_match` — the sample may carry it, we just cannot see it.
 # v1 has no fixture carrying a structural allele (APOE/HFE are all SNVs); this is the honest gate for
-# when one arrives (RhD, a CYP2C19 SV allele).
-_BASE_ALLELE = re.compile(r"^[ACGTN]+$", re.IGNORECASE)
+# when one arrives (RhD, a CYP2C19 SV allele). The test is `indel_spelling.is_structural_allele`.
 
 
 # A haplotype may carry "either of these letters" at a position: CPIC's allele definition tables mark it with an
@@ -73,13 +84,7 @@ _BASE_ALLELE = re.compile(r"^[ACGTN]+$", re.IGNORECASE)
 # and position, and the loader folds them into the caller's own spelling, `[AG]`: the letters, sorted, in
 # brackets. A bare IUPAC letter in a module's table is NOT read as either: `D` is how some sources spell a
 # deletion, and reading it as "A, G or T" would match any call (the independent review, 2026-12-24).
-_EITHER = re.compile(r"^\[([ACGT]{2,4})\]$")
-
-
-def either_letters(allele: Optional[str]) -> Optional[frozenset[str]]:
-    """The letters an either-allele (`[AG]`) stands for, or None for any other allele."""
-    found = _EITHER.match(allele) if allele is not None else None
-    return frozenset(found[1]) if found is not None else None
+# The spelling is read by `indel_spelling.either_letters`.
 
 
 def either_allele(letters: Iterable[str]) -> str:
@@ -114,23 +119,10 @@ def _fits_letter(allele: str, observed: str) -> bool:
     return observed in allowed if allowed is not None else allele == observed
 
 
-def _is_structural_allele(allele: Optional[str]) -> bool:
-    if allele is None or allele == "":
-        return False
-    if either_letters(allele) is not None:
-        return False
-    return not bool(_BASE_ALLELE.match(allele))
-
-
 Evidence = Literal["called", "restored_hom_ref", "no_call"]
 MatchedBy = Literal["position", "rsid", "indel_window"]
 Combiner = Literal["diplotypes", "activity"]
 
-# How far from an indel site the caller looks for the same event spelled at another anchor. An indel
-# in a repeat has several valid VCF spellings (ABO's A2 c.1061delC is `GGG>GG` at 133255670 in
-# Ensembl and `CG>C` at 133255669 left-normalized), and a reference cache can place an rsID one base
-# off (rs8176719: Ensembl 133257520 G>GC, dbSNP/gnomAD/DRAGEN 133257521 T>TC). ±10 bp covers both.
-INDEL_WINDOW_BP = 10
 Status = Literal["called", "ambiguous", "not_assessable", "no_match"]
 
 
@@ -154,6 +146,9 @@ class SiteEvidence(BaseModel):
     # At a site with no reading, the record the quality filter set aside there, with the caller's own numbers
     # (`restoration.DROPPED_CALL_COLUMNS`): what a page shows as "a weak reading was set aside", never a call.
     dropped: Optional[dict] = None
+    # Why a site has no reading and none was assumed, a key of `restoration.COVERAGE_REASONS`: the page said "either
+    # the module requires proof or nothing nearby was read" of a site neither was true of (2026-12-25).
+    unread_reason: Optional[str] = None
 
 
 StructuralReading = Literal["copy_present", "both_deleted"]
@@ -329,7 +324,7 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
                 },
             )
             meta["alleles"].add(row["allele"])
-            if _is_structural_allele(row["allele"]):
+            if is_structural_allele(row["allele"]):
                 structural_alleles.add(name)
                 symbolic = parse_symbolic_allele(row["allele"])
                 if symbolic is not None and symbolic.type == "DEL" and symbolic.length:
@@ -388,14 +383,6 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
 
 
 _GT_INDEX = re.compile(r"\d+|\.")
-_ALT_SPLIT = re.compile(r"[,|]")
-
-
-def _split_alt(alt: Optional[str]) -> list[str]:
-    """Split a multi-allelic ALT string delimited by ``,`` (VCF) or ``|`` (polars-bio)."""
-    if not alt:
-        return []
-    return [allele for allele in _ALT_SPLIT.split(alt) if allele]
 
 
 def _record_alleles(gt: Optional[str], ref: str, alt: Optional[str]) -> Optional[list[str]]:
@@ -408,82 +395,8 @@ def _record_alleles(gt: Optional[str], ref: str, alt: Optional[str]) -> Optional
     indices = _GT_INDEX.findall(gt)
     if not indices or "." in indices:
         return None
-    pool = [ref] + _split_alt(alt)
+    pool = [ref] + split_alt(alt)
     return [pool[int(i)] for i in indices]
-
-
-def _is_indel_site(meta: dict) -> bool:
-    return any(len(a) != len(meta["ref"]) for a in meta["alleles"] if not _is_structural_allele(a))
-
-
-def _same_event(site_start: int, site_ref: str, site_allele: str,
-                record_start: int, record_ref: str, record_alt: str) -> bool:
-    """Whether two indel spellings at different anchors change the reference into the same sequence.
-
-    Inside a repeat one deletion or insertion has several valid spellings: CYP2C9 *25 is ten bases
-    removed at any of eight placements, CPIC's at 94942212 and a left-aligning caller's at 94942205,
-    and their letters are rotations of each other, so comparing letters never matches them. The proof
-    of sameness is the result: apply each spelling to the reference over the stretch both cover and
-    compare. No FASTA is read: the two ``ref`` strings are the reference, so they must agree where
-    they overlap and leave no gap between them; otherwise nothing is proven and the answer is no.
-    """
-    if _is_structural_allele(site_allele) or _is_structural_allele(record_alt):
-        return False
-    if len(site_allele) - len(site_ref) != len(record_alt) - len(record_ref) or len(site_allele) == len(site_ref):
-        return False
-    low = min(site_start, record_start)
-    high = max(site_start + len(site_ref), record_start + len(record_ref))
-    reference: list[Optional[str]] = [None] * (high - low)
-    for start, ref in ((site_start, site_ref), (record_start, record_ref)):
-        for offset, base in enumerate(ref.upper()):
-            index = start - low + offset
-            if reference[index] not in (None, base):
-                return False
-            reference[index] = base
-    if None in reference:
-        return False
-    whole = "".join(reference)
-
-    def applied(start: int, ref: str, allele: str) -> str:
-        return whole[: start - low] + allele.upper() + whole[start - low + len(ref):]
-
-    return applied(site_start, site_ref, site_allele) == applied(record_start, record_ref, record_alt)
-
-
-def _site_allele_for(meta: dict, site_start: int, record_start: int, record_ref: str,
-                     record_alt: str) -> Optional[str]:
-    """The site's non-ref allele a record's ALT stands for: same trimmed letters, or the same result."""
-    site_ref = meta["ref"]
-    event = parsimony_reduce([record_ref, record_alt])
-    for allele in sorted(meta["alleles"]):
-        if allele == site_ref or _is_structural_allele(allele):
-            continue
-        if parsimony_reduce([site_ref, allele]) == event or _same_event(
-                site_start, site_ref, allele, record_start, record_ref, record_alt):
-            return allele
-    return None
-
-
-def _translate(alleles: list[str], record_ref: str, record_alts: list[str], meta: dict,
-               site_start: int, record_start: int) -> list[str]:
-    """Rewrite a record's alleles into the site's spelling, for a record matched in the indel window.
-
-    The record's ref becomes the site's ref, and each record ALT that represents the same event as
-    one of the site's non-ref alleles becomes that allele. An ALT that represents none of them is kept
-    verbatim — it then matches no haplotype, which is the honest outcome (a different event was seen).
-    Where its verbatim letters happen to spell one of the site's own alleles (a deletion `AT>A` under the
-    rsID of an `A>G` site: its `A` is not the site's reference `A`), it is written as `ref>alt` instead, so
-    another event is never read as one of the site's alleles.
-    """
-    site_ref = meta["ref"]
-    mapping = {record_ref: site_ref}
-    for alt in record_alts:
-        allele = _site_allele_for(meta, site_start, record_start, record_ref, alt)
-        if allele is not None:
-            mapping[alt] = allele
-        elif alt in meta["alleles"] or alt == site_ref:
-            mapping[alt] = f"{record_ref}>{alt}"
-    return [mapping.get(a, a) for a in alleles]
 
 
 def _dropped_at_sites(dropped_calls: Optional[pl.LazyFrame], keys: list[str]) -> dict[str, dict]:
@@ -510,6 +423,23 @@ def _dropped_at_sites(dropped_calls: Optional[pl.LazyFrame], keys: list[str]) ->
     return found
 
 
+def _unread_reasons(sites: pl.DataFrame, context: RestorationContext) -> dict[str, str]:
+    """Why each absent site (`_key`, `chrom`, `start`, `requires_callable`) was not assumed to be the reference: the
+    first of `restorable_sites`' own gates that withheld it, in its order."""
+    if sites.is_empty():
+        return {}
+    if not context.enabled:
+        return {key: "restoration_off" for key in sites["_key"]}
+    reasons: dict[str, str] = {}
+    if context.filtered_out_sites is not None and context.filtered_out_sites.height:
+        kept = _absent_sites(sites.lazy(), context.filtered_out_sites.select("chrom", "start")).collect()
+        reasons |= {key: "quality_filtered" for key in set(sites["_key"]) - set(kept["_key"])}
+        sites = kept
+    passed = set(_callability_gate(sites.lazy(), context).select("_key").collect()["_key"])
+    withheld = "requires_callable" if context.hard_regions is None else "hard_region"
+    return reasons | {key: "no_nearby_call" if key in passed else withheld for key in sites["_key"]}
+
+
 def gather_site_evidence(
     vcf_lf: pl.LazyFrame,
     gene_def: GeneDefinition,
@@ -528,8 +458,9 @@ def gather_site_evidence(
        ``9:133257521 T>TC`` in a caller's file, and unrewritten its ``TC`` matched nothing;
     3. for an **indel** site only, the same event at another anchor within ``INDEL_WINDOW_BP``: the
        record's ``parsimony_reduce`` must equal the site's for one of its non-ref alleles, or the two
-       spellings must turn the reference into the same sequence (:func:`_same_event`), and exactly
-       one record in the window may qualify (two candidates is a refusal, logged, never a pick).
+       spellings must turn the reference into the same sequence (:func:`indel_spelling.same_event`, the
+       per-position engine's proof too), and exactly one record in the window may qualify (two candidates
+       is a refusal, logged, never a pick: `indel_spelling.window_verdict`).
        The record's alleles are rewritten into the site's spelling before any comparison;
     4. otherwise :func:`restoration.restorable_sites` (hom-ref where the callset's coverage supports
        it, honouring ``requires_callable``), and failing that ``no_call``. A site whose window was
@@ -570,7 +501,7 @@ def gather_site_evidence(
     )
     for row in pos.sort(["_key", "alt"], nulls_last=True).iter_rows(named=True):
         meta = gene_def.site_meta[row["_key"]]
-        relevant = bool(set(_split_alt(row.get("alt"))) & (meta["alleles"] - {meta["ref"]}))
+        relevant = bool(set(split_alt(row.get("alt"))) & (meta["alleles"] - {meta["ref"]}))
         current = matched.get(row["_key"])
         if current is None or (relevant and not current["relevant"]):
             matched[row["_key"]] = {"record": row, "matched_by": "position", "relevant": relevant}
@@ -607,7 +538,7 @@ def gather_site_evidence(
     #    event of this shape here, so reading the site as reference would fabricate a hom-ref.
     window_refused: set[str] = set()
     for key, meta in sites:
-        if key in matched or not _is_indel_site(meta):
+        if key in matched or not is_indel_site(meta):
             continue
         chrom, start = key.split(":")[0], int(key.split(":")[1])
         window = (
@@ -618,18 +549,13 @@ def gather_site_evidence(
             .select([c for c in record_cols if c != "chrom"])
             .collect()
         )
-        hits = [
-            row
-            for row in window.iter_rows(named=True)
-            if row.get("alt")
-            and any(
-                _site_allele_for(meta, start, int(row["start"]), row["ref"], alt) is not None
-                for alt in _split_alt(row.get("alt"))
-            )
-        ]
-        if len(hits) == 1:
-            matched[key] = {"record": hits[0], "matched_by": "indel_window", "relevant": True}
-        elif len(hits) > 1:
+        # The same letters are enough here, proof or not (`indel_spelling.site_allele_for`), as they have
+        # been since this was written; a record only possibly the event is not counted.
+        hits, _ = window_candidates(meta, start, window.iter_rows(named=True), letters_suffice=True)
+        record, refusal = window_verdict(hits, [])
+        if record is not None:
+            matched[key] = {"record": record, "matched_by": "indel_window", "relevant": True}
+        elif refusal:
             window_refused.add(key)
             log_message(
                 message_type="phenotype_caller",
@@ -650,6 +576,8 @@ def gather_site_evidence(
         ).collect()
         for row in eligible.iter_rows(named=True):
             restored[row["_key"]] = int(row[FLANK_COLUMN])
+    unread_reasons = _unread_reasons(
+        still_absent.filter(~pl.col("_key").is_in(list(restored))).select("_key", "chrom", "start", "requires_callable"), context)
 
     evidence: list[SiteEvidence] = []
     for key, meta in sites:
@@ -673,9 +601,9 @@ def gather_site_evidence(
                 read_from_stored = False
             if matched[key]["matched_by"] in ("indel_window", "rsid"):
                 record_start = record["start"] if matched[key]["matched_by"] == "indel_window" else record["_record_start"]
-                ordered = _translate(
-                    ordered, record["ref"], _split_alt(record.get("alt")), meta,
-                    base["start"], int(record_start),
+                ordered = translate(
+                    ordered, record["ref"], split_alt(record.get("alt")), meta,
+                    base["start"], int(record_start), letters_suffice=True,
                 )
             if not ordered:
                 evidence.append(SiteEvidence(**base, observed=None, evidence="no_call",
@@ -700,8 +628,8 @@ def gather_site_evidence(
                              matched_by=None, restored_flank_bp=restored[key])
             )
         else:
-            evidence.append(SiteEvidence(**base, observed=None, evidence="no_call",
-                                         matched_by=None, restored_flank_bp=None))
+            evidence.append(SiteEvidence(**base, observed=None, evidence="no_call", matched_by=None,
+                                         restored_flank_bp=None, unread_reason=unread_reasons.get(key, "unexplained")))
     unread = [_site_key(e.chrom, e.start) for e in evidence if e.evidence == "no_call"]
     dropped = _dropped_at_sites(dropped_calls, unread)
     if dropped:
@@ -883,10 +811,10 @@ def _consistent(
     for key in observed_keys:
         site = evidence_by_key[key]
         pair = expected[key]
-        if any(_is_structural_allele(a) for a in pair):
+        if any(is_structural_allele(a) for a in pair):
             # The surviving copy's letter is all a caller can show; it may be an either-allele, so it is
             # asked whether it fits, never compared as text.
-            surviving = [a for a in pair if not _is_structural_allele(a)]
+            surviving = [a for a in pair if not is_structural_allele(a)]
             shown = set(site.observed)
             if not surviving:
                 if shown:
@@ -1008,7 +936,7 @@ def call_gene(
     unread = _unread_required_keys(gene_def, evidence_by_key)
     if unread:
         choices = [list(combinations_with_replacement(
-            sorted({a for a in gene_def.site_meta[k]["alleles"] if not _is_structural_allele(a)}), 2)) for k in unread]
+            sorted({a for a in gene_def.site_meta[k]["alleles"] if not is_structural_allele(a)}), 2)) for k in unread]
         total = math.prod(len(c) for c in choices)
         signatures = set()
         if total <= MAX_REQUIRED_FILLINGS:
@@ -1276,6 +1204,7 @@ _SITE_STRUCT = pl.Struct(
         "phase_set": pl.Int64,
         "dropped": pl.Struct({"ref": pl.String, "alt": pl.String, "qual": pl.Float64, "filter": pl.String,
                               "GT": pl.String, "GQ": pl.Int64, "DP": pl.Int64, "AD": pl.List(pl.Int64)}),
+        "unread_reason": pl.String,
     }
 )
 _DRUG_STRUCT = pl.Struct(

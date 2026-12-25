@@ -25,6 +25,7 @@ from just_dna_enricher.cli import app as enricher_app
 from just_dna_pipelines.runtime import environ_guard, load_env
 from just_dna_pipelines.module_store import install_default_modules
 from just_dna_pipelines.annotation.compare_report import ModuleVersionMismatch, write_comparison
+from just_dna_pipelines.prs_files import normalize_pgs_ids
 from just_dna_pipelines.annotation.report_check import check_report as run_report_check, exit_code as report_check_exit
 
 # just-dna-registry calls a bare load_dotenv() at import, which climbs above this checkout; import it
@@ -127,6 +128,7 @@ def compare_report_command(
     label: list[str] = typer.Option(None, "--label", "-l", help="A name per sample, in order; default: folder names."),
     out_dir: Optional[Path] = typer.Option(None, "--out-dir", help="Where to write; default: <user>/comparisons beside the samples."),
     allow_mismatch: bool = typer.Option(False, "--allow-mismatch", help="Compare even when a module's version differs, saying so in its section."),
+    pgs: list[str] = typer.Option(None, "--pgs", help="PGS Catalog score id to compute for everyone (repeatable); shown in the polygenic scores section. About a minute per score and person the first time."),
 ) -> None:
     """One report for several people (RM20): each person's rows of every shared module, joined by position.
 
@@ -135,7 +137,11 @@ def compare_report_command(
     labels = list(label) if label else [s.name.split(".")[0] for s in samples]
     target = out_dir or samples[0].parent / "comparisons"
     try:
-        path = write_comparison(samples, labels, target, allow_mismatch=allow_mismatch)
+        pgs_ids = normalize_pgs_ids(pgs or [])
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--pgs") from exc
+    try:
+        path = write_comparison(samples, labels, target, allow_mismatch=allow_mismatch, pgs_ids=pgs_ids)
     except ModuleVersionMismatch as e:
         console.print(f"[red]Module versions differ between samples:[/red] {e}")
         console.print("Annotate the samples with the same module versions, or pass --allow-mismatch.")

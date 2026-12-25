@@ -44,6 +44,7 @@ from just_dna_pipelines.annotation.hf_modules import (
 )
 from just_dna_pipelines.annotation.module_prs import ancestry_people, module_prs_for_report, requested_prs_rows, score_meaning
 from just_dna_pipelines.annotation.phenotype_caller import either_letters, load_phenotype_definition
+from just_dna_pipelines.annotation.indel_spelling import FILE_ALT, FILE_REF, FILE_START
 from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_CALLED,
     EVIDENCE_COLUMN,
@@ -1479,25 +1480,27 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict) -> str:
     same plain, layered explanation our own text aims at (docs/REPORT_VOICE.md), and for the limits of
     reading this from a DNA file.
     """
+    possible = "; ".join(r["phenotype"] for r in gene.get("readings", []))
+    possible = f"; possible results: {possible}" if possible else ""
     status_words = {
         "called": f"Result: {gene.get('phenotype')}",
-        "ambiguous": "Result: not fully determined; possible results: "
-        + "; ".join(r["phenotype"] for r in gene.get("readings", [])),
-        "not_assessable": "Result: could not be read from my DNA file; possible results: "
-        + "; ".join(r["phenotype"] for r in gene.get("readings", [])),
+        "ambiguous": f"Result: not fully determined{possible}",
+        "not_assessable": f"Result: could not be read from my DNA file{possible}",
         "no_match": "Result: my DNA shows a combination this module does not list",
     }
     sites = [
         f"- {s.get('rsid') or ''} (chr{s.get('chrom')}:{s.get('start')}, GRCh38, reference {s.get('ref')}): "
         + (f"{'/'.join(s['observed'])}, " if s.get("observed") else "")
-        + _EVIDENCE_WORDS.get(s.get("evidence"), str(s.get("evidence")))
+        + ("read too weakly to use" if s.get("evidence") == "no_call" and s.get("dropped")
+           else _EVIDENCE_WORDS.get(s.get("evidence"), str(s.get("evidence"))))
         for s in gene.get("sites", [])
     ]
     explanation = ""
     if gene.get("status") == "called":
-        explanation = " ".join(
-            c for r in gene.get("readings", []) if r["phenotype"] == gene.get("phenotype") for c in r["conclusions"]
-        )
+        # Sentences the settings share are said once, as on the page.
+        parts = factor_conclusions([c for r in gene.get("readings", []) if r["phenotype"] == gene.get("phenotype")
+                                    for c in r["conclusions"]])
+        explanation = " ".join(parts["lead"] + parts["own"] + parts["tail"])
     lines = [
         "Explain this result from my DNA in plain language for someone without a science background, "
         "then add a short section for a professional. Explain how the versions of this gene combine "
@@ -1800,10 +1803,18 @@ def _effect_scale_key(variant: dict, kind: str) -> tuple[str, ...]:
     return (kind, trait) if kind == "log-ratio" else (kind, trait, str(variant.get("effect_unit") or ""))
 
 
+def _stated_near_one(value: float) -> str:
+    """A ratio within a tenth of 1 that a study states to three decimals, whole: cut to three digits, 1.025 read
+    "1.02" beside the module's own "1.025" (bones_joints_pain 0.1.2, rs77651711). "" for any other number."""
+    return f"{value:g}" if 0.9 < value < 1.1 and round(value, 3) == value else ""
+
+
 def _ratio_number(value: float) -> str:
     """A ratio to three significant digits below 10, never on or across 1: a bar's
     "1.1" beside the Finding's "1.05" doubled the apparent excess (eyes_ears 0.2.0 rs612969, the model reviewer,
     2026-12-20)."""
+    if _stated_near_one(value):
+        return _stated_near_one(value)
     text = f"{value:.3g}" if value < 10 else _effect_number(value, 1)
     shown = float(text)
     return text if value == 1 or (shown - 1) * (value - 1) > 0 else _effect_number(value, 1)
@@ -2028,6 +2039,8 @@ def _headline_number(value: float, null: float) -> str:
     """A number where a reader looks (a headline, a collapsed cell): at most three significant digits ("1.05×
     the odds", never "1.04702×"), more only where three would land on or across no effect (`_effect_number`).
     The study's own digits stay in the row's details and the run manifest (the lead, 2026-12-24)."""
+    if null == 1 and _stated_near_one(value):
+        return _stated_near_one(value)
     text = f"{value:.3g}"
     if "e" in text:
         text = f"{value:.0f}"
@@ -2123,7 +2136,7 @@ def apply_trait_labels(variants: list[dict], module_label: str, *, use_category:
 def _raw_measure_words(measure: str) -> str:
     """How the details name a measure that is no ratio: a beta as "difference per copy (beta)", since "beta -0.025"
     alone stood outside the technical fold (the module seat's click-through, 2026-12-23); any other as written."""
-    return "difference on the study's scale (beta):" if measure.strip().upper() == "BETA" else measure
+    return "difference on the study's scale:" if measure.strip().upper() == "BETA" else measure
 
 
 def _study_estimate(variant: dict) -> Optional[dict]:
@@ -2153,8 +2166,9 @@ def _study_estimate(variant: dict) -> Optional[dict]:
         mirror = _is_mirror_site(variant)
         return {"kind": "unresolved", "raw": raw,
                 "text": ("The study's version cannot be matched to yours: "
-                         + ("this spot's two versions are mirror letters (A and T, or C and G), which read the same "
-                            "on both DNA strands, so it is not known which of yours the study meant."
+                         + ("this spot's two versions are mirror letters (A and T, or C and G), which swap "
+                            "places on the other DNA strand, and the study's strand is not known, so neither is which of "
+                            "your letters it meant."
                             if mirror else "the module could not confirm which DNA strand the study wrote it on.")
                          + " No effect is shown for you.")}
     kind, value = per_copy
@@ -2166,6 +2180,10 @@ def _study_estimate(variant: dict) -> Optional[dict]:
         # "per A" claims a per-copy model; with none stated it is "for allele A" (the model reviewer, 2026-12-19:
         # "Study OR 7.15 per A" beside "The study did not specify how the effect changes with each copy").
         per = "per" if _states_per_copy(variant) else "for allele"
+        if (model := genotype_model_copies(variant)) is not None:
+            # Factor V Leiden's one-copy 4.22 read "for allele T, you carry 2" beside a two-copy finding of 11.45
+            # (the module seat's request, thrombophilia 3.0.6, 2026-12-25).
+            per = f"for {_carrier_words(model)} of"
         words = ratio_words(measure)
         if variant.get("effect_copies") == 0:
             # "1.7× the odds, Higher odds" stood unqualified beside people without the version (LPA, MYOC, Fuchs
@@ -2383,6 +2401,26 @@ def apply_effect_bars(variants: list[dict]) -> bool:
 
 
 STANDOUT_ROWS = 3
+#: Two positions this close, for one trait, take one place among the largest effects: they are often one finding seen
+#: through two markers (coronary's rs4977574 and rs2891168, 45 bases apart, took two of Son 2's three places;
+#: 2026-12-25). Not always (Skin's MC1R changes), so the line says "may be".
+STANDOUT_NEAR_BP = 25_000
+
+
+def _one_trait(a: dict, b: dict) -> bool:
+    """One disease or measurement: the same ontology term, else the same table heading (ABO's two spots stood in two
+    tables of one disease, "well-known" and "smaller effects")."""
+    terms = str(a.get("trait_efo_id") or ""), str(b.get("trait_efo_id") or "")
+    return terms[0] == terms[1] if all(terms) else (a.get("trait_label") or "") == (b.get("trait_label") or "")
+
+
+def _near(a: dict, b: dict) -> Optional[int]:
+    """The bases between two rows of one trait where they are `STANDOUT_NEAR_BP` apart or less; else None."""
+    if not a.get("chrom") or a.get("chrom") != b.get("chrom") or a.get("start") is None or b.get("start") is None \
+            or not _one_trait(a, b):
+        return None
+    apart = abs(int(a["start"]) - int(b["start"]))
+    return apart if 0 < apart <= STANDOUT_NEAR_BP else None
 
 
 def _standout_size(v: dict) -> Optional[tuple[float, str, Optional[int]]]:
@@ -2414,16 +2452,24 @@ def standout_rows(variants: list[dict], module_label: str = "", limit: int = STA
     """
     sized = [(size, v) for v in variants if (size := _standout_size(v))]
     sized.sort(key=lambda sv: -sv[0][0])
+    places: list[tuple[tuple, dict, list[dict]]] = []
+    for size, v in sized:
+        beside = next(((near, apart) for _, first, near in places if (apart := _near(first, v))), None)
+        if beside:
+            beside[0].append({"v": v, "apart": beside[1]})
+        else:
+            places.append((size, v, []))
     return [
         # The row itself (`v`), not a copy of its gene: `apply_variant_biology` fills genes in later from Ensembl.
         {
             "v": v,
             "text": text,
+            "near": near,
             "copies": copies,
             "tone": v.get("direction") if v.get("direction") in _SIGNED_DIRECTIONS else "neutral",
             "phenotype": "" if (v.get("trait_label") or "") == module_label else (v.get("trait_label") or ""),
         }
-        for (_, text, copies), v in sized[:limit]
+        for (_, text, copies), v, near in places[:limit]
     ]
 
 
@@ -2718,6 +2764,9 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         # sequenced one carry different weight and the reader has to be able to see which is which.
         "restored": row.get(EVIDENCE_COLUMN) == EVIDENCE_RESTORED,
         "restored_flank_bp": row.get(FLANK_COLUMN),
+        # The record as the file wrote it, when the engine read this insertion or deletion from another
+        # spelling of it (`indel_spelling`); the row itself shows the module's spelling. None otherwise.
+        "file_spelling": file_spelling(row),
         # The caller's own numbers for a read genotype, and why a reading is weak (`caller_confidence`).
         "caller": caller_confidence(row),
         # How many loci the authored key resolved onto (format 0.6, RM87 — `locus_count`, stamped by
@@ -2807,6 +2856,17 @@ def _study_key(rsid: object, chrom: object, start: object, ref: object) -> Optio
     # `ref` is part of the key because two records can share a position and differ only in reference
     # allele — the ClinVar dup/del mirror shape. An empty ref still keys, as an empty final field.
     return f"{contig}:{position}:{str(ref).strip() if ref is not None else ''}"
+
+
+def once_per_study(studies: list[dict]) -> list[dict]:
+    """A row's studies with those that would print the same line folded into one, `analyses_alike` counting them:
+    a paper's one-copy and two-copy analyses stood as two identical lines (thrombophilia 3.0.6, 2026-12-25)."""
+    lines: dict[tuple, dict] = {}
+    for s in studies:
+        key = tuple(str(s.get(c) or "") for c in ("pmid", "population", "study_design", "statistical_test",
+                                                  "confidence", "confidence_unit", "conclusion"))
+        lines.setdefault(key, {**s, "analyses_alike": 0})["analyses_alike"] += 1
+    return list(lines.values())
 
 
 def _row_studies(studies: dict[str, list[dict]], rsid: object, row: dict) -> list[dict]:
@@ -3516,12 +3576,29 @@ _CONTEXT_WORDS = {
 
 
 def clinical_context_words(code: Optional[str]) -> str:
-    """A clinical context in words with its code kept, e.g. "after a stroke or mini-stroke, ... (CPIC: NVI)"; an
-    unknown code as written."""
-    if not code:
-        return ""
-    words = _CONTEXT_WORDS.get(code.strip())
-    return f"{words} (CPIC: {code.strip()})" if words else code
+    """A clinical context in words, e.g. "after a stroke or mini-stroke, ..."; an unknown code as written. CPIC's code
+    goes on hover, never in the label (just-dna-curation's curator, 2026-12-25: "(CPIC: NVI)" is explained nowhere)."""
+    return _CONTEXT_WORDS.get(code.strip(), code) if code else ""
+
+
+#: A plain line longer than this is a sentence for the result's text, not a heading.
+_PLAIN_HEADING_CHARS = 90
+
+
+def plain_result(candidates: list[dict]) -> str:
+    """The module's own short plain line for a called result, for its heading ("Clopidogrel switched on less than
+    usual"), the panel's term following it. "" unless every confirmed pair that has such a line has the same one."""
+    lines = {str(c["conclusion_concise"]).strip().rstrip(".") for c in candidates
+             if c.get("conclusion_concise") and not c.get("not_assessable")}
+    line = next(iter(lines)) if len(lines) == 1 else ""
+    return line if len(line) <= _PLAIN_HEADING_CHARS else ""
+
+
+def positions_assumed(gene: dict) -> dict[str, int]:
+    """How many of a gene result's positions were taken as the usual letters (``assumed``) and how many were left open
+    (``unread``), of how many (``positions``): what marks a result *inferred* or *partly inferred* everywhere."""
+    evidence = [s.get("evidence") for s in gene.get("sites") or []]
+    return {"assumed": evidence.count(EVIDENCE_RESTORED), "unread": evidence.count("no_call"), "positions": len(evidence)}
 
 
 _PHENOTYPE_STATUS_ORDER = {"called": 0, "ambiguous": 1, "no_match": 2, "unknown": 3, "not_assessable": 4}
@@ -3634,6 +3711,8 @@ def build_phenotype_report_data(
                                         bool(c.get("not_assessable"))): c for c in gene["candidates"]}.values())
             gene["concise"] = next((c.get("conclusion_concise") for c in gene["candidates"]
                                     if c.get("conclusion_concise") and not c.get("not_assessable")), None)
+            gene["plain"] = (plain_result(gene["candidates"]) if gene["status"] == "called"
+                             and gene["tested_change_found"] is not False else "")
             for d in gene["drug_rows"] or []:
                 d["context_words"] = clinical_context_words(d.get("clinical_context"))
             gene["shared_explanation"] = factor_shared_sentences(gene["readings"])
@@ -3995,6 +4074,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     env.filters["heritability_words"] = heritability_words
     env.tests["unmatched_to_reader"] = unmatched_to_reader
     env.filters["study_design_words"] = study_design_words
+    env.filters["once_per_study"] = once_per_study
     env.filters["anchor_slug"] = anchor_slug
     env.filters["ancestry_people"] = ancestry_people
     env.filters["capitalize_first"] = lambda text: text[:1].upper() + text[1:]
@@ -4702,12 +4782,21 @@ def _shareable_source(url: str, info: Optional[ModuleInfo] = None, version: str 
     return url
 
 
+def file_spelling(row: dict) -> Optional[str]:
+    """How the file wrote a record the engine read at this row's position under the module's spelling
+    (`chrom:position ref>alt`), or None for a row read as the file wrote it."""
+    if row.get(FILE_START) is None:
+        return None
+    return f"{row.get('chrom')}:{row[FILE_START]} {row.get(FILE_REF)}>{(row.get(FILE_ALT) or '').replace('|', ',')}"
+
+
 #: Why a module position has no row, for a reader (keys: `restoration.COVERAGE_REASONS`).
 COVERAGE_REASON_TEXT: dict[str, str] = {
     # Plain words for a reader with no genetics background (the maintainer, 2026-12-13, of the Big Five
     # 3.1.0 report: "Will a normal non-bioinformatics user understand it?"; just-dna-curation's wording).
     # No "call", "position", "quality filter" or "map".
     "other_genotype": "your DNA has a version of this variant that the module has no information about",
+    "nearby_indel_unresolved": "your file has a change of the same kind a few letters away, and it could not be told whether it is this one",
     "quality_filtered": "your DNA was read here, but not clearly enough to trust the result",
     "restoration_off": "your test gave no result here, and with this kind of file no result cannot be taken to mean the common version",
     "no_reference_row": "your test gave no result here, which usually means the common version, but the module says nothing about the common version",
@@ -5142,19 +5231,19 @@ def build_opening_summary(
         })
 
     def _call(mod: dict, g: dict) -> dict:
-        return {"gene": g["gene"], "headline": g["phenotype"], "display_name": mod["display_name"],
+        plain = g.get("plain")
+        return {"gene": g["gene"], "headline": f"{plain} ({g['phenotype']})" if plain else g["phenotype"], "display_name": mod["display_name"],
                 "anchor": _phenotype_anchor(mod),
                 # A label such as "APOE ε2/ε4" is a code to a lay reader; the result's first sentence says it.
                 # The module's table-cell register first, where it authors one (`conclusion_concise`).
-                "sentence": g.get("concise") or next((t for t in (_first_sentence(c) for c in g.get("called_conclusions") or [])
+                "sentence": "" if plain else g.get("concise") or next((t for t in (_first_sentence(c) for c in g.get("called_conclusions") or [])
                                                       if t and t != g["phenotype"]), ""),
-                "assumed": any(s.get("evidence") == EVIDENCE_RESTORED for s in g["sites"]),
+                **positions_assumed(g),
                 # None of its positions is listed in the file: on a whole-genome file they are read as the usual
                 # letters (restoration's gates), and the result stands with that said (Anton, 2026-12-22: "it is
                 # full-genome sequencing and the stuff is known"; D-entry in docs/DECISIONS.md). It was hidden as
                 # "function unknown" from 2026-12-19.
-                "all_assumed": _all_assumed(g),
-                "positions": len(g["sites"])}
+                "all_assumed": _all_assumed(g)}
 
     # Every gene the file could not decide is said, so the summary never falls back to "no drug with a prescribing
     # guideline" over an undecided pharmacogene (the model reviewer, statin 0.2.0/0.2.1, 2026-12-19).

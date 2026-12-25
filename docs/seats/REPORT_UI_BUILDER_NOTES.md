@@ -3,6 +3,38 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
+## State at the reset, ~13:00 CET, 2026-12-25
+
+**Landed and posted today:** ba065ecc (drug_response: partly assumed results marked, an unread position says why) and
+d33d92e9 (score chart labels in rows, one European share in the ancestry mixture, the lead's eight wording points of
+654987052). Nothing of mine is running, nothing is uncommitted. Desk #249 is taken.
+
+**Next, in order**
+1. **Done 2026-12-25: bones 0.1.2 (654979983).** A person's chip opens the row on them, their column in view, the row's top
+   below the sticky heads. Its other two points (strand wording, 1.025x) were already fixed. Clicked on Bones (seven people)
+   and a 25-tab pair at 1280 and 390 px: `scripts/report_links_land.py --rows-only`; kit in runs/person-links. Those
+   pages carry the new script spliced in; no page has been rendered whole from the new template yet.
+2. Answers may come to 654990219 (invented factor V Leiden person, module seat) and 654990241 (pictures for Anton).
+3. When the Ukrainian class ships (the lead's): show it in the open, "Ukrainian or a neighbouring population" with its
+   probability, and correct the `Scope` sentence in AncestryTab.tsx and ancestry_section.html.j2, which says Ukrainians
+   are missing from the panel. The lead answers Anton in *population detection*.
+4. When they land: the new default prediction model (KronGenome 64bp 10x6h; click a prediction, post a picture);
+   `exomes-kinship` (Family tab with *Run*); `ancient-model` (compute the ancient mixture for the public pair, look at
+   `edge` and `outside`); `job-limits` (`queue_position`, `queued_behind`, `progress` in the runs tab).
+5. Main moves to format 0.14 at 03:00 CET on 26 December (lead and correspondence): rebase before landing.
+6. Waiting on the lead: chip-file routes, slow `GET /api/samples`. Not built: Personal Genome Project cohort as a
+   download, a `vcf_sample` field in the UI. Optional: `_drug_rows` keeps only the first of two differing responses.
+   Plain "High" in score tables waits on just-prs.
+
+**Kits:** runs/drugpage (prep.py, render.py, shots.py: the seven-person drug page), runs/fvl2 (make.py, shot.py: the
+invented person), runs/chartfix (y.py: draws a saved chart spec), runs/ancestry-map (serve.sh on 3925, mix.py).
+
+**Lessons of the day**
+- Splitting test_report_logic.py: list ids with grep on `^def test_|^class Test`, never `--collect-only | grep ::` (it
+  gave an empty list, and each part then ran the whole suite on the login node). Stop when the id list is under 200 lines.
+  Three or four parts at once take about a minute.
+- `watchdog.py reply ID "done: ..."` needs a bare commit id first, not a link.
+
 ## Gaps found against Anton's list, ~03:15 CET, 2026-12-25 (his question: "have you checked if you implemented all ui improvements?")
 
 - **Done 2026-12-25:** upload your own module (`OwnModule.tsx` in the Module Catalog; clicked on an empty installation, scripts in runs/ownmodule).

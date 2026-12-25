@@ -950,11 +950,12 @@ items:
   where: 2.1 Annotation Pipeline
   line: 124
   status: addressed
-  now: 'A differently written indel is therefore missed rather than mismatched: an empty report section for a disease-predisposition
-    module does not show that the genome carries none of the module''s indels, since a real carrier can go unreported.'
-  why: 'The sentence says what it costs: a differently written indel is missed, so a real carrier can go unreported,
-    never a false match. The ledger''s earlier suggestion to cite a re-anchoring step is not taken: that step is
-    retired in the code. Applied by the reviser.'
+  now: 'No reference genome is consulted for the comparison, so some indels that are in fact the same change stay unread:
+    an empty report section for a disease-predisposition module still does not show that the genome carries none of the
+    module''s indels.'
+  why: 'Since 25 December 2026 the engine reads an indel written at another position within 10 bases when the two
+    records alone show the same change, and the paragraph says so. What it still costs is said in this sentence:
+    some identical indels stay unread, never falsely matched and never inferred as reference. Rewritten by the writer.'
   category: Claims and evidence
   severity: major
   stage: writing
@@ -982,9 +983,10 @@ items:
   where: 2.1 Annotation Pipeline
   line: 124
   status: addressed
-  now: 'A differently written indel is therefore missed rather than mismatched: an empty report section for a disease-predisposition
-    module does not show that the genome carries none of the module''s indels, since a real carrier can go unreported.'
-  why: The inference is spelled out in the same sentence. Applied by the reviser.
+  now: 'No reference genome is consulted for the comparison, so some indels that are in fact the same change stay unread:
+    an empty report section for a disease-predisposition module still does not show that the genome carries none of the
+    module''s indels.'
+  why: The inference is spelled out in the same sentence, rewritten on 25 December 2026 for the engine's new reading of indels.
   category: Writing and clarity
   severity: minor
   stage: writing
@@ -1217,7 +1219,7 @@ items:
   where: '3. Algorithm and Implementation: Annotation Modules and Polygenic Scoring'
   line: 193
   status: addressed
-  now: '| Cardio | 2.1.1 | ClinVar pathogenic and likely pathogenic variants in cardiac-disease genes | 61,828 |
+  now: '| Cardio | 2.1.2 | ClinVar pathogenic and likely pathogenic variants in cardiac-disease genes | 61,828 |
     294 | 8,701 | Olga Borysova, Alex Karmazin, Maria Koval, just-dna-seq |'
   why: 'The three ClinVar rows of Table 1 give their size in variants, as the other rows do: Cardio 61,828, Cancer
     72,832, Pathogenic 308,990 (the registry''s counts in module-counts-2026-12-22.md).'
@@ -2190,7 +2192,7 @@ items:
   where: 3.3 Additional Trait Annotation Modules
   line: 281
   status: partly
-  now: Supplementary Table S4, a separate table file, gives for each of the 19 its artifact digest, the authorship
+  now: Supplementary Table S4, a separate table file, gives for each of the 19, and for two further modules of the same namespace that are not installed by default, its artifact digest, the authorship
     its manifest declares, how its variants were chosen, the source databases with their release and every paper
     it cites.
   why: Table 1's caption says where Table S4 is (a separate table file) and what it gives for each of the 19 modules.

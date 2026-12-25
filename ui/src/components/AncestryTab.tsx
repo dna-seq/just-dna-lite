@@ -221,18 +221,61 @@ function PopulationAnswer(props: { result: PopulationResult; model: AncestryMode
   );
 }
 
+/** gnomAD's three European groups, shown as one share with the three folded, as the HTML report does
+ * (`ancestry_report.merged_shares`): the fit read a Ukrainian as 17 % "Finnish" and a Romanian as 24 % "Ashkenazi
+ * Jewish" (Anton, 2026-12-25: no fine group in the open). The sum and its range are the server's (`coarse_shares`);
+ * an older result has none, so it is added up here, without a range: the parts' ranges do not add up. */
+const EUROPEAN_GROUPS = ["nfe", "fin", "asj"];
+const EUROPEAN = "eur";
+type Share = MixtureResult["shares"][number];
+const bySize = (rows: Share[]) => [...rows].sort((a, b) => b.share - a.share);
+const servedWhole = (result: MixtureResult) => result.coarse_shares?.find((entry) => entry.members.length > 1);
+const europeanParts = (result: MixtureResult) => {
+  const members = servedWhole(result)?.members ?? EUROPEAN_GROUPS;
+  return bySize(result.shares.filter((row) => members.includes(row.group)));
+};
+function mergedShares(result: MixtureResult): Share[] {
+  const rows = result.shares, parts = europeanParts(result), served = servedWhole(result);
+  if (!parts.length) return bySize(rows);
+  const whole: Share = { ...parts[0], group: EUROPEAN, name: "like gnomAD's European groups together", short_name: "European",
+                         share: served?.share ?? parts.reduce((sum, row) => sum + row.share, 0), low: served?.low ?? null, high: served?.high ?? null };
+  return bySize([whole, ...rows.filter((row) => !parts.includes(row))]);
+}
+
+function ShareRow(props: { row: Share; model: AncestryModel; colour: string }) {
+  const row = props.row;
+  return (
+            <li>
+              <span class="ancestry-name" title={row.name}><Swatch colour={row.share > 0 ? props.colour : "#d4d8dd"} />{row.short_name || shortName(props.model, row.group, row.name)}</span>
+              <span class="ancestry-bar" role="img" aria-label={percent(row.share)}>
+                <span class="ancestry-fill" style={{ width: `${row.share * 100}%`, background: props.colour }} />
+                <Show when={row.low !== null && row.high !== null}>
+                  <span class="ancestry-interval" title={`From ${percent(row.low ?? 0)} to ${percent(row.high ?? 0)}`}
+                        style={{ left: `${(row.low ?? 0) * 100}%`, width: `${((row.high ?? 0) - (row.low ?? 0)) * 100}%` }} />
+                </Show>
+              </span>
+              <span class="ancestry-value">{percent(row.share)}
+                <Show when={row.low !== null && row.high !== null}>
+                  <small> ({percent(row.low ?? 0)} to {percent(row.high ?? 0)})</small>
+                </Show>
+              </span>
+            </li>
+  );
+}
+
 /** A mixture model's answer. Each share's name comes from the server ("like gnomAD's non-Finnish European group"),
- * and the model's `reading` sentence (a share is no evidence of that ancestry) leads unless the model's visible line,
- * above every person, already say it word for word. */
+ * and the model's `reading` sentence (a share is no evidence of that ancestry) always stands beside the
+ * shares: the model's headline above every person is shorter. */
 function MixtureAnswer(props: { result: MixtureResult; model: AncestryModel; colours: Colours }) {
   const r = () => props.result;
-  const shares = () => [...r().shares].sort((a, b) => b.share - a.share);
+  const shares = () => mergedShares(r());
+  const parts = () => europeanParts(r());
   const shown = () => shares().filter((row) => row.share >= 0.005);
   const listed = () => shares().filter((row) => row.share >= MIN_LISTED_SHARE);
   const small = () => shares().filter((row) => row.share < MIN_LISTED_SHARE);
   return (
     <div class="ancestry-mixture">
-      <Show when={r().reading && r().reading !== headlineOf(props.model)}><p class="ancestry-reading">{r().reading}</p></Show>
+      <Show when={r().reading}><p class="ancestry-reading">{r().reading}</p></Show>
       <Show when={r().converged === false}>
         <p class="ancestry-stale"><i class="exclamation triangle icon" aria-hidden="true" />The fit did not settle: read
           these shares as rough.</p>
@@ -245,47 +288,26 @@ function MixtureAnswer(props: { result: MixtureResult; model: AncestryModel; col
       </div>
       <ul class="ancestry-ranked">
         <For each={listed()}>
-          {(row) => (
-            <li>
-              <span class="ancestry-name" title={row.name}><Swatch colour={row.share > 0 ? props.colours(row.group) : "#d4d8dd"} />{row.short_name || shortName(props.model, row.group, row.name)}</span>
-              <span class="ancestry-bar" role="img" aria-label={percent(row.share)}>
-                <span class="ancestry-fill" style={{ width: `${row.share * 100}%`, background: props.colours(row.group) }} />
-                <Show when={row.low !== null && row.high !== null}>
-                  <span class="ancestry-interval" title={`From ${percent(row.low ?? 0)} to ${percent(row.high ?? 0)}`}
-                        style={{ left: `${(row.low ?? 0) * 100}%`, width: `${((row.high ?? 0) - (row.low ?? 0)) * 100}%` }} />
-                </Show>
-              </span>
-              <span class="ancestry-value">{percent(row.share)}
-                <Show when={row.low !== null && row.high !== null}>
-                  <small> ({percent(row.low ?? 0)} to {percent(row.high ?? 0)})</small>
-                </Show>
-              </span>
-            </li>
-          )}
+          {(row) => <ShareRow row={row} model={props.model} colour={props.colours(row.group)} />}
         </For>
       </ul>
+      <Show when={parts().length}>
+        <details class="ancestry-small">
+          <summary>How the European share was fitted</summary>
+          <p class="ancestry-note">gnomAD's reference has three European groups and none from eastern or south-eastern Europe. People from there are fitted partly as Finnish or Ashkenazi Jewish without being either, so only the sum is shown first.</p>
+          <ul class="ancestry-ranked">
+            <For each={parts()}>
+              {(row) => <ShareRow row={row} model={props.model} colour={props.colours(EUROPEAN)} />}
+            </For>
+          </ul>
+        </details>
+      </Show>
       <Show when={small().length}>
         <details class="ancestry-small">
           <summary>and {small().length} {small().length === 1 ? "group" : "groups"} under 1 %</summary>
           <ul class="ancestry-ranked">
             <For each={small()}>
-          {(row) => (
-            <li>
-              <span class="ancestry-name" title={row.name}><Swatch colour={row.share > 0 ? props.colours(row.group) : "#d4d8dd"} />{row.short_name || shortName(props.model, row.group, row.name)}</span>
-              <span class="ancestry-bar" role="img" aria-label={percent(row.share)}>
-                <span class="ancestry-fill" style={{ width: `${row.share * 100}%`, background: props.colours(row.group) }} />
-                <Show when={row.low !== null && row.high !== null}>
-                  <span class="ancestry-interval" title={`From ${percent(row.low ?? 0)} to ${percent(row.high ?? 0)}`}
-                        style={{ left: `${(row.low ?? 0) * 100}%`, width: `${((row.high ?? 0) - (row.low ?? 0)) * 100}%` }} />
-                </Show>
-              </span>
-              <span class="ancestry-value">{percent(row.share)}
-                <Show when={row.low !== null && row.high !== null}>
-                  <small> ({percent(row.low ?? 0)} to {percent(row.high ?? 0)})</small>
-                </Show>
-              </span>
-            </li>
-          )}
+          {(row) => <ShareRow row={row} model={props.model} colour={props.colours(row.group)} />}
             </For>
           </ul>
         </details>
@@ -385,7 +407,7 @@ function SummaryLine(props: { model: AncestryModel; answer: AncestryAnswer | und
   const pop = () => a()?.result as PopulationResult;
   const mix = () => a()?.result as MixtureResult;
   const top = () => pop().ranked[0];
-  const shares = () => [...mix().shares].sort((x, y) => y.share - x.share).filter((row) => row.share >= MIN_LISTED_SHARE);
+  const shares = () => mergedShares(mix()).filter((row) => row.share >= MIN_LISTED_SHARE);
   return (
     <Switch fallback={<p class="muted">{a()?.status === "not_computed" ? "Not computed yet." : a()?.reason || "No answer."}</p>}>
       <Match when={props.refusal}><p class="muted">{props.refusal}</p></Match>
@@ -450,7 +472,7 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
       const result = answerOf(i, model.id).answer?.result;
       if (!result) return;
       if ("ranked" in result) order.push(...result.ranked.map((row) => row.label));
-      else order.push(...[...result.shares].sort((a, b) => b.share - a.share).filter((row) => row.share > 0).map((row) => row.group));
+      else order.push(...mergedShares(result).filter((row) => row.share > 0).map((row) => row.group));
     });
     return modelColours(order);
   };

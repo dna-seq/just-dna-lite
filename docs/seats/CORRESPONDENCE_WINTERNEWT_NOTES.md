@@ -113,6 +113,20 @@ reads at its next punch-in. RM694 is built in 0.14 at 05e68aa1 (note, docstring,
 Worktree `.worktrees/preview-014` moved to main 1ef456d, the four git sources set, no override (all report
 0.13.1/0.43.7). Thread pools 4 (8 physical cores / 1 worker / 2), cache `/just-dna-cache`. Script in the session's
 scratchpad (`probe3.sh`), logs `probe3-sync.log`, `probe3-root.log`, `probe3-pipelines.log` in the worktree.
+**Third probe, root result**: 1080 passed, 6 failed, 13 skipped (1 h 43 min), none traced to upstream. The agent smoke
+test needs a Gemini key the worktree lacks; test_api's comparison job and report download failed on main's lock in
+both earlier probes (not re-run on main 1ef456d); test_dagster_off_loop stalled 0.64 s at load ~115 and passes when
+run again; the two `load_env_bounded` CLI cases pass alone (2 of 2) and fail only after other tests in a worktree
+under the main checkout, the outer `.env` being main's (as in probe 2; `just_dna_registry/client_cli.py:41` reads it,
+inside our `environ_guard`). **Third probe, pipelines result**: 1762 passed, 2 failed, 29 skipped, 1 xfailed (1 h 01 min). **Both failures are a
+real adoption change**: `test_format_0_6.py`'s `test_lead_tables_covers_exactly_the_compilers_lead_families` and
+`test_the_publisher_and_discovery_agree_on_what_leads_a_module` hold our `module_config.LEAD_TABLES` equal to the
+compiler's `LEAD_PARQUETS`, which in 0.14 gains `haplotype_open_positions.parquet` (every `TABLE_KINDS` entry is a lead
+member by design, `tables.py:558`; RM669 adds it last). Our fix: add `haplotype_open_positions` last in `LEAD_TABLES`
+(after `model_terms`, so no older module's lead changes). Upstream intended it: not a defect. Handed to pm and lead.
+Worktree stays locked for a run at the tags once registry 0.44.0 is on PyPI.
+**Unattended from 2026-12-25 ~13:00 CET** (D90 wake): no question of this seat waits in chat or on the desk. just-prs 0.12.6 (PyPI 10:40 UTC) takes just-vcf 0.2.2 and lands neither [#19](https://github.com/dna-seq/just-prs/issues/19) nor [#20](https://github.com/dna-seq/just-prs/issues/20) (both open, checked 13:05). Registry on PyPI is still 0.43.8 as of 13:05; the upstream-index watcher rings when 0.44.0 lands, and then the probe runs at the tags in `.worktrees/preview-014`.
+**Fourth probe, at the releases, started 2026-12-25 ~13:25 CET**: registry 0.44.0 on PyPI 12:07 UTC. Worktree `.worktrees/preview-014` moved to main 7009113, its pyproject untouched (git sources dropped): `uv lock --upgrade-package` for the four resolves on main's own floors to format, compiler, enricher 0.14.0 and registry 0.44.0. Same settings as the third (thread pools 4, cache `/just-dna-cache`); script `probe4.sh` in this session's scratchpad, logs `probe4-*.log`.
 S278's RM710 sized by their pm (654949001): 0.15, candidate 1, `load_dotenv_file` defaults to False, `.env` loaded
 only by command entry points. The lead took just-vcf 0.2.2 as #58 (NORMALIZATION_VERSION 7), blocked on just-prs
 0.12.6, which allows just-vcf 0.2 (654948257).

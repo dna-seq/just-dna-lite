@@ -3,7 +3,10 @@
 # `manuscript s4 render` as each module's "Curation" line and a References section. The ClinVar and
 # ClinPGx modules need no entry: their selection is the build filter S4 already prints.
 #
-# Rewritten on 2026-12-22 for the 19 default modules of the registry snapshot of that day. Each note
+# Rewritten on 2026-12-22 for the 19 default modules of the registry snapshot of that day, and brought to
+# the snapshot of 2026-12-25 (21 modules in the namespace: Skin and looks and Statin response genetics
+# re-read, Bones, joints and pain and Thinking, memory and schooling added; the other READMEs did not
+# change between the two snapshots, Sleep, rhythm and quirks in wording only). Each note
 # restates the README the module ships (`ModuleReadme`), or, for a module without one, the
 # description in its manifest (`ModuleManifest`). Nothing here was checked against the papers.
 modules:
@@ -79,8 +82,10 @@ modules:
       For each trait, the lead variants of one source study, read from the study's own tables: eye
       colour (Simcoe et al. 2021, PMID 33692100), hair colour (Hysi et al. 2018, PMID 29662168), red
       hair, tanning response, skin colour in Europeans and skin lightness in East Asians, atopic
-      dermatitis, acne, hand eczema and melanoma. Rows are graded tier A or B; for eye colour, tier A
-      means the lead replicated in the paper's own independent sample
+      dermatitis, acne, hand eczema, melanoma and, from version 0.4.6, actinic keratosis (77
+      variants of Eecen 2026; twelve further places of that study are shown under another trait of the
+      module and not repeated). Rows are graded tier A or B; for eye colour and actinic keratosis, tier
+      A means the lead held when tested again in an independent sample
     references: [ModuleReadme]
   sleep_rhythm_quirks:
     selection: >-
@@ -119,7 +124,30 @@ modules:
       Nine variants in three sections (muscle symptoms, statin blood levels, LDL lowering). Three sit
       in a gene and statin pair on which the CPIC guideline acts (PMID 35152405), five are exploratory
       findings with no guideline behind them, and one (KIF6) is carried as a settled negative result.
-      Beside them the module carries CPIC's SLCO1B1 star-allele tables as published
+      Beside them the module carries CPIC's SLCO1B1 star-allele tables as published and, from version
+      0.3.0, CPIC's CYP2C9 tables: 93 gene versions and 2,850 pairs with CPIC's function label, 666 of
+      which say what the result means for fluvastatin
+    references: [ModuleReadme]
+  bones_joints_pain:
+    selection: >-
+      Not in the default set. For each of eleven conditions (osteoarthritis at any joint, the hip and
+      the knee; long-lasting back pain; migraine; carpal tunnel syndrome; a broken bone at any site,
+      the forearm and the hip; pain at several body sites; a frailty count; a weak grip in later life;
+      trigger finger; Dupuytren's disease), each lead variant that the source study calls independent
+      is one row. Tier A is a lead that replicated in the paper's own replication sample or in a later
+      study with no sample overlap, with the same allele and direction; tier B a lead significant in
+      the source study alone; one row is tier S (an odds ratio of at least 2 with a replication). The
+      effect allele is the one the paper prints. Seventeen insertions and deletions are keyed by
+      position because one rs number names several events there
+    references: [ModuleReadme]
+  cognitive_intelligence:
+    selection: >-
+      Not in the default set; the README calls it a research preview. A rewrite of the module once
+      published as "Cognitive & Intelligence": seven of its eight earlier single-gene rows were
+      dropped because the cited papers did not measure what the rows claimed, and 24 rows from large
+      genome-wide studies of test scores, of remembering events and of years in education took their
+      place. Tier A is genome-wide significant and repeated in an independent sample (2 rows), tier B
+      genome-wide significant in one scan (22 rows), tier E a pooled candidate-gene finding (1 row)
     references: [ModuleReadme]
   drug_response:
     selection: >-
@@ -138,7 +166,7 @@ modules:
 references:
   ModuleReadme: >-
     The README.md the module ships in the registry, in the version this table lists. Read from the
-    installed module on 22 December 2026.
+    registry snapshot of 25 December 2026.
   ModuleManifest: >-
     The description in the module's manifest.json, in the version this table lists.
   Kulaga2024: >-

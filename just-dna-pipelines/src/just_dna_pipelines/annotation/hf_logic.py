@@ -44,6 +44,7 @@ from just_dna_pipelines.annotation.builds import (
 from just_dna_pipelines.species import capability_refusal, resolve_species, steps_off
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.resources import get_user_output_dir
+from just_dna_pipelines.annotation.indel_spelling import Respellings, find_respellings, with_respellings
 from just_dna_pipelines.annotation.phenotype_caller import call_phenotype_module
 from just_dna_pipelines.annotation.model_caller import call_model_module, prediction_status_counts
 from just_dna_pipelines.annotation.restoration import (
@@ -288,6 +289,7 @@ def annotate_vcf_with_module_weights(
     join_on: str = "position",
     module_info: Optional[ModuleInfo] = None,
     restoration: Optional[RestorationContext] = None,
+    respellings: Optional[Respellings] = None,
 ) -> tuple[Path, int, dict[str, int]]:
     """
     Annotate VCF variants with a module's weights table.
@@ -309,6 +311,9 @@ def annotate_vcf_with_module_weights(
             callset is variant-only), the module's authored hom-ref rows at sites the callset never
             emitted are appended, marked ``genotype_evidence="restored_hom_ref"``. See
             ``restoration`` for why this is the annotator's call and not the module's.
+        respellings: The sample's indel records that are one of this module's indel sites under another
+            spelling (`indel_spelling.find_respellings`), when the caller has already looked (the run does,
+            with the quality-dropped records beside the passing ones); looked for here when not given.
 
     Returns:
         Tuple of (output_path, num_matched_variants, restoration_stats).
@@ -424,8 +429,27 @@ def annotate_vcf_with_module_weights(
             # First, get position keys from module
             module_positions = weights_lf.select(["chrom", "start"]).unique()
 
+            # An indel inside a repeat has several valid spellings, and a join on position and `ref` sees
+            # one of them: the dog's ABCB1 deletion written `14:13726595 TATCT>T` never met the module's
+            # left-aligned `14:13726593 GCTAT>G`, and its carrier read as not listed. The sample's indel
+            # records shown to be a module indel site's event (`indel_spelling`, the phenotype caller's
+            # definition) are read at the module's position too, in its spelling, the file's own kept in
+            # `FILE_SPELLING_COLUMNS`. Only those few records are collected; the frame stays lazy.
+            if respellings is None:
+                respellings = find_respellings(vcf_lf, weights_lf)
+            if respellings.respelled is not None or respellings.refused.height:
+                action.log(
+                    message_type="info",
+                    step="indel_respellings",
+                    module=module_name,
+                    respelled=respellings.respelled_sites.height,
+                    refused=respellings.refused.height,
+                    set_aside=respellings.set_aside.height,
+                )
+            vcf_read = with_respellings(vcf_lf, respellings)
+
             # Semi-join to filter VCF to only positions in module
-            vcf_filtered = vcf_lf.join(
+            vcf_filtered = vcf_read.join(
                 module_positions,
                 on=["chrom", "start"],
                 how="semi"
@@ -482,8 +506,11 @@ def annotate_vcf_with_module_weights(
 
         restoration_stats: dict[str, int] = {}
         if restoration is not None:
+            # A site whose event the file writes under another spelling was seen by the caller: never
+            # restored as reference, whether the record was read, refused or set aside by the filter.
             extra, restoration_stats = restored_rows(
-                vcf_lf, weights_lf, module_name, restoration
+                vcf_lf, weights_lf, module_name, restoration,
+                seen_elsewhere=respellings.sites if respellings is not None else None,
             )
             if extra is not None:
                 annotated_lf = pl.concat([annotated_lf, extra], how="diagonal_relaxed")
@@ -928,9 +955,16 @@ def annotate_vcf_with_all_modules(
             # Register the outcome here and let the caller decide what to say about it.
             weights_path = output_dir / f"{module_name}_weights.parquet"
             try:
+                # Looked for once per module, here, so the same findings reach the join, restoration and
+                # the count of positions read; the quality-dropped records are searched with the passing.
+                respellings = find_respellings(
+                    vcf_lf,
+                    _normalize_lead_genotype(scan_module_table(module_name, ModuleTable.LEAD, module_info=info)),
+                    dropped_calls_lf,
+                )
                 weights_path, num_weights, restore_stats = annotate_vcf_with_module_weights(
                     vcf_lf, module_name, weights_path, config.compression,
-                    module_info=info, restoration=restoration,
+                    module_info=info, restoration=restoration, respellings=respellings,
                 )
             except UnsupportedLeadTable as exc:
                 skipped[module_name] = str(exc)
@@ -984,6 +1018,7 @@ def annotate_vcf_with_all_modules(
                     restoration,
                     reasons_path=unread_sites_path(output_dir, module_name),
                     dropped_calls=dropped_calls_lf,
+                    respellings=respellings,
                 ),
             )
 

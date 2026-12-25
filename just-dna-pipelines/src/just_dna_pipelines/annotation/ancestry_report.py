@@ -81,12 +81,30 @@ def distance_gauge(distance: Optional[float], threshold: Optional[float]) -> Opt
             "words": distance_words(distance, threshold)}
 
 
+#: gnomAD's three European groups, shown as one share with the three folded: the fit read a Ukrainian as 17 % "Finnish"
+#: and a Romanian as 24 % "Ashkenazi Jewish" (Anton, 2026-12-25: no fine group in the open). The new UI does the same.
+EUROPEAN_GROUPS = ("nfe", "fin", "asj")
+EUROPEAN = "eur"
+
+
+def merged_shares(shares: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The shares, largest first, with the European groups summed into one row, and that row's parts. The sum carries
+    no range: the parts' ranges do not add up."""
+    parts = sorted((r for r in shares if r["group"] in EUROPEAN_GROUPS), key=lambda r: -r["share"])
+    if not parts:
+        return sorted(shares, key=lambda r: -r["share"]), []
+    whole = {"group": EUROPEAN, "name": "like gnomAD's European groups together", "short": "European",
+             "share": sum(r["share"] for r in parts), "low": None, "high": None}
+    rest = [r for r in shares if r["group"] not in EUROPEAN_GROUPS]
+    return sorted([whole, *rest], key=lambda r: -r["share"]), parts
+
+
 def _ranked_groups(state: ModelState) -> list[str]:
     """The groups of one answer, most likely first."""
     result = state.result or {}
     if "ranked" in result:
         return [row["label"] for row in result["ranked"]]
-    shares = sorted(result.get("shares") or [], key=lambda row: -row["share"])
+    shares, _ = merged_shares(result.get("shares") or [])
     return [row["group"] for row in shares if row["share"] > 0]
 
 
@@ -152,15 +170,19 @@ def _population_answer(result: dict[str, Any], model: AncestryModel, colours: di
 
 
 def _mixture_answer(result: dict[str, Any], model: AncestryModel, colours: dict[str, str]) -> dict[str, Any]:
-    """The reading sentence (unless the caveats already say it), the stacked bar and every share."""
-    shares = sorted(result.get("shares") or [], key=lambda row: -row["share"])
-    rows = [{"name": row["name"], "short": short_name(model, row["group"], row["name"]), "label": row["group"],
-             "share": row["share"],
-             "colour": colours.get(row["group"], NO_SHARE_COLOUR) if row["share"] > 0 else NO_SHARE_COLOUR,
-             "words": percent_words(row["share"]), "width": row["share"] * 100,
-             "interval": (f"{percent_words(row['low'])} to {percent_words(row['high'])}"
-                          if row.get("low") is not None and row.get("high") is not None else "")}
-            for row in shares]
+    """The reading sentence (unless the caveats already say it), the stacked bar and every share, the European
+    groups as one with its parts folded (`merged_shares`)."""
+    shares, parts = merged_shares(result.get("shares") or [])
+
+    def view(row: dict[str, Any], colour_of: str) -> dict[str, Any]:
+        return {"name": row["name"], "short": row.get("short") or short_name(model, row["group"], row["name"]),
+                "label": row["group"], "share": row["share"],
+                "colour": colours.get(colour_of, NO_SHARE_COLOUR) if row["share"] > 0 else NO_SHARE_COLOUR,
+                "words": percent_words(row["share"]), "width": row["share"] * 100,
+                "interval": (f"{percent_words(row['low'])} to {percent_words(row['high'])}"
+                             if row.get("low") is not None and row.get("high") is not None else "")}
+
+    rows = [view(row, row["group"]) for row in shares]
     reading = result.get("reading") or ""
     return {
         "kind": "mixture", "muted": False,
@@ -170,6 +192,7 @@ def _mixture_answer(result: dict[str, Any], model: AncestryModel, colours: dict[
         "rows": [r for r in rows if r["share"] >= MIN_LISTED_SHARE],
         "small": [r for r in rows if r["share"] < MIN_LISTED_SHARE],
         "stack": [r for r in rows if r["share"] >= MIN_STACK_SHARE],
+        "parts": [view(row, EUROPEAN) for row in parts],
         "markers": result.get("markers"),
     }
 

@@ -29,7 +29,7 @@
                 <td><a href="https://www.pgscatalog.org/score/{{ s.pgs_id | urlencode }}/" target="_blank" rel="noopener">{{ s.pgs_id }}</a></td>
                 <td>{% if s.curated %}{{ s.higher_means }}{% else %}<small><em>{{ s.higher_means }}</em></small>{% endif %}</td>
                 {% for c in record.cells %}
-                <td class="score-person">{% if not c %}<small class="muted-note">Not scored for {{ comparison_labels[loop.index0] }}</small>{% else %}{% if c.percentile %}<strong>{{ c.percentile }}</strong>{% else %}<em>Not computed</em>{% endif %}{% if c.panel %}<br><small>among {{ c.panel | ancestry_people }}</small>{% endif %}{% if c.reliable is sameas false %}<br><small>{{ c.caveat or "less reliable" }}</small>{% endif %}{% if c.matched %}<br><small class="muted-note">{{ c.matched }} positions in the file</small>{% endif %}{% endif %}</td>
+                <td class="score-person">{% if not c %}<small class="muted-note">Not scored for {{ comparison_labels[loop.index0] }}</small>{% else %}{% if c.percentile %}<small>percentile</small> <strong>{{ c.percentile }}</strong>{% else %}<em>Not computed</em>{% endif %}{% if c.panel %}<br><small>among {{ c.panel | ancestry_people }}</small>{% endif %}{% if c.reliable is sameas false %}<br><small>{{ c.caveat or "less reliable" }}</small>{% endif %}{% if c.matched %}<br><small class="muted-note">{{ c.matched }} positions in the file</small>{% endif %}{% endif %}</td>
                 {% endfor %}
             </tr>
             {% endfor %}

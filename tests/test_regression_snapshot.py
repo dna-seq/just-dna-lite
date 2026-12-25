@@ -12,6 +12,7 @@ import json
 import sys
 from pathlib import Path
 
+import polars as pl
 import pytest
 from typer.testing import CliRunner
 
@@ -71,3 +72,25 @@ def test_a_snapshot_of_a_sample_that_is_not_there_exits_non_zero(gate, tmp_path:
     assert result.exit_code == 1
     written = [json.loads(p.read_text()) for p in (tmp_path / "out").glob("*.json")]
     assert written and all("error" in record for record in written)
+
+
+def test_an_output_that_gains_the_file_spelling_columns_is_reported_not_refused(gate, tmp_path: Path) -> None:
+    """A module's output has `file_start`, `file_ref`, `file_alt` and `file_genotype` only when a record was read
+    from another spelling of an indel (`indel_spelling`), so the schema varies from run to run: the signature is
+    still taken, the shared columns still compare equal, and the new columns are named as added."""
+    plain = pl.DataFrame({"chrom": ["14", "14"], "start": [100, 200], "genotype": [["A", "G"], ["G", "GCTAT"]],
+                          "module": ["m", "m"]}, schema_overrides={"start": pl.UInt32})
+    respelled = plain.with_columns(
+        pl.Series("file_start", [None, 202], dtype=pl.UInt32), pl.Series("file_ref", [None, "TATCT"]),
+        pl.Series("file_alt", [None, "T"]), pl.Series("file_genotype", [None, ["T", "TATCT"]], dtype=pl.List(pl.String)),
+    )
+    plain.write_parquet(tmp_path / "plain.parquet")
+    respelled.write_parquet(tmp_path / "respelled.parquet")
+    before = gate._weights_signature(tmp_path / "plain.parquet")
+    after = gate._weights_signature(tmp_path / "respelled.parquet")
+
+    assert {name: after["column_hashes"][name] for name in plain.columns} == before["column_hashes"]
+    differences = gate._diff({"weights": before}, {"weights": after}, "s__m.json")
+    added = sorted(d.split(":")[0].rsplit(".", 1)[1] for d in differences)
+    assert added == sorted(2 * ["file_alt", "file_genotype", "file_ref", "file_start"])   # schema and hash, each
+    assert all(": added (" in d for d in differences)

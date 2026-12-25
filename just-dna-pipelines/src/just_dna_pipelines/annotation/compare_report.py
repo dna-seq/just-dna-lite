@@ -394,8 +394,10 @@ def _pair_cell(gene: Optional[dict], anchor: str) -> Optional[dict]:
     headline = _pair_headline(gene)
     # The pair beside the result, unless the result's own name already holds it ("APOE ε2/ε4").
     pair = pairs[0] if called and len(pairs) == 1 and pairs[0] not in headline else ""
-    return {"headline": headline, "called": called, "pair": pair,
-            "concise": str(gene.get("concise") or ""), "anchor": anchor}
+    plain = str(gene.get("plain") or "") if called else ""
+    return {"headline": plain or headline, "term": headline if plain else "", "called": called, "pair": pair,
+            "concise": "" if plain else str(gene.get("concise") or ""), "anchor": anchor,
+            **report_logic.positions_assumed(gene)}
 
 
 def compare_gene_pairs(modules_each: list[list[dict]], labels: list[str]) -> list[dict]:
@@ -421,15 +423,16 @@ def compare_gene_pairs(modules_each: list[list[dict]], labels: list[str]) -> lis
                                           for g in per if g for r in g.get("drug_rows") or []))
             for drug, context, words in settings:
                 cells = []
-                for g in per:
+                for g, m in zip(per, each):
                     row = next((r for r in (g or {}).get("drug_rows") or []
                                 if r["drug"] == drug and (r.get("clinical_context") or "") == context), None)
                     cells.append({"response": str(row.get("response") or "") if row and g.get("status") == "called" else "",
                                   "strength": str(row.get("recommendation_strength") or "").replace("_", " ") if row else "",
+                                  "anchor": m["anchor"] if m else "",
                                   "called": bool(g and g.get("status") == "called")} if g is not None else None)
                 if any(c and c["response"] for c in cells):
                     rows.append({"gene": symbol, "medicine": str(drug).capitalize(), "kind": "medicine",
-                                 "setting": "" if words in ("", "general") else words, "cells": cells})
+                                 "setting": "" if words in ("", "general") else words, "code": context, "cells": cells})
         tables.append({"module_name": name, "title": str(first["display_name"]).rsplit(" · ", 1)[0], "rows": rows})
     return tables
 
@@ -751,11 +754,14 @@ def pairwise_differences(modules: list[dict], people: int) -> list[list[Optional
 
 
 def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str = "",
-                     allow_mismatch: bool = False) -> dict:
-    """The template context for a comparison of ``sample_dirs`` (each holding ``modules/``), plus what was compared."""
+                     allow_mismatch: bool = False, pgs_ids: Optional[list[str]] = None) -> dict:
+    """The template context for a comparison of ``sample_dirs`` (each holding ``modules/``), plus what was compared.
+
+    ``pgs_ids`` are PGS Catalog scores to compute for everyone, shown in the polygenic scores section (as a single
+    run's ``--pgs``; Anton, 2026-12-25: intelligence scores beside a module that declares none)."""
     if len(sample_dirs) < 2 or len(sample_dirs) != len(labels):
         raise ValueError("a comparison needs two or more samples, one label each")
-    builts = [report_logic.build_report_context(d / "modules", user_name=user_name, sample_name=label)
+    builts = [report_logic.build_report_context(d / "modules", user_name=user_name, sample_name=label, pgs_ids=pgs_ids)
               for d, label in zip(sample_dirs, labels)]
     mismatched = check_module_versions(builts, labels)
     if mismatched and not allow_mismatch:
@@ -831,14 +837,14 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     if any(c.get("phenotype_modules") for c in ctxs):
         separate.append(report_logic.GENE_RESULTS_TITLE)
     compared = len(other) + len(pgx_compare)
-    count = f"{compared} {'module' if compared == 1 else 'modules'} compared side by side"
-    if separate:
-        count += f"; {_join_words(separate)} shown separately for each person"
+    # None compared is not counted: "0 modules compared side by side" headed a page of gene types (2026-12-25).
+    count = "; ".join(([f"{compared} {'module' if compared == 1 else 'modules'} compared side by side"] if compared else [])
+                      + ([f"{_join_words(separate)} shown separately for each person"] if separate else []))
     shown = [m["display_name"] for m in other] + [m["display_name"] for m in pgx_compare]
     # Its own gene pairs, shown per person under their own heading, are still that one module's.
     only_module = shown[0] if len(shown) == 1 and set(separate) <= {report_logic.GENE_RESULTS_TITLE} else ""
     # How to read a row sits beside each table (`compare_table_shell`), so the header stays one line.
-    description = f"{count}."
+    description = f"{count}." if compared else "Each person's results for the same genes, side by side."
     if not_compared:
         description += f" Not compared here: {', '.join(not_compared)}."
     summaries = [{"label": label, "s": _with_person_anchors(c.get("opening_summary"),
@@ -904,10 +910,10 @@ def manifest_rows(modules: list[dict], labels: list[str]) -> list[dict]:
 
 
 def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, user_name: str = "",
-                     allow_mismatch: bool = False) -> Path:
+                     allow_mismatch: bool = False, pgs_ids: Optional[list[str]] = None) -> Path:
     """Render the comparison into ``out_dir`` (a user's folder, never a sample's) with a manifest beside it."""
     with start_action(action_type="write_comparison", samples=[str(d) for d in sample_dirs]):
-        built = build_comparison(sample_dirs, labels, user_name, allow_mismatch)
+        built = build_comparison(sample_dirs, labels, user_name, allow_mismatch, pgs_ids)
         environment = report_logic.report_environment(human_links=not built["context"].get("other_species"))
         html = environment.get_template("longevity_report.html.j2").render(**built["context"])
         out_dir.mkdir(parents=True, exist_ok=True)
