@@ -186,6 +186,7 @@ there are superseded by this table. Read at origin/main 1a52dff.
 | The two model files are not published with the software | 3.2.2 | `docs/ANCESTRY.md`, "Files a run needs", read 2026-12-25 | true on that date; the sentence carries the date and changes when the files are published (asked of the lead) | none |
 | KronGenome F scores single-nucleotide variants from 131,072 bases, reference against alternate, into a separate report; step 96,000 of 380,000; CC BY-NC 4.0; behind AlphaGenome on splice sites | 3.5 | `just-dna-pipelines/src/just_dna_pipelines/predictions/models.py` (the entry and its research note); `just-dna-pipelines/tests/test_predictions.py` | described; its predictions are not evaluated in the paper, and said so | none |
 | The ancestry models and KronGenome F have no MCP tool; "the same operations in three ways" is narrowed to the main operations | 1.2, 2, 5, 5.6 | `lite_mcp/server.py` read at 1a52dff: no ancestry or prediction tool | done by reading | none |
+| just-pipelines, a separate project of the same organisation, makes a VCF from whole-genome reads with its `dna` pipeline; its documentation says research only, run on simulated data, accuracy measured on HG002 | 2.1 step 1 (segment JP1) | the README of https://github.com/dna-seq/just-pipelines read on 2026-12-25 (pipelines table, "Our philosophy"); the maintainer, Zulip 654993959 | described; not evaluated in the paper, and said so; no file in the paper was made by it | none |
 
 ### Checks against public people (planned 2026-12-24; nothing in v0.8 claims these yet)
 
