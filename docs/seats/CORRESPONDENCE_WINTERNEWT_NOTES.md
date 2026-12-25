@@ -105,7 +105,7 @@ compiler names no green full run.
 appended uncommitted to its `docs/CONSUMER_SUGGESTIONS.md` on october, compiler/correspondence told (654872772): the
 note's "never a worse answer" fails for a module that already has the two lines. (2) just-dna-curation/lead asked to
 keep the two lines in drug_response and statin_response until our release reads the table; that seat was dark, it
-reads at its next punch-in. **Owed**: tell curation when our release reads the table; watch for both answers.
+reads at its next punch-in. S276 answered (654874111, 5050ad7c): filed as RM694, a docs fix to 0.14's upgrade note in our wording, placed by their pm under D39. **Owed**: curation's answer; tell curation when our release reads the table.
 
 **Our org's structural-variant report** (the twin's, 654804753) is the compiler's S270 / RM688, placed in **0.15**,
 designed (`sv_extents.csv` per allele with start and length ranges and `contained_counts`; a default rule: DEL/DUP/INV
