@@ -221,8 +221,12 @@ export interface PrsTrait {
 
 export type TraitGrouping = "concept" | "ontology" | "reported";
 
-export const searchPrsTraits = (query: string, groupBy: TraitGrouping, limit: number, offset: number): Promise<{ total: number; traits: PrsTrait[] }> =>
-  get(`/api/prs/traits?${new URLSearchParams({ query, group_by: groupBy, limit: String(limit), offset: String(offset) })}`);
+/** A list's order: a column, ascending or descending; none is the server's own order. */
+export interface ListSort { field: string; dir: "asc" | "desc" }
+const sortQuery = (sort?: ListSort): Record<string, string> => (sort ? { sort: sort.field, descending: String(sort.dir === "desc") } : {});
+
+export const searchPrsTraits = (query: string, groupBy: TraitGrouping, limit: number, offset: number, sort?: ListSort): Promise<{ total: number; traits: PrsTrait[] }> =>
+  get(`/api/prs/traits?${new URLSearchParams({ query, group_by: groupBy, limit: String(limit), offset: String(offset), ...sortQuery(sort) })}`);
 
 /** One person's summary of a trait's scores (`.../prs/summary`), the old report's cards. */
 export interface PrsPersonSummary {
@@ -621,8 +625,8 @@ export interface PrsScorePage {
 }
 
 /** Search the score catalog the way the current app's trait search does (names, trait, EFO, concept labels, aliases). */
-export const searchPrsScores = (query: string, limit: number, offset: number): Promise<PrsScorePage> =>
-  get(`/api/prs/scores?${new URLSearchParams({ query, limit: String(limit), offset: String(offset) })}`);
+export const searchPrsScores = (query: string, limit: number, offset: number, sort?: ListSort): Promise<PrsScorePage> =>
+  get(`/api/prs/scores?${new URLSearchParams({ query, limit: String(limit), offset: String(offset), ...sortQuery(sort) })}`);
 
 /** The polygenic scores computed for a cohort's members, read only (computing nothing). */
 export const getCohortPrs = (user: string, cohortId: string): Promise<CohortPrs> =>

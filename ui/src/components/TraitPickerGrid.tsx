@@ -1,7 +1,8 @@
 import { createEffect, on, onCleanup, onMount } from "solid-js";
 import { TabulatorFull as Tabulator, type ColumnDefinition, type RowComponent } from "tabulator-tables";
 import "tabulator-tables/dist/css/tabulator_simple.min.css";
-import { searchPrsTraits, type PrsTrait, type TraitGrouping } from "../api/client";
+import { searchPrsTraits, type ListSort, type PrsTrait, type TraitGrouping } from "../api/client";
+import { headerSortElement } from "./gridSort";
 
 const escape = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
@@ -35,12 +36,12 @@ export function TraitPickerGrid(props: {
           return `<input type="checkbox" aria-label="Choose ${escape(trait)}" ${props.chosen.has(trait) ? "checked" : ""} tabindex="-1">`;
         },
       },
-      { title: "Trait", field: "trait", frozen: true, minWidth: 240, widthGrow: 2, headerSort: false,
+      { title: "Trait", field: "trait", frozen: true, minWidth: 240, widthGrow: 2,
         formatter: (cell) => `<b title="${escape(traitName(String(cell.getValue() ?? "")))}">${escape(traitName(String(cell.getValue() ?? "")))}</b>` },
-      { title: "Also known as", field: "also_known_as", minWidth: 220, widthGrow: 3, headerSort: false,
+      { title: "Also known as", field: "also_known_as", minWidth: 220, widthGrow: 3,
         formatter: (cell) => { const v = String(cell.getValue() ?? ""); return `<small class="muted" title="${escape(v)}">${escape(v)}</small>`; } },
-      { title: "Scores", field: "n_scores", hozAlign: "right", minWidth: 80, headerSort: false },
-      { title: "With a percentile", field: "n_with_percentile", hozAlign: "right", minWidth: 130, headerSort: false,
+      { title: "Scores", field: "n_scores", headerSortStartingDir: "desc", hozAlign: "right", minWidth: 80 },
+      { title: "With a percentile", field: "n_with_percentile", headerSortStartingDir: "desc", hozAlign: "right", minWidth: 130,
         headerTooltip: "Scores with a reference distribution, so a person can be placed among others" },
     ];
     grid = new Tabulator(holder, {
@@ -51,14 +52,16 @@ export function TraitPickerGrid(props: {
       maxHeight: "440px",
       placeholder: "No trait matches the search",
       rowFormatter: (row) => { row.getElement().classList.toggle("ticked", props.chosen.has(String(row.getData().trait))); },
-      columnDefaults: { resizable: true, vertAlign: "middle" },
+      columnDefaults: { resizable: true, vertAlign: "middle", headerSortTristate: true },
+      sortMode: "remote",
+      headerSortElement,
       ajaxURL: "traits",
       progressiveLoad: "scroll",
       paginationSize: PAGE,
       progressiveLoadScrollMargin: 300,
-      ajaxRequestFunc: async (_url: string, _config: unknown, params: { page: number; size: number }) => {
+      ajaxRequestFunc: async (_url: string, _config: unknown, params: { page: number; size: number; sort?: ListSort[] }) => {
         try {
-          const page = await searchPrsTraits(props.query, props.groupBy, params.size, (params.page - 1) * params.size);
+          const page = await searchPrsTraits(props.query, props.groupBy, params.size, (params.page - 1) * params.size, params.sort?.[0]);
           props.onTotal(page.total);
           props.onError(null);
           return { data: page.traits, last_page: Math.max(1, Math.ceil(page.total / params.size)) };
@@ -85,5 +88,5 @@ export function TraitPickerGrid(props: {
   }, { defer: true }));
   onCleanup(() => grid?.destroy());
 
-  return <div class="data-grid"><div class="trait-picker-grid" ref={holder} /></div>;
+  return <div class="data-grid"><div class="score-picker-grid trait-picker-grid" ref={holder} /></div>;
 }

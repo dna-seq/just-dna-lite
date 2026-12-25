@@ -614,6 +614,9 @@ body:has(.faq-page) { background: #f9fafb; }
 .data-grid .tabulator { border: 1px solid #bcccdc; border-radius: 6px; font-size: 0.86rem; background: #fff; }
 .data-grid .tabulator .tabulator-header { border-bottom: 2px solid #9fb3c8; background: #eef2f6; color: #102a43; }
 .data-grid .tabulator .tabulator-header .tabulator-col { background: #eef2f6; border-right: 1px solid #d9e2ec; }
+.data-grid .grid-sort.icon { margin: 0; color: #829ab1; }
+.data-grid .tabulator-col:hover .grid-sort.icon { color: #334e68; }
+.data-grid .grid-sort.icon.active { color: #00857d; }
 .data-grid .tabulator .tabulator-row { border-bottom: 1px solid #e3e9ef; }
 .data-grid .tabulator .tabulator-row.tabulator-row-even { background: #f8fafc; }
 .data-grid .tabulator .tabulator-row.tabulator-selectable:hover, .data-grid .tabulator .tabulator-row.tabulator-selectable:hover .tabulator-frozen { background: #e6f4f3; }

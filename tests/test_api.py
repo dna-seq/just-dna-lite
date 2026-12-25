@@ -3026,3 +3026,38 @@ def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_fi
     cat = ("felis_catus", "Felis_catus_9.0", "config")
     assert both() == (cat, cat)
     assert [i["name"] for i in client.get("/api/store/modules", params={"species": "cat"}).json()["items"]] == ["whiskers"]
+
+
+@pytest.mark.parametrize(("route", "rows_key", "id_key", "columns"), [
+    ("/api/prs/traits", "traits", "trait", ("trait", "also_known_as", "n_scores", "n_with_percentile")),
+    ("/api/prs/scores", "scores", "pgs_id", ("concept", "pgs_id", "n_variants", "quality_label", "higher_percentile_means")),
+])
+def test_a_picker_s_whole_list_is_ordered_by_a_column_with_empty_cells_last(
+        client: TestClient, route: str, rows_key: str, id_key: str, columns: tuple[str, ...]) -> None:
+    """Anton, 2026-12-25: the picker's columns had no sort arrow. The order is of the whole list, not of the loaded
+    page, so pages read in a row are checked together against the same rows sorted here."""
+    _prs_catalog_or_skip()
+    quality = {"very low": 0, "low": 1, "moderate": 2, "high": 3}
+
+    def key(row: dict, column: str) -> object:
+        if column == "concept":
+            return (row["concept"].strip() or row["trait"].strip() or row["name"].strip()).lower() or None
+        value = row[column]
+        if column == "quality_label":
+            return quality.get(value.strip().lower())
+        return value.strip().lower() or None if isinstance(value, str) else value
+
+    def read(**params: object) -> list[dict]:
+        pages = [client.get(route, params={"query": "cholesterol", "limit": 40, "offset": off, **params}).json()[rows_key]
+                 for off in (0, 40, 80)]
+        return [row for page in pages for row in page]
+
+    unsorted = client.get(route, params={"query": "cholesterol", "limit": 500}).json()[rows_key]
+    if not unsorted:
+        pytest.skip("no PGS Catalog metadata in this cache")
+    for column in columns:
+        for descending in (False, True):
+            got = [key(r, column) for r in read(sort=column, descending=descending)]
+            stated = sorted((k for r in unsorted if (k := key(r, column)) is not None), reverse=descending)
+            assert got == (stated + [None] * (len(unsorted) - len(stated)))[:120], (column, descending)
+    assert client.get(route, params={"sort": "nonsense"}).status_code == 422
