@@ -183,28 +183,29 @@ jobs:
         with:
           path: artifacts
 
+      - name: Compose the release page
+        # The page opens on the release's own notes (docs/release_notes/v<version>.md: what is new, known limits and,
+        # before anything else is installed, how to keep your data), then how to install. GitHub's generated list of
+        # pull requests is left out: most of the work never went through one. INSTALL.md carries VERSION_PLACEHOLDER.
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          notes="docs/release_notes/v${VERSION}.md"
+          if [ ! -f "$notes" ]; then echo "::error::$notes is missing: write the release notes first"; exit 1; fi
+          cp "$notes" release_body.md
+          printf "\n" >> release_body.md
+          cat docs/release_notes/INSTALL.md >> release_body.md
+          sed -i "s/VERSION_PLACEHOLDER/${VERSION}/g" release_body.md
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           name: "Just DNA Lite v${{ steps.version.outputs.version }}"
-          generate_release_notes: true
+          generate_release_notes: false
           draft: false
           prerelease: false
+          body_path: release_body.md
           files: |
             artifacts/windows-installer/*.exe
             artifacts/macos-arm64-dmg/*.dmg
             artifacts/macos-x64-dmg/*.dmg
-          body: |
-            ## Installation
-
-            **Windows:** Download `JustDNALite-${{ steps.version.outputs.version }}-Setup.exe`, run the installer, then launch from the Start Menu or Desktop shortcut.
-
-            **macOS (Apple Silicon M1-M4):** Download `JustDNALite-${{ steps.version.outputs.version }}-arm64.dmg`, open it, and drag Just DNA Lite to your Applications folder.
-
-            **macOS (Intel):** Download `JustDNALite-${{ steps.version.outputs.version }}-x64.dmg`, open it, and drag Just DNA Lite to your Applications folder.
-
-            > **First launch** takes 1-3 minutes (downloads Python and dependencies). Subsequent launches are fast.
-
-            > **macOS note:** Since the app is not yet notarized, you may need to right-click the app and select "Open" on first launch to bypass Gatekeeper.
-
-            For Linux or advanced usage, see the [README](https://github.com/dna-seq/just-dna-lite#quick-start).
