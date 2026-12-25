@@ -275,7 +275,9 @@ GNOMAD_MIXTURE = AncestryModel(
         "frequencies gnomAD publishes for each group at 250,292 markers chosen to tell the groups apart. " + MIXTURE_READING
     ),
     kind="mixture",
-    version=1,
+    # 2: a file whose build nothing names reads its absent markers through the truncated likelihood, never as
+    # reference (restoration's unknown-build gate, GitHub issue 54).
+    version=2,
     groups=GNOMAD_GROUPS,
     reference=Reference(
         name="gnomAD v4.1 genomes, allele frequencies per genetic-ancestry group",

@@ -1385,7 +1385,7 @@ def _sample_folder(path: Path, *, depth: float = 29.0, dropped: int = 300, total
     return path
 
 
-_WGS_FACET = {"absence_means": "weak_reference", "caller": "DeepVariant", "caller_version": "1.1.0"}
+_WGS_FACET = {"assembly_label": "GRCh38", "absence_means": "weak_reference", "caller": "DeepVariant", "caller_version": "1.1.0"}
 
 
 def test_a_persons_file_is_described_from_the_records_beside_it(tmp_path: Path) -> None:

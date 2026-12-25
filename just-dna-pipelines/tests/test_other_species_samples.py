@@ -694,6 +694,46 @@ def _lookup_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gene: str) -> 
     return report.read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize("named_build", [True, False], ids=["build-named", "build-unnamed"])
+def test_a_report_on_a_file_naming_no_build_says_why_nothing_was_inferred(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, named_build: bool
+) -> None:
+    """GitHub issue 54: a human file whose header names no chromosome lengths is read as GRCh38 without proof, so
+    restoration stays off for it and the section's count of places not read says that is why, instead of "with this
+    kind of file". The module authors the reference genotype at one place the file leaves out."""
+    calls = synthetic_calls(GRCH38_HEAD, ("1", "2", "3"), per_chrom=5)
+    vcf = write_vcf(tmp_path / "person.vcf", GRCH38_HEAD, calls, contig_lengths=named_build)
+    result = normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t")
+    assert (result.facet["assembly_label"] == "GRCh38") is named_build
+    absent = calls[0]._replace(pos=calls[0].pos + 1)
+    rows = [*calls, absent]
+    lead = tmp_path / "weights.parquet"
+    pl.DataFrame({
+        "module": ["panel"] * len(rows), "gene": ["GENE1"] * len(rows), "chrom": [c.chrom for c in rows],
+        "start": [c.pos for c in rows], "ref": [c.ref for c in rows], "alts": [[c.alt] for c in rows],
+        "genotype": [c.genotype for c in calls] + [[absent.ref, absent.ref]],
+        "weight": [1.0] * len(rows), "state": ["risk"] * len(rows), "conclusion": ["A synthetic row."] * len(rows),
+    }, schema_overrides={"start": pl.UInt32}).write_parquet(lead)
+    info = ModuleInfo(name="panel", repo_id="org/repo", path=str(tmp_path), weights_url=str(lead))
+    monkeypatch.setattr(hf_modules, "DISCOVERED_MODULES", ["panel"])
+    monkeypatch.setattr(hf_modules, "MODULE_INFOS", {"panel": info})
+    monkeypatch.setattr(hf_logic, "MODULE_INFOS", {"panel": info})
+    monkeypatch.setattr(report_logic, "discover_hf_modules", lambda: {"panel": info})
+    monkeypatch.setattr(report_logic, "sample_ancestry", lambda sample_dir: None)
+    monkeypatch.setattr(report_logic, "apply_variant_biology", lambda rows: None)
+    out_dir = tmp_path / "out" / "modules"
+    manifest, _ = hf_logic.annotate_vcf_with_all_modules(
+        logging.getLogger(__name__), result.output_path,
+        HfModuleAnnotationConfig(modules=["panel"], output_dir=str(out_dir), user_name=USER), USER, "person",
+        result.output_path)
+    assert manifest.modules[0].coverage["restoration_off"] == 1
+    html = report_logic.generate_longevity_report(out_dir, tmp_path / "report.html", module_names=["panel"]).read_text(
+        encoding="utf-8")
+    text = " ".join(html.split())
+    assert (f"1: {report_logic.BUILD_UNKNOWN_REASON_TEXT}." in text) is not named_build
+    assert (f"1: {report_logic.COVERAGE_REASON_TEXT['restoration_off']}." in text) is named_build
+
+
 def test_a_persons_row_has_a_look_it_up_line_only_where_a_link_can_be_built(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

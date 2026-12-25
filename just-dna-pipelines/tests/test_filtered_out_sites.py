@@ -50,7 +50,10 @@ VCF_TEXT = "\n".join([
     "##fileformat=VCFv4.2",
     '##FILTER=<ID=PASS,Description="All filters passed">',
     '##FILTER=<ID=LowQual,Description="Low quality">',
+    # Three GRCh38 lengths, so the file names its build: one that names none gets no restoration (issue 54).
     "##contig=<ID=chr1,length=248956422>",
+    "##contig=<ID=chr2,length=242193529>",
+    "##contig=<ID=chr3,length=198295559>",
     '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
     '##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read depth">',
     "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE",
