@@ -199,7 +199,9 @@ COHORTS: dict[str, tuple[Cohort, Callable[[CohortSource], list[Person]]]] = {
         id="giab", title="Genome in a Bottle HG002 to HG007", survey_key="pgp_hms",
         source="Six Genome in a Bottle people are Harvard Personal Genome Project participants; their answers are "
                "rows of that project's survey.",
-        files="Realigned to GRCh38 (Ensembl's reference) and called anew; not lifted.",
+        files="Either Genome in a Bottle's GRCh38 benchmark VCFs (v4.2.1: the variants of the confident regions of "
+              "chromosomes 1 to 22 only, not a full call set, so a position outside those regions is absent without "
+              "being reference) or a new call set on GRCh38 from the reads. The two are never pooled.",
         survey_default="catalog/traits.tsv", vcf_default="giab_grch38",
     ), giab_people),
     "pgp_uk": (Cohort(
