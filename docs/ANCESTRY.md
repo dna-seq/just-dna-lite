@@ -100,15 +100,28 @@ countries who get the same answer.
    nothing names and one normalized before the facet record existed are refused with restoration's reason quoted.
    **There is no fallback to the listed positions**: the positions a variant-only file lists are the ones where
    the genome differs from the reference, so a score from those alone favours whichever group carries the
-   alternate allele more often. On the real genomes the research run read that way, the Eastern European
-   probability fell from 0.88 to 0.98 down to 0.45 to 0.79.
-3. **At least 75 % of the model's positions are read** (`european.MIN_SITE_SHARE`; 138,969 of 185,292). The floor
-   is measured: with a fifth of the positions taken from real whole genomes (75 to 78 % still read) the leading
-   probability moved by 0.05 to 0.07 and every label held; with two fifths taken (56 to 58 % read) it fell by up
-   to 0.2; with three fifths taken it collapsed to 0.44 to 0.64 where the full reading gave 0.88 to 0.98. The
-   label held throughout (the held-out people's accuracy stayed at 0.92), but the one temperature was fitted on
-   full readings and does not scale with the positions read, so the number is not served where it was seen to
-   move. Nothing was measured between 58 and 75 %. A whole genome reads 94 to 97 %.
+   alternate allele more often. Read that way, the two public genomes' leading probabilities fall from 0.98 to
+   0.79 and from 0.69 to 0.47, and the second one's runner-up changes from Eastern European to Adygei.
+3. **At least 75 % of the model's positions are read** (`european.MIN_SITE_SHARE`; 138,969 of 185,292). A whole
+   genome reads 95 to 96 %. The floor is measured, on the two public genomes, by taking positions away at random
+   (ten draws each; the probability of the group that leads the full reading):
+
+   | Positions read | Leading 0.98 (Eastern European) | Leading 0.69 (Tuscan) | Leading label |
+   |---|---|---|---|
+   | 95 % (the whole file) | 0.980 | 0.687 | |
+   | 86 % | 0.962 to 0.970 | 0.590 to 0.660 | held in every draw |
+   | 76 % | 0.937 to 0.948 | 0.525 to 0.600 | held |
+   | 67 % | 0.889 to 0.922 | 0.417 to 0.549 | held |
+   | 57 % | 0.828 to 0.882 | 0.373 to 0.488 | held |
+   | 38 % | 0.601 to 0.672 | 0.260 to 0.369 | held |
+
+   The label is robust; the number is not. The one temperature was fitted on full readings and does not scale
+   with the positions read, so fewer positions flatten the probabilities steadily; there is no cliff. The floor is
+   the lowest share tried at which a leading probability over one half stayed over one half in every draw. On the
+   752 reference people held out, with 20, 40 and 60 % of the positions removed, accuracy stayed at 0.92 and the
+   Eastern European probability changed by 0.012, 0.036 and 0.081 on average (0.19, 0.27 and 0.53 at most).
+   **Between the floor and 90 % read the answer is given with a `note`** saying that its probabilities are
+   flatter than a full reading gives (`european.FULL_READING_SHARE`).
 
 A position inside a hard-to-read region is left out whatever the file shows there, as in the mixtures
 (`mixture.likelihood_inputs` under `restore`). The research run kept the positions a file lists there; on the two
@@ -391,7 +404,7 @@ Run on 2026-12-24 on a compute node with 4 cores; the copies normalized on 2026-
 |---|---|---|
 | `superpopulation` | EUR, 0.98 | EUR, 0.97 |
 | `fine_population` | CEU_GBR 0.92, FIN 0.01; EUR; distance 9.29, **not close to the panel** | TSI 0.89, CEU_GBR 0.06, IBS 0.01; EUR; distance 8.63, **not close to the panel** |
-| `european_population` (2026-12-25, in the app) | @@ANTON@@ | @@LIVIA@@ |
+| `european_population` (2026-12-25, in the app) | **Eastern European 0.980**, north-western European 0.011, Russian 0.007; with the Eastern European sentence; 176,749 of 185,292 positions read | **Tuscan 0.686**, Eastern European 0.115, north-western European 0.101, Spanish 0.047, French 0.024, Adygei 0.016, Russian 0.006; no sentence; 177,595 of 185,292 |
 | `gnomad_mixture` (version 3) | nfe 0.79, fin 0.16, sas 0.02, asj 0.02, mid 0.01 | nfe 0.63, asj 0.24, mid 0.09, fin 0.05 |
 | `ancient_mixture` | Steppe 0.441 (0.409 to 0.479), farmers 0.400 (0.369 to 0.432), hunter-gatherers 0.159 (0.132 to 0.181); `inside`, distance 0.021 | farmers 0.499 (0.469 to 0.532), Steppe 0.418 (0.385 to 0.447), hunter-gatherers 0.084 (0.060 to 0.106); `inside`, distance 0.012 |
 | Sites or markers read | 51,474 of 51,802; 240,482 of 250,292; 162,948 of 166,087 | 51,206 of 51,802; 241,804 of 250,292; 163,898 of 166,087 |
@@ -400,7 +413,11 @@ The fine model is confident for both although neither population is in the panel
 people, and the nearest people of a Romanian are Tuscans. The "not close" mark is what tells a reader that, and a
 page should show it with the list, not after it.
 
-@@HARD@@
+The European model is the default population model for both (`default_population_model`), each call being
+European at 0.98 and 0.97. Its answers are the research run's within two points: that run kept the positions a
+file lists inside hard-to-read regions and read 0.9815 for the first genome and Tuscan 0.7075 (Eastern European
+0.109) for the second; the app leaves those 2,508 and 2,512 positions out, as the mixtures do, and reads 0.9799
+and 0.6865 (0.115). The model takes 2 seconds a genome once the continental call is stored.
 
 Leaving out the markers the file lists inside hard-to-read regions (3,246 and 3,323 of them) moved the gnomAD
 shares by under a point: non-Finnish European 0.783 to 0.792 and 0.620 to 0.628, Finnish 0.168 to 0.163 and 0.050
@@ -435,7 +452,8 @@ right only while the two were one sentence.
 **A point is where the reference people were sampled**, not where anyone's ancestors lived; the field's
 description in the API says so, and a map should too.
 
-Only the fine model's groups are places, so only they carry `lat` and `lon` (`models.FINE_COORDINATES`). The
+Only the fine model's groups are places, so they carry `lat` and `lon` (`models.FINE_COORDINATES`), and the
+European model's ten groups that the fine model also has carry the same ones (its Eastern European group has none). The
 numbers are the International Genome Sample Resource's population table
 (https://www.internationalgenome.org/data-portal/population, read 2026-12-25), which lists the 1000 Genomes
 sampling places and the HGDP panel's sampling coordinates. They are copied as given, also where the table is
