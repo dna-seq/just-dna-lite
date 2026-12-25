@@ -54,12 +54,17 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **Integration pattern taken 2026-12-21** (agents-kit/builder, hand-1a1825f57cbc7bac41b1934b): priming ab64eaa, preview branch
   `adopt/<package>-<version>` and ledger `docs/adoption/`, duty `adoption-ledger`. Starts with the next upstream preview
   `correspondence-winternewt` hands. Ledgers: the pm's (`pm-winternewt`) since 2026-12-24 (D10, 5884e8e, amending D9); this seat gives it each row's commit and test for an adoption it claims. At the move every ledger was filled (87151f2: format 0.12, 0.13 through 0.13.1; registry 0.42, 0.43 through 0.43.6). The twin's trunk is read into `LEAD_WINTERNEWT_TWIN.md` from the read mark `LEAD_WINTERNEWT_READ_TO`. just-prs reads and scores compiled modules on its main, unreleased (031e040, 731aaf6): nothing to adopt until a release.
-- **Release 1 (pm's [proposal](../proposals/PROPOSAL_NEXT_RELEASE.md), 2026-12-25): claimed conditions 1 and 3** (reply
-  654862680). (1) green main: test_sample_ancestry fixed in 892ad0d (a stale '1 include'); next the browser click-through at
-  `05-compare` and `06c-other-species`. (3) release notes drafted for the owners. Condition 2 (a tag, which builds and
-  publishes the installers) is the owners' act. `unattended`: the test that leaves main's `.env` keys in the process
-  (correspondence-winternewt 654854752: `test_load_env_bounded`, `test_modules_yaml_recovery` red in a full suite run from a
-  worktree without a `.env`). The 0.14 adoption: unclaimed by either side as of 2026-12-25 01:54 UTC (told the pm).
+- **Release 1 (pm's [proposal](../proposals/PROPOSAL_NEXT_RELEASE.md), 2026-12-25): this seat holds conditions 1, 3, 4
+  and 5.** (1) green main: pipelines and root suites green (892ad0d); the CI click-through fails at 03e, 04-cohort and
+  06c-other-species, all the twin's new-UI code (kinship route not on main; Run again sends no POST), names given to
+  their lead through the pm. (2) installers: all three build by hand-started release.yml (run 51707611393, after
+  1069f52 moving x64 to macos-26-intel); trying them is the owners' (Windows by rebooting october, no Mac).
+  (3) notes: `docs/release_notes/v0.3.27.md`, the release page is it plus `INSTALL.md` (f502d6d). (4) Mac data
+  outside the bundle: b88e53d, `macos/keep_data.sh`, not tried on a Mac. (5) store refusal in words: fcd1e2b. Module
+  faults (#52) are Known limits, not a condition. `unattended`: the test that leaves main's `.env` keys in the process
+  (correspondence-winternewt 654854752). The 0.14 adoption: unclaimed by both sides as of 2026-12-25 01:54 UTC; the
+  twin's unpushed `trial/format-0.14-preview` (ledger rows 3, 4) is ours to ask for if we claim it. Test thread cap:
+  c9355bd.
 - **Retros:** 2026-12-16/17's is desk epic #880. #881 and #882 were withdrawn 2026-12-19 as not questions (agents-kit/builder's
   D327 hand run, 652936434): both are this seat's own work. (a) the page bench: **done in ae0dd00 + 430313d** (a stall past the settle, ready text a prerendered page shows, no Chromium; the real PRS run on Anton's genome passed), residuals: none
   (`scripts/ui_bench/bench.py`, `docs/UI_BENCH.md`, `tests/test_ui_bench.py`; checked on the app served from a worktree). (b) the live check: **done in 34048b2 + 588c586
