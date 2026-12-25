@@ -1781,7 +1781,7 @@ class TestOpenPositionRows:
         assert haplotypes["*3"] == {}
         gene = GeneDefinition(gene="G", haplotype_alleles=haplotypes, site_meta=site_meta, structural_alleles=set(),
                               diplotypes=[{"haplotype_a": "*1", "haplotype_b": "*3", "phenotype": "x"}],
-                              open_positions_unread=unread)
+                              definition_unread=unread)
         call = call_gene("m", gene, _evidence(gene, {self.KEY: "restored"}))
         assert (call.status, call.candidates, call.definition_unread) == ("not_assessable", [], unread)
 
@@ -1811,6 +1811,92 @@ class TestOpenPositionRows:
             phenotype_caller._apply_open_positions("m", "G", rows, haplotypes, site_meta)
 
 
+class TestAHaplotypeLineWithoutAReferenceLetter:
+    """Issue 61: a `haplotypes` line may leave `ref` empty (the compiler warns `haplotype_site_without_ref`), and
+    `len(None)` failed the whole module. A haplotype not listed at a position carries the reference letter, so a
+    position whose reference no line states cannot be read: the letter comes from another line of the same
+    position, else the gene is withheld with the reason. Never a guess, never a crash.
+
+    The two modules are the compiler's own 0.14 reference examples, vendored as specs and compiled at test time.
+    """
+
+    @pytest.fixture(scope="class", params=["cpic_gene_pairs", "cyp2c9_warfarin_grch37"])
+    @classmethod
+    def example(cls, request, tmp_path_factory) -> tuple[str, Path]:
+        return request.param, compile_fixture(request.param, tmp_path_factory.mktemp(request.param))
+
+    def test_the_compilers_examples_load_and_each_gene_is_called_or_withheld_by_its_own_lines(
+        self, example: tuple[str, Path], tmp_path: Path
+    ) -> None:
+        name, module_dir = example
+        table = pl.read_parquet(module_dir / "haplotypes.parquet").with_columns(
+            (pl.col("chrom") + ":" + pl.col("start").cast(pl.String)).alias("site"))
+        assert table["ref"].null_count() > 0                                  # the example still has such lines
+        # Ground truth from the compiled table: a gene is withheld exactly when one of its positions has no line
+        # stating the reference letter.
+        per_site = table.group_by("gene", "site").agg(pl.col("ref").drop_nulls().len().alias("stated"),
+                                                      pl.col("rsid").first())
+        unstated = {gene: sorted(rows.filter(pl.col("stated") == 0)["site"].to_list())
+                    for (gene,), rows in per_site.group_by("gene")}
+        info = probe_local(module_dir, name)
+        definition = load_phenotype_definition(name, info)
+        assert set(definition.genes) == set(unstated)
+        for gene, sites in unstated.items():
+            loaded = definition.genes[gene]
+            assert len(loaded.definition_unread) == len(sites)
+            assert all("does not state the reference letter" in why for why in loaded.definition_unread)
+            assert not set(sites) & set(loaded.site_meta)                     # no guessed letter anywhere
+            assert all(meta["ref"] for meta in loaded.site_meta.values())
+            assert set(loaded.haplotype_alleles) == set(table.filter(pl.col("gene") == gene)["haplotype_name"])
+        # Through the path a sample's run takes, on a callset with nothing at these genes.
+        vcf = _vcf([("1", 1000, "A", "G", "0/1")])
+        path, called = call_phenotype_module(vcf, name, info, _wgs(vcf), tmp_path / "calls.parquet")
+        calls = {row["gene"]: row for row in pl.read_parquet(path).iter_rows(named=True)}
+        withheld = {gene for gene, sites in unstated.items() if sites}
+        assert withheld, "the example no longer has a position without a reference letter"
+        for gene in withheld:
+            row = calls[gene]
+            assert (row["status"], row["phenotype"], row["candidates"], row["drug_rows"]) == ("not_assessable", None, [], [])
+            assert row["definition_unread"] == definition.genes[gene].definition_unread
+        assert all(not calls[gene]["definition_unread"] for gene in set(calls) - withheld)
+        assert called == sum(row["status"] == "called" for row in calls.values())
+        EXPECTED_WITHHELD = {"cpic_gene_pairs": {"NUDT15", "TPMT"}, "cyp2c9_warfarin_grch37": {"CYP2C9"}}
+        assert withheld == EXPECTED_WITHHELD[name]                            # as the examples stand at 0.14.1
+
+    def _blanked(self, c19_open_dir: Path, into: Path, where: pl.Expr) -> ModuleInfo:
+        shutil.copytree(c19_open_dir, into)
+        table = pl.read_parquet(into / "haplotypes.parquet")
+        blank = table.with_columns(pl.when(where).then(None).otherwise(pl.col("ref")).alias("ref"))
+        assert blank["ref"].null_count() > 0
+        blank.write_parquet(into / "haplotypes.parquet")
+        return probe_local(into, "cyp2c19_open_position")
+
+    def test_a_reference_letter_another_line_of_the_position_states_is_used_and_the_gene_called_as_before(
+        self, c19_open_dir: Path, c19_open_info: ModuleInfo, tmp_path: Path
+    ) -> None:
+        """*1's line at rs3758581 loses its `ref`; *38's line at the same position still states A."""
+        info = self._blanked(c19_open_dir, tmp_path / "one", (pl.col("haplotype_name") == "*1"))
+        whole = load_phenotype_definition("cyp2c19_open_position", c19_open_info).genes["CYP2C19"]
+        gene = load_phenotype_definition("cyp2c19_open_position", info).genes["CYP2C19"]
+        assert gene.definition_unread == []
+        assert (gene.haplotype_alleles, gene.site_meta) == (whole.haplotype_alleles, whole.site_meta)
+        for observed, pair in TestOpenPositionsTable.CARRIERS:
+            call = call_gene("m", gene, _evidence(gene, observed))
+            assert (call.status, _pairs(call)) == ("called", {pair})
+
+    def test_a_position_no_line_states_the_reference_of_withholds_the_gene(
+        self, c19_open_dir: Path, tmp_path: Path
+    ) -> None:
+        """rs4244285 has one line, *2's, and it loses its `ref`: whether *1 is G there was never said."""
+        info = self._blanked(c19_open_dir, tmp_path / "none", (pl.col("rsid") == "rs4244285"))
+        gene = load_phenotype_definition("cyp2c19_open_position", info).genes["CYP2C19"]
+        assert len(gene.definition_unread) == 1
+        assert "reference letter at rs4244285, where it describes *2" in gene.definition_unread[0]
+        assert C19_4244285 not in gene.site_meta and set(gene.haplotype_alleles) == {"*1", "*2", "*38"}
+        call = call_gene("m", gene, _evidence(gene, {C19_3758581: ["G", "G"]}))
+        assert (call.status, call.candidates, call.definition_unread) == ("not_assessable", [], gene.definition_unread)
+
+
 class TestAnOpenRowThatCannotBePlaced:
     """An open row the compiler could not place (no coordinates) under an rsID no position of the gene carries.
 
@@ -1835,19 +1921,19 @@ class TestAnOpenRowThatCannotBePlaced:
     def test_the_gene_is_withheld_with_the_reason(self, tmp_path: Path) -> None:
         info = self._module(tmp_path, "rs58973490")          # no position of the panel carries this rsID
         gene = load_phenotype_definition(self.NAME, info).genes["CYP2C19"]
-        assert len(gene.open_positions_unread) == 1 and "rs58973490" in gene.open_positions_unread[0]
+        assert len(gene.definition_unread) == 1 and "rs58973490" in gene.definition_unread[0]
         vcf = _vcf([("10", 94842866, "A", "G", "1/1"), ("10", 94781859, "G", "A", "0/1")])
         path, called = call_phenotype_module(vcf, self.NAME, info, _wgs(vcf), tmp_path / "calls.parquet")
         row = pl.read_parquet(path).row(0, named=True)
         assert called == 0 and (row["status"], row["phenotype"], row["candidates"], row["drug_rows"]) == (
             "not_assessable", None, [], [])
-        assert row["definition_unread"] == gene.open_positions_unread
+        assert row["definition_unread"] == gene.definition_unread
         assert row["markers_seen"] == ["rs4244285 A on 1 copy, which marks *2", "rs3758581 G on 2 copies, which marks *1"]
 
     def test_the_same_row_under_the_position_s_own_rsid_is_placed_by_it(self, tmp_path: Path) -> None:
         info = self._module(tmp_path, "rs3758581")
         gene = load_phenotype_definition(self.NAME, info).genes["CYP2C19"]
-        assert gene.open_positions_unread == [] and gene.haplotype_alleles["*2"][C19_3758581] == "[AG]"
+        assert gene.definition_unread == [] and gene.haplotype_alleles["*2"][C19_3758581] == "[AG]"
         call = call_gene(self.NAME, gene, _evidence(gene, {C19_3758581: ["G", "G"], C19_4244285: ["A", "G"]}))
         assert (call.status, _pairs(call), call.definition_unread) == ("called", {("*1", "*2")}, [])
 

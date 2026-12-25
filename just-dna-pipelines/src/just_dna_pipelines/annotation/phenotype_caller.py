@@ -417,10 +417,11 @@ class GeneDefinition(BaseModel):
     # Only `<DEL:length>` alleles have a span a callset can be read against; any other symbolic
     # allele stays not assessable.
     deletion_spans: dict[str, dict] = {}
-    # Rows of `haplotype_open_positions` (format 0.14) that may be about a position this gene reads and could
-    # not be applied (`_apply_open_positions`). Any entry withholds the gene: read without the row, the
-    # haplotype would be taken as the reference letter there and a carrier ruled out.
-    open_positions_unread: list[str] = []
+    # What of the module's own description of this gene could not be read, one sentence each: rows of
+    # `haplotype_open_positions` (format 0.14) that may be about a position this gene reads and could not be
+    # applied (`_apply_open_positions`), and positions whose reference letter no `haplotypes` line states.
+    # Any entry withholds the gene: read without it, a haplotype would be taken as a letter nobody stated.
+    definition_unread: list[str] = []
 
 
 class PhenotypeDefinition(BaseModel):
@@ -469,20 +470,37 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
         site_meta: dict[str, dict] = {}
         structural_alleles: set[str] = set()
         deletion_spans: dict[str, dict] = {}
+        # A line may leave `ref` empty (the compiler warns `haplotype_site_without_ref`; its own `cpic_gene_pairs`
+        # and `cyp2c9_warfarin_grch37` examples do). The site's reference letter is then the one another line of the
+        # same site states. Where no line states it, the site cannot be read at all: a haplotype not listed there
+        # carries the reference letter, which nobody said. Such a site is kept out of the definition, never given
+        # a guessed letter, and the gene is withheld with the reason (issue 61: `len(None)` failed the module).
+        stated_refs: dict[str, str] = {}
+        for row in gene_haps.iter_rows(named=True):
+            if row["ref"] is not None:
+                stated_refs.setdefault(_site_key(row["chrom"], row["start"]), row["ref"])
+        without_ref: dict[str, dict] = {}
         for row in gene_haps.iter_rows(named=True):
             name = row["haplotype_name"]
             key = _site_key(row["chrom"], row["start"])
-            site_ref = site_meta.get(key, {}).get("ref", row["ref"])
-            haplotype_alleles.setdefault(name, {})[key] = _with_alternative(
-                haplotype_alleles.get(name, {}).get(key), row["allele"], module_name, name, key,
-                single_base_site=len(row["ref"]) == 1 and site_ref == row["ref"])
+            row_ref = row["ref"] if row["ref"] is not None else stated_refs.get(key)
+            # Every haplotype the module defines is known to the caller, also one whose only lines are unreadable.
+            haplotype_alleles.setdefault(name, {})
+            if row_ref is None:
+                unstated = without_ref.setdefault(key, {"rsid": row.get("rsid"), "names": []})
+                unstated["names"].append(name)
+                continue
+            site_ref = site_meta.get(key, {}).get("ref", row_ref)
+            haplotype_alleles[name][key] = _with_alternative(
+                haplotype_alleles[name].get(key), row["allele"], module_name, name, key,
+                single_base_site=len(row_ref) == 1 and site_ref == row_ref)
             meta = site_meta.setdefault(
                 key,
                 {
                     "rsid": row.get("rsid"),
-                    "ref": row["ref"],
+                    "ref": row_ref,
                     "requires_callable": row.get("requires_callable"),
-                    "alleles": {row["ref"]},
+                    "alleles": {row_ref},
                 },
             )
             meta["alleles"].add(row["allele"])
@@ -500,8 +518,15 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
                         "allele": row["allele"],
                     }
 
-        open_positions_unread = _apply_open_positions(
+        definition_unread = _apply_open_positions(
             module_name, gene, open_by_gene[gene], haplotype_alleles, site_meta)
+        for key, unstated in sorted(without_ref.items()):
+            versions = sorted(set(unstated["names"]))
+            log_message(message_type="phenotype_caller", step="haplotype_site_without_ref", module=module_name,
+                        gene=gene, site=key, rsid=unstated["rsid"], haplotypes=versions)
+            definition_unread.append(
+                f"the module does not state the reference letter at {unstated['rsid'] or key}, where it describes "
+                f"{', '.join(versions)}, so what the other versions carry there cannot be read")
 
         # What each site can show: an either-allele stands for its letters, never for itself.
         for key, meta in site_meta.items():
@@ -520,7 +545,7 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
                 diplotypes=[dict(r) for r in gene_diplos.iter_rows(named=True)],
                 structural_alleles=structural_alleles,
                 deletion_spans=deletion_spans,
-                open_positions_unread=open_positions_unread,
+                definition_unread=definition_unread,
             )
         else:
             functions = allele_function.filter(pl.col("gene") == gene)
@@ -538,7 +563,7 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
                 activity_bins=[dict(r) for r in bins.iter_rows(named=True)],
                 structural_alleles=structural_alleles,
                 deletion_spans=deletion_spans,
-                open_positions_unread=open_positions_unread,
+                definition_unread=definition_unread,
             )
 
     # The compiler's warnings for these bytes were kept on ModuleInfo at discovery time (the fsspec
@@ -1114,13 +1139,13 @@ def call_gene(
     """
     structural = structural or []
     evidence_by_key = {_site_key(e.chrom, e.start): e for e in evidence}
-    if gene_def.open_positions_unread:
+    if gene_def.definition_unread:
         return PhenotypeCall(
             module=module, gene=gene_def.gene, status="not_assessable", phenotype=None, candidates=[],
             sites=evidence, phase_would_decide=False, structural_evidence=structural,
             alleles_considered=sorted(gene_def.haplotype_alleles.keys()),
             alleles_not_assessable=sorted(gene_def.structural_alleles), unpaired_haplotypes=[],
-            drug_rows=[], compiler_warnings=[], definition_unread=list(gene_def.open_positions_unread),
+            drug_rows=[], compiler_warnings=[], definition_unread=list(gene_def.definition_unread),
             markers_seen=_markers_seen(gene_def, evidence_by_key),
         )
     unread = _unread_required_keys(gene_def, evidence_by_key)
@@ -1352,7 +1377,9 @@ def call_phenotype_module(
         definition = load_phenotype_definition(module_name, info)
         calls: list[PhenotypeCall] = []
         for gene, gene_def in definition.genes.items():
-            evidence = gather_site_evidence(vcf_lf, gene_def, context, dropped_calls)
+            # A gene none of whose positions could be read from the module (no reference letter stated at any)
+            # has nothing to look up in the file; it is withheld by `call_gene` with the reason.
+            evidence = gather_site_evidence(vcf_lf, gene_def, context, dropped_calls) if gene_def.site_meta else []
             structural = gather_structural_evidence(gene_def, context)
             call = call_gene(module_name, gene_def, evidence, structural, absent_untested=bool(context.chip_refused))
             call.compiler_warnings = definition.compiler_warnings
