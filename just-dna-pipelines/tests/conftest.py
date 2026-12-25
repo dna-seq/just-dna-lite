@@ -3,11 +3,24 @@
 Pytest configuration and shared fixtures for just-dna-pipelines tests.
 """
 
+import os
+
+# Thread pools share the physical cores with every other test run on the machine (winternewt, 2026-12-25: "48
+# threads is not speedup, it is slowdown"; then, with many agents' runs stacked, "add yet another 1/2 multiplier").
+# Each pytest process, an xdist worker included, gets physical cores / workers / 2, at least 1. Set before anything
+# imports polars, rayon or a BLAS, which read these once; a value already in the environment is kept.
+import psutil
+
+_TEST_WORKERS = int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1"))
+_TEST_THREADS = str(max(1, (psutil.cpu_count(logical=False) or 1) // _TEST_WORKERS // 2))
+for _name in ("POLARS_MAX_THREADS", "RAYON_NUM_THREADS", "TOKIO_WORKER_THREADS", "OMP_NUM_THREADS",
+              "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_name, _TEST_THREADS)
+
 import pytest
 import tempfile
 import shutil
 import tarfile
-import os
 from pathlib import Path
 from pycomfort.logging import to_nice_stdout
 
