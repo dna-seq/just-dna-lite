@@ -2108,6 +2108,49 @@ SHA-256, caveats); a new model is an entry plus its function in `compute.RUNNERS
   `tests/test_api_ancestry.py` (the routes and the worker, in process and spawned), `tests/test_gnomad_aims.py`
   (the marker builder, still a script).
 
+## Relatedness and family labels (`just_dna_pipelines.kinship`, `family`)
+
+How two samples are related is estimated from their normalized parquets and set against what a person labelled them
+(RM29; Anton, 2026-12-24: "I DID ASK FOR RELATEDNESS FEATURE AND LABELS for it in samples"). What it is and the
+measurements behind its bounds: [docs/KINSHIP.md](docs/KINSHIP.md). It is a check that files are whose they are said
+to be and an estimate of relatedness, never a paternity test, and every place that shows it says so.
+
+- **The estimator is KING-robust** (`kinship.pair_kinship`): it needs no allele frequencies and no count of sites
+  where both people are homozygous for the same allele, which is why a variant-only file can be read. A position
+  missing from a file is read as homozygous reference only where that file's caller would have written a record
+  (`kinship._reads_absence`): a whole genome outside the hard-region mask, never at a position its quality filter set
+  aside (`FILTERED_OUT_SITES_NAME`) or where it has a record not read (an indel, several alternates, a no-call), a
+  file that is not a whole genome only inside the capture regions given (`--regions`) or beside another such file
+  (read as one kit, said in the pair's notes); such a file beside a whole genome is read from its own side alone.
+  A file that states its reference genotypes (`states_reference`) is silent only where it has no record.
+  Autosomal biallelic SNVs only. **Never pick sites by either person's own calls** ("within 50 bases of a call"
+  read unrelated exomes as kinship 0.17 to 0.30).
+- **Parent and child against full siblings** by the share of opposite homozygotes among the *informative* sites
+  (`PARENT_CHILD_MAX_IBS0`), not KING's share of all markers, which these files cannot give.
+- **Results**: `PairKinship` per pair, `computed` or `not_assessed` with the reason (under `MIN_SITES`, another
+  build, another species, a sample without the filtered-out-sites record); cached as
+  `<sample whose folder sorts first>/kinship/<other>.<hash>.json`, keyed on both parquets' size and mtime and
+  `KINSHIP_VERSION` (raise it when the same files would get another answer). A run with `regions` neither reads nor
+  writes the cache.
+- **Family labels** are five fields of a sample's details (`SampleDetails`, the `user_vcf_source` metadata, `GET` /
+  `PATCH /api/samples/{user}/{sample}/details`): `family_id`, `family_role` (`family.FAMILY_ROLE_LABELS`; a stored
+  role outside it reads as not given), `family_note`, `father` and `mother` (sample ids `user/sample`). A record
+  written before them reads as empty. `family.expected_relation` reads links first, then roles within one
+  `family_id`; `family.agreement` is `agrees` / `disagrees` / `no_label` / `not_assessed`, and agreement means the
+  same relation (parent and child against full siblings disagrees).
+- **API** (`just_dna_lite.api.kinship`, `lite_mcp.kinship_ops`): `GET /api/kinship/vocabulary`; `GET
+  /api/users/{user}/cohorts/{cohort_id}/kinship` (`CohortKinship`: the stored pairs as `LabelledPair`, computing
+  nothing); `POST` there (202, a job of kind `kinship` run by `python -m just_dna_pipelines.lite_mcp.kinship_worker`;
+  400 under two prepared members, 403 in immutable mode). A member not prepared is skipped with its reason; a job
+  with a pair not assessed is `partial`.
+- **CLI**: `pipelines kinship pairs SAMPLE_DIR... [-l NAME ...] [--regions BED] [--force]` (exit 1 when a label
+  and the DNA disagree) and `pipelines kinship import-pedigree FILE --user U` (a PLINK `.fam`, `.ped` or `.psam`;
+  a person with two candidate samples is left unlabelled and named).
+- **The comparison report** (`compare_report.relatedness`) shows the pairs under *Who is compared*, estimating a
+  missing pair at report time, and opens on a warning when a label and the DNA disagree.
+- Tests: `just-dna-pipelines/tests/test_kinship.py` and `test_family.py` (families simulated at test time with
+  crossovers, `kinship_fixtures.py`), `tests/test_api_kinship.py` (the routes and the worker).
+
 ## PRS (`just-prs>=0.12.6`, `prs-ui>=0.5.4`)
 
 `PRSState(PRSComputeStateMixin, LazyFrameGridMixin, rx.State)` is independent of `UploadState` (own grid

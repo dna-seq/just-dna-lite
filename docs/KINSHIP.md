@@ -1,0 +1,167 @@
+# Relatedness between samples, and family labels
+
+A cohort holds several people's files. This feature estimates, from the files alone, how every two of them are
+related, and sets that beside what the person labelled the samples. Its purpose is a check: a file uploaded under
+the wrong name, one file uploaded twice, a label typed wrong. It is an estimate of relatedness. **It is not a
+paternity test**, and every place that shows it says so.
+
+Code: `just_dna_pipelines/kinship.py` (the estimate and its cache), `just_dna_pipelines/family.py` (labels, the
+relation they imply, agreement, pedigree files), `lite_mcp/kinship_ops.py` and `lite_mcp/kinship_worker.py` (a
+cohort's pairs and the job), `just_dna_lite/api/kinship.py` (the routes), `kinship_cli.py` (`pipelines kinship`),
+`annotation/compare_report.py` (`relatedness`, the comparison report's table).
+
+## The estimate
+
+KING-robust (Manichaikul et al. 2010, Bioinformatics 26:2867), over the sites known in both people:
+
+    kinship = (N_het,het - 2 * N_opposite) / (2 * min(H_a, H_b)) + 1/2 - (H_a + H_b) / (4 * min(H_a, H_b))
+
+`N_het,het` counts sites heterozygous in both, `N_opposite` sites where the two are homozygous for different
+alleles, `H_a` and `H_b` each person's heterozygous sites. It needs no allele frequencies, so no reference
+population, and no count of sites where both people are homozygous for the same allele. That second property is what
+lets a variant-only VCF be read: such a file is silent where the person matches the reference, and where both files
+are silent the estimator asks nothing.
+
+Only autosomal single-nucleotide sites with one alternate allele, a called diploid genotype and a pass through the
+sample's quality filter are read. Where both files have a record, reference and alternate alleles must agree.
+
+| Kinship above | Relation named |
+|---|---|
+| 0.354 | the same person or identical twins |
+| 0.177 | parent and child, or full siblings (told apart below) |
+| 0.0884 | second-degree relatives (grandparent, half sibling, aunt or uncle) |
+| 0.0442 | third-degree relatives (first cousins) |
+| otherwise | unrelated |
+
+**Parent and child against full siblings.** Both have a kinship near 1/4. A parent and a child share one allele
+everywhere, so they are never opposite homozygotes; full siblings share none over a quarter of the genome. These
+files do not count the sites where both people match the reference, so KING's share of all markers cannot be
+formed. The share used is of the informative sites (those where at least one of the two differs from the
+reference): under 0.006 is parent and child, above it full siblings.
+
+Two people of different continental ancestry get a clearly negative kinship (measured −0.09 to −0.18 between the
+European, Ashkenazi and Han Chinese families below). That is the estimator's known behaviour across populations and
+reads as unrelated.
+
+## What a missing position means
+
+The estimator does need each person's genotype at a site the other varies at. There a variant-only file is read as
+homozygous reference, and only where its caller would have written a record had the person differed:
+
+- **A whole genome** (`restoration.detect_callset_scope`): everywhere outside GIAB's low-mappability and
+  segmental-duplication mask, never at a position the sample's quality filter set aside, never where the file has a
+  record that is not read (an indel, several alternates, a no-call).
+- **A file that is not a whole genome** (an exome, a panel): inside the capture regions when they are given
+  (`pipelines kinship pairs --regions KIT.bed`). The app does not know a file's capture kit, so without them two such
+  files are read as if they reached the same positions, and the pair says so in its notes: files of two different
+  kits look less related than they are.
+- **An exome beside a whole genome**, no regions: the exome is silent about everything the genome varies at
+  outside its targets, so the pair is read from the exome's side alone, on the positions the exome varies at. The
+  estimate then assumes the two people are about equally heterozygous, and the pair's notes say so.
+- **A file that states its reference genotypes** (an array export, an all-sites VCF): a missing position was not
+  genotyped, so only positions the file has a record at count.
+
+A wrong reference reading pulls the estimate down, never up.
+
+One rule was tried and is not used: reading an exome's silence as reference only within 50 bases of one of its own
+calls. It keeps a site by whether the person carries a variant beside it, neighbouring variants are inherited
+together, and unrelated exomes read as kinship 0.17 to 0.30.
+
+A pair is `not_assessed`, with the reason, when fewer than 2,000 informative sites could be read, when the two
+samples are on different reference builds, when either is not human, or when a sample has no record of the
+positions its quality filter set aside (prepare it again).
+
+## Measured on public data (2026-12-25)
+
+Genome in a Bottle samples, public and CC0: nine 100x exomes on one capture kit (IDT xGen) called by DeepVariant 1.0
+and by GATK4, and five 30x whole genomes called by DeepVariant 1.0. HG001's parents are NA12891 and NA12892, HG002's
+are HG003 and HG004, HG005's are HG006 and HG007.
+
+| Input | Pairs | Parent and child (6 expected; 2 among the genomes) | Every other pair |
+|---|---|---|---|
+| 9 exomes, DeepVariant, no regions | 36 | 6 named; kinship 0.241 to 0.253, opposite share 0.0008 to 0.0027 | unrelated; kinship −0.175 to −0.002, opposite share 0.075 to 0.122 |
+| the same with the kit's BED | 36 | 6 named; 0.241 to 0.254, 0.0004 to 0.0021 | unrelated; −0.175 to 0.000, 0.074 to 0.120 |
+| 9 exomes, GATK4, no regions | 36 | 6 named; 0.241 to 0.252, 0.0010 to 0.0030 | unrelated; −0.159 to 0.006, 0.073 to 0.119 |
+| 5 whole genomes (HG001 to HG005) | 10 | 2 named; 0.244 and 0.249, 0.0008 and 0.0010 | unrelated; −0.148 to −0.016, 0.082 to 0.118 |
+
+With family labels imported from a pedigree file for the nine DeepVariant exomes, all 36 pairs read `agrees`.
+
+Exomes beside whole genomes (no regions, read from the exome's side): HG002's exome against HG002's genome 0.498
+(DeepVariant exome) and 0.494 (GATK4 exome), named the same person; HG003's exome against HG003's genome 0.498;
+HG002's exome against the genomes of HG003 and HG004 0.246 to 0.251, parent and child; HG003's exome against
+HG002's genome 0.251, parent and child; against HG004's genome −0.001 and HG005's genome −0.09, unrelated. One
+person's exome by two callers: 0.495.
+
+The two public genomes of the app's example cohort (Zenodo 18370498 and 19487816): kinship −0.028, unrelated, on
+4.3 million sites.
+
+Full siblings, second-degree and third-degree relatives were not measured on real data: no public sample set at
+hand holds them. They are covered by the simulated families of the tests (crossovers drawn per meiosis, the truth
+computed from the simulation).
+
+**Time**, on two cores of a shared compute node, nothing cached: five whole genomes, 10 pairs, 49 s; four whole
+genomes and three exomes, 21 pairs, 34 s; nine exomes, 36 pairs, 6.5 s; two whole genomes, one pair, 9 s. Nearly
+all of it is reading each file once (about 10 s a genome, under a second an exome); a pair of genomes takes well
+under a second. Seven whole genomes were not timed; by the per-genome figure about 70 s on two cores. A stored pair
+is read back without opening the files (nine exomes, 36 stored pairs: 4 s, most of it start-up).
+
+## Family labels
+
+Five fields of a sample's details (`GET` / `PATCH /api/samples/{user}/{sample}/details`), stored with the other
+details on the sample's `user_vcf_source` record. A record written before them reads as empty.
+
+| Field | Meaning |
+|---|---|
+| `family_id` | free text; samples of one family share it |
+| `family_role` | `father`, `mother`, `child`, `sibling`, `grandparent`, `other_relative`, `unrelated`, `unknown`, or empty |
+| `family_note` | free text beside the role |
+| `father`, `mother` | the parent's sample id (`user/sample`), or empty: pedigree links, as in a PED file |
+
+The relation two samples are said to have (`family.expected_relation`) comes from links first: one linked as the
+other's parent (parent and child), the same father and mother (full siblings), one parent in common or a parent's
+parent (second degree), the father and the mother of one child (unrelated). Else from roles within one `family_id`:
+father and mother (unrelated), a parent and a child or sibling (parent and child), two children or siblings (full
+siblings), a grandparent and a child (second degree); two different family ids, or a role of `unrelated`, give
+unrelated. Anything else gives no expectation.
+
+Agreement is one of `agrees`, `disagrees`, `no_label` (no label decides the pair) and `not_assessed` (there is a
+label but no estimate). The two agree only when they name the same relation; a disagreement is worded plainly,
+"labelled parent and child, DNA says unrelated".
+
+`pipelines kinship import-pedigree FILE --user U` labels a user's samples from a PLINK `.fam`, `.ped` or `.psam`
+file. A person is matched to the sample of that name, else of that subject id, else the one sample whose name starts
+with the id and a dot. A person with two candidate samples is left unlabelled and named.
+
+## Where it shows
+
+- `pipelines kinship pairs SAMPLE_DIR SAMPLE_DIR... [-l NAME ...] [--regions BED] [--force]` prints the pairs table
+  and exits 1 when a label and the DNA disagree.
+- `GET /api/kinship/vocabulary`: the roles, relations and agreement values with their words.
+- `GET /api/users/{user}/cohorts/{cohort_id}/kinship`: every pair of the cohort's members as stored, computing
+  nothing. `{cohort_id, members, disagreements, pairs}`; each pair carries `a`, `b` (sample ids), `status`
+  (`computed`, `not_assessed`, `not_computed`), `reason`, `estimated_relation`, `estimated_relation_words`,
+  `kinship`, `ibs0`, `sites`, `expected_relation`, `expected_relation_words`, `expected_from` (`pedigree_links`,
+  `family_roles` or empty), `agreement`, `agreement_words`, `region`, `notes`, `computed_at`.
+- `POST` on the same path, body `{"force": false}` or none: 202 with a job of kind `kinship` (followed at
+  `/api/jobs/{id}` like any job), run in a worker process. A member not prepared yet is skipped with its reason;
+  the job is `partial` when a pair could not be assessed. 400 with fewer than two prepared members, 403 on the
+  public demo.
+- The comparison report: *How the people are related, by their DNA* under *Who is compared*, with the labelled
+  relation beside the estimate when any sample is labelled, and a warning at the top of the page when they
+  disagree. A pair not stored yet is estimated when the report is written.
+
+A pair's result is stored under the sample whose folder sorts first, in `kinship/`, keyed on both normalized files
+(size and modification time) and the estimator's version, so it is computed again when either file is prepared
+again. A run with `--regions` is neither read from nor written to that store.
+
+## Limits
+
+- The app does not know an exome's capture kit. Two exomes of different kits, read without regions, look less
+  related than they are; the pair's notes say which reading was used.
+- Read from one side (an exome beside a genome), the estimate assumes equal heterozygosity. Between people of
+  very different ancestry that shifts it (HG002's exome against HG005's genome: −0.09, against −0.14 genome to
+  genome); the relations named on the public data were the same.
+- The sex chromosomes and the mitochondrial genome are not read, so the estimate cannot tell a father from a
+  mother, or which of parent and child is which.
+- Relatives beyond the third degree read as unrelated. Parents who are themselves related shift a child's figures.
+- Human samples on one reference build only.

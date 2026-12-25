@@ -77,6 +77,18 @@ is checked on unphased files with uneven marker coverage; a finer label is claim
 relatives kept together and whole missing regions are tested; the current broad result stays as it is beside any
 regional one until the comparison is done.
 
+## RM29 — Relatedness between samples, and family labels on them
+
+**State:** the backend landed 2026-12-25 (the estimate, the labels on sample details, the job and its routes, the
+comparison report's table, `pipelines kinship`); the new UI's Relatedness tab and the family fields of the sample
+form were built against its contract; left: the capture kit of an exome is not known to the app (two exomes of two
+kits look less related than they are, said in the pair's notes), no MCP tool, the X chromosome is not read ·
+**Owner:** lead
+
+Anton, 2026-12-24: "I DID ASK FOR RELATEDNESS FEATURE AND LABELS for it in samples". It was asked before that day
+and never entered this file, so nobody built it; this entry is dated 2026-12-25 and says so. What was built:
+[docs/KINSHIP.md](KINSHIP.md).
+
 ## RM24 — Prediction models from a module's model_terms (eye and skin colour)
 
 **State:** the reader is built and tested on synthetic models (2026-12-23, a subagent of the lead), and the twelve
