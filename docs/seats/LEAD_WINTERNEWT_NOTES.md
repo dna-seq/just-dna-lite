@@ -66,9 +66,12 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   (3) notes `docs/release_notes/v0.3.27.md` + `INSTALL.md` (macOS 15 Open Anyway: 6f1375e; Intel predictions limit
   added). (4) Mac data outside the bundle: b88e53d, now checked on a real Mac by try-macos-arm. (5) store refusal: fcd1e2b.
   **(6) [#54](https://github.com/dna-seq/just-dna-lite/issues/54) and (7) [#55](https://github.com/dna-seq/just-dna-lite/issues/55)
-  taken (told the pm, 654918791), not started**: #54 a GRCh37 file not naming its build with APOE e4/e4 reported e3/e3
-  (pm: restore nothing when `assembly_label` is null); #55 two different variants in one recessive gene each called
-  Carrier, new since 0.3.26. Both reproduced by the pm on 39f93be with made-up data (proposal 5a72596). Not a
+  taken (told the pm, 654918791), claimed `_I54` `_I55`, built 2026-12-25, landing**: #54 at 208974d on `fix-54`
+  (restoration off when `assembly_label` is null, the report says why, gnomad_mixture v2; residual filed as
+  [#57](https://github.com/dna-seq/just-dna-lite/issues/57): listed positions still read as GRCh38); #55 at 7da5532 on
+  `fix-55` (`apply_two_variant_genes`, phase-aware; label came in with 75c5c59). In flight: #54's restoration test
+  files, then the regression snapshot of main, fix-54 and fix-55 on Anton's live-check copy
+  (`/just-dna-cache/regress-54-55/done.txt`); then land each with `land.sh` and tell the pm in its thread. Both reproduced by the pm on 39f93be with made-up data (proposal 5a72596). Not a
   condition: #56 (one line in PrsByTrait.tsx), passed to just-prs by correspondence.
   **Env leak done** (46dc2cf, f6717a4): enricher resolvers now called with `load_dotenv_file=False` after our
   `load_env()`; upstream filed by correspondence as compiler S278 → RM710 for 0.15. 0.14 adoption: unclaimed by both
