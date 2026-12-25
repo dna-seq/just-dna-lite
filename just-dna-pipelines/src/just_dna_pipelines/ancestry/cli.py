@@ -9,7 +9,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from just_dna_pipelines.ancestry import ancient_panel, fine, mixture
+from just_dna_pipelines.ancestry import ancient_panel, european, european_build, fine, mixture
 from just_dna_pipelines.ancestry.artefacts import (
     ArtefactMismatch,
     FetchFailed,
@@ -21,7 +21,14 @@ from just_dna_pipelines.ancestry.artefacts import (
     sha256_of,
 )
 from just_dna_pipelines.ancestry.compute import run_models
-from just_dna_pipelines.ancestry.models import ANCIENT_MIXTURE, FINE_POPULATION, MODELS, UnknownModel, get_model
+from just_dna_pipelines.ancestry.models import (
+    ANCIENT_MIXTURE,
+    EUROPEAN_POPULATION,
+    FINE_POPULATION,
+    MODELS,
+    UnknownModel,
+    get_model,
+)
 from just_dna_pipelines.ancestry.results import ModelRecord, normalized_key, sample_state
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.liftover import default_liftover_inputs
@@ -65,6 +72,8 @@ def _print_record(record: ModelRecord) -> None:
         distance = "" if result["distance"] is None else (
             f", distance {result['distance']} (close to the panel: {result['close_to_panel']})")
         console.print(f"  broad group: {result['broad_group']}{distance}")
+        if result.get("reading"):
+            console.print(f"  {result['reading']}")
     if "shares" in result:
         table = Table("group", "name", "share", "95% interval")
         for row in result["shares"]:
@@ -263,6 +272,43 @@ def build_ancient_panel(
     ancient_panel.write_panel(built.panel, target)
     size, digest = target.stat().st_size, sha256_of(target)
     console.print(f"{target}: {built.panel.height:,} sites, {size} bytes, sha256 {digest}")
+    if (size, digest) == (artefact.size_bytes, artefact.sha256):
+        console.print("[green]This is the registry's file.[/green]")
+    else:
+        console.print(f"[yellow]Not the registry's file[/yellow] ({artefact.size_bytes} bytes, sha256 {artefact.sha256}).")
+        raise typer.Exit(code=1)
+
+
+@app.command("build-european-model")
+def build_european_model(
+    data_dir: Annotated[Path, typer.Argument(
+        help="The folder of reference genotypes: sites.parquet, G_panel.npy, G_cohort.npy, panel.ids, cohort.ids, "
+             "unrelated.ids (scripts/ancestry/european_reference/ makes it).")],
+    panel_sample_table: Annotated[Optional[Path], typer.Option(
+        help=f"The HGDP + 1000 Genomes sample table; default {european_build.PANEL_SAMPLE_TABLE} in the folder.")] = None,
+    out: Annotated[Optional[Path], typer.Option(help="Where to write the model file; default its place in the cache.")] = None,
+) -> None:
+    """Build the European model's file from the reference genotypes (about 3 minutes, 6 GB of memory).
+
+    Prints the people per group, the sites, the temperature and how many reference people the model names
+    rightly when each is left out, then the file's size and SHA-256 and whether they are the registry's. A file
+    that is not the registry's is not used by a run: the registry entry names one build.
+    """
+    load_env()
+    artefact = EUROPEAN_POPULATION.artefacts[0]
+    target = out if out is not None else artefact_path(EUROPEAN_POPULATION, artefact)
+    table = panel_sample_table if panel_sample_table is not None else data_dir / european_build.PANEL_SAMPLE_TABLE
+    built = european_build.build_from_matrices(data_dir, table)
+    model = built.fitted.model
+    console.print(f"people per group: {built.people} ({sum(built.people.values())} in all; "
+                  f"{built.cohort_kept} of the cohort's {built.cohort_total} are unrelated to the second degree)")
+    console.print(f"sites: {built.pruned_sites:,} pruned, {built.outlier_sites} dropped as outliers of the joint "
+                  f"call, {model.n_sites:,} in the model")
+    console.print(f"prior worth {model.prior_alleles:g} alleles; temperature {model.temperature:.1f}; leading group "
+                  f"right for {built.fitted.held_out_accuracy:.3f} of the reference people, each left out in turn")
+    european.save_model(model, target)
+    size, digest = target.stat().st_size, sha256_of(target)
+    console.print(f"{target}: {size} bytes, sha256 {digest}")
     if (size, digest) == (artefact.size_bytes, artefact.sha256):
         console.print("[green]This is the registry's file.[/green]")
     else:

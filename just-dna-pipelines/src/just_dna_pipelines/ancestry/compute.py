@@ -14,7 +14,7 @@ from typing import Any, Callable, Optional, Sequence
 import numpy as np
 from eliot import start_action
 
-from just_dna_pipelines.ancestry import ancient, fine, mixture
+from just_dna_pipelines.ancestry import ancient, european, fine, mixture
 from just_dna_pipelines.ancestry.artefacts import (
     ArtefactMismatch,
     FetchFailed,
@@ -32,6 +32,10 @@ from just_dna_pipelines.ancestry.models import (
     ANCIENT_OUTSIDE_REASON,
     ANCIENT_READING,
     BROAD_GROUPS,
+    EASTERN_EUROPEAN,
+    EASTERN_EUROPEAN_READING,
+    EUROPEAN_CLASS_LABELS,
+    EUROPEAN_POPULATION,
     GNOMAD_REGIONS,
     FINE_POPULATION,
     GNOMAD_MIXTURE,
@@ -44,7 +48,15 @@ from just_dna_pipelines.ancestry.models import (
     group_name,
     group_short_name,
 )
-from just_dna_pipelines.ancestry.results import ModelRecord, RecordStatus, is_current, normalized_key, read_records, write_record
+from just_dna_pipelines.ancestry.results import (
+    ModelRecord,
+    RecordStatus,
+    continental_call,
+    is_current,
+    normalized_key,
+    read_records,
+    write_record,
+)
 from just_dna_pipelines.annotation.builds import build_refusal, read_parquet_build
 from just_dna_pipelines.sample_ancestry import MIN_ANCESTRY_CONFIDENCE, NORMALIZED_PARQUET_NAME, sample_ancestry
 from just_dna_pipelines.species import capability_refusal
@@ -374,8 +386,110 @@ def run_ancient_mixture(sample_dir: Path, intervals: bool) -> Outcome:
     return Outcome("computed", result={**ancient_result(found), "gate": gate.result})
 
 
+def continental_gate(sample_dir: Path) -> EuropeanGate:
+    """The European model's first gate: the sample's current `superpopulation` answer must name the European
+    group with the confidence the reports require (`MIN_ANCESTRY_CONFIDENCE`, the call's own `confident`).
+
+    The model's classes are all European, so any genome gets one of them; a person from elsewhere would be
+    told the nearest European group with a probability. Without a current continental answer nothing is known
+    and nothing is given: the reason names the model to run first (a run does that by itself, `requires`).
+    """
+    continental = get_model(SUPERPOPULATION.id)
+    record = read_records(sample_dir).get(continental.id)
+    current = record is not None and is_current(record, continental, normalized_key(sample_dir))
+    only = "This model tells European reference groups apart and answers only for a genome whose continental group is European"
+    if record is None or not current or record.status != "computed" or not record.result:
+        why = "has no answer for this file yet" if record is None or not current else (
+            f"gave no answer for this file ({record.reason})")
+        return EuropeanGate(False, f"{only}, and \"{continental.title}\" (`{continental.id}`) {why}. Run "
+                                   f"`{continental.id}` first.")
+    group, confident = continental_call(record)
+    probability = float((record.result.get("ranked") or [{}])[0].get("probability") or 0.0)
+    result = {"model": continental.id, "model_version": record.model_version, "broad_group": group,
+              "confidence": probability, "confidence_required": MIN_ANCESTRY_CONFIDENCE}
+    if group != "EUR":
+        return EuropeanGate(False, (
+            f"{only}. The continental group of this genome is {group_name(continental, group)}, so it has no "
+            f"answer here; \"{FINE_POPULATION.title}\" is the population model for it."), result)
+    if not confident:
+        return EuropeanGate(False, (
+            f"{only}. This genome's continental call is European with a confidence of {probability:.2f}, under "
+            f"the {MIN_ANCESTRY_CONFIDENCE} the app requires before it uses the call, so no answer is given."), result)
+    return EuropeanGate(True, result=result)
+
+
+def european_result(model: european.EuropeanModel, sample: european.SampleCopies, prediction: european.Prediction,
+                    gate: EuropeanGate) -> dict[str, Any]:
+    """The European model's answer as a reader is served it: the groups from the most probable down, and beside
+    a leading Eastern European group the sentence that says who else gets that answer."""
+    labelled = [(EUROPEAN_CLASS_LABELS.get(name, name), probability) for name, probability in prediction.ranked]
+    ranked = [
+        {"label": label, "name": group_name(EUROPEAN_POPULATION, label),
+         "short_name": group_short_name(EUROPEAN_POPULATION, label), "probability": round(probability, 4)}
+        for label, probability in labelled if probability >= european.MIN_REPORTED_PROBABILITY
+    ]
+    status = sample.marker_status
+    return {
+        "ranked": ranked,
+        "broad_group": "EUR",
+        "broad_group_name": group_name(SUPERPOPULATION, "EUR"),
+        # This model measures no distance to its reference people; the continental gate stands in front of it.
+        "distance": None,
+        "close_to_panel": None,
+        "reading": EASTERN_EUROPEAN_READING if labelled[0][0] == EASTERN_EUROPEAN else "",
+        "note": "" if sample.hard_region_mask else (
+            f"The map of regions that are hard to read could not be loaded ({sample.hard_regions_reason}), so a "
+            "position this file does not list inside such a region was read as matching the reference, and "
+            "positions there were not left out. How far that moves the probabilities was not measured."),
+        "sites": {
+            "panel": model.n_sites, "used": prediction.sites_read, "observed": status.get("called", 0),
+            "absent_read_as_reference": status.get("restored", 0),
+            "unusable": model.n_sites - prediction.sites_read,
+            "hard_region_mask": sample.hard_region_mask,
+            "left_out_in_hard_regions": sample.left_out_in_hard_regions,
+            "required": european_site_floor(model),
+        },
+        "absent_read_as": "restore",
+        "gate": gate.result,
+    }
+
+
+def european_site_floor(model: european.EuropeanModel) -> int:
+    """The fewest sites read at which the European model answers (`european.MIN_SITE_SHARE` of its sites)."""
+    return int(np.ceil(european.MIN_SITE_SHARE * model.n_sites))
+
+
+def run_european_population(sample_dir: Path, intervals: bool) -> Outcome:
+    """The nearest European reference group, behind three gates, each a ``not_assessed`` with its reason: the
+    continental call is European and confident (`continental_gate`); the file's absent positions can be read
+    as reference (restoration's own verdict, as the ancient mixture asks it: a chip, an exome, a lifted file, a
+    gVCF and a file of unknown build are refused there, never by a second rule here); and enough of the
+    model's sites are read (`european.MIN_SITE_SHARE`, measured)."""
+    path = verified_path(EUROPEAN_POPULATION, EUROPEAN_POPULATION.artefacts[0])
+    gate = continental_gate(sample_dir)
+    if not gate.passed:
+        return Outcome("not_assessed", gate.reason, None if gate.result is None else {"gate": gate.result})
+    model = european.load_model(path)
+    sample = european.read_sample(model, sample_dir / NORMALIZED_PARQUET_NAME)
+    if not sample.restoration_enabled or sample.copies is None:
+        return Outcome("not_assessed", (
+            "This model needs to know at each of its positions whether the genome matches the reference, and a "
+            f"position this file does not list cannot be read that way ({sample.restoration}). The positions a "
+            "file lists are the ones where it differs from the reference, so an answer from those alone would "
+            "be wrong, and none is given. It needs a whole genome on GRCh38."), {"gate": gate.result})
+    floor = european_site_floor(model)
+    if sample.sites_read < floor:
+        return Outcome("not_assessed", (
+            f"Only {sample.sites_read:,} of the model's {model.n_sites:,} positions ({sample.sites_read / model.n_sites:.0%}) "
+            f"could be read from this file, and no answer is given under {floor:,} ({european.MIN_SITE_SHARE:.0%}): "
+            "the probabilities were measured to hold down to that share and to fall apart below it."),
+            {"gate": gate.result})
+    return Outcome("computed", result=european_result(model, sample, european.classify(model, sample.copies), gate))
+
+
 RUNNERS: dict[str, Runner] = {
     SUPERPOPULATION.id: run_superpopulation,
+    EUROPEAN_POPULATION.id: run_european_population,
     FINE_POPULATION.id: run_fine_population,
     GNOMAD_MIXTURE.id: run_gnomad_mixture,
     ANCIENT_MIXTURE.id: run_ancient_mixture,

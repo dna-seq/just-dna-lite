@@ -16,6 +16,9 @@ from typing import Any, Optional
 from just_dna_pipelines.ancestry.models import GNOMAD_MIXTURE, MODELS, AncestryModel
 from just_dna_pipelines.ancestry.results import ModelState, sample_state
 
+#: A leading group's long name heads an answer when it is at most this long; a longer one gives way to the short name.
+MAX_LEAD_NAME_CHARS = 40
+
 #: The UI's colours (`AncestryTab.tsx`, `PALETTE`), in the same order, so a page and the tab colour alike.
 PALETTE: tuple[str, ...] = ("#2e9e44", "#e8572a", "#3a78c9", "#d0598f", "#c9a227", "#7b4fc4", "#1aa3a3", "#b8473e",
                             "#5b6abf", "#8c5a3c", "#4f9a7f", "#e08a1e")
@@ -160,6 +163,9 @@ def _population_answer(result: dict[str, Any], model: AncestryModel, colours: di
     A model finer than continents (`fine`) leads with the broad group alone for everyone, its nearest populations
     folded under Technical details: the panel lacks most peoples, so a Ukrainian read "North-western European 92 %" and a
     Romanian "Tuscan 89 %" (Anton, 2026-12-25: "going to granular shows users some shit"; the lead's plan, 654954972).
+    A model whose labels were measured for that (`AncestryModel.show_populations`, the European model) leads with
+    its group instead, the list open, and its `reading` beside the lead: the sentence that says who else gets a
+    leading Eastern European answer is never folded.
     """
     not_close = result.get("close_to_panel") is False
     top = result.get("ranked", [])[:TOP_POPULATIONS]
@@ -182,13 +188,18 @@ def _population_answer(result: dict[str, Any], model: AncestryModel, colours: di
         key=lambda g: -g["share"])
     for g in grouped:
         g["words"] = percent_words(g["share"])
-    fine = any(g.region and g.region != g.id for g in model.groups)
+    fine = any(g.region and g.region != g.id for g in model.groups) and not model.show_populations
+    full = top[0]["name"] if top else ""
     lead = ("not_close" if not_close else "unsure" if unsure else "closest")
     return {
         "kind": "population", "fine": fine,
         "panel_size": len(model.groups), "lead": lead, "muted": not_close or unsure,
         "closest": short_name(model, top[0]["label"], top[0]["name"]) if top else "",
-        "closest_full": top[0]["name"] if top else "",
+        "closest_full": full,
+        # The label a reader is to see: the group's own name where it is short enough to head a line.
+        "lead_name": (full if len(full) <= MAX_LEAD_NAME_CHARS else short_name(model, top[0]["label"], full)) if top else "",
+        "names_group": model.show_populations,
+        "reading": result.get("reading") or "",
         "gauge": distance_gauge(result.get("distance"), result.get("distance_threshold")), "closest_words": percent_words(top[0]["probability"]) if top else "",
         "note": NOT_CLOSE_NOTE if not_close else (result.get("note") or ""),
         "broad": result.get("broad_group_name") or result.get("broad_group") or "",
@@ -267,17 +278,27 @@ def ancestry_models_view(people: list[tuple[str, Path, Optional[str]]]) -> list[
     the continental group the evidence is matched against).
     """
     # A sample of a species ancestry is not offered for comes back with every model `not_assessed` and the reason.
-    states = [{m.id: m for m in sample_state(folder, species).models} for _, folder, species in people]
+    stored = [sample_state(folder, species) for _, folder, species in people]
+    states = [{m.id: m for m in sample.models} for sample in stored]
     if not any(m.status == "computed" for s in states for m in s.values()):
         return []
+    # A person's default population model leads the section where it has an answer for them (D14); the other
+    # models follow in the registry's order.
+    leading = {model_id: [label for (label, _, _), sample, state in zip(people, stored, states)
+                          if sample.default_population_model == model_id
+                          and model_id in state and state[model_id].status == "computed"]
+               for model_id in MODELS}
+    order = sorted(MODELS.values(), key=lambda m: not leading[m.id])
     view = []
-    for model in MODELS.values():
+    for model in order:
         per_person = [s.get(model.id) for s in states]
         colours = model_colours(per_person)
         view.append({
             "id": model.id, "title": model.title, "description": model.description, "kind": model.kind,
             "caveats": list(model.caveats), "headline": headline(model),
             "reference": model.reference.model_dump(),
+            "details": model.details.model_dump(),
+            "default_people": leading[model.id],
             "people": [{"label": label, **_person_answer(state, model, colours)}
                        for (label, _, _), state in zip(people, per_person)],
         })

@@ -15,7 +15,7 @@ from filelock import FileLock
 from pydantic import BaseModel, Field, ValidationError
 
 from just_dna_pipelines.ancestry.artefacts import is_downloadable, is_installed, not_installed_reason
-from just_dna_pipelines.ancestry.models import MODELS, AncestryModel
+from just_dna_pipelines.ancestry.models import EUROPEAN_POPULATION, FINE_POPULATION, MODELS, SUPERPOPULATION, AncestryModel
 from just_dna_pipelines.sample_ancestry import NORMALIZED_PARQUET_NAME
 from just_dna_pipelines.species import capability_refusal
 
@@ -61,6 +61,8 @@ class ModelState(BaseModel):
                                                        "since (the file is the same); empty when not stale")
     downloadable: bool = Field(False, description="The model's files are not on this machine and a run downloads "
                                                   "them first: with status `not_installed`, a run can be offered")
+    default_for_sample: bool = Field(False, description="This is the population model to show first for this "
+                                                        "sample (`SampleAncestry.default_population_model`)")
     result: Optional[dict[str, Any]] = None
 
 
@@ -68,6 +70,10 @@ class SampleAncestry(BaseModel):
     """Every model's state for one sample."""
 
     species_refusal: str = Field("", description="Why ancestry is not offered for this sample's species; empty for a human sample")
+    default_population_model: str = Field("", description="The id of the population model to show first for this "
+                                          "sample: the European model when the stored continental call is "
+                                          "European with the confidence the app requires, else the nearest "
+                                          "reference populations; empty when ancestry is not offered")
     models: list[ModelState]
 
 
@@ -128,6 +134,23 @@ def stale_reason(record: ModelRecord, model: AncestryModel, key: Optional[Normal
     return "file" if key is None or record.normalized_file != key else "model"
 
 
+def continental_call(record: Optional[ModelRecord]) -> tuple[str, bool]:
+    """The continental group a stored `superpopulation` record names and whether the call is confident enough
+    for the app to use; ("", False) when there is no computed record."""
+    if record is None or record.status != "computed" or not record.result:
+        return "", False
+    return str(record.result.get("broad_group") or ""), bool(record.result.get("confident"))
+
+
+def default_population_model(records: dict[str, ModelRecord]) -> str:
+    """The population model a page shows first for a sample (D14): the European model for a genome the stored
+    continental call names European with the confidence the app requires, the nearest reference populations
+    for every other genome, a sample with no continental call yet among them. Read from what is stored, a
+    stale call included: it changes only when a run stores another."""
+    group, confident = continental_call(records.get(SUPERPOPULATION.id))
+    return EUROPEAN_POPULATION.id if group == "EUR" and confident else FINE_POPULATION.id
+
+
 def model_state(model: AncestryModel, record: Optional[ModelRecord], key: Optional[NormalizedFile]) -> ModelState:
     """A model's state from its stored record (if any), the sample's normalized file and what is installed.
 
@@ -160,4 +183,8 @@ def sample_state(sample_dir: Path, species: Optional[str]) -> SampleAncestry:
         )
     records = read_records(sample_dir)
     key = normalized_key(sample_dir)
-    return SampleAncestry(models=[model_state(m, records.get(m.id), key) for m in MODELS.values()])
+    default = default_population_model(records)
+    return SampleAncestry(default_population_model=default, models=[
+        model_state(m, records.get(m.id), key).model_copy(update={"default_for_sample": m.id == default})
+        for m in MODELS.values()
+    ])

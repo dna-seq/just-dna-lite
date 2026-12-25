@@ -19,10 +19,19 @@
     {% for m in ancestry_models %}
     <div class="anc-model">
         <h3>{{ m.title }}</h3>
+        {% if m.default_people %}<p class="anc-markers anc-default">Shown first: the default reading of populations for {% if m.people | length > 1 %}{{ m.default_people | join(", ") }}{% else %}this genome{% endif %}.</p>{% endif %}
         {% if m.headline %}<p class="anc-headline">{{ m.headline }}</p>{% endif %}
         <details class="anc-fold"><summary>How this model works and its limits</summary>
         <p class="anc-desc">{{ m.description }}</p>
         {% if m.other_caveats %}<ul class="anc-caveats">{% for c in m.other_caveats %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+        {# The model's details (D14: "you have to provide details for each model (maybe foldable)"). #}
+        <dl class="anc-details">
+            <dt>Method</dt><dd>{{ m.details.method }}</dd>
+            <dt>Trained on</dt><dd>{{ m.details.training }}</dd>
+            <dt>Tested on</dt><dd>{{ m.details.validation }}</dd>
+            <dt>How well it did</dt><dd>{{ m.details.accuracy }}</dd>
+            <dt>Where it goes wrong</dt><dd>{{ m.details.fails_on }}</dd>
+        </dl>
         <p class="anc-ref">Reference: {{ m.reference.name }}{% if m.reference.licence %}, {{ m.reference.licence }}{% endif %}{% if m.reference.source %} · <a href="{{ m.reference.source }}" target="_blank" rel="noopener">source</a>{% endif %}</p>
         </details>
         <div class="anc-people">
@@ -35,7 +44,10 @@
                     <div class="anc-answer{% if a.muted %} anc-muted{% endif %}">
                         {% if a.fine %}<p class="anc-lead">Broad group: <strong>{{ a.broad or "not known" }}</strong>.{% if a.lead == "not_close" %} This model cannot say more about this genome.{% endif %}</p>
                         {% elif a.lead == "unsure" %}<p class="anc-lead anc-warn"><strong>No confident answer.</strong> The groups below are the most likely ones, not an answer.</p>
+                        {% elif a.names_group %}<p class="anc-lead">Closest reference group: <strong title="{{ a.closest_full }}">{{ a.lead_name or "none" }}</strong>{% if a.closest_words %} ({{ a.closest_words }}){% endif %}.</p>
                         {% else %}<p class="anc-lead">Closest in the panel: <strong title="{{ a.closest_full }}">{{ a.closest or "none" }}</strong>{% if a.closest_words %} ({{ a.closest_words }}){% endif %}.</p>{% endif %}
+                        {# Who else gets this answer: in sight beside the lead, never in a fold. #}
+                        {% if a.reading %}<p class="anc-note anc-reading">{{ a.reading }}</p>{% endif %}
                         {% if a.note %}{% if a.lead == "not_close" %}<details class="anc-fold"><summary>What this means</summary><p class="anc-note">{{ a.note }}</p></details>{% else %}<p class="anc-note">{{ a.note }}</p>{% endif %}{% endif %}
                         {% if a.fine %}<details class="anc-fold"><summary>Technical details</summary>{% endif %}
                         {% if a.gauge %}{% set gg = a.gauge %}<div class="anc-gauge" title="Distance {{ '%.2f' % gg.distance }}; close up to {{ '%.2f' % gg.threshold }}"><span class="anc-gauge-track" role="img" aria-label="Distance to the panel {{ '%.2f' % gg.distance }}, {{ gg.words }}"><span class="anc-gauge-near" style="width: {{ gg.limit_at }}%"></span><span class="anc-gauge-limit" style="left: {{ gg.limit_at }}%"></span><span class="anc-gauge-dot{% if gg.beyond %} beyond{% endif %}" style="left: {{ gg.dot_at }}%"></span></span><span class="anc-gauge-words">Distance {{ '%.1f' % gg.distance }} of {{ '%.1f' % gg.threshold }}: {{ gg.words }}</span></div>{% endif %}

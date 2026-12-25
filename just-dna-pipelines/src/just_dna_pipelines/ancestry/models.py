@@ -74,6 +74,19 @@ class Artefact(BaseModel):
     published: Optional[Published] = None
 
 
+class ModelDetails(BaseModel):
+    """What a reader may unfold about a model: how it works, what it was made from, how it was tested, how well
+    it did and where it goes wrong. Each is one or two plain sentences with the numbers that were measured;
+    where none was, it says "not measured". No internal codes and no unexplained abbreviations
+    (`tests/test_ancestry_european.py` fences that for every registered model)."""
+
+    method: str = Field(description="How the model reads a genome and reaches its answer")
+    training: str = Field(description="The reference people or data it was made from, with their numbers")
+    validation: str = Field(description="How it was tested, and on whom")
+    accuracy: str = Field(description="What the tests measured")
+    fails_on: str = Field(description="Where it is known to give a wrong or misleading answer")
+
+
 class AncestryModel(BaseModel):
     """One ancestry model."""
 
@@ -91,6 +104,12 @@ class AncestryModel(BaseModel):
                                       "word for word. A mixture's result carries a longer `reading` beside it.")
     requires: tuple[str, ...] = Field((), description="Models whose current answer for the sample this one reads; "
                                                       "a run computes them first.")
+    details: ModelDetails = Field(description="Method, training, validation, accuracy and failures, for a fold.")
+    show_populations: bool = Field(False, description="A population model whose leading group may head a page: its "
+                                                      "labels were measured on genomes processed as a user's file "
+                                                      "is. False for one whose list belongs under a fold.")
+    default_for: str = Field("", description="In a reader's words, the genomes this population model is the "
+                                             "default reading for; empty for a model that is no default.")
 
     @model_validator(mode="after")
     def _the_headline_is_short(self) -> Self:
@@ -405,6 +424,29 @@ SUPERPOPULATION = AncestryModel(
         "Five continental groups only; a person of mixed or other ancestry gets the nearest one or no call.",
     ),
     headline=SUPERPOPULATION_HEADLINE,
+    details=ModelDetails(
+        method=(
+            "The genome is placed among the people of two public reference panels on their main axes of genetic "
+            "variation, and takes the continental group of its nearest neighbours there. The two panels' answers "
+            "are combined into one call with a confidence between 0 and 1."
+        ),
+        training=(
+            "Two public reference panels: 1000 Genomes, and the Human Genome Diversity Project joined with 1000 "
+            "Genomes (3,330 people in the second). No model was trained beyond the panels themselves."
+        ),
+        validation=(
+            "The combined call itself has not been scored. The vote of nearest neighbours that it rests on was "
+            "tested on 3,329 people of the second panel, each held out of the panel in one of five rounds."
+        ),
+        accuracy=(
+            "That vote named the right continental group for 99 of 100 held-out people. For the combined call "
+            "and for genomes from another laboratory: not measured."
+        ),
+        fails_on=(
+            "It has five groups and nothing between them, so a person of mixed ancestry, or from the Middle East, "
+            "Central Asia or Oceania, gets the nearest group or no call. How often that happens is not measured."
+        ),
+    ),
 )
 
 FINE_POPULATION = AncestryModel(
@@ -448,6 +490,163 @@ FINE_POPULATION = AncestryModel(
         "share of the genome comes from where.",
     ),
     headline=FINE_HEADLINE,
+    default_for="A genome whose continental group is not European, or is not known.",
+    details=ModelDetails(
+        method=(
+            "The genome is read at 51,802 positions, placed among the reference people on 30 axes of genetic "
+            "variation, and each population gets a probability from a vote of the 20 nearest people, nearer "
+            "ones counting more. A distance to the nearest population's centre says whether the genome is close "
+            "to any of them."
+        ),
+        training=(
+            "3,330 people of 68 populations from the Human Genome Diversity Project and 1000 Genomes, sequenced "
+            "and processed together."
+        ),
+        validation=(
+            "3,329 of those people, each held out in one of five rounds with their close relatives, the axes "
+            "rebuilt without them each time. It was also run on two public genomes from populations the panel "
+            "lacks, a Ukrainian and a Romanian."
+        ),
+        accuracy=(
+            "The leading population was right for 87 of 100 held-out people, among the first three for 99 and "
+            "the continental group for 99; with 60 % of the positions unknown the leading one was right for 84. "
+            "For genomes from another laboratory: not measured."
+        ),
+        fails_on=(
+            "A person from a population that is not in the panel gets the nearest one that is: the Ukrainian "
+            "genome was called north-western European at 92 % and the Romanian one Tuscan at 89 %, both marked "
+            "as not close to the panel. That mark is also given to 5 of 100 people whose population is in the "
+            "panel, and the Pakistani and the small East Asian groups are told apart poorly."
+        ),
+    ),
+)
+
+#: The class of the European model learned from the public Ukrainian genomes. Its label is the wider one the
+#: validation supports (D14): people of neighbouring countries get the same answer.
+EASTERN_EUROPEAN = "eastern_european"
+#: The model file's own class names that are served under another label.
+EUROPEAN_CLASS_LABELS: dict[str, str] = {"Ukrainian": EASTERN_EUROPEAN}
+#: The sentence that stands in sight beside every result whose leading group is the Eastern European one (the
+#: maintainer's wording, D14). Never folded and never shortened: without it the label reads as "Ukrainian".
+EASTERN_EUROPEAN_READING = (
+    "Closest to our Eastern European reference, 96 people from Ukraine. People with roots in Belarus, Russia, "
+    "Lithuania, Poland, Czechia or Croatia get the same answer; this reading cannot tell them apart."
+)
+EUROPEAN_HEADLINE = (
+    "The nearest of 11 European reference groups, not where anyone's ancestors lived; neighbouring peoples often "
+    "share one answer."
+)
+
+#: The European model's groups. Those the fine model also has keep its ids and sampling places; the names are
+#: plain ones. The Eastern European group has no place on a map: its reference people were sampled across
+#: Ukraine, and a point there would read as an origin for people of seven countries who get the same answer.
+EUROPEAN_GROUPS: tuple[Group, ...] = tuple(
+    Group(id=group_id, name=name, short_name=short, region="EUR",
+          lat=None if FINE_COORDINATES.get(group_id) is None else FINE_COORDINATES[group_id][0],
+          lon=None if FINE_COORDINATES.get(group_id) is None else FINE_COORDINATES[group_id][1])
+    for group_id, name, short in (
+        ("CEU_GBR", "North-western European (reference people from Britain, and Utah residents of north-western "
+                    "European ancestry)", "North-western European"),
+        ("FIN", "Finnish", "Finnish"),
+        ("IBS", "Spanish", "Spanish"),
+        ("TSI", "Tuscan (Italy)", "Tuscan"),
+        ("French", "French", "French"),
+        ("Russian", "Russian (reference people from northern Russia)", "Russian"),
+        ("Basque", "Basque", "Basque"),
+        ("Sardinian", "Sardinian", "Sardinian"),
+        ("Orcadian", "Orcadian (Orkney, Scotland)", "Orcadian"),
+        ("Adygei", "Adygei (north-west Caucasus)", "Adygei"),
+        (EASTERN_EUROPEAN, "Eastern European (Ukrainian reference)", "Eastern European"),
+    )
+)
+
+EUROPEAN_POPULATION = AncestryModel(
+    id="european_population",
+    title="Nearest European reference group",
+    description=(
+        "For a genome whose continental group is European: compares it with 11 European reference groups at "
+        "185,292 positions and gives a probability for each group, from how likely the genome's genotypes are "
+        "under each group's allele frequencies. One of the groups was learned from 96 public genomes from "
+        "Ukraine and stands for eastern Europe as a whole."
+    ),
+    kind="population",
+    version=1,
+    requires=("superpopulation",),
+    groups=EUROPEAN_GROUPS,
+    reference=Reference(
+        name="HGDP + 1000 Genomes (656 unrelated Europeans, the PGS Catalog's pgsc_HGDP+1kGP_v1) and 96 unrelated "
+             "people of \"Genome diversity in Ukraine\" (Oleksyk et al. 2021, GigaScience 10:giaa159; GigaDB "
+             "dataset 100835)",
+        licence="The panel as released by gnomAD and the PGS Catalog; the GigaDB dataset is CC0. The licence of "
+                "this derived model file has not been reviewed",
+        source="https://doi.org/10.5524/100835",
+    ),
+    artefacts=(
+        Artefact(
+            filename="european_population.npz",
+            size_bytes=0,
+            sha256="",
+            description="185,292 autosomal positions (GRCh38) with each of the 11 reference groups' count of the "
+                        "alternate allele and of the alleles read, the prior and the temperature. Allele counts "
+                        "of groups; nothing of any one person.",
+            # Not published yet (published=None): built with `pipelines ancestry build-european-model`, or
+            # installed from a copy with `pipelines ancestry install-artefact`.
+        ),
+    ),
+    caveats=(
+        EUROPEAN_HEADLINE,
+        "The Eastern European group was learned from 96 people from Ukraine. People with roots in Belarus, "
+        "Russia, Lithuania, Poland, Czechia or Croatia get the same answer: of people from those countries "
+        "tested, all 10 Belarusians, 10 Lithuanians, 10 Czechs and 10 Croatians and 49 of 51 Russians were "
+        "placed in it, and so were 11 of 20 Hungarians and 3 of 10 Romanians.",
+        "It does tell that group from north-western, southern and Finnish Europeans: none of 745 such people "
+        "tested was placed in it.",
+        "French and Orcadian people are mostly placed in the north-western European group, and the Russian "
+        "reference people, who are from northern Russia, mostly in the Eastern European one.",
+        "It is for European ancestry only and answers only when the continental group is European. A person "
+        "with parents from two groups is not reported as half and half; that case was not measured.",
+        "It needs a whole genome on GRCh38. An exome, a genotyping-chip file, a genome lifted from GRCh37 and a "
+        "file with reference blocks get no answer, because the positions such a file does not list cannot be "
+        "read as matching the reference.",
+        "A probability says how sure the model is among its 11 groups, not what share of the genome comes from "
+        "where. It moved by about 0.05 when a fifth of the positions were taken away.",
+    ),
+    headline=EUROPEAN_HEADLINE,
+    show_populations=True,
+    default_for="A genome whose continental group is European.",
+    details=ModelDetails(
+        method=(
+            "For each of 11 European reference groups it works out how likely the genome's genotypes are at "
+            "185,292 positions chosen to be nearly independent of one another, with a small group's allele "
+            "frequencies pulled toward the average of all groups, and turns the 11 scores into probabilities "
+            "with one scaling constant fitted on held-out people. A position a whole-genome file does not list "
+            "is read as matching the reference only where the app's rule for that allows it."
+        ),
+        training=(
+            "752 whole genomes: 210 north-western Europeans, 98 Finns, 107 Spaniards, 111 Tuscans, 27 French, "
+            "25 Russians, 22 Basques, 26 Sardinians, 15 Orcadians and 15 Adygei from the Human Genome Diversity "
+            "Project and 1000 Genomes, and 96 unrelated people from Ukraine (GigaDB dataset 100835)."
+        ),
+        validation=(
+            "Each of the 752 people held out, in five rounds and one at a time; one Ukrainian genome processed "
+            "alone, as a user's file is, and left out of the reference; 452 people who are in no reference "
+            "group, from 21 European populations, read at the 75,898 positions their genotyping arrays share "
+            "with the model; positions taken away at random; and two public genomes."
+        ),
+        accuracy=(
+            "The leading group was right for 92 of 100 held-out people (0.918 in five rounds, 0.920 one at a "
+            "time), and 95 of the 96 Ukrainians were placed in the Eastern European group. The Ukrainian genome "
+            "processed alone got 0.93 for it, and none of 745 western, southern and Finnish Europeans was placed "
+            "in it."
+        ),
+        fails_on=(
+            "It cannot tell Ukrainians from their neighbours: all 10 Belarusians, 10 Lithuanians, 10 Czechs and "
+            "10 Croatians, 49 of 51 Russians, 11 of 20 Hungarians and 3 of 10 Romanians tested were placed in "
+            "the Eastern European group. None of 27 French and 4 of 15 Orcadians were named correctly (most were "
+            "called north-western European), and with two fifths of the positions missing a probability fell by "
+            "up to 0.2. People of mixed parentage and non-Europeans: not measured."
+        ),
+    ),
 )
 
 GNOMAD_MIXTURE = AncestryModel(
@@ -489,6 +688,34 @@ GNOMAD_MIXTURE = AncestryModel(
         "such a mixture, and the optional intervals (about 10 points wide for a large share) show that.",
     ),
     headline=MIXTURE_HEADLINE,
+    details=ModelDetails(
+        method=(
+            "The genome is fitted as a mixture of eight reference groups: the shares are the ones under which "
+            "its genotypes at 250,292 positions are most likely, given each group's published allele "
+            "frequencies. A position a whole-genome file does not list is read as matching the reference only "
+            "where the app's rule for that allows it."
+        ),
+        training=(
+            "The allele frequencies that the Genome Aggregation Database (gnomAD), version 4.1, publishes for "
+            "each of its groups. No individual people's data is used, and the number of people behind each "
+            "group is not stated here."
+        ),
+        validation=(
+            "Simulated people drawn from those same frequencies as exact mixtures of the groups, 180 of them "
+            "with 30 % of the positions left out, and two public genomes. It was not tested on real people of "
+            "known ancestry."
+        ),
+        accuracy=(
+            "On the simulated people a share came back within about one percentage point on average and within "
+            "3.4 points for the worst of 180. On real people: not measured."
+        ),
+        fails_on=(
+            "A person from a population the database has no group for is fitted as a mixture of the nearest "
+            "groups: the public Romanian genome came out 24 % like its Ashkenazi Jewish group and 9 % like its "
+            "Middle Eastern group, the public Ukrainian one 16 % like its Finnish group. None of that is "
+            "evidence of such ancestry."
+        ),
+    ),
 )
 
 ANCIENT_MIXTURE = AncestryModel(
@@ -540,10 +767,38 @@ ANCIENT_MIXTURE = AncestryModel(
         "present-day populations and run on two real genomes.",
     ),
     headline=ANCIENT_HEADLINE,
+    details=ModelDetails(
+        method=(
+            "The genome's genotypes at 166,087 positions are fitted by least squares as a mixture of three "
+            "groups of ancient people, with the uncertainty of each group's few samples taken off. It answers "
+            "only for a genome that the mixture over modern reference groups reads as European and that lies "
+            "close enough to some mixture of the three."
+        ),
+        training=(
+            "366 ancient people of the Allen Ancient DNA Resource, version 62.0: 84 Western hunter-gatherers, "
+            "230 early farmers and 52 Steppe herders, who lived between about 8900 and 2350 BCE."
+        ),
+        validation=(
+            "Simulated mixtures of the three groups (70 people), each of the 366 ancient people held out of "
+            "their group, published shares for 21 present-day populations, and 254 present-day Europeans with "
+            "simulated children of a European and a non-European parent for the two checks. Two public genomes "
+            "were run."
+        ),
+        accuracy=(
+            "On simulated mixtures a share was off by 0.3 points on average at most and 1.8 for the worst of 70; "
+            "held-out ancient people came back as their own group at 95 to 99 %. Against the published shares "
+            "for present-day populations it differs by 5 to 8 points on average and up to 20."
+        ),
+        fails_on=(
+            "The hunter-gatherer share is the weakest. The European check let through 14 of 18 simulated people "
+            "with one Middle Eastern or Caucasian grandparent, and 15 of 20 simulated Europeans whose parents "
+            "are first cousins were refused although they are European."
+        ),
+    ),
 )
 
 MODELS: dict[str, AncestryModel] = {
-    m.id: m for m in (SUPERPOPULATION, FINE_POPULATION, GNOMAD_MIXTURE, ANCIENT_MIXTURE)
+    m.id: m for m in (SUPERPOPULATION, EUROPEAN_POPULATION, FINE_POPULATION, GNOMAD_MIXTURE, ANCIENT_MIXTURE)
 }
 
 

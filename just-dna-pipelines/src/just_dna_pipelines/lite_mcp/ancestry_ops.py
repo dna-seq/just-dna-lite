@@ -16,7 +16,7 @@ from just_dna_pipelines.ancestry.artefacts import (
     not_installed_reason,
     with_required_models,
 )
-from just_dna_pipelines.ancestry.models import MODELS, AncestryModel, Artefact, Group, ModelKind, Reference
+from just_dna_pipelines.ancestry.models import MODELS, AncestryModel, Artefact, Group, ModelDetails, ModelKind, Reference
 from just_dna_pipelines.ancestry.results import SampleAncestry, sample_state
 from just_dna_pipelines.lite_mcp import catalog, cohort_prs, jobs, samples
 from just_dna_pipelines.lite_mcp.cohort_ops import Invalid, NotForSpecies, _stored_cohort, listed_sample, plain_component
@@ -42,6 +42,13 @@ class AncestryModelView(BaseModel):
                                            "first, so a run can be offered")
     reference: Reference
     artefacts: list[Artefact] = Field(description="The files it needs under the cache's ancestry/<id>/ folder")
+    details: ModelDetails = Field(description="For a fold: the method, what it was trained and validated on, the "
+                                              "accuracy measured and where it fails, each in plain sentences")
+    show_populations: bool = Field(description="A population model whose leading group may head a page; false for "
+                                               "one whose list of populations belongs under a fold")
+    default_for: str = Field(description="In a reader's words, the genomes this population model is the default "
+                                         "for; empty for a model that is no default. Which one is the default for "
+                                         "a given sample is that sample's `default_population_model`")
 
 
 class AncestryStart(BaseModel):
@@ -70,7 +77,8 @@ def _view(model: AncestryModel) -> AncestryModelView:
         id=model.id, title=model.title, description=model.description, kind=model.kind, version=model.version,
         groups=list(model.groups), caveats=list(model.caveats), headline=model.headline, requires=list(model.requires),
         installed=is_installed(model), downloadable=is_downloadable(model),
-        reference=model.reference, artefacts=list(model.artefacts),
+        reference=model.reference, artefacts=list(model.artefacts), details=model.details,
+        show_populations=model.show_populations, default_for=model.default_for,
     )
 
 
