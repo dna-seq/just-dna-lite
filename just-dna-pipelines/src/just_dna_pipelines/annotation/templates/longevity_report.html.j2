@@ -2975,6 +2975,8 @@ window.addEventListener("scroll", function() {
             {% if chip_file.lifted_from %}The chip gives its positions on an older map of the genome ({{ chip_file.lifted_from }});
             they were converted to the map the modules use (GRCh38){% if chip_file.left_behind %}, and
             {{ "{:,}".format(chip_file.left_behind) }} places that could not be converted are left out{% endif %}.{% endif %}
+            A chip is also less sure than sequencing about rare variants: one it reports, above all one listed as
+            disease-causing, can be a misreading, so such a result is a reason to ask for a clinical test.
         </p>
         {% else %}
         <p id="inferred">
@@ -3208,6 +3210,16 @@ window.addEventListener("scroll", function() {
         </p>
         {% if s.clinvar %}
         <h3 class="summary-heading">Variants listed as disease-causing</h3>
+        {% if chip_file and not os_.label %}
+        {# A chip misreads rare variants often (docs/CHIP_FILES.md: on one person's two chips against their whole
+           genome, most such calls were not in the genome). Said before the list, where it changes how it is read. #}
+        <p class="section-intro chip-rare-note">
+            Read this list with care. A genotyping chip is often wrong about rare variants, and most variants
+            listed as disease-causing are rare: a chip can report one that is not there. Sequencing reads these
+            places far more reliably. Take a result here as a reason to ask a doctor or genetic counsellor for a
+            clinical test, not as a finding.
+        </p>
+        {% endif %}
         {{ glance_clinvar(s, os_, whose, whom, whom_is) }}
         {% endif %}
         {% if s.strong %}

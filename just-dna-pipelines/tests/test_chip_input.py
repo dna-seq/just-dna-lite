@@ -21,9 +21,11 @@ import json
 import logging
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import chip_files as cf
 import just_vcf
+from just_prs import models as just_prs_models
 import polars as pl
 import pytest
 
@@ -341,18 +343,36 @@ def test_a_chip_that_was_not_lifted_is_not_restored_either(
     assert (coverage["not_on_chip"], coverage["restoration_off"]) == (2, 0)
 
 
-def test_a_chip_s_view_of_a_score_under_coverage_is_not_assessed_where_a_genome_s_keeps_its_caveat() -> None:
+def _scored(match: float, **more: object) -> dict:
+    return {"pgs_id": "PGS000001", "percentile": 43.0, "percentile_reliable": True, "percentile_caveat": "",
+            "match_rate": match, "variants_matched": round(match * 100), "variants_total": 100, "score": 1.5,
+            "z_score": -0.2, "pct_EUR": 43.0, "pct_AFR": 60.0, "quality_label": "Moderate", **more}
+
+
+def test_a_chip_s_score_has_no_percentile_under_just_prs_s_own_bound_for_reliable_coverage() -> None:
+    bound = module_prs.CHIP_PERCENTILE_MIN_MATCH
+    assert bound == just_prs_models.COVERAGE_TIERS["reliable"]              # upstream's number, not one of ours
+    under = module_prs.chip_percentile(_scored(bound - 0.01))
+    assert (under["percentile"], under["z_score"], under["score"], under["pct_EUR"], under["pct_AFR"]) == (None,) * 5
+    assert under[module_prs.PARTIAL_SCORE_KEY] == 1.5 and under["percentile_reliable"] is False
+    assert f"{bound - 0.01:.0%} of this score's variants" in under["percentile_caveat"]
+    assert (under["match_rate"], under["variants_matched"], under["quality_label"]) == (bound - 0.01, 89, "Moderate")
+    at = module_prs.chip_percentile(_scored(bound))
+    assert (at["percentile"], at["score"], at["percentile_reliable"]) == (43.0, 1.5, False)
+    assert at["percentile_caveat"].startswith("Approximate")
+    whole = _scored(1.0)
+    assert module_prs.chip_percentile(whole) == whole                       # every variant tested: as scored
+    unscored = {"pgs_id": "PGS000002", module_prs.UNSCORED_KEY: "no scoring file"}
+    assert module_prs.chip_percentile(unscored) == unscored
+    # The report's row for it: not assessed, the reason the caveat itself, never "no reference distribution".
     declared = [{"pgs_id": "PGS000001", "trait_efo_ids": [], "match_rate_floor": None, "training_ancestry": []}]
-    scored = [{"pgs_id": "PGS000001", "percentile": 100.0, "percentile_reliable": False, "match_rate": 0.1,
-               "percentile_caveat": "Only 9% of this score's effect-weight mass was matched", "variants_matched": 10,
-               "variants_total": 100}]
-    [genome] = module_prs.module_prs_view(declared, scored, "EUR")
-    [chip] = module_prs.module_prs_view(declared, scored, "EUR", chip=True)
-    assert (genome["status"], genome["percentile"], genome["reliable"]) == ("assessed", "100", False)
-    assert (chip["status"], chip["percentile"]) == ("not_assessed", "") and "10% of the score's variants" in chip["reason"]
-    # A percentile just-prs stands behind is shown for a chip as for a genome.
-    reliable = [{**scored[0], "percentile_reliable": True, "percentile": 43.0}]
-    assert module_prs.module_prs_view(declared, reliable, "EUR", chip=True)[0]["percentile"] == "43"
+    [row] = module_prs.module_prs_view(declared, [under], "EUR")
+    assert (row["status"], row["percentile"], row["reason"]) == ("not_assessed", "", under["percentile_caveat"])
+    [shown] = module_prs.module_prs_view(declared, [at], "EUR")
+    assert (shown["status"], shown["percentile"], shown["reliable"]) == ("assessed", "43", False)
+    # A row with no percentile and no caveat is still a score without a reference distribution.
+    [plain] = module_prs.module_prs_view(declared, [_scored(1.0, percentile=None)], "EUR")
+    assert plain["reason"] == "no reference distribution for a percentile"
 
 
 def test_the_same_positions_in_a_vcf_of_variants_are_restored_so_the_chip_gate_is_what_holds(
@@ -442,7 +462,7 @@ def test_a_chip_is_scored_without_reference_restoration(tmp_path: Path, monkeypa
 
     class Batch:
         outcomes: list = []
-        results: list = []
+        results = [SimpleNamespace(pgs_id="PGS000001", match_rate=0.5, variants_matched=5, variants_total=10, score=1.0)]
 
     class Catalog:
         def __init__(self, cache_dir: object) -> None:
@@ -455,13 +475,28 @@ def test_a_chip_is_scored_without_reference_restoration(tmp_path: Path, monkeypa
         def best_performance(self) -> pl.LazyFrame:
             return pl.LazyFrame()
 
+        def score_direction(self, pgs_id: str) -> dict:
+            return {}
+
+    def enriched(result: object, *args: object, **kwargs: object) -> SimpleNamespace:
+        return SimpleNamespace(
+            percentile=50.0, percentile_reliable=True, percentile_caveat="", reference_panel_ancestry="EUR",
+            trait_reported="A trait", trait="", z_score=0.0, quality_label="Moderate", synthetic_quality=None,
+            weight_mass_coverage=0.5, concept_label="", trait_efo="",
+            **{f"pct_{code}": 50.0 for code in module_prs.SUPERPOPULATIONS})
+
     monkeypatch.setattr(module_prs, "PRSCatalog", Catalog)
+    monkeypatch.setattr(module_prs, "enrich_prs_result", enriched)
     chip = _normalize(tmp_path, inputs, "ancestrydna")
     genome = normalize_vcf(_write_vcf(tmp_path / "sample.vcf"), FILTERS, tmp_path / "out_vcf", run_tag="t", liftover=inputs)
     assert (module_prs.restores_reference(chip.output_path), module_prs.restores_reference(genome.output_path)) == (False, True)
-    module_prs.just_prs_scorer(chip.output_path, ["PGS000001"], "EUR")
-    module_prs.just_prs_scorer(genome.output_path, ["PGS000001"], "EUR")
+    [chip_row] = module_prs.just_prs_scorer(chip.output_path, ["PGS000001"], "EUR")
+    [genome_row] = module_prs.just_prs_scorer(genome.output_path, ["PGS000001"], "EUR")
     assert asked == [False, True]
+    # Half of the score's variants: a genome's row keeps what just-prs gave, a chip's has no percentile to show.
+    assert (genome_row["percentile"], genome_row["score"], genome_row["percentile_reliable"]) == (50.0, 1.0, True)
+    assert (chip_row["percentile"], chip_row["score"], chip_row["pct_EUR"]) == (None, None, None)
+    assert chip_row["match_rate"] == 0.5 and "genotyping chip" in chip_row["percentile_caveat"]
 
 
 # --- the report says what a chip is ----------------------------------------------------------------------

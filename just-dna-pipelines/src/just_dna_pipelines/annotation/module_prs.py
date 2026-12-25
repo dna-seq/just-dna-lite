@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 from eliot import log_message, start_action
 from just_prs import resolve_cache_dir
 from just_prs.enrich import enrich_prs_result
+from just_prs.models import COVERAGE_TIERS
 from just_prs.prs_catalog import PRSCatalog
 
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, chip_refusal
@@ -274,7 +275,49 @@ def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list
             "trait_efo": enriched.trait_efo or "",
             **{f"pct_{code}": getattr(enriched, f"pct_{code}") for code in SUPERPOPULATIONS},
         })
-    return rows
+    return rows if restores_reference(normalized) else [chip_percentile(row) for row in rows]
+
+
+#: The share of a score's variants a chip must have tested for its percentile to be given: just-prs's own bound
+#: for a coverage it calls reliable in array scoring (`just_prs.models.COVERAGE_TIERS`).
+CHIP_PERCENTILE_MIN_MATCH: float = COVERAGE_TIERS["reliable"]
+
+#: Where a chip row's raw sum is kept once `score` is withheld (`chip_percentile`).
+PARTIAL_SCORE_KEY = "partial_score"
+
+
+def chip_percentile(row: dict) -> dict:
+    """A scored row of a genotyping-chip export, with no percentile where the chip tested too little of the score.
+
+    A chip is scored on the variants it tested and nothing is assumed for the rest (`restores_reference`), so
+    its sum is of part of the score, while the reference distribution a percentile is read against sums all of
+    it. Under `CHIP_PERCENTILE_MIN_MATCH` the row keeps its match rate and loses its percentile, z-score and
+    each population's percentile; its raw sum moves to `PARTIAL_SCORE_KEY`, so no chart places it on the
+    reference curve; the caveat says why. At or over the bound with variants still missing, the percentile stays
+    and is marked approximate. Measured on one person's 23andMe and AncestryDNA exports against their whole
+    genome, 20 scores (docs/CHIP_FILES.md): under the bound a chip's percentile was as far from the genome's as
+    0 against 71; just-prs marked such a percentile reliable from 32 % of a score's variants up.
+    """
+    match = row.get("match_rate")
+    if UNSCORED_KEY in row or not isinstance(match, (int, float)) or isinstance(match, bool) or match >= 1:
+        return row
+    if match >= CHIP_PERCENTILE_MIN_MATCH:
+        if row.get("percentile") is None:
+            return row
+        return {**row, "percentile_reliable": False, "percentile_caveat": (
+            f"Approximate: this file is from a genotyping chip, which tested {match:.0%} of this score's variants; "
+            f"the others are left out of the sum."
+        )}
+    withheld = {key: None for key in row if key.startswith("pct_")}
+    return {
+        **row, **withheld, "percentile": None, "z_score": None, "score": None, PARTIAL_SCORE_KEY: row.get("score"),
+        "percentile_reliable": False,
+        "percentile_caveat": (
+            f"This file is from a genotyping chip, which tested {match:.0%} of this score's variants. The others are "
+            f"left out of the sum and nothing is assumed for them, so it cannot be placed among people scored on "
+            f"every variant: no percentile is given under {CHIP_PERCENTILE_MIN_MATCH:.0%}."
+        ),
+    }
 
 
 def scored_rows(sample_dir: Path, module: str, declared: list[dict], ancestry: str,
@@ -317,14 +360,11 @@ def _percentile_text(value: object) -> str:
 
 def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
                     superpopulation: Optional[str], failure: str = "",
-                    covariates: Optional[dict[str, str]] = None, chip: bool = False) -> list[dict]:
+                    covariates: Optional[dict[str, str]] = None) -> list[dict]:
     """One table row per declared score: the percentile, or why it is not assessed, with the module's caveats.
 
-    ``chip`` says the sample's file is a genotyping-chip export. A chip tests a fraction of a score's variants
-    as a rule, so a percentile just-prs itself marks unreliable there (`percentile_reliable` false: too little
-    of the score's weight was found) is not shown as a number with a caveat under it, as it is for a genome
-    where that is the exception: it is not assessed, with the share found as the reason. On a real 23andMe
-    export two scores of one module read "100th percentile" at a tenth of their variants (2026-12-25).
+    A row scored with no percentile says the scorer's own caveat as the reason where it gave one (a chip
+    export under coverage, `chip_percentile`), else that the score has no reference distribution.
 
     `superpopulation` is the reader's inferred superpopulation when confident (`usable_superpopulation`), else
     None. A score scored but under the module's `match_rate_floor` is not assessed; an id the scorer returned
@@ -345,11 +385,8 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
             reason = (f"{match:.0%} of the score's variants were found in your file, under the module's floor of "
                       f"{floor:.0%}")
         elif not _percentile_text(r.get("percentile")):
-            status, reason = "not_assessed", "no reference distribution for a percentile"
-        elif chip and r.get("percentile_reliable") is False:
             status = "not_assessed"
-            found = f"{match:.0%} of the score's variants" if isinstance(match, (int, float)) else "too few of the score's variants"
-            reason = f"your file is from a genotyping chip, which tested {found}: too little of the score for a percentile"
+            reason = str(r.get("percentile_caveat") or "").strip() or "no reference distribution for a percentile"
         training = d.get("training_ancestry") or []
         if not training or not superpopulation:
             ancestry_note = ""
@@ -408,8 +445,7 @@ def module_prs_for_report(sample_dir: Path, module: str, pgs: Optional[pl.DataFr
     ancestry = superpopulation or "EUR"
     scored, failure = _score_or_failure(
         lambda: scored_rows(sample_dir, module, declared, ancestry, scorer), module)
-    return module_prs_view(declared, scored, superpopulation, failure, published_test_covariates(),
-                           chip=not restores_reference(sample_dir / NORMALIZED_PARQUET_NAME))
+    return module_prs_view(declared, scored, superpopulation, failure, published_test_covariates())
 
 
 def _score_or_failure(score: Callable[[], Optional[list[dict]]], label: str) -> tuple[Optional[list[dict]], str]:
