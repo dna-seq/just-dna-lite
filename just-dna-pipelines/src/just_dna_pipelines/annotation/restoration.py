@@ -924,6 +924,8 @@ def build_unknown(facet_path: Path) -> bool:
     absence = record.get("absence_means")
     blocks = absence is not None and absence not in ABSENCE_ALLOWS_RESTORATION
     return not record.get("lifted_from") and not blocks and _label_missing(record)
+
+
 #: Why nothing is inferred for a chip export, as the engine's log and the run's metadata say it.
 CHIP_REFUSAL = "this file is a genotyping chip: a position it does not list was not tested"
 

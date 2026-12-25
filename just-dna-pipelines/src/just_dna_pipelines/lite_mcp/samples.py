@@ -93,6 +93,24 @@ NAMES_TAKEN = (
 )
 
 
+#: The most a chip-named upload (.txt, .txt.gz, .zip) may hold. The largest export seen is 19 MB of text
+#: (docs/CHIP_FILES.md); a text file or archive far over it is no chip export, and is not written to disk whole
+#: before its content is read. A VCF has no such cap: a whole genome's is gigabytes.
+MAX_CHIP_UPLOAD_BYTES = 200 * 1024 * 1024
+
+
+def _copy_capped(source: BinaryIO, out: BinaryIO, filename: str) -> None:
+    written = 0
+    while chunk := source.read(1024 * 1024):
+        written += len(chunk)
+        if written > MAX_CHIP_UPLOAD_BYTES:
+            raise NotASample(
+                f"{filename} is larger than {MAX_CHIP_UPLOAD_BYTES // (1024 * 1024)} MB, which no genotyping-chip "
+                f"export is. {NAMES_TAKEN}."
+            )
+        out.write(chunk)
+
+
 def vcf_path(user: str, filename: str) -> Path:
     return get_user_input_dir() / user / filename
 
@@ -116,7 +134,10 @@ def store_upload(user: str, filename: str, source: BinaryIO, replace: bool = Fal
     partial = target.with_name(f".{filename}.{uuid.uuid4().hex}.uploading")
     try:
         with partial.open("wb") as out:
-            shutil.copyfileobj(source, out, COPY_CHUNK_BYTES)
+            if is_vcf_name(filename):
+                shutil.copyfileobj(source, out, COPY_CHUNK_BYTES)
+            else:
+                _copy_capped(source, out, filename)
         # A VCF's name is taken on its word, as ever (normalization reads it). Any other name says nothing of
         # the content, so the content is read now, and a file that is no accepted genotype file is not kept.
         if not is_vcf_name(filename) and not recognise(partial):

@@ -286,6 +286,28 @@ CHIP_PERCENTILE_MIN_MATCH: float = COVERAGE_TIERS["reliable"]
 PARTIAL_SCORE_KEY = "partial_score"
 
 
+def variants_share(row: dict) -> Optional[float]:
+    """The share (0 to 1) of a score's variants found in the file, from a scored row of either writer: the
+    counts where the row has them, else its `match_rate`, which this module writes as a share and the web UI's
+    PRS tab as a percentage (prs-ui's row, `prs_results.json`)."""
+    matched, total = row.get("variants_matched"), row.get("variants_total")
+    if isinstance(matched, int) and isinstance(total, int) and not isinstance(matched, bool) and total > 0:
+        return matched / total
+    rate = row.get("match_rate")
+    if not isinstance(rate, (int, float)) or isinstance(rate, bool):
+        return None
+    return rate / 100 if rate > 1 else float(rate)
+
+
+def chip_rows(sample_dir: Path, rows: list[dict]) -> list[dict]:
+    """*rows* as a report or the PRS tab may show them for this sample: each through `chip_percentile` when the
+    sample's file is a genotyping chip (`restores_reference`), unchanged otherwise. Applied where rows are read,
+    so rows the PRS tab saved before the rule existed are covered too."""
+    if restores_reference(sample_dir / NORMALIZED_PARQUET_NAME):
+        return rows
+    return [chip_percentile(row) for row in rows]
+
+
 def chip_percentile(row: dict) -> dict:
     """A scored row of a genotyping-chip export, with no percentile where the chip tested too little of the score.
 
@@ -298,17 +320,19 @@ def chip_percentile(row: dict) -> dict:
     genome, 20 scores (docs/CHIP_FILES.md): under the bound a chip's percentile was as far as 79 points from
     the genome's; just-prs marked such a percentile reliable from 32 % of a score's variants up.
     """
-    match = row.get("match_rate")
-    if UNSCORED_KEY in row or not isinstance(match, (int, float)) or isinstance(match, bool) or match >= 1:
+    match = None if UNSCORED_KEY in row else variants_share(row)
+    if match is None or match >= 1:
         return row
     if match >= CHIP_PERCENTILE_MIN_MATCH:
-        if row.get("percentile") is None:
+        if row.get("percentile") in (None, ""):
             return row
         return {**row, "percentile_reliable": False, "percentile_caveat": (
             f"Approximate: this file is from a genotyping chip, which tested {match:.0%} of this score's variants; "
             f"the others are left out of the sum."
         )}
     withheld = {key: None for key in row if key.startswith("pct_")}
+    if "all_population_percentiles" in row:
+        withheld["all_population_percentiles"] = None
     return {
         **row, **withheld, "percentile": None, "z_score": None, "score": None, PARTIAL_SCORE_KEY: row.get("score"),
         "percentile_reliable": False,

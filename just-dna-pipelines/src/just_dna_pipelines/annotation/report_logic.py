@@ -42,7 +42,13 @@ from just_dna_pipelines.annotation.hf_modules import (
     read_module_provenance,
     scan_module_table,
 )
-from just_dna_pipelines.annotation.module_prs import ancestry_people, module_prs_for_report, requested_prs_rows, score_meaning
+from just_dna_pipelines.annotation.module_prs import (
+    ancestry_people,
+    chip_rows,
+    module_prs_for_report,
+    requested_prs_rows,
+    score_meaning,
+)
 from just_dna_pipelines.annotation.phenotype_caller import either_letters, load_phenotype_definition
 from just_dna_pipelines.annotation.indel_spelling import FILE_ALT, FILE_REF, FILE_START
 from just_dna_pipelines.annotation.restoration import (
@@ -3680,6 +3686,7 @@ def build_phenotype_report_data(
     if manifest is None:
         return []
     entries: list[dict] = []
+    from_chip = bool(chip_file_notes(modules_dir.parent))
     for output in manifest.modules:
         # A weights-led module with haplotypes and a combiner also had its pairs called (RM8).
         if output.kind != "phenotype" and output.phenotypes_path is None:
@@ -3730,6 +3737,11 @@ def build_phenotype_report_data(
         # meet what their DNA does say before the caveats. Gene symbol breaks ties so the order is
         # stable across runs (the caller's order is not).
         genes.sort(key=lambda g: (_PHENOTYPE_STATUS_ORDER.get(g["status"], 9), g["gene"]))
+        for gene in genes:
+            # Read from a genotyping chip: each position by one probe with no read depth, so every result
+            # carries a standing caveat (`phenotype_section.html.j2`), and positions the chip lacks are counted.
+            gene["from_chip"] = from_chip
+            gene["chip_missing"] = sum(1 for s in gene["sites"] if s.get("evidence") == "no_call") if from_chip else 0
         info = (module_infos or {}).get(output.module)
         rules = phenotype_rules(output.module, info)
         display_name, description = module_display(output.module, info)
@@ -5286,7 +5298,9 @@ def build_opening_summary(
                 # letters (restoration's gates), and the result stands with that said (Anton, 2026-12-22: "it is
                 # full-genome sequencing and the stuff is known"; D-entry in docs/DECISIONS.md). It was hidden as
                 # "function unknown" from 2026-12-19.
-                "all_assumed": _all_assumed(g)}
+                "all_assumed": _all_assumed(g),
+                # Read from a genotyping chip: said beside the result here too (`from_chip`).
+                "from_chip": bool(g.get("from_chip"))}
 
     # Every gene the file could not decide is said, so the summary never falls back to "no drug with a prescribing
     # guideline" over an undecided pharmacogene (the model reviewer, statin 0.2.0/0.2.1, 2026-12-19).
@@ -5373,7 +5387,9 @@ def load_prs_results(sample_dir: Path) -> list[dict]:
     """The sample's checkpointed PRS rows (`prs_results.json`), or [] when none were computed.
 
     Written by the web UI's PRS tab; a report renders whatever was computed before it was generated.
-    A file that is not a list of rows is treated as absent and logged, never half-read.
+    A file that is not a list of rows is treated as absent and logged, never half-read. **A chip sample's rows
+    pass `module_prs.chip_rows`**: the tab's rows carry just-prs's percentile whatever share of the score the
+    chip tested, and rows saved before the tab applied the rule are covered here.
     """
     path = sample_dir / PRS_CHECKPOINT_FILENAME
     if not path.is_file():
@@ -5382,7 +5398,7 @@ def load_prs_results(sample_dir: Path) -> list[dict]:
     if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
         log_message(message_type="prs_checkpoint_unreadable", path=str(path))
         return []
-    return rows
+    return chip_rows(sample_dir, rows)
 
 
 def merge_prs_rows(checkpoint: list[dict], requested: list[dict]) -> list[dict]:

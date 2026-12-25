@@ -44,6 +44,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     is_local_module_url,
     module_source,
 )
+from just_dna_pipelines.annotation.module_prs import chip_percentile
 from just_dna_pipelines.annotation.restoration import UNREAD_SITES_SUFFIX, VCF_FACET_NAME, chip_refusal
 from just_dna_pipelines.input_formats import sample_files, sample_stem, unrecognised_sample_file
 from just_dna_pipelines.lite_mcp.samples import NotASample, SampleExists, store_upload
@@ -679,7 +680,9 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
                 # Placed as the API places an upload: a name the app does not look at, a chip-named file that is
                 # no genotype file, and a second file for a sample the folder already has are refused with a sentence.
                 try:
-                    file_path = store_upload(self.safe_user_id, file.filename, BytesIO(content), replace=True)
+                    # In a thread: a chip-named file's content is read here, off the event loop.
+                    file_path = await asyncio.to_thread(
+                        store_upload, self.safe_user_id, file.filename, BytesIO(content), True)
                 except NotASample as refused:
                     refusals.append(str(refused))
                     continue
@@ -770,7 +773,9 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
                 # Placed as the API places an upload: a name the app does not look at, a chip-named file that is
                 # no genotype file, and a second file for a sample the folder already has are refused with a sentence.
                 try:
-                    file_path = store_upload(self.safe_user_id, file.filename, BytesIO(content), replace=True)
+                    # In a thread: a chip-named file's content is read here, off the event loop.
+                    file_path = await asyncio.to_thread(
+                        store_upload, self.safe_user_id, file.filename, BytesIO(content), True)
                 except NotASample as refused:
                     refusals.append(str(refused))
                     continue
@@ -3349,7 +3354,8 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             return follow_up
 
         # Find VCF files, sorted by modification time (newest first)
-        vcf_files = sample_files(user_dir)
+        # In a thread: a chip-named file's head is read to tell what it is (once per file version).
+        vcf_files = await asyncio.to_thread(sample_files, user_dir)
         vcf_files.sort(key=lambda f: f.stat().st_mtime, reverse=True)
         self.files = [f.name for f in vcf_files]
         
@@ -4012,6 +4018,16 @@ def _classify_sample_type(variant_count: int) -> tuple[str, float]:
 def _parquet_is_chip(parquet_path: str) -> bool:
     """True when the record beside a normalized parquet says its file is a genotyping-chip export."""
     return bool(chip_refusal(Path(parquet_path).with_name(VCF_FACET_NAME)))
+
+
+def _chip_tab_row(row: dict, parquet_path: str) -> dict:
+    """A PRS row as the tab shows and saves it: for a genotyping-chip sample, through the report's own rule
+    (`module_prs.chip_percentile`: no percentile under 90 % of a score's variants, approximate from there), with
+    the withheld percentile as the empty text prs-ui's row uses. Any other sample's row is returned as it is."""
+    if not parquet_path or not _parquet_is_chip(parquet_path):
+        return row
+    judged = chip_percentile(row)
+    return {**judged, "percentile": ""} if judged.get("percentile") is None else judged
 
 
 def _restoration_settings_for_parquet(
@@ -5005,6 +5021,7 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
 
                 if row.pop("_low_match", False):
                     any_low_match = True
+                row = _chip_tab_row(row, sample_path)
                 row["_source_file"] = sample_path
                 row["computed_at"] = computed_at_now()
                 if sample_label:
@@ -5120,7 +5137,8 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
         if not checkpoint.rows:
             return None
         source_file = self.prs_initialized_for_file
-        self.prs_results = [{**row, "_source_file": source_file} for row in checkpoint.rows]
+        # A chip sample's saved rows pass the rule too: rows saved before the tab applied it carry a percentile.
+        self.prs_results = [{**_chip_tab_row(row, source_file), "_source_file": source_file} for row in checkpoint.rows]
         self.prs_results_source_file = source_file
         if checkpoint.sample_type in ("wgs", "array"):
             self.sample_type = checkpoint.sample_type

@@ -230,9 +230,10 @@ def sample_file_for(directory: Path, sample: str) -> Optional[Path]:
 
 
 def input_kind_of_record(record: dict) -> Optional[InputKind]:
-    """A facet record's kind: its own `input_kind`, else ``chip`` where just-vcf's callset type is an array
-    (a record written before the key existed never is one), else None."""
+    """A facet record's kind: ``chip`` where just-vcf's callset type is an array, whatever the container and
+    whatever the record's own key says (a chip export converted to VCF was recorded as ``sequencing`` before
+    normalization version 7), else its own `input_kind`, else None."""
+    if record.get("callset_type") == ARRAY_CALLSET:
+        return "chip"
     kind = record.get(INPUT_KIND_KEY)
-    if kind in ("sequencing", "chip"):
-        return kind
-    return "chip" if record.get("callset_type") == ARRAY_CALLSET else None
+    return kind if kind in ("sequencing", "chip") else None

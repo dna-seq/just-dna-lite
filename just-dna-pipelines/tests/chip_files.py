@@ -91,6 +91,10 @@ NO_CALL_POS, INDEL_POS, DUPLICATE_POS, CONFLICT_POS = 261, 281, 311, 331
 NOT_LISTED_POS = 351          # on the source and in the chain, with no probe: the chip does not test it
 UNMAPPED_POS = 50             # before the first chain block
 MINUS_REF_POS, MINUS_HET_POS = 751, 761
+# Genotypes that are their own complement (A/T, C/G): the reference letter beside its complement, and the
+# complement twice, on a plus-strand block and on the minus-strand one. A strand slip leaves such a row looking
+# right, so the fixture holds them to show each lands where the construction puts it.
+PAL_HET_POS, PAL_HOM_POS, MINUS_PAL_HET_POS, MINUS_PAL_HOM_POS = 271, 291, 771, 781
 X_MALE_POS, MT_POS = 101, 10
 
 
@@ -114,8 +118,9 @@ class Probe:
 
 def _letters(chrom: str, pos: int, genotype: str) -> tuple[str, ...]:
     ref = source_base(chrom, pos)
+    flipped = ref.translate(COMP)
     return {"reference": (ref, ref), "het": (ref, other(ref)), "hom_alt": (other(ref), other(ref)),
-            "one_copy": (ref,)}[genotype]
+            "one_copy": (ref,), "pal_het": (ref, flipped), "pal_hom_alt": (flipped, flipped)}[genotype]
 
 
 PROBES: tuple[Probe, ...] = (
@@ -133,6 +138,10 @@ PROBES: tuple[Probe, ...] = (
     Probe("minus_het", "rs1010", "1", MINUS_HET_POS, "het", "het", "variant"),
     Probe("x_male", "rs1011", "X", X_MALE_POS, "one_copy", "one_copy", "reference"),
     Probe("mt", "rs1012", "MT", MT_POS, "unreadable_contig", "", None),
+    Probe("pal_het", "rs1013", "1", PAL_HET_POS, "het", "pal_het", "variant"),
+    Probe("pal_hom", "rs1014", "1", PAL_HOM_POS, "hom_alt", "pal_hom_alt", "variant"),
+    Probe("minus_pal_het", "rs1015", "1", MINUS_PAL_HET_POS, "het", "pal_het", "variant"),
+    Probe("minus_pal_hom", "rs1016", "1", MINUS_PAL_HOM_POS, "hom_alt", "pal_hom_alt", "variant"),
 )
 
 
@@ -205,6 +214,25 @@ def write_chip(path: Path, layout: str, preamble: bool = True) -> Path:
                 for p in PROBES]
     path.write_text("\n".join([*head, *rows]) + "\n", encoding="utf-8")
     return path
+
+
+def write_23andme_rows(path: Path, rows: list[tuple[str, str, int, str]]) -> Path:
+    """A 23andMe export of the given rows, each `(id, chromosome, position, genotype text as written)`: for the
+    cases a real export holds that `PROBES` does not (half-calls, unsplittable text, files that fit no build)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    head = [*PREAMBLE_23ANDME, "# rsid\tchromosome\tposition\tgenotype"]
+    path.write_text("\n".join([*head, *("\t".join([i, c, str(pos), g]) for i, c, pos, g in rows)]) + "\n", encoding="utf-8")
+    return path
+
+
+def mixed_strand_rows() -> list[tuple[str, str, int, str]]:
+    """A file just-vcf reads as mixed-strand: 299 heterozygous rows on the plus strand of the plus block, and 99
+    on the minus-strand chain block written as the complement of their letters (minus-strand probes)."""
+    plus = [(f"rs{20000 + n}", "1", pos, source_base("1", pos) + other(source_base("1", pos)))
+            for n, pos in enumerate(range(101, 400))]
+    flipped = [(f"rs{30000 + n}", "1", pos, (source_base("1", pos) + other(source_base("1", pos))).translate(COMP))
+               for n, pos in enumerate(range(701, 800))]
+    return plus + flipped
 
 
 def write_fasta(path: Path, seqs: dict[str, str]) -> Path:

@@ -17,8 +17,10 @@ What must hold for a chip, and differs from a VCF of variants:
 from __future__ import annotations
 
 import gzip
+import io
 import json
 import logging
+import re
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -26,19 +28,27 @@ from types import SimpleNamespace
 import chip_files as cf
 import just_vcf
 from just_prs import models as just_prs_models
+import numpy as np
 import polars as pl
 import pytest
 
 from just_dna_pipelines import input_formats
+from just_dna_pipelines.ancestry import fine
 from just_dna_pipelines.annotation import (
     compare_report,
     hf_logic,
     hf_modules,
     module_prs,
+    normalization,
+    phenotype_caller,
     report_logic,
     restoration,
     site_genotypes,
 )
+from just_dna_pipelines.annotation.assets import NORMALIZATION_VERSION
+from just_dna_pipelines.annotation.phenotype_caller import GeneDefinition
+from just_dna_pipelines.lite_mcp import samples
+from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.annotation.builds import TARGET_BUILD, UnsupportedBuildError, read_parquet_build
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
@@ -432,7 +442,7 @@ def test_a_record_from_before_the_kind_was_written_is_a_chip_by_just_vcf_s_calls
     assert chip_refusal(facet) == ""                                         # no record: `absence_refusal` speaks
     for record, refused in (({"callset_type": "array"}, True), ({"callset_type": "wgs"}, False),
                             ({"input_kind": "chip", "callset_type": None}, True),
-                            ({"input_kind": "sequencing", "callset_type": "array"}, False), ({}, False)):
+                            ({"input_kind": "sequencing", "callset_type": "array"}, True), ({}, False)):
         facet.write_text(json.dumps(record))
         assert bool(chip_refusal(facet)) is refused, record
 
@@ -563,3 +573,298 @@ def test_the_chip_reason_is_worded_for_a_reader_and_rendered_in_the_coverage_not
     html = report_logic.report_environment().get_template("coverage_note.html.j2").render(
         coverage_notes=notes, coverage_module="m")
     assert f"2: {text}." in html
+
+
+# --- the review of 2026-12-25: what a chip file must not get past --------------------------------------------
+
+
+def _array_vcf(path: Path, meta: str) -> Path:
+    """A VCF written from a chip export by a converter just-vcf knows (its header line says so): a reference
+    call, a heterozygous call and a call the file's own FILTER rejects."""
+    b = cf.source_base
+    rows = [(cf.REF_POS, b("1", cf.REF_POS), ".", "0/0", "PASS"),
+            (cf.HET_POS, b("1", cf.HET_POS), cf.other(b("1", cf.HET_POS)), "0/1", "PASS"),
+            (cf.HOM_ALT_POS, b("1", cf.HOM_ALT_POS), cf.other(b("1", cf.HOM_ALT_POS)), "1/1", "LowQual")]
+    head = ["##fileformat=VCFv4.2", meta, f"##contig=<ID=1,length={len(cf.S1)},assembly=GRCh37>", "##reference=GRCh37",
+            '##FILTER=<ID=LowQual,Description="Low quality">',
+            '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
+            "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1"]
+    body = [f"1\t{pos}\trs{pos}\t{ref}\t{alt}\t50\t{flt}\t.\tGT\t{gt}" for pos, ref, alt, gt, flt in rows]
+    path.write_text("\n".join(head + body) + "\n")
+    return path
+
+
+@pytest.mark.parametrize("meta", [
+    "##source=open_humans_data_processing.twenty_three_and_me.vcf_from_raw_23andme",
+    "##workflow_type=Illumina_GenotypingToVCF",
+])
+def test_a_vcf_just_vcf_reads_as_an_array_is_a_chip_whatever_its_container(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inputs: LiftoverInputs, meta: str) -> None:
+    result = normalize_vcf(_array_vcf(tmp_path / "converted.vcf", meta), FILTERS, tmp_path / "out", run_tag="t",
+                           liftover=inputs)
+    record = json.loads(result.facet_path.read_text())
+    assert record["callset_type"] == "array"                                   # just-vcf's reading, not ours
+    assert (record["input_format"], record["input_kind"], result.input_kind) == ("vcf", "chip", "chip")
+    assert chip_refusal(result.facet_path) == CHIP_REFUSAL
+    assert module_prs.restores_reference(result.output_path) is False
+    # It is still read as a VCF: its own FILTER is judged, and it carries no chip-table counts.
+    assert result.chip == {} and pl.read_parquet(result.filtered_out_path).rows() == [cf.target_of("1", cf.HOM_ALT_POS)]
+    # Every other gate of restoration forced open: nothing is inferred, and the absent positions are not on the chip.
+    output, coverage, _ = _annotate(tmp_path, monkeypatch, result.output_path)
+    assert EVIDENCE_RESTORED not in set(output[EVIDENCE_COLUMN].to_list())
+    assert coverage["not_on_chip"] >= 2 and coverage["restoration_off"] == 0
+
+
+def test_an_array_record_is_a_chip_even_where_an_older_record_says_sequencing(tmp_path: Path) -> None:
+    """Normalization before version 7 wrote `input_kind: sequencing` for every VCF, array or not."""
+    assert input_formats.input_kind_of_record({"input_kind": "sequencing", "callset_type": "array"}) == "chip"
+    assert input_formats.input_kind_of_record({"input_kind": "sequencing", "callset_type": "wgs"}) == "sequencing"
+    assert NORMALIZATION_VERSION >= 7                       # so array VCFs normalized before are normalized again
+
+
+def _rows_normalized(tmp_path: Path, inputs: LiftoverInputs, rows: list[tuple[str, str, int, str]],
+                     name: str = "rows.txt") -> NormalizationResult:
+    return normalize_vcf(cf.write_23andme_rows(tmp_path / name, rows), FILTERS, tmp_path / "out" / name,
+                         run_tag="t", liftover=inputs)
+
+
+def test_rows_just_vcf_withholds_on_a_mixed_strand_file_stay_out_after_the_lift(tmp_path: Path,
+                                                                                 inputs: LiftoverInputs) -> None:
+    rows = cf.mixed_strand_rows()
+    result = _rows_normalized(tmp_path, inputs, rows)
+    withheld = {cf.target_of("1", pos) for _, _, pos, _ in rows if cf.on_minus_strand("1", pos)}
+    assert result.chip["strand_check"] == "mixed" and result.chip["not_read"]["strand_withheld"] == len(withheld) == 99
+    kept = set(pl.read_parquet(result.output_path).select("chrom", "start").rows())
+    assert not kept & withheld                                # withheld means absent, before the lift and after
+    assert kept == {cf.target_of("1", pos) for _, _, pos, _ in rows if not cf.on_minus_strand("1", pos)}
+    assert result.chip["rows_kept"] == len(kept) == 299
+
+
+@pytest.mark.parametrize("case", ["shifted", "complemented_hets"])
+def test_a_file_whose_letters_do_not_fit_its_stated_reference_is_refused(tmp_path: Path, inputs: LiftoverInputs,
+                                                                        case: str) -> None:
+    b = cf.source_base
+    if case == "shifted":            # every position one base off: the letters are the neighbour's
+        rows = [(f"rs{n}", "1", pos, b("1", pos + 1) * 2) for n, pos in enumerate(range(120, 380, 3))]
+    else:                            # too few heterozygous rows for just-vcf's own strand check, all complemented
+        rows = [(f"rs{n}", "1", pos, (b("1", pos) + cf.other(b("1", pos))).translate(cf.COMP))
+                for n, pos in enumerate(range(120, 380, 3))]
+    with pytest.raises(UnsupportedInputError, match="does not fit the reference genome it states"):
+        _rows_normalized(tmp_path, inputs, rows)
+    assert not (tmp_path / "out" / "rows.txt" / NORMALIZED_PARQUET_NAME).exists()
+    # The same positions with letters that fit are read: the refusal is the letters', not the file's size.
+    fitting = [(f"rs{n}", "1", pos, b("1", pos) + (cf.other(b("1", pos)) if n % 3 == 0 else b("1", pos)))
+               for n, pos in enumerate(range(120, 380, 3))]
+    assert _rows_normalized(tmp_path, inputs, fitting, "fitting.txt").row_count == len(fitting)
+
+
+def test_the_refusal_bounds_stand_clear_of_what_real_exports_read() -> None:
+    """Measured on the two real exports of docs/CHIP_FILES.md: 0 of 163,939 and 0 of 193,995 heterozygous rows
+    without the reference letter; 104,562 of 585,016 and 119,120 of 652,643 rows two copies of another letter."""
+    from_real = {"het": (0 / 163_939, 0 / 193_995), "hom": (104_562 / 585_016, 119_120 / 652_643)}
+    assert max(from_real["het"]) < normalization.MAX_HET_WITHOUT_REFERENCE_SHARE / 5
+    assert max(from_real["hom"]) < normalization.MAX_HOM_NON_REFERENCE_SHARE / 2
+
+
+def test_odd_rows_of_an_export_are_no_clean_result(tmp_path: Path, inputs: LiftoverInputs) -> None:
+    b = cf.source_base
+    half, zero, lower, three, plain = 150, 160, 170, 180, 190
+    beside, twice_a, twice_b = 345, 300, 310
+    rows = [
+        ("rs1", "1", half, b("1", half) + "-"),                    # one letter read, the other not
+        ("rs2", "1", zero, "00"), ("rs3", "1", lower, (b("1", lower) * 2).lower()), ("rs4", "1", three, "ACG"),
+        ("rs5", "1", plain, b("1", plain) * 2),
+        ("rs6", "1", beside, "DD"), ("i6", "1", beside, b("1", beside) * 2),   # an indel probe beside a letter probe
+        ("rs7", "1", twice_a, b("1", twice_a) * 2), ("rs7", "1", twice_b, cf.other(b("1", twice_b)) * 2),
+    ]
+    result = _rows_normalized(tmp_path, inputs, rows)
+    frame = pl.read_parquet(result.output_path)
+    kept = set(frame.select("chrom", "start").rows())
+    where = {name: cf.target_of("1", pos) for name, pos in (("half", half), ("zero", zero), ("lower", lower), ("three", three),
+             ("plain", plain), ("beside", beside), ("twice_a", twice_a), ("twice_b", twice_b))}
+    # A half-call is no result: not a reference genotype, not one copy.
+    assert where["half"] not in kept and result.chip["half_calls"] == 1
+    assert all(len(g) == 2 for g in frame["genotype"].to_list())
+    # Text that is no letter per copy is counted, never silently gone.
+    assert not {where["zero"], where["lower"], where["three"]} & kept and result.chip["unreadable_genotypes"] == 3
+    # The letters beside an indel code are set aside as read and not clear, never a clean 0/0.
+    assert where["beside"] not in kept
+    assert pl.read_parquet(result.filtered_out_path).rows() == [where["beside"]]
+    # One id at two positions: both rows stay where the file puts them, and the file's record says so.
+    assert {where["twice_a"], where["twice_b"], where["plain"]} == kept and result.chip["ids_at_several_positions"] == 1
+    assert result.chip["reference_genotypes"] == 2             # plain and twice_a; the half-call is not one
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_a_genotype_that_is_its_own_complement_lands_as_written(tmp_path: Path, inputs: LiftoverInputs,
+                                                                layout: str) -> None:
+    got = _by_id(_normalize(tmp_path, inputs, layout))
+    for name in ("pal_het", "pal_hom", "minus_pal_het", "minus_pal_hom"):
+        found = cf.probe(name)
+        chrom, start = cf.target_of(found.chrom, found.pos)
+        ref = cf.TARGET[chrom][start - 1]
+        row = got[found.rsid]
+        assert row["ref"] == ref and row["genotype"] == sorted(cf.target_letters(found, layout)), name
+        assert row["GT"] == ("0/1" if "het" in name else "1/1") and row["alt"] == ref.translate(cf.COMP), name
+
+
+# --- polygenic scores saved by the PRS tab ----------------------------------------------------------------
+
+
+def _tab_row(share: float, **more: object) -> dict:
+    """A row as prs-ui's PRS tab saves it: the match rate a percentage, the percentile a text."""
+    return {"pgs_id": "PGS000020", "trait": "Type 2 diabetes", "percentile": "63.2", "percentile_reliable": True,
+            "percentile_caveat": "", "match_rate": round(share * 100, 1), "variants_matched": round(share * 7502),
+            "variants_total": 7502, "score": 2.35, "z_score": 0.4, "all_population_percentiles": {"EUR": 63.2}, **more}
+
+
+def test_the_prs_tab_s_saved_rows_pass_the_chip_rule_where_the_report_reads_them(tmp_path: Path,
+                                                                                 inputs: LiftoverInputs) -> None:
+    chip = _normalize(tmp_path, inputs, "23andme")
+    genome = normalize_vcf(_write_vcf(tmp_path / "sample.vcf"), FILTERS, tmp_path / "out_vcf", run_tag="t", liftover=inputs)
+    saved = [_tab_row(0.404), _tab_row(0.93, pgs_id="PGS000037"), _tab_row(1.0, pgs_id="PGS000010")]
+    for sample in (chip, genome):
+        (sample.output_path.parent / PRS_CHECKPOINT_FILENAME).write_text(json.dumps(saved))
+    under, over, whole = report_logic.load_prs_results(chip.output_path.parent)
+    assert (under["percentile"], under["score"], under["z_score"], under["all_population_percentiles"]) == (None,) * 4
+    assert "40% of this score's variants" in under["percentile_caveat"] and under["match_rate"] == 40.4
+    assert (over["percentile"], over["percentile_reliable"]) == ("63.2", False) and over["percentile_caveat"].startswith("Approximate")
+    assert whole == saved[2]
+    [section] = report_logic.build_prs_section([under])
+    assert section["scores"][0]["percentile"] == "" and "genotyping chip" in section["scores"][0]["caveat"]
+    assert report_logic.load_prs_results(genome.output_path.parent) == saved       # a sequenced genome: as saved
+    assert module_prs.variants_share({"match_rate": 0.404}) == 0.404              # the report's own rows are shares
+    assert module_prs.variants_share({"match_rate": 40.4}) == pytest.approx(0.404)
+
+
+# --- the fine ancestry placement --------------------------------------------------------------------------
+
+
+def test_the_fine_placement_never_reads_a_chip_s_absent_site_as_the_reference(tmp_path: Path,
+                                                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    """A chip that lists most of the panel's sites passes the share rule; what it is must decide."""
+    parquet = tmp_path / NORMALIZED_PARQUET_NAME
+    pl.DataFrame({"chrom": ["1", "1", "1"], "start": [10, 20, 30], "ref": ["A", "C", "G"], "alt": ["G", "T", "A"],
+                  "genotype": [["A", "G"], ["T", "T"], ["A", "G"]]}).write_parquet(parquet)
+    seen: dict[str, str] = {}
+
+    def loaded(lf: pl.LazyFrame, assembly: str) -> SimpleNamespace:
+        return SimpleNamespace(calls=lf, facets=pl.LazyFrame({"absence_means": ["weak_reference"]}),
+                               model_copy=lambda update: SimpleNamespace(calls=lf, facets=update["facets"]))
+
+    def dosages(sample: SimpleNamespace, facet: object, sites: pl.DataFrame) -> SimpleNamespace:
+        seen["absence"] = sample.facets.collect()["absence_means"][0]
+        return SimpleNamespace(dosage=np.zeros(4), n_observed=3, n_absent_as_reference=0, n_unusable=0)
+
+    monkeypatch.setattr(fine.ancestry_adapter, "loaded_from_genotypes", loaded)
+    monkeypatch.setattr(fine.ancestry_adapter, "_panel_input", lambda loaded, panel_dir, name: loaded)
+    monkeypatch.setattr(fine, "panel_dir", lambda: tmp_path)
+    monkeypatch.setattr(fine, "facet_of", lambda sample: None)
+    monkeypatch.setattr(fine, "site_dosages", dosages)
+    panel = SimpleNamespace(name="p", sites=pl.DataFrame({"chrom": ["1"] * 4, "pos": [10, 20, 30, 40]}))   # 3 of 4 listed
+    assert fine.read_panel_dosage(parquet, panel).whole_genome is True and seen["absence"] == "weak_reference"
+    (tmp_path / restoration.VCF_FACET_NAME).write_text(json.dumps({"input_kind": "chip", "callset_type": "array"}))
+    assert fine.read_panel_dosage(parquet, panel).whole_genome is False and seen["absence"] == "unknown"
+
+
+# --- gene pairs read from a chip ----------------------------------------------------------------------------
+
+
+def _chip_gene(sites: dict[str, int]) -> GeneDefinition:
+    """A drug gene on the fixture's own positions: `*1` is the reference at every site, `*2` the other letter
+    at the first; three listed pairs, each with a drug row."""
+    meta, keys = {}, {}
+    for name, pos in sites.items():
+        chrom, start = cf.target_of("1", pos)
+        ref = cf.TARGET[chrom][start - 1]
+        keys[name] = f"{chrom}:{start}"
+        meta[keys[name]] = {"rsid": name, "ref": ref, "requires_callable": None, "alleles": {ref, cf.other(ref)}}
+    first = next(iter(keys.values()))
+
+    def row(a: str, b: str, label: str) -> dict:
+        return {"haplotype_a": a, "haplotype_b": b, "phenotype": label, "conclusion": f"{label}.", "direction": None,
+                "clin_sig": None, "drug": "clopidogrel", "response": "as usual", "clinical_context": "ACS"}
+
+    return GeneDefinition(
+        gene="CYPX", haplotype_alleles={"*1": {}, "*2": {first: cf.other(meta[first]["ref"])}}, site_meta=meta,
+        diplotypes=[row("*1", "*1", "Normal Metabolizer"), row("*1", "*2", "Intermediate Metabolizer"),
+                    row("*2", "*2", "Poor Metabolizer")], structural_alleles=set())
+
+
+def _chip_call(tmp_path: Path, inputs: LiftoverInputs, monkeypatch: pytest.MonkeyPatch, sites: dict[str, int]):
+    result = _normalize(tmp_path, inputs, "ancestrydna")
+    monkeypatch.setattr(restoration, "detect_callset_scope", lambda sites, flank: (CallsetScope.WGS, "forced"))
+    monkeypatch.setattr(restoration, "load_hard_regions", lambda: (None, "not loaded in this test"))
+    vcf_lf = pl.scan_parquet(result.output_path)
+    context = restoration.build_restoration_context(
+        vcf_lf, 10_000, pl.scan_parquet(result.filtered_out_path), "", "", "", chip_refusal(result.facet_path))
+    gene = _chip_gene(sites)
+    evidence = phenotype_caller.gather_site_evidence(vcf_lf, gene, context)
+    return result, gene, evidence, phenotype_caller.call_gene("m", gene, evidence, absent_untested=bool(context.chip_refused))
+
+
+def _rendered(sample_dir: Path, calls: list) -> str:
+    return _rendered_with_summary(sample_dir, calls)[0]
+
+
+def _rendered_with_summary(sample_dir: Path, calls: list) -> tuple[str, dict]:
+    modules = sample_dir / "modules"
+    modules.mkdir(exist_ok=True)
+    phenotype_caller._write_calls(calls, modules / "m_phenotypes.parquet")
+    manifest = SimpleNamespace(modules=[SimpleNamespace(module="m", kind="phenotype", phenotypes_path=None)])
+    mods = report_logic.build_phenotype_report_data(manifest, modules, {})
+    summary = report_logic.build_opening_summary(None, [], [], mods, {}, {})
+    html = report_logic.report_environment().get_template("longevity_report.html.j2").render(
+        report_title="t", report_description="d", preview_row_limit=10, user_name="t", sample_name="s",
+        longevity=None, other_modules=[], pgx_modules=[], phenotype_modules=mods, credits=[], opening_summary=summary,
+        module_provenance=[], module_exclusions=[], module_display_names={}, umami_script_tag="")
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)), summary
+
+
+CHIP_PAIR_CAVEAT = "A chip reads each position with one probe"
+
+
+def test_a_gene_pair_read_from_a_chip_keeps_its_call_and_ends_with_what_a_chip_is(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inputs: LiftoverInputs) -> None:
+    """Every position read: the reference pair is called, "no tested change found" is said, and the caveat stands."""
+    result, gene, evidence, call = _chip_call(tmp_path, inputs, monkeypatch, {"rsA": cf.REF_POS, "rsB": cf.MINUS_REF_POS})
+    assert [e.evidence for e in evidence] == ["called", "called"]             # read from the file, nothing inferred
+    assert (call.status, call.phenotype, call.tested_change_found) == ("called", "Normal Metabolizer", False)
+    text, summary = _rendered_with_summary(result.output_path.parent, [call])
+    assert "No tested change found in CYPX" in text
+    assert CHIP_PAIR_CAVEAT in text and "A lab test confirms it" in text
+    assert [c["from_chip"] for c in summary["phenotype_calls"]] == [True]                 # At a glance tags it
+    assert "gave no result at" not in text
+    # The same call in a sequenced genome's report carries no chip sentence.
+    record = json.loads(result.facet_path.read_text())
+    record.update(input_kind="sequencing", callset_type="wgs")
+    result.facet_path.write_text(json.dumps(record))
+    assert CHIP_PAIR_CAVEAT not in _rendered(result.output_path.parent, [call])
+
+
+def test_no_tested_change_is_not_said_from_a_chip_that_lacks_one_of_the_gene_s_positions(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inputs: LiftoverInputs) -> None:
+    result, gene, evidence, call = _chip_call(tmp_path, inputs, monkeypatch,
+                                              {"rsA": cf.REF_POS, "rsB": cf.NOT_LISTED_POS, "rsC": cf.NO_CALL_POS})
+    assert [e.evidence for e in evidence] == ["called", "no_call", "no_call"]  # not on the chip: never restored
+    assert call.status == "called" and call.phenotype == "Normal Metabolizer"   # the call is kept
+    assert call.tested_change_found is None
+    text = _rendered(result.output_path.parent, [call])
+    assert "No tested change found" not in text and "None of the changes this test uses" not in text
+    assert CHIP_PAIR_CAVEAT in text and "gave no result at 2 of the 3 positions" in text
+    # A file that is no chip says it as before with the same evidence (the unread sites stay wildcards there).
+    assert phenotype_caller.call_gene("m", gene, evidence).tested_change_found is False
+
+
+# --- uploads --------------------------------------------------------------------------------------------------
+
+
+def test_a_chip_named_upload_over_the_cap_is_refused_before_it_is_all_written(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(samples, "MAX_CHIP_UPLOAD_BYTES", 3 * 1024 * 1024)
+    out = io.BytesIO()
+    samples._copy_capped(io.BytesIO(b"x" * (2 * 1024 * 1024)), out, "small.txt")
+    assert out.tell() == 2 * 1024 * 1024
+    out = io.BytesIO()
+    with pytest.raises(samples.NotASample, match="big.zip is larger than 3 MB"):
+        samples._copy_capped(io.BytesIO(b"x" * (9 * 1024 * 1024)), out, "big.zip")
+    assert out.tell() <= 3 * 1024 * 1024                       # stopped at the cap, not after the whole upload
