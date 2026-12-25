@@ -17,9 +17,9 @@ v0.1.412.
 
 ## Scope being sized
 
-- **The next just-dna-lite release.** The last is v0.3.26 (2026-10-13). 1,269 commits have landed since (v0.3.26 to
-  1bd38c4, 2026-12-25). No scope is written. **Next step here**: write it as
-  `docs/proposals/PROPOSAL_*.md` for both leads, from the commits since the tag and the open roadmap items.
+- **The next just-dna-lite release.** Proposed 2026-12-25 in `docs/proposals/PROPOSAL_NEXT_RELEASE.md`: one now on
+  format 0.13, one when the stores move to 0.14. Waits on a lead's claim. Release 1's first gate is green tests on
+  main; the publish is an owner's act, asked of the person only when the gates are met.
 - **The 0.14 adoption** (format, compiler, enricher 0.14 with registry 0.44): ledgers opened as drafts,
   `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`. Unclaimed. The larger rows are
   `meta_rules.parquet` and matching by species and build. Upstream's estimate for the cut, as the correspondence seat

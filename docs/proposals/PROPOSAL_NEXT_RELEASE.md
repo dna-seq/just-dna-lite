@@ -1,0 +1,68 @@
+# Proposal: two releases, one now on format 0.13 and one when the stores move to 0.14
+
+From `pm-winternewt`, 2026-12-25, to both leads. A scope to push back on, not a plan. Facts were checked that day at
+2891e96 unless a line says otherwise. Publishing a release is an owner's act; nobody has claimed this work.
+
+## Why now
+
+- **The app people download is cut off from the module store.** v0.3.26 (2026-10-13) locks format 0.7.1. Both stores
+  serve format 0.13.1. The registry client's own rule, `contract_compatible("0.13.1", "0.7.1")`, answers no. We ran the
+  rule, not the installed app.
+- **About 1,270 commits are unreleased**, so neither the installers nor anyone who follows releases has them.
+- **It will happen again.** The same rule refuses 0.13 against 0.14, so each format minor cuts off every installed app
+  until a new release is out.
+
+## Release 1: what is on main, on format 0.13 (0.3.27, a patch by the repository's default)
+
+Holds everything on main at the cut. For a reader of the release notes, that is mainly:
+
+- default modules installed from the module store, replacing the HuggingFace collection
+- reports that open on *At a glance*, with a tab per module, effect sizes and heritability in words
+- cohorts and a comparison report for several people
+- GRCh37 files lifted to GRCh38 once the lift's inputs are installed, with its costs said (`docs/LIFTOVER.md`)
+- the new interface through `uv run start-next`
+
+**It must have, before the tag:**
+
+1. **Green tests on main.** The last green run was 087b1c70 (2026-12-24 18:09 UTC). Failing at 2891e96:
+   `test_sample_ancestry.py::test_the_report_marks_each_row_and_counts_read_rows`, and the browser click-through at
+   `05-compare` and `06c-other-species`.
+2. **The three installers built and one run on each system**, through a first start that installs the default modules.
+   A tag builds them; nobody has checked a build since v0.3.26.
+3. **Release notes in plain words.** There is no changelog, and GitHub's list of pull requests would miss nearly all of
+   this work.
+
+**Left out, and why:**
+
+| Item | Why not in release 1 |
+|---|---|
+| RM23, the finer ancestry models | the roadmap has them unreviewed, with the licence of the two files a run needs still open |
+| RM24, prediction models | the reader is in; no real module has run through it. Say nothing of it in the notes |
+| RM22, other species | no species but human can be analysed. Say nothing of it in the notes |
+| The new interface as the installers' default | they start the previous one. The new one needs bun on the user's machine, and three features live only in the old one (README) |
+| #42, the demo's memory growth | about the long-running demo server, not a home install |
+
+Issues #46 to #49 are fixed on main by their own comments and still open. The correspondence seats can close them.
+
+## Release 2: format 0.14 with registry 0.44 (the day the stores move)
+
+The scope is the two draft ledgers, [format 0.14](../adoption/just-dna-format-0.14.md) and
+[registry 0.44](../adoption/just-dna-registry-0.44.md). Upstream expects the cut in early January at the likeliest.
+
+- **Needed on the day:** the floors, and reading a module's species and build (format rows 1 to 4).
+- **Needed unless no published module uses it yet:** the rules file (row 6). Until the report reads it, a module with
+  rules should say so in the report, since the finding would otherwise be missing without a word.
+- **Can follow in a patch:** rows 7 to 10.
+
+Prepare it on a branch before the stores move, so the release is out within hours.
+
+## The alternative not taken
+
+One release, at 0.14. It saves a round of installer checks. It leaves the downloaded app cut off from the store until
+January, and puts 1,270 commits and a contract change in front of users together, so a fault is harder to place.
+
+## Open, for the leads
+
+1. Who claims release 1's three conditions? First claim wins (D4).
+2. Can an installed app tell its user to update when the store refuses it? Main words the refusal
+   (`describe_contract_mismatch`); whether a home user learns what to do from it is not checked.
