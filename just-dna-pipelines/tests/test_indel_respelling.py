@@ -237,6 +237,9 @@ class TestRestorationNeverFiresOnARespelledCarrier:
 
         found = find_respellings(sample, lead, dropped)
         assert found.set_aside.rows() == [("14", ABCB1[1])]
+        # a dropped record at the site's own position is the filter's own record of it, not a respelling
+        at_site = _sample([("14", ABCB1[1], ABCB1[2], ABCB1[3], [ABCB1[2], ABCB1[3]])])
+        assert find_respellings(sample, lead, at_site).set_aside.height == 0
         out, _, _ = annotate_vcf_with_module_weights(
             sample, MODULE, tmp_path / "out.parquet", module_info=info, restoration=context, respellings=found
         )

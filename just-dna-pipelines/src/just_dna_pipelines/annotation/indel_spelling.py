@@ -243,7 +243,7 @@ class Respellings:
     it; None when there is none. ``refused``: the sites (``chrom``, ``start``, ``reason``, ``candidates``)
     where a record may be the event but was not read: more than one candidate (`NOT_UNIQUE`), or one that
     is not shown to be it (`NOT_SHOWN`). ``set_aside``: the sites (``chrom``, ``start``) whose event, shown
-    or possible, is only among the records the quality filter dropped.
+    or possible, is only among the records the quality filter dropped, written at another position.
     """
 
     respelled: Optional[pl.DataFrame]
@@ -315,6 +315,8 @@ def _records_near(records_lf: pl.LazyFrame, sites: pl.DataFrame, window_bp: int)
         .with_columns(pl.col("start").cast(start_type))
     )
     near = records_lf.filter(_is_indel_record()).join(window, on=["chrom", "start"], how="inner").collect()
+    # Sorted: the join's row order is not kept, and the candidates are named in the refusal.
+    near = near.sort("_site", "start", "ref", "alt")
     return {int(key[0]): frame.drop("_site").to_dicts() for key, frame in near.partition_by("_site", as_dict=True).items()}
 
 
@@ -369,8 +371,12 @@ def find_respellings(vcf_lf: pl.LazyFrame, lead_lf: pl.LazyFrame, dropped_calls:
             refused.append({**where, "reason": reason, "candidates": "; ".join(candidates)})
             log_message(message_type="indel_spelling", step=f"respelling_{reason}",
                         site=f"{site['chrom']}:{site['start']} {site['ref']}", candidates=candidates)
-        elif any(window_candidates(site, site["start"], dropped_near.get(index, []))):
-            set_aside.append(where)
+        else:
+            # A dropped record at the site's own position is already the filter's (`filtered_out_sites`);
+            # only one written elsewhere is news.
+            elsewhere = [row for row in dropped_near.get(index, []) if row["start"] != site["start"]]
+            if any(window_candidates(site, site["start"], elsewhere)):
+                set_aside.append(where)
     if not respelled and not refused and not set_aside:
         return NO_RESPELLINGS
     schema = vcf_lf.collect_schema()
