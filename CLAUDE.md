@@ -1921,7 +1921,7 @@ SHA-256, caveats); a new model is an entry plus its function in `compute.RUNNERS
   `tests/test_api_ancestry.py` (the routes and the worker, in process and spawned), `tests/test_gnomad_aims.py`
   (the marker builder, still a script).
 
-## PRS (`just-prs>=0.12.5`, `prs-ui>=0.5.4`)
+## PRS (`just-prs>=0.12.6`, `prs-ui>=0.5.4`)
 
 `PRSState(PRSComputeStateMixin, LazyFrameGridMixin, rx.State)` is independent of `UploadState` (own grid
 mixin; a substate would clash in the MRO) and defines `genome_build`, `cache_dir`, `status_message`

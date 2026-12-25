@@ -49,8 +49,11 @@ READABLE_FORMATS = frozenset({
 #: 0.12.5 / 0.5.4 against 0.12.2 / 0.5.2, library against library on one cache (no stored rows on the machine that ran it):
 #: 137 scores on each of the two public genomes through the web UI's row builder, every field of all 274 rows equal.
 #: 0.12.3 to 0.12.5 change how the catalog list is refreshed and the labels of a score with no calibrated percentile, not scoring.
+#: 0.12.6 / 0.5.4 against 0.12.5 / 0.5.4, library against library on two copies of one cache (EBI refused downloads that
+#: day, so the 61 scores already cached; GitHub issue 58): 47 rows on Anton's genome and 56 on Livia's, every score and
+#: percentile equal; one summary sentence reworded ("from the scoring file's allele frequencies of the variants scored").
 REVIEWED_LIBRARIES = frozenset({
-    ("0.5.0", "0.12.0"), ("0.5.1", "0.12.1"), ("0.5.2", "0.12.2"), ("0.5.4", "0.12.5"),
+    ("0.5.0", "0.12.0"), ("0.5.1", "0.12.1"), ("0.5.2", "0.12.2"), ("0.5.4", "0.12.5"), ("0.5.4", "0.12.6"),
 })
 
 
