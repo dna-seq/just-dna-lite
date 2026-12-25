@@ -59,9 +59,9 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   to port 3000, keep a data and a settings marker over a reinstall; not a release gate. Their first run (51731861573):
   Apple Silicon passed whole; Intel Mac failed at onnxruntime (no x86_64 Mac wheel since 1.24) and Windows at npm
   EOVERRIDE (stale postcss/cookie overrides in `webui/reflex.lock/package.json`). Both fixed and landed 46dc2cf
-  (24018f5 marker + `predictions/runtime.py` refusal; d72ebbc lock regenerated). Fourth trial run with the fixes:
-  https://github.com/dna-seq/just-dna-lite/actions/runs/51739099180 — report its jobs to the pm in
-  `#just-dna-lite>releases` (thread of 654916035). A person's try stays the owners' (Gatekeeper/SmartScreen).
+  (24018f5 marker + `predictions/runtime.py` refusal; d72ebbc lock regenerated). Fourth trial run with the fixes,
+  https://github.com/dna-seq/just-dna-lite/actions/runs/51739099180: all six jobs passed (reported to the pm, thread of
+  654916035). A person's try stays the owners' (Gatekeeper/SmartScreen).
   Reflex export prerender times out on october at load ~125 with the old and the new lock alike (load, not the lock).
   (3) notes `docs/release_notes/v0.3.27.md` + `INSTALL.md` (macOS 15 Open Anyway: 6f1375e; Intel predictions limit
   added). (4) Mac data outside the bundle: b88e53d, now checked on a real Mac by try-macos-arm. (5) store refusal: fcd1e2b.
