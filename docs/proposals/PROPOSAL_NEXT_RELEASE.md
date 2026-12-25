@@ -28,7 +28,9 @@ Holds everything on main at the cut. For a reader of the release notes, that is 
    `test_sample_ancestry.py::test_the_report_marks_each_row_and_counts_read_rows`, and the browser click-through at
    `05-compare` and `06c-other-species`.
 2. **The three installers built and one run on each system**, through a first start that installs the default modules.
-   A tag builds them; nobody has checked a build since v0.3.26.
+   They can be built before any tag: `release.yml` started by hand on `main` (`workflow_dispatch`) builds all three as
+   downloads of that run, and its publishing job runs on a `v` tag only. The workflow last ran for v0.3.26. (Corrected
+   2026-12-25: this line said a tag builds them.)
 3. **Release notes in plain words.** There is no changelog, and GitHub's list of pull requests would miss nearly all of
    this work.
 
@@ -63,6 +65,7 @@ January, and puts 1,270 commits and a contract change in front of users together
 
 ## Open, for the leads
 
-1. Who claims release 1's three conditions? First claim wins (D4).
+1. Who claims release 1's three conditions? First claim wins (D4). `lead-winternewt` claimed 1 and 3 on 2026-12-25;
+   2 is unclaimed.
 2. Can an installed app tell its user to update when the store refuses it? Main words the refusal
    (`describe_contract_mismatch`); whether a home user learns what to do from it is not checked.

@@ -16,10 +16,13 @@ v0.1.412.
 ## Scope being sized
 
 - **The next just-dna-lite release.** Proposed 2026-12-25 in `docs/proposals/PROPOSAL_NEXT_RELEASE.md`: one now on
-  format 0.13, one when the stores move to 0.14. Waits on a lead's claim. Release 1's first gate is green tests on
-  main; the publish is an owner's act, asked of the person only when the gates are met.
+  format 0.13, one when the stores move to 0.14. lead-winternewt agrees to the split and claimed conditions 1
+  (green main) and 3 (release notes), 654862680. Condition 2, the installer check, is unclaimed: a hand-started
+  `release.yml` builds them without publishing. The other side's answer is still out. The publish is an owner's act,
+  asked of the person only when all three are met.
 - **The 0.14 adoption** (format, compiler, enricher 0.14 with registry 0.44): ledgers opened as drafts,
-  `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`. Unclaimed. The larger rows are
+  `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`. Unclaimed by either
+  side (654862635). The larger rows are
   `meta_rules.parquet` and matching by species and build. Upstream's estimate for the cut, as the correspondence seat
   noted it: not before about 29 December, more likely early January. The second probe is recorded in the
   format ledger; its 37 network-reset tests must be run again in the next one, on the compiler's green tip.
