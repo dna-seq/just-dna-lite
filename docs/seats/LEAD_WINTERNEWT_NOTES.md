@@ -85,7 +85,11 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   default lanes: leave `gtex_eqtl` ~900 MB and `gwas_catalog` out, or say their size), registry row 6 (after the
   sweep, a fresh first start installs all 19 defaults; old reports still open), then the pm's two checks (that start,
   and installers built and tried again: `gh workflow run release.yml -r main -f version=0.3.27`). Read the twin's
-  code on `review/format-0.14-code` (3c1d09c) as a second pair of eyes. 0.3.27 is the 0.14 release (pm, 587c75f).
+  code as a second pair of eyes: done on `bump/format-0.14` (6f95521), four points sent through the embassy
+  (655037561): an open row at an indel-anchored position skipped, not withheld; At a glance blames the file for a
+  module fault; an `unknown`-species module refuses every all-modules run; row 14 now means rewriting
+  `species.our_assembly`'s body. 0.3.27 is the 0.14 release (pm, 587c75f); the pm wants the installers tried on the
+  cut commit before 2026-12-28 (655036756), and was asked whether the notes name today's chips and relatedness.
 - **To file on the kit, unattended** (2026-12-25): the batch watcher (a51e52) told this overlay clone to run
   `move-to-tag.py --root /sources/just-dna-lite --take v0.8.1`; the tool answers "this clone has no pin to move, and
   its seats take what they run on as it moves". The watcher should not name a move for a clone with no pin.
