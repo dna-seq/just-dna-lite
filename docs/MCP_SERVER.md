@@ -78,6 +78,7 @@ While that stack is running, the other two pages are the ones the launcher print
 |---|---|
 | `status` | Which checkout this is, its versions, `DAGSTER_HOME`, how many modules and genomes, active jobs. Call it first. |
 | `list_samples` | Genomes under `data/input/users/*`, whether each is normalized, earlier outputs, plus configured public genomes not downloaded yet. |
+| `list_input_formats` | The genotype files taken as a sample: VCF layouts, and the genotyping-chip exports run here (23andMe, AncestryDNA), each with its kind (`sequencing` or `chip`) and what a position the file does not list means. A chip export is given to `start_annotation` by its path like a VCF. |
 | `list_modules` | Discovered modules with source, lead table, and the version/digest they state. |
 | `install_module` | Copy a compiled module directory in (no recompile, so the digest you tested is the one that runs). Replaces an earlier install of the same name made through this server; refuses to shadow another source's module or overwrite a registry install. |
 | `uninstall_module` | Remove a module installed through `install_module`. |

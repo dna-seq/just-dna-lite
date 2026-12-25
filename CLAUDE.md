@@ -232,9 +232,12 @@ placed under its own name), one entry per genome, so one that fails names its re
 Tests: `tests/test_api.py` (the worker in process with the fetch patched). **Import from Zenodo** (the old app's form, in the new one's Sample editor): `POST /api/users/{user}/zenodo-imports` {record: an address, a DOI `10.5281/zenodo.N` or the number} answers 202 with a `download` job whose `DownloadRequest` carries `zenodo_url` (the canonical `https://zenodo.org/records/N`, `resources.zenodo_record_url`; any other text is a 400 before a job, ASCII digits only) instead of `aliases`; the worker runs `samples.import_zenodo_record`: the record must be open, permissively licensed and hold a VCF (`validate_zenodo_record`), its file keeps its name and is never written over a file of that name (the job fails saying so), the download is cached per record (`download_vcf_from_zenodo(..., per_record=True)`: two records may both hold `genome.vcf`) and checked against the size the record states, and it is registered with the Reflex import's metadata (`source`, `zenodo_url`, DOI, licence, creator, title; the title as `study_name`). A refusal reads as a sentence, never an exception's name. Tests: `tests/test_api.py` (a fake zenodo.org over `requests.get`). **Samples over HTTP**
 (`just_dna_pipelines.lite_mcp.samples`, as the Reflex UI does them): `POST /api/users/{user}/samples` (multipart `file`, 201 with
 the listed sample) writes `<input>/<user>/<name>` through a hidden temp name renamed when complete, takes the file
-name's last component only, refuses a name not ending in `.vcf`/`.vcf.gz` (400) or one already there (409 unless
-`replace=true`), and registers the partition and a `user_vcf_source` materialization as `UploadState.handle_upload`
-does; `DELETE /api/samples/{user}/{sample}` (204) removes the VCF only, outputs and reports staying, and a cohort
+name's last component only, refuses a name the app does not look at (400: a VCF's `.vcf`/`.vcf.gz`, or a chip
+export's `.txt`/`.txt.gz`/`.zip`, see "Genotyping-chip files") or one already there (409 unless
+`replace=true`), reads a chip-named file's content before keeping it (400 with the sentence when it is no genotype
+file in an accepted format; nothing is kept), refuses a second file for a sample the folder already has (`a.txt`
+beside `a.vcf`: 409 whatever `replace` says), and registers the partition and a `user_vcf_source` materialization as `UploadState.handle_upload`
+does; `GET /api/samples/formats` lists what is accepted; `DELETE /api/samples/{user}/{sample}` (204) removes the VCF only, outputs and reports staying, and a cohort
 listing it names it under `missing` (served, never stored). `python-multipart` is declared for the form. The listing
 (`catalog.SampleInfo`; Anton, 2026-12-22: a lifted file must show as lifted) gives each file `analysed_build` and
 `lifted_from` from the facet record beside its parquet (`builds.read_parquet_build`, null before normalization),
@@ -259,7 +262,7 @@ distribution charts like it did with just prs ui and vega, with by trait distrib
 answer's `traits` group the score ids by curated concept, else reported trait, and `GET .../prs/chart?pgs_ids=A,B`
 returns just-prs's own Vega-Lite spec (`just_prs.viz.plot_trait_scores`, the PRS tab's chart, width `container`), one
 series per member named by sample, the reference curves from `prs_catalog.distributions`; 422 when no member has one
-of the ids scored against a reference distribution. A sample has the same as a cohort of one (`GET` and `POST /api/samples/{user}/{sample}/prs`, `.../prs/chart`). A chart takes `names`, repeated, one per member in order, to name its series as the UI does. **Sequencing quality** (`just_dna_pipelines.lite_mcp.sample_qc`; Anton, 2026-12-22: "technical info on sample: depth, number of variants and so on"): `GET /api/samples/{user}/{sample}/qc` reads the normalized parquet once (about 10 s for a genome) and caches `sample_qc.json` beside it, keyed on its size, mtime and `QC_VERSION`: records before and after the quality filter and normalization's version (its materialization), SNVs, indels, multi-allelic sites, het and hom-alt counts, Ti/Tv over biallelic SNVs, phased share, FORMAT/DP and GQ median with p10/p90, callset scope by the restoration gate's own `detect_callset_scope`, calls per chromosome, chrX het share, chrY and MT calls, build and lift from the facet record, and the cached ancestry when it is for this file; `status: not_normalized` before normalization, null for what the file does not state. Not served: just-prs's `pct_<population>`, which skips the
+of the ids scored against a reference distribution. A sample has the same as a cohort of one (`GET` and `POST /api/samples/{user}/{sample}/prs`, `.../prs/chart`). A chart takes `names`, repeated, one per member in order, to name its series as the UI does. **Sequencing quality** (`just_dna_pipelines.lite_mcp.sample_qc`; Anton, 2026-12-22: "technical info on sample: depth, number of variants and so on"): `GET /api/samples/{user}/{sample}/qc` reads the normalized parquet once (about 10 s for a genome) and caches `sample_qc.json` beside it, keyed on its size, mtime and `QC_VERSION`: records before and after the quality filter and normalization's version (its materialization), SNVs, indels, multi-allelic sites, het and hom-alt counts, Ti/Tv over biallelic SNVs, phased share, FORMAT/DP and GQ median with p10/p90, callset scope by the restoration gate's own `detect_callset_scope`, calls per chromosome, chrX het share, chrY and MT calls, build and lift from the facet record, `input_format`, `input_kind` and a chip's own counts (`chip`), rows with no alternate allele as `reference_calls` (a chip's reference genotypes, never among the variants; `callset_scope` is then `chip`), and the cached ancestry when it is for this file; `status: not_normalized` before normalization, null for what the file does not state. Not served: just-prs's `pct_<population>`, which skips the
 coverage adjustment of the headline percentile (Anton's PGS000004: 8.15 against EUR, `pct_EUR` 0.5). `GET /api/prs/scores`
 (`query`, `limit`, `offset`; `just_dna_pipelines.lite_mcp.prs_catalog`) is the score picker: one `PRSCatalog` per process (about
 2 s to build, then milliseconds), searched as the Reflex trait search does (names, trait, EFO, concept labels and
@@ -313,7 +316,23 @@ newest first, each with kind, module, size, download and table URLs; `.../output
 `.../outputs/{name}/table?offset&limit&sort&descending` pages a parquet (columns with dtypes, rows, total; at most
 `MAX_PAGE_ROWS`). A name is served only when the listing holds it and it resolves inside the sample's folder. Pages are
 O(page): a sorted page is cut from a copy sorted once (nulls last, ties in file order) under
-`<interim>/lite_mcp/table_sort_cache/`, keyed on path, size, mtime and sort, the 32 latest kept. `POST
+`<interim>/lite_mcp/table_sort_cache/`, keyed on path, size, mtime and sort, the 32 latest kept.
+**Filters** (`api/table_filters.py`; the three table routes: an output's `/table`, `.../input`,
+`.../input/filtered-out`): a repeatable `filter=<column>:<op>:<value>`, joined with AND, `op` one of `contains`,
+`eq`, `gt`, `lt`, `ge`, `le`, or `filter=<column>:null` / `<column>:notnull` with no value. The column is matched
+against the table's own names (the longest the text starts with), so a name may hold a colon with no escape, and the
+value is everything after the second separator, colons included (`variant_key:eq:1:100:A`; `alt:eq:` is the empty
+text). The value is read by the column's dtype (a whole number, a number, `true`/`false`, an ISO date, text as it
+is); one the type cannot read, an unknown column or operator, a missing value, or more than `MAX_FILTERS` (16) is a
+400 naming it. `contains` is a case-insensitive literal substring on text and matches any element of a list (a
+substring for a list of text, equality for a list of numbers); it is refused on numbers. The comparisons are of
+the column's own type (text as text: `chrom:gt:1` is not numeric), a null cell matches `null` alone, list columns
+take only `contains`, `null`, `notnull`, struct and binary only the last two. `total` is the filtered count,
+`unfiltered_total` the file's, `filters` echoes what was applied. The filter is applied lazily to the file, or to
+its sorted copy (the whole file's, shared by every filter), before the page is cut. On Anton's normalized genome
+(4,257,537 rows, 4 threads): a filtered page 0.14 to 0.76 s, the first sorted page 2.2 s (it writes the copy), a
+filtered sorted page after that 0.07 to 0.19 s, 0.54 s at offset 1,000,000. Filters write nothing, so the public
+demo takes them (sort stays refused there). `POST
 .../vcf-exports` {modules?, compression, combined} writes the `user_vcf_exports` asset's files through the same
 `vcf_export_logic.export_sample_vcfs` (each written under a `.partial-` name, then moved) in a job of kind `vcf_export`
 (`lite_mcp.vcf_export_worker`, 202; `output_path` is the folder), never in the API: the combined export of Anton's genome
@@ -906,6 +925,11 @@ person. **No on/off flag**: `RestorationContext.enabled` measures the callset. G
   Cancer 2.0.2, cardio 2.0.2 and pathogenic 2.0.0 carry 150, 65 and 403 of them (one locus, one `ref`, so
   neither guard above sees them), and restored they showed nearly every reader a pathogenic variant.
 - `hom_ref_rows` returns `None` for a lead table without `ref`/coordinates (exclusion by schema).
+- **Not a genotyping-chip export** (`restoration.chip_refusal`, from the facet record's `input_kind`, else just-vcf's
+  callset type `array`): the file lists what the chip tested, reference genotypes included, so a position it does
+  not list was not tested. `RestorationContext.chip_refused` turns restoration off whatever the other gates say
+  (tested with every one forced open and the lift removed from the record), and coverage then says `not_on_chip`,
+  never `restoration_off`. See "Genotyping-chip files".
 
 The restored frame is built from `vcf_lf.limit(0)` + `hstack`, so it inherits the schema. Restored
 counts (`total_variants_restored`) stay apart from annotated counts. Tests: `tests/test_restoration.py`.
@@ -1608,6 +1632,78 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   just-vcf's reading (RM15); 5 lifts a GRCh37 file to GRCh38. 6 keeps the dropped records with the caller's numbers. 7 is just-vcf 0.2.2's lift (`just-vcf>=0.2.2`, issue 58: 0.1.0 gave an indel in a repeat of another length on the two assemblies a wrong genotype). Test:
   `test_a_parquet_from_older_normalization_code_is_normalized_again`.
 
+## Genotyping-chip files (`input_formats`)
+
+A raw download from 23andMe or AncestryDNA is a sample like a VCF (the maintainer, 2026-12-24: "at level of upstream
+dependencies 23andme and other arrays should already be ok, but we need to add it to ui"). What was measured on real
+files, and what a chip costs: [docs/CHIP_FILES.md](docs/CHIP_FILES.md).
+
+- **One list of what the app takes**: `just_dna_pipelines.input_formats.accepted_formats()` (`GET /api/samples/formats`,
+  the MCP's `list_input_formats`): every VCF layout just-vcf loads (`just_vcf.loaders.vcf.FORMATS`, kind `sequencing`),
+  then `TESTED_CHIP_FORMATS` (`23andme`, `ancestrydna`, kind `chip`), each described by just-vcf's own spec. just-vcf
+  loads more chip layouts (`just_vcf.LOADABLE_FORMATS`: FTDNA, Living DNA, Genes for Good, an Illumina final report, a
+  23andMe layout without its preamble); one not in `TESTED_CHIP_FORMATS` is refused by name ("has not been run with
+  yet") at upload and at normalization, until it has been run end to end here. Never add an id to the list untested.
+- **Recognised by content, never by name** (`recognise`, through `just_vcf.sniff`, which reads through gzip and zip;
+  remembered per file version). The name decides only whether a file is looked at (`is_candidate_name`: `.vcf`,
+  `.vcf.gz`, and a chip's `.txt`, `.txt.gz`, `.zip`, lower case compared) and what the sample is called
+  (`sample_stem`: the name without the suffix it was taken by; `annotation_runner.sample_name_from_vcf` is this). A
+  VCF-named file is a sample on its name, as ever; a chip-named one only when its content is an accepted format
+  (`is_sample_file`), so a `notes.txt` in an input folder is not listed as a genome. **Never write a second
+  suffix list or a `.replace(".vcf", "")`**: every path asks `input_formats` (the API upload and the Reflex upload
+  through `samples.store_upload`, `annotate PATH`, the MCP worker, both Zenodo imports through
+  `resources.pick_record_file`, which takes a record's VCF first, else its largest chip-named file, and the Dagster
+  discovery in `annotation/utils.py`, `sensors.py` and `assets.py`).
+- **One sample, one file**: `store_upload` refuses `a.txt` where `a.vcf` already is that sample (`SampleExists`,
+  whatever `replace` says). `NotASample`'s message is the sentence a person is shown.
+- **Each listed sample says what it is**: `SampleInfo.input_format` (just-vcf's format id) and `input_kind`
+  (`sequencing` | `chip`), from the facet record beside the parquet once normalized (`INPUT_FORMAT_KEY`,
+  `INPUT_KIND_KEY`), else from the file's head; null when the content is none the app knows.
+- **Normalization** (`normalization._chip_calls`; the module's docstring has the rules). A chip states no REF:
+  `just_vcf.resolve_ref` reads it from the reference store, so **a chip needs `pipelines prepare-liftover` even on
+  GRCh38**, and a GRCh37 export (every 23andMe v3 to v5 and AncestryDNA file) is then lifted like any GRCh37 file.
+  **A genotype equal to the reference is a row**: `alt` is `""`, `GT` `0/0`, `genotype` the reference letter twice.
+  That is the difference from a VCF of variants, and every consumer must take a row that is no variant: the
+  engine's position join matches a module's reference row against it as `called` (no change needed there);
+  `restoration.reference_genotype_expr` names such a row; `sample_qc` counts it as `reference_calls`, apart from
+  the variants (`QC_VERSION` 2). Left out and counted in the record's `chip` block: no-calls (`--`, `0 0`),
+  `I`/`D` indel codes (just-vcf reads them only with the chip's Illumina manifest, which is not shipped), rows on
+  a contig the build's label cannot vouch for (**all mitochondrial rows of a 23andMe GRCh37 export**, upstream),
+  rows a mixed-strand export withholds. Several probes at one position are one row when they agree, and none when
+  they do not: those go to the dropped records with `filter` `CONFLICTING_PROBES_FILTER`, so coverage says read and
+  not clear. A chip states no FILTER, so the `pass_filters` list is not applied to it; `min_depth` and `min_qual`
+  judge only what a record states (`unstated_metrics`), and `kept_depth_unstated` / `kept_qual_unstated` then count
+  every row. **No `NORMALIZATION_VERSION` bump**: a VCF's three parquets are byte for byte what they were (measured
+  on a 4.6M-record GRCh38 genome and a GRCh37 one, before and after), and its facet record only gains `input_format`
+  and `input_kind`.
+- **One letter where a file has one copy** (X and Y of a male file on 23andMe; AncestryDNA writes the same letter twice) stays one letter, as a VCF's
+  haploid call does, and matches no module row, which authors two. Not solved; said in docs/CHIP_FILES.md.
+- **Restoration is off** (`restoration.chip_refusal`, see "Reference-genotype restoration"), and coverage has two
+  reasons for a chip: `not_on_chip` (the chip did not test the position, or gave no result there) and
+  `reference_genotype` (the file reads the reference genotype and the module has no row for it, the norm on a
+  ClinVar panel: such a row is never listed among the calls a module does not cover, `report_logic.uncovered_calls`;
+  a chip's first report listed 18,459 of them).
+- **The report** (`report_logic.chip_file_notes`, context `chip_file`): *How to read this report* says what a chip
+  is in place of the paragraph on inferred results, an empty ClinVar panel says a chip never tested most of the
+  panel, and the list of disease-causing variants in *At a glance* opens on a caution: **a chip is often wrong about
+  rare variants** (on one person, of the pathogenic-panel rows two chips reported, most were absent from the same
+  person's whole genome). `compare_report.sample_facts` says "genotyping chip" in a person's column head.
+- **Polygenic scores** (`module_prs.restores_reference`, `chip_percentile`): a chip is scored with
+  `reference_restoration=False` (restored, a score's untested variants read as the person's reference genotypes at
+  a match rate near 100 %), and a row under `CHIP_PERCENTILE_MIN_MATCH` (just-prs's `COVERAGE_TIERS["reliable"]`,
+  0.9) keeps its match rate and has no percentile, z-score or placed sum (`partial_score` keeps the raw one), with
+  the caveat as its reason; from the bound up it is marked approximate. just-prs alone marked a chip's percentile
+  reliable from a third of a score's variants, and it was then as far as 79 points from the genome's. just-prs has an
+  array path of its own (`just_prs.array_scoring.compute_array_prs`: LD proxies, MAF fill); it is not wired.
+  The Reflex PRS tab reads the record too (`_parquet_is_chip`): a chip is never restored there whatever the
+  WGS/array toggle says.
+- **Ancestry**: just-prs's superpopulation call and the fine-population placement answer `not_assessed` for a chip
+  (10 to 14 % of their panel's sites), with the reason; the gnomAD mixture is computed from the markers the file
+  lists through the truncated likelihood, with a note naming the chip.
+- Tests: `just-dna-pipelines/tests/test_chip_input.py` on `tests/chip_files.py` (synthetic 23andMe and AncestryDNA
+  exports on a two-assembly reference, the letters and target positions read off the construction),
+  `tests/test_api.py` ("Genotyping-chip exports as samples"). Each fencing test was shown failing without its code.
+
 ## Dagster pipeline
 
 Architecture and troubleshooting: [docs/DAGSTER_GUIDE.md](docs/DAGSTER_GUIDE.md); first-run config:
@@ -2077,10 +2173,15 @@ annotation.
 
 - User docs: images on top, caveats after Quick Start, short jargon-free intros; details go in `docs/`.
 - Natural prose: no em-dashes, filler transitions or marketing voice. Never invent documentation.
-- Don't overpromise: T2T, microarray/23andMe and ROGEN results are planned, not done. A GRCh37 VCF is lifted
+- Don't overpromise: T2T and ROGEN results are planned, not done. A GRCh37 VCF is lifted
   to GRCh38 at normalization (RM15, `docs/LIFTOVER.md`) after `pipelines prepare-liftover`; say what it costs
   (rows left behind, restoration off, indels not left-aligned), never "liftover support added" or "full GRCh37
-  support". The tool
+  support". **A 23andMe or AncestryDNA export is read** (`docs/CHIP_FILES.md`, run on one person's two chips and
+  whole genome); say what a chip costs, never "chip support" or "microarray support": about 600,000 positions
+  tested and nothing known or inferred at any other, the file lifted from GRCh37 with 2 to 3 % of its rows left
+  out (no-calls, indel codes, a 23andMe file's mitochondrial rows, positions that cannot be converted), a chip
+  often wrong about rare variants, and no percentile for most polygenic scores. Other vendors' files (MyHeritage,
+  FamilyTreeDNA, Living DNA) are refused by name, not planned by a date. The tool
   annotates an existing VCF by joining it against module databases; it does not call variants or draw
   gene-disease inferences (bioRxiv/medRxiv rejected the preprint on that point; it is on arXiv, framed
   as a methods/software paper).

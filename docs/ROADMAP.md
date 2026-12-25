@@ -94,6 +94,30 @@ line), and outcome wording per class, asked of the format through curation; (3) 
 in *At a glance*, in the comparison report and in the web UI (the MCP's `get_results` returns them); (4) what an identity model's
 score means for a reader beyond its distance from a published mean; (5) terms on X, which are not assessed.
 
+## RM25 — Genotyping-chip files: what is left
+
+**State:** the backend landed 2026-12-25 (branch `chip-input`, the lead's subagent): 23andMe and AncestryDNA exports
+are samples through every way a file enters, recognised by content, read through just-vcf, lifted from GRCh37, with
+reference genotypes as called rows, restoration off, `not_on_chip` and `reference_genotype` in coverage, no percentile
+for a score a chip covers under 90 %, and the report saying what a chip is. Measured on one person's two chips and
+whole genome ([CHIP_FILES.md](CHIP_FILES.md)). **Owner:** the lead; the screens are the UI seat's.
+
+Left, in order:
+
+1. The new UI: the upload control's accepted names and help from `GET /api/samples/formats`, the 400's sentence,
+   a chip mark on the sample card (`input_kind`), the quality view's chip block.
+2. Polygenic scores for a chip through just-prs's own array path (`just_prs.array_scoring.compute_array_prs`: LD
+   proxies, allele-frequency fill), measured against the same person's genome before any percentile from it is shown.
+3. More people and chip generations: the Personal Genome Project's exports (its site's certificate did not verify
+   on 2026-12-25), a 23andMe v3 file, and each further vendor (FamilyTreeDNA, MyHeritage, Living DNA) run end to
+   end before its id joins `TESTED_CHIP_FORMATS`.
+4. One-copy calls: a 23andMe file's one-letter X and Y rows match no module row (nor does a VCF's haploid call).
+5. Upstream, in just-vcf: the mitochondrial rows of a build-37 23andMe export are left unread; indel codes need the
+   chip's manifest; an array's `absence_means` is `unknown` (CHIP_FILES.md, "Upstream").
+6. The gnomAD mixture reading a chip's reference genotypes too (it reads only the markers a chip carries a variant
+   at, as for an exome).
+7. A chip's stated build shown as the sample's declared build before normalization (the listing says GRCh38).
+
 ## RM6 — The open issues, sorted into plan or answered
 
 **State:** unattended: the rest of the open issues; #7, #10 and #11 answered and closed and #17 answered on 2026-11-20 (desk #68), #19 and #20 planned as RM10 · **Owner:** correspondence

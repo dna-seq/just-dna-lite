@@ -295,8 +295,8 @@ def chip_percentile(row: dict) -> dict:
     each population's percentile; its raw sum moves to `PARTIAL_SCORE_KEY`, so no chart places it on the
     reference curve; the caveat says why. At or over the bound with variants still missing, the percentile stays
     and is marked approximate. Measured on one person's 23andMe and AncestryDNA exports against their whole
-    genome, 20 scores (docs/CHIP_FILES.md): under the bound a chip's percentile was as far from the genome's as
-    0 against 71; just-prs marked such a percentile reliable from 32 % of a score's variants up.
+    genome, 20 scores (docs/CHIP_FILES.md): under the bound a chip's percentile was as far as 79 points from
+    the genome's; just-prs marked such a percentile reliable from 32 % of a score's variants up.
     """
     match = row.get("match_rate")
     if UNSCORED_KEY in row or not isinstance(match, (int, float)) or isinstance(match, bool) or match >= 1:
