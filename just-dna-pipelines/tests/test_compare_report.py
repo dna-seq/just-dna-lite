@@ -14,9 +14,11 @@ from typing import Optional
 
 import polars as pl
 import pytest
+from typer.testing import CliRunner
 
 from just_dna_pipelines.annotation import compare_report, report_logic
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
+from just_dna_pipelines.cli import app as cli_app
 from just_dna_pipelines.annotation.restoration import unread_sites_path
 from just_dna_pipelines.annotation.deferred_rows import restore_rows
 from just_dna_pipelines.annotation.grid_library import SCRIPT_SLOT, STYLE_SLOT, inline_grid_library, without_grid_library
@@ -1100,6 +1102,29 @@ def test_a_comparison_shows_each_score_once_with_every_persons_percentile(monkey
     assert "Your percentile" not in html and section.count("PGS000297</a>") == 1
     assert re.findall(r"<strong>(\w+)</strong>", section.split("PGS000297</a>")[1].split("</tr>")[0]) == ["12th", "88th"]
     assert "Not scored for Anton" in section.split("PGS000900</a>")[1].split("</tr>")[0]   # only Livia has it
+
+
+def test_scores_asked_for_by_id_are_computed_for_every_person(monkeypatch, tmp_path) -> None:
+    """`compare-report --pgs`: a comparison had no way to ask for a score no module declares (Anton, 2026-12-25,
+    intelligence scores beside cognitive_intelligence 3.0.1, which ships none)."""
+    same = {"m": ("1.0.0", "sha256:aa")}
+    asked = []
+    def built(*args, pgs_ids=None, **kw):
+        asked.append(pgs_ids)
+        b = _built([_module([_row("rs1", ["A", "G"])])], same)
+        b["context"]["prs_traits"] = [{"trait": "intelligence", "scores": [
+            {"pgs_id": i, "percentile": "50th", "panel": "EUR", "reliable": True, "caveat": "", "matched": "",
+             "higher_means": "", "curated": False} for i in pgs_ids or []]}]
+        return b
+    monkeypatch.setattr(report_logic, "build_report_context", built)
+    result = CliRunner().invoke(cli_app, ["compare-report", str(tmp_path / "a"), str(tmp_path / "b"), "-l", "Anton", "-l",
+                                      "Livia", "--out-dir", str(tmp_path / "out"), "--pgs", "PGS001232", "--pgs", "PGS002135"])
+    assert result.exit_code == 0, result.output
+    assert asked == [["PGS001232", "PGS002135"]] * 2
+    section = _page(next((tmp_path / "out").glob("*.html"))).split('id="polygenic-scores"')[1].split("</section>")[0]
+    assert section.count("PGS001232</a>") == section.count("PGS002135</a>") == 1
+    refused = CliRunner().invoke(cli_app, ["compare-report", str(tmp_path / "a"), str(tmp_path / "b"), "--pgs", "height"])
+    assert refused.exit_code == 2 and len(asked) == 2     # a wrong id stops before any work
 
 
 # --- the distribution chart per trait (Anton, 2026-12-23: "proper prs charts like in old ui") -------------------

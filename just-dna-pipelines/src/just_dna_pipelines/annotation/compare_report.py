@@ -754,11 +754,14 @@ def pairwise_differences(modules: list[dict], people: int) -> list[list[Optional
 
 
 def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str = "",
-                     allow_mismatch: bool = False) -> dict:
-    """The template context for a comparison of ``sample_dirs`` (each holding ``modules/``), plus what was compared."""
+                     allow_mismatch: bool = False, pgs_ids: Optional[list[str]] = None) -> dict:
+    """The template context for a comparison of ``sample_dirs`` (each holding ``modules/``), plus what was compared.
+
+    ``pgs_ids`` are PGS Catalog scores to compute for everyone, shown in the polygenic scores section (as a single
+    run's ``--pgs``; Anton, 2026-12-25: intelligence scores beside a module that declares none)."""
     if len(sample_dirs) < 2 or len(sample_dirs) != len(labels):
         raise ValueError("a comparison needs two or more samples, one label each")
-    builts = [report_logic.build_report_context(d / "modules", user_name=user_name, sample_name=label)
+    builts = [report_logic.build_report_context(d / "modules", user_name=user_name, sample_name=label, pgs_ids=pgs_ids)
               for d, label in zip(sample_dirs, labels)]
     mismatched = check_module_versions(builts, labels)
     if mismatched and not allow_mismatch:
@@ -907,10 +910,10 @@ def manifest_rows(modules: list[dict], labels: list[str]) -> list[dict]:
 
 
 def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, user_name: str = "",
-                     allow_mismatch: bool = False) -> Path:
+                     allow_mismatch: bool = False, pgs_ids: Optional[list[str]] = None) -> Path:
     """Render the comparison into ``out_dir`` (a user's folder, never a sample's) with a manifest beside it."""
     with start_action(action_type="write_comparison", samples=[str(d) for d in sample_dirs]):
-        built = build_comparison(sample_dirs, labels, user_name, allow_mismatch)
+        built = build_comparison(sample_dirs, labels, user_name, allow_mismatch, pgs_ids)
         environment = report_logic.report_environment(human_links=not built["context"].get("other_species"))
         html = environment.get_template("longevity_report.html.j2").render(**built["context"])
         out_dir.mkdir(parents=True, exist_ok=True)
