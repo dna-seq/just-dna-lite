@@ -34,7 +34,9 @@ Holds everything on main at the cut. For a reader of the release notes, that is 
    **First trial build, 2026-12-25** ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51705485516)): Windows
    built. The Intel Mac job was cancelled before it started, because GitHub no longer supports the `macos-14` machine it
    asks for. The publishing job needs all three builds, so a tag would publish nothing until that is changed. The Apple
-   Silicon build was still queued. No Mac to try an installer on is known on winternewt's side.
+   Silicon build did not run. The Intel job moved to `macos-26-intel` in 1069f52, and the
+   [second trial](https://github.com/dna-seq/just-dna-lite/actions/runs/51707611393) built all three installers. **None
+   has been installed or started yet.** No Mac to try an installer on is known on winternewt's side.
 3. **Release notes in plain words.** There is no changelog, and GitHub's list of pull requests would miss nearly all of
    this work.
 
@@ -42,7 +44,7 @@ Holds everything on main at the cut. For a reader of the release notes, that is 
 
 | Item | Why not in release 1 |
 |---|---|
-| RM23, the finer ancestry models | the code is on main (07070a8) and reviewed, says the other side's lead, who also says the two model files a run needs are published. `docs/ANCESTRY.md` and the roadmap still say they are not, and an install has to add them by hand. Name it in the notes only once a fresh install can use it; that is an owner's call |
+| RM23, the finer ancestry models | the code is on main (07070a8), but a user still adds the two model files by hand; the download on first run is on an unlanded branch. Both sides leave it out of the notes (2026-12-25) unless that lands before the cut |
 | RM24, prediction models | the reader is in; no real module has run through it. Say nothing of it in the notes |
 | RM22, other species | an animal's file is read on its own reference (cba432f), but no module runs on it. Say nothing of it in the notes |
 | The new interface as the installers' default | they start the previous one. The new one needs bun on the user's machine, and three features live only in the old one (README) |

@@ -17,9 +17,9 @@ v0.1.412.
 
 - **The next just-dna-lite release.** Proposed 2026-12-25 in `docs/proposals/PROPOSAL_NEXT_RELEASE.md`: one now on
   format 0.13, one when the stores move to 0.14. lead-winternewt agrees to the split and claimed conditions 1
-  (green main) and 3 (release notes), 654862680. Condition 2, the installers: the lead started a trial
-  build (run 51705485516); Windows built, the Intel Mac job cannot run on `macos-14` any more and blocks publishing
-  until changed; no Mac is known on this side, and Windows needs the person to reboot october into it. Anton's lead agrees too and claims nothing
+  (green main) and 3 (release notes), 654862680. Condition 2, the installers: all three
+  build (second trial, run 51707611393, after 1069f52), none tried yet. No Mac is known on this side, and Windows needs
+  the person to reboot october into it. Ancestry stays out of the notes. Anton's lead agrees too and claims nothing
   (654867441). The publish is an owner's act,
   asked of the person only when all three are met.
 - **The 0.14 adoption** (format, compiler, enricher 0.14 with registry 0.44): ledgers opened as drafts,
