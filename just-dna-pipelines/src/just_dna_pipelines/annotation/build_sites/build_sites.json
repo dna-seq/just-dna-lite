@@ -1,0 +1,22 @@
+{
+ "sites": 100000,
+ "coding_sites": 13396,
+ "candidate_pool": 2351034,
+ "sha256": "8567552f6acd4ad7c72ba2a53902a3b1b79a090ea2024d6ac4aea272fba5c6ad",
+ "ensembl_release": "ensembl-variation-2026_07_13-vep116.0",
+ "chain": "GRCh37_to_GRCh38.chain.gz",
+ "chain_sha256": "351de3cd4a01d9fcffd38881981767b697090d2eba876740891b96d5c546b100",
+ "common_af": [
+  0.25,
+  0.75
+ ],
+ "known_variant_af": 0.01,
+ "frequencies": [
+  "af_gnomad_genomes",
+  "af_1kg"
+ ],
+ "coding_terms": [
+  "missense_variant",
+  "synonymous_variant"
+ ]
+}
