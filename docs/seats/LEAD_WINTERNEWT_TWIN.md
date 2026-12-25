@@ -6,6 +6,20 @@ Read from the read mark `LEAD_WINTERNEWT_READ_TO` beside this file to the trunk'
 alone in its commit. Each entry names the seat (the commit's `Seat:` trailer), what now works in plain words, and what
 touches this side's work or ledgers.
 
+## 2026-12-25 night, de87cb9..4d39adb (35 commits, this side's included)
+
+- **Comparison report** (report-ui-builder, 38805cb, fc9507b, 75ae186): positions no one's file gave a result for are
+  listed per trait; shared text names the people compared, never one reader; a fold says why the twin and common-DNA
+  heritability figures differ. A row link holds its row while tables draw (861a994); check-report holds each row to its
+  own module's record (2accec5).
+- **New UI** (report-ui-builder, ec18312, 1f4a5cd, 502a7e4, 4caac62): trait picker as a scrolling Tabulator list, sort
+  by any column with one arrow, an Annotated tables tab, a filter form in grid heads (filters wait on the twin lead's
+  route commit, a2d281f); phone Files tab reads whole.
+- **Lead** (1cb7eed): D11, one analysis build per species, the newest. **Correspondence** (e71cb4e): lock refresh
+  (cyclopts, python-engineio, rpds-py). **Writer** (8eb97a2, notes only).
+- **Touches this side:** 3d363be (earlier) changed the ancestry sentence's verb and left
+  `test_sample_ancestry` red; fixed here in 892ad0d (release 1's condition 1, claimed). No ledger row moved.
+
 ## 2026-12-25 morning, ec02fbc..de87cb9 (25 commits)
 
 - **Other species** (lead, ed33027, cba432f): an assembly is declared only by a person's choice (the review's faults);
