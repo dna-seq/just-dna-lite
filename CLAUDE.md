@@ -1150,7 +1150,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   report is never tabbed. Tests: `tests/test_report_logic.py` (the tabs run in node).
 - **Each module's icon heads its section and its tab** (Anton, 2026-12-25): `annotation/module_icons.py` turns the
   module's Fomantic icon name into an inline SVG path from `annotation/icons/fomantic_solid.json.gz` (built by
-  `scripts/build_icon_paths.py`), so the file needs no font or network. Tests: `tests/test_module_icons.py`.
+  `scripts/build_icon_paths.py`), so the file needs no font or network.
+  **A module's own `logo.png` comes first** (just-dna-curation draws one for each module, 2026-12-25), scaled down and
+  embedded (`module_logo`); the drawn icon stands in where there is none. The icon is the manifest's, else modules.yaml's
+  under the module's install key, else the shipped modules.yaml's (`_shipped_metadata`: installing a module writes an
+  entry of its own into the working copy, without an icon, which hides the shipped one), else a plain grey helix, never
+  the format's database cylinder. The app's module lists take the same choice (`chosen_icon`) and the manifest's title.
+  Tests: `tests/test_module_icons.py`.
 - **A report for several people** (RM20; Anton, 2026-12-20): `uv run pipelines compare-report SAMPLE_DIR... -l NAME
   ...` (`annotation/compare_report.py`). `report_logic.build_report_context` gives each sample's view model (the one its
   single report renders, so no field is dropped); `merge_module` joins a module's rows on `variant_key` (else rsID) and

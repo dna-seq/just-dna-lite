@@ -1,10 +1,13 @@
 """A module's own icon in the report (Anton, 2026-12-25)."""
 
+import base64
+import io
 import re
 from pathlib import Path
 
 import pytest
 import yaml
+from PIL import Image
 
 from just_dna_pipelines import module_config
 from just_dna_pipelines.annotation import module_icons
@@ -39,6 +42,19 @@ def test_every_icon_modules_yaml_and_the_report_s_own_tabs_name_can_be_drawn() -
 def test_an_installed_module_s_own_entry_without_an_icon_does_not_hide_the_shipped_one(unconfigured) -> None:
     """Installing writes the manifest's title and colour under the same key, with the format's default icon."""
     assert module_icons.module_icon("just_dna_seq__bones_joints_pain", DEFAULT_ICON, "#6435c9")["name"] == "bone"
+
+
+def test_a_module_s_own_logo_is_carried_small_and_a_broken_one_is_left_out(tmp_path) -> None:
+    assert module_icons.module_logo(tmp_path) is None and module_icons.module_logo(None) is None
+    Image.effect_noise((602, 542), 80).save(tmp_path / "logo.png")
+    address = module_icons.module_logo(tmp_path)
+    with Image.open(io.BytesIO(base64.b64decode(address.split(",", 1)[1]))) as small:
+        assert small.format == "PNG" and max(small.size) == 112
+    html = report_environment().get_template("longevity_report.html.j2").module.module_icon_svg(
+        {**module_icons.module_icon("m", "heart", None), "logo": address})
+    assert html.startswith("<img") and 'alt=""' in html and "<svg" not in html
+    (tmp_path / "logo.png").write_bytes(b"no picture")
+    assert module_icons.module_logo(tmp_path) is None
 
 
 def test_both_shipped_modules_yaml_give_the_same_icons() -> None:

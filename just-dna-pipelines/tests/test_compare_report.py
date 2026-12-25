@@ -1336,6 +1336,20 @@ def test_gene_pairs_are_one_row_per_gene_then_per_medicine_and_setting() -> None
     assert blood["rows"][0]["cells"][0] is None and blood["rows"][0]["cells"][1]["pair"] == ""
 
 
+def test_an_undecided_gene_s_cell_names_every_result_that_fits() -> None:
+    """Only the first fitting result was shown, as if it were the answer (statin_response 0.3.3's review, 2026-12-25)."""
+    gene = {"gene": "SLCO1B1", "status": "ambiguous", "phenotype": None, "concise": "Works at the usual rate", "drug_rows": [],
+            "pair_lines": [{"haplotype_a": "*1", "haplotype_b": "*14", "phenotype": "Normal", "conclusion_concise": "Works at the usual rate"},
+                           {"haplotype_a": "*4", "haplotype_b": "*37", "phenotype": "Indeterminate", "conclusion_concise": "Cannot be classed"}],
+            "sites": [{"evidence": "called"}, {"evidence": "restored_hom_ref"}]}
+    cell = compare_report._pair_cell(gene, "m-0")
+    assert cell["fitting"] == ["Works at the usual rate", "Cannot be classed"] and cell["concise"] == "" and not cell["called"]
+    assert (cell["assumed"], cell["positions"]) == (1, 2)
+    # Two pairs with one result between them stay one line.
+    one = compare_report._pair_cell({**gene, "pair_lines": gene["pair_lines"][:1] * 2}, "m-0")
+    assert one["fitting"] == [] and one["concise"] == "Works at the usual rate"
+
+
 def test_a_gene_result_s_cell_carries_its_plain_line_and_how_much_was_assumed() -> None:
     gene = {**_pair_gene("called", "Poor Metabolizer", ("*2", "*2"), {}), "plain": "Switched on much less",
             "concise": "Switched on much less.", "sites": [{"evidence": e} for e in ("called", "restored_hom_ref", "no_call")]}

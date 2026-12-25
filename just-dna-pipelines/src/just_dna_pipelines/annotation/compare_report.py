@@ -396,8 +396,14 @@ def _pair_cell(gene: Optional[dict], anchor: str) -> Optional[dict]:
     # The pair beside the result, unless the result's own name already holds it ("APOE ε2/ε4").
     pair = pairs[0] if called and len(pairs) == 1 and pairs[0] not in headline else ""
     plain = str(gene.get("plain") or "") if called else ""
+    # Several results fit: every one of them, never the first alone (the module seat's statin review, 2026-12-25: a
+    # person whose file fits "works at the usual rate" and "cannot be classed" was shown the first only).
+    fitting = [] if called else list(dict.fromkeys(
+        str(x.get("conclusion_concise") or x.get("phenotype") or "").strip() for x in lines if not x.get("not_assessable")))
+    fitting = [f for f in fitting if f]
     return {"headline": plain or headline, "term": headline if plain else "", "called": called, "pair": pair,
-            "concise": "" if plain else str(gene.get("concise") or ""), "anchor": anchor,
+            "concise": "" if plain or len(fitting) > 1 else str(gene.get("concise") or ""),
+            "fitting": fitting if len(fitting) > 1 else [], "anchor": anchor,
             **report_logic.positions_assumed(gene)}
 
 

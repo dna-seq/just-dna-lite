@@ -7,7 +7,9 @@ every solid icon as an SVG path (`scripts/build_icon_paths.py`), and a page carr
 
 from __future__ import annotations
 
+import base64
 import gzip
+import io
 import json
 import re
 from functools import lru_cache
@@ -15,6 +17,7 @@ from pathlib import Path
 from typing import Optional
 
 import yaml
+from PIL import Image
 
 from just_dna_pipelines.module_config import DEFAULT_ICON, _default_config_path, get_module_meta
 
@@ -84,6 +87,34 @@ def manifest_icon(module_dir: Optional[Path]) -> tuple[Optional[str], Optional[s
     """The icon and colour a module's own manifest names."""
     display = manifest_display(module_dir)
     return display.get("icon"), display.get("color")
+
+
+LOGO_NAMES = ("logo.png", "logo.jpg", "logo.jpeg")          # beside the manifest, as discovery looks for it
+_LOGO_PIXELS = 112                                          # twice the size a heading shows it at
+
+
+@lru_cache(maxsize=256)
+def _logo_address(path: Path, size: int, mtime_ns: int) -> str:
+    """The logo, scaled down, as a data address: about 12 kB instead of the file's 80 to 400."""
+    out = io.BytesIO()
+    with Image.open(path) as image:
+        small = image.convert("RGBA")
+        small.thumbnail((_LOGO_PIXELS, _LOGO_PIXELS))
+        small.save(out, "PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode("ascii")
+
+
+def module_logo(module_dir: Optional[Path]) -> Optional[str]:
+    """The module's own logo as a data address (just-dna-curation, 2026-12-25: that file is a module's icon in the
+    report), None without one or when the file is no picture: the drawn icon stands in."""
+    path = next((module_dir / n for n in LOGO_NAMES if (module_dir / n).is_file()), None) if module_dir is not None else None
+    if path is None:
+        return None
+    stat = path.stat()
+    try:
+        return _logo_address(path, stat.st_size, stat.st_mtime_ns)
+    except (OSError, Image.DecompressionBombError):
+        return None
 
 
 # The tabs that are no module's.

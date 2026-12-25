@@ -366,6 +366,8 @@ main.tabs-on :is(h2, h3, h4)[id], main.tabs-on summary[id], main.tabs-on article
    360 px phone's 336, with no way to swipe to its end) wraps inside its own button. */
 .module-icon { height: 1em; width: 1.25em; margin-right: 0.4em; vertical-align: -0.12em; }
 .report-tab .module-icon { margin-right: 0.3em; }
+h2 > .module-logo { height: 1.9em; width: auto; vertical-align: middle; }
+.report-tab .module-logo { height: 1.9em; width: auto; vertical-align: middle; margin: -0.35em 0.3em -0.35em -0.2em; }
 .report-tab[aria-selected="true"] .module-icon { fill: #fff !important; }
 .report-tab { flex: 0 1 auto; max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; border: 1px solid #b8c7d6; background: #fff; color: #243b53; border-radius: 5px; padding: 0.2rem 0.55rem; cursor: pointer; font: inherit; font-size: 0.82rem; line-height: 1.35; }
 main.tabs-on > [hidden] { display: none !important; }
@@ -616,8 +618,9 @@ table.heatmap td.heat-self { background: none; color: #9aa5b1; }
 .heat-swatch { display: inline-block; width: 1.1rem; height: 0.8rem; border-radius: 3px; vertical-align: middle; margin: 0 0.2rem 0 0.5rem; border: 1px solid #d9e2ec; }
 table.gene-pairs tr.pair-gene > td { background: #f4f7fb; border-top: 2px solid #9fb3c8; }
 /* A link to a person's block lands under the sticky tab bar, not behind it. */
-article.trait-module { scroll-margin-top: calc(var(--tabbar-h, 0px) + 0.6rem); }
+#inferred, article.trait-module { scroll-margin-top: calc(var(--tabbar-h, 0px) + 0.6rem); }
 .pair-versions { font-weight: 600; color: #334e68; margin-left: 0.3rem; }
+.pair-fitting { margin: 0.2rem 0 0; padding-left: 1.1rem; font-size: 0.85rem; }
 .pair-undecided { display: inline-block; padding: 0 0.4rem; border-radius: 4px; background: #fff2cc; color: #6b4e00; font-size: 0.82rem; font-weight: 700; }
 /* One score per block, as wide as the page: its chart, then each person's numbers (Anton, 2026-12-24). */
 .score-chart { margin: 0 0 1.4rem; padding: 0.7rem 0.9rem; border: 1px solid var(--line, #d9e2ec); border-radius: 8px; background: #fff; scroll-margin-top: calc(var(--tabbar-h, 0px) + 0.6rem); }
@@ -2347,7 +2350,7 @@ window.addEventListener("scroll", function() {
 {% endmacro %}
 
 {# The module's own icon (`module_icons`), decoration beside its name. Drawings: Font Awesome Free, CC BY 4.0. #}
-{% macro module_icon_svg(icon) %}{% if icon %}<svg class="module-icon" aria-hidden="true" focusable="false" data-icon="{{ icon.name }}" viewBox="0 0 {{ icon.width }} {{ icon.height }}" style="fill:{{ icon.colour }}"><path d="{{ icon.path }}"/></svg>{% endif %}{% endmacro %}
+{% macro module_icon_svg(icon) %}{% if icon and icon.logo %}<img class="module-icon module-logo" alt="" src="{{ icon.logo }}">{% elif icon %}<svg class="module-icon" aria-hidden="true" focusable="false" data-icon="{{ icon.name }}" viewBox="0 0 {{ icon.width }} {{ icon.height }}" style="fill:{{ icon.colour }}"><path d="{{ icon.path }}"/></svg>{% endif %}{% endmacro %}
 {# One <symbol> per assistant is emitted once by `ai_assistant_icon_defs`; every row then
    costs a short <use> reference instead of a repeated path. Inlining the paths per row cost
    about 5 kB a variant - 1 MB of a 206-variant report - for four identical copies of the

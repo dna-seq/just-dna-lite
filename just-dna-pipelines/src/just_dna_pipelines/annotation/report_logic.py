@@ -43,7 +43,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     read_module_provenance,
     scan_module_table,
 )
-from just_dna_pipelines.annotation.module_icons import manifest_icon, module_icon, section_icons
+from just_dna_pipelines.annotation.module_icons import manifest_icon, module_icon, module_logo, section_icons
 from just_dna_pipelines.annotation.module_prs import (
     ancestry_people,
     chip_rows,
@@ -4207,8 +4207,9 @@ def plain_module_title(report_title: str, title: str) -> str:
 
 
 def section_icon(module_name: str, info: Optional[ModuleInfo]) -> dict:
-    """The icon beside a module's heading and in its tab (`module_icons.module_icon`)."""
-    return module_icon(module_name, *manifest_icon(local_module_dir(info)))
+    """What stands beside a module's heading and in its tab: its own ``logo``, else its icon (`module_icons`)."""
+    module_dir = local_module_dir(info)
+    return {**module_icon(module_name, *manifest_icon(module_dir)), "logo": module_logo(module_dir)}
 
 
 def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, str]:
