@@ -1219,7 +1219,7 @@ items:
   where: '3. Algorithm and Implementation: Annotation Modules and Polygenic Scoring'
   line: 193
   status: addressed
-  now: '| Cardio | 2.1.1 | ClinVar pathogenic and likely pathogenic variants in cardiac-disease genes | 61,828 |
+  now: '| Cardio | 2.1.2 | ClinVar pathogenic and likely pathogenic variants in cardiac-disease genes | 61,828 |
     294 | 8,701 | Olga Borysova, Alex Karmazin, Maria Koval, just-dna-seq |'
   why: 'The three ClinVar rows of Table 1 give their size in variants, as the other rows do: Cardio 61,828, Cancer
     72,832, Pathogenic 308,990 (the registry''s counts in module-counts-2026-12-22.md).'
@@ -2192,7 +2192,7 @@ items:
   where: 3.3 Additional Trait Annotation Modules
   line: 281
   status: partly
-  now: Supplementary Table S4, a separate table file, gives for each of the 19 its artifact digest, the authorship
+  now: Supplementary Table S4, a separate table file, gives for each of the 19, and for two further modules of the same namespace that are not installed by default, its artifact digest, the authorship
     its manifest declares, how its variants were chosen, the source databases with their release and every paper
     it cites.
   why: Table 1's caption says where Table S4 is (a separate table file) and what it gives for each of the 19 modules.

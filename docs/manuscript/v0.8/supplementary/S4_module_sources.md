@@ -1,6 +1,6 @@
 # Supplementary Table S4. Module sources
 
-Registry state at 2026-12-22 17:26 UTC, https://module-registry.just-dna.life, namespace `just-dna-seq` (registry 0.39.0, module format 0.12.1). The registry is a live catalogue: modules published or versioned after this time are not described here, and later versions of these modules may differ. Each published version is immutable, so the version and artifact digest below identify exactly the artifact this table was read from.
+Registry state at 2026-12-25 12:36 UTC, https://module-registry.just-dna.life, namespace `just-dna-seq` (registry 0.43.8, module format 0.13.1). The registry is a live catalogue: modules published or versioned after this time are not described here, and later versions of these modules may differ. Each published version is immutable, so the version and artifact digest below identify exactly the artifact this table was read from.
 
 Every value is read from the module's own published files: `manifest.json` (identity, curator, method, publication time, digest), `sources.parquet` (the source databases, with their release where the build recorded one), `studies.parquet` and the lead table (the PubMed IDs each row cites), `literature.parquet` (the DOI PubMed gives for each PMID) and the build log shipped with the module. First author and year come from PubMed (esummary) and are given for every module except the database-derived ones. For those the curated source is the database release; the papers that database links to are counted here and listed in `S4_module_citations.csv`.
 
@@ -10,31 +10,33 @@ Curator types, read from each manifest's method and authorship: **Expert**, meth
 
 | Module | Version | Published | Curator type | Authorship declared | Source database (release) | Lead rows | Study rows | Cited papers |
 |---|---|---|---|---|---|---|---|---|
-| Big Five Personality SNPs (`big_five_personality_snps`) | 3.2.9 | 2026-12-21 | AI-generated | ai-module-creator (created; ai, agent) | NHGRI-EBI GWAS Catalog `GWAS Catalog 2026-08-05` | 4,704 | 2,294 | 24 |
-| Muscle and strength (`bodybuilding`) | 2.0.2 | 2026-12-21 | AI-generated | ai-module-creator (created; ai, agent); claude-opus-5-5 (edited; ai, agent) | EBI/NHGRI GWAS Catalog (release not stated); PGS Catalog (release not stated) | 732 | 249 | 8 |
-| Cancer (`cancer`) | 2.1.1 | 2026-12-21 | Database-derived (ClinVar) | Olga Borysova (created; human_expert); Alex Karmazin (created; human); Maria Koval (created; human); just-dna-seq (edited; human) | ClinVar `clinvar_2026-11-15` | 145,664 | 142,137 | 9,811 |
-| Cardio (`cardio`) | 2.1.1 | 2026-12-21 | Database-derived (ClinVar) | Olga Borysova (created; human_expert); Alex Karmazin (created; human); Maria Koval (created; human); just-dna-seq (edited; human) | ClinVar `clinvar_2026-11-15` | 123,527 | 126,496 | 8,701 |
-| Coronary (`coronary`) | 2.4.3 | 2026-12-21 | Expert selection, rebuilt by an AI agent | Olga Borysova (created; human_expert); AI agent (just-module-creator tooling), 2026 evidence rebuild (edited; ai, agent) | none (literature curation) | 1,026 | 427 | 40 |
-| Your genes and medicines (`drug_response`) | 0.1.1 | 2026-12-21 | AI-generated | claude-opus-5-5 (created; ai, agent) | CPIC `cpic_snapshot_b0ffd4c6f010`; PharmVar `pharmvar_snapshot_56d4125c2ce4` | 60 | 0 | 0 |
-| Eyes and ears (`eyes_ears`) | 0.3.1 | 2026-12-21 | AI-generated | claude-opus-5-5 (created; ai, agent) | none (literature curation) | 1,929 | 1,127 | 8 |
-| Gut, liver and teeth (`gut_liver_teeth`) | 0.3.4 | 2026-12-21 | AI-generated | claude-opus-5-5 (created; ai, agent) | none (literature curation) | 1,788 | 656 | 18 |
-| Lactose Tolerance & Lactase Persistence (`lactose_tolerance`) | 2.0.2 | 2026-12-21 | AI-generated | ai-module-creator (created; ai, agent); claude-opus-5-5 (edited; ai, agent) | none (literature curation) | 18 | 12 | 6 |
-| Lipid Metabolism (`lipidmetabolism`) | 3.0.7 | 2026-12-21 | Expert selection, rebuilt by an AI agent | Olga Borysova (created; human_expert); just-dna-seq rebuild agent (AI-assisted, 2026) (edited; ai, agent); claude-opus-5-5 (edited; ai, agent) | none (literature curation) | 3,183 | 1,181 | 11 |
-| Longevity genetics (`longevitymap`) | 3.0.2 | 2026-12-21 | AI-generated | claude-opus-5-5 (created; ai, agent) | none (literature curation) | 513 | 697 | 54 |
-| Pathogenic (`pathogenic`) | 2.0.1 | 2026-12-21 | Database-derived (ClinVar) | just-dna-seq (created; human, ai) | ClinVar `clinvar_2026-06-27` | 618,633 | 626,088 | 51,758 |
-| Pharmacogenomics (`pharmgkb`) | 1.0.4 | 2026-12-21 | Database-derived (ClinPGx) | just-dna-seq (created; human, ai) | ClinPGx `clinpgx_2025-07-05` | 1,531 | 0 | 0 |
-| Skin and looks (`skin_looks`) | 0.4.4 | 2026-12-21 | Authorship not stated | none stated | none (literature curation) | 1,047 | 656 | 10 |
-| Sleep, rhythm and quirks (`sleep_rhythm_quirks`) | 1.0.9 | 2026-12-21 | Authorship not stated | none stated | none (literature curation) | 1,155 | 642 | 8 |
-| Statin response genetics (`statin_response`) | 0.2.2 | 2026-12-21 | AI-generated | claude-opus-5 (created; ai, agent); claude-opus-5-5 (edited; ai, agent) | CPIC `cpic_snapshot_b0ffd4c6f010` | 27 | 16 | 11 |
-| Superhuman (`superhuman`) | 2.4.4 | 2026-12-21 | Expert | none stated | none (literature curation) | 105 | 74 | 29 |
-| Thrombophilia (`thrombophilia`) | 3.0.3 | 2026-12-21 | Expert selection, rebuilt by an AI agent | Olga Borysova (created; human, human_expert); ai-agent:module-rebuild-2026 (edited; ai, agent); claude-opus-5-5 (edited; ai, agent) | none (literature curation) | 666 | 238 | 14 |
-| VO2 Max (`vo2max`) | 3.0.2 | 2026-12-21 | Expert selection, rebuilt by an AI agent | Olga Borysova (created; human, human_expert); ai-agent (2026 rebuild, just-module-creator) (edited; ai, agent); claude-opus-5-5 (edited; ai, agent) | none (literature curation) | 456 | 166 | 11 |
+| Big Five Personality SNPs (`big_five_personality_snps`) | 3.2.10 | 2026-12-23 | AI-generated | ai-module-creator (created; ai, agent) | NHGRI-EBI GWAS Catalog `GWAS Catalog 2026-08-05` | 4,704 | 2,294 | 24 |
+| Muscle and strength (`bodybuilding`) | 2.0.3 | 2026-12-23 | AI-generated | ai-module-creator (created; ai, agent); claude-opus-5-5 (edited; ai, agent) | EBI/NHGRI GWAS Catalog (release not stated); PGS Catalog (release not stated) | 732 | 249 | 8 |
+| Bones, joints and pain (`bones_joints_pain`) | 0.1.0 | 2026-12-24 | Authorship not stated | none stated | none (literature curation) | 2,295 | 1,098 | 13 |
+| Cancer (`cancer`) | 2.1.2 | 2026-12-23 | Database-derived (ClinVar) | Olga Borysova (created; human_expert); Alex Karmazin (created; human); Maria Koval (created; human); just-dna-seq (edited; human) | ClinVar `clinvar_2026-11-15` | 145,664 | 142,137 | 9,811 |
+| Cardio (`cardio`) | 2.1.2 | 2026-12-23 | Database-derived (ClinVar) | Olga Borysova (created; human_expert); Alex Karmazin (created; human); Maria Koval (created; human); just-dna-seq (edited; human) | ClinVar `clinvar_2026-11-15` | 123,527 | 126,496 | 8,701 |
+| Thinking, memory and schooling (`cognitive_intelligence`) | 3.0.1 | 2026-12-24 | AI-generated | ai-module-creator (created; ai, agent) | NHGRI-EBI GWAS Catalog `GWAS Catalog 2026-08-04` | 75 | 46 | 16 |
+| Coronary (`coronary`) | 2.4.4 | 2026-12-23 | Expert selection, rebuilt by an AI agent | Olga Borysova (created; human_expert); AI agent (just-module-creator tooling), 2026 evidence rebuild (edited; ai, agent) | none (literature curation) | 1,026 | 427 | 40 |
+| Your genes and medicines (`drug_response`) | 0.1.2 | 2026-12-23 | AI-generated | claude-opus-5-5 (created; ai, agent) | CPIC `cpic_snapshot_b0ffd4c6f010`; PharmVar `pharmvar_snapshot_56d4125c2ce4` | 60 | 0 | 0 |
+| Eyes and ears (`eyes_ears`) | 0.3.2 | 2026-12-23 | AI-generated | claude-opus-5-5 (created; ai, agent) | none (literature curation) | 1,929 | 1,127 | 8 |
+| Gut, liver and teeth (`gut_liver_teeth`) | 0.3.5 | 2026-12-23 | AI-generated | claude-opus-5-5 (created; ai, agent) | none (literature curation) | 1,788 | 656 | 18 |
+| Lactose Tolerance & Lactase Persistence (`lactose_tolerance`) | 2.0.3 | 2026-12-23 | AI-generated | ai-module-creator (created; ai, agent); claude-opus-5-5 (edited; ai, agent) | none (literature curation) | 18 | 12 | 6 |
+| Lipid Metabolism (`lipidmetabolism`) | 3.0.8 | 2026-12-23 | Expert selection, rebuilt by an AI agent | Olga Borysova (created; human_expert); just-dna-seq rebuild agent (AI-assisted, 2026) (edited; ai, agent); claude-opus-5-5 (edited; ai, agent) | none (literature curation) | 3,183 | 1,181 | 11 |
+| Longevity genetics (`longevitymap`) | 3.0.3 | 2026-12-23 | AI-generated | claude-opus-5-5 (created; ai, agent) | none (literature curation) | 513 | 697 | 54 |
+| Pathogenic (`pathogenic`) | 2.0.2 | 2026-12-23 | Database-derived (ClinVar) | just-dna-seq (created; human, ai) | ClinVar `clinvar_2026-06-27` | 618,633 | 626,088 | 51,758 |
+| Pharmacogenomics (`pharmgkb`) | 1.0.5 | 2026-12-23 | Database-derived (ClinPGx) | just-dna-seq (created; human, ai) | ClinPGx `clinpgx_2025-07-05` | 1,531 | 0 | 0 |
+| Skin and looks (`skin_looks`) | 0.4.6 | 2026-12-24 | Authorship not stated | none stated | none (literature curation) | 1,278 | 733 | 11 |
+| Sleep, rhythm and quirks (`sleep_rhythm_quirks`) | 1.0.11 | 2026-12-24 | Authorship not stated | none stated | none (literature curation) | 1,155 | 642 | 8 |
+| Statin response genetics (`statin_response`) | 0.3.0 | 2026-12-23 | AI-generated | claude-opus-5 (created; ai, agent); claude-opus-5-5 (edited; ai, agent) | CPIC `cpic_snapshot_b0ffd4c6f010` | 27 | 21 | 11 |
+| Superhuman (`superhuman`) | 2.4.5 | 2026-12-23 | Expert | none stated | none (literature curation) | 105 | 74 | 29 |
+| Thrombophilia (`thrombophilia`) | 3.0.4 | 2026-12-23 | Expert selection, rebuilt by an AI agent | Olga Borysova (created; human, human_expert); ai-agent:module-rebuild-2026 (edited; ai, agent); claude-opus-5-5 (edited; ai, agent) | none (literature curation) | 666 | 238 | 14 |
+| VO2 Max (`vo2max`) | 3.0.3 | 2026-12-23 | Expert selection, rebuilt by an AI agent | Olga Borysova (created; human, human_expert); ai-agent (2026 rebuild, just-module-creator) (edited; ai, agent); claude-opus-5-5 (edited; ai, agent) | none (literature curation) | 456 | 166 | 11 |
 
 ## Big Five Personality SNPs (`big_five_personality_snps`)
 
 Common DNA variants associated with the five broad personality traits (extraversion, agreeableness, conscientiousness, neuroticism, openness), from the lead variants of Schwaba et al. 2026 (Nature, PMID 42686911), with the earlier module's neuroticism-related variants (worry, loneliness, wellbeing, mood instability) re-read against their own GWAS. Each row shows direction and evidence tier only; no per-variant weights. Every effect is tiny and says nothing useful about one person.
 
-- **Version** 3.2.9, published 2026-12-21 15:32 UTC; artifact `sha256:72810e957ee02990650580921792f8eca5cdf1b83e876c0916d0aa2ec146f70c`.
+- **Version** 3.2.10, published 2026-12-23 21:19 UTC; artifact `sha256:7ccf7a843041c9f272b3111095864e0c8bc0cca09da8972c71303f6d13841180`.
 - **Curator type** AI-generated (manifest curator `just-dna-curation curator seat`, method `lead variants of Schwaba 2026 (PMID 42686911), legacy variants re-read against their own GWAS`; authorship kinds ['agent', 'ai']; annotation layer from NHGRI-EBI GWAS Catalog).
 - **Authorship declared** ai-module-creator (created; ai, agent).
 - **Built from** no build log in the artifact.
@@ -73,7 +75,7 @@ Common DNA variants associated with the five broad personality traits (extravers
 
 DNA spots linked to lean mass of the arms and legs, to grip strength and to being a power athlete. Every effect is tiny; training, food, age and sex matter far more. Not a talent test, not a training plan, not a diagnosis.
 
-- **Version** 2.0.2, published 2026-12-21 15:30 UTC; artifact `sha256:2280224017b0bb409ec10231d263d7cf476206a98b9ea3548119536cc516b6cf`.
+- **Version** 2.0.3, published 2026-12-23 21:17 UTC; artifact `sha256:2866586b029bde5e244187207b691a14ea6201de95b9dc041f12eb6d27232c62`.
 - **Curator type** AI-generated (manifest curator `ai-module-creator`, method `literature-review`; authorship kinds ['agent', 'ai']; annotation layer from EBI/NHGRI GWAS Catalog, PGS Catalog).
 - **Authorship declared** ai-module-creator (created; ai, agent); claude-opus-5-5 (edited; ai, agent).
 - **Built from** no build log in the artifact.
@@ -92,11 +94,39 @@ DNA spots linked to lean mass of the arms and legs, to grip strength and to bein
 | Su W | 2025 | 41574190 | 10.3389/fphys.2025.1733458 | 2 |
 | Fernández-Lorenzo S | 2026 | 42931598 | 10.3390/sports14100461 | 1 |
 
+## Bones, joints and pain (`bones_joints_pain`)
+
+Spots in the DNA tied to painful joints, long-lasting back pain, migraine headaches, a squeezed nerve at the wrist, broken bones at any site and at the forearm and hip, pain in several places at once, a weak grip in later life, how many health problems add up with age, a finger that catches or locks, and fingers that slowly curl into the palm. Each one is read from the largest published study of that condition, and almost every effect is small.
+
+- **Version** 0.1.0, published 2026-12-24 02:07 UTC; artifact `sha256:27a774816b6178d6c88b97a7dc9d7efaa3a9d7bfbbdd113525a7b299a41b05a2`.
+- **Curator type** Authorship not stated (manifest curator `ai-module-creator`, method `literature-review`; authorship kinds none).
+- **Authorship declared** none stated.
+- **Built from** no build log in the artifact.
+- **Databases by layer** ClinVar (resolution layer, public-domain, release `clinvar_2026-11-15`); dbSNP (resolution layer, public-domain, release not stated); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`).
+- **Curation** Not in the default set. For each of eleven conditions (osteoarthritis at any joint, the hip and the knee; long-lasting back pain; migraine; carpal tunnel syndrome; a broken bone at any site, the forearm and the hip; pain at several body sites; a frailty count; a weak grip in later life; trigger finger; Dupuytren's disease), each lead variant that the source study calls independent is one row. Tier A is a lead that replicated in the paper's own replication sample or in a later study with no sample overlap, with the same allele and direction; tier B a lead significant in the source study alone; one row is tier S (an odds ratio of at least 2 with a replication). The effect allele is the one the paper prints. Seventeen insertions and deletions are keyed by position because one rs number names several events there (ModuleReadme).
+- **Counts** 2,295 `weights` rows, 765 variants, 661 genes; 1,098 study rows citing 13 distinct PubMed IDs (0 with a DOI).
+
+| First author | Year | PMID | DOI | Rows citing |
+|---|---|---|---|---|
+| Johnston KJA | 2019 | 31194737 |  | 39 |
+| Morris JA | 2019 | 30598549 |  | 28 |
+| Atkins JL | 2021 | 34431594 |  | 28 |
+| Jones G | 2021 | 33510174 |  | 15 |
+| Hautakangas H | 2022 | 35115687 |  | 119 |
+| Nethander M | 2022 | 36260985 |  | 5 |
+| Patel B | 2022 | 36043126 |  | 7 |
+| Skuladottir AT | 2022 | 35332129 |  | 51 |
+| Nethander M | 2023 | 37919453 |  | 100 |
+| Riesmeijer SA | 2024 | 38172110 |  | 163 |
+| Hatzikotoulas K | 2025 | 40205036 |  | 331 |
+| Stanaway IB | 2025 | 39934103 |  | 140 |
+| Gasperi M | 2026 | 41420111 |  | 72 |
+
 ## Cancer (`cancer`)
 
 Pathogenic variants in cancer-predisposition genes (ClinVar gene panel).
 
-- **Version** 2.1.1, published 2026-12-21 16:08 UTC; artifact `sha256:9e15abeb8db8d55a3941a5581d6003c6a4d0e4ad73b32cbc655dd08022ca6dde`.
+- **Version** 2.1.2, published 2026-12-23 21:49 UTC; artifact `sha256:13834caeb42e3c9cfd61eaca79eaeb6106daeb3e7b07f6d62e20fb4c3e9c21e3`.
 - **Curator type** Database-derived (ClinVar) (rows drafted from ClinVar; manifest curator `just-dna-seq`, method `clinvar-aggregate`; authorship kinds ['human', 'human_expert']; annotation layer from ClinVar).
 - **Authorship declared** Olga Borysova (created; human_expert); Alex Karmazin (created; human); Maria Koval (created; human); just-dna-seq (edited; human).
 - **Built from** no build log in the artifact.
@@ -109,7 +139,7 @@ The 9,811 PubMed IDs are the source database's own literature links, transcribed
 
 Pathogenic variants in cardiac-disease genes (ClinVar gene panel).
 
-- **Version** 2.1.1, published 2026-12-21 16:05 UTC; artifact `sha256:1c9130ed012d49869236039b10c2c18f2a5c86047ece2e16d0a2859df5fb3ced`.
+- **Version** 2.1.2, published 2026-12-23 21:55 UTC; artifact `sha256:e0abe489647f735a9bf35b34c697d9eef20702554ef005a8b746c7484556c8e2`.
 - **Curator type** Database-derived (ClinVar) (rows drafted from ClinVar; manifest curator `just-dna-seq`, method `clinvar-aggregate`; authorship kinds ['human', 'human_expert']; annotation layer from ClinVar).
 - **Authorship declared** Olga Borysova (created; human_expert); Alex Karmazin (created; human); Maria Koval (created; human); just-dna-seq (edited; human).
 - **Built from** no build log in the artifact.
@@ -118,11 +148,42 @@ Pathogenic variants in cardiac-disease genes (ClinVar gene panel).
 
 The 8,701 PubMed IDs are the source database's own literature links, transcribed as the release gives them and not checked here; see `S4_module_citations.csv`.
 
+## Thinking, memory and schooling (`cognitive_intelligence`)
+
+Spots in the DNA tied to scores on tests of thinking and reasoning, to remembering events, and to how long people stayed in education, each read from a large published study of that measure. Every effect is small, and none of them tells a person how well they think. A research preview.
+
+- **Version** 3.0.1, published 2026-12-24 23:51 UTC; artifact `sha256:1d709a9cb138fe04e810661126af487ef62623bb0a5555b242ebef144003c5b9`.
+- **Curator type** AI-generated (manifest curator `just-dna-seq`, method `literature-review`; authorship kinds ['agent', 'ai']; annotation layer from NHGRI-EBI GWAS Catalog).
+- **Authorship declared** ai-module-creator (created; ai, agent).
+- **Built from** no build log in the artifact.
+- **Databases by layer** ClinVar (resolution layer, public-domain, release `clinvar_2026-11-29`); Derived from NCBI's ClinVar. If you use or redistribute these data (resolution layer, CC0-1.0, release `clinvar_gkm_2026-11-29`); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`); NHGRI-EBI GWAS Catalog (annotation layer, EMBL-EBI terms of use, release `GWAS Catalog 2026-08-04`); PubMed (literature layer, public-domain, release `PubMed 2026-08-04`).
+- **Curation** Not in the default set; the README calls it a research preview. A rewrite of the module once published as "Cognitive & Intelligence": seven of its eight earlier single-gene rows were dropped because the cited papers did not measure what the rows claimed, and 24 rows from large genome-wide studies of test scores, of remembering events and of years in education took their place. Tier A is genome-wide significant and repeated in an independent sample (2 rows), tier B genome-wide significant in one scan (22 rows), tier E a pooled candidate-gene finding (1 row) (ModuleReadme).
+- **Counts** 75 `weights` rows, 25 variants, 25 genes; 46 study rows citing 16 distinct PubMed IDs (16 with a DOI).
+
+| First author | Year | PMID | DOI | Rows citing |
+|---|---|---|---|---|
+| Milnik A | 2012 | 23065961 | 10.1002/ajmg.b.32101 | 2 |
+| Ramanan VK | 2015 | 25385369 | 10.1038/mp.2014.142 | 2 |
+| Davies G | 2018 | 29844566 | 10.1038/s41467-018-04362-x | 2 |
+| Lee JJ | 2018 | 30038396 | 10.1038/s41588-018-0147-3 | 5 |
+| Savage JE | 2018 | 29942086 | 10.1038/s41588-018-0152-6 | 5 |
+| Hill WD | 2019 | 29326435 | 10.1038/s41380-017-0001-5 | 1 |
+| Demange PA | 2021 | 33414549 | 10.1038/s41588-020-00754-2 | 1 |
+| de la Fuente J | 2021 | 32895543 | 10.1038/s41562-020-00936-2 | 2 |
+| Kulminski AM | 2022 | 34743297 | 10.1007/s11357-021-00484-1 | 1 |
+| Lahti J | 2022 | 35974141 | 10.1038/s41380-022-01710-8 | 3 |
+| Okbay A | 2022 | 35361970 | 10.1038/s41588-022-01016-z | 6 |
+| Kang M | 2023 | 37349795 | 10.1186/s13024-023-00633-4 | 1 |
+| Soo CC | 2023 | 36973338 | 10.1038/s42003-023-04636-1 | 1 |
+| Williams CM | 2023 | 36378351 | 10.1007/s10519-022-10127-6 | 1 |
+| Archer DB | 2024 | 37985223 | 10.1002/alz.13508 | 5 |
+| Schoeler T | 2025 | 40374629 | 10.1038/s41467-025-59383-0 | 8 |
+
 ## Coronary (`coronary`)
 
 Coronary artery disease is the narrowing of the heart's own arteries by fatty plaque, which can cause chest pain (angina) or a heart attack. This module shows DNA spots that went with slightly higher or lower odds of it in large studies; each is an association, not a diagnosis. Blood pressure, cholesterol, smoking, diabetes and family history matter far more.
 
-- **Version** 2.4.3, published 2026-12-21 15:33 UTC; artifact `sha256:3d2f7edfea5fd86d969307ebe0f0d17222c816975104ec37e76be4e569951637`.
+- **Version** 2.4.4, published 2026-12-23 21:19 UTC; artifact `sha256:52a9fe18ce49a399c15d9c55101c625e06d4bde29cbc912a33dc4bcf8e1a8c3e`.
 - **Curator type** Expert selection, rebuilt by an AI agent (manifest curator `just-dna-seq`, method `expert-curated`; authorship kinds ['agent', 'ai', 'human_expert']).
 - **Authorship declared** Olga Borysova (created; human_expert); AI agent (just-module-creator tooling), 2026 evidence rebuild (edited; ai, agent).
 - **Built from** no build log in the artifact.
@@ -177,7 +238,7 @@ Coronary artery disease is the narrowing of the heart's own arteries by fatty pl
 
 How inherited differences in genes that switch medicines on or clear them change what a named medicine does, read as pairs of gene versions and the CPIC prescribing guideline. First release: clopidogrel and CYP2C19. Each medicine is its own answer; nothing here tells anyone to start, stop or change a medicine.
 
-- **Version** 0.1.1, published 2026-12-21 15:35 UTC; artifact `sha256:b52f298a300ba1ef9d82efcb5edb145a0f3e1a03419d43152d8145de399a2fee`.
+- **Version** 0.1.2, published 2026-12-23 21:21 UTC; artifact `sha256:b52f298a300ba1ef9d82efcb5edb145a0f3e1a03419d43152d8145de399a2fee`.
 - **Curator type** AI-generated (manifest curator `just-dna-seq`, method `clinical-guideline`; authorship kinds ['agent', 'ai']; annotation layer from CPIC, PharmVar).
 - **Authorship declared** claude-opus-5-5 (created; ai, agent).
 - **Built from** no build log in the artifact.
@@ -191,7 +252,7 @@ No row of this artifact cites a PubMed ID; its evidence is the database release 
 
 DNA spots linked to glaucoma, Fuchs dystrophy, keratoconus and the thickness of the cornea, and to two ear and balance conditions, otosclerosis and vertigo. Two spots have a large effect, the rest small ones. An eye or ear check, not DNA, finds these conditions.
 
-- **Version** 0.3.1, published 2026-12-21 15:35 UTC; artifact `sha256:da262c32d7bc042504bc235b4137a665809bc39fcb5519e4711db1695b31c956`.
+- **Version** 0.3.2, published 2026-12-23 21:23 UTC; artifact `sha256:6d6b395a91f2e176a41bb0a242821a398df222ce234c6a3d9da2f42e07779cf2`.
 - **Curator type** AI-generated (manifest curator `just-dna-seq`, method `gwas-lead`; authorship kinds ['agent', 'ai']).
 - **Authorship declared** claude-opus-5-5 (created; ai, agent).
 - **Built from** no build log in the artifact.
@@ -214,7 +275,7 @@ DNA spots linked to glaucoma, Fuchs dystrophy, keratoconus and the thickness of 
 
 Fifteen traits of the gut, gullet, liver and teeth, from haemorrhoids and gallstones to liver fat, bilirubin and tooth decay. Every effect but a few is small, and diet, weight, alcohol and dental care matter far more. A doctor or dentist, not DNA, diagnoses these.
 
-- **Version** 0.3.4, published 2026-12-21 15:37 UTC; artifact `sha256:ef52ee7db5bbe73e51a45f806643a76ac3a48d5f6a8028d351413f32a2edd601`.
+- **Version** 0.3.5, published 2026-12-23 21:24 UTC; artifact `sha256:80fcfacc76cf609c5685215033645f8375318eb6be376f04c848ba5da789e7a0`.
 - **Curator type** AI-generated (manifest curator `just-dna-seq`, method `gwas-lead`; authorship kinds ['agent', 'ai']).
 - **Authorship declared** claude-opus-5-5 (created; ai, agent).
 - **Built from** no build log in the artifact.
@@ -247,7 +308,7 @@ Fifteen traits of the gut, gullet, liver and teeth, from haemorrhoids and gallst
 
 Whether your DNA keeps the milk-sugar enzyme lactase working in adults, read from the European variant and four African and Arabian ones. Strongly inherited. It predicts the enzyme, not how milk makes you feel. Where your genome file does not list a spot, the result is inferred as the reference version, not read. Not a diagnosis.
 
-- **Version** 2.0.2, published 2026-12-21 15:37 UTC; artifact `sha256:46c2118a92cde99166e4bf915c26fed52788ee89ea9d2dbd23a280a27b2b865f`.
+- **Version** 2.0.3, published 2026-12-23 21:25 UTC; artifact `sha256:e65c2e727b781f5bb68d485884c74884342c84f5f16c2ce15923efdd7c19836c`.
 - **Curator type** AI-generated (manifest curator `ai-module-creator`, method `literature-review`; authorship kinds ['agent', 'ai']).
 - **Authorship declared** ai-module-creator (created; ai, agent); claude-opus-5-5 (edited; ai, agent).
 - **Built from** no build log in the artifact.
@@ -268,7 +329,7 @@ Whether your DNA keeps the milk-sugar enzyme lactase working in adults, read fro
 
 Read first: the Lp(a) spots lie close together in one gene and share one signal, so never add their effects up. DNA spots linked to LDL and HDL cholesterol, triglycerides and lipoprotein(a), grouped by trait, with the strong PCSK9, APOC3 and LPA changes, whose figures are for the study's carriers. Most spots move a level only a little. A blood test shows your actual level. Not a diagnosis.
 
-- **Version** 3.0.7, published 2026-12-21 15:41 UTC; artifact `sha256:8628840528ac0f81db295c0c4f2b8bd979405520cce322325d25c99894fc9c42`.
+- **Version** 3.0.8, published 2026-12-23 21:29 UTC; artifact `sha256:e8b5e87eb2d0a86a2382682926d624560f8adf51abb5d2e515c8872bbf3fe1ea`.
 - **Curator type** Expert selection, rebuilt by an AI agent (manifest curator `just-dna-seq`, method `expert-curated`; authorship kinds ['agent', 'ai', 'human_expert']).
 - **Authorship declared** Olga Borysova (created; human_expert); just-dna-seq rebuild agent (AI-assisted, 2026) (edited; ai, agent); claude-opus-5-5 (edited; ai, agent).
 - **Built from** no build log in the artifact.
@@ -294,7 +355,7 @@ Read first: the Lp(a) spots lie close together in one gene and share one signal,
 
 Variants linked to lifespan and healthy ageing, each graded by evidence tier: A, well established (genome-wide significant and independently replicated); B, likely (genome-wide significant, replication missing or partial); C, early evidence (suggestive, or replicated only in small studies, or a preprint); D, not supported (a candidate finding with no adequate replication, or contradicted).
 
-- **Version** 3.0.2, published 2026-12-21 15:41 UTC; artifact `sha256:7f0e52569fa69154e9cac031ab5345cd582f6df20078b8a1dac996e5a2864aa2`.
+- **Version** 3.0.3, published 2026-12-23 21:29 UTC; artifact `sha256:5250e0e8d4bb5a7e52425e801d4490f0c7ec678c49b95bf57c978fa9f25a289c`.
 - **Curator type** AI-generated (manifest curator `just-dna-seq`, method `literature-curated, evidence-tiered`; authorship kinds ['agent', 'ai']).
 - **Authorship declared** claude-opus-5-5 (created; ai, agent).
 - **Built from** no build log in the artifact.
@@ -363,7 +424,7 @@ Variants linked to lifespan and healthy ageing, each graded by evidence tier: A,
 
 Genome-wide ClinVar pathogenic / likely-pathogenic variant flag.
 
-- **Version** 2.0.1, published 2026-12-21 16:24 UTC; artifact `sha256:aaeab46eee1867882e150be0a06e5f776033afb25ef695646e9aefde72a08c15`.
+- **Version** 2.0.2, published 2026-12-23 22:12 UTC; artifact `sha256:c7b4fa0052b3a21604ad1ab0786cfc70d08f140857d7badc556bf71c855e029d`.
 - **Curator type** Database-derived (ClinVar) (rows drafted from ClinVar; manifest curator `just-dna-seq`, method `clinvar-aggregate`; authorship kinds ['ai', 'human']; annotation layer from ClinVar).
 - **Authorship declared** just-dna-seq (created; human, ai).
 - **Built from** no build log in the artifact.
@@ -376,7 +437,7 @@ The 51,758 PubMed IDs are the source database's own literature links, transcribe
 
 Drug response by genotype, from the ClinPGx (PharmGKB) clinical annotations at evidence levels 1A/1B/2A/2B.
 
-- **Version** 1.0.4, published 2026-12-21 15:56 UTC; artifact `sha256:6260ea6d82995c2c3942b0fbb08af13aba7f239f042922e1305e826d4973a5ab`.
+- **Version** 1.0.5, published 2026-12-23 21:45 UTC; artifact `sha256:6260ea6d82995c2c3942b0fbb08af13aba7f239f042922e1305e826d4973a5ab`.
 - **Curator type** Database-derived (ClinPGx) (rows drafted from ClinPGx; manifest curator `ai-module-creator`, method `literature-review`; authorship kinds ['ai', 'human']; annotation layer from ClinPGx).
 - **Authorship declared** just-dna-seq (created; human, ai).
 - **Built from** no build log in the artifact.
@@ -387,15 +448,15 @@ No row of this artifact cites a PubMed ID; its evidence is the database release 
 
 ## Skin and looks (`skin_looks`)
 
-Common DNA variants linked to how skin, hair and eyes look and to some skin conditions: eye colour, hair colour, red hair, tanning, skin colour, eczema, acne, hand eczema and melanoma, each from the largest genome-wide study found. Most effects are small. Melanoma and eczema results say whether odds are higher or lower, never that you have or will get the condition. Not a diagnosis.
+Common DNA variants linked to how skin, hair and eyes look and to some skin conditions: eye colour, hair colour, red hair, tanning, skin colour, eczema, acne, hand eczema, melanoma and the rough, scaly patches years of sun leave on the skin, each from the largest genome-wide study found. Most effects are small. Melanoma and eczema results say whether odds are higher or lower, never that you have or will get the condition. Not a diagnosis.
 
-- **Version** 0.4.4, published 2026-12-21 15:57 UTC; artifact `sha256:dc1f72b472b0bb5b5c36a8207a2f9815d62df541cd361adda3cadf991af33898`.
+- **Version** 0.4.6, published 2026-12-24 23:29 UTC; artifact `sha256:b6be1e39158748b2bc7a0105816db72a8854a2cbbc39571dce1bed825b226f93`.
 - **Curator type** Authorship not stated (manifest curator `just-dna-curation curator seat`, method `lead variants of the source GWAS, read from its own tables`; authorship kinds none).
 - **Authorship declared** none stated.
 - **Built from** no build log in the artifact.
-- **Databases by layer** ClinVar (resolution layer, public-domain, release `clinvar_2026-12-08`); Derived from NCBI's ClinVar. If you use or redistribute these data (resolution layer, CC0-1.0, release `clinvar_gkm_2026-11-29`); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`).
-- **Curation** For each trait, the lead variants of one source study, read from the study's own tables: eye colour (Simcoe et al. 2021, PMID 33692100), hair colour (Hysi et al. 2018, PMID 29662168), red hair, tanning response, skin colour in Europeans and skin lightness in East Asians, atopic dermatitis, acne, hand eczema and melanoma. Rows are graded tier A or B; for eye colour, tier A means the lead replicated in the paper's own independent sample (ModuleReadme).
-- **Counts** 1,047 `weights` rows, 349 variants, 297 genes; 656 study rows citing 10 distinct PubMed IDs (10 with a DOI).
+- **Databases by layer** ClinVar (resolution layer, public-domain, release `clinvar_2026-11-15`); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`).
+- **Curation** For each trait, the lead variants of one source study, read from the study's own tables: eye colour (Simcoe et al. 2021, PMID 33692100), hair colour (Hysi et al. 2018, PMID 29662168), red hair, tanning response, skin colour in Europeans and skin lightness in East Asians, atopic dermatitis, acne, hand eczema, melanoma and, from version 0.4.6, actinic keratosis (77 variants of Eecen 2026; twelve further places of that study are shown under another trait of the module and not repeated). Rows are graded tier A or B; for eye colour and actinic keratosis, tier A means the lead held when tested again in an independent sample (ModuleReadme).
+- **Counts** 1,278 `weights` rows, 426 variants, 359 genes; 733 study rows citing 11 distinct PubMed IDs (10 with a DOI).
 
 | First author | Year | PMID | DOI | Rows citing |
 |---|---|---|---|---|
@@ -409,16 +470,17 @@ Common DNA variants linked to how skin, hair and eyes look and to some skin cond
 | Kim B | 2024 | 38849341 | 10.1038/s41467-024-49031-4 | 29 |
 | Rosenberg FM | 2024 | 38924601 | 10.1111/cod.14619 | 1 |
 | Teder-Laving M | 2024 | 36922633 | 10.1038/s41431-023-01326-8 | 23 |
+| Eecen CMW | 2026 | 43218619 |  | 77 |
 
 ## Sleep, rhythm and quirks (`sleep_rhythm_quirks`)
 
-Common DNA variants associated with everyday traits of sleep, timing and small oddities (daytime napping, insomnia symptoms, restless legs, walking pace, musical beat synchronization, left-handedness and ambidexterity, reaction time variability), each from the lead variants of the largest genome-wide study of that trait. Each row shows direction and evidence tier only; no per-variant weights. Every effect is small; not a diagnosis.
+How often you nap, how well you sleep, restless legs, how fast you walk, whether you can clap in time, which hand you write with and how steady your reactions are, each read from the largest study of that trait. Most of these traits are people describing themselves. Every effect is small, and none of them is a diagnosis.
 
-- **Version** 1.0.9, published 2026-12-21 15:58 UTC; artifact `sha256:482826740484063001696de5851ffedffc2138add6d26d026b5e2a30b53683d1`.
+- **Version** 1.0.11, published 2026-12-24 22:52 UTC; artifact `sha256:a23978920ebe3d266d5d6baadc08decf573e39b7e7a583803c46082e1f30edf3`.
 - **Curator type** Authorship not stated (manifest curator `just-dna-curation curator seat`, method `lead variants of each trait's source GWAS, read from its own tables`; authorship kinds none).
 - **Authorship declared** none stated.
 - **Built from** no build log in the artifact.
-- **Databases by layer** ClinVar (resolution layer, public-domain, release `clinvar_2026-12-08`); Derived from NCBI's ClinVar. If you use or redistribute these data (resolution layer, CC0-1.0, release `clinvar_gkm_2026-11-29`); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`).
+- **Databases by layer** ClinVar (resolution layer, public-domain, release `clinvar_2026-11-15`); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`).
 - **Curation** For each trait, the genome-wide significant independent lead variants (P < 5e-8) of the largest study of that trait, read from the study's own tables: daytime napping, insomnia symptoms, restless legs, walking pace, keeping time to a musical beat, handedness and the variability of reaction time. A lead that replicated in an independent sample is tier A, a lead significant in its source study only tier B, and a suggestive lead the study lists tier C (ModuleReadme).
 - **Counts** 1,155 `weights` rows, 385 variants, 356 genes; 642 study rows citing 8 distinct PubMed IDs (8 with a DOI).
 
@@ -435,15 +497,15 @@ Common DNA variants associated with everyday traits of sleep, timing and small o
 
 ## Statin response genetics (`statin_response`)
 
-Inherited variants that change how much statin reaches the blood, how likely muscle symptoms are, and how far LDL cholesterol falls, in three separate groups. The SLCO1B1 and ABCG2 results follow the CPIC prescribing guideline; the LDL-lowering findings are research only. Nothing here decides whether to take or change a statin.
+Inherited variants that change how much statin reaches the blood, how likely muscle symptoms are, how quickly the body clears fluvastatin, and how far LDL cholesterol falls. The SLCO1B1, ABCG2 and CYP2C9 results follow the prescribing guideline of the international group that writes them (CPIC); the LDL-lowering findings are research only. Nothing here decides whether to take or change a statin.
 
-- **Version** 0.2.2, published 2026-12-21 16:00 UTC; artifact `sha256:baa114899b92b6bcdd248c4834beae8cc301e8467608a446a5c4792beb875d9d`.
+- **Version** 0.3.0, published 2026-12-23 22:07 UTC; artifact `sha256:5ce962830cb422b8043d030b4a6978250753e3eb89ae7f78a47b4fce0e4cb804`.
 - **Curator type** AI-generated (manifest curator `just-dna-seq`, method `literature-review`; authorship kinds ['agent', 'ai']; annotation layer from CPIC).
 - **Authorship declared** claude-opus-5 (created; ai, agent); claude-opus-5-5 (edited; ai, agent).
 - **Built from** no build log in the artifact.
-- **Databases by layer** ClinVar (resolution layer, public-domain, release `clinvar_2026-12-08`); Derived from NCBI's ClinVar. If you use or redistribute these data (resolution layer, CC0-1.0, release `clinvar_gkm_2026-11-29`); CPIC (annotation layer, CC-BY-SA-4.0, release `cpic_snapshot_b0ffd4c6f010`); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`).
-- **Curation** Nine variants in three sections (muscle symptoms, statin blood levels, LDL lowering). Three sit in a gene and statin pair on which the CPIC guideline acts (PMID 35152405), five are exploratory findings with no guideline behind them, and one (KIF6) is carried as a settled negative result. Beside them the module carries CPIC's SLCO1B1 star-allele tables as published (ModuleReadme).
-- **Counts** 27 `weights` rows, 9 variants, 7 genes; 16 study rows citing 11 distinct PubMed IDs (11 with a DOI).
+- **Databases by layer** ClinVar (resolution layer, public-domain, release not stated); Derived from NCBI's ClinVar. If you use or redistribute these data (resolution layer, CC0-1.0, release `clinvar_gkm_2026-11-29`); CPIC (annotation layer, CC-BY-SA-4.0, release `cpic_snapshot_b0ffd4c6f010`); dbSNP (resolution layer, public-domain, release not stated); Ensembl (resolution layer, Apache-2.0, release `ensembl-variation-2026_07_13-vep116.0`).
+- **Curation** Nine variants in three sections (muscle symptoms, statin blood levels, LDL lowering). Three sit in a gene and statin pair on which the CPIC guideline acts (PMID 35152405), five are exploratory findings with no guideline behind them, and one (KIF6) is carried as a settled negative result. Beside them the module carries CPIC's SLCO1B1 star-allele tables as published and, from version 0.3.0, CPIC's CYP2C9 tables: 93 gene versions and 2,850 pairs with CPIC's function label, 666 of which say what the result means for fluvastatin (ModuleReadme).
+- **Counts** 27 `weights` rows, 9 variants, 8 genes; 21 study rows citing 11 distinct PubMed IDs (11 with a DOI).
 
 | First author | Year | PMID | DOI | Rows citing |
 |---|---|---|---|---|
@@ -452,8 +514,8 @@ Inherited variants that change how much statin reaches the blood, how likely mus
 | Ridker PM | 2011 | 21493817 | 10.1161/CIRCGENETICS.110.959353 | 1 |
 | Chasman DI | 2012 | 22331829 | 10.1161/CIRCGENETICS.111.961144 | 3 |
 | Postmus I | 2014 | 25350695 | 10.1038/ncomms6068 | 1 |
-| K Siddiqui M | 2017 | 29020356 | 10.1093/eurheartj/ehx467 | 1 |
-| Cooper-DeHoff RM | 2022 | 35152405 | 10.1002/cpt.2557 | 3 |
+| K Siddiqui M | 2017 | 29020356 | 10.1093/eurheartj/ehx467 | 5 |
+| Cooper-DeHoff RM | 2022 | 35152405 | 10.1002/cpt.2557 | 4 |
 | Lehtisalo M | 2023 | 35942816 | 10.1111/bcp.15485 | 1 |
 | Gougeon A | 2025 | 39488449 | 10.1016/j.atherosclerosis.2024.118624 | 1 |
 | Haldar T | 2025 | 40047317 | 10.1002/cpt.3624 | 1 |
@@ -463,7 +525,7 @@ Inherited variants that change how much statin reaches the blood, how likely mus
 
 Elite performance and rare beneficial variants.
 
-- **Version** 2.4.4, published 2026-12-21 16:00 UTC; artifact `sha256:997f3121d60bf0144068d3a8bf01f33a9ce3d34a0b6cc42142328cf15b847710`.
+- **Version** 2.4.5, published 2026-12-23 21:54 UTC; artifact `sha256:aa4e6004e01b15f1c7fd5ed3d70117a8aa117608c63d26177690ec0bcf25e157`.
 - **Curator type** Expert (manifest curator `just-dna-seq`, method `expert-curated`; authorship kinds none).
 - **Authorship declared** none stated.
 - **Built from** no build log in the artifact.
@@ -507,7 +569,7 @@ Elite performance and rare beneficial variants.
 
 DNA changes that alter the odds of a blood clot in a vein: factor V Leiden, prothrombin G20210A, rare antithrombin, protein C and protein S deficiencies, and the common risk spots of the largest clot studies. Not a diagnosis.
 
-- **Version** 3.0.3, published 2026-12-21 16:00 UTC; artifact `sha256:1bf7121374f9939ae6d7cf4497e0fa6a9719dc1a250208184d9a66023362fe46`.
+- **Version** 3.0.4, published 2026-12-23 21:55 UTC; artifact `sha256:e0854f7a3150e797c666cba398a08b05c0c95ac7115ce31f7bd3e73ae5e331cc`.
 - **Curator type** Expert selection, rebuilt by an AI agent (manifest curator `just-dna-seq`, method `expert-curated`; authorship kinds ['agent', 'ai', 'human', 'human_expert']).
 - **Authorship declared** Olga Borysova (created; human, human_expert); ai-agent:module-rebuild-2026 (edited; ai, agent); claude-opus-5-5 (edited; ai, agent).
 - **Built from** no build log in the artifact.
@@ -536,7 +598,7 @@ DNA changes that alter the odds of a blood clot in a vein: factor V Leiden, prot
 
 DNA spots linked to fitness (VO2max), to gains from training and to being an endurance athlete. Effects are tiny and most evidence is weak, and flagged so. Training matters far more. Not a diagnosis.
 
-- **Version** 3.0.2, published 2026-12-21 16:01 UTC; artifact `sha256:9223ea0b9b656c2d80aeb7e138d67c0b4bcbc499145e4b3a8d4ab558135cf41a`.
+- **Version** 3.0.3, published 2026-12-23 21:55 UTC; artifact `sha256:ed6e25add545833aca365be0782ff046a301a90fe5d016e21fae70dd6705bd78`.
 - **Curator type** Expert selection, rebuilt by an AI agent (manifest curator `just-dna-seq`, method `expert-curated`; authorship kinds ['agent', 'ai', 'human', 'human_expert']).
 - **Authorship declared** Olga Borysova (created; human, human_expert); ai-agent (2026 rebuild, just-module-creator) (edited; ai, agent); claude-opus-5-5 (edited; ai, agent).
 - **Built from** no build log in the artifact.
@@ -564,5 +626,5 @@ DNA spots linked to fitness (VO2max), to gains from training and to being an end
 - **JustSuperhumanGenI** dna-seq/just_superhuman, Generation I OakVar module, README: "based on Prof. George Church's Protective and Enhancing Alleles spreadsheet". https://github.com/dna-seq/just_superhuman (accessed 10 October 2026).
 - **Kulaga2024** Kulaga, A., et al. (2024). Just-DNA-Seq, open-source personal genomics platform: longevity science for everyone. arXiv:2403.19087.
 - **ModuleManifest** The description in the module's manifest.json, in the version this table lists.
-- **ModuleReadme** The README.md the module ships in the registry, in the version this table lists. Read from the installed module on 22 December 2026.
+- **ModuleReadme** The README.md the module ships in the registry, in the version this table lists. Read from the registry snapshot of 25 December 2026.
 - **Tacutu2017** Tacutu, R., et al. (2017). Human Ageing Genomic Resources: new and updated databases. Nucleic Acids Research, 46(D1), D1083-D1090. doi:10.1093/nar/gkx1042.
