@@ -25,7 +25,7 @@ v0.1.412.
 - **The 0.14 adoption** (format, compiler, enricher 0.14 with registry 0.44): ledgers opened as drafts,
   `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`. Unclaimed by either
   side (654862635). The larger rows are
-  `meta_rules.parquet` and matching by species and build. Upstream's estimate for the cut, as the correspondence seat
+  the open positions of star alleles (row 11, needed on the day), `meta_rules.parquet` and matching by species and build. Upstream's estimate for the cut, as the correspondence seat
   noted it: not before about 29 December, more likely early January. The second probe is recorded in the
   format ledger; its 37 network-reset tests passed on a rerun. The next probe is on the compiler's green tip.
 

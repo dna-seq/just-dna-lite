@@ -57,10 +57,11 @@ Issues #46 to #49 are fixed on main by their own comments and still open. The co
 The scope is the two draft ledgers, [format 0.14](../adoption/just-dna-format-0.14.md) and
 [registry 0.44](../adoption/just-dna-registry-0.44.md). Upstream expects the cut in early January at the likeliest.
 
-- **Needed on the day:** the floors, and reading a module's species and build (format rows 1 to 4).
+- **Needed on the day:** the floors, and reading a module's species and build (format rows 1 to 4), and the open
+  positions of star alleles (row 11): without them a redrafted drug-response module can lose a real result.
 - **Needed unless no published module uses it yet:** the rules file (row 6). Until the report reads it, a module with
   rules should say so in the report, since the finding would otherwise be missing without a word.
-- **Can follow in a patch:** rows 7 to 10.
+- **Can follow in a patch:** rows 7 to 10 of the format ledger.
 
 Prepare it on a branch before the stores move, so the release is out within hours.
 
