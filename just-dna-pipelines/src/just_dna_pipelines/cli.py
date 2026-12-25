@@ -134,6 +134,7 @@ def validate_phenotypes_command(
     rerun: bool = typer.Option(False, "--rerun", help="Annotate again people already annotated."),
     json_out: Optional[Path] = typer.Option(None, "--json", help="Write every result, with each person's row, here."),
     md_out: Optional[Path] = typer.Option(None, "--md", help="Write the tables as Markdown here."),
+    no_people: bool = typer.Option(False, "--no-people", help="Leave each person's row out of the JSON (counts, reasons and disagreements stay): for a copy that is published while a cohort's terms are not checked."),
 ) -> None:
     """V8 (RM17): compare what a report shows with what people say about themselves, on a cohort with a survey.
 
@@ -174,6 +175,8 @@ def validate_phenotypes_command(
     console.print(out)
     files = v8.facet_summary(people, instance)
     if json_out is not None:
+        if no_people:
+            results = [{k: v for k, v in r.items() if k != "people"} for r in results]
         write_json(json_out, {"check": v8.CHECK, "cohort": described.model_dump(exclude={"survey_default", "vcf_default", "samples_default"}),
                               "people": len(people), "people_with_file": sum(p.vcf is not None for p in people),
                               "files": files, "results": results, "not_asked": unasked,

@@ -309,6 +309,12 @@ sensitivity analysis "absent positions read as reference" apart. V9 is new: `pip
 exome and a chip from one Genome in a Bottle truth set and requires that no position two of the three files both
 read states another genotype. Both run each file through `run_annotation` in a private instance under a work
 folder. What each check shows and how to run it with only a data folder: [VALIDATION.md](VALIDATION.md); results:
-`docs/validation/`. Still open: the eye-colour *model* comparison (IrisPlex) once a module carries `model_terms`;
+`docs/validation/`. Results of 2026-12-25 are in `docs/validation/v8_*` and `v9_*` and summarised in VALIDATION.md; cohorts are
+adapters (`validation/cohorts.py`: Harvard, Genome in a Bottle, UK, Austria) and are never pooled. Found on the
+way and not fixed here: the ABO insertion spelled `TA>TCA` by freeBayes matches no module row spelled `T>TC`; a
+headerless hg19 file is read as GRCh38; an exome or chip-like file gets a polygenic percentile at a match rate near
+1 that is a median of 19 to 26 points from the genome's; ties in `user_vcf_filtered_out_calls.parquet` come out in
+another order on each run.
+Still open: the eye-colour *model* comparison (IrisPlex) once a module carries `model_terms`;
 the full ABO group once an ABO module is published; chip upload itself, which V9 goes around with an all-sites VCF.
 

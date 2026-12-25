@@ -495,9 +495,9 @@ def _write_two_column_vcf(path: Path) -> Path:
 
 
 def test_a_record_both_callers_wrote_is_in_the_parquet_once(tmp_path: Path, inputs: LiftoverInputs, lifted) -> None:
-    """Two of the 43 PGP genomes use the two-column layout, where each caller's facet holds its own genotype at
-    a shared site. Put together unchanged they gave 9.3 million rows for 4.9 million sites, and V8 read "2 rows
-    matched one position" at rs4988235. The record is kept once, from the caller with the most calls."""
+    """Five of the 43 PGP genomes fill both callers' columns at a shared site, so each caller's facet holds its own
+    genotype there. Put together unchanged they gave 9.6 to 9.8 million rows for 4.9 million records, and V8 read
+    "2 rows matched one position" at rs4988235. The record is kept once, from the caller with the most calls."""
     vcf = _write_two_column_vcf(tmp_path / "pgp2.vcf")
     loaded = just_vcf.load(vcf)
     per_facet = dict(loaded.calls.group_by("facet_id").len().collect().iter_rows())

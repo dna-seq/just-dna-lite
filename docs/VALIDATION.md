@@ -139,6 +139,51 @@ then `--no-run --json --md`. About five minutes per whole genome on eight cores,
 - The participant codes in the results JSON are PGP's public codes (CC0), with the genotype at a trait position and
   the survey answer for that trait. Nothing else about a participant is committed.
 
+### Results, 2026-12-25
+
+Tables, each with a JSON beside it, one per cohort: [Harvard](validation/v8_pgp_hms_2026-12-25.md),
+[UK](validation/v8_pgp_uk_2026-12-25.md), [Genome in a Bottle benchmark files](validation/v8_giab_benchmark_2026-12-25.md),
+[Austria](validation/v8_genom_austria_2026-12-25.md). The Harvard JSON holds each participant's row (public CC0
+codes); the others hold counts and disagreements only until their terms are checked.
+
+**Harvard, 43 lifted hg19 genomes.** Of those who answered, got a result, and of those matched:
+
+| trait | answered | got a result | matched | if absent positions were reference |
+|---|---|---|---|---|
+| lactase persistence | 43 | 31 | 29 of 31 | 31 of 42 |
+| blood group O | 35 | 0 | none to count | 13 of 14 |
+| blue or brown eyes | 21 | 7 | 7 of 7 | 9 of 9 |
+| red hair | 37 | 2 | 1 of 2 | 35 of 36 |
+| sex | 31 | 15 | 15 of 15 | 15 of 15 |
+
+- **The first column is the finding.** These files are variant-only and lifted, so the app infers nothing: every
+  lactase result is a carrier's (all 31 are A/A or A/G), and the 29 of 31 says only that carriers seldom report
+  intolerance. The 11 people with no record there are the non-carriers; read as reference, 9 of them did not tick
+  intolerance and so "disagree" with the rule, as its limits predict (most G/G adults never call it a condition).
+- **Blood group O cannot be read in these files at all.** freeBayes writes the ABO insertion as `TA>TCA`, the
+  module as `T>TC`: 18 people have a call there that matches no module row, 2 more a call the quality filter
+  dropped, and the 14 with no record are the O/O people (13 of the 14 say O). An indel spelled with another anchor
+  is not matched at this position; that is a property of the join worth its own issue, not of these people.
+- **The two lactase disagreements** are A/A people who ticked lactose intolerance (the module's own figure: 7% of
+  carriers test intolerant). **The red-hair one** is a blond person with one copy each of R151C and R160W: two
+  strong MC1R variants without red hair, which the rule's limits name.
+- **Sex**: 15 of 15 where the share decides; 15 more fall between the thresholds (14 men at 0.256 to 0.369, one
+  woman at 0.258), so on these callers' chrX the app's number separates the sexes less cleanly than on others.
+- One file has no header, is on hg19, and was read by the app as GRCh38 without a word: it is not compared. That
+  the app accepts such a file is a fault of its own (the unlabelled-build rule), reported to the lead.
+
+**UK, 11 of the project's own b37 genomes, lifted.** Sex 11 of 11; blood group O 5 of 5 (7 answered; GATK spells
+the insertion as the module does); eyes 2 of 2 (4 answered); red hair 0 of 7 got a result, since "not red" needs
+four reference positions read. No disagreement. Thirteen people answered at all, two of them without a genome.
+
+**Genome in a Bottle, six benchmark VCFs** (not full call sets): blood group 3 of 3 read and 2 of 3 inferred;
+lactase 1 of 1 read and 1 of 3 inferred. The inferred disagreement on blood group is HG002 (B+ by the survey):
+the app inferred T/T because the benchmark VCF has no record there, which for a benchmark file means "outside the
+confident regions or reference", not "reference". The app reads these files as whole genomes whose absent positions
+are weakly reference; it cannot know they are benchmark files. This cohort is to be rerun on real call sets.
+
+**Austria**: no genome is here yet. The survey side gives sex for 23, hair colour for 2 and eye colour for 1.
+
 ## V9: the same person as a genome, an exome and a chip
 
 A result must not depend on the kind of file a person brings, except by what the file does not hold. V9 makes the
@@ -176,6 +221,31 @@ uv run pipelines validate-file-types --truth-dir GIAB --capture-bed KIT.bed --ch
 `GIAB` holds per person `NAME_*.vcf.gz` and the one confident-regions `NAME_*.bed`. The GRCh38 FASTA and the chain
 are the app's own (`pipelines predict fetch-reference`, `pipelines prepare-liftover`) unless `--fasta` and `--chain`
 name others. `--prepare`, `--shard K/N`, `--no-run`, `--modules-from` and `--people` as for V8.
+
+### Results, 2026-12-25
+
+[The tables](validation/v9_giab_2026-12-25.md), seven people (HG001 to HG007), 19 modules.
+
+- **No position two files of one person both read states another genotype**: 0 differing over every module and pair
+  (for example lipid metabolism: 177 positions read in both genome and exome, 1,106 in both genome and chip).
+- **What a smaller file loses**: per person the genome run reads about 5,700 module positions, the chip about 840,
+  the exome about 130. The exome (about 21,700 of 4 million records) and the chip are read with restoration off, so
+  only positions with a call of a genotype the module has a row for are read.
+- **What the app makes of an all-sites chip-like VCF**: it keeps every record, the 0/0 ones included (HG002: 591,134
+  records, 440,862 of them 0/0); the quality filter drops none (no depth or quality is stated); just-vcf names no
+  call set type and says an absent position is "unknown", so restoration is off, as it should be for a file that is
+  not variant-only. Of 11,738 module positions with a record, 838 are read: at the others the record's genotype
+  (mostly 0/0) is one the module has no row for.
+- **CYP2C19 (drug response)** is called from the genome for five people and is "not assessable" from the exome and
+  the chip for all seven: the withheld call, not a different one.
+- **Polygenic scores are the open problem.** The match rate stays near 1.000 in the exome and the chip (a position
+  the file lacks is counted as reference), and a percentile is shown, but it is not the genome's: over 231 person
+  and score pairs the percentile moves by a median of 26 points between genome and exome and 19 between genome and
+  chip, and by more than 10 points in 168 and 149 of them. A score from an exome or a chip-like file should not show
+  a percentile on this evidence. Reported to the lead; nothing is changed here.
+- **Synthetic exome against the real exome** (DeepVariant, same kit): of about 21,700 synthetic calls 20,100 to
+  20,800 are in the real one, with the same genotype in 99.7 to 99.9% of those; 850 to 930 are in the truth set only
+  and 2,800 to 3,400 in the real exome only (calls outside the benchmark's confident regions among them).
 
 *Shows*: the same position gives the same genotype and the same module row whichever file it came from, and how
 much each file type reads. *Does not show*: that a real exome or a real chip of the person would agree with the

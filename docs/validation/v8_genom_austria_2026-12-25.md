@@ -1,0 +1,73 @@
+# V8 results against self-reported traits: Genom Austria
+
+23 people in the cohort, 0 with a file; 3 traits. Self-reported answers; small numbers; simple traits only. Cohorts are reported apart and never pooled.
+
+- Survey: The heading line of each person on the project's page (/unser-genom/), saved as text.
+- Files: Either the project's own calls on b37 (lifted to GRCh38 by the app) or a new call set on GRCh38 (not lifted). The table of files says which this run read; the two are never pooled.
+- Terms: terms not yet checked
+
+## How many got a result, and how many of those matched
+
+| trait | usable answers in the survey | people answered | got a result | read: agree / n | Wilson 95% | inferred: agree / n | not assessed |
+|---|---|---|---|---|---|---|---|
+| eye_colour_blue_brown | 1 | 0 | 0 | 0 / 0 | n/a | 0 / 0 | 23 |
+| red_hair | 2 | 0 | 0 | 0 / 0 | n/a | 0 / 0 | 23 |
+| sex | 23 | 0 | 0 | 0 / 0 | n/a | 0 / 0 | 23 |
+
+*usable answers in the survey*: people whose answer is one of the compared categories, whether or not their file is here. *people answered*: those of them with a file. *got a result*: those of them the run gave a result that decides the trait, read from the file or inferred. The agreement is over results read from the file; inferred ones are counted apart. Never quote the agreement without the two columns before it.
+
+## Sensitivity analysis: absent positions read as reference
+
+Not what the app does. A position the file has no record at (no call, and no call the quality filter dropped) is read here as homozygous reference, to show what the comparison would be if these files' absent positions were reference calls.
+
+| trait | people answered | compared | added by the assumption | agree / n | Wilson 95% |
+|---|---|---|---|---|---|
+| eye_colour_blue_brown | 0 | 0 | 0 | 0 / 0 | n/a |
+| red_hair | 0 | 0 | 0 | 0 / 0 | n/a |
+| sex | 0 | 0 | 0 | 0 / 0 | n/a |
+
+## Why a person has no result
+
+- **eye_colour_blue_brown**: no file on disk: 1; no survey answer: 22
+- **red_hair**: no file on disk: 2; no survey answer: 21
+- **sex**: no file on disk: 23
+
+## Every disagreement
+
+None.
+
+## What is compared
+
+### eye_colour_blue_brown: Blue against brown eyes (HERC2 rs1129038) against self-reported eye colour
+
+Rule: Exact category on the two ends only. Two copies of the T version (which travels with rs12913832 G) are compared with blue or grey eyes, no copy with brown. One copy does not decide the colour and is not assessed, and so is an answer that names green, hazel or amber, or colours of both ends.
+
+Limits: One position of a trait that prediction models read from six or more; no production module carries an eye-colour model yet, so the module's single HERC2 row is what a report shows. Self-described colour; brown-eyed people of non-European ancestry are C/C almost without exception, which makes agreement easy there.
+
+### red_hair: Red hair (two strong MC1R variants) against self-reported hair colour
+
+Rule: Two or more copies in total of the four strong ("R") MC1R variants the module carries (D84E, R151C, R160W, R142H), at one position or two, are compared with red hair; fewer, with every one of the four positions read, with blond, brown or black hair. Grey and white hair is no answer about natural colour.
+
+Limits: The module has no row for D294H (rs1805009), a fifth strong variant, so a red-haired carrier of it reads as not red. Two strong variants give red hair in most carriers, not all. "Not red" needs all four positions read, and all four are reference genotypes in most people, which a variant-only file does not list.
+
+### sex: Sex from the share of heterozygous chrX calls against self-reported sex
+
+Rule: Exact category. The app shows the heterozygous share of a file's chrX calls as a sex check and names no sex itself; here a share under 0.25 is read as male, over 0.40 as female, and between them as undecided.
+
+Limits: The Harvard survey's sex at birth as answered (its separate gender question is not used); the UK listing and the Austrian page state one sex. The thresholds are this check's, not the app's. A caller that writes a man's single chrX as heterozygous in the pseudoautosomal and duplicated stretches raises the share.
+
+## Not asked in this cohort
+
+This cohort's survey has no question for: lactase_persistence, abo_o_blood_group.
+
+## Not testable with these modules
+
+- **abo_a_b_ab**: No production module calls the ABO group (the phenotype caller's ABO pilot is not a published module), so A, B and AB cannot be told apart; only O against non-O is compared, from the clotting module's rs8176719.
+- **rhesus**: No production module reads RHD, whose common negative type is a whole-gene deletion a small-variant file does not show.
+- **eye_colour_model**: No production module carries a prediction model (format 0.12 model_terms), so no IrisPlex-style outcome exists to compare; the single HERC2 row is compared instead.
+- **earwax_type**: superhuman carries rs17822931 with a body-odour conclusion and no trait label, and the survey has no earwax question.
+- **hair_colour_other_than_red**: Blond, brown and black are polygenic in the module (hundreds of small effects, never added up); no single result to compare.
+- **handedness**: Polygenic with tiny effects; no module states a handedness result for a person (the UK survey asks it).
+- **height**: No module reports height; a polygenic score is a rank within a reference panel, not a height (the Harvard and UK surveys ask it).
+- **colour_blindness**: Caused mostly by rearrangements of the OPN1LW/OPN1MW gene array on chrX, which a small-variant VCF does not show; no module reads it.
+- **diseases**: Left out on purpose: the survey's condition list (clots, cancers, hemochromatosis, Gilbert syndrome and the rest) is about diseases with incomplete penetrance, and a risk result has no one answer to match.

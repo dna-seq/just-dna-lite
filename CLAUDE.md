@@ -1621,7 +1621,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   Result kinds: `genotype` (one position), `allele_count` (copies over several positions; "fewer" needs every
   position read), `sample_qc` (a number of the quality record against two thresholds). Read from the run's
   `{module}_weights.parquet` (the row matched to the module under its key) and `{module}_unread_sites.parquet` (the
-  engine's reason, verbatim). Three-valued per person and trait; read and inferred results counted apart. **Never
+  engine's reason, verbatim). A file whose assembly normalization could not name (`assembly_unnamed`: a headerless
+  hg19 file the app read as GRCh38) is never compared. Three-valued per person and trait; read and inferred results counted apart. **Never
   quote its agreement without "people answered" and "got a result" beside it**: where the common answer is the
   reference genotype, a variant-only file the app does not restore (every lifted file) gives a result to carriers
   only. The sensitivity analysis "absent positions read as reference" (`FILE_HAS_NO_RECORD`: never a dropped call,
@@ -1635,14 +1636,25 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   GRCh37 positions through `annotation.liftover`'s chain with `pyliftover`, letters complemented on a strand change),
   handed to the app as an all-sites VCF (`chip_to_vcf`, `0/0` written out), since the app takes no chip file. Per
   module: positions each run read, and per pair of files the positions both read whose genotype differs, which
-  must be 0 (exit 1). The chip's site list comes from a real export (openSNP's dump, CC0), never from a
+  must be 0 (exit 1). Per score: the match rate and percentile in each file's report (a module's scores from the run
+  manifest, requested ones from `requested_prs.json`) and how far a percentile moves between two files
+  (`percentile_shifts`). The chip's site list comes from a real export (openSNP's dump, CC0), never from a
   manufacturer manifest without an open licence. Tests: `tests/test_downsample.py`, `tests/test_file_types.py`.
-- **A file two callers wrote is one callset** (`normalization._facet`, `_per_facet`, `_fold_absence`): just-vcf reads
+- **A file two callers wrote is one callset** (`normalization._facet`, `_per_facet`, `_fold_absence`, `_one_callset`): just-vcf reads
   PGP-HMS's merged freeBayes and VarScan2 genomes as one facet per caller (`caller_split`) and resolves and lifts
   one facet at a time. Normalization requires one assembly for the file, lifts each facet and puts the rows
   together; the facet record is the largest facet's, with `caller` naming all, `absence_means` folded (`blocks`
   if any, else `unknown` where they differ) and each facet under `caller_facets`. It used to end on
-  "can only call `.item()` ... shape=(2, 1)". Test: `test_a_file_two_callers_wrote_is_lifted_as_the_one_callset_it_is`.
+  "can only call `.item()` ... shape=(2, 1)". **A record both callers wrote is in the parquet once** (`_one_callset`):
+  where the file has a sample column per caller, each facet holds its own genotype at a shared site, and the rows
+  put together carried the record twice (a module position then matched two rows). The facet with the most calls
+  keeps a record of one position, REF and ALTs; the other's is set aside and counted in the facet record
+  (`caller_overlap`: `records_two_callers_wrote`, `of_them_with_another_genotype`, `kept_from`). A file of one facet
+  takes the path it took before: three ordinary genomes (DeepVariant, DRAGEN, and GIAB's GRCh37 file through the
+  lift) give the same normalized parquet, byte for byte, as before these changes, so `NORMALIZATION_VERSION` did
+  not move (a multi-facet file never had a parquet: it crashed). Tests:
+  `test_a_file_two_callers_wrote_is_lifted_as_the_one_callset_it_is`,
+  `test_a_record_both_callers_wrote_is_in_the_parquet_once`.
 - **`uv run pipelines check-report REPORT.html ...`** (`annotation/report_check.py`, RM18) checks a rendered report
   against its run manifest: Evidence paper and analysis counts against the expanded studies table, its population
   line, the shared columns, bars only on per-copy rows with both ends labelled and each sign held to its word, each

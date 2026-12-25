@@ -408,8 +408,10 @@ def _one_callset(loaded: "just_vcf.Loaded") -> tuple[pl.LazyFrame, dict | None]:
     """The file's calls with each record once, and what was set aside (None for a file of one facet).
 
     In the two-column layout of a two-caller file each caller's facet holds its own genotype at a site both found,
-    so the facets put together carry that record twice: two PGP genomes came out with 9.3 million rows where 4.9
-    million sites were called, and a module position then matched two rows. The facet with the most calls keeps
+    so the facets put together carry that record twice: five of the 43 PGP genomes came out with 9.6 to 9.8
+    million rows where 4.9 million records were called (24 use that layout; in the other 19 the second column is
+    empty at a shared site), and a module position then matched two rows. In those five the two callers state
+    another genotype in about 330,000 of 4.5 million shared records. The facet with the most calls keeps
     the record (freeBayes in those files, the caller whose genotype the one-column layout keeps too); a later
     facet's record of the same position, REF and ALTs is set aside and counted, with how many of them state
     another genotype. Records the callers spell differently both stay: neither is the other's duplicate.
