@@ -48,7 +48,6 @@ from just_dna_pipelines.annotation.hf_modules import (
 from just_dna_pipelines.annotation.hard_regions import fraction_in_hard_regions
 from just_dna_pipelines.annotation.indel_spelling import (
     INDEL_WINDOW_BP,
-    NOT_UNIQUE,
     either_letters,
     is_indel_site,
     is_structural_allele,
@@ -436,10 +435,10 @@ def gather_site_evidence(
        site's spelling as in step 3: rs8176719 is ``9:133257520 G>GC`` in one reference cache and
        ``9:133257521 T>TC`` in a caller's file, and unrewritten its ``TC`` matched nothing;
     3. for an **indel** site only, the same event at another anchor within ``INDEL_WINDOW_BP``: the
-       two spellings must be shown to turn the reference into the same sequence
-       (:func:`indel_spelling.same_event`; the same letters some bases on are not enough), and exactly
-       one record in the window may qualify: two candidates, or one that is only possibly the event,
-       is a refusal, logged, never a pick (`indel_spelling.window_verdict`, the per-position engine's rule too).
+       record's ``parsimony_reduce`` must equal the site's for one of its non-ref alleles, or the two
+       spellings must turn the reference into the same sequence (:func:`indel_spelling.same_event`, the
+       per-position engine's proof too), and exactly one record in the window may qualify (two candidates
+       is a refusal, logged, never a pick: `indel_spelling.window_verdict`).
        The record's alleles are rewritten into the site's spelling before any comparison;
     4. otherwise :func:`restoration.restorable_sites` (hom-ref where the callset's coverage supports
        it, honouring ``requires_callable``), and failing that ``no_call``. A site whose window was
@@ -528,17 +527,19 @@ def gather_site_evidence(
             .select([c for c in record_cols if c != "chrom"])
             .collect()
         )
-        shown, possible = window_candidates(meta, start, window.iter_rows(named=True))
-        record, refusal = window_verdict(shown, possible)
+        # The same letters are enough here, proof or not (`indel_spelling.site_allele_for`), as they have
+        # been since this was written; a record only possibly the event is not counted.
+        hits, _ = window_candidates(meta, start, window.iter_rows(named=True), letters_suffice=True)
+        record, refusal = window_verdict(hits, [])
         if record is not None:
             matched[key] = {"record": record, "matched_by": "indel_window", "relevant": True}
         elif refusal:
             window_refused.add(key)
             log_message(
                 message_type="phenotype_caller",
-                step="indel_window_not_unique" if refusal == NOT_UNIQUE else "indel_window_not_shown",
+                step="indel_window_not_unique",
                 site=key,
-                candidates=[f"{chrom}:{h['start']} {h['ref']}>{h['alt']}" for h in shown + possible],
+                candidates=[f"{chrom}:{h['start']} {h['ref']}>{h['alt']}" for h in hits],
             )
 
     # 4. Restoration for sites still unresolved. `restorable_sites` returns those whose neighbourhood
@@ -578,7 +579,7 @@ def gather_site_evidence(
                 record_start = record["start"] if matched[key]["matched_by"] == "indel_window" else record["_record_start"]
                 ordered = translate(
                     ordered, record["ref"], split_alt(record.get("alt")), meta,
-                    base["start"], int(record_start), same_site=matched[key]["matched_by"] == "rsid",
+                    base["start"], int(record_start), letters_suffice=True,
                 )
             if not ordered:
                 evidence.append(SiteEvidence(**base, observed=None, evidence="no_call",

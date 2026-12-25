@@ -148,8 +148,11 @@ class TestWhatMustNotMatch:
         """One T removed at 100 and one at 108: the A at 108 would have to be a T for these to be one change."""
         from just_dna_pipelines.annotation.indel_spelling import compare_events, site_allele_for
 
+        site = {"ref": "AT", "alleles": {"AT", "A"}}
         assert compare_events(100, "AT", "A", 108, "AT", "A") == "different"
-        assert site_allele_for({"ref": "AT", "alleles": {"AT", "A"}}, 100, 108, "AT", "A") is None
+        assert site_allele_for(site, 100, 108, "AT", "A") is None
+        # the phenotype caller's tolerance still takes it: the open fault CLAUDE.md names
+        assert site_allele_for(site, 100, 108, "AT", "A", letters_suffice=True) == "A"
 
     def test_a_snv_site_is_never_looked_for_elsewhere(self, tmp_path):
         from just_dna_pipelines.annotation.indel_spelling import NO_RESPELLINGS, find_respellings
@@ -330,6 +333,8 @@ class TestOneDefinition:
 
         for name in ("window_candidates", "window_verdict", "translate", "is_indel_site", "INDEL_WINDOW_BP"):
             assert getattr(phenotype_caller, name) is getattr(indel_spelling, name)
+        for gone in ("_same_event", "_site_allele_for", "_translate", "_is_indel_site"):
+            assert not hasattr(phenotype_caller, gone), "a second definition beside the shared one"
 
 
 class TestTheReportSaysHowTheFileWroteIt:

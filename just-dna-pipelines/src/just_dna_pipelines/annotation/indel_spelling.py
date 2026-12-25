@@ -13,7 +13,9 @@ names is unknown, and the answer is `same` only when the results are equal whate
 records near a site into one record to read or a refusal with its reason. The phenotype caller
 (`phenotype_caller.gather_site_evidence`) and the per-position engine
 (`hf_logic.annotate_vcf_with_module_weights`, which joined on position and `ref` alone and missed every such
-carrier) both ask here.
+carrier) both ask here. They differ in one stated thing: the caller also takes a record that inserts or
+removes the same letters without the proof (`letters_suffice`, its behaviour since it was written), and the
+per-position engine takes proof alone.
 
 `find_respellings` is the per-position engine's use of it: for a module's indel sites that the sample does not
 write in the module's spelling, the sample's indel records within `INDEL_WINDOW_BP` that are the same event,
@@ -144,19 +146,22 @@ def same_event(site_start: int, site_ref: str, site_allele: str,
 
 
 def site_allele_for(meta: dict, site_start: int, record_start: int, record_ref: str, record_alt: str,
-                    same_site: bool = False) -> Optional[str]:
+                    letters_suffice: bool = False) -> Optional[str]:
     """The site's non-ref allele a record's ALT is shown to be.
 
-    ``meta`` is the site: ``ref`` and ``alleles`` (every allele the site names, its ref among them). With
-    ``same_site`` the record is already known to be at this site (it carries the site's rsID), and the same
-    inserted or removed letters are enough; a record merely found nearby must be shown to be the same change,
-    since the same letters eight bases on are another change unless the reference repeats between them.
+    ``meta`` is the site: ``ref`` and ``alleles`` (every allele the site names, its ref among them). A record
+    must be shown to be the same change (`same_event`). With ``letters_suffice`` the same inserted or removed
+    letters are taken too, proof or not: the phenotype caller's older tolerance, kept for a module that
+    spells a site one base off its real anchor (ABO's rs8176719 is `133257520 G>GC` in one reference cache
+    and `133257521 T>TC` in a caller's file, which no reading of the reference makes equal) and for a record
+    found by the site's rsID. It also takes one T removed eight bases from another for the same change, so
+    the per-position engine never sets it.
     """
     site_ref = meta["ref"]
     event = parsimony_reduce([record_ref, record_alt])
     for allele in _plain_alternatives(meta):
         if same_event(site_start, site_ref, allele, record_start, record_ref, record_alt) or (
-                same_site and parsimony_reduce([site_ref, allele]) == event):
+                letters_suffice and parsimony_reduce([site_ref, allele]) == event):
             return allele
     return None
 
@@ -170,10 +175,12 @@ def possible_allele_for(meta: dict, site_start: int, record_start: int, record_r
     return None
 
 
-def window_candidates(meta: dict, site_start: int, records: Iterable[dict]) -> tuple[list[dict], list[dict]]:
+def window_candidates(meta: dict, site_start: int, records: Iterable[dict],
+                      letters_suffice: bool = False) -> tuple[list[dict], list[dict]]:
     """The records near an indel site that are its event under another spelling: ``(shown, possible)``.
 
-    Both engines decide from these two lists by one rule (`window_verdict`).
+    ``shown`` are the records one of whose ALTs `site_allele_for` takes; ``possible`` those that may be the
+    event without being shown to be. `window_verdict` decides from the two lists.
     """
     shown: list[dict] = []
     possible: list[dict] = []
@@ -182,7 +189,7 @@ def window_candidates(meta: dict, site_start: int, records: Iterable[dict]) -> t
         if not alts or row.get("ref") is None:
             continue
         args = (meta, site_start, int(row["start"]), row["ref"])
-        if any(site_allele_for(*args, alt) is not None for alt in alts):
+        if any(site_allele_for(*args, alt, letters_suffice=letters_suffice) is not None for alt in alts):
             shown.append(row)
         elif any(possible_allele_for(*args, alt) is not None for alt in alts):
             possible.append(row)
@@ -208,7 +215,7 @@ def window_verdict(shown: list[dict], possible: list[dict]) -> tuple[Optional[di
 
 
 def translate(alleles: list[str], record_ref: str, record_alts: list[str], meta: dict,
-              site_start: int, record_start: int, same_site: bool = False) -> list[str]:
+              site_start: int, record_start: int, letters_suffice: bool = False) -> list[str]:
     """Rewrite a record's alleles into the site's spelling, for a record matched in the indel window.
 
     The record's ref becomes the site's ref, and each record ALT that represents the same event as
@@ -221,7 +228,7 @@ def translate(alleles: list[str], record_ref: str, record_alts: list[str], meta:
     site_ref = meta["ref"]
     mapping = {record_ref: site_ref}
     for alt in record_alts:
-        allele = site_allele_for(meta, site_start, record_start, record_ref, alt, same_site=same_site)
+        allele = site_allele_for(meta, site_start, record_start, record_ref, alt, letters_suffice=letters_suffice)
         if allele is not None:
             mapping[alt] = allele
         elif alt in meta["alleles"] or alt == site_ref:
