@@ -20,7 +20,11 @@ import socket
 
 import httpx
 import pytest
+from fastapi import HTTPException
+from just_dna_registry.client import VersionMismatchError
 from just_dna_registry.version import VersionInfo, compatibility_error
+
+from just_dna_lite.api import store as store_api
 
 from webui.registry_errors import (
     _os_error_in,
@@ -201,3 +205,28 @@ def test_unparseable_contract_claims_no_direction() -> None:
     message = describe_contract_mismatch(CATALOG, server, client)
     assert "Could not tell which side is older" in message
     assert "update just-dna-lite" not in message and "server is behind" not in message
+
+
+def test_the_new_ui_s_store_says_plainly_when_the_store_refuses_this_app_s_format() -> None:
+    """The pm, 2026-12-25: an app on format 0.7.1 is refused by every store serving 0.13, and the new interface's
+    Catalog showed the client's raw refusal. Browsing answers 409 with the old Catalog's words and where to update."""
+    server = VersionInfo(api="v1", registry="0.43.6", format="0.13.1")
+    client = VersionInfo(api="v1", registry="0.27.0", format="0.7.1")
+
+    class RefusingClient:
+        def __init__(self, url: str, token: object) -> None:
+            pass
+
+        def __enter__(self) -> "RefusingClient":
+            raise VersionMismatchError("contract mismatch", server=server, client=client)
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
+    with pytest.raises(HTTPException) as caught:
+        store_api.browse(None, None, 1, 20, client=RefusingClient)
+    assert caught.value.status_code == 409
+    detail = caught.value.detail
+    assert "0.7.1" in detail and "0.13.1" in detail
+    assert "This app is behind the server; update just-dna-lite" in detail
+    assert "https://github.com/dna-seq/just-dna-lite/releases" in detail

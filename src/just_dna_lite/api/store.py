@@ -32,9 +32,10 @@ from just_dna_pipelines.module_registry import CUSTOM_MODULES_DIR, unregister_cu
 from just_dna_pipelines.module_store import decline_if_default, install_registry_module, local_key, parse_default
 from just_dna_pipelines.runtime import environ_guard
 from just_dna_pipelines.species import RequirementSource, module_requirement
+from webui.registry_errors import describe_contract_mismatch
 
 with environ_guard():
-    from just_dna_registry.client import RegistryClient, RegistryError
+    from just_dna_registry.client import RegistryClient, RegistryError, VersionMismatchError
 
 ClientFactory = Callable[[str, Optional[str]], RegistryClient]
 
@@ -137,7 +138,12 @@ def installed_version(namespace: str, name: str, modules_dir: Optional[Path] = N
 
 def _registry_failure(store: RegistryStore, exc: Exception) -> HTTPException:
     """A 404 for what the store does not have; a 502 naming the store for anything else, a store that cannot be
-    reached included (offline, the proxy unset, IPv6 only: the review, 2026-12-22, saw a bare 500)."""
+    reached included (offline, the proxy unset, IPv6 only: the review, 2026-12-22, saw a bare 500). A store that
+    refuses this app's format or API is a 409 saying which side is behind and what to do, the old Catalog's words
+    (an app on format 0.7.1 is refused by every store serving 0.13: the pm, 2026-12-25)."""
+    if isinstance(exc, VersionMismatchError):
+        return HTTPException(status_code=status.HTTP_409_CONFLICT,
+                             detail=describe_contract_mismatch(store.base_url, exc.server, exc.client))
     if isinstance(exc, RegistryError):
         code = status.HTTP_404_NOT_FOUND if exc.status_code == 404 else status.HTTP_502_BAD_GATEWAY
         return HTTPException(status_code=code, detail=f"Module store {store.base_url} answered: {exc}")

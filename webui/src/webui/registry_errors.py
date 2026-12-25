@@ -173,7 +173,10 @@ def describe_contract_mismatch(url: str, server: VersionInfo, client: VersionInf
             "modules with it. Nothing to do on this machine."
         )
     elif order is not None and order > 0:
-        remedy = "This app is behind the server; update just-dna-lite."
+        remedy = (
+            "This app is behind the server; update just-dna-lite: download the newest version from "
+            "https://github.com/dna-seq/just-dna-lite/releases."
+        )
     else:
         remedy = "Could not tell which side is older."
     return f"Incompatible catalog server {url}: this app speaks {what}. {remedy}"
