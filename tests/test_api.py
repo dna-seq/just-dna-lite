@@ -47,7 +47,7 @@ from just_dna_lite.api import sample_files, table_filters
 from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_comparison_file, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
-from just_dna_pipelines.annotation import hf_modules, module_prs, report_logic, restoration
+from just_dna_pipelines.annotation import builds, hf_modules, module_prs, report_logic, restoration
 from just_dna_pipelines.annotation.deferred_rows import restore_rows
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
@@ -2780,18 +2780,22 @@ def test_a_requirement_that_states_only_its_assembly_says_where_that_was_stated(
     assert read({"assembly": "  "}, {"assembly": ""}).source == "default"
 
 
-def test_a_module_runs_only_on_a_sample_analysed_on_its_assembly(module: str) -> None:
+def test_a_module_is_matched_only_to_a_sample_analysed_on_its_assembly(module: str) -> None:
     """Format 0.14's rule: the same species and the same build. A person's sample is analysed on GRCh38 whatever
-    build its file was written on (a GRCh37 file is lifted at normalization), so that is what a module is held to."""
+    build its file was written on (a GRCh37 file is lifted at normalization), so that is what a module is held to.
+    One rule, in the engine: the module is left out of the run with both builds named, and the others run
+    (`builds.module_assembly_refusal`); the species check never refuses a run for a build."""
     def on(assembly: str) -> dict[str, species_vocab.ModuleRequirement]:
         return {module: species_vocab.ModuleRequirement(species=HUMAN, assembly=assembly, source="config")}
 
-    assert species_vocab.annotation_refusal("Homo sapiens", on("GRCh38")) == ""
-    for assembly in ("GRCh37", "T2T-CHM13v2.0", "T2T-CHM13", ""):
-        refused = species_vocab.annotation_refusal("Homo sapiens", on(assembly))
-        assert "analysed on the GRCh38 reference" in refused and module in refused, (assembly, refused)
-    assert f"{module} is on GRCh37" in species_vocab.annotation_refusal(None, on("GRCh37"))
-    assert f"{module} is on T2T-CHM13v2.0" in species_vocab.annotation_refusal(None, on("T2T-CHM13"))   # one spelling
+    lifted = builds.ParquetBuild(assembly_label="GRCh38", lifted_from="GRCh37")
+    assert builds.module_assembly_refusal("Homo sapiens", lifted, "GRCh38") == ""
+    for assembly, named in (("GRCh37", "GRCh37"), ("T2T-CHM13v2.0", "T2T-CHM13v2.0"), ("T2T-CHM13", "T2T-CHM13v2.0"),
+                            ("", "an assembly it does not state")):
+        assert species_vocab.annotation_refusal("Homo sapiens", on(assembly)) == ""
+        for sample in ("Homo sapiens", None):
+            left_out = builds.module_assembly_refusal(sample, lifted, assembly)
+            assert f"positions are on {named}" in left_out and "analysed on GRCh38" in left_out, (assembly, left_out)
     assert "Checked" in (species_vocab.ModuleRequirement.model_fields["assembly"].description or "")
 
 
@@ -3252,6 +3256,11 @@ def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_fi
     assert key == "vets__whiskers"
     installed = store_home / "custom_modules" / key
     shutil.copytree(compiled_module, installed)
+    # Compiled before 0.14: the only kind of module whose species `modules.yaml` may state. One the 0.14 compiler
+    # stamped reads by its own manifest (`genome_build` here), whatever `modules.yaml` says.
+    manifest = json.loads((installed / "manifest.json").read_text(encoding="utf-8"))
+    manifest["compilation"]["compiler_version"] = "just-dna-compiler 0.13.1"
+    (installed / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     monkeypatch.setattr(sys.modules[__name__], "STORE_CARDS",
                         [*STORE_CARDS, {"namespace": "vets", "name": "whiskers", "latest_version": "1.0.0"}])
 
@@ -3265,8 +3274,8 @@ def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_fi
         return ((card["species"], card["assembly"], card["species_source"]),
                 (found.species, found.assembly, found.species_source))
 
-    # The store's card states nothing; the installed manifest states its `genome_build`, so discovery's source is it.
-    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "genome_build"))
+    # The store's card states nothing; the installed manifest is from before 0.14, which the format reads as human.
+    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "pre_0_14_default"))
     # The configuration as a refresh leaves it (`hf_modules.refresh_modules`, run by every install): a new object
     # in `module_config`, which discovery reads. The store listing must read that one too, not the one it imported.
     in_force = module_config.MODULES_CONFIG.model_copy(deep=True)
@@ -3276,7 +3285,7 @@ def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_fi
     # (Set in the object the store module imported as well, where the lookup by bare name used to find it.)
     for config in (in_force, store_api.MODULES_CONFIG):
         monkeypatch.setitem(config.module_metadata, "whiskers", ModuleMetadata(species="cat"))
-    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "genome_build"))
+    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "pre_0_14_default"))
     # Stated under the install key: both say cat, and the species filter follows.
     monkeypatch.setitem(in_force.module_metadata, key, ModuleMetadata(species="Felis catus", assembly="Felis_catus_9.0"))
     cat = ("felis_catus", "Felis_catus_9.0", "config")
