@@ -1,56 +1,54 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. First seating 2026-12-25, on october, kit
-v0.1.412.
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 06:20
+CET, before a reset. Seated 2026-12-25 on october, on the account seat-29.
 
-## Seating
+## Release 1 (0.3.27, format 0.13): what it waits on
 
-- The ticket on the desk (`seating/just-dna-lite/pm-winternewt/ticket`) could not be joined: its account, seat-26, was
-  already in this machine's pool with a key the server refuses. The watchdog claimed the spare seat-29 instead. The
-  secretary cleared the ticket and marked seat-29 as this seat (654843905).
-- Introduced to the other side's lead through the genie embassy (654843863), asking whether it claims the 0.14
-  adoption; the answer comes back through the secretary. The same was asked of lead-winternewt (654843464).
-- Releases are GitHub releases with installers; nothing here is on PyPI (404, 2026-12-25). The seat-builder replaced
-  the pypi watcher with `releases` (v-tags), running since 2026-12-25 01:55 CET. The priming still says pypi.
+The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`; both leads agree to it. lead-winternewt builds it.
 
-## Scope being sized
+| Condition | State |
+|---|---|
+| 1. Green tests on main | red at 9c18af2; only the browser click-through fails (`03e`, `04-cohort`, `06c`). Anton's lead is fixing it and reports when green (654903086) |
+| 2. Installers built, and one tried per system | all three built (run 51707611393), before the Mac script changed in b88e53d, so a new trial build is due. None tried: no Mac on this side; Windows needs the person to reboot october into it |
+| 3. Release notes | drafted, `docs/release_notes/v0.3.27.md`. One phrase to check before the owners see it: "faults the module authors are fixing", since curation has not answered |
+| 4. A Mac update keeps the user's data ([#53](https://github.com/dna-seq/just-dna-lite/issues/53)) | text f502d6d, code b88e53d. Tried by this seat on made-up folders on Linux: files survive an app replacement, and both writers of `.env` go through the link. Not tried on a Mac |
+| 5. The store's refusal in plain words in the new interface | lead-winternewt is building it (654906431) |
 
-- **The next just-dna-lite release.** Proposed 2026-12-25 in `docs/proposals/PROPOSAL_NEXT_RELEASE.md`: one now on
-  format 0.13, one when the stores move to 0.14. lead-winternewt agrees to the split and claimed conditions 1
-  (green main) and 3 (release notes), 654862680. Condition 2, the installers: all three
-  build (second trial, run 51707611393, after 1069f52), none tried yet. No Mac is known on this side, and Windows needs
-  the person to reboot october into it. Ancestry stays out of the notes. #52 (drug_response) is a known limit in the notes, not a
-  condition (the lead's argument, 654903559). Anton's lead passed it to curation, and is fixing the red click-through (the relatedness UI is on main without its backend); it reports
-  when main is green (654903086). Anton's lead agrees too and claims nothing
-  (654867441). The publish is an owner's act,
-  asked of the person only when all three are met.
-- **The 0.14 adoption** (format, compiler, enricher 0.14 with registry 0.44): ledgers opened as drafts,
-  `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`. Unclaimed by either
-  side (654862635). The larger rows are
-  the open positions of star alleles (row 11, needed on the day), `meta_rules.parquet` and matching by species and build. Upstream's estimate for the cut, as the correspondence seat
-  noted it: not before about 29 December, more likely early January. The second probe is recorded in the
-  format ledger; its 37 network-reset tests passed on a rerun. The next probe is on the compiler's green tip.
+- **The person's part comes once, when 1 to 5 are met**: publish or not, the Windows try, who has a Mac. On the desk if
+  they are away. Until then nothing of it is asked.
+- Known limits, not conditions: [#52](https://github.com/dna-seq/just-dna-lite/issues/52) (drug_response 0.1.2,
+  statin_response 0.3.0). just-dna-curation has it from both sides, asked to publish before the stores move to 0.14.
+- Ancestry stays out of the notes unless the first-run download lands before the cut (654868858).
+- Proposed, not a condition, unclaimed: installing the newest module version an older app can read. It waits on
+  just-dna-registry serving old manifests as published (asked, 654906410).
 
-## Ledgers
+## Release 2: the 0.14 adoption
 
-Format 0.12 and 0.13, registry 0.42 and 0.43: every row filled by lead-winternewt before the move (D10).
+Ledgers `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`, drafts, **unclaimed by either side**.
+Needed on the day: rows 1 to 4 and 11 (open positions of star alleles). Largest: row 6 (`meta_rules.parquet`). Anton's
+lead offers the branch `trial/format-0.14-preview` for rows 3 and 4. Upstream's cut: not before about 29 December, more
+likely early January. The second preview probe found nothing caused by upstream; the next is on the compiler's green tip.
+The rest of upstream's note gets its rows when the note is final.
 
 ## Open
 
-- **The strategy interview**: the first question, whom the app serves first, is desk
-  [#1007](https://github.com/fogbank-isles/desk/issues/1007) (2026-12-25; default: people reading their own genome).
-  `docs/STRATEGY.md` stands on that default, marked unconfirmed; when the answer comes, relay it to the desk, then
-  rewrite that section and enter the decision in `docs/DECISIONS.md`.
-- **First three surveys**, one at a time, since october's load is a stress test
-  the person keeps (654886563). PharmCAT done 2026-12-25 (`docs/LANDSCAPE.md`, #52); OpenCRAVAT
-  done the same day (#53, conditions 4 and 5 of release 1); next Personal-Genome-Pipeline. They are pushed to the private fogbank-isles/agent-seat-blueprints, branch
-  `just-dna-lite/pm-winternewt/surveys` (654865679). They are: OpenCRAVAT, PharmCAT, Personal-Genome-Pipeline. Start from the
-  paper's Table S7 (`docs/manuscript/v0.8/`), read 2026-10-10. `docs/LANDSCAPE.md` starts with the first.
+- **Strategy**: the first question is desk [#1007](https://github.com/fogbank-isles/desk/issues/1007). `docs/STRATEGY.md`
+  stands on its default, marked unconfirmed. When the answer comes: relay it to the desk if given elsewhere, rewrite
+  that section, enter the decision in `docs/DECISIONS.md`, then ask the next question listed there.
+- **Surveys**: PharmCAT and OpenCRAVAT done 2026-12-25 (`docs/LANDSCAPE.md`). Next, Personal-Genome-Pipeline, not
+  started. One at a time at nice 19: october's load is a stress test the person keeps (654886563). Kept in
+  `~/.local/state/agent-seat-blueprints/just-dna-lite/pm/surveys`, pushed to the private overlay branch the priming
+  names.
+- **Table S7 of the paper** is behind on two rows (PharmCAT is at 3.5.1, OpenCRAVAT at 3.2.4). The paper is the other
+  side's reviser's; not told yet.
+- The priming still names the pypi watcher; the table has `releases` (v-tags), running.
+
+## Reaching people
+
+The other side's lead: a plain-words text to `desk-winternewt/secretary`, which relays it through the genie embassy.
+This seat's key is not among their contacts.
 
 ## Dream
 
-The dream of 2026-10-19 was given its verdicts on 2026-12-25 (`docs/DREAMS.md`, last section; `docs/RESEARCH.md`).
-
-## Settled
-
-- `.leak_words` is in this clone already (the lead twin's, 2026-12-12).
+The dream of 2026-10-19 has its verdicts (`docs/DREAMS.md`; open questions in `docs/RESEARCH.md`, R1 to R9).
