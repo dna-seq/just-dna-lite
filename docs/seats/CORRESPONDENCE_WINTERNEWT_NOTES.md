@@ -90,6 +90,17 @@ RM555 (`gtex_eqtl` lane); registry 0.44 adds the same as routes and a `404 lane_
 touches a call this repository makes. Upstream's maintainer decided D39 tonight: 0.14 ships early, scope closed,
 bug fixes to 0.15.
 
+**Read 2026-12-25 03:30 CET** (the watchers now run: compiler-next at 560ab3e6, registry-next at 9f084a5, so #1798
+looks fixed): compiler e4e45ba6..560ab3e6 is "fix round 2" (RM669, RM378, RM608 wiring, RM607's LICENSE.txt);
+registry 9f084a5 follows it to d5f3526a. Additive except one item for us: **RM669 adds
+`haplotype_open_positions.parquet`** (a position where a star allele accepts any of `allowed`, CPIC's IUPAC codes,
+CYP2C19 *2 open at rs12769205, rs58973490, rs3758581). Our `phenotype_caller` reads none of it (0 hits): today our
+modules write such a position as two lines in `haplotypes.csv`, folded to `[AG]`. A module re-drafted on 0.14 that
+moves those to the new table would lose the either-letter reading, and a dropped `R` is what refused a *2 G/G carrier
+(found 2026-12-24). Whether 0.14 still accepts the two-line form is not stated. Handed to pm-winternewt as an
+adoption row. RM378's `errors_summary` is new and unread here (we classify warnings only). No third probe yet: the
+compiler names no green full run.
+
 **Our org's structural-variant report** (the twin's, 654804753) is the compiler's S270 / RM688, placed in **0.15**,
 designed (`sv_extents.csv` per allele with start and length ranges and `contained_counts`; a default rule: DEL/DUP/INV
 reciprocal overlap at least 0.7 matches, 0.5 to 0.7 unknown; INS within 500 bases and size similarity 0.7; a call with
