@@ -142,6 +142,10 @@ nonblank stamp it cannot order; it reads the species from the assembly (ROS_Cfam
 unknown build gives `unknown`). Adoption on 0.15: that test's two asserts change, and `species._format_requirement`'s
 `except ValueError` branch goes dead (keep it while the floor allows 0.14). No upstream fault. Root suite running
 (`probe-root.log`); result then goes to pm and compiler together.
+**2026-12-26 ~00:40 CET**: both registry servers serve 0.44.0 on format 0.14.0 since 00:03 CET (655129203); polygon's
+sweep republished 68 of 68 on 0.14.0, production's sweep ETA ~01:40 CET (655134447). Format, compiler, enricher 0.14.2
+on PyPI 23:23 UTC (patch: RM681 score-reader examples, RM644 mypy on the Atlas client, release records). The lead's
+`bump/format-0.14` is not on main yet; the "integrated 0.14" post to just-dna-compiler/correspondence waits on it.
 S278's RM710 sized by their pm (654949001): 0.15, candidate 1, `load_dotenv_file` defaults to False, `.env` loaded
 only by command entry points. The lead took just-vcf 0.2.2 as #58 (NORMALIZATION_VERSION 7), blocked on just-prs
 0.12.6, which allows just-vcf 0.2 (654948257).
