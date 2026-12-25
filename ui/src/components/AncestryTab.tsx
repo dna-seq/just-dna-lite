@@ -1,4 +1,5 @@
 import { createResource, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
+import { AncestryMap, placesOf } from "./AncestryMap";
 import {
   finishedJob,
   followJob,
@@ -17,7 +18,7 @@ import {
 /** Where a person's answers come from: one sample, or a cohort whose answers come in member order. */
 export type AncestryTarget = { sample: SampleInfo } | { user: string; cohortId: string };
 
-const percent = (x: number): string => {
+export const percent = (x: number): string => {
   const p = x * 100;
   return p >= 99.5 ? "over 99 %" : p > 0 && p < 1 ? "under 1 %" : `${Math.round(p)} %`;
 };
@@ -38,6 +39,15 @@ export function shortName(model: AncestryModel, id: string, name: string): strin
 }
 
 /** The sentence that stays visible when a model's text folds. */
+/** Whether a run can start: the files are here, or the first run downloads them. */
+const canRun = (model: AncestryModel): boolean => model.installed || model.downloadable === true;
+
+/** "12 MB", the size of the files a first run downloads. */
+const downloadSize = (model: AncestryModel): string => {
+  const mb = model.artefacts.reduce((sum, a) => sum + a.size_bytes, 0) / 1e6;
+  return mb >= 1 ? `${Math.round(mb)} MB` : "under 1 MB";
+};
+
 const headlineOf = (model: AncestryModel): string => model.headline || model.caveats[0] || "";
 
 /** How a distance stands against the limit within which a genome counts as close to the panel, in words a near case
@@ -161,7 +171,7 @@ function PopulationAnswer(props: { result: PopulationResult; model: AncestryMode
           <Show when={r().note}><p class="ancestry-note">{r().note}</p></Show>
         </Match>
         <Match when={true}>
-          <p class="ancestry-lead">Closest in the panel: <strong title={top()[0]?.name}>{top()[0] ? shortName(props.model, top()[0].label, top()[0].name) : "none"}</strong>
+          <p class="ancestry-lead">Closest in the panel: <strong title={top()[0]?.name}>{top()[0] ? top()[0].short_name || shortName(props.model, top()[0].label, top()[0].name) : "none"}</strong>
             {top()[0] ? ` (${percent(top()[0].probability)})` : ""}.</p>
           <Show when={r().note}><p class="ancestry-note">{r().note}</p></Show>
         </Match>
@@ -184,7 +194,7 @@ function PopulationAnswer(props: { result: PopulationResult; model: AncestryMode
                 <For each={group.rows}>
                   {(row) => (
                     <li>
-                      <span class="ancestry-name" title={row.name}><Swatch colour={props.colours(row.label)} />{shortName(props.model, row.label, row.name)}</span>
+                      <span class="ancestry-name" title={row.name}><Swatch colour={props.colours(row.label)} />{row.short_name || shortName(props.model, row.label, row.name)}</span>
                       <span class="ancestry-bar" role="img" aria-label={percent(row.probability)}>
                         <span class="ancestry-fill" style={{ width: `${Math.max(1, row.probability * 100)}%`, background: props.colours(row.label) }} />
                       </span>
@@ -233,7 +243,7 @@ function MixtureAnswer(props: { result: MixtureResult; model: AncestryModel; col
         <For each={listed()}>
           {(row) => (
             <li>
-              <span class="ancestry-name" title={row.name}><Swatch colour={row.share > 0 ? props.colours(row.group) : "#d4d8dd"} />{shortName(props.model, row.group, row.name)}</span>
+              <span class="ancestry-name" title={row.name}><Swatch colour={row.share > 0 ? props.colours(row.group) : "#d4d8dd"} />{row.short_name || shortName(props.model, row.group, row.name)}</span>
               <span class="ancestry-bar" role="img" aria-label={percent(row.share)}>
                 <span class="ancestry-fill" style={{ width: `${row.share * 100}%`, background: props.colours(row.group) }} />
                 <Show when={row.low !== null && row.high !== null}>
@@ -257,7 +267,7 @@ function MixtureAnswer(props: { result: MixtureResult; model: AncestryModel; col
             <For each={small()}>
           {(row) => (
             <li>
-              <span class="ancestry-name" title={row.name}><Swatch colour={row.share > 0 ? props.colours(row.group) : "#d4d8dd"} />{shortName(props.model, row.group, row.name)}</span>
+              <span class="ancestry-name" title={row.name}><Swatch colour={row.share > 0 ? props.colours(row.group) : "#d4d8dd"} />{row.short_name || shortName(props.model, row.group, row.name)}</span>
               <span class="ancestry-bar" role="img" aria-label={percent(row.share)}>
                 <span class="ancestry-fill" style={{ width: `${row.share * 100}%`, background: props.colours(row.group) }} />
                 <Show when={row.low !== null && row.high !== null}>
@@ -294,15 +304,18 @@ function AnswerCell(props: { model: AncestryModel; answer: AncestryAnswer | unde
         <Match when={props.refusal}>
           <p class="muted">{props.refusal}</p>
         </Match>
-        <Match when={a()?.status === "not_installed" || (!props.model.installed && a()?.status !== "computed")}>
+        <Match when={!canRun(props.model) && a()?.status !== "computed" && a()?.status !== "not_assessed"}>
           <p class="muted">{a()?.reason || "This model's files are not on this machine."}</p>
         </Match>
         <Match when={a()?.status === "not_assessed"}>
           <p class="muted">Not assessed: {a()?.reason || "no reason given"}</p>
         </Match>
-        <Match when={a()?.status === "not_computed"}>
-          <p class="muted">Not computed yet.<Show when={a()?.reason}> {a()?.reason}</Show></p>
-          <Show when={!props.readOnly && !a()?.reason}>
+        <Match when={a()?.status === "not_computed" || a()?.status === "not_installed"}>
+          <p class="muted">Not computed yet.
+            <Show when={props.model.installed} fallback={` The first run downloads the model's files (${downloadSize(props.model)}).`}>
+              <Show when={a()?.reason}> {a()?.reason}</Show>
+            </Show></p>
+          <Show when={!props.readOnly && (!props.model.installed || !a()?.reason)}>
             <button type="button" class="ui mini teal button" disabled={props.busy} onClick={() => props.onRun()}>
               <i class="play icon" aria-hidden="true" />Run
             </button>
@@ -311,7 +324,7 @@ function AnswerCell(props: { model: AncestryModel; answer: AncestryAnswer | unde
         <Match when={a()?.status === "computed" && a()?.result}>
           <Show when={a()?.stale}>
             <p class="ancestry-stale"><i class="exclamation triangle icon" aria-hidden="true" />Computed before this file
-              last changed: run it again for an answer about the file as it is.</p>
+              or the model last changed: run it again for a current answer.</p>
           </Show>
           <Show when={props.model.kind === "population"}
                 fallback={<MixtureAnswer result={a()!.result as MixtureResult} model={props.model} colours={props.colours} />}>
@@ -365,7 +378,7 @@ function SummaryLine(props: { model: AncestryModel; answer: AncestryAnswer | und
         <p class="ancestry-summary">
           <Show when={top()}><Swatch colour={props.colours(top().label)} /></Show>
           {pop().close_to_panel === false ? "Not close to the panel; nearest: " : pop().close_to_panel === null && pop().confident === false ? "No confident answer; most likely: " : ""}
-          <strong title={top()?.name}>{top() ? shortName(props.model, top().label, top().name) : "none"}</strong>
+          <strong title={top()?.name}>{top() ? top().short_name || shortName(props.model, top().label, top().name) : "none"}</strong>
           {top() ? ` (${percent(top().probability)})` : ""}
         </p>
         <Show when={pop().distance != null && pop().distance_threshold}>
@@ -378,7 +391,7 @@ function SummaryLine(props: { model: AncestryModel; answer: AncestryAnswer | und
         </div>
         <p class="ancestry-summary">
           <For each={shares().slice(0, 2)}>
-            {(row, i) => <>{i() ? ", " : ""}<span title={row.name}>{shortName(props.model, row.group, row.name)}</span> {percent(row.share)}</>}
+            {(row, i) => <>{i() ? ", " : ""}<span title={row.name}>{row.short_name || shortName(props.model, row.group, row.name)}</span> {percent(row.share)}</>}
           </For>
         </p>
       </Match>
@@ -427,22 +440,28 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
     });
     return modelColours(order);
   };
-  const runnable = () => (models() ?? []).filter((m) => m.installed).map((m) => m.id)
-    .filter((id) => props.members.some((_, i) => {
+  /** The people a model's map can show: those with a computed population answer, where the panel has places. */
+  const mapped = (model: AncestryModel): { label: string; result: PopulationResult }[] =>
+    model.kind !== "population" || placesOf(model).length === 0 ? [] : props.members.flatMap((member, i) => {
+      const { answer, refusal } = answerOf(i, model.id);
+      return !refusal && answer?.status === "computed" && answer.result ? [{ label: member.label, result: answer.result as PopulationResult }] : [];
+    });
+  const runnable = () => (models() ?? []).filter(canRun)
+    .filter(({ id }) => props.members.some((_, i) => {
       const { answer, refusal } = answerOf(i, id);
       if (refusal || !answer) return false;
-      return answer.status === "computed" ? answer.stale : answer.status === "not_computed" && !answer.reason;
-    }));
+      return answer.status === "computed" ? answer.stale : answer.status === "not_installed" || (answer.status === "not_computed" && !answer.reason);
+    })).map((m) => m.id);
 
   return (
     <div class="ancestry-tab">
       <Show when={models.error || answers.error}>
         <div class="ui negative message">The ancestry models could not be read: {String((models.error ?? answers.error)?.message ?? "")}</div>
       </Show>
-      <Show when={!props.readOnly && (models() ?? []).some((m) => m.installed)}>
+      <Show when={!props.readOnly && (models() ?? []).some(canRun)}>
         <div class="ancestry-controls">
           <button type="button" class="ui teal button" disabled={running() || answers.loading || runnable().length === 0} onClick={() => void run(runnable())}>
-            <i class="play icon" aria-hidden="true" />{answers.loading ? "Reading the stored answers…" : runnable().length ? "Run the models not computed yet or out of date" : "Every installed model is computed"}
+            <i class="play icon" aria-hidden="true" />{answers.loading ? "Reading the stored answers…" : runnable().length ? "Run the models not computed yet or out of date" : "Every model that can run here is computed"}
           </button>
           <label class="ancestry-intervals">
             <input type="checkbox" checked={intervals()} onChange={(e) => setIntervals(e.currentTarget.checked)} />
@@ -479,6 +498,14 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
               </section>
             )}
           </For>
+          <For each={(models() ?? []).filter((m) => mapped(m).length > 0)}>
+            {(model) => (
+              <section class="ui segment ancestry-card">
+                <h4 class="ui header">{model.title} on a map</h4>
+                <AncestryMap model={model} people={mapped(model)} colours={coloursOf(model)} />
+              </section>
+            )}
+          </For>
           <section class="ui segment ancestry-card ancestry-card-models">
             <h4 class="ui header">About the models</h4>
             <For each={models() ?? []}>{(model) => <div class="ancestry-card-row"><ModelAbout model={model} /></div>}</For>
@@ -489,6 +516,7 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
           {(model) => { const colours = () => coloursOf(model); return (
             <section class="ui segment ancestry-model">
               <ModelAbout model={model} />
+              <Show when={mapped(model).length > 0}><AncestryMap model={model} people={mapped(model)} colours={colours()} /></Show>
               <div class="ancestry-people">
                 <For each={props.members}>
                   {(member, i) => (

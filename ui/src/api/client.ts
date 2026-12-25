@@ -942,6 +942,8 @@ export interface AncestryModel {
   headline?: string | null;
   caveats: string[];
   installed: boolean;
+  /** Not installed, and every missing file is published: the first run downloads them, so a run can be offered. */
+  downloadable?: boolean;
   reference: { name: string; licence: string; source: string };
   artefacts: { filename: string; size_bytes: number; description: string }[];
 }
@@ -949,7 +951,7 @@ export interface AncestryModel {
 /** A population model's answer. `close_to_panel` and `distance` are null for a model that does not measure them
  * (the superpopulation model, which says `confident` instead); `ranked` holds at most ten labels of 0.005 or more. */
 export interface PopulationResult {
-  ranked: { label: string; name: string; probability: number }[];
+  ranked: { label: string; name: string; short_name?: string | null; probability: number }[];
   broad_group: string | null;
   broad_group_name?: string | null;
   broad_groups?: { group: string; name: string; probability: number }[];
@@ -964,11 +966,13 @@ export interface PopulationResult {
 /** A mixture model's answer. Each share's `name` already reads "like gnomAD's ... group"; `reading` is the sentence
  * that must be shown with it. */
 export interface MixtureResult {
-  shares: { group: string; name: string; share: number; low: number | null; high: number | null }[];
+  shares: { group: string; name: string; short_name?: string | null; share: number; low: number | null; high: number | null }[];
   markers: { in_table: number; used: number; called: number; restored: number; absent: number; unreadable: number };
   absent_read_as?: string;
   intervals?: boolean;
   converged?: boolean;
+  /** The ancient mixture's verdict; `edge` explains itself in `note`, `outside` is served as not assessed. */
+  fit?: "inside" | "edge" | "outside";
   note?: string;
   reading?: string;
 }

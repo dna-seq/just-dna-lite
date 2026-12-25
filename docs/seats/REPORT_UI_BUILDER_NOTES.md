@@ -18,6 +18,7 @@ beside this file.
 - **Done 2026-12-25 (654909122, 654910335):** the study's odds beside a person with no copy say the figure is about carriers; the scale no longer claims the module's highest figure; "Moderate" names every way to it; a score's curated reading is a sentence (`score_meaning`).
 - **Done 2026-12-25:** filters on phone cards (runs/storeaccount/phonef.py clicks them).
 - **Done 2026-12-25 (654947607):** the Family tab and Details follow the relatedness contract after its review; clicked on the branch's own Details route (runs/kinship/v2). When `exomes-kinship` lands: click it once more on a real cohort, Run included.
+- **Done 2026-12-25 (654951430):** the Ancestry tab follows the next backend (branch `ancient-model`): the map, `downloadable`, short names; clicked on that branch's API with the public pair (runs/ancestry-map: serve.sh, shots.py, download.py). When it lands: compute the ancient mixture for the pair and look at a computed, an `edge` and an `outside` answer, none seen yet.
 - **Mine, next:** the queue and progress fields once `job-limits` is on main (654903444: `queue_position`, `queued_behind`, `progress` {done, total, unit}, per sample too).
 - **Waits on a branch:** chip files (`chip-input`);
   relatedness (`exomes-kinship`): the Family tab opened on "Not Found" on main, now hidden until the server has the route.

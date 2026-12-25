@@ -813,6 +813,16 @@ body:has(.faq-page) { background: #f9fafb; }
 .ancestry-gauge-dot { position: absolute; top: 50%; width: 0.8rem; height: 0.8rem; margin: -0.4rem 0 0 -0.4rem; border-radius: 50%; background: #2e9e44; border: 2px solid #fff; box-shadow: 0 0 0 1px #5d6b7a; }
 .ancestry-gauge-dot.beyond { background: #d4761c; }
 .ancestry-gauge-words { color: var(--muted, #5d6b7a); }
+.ancestry-map { margin: 0.8rem 0 1.1rem; }
+.ancestry-map > svg { display: block; width: 100%; background: #f4f8fa; border: 1px solid #d5dde0; border-radius: 0.5rem;
+  cursor: grab; touch-action: pan-y; user-select: none; }
+.ancestry-map-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
+.ancestry-map-people, .ancestry-map-zoom { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.ancestry-map-dot { cursor: pointer; outline: none; }
+.ancestry-map-dot:focus-visible circle:last-of-type { stroke: #1b1c1d; }
+.ancestry-map-label { font-weight: 700; fill: #1b1c1d; stroke: #fff; paint-order: stroke; pointer-events: none; }
+.ancestry-map-picked { margin: 0.5rem 0 0.2rem; }
+.ancestry-map-note { font-size: 0.9rem; margin: 0; }
 .ancestry-card h4.ui.header { margin-bottom: 0.4rem; }
 .ancestry-card-row { padding: 0.5rem 0; border-top: 1px solid #eef0f2; }
 .ancestry-card-row h5 { margin: 0 0 0.2rem; font-size: 0.95rem; color: var(--muted, #5d6b7a); }
