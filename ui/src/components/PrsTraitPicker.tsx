@@ -38,9 +38,11 @@ export function PrsTraitPicker(props: { running: boolean; who: string; onScore: 
     if (!n) return;
     setSelecting(true);
     try {
-      const all = await searchPrsTraits(query(), groupBy(), n, 0);
       const next = new Map(chosen());
-      for (const t of all.traits) next.set(t.trait, t);
+      // The route serves at most 500 at a time, and the whole catalog holds more traits than that.
+      for (let offset = 0; offset < n; offset += 500) {
+        for (const t of (await searchPrsTraits(query(), groupBy(), 500, offset)).traits) next.set(t.trait, t);
+      }
       setChosen(next);
     } catch (e) {
       setGridError(String((e as Error).message));

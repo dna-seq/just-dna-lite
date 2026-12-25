@@ -1,7 +1,8 @@
 import { createEffect, on, onCleanup, onMount } from "solid-js";
 import { TabulatorFull as Tabulator, type ColumnDefinition, type RowComponent } from "tabulator-tables";
 import "tabulator-tables/dist/css/tabulator_simple.min.css";
-import { searchPrsScores, type PrsScoreRow } from "../api/client";
+import { searchPrsScores, type ListSort, type PrsScoreRow } from "../api/client";
+import { headerSortElement } from "./gridSort";
 
 const escape = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
@@ -34,7 +35,7 @@ export function ScorePickerGrid(props: {
         },
       },
       {
-        title: "Trait", field: "concept", frozen: true, minWidth: 220, widthGrow: 2, headerSort: false,
+        title: "Trait", field: "concept", frozen: true, minWidth: 220, widthGrow: 2,
         formatter: (cell) => {
           const row = cell.getRow().getData() as PrsScoreRow;
           const head = row.concept || row.trait || row.name;
@@ -44,7 +45,7 @@ export function ScorePickerGrid(props: {
         },
       },
       {
-        title: "Score", field: "pgs_id", minWidth: 130, headerSort: false,
+        title: "Score", field: "pgs_id", minWidth: 130,
         formatter: (cell) => {
           const row = cell.getRow().getData() as PrsScoreRow;
           const link = `<a href="https://www.pgscatalog.org/score/${escape(row.pgs_id)}/" target="_blank" rel="noopener" class="picker-link">${escape(row.pgs_id)}</a>`;
@@ -54,12 +55,12 @@ export function ScorePickerGrid(props: {
         },
       },
       {
-        title: "Variants", field: "n_variants", hozAlign: "right", minWidth: 95, headerSort: false,
+        title: "Variants", field: "n_variants", headerSortStartingDir: "desc", hozAlign: "right", minWidth: 95,
         formatter: (cell) => { const n = cell.getValue() as number | null; return n === null || n === undefined ? "" : n.toLocaleString(); },
       },
-      { title: "Quality", field: "quality_label", minWidth: 95, headerSort: false, formatter: (cell) => `<small>${escape(String(cell.getValue() ?? ""))}</small>` },
+      { title: "Quality", field: "quality_label", headerSortStartingDir: "desc", minWidth: 95, formatter: (cell) => `<small>${escape(String(cell.getValue() ?? ""))}</small>` },
       {
-        title: "Higher score means", field: "higher_percentile_means", minWidth: 200, widthGrow: 3, headerSort: false,
+        title: "Higher score means", field: "higher_percentile_means", minWidth: 200, widthGrow: 3,
         formatter: (cell) => cell.getValue() ? `<small>${escape(String(cell.getValue()))}</small>` : `<small class="muted">Not reviewed yet</small>`,
       },
     ];
@@ -70,14 +71,16 @@ export function ScorePickerGrid(props: {
       height: "480px",
       placeholder: "No score matches the search",
       rowFormatter: (row) => { row.getElement().classList.toggle("ticked", props.chosen.has(String(row.getData().pgs_id))); },
-      columnDefaults: { resizable: true, vertAlign: "middle" },
+      columnDefaults: { resizable: true, vertAlign: "middle", headerSortTristate: true },
+      sortMode: "remote",
+      headerSortElement,
       ajaxURL: "catalog",
       progressiveLoad: "scroll",
       paginationSize: PAGE,
       progressiveLoadScrollMargin: 300,
-      ajaxRequestFunc: async (_url: string, _config: unknown, params: { page: number; size: number }) => {
+      ajaxRequestFunc: async (_url: string, _config: unknown, params: { page: number; size: number; sort?: ListSort[] }) => {
         try {
-          const page = await searchPrsScores(props.query, params.size, (params.page - 1) * params.size);
+          const page = await searchPrsScores(props.query, params.size, (params.page - 1) * params.size, params.sort?.[0]);
           props.onTotal(page.total);
           props.onError(null);
           return { data: page.scores, last_page: Math.max(1, Math.ceil(page.total / params.size)) };

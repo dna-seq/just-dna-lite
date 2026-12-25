@@ -72,10 +72,35 @@ def _text(value: object) -> str:
     return "" if value is None else str(value)
 
 
-def search_scores(query: str, limit: int, offset: int) -> PrsScorePage:
+ScoreSort = Literal["concept", "pgs_id", "n_variants", "quality_label", "higher_percentile_means"]
+TraitSort = Literal["trait", "also_known_as", "n_scores", "n_with_percentile"]
+# Best last, so descending puts the best first; a label not listed here sorts last either way.
+_QUALITY_ORDER = {"very low": 0, "low": 1, "moderate": 2, "high": 3}
+
+
+def _blank_last(expr: pl.Expr) -> pl.Expr:
+    """Text ordered without regard to case, an empty cell as null, so it sorts last in both directions."""
+    text = expr.cast(pl.String).str.strip_chars().str.to_lowercase()
+    return pl.when(text != "").then(text)
+
+
+def _score_sort_key(sort: ScoreSort) -> pl.Expr:
+    """What a column of the score picker shows, as something to order by (the trait cell shows the curated concept,
+    else the reported trait, else the score's name)."""
+    if sort == "concept":
+        return pl.coalesce(_blank_last(pl.col(c)) for c in ("concept_label", "trait_reported", "name"))
+    if sort == "quality_label":
+        return _blank_last(pl.col(sort)).replace_strict(_QUALITY_ORDER, default=None, return_dtype=pl.Int64)
+    if sort == "higher_percentile_means":
+        return pl.when(pl.col("curation_status") == "resolved").then(_blank_last(pl.col(sort)))
+    return pl.col(sort)
+
+
+def search_scores(query: str, limit: int, offset: int, sort: Optional[ScoreSort] = None,
+                  descending: bool = False) -> PrsScorePage:
     """Scores matching *query* (all when empty), one page of them: those whose reported trait or curated concept
     names the query first (a "height" search once opened on BMI scores matched through other terms), then curated
-    ones, then by id."""
+    ones, then by id. *sort* orders the whole list by a column instead, empty cells last."""
     prs, with_reference = catalog()
     term = query.strip().lower()
     named = (pl.col("trait_reported").str.to_lowercase().str.contains(term, literal=True).fill_null(False)
@@ -85,6 +110,8 @@ def search_scores(query: str, limit: int, offset: int) -> PrsScorePage:
                            pl.col("curation_status").eq("resolved").fill_null(False).alias("_resolved"))
              .sort(["_named", "_resolved", "pgs_id"], descending=[True, True, False])
              .collect())
+    if sort:
+        frame = frame.sort(_score_sort_key(sort), descending=descending, nulls_last=True, maintain_order=True)
     page = frame.slice(offset, limit)
     rows = []
     for r in page.iter_rows(named=True):
@@ -148,9 +175,11 @@ def _trait_groups(group_by: TraitGroupBy) -> pl.DataFrame:
         return _TRAIT_GROUPS[group_by]
 
 
-def search_traits(query: str, group_by: TraitGroupBy, limit: int, offset: int) -> PrsTraitPage:
+def search_traits(query: str, group_by: TraitGroupBy, limit: int, offset: int, sort: Optional[TraitSort] = None,
+                  descending: bool = False) -> PrsTraitPage:
     """Trait groups as the PRS tab's By trait table lists them: a group is kept whole when its label or any of its
-    scores matches the query (the score search, synonyms included)."""
+    scores matches the query (the score search, synonyms included). *sort* orders the whole list by a column, empty
+    cells last, instead of largest first."""
     groups = _trait_groups(group_by)
     term = query.strip()
     if term:
@@ -158,6 +187,9 @@ def search_traits(query: str, group_by: TraitGroupBy, limit: int, offset: int) -
         ids = prs.search(term, genome_build=GENOME_BUILD).select("pgs_id").collect()["pgs_id"]
         groups = groups.filter(pl.col("trait").str.to_lowercase().str.contains(term.lower(), literal=True)
                                | pl.col("pgs_ids").list.eval(pl.element().is_in(ids.implode())).list.any())
+    if sort:
+        key = _blank_last(pl.col(sort)) if sort in ("trait", "also_known_as") else pl.col(sort)
+        groups = groups.sort(key, descending=descending, nulls_last=True, maintain_order=True)
     page = groups.slice(offset, limit)
     return PrsTraitPage(total=groups.height, traits=[
         PrsTrait(trait=r["trait"], also_known_as=r["also_known_as"], pgs_ids=r["pgs_ids"], n_scores=r["n_scores"],

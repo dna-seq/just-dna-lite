@@ -1,6 +1,7 @@
 import { createEffect, onCleanup, onMount } from "solid-js";
 import { render } from "solid-js/web";
 import { TabulatorFull as Tabulator, type ColumnDefinition, type RowComponent } from "tabulator-tables";
+import { headerSortElement } from "./gridSort";
 import "tabulator-tables/dist/css/tabulator_simple.min.css";
 import type { CohortPrsScore, PrsCell, VegaLiteSpec } from "../api/client";
 import { TraitChart } from "./PrsByTrait";
@@ -121,6 +122,7 @@ export function PrsScoreGrid(props: {
       renderVertical: "basic",
       columnDefaults: { resizable: true, vertAlign: "middle" },
       initialSort: [{ column: "trait", dir: "asc" }],
+      headerSortElement,
     });
     grid.on("tableBuilt", () => { built = true; placeTicks(); });
     grid.on("rowClick", (event: UIEvent, row: RowComponent) => {

@@ -1,5 +1,6 @@
 import { createSignal, onCleanup, onMount, Show, type Accessor } from "solid-js";
 import { TabulatorFull as Tabulator, type ColumnDefinition } from "tabulator-tables";
+import { headerSortElement } from "./gridSort";
 import "tabulator-tables/dist/css/tabulator_simple.min.css";
 import type { TableAsk, TablePage } from "../api/client";
 
@@ -85,6 +86,7 @@ export function DataGrid(props: { load: (ask: TableAsk) => Promise<TablePage>; l
       paginationButtonCount: 5,
       sortMode: "remote",
       columnDefaults: { resizable: true, headerSortTristate: true },
+      headerSortElement,
       ajaxURL: "remote",
       ajaxRequestFunc: async (_url: string, _config: unknown, params: { page: number; size: number; sort?: { field: string; dir: string }[] }) => {
         const sorter = params.sort?.[0];

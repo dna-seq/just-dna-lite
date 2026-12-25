@@ -921,10 +921,12 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         query: str = Query("", max_length=200, description="Words to find in a score's names, trait or concept"),
         limit: int = Query(50, ge=1, le=500),
         offset: int = Query(0, ge=0),
+        sort: Optional[prs_catalog.ScoreSort] = Query(None, description="Order the whole list by this column; empty cells last"),
+        descending: bool = Query(False),
     ) -> prs_catalog.PrsScorePage:
         """PGS Catalog scores to choose from (GRCh38, quarantined ones left out), searched as the Reflex PRS tab
         searches: curated ones first, each saying whether it gives a percentile."""
-        return prs_catalog.search_scores(query, limit, offset)
+        return prs_catalog.search_scores(query, limit, offset, sort, descending)
 
     @app.get("/api/prs/traits", tags=["prs"], operation_id="searchPrsTraits")
     def search_prs_traits(
@@ -932,10 +934,12 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         group_by: prs_catalog.TraitGroupBy = Query("concept", description="concept (the PRS tab's default), ontology or reported"),
         limit: int = Query(50, ge=1, le=500),
         offset: int = Query(0, ge=0),
+        sort: Optional[prs_catalog.TraitSort] = Query(None, description="Order the whole list by this column; empty cells last"),
+        descending: bool = Query(False),
     ) -> prs_catalog.PrsTraitPage:
         """The catalog's traits, each with its scores, as the Reflex PRS tab's By trait table groups them, largest
         first; a trait is kept whole when its label or any of its scores matches."""
-        return prs_catalog.search_traits(query, group_by, limit, offset)
+        return prs_catalog.search_traits(query, group_by, limit, offset, sort, descending)
 
     @app.get("/api/users/{user}/cohorts/{cohort_id}/prs/summary", tags=["cohorts"], operation_id="getCohortPrsSummary")
     def get_cohort_prs_summary(
