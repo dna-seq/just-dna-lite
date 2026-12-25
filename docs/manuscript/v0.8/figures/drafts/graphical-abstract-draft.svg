@@ -44,9 +44,10 @@
 <path d="M60,398 h60 l10,10 v42 h-70 z" fill="#fff" stroke="#0B7A75" stroke-width="1.8" stroke-linejoin="round"/>
 <path d="M120,398 v10 h10" fill="none" stroke="#0B7A75" stroke-width="1.4"/>
 <text x="95.0" y="429.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B7A75" font-weight="700" text-anchor="middle">VCF</text>
-<text x="30" y="474.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">or a VCF you already have</text>
-<text x="30" y="490.25" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">(whole genome or exome;</text>
-<text x="30" y="506.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">GRCh37 is lifted to GRCh38)</text>
+<text x="30" y="474.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">or a file you already have:</text>
+<text x="30" y="490.25" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">a VCF (whole genome or exome;</text>
+<text x="30" y="506.5" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">GRCh37 is lifted to GRCh38), or a</text>
+<text x="30" y="522.75" font-family="DejaVu Sans, Arial, sans-serif" font-size="12.5" fill="#52616E" font-weight="400" text-anchor="start">23andMe or AncestryDNA download</text>
 <rect x="280" y="96" width="250" height="300" rx="14" fill="#EAF0FB" stroke="#3B5BA9" stroke-width="1.6"/>
 <text x="296" y="122" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#3B5BA9" font-weight="700" text-anchor="start">2  just-pipelines</text>
 <text x="296" y="141.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#52616E" font-weight="400" text-anchor="start">reads to result files, in containers</text>
@@ -191,7 +192,7 @@
 <path d="M884,562 V684" fill="none" stroke="#A3245B" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#mA3245B)" stroke-linecap="round"/>
 <path d="M592,376 C592,640 560,760 684,760" fill="none" stroke="#3B5BA9" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#m3B5BA9)" stroke-linecap="round"/>
 <text x="300" y="726.0" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#3B5BA9" font-weight="400" text-anchor="start">measured tracks of the kinds KronGenome</text>
-<text x="300" y="740.95" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#3B5BA9" font-weight="400" text-anchor="start">predicts: not compared with it yet</text>
+<text x="300" y="740.95" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" fill="#3B5BA9" font-weight="400" text-anchor="start">predicts: for training it, being built</text>
 <text x="1230" y="384" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#2F6B3A" font-weight="700" text-anchor="start">4  What you get</text>
 <path d="M1230,404 h60 l10,10 v78 h-70 z" fill="#fff" stroke="#2F6B3A" stroke-width="1.8" stroke-linejoin="round"/>
 <path d="M1290,404 v10 h10" fill="none" stroke="#2F6B3A" stroke-width="1.4"/>

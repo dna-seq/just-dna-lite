@@ -85,7 +85,7 @@ lines(30,196,["human · dog · cat · mouse"],12.5)
 helix(30,222,200,30,FILE)
 for i,(lab) in enumerate(["FASTQ","BAM","CRAM"]): doc(34+i*66,276,54,44,FILE,lab)
 lines(30,342,["raw reads: short reads,","nanopore or PacBio HiFi"],12.5)
-doc(60,398,70,52,FILE,"VCF"); lines(30,474,["or a VCF you already have","(whole genome or exome;","GRCh37 is lifted to GRCh38)"],12.5)
+doc(60,398,70,52,FILE,"VCF"); lines(30,474,["or a file you already have:","a VCF (whole genome or exome;","GRCh37 is lifted to GRCh38), or a","23andMe or AncestryDNA download"],12.5)
 
 # 2 pipelines
 panel(280,96,250,300,PIPE)
@@ -141,7 +141,7 @@ for i,l in enumerate(["RNA","ChIP","ATAC","CAGE","eCLIP","methylation","TSS","ge
 lines(706,822,["16 further outputs of the model; splice and DNase are the two in use"],11.5,MUTED)
 arrow("M884,562 V684",MODEL,dash=True)
 arrow("M592,376 C592,640 560,760 684,760",PIPE,dash=True)
-lines(300,726,["measured tracks of the kinds KronGenome","predicts: not compared with it yet"],11.5,PIPE)
+lines(300,726,["measured tracks of the kinds KronGenome","predicts: for training it, being built"],11.5,PIPE)
 
 # outputs
 text(1230,384,"4  What you get",15,OUT,"700")
