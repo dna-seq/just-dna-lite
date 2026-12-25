@@ -4231,6 +4231,17 @@ HERITABILITY_NO_ESTIMATE = "no estimate quoted here"
 HERITABILITY_NO_ESTIMATE_HERE = "no estimate available for this trait"
 
 
+def heritability_gap(bars: list[dict]) -> dict:
+    """Why a twin or family figure and a common-DNA one differ (Anton, 2026-12-25), for a label that draws both; {}
+    otherwise. ``numbers`` sets the section's own two figures side by side, only where it draws one of each and the
+    common-DNA one is lower: with several traits in one label no pair of them is known to be about the same trait."""
+    twin, spots = ([b for b in bars if b["kind"] == kind and b["low"] is not None] for kind in HERITABILITY_KINDS)
+    if not twin or not spots:
+        return {}
+    lower = len(twin) == len(spots) == 1 and spots[0]["low"] < twin[0]["low"] and spots[0]["high"] < twin[0]["high"]
+    return {"numbers": {"twin": twin[0]["text"], "spots": spots[0]["text"]} if lower else None}
+
+
 def heritability_words(h: Optional[dict]) -> dict:
     """One heritability label as shown: ``parts`` (each measure with its estimate), ``none`` (the measures with
     no published estimate, said once) and the README's ``meaning``. A section with no README row has neither
@@ -4242,12 +4253,12 @@ def heritability_words(h: Optional[dict]) -> dict:
         bars = h["estimates"]
         return {"found": True, "parts": [f"{b['kind']} {b['text']}" for b in bars if b["low"] is not None],
                 "none": [b["kind"] for b in bars if b["low"] is None and b["scale"] == "differences"],
-                "meaning": h.get("meaning") or "", "bars": bars}
+                "meaning": h.get("meaning") or "", "bars": bars, "gap": heritability_gap(bars)}
     measures = (("genes overall", h["genes"]), ("common DNA spots", h["spots"]))
     missing = [name for name, cell in measures if cell.strip().lower() in (HERITABILITY_NOT_FOUND, "")]
+    bars = [b for (name, cell), kind in zip(measures, HERITABILITY_KINDS) for b in heritability_bars(name, kind, cell)]
     return {"found": True, "parts": [_heritability_part(name, cell) for name, cell in measures if name not in missing],
-            "none": missing, "meaning": h["meaning"],
-            "bars": [b for (name, cell), kind in zip(measures, HERITABILITY_KINDS) for b in heritability_bars(name, kind, cell)]}
+            "none": missing, "meaning": h["meaning"], "bars": bars, "gap": heritability_gap(bars)}
 
 
 # The two kinds of estimate a README row gives, as the bars name them.
