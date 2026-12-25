@@ -74,3 +74,14 @@ def test_data_in_the_app_while_the_support_folder_holds_some_is_set_aside_never_
     aside = [p for p in support.iterdir() if p.name.startswith("data.from-app-")]
     assert len(aside) == 1
     assert (aside[0] / "output" / "users" / "me" / "s1" / "report.html").read_text() == "my report"
+
+
+def test_nothing_writes_env_by_replacing_the_file() -> None:
+    """On a Mac `.env` is a link into the support folder; a writer that replaces the file (python-dotenv's
+    `set_key`, a temp file renamed over it) turns the link into a plain file inside the app, and the next app
+    replacement loses that setting (the pm, 2026-12-25, reading b88e53d). Settings are written through the link."""
+    root = Path(__file__).resolve().parents[1]
+    sources = [p for d in ("src", "webui/src", "just-dna-pipelines/src") for p in (root / d).rglob("*.py")]
+    assert sources
+    offenders = [str(p.relative_to(root)) for p in sources if "set_key(" in p.read_text(encoding="utf-8")]
+    assert offenders == []
