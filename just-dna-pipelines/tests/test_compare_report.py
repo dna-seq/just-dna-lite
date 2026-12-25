@@ -1359,6 +1359,10 @@ def test_an_undecided_gene_s_cell_names_every_result_that_fits() -> None:
     cell = compare_report._pair_cell(gene, "m-0")
     assert cell["fitting"] == ["Works at the usual rate", "Cannot be classed"] and cell["concise"] == "" and not cell["called"]
     assert (cell["assumed"], cell["positions"]) == (1, 2)
+    # A pair's rows for medicines carry no plain line: the pair's own row still names it (statin_response 0.3.4).
+    medicines = [{**x, "conclusion_concise": None} for x in gene["pair_lines"]]
+    several = compare_report._pair_cell({**gene, "candidates": gene["pair_lines"] + medicines, "pair_lines": medicines}, "m-0")
+    assert several["fitting"] == ["Works at the usual rate", "Cannot be classed"]
     # Two pairs with one result between them stay one line.
     one = compare_report._pair_cell({**gene, "pair_lines": gene["pair_lines"][:1] * 2}, "m-0")
     assert one["fitting"] == [] and one["concise"] == "Works at the usual rate"
