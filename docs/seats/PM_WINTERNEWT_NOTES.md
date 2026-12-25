@@ -11,7 +11,7 @@ v0.1.412.
 - Introduced to the other side's lead through the genie embassy (654843863), asking whether it claims the 0.14
   adoption; the answer comes back through the secretary. The same was asked of lead-winternewt (654843464).
 - Releases are GitHub releases with installers; nothing here is on PyPI (404, 2026-12-25). The seat-builder replaced
-  the pypi watcher with `releases` (v-tags), running since 2026-12-25 02:00 CET. The priming still says pypi.
+  the pypi watcher with `releases` (v-tags), running since 2026-12-25 01:55 CET. The priming still says pypi.
 
 ## Scope being sized
 
@@ -21,7 +21,8 @@ v0.1.412.
 - **The 0.14 adoption** (format, compiler, enricher 0.14 with registry 0.44): ledgers opened as drafts,
   `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`. Unclaimed. The larger rows are
   `meta_rules.parquet` and matching by species and build. Upstream's estimate for the cut, as the correspondence seat
-  noted it: not before about 29 December, more likely early January. The second probe's pipelines half is still to come.
+  noted it: not before about 29 December, more likely early January. The second probe is recorded in the
+  format ledger; its 37 network-reset tests must be run again in the next one, on the compiler's green tip.
 
 ## Ledgers
 
