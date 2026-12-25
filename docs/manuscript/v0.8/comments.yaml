@@ -857,7 +857,7 @@ items:
   where: 1.2 Overview of Just-DNA-Lite
   line: 100
   status: addressed
-  now: '- **Three ways in.** The same operations are available in three ways. The first is the web interface. The
+  now: '- **Three ways in.** The main operations are available in three ways. The first is the web interface. The
     second is an AI assistant, such as Claude Code, Codex, Cursor or another MCP client. It reaches them through
     installable plugin skills and two MCP servers: the Just-DNA-Lite server for samples, modules, annotation jobs
     and results, and just-prs-mcp for polygenic scores. Section 3.2.1 says for which clients each documents its
@@ -893,14 +893,7 @@ items:
   where: '2. System and Methods: Platform Architecture'
   line: 107
   status: addressed
-  now: '**Figure 2. How Just-DNA-Lite reads a genome.** The user''s VCF is quality-filtered and written as a Parquet
-    file (Section 2.1). The annotation engine joins it with each selected module''s lead table, and optionally with
-    Ensembl Variation, and writes a report in which each matched variant links to its sources (Sections 2.1 and
-    2.2). just-prs scores the same file against the prepared PGS Catalog and reports each score''s coverage and
-    quality label and, for a score whose reference distribution passed the audit, its percentile in the matching
-    reference population (Section 3.2). The web interface, the MCP servers and the Python libraries and command-line
-    tools start the same runs (dotted arrows); the legend in the drawing gives the fills, outlines and other arrows.
-    Drawn for this paper from the text.'
+  now: '**Figure 2. How the components of Just-DNA-Lite work together.** (**a**) Making a module. Tables written by hand, or drafted by an AI assistant with the just-module-creator plugin, are completed with positions and alleles from Ensembl (just-dna-enricher), checked and compiled (just-dna-compiler) and published as a fixed version (just-dna-registry); just-dna-format holds the rules all of them share (Sections 2.2 and 3.4). (**b**) Reading a genome. just-vcf reads the VCF and, where needed, lifts it from the GRCh37 to the GRCh38 reference genome; just-dna-pipelines filters it for quality and stores it as one Parquet file (Section 2.1). Module annotation, polygenic scoring with just-prs (Section 3.2) and the ancestry models (Section 3.2.2) read that file, and their results meet in the report for one person and in the comparison of a cohort (Section 2.3). KronGenome F, a research model at an intermediate training checkpoint, predicts the effect of single-nucleotide variants, by default those the annotation matched; its report is separate (Section 3.5). (**c**) Ways to start a run. AI assistants reach annotation, scoring and comparison through MCP servers; the ancestry models and KronGenome F are started from the web interface or the command line. The small pictures inside the boxes are schematic, not data. Drawn for this paper from the code.'
   why: 'A system overview diagram opens Section 2 as Figure 2. Drafted by the reviser under desk #75''s default,
     open for veto; the old Figures 2 and 3 are now 4 and 5. The diagrams are plain Graphviz drafts (figures/*.dot)
     and may need redrawing before submission.'
@@ -1112,9 +1105,7 @@ items:
   where: 2.3 Web Interface and Self-Exploration
   line: 155
   status: addressed
-  now: The interface covers file management, module selection (including the optional Ensembl annotation), a sortable
-    and filterable results grid, report download (one HTML report per run, with a section for each selected module)
-    and a Module Catalog from which registry modules are installed (Figure 1a).
+  now: 'The interface is organised around samples and cohorts. A sample is one person''s genome file, and a cohort is a named group of samples, a family for example. The left side lists the user''s cohorts and an example cohort made of the two public genomes analysed in this paper. Its Sample editor is where files arrive, uploaded from the computer or imported from a Zenodo record. A sample and a cohort open on the same tabs, for reports, polygenic scores, ancestry and the runs made so far, and a sample also lists its files. A *New analysis* menu starts module annotation (including the optional Ensembl annotation) or polygenic scoring, for one sample or for every member of a cohort at once. An annotation run writes one HTML report per run, with a section for each selected module. Each report section opens with summary counts, and each matched variant opens to the module''s conclusion, its text about that genotype (Figure 1b) and its sources (Figure 4). Registry modules are installed from a Module Catalog (Figure 1a). Users can browse the full variant table with sorting, filtering and search, including the columns the optional Ensembl annotation adds. All data can be exported as Parquet for downstream analysis in Python, R, DuckDB or any Arrow-compatible tool. The interface is built with the Astro and Solid web frameworks and is served by the application''s own HTTP API. An earlier interface, written in Python with Reflex (Reflex, 2026), is still shipped.'
   why: The interface has no feature called self-exploration; the word is dropped from Section 2.3's heading and
     its list.
   category: Writing and clarity
@@ -2911,7 +2902,7 @@ items:
   key: paper1-just-dna-lite.md|G Fue|2026-11-01T07:03:10Z|researchers people
   master: paper1-just-dna-lite.md
   anchor: 'The platform connects a genome to the evidence used to annotate it: an individual variant’s supporting
-    studies and the reference population behind a polygenic percentile. Because the same operations are reachable
+    studies and the reference population behind a polygenic percentile. Because the main operations are reachable
     from a web interface, an AI assistant or a Python library, one installation serves people reading their own
     genome, researchers who publish and test modules, and developers who build on its libraries (Box 1). The Longevity
     Variants example makes that connection visible at one locus; the module format lets researchers extend it to
@@ -2927,7 +2918,7 @@ items:
   where: 5. Discussion
   line: 407
   status: addressed
-  now: Because the same operations are reachable from a web interface, an AI assistant or a Python library, one
+  now: Because the main operations are reachable from a web interface, an AI assistant or a Python library, one
     installation serves citizen scientists reading their own genome, researchers who publish and test modules, and
     developers who build on its libraries (Box 1).
   why: 'Desk #69''s default, worded so that ''researchers'' does not appear twice in the sentence.'
@@ -2952,7 +2943,7 @@ items:
   where: 5. Discussion
   line: 407
   status: addressed
-  now: Because the same operations are reachable from a web interface, an AI assistant or a Python library, one
+  now: Because the main operations are reachable from a web interface, an AI assistant or a Python library, one
     installation serves citizen scientists reading their own genome, researchers who publish and test modules, and
     developers who build on its libraries (Box 1).
   why: 'Answered with C58 and S18 (desk #69''s default).'

@@ -5,7 +5,7 @@ The master embeds these files. Standalone copies for submission (`Figure_1.png` 
 | Figure | File | Source | Status |
 |---|---|---|---|
 | 1 | figure-1-catalog-and-report.png | (a) captured at https://lite.just-dna.life/registry/ on 2026-12-13; (b) captured on 2026-12-13 from a local report (see below); `scripts/manuscript_figure1.py` | (a) Module Catalog searched for "Longevity", Details opened on Longevity Map 1.2.2; (b) Longevity Variants section of `longevity_variants_20261213_005008.html` (Longevity Map 2.1.0) for Anton Kulaga's public genome, rs2802292 row open, four of its twelve detail lines |
-| 2 | figure-system-overview.png, .svg and .dot | Graphviz, drawn from the text | Platform overview with a legend for its fills, outlines and arrows |
+| 2 | figure-system-overview.svg, .png and .pdf | Drawn by `uv run --script scripts/manuscript_system_figure.py` from the code and package metadata at c1809b6 | How the components work together: making a module, reading a genome, starting a run. 178 by 162 mm, text 6.5 pt or larger, set as outlines. Redrawn 2026-12-25; the Graphviz source it replaces is in the history |
 | 3 | figure-module-lifecycle.png, .svg and .dot | Graphviz, drawn from the text | Life of a module |
 | 4 | figure-2-worked-annotation.png and .svg | S13 report extract (Longevity Map 2.1.0 report of 2026-12-13); `scripts/manuscript_report_figure.py` | One-column drawing: called genotype at rs2802292, recorded annotation (general ageing, Neutral, tier B) and six study rows |
 | 5 | figure-3-prs-ldl-trait-view.png | Captured at https://lite.just-dna.life/ on 2026-10-26 (see below) | PRS trait report for LDL cholesterol on Anton Kulaga's public genome |
@@ -50,11 +50,12 @@ selected) and the figure was 2,320 by 3,554 pixels, 273 mm tall across the page.
 
 ## How Figures 2 and 3 are drawn
 
-`dot -Tsvg figure-system-overview.dot -o figure-system-overview.svg` and
-`dot -Tpng -Gdpi=300 figure-system-overview.dot -o figure-system-overview.png` (Graphviz 2.44), and the same
-for `figure-module-lifecycle`. Figure 2 is 769 pt wide with 12 pt labels, so they print at 7.9 pt across the
-page (3,204 by 1,617 pixels, 178 by 90 mm); its legend is the graph's label. Figure 3 is 713 pt wide with
-11 pt labels, 7.8 pt in print (2,971 by 908 pixels, 178 by 54 mm).
+Figure 2: `uv run --script scripts/manuscript_system_figure.py` writes the SVG, the PNG (4,205 by 3,833 pixels,
+600 dpi) and the PDF. A line of text wider than its box stops the script.
+
+Figure 3: `dot -Tsvg figure-module-lifecycle.dot -o figure-module-lifecycle.svg` and
+`dot -Tpng -Gdpi=300 figure-module-lifecycle.dot -o figure-module-lifecycle.png` (Graphviz 2.44). It is 713 pt wide
+with 11 pt labels, 7.8 pt in print (2,971 by 908 pixels, 178 by 54 mm).
 
 ## How Figure 5 was captured
 
