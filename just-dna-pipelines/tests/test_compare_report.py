@@ -1479,7 +1479,8 @@ def test_a_persons_file_is_described_from_the_records_beside_it(tmp_path: Path) 
                                                      ("array", "a genotyping array"), ("wgs", None), (None, None)])
 def test_a_file_that_is_not_a_whole_genome_is_named_first_in_its_column_head(tmp_path: Path, callset_type, kind) -> None:
     """Nine public exomes were compared with nothing in a column head saying they were exomes (docs/EXOMES.md)."""
-    facet = {"absence_means": "unknown" if kind else "weak_reference", "callset_type": callset_type}
+    facet = {"assembly_label": "GRCh38", "absence_means": "unknown" if kind else "weak_reference",
+             "callset_type": callset_type}
     facts = compare_report.sample_facts(_sample_folder(tmp_path / "s", facet=facet, scope="targeted" if kind else "wgs"))
     if kind is None:
         assert facts["short"] == "typical depth 29 · 30% of records set aside"
@@ -1560,7 +1561,7 @@ def test_the_overview_says_how_the_people_are_related_by_their_dna(monkeypatch, 
         ("Mum", "Kid", "parent_child", "no_label")]
     assert shown["labelled"] is False and shown["disagreements"] == []
     html = _trio_page(monkeypatch, tmp_path, dirs)
-    assert "How the people are related, by their DNA" in html and "It is not a paternity test." in html
+    assert "How the people are related, by their DNA" in html and "It is not a paternity test, and people of different ancestry read lower" in html
     table = html[html.index('id="relatedness"'):html.index("</table>", html.index('id="relatedness"'))]
     assert table.count("<tr") == 1 + 3                               # a head row and one row per pair
     assert "<td>Dad and Kid</td>" in table and table.count("<td>parent and child</td>") == 2

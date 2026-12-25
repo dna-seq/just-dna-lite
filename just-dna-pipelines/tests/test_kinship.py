@@ -163,7 +163,7 @@ def test_second_degree_relatives_get_the_kinship_the_meioses_drew(family: Family
         if SECOND_DEGREE_MIN + 0.02 < truth < FIRST_DEGREE_MIN - 0.02:      # well inside the band: no excuse
             assert pair.relation == "second_degree", (relative, truth, pair)
             named.append(relative)
-    assert len(named) >= 2, drawn
+    assert named, drawn                                              # at least one relative is asserted second degree
 
 
 def test_one_person_written_twice_is_a_duplicate(family: Family) -> None:

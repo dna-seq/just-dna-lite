@@ -53,8 +53,9 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(jobs, "create_kinship_job", jobs.new_kinship_job)
     # The simulated files are whole genomes at their own scale, read as an installation that has fetched the
     # hard-region mask reads them (the mask here holds no site; nothing is fetched).
-    monkeypatch.setattr(restoration, "MIN_WGS_SITES", 5_000)
-    no_hard_regions = pl.DataFrame({"chrom": ["1"], "region_start": [-10], "region_end": [-5]},
+    monkeypatch.setattr(restoration, "MIN_WGS_SITES", 2_000)
+    no_hard_regions = pl.DataFrame({"chrom": [str(c) for c in range(1, 23)], "region_start": [-10] * 22,
+                                    "region_end": [-5] * 22},
                                    schema={"chrom": pl.String, "region_start": pl.Int64, "region_end": pl.Int64})
     monkeypatch.setattr(kinship, "load_hard_regions", lambda: (no_hard_regions, "none"))
     return tmp_path
@@ -258,6 +259,7 @@ def test_a_file_under_the_wrong_name_is_served_as_a_disagreement(client: TestCli
     label_trio(client)
     run(client, url, {"force": False})
     served = client.get(url).json()
+    assert [(p["lower_bound"], p["notes"]) for p in served["pairs"]] == [(False, [])] * 3     # a clean reading
     assert served["disagreements"] == 2
     assert [(p["a"], p["b"], p["agreement"]) for p in served["pairs"]] == [
         ("alice/dad", "alice/mum", "agrees"), ("alice/dad", "alice/kid", "disagrees"),
