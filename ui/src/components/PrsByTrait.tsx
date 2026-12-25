@@ -1,5 +1,6 @@
 import { createEffect, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import type { CohortPrs, CohortPrsScore, PrsPersonSummary, VegaLiteSpec } from "../api/client";
+import { ExplainScore } from "./ExplainScore";
 import { Notice } from "./Fomantic";
 import { reportLook } from "./prsChartLook";
 
@@ -140,6 +141,7 @@ export function PrsByTrait(props: {
                   {(summary) => <TraitSummary pgsIds={trait.pgs_ids} summary={summary()} label={props.label} ordinal={props.ordinal} />}
                 </Show>
                 <TraitChart pgsIds={trait.pgs_ids} chart={props.chart} />
+                <ExplainScore scores={scores()} members={props.prs.members} label={props.label} />
               </Show>
             </div>
           );

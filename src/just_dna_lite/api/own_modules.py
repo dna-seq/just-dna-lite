@@ -157,6 +157,21 @@ def module_root(extracted: Path) -> tuple[Literal["spec", "compiled"], Path]:
         "(a lead parquet such as weights.parquet) was found at the archive's top or in its one folder")
 
 
+def refuse_taken_name(name: str, replace: bool) -> None:
+    """Refuse a spec whose name another source supplies (discovery would keep that one), and, unless *replace*, one
+    whose name a module on this machine already has: the build writes over that module's folder."""
+    existing = catalog.module_infos().get(name)
+    if existing is None:
+        return
+    if catalog.local_module_dir(existing) != catalog.CUSTOM_MODULES_DIR / name:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=(
+            f"A module named {name} already comes from another source, and that one would be used instead of yours. "
+            "Give yours another name in module_spec.yaml."))
+    if not replace:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail=f"A module named {name} is already on this machine")
+
+
 def findings(result: Any) -> SpecFindings:
     return SpecFindings(valid=bool(result.valid), errors=list(result.errors), warnings=list(result.warnings),
                         info=list(getattr(result, "info", []) or []), stats=dict(result.stats or {}))
@@ -168,13 +183,14 @@ def findings(result: Any) -> SpecFindings:
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=[refuse_when_immutable("Adding your own module")],
     responses={201: {"description": "A compiled module, installed"},
+               409: {"description": "`replace=false` and a module of this name is on this machine"},
                422: {"description": "A spec that does not validate; `detail.validation` holds the findings"}},
 )
 def upload_module(
     response: Response,
     file: Annotated[UploadFile, File(description="A zip of a module spec folder, or of a compiled module folder")],
     name: Annotated[str | None, Query(description="A compiled module's install name; default its folder's name")] = None,
-    replace: Annotated[bool, Query(description="Replace a compiled module installed earlier through the API or MCP")] = True,
+    replace: Annotated[bool, Query(description="Replace a module of this name added earlier; false answers 409 instead")] = True,
 ) -> ModuleUpload:
     """Upload your own module. A spec is validated now and compiled in a job (202, with the findings and the
     job); a compiled module is installed now (201). 400 says why an archive is refused, 413 when it is too large."""
@@ -199,6 +215,9 @@ def upload_module(
             # A zip of the folder names the module by the folder; a zip of its files, by the zip's own name.
             default_name = folder.name if folder != extracted else Path(file.filename or "").stem
             install_name = safe_component(name or default_name, "module name")
+            if not replace and (catalog.CUSTOM_MODULES_DIR / install_name).exists():
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                                    detail=f"A module named {install_name} is already on this machine")
             try:
                 result = catalog.install_module(folder, name=install_name, replace=replace)
             except InstallError as exc:
@@ -214,6 +233,7 @@ def upload_module(
                 "validation": checked.model_dump(mode="json"),
             })
         module_name = safe_component(str(checked.stats.get("module_name") or ""), "module name")
+        refuse_taken_name(module_name, replace)
         record = jobs.create_module_build_job(module_name, folder)
         log_message(message_type="api:module_uploaded", kind="spec", module=module_name, job_id=record.job_id)
         response.headers["Location"] = f"/api/jobs/{record.job_id}"

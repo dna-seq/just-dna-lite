@@ -23,7 +23,7 @@ from typing import Any, Literal, Mapping, Optional
 import polars as pl
 from just_prs.enrich import SUPERPOPULATION_LABELS
 from just_prs.trait_summary import summarize_trait_rows
-from just_prs.viz import plot_trait_scores
+from just_prs.viz import build_prs_ai_prompt, plot_trait_scores
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.lite_mcp.prs_catalog import distributions
@@ -36,6 +36,10 @@ from just_dna_pipelines.annotation.module_prs import (
 )
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.prs_files import PGS_ID_PATTERN, PRS_CHECKPOINT_FILENAME
+
+
+#: The question's length limit, under the local model route's own (`webui.local_llm.MAX_PROMPT_CHARS`, 16,000).
+QUESTION_MAX_CHARS: int = 12_000
 
 
 class PrsCell(BaseModel):
@@ -109,6 +113,21 @@ def _number(value: object) -> Optional[float]:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
+def _percentile(row: dict) -> Optional[float]:
+    """A row's percentile. The PRS tab saves it as text ("43.2", empty for none), a cohort job as a number."""
+    value = row.get("percentile")
+    if isinstance(value, str):
+        text = value.strip()
+        return float(text) if text.replace(".", "", 1).isdigit() else None
+    return _number(value)
+
+
+def _match_share(row: dict, source: Literal["cohort", "prs_tab"]) -> Optional[float]:
+    """The share (0 to 1) of the score's variants found. The PRS tab saves a percentage, a cohort job a share."""
+    value = _number(row.get("match_rate"))
+    return value / 100 if value is not None and source == "prs_tab" else value
+
+
 #: just-prs writes a row's panel either as a superpopulation code or by its name ("European"); the reference
 #: distributions are keyed by code, so a name looked up as written found nothing (just-dna-curation, 2026-12-23).
 _CODE_OF_LABEL: dict[str, str] = {label.lower(): code for code, label in SUPERPOPULATION_LABELS.items()}
@@ -122,8 +141,8 @@ def _ancestry(row: dict) -> str:
 
 def _cell(row: dict, source: Literal["cohort", "prs_tab"]) -> PrsCell:
     reliable = row.get("percentile_reliable")
-    return PrsCell(percentile=_number(row.get("percentile")), reliable=reliable if isinstance(reliable, bool) else None,
-                   caveat=str(row.get("percentile_caveat") or ""), match_rate=_number(row.get("match_rate")),
+    return PrsCell(percentile=_percentile(row), reliable=reliable if isinstance(reliable, bool) else None,
+                   caveat=str(row.get("percentile_caveat") or ""), match_rate=_match_share(row, source),
                    ancestry=_ancestry(row), source=source, score=_number(row.get("score")),
                    z_score=_number(row.get("z_score")), quality_label=str(row.get("quality_label") or ""))
 
@@ -171,6 +190,40 @@ def cohort_prs(members: list[str], not_for_species: Optional[Mapping[str, str]] 
     traits = [CohortPrsTrait(label=label, pgs_ids=ids) for label, ids in sorted(groups.items(), key=lambda kv: kv[0].lower())]
     not_ready = {m: r for m in scored if (r := not_ready_reason(m)) is not None}
     return CohortPrs(members=members, not_ready=not_ready, not_for_species=excluded, scores=scores, traits=traits)
+
+
+class NotScored(ValueError):
+    """The person has no saved result for the score asked about."""
+
+
+def score_question(member: str, pgs_id: str) -> str:
+    """just-prs's own question about one person's saved result, the one the PRS tab asks an assistant, for the local
+    model. The row is put into the units and names that question prints (a percentage, `trait`, `ancestry`): written
+    as saved, 298 of 313 markers read "0.95%" and the trait "unknown". It names neither the person nor their file."""
+    found = _member_rows([member])[member].get(pgs_id)
+    if found is None:
+        raise NotScored(f"{member} has no result for {pgs_id}: score it first")
+    row, source = found
+    percentile, share, ancestry = _percentile(row), _match_share(row, source), _ancestry(row)
+    score = _number(row.get("score"))
+    group = SUPERPOPULATION_LABELS.get(ancestry, ancestry)
+    asked = {k: v for k, v in row.items() if k not in ("genome_file", "vcf_name")} | {
+        "trait": str(row.get("trait_reported") or row.get("trait") or row.get("concept_label") or pgs_id),
+        "percentile": "" if percentile is None else f"{percentile:.1f}",
+        "percentile_method": str(row.get("percentile_method") or "reference panel"),
+        "match_rate": "" if share is None else f"{share * 100:.1f}",
+        "score": "" if score is None else f"{score:.4g}",
+        "ancestry": group,
+    }
+    lines = [build_prs_ai_prompt("score", row=asked, limit=QUESTION_MAX_CHARS)]
+    if percentile is None:
+        lines.append("There is no population percentile for this result. Say so, and do not estimate one.")
+    elif group:
+        lines.append(f"The percentile is a place among people of the {group} reference group, not a chance of anything.")
+    if row.get("percentile_reliable") is False or row.get("percentile_caveat"):
+        lines.append(f"This percentile is less reliable: {row.get('percentile_caveat') or 'no reason was recorded'}. "
+                     "Say this in the verdict.")
+    return "\n\n".join(lines)
 
 
 class NothingToChart(ValueError):

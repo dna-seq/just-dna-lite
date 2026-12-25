@@ -136,6 +136,8 @@ export interface ModuleSummary {
   /** The family that leads the module (`weights`, `pharm_variants`, ...): a comparison merges `weights` modules only. */
   lead_table: string;
   version: string | null;
+  /** Added on this machine from an upload (or the MCP), so it may be removed here; a store module is not. */
+  trial_install?: boolean;
 }
 
 /** One public genome of an example cohort, as it stands for the user (`examples.ExampleMember`). */
@@ -318,6 +320,29 @@ export interface LocalModelForm { base_url: string; model: string; api_key: stri
 
 export const getLocalModelSettings = (): Promise<LocalModelSettings> => get("/api/settings/local-model");
 
+/** What a local model would be asked about one saved score result (`getPrsQuestion`); nothing is sent by reading it. */
+export const getPrsQuestion = (sample: string, pgsId: string): Promise<{ question: string }> =>
+  get(`/api/samples/${sample.split("/").map(encodeURIComponent).join("/")}/prs/${encodeURIComponent(pgsId)}/question`);
+
+/** Ask the saved local model, giving its name once it starts and its words as they arrive. */
+export async function streamLocalAnswer(
+  prompt: string, signal: AbortSignal, onModel: (name: string) => void, onText: (piece: string) => void,
+): Promise<void> {
+  const response = await fetch("/api/explain-local", {
+    method: "POST", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }),
+  });
+  if (!response.ok || response.body === null) {
+    // A model that could not start answers in plain text; every other refusal is JSON.
+    const text = await response.text();
+    let detail = text;
+    try { detail = String((JSON.parse(text) as { detail?: unknown }).detail ?? text); } catch { /* plain text */ }
+    throw new ApiError(response.status, detail || response.statusText);
+  }
+  onModel(response.headers.get("X-Local-Model") ?? "");
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  for (let part = await reader.read(); !part.done; part = await reader.read()) onText(part.value);
+}
+
 export const saveLocalModelSettings = (form: LocalModelForm): Promise<LocalModelSettings> =>
   request("/api/settings/local-model", { method: "PUT", body: form });
 
@@ -423,8 +448,92 @@ export const getStatus = (): Promise<ApiStatus> => (statusOnce ??= get<ApiStatus
 
 export const listSamples = (): Promise<SampleListing> => get("/api/samples");
 
-export const listModules = (species: string | null = null): Promise<ModuleSummary[]> =>
-  get(species ? `/api/modules?${new URLSearchParams({ species })}` : "/api/modules");
+/** `refresh` looks at the disk again: a module built in a job is not seen by the server until it does. */
+export const listModules = (species: string | null = null, refresh = false): Promise<ModuleSummary[]> =>
+  get(`/api/modules?${new URLSearchParams({ ...(species ? { species } : {}), ...(refresh ? { refresh: "true" } : {}) })}`);
+
+/** What the compiler's check said of a module's source files (`own_modules.SpecFindings`). */
+export interface SpecFindings {
+  valid: boolean;
+  errors: string[];
+  warnings: string[];
+}
+
+/** What became of an uploaded module: a build job for source files, an install for a built one. */
+export interface ModuleUpload {
+  kind: "spec" | "compiled";
+  module_name: string;
+  validation: SpecFindings | null;
+  job: JobView | null;
+  install: { warnings?: string[] } | null;
+}
+
+/** An upload whose source files do not pass the check, with what the check found. */
+export class ModuleRefused extends ApiError {
+  constructor(message: string, readonly findings: SpecFindings) {
+    super(422, message);
+  }
+}
+
+/** Upload your own module as a zip; a 409 means its name is on this machine (send again with replace). */
+export async function uploadModule(file: File, replace: boolean): Promise<ModuleUpload> {
+  const body = new FormData();
+  body.append("file", file);
+  const response = await fetch(`/api/modules/uploads?replace=${replace}`, { method: "POST", headers: { Accept: "application/json" }, body });
+  const answer = (await response.json().catch(() => null)) as { detail?: string | { message: string; validation: SpecFindings } } | null;
+  if (!response.ok) {
+    const detail = answer?.detail;
+    if (typeof detail === "object" && "validation" in detail) throw new ModuleRefused(detail.message, detail.validation);
+    throw new ApiError(response.status, typeof detail === "string" ? detail : response.statusText);
+  }
+  return answer as unknown as ModuleUpload;
+}
+
+/** One module store and the account this machine holds there; the token itself is never served. */
+export interface StoreAccount {
+  key: string;
+  label: string;
+  url: string;
+  mode: string;
+  is_default: boolean;
+  token_set: boolean;
+  account: string;
+  display_name: string;
+  namespaces: string[];
+}
+
+/** A module on this machine as a publish would send it (`registry.LocalModule`). */
+export interface PublishableModule {
+  name: string;
+  catalog_name: string;
+  version: string;
+  namespace: string;
+  title: string;
+  has_spec: boolean;
+}
+
+/** What the store says a publish would meet; `files` means its variants were not looked up. */
+export interface PublishCheck {
+  would_publish: boolean;
+  scope: "full" | "files";
+  message: string;
+  errors: string[];
+  warnings: string[];
+}
+
+const storeAccountPath = (key: string): string => `/api/registry/stores/${encodeURIComponent(key)}`;
+export const listStoreAccounts = (): Promise<{ selected: string; stores: StoreAccount[] }> => get("/api/registry/stores");
+export const saveStoreToken = (key: string, token: string): Promise<{ store: StoreAccount; verified: boolean; message: string }> =>
+  request(`${storeAccountPath(key)}/token`, { method: "PUT", body: { token } });
+export const forgetStoreToken = (key: string): Promise<StoreAccount> => request(`${storeAccountPath(key)}/token`, { method: "DELETE" });
+export const listPublishable = (): Promise<PublishableModule[]> => get("/api/registry/local-modules");
+export const checkBeforePublishing = (key: string, module: string, namespace: string): Promise<PublishCheck> =>
+  request(`${storeAccountPath(key)}/check`, { method: "POST", body: { module, namespace } });
+export const publishModule = (key: string, module: string, namespace: string, changelog: string): Promise<{ message: string }> =>
+  request(`${storeAccountPath(key)}/publish`, { method: "POST", body: { module, namespace, changelog } });
+
+/** Remove a module added on this machine; reports written with it stay. */
+export const removeOwnModule = (name: string): Promise<unknown> => request(`/api/modules/${encodeURIComponent(name)}`, { method: "DELETE" });
 
 /** Upload a VCF into a user's folder; a 409 means a sample of that file name is there (send again with replace). */
 export async function uploadSample(user: string, file: File, replace: boolean): Promise<SampleInfo> {

@@ -345,6 +345,16 @@ def sample_chart(user: str, sample: str, pgs_ids: list[str], names: Optional[lis
     return _chart(members, pgs_ids, _series_names(members, names), {})
 
 
+def sample_question(user: str, sample: str, pgs_id: str) -> str:
+    """The question a local model is asked about this sample's result for one score (`cohort_prs.score_question`)."""
+    member = _listed_for_scores(user, sample)
+    [wanted] = _pgs_ids([pgs_id], 1)
+    try:
+        return cohort_prs.score_question(member, wanted)
+    except cohort_prs.NotScored as exc:
+        raise NotFound(str(exc)) from exc
+
+
 def _summary(members: list[str], pgs_ids: list[str], names: Optional[list[str]], refused: dict[str, str]
              ) -> cohort_prs.TraitSummary:
     found = cohort_prs.trait_summary(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS), names)

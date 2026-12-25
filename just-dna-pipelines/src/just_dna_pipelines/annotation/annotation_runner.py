@@ -61,7 +61,37 @@ def ensure_dagster_home() -> Path:
     dagster_home.mkdir(parents=True, exist_ok=True)
     (dagster_home / "logs").mkdir(parents=True, exist_ok=True)
     os.environ["DAGSTER_HOME"] = str(dagster_home)
+    create_dagster_storage_once(dagster_home)
     return dagster_home
+
+
+#: Written in a Dagster home once its SQLite files and their schema exist.
+STORAGE_READY_MARKER = ".storage_ready"
+
+
+def create_dagster_storage_once(dagster_home: Path) -> None:
+    """Create Dagster's SQLite files in a new home, by one process at a time.
+
+    Dagster makes its run, event and schedule databases, and migrates their schema, the first time each is
+    opened. Several processes doing that at once on an empty home (the API answering overlapping requests on a
+    fresh machine, two workers started together) fail with "database is locked", and the home can be left with
+    two heads in ``alembic_version``, after which every request that opens Dagster fails (the writer, 2026-12-25;
+    measured: 5 of 6 processes opening an empty home together failed). The first caller creates the files under
+    a file lock and leaves a marker; every later call is one ``exists``.
+    """
+    marker = dagster_home / STORAGE_READY_MARKER
+    if marker.exists():
+        return
+    with FileLock(str(dagster_home / ".storage.lock")):
+        if marker.exists():
+            return
+        instance = DagsterInstance.get()
+        instance.get_runs(limit=1)                # run storage
+        instance.all_asset_keys()                 # event log storage
+        instance.get_dynamic_partitions("_")      # its dynamic-partitions table
+        instance.all_instigator_state()           # schedule storage
+        instance.dispose()
+        marker.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
 
 
 def sample_name_from_vcf(vcf_path: Path) -> str:

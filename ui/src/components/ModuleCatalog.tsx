@@ -1,4 +1,6 @@
 import { createEffect, createResource, createSignal, For, Match, onMount, Show, Switch, untrack } from "solid-js";
+import { OwnModule } from "./OwnModule";
+import { StorePublish } from "./StorePublish";
 import { SpeciesIcon } from "./SpeciesIcon";
 import {
   ApiError,
@@ -8,6 +10,7 @@ import {
   listSpecies,
   listStoreModules,
   listStores,
+  removeOwnModule,
   removeStoreModule,
   STORE_GROUPS,
   STORE_SORTS,
@@ -96,7 +99,23 @@ export default function ModuleCatalog() {
     const all = new Set([...untrack(seenNamespaces), ...items.map((m) => m.namespace), ...(namespace() ? [namespace()] : [])]);
     if (all.size !== untrack(seenNamespaces).length) setSeenNamespaces([...all].sort((a, b) => a.localeCompare(b)));
   });
-  const [installed, { refetch: refetchInstalled }] = createResource(() => species() ?? "", (id) => listModules(id || null));
+  const [installed, { refetch: refetchInstalled }] = createResource(() => species() ?? "", (id, info: { refetching: unknown }) => listModules(id || null, info.refetching === "disk"));
+  const [adding, setAdding] = createSignal(false);
+  const [publishing, setPublishing] = createSignal(false);
+  const removeOwn = async (m: ModuleSummary) => {
+    if (!window.confirm(`Remove ${m.title ?? m.name} from this machine? Reports written with it stay, but the module itself is deleted.`)) return;
+    setBusy(m.name);
+    setNote(null);
+    try {
+      await removeOwnModule(m.name);
+      setNote({ kind: "positive", text: `Removed ${m.title ?? m.name}.` });
+      await refetchInstalled("disk");
+    } catch (problem) {
+      setNote({ kind: "negative", text: `${m.title ?? m.name} was not removed: ${(problem as Error).message}` });
+    } finally {
+      setBusy(null);
+    }
+  };
   const [busy, setBusy] = createSignal<string | null>(null);
   // Modules whose logo did not load: they show their icon instead of a broken picture.
   const [noLogo, setNoLogo] = createSignal<ReadonlySet<string>>(new Set());
@@ -176,6 +195,14 @@ export default function ModuleCatalog() {
           <button type="submit" class="ui teal button"><i class="search icon" aria-hidden="true" />Search</button>
         </form>
         <div class="list-heading">On this machine <Show when={onMachine()}>{(list) => <span class="ui mini circular label">{list().length}</span>}</Show></div>
+        <Show when={!readOnly()}>
+          <button type="button" class="ui fluid basic teal button" aria-expanded={adding()} onClick={() => { setAdding(true); window.scrollTo({ top: 0 }); }}>
+            <i class="plus icon" aria-hidden="true" />Add your own module
+          </button>
+          <button type="button" class="ui fluid basic teal button" aria-expanded={publishing()} onClick={() => { setPublishing(true); window.scrollTo({ top: 0 }); }}>
+            <i class="cloud upload icon" aria-hidden="true" />Publish a module
+          </button>
+        </Show>
         <Switch>
           <Match when={installed.error}>
             <div class="ui negative message">The modules could not be read: {String(installed.error?.message)}</div>
@@ -185,13 +212,16 @@ export default function ModuleCatalog() {
           </Match>
           <Match when={onMachine()}>
             {(list) => (
-              <Show when={list().length > 0} fallback={<p class="muted">No module on this machine is for {speciesName() ?? "this species"} genomes.</p>}>
+              <Show when={list().length > 0} fallback={<p class="muted">{species() ? `No module on this machine is for ${speciesName()} genomes.` : "No module on this machine yet."}</p>}>
               <ul class="installed-list">
                 <For each={[...list()].sort((a: ModuleSummary, b: ModuleSummary) => (a.title ?? a.name).localeCompare(b.title ?? b.name))}>
                   {(m) => (
                     <li title={m.name}>
                       <span class="installed-name">{m.title ?? m.name}</span>
                       <small class="muted">{m.version ?? "version not stated"} · {KIND_WORDS[m.lead_table] ?? m.lead_table}</small>
+                      <Show when={m.trial_install && !readOnly()}>
+                        <button type="button" class="link-button" disabled={busy() !== null} aria-label={`Remove ${m.title ?? m.name}`} onClick={() => void removeOwn(m)}>Remove</button>
+                      </Show>
                     </li>
                   )}
                 </For>
@@ -210,6 +240,8 @@ export default function ModuleCatalog() {
             <Show when={storePage()}>{(l) => <span class="catalog-url">{l().url}</span>}</Show>
           </div>
           <div class="catalog-body">
+            <Show when={publishing()}><StorePublish store={store()} onPublished={() => void refetch()} onClose={() => setPublishing(false)} /></Show>
+            <Show when={adding()}><OwnModule onAdded={() => void refetchInstalled("disk")} onClose={() => setAdding(false)} /></Show>
             <Show when={note()}>{(n) => <div class={`ui ${n().kind} message`}>{n().text}</div>}</Show>
         <Switch>
           <Match when={listing.error}>

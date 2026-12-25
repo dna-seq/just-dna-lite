@@ -102,6 +102,8 @@ and the maintainer asked for layout changes to the comparison on 2026-12-22 (mes
 overview that compares the people, one outer-joined table instead of a per-person list of positions not read). The
 behaviour below is what the tests fence at 72334ce; the page's layout is not described until it settles.
 
+**Written, 2026-12-25:** the maintainer asked for the paper to follow the cohort interface, so the hold is lifted. Section 2.3 describes cohorts and the comparison report (segments R10 and CR1, 7cf1b7f), and the Abstract and a Key features entry name them (segments C2a and F1). The states in the table are those of 22 December; the last row stands: the benefit is not measured, and the text says so.
+
 | Claim | Where | Evaluation | State | Baseline |
 |---|---|---|---|---|
 | `pipelines compare-report` writes one report for two or more annotated samples: a module's rows are joined by variant, one row per position with a column group per person, positions where the people differ first | 2.3 or 3.3 (planned) | `just-dna-pipelines/tests/test_compare_report.py` (72334ce): the join, the ordering, a cell per person | tests pass on synthetic rows; no figure or count from the two public genomes read yet; text not started | each person's single report |
@@ -163,7 +165,26 @@ One correction asked by the repository's lead after reading the check's code; it
 | Every placed authored genotype of the production modules comes back matched to a module row at its position with that genotype when written into a synthetic genome and annotated through the real engine (replaces "matched to its own row": the check does not compare row ids) | 4 (opening); 4.5 | `validation/known_answer.py`, lines 106 to 114: a genotype agrees when the run's output holds a row with a non-null `variant_key` whose chromosome, position and sorted genotype equal the record's; totals as in the row above (`docs/validation/production_2026-12-18.md`) | done: 897,066 genotypes in 22 of 27 modules, 0 disagreements; which module row matched is not compared | none (a self-consistency check of the engine) |
 | In the FinnGen direction check, 17 of the 25 restless-legs comparisons and 7 of the 39 agreeing insomnia comparisons also had the cohort's own p < 0.05, unadjusted for the number of variants (wording made explicit; the counts are unchanged) | 4.5 | `validation/replication.py`, line 278: `same_direction_p05` counts a comparison that agrees in direction and whose cohort p is below 0.05; no adjustment is applied | done | chance (one half) for the direction; none for the p values |
 
+### The cohort interface, comparison reports, ancestry models and KronGenome F (entered 2026-12-25; in the v0.8 master)
+
+Entered on the maintainer's word of 2026-12-25, relayed by the figures session ("we had huge updates recently ... consider
+updating the paper"). The planned rows of "Reports for several people and cohorts" above are written now; their states
+there are superseded by this table. Read at origin/main 1a52dff.
+
+| Claim | Where | Evaluation | State | Baseline |
+|---|---|---|---|---|
+| The web interface is organised around samples and cohorts, with the same tabs for both and one menu that starts annotation or scoring for every member | 2.3 | `tests/test_api.py` (cohort, sample, score and run routes); README pictures of 2026-12-24 | described, not evaluated: no usability study | the earlier Reflex interface, still shipped |
+| A comparison writes one report for a cohort: one row per position, a column group per person, differences first, bars on one scale, a reason where one person has no row, refusal on a module version mismatch | 2.3 | `just-dna-pipelines/tests/test_compare_report.py` (`test_rows_are_joined_by_position_labelled_and_differences_come_first`, `test_effect_bars_share_one_scale_across_people`, `test_a_row_read_for_one_person_says_why_the_other_has_none`, `test_a_module_version_that_differs_is_refused_or_flagged`) | done as tests; the paper says its benefit to a reader was not evaluated | each person's single report |
+| The finer population model names the held-out person's own population first for 86.8%, among the first three for 99.0%, and the broad group for 99.4% of 3,329 panel people | 3.2.2, 4.4 | `docs/ancestry/panel_classifier.md`, the row "weighted vote, d30" (0.868, 0.990, 0.994); five folds by person, relatives to the second degree in one fold | done on the panel's own people; a file from another laboratory not measured, and said so | the 10-axis plain vote (0.803, 0.981, 0.994), not quoted in the paper |
+| Both public genomes are marked "not close to any population in the panel", with leading probabilities near 0.9 | 4.4 | `docs/ANCESTRY.md`, "The two public genomes" (run 2026-12-24: 0.92 at distance 9.29; 0.89 at 8.63; threshold 7.68) | done, two people | none |
+| The mixture model reports shares of eight gnomAD v4.1 groups from 250,292 markers, each share "like gnomAD's group" | 3.2.2, 4.4 | `docs/ancestry/gnomad_admixture.md`: simulated mixtures only | accuracy on real people not measured, and said so | none |
+| The two model files are not published with the software | 3.2.2 | `docs/ANCESTRY.md`, "Files a run needs", read 2026-12-25 | true on that date; the sentence carries the date and changes when the files are published (asked of the lead) | none |
+| KronGenome F scores single-nucleotide variants from 131,072 bases, reference against alternate, into a separate report; step 96,000 of 380,000; CC BY-NC 4.0; behind AlphaGenome on splice sites | 3.5 | `just-dna-pipelines/src/just_dna_pipelines/predictions/models.py` (the entry and its research note); `just-dna-pipelines/tests/test_predictions.py` | described; its predictions are not evaluated in the paper, and said so | none |
+| The ancestry models and KronGenome F have no MCP tool; "the same operations in three ways" is narrowed to the main operations | 1.2, 2, 5, 5.6 | `lite_mcp/server.py` read at 1a52dff: no ancestry or prediction tool | done by reading | none |
+
 ### Checks against public people (planned 2026-12-24; nothing in v0.8 claims these yet)
+
+Since 2026-12-25 Section 5.5 names this check as planned and says that no result is reported (segment R23). When a row below is done, that sentence goes and the result enters Section 4.
 
 Asked by the maintainer on 2026-12-24 ("open-cohorts that genomes with phenotypes and often relationship status can be good validations for us in the paper"). The paper's Section 4.5 compares modules with themselves and with other studies; none of its checks compares a result with the person it is about. These rows are the plan for a new subsection of Section 4. No number exists yet: each row's state is "not run", and a row enters the paper only with counts read from a committed result of the lead's validation code. The traits and the pass mark of each row are fixed here before any run, and every result is reported, misses included.
 
