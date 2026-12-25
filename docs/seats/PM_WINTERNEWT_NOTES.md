@@ -33,10 +33,12 @@ Format 0.12 and 0.13, registry 0.42 and 0.43: every row filled by lead-winternew
 
 ## Open
 
-- **The strategy interview**: its first question goes to the person in this seating's report. `docs/STRATEGY.md`
-  starts from the answer. Asked in chat 2026-12-25: whom the app serves first when needs conflict, people reading
-  their own genome (the default), module authors, or workshops. Goes to the desk if the person turns away.
-- **First three surveys**, unattended, not started: OpenCRAVAT, PharmCAT, Personal-Genome-Pipeline. Start from the
+- **The strategy interview**: the first question, whom the app serves first, is desk
+  [#1007](https://github.com/fogbank-isles/desk/issues/1007) (2026-12-25; default: people reading their own genome).
+  `docs/STRATEGY.md` starts from the answer, or on the default marked as unconfirmed.
+- **First three surveys**, not started, held on two things: a private repository to push
+  them to (none exists for this repository; asked of the seat-builder and the secretary, 2026-12-25), and october's disk
+  load (about 190 at 03:00 CET that night). They are: OpenCRAVAT, PharmCAT, Personal-Genome-Pipeline. Start from the
   paper's Table S7 (`docs/manuscript/v0.8/`), read 2026-10-10. `docs/LANDSCAPE.md` starts with the first.
 
 ## Dream
