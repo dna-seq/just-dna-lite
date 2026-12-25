@@ -131,3 +131,15 @@ touches this side's work or ledgers.
   commercial services are ahead.
 - **Touches this side:** #58's ancestry check (just-vcf 0.2.2 should not move `fine_population`) runs on whatever the
   model is when it builds; nothing claimed here overlaps.
+
+## 2026-12-25, ab2575b..ff1e9f8 (12 Anton's)
+
+- **Indel respelling in both engines** (lead, 6bc9163, 2a439af, fafa43a, 8839a7a, 543c7ac): an indel the file spells
+  at another position is read at the module's position, by one definition of "the same indel" shared by the weights
+  join and the phenotype caller (which keeps its letters-only tolerance as a named flag); a dropped record that is only
+  possibly the event is unresolved, never "quality-filtered". The paper's Section 2.1 follows (writer, 3af791e).
+- **Report** (report-ui-builder, ba065ec, d33d92e): a partly assumed gene result is marked and an unread position says
+  why; chart names in rows, one European share, the module reviews' wording points.
+- **Lock** (correspondence, ef4043e): just-dna-registry 0.43.8, lock only.
+- **Touches this side:** the engine's join changed under #54 and #55's code (both on main before it; no overlap in
+  lines). #58's branch must merge this before landing; land.sh merges the trunk and runs its tests on the result.
