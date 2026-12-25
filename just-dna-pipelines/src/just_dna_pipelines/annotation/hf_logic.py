@@ -33,6 +33,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     read_module_provenance,
     check_module_files,
     require_modules_fit,
+    species_refusal,
     ModuleInfo,
 )
 from just_dna_pipelines.annotation.builds import (
@@ -755,7 +756,16 @@ def annotate_vcf_with_all_modules(
                 "user_vcf_normalized parquet, never the raw VCF. Normalize the sample first."
             )
         parquet_build = require_analysable(config.species, config.reference_genome, normalized_parquet_path.parent)
-        require_modules_fit(config.species, selected_names)
+        # A module of another species, or of a species its manifest does not state, never runs on this sample.
+        # Named by the caller, it refuses the run with the reason. In a run that names no modules (every
+        # installed one, `annotate` without `-m`) it is left out by itself with that reason, as a module on
+        # another build is: one installed dog module, or one manifest without a species, must not stop the rest.
+        not_for_this_species: dict[str, str] = {}
+        if config.modules is None:
+            not_for_this_species = {name: why for name in selected_names if (why := species_refusal(config.species, [name]))}
+            selected_names = [name for name in selected_names if name not in not_for_this_species]
+        else:
+            require_modules_fit(config.species, selected_names)
         logger.info(f"Using normalized parquet: {normalized_parquet_path}")
         vcf_lf = pl.scan_parquet(str(normalized_parquet_path))
         # What the quality filter dropped: emitted by the caller, so never restored (GitHub issue 39).
@@ -812,7 +822,7 @@ def annotate_vcf_with_all_modules(
         module_outputs: list[ModuleOutputMapping] = []
         total_annotated = 0
         total_restored = 0
-        skipped: dict[str, str] = {}
+        skipped: dict[str, str] = dict(not_for_this_species)
         failed: dict[str, str] = {}
         restored_by_module: dict[str, int] = {}
         withheld_by_module: dict[str, int] = {}
@@ -863,6 +873,17 @@ def annotate_vcf_with_all_modules(
                     "phenotype-shaped module (has a haplotypes table) but no usable combiner — needs "
                     "diplotypes, or both allele_function and activity_phenotype; the diplotypes/activity "
                     "table may have failed to attest"
+                )
+                logger.warning(f"  Skipping {module_name}: {skipped[module_name]}")
+                continue
+
+            # A directory holding only a haplotype's open positions (format 0.14): nothing defines the
+            # haplotypes they belong to, so there is nothing to call.
+            if kind == "unsupported" and info.lead_table == "haplotype_open_positions":
+                skipped[module_name] = (
+                    "the module holds only haplotype_open_positions, the positions a named gene version leaves "
+                    "open, without the haplotypes table that defines those versions; the haplotypes table may "
+                    "have failed to attest"
                 )
                 logger.warning(f"  Skipping {module_name}: {skipped[module_name]}")
                 continue

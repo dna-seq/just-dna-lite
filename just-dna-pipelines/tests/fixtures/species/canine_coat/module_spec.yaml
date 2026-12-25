@@ -1,0 +1,16 @@
+schema_version: '1.0'
+module:
+  title: Canine coat (synthetic test module)
+  description: A synthetic dog module for tests. FGF5 C95F is real (long hair, PMID 16879338); the
+    other two positions are invented.
+  report_title: Canine coat
+  icon: paw
+  icon_set: fomantic
+  color: '#a5673f'
+  name: canine_coat
+defaults:
+  curator: test-fixture
+  method: literature-review
+species: 9615
+species_name: Canis lupus familiaris
+genome_build: ROS_Cfam_1.0

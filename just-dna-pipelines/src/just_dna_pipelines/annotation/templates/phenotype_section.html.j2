@@ -100,6 +100,8 @@
             Every pair of gene versions below fits what {{ who.file }} shows, and they do not all give the same result.
             {% elif gene.status == "unknown" %}
             No position this result reads is listed in {{ who.file }}, so no pair of gene versions is shown for {{ who.you }}.
+            {% elif gene.status == "not_assessable" and gene.definition_unread %}
+            No pair of gene versions is shown: part of the module's own description of {{ gene.gene }} could not be read ({{ gene.definition_unread|join("; ") }}).
             {% elif gene.status == "not_assessable" and gene.undecided_sites %}
             No pair of gene versions is shown: the answer depends on {{ gene.undecided_sites|unique|join(", ") }}, which the module requires to be read, and {{ who.file }} gives no clear reading there.
             {% elif gene.status == "not_assessable" %}
@@ -293,6 +295,11 @@
             lists only small differences from the reference genome, so it never names a missing stretch
             directly{% if gene.structural_evidence %}; we can only read it from where {{ who.file }} has
             positions and where it has none, and here that does not settle it{% endif %}. We do not guess.
+            {% elif gene.definition_unread %}
+            The module says a version of this gene may carry more than one letter at a position, and that line could not
+            be matched to the positions the result reads: {{ gene.definition_unread|join("; ") }}. Read without it, a
+            person who carries that version could be told they do not, so no result, gene-version pair or drug advice is
+            given. This is about the module, not about {{ who.file }}.
             {% elif gene.undecided_sites %}
             {{ who.File }} has no clear reading at {{ gene.undecided_sites|unique|join(", ") }}, a position this result must read, and the
             answer depends on it, so no result, gene-version pair or drug advice is given. We do not guess.
@@ -376,7 +383,7 @@
                     <td>chr{{ site.chrom }}:{{ site.start }}</td>
                     <td>{{ site.ref }}</td>
                     <td>{% if site.observed %}{{ site.observed|join("/") }}{% else %}none{% endif %}</td>
-                    <td class="cell-wrap">{% if site.marks %}{{ site.marks|join(", ") }}{% else %}reference in every version{% endif %}</td>
+                    <td class="cell-wrap">{% if site.marks %}{{ site.marks|join(", ") }}{% elif not site.either %}reference in every version{% endif %}{% if site.either %}{% if site.marks %}; {% endif %}either letter in {{ site.either|join(", ") }}{% endif %}</td>
                     <td class="cell-wrap">
                         <span class="evidence evidence-{{ site.evidence }}">{% if site.evidence == "called" %}read{% elif site.evidence == "restored_hom_ref" %}assumed{% else %}no data{% endif %}</span>
                         {{ site_reading(site, who) }}

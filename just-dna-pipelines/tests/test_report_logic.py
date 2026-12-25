@@ -3510,6 +3510,36 @@ def test_a_combined_result_lands_in_the_summary_by_what_was_read(status, evidenc
         assert "whether a prescribing guideline applies to you cannot be said from it" in html
 
 
+def test_a_gene_whose_definition_could_not_be_applied_is_said_apart_from_what_the_file_left_undecided() -> None:
+    """Format 0.14: an open position of the module that could not be placed withholds the gene. That is the
+    module's fault, not the person's file (the second reader, 2026-12-25)."""
+    reason = "*2 may carry any of A,G at rs58973490, which the module gives no place for"
+    withheld = _slco("not_assessable", [EVIDENCE_CALLED, EVIDENCE_CALLED])
+    withheld["genes"][0]["definition_unread"] = [reason]
+    summary = report_logic.build_opening_summary(None, [], [], [withheld], {}, {})
+    assert summary["phenotype_undecided"] == []
+    assert [(f["gene"], f["reasons"]) for f in summary["phenotype_unapplied"]] == [("SLCO1B1", [reason])]
+    two = [{**_module_data([_build_variant(_trait_row(r, 0.0, "risk"), {})]), "module_name": name}
+           for r, name in (("rs1", "one"), ("rs2", "two"))]
+    html = " ".join(_render(opening_summary=summary, other_modules=two).split())
+    assert '<h3 class="summary-heading">Not decided: the module\'s own definition could not be applied</h3>' in html
+    assert "the module's own definition of SLCO1B1 could not be applied" in html
+    assert "This is about the module, not about the file." in html
+    assert '<h3 class="summary-heading">Not decided from your file</h3>' not in html
+    assert "cannot be said from it" not in html
+    assert "and no drug with a prescribing guideline" not in html
+    # The same gene left undecided by the file keeps the file's heading, and the two never share a line.
+    by_file = report_logic.build_opening_summary(
+        None, [], [], [_slco("not_assessable", ["no_call"] * 3)], {}, {})
+    assert by_file["phenotype_unapplied"] == [] and len(by_file["phenotype_undecided"]) == 1
+    # The question an assistant gets says whose fault it is.
+    gene = {"gene": "SLCO1B1", "status": "not_assessable", "readings": [], "sites": [], "definition_unread": [reason]}
+    prompt = report_logic._build_phenotype_ai_prompt("Medicines", gene)
+    assert "could not be read from my DNA file" not in prompt
+    assert "This is not about my DNA file: the module's own definition of this gene could not be applied" in prompt
+    assert reason in prompt
+
+
 def test_a_strand_unconfirmed_row_marks_and_counts_nothing_on_the_readers_genotype() -> None:
     """Lipid rs28601761 (the model reviewer, 2026-12-19): bolded a letter "the study measured" with no effect shown."""
     v = _build_variant(_effect_row("rs28601761", ["G", "G"], 0.0834, "beta", allele="C",

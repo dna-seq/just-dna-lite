@@ -2886,6 +2886,18 @@ window.addEventListener("scroll", function() {
             {% endfor %}
         </ul>
 {% endmacro %}
+{# Not the file's doing: the module's own definition of the gene could not be applied (format 0.14, an open position
+   that could not be placed). Kept apart from "Not decided from the file". #}
+{% macro glance_phenotype_unapplied(s, os_, whose, whom, whom_is) %}
+        <ul class="summary-list">
+            {% for f in s.phenotype_unapplied %}
+            <li>
+                <strong>{{ f.gene }}</strong>: the module's own definition of {{ f.gene }} could not be applied, so no result is given for {{ whom }}, whatever {{ whose }} file shows. This is about the module, not about the file.
+                <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
+            </li>
+            {% endfor %}
+        </ul>
+{% endmacro %}
 {# A drug leads to the drug itself (its block in a single report, its first row in a comparison's one table), never
    only to the top of the section; its genes lead to their pages (Anton, 2026-12-24: the drug link was dead). #}
 {% macro glance_drug(d) %}{% if d.drug_row %}<a href="#{{ d.drug_row }}" onclick="revealRow(event, '{{ d.drug_row }}')">{{ d.drug }}</a>{% else %}<a href="#{{ d.drug_anchor or d.anchor }}">{{ d.drug }}</a>{% endif %}{% if d.genes %} ({% for g in d.gene_links %}{% if g.url %}<a href="{{ g.url }}" target="_blank" rel="noopener" title="HGNC: {{ g.gene }} (opens in a new tab)">{{ g.gene }}</a>{% else %}{{ g.gene }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}{% endmacro %}
@@ -3199,6 +3211,7 @@ window.addEventListener("scroll", function() {
                     ("strong", "Results in a module's top evidence tier", "Single DNA letters whose link to a trait the module's authors grade as their best supported, each with the direction the studies found. Well supported does not mean a large effect."),
                     ("phenotype_calls", gene_results_title, "A result that needs several positions of one gene read together, such as a blood group or which version of a gene each of the two copies is."),
                     ("phenotype_undecided", "Not decided from the file", "Genes where the file does not show enough to tell which combined result applies. Nothing is assumed for them."),
+                    ("phenotype_unapplied", "Not decided: the module's own definition could not be applied", "Genes whose description in the module could not be used as written. No result is given for them, whatever the file shows."),
                     ("drugs", "Drugs with a prescribing guideline for a genotype read in the file", "Medicines for which a published prescribing guideline exists for a gene read here. It says a guideline exists, not that the dose should change; that is the prescriber's decision."),
                     ("inferred", "Inferred from positions the file does not list", "The file lists only where DNA differs from the reference. Where it lists nothing, the usual letters are assumed. Likely right on a whole-genome file, but weaker than a result that was read.")] %}
                 {% set every_s = opening_summaries | map(attribute="s") | list %}
@@ -3209,12 +3222,13 @@ window.addEventListener("scroll", function() {
                     {% for os_ in opening_summaries %}{% set s = os_.s %}{% set whose = os_.label ~ "'s" %}{% set whom = os_.label %}{% set whom_is = os_.label ~ " is" %}
                     <td data-person="{{ os_.label }}" data-kind="{{ key }}">
                         {% if key == "inferred" %}{% if s.inferred_strong or s.inferred_calls or s.inferred_drugs %}{{ glance_inferred(s, os_, whose, whom, whom_is) }}{% else %}<span class="muted">None.</span>{% endif %}
-                        {% elif not s[key] and key == "phenotype_undecided" %}<span class="muted">None.</span>
+                        {% elif not s[key] and key in ("phenotype_undecided", "phenotype_unapplied") %}<span class="muted">None.</span>
                         {% elif not s[key] %}<span class="muted">None read from {{ whose }} file.</span>
                         {% elif key == "clinvar" %}{{ glance_clinvar(s, os_, whose, whom, whom_is) }}
                         {% elif key == "strong" %}{{ glance_strong(s, os_, whose, whom, whom_is) }}
                         {% elif key == "phenotype_calls" %}{{ glance_phenotype_calls(s, os_, whose, whom, whom_is) }}
                         {% elif key == "phenotype_undecided" %}{{ glance_phenotype_undecided(s, os_, whose, whom, whom_is) }}
+                        {% elif key == "phenotype_unapplied" %}{{ glance_phenotype_unapplied(s, os_, whose, whom, whom_is) }}
                         {% else %}{{ glance_drugs(s, os_, whose, whom, whom_is) }}{% endif %}
                     </td>
                     {% endfor %}
@@ -3233,7 +3247,7 @@ window.addEventListener("scroll", function() {
        their own, each marked (Anton, 2026-12-23), then every section's status, so a section with nothing to show
        still reads as one that ran. #}
     {% set s = opening_summary %}
-    {% set s_read = s.clinvar or s.strong or s.drugs or s.phenotype_calls or s.phenotype_undecided %}
+    {% set s_read = s.clinvar or s.strong or s.drugs or s.phenotype_calls or s.phenotype_undecided or s.phenotype_unapplied %}
     {% set s_inferred = s.inferred_strong or s.inferred_calls or s.inferred_drugs %}
     {% set counted = s.panels | selectattr("sites") | list | length > 0 %}
     <section class="report-section{% if comparison_overview %} person-col{% endif %}" id="summary{{ os_.label }}"{% if not comparison_overview %} data-tab="overview"{% endif %}>
@@ -3271,6 +3285,10 @@ window.addEventListener("scroll", function() {
         {% if s.phenotype_undecided %}
         <h3 class="summary-heading">Not decided from {{ whose }} file</h3>
         {{ glance_phenotype_undecided(s, os_, whose, whom, whom_is) }}
+        {% endif %}
+        {% if s.phenotype_unapplied %}
+        <h3 class="summary-heading">Not decided: the module's own definition could not be applied</h3>
+        {{ glance_phenotype_unapplied(s, os_, whose, whom, whom_is) }}
         {% endif %}
         {% if s.drugs %}
         <h3 class="summary-heading">Drugs with a prescribing guideline for a genotype read in {{ whose }} file</h3>
