@@ -1269,6 +1269,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   results off, the details on hover; the overview's *Who is compared* table carries the same line. The nearest reference group is folded under *How was this estimated?*, never in the open. Read from the
   cached `sample_qc.json` and the facet record beside the sample, never computed in the report: a sample whose
   quality view was never opened states no depth.
+  A file just-vcf reads as an exome, a panel, an array or an imputed file is named first (`FILE_KIND_WORDS`, from the
+  facet's `callset_type`, which `SampleQc.callset_type` also serves); a score's *not assessed* reason is worded about the
+  person in a comparison (`compare_scores`).
 - **The ancestry models' answers have a tab of their own** (`annotation/ancestry_report.py`,
   `ancestry_section.html.j2`; Anton, 2026-12-24: "Do you also add ancestry to the report html?"): read from each sample's
   `ancestry.json` through `ancestry.results.sample_state` (computes nothing), shown as the new UI's Ancestry tab shows
@@ -1394,7 +1397,15 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `precomputed_policy="off"`: its published-result lookup hashes the parquet as read, where `pos` is `start`, and
   fails) and shown in its own section after the variant rows (`module_pgs_scores.html.j2`). The module's
   `match_rate_floor` turns a score under it into *not assessed*, `training_ancestry` is set against the reader's
-  inferred superpopulation, `research_tier` is said; the direction is just-prs's curation, `resolved` only. **Each score is joined to its trait's section** (`link_scores_to_sections`; the module seat's review of the lipid
+  inferred superpopulation, `research_tier` is said; the direction is just-prs's curation, `resolved` only.
+  **A missing position is read as the reference only in a whole genome** (`module_prs.callset_scope`, restoration's
+  own gate): nine public exomes each got confident percentiles with "99.9 % matched" for sums that were mostly the
+  reference genome's, 504 of 594 exome and score pairs ([docs/EXOMES.md](docs/EXOMES.md)). A file that is not a whole
+  genome is scored on the positions it has, and `withhold_uncovered` keeps a percentile only where it holds half of
+  the score (`TARGETED_MIN_COVERAGE`, by weight mass where just-prs states it): under that the row carries
+  `NOT_ASSESSED_KEY` with the reason and the count, no percentile, z-score, per-population percentile or chart value
+  (`partial_score` keeps the sum for the record). `MODULE_PRS_VERSION` 4. The Reflex PRS tab has its own path and is
+  not changed. **Each score is joined to its trait's section** (`link_scores_to_sections`; the module seat's review of the lipid
   page, 2026-12-25): the one section whose rows state only traits the score declares gives it its name and a link both
   ways, a mixed section or two candidates leave the catalogue's name; the trait index lists the scores; each says who it
   was tested in (the module's `PgsRow.note`) and just-prs's rating in a sentence (`quality_text`); ancestry codes read as

@@ -36,7 +36,8 @@ from just_dna_pipelines.sample_ancestry import SAMPLE_ANCESTRY_FILENAME
 QC_FILENAME = "sample_qc.json"
 #: Raise when the same normalized file would now give other numbers. 2: rows with no alternate allele (a chip's
 #: reference genotypes, a VCF's reference records) are `reference_calls`, no longer among `other_variants`.
-QC_VERSION = 2
+#: 3 adds `callset_type`, just-vcf's reading of the file's kind.
+QC_VERSION = 3
 #: `callset_scope` of a genotyping-chip export, beside the restoration gate's own `wgs` and `targeted`.
 CHIP_SCOPE = "chip"
 #: The flank the restoration gate reads the callset scope with, so the two never disagree.
@@ -97,6 +98,8 @@ class SampleQc(BaseModel):
     callset_scope: Optional[str] = Field(None, description="wgs or targeted, the restoration gate's reading; "
                                          "chip for a genotyping-chip export")
     callset_scope_reason: str = ""
+    callset_type: Optional[str] = Field(None, description="just-vcf's reading of the file: wgs, wes (an exome), "
+                                        "panel, array or imputed; None when it fits no class or is not recorded")
     calls_per_chromosome: dict[str, int] = Field(default_factory=dict)
     chrx_het_share: Optional[float] = Field(None, description="Heterozygous share of chrX calls (a sex check)")
     chry_calls: int = 0
@@ -226,6 +229,7 @@ def compute_qc(sample_id: str, folder: Path) -> SampleQc:
         phased_share=_ratio(tally["phased"], tally["called"]),
         depth=_spread(lf, "DP"), genotype_quality=_spread(lf, "GQ"),
         callset_scope=str(scope), callset_scope_reason=reason,
+        callset_type=facet.get("callset_type"),
         calls_per_chromosome={c: counts[c] for c in PRIMARY_CONTIGS if c in counts},
         chrx_het_share=_ratio(int(x["het"]), int(x["called"])) if x else None,
         chry_calls=counts.get("Y", 0), mt_calls=counts.get("MT", 0),

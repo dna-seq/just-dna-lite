@@ -445,13 +445,18 @@ def compare_scores(scores_each: list[list[dict]]) -> list[dict]:
     """Each person's polygenic-score rows as one record per score, a cell per person (``None`` where that person has
     no row for it): what a score is stands once (trait, what a higher score means, who it was trained in) and each
     person's percentile in their own column (Anton, 2026-12-22, of a section listing every score once per person
-    with the person in its name: "21 unnamed rows"). Ordered by trait, then id."""
+    with the person in its name: "21 unnamed rows"). Ordered by trait, then id.
+
+    A row's reason was worded for the reader of a single report ("your file is not a whole genome"); under a
+    person's name it is about them (`report_logic.about_person`)."""
     merged: dict[str, dict] = {}
     for slot, rows in enumerate(scores_each):
         for row in rows:
             pgs_id = str(row.get("pgs_id") or "").strip()
             if not pgs_id:
                 continue
+            if row.get("reason"):
+                row = {**row, "reason": report_logic.about_person(str(row["reason"]))}
             record = merged.setdefault(pgs_id, {"pgs_id": pgs_id, "lead": row, "cells": [None] * len(scores_each)})
             record["cells"][slot] = row
     return sorted(merged.values(), key=lambda r: (str(r["lead"].get("trait") or "").lower(), r["pgs_id"]))
@@ -574,6 +579,11 @@ LOW_TYPICAL_DEPTH = 20
 SAMPLE_QC_NAME = "sample_qc.json"
 
 
+#: just-vcf's callset types that are not a whole genome, as a column head names them.
+FILE_KIND_WORDS: dict[str, str] = {"wes": "an exome", "panel": "a gene panel or a region", "array": "a genotyping array",
+                                   "imputed": "an imputed file"}
+
+
 def sample_facts(sample_dir: Path) -> dict:
     """What a reader should know of one person's file before comparing columns (Anton through the lead,
     2026-12-24): typical depth, the share of records the quality filter set aside, whether the file was lifted from
@@ -590,6 +600,12 @@ def sample_facts(sample_dir: Path) -> dict:
     short: list[str] = []
     lines: list[str] = []
     warn: list[str] = []
+    # just-vcf's reading of the file's kind: said first, since an exome or a panel reads a small part of every
+    # module and nothing is inferred for it (docs/EXOMES.md).
+    kind = FILE_KIND_WORDS.get(str(facet.get("callset_type") or ""))
+    if kind:
+        short.append(kind)
+        lines.append(f"The file is {kind}: it holds results only where it was sequenced or typed")
     depth = (qc.get("depth") or {}).get("median")
     if depth is not None:
         spread = qc["depth"]

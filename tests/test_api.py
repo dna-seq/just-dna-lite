@@ -1981,12 +1981,16 @@ def test_a_sample_s_sequencing_quality_is_read_from_its_normalized_file_once(
     assert (qc["chrx_het_share"], qc["chry_calls"], qc["mt_calls"]) == (0.5, 1, 1)
     assert qc["callset_scope"] == "targeted" and "below" in qc["callset_scope_reason"]
     assert qc["records_in_vcf"] is None and qc["build"] is None and qc["ancestry"] is None  # not stated: null
+    assert qc["callset_type"] is None                             # no facet record beside the file
 
     assert client.get("/api/samples/alice/s1/qc").json() == qc and computed == ["alice/s1"]   # from the cache
     normalized = folder / "user_vcf_normalized.parquet"
     os.utime(normalized, ns=(normalized.stat().st_atime_ns, normalized.stat().st_mtime_ns + 10**9))
-    client.get("/api/samples/alice/s1/qc")
+    # just-vcf's reading of the file's kind comes with it (docs/EXOMES.md: an exome was only ever "targeted").
+    (folder / restoration.VCF_FACET_NAME).write_text(json.dumps({"assembly_label": "GRCh38", "callset_type": "wes"}))
+    again = client.get("/api/samples/alice/s1/qc").json()
     assert computed == ["alice/s1", "alice/s1"]                     # a new normalized file is read again
+    assert (again["callset_type"], again["callset_scope"], again["build"]) == ("wes", "targeted", "GRCh38")
     assert client.get("/api/samples/alice/nope/qc").status_code == 404
 
 

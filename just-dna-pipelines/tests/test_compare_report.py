@@ -1074,6 +1074,16 @@ def test_scores_are_one_record_each_with_a_cell_per_person() -> None:
     assert compare_report.compare_scores([[], []]) == [] and compare_report.compare_scores([[{"pgs_id": ""}]]) == []
 
 
+def test_a_score_not_assessed_says_why_about_the_person_it_stands_under() -> None:
+    """Nine exomes side by side each read "your file is not a whole genome ... is not your score" under a name."""
+    reason = "your file is not a whole genome: 12 of the score's 77 positions are in it, so their sum is not your score"
+    mine = _score("PGS000001", "A trait", "")
+    record, = compare_report.compare_scores([[{**mine, "reason": reason}], [_score("PGS000001", "A trait", "90th")]])
+    assert record["cells"][0]["reason"] == ("their file is not a whole genome: 12 of the score's 77 positions are in "
+                                            "it, so their sum is not their score")
+    assert record["cells"][1]["reason"] == ""
+
+
 def test_a_comparison_shows_each_score_once_with_every_persons_percentile(monkeypatch, tmp_path) -> None:
     """Anton, 2026-12-22: the scores stood as one row per person, the person in the score's name; and the section of
     scores computed in the app showed the first person's alone, as "Your percentile"."""
@@ -1462,6 +1472,20 @@ def test_a_persons_file_is_described_from_the_records_beside_it(tmp_path: Path) 
     assert "no inferred results" in blocks["short"] and "lifted" not in blocks["short"]
     panel = compare_report.sample_facts(_sample_folder(tmp_path / "panel", facet=_WGS_FACET, scope="targeted"))
     assert "not a whole genome (clustered calls)" in panel["warn"][0]
+
+
+@pytest.mark.parametrize(("callset_type", "kind"), [("wes", "an exome"), ("panel", "a gene panel or a region"),
+                                                     ("array", "a genotyping array"), ("wgs", None), (None, None)])
+def test_a_file_that_is_not_a_whole_genome_is_named_first_in_its_column_head(tmp_path: Path, callset_type, kind) -> None:
+    """Nine public exomes were compared with nothing in a column head saying they were exomes (docs/EXOMES.md)."""
+    facet = {"absence_means": "unknown" if kind else "weak_reference", "callset_type": callset_type}
+    facts = compare_report.sample_facts(_sample_folder(tmp_path / "s", facet=facet, scope="targeted" if kind else "wgs"))
+    if kind is None:
+        assert facts["short"] == "typical depth 29 · 30% of records set aside"
+        assert not any(line.startswith("The file is") for line in facts["lines"])
+    else:
+        assert facts["short"] == f"{kind} · typical depth 29 · 30% of records set aside · no inferred results"
+        assert facts["lines"][0] == f"The file is {kind}: it holds results only where it was sequenced or typed"
 
 
 def test_a_file_with_no_quality_record_states_no_depth_and_never_a_guess(tmp_path: Path) -> None:
