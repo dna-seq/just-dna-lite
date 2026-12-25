@@ -3,12 +3,18 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State, 14:30 CET, 2026-12-25
+## State, 15:55 CET, 2026-12-25
 
-**Landed and posted today:** links to a row open it on the person clicked (c60e23d0), the Ancestry tab reads the server's
-European share (seen with real answers for the public pair), `compare-report --pgs`, and the new seven-person report on 21
-modules with five intelligence scores (655007195, Anton's ask 654996662; correction 655007543). It lives in
-runs/final8 (`person.sbatch`, `score.sbatch`, `compare.sbatch`, `clicks/`, `send/`).
+**Landed and posted today:** row links open on the person clicked (c60e23d0); `compare-report --pgs`; requested scores in
+their module's tab with charts, no "Your genes and ..." titles, charts in a one-person report, "Not rated" for a score
+whose record has no AUROC (0afcfe7b; Anton's 655013625, 655012903, 655013428, 655023406). Second seven-person report
+posted (655024845) with pictures of the one-person charts (655024969).
+
+**On the cluster:** `cohort-compare4` redraws the seven-person report with "Not rated" (runs/final8/compare4.log, output
+`ofamily-final/comparisons-4`): click it through (`clicks/iq.py`, runs/seven-dm/check.py), zip it (`send/`), post it in
+*comparison report* as promised (655024909). `title-*` draw three module pages for the module seat (655024125, runs/title-pages):
+answer there with the paths and check results. All of these run from the worktree `single-charts`: no edits to its code
+until they end. `cohort-ui` holds nothing unlanded.
 
 **Next, in order**
 1. The ancient DNA model: Anton said yes (654995592) and has the picture (655001237). It waits for the lead's review of
