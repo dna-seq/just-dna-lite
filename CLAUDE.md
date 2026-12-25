@@ -580,9 +580,20 @@ Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it
   - **`cancel_job` marks each live run CANCELING before it stops the worker**, then reports it canceled. The other way
     round Dagster catches the signal inside the run and ends it as failed ("interrupted unexpectedly"): every stopped
     annotation and comparison read as a failure in Dagster until 2026-12-25.
+  - **A worker that dies by itself (killed when memory runs out, a native crash) has its run ended by a server.**
+    `turn.reconcile` notices the death, most often in the next job's waiting process, which holds no Dagster: it
+    lists the job in `<interim>/lite_mcp/runs_to_close/<job id>` before it writes the job failed, and
+    `server.close_dead_runs` reports each unfinished run failed, naming the worker's pid, the job and its log, then
+    takes the job off the list. Until 2026-12-25 such a run stayed STARTED for ever. It is asked on every read of a
+    job (`server.read_job`, which the API and `rerun` use too: never `jobs.reconcile` alone in a server), on
+    `list_jobs` and `status`, and at the start of the API and the MCP server (`settle_dead_jobs`, for a job that died
+    while neither ran). An empty list opens no Dagster, so a listing of finished jobs still costs nothing; a Dagster
+    that cannot be opened is logged, leaves the job listed and hides no job.
+  - A dead worker whose job was being stopped (the `cancel` file is there) is `canceled`, job and run, not failed: a
+    stop kills the worker before it writes the record, and another process may look in between.
 
-  Tests: `tests/test_jobs_as_dagster_runs.py` (a real spawned worker per kind, run and stopped, its run read back from
-  Dagster; `tests/dagster_job_worker.py`); `scripts/ui_click` holds each run card to its runs' links.
+  Tests: `tests/test_jobs_as_dagster_runs.py` (a real spawned worker per kind, run, stopped and killed, its run read
+  back from Dagster; `tests/dagster_job_worker.py`); `scripts/ui_click` holds each run card to its runs' links.
 - **`annotation_runner.run_annotation` is the one path for a sample's run**, shared by `uv run
   annotate` and the worker. It picks `annotate_modules_and_report_job` (no normalization) when
   `normalized_parquet_is_current` says the parquet matches the quality-filter hash in force, else

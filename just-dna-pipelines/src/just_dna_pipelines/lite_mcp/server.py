@@ -25,9 +25,11 @@ from typing import Annotated, Any, Literal, Optional
 import polars as pl
 import typer
 from dagster import DagsterEventType, DagsterInstance, DagsterRun, DagsterRunStatus
+from eliot import write_traceback
 from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.lifespan import lifespan
+from filelock import FileLock, Timeout
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
@@ -36,7 +38,7 @@ from just_dna_pipelines.annotation.model_caller import prediction_status_counts,
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
 from just_dna_pipelines.input_formats import InputFormat, accepted_formats
 from just_dna_pipelines.module_config import is_immutable_mode
-from just_dna_pipelines.lite_mcp import catalog, cohort_ops, jobs, prs_catalog
+from just_dna_pipelines.lite_mcp import catalog, cohort_ops, jobs, prs_catalog, turn
 from just_dna_pipelines.lite_mcp.cohort_ops import ComparisonFile
 from just_dna_pipelines.lite_mcp.cohort_prs import CohortPrs
 from just_dna_pipelines.lite_mcp.cohorts import Cohort, CohortState
@@ -56,6 +58,8 @@ DEFAULT_HTTP_PORT = 3006
 #: keeps state between calls; jobs and cohorts live on disk, so a client may reconnect, or be load-balanced, freely.
 STATELESS_HTTP = True
 READ_ONLY = {"readOnlyHint": True, "openWorldHint": False}
+#: What a run canceled because a person stopped its job says in Dagster.
+STOPPED_MESSAGE = "Stopped through just-dna-lite"
 
 INSTRUCTIONS = """\
 just-dna-lite on this machine: the genomes it holds, the annotation modules it can run, and
@@ -87,12 +91,14 @@ def _version(dist: str) -> Optional[str]:
 
 @lifespan
 async def _dagster_home(server: FastMCP) -> AsyncIterator[dict[str, Any]]:
-    """Export DAGSTER_HOME before the first tool runs; every job and status read needs the instance.
+    """Export DAGSTER_HOME before the first tool runs; every job and status read needs the instance. Then settle
+    the jobs whose worker died while no server was running.
 
     `.env` is already loaded by then: `annotation.resources` calls `load_env()` at import, ahead of
     the module discovery that reads it.
     """
     ensure_dagster_home()
+    settle_dead_jobs()
     yield {}
 
 
@@ -126,6 +132,8 @@ class ServerStatus(BaseModel):
 def status() -> ServerStatus:
     """Is just-dna-lite reachable, which checkout is it, and what does it hold. Call this first."""
     listing = catalog.list_samples()
+    active = jobs.active_jobs()
+    close_dead_runs()
     return ServerStatus(
         just_dna_lite_version=_version("just-dna-lite"),
         just_dna_pipelines_version=_version("just-dna-pipelines"),
@@ -136,7 +144,7 @@ def status() -> ServerStatus:
         output_dir=listing.output_dir,
         modules_discovered=len(catalog.module_names()),
         samples=len(listing.samples),
-        active_jobs=[j.job_id for j in jobs.active_jobs()],
+        active_jobs=[j.job_id for j in active],
     )
 
 
@@ -346,9 +354,17 @@ def _job_progress(record: JobRecord) -> Optional[jobs.Progress]:
                          total=len(record.prs.pgs_ids) * len(scored))
 
 
+def read_job(job_id: str) -> JobRecord:
+    """A job as it stands: one whose worker died is failed, and its Dagster run with it. `KeyError` when there is
+    none, `ValueError` for what is no job id."""
+    record = jobs.reconcile(jobs.read_job(job_id))
+    close_dead_runs()
+    return record
+
+
 def _job(job_id: str) -> JobRecord:
     try:
-        return jobs.reconcile(jobs.read_job(job_id))
+        return read_job(job_id)
     except (KeyError, ValueError) as exc:
         raise _fail(str(exc)) from exc
 
@@ -410,6 +426,7 @@ def get_job(
 def list_jobs(limit: Annotated[int, Field(ge=1, le=100)] = 10) -> list[JobView]:
     """Recent jobs, newest first."""
     records = jobs.list_jobs(limit)
+    close_dead_runs()
     running = any(s.status == "running" and s.run_id for r in records for s in r.samples)
     instance = DagsterInstance.get() if running else None
     return [_view(r, instance=instance) for r in records]
@@ -454,7 +471,6 @@ def cancel_job(job_id: str) -> JobView:
         return _view(before)
     jobs.cancel_marker(jobs.job_dir(job_id)).touch()   # before anything else, so the worker starts no further run
     instance = DagsterInstance.get()
-    message = "Stopped through just-dna-lite"
     # A run is told first: Dagster catches the signal that stops the worker, and records a run it was not told about
     # as failed ("interrupted unexpectedly") rather than canceled.
     ended = set()
@@ -462,20 +478,75 @@ def cancel_job(job_id: str) -> JobView:
         if run.is_finished:
             ended.add(run.run_id)
         elif run.status != DagsterRunStatus.CANCELING:
-            instance.report_run_canceling(run, message=message)
+            instance.report_run_canceling(run, message=STOPPED_MESSAGE)
     record = jobs.cancel_job(job_id)
     # A worker killed in the middle of native code never ends its run, and one that had just started another sample's
     # run was not told of it: whatever this stop cut short is canceled here.
     for run in _runs_of(record, instance):
         if run.run_id not in ended and run.status not in (DagsterRunStatus.SUCCESS, DagsterRunStatus.CANCELED):
-            instance.report_run_canceled(run, message=message)
+            instance.report_run_canceled(run, message=STOPPED_MESSAGE)
     return _view(record)
 
 
 def _runs_of(record: JobRecord, instance: DagsterInstance) -> list[DagsterRun]:
     """The Dagster runs a job has made so far: its samples' and its own."""
-    run_ids = [record.run_id, *(s.run_id for s in record.samples)]
-    return [run for run_id in run_ids if run_id and (run := instance.get_run_by_id(run_id)) is not None]
+    return _runs_made(turn.run_ids(record.model_dump(mode="json")), instance)
+
+
+def _runs_made(run_ids: list[str], instance: DagsterInstance) -> list[DagsterRun]:
+    return [run for run_id in run_ids if (run := instance.get_run_by_id(run_id)) is not None]
+
+
+def close_dead_runs() -> None:
+    """End in Dagster the runs of jobs whose worker died (killed for lack of memory, a crash in native code): nobody
+    else tells Dagster, and such a run stayed STARTED for ever (2026-12-25). `turn.reconcile` lists the jobs, from
+    whichever process noticed; with none listed this opens no Dagster, so it may stand before every read of a job.
+
+    One process closes them at a time, and the others do not wait for it. A failure (a locked or broken Dagster
+    database) is logged and leaves the job listed for the next read: it must not hide the jobs or stop a server."""
+    root = jobs.jobs_dir()
+    listed = turn.runs_to_close(root)
+    if not listed.is_dir() or not any(listed.iterdir()):
+        return
+    try:
+        with FileLock(str(listed.with_name(f".{listed.name}.lock")), timeout=0), DagsterInstance.get() as instance:
+            for entry in sorted(listed.iterdir()):
+                if _runs_closed(root / entry.name, instance):
+                    entry.unlink(missing_ok=True)
+    except Timeout:
+        return
+    except Exception:  # noqa: BLE001 - see above
+        write_traceback()
+
+
+def _runs_closed(job_directory: Path, instance: DagsterInstance) -> bool:
+    """End the runs of one dead job. False while its record still reads active: `turn.reconcile` listed it and has
+    not yet written how it ended."""
+    if not (job_directory / "job.json").exists():
+        return True                                   # the job was deleted
+    record = turn.read_record(job_directory)
+    if record["status"] in jobs.ACTIVE:
+        return False
+    pid, _ = turn.worker_identity(job_directory, record)
+    for run in _runs_made(turn.run_ids(record), instance):
+        if run.is_finished:
+            continue
+        if record["status"] == "canceled":
+            instance.report_run_canceled(run, message=STOPPED_MESSAGE)
+        else:
+            instance.report_run_failed(run, message=(
+                f"The worker process {pid} running this for job {record['job_id']} ended without finishing it: it was "
+                f"killed (by the system when memory runs out, for example) or it crashed. Its log: {record['log_path']}"))
+    return True
+
+
+def settle_dead_jobs() -> None:
+    """At a server's start: fail the jobs whose worker died while no server was running to notice, and end their
+    runs. Reads the active jobs only, as plain JSON: a record this version cannot validate stops no server."""
+    root = jobs.jobs_dir()
+    if root.is_dir():
+        turn.active_records(root)
+        close_dead_runs()
 
 
 class PhenotypeCallSummary(BaseModel):

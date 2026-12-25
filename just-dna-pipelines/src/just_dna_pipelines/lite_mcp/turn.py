@@ -21,6 +21,10 @@ there, so it sees every active job however many there are and does not slow down
 **A worker is known by its pid and the moment that process started**, never by the pid alone: a pid is reused, and
 a stale record whose pid had passed to another program held the queue for ever, and a cancel would have killed
 that program. Nothing is signalled unless it is shown to be the job's own worker (`may_signal`).
+
+**A worker that died leaves its Dagster run to be ended by someone else.** `reconcile` notices the death, most often
+in the next job's waiting process, which cannot open Dagster. It lists the job in ``<jobs>/../runs_to_close/<job id>``
+instead, and the API or the MCP server, which have Dagster loaded, end the run (`server.close_dead_runs`).
 """
 
 from __future__ import annotations
@@ -62,6 +66,7 @@ SPAWN_GRACE_SECONDS = 60.0
 #: Two readings of one process's start differ by less than this; a pid reused by another program differs by more.
 START_TOLERANCE_SECONDS = 1.0
 ACTIVE_INDEX_DIRNAME = "active_jobs"
+RUNS_TO_CLOSE_DIRNAME = "runs_to_close"
 
 
 def utc_now() -> str:
@@ -158,6 +163,21 @@ def active_records(jobs_root: Path) -> list[tuple[Path, dict[str, Any]]]:
     return found
 
 
+# --- Runs nobody ended -----------------------------------------------------------------------------------------
+
+
+def runs_to_close(jobs_root: Path) -> Path:
+    """The folder naming the jobs whose worker died with a Dagster run on the record, one empty file each, until
+    `server.close_dead_runs` has ended those runs. Finding none costs one look at a folder, never Dagster."""
+    return jobs_root.parent / RUNS_TO_CLOSE_DIRNAME
+
+
+def run_ids(record: dict[str, Any]) -> list[str]:
+    """The Dagster runs a job names: its own and its samples'. One named in advance may never have been made."""
+    named = [record.get("run_id"), *(sample.get("run_id") for sample in record.get("samples", []))]
+    return [run_id for run_id in named if run_id]
+
+
 # --- Whose process is it ---------------------------------------------------------------------------------------
 
 
@@ -224,15 +244,24 @@ def may_signal(job_directory: Path, record: dict[str, Any]) -> Optional[psutil.P
 
 
 def reconcile(job_directory: Path) -> dict[str, Any]:
-    """The job's record, after marking a job whose worker is gone as failed rather than active for ever. A job
-    that names no worker at all is left as it is (its worker may be about to start; `in_queue` stops counting it
-    after `SPAWN_GRACE_SECONDS`)."""
+    """The job's record, after marking a job whose worker is gone as failed rather than active for ever, or as
+    canceled when it was being stopped. A job that names no worker at all is left as it is (its worker may be about
+    to start; `in_queue` stops counting it after `SPAWN_GRACE_SECONDS`). Its Dagster runs are left for
+    `server.close_dead_runs`, listed before the record is written: a death between the two is found again."""
     record = read_record(job_directory)
     pid, _ = worker_identity(job_directory, record)
     if record.get("status") not in ACTIVE or pid is None or worker_alive(job_directory, record):
         return record
     record = read_record(job_directory)       # the worker may have finished between the two reads
     if record.get("status") not in ACTIVE:
+        return record
+    if run_ids(record):
+        listed = runs_to_close(job_directory.parent)
+        listed.mkdir(parents=True, exist_ok=True)
+        (listed / job_directory.name).touch()
+    if (job_directory / "cancel").exists():       # whoever stopped it has not written so yet: not a failure
+        mark_canceled(record)
+        write_record(job_directory, record)
         return record
     record["status"] = "failed"
     record["error"] = record.get("error") or (

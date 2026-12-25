@@ -9,19 +9,26 @@ from __future__ import annotations
 
 import os
 import shutil
+import sqlite3
+import subprocess
+import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
 
 import polars as pl
+import psutil
 import pytest
-from dagster import AssetKey, AssetRecordsFilter, DagsterInstance, DagsterRunStatus
+from dagster import AssetKey, AssetRecordsFilter, DagsterEventType, DagsterInstance, DagsterRunStatus, job, op
+from fastapi.testclient import TestClient
+
+from just_dna_lite.api.app import create_app
 
 from just_dna_pipelines.annotation import kinship_assets, module_build_assets, module_prs, prs_assets
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.definitions import defs
-from just_dna_pipelines.lite_mcp import jobs, kinship_worker, module_build_worker, prs_worker, samples, server
+from just_dna_pipelines.lite_mcp import jobs, kinship_worker, module_build_worker, prs_worker, samples, server, turn
 from just_dna_pipelines.module_compiler import CompilationResult
 
 import dagster_job_worker
@@ -189,6 +196,139 @@ def test_stopping_a_job_cancels_the_dagster_run_it_is_in(home: Path, monkeypatch
         run = instance.get_run_by_id(run_id)
         assert (run.job_name, run.status, run.tags["dagster/partition"]) == (job_name, DagsterRunStatus.CANCELED, partitions[0])
         assert len(instance.get_runs()) == 1
+
+
+# --- A worker that dies by itself ------------------------------------------------------------------------------
+
+
+def _gated_worker(home: Path, monkeypatch: pytest.MonkeyPatch, make: Callable[[Path], jobs.JobRecord]) -> jobs.JobRecord:
+    """A real worker whose work waits at the gate, started once its Dagster run is going on."""
+    (home / "gate").mkdir(exist_ok=True)
+    monkeypatch.setenv(dagster_job_worker.GATE_ENV, str(home / "gate"))
+    record = jobs._spawn_worker(make(home), WORKER_MODULE)
+    _wait(lambda: (home / "gate" / f"{record.job_id}.started").exists(), "the run is working", record.job_id)
+    return record
+
+
+def _kill(record: jobs.JobRecord) -> None:
+    """End the worker as the system does when memory runs out: it gets no chance to say anything."""
+    worker = turn.may_signal(jobs.job_dir(record.job_id), record.model_dump(mode="json"))
+    worker.kill()
+    psutil.wait_procs([worker], timeout=10)
+
+
+def _no_dagster() -> None:
+    raise AssertionError("Dagster was opened with no run to end")
+
+
+def _failure_messages(instance: DagsterInstance, run_id: str) -> list[str]:
+    return [entry.dagster_event.message for entry in instance.all_logs(run_id, of_type=DagsterEventType.RUN_FAILURE)]
+
+
+@pytest.mark.parametrize("kind", ["prs", "kinship"])                 # a run on a sample's entry, and one on the job's
+def test_the_run_of_a_worker_that_was_killed_is_failed_when_its_job_is_read(
+        home: Path, monkeypatch: pytest.MonkeyPatch, kind: str) -> None:
+    make, *_, where, _, _ = KINDS[kind]
+    record = _gated_worker(home, monkeypatch, make)
+    try:
+        (run_id,) = _linked_runs(jobs.read_job(record.job_id), where)
+        _kill(record)
+        with DagsterInstance.get() as instance:
+            assert instance.get_run_by_id(run_id).status == DagsterRunStatus.STARTED      # nobody told Dagster
+        (view,) = server.list_jobs()
+    finally:
+        jobs.cancel_job(record.job_id)
+    assert view.status == "failed" and str(record.pid) in view.error
+    with DagsterInstance.get() as instance:
+        assert instance.get_run_by_id(run_id).status == DagsterRunStatus.FAILURE
+        (message,) = _failure_messages(instance, run_id)
+    assert f"worker process {record.pid} " in message and record.job_id in message and record.log_path in message
+
+    monkeypatch.setattr(server.DagsterInstance, "get", staticmethod(_no_dagster))
+    assert [server.list_jobs()[0].status, server.get_job(record.job_id).status] == ["failed"] * 2
+
+
+def test_a_death_only_the_next_job_in_the_queue_noticed_is_told_to_dagster_when_a_server_starts(
+        home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With no server running, the waiting process finds the dead worker. It holds no Dagster, so it leaves word."""
+    dead = _gated_worker(home, monkeypatch, _export_job)
+    following = jobs._spawn_worker(jobs.new_vcf_export_job(jobs.VcfExportRequest(user="alice", sample_id="alice/dad")),
+                                   WORKER_MODULE)
+    try:
+        _wait(lambda: jobs.read_job(following.job_id).queue_position == 1, "the next job waits", following.job_id)
+        _kill(dead)
+        _wait(lambda: (home / "gate" / f"{following.job_id}.started").exists(), "the next job runs", following.job_id)
+        dead_run, live_run = (jobs.read_job(j.job_id).samples[0].run_id for j in (dead, following))
+        assert jobs.read_job(dead.job_id).status == "failed"
+        with DagsterInstance.get() as instance:
+            assert instance.get_run_by_id(dead_run).status == DagsterRunStatus.STARTED
+        with TestClient(create_app(ui_dist=home / "no-ui-build")):                        # its start alone, no request
+            with DagsterInstance.get() as instance:
+                assert instance.get_run_by_id(dead_run).status == DagsterRunStatus.FAILURE
+                assert f"worker process {dead.pid} " in _failure_messages(instance, dead_run)[0]
+                assert instance.get_run_by_id(live_run).status == DagsterRunStatus.STARTED   # a live worker's is its own
+    finally:
+        jobs.cancel_job(dead.job_id), jobs.cancel_job(following.job_id)
+
+
+@op
+def _nothing() -> None:
+    pass
+
+
+@job
+def _trivial_job() -> None:
+    _nothing()
+
+
+def _job_with_a_dead_worker() -> tuple[jobs.JobRecord, str, str]:
+    """A scoring job of three people whose worker is gone: the first one's run ended, the second one's did not, the
+    third one's was named and never made. Returns the job and the two runs there are."""
+    names = ["alice/one", "alice/two", "alice/three"]
+    record = jobs.new_prs_job(names, jobs.PrsRequest(user="alice", pgs_ids=["PGS000018"], sample_dirs=names))
+    with DagsterInstance.get() as instance:
+        ended = _trivial_job.execute_in_process(instance=instance).run_id
+        cut_short = instance.create_run_for_job(_trivial_job).run_id
+    for sample, status, run_id in zip(record.samples, ("succeeded", "running", "queued"), (ended, cut_short, "never-made")):
+        sample.status, sample.run_id = status, run_id
+    gone = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.3)"])
+    record.status, record.pid, record.pid_started = "running", gone.pid, turn.process_started(gone.pid)
+    gone.wait()
+    jobs.save_job(record)
+    return record, ended, cut_short
+
+
+@pytest.mark.parametrize("stopped, job_status, run_status", [
+    (False, "failed", DagsterRunStatus.FAILURE), (True, "canceled", DagsterRunStatus.CANCELED)])
+def test_only_what_the_death_cut_short_is_ended_and_a_stopped_job_s_run_is_canceled(
+        home: Path, stopped: bool, job_status: str, run_status: DagsterRunStatus) -> None:
+    """A stop kills the worker before it writes that the job is canceled: whoever looks in between finds a dead
+    worker, and must not call it a failure."""
+    record, ended, cut_short = _job_with_a_dead_worker()
+    if stopped:
+        jobs.cancel_marker(jobs.job_dir(record.job_id)).touch()
+    view = server.get_job(record.job_id)
+    assert view.status == job_status and [s["status"] for s in view.samples] == ["succeeded", job_status, job_status]
+    with DagsterInstance.get() as instance:
+        assert instance.get_run_by_id(ended).status == DagsterRunStatus.SUCCESS
+        assert instance.get_run_by_id(cut_short).status == run_status
+
+
+def test_a_dagster_that_cannot_be_opened_hides_no_job_and_the_run_is_ended_by_a_later_read(
+        home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    record, _, cut_short = _job_with_a_dead_worker()
+
+    def locked() -> None:
+        raise sqlite3.OperationalError("database is locked")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(server.DagsterInstance, "get", staticmethod(locked))
+        server.settle_dead_jobs()                                                         # a server still starts
+        assert [j.status for j in server.list_jobs()] == ["failed"]
+    server.list_jobs()
+    with DagsterInstance.get() as instance:
+        assert instance.get_run_by_id(cut_short).status == DagsterRunStatus.FAILURE
+    assert list(turn.runs_to_close(jobs.jobs_dir()).iterdir()) == []
 
 
 # --- How a run that fails reads, in this process ---------------------------------------------------------------

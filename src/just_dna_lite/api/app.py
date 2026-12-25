@@ -348,7 +348,7 @@ def read_job_record(job_id: str) -> JobRecord:
     if is_immutable_mode():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No job {job_id!r}")
     try:
-        return jobs.reconcile(jobs.read_job(job_id))
+        return server.read_job(job_id)
     except KeyError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No job {job_id!r}") from exc
     except ValueError as exc:
@@ -386,6 +386,7 @@ async def job_events(job_id: str, poll_seconds: float) -> AsyncIterator[str]:
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Every job and status read needs the Dagster instance; the MCP server exports it the same way.
     ensure_dagster_home()
+    server.settle_dead_jobs()
     yield
 
 
