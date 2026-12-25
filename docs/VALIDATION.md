@@ -236,8 +236,9 @@ name others. `--prepare`, `--shard K/N`, `--no-run`, `--modules-from` and `--peo
   call set type and says an absent position is "unknown", so restoration is off, as it should be for a file that is
   not variant-only. Of 11,738 module positions with a record, 838 are read: at the others the record's genotype
   (mostly 0/0) is one the module has no row for.
-- **CYP2C19 (drug response)** is called from the genome for five people and is "not assessable" from the exome and
-  the chip for all seven: the withheld call, not a different one.
+- **CYP2C19 (drug response)** is called from the genome for five people (no pair fits for the other two) and is
+  never called from the exome or the chip: "not assessable" in 13 of those 14 runs, no fitting pair in one. A
+  withheld call, never a different one.
 - **Polygenic scores are the open problem.** The match rate stays near 1.000 in the exome and the chip (a position
   the file lacks is counted as reference), and a percentile is shown, but it is not the genome's: over 231 person
   and score pairs the percentile moves by a median of 26 points between genome and exome and 19 between genome and

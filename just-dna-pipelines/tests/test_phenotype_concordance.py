@@ -347,7 +347,8 @@ GT = {"A/A": "1/1", "A/G": "0/1", "G/G called": "0/0"}
 def _write_person_vcf(path: Path, held: str, site: dict, rng: random.Random) -> None:
     """A GRCh38 VCF of a few unrelated calls on chr2, with the lactase position as `held` says."""
     records = [(pos, rng.choice("ACGT"), "0/1") for pos in sorted(rng.sample(range(1_000_000, 100_000_000), 30))]
-    lines = ["##fileformat=VCFv4.2", "##contig=<ID=chr2,length=242193529>", "##contig=<ID=chr1,length=248956422>",
+    lines = ["##fileformat=VCFv4.2", "##contig=<ID=chr2,length=242193529,assembly=GRCh38>",
+             "##contig=<ID=chr1,length=248956422,assembly=GRCh38>",  # named: a file of no named assembly is never compared
              '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">', "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS"]
     body = [(pos, f"chr2\t{pos}\t.\tN\t{alt}\t50\tPASS\t.\tGT\t{gt}") for pos, alt, gt in records]
     if held in GT:
