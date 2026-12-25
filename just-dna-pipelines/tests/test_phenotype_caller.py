@@ -1754,6 +1754,49 @@ class TestOpenPositionRows:
             phenotype_caller._apply_open_positions("m", "G", rows, haplotypes, site_meta)
 
 
+class TestAnOpenRowNamingNoGene:
+    """A row of the open table may leave its gene out; two genes can both have a `*2`."""
+
+    ROW = {"haplotype_name": "*2", "gene": None, "rsid": "rs1", "chrom": "10", "start": 100, "ref": "C", "allowed": "C,T"}
+
+    def test_it_goes_to_the_one_gene_with_a_haplotype_of_that_name(self) -> None:
+        by_gene = phenotype_caller._open_rows_by_gene(
+            "m", [self.ROW], {"CYP2C19": ["*1", "* 2"], "CYP2C9": ["*1", "*3"]})
+        assert by_gene == {"CYP2C19": [self.ROW], "CYP2C9": []}
+
+    def test_it_is_left_out_where_several_genes_have_that_name(self) -> None:
+        stated = {**self.ROW, "gene": "cyp2c9", "haplotype_name": "*3"}
+        by_gene = phenotype_caller._open_rows_by_gene(
+            "m", [self.ROW, stated], {"CYP2C19": ["*1", "*2"], "CYP2C9": ["*2", "*3"]})
+        assert by_gene == {"CYP2C19": [], "CYP2C9": [stated]}      # a row stating its gene is not touched
+
+    def test_a_name_no_gene_has_and_a_gene_nothing_defines_are_left_out(self) -> None:
+        rows = [{**self.ROW, "haplotype_name": "*9"}, {**self.ROW, "gene": "NAT2"}]
+        assert phenotype_caller._open_rows_by_gene("m", rows, {"CYP2C19": ["*2"]}) == {"CYP2C19": []}
+
+    @pytest.mark.parametrize(("second_gene", "star2_at_open"), [(False, "[AG]"), (True, None)])
+    def test_through_the_loader_on_a_compiled_module(
+        self, c19_open_dir: Path, tmp_path: Path, second_gene: bool, star2_at_open: str | None
+    ) -> None:
+        """The compiled CYP2C19 panel with its open row's gene blanked, alone and beside a CYP2C9 with its own *2."""
+        copy = tmp_path / "geneless"
+        shutil.copytree(c19_open_dir, copy)
+        opened = pl.read_parquet(copy / "haplotype_open_positions.parquet")
+        opened.with_columns(pl.lit(None, dtype=pl.String).alias("gene")).write_parquet(
+            copy / "haplotype_open_positions.parquet")
+        if second_gene:
+            table = pl.read_parquet(copy / "haplotypes.parquet")
+            pl.concat([table, table.with_columns(pl.lit("CYP2C9").alias("gene"))]).write_parquet(
+                copy / "haplotypes.parquet")
+            pairs = pl.read_parquet(copy / "diplotypes.parquet")
+            pl.concat([pairs, pairs.with_columns(pl.lit("CYP2C9").alias("gene"))]).write_parquet(
+                copy / "diplotypes.parquet")
+        genes = load_phenotype_definition("cyp2c19_open_position", probe_local(copy, "cyp2c19_open_position")).genes
+        assert set(genes) == ({"CYP2C19", "CYP2C9"} if second_gene else {"CYP2C19"})
+        for gene in genes.values():
+            assert gene.haplotype_alleles["*2"].get(C19_3758581) == star2_at_open
+
+
 class TestASetAsideReadingIsShownNotUsed:
     """A site whose only record the quality filter dropped stays unread, and carries that record's numbers."""
 
