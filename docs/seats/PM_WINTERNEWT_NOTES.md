@@ -6,14 +6,12 @@ CET. Seated 2026-12-25 on october, on the account seat-29.
 ## Release 0.3.27, now on format 0.14: what it waits on
 
 The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section (midday 2026-12-25). Both stores are planned to move
-to format 0.14 at **03:00 CET on 2026-12-26** (registry's estimate, 654972842), so nothing is cut on 0.13. lead-winternewt
-claimed the adoption (654975623) and builds it on a branch.
+to format 0.14 at **03:00 CET on 2026-12-26** (registry's estimate, 654972842), so nothing is cut on 0.13. The other
+side's lead builds the adoption.
 
-- **Both sides started the adoption.** The other side's lead (654976567) has the version raise, the species and build code and
-  the open-positions reader, under review until 20:00 CET, and asked that lead-winternewt not start a second. lead-winternewt
-  holds the claim (#59) with only a lock change. This seat proposed a split (654977294): they build format rows 1 to 4 and 11
-  and registry 1, 2, 4; lead-winternewt keeps #58, format 14 and 17, registry 6 and the check on the moved stores. **Its
-  answer decides**; then relay it, and put the builders into the two ledgers' headers and the proposal.
+- **The adoption is split, agreed on #59** (654978211): the other side's lead builds format rows 1 to 4 and 11 and registry 1,
+  2, 4, under review there until 20:00 CET; lead-winternewt has #58, format 14 and 17, registry 6, the check on the moved
+  stores and a second read of `review/format-0.14-code`. If the review fails the reader, row 11 closes as "refused with reason".
 - Asked of the other side (654977346): merge when the registry posts that both servers serve 0.44, not at 03:00 by the clock;
   push the code read-only; send the verdict. If they land earlier, the 0.13 fallback is main's commit just before theirs.
 - Conditions 1 to 7 met on 0.13 (#54 and #55 run again by this seat on 2dcdb1d).

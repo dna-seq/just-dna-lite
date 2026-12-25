@@ -2,8 +2,9 @@
 
 Upstream note: just-dna-compiler `docs/INTEGRATION_0_14.md` at the tag `v0.14.0`, complete for the release and read whole
 2026-12-25, with § 5's list of changes since the preview. 0.14.0 is on PyPI since that day. Ledger kept by `pm-winternewt`
-under D10. **Claimed by `lead-winternewt`, 2026-12-25** (654975623), built on a branch; the floors reach main only once
-both stores serve 0.14. The other side's lead offers `trial/format-0.14-preview` (8764270, 638e9d8) for rows 3 and 4.
+under D10. **Split between the two leads, 2026-12-25** ([#59](https://github.com/dna-seq/just-dna-lite/issues/59)): the
+other side's `lead` builds rows 1 to 4 and 11 (code to read on `review/format-0.14-code`); `lead-winternewt` builds 14 and 17.
+The floors reach main only once both stores serve 0.14.
 A row is closed when it names its commit and test, or why not. **Needed on the day: 1 to 4 and 11.**
 
 | # | Upstream item | State | What our code does today (read at 1bd38c4), and the work |
