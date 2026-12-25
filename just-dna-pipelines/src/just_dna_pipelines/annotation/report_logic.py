@@ -2136,7 +2136,7 @@ def apply_trait_labels(variants: list[dict], module_label: str, *, use_category:
 def _raw_measure_words(measure: str) -> str:
     """How the details name a measure that is no ratio: a beta as "difference per copy (beta)", since "beta -0.025"
     alone stood outside the technical fold (the module seat's click-through, 2026-12-23); any other as written."""
-    return "difference on the study's scale (beta):" if measure.strip().upper() == "BETA" else measure
+    return "difference on the study's scale:" if measure.strip().upper() == "BETA" else measure
 
 
 def _study_estimate(variant: dict) -> Optional[dict]:
@@ -2180,6 +2180,10 @@ def _study_estimate(variant: dict) -> Optional[dict]:
         # "per A" claims a per-copy model; with none stated it is "for allele A" (the model reviewer, 2026-12-19:
         # "Study OR 7.15 per A" beside "The study did not specify how the effect changes with each copy").
         per = "per" if _states_per_copy(variant) else "for allele"
+        if (model := genotype_model_copies(variant)) is not None:
+            # Factor V Leiden's one-copy 4.22 read "for allele T, you carry 2" beside a two-copy finding of 11.45
+            # (the module seat's request, thrombophilia 3.0.6, 2026-12-25).
+            per = f"for {_carrier_words(model)} of"
         words = ratio_words(measure)
         if variant.get("effect_copies") == 0:
             # "1.7× the odds, Higher odds" stood unqualified beside people without the version (LPA, MYOC, Fuchs
@@ -2397,6 +2401,26 @@ def apply_effect_bars(variants: list[dict]) -> bool:
 
 
 STANDOUT_ROWS = 3
+#: Two positions this close, for one trait, take one place among the largest effects: they are often one finding seen
+#: through two markers (coronary's rs4977574 and rs2891168, 45 bases apart, took two of Son 2's three places;
+#: 2026-12-25). Not always (Skin's MC1R changes), so the line says "may be".
+STANDOUT_NEAR_BP = 25_000
+
+
+def _one_trait(a: dict, b: dict) -> bool:
+    """One disease or measurement: the same ontology term, else the same table heading (ABO's two spots stood in two
+    tables of one disease, "well-known" and "smaller effects")."""
+    terms = str(a.get("trait_efo_id") or ""), str(b.get("trait_efo_id") or "")
+    return terms[0] == terms[1] if all(terms) else (a.get("trait_label") or "") == (b.get("trait_label") or "")
+
+
+def _near(a: dict, b: dict) -> Optional[int]:
+    """The bases between two rows of one trait where they are `STANDOUT_NEAR_BP` apart or less; else None."""
+    if not a.get("chrom") or a.get("chrom") != b.get("chrom") or a.get("start") is None or b.get("start") is None \
+            or not _one_trait(a, b):
+        return None
+    apart = abs(int(a["start"]) - int(b["start"]))
+    return apart if 0 < apart <= STANDOUT_NEAR_BP else None
 
 
 def _standout_size(v: dict) -> Optional[tuple[float, str, Optional[int]]]:
@@ -2428,16 +2452,24 @@ def standout_rows(variants: list[dict], module_label: str = "", limit: int = STA
     """
     sized = [(size, v) for v in variants if (size := _standout_size(v))]
     sized.sort(key=lambda sv: -sv[0][0])
+    places: list[tuple[tuple, dict, list[dict]]] = []
+    for size, v in sized:
+        beside = next(((near, apart) for _, first, near in places if (apart := _near(first, v))), None)
+        if beside:
+            beside[0].append({"v": v, "apart": beside[1]})
+        else:
+            places.append((size, v, []))
     return [
         # The row itself (`v`), not a copy of its gene: `apply_variant_biology` fills genes in later from Ensembl.
         {
             "v": v,
             "text": text,
+            "near": near,
             "copies": copies,
             "tone": v.get("direction") if v.get("direction") in _SIGNED_DIRECTIONS else "neutral",
             "phenotype": "" if (v.get("trait_label") or "") == module_label else (v.get("trait_label") or ""),
         }
-        for (_, text, copies), v in sized[:limit]
+        for (_, text, copies), v, near in places[:limit]
     ]
 
 
@@ -2824,6 +2856,17 @@ def _study_key(rsid: object, chrom: object, start: object, ref: object) -> Optio
     # `ref` is part of the key because two records can share a position and differ only in reference
     # allele — the ClinVar dup/del mirror shape. An empty ref still keys, as an empty final field.
     return f"{contig}:{position}:{str(ref).strip() if ref is not None else ''}"
+
+
+def once_per_study(studies: list[dict]) -> list[dict]:
+    """A row's studies with those that would print the same line folded into one, `analyses_alike` counting them:
+    a paper's one-copy and two-copy analyses stood as two identical lines (thrombophilia 3.0.6, 2026-12-25)."""
+    lines: dict[tuple, dict] = {}
+    for s in studies:
+        key = tuple(str(s.get(c) or "") for c in ("pmid", "population", "study_design", "statistical_test",
+                                                  "confidence", "confidence_unit", "conclusion"))
+        lines.setdefault(key, {**s, "analyses_alike": 0})["analyses_alike"] += 1
+    return list(lines.values())
 
 
 def _row_studies(studies: dict[str, list[dict]], rsid: object, row: dict) -> list[dict]:
@@ -4031,6 +4074,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     env.filters["heritability_words"] = heritability_words
     env.tests["unmatched_to_reader"] = unmatched_to_reader
     env.filters["study_design_words"] = study_design_words
+    env.filters["once_per_study"] = once_per_study
     env.filters["anchor_slug"] = anchor_slug
     env.filters["ancestry_people"] = ancestry_people
     env.filters["capitalize_first"] = lambda text: text[:1].upper() + text[1:]

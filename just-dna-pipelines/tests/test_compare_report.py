@@ -1152,6 +1152,25 @@ def test_a_real_score_is_drawn_as_one_picture_and_one_live_spec_with_every_perso
         assert "Anton" in chart["spec"] and "Livia" in chart["spec"]
 
 
+def test_every_persons_label_has_its_own_row_and_leaves_the_axis_alone() -> None:
+    """just-prs steps the labels down in density units: seven people drew an axis from 0.46 to -0.69."""
+    label = lambda i, z: {"mark": {"type": "text", "align": "left", "dx": 5}, "data": {"values": [
+        {"z_score": z, "density": 0.464 - 0.192 * i, "label": f"P{i}: 5th", "median_for": f"P{i}"}]},
+        "encoding": {"x": {"field": "z_score"}, "y": {"field": "density", "type": "quantitative"}}}
+    curve = {"mark": {"type": "line"}, "encoding": {"y": {"field": "density"}}, "data": {"values": [{"density": 0.4}]}}
+    for people in (1, 2, 7, 30):
+        spec = {"layer": [curve, {"layer": [label(i, 2.0 if i == 1 else -1.0) for i in range(people)]}]}
+        score_chart.people_labels_in_rows(spec)
+        score_chart.people_labels_in_rows(spec)                               # as the phone's picture does: no second edge
+        drawn = spec["layer"][1]["layer"]
+        assert len(drawn) == 2 * people and all(x["mark"].get("stroke") == "white" for x in drawn[:people])
+        layers = drawn[people:]                                              # names last, over everyone's lines
+        rows = [layer["encoding"]["y"]["value"] for layer in layers]
+        assert rows == sorted(set(rows)) and rows[0] > 18 and rows[-1] < score_chart.CHART_HEIGHT
+        assert spec["layer"][0]["encoding"]["y"] == {"field": "density"}     # the curve still sets the axis
+        assert [layer["mark"]["align"] for layer in layers[:2]] == ["left", "right"][:people]
+
+
 def test_a_live_spec_cannot_end_the_script_element_it_is_written_in() -> None:
     text = score_chart.live_spec({"width": 520, "title": "a </script><b>bold</b> trait"})
     assert "</" not in text

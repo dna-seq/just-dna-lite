@@ -149,7 +149,8 @@ def _row_key(cells: list[Node]) -> tuple[str, str]:
 
 
 def _studies(detail: Node) -> list[dict]:
-    """The expanded row's Supporting studies table: PubMed id and population per row."""
+    """The expanded row's Supporting studies table: PubMed id and population per analysis (a line standing for
+    several analyses with the same details, `data-analyses`, counts that many times)."""
     found = []
     for table in detail.find_all("table"):
         heads = [c for c in table.elements() if c.tag == "thead"]
@@ -162,7 +163,8 @@ def _studies(detail: Node) -> list[dict]:
         for tr in table.find_all("tbody")[0].find_all("tr") if table.find_all("tbody") else []:
             tds = [c for c in tr.elements() if c.tag == "td"]
             if len(tds) > max(pi, po):
-                found.append({"pmid": _squash(tds[pi].text()), "population": _squash(tds[po].text())})
+                pmid = re.match(r"\d*", _squash(tds[pi].text())).group()
+                found.extend([{"pmid": pmid, "population": _squash(tds[po].text())}] * int(tr.attrs.get("data-analyses") or 1))
     return found
 
 
@@ -351,7 +353,7 @@ def _check_study_estimate(where: str, row: Node, record: Optional[dict]) -> list
         if row.find_all("strong", "effect-allele"):
             bad.append("an unresolved allele is marked on the reader's genotype")
         detail = _detail_row(row)
-        if detail is not None and "Copies of the effect allele" in _squash(detail.text()):
+        if detail is not None and "Copies of the version the study measured" in _squash(detail.text()):
             bad.append("an unresolved allele has its copies counted")
     if kind == "dot" and not shown[0].find_all("span", "effect-dot"):
         bad.append("a study dot without its mark")

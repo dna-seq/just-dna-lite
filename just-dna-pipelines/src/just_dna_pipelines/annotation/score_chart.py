@@ -17,6 +17,7 @@ import copy
 import json
 import threading
 from collections import Counter
+from collections.abc import Iterator
 from typing import Optional
 
 import polars as pl
@@ -102,6 +103,7 @@ def chart_spec(per_person: dict[str, list[dict]], distributions: pl.DataFrame) -
     if len(drawn) == 1:
         _same_rounding(spec, {name: rows[0].get("percentile") for name, rows in scored.items()})
     _percentile_labels_on_top(spec)
+    people_labels_in_rows(spec)
     return spec
 
 
@@ -166,6 +168,67 @@ def _percentile_labels_on_top(node: object) -> None:
             _percentile_labels_on_top(value)
 
 
+#: A person's label: its first row in px (under the reference percentiles' labels, `_percentile_labels_on_top`), and
+#: the most a row takes.
+_FIRST_LABEL_ROW, _LABEL_ROW = 30, 19
+#: From this distance above the average a person's label stands left of their line, or the plot's edge cuts it.
+_LABEL_LEFT_FROM, _PHONE_LABEL_LEFT_FROM = 1.5, 0.0
+
+
+def _people_labels(node: object) -> Iterator[tuple[dict, dict]]:
+    """Each person's label layer in drawing order, with its one value (just-prs tags it `median_for`)."""
+    if isinstance(node, dict):
+        mark, values = node.get("mark"), (node.get("data") or {}).get("values") if isinstance(node.get("data"), dict) else None
+        if isinstance(mark, dict) and mark.get("type") == "text" and values and "median_for" in values[0]:
+            yield node, values[0]
+        for value in node.values():
+            yield from _people_labels(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _people_labels(value)
+
+
+def people_labels_in_rows(spec: dict, phone: bool = False) -> None:
+    """Each person's label in a row of its own, in px from the plot's top. just-prs steps them down in the density's
+    own unit, so the first wrote over "50th" and from the fourth person on they stood below zero and stretched the
+    axis ("How common a score is") to -0.6 (the module seat's review of coronary 2.4.8, 2026-12-25)."""
+    labels = list(_people_labels(spec))
+    step = min(_LABEL_ROW, (CHART_HEIGHT - _FIRST_LABEL_ROW - 10) / max(1, len(labels)))
+    left_from = _PHONE_LABEL_LEFT_FROM if phone else _LABEL_LEFT_FROM
+    for i, (layer, value) in enumerate(labels):
+        layer["encoding"]["y"] = {"value": round(_FIRST_LABEL_ROW + i * step, 1)}
+        left = value.get("z_score", 0) > left_from
+        layer["mark"].update(align="right" if left else "left", dx=-5 if left else 5)
+    _labels_over_lines(spec)
+
+
+_HALO = "white"
+
+
+def _labels_over_lines(node: object) -> None:
+    """The people's labels drawn after everyone's lines, each over a white edge: on a phone's narrow picture the other
+    people's lines ran through the names. Run again it replaces the edges it drew."""
+    if isinstance(node, dict):
+        layers = node.get("layer")
+        if isinstance(layers, list):
+            labels = [layer for layer, _ in (pair for item in layers if "layer" not in item for pair in _people_labels(item))]
+            if labels:
+                rest = [x for x in layers if not any(x is label for label in labels)
+                        and not (isinstance(x.get("mark"), dict) and x["mark"].get("stroke") == _HALO and x["mark"].get("type") == "text")]
+                edges = []
+                for label in labels:
+                    edge = copy.deepcopy(label)
+                    edge["mark"].update(stroke=_HALO, strokeWidth=4, color=_HALO)
+                    edge["data"]["values"][0].pop("median_for")
+                    edges.append(edge)
+                node["layer"] = [*rest, *edges, *labels]
+        for value in node.values():
+            _labels_over_lines(value)
+    elif isinstance(node, list):
+        for value in node:
+            _labels_over_lines(value)
+
+
 # A phone's picture: narrower, its legend under the plot, so the same chart is read at a phone's width without a
 # sideways drag (the 1,040 px picture shrank to a stamp at 390 px, 2026-12-24).
 PHONE_PICTURE_WIDTH = 330
@@ -183,6 +246,7 @@ def phone_spec(spec: dict) -> dict:
     # At 330 px the percentile labels ran together and the axis title was cut: smaller type on the phone's picture.
     phone["config"].setdefault("axis", {}).update(labelFontSize=11, titleFontSize=11)
     _shrink_percentile_labels(phone)
+    people_labels_in_rows(phone, phone=True)
     _phone_titles(phone)
     return phone
 

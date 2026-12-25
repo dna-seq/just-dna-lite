@@ -26,6 +26,7 @@ from just_prs.trait_summary import summarize_trait_rows
 from just_prs.viz import build_prs_ai_prompt, plot_trait_scores
 from pydantic import BaseModel, Field
 
+from just_dna_pipelines.annotation.score_chart import people_labels_in_rows
 from just_dna_pipelines.lite_mcp.prs_catalog import distributions
 
 from just_dna_pipelines.annotation.module_prs import (
@@ -283,7 +284,9 @@ def prs_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]]
         max_scores=max(25, len(wanted)), model_scope="usable", multi_user_results=per_person if len(per_person) > 1
         else None, sample_name=first, pgs_ids=sorted(wanted),
     )
-    return _container_width(chart.to_dict())
+    spec = chart.to_dict()
+    people_labels_in_rows(spec)
+    return _container_width(spec)
 
 
 class PersonTraitSummary(BaseModel):
