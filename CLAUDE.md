@@ -254,7 +254,19 @@ of kind `prs` (`lite_mcp.prs_worker`), refusing a member with no normalized parq
 each person is scored against their own inferred superpopulation (`sample_ancestry`, EUR when inconclusive) through
 `module_prs.score_ids_cached`, one cache file per score id under `<sample>/prs_scores/` (keyed on the normalized file,
 just-prs and its reference distributions; the ancestry is stored and must match), so a scored id is not scored again
-and two cohorts never overwrite each other (`requested_prs.json` is keyed on its whole id set). `GET
+and two cohorts never overwrite each other (`requested_prs.json` is keyed on its whole id set). **Scoring is
+bounded** (Anton, 2026-12-25: never "hundreds of PRS-es together to overflow memory"): `score_ids_cached` is the one
+path every scoring takes (a PRS job, a module's own scores at report time, `annotate --pgs`), in chunks of
+`prs_files.prs_chunk_size()` ids (`JUST_DNA_PRS_CHUNK_SIZE`, 20), each id cached before the next chunk starts; a chunk
+that raises costs only its own ids (`ScoredIds.failed_chunks`; the module's whole-set cache file is then left
+unwritten, so the next report scores just those), the first chunk raising is raised. Measured on a whole genome, 4
+cores: a batch peaks at 3.0 to 3.2 GB whether it holds one genome-wide score, 10, 50 or 200 ids (just-prs scores one
+at a time; memory follows the largest score), 200 ids took 12.7 minutes, and two batches side by side took 2.9 GB each
+and 2.2 times as long each. So a request names at most `prs_files.max_pgs_ids()` ids (`JUST_DNA_PRS_MAX_IDS`, 200; a
+limit on time in the one heavy slot, not on memory): more is a 400 saying to send several requests, from the two PRS
+routes, `POST /api/annotations`, the MCP tools and `annotate --pgs` alike (`check_pgs_id_count`). A PRS job's entries
+carry `progress` (`{done, total, unit: "scores"}`: ids settled, cached, scored or found unscorable, moving once a
+chunk) and the job view sums them. Tests: `tests/test_job_queue.py`, `just-dna-pipelines/tests/test_module_prs.py`. `GET
 .../cohorts/{cohort_id}/prs` lays every score any member has side by side, a cell from a cohort job first, else from
 the Reflex PRS tab's `prs_results.json`, each cell naming its `source`; reading scores nothing. **Distribution charts** (Anton, 2026-12-22: "proper
 distribution charts like it did with just prs ui and vega, with by trait distribution by default"): each cell carries
@@ -348,7 +360,7 @@ an attachment. Reads are the public user's alone in immutable mode; an export is
 order: `build_refusal` on the parquet's record, prepared, analysis matches or a region of at most `MAX_REGION_BP`, cap
 1 to 200, 409 while another prediction of the sample is active): `GET /api/predictions/models`, `POST
 /api/samples/{user}/{sample}/predictions` (202, a job of kind `prediction`; `lite_mcp.predict_worker` executes
-`predict_variant_effects_job` under the job's run id, waiting its turn like the annotation worker, and keeps the
+`predict_variant_effects_job` under the job's run id, waiting its turn like every heavy job (`jobs.take_turn`), and keeps the
 report as `output_path`); `ReportFile.kind` marks a prediction report. *Local model* (`api/local_model.py`): GET, PUT
 and `POST .../test` on `/api/settings/local-model`, the old form's three variables through `set_env_var`; the key is
 write-only (`api_key_set`), `null` keeps it, `clear_api_key` drops it; the test is bounded by `TEST_TIMEOUT_S`; on a
@@ -499,6 +511,19 @@ Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it
   (never a fork, never a console-script wrapper); the worker owns `job.json` from then on, and the
   server records the pid in `worker.pid` rather than rewriting it. State lives on disk so a stdio
   server restarted by the next client session can still report on an earlier job.
+- **One queue for heavy jobs** (`jobs.take_turn`, every worker's first call; Anton, 2026-12-25). A job of a kind in
+  `jobs.HEAVY_KINDS` (annotation, prs, comparison, prediction, ancestry, vcf_export, module_build: each reads whole
+  genomes or holds gigabytes; `download` only waits on the network and is not one) starts when fewer than
+  `JUST_DNA_MAX_HEAVY_JOBS` (default 1) heavy jobs are ahead of it: those running, and those recorded earlier that
+  still wait. Until then it stays `queued` and its worker writes `queue_position` (1 = next) and `queued_behind` (job
+  ids) to `job.json` whenever they change; the job view serves both. A cancel while it waits ends it as `canceled`
+  without running. A job whose worker died is failed by `reconcile` on the next listing, and one recorded but never
+  given a worker stops counting after `SPAWN_GRACE_SECONDS`, so neither holds the queue. A new worker kind calls
+  `take_turn` before anything else and joins `HEAVY_KINDS` or says why not
+  (`test_every_kind_of_job_is_either_heavy_with_a_stated_reason_or_the_download`). Before this only annotations and
+  predictions waited, and a PRS job ran beside either. PRS jobs are not Dagster runs: the queue is ours, and Dagster's
+  concurrency keys would bound only what runs under one daemon. Tests: `tests/test_job_queue.py` (real spawned workers
+  whose scorer waits at a gate, `tests/job_queue_worker.py`).
 - **`annotation_runner.run_annotation` is the one path for a sample's run**, shared by `uv run
   annotate` and the worker. It picks `annotate_modules_and_report_job` (no normalization) when
   `normalized_parquet_is_current` says the parquet matches the quality-filter hash in force, else
