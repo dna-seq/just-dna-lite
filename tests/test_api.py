@@ -1270,6 +1270,7 @@ def test_just_prs_s_failure_reaches_the_scorer_s_rows_with_its_words(monkeypatch
 
     monkeypatch.setattr(module_prs, "PRSCatalog", FailingCatalog)
     monkeypatch.setattr(module_prs, "_genotypes", lambda normalized: pl.LazyFrame())
+    monkeypatch.setattr(module_prs, "callset_scope", lambda normalized: (module_prs.CallsetScope.WGS, ""))
     rows = module_prs.just_prs_scorer(tmp_path / "n.parquet", ["PGS000027", "PGS000028"], "EUR")
     assert rows == [{"pgs_id": "PGS000027", module_prs.UNSCORED_KEY: "HTTP 404 for the scoring file"},
                     {"pgs_id": "PGS000028", module_prs.UNSCORED_KEY: "just-prs returned no result for it"}]
