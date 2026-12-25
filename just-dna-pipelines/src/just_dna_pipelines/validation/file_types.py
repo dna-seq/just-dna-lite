@@ -35,6 +35,8 @@ USER = "v9"
 FORMS = ("genome", "exome", "chip")
 PAIRS = (("genome", "exome"), ("genome", "chip"), ("exome", "chip"))
 EVIDENCE_CALLED = "called"
+#: `annotation.module_prs.REQUESTED_PRS_FILENAME`, named here so that reading a finished run does not import the engine.
+REQUESTED_PRS_FILENAME = "requested_prs.json"
 #: Twenty PGS Catalog scores of different sizes (tens of variants to over a million) and traits, fixed so that two
 #: runs compare the same list. One the catalog mirror cannot score keeps its row with the reason.
 DEFAULT_PGS = (
@@ -151,12 +153,25 @@ def read_gene_calls(sample_dir: Path, module: str) -> Optional[dict[str, tuple[s
 
 
 def read_scores(sample_dir: Path) -> dict[str, dict]:
-    """The polygenic scores of a run's newest report, from its run manifest, by score id (and declaring module)."""
+    """A run's polygenic scores by score id and who asked for it: those a module declares, from the newest report's
+    run manifest, and those the run itself was asked for, from the rows the report scored and kept beside the
+    sample (`REQUESTED_PRS_FILENAME`; the manifest lists the modules' scores only)."""
+    scores: dict[str, dict] = {}
     manifests = sorted((sample_dir / "reports").glob("*.manifest.json"), key=lambda p: p.stat().st_mtime)
-    if not manifests:
-        return {}
-    listed = json.loads(manifests[-1].read_text(encoding="utf-8")).get("polygenic_scores") or []
-    return {f"{row.get('pgs_id')}|{row.get('module') or 'requested'}": row for row in listed}
+    if manifests:
+        listed = json.loads(manifests[-1].read_text(encoding="utf-8")).get("polygenic_scores") or []
+        scores.update({f"{row.get('pgs_id')}|{row.get('module') or 'requested'}": row for row in listed})
+    requested = sample_dir / REQUESTED_PRS_FILENAME
+    if requested.exists():
+        for row in json.loads(requested.read_text(encoding="utf-8")).get("rows") or []:
+            percentile = row.get("percentile")
+            scores[f"{row.get('pgs_id')}|requested"] = {
+                "pgs_id": row.get("pgs_id"), "match_rate": row.get("match_rate"),
+                "status": "assessed" if percentile is not None else "not_assessed",
+                "percentile": None if percentile is None else str(round(percentile)),
+                "reason": row.get("reason") or row.get("error") or row.get("percentile_caveat") or None,
+                "variants_matched": row.get("variants_matched"), "variants_total": row.get("variants_total")}
+    return scores
 
 
 def run_summary(sample_dir: Path) -> dict:
@@ -234,6 +249,21 @@ def compare_person(person: str, instance: Instance, modules: list[str]) -> dict:
     return out
 
 
+def percentile_shifts(people: list[dict]) -> list[dict]:
+    """Per pair of files, how far the percentile of one person's score moves between them, over every person and
+    score both files' reports show a percentile for: the count, the median and largest absolute move in points, and
+    how many moved by more than 10."""
+    out = []
+    for a, b in PAIRS:
+        moves = sorted(abs(float(s[a]["percentile"]) - float(s[b]["percentile"])) for p in people for s in p["scores"]
+                       if s[a] and s[b] and s[a]["percentile"] is not None and s[b]["percentile"] is not None)
+        middle = len(moves) // 2
+        median = None if not moves else moves[middle] if len(moves) % 2 else (moves[middle - 1] + moves[middle]) / 2
+        out.append({"pair": f"{a} against {b}", "n": len(moves), "median": median, "largest": moves[-1] if moves else None,
+                    "over_10": sum(m > 10 for m in moves)})
+    return out
+
+
 # --- the written result ---------------------------------------------------------------------------------------------
 
 
@@ -294,9 +324,17 @@ def markdown(people: list[dict], builds: dict[str, dict], header: str) -> str:
                 lines.append(f"| {p['person']} | {g['module']} | {gene} | {cells} |")
     lines += ["", "## Polygenic scores: match rate and whether a percentile is shown", "",
               "| person | score | declared by | genome | exome | chip |", "|---|---|---|---|---|---|"]
+    shifts = percentile_shifts(people)
     for p in people:
         for s in p["scores"]:
             lines.append(f"| {p['person']} | {s['pgs_id']} | {s['declared_by']} | {_rate(s['genome'])} | {_rate(s['exome'])} | {_rate(s['chip'])} |")
+    lines += ["", "### How far a percentile moves with the file", "",
+              "Over every person and score with a percentile in both files. The match rate is in the table above: read "
+              "the two together, since a score that states a match rate near 1 for a file holding a fraction of its "
+              "positions has counted the positions the file lacks as reference genotypes.", "",
+              "| files | scores with a percentile in both | median move (points) | largest move | moved by more than 10 points |",
+              "|---|---|---|---|---|"]
+    lines += [f"| {s['pair']} | {s['n']} | {_n(s['median'])} | {_n(s['largest'])} | {s['over_10']} |" for s in shifts]
     lines += ["", "## How the files were made", "",
               "| person | truth records | kept in the exome | chip positions | lifted and genotyped from a variant | reference genotype (inside confident regions) | outside confident regions | not lifted | unstated | records in the chip VCF | of them 0/0 |",
               "|---|---|---|---|---|---|---|---|---|---|---|"]

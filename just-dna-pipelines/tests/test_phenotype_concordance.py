@@ -266,6 +266,20 @@ def test_every_person_is_one_of_three_and_read_and_inferred_results_are_counted_
     assert result["disagreements"][0]["report_text"] == "rs1: 2 A | conclusion for rs1 A/A"
 
 
+@pytest.mark.parametrize(("label", "outcome"), [(None, "not_assessed"), ("GRCh38", "agrees")])
+def test_a_file_whose_assembly_nobody_named_is_never_compared(cohort, label: str | None, outcome: str) -> None:
+    """One Harvard file has no header and is on hg19; the app read it as GRCh38, and its three "results" (blood
+    group, eye colour, sex) all disagreed with the survey, each read at another position than the trait's."""
+    instance, people = cohort
+    facet = instance.sample_dir(v8.USER, "p01") / v8.FACET_NAME
+    facet.write_text(json.dumps({"assembly_label": label, "absence_means": "weak_reference"}), encoding="utf-8")
+    result = v8.compare_trait(ONE, people, instance, ModuleFiles(instance.modules_dir)).as_dict()
+    row = next(p for p in result["people"] if p["participant"] == "p01")
+    assert row["outcome"] == outcome
+    assert (row.get("reason") == v8.ASSEMBLY_UNNAMED) == (label is None)
+    assert result["with_result"] == (3 if label is None else 4) and result["asked"] == 10
+
+
 def test_copies_are_added_over_positions_and_fewer_needs_every_position_read(cohort) -> None:
     instance, people = cohort
     result = v8.compare_trait(COUNT, people, instance, ModuleFiles(instance.modules_dir)).as_dict()

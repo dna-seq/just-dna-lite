@@ -420,6 +420,20 @@ def _with_interval(tally: dict[str, int]) -> dict:
     return {**tally, "wilson_95": list(wilson_interval(tally["agreeing"], tally["n"]))}
 
 
+ASSEMBLY_UNNAMED = "the file names no assembly (the app read it as GRCh38 unchecked)"
+
+
+def assembly_unnamed(sample_dir: Path) -> bool:
+    """Whether normalization could not name the file's assembly (`assembly_label` null in its facet record).
+
+    A run folder without the record (written by a test, or before the record existed) is not judged.
+    """
+    facet = sample_dir / FACET_NAME
+    if not facet.exists():
+        return False
+    return json.loads(facet.read_text(encoding="utf-8")).get("assembly_label") is None
+
+
 def compare_trait(trait: Trait, people: list[Person], instance: Instance, modules: ModuleFiles,
                   survey_key: str = "pgp_hms") -> CheckResult:
     """One trait over the cohort.
@@ -452,6 +466,12 @@ def compare_trait(trait: Trait, people: list[Person], instance: Instance, module
             reason = "file not analysed yet" if record is None else "file not analysable"
             row.update(outcome="not_assessed", reason=reason, error=(record.error or "")[:500] if record else "")
             result.skip(reason)
+            continue
+        if assembly_unnamed(instance.sample_dir(USER, sample)):
+            # The app reads such a file as GRCh38 on trust. One of the 43 Harvard files has no header at all and is
+            # on hg19: every position the run "read" in it is another position, so nothing of it is compared.
+            row.update(outcome="not_assessed", reason=ASSEMBLY_UNNAMED)
+            result.skip(ASSEMBLY_UNNAMED)
             continue
         reading = read_trait(trait, instance.sample_dir(USER, sample), modules, record, f"{USER}/{sample}")
         row.update(genotype=reading.genotype, report_text=reading.text, result_category=reading.category)

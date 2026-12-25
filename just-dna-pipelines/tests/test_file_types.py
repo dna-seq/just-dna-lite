@@ -90,6 +90,33 @@ def test_gene_calls_scores_and_the_runs_are_reported_per_file(three_runs: Instan
     assert "| P | ns__genes | CYP2C19 | called normal | not_assessable | no call |" in text
 
 
+def test_scores_the_run_was_asked_for_are_read_and_a_percentile_s_move_is_measured(three_runs: Instance) -> None:
+    """The run manifest lists the modules' scores only: the first real run reported "20 requested scores" and
+    showed none of them. They are in the rows the report scored, kept beside the sample."""
+    asked = {"genome": [("PGS000010", 1.0, 61.39), ("PGS000012", 1.0, None)], "exome": [("PGS000010", 1.0, 3.57), ("PGS000012", 0.999, None)],
+             "chip": [("PGS000010", 1.0, 61.39)]}
+    for form, rows in asked.items():
+        folder = three_runs.sample_dir(v9.USER, v9.sample_name("P", form))
+        (folder / v9.REQUESTED_PRS_FILENAME).write_text(json.dumps({"rows": [
+            {"pgs_id": pgs_id, "match_rate": rate, "percentile": percentile, "percentile_caveat": "" if percentile else "no reference distribution"}
+            for pgs_id, rate, percentile in rows]}), encoding="utf-8")
+    person = v9.compare_person("P", three_runs, [MODULE, GENES])
+    scores = {(s["pgs_id"], s["declared_by"]): s for s in person["scores"]}
+    assert scores[("PGS000010", "requested")]["genome"] == {"status": "assessed", "match_rate": 1.0, "percentile": "61", "reason": None}
+    assert scores[("PGS000010", "requested")]["exome"]["percentile"] == "4"
+    assert scores[("PGS000012", "requested")]["exome"] == {"status": "not_assessed", "match_rate": 0.999, "percentile": None,
+                                                           "reason": "no reference distribution"}
+    assert scores[("PGS000012", "requested")]["chip"] is None
+    # A score asked for replaces nothing a module declared, and the fixture's manifest rows are still there.
+    assert ("PGS000018", MODULE) in scores
+    shifts = {s["pair"]: s for s in v9.percentile_shifts([person])}
+    # Same match rate, 57 points apart: the exome's percentile is not the genome's.
+    assert shifts["genome against exome"] == {"pair": "genome against exome", "n": 1, "median": 57.0, "largest": 57.0, "over_10": 1}
+    assert (shifts["genome against chip"]["n"], shifts["genome against chip"]["median"], shifts["genome against chip"]["largest"]) == (2, 1.5, 3.0)
+    assert shifts["exome against chip"]["over_10"] == 1
+    assert "| genome against exome | 1 | 57.0 | 57.0 | 1 |" in v9.markdown([person], {}, "# V9")
+
+
 def test_a_file_that_was_not_analysed_is_never_compared_as_empty(tmp_path: Path) -> None:
     instance = Instance(work_dir=tmp_path / "work")
     _write_run(instance, "P", "genome", {10: ("A/G", "called")}, {}, [])

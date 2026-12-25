@@ -481,6 +481,42 @@ def test_a_file_two_callers_wrote_is_lifted_as_the_one_callset_it_is(tmp_path: P
     assert absence_refusal(result.facet_path)
 
 
+def _write_two_column_vcf(path: Path) -> Path:
+    """The other layout PGP-HMS publishes: a column per caller, `.` where a caller did not call the site. At the one
+    site both called (201) VarScan2's column states another genotype than freeBayes's."""
+    header = _write_two_caller_vcf(path).read_text().split("\n")[:10]
+    body = []
+    for pos, rid, ref, alt, flt, gt in sorted(ROWS):
+        sources = TWO_CALLER_SF[pos].split(",")
+        free, var = (gt if "0" in sources else "."), (("1/1" if pos == 201 else gt) if "1" in sources else ".")
+        body.append(f"chr1\t{pos}\t{rid}\t{ref}\t{alt}\t50\t{flt}\tSF={TWO_CALLER_SF[pos]}\tGT\t{free}\t{var}")
+    path.write_text("\n".join(header + body) + "\n")
+    return path
+
+
+def test_a_record_both_callers_wrote_is_in_the_parquet_once(tmp_path: Path, inputs: LiftoverInputs, lifted) -> None:
+    """Two of the 43 PGP genomes use the two-column layout, where each caller's facet holds its own genotype at
+    a shared site. Put together unchanged they gave 9.3 million rows for 4.9 million sites, and V8 read "2 rows
+    matched one position" at rs4988235. The record is kept once, from the caller with the most calls."""
+    vcf = _write_two_column_vcf(tmp_path / "pgp2.vcf")
+    loaded = just_vcf.load(vcf)
+    per_facet = dict(loaded.calls.group_by("facet_id").len().collect().iter_rows())
+    assert len(per_facet) == 2 and sum(per_facet.values()) == len(ROWS) + 1, "the fixture must hold site 201 in both facets"
+    result = normalize_vcf(vcf, FILTERS, tmp_path / "two", run_tag="t", liftover=inputs)
+
+    columns = ["chrom", "start", "rsid", "ref", "alt", "GT", "genotype"]
+    two = pl.read_parquet(result.output_path).select(columns).sort("chrom", "start")
+    one = pl.read_parquet(lifted.output_path).select(columns).sort("chrom", "start")
+    # The same rows as the one-caller file: no position twice, and at 201 freeBayes's 0/1, not VarScan2's 1/1.
+    assert two.equals(one)
+    assert two.select("chrom", "start").is_unique().all()
+    record = json.loads(result.facet_path.read_text())
+    assert record["caller_overlap"] == {"records_two_callers_wrote": 1, "of_them_with_another_genotype": 1, "kept_from": "freeBayes"}
+    # The one-column layout has no record twice, and says so.
+    single = normalize_vcf(_write_two_caller_vcf(tmp_path / "pgp1.vcf"), FILTERS, tmp_path / "onecol", run_tag="t", liftover=inputs)
+    assert json.loads(single.facet_path.read_text())["caller_overlap"]["records_two_callers_wrote"] == 0
+
+
 @pytest.mark.parametrize(("statements", "folded"), [
     (["weak_reference", "weak_reference"], "weak_reference"),
     (["weak_reference", "unknown"], "unknown"),
