@@ -1499,6 +1499,14 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict) -> str:
         "called": f"Result: {gene.get('phenotype')}",
         "ambiguous": f"Result: not fully determined{possible}",
         "not_assessable": f"Result: could not be read from my DNA file{possible}",
+    }
+    if gene.get("definition_unread"):
+        # The fault is the module's, not the file's: its own description of the gene could not be applied.
+        status_words["not_assessable"] = (
+            "Result: not decided. This is not about my DNA file: the module's own definition of this gene could not "
+            "be applied (" + "; ".join(gene["definition_unread"]) + "), so the app gives no result for it"
+        )
+    status_words |= {
         "no_match": "Result: my DNA shows a combination this module does not list",
     }
     sites = [
@@ -5314,11 +5322,16 @@ def build_opening_summary(
 
     # Every gene the file could not decide is said, so the summary never falls back to "no drug with a prescribing
     # guideline" over an undecided pharmacogene (the model reviewer, statin 0.2.0/0.2.1, 2026-12-19).
-    phenotype_calls, inferred_calls, phenotype_undecided = [], [], []
+    phenotype_calls, inferred_calls, phenotype_undecided, phenotype_unapplied = [], [], [], []
     for mod in phenotype_modules:
         for g in mod["genes"]:
             if g["status"] == "called" and g["phenotype"]:
                 (inferred_calls if _all_assumed(g) else phenotype_calls).append(_call(mod, g))
+            elif g["status"] == "not_assessable" and g.get("definition_unread"):
+                # Not the file's doing: the module's own definition of the gene could not be applied (an open
+                # position that could not be placed). Said apart, never under "Not decided from your file".
+                phenotype_unapplied.append({"gene": g["gene"], "display_name": mod["display_name"],
+                                            "anchor": _phenotype_anchor(mod), "reasons": list(g["definition_unread"])})
             elif g["status"] in ("ambiguous", "not_assessable", "unknown"):
                 phenotype_undecided.append({"gene": g["gene"], "display_name": mod["display_name"],
                                             "anchor": _phenotype_anchor(mod), "status": g["status"],
@@ -5330,6 +5343,7 @@ def build_opening_summary(
         "drugs": sorted(drugs, key=lambda d: (d["evidence"], d["drug"])),
         "phenotype_calls": phenotype_calls,
         "phenotype_undecided": phenotype_undecided,
+        "phenotype_unapplied": phenotype_unapplied,
         "inferred_strong": list(inferred_strong.values()),
         "inferred_calls": inferred_calls,
         "inferred_drugs": sorted(inferred_drugs, key=lambda d: (d["evidence"], d["drug"])),
