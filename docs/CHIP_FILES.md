@@ -24,11 +24,13 @@ with yet") until it has been run here: none of them has been.
 
 ## The files measured
 
-One person from the openSNP archive of 2025-04-07 (public, CC0), who gave three files: a 23andMe export
+**The files are one openSNP person's, not the Personal Genome Project's.** One person from the openSNP archive of
+2025-04-07 (public, CC0), who gave three files: a 23andMe export
 (601,802 rows, build 37, chip inferred by just-vcf as v4), an AncestryDNA export (664,429 rows, build 37.1,
 array version V2.0 as its header states) and a whole-genome VCF (4,657,441 records, GATK HaplotypeCaller, hg38).
-All three were annotated with the 18 modules the store serves by default, in a private instance, at commit
-`7a4b5fc`; each report passed `pipelines check-report` (4,874, 6,039 and 28,433 checks, 0 failed; the table
+All three were annotated with the 18 modules the store serves by default, in a private instance, first at commit
+`7a4b5fc` and again, with every number on this page recomputed and equal, at `c73b7bb`, before the review fixes of
+2026-12-25 (see "After the review"); each report passed `pipelines check-report` (4,874, 6,039 and 28,433 checks, 0 failed; the table
 widths are not assessed on a machine without Chromium).
 
 The Personal Genome Project's chip exports, which were to be the test files, could not be fetched: the site's
@@ -231,6 +233,36 @@ Routes and fields to use (the screens are not built):
   and the reason in `caveat`.
 - A GRCh37 chip needs `pipelines prepare-liftover` like a GRCh37 VCF; without it normalization fails with the
   command named.
+
+## After the review (2026-12-25)
+
+An independent review ran odd and hostile files through the path. What changed, each with a test:
+
+- **A VCF written from a chip export is a chip.** just-vcf reads such a file's calls as an array by its header
+  (`##source=open_humans_data_processing.twenty_three_and_me…`, `##workflow_type=Illumina_GenotypingToVCF`). It
+  was recorded as a sequenced genome, so absent positions were inferred and scores restored. It is now a chip in
+  every respect but how it is read. Normalization's version rose to 7, so each sample is normalized once more.
+- **Scores saved by the PRS tab** carried just-prs's percentile at any share of a score's variants. The 90 % rule
+  is now applied in the tab and where a report reads the saved rows.
+- **Every gene-pair result read from a chip ends with a caveat**: one probe per position, no read depth, a single
+  position sometimes misread, a lab test confirms. The AncestryDNA file above reads `rs429358` as T/T and so
+  reports the reference APOE pair; the call is kept, the sentence is new. "No tested change found" is not said
+  when the chip lacks one of the gene's positions.
+- **Rows left out, each counted in the record**: a half-call (`G-`), text that is no letter per copy, rows
+  just-vcf withholds on a mixed-strand file (they came back after the lift before), letters at a position where
+  another probe reads an indel code. One id at two positions is counted and both rows stay.
+- **A file whose letters do not fit its stated reference is refused**: over 5 % of heterozygous rows without the
+  reference letter, or over half of all rows two copies of another letter. The two real exports read 0 % and
+  18 %; a synthetic file shifted by one base, 70 % and more. Files under 10 heterozygous rows or 20 rows are not
+  judged.
+- **The fine ancestry placement** treats a chip as no whole genome whatever share of its panel the chip lists.
+- **A chip-named upload** is capped at 200 MB.
+
+Measured after the fixes, by normalizing the two real exports again (commit `fbe24d7`; not annotated again, so
+the module, score and agreement numbers above are from before): the 23andMe file keeps 584,891 positions (125
+fewer) and the AncestryDNA file 652,237 (406 fewer). Every position that went is one where another probe reads
+an indel code; each is now set aside as read and not clear. Neither file has a half-call, unreadable text, an id
+at two positions or a withheld row, and both still read 0 heterozygous rows without the reference letter.
 
 ## Upstream
 

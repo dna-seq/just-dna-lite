@@ -1629,7 +1629,8 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   1). Bump it whenever the same VCF and filters would now be written differently: the quality-filter hash
   alone cannot see a code change, so a fix to normalization otherwise never reaches parquets already on
   disk. Version 2 is the split multi-allelic genotype; 3 adds the record of filtered-out sites; 4 is
-  just-vcf's reading (RM15); 5 lifts a GRCh37 file to GRCh38. 6 keeps the dropped records with the caller's numbers. 7 is just-vcf 0.2.2's lift (`just-vcf>=0.2.2`, issue 58: 0.1.0 gave an indel in a repeat of another length on the two assemblies a wrong genotype). Test:
+  just-vcf's reading (RM15); 5 lifts a GRCh37 file to GRCh38. 6 keeps the dropped records with the caller's numbers. 7 is just-vcf 0.2.2's lift (`just-vcf>=0.2.2`, issue 58: 0.1.0 gave an indel in a repeat of another length on the two assemblies a wrong genotype).
+  8 records a VCF whose calls just-vcf reads as an array as a chip (see "Genotyping-chip files"). Test:
   `test_a_parquet_from_older_normalization_code_is_normalized_again`.
 
 ## Genotyping-chip files (`input_formats`)
@@ -1673,9 +1674,25 @@ files, and what a chip costs: [docs/CHIP_FILES.md](docs/CHIP_FILES.md).
   they do not: those go to the dropped records with `filter` `CONFLICTING_PROBES_FILTER`, so coverage says read and
   not clear. A chip states no FILTER, so the `pass_filters` list is not applied to it; `min_depth` and `min_qual`
   judge only what a record states (`unstated_metrics`), and `kept_depth_unstated` / `kept_qual_unstated` then count
-  every row. **No `NORMALIZATION_VERSION` bump**: a VCF's three parquets are byte for byte what they were (measured
-  on a 4.6M-record GRCh38 genome and a GRCh37 one, before and after), and its facet record only gains `input_format`
-  and `input_kind`.
+  every row. An ordinary VCF's three parquets are byte for byte what they were (measured on a 4.6M-record GRCh38
+  genome and a GRCh37 one, before and after), and its facet record only gains `input_format` and `input_kind`.
+- **An array callset is a chip whatever its container** (the review, 2026-12-25). A VCF that just-vcf reads as an
+  array (`callset_type: array`: a chip export converted to VCF, by its header's `##source` or `##workflow_type`) is
+  normalized as a VCF (it states REF and FILTER) and recorded `input_kind: chip`; `input_kind_of_record` lets
+  `callset_type: array` win over an older record's `sequencing`. Without it such a file was restored and scored with
+  restoration. **`NORMALIZATION_VERSION` is 7 for this**, so every sample is normalized once more.
+- **What a chip file must not get past** (`_chip_calls`, each counted in the record's `chip` block): a half-call
+  (`G-`) is no result, never one copy (`half_calls`); text that is no letter per copy (`00`, `NN`, lower case) is
+  counted (`unreadable_genotypes`); rows just-vcf withholds on a mixed-strand file are taken out **before** the lift,
+  which writes a call for any row it is given (`not_read.strand_withheld`); letters at a position where another
+  probe reads an `I`/`D` code are set aside with the conflicting probes; one id at several positions is counted
+  (`ids_at_several_positions`) and both rows stay. **A file whose letters do not fit its stated reference is
+  refused** (`_refuse_off_reference`): over `MAX_HET_WITHOUT_REFERENCE_SHARE` (5 %) of heterozygous rows without the
+  reference letter, or over `MAX_HOM_NON_REFERENCE_SHARE` (50 %) of rows two copies of another letter; the two real
+  exports read 0 % and 18 %, a file shifted by one base about 70 % and more. Under 10 heterozygous rows or 20 rows
+  nothing is judged. just-vcf's own strand check needs 200 heterozygous rows.
+- **A chip-named upload is capped** (`samples.MAX_CHIP_UPLOAD_BYTES`, 200 MB; a VCF is not), and the Reflex handlers
+  place an upload and list a folder in a thread, since a chip-named file's content is read there.
 - **One letter where a file has one copy** (X and Y of a male file on 23andMe; AncestryDNA writes the same letter twice) stays one letter, as a VCF's
   haploid call does, and matches no module row, which authors two. Not solved; said in docs/CHIP_FILES.md.
 - **Restoration is off** (`restoration.chip_refusal`, see "Reference-genotype restoration"), and coverage has two
@@ -1696,13 +1713,26 @@ files, and what a chip costs: [docs/CHIP_FILES.md](docs/CHIP_FILES.md).
   reliable from a third of a score's variants, and it was then as far as 79 points from the genome's. just-prs has an
   array path of its own (`just_prs.array_scoring.compute_array_prs`: LD proxies, MAF fill); it is not wired.
   The Reflex PRS tab reads the record too (`_parquet_is_chip`): a chip is never restored there whatever the
-  WGS/array toggle says.
+  WGS/array toggle says, and each of its rows passes the same rule (`state._chip_tab_row`) when computed and when a
+  saved one is restored. **The report applies the rule where it reads the tab's checkpoint**
+  (`report_logic.load_prs_results` through `module_prs.chip_rows`), so rows saved before the rule are covered;
+  `variants_share` reads either writer's row (the tab's `match_rate` is a percentage, the report's a share).
+- **A gene pair read from a chip keeps its call and ends with what a chip is** (`phenotype_section.html.j2`
+  `chip_note`, `gene.from_chip` from `chip_file_notes`; *At a glance* tags it): one probe per position, no read
+  depth, a single position sometimes misread, a lab test confirms. One real AncestryDNA file read rs429358 T/T where
+  the person's genome and 23andMe file read C/T, and its report said the reference APOE pair with no caveat.
+  **"No tested change found" is never said from a chip that lacks one of the gene's positions**
+  (`call_gene(absent_untested=True)`, from `context.chip_refused`: `tested_change_found` is then None, the call
+  stands, and the note says how many positions gave no result).
 - **Ancestry**: just-prs's superpopulation call and the fine-population placement answer `not_assessed` for a chip
-  (10 to 14 % of their panel's sites), with the reason; the gnomAD mixture is computed from the markers the file
+  (10 to 14 % of their panel's sites), with the reason; the fine placement asks `chip_refusal` itself
+  (`fine.read_panel_dosage`), so a chip listing 40 % of a panel's sites is still no whole genome; the gnomAD mixture is computed from the markers the file
   lists through the truncated likelihood, with a note naming the chip.
 - Tests: `just-dna-pipelines/tests/test_chip_input.py` on `tests/chip_files.py` (synthetic 23andMe and AncestryDNA
   exports on a two-assembly reference, the letters and target positions read off the construction),
   `tests/test_api.py` ("Genotyping-chip exports as samples"). Each fencing test was shown failing without its code.
+  The fixture holds genotypes that are their own complement (A/T, C/G) on both strands and a mixed-strand file
+  (`mixed_strand_rows`).
 
 ## Dagster pipeline
 
