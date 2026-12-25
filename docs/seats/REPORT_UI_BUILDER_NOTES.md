@@ -3,37 +3,28 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State, 15:55 CET, 2026-12-25
+## State, 20:30 CET, 2026-12-25
 
-**Landed and posted today:** row links open on the person clicked (c60e23d0); `compare-report --pgs`; requested scores in
-their module's tab with charts, no "Your genes and ..." titles, charts in a one-person report, "Not rated" for a score
-whose record has no AUROC (0afcfe7b; Anton's 655013625, 655012903, 655013428, 655023406). Second seven-person report
-posted (655024845) with pictures of the one-person charts (655024969).
+**On main:** upload and Zenodo import from inside a cohort (66e3ac6f; Anton's 655049987, answered 655057296). The Zenodo
+import from inside a cohort was not clicked.
 
-**On the cluster:** `cohort-compare4` redraws the seven-person report with "Not rated" (runs/final8/compare4.log, output
-`ofamily-final/comparisons-4`): click it through (`clicks/iq.py`, runs/seven-dm/check.py), zip it (`send/`), post it in
-*comparison report* as promised (655024909). `title-*` draw three module pages for the module seat (655024125, runs/title-pages):
-answer there with the paths and check results. All of these run from the worktree `single-charts`: no edits to its code
-until they end. `cohort-ui` holds nothing unlanded.
+**Branch `report-icons`** (local, worktree `report-points`) holds everything of mine not landed: score summary, study
+dots, module icons and logos, the statin review's first hold. It touches `report_logic.py` and `module_config.py`, so it
+lands only after the lead says format 0.14 is on main (655047105, 655058456): rebase, test, land, tell the lead and Anton.
+Checks of it: runs/final8 (`compare6.sbatch` writes comparisons-7, `t7/tests.sbatch`, `tabs.py REPORT`, `serve.sh` on 3928).
 
 **Next, in order**
-1. The ancient DNA model: Anton said yes (654995592) and has the picture (655001237). It waits for the lead's review of
-   `ancient-model`, then its reference file must be published. Module seat asked for intelligence scores in
-   cognitive_intelligence (655001378, match counts 655007745).
-2. Answers may come to 654990219 (invented factor V Leiden person, module seat) and 654990241 (pictures for Anton).
-3. When the Ukrainian class ships (the lead's): show it in the open, "Ukrainian or a neighbouring population" with its
-   probability, and correct the `Scope` sentence in AncestryTab.tsx and ancestry_section.html.j2, which says Ukrainians
-   are missing from the panel. The lead answers Anton in *population detection*.
-4. When they land: the new default prediction model (KronGenome 64bp 10x6h; click a prediction, post a picture);
-   `exomes-kinship` (Family tab with *Run*); `ancient-model` (compute the ancient mixture for the public pair, look at
-   `edge` and `outside`); `job-limits` (`queue_position`, `queued_behind`, `progress` in the runs tab).
-5. Main moves to format 0.14 at 03:00 CET on 26 December (lead and correspondence): rebase before landing.
-6. Waiting on the lead: chip-file routes, slow `GET /api/samples`. Not built: Personal Genome Project cohort as a
-   download, a `vcf_sample` field in the UI. Optional: `_drug_rows` keeps only the first of two differing responses.
-   Plain "High" in score tables waits on just-prs.
-
-**Kits:** runs/drugpage (prep.py, render.py, shots.py: the seven-person drug page), runs/fvl2 (make.py, shot.py: the
-invented person), runs/chartfix (y.py: draws a saved chart spec), runs/ancestry-map (serve.sh on 3925, mix.py).
+1. Post the seven-person report with the logos under 655054013 once its check passes and the tabs were looked at.
+2. After the lead's word: land the branch; start the app from main, click samples, a cohort, a report and the Catalog,
+   and say in *bumps* what I saw (655058456).
+3. The statin review's smaller template points (curation-seed-audits/cohort_pages_1630/review_statin/VERDICT.md): F2 (the
+   rule fold lists pairs no file can match), F3 (a README section for an undecided gene reaches no reader), F6 (build
+   tokens in the notes for authors), F7 (More details: which text belongs to which pair), F9 (wide tables, "all 1 position").
+4. Ancestry: a tab per model with "About this model" (655034607, mockup 655037886), once `details` is served.
+5. The queue and progress fields on the score page (655033073); more than 200 score ids is a 400.
+6. An open desk question of mine had no post for a day (655032594): look and update it.
+7. Remove merged worktrees and branches of mine: single-charts, ancestry-ring, family-tab, report-hold, ui-land. The
+   `.venv` and `node_modules` of `cohort-ui` are used by the others, and two API servers I did not start run from it.
 
 **Lessons of the day**
 - Splitting test_report_logic.py: list ids with grep on `^def test_|^class Test`, never `--collect-only | grep ::` (it
