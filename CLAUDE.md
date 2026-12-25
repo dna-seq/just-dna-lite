@@ -1752,12 +1752,15 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   `annotation.build_from_rows` counts a human file's rows against a shipped table of 100,000 common autosomal
   SNVs with their place and reference letter on both builds (`annotation/build_sites/build_sites.parquet`,
   819 KB; a row hits by its position, REF and the site's other allele among its ALTs): a build is told from at
-  least `MIN_BUILD_HITS` (25) hits with at most `MAX_OTHER_BUILD_SHARE` (0.1) as many on the other. A file whose
+  least `MIN_BUILD_HITS` (25) hits that are at least `MIN_HIT_SHARE` (0.03 %) of the file's single-base rows,
+  with at most `MAX_OTHER_BUILD_SHARE` (0.1) as many on the other (measured: real genomes 59,000 to 69,000 hits
+  and 0.67 % or more, 11 at most on the other build; a genome with its positions moved, as another build's
+  would be, 22 to 30 on each, so the floor of 25 alone is not enough). A file whose
   header names no build takes the build its rows tell (GRCh38: read as written, `assembly_label` ours with
   `assembly_label_by: "just-dna-lite"`; GRCh37: lifted as a labelled one, its REF read from the collection the
   rows named) and is refused with the counts when they do not settle it (a small panel, a mix, T2T, another
   animal); a header the rows contradict is refused naming both; a header the rows cannot judge stands. The facet
-  record keeps `build_from_rows` (`grch38_hits`, `grch37_hits`, `sites_tested`, `verdict`). Not checked this
+  record keeps `build_from_rows` (`grch38_hits`, `grch37_hits`, `sites_tested`, `rows_tested`, `verdict`). Not checked this
   way: a chip export's own table (`just_vcf.resolve_ref` places it), a species with its own assemblies
   (`species_assemblies`), and a species without a table, kept as written and never analysed. `builds.build_refusal`
   refuses a prepared copy whose record names no build (written before version 9) until it is prepared again, and

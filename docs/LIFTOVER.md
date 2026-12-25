@@ -47,7 +47,7 @@ table shipped with the app, and the count decides:
 | another build (T2T, GRCh36) | not asked | refused, as before |
 
 The counts are kept in the sample's facet record (`user_vcf_facet.json`, `build_from_rows`: `grch38_hits`,
-`grch37_hits`, `sites_tested`, `verdict`). A chip export's own table is not counted this way (just-vcf places
+`grch37_hits`, `sites_tested`, `rows_tested`, `verdict`). A chip export's own table is not counted this way (just-vcf places
 it against the reference store), and neither is a file of another species (its build is told from its
 species' own assemblies, or the file is refused).
 
@@ -66,8 +66,10 @@ is in the table when
 site's other allele among its ALTs (a row with no ALT, a reference genotype of a chip written as a VCF, hits on
 the letter alone). The count asks which variants the person has, not which reference letters the file prints.
 
-**The verdict**: a build is told from at least 25 hits (`MIN_BUILD_HITS`) with at most a tenth as many on the
-other build (`MAX_OTHER_BUILD_SHARE`).
+**The verdict**: a build is told from at least 25 hits (`MIN_BUILD_HITS`), which are at least 0.03 % of the
+file's rows whose REF is one base (`MIN_HIT_SHARE`), with at most a tenth as many on the other build
+(`MAX_OTHER_BUILD_SHARE`). The first limit lets a gene panel of a few hundred rows be told; the second keeps a
+whole genome of another build, which meets a few dozen sites by chance, from being told anything.
 
 **Sources**, all already read by the app, nothing downloaded: the Ensembl variation snapshot (release
 `ensembl-variation-2026_07_13-vep116.0`: positions and alleles from its core, frequencies from its `frequency`
@@ -84,7 +86,58 @@ uv run pipelines build-check count FILE...         # what a file's rows hit unde
 The draw is a fixed order of positions, so the same snapshot, chain and reference give the same file
 (`build_sites.json` beside the table records them, with the table's SHA-256).
 
-MEASURED_TABLE
+### Measured
+
+2026-12-25, on real public files on the cluster, with `pipelines build-check count`. "Header removed" is the
+same file without the lines that could name its build (the `##contig`, `##reference` and command lines; for
+some also without any `##` line at all, as the Harvard file below is written).
+
+| File | Rows | just-vcf's label | Hits on GRCh38 | Hits on GRCh37 | Verdict |
+|---|---:|---|---:|---:|---|
+| `antonkulaga.vcf`, GRCh38 genome (DeepVariant) | 6,079,744 | GRCh38 | 68,110 | 2 | GRCh38 |
+| the same, header removed | 6,079,744 | none | 68,110 | 2 | GRCh38 |
+| `SIMHIFQTILQ.hard-filtered.vcf.gz`, GRCh38 genome (DRAGEN) | 5,064,598 | GRCh38 | 68,281 | 0 | GRCh38 |
+| the same, header removed | 5,064,598 | none | 68,281 | 0 | GRCh38 |
+| GIAB HG002 v4.2.1 GRCh38 benchmark | 4,048,342 | GRCh38 | 65,664 | 1 | GRCh38 |
+| the same, header removed | 4,048,342 | none | 65,664 | 1 | GRCh38 |
+| HG002 exome, GRCh38 (Google, IDT capture, DeepVariant) | 176,857 | GRCh38 | 9,720 | 0 | GRCh38 |
+| the same, header removed | 176,857 | none | 9,720 | 0 | GRCh38 |
+| Harvard PGP `VTHIVCM.vcf.gz`, hg19 genome, **written with no header** | 7,123,137 | none | 11 | 59,246 | GRCh37 |
+| Harvard PGP `3QUAQIE-EXT.vcf.gz`, hg19 genome | 5,347,086 | GRCh37 | 1 | 66,159 | GRCh37 |
+| the same, header removed | 5,347,086 | none | 1 | 66,159 | GRCh37 |
+| Harvard PGP `4JNWNEQ.vcf.gz`, hg19 genome, header removed | 5,281,993 | none | 3 | 66,403 | GRCh37 |
+| an exome on GRCh37 (b37 names, GATK) | 103,704 | GRCh37 | 0 | 9,264 | GRCh37 |
+| the same, header removed | 103,704 | none | 0 | 9,264 | GRCh37 |
+| a 23andMe export written as a VCF by just-vcf (GRCh37) | 587,890 | none | 1 | 12,469 | GRCh37 |
+| a 23andMe v5 export, the same way | 609,287 | none | 0 | 6,447 | GRCh37 |
+| an AncestryDNA v1 export, the same way | 688,888 | none | 2 | 15,614 | GRCh37 |
+
+Every file measured, as it is on disk:
+
+| Files | Hits on their own build | Hits on the other build | Lowest share of the file's rows |
+|---|---:|---:|---:|
+| 15 GRCh38 genomes (two public genomes, seven GIAB benchmarks, five Google PCR-free, one more) | 63,115 to 69,224 | 0 to 7 | 0.86 % |
+| 18 GRCh38 exomes (Google, IDT capture, two callers) | 9,314 to 9,840 | 0 to 1 | 5.2 % |
+| 43 hg19 genomes of the Harvard Personal Genome Project, each with its header | 60,936 to 67,466 | 0 to 6 | 0.67 % |
+| 1 GRCh37 exome | 9,264 | 0 | 8.9 % |
+
+- **No real file trips the refusal of a header the rows contradict**: all 77 files whose header names a
+  build are told that build by their rows. The largest count on the wrong build is 11 (the headerless file).
+- **A file of another build** has no real example on the cluster (no T2T or hg18 file), so its chance level was
+  measured by moving every position of a real file: the genomes hit 22 to 30 sites on each build with their
+  positions moved by 1,000 or by 1,000,003 bases (85 and 82 moved by one base), the exomes and chip-derived
+  files 1 to 11. That is 0.0005 % to 0.002 % of their rows, against the 0.03 % a verdict needs and the 0.67 %
+  to 9 % real files read. The floor of 25 hits alone would have been within chance's reach.
+- **A dog's file** given as a person's is refused by its header where that carries the dog's chromosome lengths,
+  and by its rows where it does not (a synthetic file: 0 hits on both builds). A file saved as a dog's never
+  takes this check.
+- **End to end**: the headerless Harvard file is lifted (7,123,137 rows in, 7,061,949 carried, 61,188 left behind,
+  58,186 of them for no chain block), where before it was read as GRCh38 with reference genotypes inferred.
+  The public GRCh38 genome gives the same normalized parquet byte for byte before and after, and with its header
+  removed; its facet record gains `build_from_rows` and nothing else.
+- Not measured: the GIAB HG002 GRCh37 benchmark (not on the cluster; the hg19 genomes above stand in), a real
+  T2T file, a gene panel of a few hundred rows (the probe's simulated one hit 76 of 20,000 coding sites).
+
 
 ## What a lifted sample looks like
 
