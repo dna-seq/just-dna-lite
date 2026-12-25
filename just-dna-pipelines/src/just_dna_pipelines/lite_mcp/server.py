@@ -32,6 +32,7 @@ from fastmcp.server.lifespan import lifespan
 from filelock import FileLock, Timeout
 from pydantic import BaseModel, Field
 
+from just_dna_pipelines.annotation.abandoned_runs import end_abandoned_runs, none_in_progress
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.hf_modules import module_kind, species_refusal
 from just_dna_pipelines.annotation.model_caller import prediction_status_counts, prediction_summaries
@@ -542,11 +543,24 @@ def _runs_closed(job_directory: Path, instance: DagsterInstance) -> bool:
 
 def settle_dead_jobs() -> None:
     """At a server's start: fail the jobs whose worker died while no server was running to notice, and end their
-    runs. Reads the active jobs only, as plain JSON: a record this version cannot validate stops no server."""
+    runs. Reads the active jobs only, as plain JSON: a record this version cannot validate stops no server.
+
+    Then end every other run whose process is gone (`abandoned_runs`): one a job left before `close_dead_runs` existed,
+    or one of the command line's or the web UI's. A Dagster that cannot be read is logged and stops no server."""
     root = jobs.jobs_dir()
     if root.is_dir():
         turn.active_records(root)
         close_dead_runs()
+    if none_in_progress():
+        return
+    root.parent.mkdir(parents=True, exist_ok=True)    # no job was ever started here: the runs are of other callers
+    try:
+        with FileLock(str(root.with_name(".abandoned_runs.lock")), timeout=0), DagsterInstance.get() as instance:
+            end_abandoned_runs(instance)
+    except Timeout:
+        return                                        # the other server is at it
+    except Exception:  # noqa: BLE001 - see above
+        write_traceback()
 
 
 class PhenotypeCallSummary(BaseModel):

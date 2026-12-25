@@ -1,6 +1,7 @@
 """Executing one Dagster job in a job's worker, and putting how it ended into the job's record.
 
-The scoring, ancestry, relatedness, VCF export and module build workers share this. A run gets its id before it
+The scoring, ancestry, relatedness, VCF export and module build workers share this, and so do the commands that run one
+of these jobs without a job record (``pipelines ancestry run``, ``pipelines kinship pairs``). A run gets its id before it
 starts, so ``job.json`` names it while it goes on and the runs tab links it; a run that was never made is named
 nowhere, or the link would open a page that does not exist. A person's entry carries that person's run, and the job
 itself the run it makes for everyone (or for a module).
@@ -24,7 +25,12 @@ from pydantic import BaseModel, Field
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.definitions import defs
-from just_dna_pipelines.annotation.run_progress import SHORTFALL_KEY, ProgressListener, listen_to_progress
+from just_dna_pipelines.annotation.run_progress import (
+    SHORTFALL_KEY,
+    ProgressListener,
+    collect_answer,
+    listen_to_progress,
+)
 from just_dna_pipelines.lite_mcp.jobs import JobRecord, SampleRun, cancel_marker, job_dir_of, save_job, utc_now
 
 
@@ -55,11 +61,11 @@ def failure_words(event: DagsterEvent) -> str:
     return f"{name.rpartition('.')[2]}{separator}{message}"
 
 
-def execute_run(record: JobRecord, instance: DagsterInstance, *, job: str, asset: str,
+def execute_run(record: Optional[JobRecord], instance: DagsterInstance, *, job: str, asset: str,
                 partitions: DynamicPartitionsDefinition, partition_key: str, run_config: dict[str, Any],
                 run_id: str) -> RunOutcome:
     """Execute *job* for *partition_key* in this process under *run_id*. Never raises: a run that could not be made
-    (a refused config) is ``failed`` with the reason and no run id."""
+    (a refused config) is ``failed`` with the reason and no run id. *record* is None for a command, which has no job."""
     try:
         if not instance.has_dynamic_partition(partitions.name, partition_key):
             instance.add_dynamic_partitions(partitions.name, [partition_key])
@@ -68,7 +74,7 @@ def execute_run(record: JobRecord, instance: DagsterInstance, *, job: str, asset
             instance=instance,
             run_id=run_id,
             raise_on_error=False,
-            tags={"dagster/partition": partition_key, "source": "api"},
+            tags={"dagster/partition": partition_key, "source": "api" if record is not None else "cli"},
         )
     except Exception as exc:  # noqa: BLE001 - raised before or around the run; the job says why
         traceback.print_exc()
@@ -77,7 +83,7 @@ def execute_run(record: JobRecord, instance: DagsterInstance, *, job: str, asset
     if result.success:
         metadata = result.asset_materializations_for_node(asset)[-1].metadata
         return RunOutcome(run_id=run_id, status="succeeded", metadata={key: value.value for key, value in metadata.items()})
-    if cancel_marker(job_dir_of(record)).exists():
+    if record is not None and cancel_marker(job_dir_of(record)).exists():
         return RunOutcome(run_id=run_id, status="canceled")
     failures = [failure_words(event) for event in result.all_events if event.is_step_failure]
     return RunOutcome(run_id=run_id, status="failed", error="; ".join(failures) or "run failed without a step failure event")
@@ -131,3 +137,13 @@ def end_job(record: JobRecord) -> JobRecord:
     record.finished_at = utc_now()
     save_job(record)
     return record
+
+
+def run_for_command(*, job: str, asset: str, partitions: DynamicPartitionsDefinition, partition_key: str,
+                    run_config: dict[str, Any]) -> tuple[RunOutcome, Any]:
+    """Execute *job* for a command that prints its answer: how the run ended, and what the step handed over
+    (`run_progress.give_answer`), None when it came to nothing. It takes no turn in the queue, as `annotate` does not."""
+    with collect_answer() as answers:
+        outcome = execute_run(None, open_instance(), job=job, asset=asset, partitions=partitions,
+                              partition_key=partition_key, run_config=run_config, run_id=str(uuid.uuid4()))
+    return outcome, answers[-1] if answers else None

@@ -25,12 +25,12 @@ from just_dna_pipelines.kinship_cli import app as kinship_app
 from just_dna_pipelines.predictions.cli import app as predict_app
 from just_dna_enricher.cli import app as enricher_app
 from just_dna_pipelines.runtime import environ_guard, load_env
+from just_dna_pipelines.lite_mcp.samples import sample_id_of
 from just_dna_pipelines.module_store import install_default_modules
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.compare_report import write_comparison
 from just_dna_pipelines.annotation.compare_update import plan_updates
 from just_dna_pipelines.annotation.hf_modules import MODULE_INFOS
-from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.prs_files import normalize_pgs_ids
 from just_dna_pipelines.annotation.report_check import check_report as run_report_check, exit_code as report_check_exit
 
@@ -137,9 +137,8 @@ def _settle_versions(samples: list[Path], labels: list[str]) -> None:
     # Building the Dagster definitions costs seconds, which no other command should pay (as `annotate` does).
     from just_dna_pipelines.lite_mcp.version_settling import Settled, settle_versions
 
-    root = get_user_output_dir().resolve()
     folders = [s.resolve() for s in samples]
-    ids = ["/".join(f.relative_to(root).parts) if f.is_relative_to(root) else None for f in folders]
+    ids = [sample_id_of(folder) for folder in folders]
 
     def say(i: int, entry: Settled) -> None:
         if entry.error:

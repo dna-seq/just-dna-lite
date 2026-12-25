@@ -3,7 +3,8 @@
 ``user_kinship_estimates`` estimates every pair of a group (``kinship.cohort_kinship``): one run for the group, since
 each genome is read once for all its pairs, so it has partitions of its own (``user_kinship_partitions``, keyed like a
 comparison's: the same people are one partition whatever order they came in). Each pair is stored beside the samples,
-where the relatedness routes and the comparison report read it; a pair already stored for these files is reused.
+where the relatedness routes and the comparison report read it; a pair already stored for these files is reused. With
+a capture kit's regions the answer is another one, stored nowhere: those pairs are in the run's log.
 """
 
 from collections import Counter
@@ -25,8 +26,9 @@ from dagster import (
 
 from just_dna_pipelines.annotation.assets import user_vcf_normalized
 from just_dna_pipelines.annotation.configs import KinshipConfig
+from just_dna_pipelines.annotation.run_progress import give_answer
 from just_dna_pipelines.annotation.utils import resource_summary_hook
-from just_dna_pipelines.kinship import cohort_kinship
+from just_dna_pipelines.kinship import cohort_kinship, read_regions
 from just_dna_pipelines.runtime import resource_tracker
 
 KINSHIP_ASSET = "user_kinship_estimates"
@@ -40,11 +42,12 @@ user_kinship_partitions = DynamicPartitionsDefinition(name="user_kinship_groups"
 
 
 def kinship_run_config(sample_ids: Sequence[str], sample_dirs: Sequence[str], species: Sequence[Optional[str]],
-                       force: bool = False) -> dict[str, Any]:
+                       force: bool = False, names: Sequence[str] = (), regions: Optional[Path] = None) -> dict[str, Any]:
     """The ``ops``-keyed run config of ``estimate_kinship_job``."""
     return {"ops": {KINSHIP_ASSET: {"config": {
         "sample_ids": list(sample_ids), "sample_dirs": list(sample_dirs), "species": [s or "" for s in species],
-        "force": force,
+        "force": force, "names": list(names),
+        **({"regions": str(regions.resolve())} if regions is not None else {}),
     }}}}
 
 
@@ -64,8 +67,15 @@ def user_kinship_estimates(context: AssetExecutionContext, config: KinshipConfig
     context.log.info(f"Estimating how {', '.join(config.sample_ids)} are related")
     folders = [Path(d) for d in config.sample_dirs]
     with resource_tracker("Relatedness", context=context):
-        pairs = cohort_kinship(folders, names=config.sample_ids,
-                               species=[s or None for s in config.species] or None, force=config.force)
+        pairs = cohort_kinship(folders, names=config.names or config.sample_ids,
+                               species=[s or None for s in config.species] or None, force=config.force,
+                               regions=read_regions(Path(config.regions)) if config.regions else None)
+    give_answer(pairs)
+    if config.regions:
+        context.log.info(f"Read inside the regions of {config.regions}; these pairs are not stored beside the samples:")
+        for p in pairs:
+            if p.status == "computed":
+                context.log.info(f"{p.a} and {p.b}: {p.relation_words}, kinship {p.kinship:.4f}, {p.sites} sites")
     unassessed = [[p.a, p.b, p.reason] for p in pairs if p.status != "computed"]
     for a, b, reason in unassessed:
         context.log.warning(f"{a} and {b} not assessed: {reason}")

@@ -21,14 +21,14 @@ from just_dna_pipelines.ancestry.artefacts import (
     sha256_of,
 )
 from just_dna_pipelines.ancestry.compute import run_models
-from just_dna_pipelines.ancestry.models import ANCIENT_MIXTURE, FINE_POPULATION, MODELS, get_model
-from just_dna_pipelines.ancestry.results import ModelRecord, sample_state
+from just_dna_pipelines.ancestry.models import ANCIENT_MIXTURE, FINE_POPULATION, MODELS, UnknownModel, get_model
+from just_dna_pipelines.ancestry.results import ModelRecord, normalized_key, sample_state
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.liftover import default_liftover_inputs
-from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.lite_mcp import samples
 from just_dna_pipelines.predictions.reference import resolve_reference_fasta
 from just_dna_pipelines.runtime import load_env
+from just_dna_pipelines.urls import resolve_dagster_web_public_url
 
 app = typer.Typer(name="ancestry", help="Ancestry models: nearest populations and mixtures (RM23).", no_args_is_help=True)
 console = Console()
@@ -37,12 +37,17 @@ console = Console()
 def saved_species(sample_dir: Path) -> Optional[str]:
     """The species saved for the sample this folder is the output of, or None when it is no user's sample
     folder of this installation (read as human, as everywhere)."""
-    resolved = sample_dir.resolve()
-    if resolved.parent.parent != get_user_output_dir().resolve():
+    sample_id = samples.sample_id_of(sample_dir)
+    if sample_id is None:
         return None
     ensure_dagster_home()
-    sample_id = f"{resolved.parent.name}/{resolved.name}"
     return samples.member_species([sample_id])[sample_id]
+
+
+def say_run(to: Console, run_id: Optional[str]) -> None:
+    """Where the run a command made can be opened."""
+    if run_id is not None:
+        to.print(f"Dagster run: {resolve_dagster_web_public_url()}/runs/{run_id}", soft_wrap=True)
 
 
 def _print_record(record: ModelRecord) -> None:
@@ -87,6 +92,24 @@ def list_models() -> None:
     console.print(table)
 
 
+def _run_in_dagster(sample_id: str, sample_dir: Path, model_ids: list[str], species: Optional[str],
+                    intervals: bool, force: bool) -> list[ModelRecord]:
+    """The models' records from a run of ``compute_ancestry_job``; exits when the run fails."""
+    # The Dagster definitions run module discovery, seconds no other ancestry command should pay (as `annotate` does).
+    from just_dna_pipelines.annotation.ancestry_assets import ANCESTRY_ASSET, ANCESTRY_JOB, ancestry_run_config
+    from just_dna_pipelines.annotation.assets import user_vcf_partitions
+    from just_dna_pipelines.lite_mcp.dagster_run import run_for_command
+
+    outcome, records = run_for_command(
+        job=ANCESTRY_JOB, asset=ANCESTRY_ASSET, partitions=user_vcf_partitions, partition_key=sample_id,
+        run_config=ancestry_run_config(model_ids, str(sample_dir), intervals=intervals, species=species, force=force))
+    say_run(console, outcome.run_id)
+    if outcome.status != "succeeded":
+        console.print(f"[red]Not computed:[/red] {outcome.error}")
+        raise typer.Exit(1)
+    return records
+
+
 @app.command("run")
 def run(
     sample_dir: Annotated[Path, typer.Argument(help="A sample's output folder (holds user_vcf_normalized.parquet).")],
@@ -97,11 +120,24 @@ def run(
 ) -> None:
     """Run ancestry models on one sample and keep the results in its ancestry.json.
 
-    A model whose published files are not on this machine yet has them downloaded first.
+    A model whose published files are not on this machine yet has them downloaded first. For a sample of this app it is
+    a Dagster run, the one the app's own Ancestry tab makes; a folder elsewhere has no place in Dagster and is computed
+    here.
     """
     load_env()
-    records = run_models(sample_dir, model, species=species if species is not None else saved_species(sample_dir),
-                         intervals=intervals, force=force, fetch_missing=True)
+    try:
+        for model_id in model or []:
+            get_model(model_id)
+    except UnknownModel as exc:
+        raise typer.BadParameter(str(exc.args[0]), param_hint="--model") from exc
+    if normalized_key(sample_dir) is None:
+        raise typer.BadParameter(f"{sample_dir} holds no normalized genome: normalize the sample first")
+    sample_id = samples.sample_id_of(sample_dir)
+    if sample_id is None:
+        console.print("[dim]Not a sample of this app, so Dagster keeps no run of it.[/dim]")
+        records = run_models(sample_dir, model, species=species, intervals=intervals, force=force, fetch_missing=True)
+    else:
+        records = _run_in_dagster(sample_id, sample_dir.resolve(), model or [], species, intervals, force)
     for record in records:
         _print_record(record)
 

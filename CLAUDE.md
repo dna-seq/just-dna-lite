@@ -604,6 +604,19 @@ Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it
     that cannot be opened is logged, leaves the job listed and hides no job.
   - A dead worker whose job was being stopped (the `cancel` file is there) is `canceled`, job and run, not failed: a
     stop kills the worker before it writes the record, and another process may look in between.
+  - **A run of anyone else whose process is gone is ended at the next start** (`annotation/abandoned_runs.py`: `uv run
+    annotate`, the web UI's child, a job that died before the rule above). Dagster keeps a process id on a run's events;
+    the run is ended only when its events name a process and none of them still runs (a process younger than the event
+    is another program with the same id), so a live run is never touched and one naming no process is left alone. The
+    API and the MCP server (`settle_dead_jobs`), the web UI and `pipelines cleanup-runs` all ask `end_abandoned_runs`;
+    a server first asks the run table directly (`none_in_progress`), so a start with nothing in progress opens no
+    Dagster. Tests: `tests/test_abandoned_runs.py` (real processes, one killed with SIGKILL beside a live one).
+  - **`pipelines ancestry run` and `pipelines kinship pairs` execute the same jobs** (`dagster_run.run_for_command`, tag
+    `source: cli`, no job record and no turn in the queue, like `uv run annotate`); the step hands its objects over
+    through `run_progress.give_answer`, since some are stored nowhere. A folder that is no sample of this app
+    (`samples.sample_id_of` is None) is computed in the command and says so: a partition for it would list a sample
+    that does not exist. Pairs read with `--regions` are in the run's log only. Tests:
+    `tests/test_commands_as_dagster_runs.py`.
 
   Tests: `tests/test_jobs_as_dagster_runs.py` (a real spawned worker per kind, run, stopped and killed, its run read
   back from Dagster; `tests/dagster_job_worker.py`); `scripts/ui_click` holds each run card to its runs' links.
@@ -1983,8 +1996,9 @@ small. Tests: `just-dna-pipelines/tests/test_resource_tracker.py`.
    `execute_in_process` in the ASGI process or its threads.
 3. Track in-flight runs in `UploadState._active_inproc_runs` so shutdown can cancel them; server start
    deletes orphaned `NOT_STARTED` runs once, in a compute worker (`app._delete_orphaned_runs`; it used to run
-   on every page load, where it could delete a run another tab had just created). Manual cleanup: `uv run pipelines cleanup-runs [--status STARTED]
-   [--dry-run]`. Fallback runs cannot be re-executed from the Dagster UI.
+   on every page load, where it could delete a run another tab had just created). The same worker ends the runs whose process is gone (`end_runs_of_dead_processes`). By hand:
+   `uv run pipelines cleanup-runs [--dry-run]`, safe while runs are going on; `--never-started` also cancels
+   `NOT_STARTED` and `QUEUED` ones, after asking. Fallback runs cannot be re-executed from the Dagster UI.
    **Event-log size is bounded by `uv run pipelines prune-dagster-history`, not by `cleanup-runs`.**
    `report_runless_asset_event` writes rows with an empty `run_id`, so `delete_run` never reaches them
    and `SqliteEventLogStorage` also mirrors them into a stray `history/runs/.db`. Before #35 the PRS

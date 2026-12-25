@@ -211,6 +211,8 @@ What a person starts beside an annotation is an asset with a job of its own. The
   IO manager: without the normalized genome the per-module files are still written and the combined one is left out,
   with a warning. `combined: false` leaves it out on purpose.
 - The web UI's PRS tab keeps its own results under the runless asset key `prs_results`; the two never mix.
+- **From the command line**, `pipelines ancestry run` and `pipelines kinship pairs` make the same runs and print the
+  run's address. A folder that is not one of this app's samples has no partition, so it is computed without a run.
 
 ### 5. Genome prediction models (user_variant_effect_predictions)
 
@@ -274,8 +276,17 @@ state). The daemon-submission attempt and the placeholder-run-id reconciliation 
 runs still appear in the Dagster UI as before.
 
 **Still true:** runs created this way are `execute_in_process` runs, so re-executing them
-from the Dagster UI is not supported (no `remote_job_origin`). Cleaning up orphans is
-unchanged: `uv run pipelines cleanup-runs --status STARTED`.
+from the Dagster UI is not supported (no `remote_job_origin`).
+
+### Runs whose process was killed
+
+A run whose process is killed or crashes stays `STARTED` in Dagster, because nobody is left to end it. The app ends such
+runs by itself: a job's run as soon as its worker is found dead, any other one at the next start of the API, the MCP
+server or the web UI. It goes by the process ids on the run's events, so a run still at work is never ended, whoever
+started it.
+
+`uv run pipelines cleanup-runs` does the same by hand, at any time, and `--dry-run` only says what each run's process is
+doing. `--never-started` also cancels runs that were created or queued and never started, after asking.
 
 ### Keeping the event log from filling the disk
 

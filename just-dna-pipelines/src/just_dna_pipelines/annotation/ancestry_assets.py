@@ -23,7 +23,7 @@ from just_dna_pipelines.ancestry.results import ANCESTRY_FILENAME
 from just_dna_pipelines.annotation.assets import saved_sample_statement, user_vcf_normalized, user_vcf_partitions
 from just_dna_pipelines.annotation.configs import AncestryConfig
 from just_dna_pipelines.annotation.resources import get_user_output_dir
-from just_dna_pipelines.annotation.run_progress import SHORTFALL_KEY
+from just_dna_pipelines.annotation.run_progress import SHORTFALL_KEY, give_answer
 from just_dna_pipelines.annotation.utils import resource_summary_hook
 from just_dna_pipelines.runtime import resource_tracker
 
@@ -32,11 +32,12 @@ ANCESTRY_JOB = "compute_ancestry_job"
 
 
 def ancestry_run_config(model_ids: list[str], sample_dir: str, *, intervals: bool = False,
-                        species: Optional[str] = None, declared_build: Optional[str] = None) -> dict[str, Any]:
+                        species: Optional[str] = None, declared_build: Optional[str] = None,
+                        force: bool = False) -> dict[str, Any]:
     """The ``ops``-keyed run config of ``compute_ancestry_job``; what is not stated is read from the details."""
     stated = {"species": species, "declared_build": declared_build}
     return {"ops": {ANCESTRY_ASSET: {"config": {
-        "model_ids": list(model_ids), "intervals": intervals, "sample_dir": sample_dir,
+        "model_ids": list(model_ids), "intervals": intervals, "force": force, "sample_dir": sample_dir,
         **{key: value for key, value in stated.items() if value is not None},
     }}}}
 
@@ -59,6 +60,7 @@ def user_ancestry(context: AssetExecutionContext, config: AncestryConfig) -> Out
         records = run_models(sample_dir, config.model_ids or None, species=config.species or saved.species or None,
                              declared_build=config.declared_build or saved.reference_genome or None,
                              intervals=config.intervals, force=config.force, fetch_missing=True)
+    give_answer(records)
     unassessed = {r.model: r.reason for r in records if r.status != "computed"}
     missing = "not assessed: " + "; ".join(f"{m} ({why})" for m, why in unassessed.items()) if unassessed else ""
     if missing:

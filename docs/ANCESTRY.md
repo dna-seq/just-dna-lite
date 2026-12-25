@@ -427,6 +427,9 @@ uv run pipelines ancestry show SAMPLE_DIR [--json]             # what is stored;
 uv run pipelines ancestry simulate-mixture --markers TABLE     # the mixture's error on simulated people
 ```
 
+`run` on a sample of this app is a run of the Dagster job `compute_ancestry_job`, whose address it prints; a folder
+elsewhere is computed without one.
+
 A result is reused while the normalized file (its size and modification time) and the model's version are the
 same; `--force` computes again. A model that gave a reason and no result is tried again on the next run.
 

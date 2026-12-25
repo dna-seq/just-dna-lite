@@ -215,7 +215,9 @@ person as one, child when one of the person's parents is matched.
 ## Where it shows
 
 - `pipelines kinship pairs SAMPLE_DIR SAMPLE_DIR... [-l NAME ...] [--regions BED] [--force]` prints the pairs table
-  and exits 1 when a label and the DNA disagree.
+  and exits 1 when a label and the DNA disagree. For samples of this app it is a run of the Dagster job
+  `estimate_kinship_job`; with `--regions` the pairs are in that run's log and stored nowhere else. Folders elsewhere are
+  read without a run.
 - `GET /api/kinship/vocabulary`: the roles, relations and agreement values with their words.
 - `GET /api/users/{user}/cohorts/{cohort_id}/kinship`: every pair of the cohort's members as stored, computing
   nothing. `{cohort_id, members, disagreements, pairs}`; each pair carries `a`, `b` (sample ids), `status`
