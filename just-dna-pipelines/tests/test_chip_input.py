@@ -46,6 +46,7 @@ from just_dna_pipelines.annotation import (
     site_genotypes,
 )
 from just_dna_pipelines.annotation.assets import NORMALIZATION_VERSION
+from just_dna_pipelines.annotation.indel_spelling import find_respellings
 from just_dna_pipelines.annotation.phenotype_caller import GeneDefinition
 from just_dna_pipelines.lite_mcp import samples
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
@@ -868,3 +869,51 @@ def test_a_chip_named_upload_over_the_cap_is_refused_before_it_is_all_written(mo
     with pytest.raises(samples.NotASample, match="big.zip is larger than 3 MB"):
         samples._copy_capped(io.BytesIO(b"x" * (9 * 1024 * 1024)), out, "big.zip")
     assert out.tell() <= 3 * 1024 * 1024                       # stopped at the cap, not after the whole upload
+
+
+# --- a chip beside the engine's reading of indels spelled at another position --------------------------------
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_a_chip_export_never_yields_a_respelled_indel_or_an_unresolved_one(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inputs: LiftoverInputs, layout: str) -> None:
+    """A chip's `I`/`D` rows are left out, and its reference rows have no ALT: neither is an indel record. So a
+    module's indel site beside them is never read from one (`indel_spelling.find_respellings`) and never said
+    to have an unresolved indel near: the chip did not test it."""
+    result = _normalize(tmp_path, inputs, layout)
+
+    def deletion_after(pos: int) -> tuple[str, int, str, str]:
+        """The module's spelling of a one-base deletion: at the base before *pos* on the target, removing *pos*'s."""
+        chrom, start = cf.target_of("1", pos)
+        return chrom, start - 1, cf.TARGET[chrom][start - 2: start], cf.TARGET[chrom][start - 2]
+
+    # One beside a reference genotype the chip read (the same size of change as "its letter removed"), one at
+    # the position the chip wrote an indel code for.
+    sites = [deletion_after(cf.REF_POS), deletion_after(cf.INDEL_POS)]
+    rows = [{"module": MODULE, "rsid": f"del{n}", "chrom": chrom, "start": start, "ref": ref, "alts": [alt],
+             "genotype": genotype, "weight": 0.0, "state": "neutral"}
+            for n, (chrom, start, ref, alt) in enumerate(sites) for genotype in ([ref, ref], sorted([ref, alt]), [alt, alt])]
+    lead = tmp_path / "indels.parquet"
+    pl.DataFrame(rows, schema_overrides={"start": pl.UInt32}).write_parquet(lead)
+    vcf_lf = pl.scan_parquet(result.output_path)
+    dropped = pl.scan_parquet(result.output_path.with_name(FILTERED_OUT_CALLS_NAME))
+    found = find_respellings(vcf_lf, hf_logic._normalize_lead_genotype(pl.scan_parquet(lead)), dropped)
+    assert found.respelled is None and (found.refused.height, found.set_aside.height) == (0, 0)
+
+    monkeypatch.setattr(hf_modules, "DISCOVERED_MODULES", [MODULE])
+    monkeypatch.setattr(hf_logic, "MODULE_INFOS", {
+        MODULE: ModuleInfo(name=MODULE, repo_id="org/repo", path=str(tmp_path), weights_url=str(lead))})
+    monkeypatch.setattr(restoration, "detect_callset_scope", lambda sites, flank: (CallsetScope.WGS, "forced"))
+    monkeypatch.setattr(restoration, "load_hard_regions", lambda: (None, "not loaded in this test"))
+    out_dir = tmp_path / "modules"
+    hf_logic.annotate_vcf_with_all_modules(
+        logging.getLogger(__name__), vcf_path=result.output_path,
+        config=HfModuleAnnotationConfig(modules=[MODULE], output_dir=str(out_dir), user_name="chip"),
+        user_name="chip", sample_name="s", normalized_parquet_path=result.output_path)
+    output = pl.read_parquet(out_dir / f"{MODULE}_weights.parquet")
+    assert output.filter(pl.col("module").is_not_null()).height == 0          # no module row read, none inferred
+    assert not [name for name in output.columns if name.startswith("file_")]   # nothing respelled
+    [module] = [m for m in json.loads((out_dir / "manifest.json").read_text())["modules"] if m["module"] == MODULE]
+    coverage = module["coverage"]
+    assert (coverage["sites"], coverage["read"], coverage["not_on_chip"]) == (2, 0, 2)
+    assert (coverage["nearby_indel_unresolved"], coverage["other_genotype"], coverage["restoration_off"]) == (0, 0, 0)

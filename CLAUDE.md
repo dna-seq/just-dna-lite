@@ -1733,6 +1733,13 @@ files, and what a chip costs: [docs/CHIP_FILES.md](docs/CHIP_FILES.md).
   `tests/test_api.py` ("Genotyping-chip exports as samples"). Each fencing test was shown failing without its code.
   The fixture holds genotypes that are their own complement (A/T, C/G) on both strands and a mixed-strand file
   (`mixed_strand_rows`).
+- **A chip beside the indel respelling** (`indel_spelling`): a chip's `I`/`D` rows are left out and its reference
+  rows have no ALT, so neither is an indel record, and a module's indel site beside them reads `not_on_chip`, never
+  a respelled row or `nearby_indel_unresolved`. An array VCF's own indel records are read as any VCF's are (a
+  shifted spelling is respelled and `called`), and its other sites stay `not_on_chip`: `chip_refused` turns
+  restoration off, so `seen_elsewhere` has nothing to block there. In `site_coverage` a respelled site is never
+  counted as `reference_genotype`. Tests: `test_chip_input.py`, `test_indel_respelling.py`
+  (`TestAnArrayCallsetWithAShiftedIndel`), and `tests/test_chip_prs_tab.py` for the tab's rows.
 
 ## Dagster pipeline
 
