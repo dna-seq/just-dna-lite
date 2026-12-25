@@ -80,6 +80,10 @@ errors, none traced to upstream. The 37 errors are network resets on HF and Ense
 The 3 are the `modules_yaml_recovery` trio, whose file passes whole (10 of 10) when run alone: test order, like the root
 `load_env_bounded` pair. Both test-order faults handed to lead-winternewt (654854752). **Verdict handed: the previews
 break nothing here; the work is pm-winternewt's ledger rows.** Worktree stays locked for the green-tip probe.
+**The 37 rerun** (pm-winternewt asked: unchecked until rerun with caches filled): with
+`JUST_DNA_PIPELINES_CACHE_DIR=/just-dna-cache` (the folder main's own `load_env` names), `test_module_compiler.py` and
+`test_hf_modules.py` whole gave 134 passed, 6 skipped, 0 failed: all 37 pass (log `probe2-rerun37.log`). Handed in
+reply to 654855029. The second probe is checked in full. **Next probe**: set that cache folder from the start.
 What changed in the notes since 21335023 (read by hand, #1798): compiler RM683 (animal rsIDs placed through Ensembl's
 own species, `EnrichmentResult.species_link`), RM607 (`gwas_catalog` lane), RM608 (`draft-gwas`), RM609 producer,
 RM555 (`gtex_eqtl` lane); registry 0.44 adds the same as routes and a `404 lane_not_available`. All additive; none
