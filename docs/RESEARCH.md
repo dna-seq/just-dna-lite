@@ -13,3 +13,4 @@ plan: the plan is [ROADMAP.md](ROADMAP.md). R1 to R8 come from the dream of 2026
 | R6 | A question as the way in ("my mother had a clot"), mapped to installed modules | 2026-12-25 | ten real questions mapped by hand: how many have an installed module that answers them? |
 | R7 | How many results change under another valid spelling, caller convention or reference panel? | 2026-12-25 | one public genome run under a few representations, the changed rows counted |
 | R8 | Is imputation of a chip file good enough for a sentence about a person? | 2026-12-25 | the chip upload landing first; then imputed calls against a sequenced genome of the same person |
+| R9 | Should a report accept a gene result made by another caller, such as CYP2D6? | 2026-12-25 | an owner's answer on asserting a measurement this tool did not make; then one real file from such a caller |

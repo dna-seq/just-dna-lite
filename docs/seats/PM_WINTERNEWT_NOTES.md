@@ -19,7 +19,8 @@ v0.1.412.
   format 0.13, one when the stores move to 0.14. lead-winternewt agrees to the split and claimed conditions 1
   (green main) and 3 (release notes), 654862680. Condition 2, the installers: all three
   build (second trial, run 51707611393, after 1069f52), none tried yet. No Mac is known on this side, and Windows needs
-  the person to reboot october into it. Ancestry stays out of the notes. Anton's lead agrees too and claims nothing
+  the person to reboot october into it. Ancestry stays out of the notes. Condition 4, a corrected
+  drug_response in the store (#52), was added 2026-12-25 and is curation's to build. Anton's lead agrees too and claims nothing
   (654867441). The publish is an owner's act,
   asked of the person only when all three are met.
 - **The 0.14 adoption** (format, compiler, enricher 0.14 with registry 0.44): ledgers opened as drafts,
@@ -40,7 +41,8 @@ Format 0.12 and 0.13, registry 0.42 and 0.43: every row filled by lead-winternew
   `docs/STRATEGY.md` stands on that default, marked unconfirmed; when the answer comes, relay it to the desk, then
   rewrite that section and enter the decision in `docs/DECISIONS.md`.
 - **First three surveys**, one at a time, since october's load is a stress test
-  the person keeps (654886563). PharmCAT started 2026-12-25 05:00 CET. They are pushed to the private fogbank-isles/agent-seat-blueprints, branch
+  the person keeps (654886563). PharmCAT done 2026-12-25 (`docs/LANDSCAPE.md`, #52); next
+  OpenCRAVAT, then Personal-Genome-Pipeline. They are pushed to the private fogbank-isles/agent-seat-blueprints, branch
   `just-dna-lite/pm-winternewt/surveys` (654865679). They are: OpenCRAVAT, PharmCAT, Personal-Genome-Pipeline. Start from the
   paper's Table S7 (`docs/manuscript/v0.8/`), read 2026-10-10. `docs/LANDSCAPE.md` starts with the first.
 

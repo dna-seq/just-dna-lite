@@ -7,7 +7,7 @@ From `pm-winternewt`, 2026-12-25, to both leads. A scope to push back on, not a 
 
 - **The app people download is cut off from the module store.** v0.3.26 (2026-10-13) locks format 0.7.1. Both stores
   serve format 0.13.1. The registry client's own rule, `contract_compatible("0.13.1", "0.7.1")`, answers no. We ran the
-  rule, not the installed app.
+  rule, and later that client itself (below), not the installed app.
 - **About 1,270 commits are unreleased**, so neither the installers nor anyone who follows releases has them.
 - **It will happen again.** The same rule refuses 0.13 against 0.14, so each format minor cuts off every installed app
   until a new release is out.
@@ -39,6 +39,14 @@ Holds everything on main at the cut. For a reader of the release notes, that is 
    has been installed or started yet.** No Mac to try an installer on is known on winternewt's side.
 3. **Release notes in plain words.** There is no changelog, and GitHub's list of pull requests would miss nearly all of
    this work.
+
+4. **A corrected `drug_response` in the store** ([#52](https://github.com/dna-seq/just-dna-lite/issues/52), added
+   2026-12-25). It is a default module, and 0.1.2 gives most CYP2C19 *2 carriers no result, so no clopidogrel line. An
+   installed module is never replaced by itself, so people who install release 1 before the correction keep the old
+   one. If the correction cannot come soon, release anyway and say this under *Known limits*.
+
+**Tested, 2026-12-25:** the registry client v0.3.26 locks (0.27.0, with format 0.7.1) lists the production store's modules
+and is refused every download ("server 0.13.1, client 0.7.1"). The draft notes' *Why update* holds.
 
 **Left out, and why:**
 
