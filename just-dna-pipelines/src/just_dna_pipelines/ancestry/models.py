@@ -644,7 +644,7 @@ EUROPEAN_POPULATION = AncestryModel(
             "10 Croatians, 49 of 51 Russians, 11 of 20 Hungarians and 3 of 10 Romanians tested were placed in "
             "the Eastern European group. None of 27 French and 4 of 15 Orcadians were named correctly (most were "
             "called north-western European), and with two fifths of the positions missing a probability fell by "
-            "up to 0.2. People of mixed parentage and non-Europeans: not measured."
+            "up to 0.2; people of mixed parentage were not measured."
         ),
     ),
 )

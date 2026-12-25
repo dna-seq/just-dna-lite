@@ -2315,7 +2315,7 @@ the new model goes into its card, summary or report until the maintainer approve
 
 ## Ancestry models (`just_dna_pipelines.ancestry`)
 
-Four models read a sample's ancestry (RM23; what each answer means and how it was measured:
+Five models read a sample's ancestry (RM23; what each answer means and how it was measured:
 [docs/ANCESTRY.md](docs/ANCESTRY.md)). `ancestry/models.py` is the list, one `AncestryModel` entry each (title,
 description, kind `population` or `mixture`, groups with a reader's name, reference, artefacts with size and
 SHA-256, caveats); a new model is an entry plus its function in `compute.RUNNERS`. Each group also has a
@@ -2337,6 +2337,29 @@ own, the interval from the bootstrap draws summed per draw (`mixture.Estimate.bo
 the European sum**: the report's `merged_shares` reads it and adds the three up itself only for a result stored
 without the field, and so does the tab's `mergedShares`), never from the
 ends added. `ModelState.stale_reason` is `file` or `model`, and the report words the two apart.
+
+**`european_population` is the default population model for a European genome** (D14, Anton, 2026-12-25: "make it
+default … provide details for each model (maybe foldable)"; `ancestry/european.py`, built by `european_build.py`
+through `pipelines ancestry build-european-model DATA_DIR`): a naive-Bayes classifier with a beta-binomial
+likelihood over 185,292 pruned sites, 11 European classes from 752 genomes, counts shrunk toward the classes' mean
+with a prior worth 60 alleles, one temperature (158.5) fitted on scores that leave each person out of their class
+**and of the prior mean** (leaving them in the mean leaked: 0.979 where the exact figure is 0.920). The class
+learned from 96 public Ukrainian genomes is served as `eastern_european`, "Eastern European (Ukrainian reference)",
+never "Ukrainian": Belarusians, Lithuanians, Czechs, Croatians and most Russians tested were all placed in it. A
+result that leads with it carries `reading` (`models.EASTERN_EUROPEAN_READING`), shown beside it and never folded.
+**Three gates, each a `not_assessed` with its reason** (`compute.run_european_population`): the stored continental
+call is EUR at 0.8 or more (`continental_gate`; the registry's `requires` runs `superpopulation` first); restoration
+is on for the file (`european.read_sample` asks `mixture.read_sample` and `likelihood_inputs("restore")`, never a
+second copy of the rules: a chip, an exome, a lifted file, a gVCF and an unknown build are refused there); and 75 %
+of the sites are read (`european.MIN_SITE_SHARE`, measured by removing sites). **Never read the listed sites only**
+for this model: they are the non-reference ones, and the answer changes (`listed_only_copies` exists for the test
+that shows it). `fine_population` stays as it is. **Every model carries `details`** (`ModelDetails`: `method`,
+`training`, `validation`, `accuracy`, `fails_on`, one or two plain sentences each with the measured numbers or "not
+measured", no internal codes: `test_every_model_has_details_in_plain_sentences_free_of_internal_codes` holds a new
+model to it), served on the listing with `show_populations` (the leading group may head a page) and `default_for`.
+A sample's state names its default population model (`SampleAncestry.default_population_model`,
+`ModelState.default_for_sample`; `results.default_population_model` reads the stored continental call), and the
+report puts that model's block first where it has an answer. Tests: `just-dna-pipelines/tests/test_ancestry_european.py`.
 
 - **A published file is downloaded on a model's first run, never by the API's process.** `Artefact.published`
   (`repo_id`, `revision`, `path`; `models.published_as`) says where a file lies in the public dataset

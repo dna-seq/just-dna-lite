@@ -1,17 +1,18 @@
 # Ancestry models
 
-Four models read a sample's ancestry (roadmap RM23). Each reads the sample's normalized parquet, never the raw
+Five models read a sample's ancestry (roadmap RM23). Each reads the sample's normalized parquet, never the raw
 VCF, and each answers either with a result or with the reason it has none. They run from the command line
 (`pipelines ancestry`), through the HTTP API (a job of kind `ancestry`) and from Python
 (`just_dna_pipelines.ancestry.run_models`). The report shows the answers already computed for a sample in a tab of
 its own (`annotation/ancestry_report.py`), with the people side by side in a report for several; it computes none.
 
-All four are for human samples on GRCh38. A sample of another species, or on a build the app does not analyse,
+All five are for human samples on GRCh38. A sample of another species, or on a build the app does not analyse,
 gets no result and is told why.
 
 | Model | What it gives | Reference | Needs on this machine |
 |---|---|---|---|
 | `superpopulation` | One of five continental groups | 1000 Genomes; HGDP + 1000 Genomes | the panels just-prs fetches itself |
+| `european_population` | For a European genome, probabilities over 11 European reference groups, or a refusal | 656 Europeans of HGDP + 1000 Genomes and 96 public Ukrainian genomes | `european_population.npz` (@@MB@@ MB) |
 | `fine_population` | Probabilities over 68 reference populations | HGDP + 1000 Genomes, 3,330 people | `fine_population.npz` (0.4 MB), and the `hgdp_1kg` panel just-prs fetches (18 MB) |
 | `gnomad_mixture` | Shares of eight of gnomAD's groups | gnomAD v4.1 allele frequencies | `gnomad_aims.parquet` (9.1 MB) |
 | `ancient_mixture` | Shares of three ancient source populations of Europe, or a refusal | AADR v62.0, 366 ancient people | `ancient_panel.parquet` (1.4 MB) |
@@ -59,6 +60,69 @@ How a file's absent sites are read: as just-prs reads them for its own call. In 
 at least 40 % of the panel's sites, a site with no record is the reference genotype; in any other file it is
 unknown and left out. This is the reading the accuracy below was measured with on the two public genomes; it is
 not the restoration rule the mixture uses.
+
+### `european_population`: the nearest European reference group
+
+**The default population model for a genome whose continental group is European** (the maintainer's decision D14,
+`docs/DECISIONS.md`); `fine_population` stays as it is, the population model for every other genome and a second
+view for Europeans. How it was built and measured: [docs/ancestry/european_population.md](ancestry/european_population.md).
+
+The genome is compared with 11 European reference groups at 185,292 positions chosen to be nearly independent of
+one another. For each group the model works out how likely the genome's genotypes are under that group's allele
+frequencies (a small group's frequencies pulled toward the average of all groups, with a prior worth 60 alleles),
+adds the log-likelihoods over the positions read, divides by one temperature (158.5) and turns the result into a
+probability per group. The temperature is there because people of one group are not independent draws from one
+set of frequencies; without it every answer reads as certain.
+
+The groups are north-western European (210 reference people: British, and Utah residents of north-western
+European ancestry), Finnish (98), Spanish (107), Tuscan (111), French (27), Russian (25, from northern Russia),
+Basque (22), Sardinian (26), Orcadian (15), Adygei (15) and **Eastern European (Ukrainian reference)**, learned
+from 96 unrelated people of the public Ukrainian genomes (GigaDB dataset 100835).
+
+**The eastern group is not called "Ukrainian", because the model cannot tell Ukrainians from their neighbours.**
+A result that leads with it carries this `reading` (`models.EASTERN_EUROPEAN_READING`), which a page shows beside
+the result and never folds: "Closest to our Eastern European reference, 96 people from Ukraine. People with roots
+in Belarus, Russia, Lithuania, Poland, Czechia or Croatia get the same answer; this reading cannot tell them
+apart." The group's id is `eastern_european`, its name "Eastern European (Ukrainian reference)", its short name
+"Eastern European". It has no place on a map: a point in Ukraine would read as an origin for people of seven
+countries who get the same answer.
+
+**It answers only behind three gates**, each a `not_assessed` with its reason (`compute.run_european_population`):
+
+1. **The continental call is European, with the confidence the app requires** (`compute.continental_gate`): the
+   sample's current `superpopulation` answer names EUR at 0.8 or more. All 11 classes are European, so without
+   the gate a person from anywhere would be told one of them with a probability. A run computes the continental
+   call first (the registry's `requires`); another group, a call under 0.8 and no call each say so. A refused
+   record's `result` is `{gate}` only.
+2. **The file is a whole genome on GRCh38 whose absent positions can be read as reference**: restoration's own
+   verdict, the one the two mixtures ask (`european.read_sample` calls `mixture.read_sample`; there is no second
+   copy of the rules). A genotyping-chip file, an exome, a file lifted from GRCh37, a gVCF, a file whose build
+   nothing names and one normalized before the facet record existed are refused with restoration's reason quoted.
+   **There is no fallback to the listed positions**: the positions a variant-only file lists are the ones where
+   the genome differs from the reference, so a score from those alone favours whichever group carries the
+   alternate allele more often. On the real genomes the research run read that way, the Eastern European
+   probability fell from 0.88 to 0.98 down to 0.45 to 0.79.
+3. **At least 75 % of the model's positions are read** (`european.MIN_SITE_SHARE`; 138,969 of 185,292). The floor
+   is measured: with a fifth of the positions taken from real whole genomes (75 to 78 % still read) the leading
+   probability moved by 0.05 to 0.07 and every label held; with two fifths taken (56 to 58 % read) it fell by up
+   to 0.2; with three fifths taken it collapsed to 0.44 to 0.64 where the full reading gave 0.88 to 0.98. The
+   label held throughout (the held-out people's accuracy stayed at 0.92), but the one temperature was fitted on
+   full readings and does not scale with the positions read, so the number is not served where it was seen to
+   move. Nothing was measured between 58 and 75 %. A whole genome reads 94 to 97 %.
+
+A position inside a hard-to-read region is left out whatever the file shows there, as in the mixtures
+(`mixture.likelihood_inputs` under `restore`). The research run kept the positions a file lists there; on the two
+public genomes the difference is in "The two public genomes" below.
+
+What it does not mean:
+
+- **A probability says how sure the model is among its 11 groups**, not what share of the genome comes from
+  where, and not how likely the person is to be from that country.
+- **French and Orcadian people are mostly placed in the north-western European group** (0 of 27 and 4 of 15 named
+  correctly when held out), and the Russian reference people, a northern sample, mostly in the Eastern European
+  one (22 of 25).
+- People with parents from two groups, and people from European populations far from every reference group, were
+  not measured; the model has no "not close to any group" mark.
 
 ### `gnomad_mixture`: a mixture over gnomAD's groups
 
@@ -257,6 +321,44 @@ against STU, and CHB.
 A Ukrainian class trained on 97 public genomes was tried and is **not** in the model: it recognised the cohort's
 processing (96 of 97 held out, but the same person called alone was called CEU).
 
+**`european_population`** (the research run of 2026-12-25; `docs/ancestry/european_population.md`):
+
+| Test | Result |
+|---|---|
+| 752 reference people, five folds by person (frequencies, prior mean and temperature from the training folds) | leading group right for 0.918; log loss 0.30 |
+| The same people, one left out at a time (the person out of their class's counts and of the prior mean) | 0.920 |
+| By group, five folds | north-western European 210 of 210, Finnish 98 of 98, Spanish 106 of 107, Tuscan 111 of 111, Basque 22 of 22, Sardinian 26 of 26, Adygei 15 of 15, Eastern European 95 of 96 (one Tuscan); French 0 of 27 (23 north-western), Orcadian 4 of 15 (11 north-western), Russian 3 of 25 (22 Eastern European) |
+| One Ukrainian genome processed alone, as a user's file is, and left out of the reference | Eastern European 0.93 on each of two sequencing platforms (the coordinate models that were tried before gave 0.24 and 0.18) |
+| Calibration of the leading probability, held-out folds | error 0.017 to 0.025, by how the bins are cut |
+| Positions removed at random from held-out people: 20, 40, 60 % | accuracy 0.919, 0.923, 0.923; mean change of the Eastern European probability 0.012, 0.036, 0.081, largest 0.19, 0.27, 0.53 |
+
+**Who else is placed in the Eastern European group** (people in no reference group; array-genotyped people read
+at the 75,898 positions their arrays share with the model):
+
+| People tested | Placed in the Eastern European group | Of those, with a probability over 0.5 |
+|---|---|---|
+| Held-out north-western Europeans, Finns, Spaniards, Tuscans (526) | 0 | 0 |
+| French 38, Spanish 119, northern Italian 25, Greek 20, Albanian 6, Norwegian 11 (219) | 0 | 0 |
+| Ukrainian, another collection and technology (21) | 21 | 21 |
+| Belarusian (10) | 10 | 10 |
+| Lithuanian (10) | 10 | 10 |
+| Czech (10) | 10 | 1 |
+| Croatian (10) | 10 | 0 |
+| Russian, not the reference's (51) | 49 | 49 |
+| Mordovian (32) | 32 | 20 |
+| Estonian (10) | 9 | 4 |
+| Serbian (19) | 15 | 0 |
+| Hungarian (20) | 11 | 0 |
+| Polish (1, a whole genome) | 1 | 0 |
+| Romanian (10) | 3 | 0 |
+| Bulgarian (10) | 3 | 0 |
+| Moldavian (10), Gagauz (9) | 0 | 0 |
+
+So none of 745 western, southern and Finnish Europeans is placed in it, and nearly every eastern European north of
+the Carpathians is. That is why its label is the wider one. Chosen on the same folds and so slightly flattering:
+the prior's 60 alleles (log loss 0.58, 0.30 and 0.35 at 20, 60 and 200) and the positions (their choice and
+pruning used everyone).
+
 **`gnomad_mixture`**: no accuracy on real people of known ancestry has been measured. On simulated people who are
 exactly a mixture of the groups (`docs/ancestry/gnomad_admixture.md`), a share is recovered within about one
 percentage point on average and within 3.4 points for the worst of 180 people with 30 % of markers uncovered.
@@ -289,6 +391,7 @@ Run on 2026-12-24 on a compute node with 4 cores; the copies normalized on 2026-
 |---|---|---|
 | `superpopulation` | EUR, 0.98 | EUR, 0.97 |
 | `fine_population` | CEU_GBR 0.92, FIN 0.01; EUR; distance 9.29, **not close to the panel** | TSI 0.89, CEU_GBR 0.06, IBS 0.01; EUR; distance 8.63, **not close to the panel** |
+| `european_population` (2026-12-25, in the app) | @@ANTON@@ | @@LIVIA@@ |
 | `gnomad_mixture` (version 3) | nfe 0.79, fin 0.16, sas 0.02, asj 0.02, mid 0.01 | nfe 0.63, asj 0.24, mid 0.09, fin 0.05 |
 | `ancient_mixture` | Steppe 0.441 (0.409 to 0.479), farmers 0.400 (0.369 to 0.432), hunter-gatherers 0.159 (0.132 to 0.181); `inside`, distance 0.021 | farmers 0.499 (0.469 to 0.532), Steppe 0.418 (0.385 to 0.447), hunter-gatherers 0.084 (0.060 to 0.106); `inside`, distance 0.012 |
 | Sites or markers read | 51,474 of 51,802; 240,482 of 250,292; 162,948 of 166,087 | 51,206 of 51,802; 241,804 of 250,292; 163,898 of 166,087 |
@@ -296,6 +399,8 @@ Run on 2026-12-24 on a compute node with 4 cores; the copies normalized on 2026-
 The fine model is confident for both although neither population is in the panel: the vote counts the nearest
 people, and the nearest people of a Romanian are Tuscans. The "not close" mark is what tells a reader that, and a
 page should show it with the list, not after it.
+
+@@HARD@@
 
 Leaving out the markers the file lists inside hard-to-read regions (3,246 and 3,323 of them) moved the gnomAD
 shares by under a point: non-Finnish European 0.783 to 0.792 and 0.620 to 0.628, Finnish 0.168 to 0.163 and 0.050
@@ -349,12 +454,13 @@ The continental groups, gnomAD's groups and the ancient sources have no coordina
 
 ## Files a run needs
 
-A model's files live under `<JUST_DNA_PIPELINES_CACHE_DIR>/ancestry/<model id>/`. **Two of the three files are
+A model's files live under `<JUST_DNA_PIPELINES_CACHE_DIR>/ancestry/<model id>/`. **Two of the four files are
 published** as a public dataset, https://huggingface.co/datasets/just-dna-seq/ancestry-models (since 2026-12-24),
 as `<model id>/<filename>`: `fine_population.npz` and `gnomad_aims.parquet`. **A run downloads a published file
 that is missing**, so a fresh install's first run works: the command line's `run` and the worker of an `ancestry`
 job fetch it before the model runs; the HTTP API's own process never downloads. `pipelines ancestry fetch` does the
-same ahead of time. The ancient panel is not published yet and is installed from a copy.
+same ahead of time. The ancient panel and the European model's file are not published yet and are installed
+from a copy, or built.
 
 A download reads the file at the commit the registry pins (`models.PUBLISHED_REVISION`), to a temporary name,
 and moves it into place only when its size and SHA-256 are the registry's. A file that is not the registered one
@@ -372,6 +478,7 @@ uv run pipelines ancestry fetch [MODEL...]                         # download pu
 uv run pipelines ancestry install-artefact gnomad_mixture PATH     # copy a file in, checked against its SHA-256
 uv run pipelines ancestry build-fine-model                         # build fine_population.npz from the panel
 uv run pipelines ancestry build-ancient-panel AADR_DIR             # build ancient_panel.parquet from the AADR
+uv run pipelines ancestry build-european-model DATA_DIR            # build european_population.npz from reference genotypes
 ```
 
 | File | Size | SHA-256 | Made by |
@@ -379,6 +486,19 @@ uv run pipelines ancestry build-ancient-panel AADR_DIR             # build ancie
 | `fine_population/fine_population.npz` | 388,907 bytes | `27283fab0b2c4fcbef1273f16da346c0bd87c8d470454ecefe73aa3b4bac6311` | `pipelines ancestry build-fine-model`, from the installed `hgdp_1kg` panel |
 | `gnomad_mixture/gnomad_aims.parquet` | 9,124,367 bytes | `88fcf39eed015fe11de5de2d279af18dac353e970eaead25e77a5d169394f383` | `scripts/ancestry/gnomad_aims.py` from gnomAD v4.1's genome sites files (72 minutes of cluster time over 540 GB) |
 | `ancient_mixture/ancient_panel.parquet` | 1,433,664 bytes | `fd1c98bb4c7a09aea88b8d184e57309ebd491232aa6442e2b2d07392d3feb77f` | `pipelines ancestry build-ancient-panel`, from AADR v62.0's Poseidon packages (one minute, 2.5 GB of memory) |
+
+| `european_population/european_population.npz` | @@SIZE@@ bytes | `@@SHA@@` | `pipelines ancestry build-european-model`, from the reference genotype matrices (@@BUILD@@) |
+
+`build-european-model DATA_DIR` takes a folder of genotype matrices, not raw sequence data (`sites.parquet`,
+`G_panel.npy`, `G_cohort.npy`, `panel.ids`, `cohort.ids`, `unrelated.ids` and the panel's sample table, which
+`--panel-sample-table` can name elsewhere); `scripts/ancestry/european_reference/prepare.sh` makes that folder with
+plink2 from the HGDP + 1000 Genomes panel and the Ukrainian cohort's joint VCF. It keeps the people unrelated to
+the second degree, drops 17 positions where the joint call stands apart from both a western and an eastern
+comparison group, fits the model and prints the people per group, the temperature and the leave-one-out figure
+(0.920), then the file's size and hash and whether they are the registry's. The file is written with fixed entry
+order and dates, so one build gives one hash on one machine's numeric libraries. Its arrays are those of the
+research run's `model_genome_m60.npz`, value for value (checked on 2026-12-25); the bytes differ, since that file
+was written with the archive's dates in it.
 
 `build-ancient-panel AADR_DIR` takes the folder that holds the unpacked packages
 `AADR_v62_1240K_EuropeAncientNorth`, `AADR_v62_1240K_EuropeAncientSouth` and `AADR_v62_1240K_BeyondAncient` (the
@@ -404,7 +524,14 @@ library may round a last digit differently and give another hash, which the comm
 is the one built here.
 
 Still to publish: the ancient panel (1.4 MB); its registry entry then gains `published` and the pinned revision
-moves. The licence of the two published files as derived files has not been reviewed (the HGDP + 1000 Genomes
+moves. **And the European model's file** (@@MB@@ MB), after review. Publishing it changes two things in
+`ancestry/models.py` and nothing else: upload the cache's `european_population/european_population.npz` to the
+dataset under that path, set `PUBLISHED_REVISION` to the commit that then holds it (the two files published
+before are in every later commit unchanged, so their entries stay right), and add
+`published=published_as("european_population", "european_population.npz"),` to the `Artefact` of
+`EUROPEAN_POPULATION` (in place of the comment that says it is not published). `size_bytes` and `sha256` stay as
+they are: the published bytes must be the registered ones. The file holds allele counts of 11 groups of people
+and nothing of any one person; the licence of it as a derived file has not been reviewed. The licence of the two published files as derived files has not been reviewed (the HGDP + 1000 Genomes
 callset as gnomAD and the PGS Catalog release it; gnomAD's allele frequencies). The fine model's file holds each
 panel person's position on 30 axes and their population, no genotypes and no identifiers.
 
@@ -453,6 +580,15 @@ Beside the sample, one record per model:
 - `note` (the "not close" sentence when it applies), `sites` (panel, used, observed, absent read as reference,
   unusable).
 
+The European model's `result` has the same `ranked` (labels are the registry's group ids, the Ukrainian-trained
+class as `eastern_european`), `broad_group` (`EUR`) and `broad_group_name`, `distance` and `close_to_panel` both
+`null` (it measures none), and adds `reading` (the Eastern European sentence when that group leads, else empty),
+`note` (set only when the map of hard-to-read regions could not be loaded), `absent_read_as` (always `restore`),
+`gate` (`{model, model_version, broad_group, confidence, confidence_required}`: what the continental call it read
+said) and, in `sites`, `hard_region_mask`, `left_out_in_hard_regions` and `required` (the floor) beside the fine
+model's five counts (`observed` the positions the file lists, `absent_read_as_reference` the restored ones). A
+`not_assessed` record of it carries `{gate}` and never a `ranked` key.
+
 A mixture's `result`:
 
 - `shares`: `[{group, name, short_name, share, low, high}]`, largest first; `low` and `high` are `null` without
@@ -476,8 +612,8 @@ answer it read said). It has no `coarse_shares`. Two `not_assessed` records carr
 
 | Route | Answer |
 |---|---|
-| `GET /api/ancestry/models` | `[{id, title, description, kind, version, groups: [{id, name, short_name, region, lat, lon}], caveats, headline, installed, downloadable, reference: {name, licence, source}, artefacts: [{filename, size_bytes, sha256, description, published}]}]` |
-| `GET /api/samples/{user}/{sample}/ancestry` | `{species_refusal, models: [{id, status, reason, computed_at, stale, downloadable, result}]}` |
+| `GET /api/ancestry/models` | `[{id, title, description, kind, version, groups: [{id, name, short_name, region, lat, lon}], caveats, headline, requires, installed, downloadable, reference: {name, licence, source}, artefacts: [{filename, size_bytes, sha256, description, published}], details: {method, training, validation, accuracy, fails_on}, show_populations, default_for}]` |
+| `GET /api/samples/{user}/{sample}/ancestry` | `{species_refusal, default_population_model, models: [{id, status, reason, computed_at, stale, stale_reason, downloadable, default_for_sample, result}]}` |
 | `POST /api/samples/{user}/{sample}/ancestry` | body `{models: [id], intervals}`; 202 with a job of kind `ancestry` |
 | `GET /api/users/{user}/cohorts/{cohort_id}/ancestry` | `{cohort_id, members: [{sample_id, species_refusal, models}]}`, in member order |
 | `POST /api/users/{user}/cohorts/{cohort_id}/ancestry` | the same body; one job over all members |
@@ -499,6 +635,25 @@ answer it read said). It has no `coarse_shares`. Two `not_assessed` records carr
   A point is where the group's reference people were sampled. `headline` is the one short sentence to keep
   visible when a model's text folds (at most 160 characters), a field of its own; a mixture's result carries a
   longer `reading` to show beside its shares in every case.
+- **`details`** (every model; D14: "you have to provide details for each model (maybe foldable)") is five plain
+  texts of one or two sentences for a fold: `method`, `training`, `validation`, `accuracy`, `fails_on`, with the
+  measured numbers, and "not measured" where there is none. No internal codes; a test holds every registered model
+  to that (`tests/test_ancestry_european.py`). The HTML report shows them inside each model's fold.
+- **Which population model is the default for a sample**: the sample's `default_population_model` (a model id) and
+  `default_for_sample: true` on that one model's state. It is `european_population` when the stored continental
+  call is European with a confidence of 0.8 or more, else `fine_population` (another group, a call under 0.8, or
+  no call stored yet); empty for a species without ancestry. It is read from what is stored and computes nothing.
+  In the listing, `default_for` says in a reader's words which genomes a population model is the default for
+  (empty for the other models), and `show_populations` whether its leading group may head a page (true for the
+  European model; false for `fine_population`, whose list stays under a fold).
+- **What a page must read for the European model**: the model's `title`, `headline`, `caveats` and `details` from
+  the listing; from the sample's state `default_population_model`, and for `european_population` its `status`
+  and `reason` (the three gates' refusals are sentences for a reader), `stale` and `stale_reason`, and in
+  `result`: `ranked[]` (`label`, `name`, `short_name`, `probability`), `reading` (shown beside the result whenever
+  it is not empty, never folded), `note`, `sites` (`used` of `panel`, `required`) and `gate`. The model's groups
+  carry `lat` and `lon` except `eastern_european`, which is to be named under a map and not drawn on it. The HTML
+  report already does this: the default model's block comes first where it has an answer ("Shown first: the
+  default reading of populations for this genome"), leads with "Closest reference group: …" and the reading.
 - Reading computes nothing. A sample of another species answers 200 with `species_refusal` set and every model
   `not_assessed`; nothing stored for it is shown.
 - A run with no `models` runs every model that is installed or downloadable. An unknown model id, a named model
@@ -516,6 +671,14 @@ answer it read said). It has no `coarse_shares`. Two `not_assessed` records carr
 ## Not done
 
 - The MCP server has no ancestry tools.
+- The new UI (`ui/`) does not read `details`, `show_populations`, `default_for`, `default_population_model` or the
+  European model's `reading` yet; until it does, its tab shows the European model as it shows `fine_population`,
+  the list folded.
+- `european_population`: its file is not published (built or installed by hand); its temperature does not scale
+  with the positions read; no "not close to any group" mark; people of mixed parentage, exomes, chips, lifted
+  files and non-Europeans sent to it were not measured (the last four are refused); the choice of the prior and of
+  the positions was not nested inside the folds; relatives between the cohort and the panel were not looked for;
+  the reference-preparation scripts were not run again in their repository form.
 - The European gate lets through most grandchildren of a Middle Eastern or Caucasian person and some of a Latin
   American person (see "The European gate"); its limits were measured on a sixth of the markers a genome reads,
   and on simulated children, not real ones.
