@@ -85,6 +85,13 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   and its run to the pm in the releases thread; the pm then asks the owner to publish. 0.12.6's upload waited on kit #1893. Then, in worktree `just-vcf-022` (made, clean): floor `>=0.2.2`, `uv lock --upgrade-package
   just-vcf --upgrade-package just-prs`, `NORMALIZATION_VERSION` 7, liftover/normalization/species/ancestry tests, a
   CLAUDE.md line. Read against our code by correspondence-winternewt (8f54266).
+- **[#59](https://github.com/dna-seq/just-dna-lite/issues/59) format 0.14 + registry 0.44, claimed `_I59`, narrowed**:
+  the twin's lead lands rows 1-4, 11 and registry 1, 2, 4 on main before 03:00 CET 2026-12-26 (stores move then).
+  This side: format row 14 (`species._ASSEMBLY_SPELLINGS` → format's `Assembly.same_as`) and 17 (`prepare-caches`
+  default lanes: leave `gtex_eqtl` ~900 MB and `gwas_catalog` out, or say their size), registry row 6 (after the
+  sweep, a fresh first start installs all 19 defaults; old reports still open), then the pm's two checks (that start,
+  and installers built and tried again: `gh workflow run release.yml -r main -f version=0.3.27`). Read the twin's
+  code on `review/format-0.14-code` (3c1d09c) as a second pair of eyes. 0.3.27 is the 0.14 release (pm, 587c75f).
 - **Retros:** 2026-12-16/17's is desk epic #880. #881 and #882 were withdrawn 2026-12-19 as not questions (agents-kit/builder's
   D327 hand run, 652936434): both are this seat's own work. (a) the page bench: **done in ae0dd00 + 430313d** (a stall past the settle, ready text a prerendered page shows, no Chromium; the real PRS run on Anton's genome passed), residuals: none
   (`scripts/ui_bench/bench.py`, `docs/UI_BENCH.md`, `tests/test_ui_bench.py`; checked on the app served from a worktree). (b) the live check: **done in 34048b2 + 588c586
@@ -184,4 +191,8 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 
 ## Collision log (trial week from 2026-12-11)
 
-(none yet)
+- **2026-12-25, format 0.14 adoption**: the ledgers said "Nobody has claimed this adoption" and the twin's lead had
+  declined it, so this seat claimed it (`_I59`, #59) and cut a branch; the twin's lead had meanwhile started it (a
+  trial branch, its correspondence's version raise) without a claim tag. Settled by the pm's split within the hour,
+  nothing lost (this side's branch held only a lock change). What would have caught it: a claim tag taken by whoever
+  starts building, or the ledger line updated when the twin started.
