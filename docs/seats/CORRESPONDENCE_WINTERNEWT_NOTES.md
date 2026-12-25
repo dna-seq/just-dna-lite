@@ -39,8 +39,8 @@ The punch-in exited 3: the plugins zulip, automode and brief were still starting
 
 | Upstream | Draft note | Branch head read | Probe | Handed to pm-winternewt |
 |---|---|---|---|---|
-| just-dna-compiler 0.14 | early page `docs/PREVIEW_0_14.md` at b3f14e48 (corrected after the twin's trial); `INTEGRATION_0_14` only at the last planned merge | start 242dc246 (`build/014-rm652`); every preview commit reports 0.13.x, so a preview branch only | measured on 242dc246, no preview-caused failure; second probe on 1e5eeb3e running (below) | first, 654802969 |
-| just-dna-registry 0.44 | `docs/INTEGRATION_0_44.md` at a652507, replaced by 2db165e (on upstream's own `0.14` at 21335023) | a652507, then 36f1858 | measured on a652507; second probe on 36f1858 running | first, 654802969 |
+| just-dna-compiler 0.14 | early page `docs/PREVIEW_0_14.md` at b3f14e48 (corrected after the twin's trial); `INTEGRATION_0_14` only at the last planned merge | start 242dc246 (`build/014-rm652`); every preview commit reports 0.13.x, so a preview branch only | measured on 242dc246, no preview-caused failure; second probe on 1e5eeb3e: root clean of upstream, pipelines rerunning (below) | first, 654802969; again with the second, 654843688 |
+| just-dna-registry 0.44 | `docs/INTEGRATION_0_44.md` at a652507, replaced by 2db165e (on upstream's own `0.14` at 21335023) | a652507, then 36f1858 | measured on a652507; second probe on 36f1858 (with compiler 1e5eeb3e) | first, 654802969; again with the second, 654843688 |
 
 **The probe** (2026-12-24, evening): worktree `.worktrees/preview-014` (locked), uncommitted: format, compiler and
 enricher from 242dc246 by git source, registry from a652507, and an `override-dependencies` forcing the three to
@@ -63,6 +63,18 @@ compiler's green: its lead notes put full run 2 after RM669's review, RM685, RM3
 its tip since 1e5eeb3e is e4e45ba6 (RM685, merges from main). **The pair now installs with no override**: the compiler's
 three packages report 0.13.1 there, so registry's `~=0.13.1` resolves; the override is gone from the worktree.
 Logs `probe2-root.log`, `probe2-pipelines.log`. Rerun on the compiler's green tip once it names one.
+**Second probe, root result** (handed again to pm-winternewt, which joined on a new account and could not see
+654802969: `#just-dna-lite>upstreams` 654843688): 963 passed, 6 failed, 13 skipped, none traced to upstream. test_api's
+comparison job and report download fail on main's lock too; test_api's real-socket test passes alone in the probe and
+fails alone on main (environment); the agent smoke test needs a Gemini key the worktree has no `.env` for; the two
+`load_env_bounded` failures **pass when run alone** and fail only in the full run, where another test leaves main's
+`.env` keys in the process (the worktree sits under main's checkout, so they read as foreign). That corrects the first
+probe's note above: the symlink was not the cause, and it is no upstream fault. The first probe's three subprocess
+timeouts passed. The pipelines suite first stopped at collection (`~/.cache/just-dna-pipelines` is the guard file:
+`JUST_DNA_PIPELINES_CACHE_DIR` unset without `.env`); rerun with it set to `/data/just-dna-cache`, as the guard file says.
+Upstream since (read 2026-12-25): registry 0.44 tip 6472426 is rebuilt on compiler e4e45ba6; e4e45ba6 against 1e5eeb3e
+changes the enricher's species-pass orchestration only, and 6472426 server-side pacing: not worth a third probe before
+the green tip.
 What changed in the notes since 21335023 (read by hand, #1798): compiler RM683 (animal rsIDs placed through Ensembl's
 own species, `EnrichmentResult.species_link`), RM607 (`gwas_catalog` lane), RM608 (`draft-gwas`), RM609 producer,
 RM555 (`gtex_eqtl` lane); registry 0.44 adds the same as routes and a `404 lane_not_available`. All additive; none
