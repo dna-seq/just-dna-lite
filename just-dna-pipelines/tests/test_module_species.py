@@ -24,7 +24,9 @@ from just_dna_format.manifest import ModuleManifest
 from just_dna_format.spelling import ASSEMBLIES
 from just_dna_pipelines import species as species_vocab
 from just_dna_pipelines.annotation import hf_modules
+from just_dna_pipelines.annotation.builds import ParquetBuild, module_assembly_refusal
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
+from just_dna_pipelines.annotation.species_assemblies import analysis_build
 
 SPECS = Path(__file__).parent / "fixtures"
 DOG_SPEC = SPECS / "species" / "canine_coat"
@@ -32,6 +34,7 @@ HUMAN_SPEC = SPECS / "meta" / "pleiotropy_tradeoff"
 DOG = "canis_lupus_familiaris"
 HUMAN = species_vocab.HUMAN_ID
 A_0_14_COMPILER = "just-dna-compiler 0.14.0"
+A_0_13_COMPILER = "just-dna-compiler 0.13.1"
 
 
 def _compiled(spec: Path, out: Path) -> Path:
@@ -106,7 +109,7 @@ def test_a_0_14_module_that_states_no_species_on_a_build_the_format_does_not_kno
     assert stated(info) == ("", build, "unknown")
     names = known(monkeypatch, info)
     samples = [None, "", "Other", "unicorn", *(s.scientific_name for s in species_vocab.SPECIES)]
-    refusals = {text: hf_modules.species_refusal(text, names, build) for text in samples}
+    refusals = {text: hf_modules.species_refusal(text, names) for text in samples}
     assert all(refusals.values()), refusals
     # Never said to be human, and named as unknown where the sample's own species can be analysed.
     assert "a species its manifest does not state" in refusals["Homo sapiens"]
@@ -128,13 +131,17 @@ def test_a_0_14_module_that_states_no_species_takes_the_species_of_its_build(dog
 
 
 def test_an_unstated_dog_module_from_before_0_14_reads_as_human_and_its_build_still_keeps_it_off_a_person(
-        dog_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The preview's own warning: its compiler stamps itself 0.13.0, so a dog module that leaves the species out
-    reads as `pre_0_14_default`, human. The species check alone would run it on a person's file."""
-    info = restated(dog_dir, tmp_path / "unstated", species=None, genome_build="ROS_Cfam_1.0")
+        dog_dir: Path, tmp_path: Path) -> None:
+    """A module a compiler before 0.14 stamped, leaving the species out, reads as `pre_0_14_default`, human: the
+    species check alone would run it on a person's file. Its build leaves it out of that run."""
+    info = restated(dog_dir, tmp_path / "unstated", species=None, genome_build="ROS_Cfam_1.0",
+                    compiler_version=A_0_13_COMPILER)
     assert stated(info) == (HUMAN, "ROS_Cfam_1.0", "pre_0_14_default")
-    refused = hf_modules.species_refusal("Homo sapiens", known(monkeypatch, info))
-    assert "analysed on the GRCh38 reference" in refused and f"{info.name} is on ROS_Cfam_1.0" in refused
+    left_out = module_assembly_refusal("Homo sapiens", None, info.requirement.assembly)
+    assert "positions are on ROS_Cfam_1.0" in left_out and "analysed on GRCh38" in left_out
+    # The same module as the 0.14 release compiles it: the species of its build, with no word from the author.
+    as_released = restated(dog_dir, tmp_path / "released", species=None, genome_build="ROS_Cfam_1.0")
+    assert stated(as_released) == (DOG, "ROS_Cfam_1.0", "genome_build")
     # `modules.yaml` may still state the species of a module from before 0.14, with its own assembly.
     manifest = ModuleManifest.model_validate_json((tmp_path / "unstated" / "manifest.json").read_text(encoding="utf-8"))
     configured = species_vocab.module_requirement(manifest, {"species": "dog", "assembly": "ROS_Cfam_1.0"})
@@ -145,40 +152,48 @@ def test_an_unstated_dog_module_from_before_0_14_reads_as_human_and_its_build_st
     ("GRCh38", "GRCh38", True),
     ("GRCh37", "GRCh37", False),
     ("T2T-CHM13", "T2T-CHM13v2.0", False),
+    ("T2T-CHM13v2.0", "T2T-CHM13v2.0", False),
 ])
-def test_a_human_module_runs_on_a_person_only_when_its_positions_are_on_grch38(
+def test_a_human_module_is_matched_to_a_person_only_when_its_positions_are_on_grch38(
         human_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, build: str, ours: str,
         fits_a_person: bool) -> None:
     """A person's sample is always analysed on GRCh38 (a GRCh37 file is lifted at normalization), so a module
-    written on GRCh37 or T2T would be joined by position on the wrong reference."""
+    written on GRCh37 or T2T would be joined by position on the wrong reference. It is left out of the run, one
+    module at a time (`builds.module_assembly_refusal`); the run itself is refused for species only."""
     as_compiled = probe_local(human_dir)
-    # The fixture states `genome_build: GRCh38` and no species, as the production modules do.
-    assert stated(as_compiled) == (HUMAN, "GRCh38", "pre_0_14_default")
+    # The fixture states `genome_build: GRCh38` and no species, and the 0.14 compiler stamps it: human by its build.
+    assert stated(as_compiled) == (HUMAN, "GRCh38", "genome_build")
     info = restated(human_dir, tmp_path / "rebuilt", species=9606, genome_build=build)
     assert stated(info) == (HUMAN, ours, "stated")
     names = known(monkeypatch, info)
+    lifted = ParquetBuild(assembly_label="GRCh38", lifted_from="GRCh37")
     for sample in ("Homo sapiens", None):
-        refused = hf_modules.species_refusal(sample, names)
-        assert (refused == "") is fits_a_person, refused
-        if not fits_a_person:
-            assert "GRCh38" in refused and f"is on {ours}" in refused
-    assert (hf_modules.species_refusal("Homo sapiens", [*names, *known(monkeypatch, as_compiled)]) == "") is fits_a_person
-    # The same module on a sample said to be analysed on the module's own build: the two agree, in either spelling.
-    for spelling in (build, ours):
-        assert hf_modules.species_refusal("Homo sapiens", names, spelling) == ""
+        assert hf_modules.species_refusal(sample, names) == ""            # the species fits; the run starts
+        for parquet in (None, ParquetBuild(assembly_label="GRCh38"), lifted):
+            left_out = module_assembly_refusal(sample, parquet, info.requirement.assembly)
+            assert (left_out == "") is fits_a_person, left_out
+            if not fits_a_person:
+                assert f"positions are on {ours}" in left_out and "analysed on GRCh38" in left_out
     # A dog's file is refused for the species, whatever the build.
-    assert "is for human" in hf_modules.species_refusal("Canis lupus familiaris", names, ours)
+    assert "is for human" in hf_modules.species_refusal("Canis lupus familiaris", names)
 
 
-def test_a_dog_module_fits_a_dog_only_on_its_own_build(dog_dir: Path) -> None:
+def test_a_dog_module_fits_a_dog_only_on_the_build_its_file_is_analysed_on(dog_dir: Path) -> None:
     requirement = probe_local(dog_dir).requirement
     fits = species_vocab.requirement_fits
     assert fits(requirement, DOG, "ROS_Cfam_1.0")
     assert not fits(requirement, DOG, "CanFam3.1") and not fits(requirement, DOG, "")
     assert not fits(requirement, HUMAN, "ROS_Cfam_1.0") and not fits(requirement, None, "ROS_Cfam_1.0")
-    # No dog sample is analysed yet, so the app names no assembly for one, and the run is refused before the match.
-    assert species_vocab.analysis_assembly("dog") == "" and species_vocab.analysis_assembly(None) == "GRCh38"
-    assert "No modules exist yet for dog" in species_vocab.annotation_refusal("dog", {"canine_coat": requirement})
+    # The one build a dog is analysed on is the module's own, and the engine's rule agrees on it.
+    assert analysis_build(DOG) == "ROS_Cfam_1.0"
+    on_its_build = ParquetBuild(assembly_label=analysis_build(DOG), species=DOG)
+    assert module_assembly_refusal("Canis lupus familiaris", on_its_build, requirement.assembly) == ""
+    other = module_assembly_refusal("Canis lupus familiaris", ParquetBuild(assembly_label="CanFam3.1", species=DOG),
+                                    requirement.assembly)
+    assert "ROS_Cfam_1.0" in other and "CanFam3.1" in other
+    # The species check alone never refuses a dog module on a dog for its build.
+    assert species_vocab.annotation_refusal("dog", {"canine_coat": requirement}) in (
+        "", species_vocab.no_modules_refusal("dog"))
 
 
 def test_every_build_the_format_knows_is_one_of_ours_under_one_spelling() -> None:
@@ -191,6 +206,6 @@ def test_every_build_the_format_knows_is_one_of_ours_under_one_spelling() -> Non
     assert set(theirs) <= set(by_taxon)
     assert {taxon: set(by_taxon[taxon].assemblies) for taxon in theirs} == theirs
     assert species_vocab.our_assembly("T2T-CHM13") == species_vocab.our_assembly("T2T-CHM13v2.0") == "T2T-CHM13v2.0"
-    assert "T2T-CHM13" in ASSEMBLIES and "T2T-CHM13v2.0" not in ASSEMBLIES
+    assert {"T2T-CHM13", "T2T-CHM13v2.0"} <= set(ASSEMBLIES)           # the release knows both spellings (RM679)
     # What we list and the format does not (the preview's item 5): a module there can state its species, never a build.
     assert {by_taxon[t].common_name for t in set(by_taxon) - set(theirs)} == {"rat", "zebrafish"}

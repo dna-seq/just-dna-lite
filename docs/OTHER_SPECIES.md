@@ -170,7 +170,8 @@ loading with its build unknown and never guessed. So naming the build and the ch
   while the sample was read as another species (the other direction too).
 - A module on another assembly of the species is left out of the run with both assemblies named
   (`builds.module_assembly_refusal`); the other modules run.
-- Human rules are unchanged.
+- A human module stating another assembly than GRCh38 (GRCh37, T2T) is left out the same way, by the same
+  function. The other human rules are unchanged.
 
 **The engine** (measured, same condition): every module row matches on every chromosome, 23 to 26 and X
 included; the run records the assembly, how it was known, the species, and `steps_off`.

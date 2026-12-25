@@ -146,9 +146,10 @@ class ModuleInfo(BaseModel):
     # `species.module_requirement`: the manifest read by the format's `module_species` (0.14), else
     # `modules.yaml`'s `module_metadata`, else human on GRCh38. `species_source` says where it came from, in the
     # format's own words where the format read it (`stated`, `pre_0_14_default`, `genome_build`, `unknown`).
-    # **Both are checked**: `species_refusal` lets a module run only on a sample of its species analysed on
-    # its assembly. A human sample is always analysed on GRCh38 (a GRCh37 file is lifted at normalization,
-    # `annotation.builds`), so the comparison is with that, never with the build the file declared.
+    # **Both are checked**: `species_refusal` refuses a run naming a module of another species, and the engine
+    # leaves out a module on another assembly than the sample is analysed on (`builds.module_assembly_refusal`).
+    # A human sample is always analysed on GRCh38 (a GRCh37 file is lifted at normalization), so the
+    # comparison is with that, never with the build the file declared.
     species: str = HUMAN_ID
     assembly: str = DEFAULT_ASSEMBLY
     species_source: RequirementSource = "default"
@@ -871,24 +872,22 @@ class SpeciesMismatchError(ValueError):
     """The modules asked for are not for the sample's species (`species_refusal`'s reason)."""
 
 
-def species_refusal(sample_species: Optional[str], module_names: list[str],
-                    sample_assembly: Optional[str] = None) -> str:
+def species_refusal(sample_species: Optional[str], module_names: list[str]) -> str:
     """Why these modules may not run on a sample of this species, or `""` when they may (RM22): another
-    species, an unknown one, or positions on another assembly than the sample is analysed on
-    (*sample_assembly*, else `species.analysis_assembly`: GRCh38 for a human sample).
+    species, or an unknown one. A module on another assembly is left out by the engine, one module at a time
+    (`builds.module_assembly_refusal`).
 
     The one verdict every way of starting an annotation asks before anything runs: the MCP's and the API's
     `start_annotation`, `annotation_runner.run_annotation` and the engine itself. A name discovery does not
     know is left to the caller's own check.
     """
     known = {name: MODULE_INFOS[name].requirement for name in module_names if name in MODULE_INFOS}
-    return annotation_refusal(sample_species, known, sample_assembly)
+    return annotation_refusal(sample_species, known)
 
 
-def require_modules_fit(sample_species: Optional[str], module_names: list[str],
-                        sample_assembly: Optional[str] = None) -> None:
+def require_modules_fit(sample_species: Optional[str], module_names: list[str]) -> None:
     """Raise `SpeciesMismatchError` with `species_refusal`'s reason when there is one."""
-    refused = species_refusal(sample_species, module_names, sample_assembly)
+    refused = species_refusal(sample_species, module_names)
     if refused:
         raise SpeciesMismatchError(refused)
 
