@@ -368,7 +368,49 @@ at the 75,898 positions their arrays share with the model):
 | Moldavian (10), Gagauz (9) | 0 | 0 |
 
 So none of 745 western, southern and Finnish Europeans is placed in it, and nearly every eastern European north of
-the Carpathians is. That is why its label is the wider one. Chosen on the same folds and so slightly flattering:
+the Carpathians is. That is why its label is the wider one.
+
+**Russians by region, Slovaks and other neighbours** (measured 2026-12-25 with
+`scripts/ancestry/european_array_people.py`; the maintainer's ruling D15 allows openly downloadable reference data,
+with citation). The Estonian Biocentre's public genotype files (https://evolbio.ut.ee/, downloaded 2026-12-25): the
+set of Yunusbayev et al. 2015 (*PLoS Genetics* 11:e1005068; 318,292 markers) and the set of Kushniarevich et al.
+2015 (*PLoS ONE* 10:e0135820; 670,446 markers), both on GRCh37, carried to GRCh38 through the app's chain. None of
+these people is in the model's reference and nothing was trained on them. **They are array data: 29,482 and
+46,285 of the model's 185,292 positions (16 and 25 %), far under the 75 % the app requires of a user's file**, so
+every probability is flattened (none exceeds one half) and only the group a person is placed in can be read. The
+files' frequencies of the model's alleles correlate with the model's at 0.97 and 0.98, the check that alleles and
+strands were matched.
+
+| People (positions read) | Placed in the Eastern European group | Its probability, lowest to highest | Others placed in |
+|---|---|---|---|
+| Russian, Smolensk (7; 29,000) | 7 | 0.24 to 0.30 | |
+| Russian, Orjol, on the Ukrainian border (7; 29,000) | 7 | 0.22 to 0.29 | |
+| Russian, Kursk, on the border (4; 29,000) | 4 | 0.20 to 0.26 | |
+| Russian, Voronezh, on the border (4; 29,000) | 4 | 0.26 to 0.30 | |
+| Russian, Kostroma (6; 29,000) | 6 | 0.22 to 0.28 | |
+| Russian, Tver (4; 29,000) | 4 | 0.23 to 0.26 | |
+| Russian, Arkhangelsk (1; 29,000) | 1 | 0.24 | |
+| Russian, Pinega in the far north (4; 43,000) | 0 | 0.18 to 0.22 | Finnish 4 |
+| Belarusian (8; 40,000 to 43,000) | 8 | 0.31 to 0.44 | |
+| Latvian (6; 43,000) | 6 | 0.37 to 0.50 | |
+| Estonian (6; 45,000) | 5 | 0.24 to 0.37 | Finnish 1 |
+| Slovak (15; 43,000) | 13 | 0.20 to 0.32 | north-western European 2 |
+| Slovenian (15; 43,000) | 13 | 0.17 to 0.29 | north-western European 2 |
+| German (13; 29,000) | 7 | 0.10 to 0.25 | north-western European 6 |
+| Gagauz of Moldova (12; 29,000) | 0 | 0.08 to 0.15 | Tuscan 12 |
+| Greek, two regions (16; 43,000) | 0 | 0.02 to 0.13 | Tuscan 16 |
+| Karelian (15), Veps (11; 29,000) | 0 | 0.10 to 0.18 | Finnish 26 |
+| Komi (16; 29,000) | 1 | 0.14 to 0.21 | Russian 13, Finnish 2 |
+
+What it says. **All 32 Russians of the six regions are placed in the Eastern European group, the three regions on
+the Ukrainian border (15 people) no differently from Smolensk, Tver and Kostroma (17)**: the model does not tell a
+Russian of the border from one of central Russia, nor either from a Ukrainian. Belarusians, Latvians, Slovaks and
+Slovenians go the same way. **Seven of 13 Germans are placed in it too**, at 16 % of the positions and with
+probabilities of 0.10 to 0.25: the first western or central Europeans seen there (none of the 745 above was), which
+at so few positions shows where the group's edge lies and not what a German's whole genome would get; that was not
+measured. Far-northern Russians, Karelians, Veps and Komi go to the Finnish or the Russian reference, Gagauz and
+Greeks to the Tuscan one. No class was added from these people: whether to add array-genotyped classes is a
+separate decision. Chosen on the same folds and so slightly flattering:
 the prior's 60 alleles (log loss 0.58, 0.30 and 0.35 at 20, 60 and 200) and the positions (their choice and
 pruning used everyone).
 

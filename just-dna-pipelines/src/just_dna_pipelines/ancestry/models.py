@@ -600,7 +600,8 @@ EUROPEAN_POPULATION = AncestryModel(
         "tested, all 10 Belarusians, 10 Lithuanians, 10 Czechs and 10 Croatians and 49 of 51 Russians were "
         "placed in it, and so were 11 of 20 Hungarians and 3 of 10 Romanians.",
         "It does tell that group from north-western, southern and Finnish Europeans: none of 745 such people "
-        "tested was placed in it.",
+        "tested was placed in it. Central Europe is less clear: 7 of 13 Germans read at a sixth of the positions "
+        "were placed in it, each with a probability under 0.26.",
         "French and Orcadian people are mostly placed in the north-western European group, and the Russian "
         "reference people, who are from northern Russia, mostly in the Eastern European one.",
         "It is for European ancestry only and answers only when the continental group is European. A person "
@@ -632,7 +633,10 @@ EUROPEAN_POPULATION = AncestryModel(
             "Each of the 752 people held out, in five rounds and one at a time; one Ukrainian genome processed "
             "alone, as a user's file is, and left out of the reference; 452 people who are in no reference "
             "group, from 21 European populations, read at the 75,898 positions their genotyping arrays share "
-            "with the model; positions taken away at random; and two public genomes."
+            "with the model; positions taken away at random; and two public genomes. Also 170 people of the "
+            "Estonian Biocentre's public genotype files (downloaded 2026-12-25; Yunusbayev and others 2015, "
+            "PLoS Genetics 11:e1005068, and Kushniarevich and others 2015, PLoS One 10:e0135820), in no "
+            "reference group, read at the 29,000 to 46,000 positions their arrays share with the model."
         ),
         accuracy=(
             "The leading group was right for 92 of 100 held-out people (0.918 in five rounds, 0.920 one at a "
@@ -643,8 +647,9 @@ EUROPEAN_POPULATION = AncestryModel(
         fails_on=(
             "It cannot tell Ukrainians from their neighbours: all 10 Belarusians, 10 Lithuanians, 10 Czechs and "
             "10 Croatians, 49 of 51 Russians, 11 of 20 Hungarians and 3 of 10 Romanians tested were placed in "
-            "the Eastern European group. None of 27 French and 4 of 15 Orcadians were named correctly (most were "
-            "called north-western European), and with two fifths of the positions missing a leading probability "
+            "the Eastern European group, as were all 32 Russians from six regions, 13 of 15 Slovaks and 7 of 13 "
+            "Germans read at a sixth to a quarter of the positions. None of 27 French and 4 of 15 Orcadians "
+            "were named correctly (most were called north-western European), and with two fifths of the positions missing a leading probability "
             "of 0.69 fell to between 0.37 and 0.49; people of mixed parentage were not measured."
         ),
     ),

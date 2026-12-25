@@ -403,7 +403,7 @@ FORBIDDEN = [
     r"\bgVCF\b", r"\bGRCh\d+", r"\bbeta-binomial\b", r"\bnaive.Bayes\b", r"\bbootstrap\b", r"\bposterior\b",
 ]
 #: Capital-letter abbreviations a details text may use as they are.
-PLAIN_ABBREVIATIONS = {"BCE", "DNA"}
+PLAIN_ABBREVIATIONS = {"BCE", "DNA", "PLoS"}  # the last a journal's name
 
 
 def sentences(text: str) -> list[str]:
