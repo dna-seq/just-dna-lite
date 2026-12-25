@@ -6,6 +6,7 @@ the real path (`validation.instance`, the worker, `run_annotation`) with planted
 """
 
 import gzip
+import json
 import random
 from pathlib import Path
 
@@ -13,6 +14,7 @@ import polars as pl
 import pytest
 
 from just_dna_pipelines.annotation.resources import get_registered_modules_dir, get_workspace_root
+from just_dna_pipelines.validation import cohorts
 from just_dna_pipelines.validation import phenotype_concordance as v8
 from just_dna_pipelines.validation.instance import Instance, RunRecord
 from just_dna_pipelines.validation.phenotype_concordance import (
@@ -48,7 +50,6 @@ def test_the_mapping_file_names_each_trait_once_and_compares_like_with_like() ->
     ids = [t.id for t in TABLE.traits] + [n.id for n in TABLE.not_testable]
     assert len(ids) == len(set(ids)) and len(TABLE.traits) >= 3
     for trait in TABLE.traits:
-        asked = set(trait.survey.answers.values())
         result = trait.result
         if isinstance(result, GenotypeResult):
             stated = {c for c in result.categories.values() if c is not None}
@@ -57,8 +58,14 @@ def test_the_mapping_file_names_each_trait_once_and_compares_like_with_like() ->
         else:
             stated = {result.below.category, result.above.category}
             assert result.below.value < result.above.value
-        # A category only one side can state could never agree: the survey's and the result's must be the same set.
-        assert stated == asked, f"{trait.id}: the survey states {sorted(asked)}, the result {sorted(stated)}"
+        assert set(trait.survey) <= {cohort.survey_key for cohort, _ in cohorts.COHORTS.values()}, trait.id
+        for key, survey in trait.survey.items():
+            asked = set(survey.answers.values())
+            # A category the survey states and the result never does could never agree. A cohort whose words cover
+            # one end only (an Austrian heading naming brown hair, never red) may state fewer, never others.
+            assert asked <= stated, f"{trait.id}/{key}: the survey states {sorted(asked)}, the result {sorted(stated)}"
+            if key == "pgp_hms":
+                assert asked == stated, f"{trait.id}: the survey states {sorted(asked)}, the result {sorted(stated)}"
         assert trait.rule.strip() and trait.limits.strip()
 
 
@@ -110,6 +117,8 @@ def test_the_registry_id_becomes_the_name_the_store_installs_under() -> None:
     ({}, None, "no survey answer"),
     ({"eye": "", "eye_clinic": "brown"}, "dark", ""),
     ({"eye": "blue", "eye_clinic": "brown"}, "light", ""),
+    ({"eye": "Blue"}, "light", ""),
+    ({"eye": "BROWN+brown"}, "dark", ""),
 ])
 def test_a_survey_answer_becomes_a_category_or_a_reason(row: dict, category: str | None, reason: str) -> None:
     survey = SurveyAnswer(columns=["eye", "eye_clinic"], separator="+", answers={"blue": "light", "gray": "light", "brown": "dark"})
@@ -117,9 +126,26 @@ def test_a_survey_answer_becomes_a_category_or_a_reason(row: dict, category: str
     assert (answer.category, answer.reason) == (category, reason)
 
 
+@pytest.mark.parametrize(("row", "category", "raw", "reason"), [
+    ({"right": "blue", "left": "Blue"}, "light", "blue / Blue", ""),
+    ({"right": "blue", "left": "grey"}, "light", "blue / grey", ""),
+    ({"right": "blue", "left": "brown"}, None, "blue / brown", "survey answer names more than one compared category"),
+    ({"right": "blue", "left": "same as the right one!"}, None, "blue / same as the right one!", "survey answer outside the compared categories"),
+    ({"right": "brown", "left": ""}, "dark", "brown", ""),
+    ({"right": "", "left": ""}, None, "", "no survey answer"),
+])
+def test_an_answer_read_from_every_question_needs_one_category_between_them(row: dict, category: str | None, raw: str, reason: str) -> None:
+    """A right and a left eye: with `read: first` the left eye's brown beside a blue right eye was never seen."""
+    survey = SurveyAnswer(columns=["right", "left"], read="all", answers={"blue": "light", "grey": "light", "brown": "dark"})
+    answer = survey_answer(survey, row)
+    assert (answer.category, answer.raw, answer.reason) == (category, raw, reason)
+    if row == {"right": "blue", "left": "brown"}:
+        assert survey_answer(survey.model_copy(update={"read": "first"}), row).category == "light", "what `first` would say"
+
+
 def test_an_unticked_condition_is_its_own_category_never_an_empty_cell() -> None:
     """The lactose question: 0 is "answered, not ticked"; an empty cell is "never asked"."""
-    survey = next(t for t in TABLE.traits if t.id == "lactase_persistence").survey
+    survey = next(t for t in TABLE.traits if t.id == "lactase_persistence").survey["pgp_hms"]
     assert survey_answer(survey, {"dx_lactose_intolerance": "0"}).category == "not_reported"
     assert survey_answer(survey, {"dx_lactose_intolerance": ""}).category is None
 
@@ -129,11 +155,11 @@ def test_an_unticked_condition_is_its_own_category_never_an_empty_cell() -> None
 MODULE = "test_ns__traits"
 SITES = {"rs1": ("2", 1000, "G", "A"), "rs2": ("16", 500, "C", "T"), "rs3": ("16", 600, "C", "T")}
 ONE = Trait(id="one_site", title="t", rule="r", limits="l",
-            survey=SurveyAnswer(columns=["q"], answers={"yes": "has", "no": "lacks"}),
+            survey={"pgp_hms": SurveyAnswer(columns=["q"], answers={"yes": "has", "no": "lacks"})},
             result=GenotypeResult(kind="genotype", module="test-ns/traits", rsid="rs1",
                                   categories={"A/A": "has", "A/G": None, "G/G": "lacks"}))
 COUNT = Trait(id="two_sites", title="t", rule="r", limits="l",
-              survey=SurveyAnswer(columns=["hair"], answers={"red": "red", "brown": "not_red"}),
+              survey={"pgp_hms": SurveyAnswer(columns=["hair"], answers={"red": "red", "brown": "not_red"})},
               result=AlleleCountResult(kind="allele_count", module="test-ns/traits", at_least=2, met="red", unmet="not_red",
                                        sites=[{"rsid": "rs2", "allele": "T"}, {"rsid": "rs3", "allele": "T"}]))
 
@@ -378,3 +404,164 @@ def test_a_synthetic_cohort_through_the_real_annotation_path_finds_the_planted_d
     assert {p.name: p.stat().st_mtime_ns for p in (tmp_path / "work" / "runs" / v8.USER).iterdir()} == before
     # The checkout's own module list was never written to: the instance keeps its own.
     assert instance.modules_yaml.exists() and str(instance.modules_dir) in instance.modules_yaml.read_text(encoding="utf-8")
+
+
+# --- the cohorts -----------------------------------------------------------------------------------------------------
+
+
+def _touch(folder: Path, *names: str) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        (folder / name).write_bytes(b"")
+
+
+def test_a_cohort_takes_the_callset_named_after_the_person_and_never_a_gvcf(tmp_path: Path) -> None:
+    _touch(tmp_path, "HG002.vcf.gz", "HG002.g.vcf.gz", "HG003_ensembl116.vcf.gz", "HG0031.vcf.gz", "hg004.deepvariant.vcf",
+           "HG005.vcf.gz.tbi", "HG006.g.vcf.gz")
+    files = cohorts.files_by_participant(tmp_path, ["HG002", "HG003", "HG004", "HG005", "HG006", "HG007"])
+    assert {k: v.name if v else None for k, v in files.items()} == {
+        "HG002": "HG002.vcf.gz", "HG003": "HG003_ensembl116.vcf.gz", "HG004": "hg004.deepvariant.vcf",
+        "HG005": None, "HG006": None, "HG007": None}
+    # A code that is the beginning of another's is not that person's file.
+    assert cohorts.files_by_participant(tmp_path, ["HG0031"])["HG0031"].name == "HG0031.vcf.gz"
+    assert cohorts.files_by_participant(tmp_path / "absent", ["HG002"]) == {"HG002": None}
+
+
+def test_two_callsets_of_one_person_are_refused_until_a_samples_table_names_one(tmp_path: Path) -> None:
+    _touch(tmp_path, "uk1.old.vcf.gz", "uk1.new.vcf.gz", "uk2.vcf.gz")
+    with pytest.raises(ValueError, match="uk1 has 2 files.*--samples"):
+        cohorts.files_by_participant(tmp_path, ["uk1", "uk2"])
+    table = tmp_path / "samples.tsv"
+    table.write_text("participant_id\tfile\nuk1\tuk1.new.vcf.gz\nuk2\tnot_there.vcf.gz\n", encoding="utf-8")
+    files = cohorts.files_by_participant(tmp_path, ["uk1", "uk2", "uk3"], table)
+    assert {k: v.name if v else None for k, v in files.items()} == {"uk1": "uk1.new.vcf.gz", "uk2": None, "uk3": None}
+
+
+UK_LISTING = [
+    {"hex_id": "ukB", "data": {"wgs": [{"run_accession": "ERR2"}], "phenotype": [[[
+        {"question": "Sex", "answer": "Female"}, {"question": "Blood Type", "answer": "A-"},
+        {"question": "Hair Colour", "answer": "Brown, a dark mid brown a little grey"},
+        {"question": "Right Eye Colour", "answer": "Blue"}, {"question": "Left Eye Colour", "answer": "blue"}]]]}},
+    {"hex_id": "ukA", "data": {"wgs": [], "phenotype": [None]}},
+    {"hex_id": "ukC", "data": {"phenotype": [[[{"question": "Sex", "answer": "Male"}, {"question": "Blood Type", "answer": "Don't know"},
+                                              {"question": "Hair Colour", "answer": "Black"}, {"question": "Height", "answer": None},
+                                              {"question": "Right Eye Colour", "answer": "brown"},
+                                              {"question": "Left Eye Colour", "answer": "same as the right one!"}]],
+                                            [[{"question": "Sex", "answer": "Male"}]]]}},
+]
+
+
+def test_the_uk_listing_becomes_one_row_of_answers_per_participant(tmp_path: Path) -> None:
+    listing = tmp_path / "all_participants.json"
+    listing.write_text("\n".join(json.dumps(entry) for entry in UK_LISTING) + "\n\n", encoding="utf-8")
+    _touch(tmp_path / "vcf", "ukB.vcf.gz", "ukB.g.vcf.gz", "ukC.ensembl116.vcf.gz")
+    described, people = cohorts.load("pgp_uk", tmp_path)
+    assert described.survey_key == "pgp_uk" and described.terms == cohorts.TERMS_NOT_CHECKED
+    # Everyone in the listing is a person of the cohort, sorted; one without answers has none, not a guess.
+    assert [(p.participant, p.vcf.name if p.vcf else None) for p in people] == [
+        ("ukA", None), ("ukB", "ukB.vcf.gz"), ("ukC", "ukC.ensembl116.vcf.gz")]
+    by = {p.participant: p.survey for p in people}
+    assert by["ukA"] == {} and by["ukC"]["Sex"] == "Male" and "Height" not in by["ukC"]
+    traits = {t.id: t for t in TABLE.traits}
+    read = {(pid, tid): survey_answer(traits[tid].survey["pgp_uk"], by[pid]).category
+            for pid in by for tid in ("sex", "abo_o_blood_group", "eye_colour_blue_brown", "red_hair")}
+    assert read == {
+        ("ukA", "sex"): None, ("ukA", "abo_o_blood_group"): None, ("ukA", "eye_colour_blue_brown"): None, ("ukA", "red_hair"): None,
+        ("ukB", "sex"): "female", ("ukB", "abo_o_blood_group"): "non_O", ("ukB", "eye_colour_blue_brown"): "blue",
+        # A sentence about one's hair is not interpreted: only an answer that is one listed word is read.
+        ("ukB", "red_hair"): None,
+        ("ukC", "sex"): "male", ("ukC", "abo_o_blood_group"): None, ("ukC", "eye_colour_blue_brown"): None, ("ukC", "red_hair"): "not_red"}
+    assert survey_answer(traits["abo_o_blood_group"].survey["pgp_uk"], by["ukC"]).reason == "survey answer outside the compared categories"
+    assert "lactase_persistence" in v8.not_asked(TABLE, "pgp_uk") and v8.not_asked(TABLE, "pgp_hms") == []
+
+
+AUSTRIA_PAGE = """Unser Genom
+PGA 1: Männlich, etwa 50 Jahre alt
+
+Laktose-Toleranz: rs4988235(C;T) braune Augen wahrscheinlich
+PGA2: Weiblich
+Haarfarbe: rs1805007(C;C), rote Haare unwahrscheinlich
+PGA21: Männlich, etwa 25 Jahre alt, braune Haare
+PGA23: Männlich, ca. 25 Jahre alt, volles braunes Haar, keine bekannten Krankheiten oder Allergien, blaue Augen
+PGA24: kein Geschlecht angegeben, rote Haare
+Siehe PGA 1: Männlich ist hier kein Anfang einer Zeile
+"""
+
+
+def test_only_the_heading_line_of_an_austrian_person_is_their_own_answer(tmp_path: Path) -> None:
+    rows = cohorts.genom_austria_answers(AUSTRIA_PAGE)
+    assert {k: {q: a for q, a in v.items() if q != "heading"} for k, v in rows.items()} == {
+        "PGA1": {"Geschlecht": "Männlich"},
+        # The project's reading of a genome under a person's heading (eye and hair lines) is not the person's answer.
+        "PGA2": {"Geschlecht": "Weiblich"},
+        "PGA21": {"Geschlecht": "Männlich", "Haare": "braun"},
+        "PGA23": {"Geschlecht": "Männlich", "Haare": "braun", "Augen": "blau"},
+        "PGA24": {"Haare": "rot"}}
+    assert rows["PGA1"]["heading"] == "Männlich, etwa 50 Jahre alt"
+    (tmp_path / "unser-genom.txt").write_text(AUSTRIA_PAGE, encoding="utf-8")
+    _touch(tmp_path / "vcf", "PGA1.vcf.gz", "PGA21_b37.vcf.gz", "PGA2.g.vcf.gz")
+    described, people = cohorts.load("genom_austria", tmp_path)
+    assert [(p.participant, p.vcf.name if p.vcf else None) for p in people] == [
+        ("PGA1", "PGA1.vcf.gz"), ("PGA2", None), ("PGA21", "PGA21_b37.vcf.gz"), ("PGA23", None), ("PGA24", None)]
+    traits = {t.id: t.survey[described.survey_key] for t in TABLE.traits if described.survey_key in t.survey}
+    by = {p.participant: p.survey for p in people}
+    assert survey_answer(traits["sex"], by["PGA2"]).category == "female"
+    assert survey_answer(traits["red_hair"], by["PGA23"]).category == "not_red"
+    assert survey_answer(traits["red_hair"], by["PGA24"]).category == "red"
+    assert survey_answer(traits["eye_colour_blue_brown"], by["PGA23"]).category == "blue"
+    assert survey_answer(traits["eye_colour_blue_brown"], by["PGA1"]).reason == "no survey answer"
+    assert sorted(v8.not_asked(TABLE, "genom_austria")) == ["abo_o_blood_group", "lactase_persistence"]
+
+
+def test_the_genome_in_a_bottle_people_are_read_with_their_harvard_survey_rows(tmp_path: Path) -> None:
+    survey = tmp_path / "catalog" / "traits.tsv"
+    survey.parent.mkdir()
+    survey.write_text("participant_id\tsex_at_birth\thr_blood_type\tdx_lactose_intolerance\n"
+                      "huAA53E0\t\tB+\t0\nhu38168C\tFemale\tO+\t\nhuFFFFFF\tMale\tA+\t1\n", encoding="utf-8")
+    _touch(tmp_path / "giab_grch38", "HG002.vcf.gz", "HG002.g.vcf.gz", "HG007.vcf.gz", "HG001.vcf.gz")
+    described, people = cohorts.load("giab", tmp_path)
+    assert described.survey_key == "pgp_hms", "their answers are in the Harvard survey's own columns"
+    # HG001 is not a participant of the project, and a Harvard participant who is not one of the six is not read.
+    assert [p.participant for p in people] == sorted(cohorts.GIAB_PARTICIPANTS) == ["HG002", "HG003", "HG004", "HG005", "HG006", "HG007"]
+    by = {p.participant: p for p in people}
+    assert by["HG002"].vcf.name == "HG002.vcf.gz" and by["HG003"].vcf is None and by["HG003"].survey == {}
+    traits = {t.id: t.survey["pgp_hms"] for t in TABLE.traits}
+    assert survey_answer(traits["abo_o_blood_group"], by["HG002"].survey).category == "non_O"
+    assert survey_answer(traits["lactase_persistence"], by["HG002"].survey).category == "not_reported"
+    assert survey_answer(traits["sex"], by["HG002"].survey).reason == "no survey answer"
+    assert survey_answer(traits["sex"], by["HG007"].survey).category == "female"
+
+
+def test_an_unknown_cohort_and_a_cohort_without_its_paths_are_refused(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="unknown cohort 'nowhere'.*pgp_uk"):
+        cohorts.load("nowhere", tmp_path)
+    with pytest.raises(ValueError, match="--data-dir or --survey"):
+        cohorts.load("pgp_uk", None)
+
+
+def test_a_new_cohort_runs_on_synthetic_genomes_and_its_table_names_what_it_was_not_asked(tmp_path: Path) -> None:
+    """The UK cohort end to end without the app: three people, finished runs written here, compared by the UK
+    survey's own questions. Cohort tables carry the cohort's name and terms, and the traits it was not asked."""
+    listing = tmp_path / "all_participants.json"
+    listing.write_text("\n".join(json.dumps(entry) for entry in UK_LISTING) + "\n", encoding="utf-8")
+    _touch(tmp_path / "vcf", "ukB.vcf.gz", "ukC.vcf.gz")
+    described, people = cohorts.load("pgp_uk", tmp_path)
+    instance = Instance(work_dir=tmp_path / "work")
+    _write_module(instance.modules_dir)
+    _write_run(instance, "ukB", {"rs1": ("A/A", "called")}, {})
+    _write_run(instance, "ukC", {"rs1": ("A/A", "called")}, {})
+    eyes = Trait(id="eyes", title="t", rule="r", limits="l",
+                 survey={"pgp_uk": TABLE.traits[2].survey["pgp_uk"], "pgp_hms": TABLE.traits[2].survey["pgp_hms"]},
+                 result=GenotypeResult(kind="genotype", module="test-ns/traits", rsid="rs1",
+                                       categories={"A/A": "brown", "A/G": None, "G/G": "blue"}))
+    asked_elsewhere = ONE   # mapped for the Harvard survey only
+    table = TraitTable(traits=[eyes, asked_elsewhere])
+    results = v8.compare_cohort(table, people, instance, survey_key=described.survey_key)
+    assert [r["module"] for r in results] == ["eyes"] and v8.not_asked(table, "pgp_uk") == ["one_site"]
+    got = _outcomes(results[0])
+    assert got["ukA"][:3] == ("not_assessed", None, "no file on disk")
+    assert got["ukB"][:2] == ("disagrees", "read")           # says blue (both eyes), the row says brown
+    assert got["ukC"][2] == "survey answer outside the compared categories"
+    text = v8.markdown(results, table, f"# V8: {described.title}", [], v8.not_asked(table, "pgp_uk"))
+    assert "Personal Genome Project UK" in text and "no question for: one_site" in text
+    assert "| eyes | ukB | Blue / blue | A/A | read |" in text

@@ -5,18 +5,22 @@
 # A survey value not listed under `answers` is no answer (never a "no"). A genotype mapped to null is a result that
 # does not decide the trait: not assessed, never counted either way.
 #
-# The survey columns are those of the Harvard Personal Genome Project's trait table (participant codes, CC0).
-# `tests/test_phenotype_concordance.py` checks every entry against the modules installed at test time.
-
-survey:
-  participant_column: participant_id
+# `survey` is per cohort (`validation/cohorts.py`, a cohort's `survey_key`), in that cohort's own questions and words:
+#   pgp_hms        the Harvard Personal Genome Project's trait table (also read for the Genome in a Bottle people,
+#                  who are its participants)
+#   pgp_uk         the Personal Genome Project UK's listing; its answers are free text, so only an answer that is
+#                  exactly one of the listed words is read (case ignored), never a sentence interpreted
+#   genom_austria  the German heading line of each person on Genom Austria's page, in word stems
+# A cohort a trait does not name was not asked it. `read: all` reads every listed question and needs one category
+# between them. `tests/test_phenotype_concordance.py` checks every entry against the modules installed at test time.
 
 traits:
   - id: lactase_persistence
     title: Lactase persistence (rs4988235) against self-reported lactose intolerance
     survey:
-      columns: [dx_lactose_intolerance]
-      answers: {"1": intolerant, "0": not_reported}
+      pgp_hms:
+        columns: [dx_lactose_intolerance]
+        answers: {"1": intolerant, "0": not_reported}
     result:
       kind: genotype
       module: just-dna-seq/lactose_tolerance
@@ -35,8 +39,12 @@ traits:
   - id: abo_o_blood_group
     title: ABO blood group O against non-O (rs8176719) against self-reported blood type
     survey:
-      columns: [blood_type, hr_blood_type]
-      answers: {"O+": O, "O-": O, "A+": non_O, "A-": non_O, "B+": non_O, "B-": non_O, "AB+": non_O, "AB-": non_O}
+      pgp_hms:
+        columns: [blood_type, hr_blood_type]
+        answers: {"O+": O, "O-": O, "A+": non_O, "A-": non_O, "B+": non_O, "B-": non_O, "AB+": non_O, "AB-": non_O}
+      pgp_uk:
+        columns: [Blood Type]
+        answers: {"O+": O, "O-": O, "A+": non_O, "A-": non_O, "B+": non_O, "B-": non_O, "AB+": non_O, "AB-": non_O}
     result:
       kind: genotype
       module: just-dna-seq/thrombophilia
@@ -55,9 +63,17 @@ traits:
   - id: eye_colour_blue_brown
     title: Blue against brown eyes (HERC2 rs1129038) against self-reported eye colour
     survey:
-      columns: [eye_color_coded]
-      separator: "+"
-      answers: {blue: blue, gray: blue, brown: brown}
+      pgp_hms:
+        columns: [eye_color_coded]
+        separator: "+"
+        answers: {blue: blue, gray: blue, brown: brown}
+      pgp_uk:
+        columns: [Right Eye Colour, Left Eye Colour]
+        read: all
+        answers: {blue: blue, grey: blue, gray: blue, brown: brown}
+      genom_austria:
+        columns: [Augen]
+        answers: {blau: blue, grau: blue, braun: brown}
     result:
       kind: genotype
       module: just-dna-seq/skin_looks
@@ -75,8 +91,15 @@ traits:
   - id: red_hair
     title: Red hair (two strong MC1R variants) against self-reported hair colour
     survey:
-      columns: [hair_color]
-      answers: {red: red, blonde: not_red, brown: not_red, black: not_red}
+      pgp_hms:
+        columns: [hair_color]
+        answers: {red: red, blonde: not_red, brown: not_red, black: not_red}
+      pgp_uk:
+        columns: [Hair Colour]
+        answers: {red: red, ginger: red, blonde: not_red, blond: not_red, brown: not_red, black: not_red}
+      genom_austria:
+        columns: [Haare]
+        answers: {rot: red, blond: not_red, braun: not_red, schwarz: not_red}
     result:
       kind: allele_count
       module: just-dna-seq/skin_looks
@@ -98,10 +121,17 @@ traits:
       and all four are reference genotypes in most people, which a variant-only file does not list.
 
   - id: sex
-    title: Sex from the share of heterozygous chrX calls against self-reported sex at birth
+    title: Sex from the share of heterozygous chrX calls against self-reported sex
     survey:
-      columns: [sex_at_birth]
-      answers: {Male: male, Female: female}
+      pgp_hms:
+        columns: [sex_at_birth]
+        answers: {Male: male, Female: female}
+      pgp_uk:
+        columns: [Sex]
+        answers: {Male: male, Female: female}
+      genom_austria:
+        columns: [Geschlecht]
+        answers: {Männlich: male, Weiblich: female}
     result:
       kind: sample_qc
       field: chrx_het_share
@@ -111,7 +141,8 @@ traits:
       Exact category. The app shows the heterozygous share of a file's chrX calls as a sex check and names no sex
       itself; here a share under 0.25 is read as male, over 0.40 as female, and between them as undecided.
     limits: >-
-      Sex at birth as answered; the survey's separate gender question is not used. The thresholds are this
+      The Harvard survey's sex at birth as answered (its separate gender question is not used); the UK listing and
+      the Austrian page state one sex. The thresholds are this
       check's, not the app's. A caller that writes a man's single chrX as heterozygous in the pseudoautosomal and
       duplicated stretches raises the share.
 
@@ -134,9 +165,9 @@ not_testable:
   - id: hair_colour_other_than_red
     why: Blond, brown and black are polygenic in the module (hundreds of small effects, never added up); no single result to compare.
   - id: handedness
-    why: Polygenic with tiny effects; no module states a handedness result for a person.
+    why: Polygenic with tiny effects; no module states a handedness result for a person (the UK survey asks it).
   - id: height
-    why: No module reports height; a polygenic score is a rank within a reference panel, not a height.
+    why: No module reports height; a polygenic score is a rank within a reference panel, not a height (the Harvard and UK surveys ask it).
   - id: colour_blindness
     why: Caused mostly by rearrangements of the OPN1LW/OPN1MW gene array on chrX, which a small-variant VCF does not show; no module reads it.
   - id: diseases

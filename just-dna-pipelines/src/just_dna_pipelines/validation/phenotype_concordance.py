@@ -1,12 +1,12 @@
 """V8, results against what people report about themselves (RM17).
 
 V5 to V7 show that a module agrees with other studies and with itself; none shows a report's result matching what
-a person actually has. Here each person of a cohort with a survey (the Harvard Personal Genome Project's public
-participants) is annotated through the app's own path in a private instance (`validation.instance`), the result a
+a person actually has. Here each person of a cohort with a survey (`validation.cohorts`: the Harvard Personal Genome
+Project first; cohorts are never pooled) is annotated through the app's own path in a private instance (`validation.instance`), the result a
 report would show is read from the run's output, and it is compared with the person's own answer.
 
-`phenotype_traits.yaml` is the whole definition of what is compared: per trait the survey column and how an answer
-becomes a category, the module result and how it becomes a category, and the rule in words. Only traits with one
+`phenotype_traits.yaml` is the whole definition of what is compared: per trait and cohort the survey question and how
+an answer becomes a category, the module result and how it becomes a category, and the rule in words. Only traits with one
 clear genetic answer; no disease-risk rows.
 
 Each person and trait is one of three, never forced into two:
@@ -55,9 +55,13 @@ FILE_HAS_NO_RECORD = frozenset({"restoration_off", "no_reference_row", "hard_reg
 class SurveyAnswer(BaseModel):
     """Where a trait's answer is in the survey table and what each value means."""
 
-    columns: list[str] = Field(description="Columns in order of preference; the first one answered is read")
+    columns: list[str] = Field(description="The questions an answer is read from")
+    read: Literal["first", "all"] = Field(
+        "first", description="`first`: the first column answered, in order of preference. `all`: every column "
+        "answered, which must name one category between them (a right and a left eye)")
     separator: Optional[str] = Field(None, description="Splits an answer naming several values")
-    answers: dict[str, str] = Field(description="Survey value to category; a value not listed is no answer")
+    answers: dict[str, str] = Field(description="Survey value to category, compared without regard to case; a "
+                                    "value not listed is no answer")
 
 
 class GenotypeResult(BaseModel):
@@ -105,7 +109,8 @@ TraitResult = Annotated[Union[GenotypeResult, AlleleCountResult, SampleQcResult]
 class Trait(BaseModel):
     id: str
     title: str
-    survey: SurveyAnswer
+    survey: dict[str, SurveyAnswer] = Field(description="Per cohort survey (`cohorts.Cohort.survey_key`): where its "
+                                            "answer is and what each value means. A cohort not named was not asked.")
     result: TraitResult
     rule: str
     limits: str
@@ -116,12 +121,7 @@ class NotTestable(BaseModel):
     why: str
 
 
-class SurveyLayout(BaseModel):
-    participant_column: str = "participant_id"
-
-
 class TraitTable(BaseModel):
-    survey: SurveyLayout = SurveyLayout()
     traits: list[Trait]
     not_testable: list[NotTestable] = []
 
@@ -159,13 +159,16 @@ class Answer:
 
 def survey_answer(survey: SurveyAnswer, row: dict[str, str]) -> Answer:
     """A person's answer as a category, or why there is none. An empty cell is never read as a "no"."""
-    raw = next((row[c].strip() for c in survey.columns if (row.get(c) or "").strip()), "")
-    if not raw:
+    answered = [row[c].strip() for c in survey.columns if (row.get(c) or "").strip()]
+    if not answered:
         return Answer(None, reason="no survey answer")
-    tokens = [t.strip() for t in raw.split(survey.separator)] if survey.separator else [raw]
-    if any(t not in survey.answers for t in tokens):
+    read = answered if survey.read == "all" else answered[:1]
+    raw = " / ".join(dict.fromkeys(read))
+    tokens = [t.strip() for text in read for t in (text.split(survey.separator) if survey.separator else [text])]
+    known = {value.casefold(): category for value, category in survey.answers.items()}
+    if any(t.casefold() not in known for t in tokens):
         return Answer(None, raw, "survey answer outside the compared categories")
-    categories = {survey.answers[t] for t in tokens}
+    categories = {known[t.casefold()] for t in tokens}
     if len(categories) > 1:
         return Answer(None, raw, "survey answer names more than one compared category")
     return Answer(categories.pop(), raw)
@@ -417,7 +420,8 @@ def _with_interval(tally: dict[str, int]) -> dict:
     return {**tally, "wilson_95": list(wilson_interval(tally["agreeing"], tally["n"]))}
 
 
-def compare_trait(trait: Trait, people: list[Person], instance: Instance, modules: ModuleFiles) -> CheckResult:
+def compare_trait(trait: Trait, people: list[Person], instance: Instance, modules: ModuleFiles,
+                  survey_key: str = "pgp_hms") -> CheckResult:
     """One trait over the cohort.
 
     `n`, `agreeing` and `disagreeing` count results read from the file only. `extra` carries what must be read
@@ -430,7 +434,7 @@ def compare_trait(trait: Trait, people: list[Person], instance: Instance, module
     asked = with_result = added = 0
     rows = []
     for person in people:
-        answer = survey_answer(trait.survey, person.survey)
+        answer = survey_answer(trait.survey[survey_key], person.survey)
         row = {"participant": person.participant, "survey": answer.raw, "survey_category": answer.category}
         rows.append(row)
         if person.vcf is None:
@@ -486,13 +490,21 @@ def compare_trait(trait: Trait, people: list[Person], instance: Instance, module
     return result
 
 
-def compare_cohort(table: TraitTable, people: list[Person], instance: Instance, trait_ids: Optional[list[str]] = None) -> list[dict]:
+def compare_cohort(table: TraitTable, people: list[Person], instance: Instance, trait_ids: Optional[list[str]] = None,
+                   survey_key: str = "pgp_hms") -> list[dict]:
+    """Every trait this cohort's survey asked (`not_asked` names the others), each over the whole cohort."""
     known = {t.id for t in table.traits}
     unknown = sorted(set(trait_ids or []) - known)
     if unknown:
         raise ValueError(f"unknown trait(s): {', '.join(unknown)}; known: {', '.join(sorted(known))}")
     modules = ModuleFiles(instance.modules_dir)
-    return [compare_trait(t, people, instance, modules).as_dict() for t in table.traits if not trait_ids or t.id in trait_ids]
+    return [compare_trait(t, people, instance, modules, survey_key).as_dict() for t in table.traits
+            if survey_key in t.survey and (not trait_ids or t.id in trait_ids)]
+
+
+def not_asked(table: TraitTable, survey_key: str) -> list[str]:
+    """The traits a cohort's survey has no question for: left out of its tables, and said so."""
+    return [t.id for t in table.traits if survey_key not in t.survey]
 
 
 # --- the written result ---------------------------------------------------------------------------------------------
@@ -524,7 +536,7 @@ def facet_summary(people: list[Person], instance: Instance) -> list[dict]:
             for k, n in sorted(groups.items())]
 
 
-def markdown(results: list[dict], table: TraitTable, header: str, files: list[dict]) -> str:
+def markdown(results: list[dict], table: TraitTable, header: str, files: list[dict], unasked: Optional[list[str]] = None) -> str:
     """The table a reader checks by hand: both numbers per trait, the reasons, every disagreement, the limits."""
     lines = [header.rstrip(), "", "## How many got a result, and how many of those matched", "",
              "| trait | people answered | got a result | read: agree / n | Wilson 95% | inferred: agree / n | not assessed |",
@@ -559,6 +571,8 @@ def markdown(results: list[dict], table: TraitTable, header: str, files: list[di
     lines += ["", "## What is compared", ""]
     for r in results:
         lines += [f"### {r['module']}: {r['title']}", "", f"Rule: {r['rule']}", "", f"Limits: {r['limits']}", ""]
+    if unasked:
+        lines += ["## Not asked in this cohort", "", f"This cohort's survey has no question for: {', '.join(unasked)}.", ""]
     lines += ["## Not testable with these modules", ""]
     lines += [f"- **{n.id}**: {' '.join(n.why.split())}" for n in table.not_testable]
     if files:

@@ -118,11 +118,12 @@ def validate_module_command(
 
 @app.command("validate-phenotypes")
 def validate_phenotypes_command(
-    data_dir: Path = typer.Option(..., "--data-dir", help="The cohort's folder: catalog/traits.tsv (the survey), cohort43.tsv (participant and file) and cohort43/ (the VCFs), unless the three options below say otherwise."),
+    data_dir: Optional[Path] = typer.Option(None, "--data-dir", help="The cohort's folder; the survey, the samples table and the VCF folder are looked for under it at the cohort's usual names (pgp_hms: catalog/traits.tsv, cohort43.tsv, cohort43/) unless the three options below say otherwise."),
+    cohort: str = typer.Option("pgp_hms", "--cohort", help="Which cohort's survey and files to read: pgp_hms (Harvard Personal Genome Project), giab (HG002 to HG007, with their Harvard survey rows), pgp_uk (the UK project's listing), genom_austria (the page's heading lines). One run reads one cohort; cohorts are never pooled."),
     work_dir: Path = typer.Option(..., "--work-dir", help="Where the private instance, the run records and the logs go; a second run with the same folder skips people already annotated."),
-    survey: Optional[Path] = typer.Option(None, "--survey", help="The survey table (tab-separated, one row per participant). Default: DATA_DIR/catalog/traits.tsv."),
-    samples: Optional[Path] = typer.Option(None, "--samples", help="Participant to file (tab-separated: the participant column and `file` or `keepweb_url`). Default: DATA_DIR/cohort43.tsv."),
-    vcf_dir: Optional[Path] = typer.Option(None, "--vcf-dir", help="The folder of VCFs. Default: DATA_DIR/cohort43."),
+    survey: Optional[Path] = typer.Option(None, "--survey", help="The survey source, in the cohort's own form (pgp_hms, giab: the Harvard trait table; pgp_uk: the listing, one JSON object per line; genom_austria: the page as text)."),
+    samples: Optional[Path] = typer.Option(None, "--samples", help="Participant to file (tab-separated: `participant_id` and `file`, or for pgp_hms `keepweb_url`). Without one, giab, pgp_uk and genom_austria take the VCF named after the participant (never a g.VCF)."),
+    vcf_dir: Optional[Path] = typer.Option(None, "--vcf-dir", help="The folder of VCFs."),
     traits: Optional[str] = typer.Option(None, "--traits", help="Comma-separated trait ids to compare; default: every trait of the mapping file."),
     traits_file: Optional[Path] = typer.Option(None, "--traits-file", help="Another mapping file than the shipped validation/phenotype_traits.yaml."),
     modules_from: Optional[Path] = typer.Option(None, "--modules-from", help="A folder of installed modules to copy into the instance; default: install the default modules from the module store."),
@@ -142,6 +143,7 @@ def validate_phenotypes_command(
     many of those matched, with a Wilson 95% interval; results the app inferred are counted apart, and a sensitivity
     analysis (absent positions read as reference) is reported in its own table. Self-report, small n, simple traits.
     """
+    from just_dna_pipelines.validation import cohorts
     from just_dna_pipelines.validation import phenotype_concordance as v8
     from just_dna_pipelines.validation.instance import Instance, write_json
 
@@ -154,12 +156,13 @@ def validate_phenotypes_command(
     if prepare:
         console.print(f"Instance ready at {instance.root}: {len(installed)} modules.")
         raise typer.Exit(0)
-    people = v8.load_cohort(survey or data_dir / "catalog" / "traits.tsv", samples or data_dir / "cohort43.tsv",
-                            vcf_dir or data_dir / "cohort43", table.survey.participant_column)
+    described, people = cohorts.load(cohort, data_dir, survey, samples, vcf_dir)
     people = people[:limit] if limit else people
     if not no_run:
         v8.run_cohort(v8.shard_of(people, shard), instance, [m for m in table.modules() if m in installed], rerun=rerun)
-    results = v8.compare_cohort(table, people, instance, [t.strip() for t in traits.split(",")] if traits else None)
+    results = v8.compare_cohort(table, people, instance, [t.strip() for t in traits.split(",")] if traits else None,
+                                described.survey_key)
+    unasked = v8.not_asked(table, described.survey_key)
     out = Table("trait", "answered", "got a result", "read: agree / n", "Wilson 95%", "inferred: agree / n",
                 "if absent = reference: agree / n", "not assessed")
     for r in results:
@@ -171,13 +174,17 @@ def validate_phenotypes_command(
     console.print(out)
     files = v8.facet_summary(people, instance)
     if json_out is not None:
-        write_json(json_out, {"check": v8.CHECK, "files": files, "results": results,
+        write_json(json_out, {"check": v8.CHECK, "cohort": described.model_dump(exclude={"survey_default", "vcf_default", "samples_default"}),
+                              "people": len(people), "people_with_file": sum(p.vcf is not None for p in people),
+                              "files": files, "results": results, "not_asked": unasked,
                               "not_testable": [n.model_dump() for n in table.not_testable]})
     if md_out is not None:
-        header = (f"# {v8.CHECK}\n\n{len([p for p in people if p.vcf is not None])} people with a file, "
-                  f"{len(results)} traits. Self-reported answers; small numbers; simple traits only.")
+        header = (f"# {v8.CHECK}: {described.title}\n\n{len(people)} people in the cohort, "
+                  f"{sum(p.vcf is not None for p in people)} with a file; {len(results)} traits. Self-reported "
+                  f"answers; small numbers; simple traits only. Cohorts are reported apart and never pooled.\n\n"
+                  f"- Survey: {described.source}\n- Files: {described.files}\n- Terms: {described.terms}")
         md_out.parent.mkdir(parents=True, exist_ok=True)
-        md_out.write_text(v8.markdown(results, table, header, files), encoding="utf-8")
+        md_out.write_text(v8.markdown(results, table, header, files, unasked), encoding="utf-8")
     raise typer.Exit(0)
 
 
