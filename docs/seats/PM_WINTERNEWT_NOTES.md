@@ -16,9 +16,9 @@ side's lead builds the adoption.
   and sends commit and test per row with the landing. If the stores slip, main stays on 0.13 and that is the fallback.
 - **Their review is back** (654978853): safe to land with the version raise, three small faults (each loses a call) being fixed. Rows
   5, 6 and 7 are left out; no module on either store needs them (checked 2026-12-25, in the ledger).
-- **This seat's read of their code** (3c1d09c) crossed that verdict and is unanswered: merged with main, a dog module is refused on
-  its own build (row 4, ran on the merged `species.py`); an open-position row that cannot be read is only logged (row 11, read
-  only). Before closing rows 4 and 11, check both were answered.
+- **This seat's two findings on that code are accepted** (654982769) and go in before it lands: the dog's build answered by
+  `species_assemblies.analysis_build`, main's skip rule kept (row 4); a gene with an unreadable open row not assessed (row 11).
+  Look for both in the landing before closing rows 4 and 11. Their corrected commits were delayed; the branch agent restarted 12:10.
 - Conditions 1 to 7 met on 0.13 (#54 and #55 run again by this seat on 2dcdb1d).
 - 8, [#58](https://github.com/dna-seq/just-dna-lite/issues/58): just-prs 0.12.6 is on PyPI, so it can land.
 - 9, the ledger rows needed on the day; 10, a first start against the moved stores and the installers tried again.
