@@ -2112,7 +2112,30 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
 Four models read a sample's ancestry (RM23; what each answer means and how it was measured:
 [docs/ANCESTRY.md](docs/ANCESTRY.md)). `ancestry/models.py` is the list, one `AncestryModel` entry each (title,
 description, kind `population` or `mixture`, groups with a reader's name, reference, artefacts with size and
-SHA-256, caveats); a new model is an entry plus its function in `compute.RUNNERS`.
+SHA-256, caveats); a new model is an entry plus its function in `compute.RUNNERS`. Each group also has a
+`short_name` (at most 30 characters, a list row's words; left out, the name) and `lat` / `lon` (the fine model's
+sampling places from the IGSR population table, `models.FINE_COORDINATES` with its three rules; null for every
+group that is not a place and for a sample collected in another country than its name describes), and each model
+a `headline` (at most 160 characters, the sentence that stays visible when its text folds): it must be one of the
+caveats word for word (the entry's validator), the first by convention, so write it once as a constant; for the
+two mixtures it is the `reading` every result carries (`MIXTURE_READING`, `ANCIENT_READING`).
+Results' `ranked` and `shares` rows carry `short_name`.
+
+- **A published file is downloaded on a model's first run, never by the API's process.** `Artefact.published`
+  (`repo_id`, `revision`, `path`; `models.published_as`) says where a file lies in the public dataset
+  `just-dna-seq/ancestry-models` at one pinned commit (`PUBLISHED_REVISION`); None is "published nowhere" (the
+  ancient panel, installed with `install-artefact`). `artefacts.fetch(model)` reads each missing file with
+  `HfFileSystem.get` to a temporary name, checks size and SHA-256 against the entry and only then moves it into
+  the cache; a mismatch raises `ArtefactMismatch` and removes the partial file, a failed download raises
+  `FetchFailed`. `run_models(fetch_missing=True)` calls it; only `pipelines ancestry run` and
+  `lite_mcp.ancestry_worker` pass that, and a failure there is `not_assessed` with the reason, not stored.
+  `artefacts.is_downloadable` (not installed, every missing file published) is served as `downloadable` beside
+  `installed` in the listing and in each model's state, and `can_run` (either) is what `ancestry_ops` asks before
+  it starts a job. **Publishing a changed file means moving `PUBLISHED_REVISION` with the entry's size and hash**;
+  a version bump that leaves the bytes alone (gnomad_mixture 2) needs nothing. `pipelines ancestry fetch [MODEL...]`
+  fetches ahead of time. A test that runs a worker or `run_models(fetch_missing=True)` puts a stand-in in place of
+  `artefacts.HfFileSystem` (`tests/test_api_ancestry.py`'s `Hub`, `just-dna-pipelines/tests/test_ancestry_fetch.py`),
+  and one that spawns a real worker asks only for a model published nowhere: the child reads the real registry.
 
 - **`superpopulation`** is `sample_ancestry.sample_ancestry` itself, reshaped (`compute.run_superpopulation`): the
   reports' call and its `sample_ancestry.json` are unchanged. It measures no distance, so its `distance` and

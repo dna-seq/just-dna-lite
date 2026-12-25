@@ -66,7 +66,7 @@ The genome is fitted as a mixture of eight of gnomAD v4.1's genetic-ancestry gro
 Admixed American, Ashkenazi Jewish, East Asian, Finnish, Middle Eastern, non-Finnish European, South Asian), from
 the allele frequency gnomAD publishes for each group at 250,292 markers. A result lists the groups by share.
 
-**A share is "like gnomAD's group X", never evidence of that ancestry.** This sentence is in the model's
+**A share is "like gnomAD's group" of that name, never evidence of ancestors from that group.** This sentence is in the model's
 `caveats`, in every group's name ("like gnomAD's Finnish group") and in every result (`reading`), and has to be
 shown wherever a mixture is shown. The reasons:
 
@@ -242,15 +242,52 @@ starting. The older copies without a facet record took 44 to 65 s (the mixture 2
 The ancient mixture alone, on the login node at low priority: 18 seconds from start to result for each genome, 2 to
 3 seconds of it the model with its 200 bootstrap draws.
 
+## Names, places and the one sentence that stays visible
+
+Each group of a model carries a `short_name` for a list row ("North-western European", "Tuscan", "Ashkenazi",
+"Hunter-gatherers") beside its long `name`, and each model a `headline`, the one caveat that stays in view when
+its text is folded: for the continental group and the nearest populations that the answer names reference people
+and not where ancestors lived, for the gnomAD mixture that a share means "like gnomAD's group", for the ancient
+mixture that the shares describe populations of 5,000 to 9,000 years ago.
+
+Only the fine model's groups are places, so only they carry `lat` and `lon` (`models.FINE_COORDINATES`). The
+numbers are the International Genome Sample Resource's population table
+(https://www.internationalgenome.org/data-portal/population, read 2026-12-25), which lists the 1000 Genomes
+sampling places and the HGDP panel's sampling coordinates. They are copied as given, also where the table is
+coarse (it puts the Colombians of Medellin at Bogota, the Tuscans north of Rome, the Esan at Abuja). Where a label
+is not one row of that table:
+
+- a label that merges a 1000 Genomes and an HGDP sample of one people (YRI, JPT, TSI, CDX) has the mean of the two;
+- `CEU_GBR` has GBR's place: the CEU people were sampled in Utah, which is not where the label's people live;
+- a sample collected in another country than its name describes has none (GIH in Houston, ITU and STU in the
+  United Kingdom, MXL in Los Angeles): a marker at the collection place would mislead, and the table gives no
+  coordinate for the place the name describes. ACB (Barbados) and ASW (the south-west of the United States) keep
+  theirs, since their names describe the people of that place.
+
+The continental groups, gnomAD's groups and the ancient sources have no coordinates: none of them is a place.
+
 ## Files a run needs
 
-A model's files live under `<JUST_DNA_PIPELINES_CACHE_DIR>/ancestry/<model id>/`. **The two files are published** as a public dataset, https://huggingface.co/datasets/just-dna-seq/ancestry-models
-(since 2026-12-24), **but the app does not download them yet**: until it does, an install adds each by hand with
-`pipelines ancestry install-artefact`, and a model whose file is missing is "not installed on this machine"
-everywhere (the CLI's `models`, the API's `installed` and `not_installed` status, a run's reason).
+A model's files live under `<JUST_DNA_PIPELINES_CACHE_DIR>/ancestry/<model id>/`. **Two of the three files are
+published** as a public dataset, https://huggingface.co/datasets/just-dna-seq/ancestry-models (since 2026-12-24),
+as `<model id>/<filename>`: `fine_population.npz` and `gnomad_aims.parquet`. **A run downloads a published file
+that is missing**, so a fresh install's first run works: the command line's `run` and the worker of an `ancestry`
+job fetch it before the model runs; the HTTP API's own process never downloads. `pipelines ancestry fetch` does the
+same ahead of time. The ancient panel is not published yet and is installed from a copy.
+
+A download reads the file at the commit the registry pins (`models.PUBLISHED_REVISION`), to a temporary name,
+and moves it into place only when its size and SHA-256 are the registry's. A file that is not the registered one
+is refused and removed. Without a network the model is `not_assessed` for that run with the reason, nothing is
+stored for it, the other models go on, and the next run tries again.
+
+While a file is missing, the model's state is `not_installed` everywhere (the CLI's `models`, the API's listing
+and a sample's state, a run's reason). `downloadable` beside it says a run will fetch the file ("is downloaded on
+its first run"), so a page can still offer the run; for a file published nowhere the reason names
+`install-artefact`.
 
 ```bash
-uv run pipelines ancestry models                                   # what is installed
+uv run pipelines ancestry models                                   # what is installed, and what a run downloads
+uv run pipelines ancestry fetch [MODEL...]                         # download published files now (all by default)
 uv run pipelines ancestry install-artefact gnomad_mixture PATH     # copy a file in, checked against its SHA-256
 uv run pipelines ancestry build-fine-model                         # build fine_population.npz from the panel
 uv run pipelines ancestry build-ancient-panel AADR_DIR             # build ancient_panel.parquet from the AADR
@@ -273,8 +310,11 @@ prints what the lift dropped, the people per source, and the file's size and has
 the registry's. The rebuild on 2026-12-24 gave the registered file byte for byte (the parquet writer's version is
 part of that; another polars may write other bytes for the same table).
 
-`install-artefact` accepts a file only when its hash is the registry entry's (`ancestry/models.py`), and a run
-checks the hash again before reading it.
+`install-artefact` and `fetch` accept a file only when its hash is the registry entry's (`ancestry/models.py`),
+and a run checks the hash again before reading it. **A file's published bytes and the registry's must stay one**:
+whoever publishes a changed or new file moves `PUBLISHED_REVISION` to the commit that holds it, with the entry's
+size and hash. `gnomad_mixture` version 2 changed which markers a run reads, not the table, so the published
+`gnomad_aims.parquet` is still the registered file.
 
 `build-fine-model` writes the same bytes each time on one machine (fixed entry order and dates in the archive). It
 takes its two measured constants, the temperature (0.447) and the distance threshold (7.68), from
@@ -282,9 +322,10 @@ takes its two measured constants, the temperature (0.447) and the distance thres
 library may round a last digit differently and give another hash, which the command reports; the registered file
 is the one built here.
 
-To publish: these three files, 10.9 MB together. Before that, the licence of each as a derived file needs a look
-(the HGDP + 1000 Genomes callset as gnomAD and the PGS Catalog release it; gnomAD's allele frequencies). The fine
-model's file holds each panel person's position on 30 axes and their population, no genotypes and no identifiers.
+Still to publish: the ancient panel (1.4 MB); its registry entry then gains `published` and the pinned revision
+moves. The licence of the two published files as derived files has not been reviewed (the HGDP + 1000 Genomes
+callset as gnomAD and the PGS Catalog release it; gnomAD's allele frequencies). The fine model's file holds each
+panel person's position on 30 axes and their population, no genotypes and no identifiers.
 
 The ancient panel holds allele counts of three groups of people and nothing of any one person. The AADR's
 Dataverse release (doi:10.7910/DVN/FFIDCW) is CC0 1.0 by its DataCite record; the Dataverse page itself could not
@@ -299,6 +340,7 @@ not done.
 ```bash
 uv run pipelines ancestry run SAMPLE_DIR                       # every model; results kept in SAMPLE_DIR/ancestry.json
 uv run pipelines ancestry run SAMPLE_DIR -m gnomad_mixture --intervals
+uv run pipelines ancestry fetch                                # the published files, ahead of the first run
 uv run pipelines ancestry run SAMPLE_DIR -m ancient_mixture    # always with its intervals
 uv run pipelines ancestry show SAMPLE_DIR [--json]             # what is stored; computes nothing
 uv run pipelines ancestry simulate-mixture --markers TABLE     # the mixture's error on simulated people
@@ -320,7 +362,8 @@ Beside the sample, one record per model:
 
 `status` is `computed` or `not_assessed` (with `reason`). A population model's `result`:
 
-- `ranked`: `[{label, name, probability}]`, most probable first;
+- `ranked`: `[{label, name, short_name, probability}]`, most probable first (`short_name` is the registry's few
+  words for a list row; a result stored before 2026-12-25 has none, and a reader takes it from the listing);
 - `broad_group` (and `broad_group_name`, `broad_groups: [{group, name, probability}]` for the fine model);
 - `distance`, `distance_threshold`, `close_to_panel` (`null` for `superpopulation`, which measures no distance);
 - `note` (the "not close" sentence when it applies), `sites` (panel, used, observed, absent read as reference,
@@ -328,7 +371,8 @@ Beside the sample, one record per model:
 
 A mixture's `result`:
 
-- `shares`: `[{group, name, share, low, high}]`, largest first; `low` and `high` are `null` without intervals;
+- `shares`: `[{group, name, short_name, share, low, high}]`, largest first; `low` and `high` are `null` without
+  intervals;
 - `markers`: `in_table`, `used`, `called`, `restored`, `absent`, `unreadable`, and how the hard-to-read regions
   were handled: `hard_region_mask` (`true` the map was used, `false` it could not be loaded and `note` says so,
   `null` nothing was restored) and `left_out_in_hard_regions` (markers the file lists inside them, not used);
@@ -345,8 +389,8 @@ can say how far outside, and has no number to show by mistake. It is the one `no
 
 | Route | Answer |
 |---|---|
-| `GET /api/ancestry/models` | `[{id, title, description, kind, version, groups: [{id, name}], caveats, installed, reference: {name, licence, source}, artefacts}]` |
-| `GET /api/samples/{user}/{sample}/ancestry` | `{species_refusal, models: [{id, status, reason, computed_at, stale, result}]}` |
+| `GET /api/ancestry/models` | `[{id, title, description, kind, version, groups: [{id, name, short_name, region, lat, lon}], caveats, headline, installed, downloadable, reference: {name, licence, source}, artefacts: [{filename, size_bytes, sha256, description, published}]}]` |
+| `GET /api/samples/{user}/{sample}/ancestry` | `{species_refusal, models: [{id, status, reason, computed_at, stale, downloadable, result}]}` |
 | `POST /api/samples/{user}/{sample}/ancestry` | body `{models: [id], intervals}`; 202 with a job of kind `ancestry` |
 | `GET /api/users/{user}/cohorts/{cohort_id}/ancestry` | `{cohort_id, members: [{sample_id, species_refusal, models}]}`, in member order |
 | `POST /api/users/{user}/cohorts/{cohort_id}/ancestry` | the same body; one job over all members |
@@ -355,21 +399,32 @@ can say how far outside, and has no number to show by mistake. It is the one `no
   says when the sample is not prepared yet) or `not_installed` (its file is not on this machine). `stale` is true
   when what is stored is of another normalized file or another version of the model; the stored result is still
   served.
+- `downloadable` (in the listing and in each model's state) is true when the model is not installed and every
+  file it lacks is published: a run's worker downloads them first, so the run can be offered, and the
+  `not_installed` reason then reads "is downloaded on its first run". It is false once the files are here, and
+  for a model that lacks a file published nowhere. `installed || downloadable` is "a run can be started".
+- A group's `short_name` is a few words for a list row or a map label (at most 30 characters; `name` stays the
+  long one), `lat` and `lon` its sampling place in degrees or `null`, `region` its broad group or `null`.
+  `headline` is the one sentence to keep visible when a model's text folds (at most 160 characters): it is
+  `caveats[0]` word for word, and for the two mixtures also every result's `reading`.
 - Reading computes nothing. A sample of another species answers 200 with `species_refusal` set and every model
   `not_assessed`; nothing stored for it is shown.
-- A run with no `models` runs every installed model. An unknown model id, a named model that is not installed and
-  a sample that is not prepared are 400; a run for a sample of another species is 409; on the public demo every
+- A run with no `models` runs every model that is installed or downloadable. An unknown model id, a named model
+  that is neither and a sample that is not prepared are 400; a run for a sample of another species is 409; on the public demo every
   run is 403 and only the `public` user is read.
 - The job is the MCP's kind of job (`/api/jobs/{id}`, its events): one entry per sample. In a cohort's job a
   member of another species or one not prepared is `skipped` with the reason, a member that fails says why, and
   the others go on; the job is then `partial`. A model that gave no answer for a member is named in that member's
   entry (`not assessed: model (reason)`) and also makes the job `partial`.
-- The worker is `python -m just_dna_pipelines.lite_mcp.ancestry_worker`; nothing is computed in the API's process.
+- The worker is `python -m just_dna_pipelines.lite_mcp.ancestry_worker`; nothing is computed in the API's process,
+  and nothing is downloaded there: the worker fetches a missing published file before it runs the model. A
+  download that fails leaves that model unanswered for the member (`not assessed: model (reason)`, job `partial`).
 
 ## Not done
 
 - The MCP server has no ancestry tools.
-- The published files are not fetched by the app yet; an install has them only after `install-artefact`.
+- The ancient panel is not published; an install has it only after `install-artefact`. The new UI does not read
+  `downloadable` yet, so it offers no run for a model whose file is still to be downloaded.
 - The fine model on a file made unlike the panel's (another caller, an exome, a chip) is not measured, nor is the
   mixture on real people of known ancestry.
 - The `1000g` panel, the X chromosome and GRCh37 files are not read by these models.
