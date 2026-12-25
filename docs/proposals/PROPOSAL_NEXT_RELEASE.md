@@ -31,6 +31,10 @@ Holds everything on main at the cut. For a reader of the release notes, that is 
    They can be built before any tag: `release.yml` started by hand on `main` (`workflow_dispatch`) builds all three as
    downloads of that run, and its publishing job runs on a `v` tag only. The workflow last ran for v0.3.26. (Corrected
    2026-12-25: this line said a tag builds them.)
+   **First trial build, 2026-12-25** ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51705485516)): Windows
+   built. The Intel Mac job was cancelled before it started, because GitHub no longer supports the `macos-14` machine it
+   asks for. The publishing job needs all three builds, so a tag would publish nothing until that is changed. The Apple
+   Silicon build was still queued. No Mac to try an installer on is known on winternewt's side.
 3. **Release notes in plain words.** There is no changelog, and GitHub's list of pull requests would miss nearly all of
    this work.
 
@@ -66,6 +70,6 @@ January, and puts 1,270 commits and a contract change in front of users together
 ## Open, for the leads
 
 1. Who claims release 1's three conditions? First claim wins (D4). `lead-winternewt` claimed 1 and 3 on 2026-12-25;
-   2 is unclaimed.
+   it also started 2's trial build.
 2. Can an installed app tell its user to update when the store refuses it? Main words the refusal
    (`describe_contract_mismatch`); whether a home user learns what to do from it is not checked.

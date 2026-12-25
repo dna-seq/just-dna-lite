@@ -17,8 +17,9 @@ v0.1.412.
 
 - **The next just-dna-lite release.** Proposed 2026-12-25 in `docs/proposals/PROPOSAL_NEXT_RELEASE.md`: one now on
   format 0.13, one when the stores move to 0.14. lead-winternewt agrees to the split and claimed conditions 1
-  (green main) and 3 (release notes), 654862680. Condition 2, the installer check, is unclaimed: a hand-started
-  `release.yml` builds them without publishing. The other side's answer is still out. The publish is an owner's act,
+  (green main) and 3 (release notes), 654862680. Condition 2, the installers: the lead started a trial
+  build (run 51705485516); Windows built, the Intel Mac job cannot run on `macos-14` any more and blocks publishing
+  until changed; no Mac is known on this side, and Windows needs the person to reboot october into it. The other side's answer is still out. The publish is an owner's act,
   asked of the person only when all three are met.
 - **The 0.14 adoption** (format, compiler, enricher 0.14 with registry 0.44): ledgers opened as drafts,
   `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`. Unclaimed by either
@@ -36,9 +37,9 @@ Format 0.12 and 0.13, registry 0.42 and 0.43: every row filled by lead-winternew
 - **The strategy interview**: the first question, whom the app serves first, is desk
   [#1007](https://github.com/fogbank-isles/desk/issues/1007) (2026-12-25; default: people reading their own genome).
   `docs/STRATEGY.md` starts from the answer, or on the default marked as unconfirmed.
-- **First three surveys**, not started, held on two things: a private repository to push
-  them to (none exists for this repository; asked of the seat-builder and the secretary, 2026-12-25), and october's disk
-  load (about 190 at 03:00 CET that night). They are: OpenCRAVAT, PharmCAT, Personal-Genome-Pipeline. Start from the
+- **First three surveys**, not started, held on october's load only (about 210 at 03:07 CET,
+  2026-12-25). They are pushed to the private fogbank-isles/agent-seat-blueprints, branch
+  `just-dna-lite/pm-winternewt/surveys` (654865679). They are: OpenCRAVAT, PharmCAT, Personal-Genome-Pipeline. Start from the
   paper's Table S7 (`docs/manuscript/v0.8/`), read 2026-10-10. `docs/LANDSCAPE.md` starts with the first.
 
 ## Dream
