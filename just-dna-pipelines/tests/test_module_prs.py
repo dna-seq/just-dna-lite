@@ -220,3 +220,26 @@ def test_a_score_carries_the_modules_note_and_its_rating_only_when_assessed() ->
     assert first["note"] == "Tested in 9,320 Europeans" and first["trait_efo_ids"] == ["EFO_1"]
     assert first["quality_text"].startswith("Moderate: ") and second["note"] == "" == second["quality_text"]
     assert module_prs.quality_text("Untold") == "Untold" and module_prs.quality_text(None) == ""
+
+
+@pytest.mark.parametrize("covariates, opens, says", [
+    ("age, sex, UKB array type, Genotype PCs", "Not known for the score alone", "each person's age and sex"),
+    ("Sex,birthYear,genotyping.array,PC1", "Not known for the score alone", "each person's age and sex"),
+    ("sex", "Not known for the score alone", "each person's sex."),
+    ("PC1-10", "Not known for the score alone", "other facts about each person"),       # "PC1-10" is neither
+    (None, "High: ", "does not say whether"), ("0", "High: ", "does not say whether"), ("-", "High: ", "does not say whether"),
+])
+def test_a_high_rating_says_what_else_the_published_test_used(tmp_path, monkeypatch, covariates, opens, says) -> None:
+    """Glaucoma's PGS001322 read "a published test shows it separates people well" on a test that also used age and
+    sex (0.70; 0.60 without them): the module seat, 2026-12-25."""
+    monkeypatch.setattr(module_prs, "resolve_cache_dir", lambda: tmp_path)
+    assert module_prs.published_test_covariates() == {}                                   # no table: not a failure
+    table = tmp_path / module_prs.BEST_PERFORMANCE
+    table.parent.mkdir(parents=True)
+    pl.DataFrame({"pgs_id": ["PGS000001"], "covariates": [covariates]}, schema={"pgs_id": pl.String, "covariates": pl.String}
+                 ).write_parquet(table)
+    declared = module_prs.declared_scores(pl.DataFrame({"pgs_id": ["PGS000001"], "trait_efo_id": ["EFO_1"]}))
+    [row] = module_prs.module_prs_view(declared, [{"pgs_id": "PGS000001", "percentile": 60.0, "quality_label": "High"}],
+                                       "EUR", covariates=module_prs.published_test_covariates())
+    assert row["quality_text"].startswith(opens) and says in row["quality_text"]
+    assert "Moderate" in module_prs.quality_text("Moderate", covariates)                  # another rating is not touched
