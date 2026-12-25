@@ -734,6 +734,9 @@ def test_a_report_on_a_file_naming_no_build_says_why_nothing_was_inferred(
     text = " ".join(html.split())
     assert (f"1: {report_logic.BUILD_UNKNOWN_REASON_TEXT}." in text) is not named_build
     assert (f"1: {report_logic.COVERAGE_REASON_TEXT['restoration_off']}." in text) is named_build
+    # Issue 57: such a report opens on the warning that a GRCh37 file read so lists variants the person lacks.
+    assert ('class="build-unknown-text"' in html) is not named_build
+    assert ("dozens of disease-causing variants you do not have" in text) is not named_build
 
 
 def test_a_persons_row_has_a_look_it_up_line_only_where_a_link_can_be_built(

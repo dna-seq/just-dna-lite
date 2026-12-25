@@ -937,6 +937,7 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
 .files-mismatch { border: 1px solid #a02c2c; background: rgba(219, 40, 40, 0.08); border-radius: 6px; padding: 0.6rem 0.9rem; margin: 0.6rem 0 1rem; }
 .files-mismatch p { margin: 0.2rem 0; }
 .files-mismatch-label { color: #912d2b; }
+.build-unknown-text { border: 1px solid #a02c2c; background: rgba(219, 40, 40, 0.08); border-radius: 6px; padding: 0.6rem 0.9rem; margin: 0.4rem 0 1rem; }
 /* A pair whose family labels and DNA estimate disagree (`compare_report.relatedness`). */
 .relatedness-disagrees td { background: rgba(219, 40, 40, 0.08); }
 .relatedness-table td { white-space: normal; overflow-wrap: anywhere; }
@@ -2850,6 +2851,14 @@ window.addEventListener("scroll", function() {
 {% macro glance_rsid(f) %}{% if f.rsid_url %}<a href="{{ f.rsid_url }}" target="_blank" rel="noopener" title="dbSNP: {{ f.rsid }} (opens in a new tab)">{{ f.rsid }}</a>{% else %}{{ f.rsid }}{% endif %}{% endmacro %}
 {% macro glance_row_link(f) %}{% if f.row %} <a class="row-link" href="#{{ f.row }}" onclick="revealRow(event, '{{ f.row }}')">Open its row</a>{% endif %}{% endmacro %}
 {% macro glance_also(f) %}{% if f.also %}<span class="summary-also">Also in: {% for o in f.also %}{% if o.row %}<a href="#{{ o.row }}" onclick="revealRow(event, '{{ o.row }}')" title="{{ o.label }}: {{ o.genotype_str }}">{{ o.label }}</a>{% else %}{{ o.label }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.</span>{% elif f.also is defined %}<span class="summary-also">No one else here has it.</span>{% endif %}{% endmacro %}
+{# Issue 57, in the release notes' words: a file naming no build is read as GRCh38 throughout. #}
+{% macro build_unknown_warning(whose, whom) %}
+<p class="build-unknown-text" role="alert"><strong>{{ whose | capitalize if whose == "your" else whose }} file does not say which
+    version of the human reference genome it was made on</strong> (its header names no chromosome lengths and no
+    reference), so it is read as GRCh38. <strong>If it is really on the older GRCh37, this report can list dozens of
+    disease-causing variants {{ whom }} {{ "do" if whom == "you" else "does" }} not have, and miss most of the real
+    ones.</strong> Check the build with whoever made the file before you trust any result here.</p>
+{% endmacro %}
 {% macro glance_clinvar(s, os_, whose, whom, whom_is) %}
         <ul class="summary-list">
             {% for f in s.clinvar %}
@@ -3212,6 +3221,9 @@ window.addEventListener("scroll", function() {
             on positions a file does not list is in the last row, marked <span class="restored-badge">inferred</span>.
             Both deserve less weight.
         </p>
+        {% for os_ in opening_summaries if os_.s.build_unknown %}
+        <div class="build-unknown-warning">{{ build_unknown_warning(os_.label ~ "'s", os_.label) }}</div>
+        {% endfor %}
         <div class="table-shell"><div class="table-scroll">
         <table class="ui glance-table">
             <thead><tr><th>Kind of result</th>{% for os_ in opening_summaries %}<th id="summary{{ os_.label }}">{{ os_.label }}</th>{% endfor %}</tr></thead>
@@ -3250,6 +3262,14 @@ window.addEventListener("scroll", function() {
     {% endif %}
     {% endif %}
     {% for os_ in ([] if (comparison_overview and opening_summaries) else (opening_summaries or [{"label": "", "s": opening_summary}])) %}{% set opening_summary = os_.s %}{% set whose = (os_.label ~ "'s") if os_.label else "your" %}{% set whom = os_.label or "you" %}{% set whom_is = (os_.label ~ " is") if os_.label else "you are" %}
+    {% if opening_summary and opening_summary.build_unknown %}
+    {# Issue 57: a human file naming no build is read as GRCh38, and its listed positions too; a GRCh37 file read so
+       showed dozens of disease-causing variants the person does not have. Said first, before any result. #}
+    <section class="report-section build-unknown-warning" id="build-unknown{{ os_.label }}" data-tab="overview">
+        <p class="section-kicker">Read this first</p>
+        {{ build_unknown_warning(whose, whom) }}
+    </section>
+    {% endif %}
     {% if multi_section and opening_summary %}
     {# The first screen (RM14 item 1): the results read from the file, then the inferred ones under a heading of
        their own, each marked (Anton, 2026-12-23), then every section's status, so a section with nothing to show

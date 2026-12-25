@@ -997,7 +997,9 @@ person. **No on/off flag**: `RestorationContext.enabled` measures the callset. G
   facet keeps its own reason. The report's count of places not read says why (`report_logic.say_build_unknown`),
   a comparison's column head prints the refusal, and `gnomad_mixture` is at version 2 for it. The cost: a true
   GRCh38 file with no build in its header loses its inferred results. Not covered: the positions such a file
-  lists are still read as GRCh38. Tests: `just-dna-pipelines/tests/test_vcf_normalization.py`,
+  lists are still read as GRCh38, and a GRCh37 file read so listed about 47 disease-causing variants the simulated
+  person did not have (issue 57), so such a report opens on a warning saying that (`opening_summary["build_unknown"]`,
+  the template's `build_unknown_warning`, in a comparison per person above its At a glance table). Tests: `just-dna-pipelines/tests/test_vcf_normalization.py`,
   `test_other_species_samples.py` (`test_a_report_on_a_file_naming_no_build_says_why_nothing_was_inferred`).
 - **Whole-genome**, per `detect_callset_scope`: `MIN_WGS_SITES` (1M) and `MIN_WGS_BREADTH` (0.75, share
   of span within one flank of a call; WGS measures ~0.95, a clustered callset ~0.21). Do not replace

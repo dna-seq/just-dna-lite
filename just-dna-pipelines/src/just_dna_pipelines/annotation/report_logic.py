@@ -5740,12 +5740,16 @@ def build_report_context(
         coverage_notes = module_coverage_notes(module_provenance)
         if other_species:
             say_unlisted_places(coverage_notes, modules_dir, other_species["label"])
-        elif build_unknown(modules_dir.parent / VCF_FACET_NAME):
+        unknown_build = not other_species and build_unknown(modules_dir.parent / VCF_FACET_NAME)
+        if unknown_build:
             say_build_unknown(coverage_notes)
         opening_summary = build_opening_summary(
             longevity_data, other_modules_data, pgx_modules_data, phenotype_modules, coverage_notes,
             MODULE_DISPLAY_NAMES,
         )
+        # Issue 57: such a file's listed positions are still read as GRCh38, and a GRCh37 file read so showed dozens
+        # of disease-causing variants the person does not have; the report opens on that warning.
+        opening_summary["build_unknown"] = unknown_build
 
         context = dict(
             report_title=report_title,
