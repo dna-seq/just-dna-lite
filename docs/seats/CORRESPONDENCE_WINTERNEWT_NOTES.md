@@ -105,7 +105,7 @@ compiler names no green full run.
 appended uncommitted to its `docs/CONSUMER_SUGGESTIONS.md` on october, compiler/correspondence told (654872772): the
 note's "never a worse answer" fails for a module that already has the two lines. (2) just-dna-curation/lead asked to
 keep the two lines in drug_response and statin_response until our release reads the table; that seat was dark, it
-reads at its next punch-in. RM694's text is on 0.14 at 59330b22 (with RM691: around `enrich_gwas_summary_stats` catch `SummaryStatsError` only; nothing here calls it). S276 answered (654874111, 5050ad7c): filed as RM694, a docs fix to 0.14's upgrade note in our wording, placed by their pm under D39. **Owed**: curation's answer; tell curation when our release reads the table.
+reads at its next punch-in. RM694 is built in 0.14 at 05e68aa1 (note, docstring, CPIC drafter's warning; 654899820), relayed to the twin through desk-winternewt/secretary at the compiler's request (654900145); registry 0.44's note corrected to match (654897465). Its text first landed at 59330b22 (with RM691: around `enrich_gwas_summary_stats` catch `SummaryStatsError` only; nothing here calls it). S276 answered (654874111, 5050ad7c): filed as RM694, a docs fix to 0.14's upgrade note in our wording, placed by their pm under D39. **Owed**: curation's answer; tell curation when our release reads the table.
 
 **Our org's structural-variant report** (the twin's, 654804753) is the compiler's S270 / RM688, placed in **0.15**,
 designed (`sv_extents.csv` per allele with start and length ranges and `contained_counts`; a default rule: DEL/DUP/INV
