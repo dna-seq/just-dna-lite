@@ -1,0 +1,7 @@
+gene,haplotype_a,haplotype_b,phenotype,conclusion
+CYP2C19,*1,*1,*1/*1,Two copies of version 1.
+CYP2C19,*1,*2,*1/*2,One copy of version 2.
+CYP2C19,*1,*38,*1/*38,Versions 1 and 38.
+CYP2C19,*2,*2,*2/*2,Two copies of version 2.
+CYP2C19,*2,*38,*2/*38,Versions 2 and 38.
+CYP2C19,*38,*38,*38/*38,Two copies of version 38.

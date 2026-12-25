@@ -836,6 +836,17 @@ def annotate_vcf_with_all_modules(
                 logger.warning(f"  Skipping {module_name}: {skipped[module_name]}")
                 continue
 
+            # A directory holding only a haplotype's open positions (format 0.14): nothing defines the
+            # haplotypes they belong to, so there is nothing to call.
+            if kind == "unsupported" and info.lead_table == "haplotype_open_positions":
+                skipped[module_name] = (
+                    "the module holds only haplotype_open_positions, the positions a named gene version leaves "
+                    "open, without the haplotypes table that defines those versions; the haplotypes table may "
+                    "have failed to attest"
+                )
+                logger.warning(f"  Skipping {module_name}: {skipped[module_name]}")
+                continue
+
             # A module led by a prediction model's terms that lost the table stating the model's link.
             if kind == "unsupported" and info.lead_table == "model_terms":
                 skipped[module_name] = (

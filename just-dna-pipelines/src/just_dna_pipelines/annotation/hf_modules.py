@@ -94,6 +94,11 @@ class ModuleInfo(BaseModel):
     diplotypes_url: Optional[str] = None
     allele_function_url: Optional[str] = None
     activity_phenotype_url: Optional[str] = None
+    # `haplotype_open_positions.parquet` (format 0.14, RM669): positions a named haplotype leaves open, any
+    # of the listed bases. Part of the haplotype's definition, so the phenotype caller reads it beside
+    # `haplotypes` (`load_phenotype_definition`); a reader that skips it takes the reference base there and
+    # rules out real carriers (RM694). `None` on every module compiled before 0.14.
+    haplotype_open_positions_url: Optional[str] = None
     # The meta-table (format 0.8, RM28/RM323/RM324/RM327): `meta.parquet` holds one row per authored
     # `meta.csv` row (a combination of members, with what it states and whether a matching combination
     # replaces its members' findings); `meta_resolved.parquet` holds the per-target facts after
@@ -412,6 +417,7 @@ def _probe_module_at_path(
     diplotypes_path = f"{base_path}/diplotypes.parquet"
     allele_function_path = f"{base_path}/allele_function.parquet"
     activity_phenotype_path = f"{base_path}/activity_phenotype.parquet"
+    haplotype_open_positions_path = f"{base_path}/haplotype_open_positions.parquet"
     meta_path = f"{base_path}/meta.parquet"
     meta_resolved_path = f"{base_path}/meta_resolved.parquet"
     model_terms_path = f"{base_path}/model_terms.parquet"
@@ -471,6 +477,11 @@ def _probe_module_at_path(
         ),
         activity_phenotype_url=(
             _build_url(protocol, activity_phenotype_path) if _has("activity_phenotype.parquet") else None
+        ),
+        haplotype_open_positions_url=(
+            _build_url(protocol, haplotype_open_positions_path)
+            if _has("haplotype_open_positions.parquet")
+            else None
         ),
         meta_url=_build_url(protocol, meta_path) if _has("meta.parquet") else None,
         meta_resolved_url=(
@@ -777,6 +788,8 @@ class ModuleTable(str, Enum):
     DIPLOTYPES = "diplotypes"
     ALLELE_FUNCTION = "allele_function"
     ACTIVITY_PHENOTYPE = "activity_phenotype"
+    # Positions a haplotype leaves open (format 0.14); read by the phenotype caller with HAPLOTYPES.
+    HAPLOTYPE_OPEN_POSITIONS = "haplotype_open_positions"
     # The meta-table (format 0.8); read by the report, never by the engine.
     META = "meta"
     META_RESOLVED = "meta_resolved"
@@ -794,7 +807,9 @@ class ModuleTable(str, Enum):
 # Defined above `module_kind` (which reads it) on purpose — a helper a discovery-time function needs
 # must be defined before it, per the pattern the rest of this module documents.
 _PHENOTYPE_LEAD_TABLES = frozenset(
-    {"diplotypes", "haplotypes", "allele_function", "activity_phenotype"}
+    # `haplotype_open_positions` (format 0.14) leads only a directory holding nothing else of these: it has
+    # no haplotypes table, so no combiner, and reads as "unsupported", never as a variant module.
+    {"diplotypes", "haplotypes", "allele_function", "activity_phenotype", "haplotype_open_positions"}
 )
 
 
@@ -846,7 +861,7 @@ def has_prediction_model(info: ModuleInfo) -> bool:
     """Whether the module carries a prediction model the model caller can evaluate, whatever its lead table.
 
     ``model_terms`` (the coefficients) plus ``meta`` (the scored rows stating each model's link and outcomes).
-    ``model_terms`` is last in ``LEAD_TABLES``, so a module that also has variant rows is weights-led: it goes
+    ``model_terms`` comes after every variant family in ``LEAD_TABLES``, so a module that also has variant rows is weights-led: it goes
     through the weights engine **and** the model caller, as a module with haplotype pairs does (RM8).
     """
     return info.model_terms_url is not None and info.meta_url is not None
@@ -948,6 +963,10 @@ def get_module_table_url(module_name: str, table: str | ModuleTable, module_info
         if not info.activity_phenotype_url:
             raise ValueError(f"Module {module_name} does not have an activity_phenotype table")
         return info.activity_phenotype_url
+    elif table_name == "haplotype_open_positions":
+        if not info.haplotype_open_positions_url:
+            raise ValueError(f"Module {module_name} does not have a haplotype_open_positions table")
+        return info.haplotype_open_positions_url
     elif table_name == "meta":
         if not info.meta_url:
             raise ValueError(f"Module {module_name} does not have a meta table")

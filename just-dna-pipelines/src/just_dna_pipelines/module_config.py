@@ -875,6 +875,10 @@ LEAD_TABLES: tuple[str, ...] = (
     # Format 0.12 (RM542): a prediction model's terms. It has no `genotype`; the engine routes a module led
     # by it to `annotation.model_caller` (RM24), never to the weights join.
     "model_terms",
+    # Format 0.14 (RM669): the compiler counts a haplotype's open positions among its table kinds, so a
+    # directory holding only this table is a module to it. Last here, so `haplotypes` leads wherever both
+    # are present; alone it has no combiner and the engine skips it as unsupported with that reason.
+    "haplotype_open_positions",
 )
 
 
