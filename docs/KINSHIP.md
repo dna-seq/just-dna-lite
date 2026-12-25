@@ -95,14 +95,15 @@ person's exome by two callers: 0.495.
 The two public genomes of the app's example cohort (Zenodo 18370498 and 19487816): kinship −0.028, unrelated, on
 4.3 million sites.
 
-Full siblings, second-degree and third-degree relatives were not measured on real data: no public sample set at
+Full siblings, second-degree and third-degree relatives were not measured on public data: no public sample set at
 hand holds them. They are covered by the simulated families of the tests (crossovers drawn per meiosis, the truth
-computed from the simulation).
+computed from the simulation). The lead ran the estimate on a private family with siblings; its figures are not
+kept in the repository.
 
 **Time**, on two cores of a shared compute node, nothing cached: five whole genomes, 10 pairs, 49 s; four whole
 genomes and three exomes, 21 pairs, 34 s; nine exomes, 36 pairs, 6.5 s; two whole genomes, one pair, 9 s. Nearly
 all of it is reading each file once (about 10 s a genome, under a second an exome); a pair of genomes takes well
-under a second. Seven whole genomes were not timed; by the per-genome figure about 70 s on two cores. A stored pair
+under a second. Seven whole genomes, 21 pairs, nothing cached: 46 s on four cores (the lead's run). A stored pair
 is read back without opening the files (nine exomes, 36 stored pairs: 4 s, most of it start-up).
 
 ## Family labels
