@@ -19,7 +19,8 @@ from just_dna_pipelines.module_config import DEFAULT_ICON, get_module_meta
 ICON_PATHS = Path(__file__).parent / "icons" / "fomantic_solid.json.gz"
 # Names modules and modules.yaml use that Fomantic spells otherwise (the web UI's `fomantic_icon` maps them too).
 _OTHER_SPELLINGS: dict[str, str] = {"droplets": "tint", "heart-pulse": "heartbeat", "activity": "heartbeat", "zap": "bolt",
-                                    "pill": "pills", "scale": "balance scale", "paw-print": "paw"}
+                                    "pill": "pills", "scale": "balance scale", "paw-print": "paw",
+                                    "circle-alert": "exclamation circle"}
 _COLOUR = re.compile(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
 _PLAIN_COLOUR = "#486581"
 
