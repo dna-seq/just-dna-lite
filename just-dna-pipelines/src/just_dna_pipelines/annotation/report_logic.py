@@ -4162,6 +4162,21 @@ def _own_display(manifest_path: Path) -> Optional[OwnDisplay]:
     return OwnDisplay(**{k: v for k, v in stated.items() if k in OwnDisplay.model_fields and isinstance(v, str)})
 
 
+_YOUR_GENES = re.compile(r"^your genes and (?:your )?", re.IGNORECASE)
+
+
+def plain_module_title(report_title: str, title: str) -> str:
+    """The module's report title, else its title, never one that opens "Your genes and ...".
+
+    As a tab that wording hides what the module is, and a comparison is not about one reader (Anton, 2026-12-25:
+    "Why do we have obscure 'your genes and' naming and where is cognitive intelligence module?"). Such a module
+    shows its short title; where that opens the same way, what follows the opening.
+    """
+    shown = title if title and _YOUR_GENES.match(report_title) else report_title or title
+    plain = _YOUR_GENES.sub("", shown)
+    return plain[:1].upper() + plain[1:] if plain != shown else shown
+
+
 def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, str]:
     """A module's title and description for the report: the module's own manifest first, then modules.yaml.
 
@@ -4179,7 +4194,7 @@ def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, s
     own_description = (display.description or "") if display is not None else ""
     # The title too (vo2max 3.0.2 renamed its report "Fitness: oxygen use and training gains" so no page heading is a
     # bare acronym; the modules.yaml default kept "VO2max / Athletic Performance" on every page; 2026-12-21).
-    own_title = (display.report_title or display.title or "") if display is not None else ""
+    own_title = plain_module_title(display.report_title or "", display.title or "") if display is not None else ""
     title = own_title or get_module_display_name(module_name)
     description = own_description or get_module_description(module_name)
     # Say which source won wherever ours differs from the module's own (just-dna-curation, 2026-12-21: vo2max's new

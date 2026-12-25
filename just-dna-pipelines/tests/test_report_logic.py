@@ -1472,6 +1472,17 @@ def test_a_null_study_field_renders_empty_not_none(tmp_path: Path) -> None:
     assert all(study[k] == "" for k in ("population", "p_value", "conclusion", "study_design"))
 
 
+@pytest.mark.parametrize(("report_title", "title", "shown"), [
+    ("Your genes and statins", "Statin response genetics", "Statin response genetics"),
+    ("Your genes and medicines", "Your genes and medicines", "Medicines"),
+    ("Your genes and your skin, hair and eye colour", "", "Skin, hair and eye colour"),
+    ("Coronary Artery Disease", "Coronary", "Coronary Artery Disease"),
+    ("", "Eyes and ears", "Eyes and ears"), ("", "", ""),
+])
+def test_no_module_is_headed_your_genes_and(tmp_path: Path, report_title: str, title: str, shown: str) -> None:
+    assert report_logic.plain_module_title(report_title, title) == shown
+
+
 def test_a_paper_with_no_pubmed_id_keeps_its_doi_and_counts_as_a_paper(tmp_path: Path) -> None:
     """Longevity Map writes the id "NONE" for a preprint: its link led to pubmed.ncbi.nlm.nih.gov/NONE (2026-12-25)."""
     pl.DataFrame({"rsid": ["rs1", "rs1"], "pmid": ["NONE", "123"], "doi": ["10.21203/rs.3.rs-1/v1", None]}).write_parquet(
