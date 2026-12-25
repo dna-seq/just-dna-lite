@@ -101,8 +101,8 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 <!-- @/rev B23 -->
 
 
-<!-- @rev C36b rounds=10 by=robi:2026-09-25,claude:2026-10-13,codex:2026-10-19,claude:2026-10-26,claude:2026-10-26,claude:2026-10-26,claude:2026-10-27,claude:2026-12-13,claude:2026-12-22,claude:2026-12-25 -->
-**S7. Comparison with other tools.** The features that Just-DNA-Lite and 23 tools for personal-genome annotation, polygenic scoring and AI-assisted interpretation document for themselves, read on 10 October 2026 from each project's own documentation, README or paper and read again, every cell, on 25 December 2026. The evidence for every cell, with links, is in the repository: the first reading in `docs/manuscript/v0.4/c36-tool-comparison-draft.md`, which also lists the tools considered and not tabulated with the reason for each, and the second reading, with each cell that changed and each page that could not be reached, in `docs/manuscript/v0.8/supplementary/S7_reread_2026-12-25.md`.
+<!-- @rev C36b rounds=11 by=robi:2026-09-25,claude:2026-10-13,codex:2026-10-19,claude:2026-10-26,claude:2026-10-26,claude:2026-10-26,claude:2026-10-27,claude:2026-12-13,claude:2026-12-22,claude:2026-12-25,claude:2026-12-25 -->
+**S7. Comparison with other tools.** The features that Just-DNA-Lite and 24 tools for personal-genome annotation, polygenic scoring and AI-assisted interpretation document for themselves, read on 10 October 2026 from each project's own documentation, README or paper and read again, every cell, on 25 December 2026. BioVault, set aside in October, was read and added on 25 December. The evidence for every cell, with links, is in the repository: the first reading in `docs/manuscript/v0.4/c36-tool-comparison-draft.md`, which also lists the tools considered and not tabulated with the reason for each, and the second reading, with each cell that changed and each page that could not be reached, in `docs/manuscript/v0.8/supplementary/S7_reread_2026-12-25.md`.
 
 **Table S7.** Documented features of Just-DNA-Lite and tools for personal-genome annotation, polygenic scoring and AI-assisted interpretation, as of 25 December 2026. Feature comparison only; no cell is a claim about accuracy, speed or usability.
 
@@ -125,6 +125,7 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 | PharmCAT | Yes | No | Partial^h^ | No | n/a | Yes | No | Yes (MPL-2.0) | 3.5.1 (2026-12-18) | Sangkuhl et al., 2020; Li et al., 2023 |
 | ACVI-Med | Yes (self-hosted) | Yes (local web UI) | Partial^i^ | ? | n/a | Partial^g^ | No | Yes (MIT) | none tagged; last commit 2026-05-28 | Stadler et al., 2026 |
 | OwnGenome (Personal-Genome-Pipeline until November 2026) | Yes | Partial^nn^ | Partial^j^ | Yes | Yes | Yes | Yes (experimental)^oo^ | Yes (GPL-3.0-or-later) | 1.0.1 (2026-12-14) | GeiserX, 2026 (software) |
+| BioVault (browser app) | Yes (in the browser, WebAssembly) | Yes (web page, in-browser) | Partial^pp^ | No | n/a | Yes (in the app)^qq^ | No^ss^ | Yes (Apache-2.0) | none tagged; web build 0.3.0 (commit 2026-06-06) | Edupalli et al., 2026 (preprint)^rr^ |
 | *Polygenic score tools* | | | | | | | | | | |
 | PLINK 2 | Yes | No | n/a^k^ | Partial^l^ | ? | ? | No | Yes (GPL-3.0) | 2.0.0-b.1.6 (2026-12-08) | Chang et al., 2015 |
 | PRSice-2 | Yes | No | n/a^k^ | No^m^ | ? | Partial^n^ | No | Yes (GPL-3.0) | 2.3.5 (2021-09-20)^o^ | Choi & O'Reilly, 2019 |
@@ -136,6 +137,14 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 | *AI-assistant and LLM interpretation* | | | | | | | | | | |
 | GeneChat MCP | Yes^y^ | No | No | Yes (4 bundled scores) | No | Partial^z^ | Yes | Yes (MIT) | none tagged; last commit 2026-12-15 | Costello, 2026 (software) |
 | DeepRare | Partial^aa^ | Hosted web app | ? | No | n/a | Yes (hosted app) | No^bb^ | No (CC BY-NC 4.0) | none tagged; last commit 2026-04-14 | Zhao et al., 2026 |
+
+^pp^ An assay package is installed in the app's settings from a GitHub address. The two packages bundled in the source (APOL1, HERC2) each pair YAML files, which describe the variants and the wording of each result, with a short script in the project's own scripting language. The documentation read does not say whether a package can do without a script.
+
+^qq^ Each assay shows a headline, a short text and a caveat for its outcome; the README also names a ClinVar analysis. No report file for download is documented.
+
+^rr^ The preprint describes BioVault's network for running an analysis where the data are held. The browser app for one's own file is described on the project's site and in the README of its source repository (OpenMined/biovault-app), which are what the cells were read from.
+
+^ss^ The project's architecture note lists an AI agent as a client of the app's own WebSocket protocol, marked as scaffolded; no MCP server is documented.
 
 **Column definitions.** *Runs locally*: the core analysis runs on the user's machine without uploading the genome to a third-party server; "also hosted" marks tools that additionally offer an upload service. *Graphical interface*: a GUI for the core analysis, either local or hosted (stated). *Add annotation sets without code*: a user adds a new annotation source by supplying data files and configuration, without writing program code (n/a for tools that do not annotate variants). *PRS (PGS Catalog)*: computes scores from PGS Catalog scoring files; Partial when only generic user-formatted weights are accepted. *Ancestry-aware percentiles*: places the score against a reference population matched to, or chosen for, the sample's ancestry. *Human-readable report*: output meant to be read by a person (narrative or interpreted summary), beyond an annotated VCF or table; Partial for run statistics, QC dashboards or interactive tables without interpretation. *AI-assistant access*: an MCP server (or documented LLM tool interface) from the project itself. *Last release*: latest tagged release on GitHub or the official download page; where none exists, the last commit.
 
@@ -240,6 +249,8 @@ Choi, S. W., & O'Reilly, P. F. (2019). PRSice-2: Polygenic Risk Score software f
 Cingolani, P., Platts, A., Wang, L. L., Coon, M., Nguyen, T., Wang, L., Land, S. J., Lu, X., & Ruden, D. M. (2012a). A program for annotating and predicting the effects of single nucleotide polymorphisms, SnpEff: SNPs in the genome of *Drosophila melanogaster* strain w1118; iso-2; iso-3. *Fly*, 6(2), 80–92. doi:10.4161/fly.19695.
 
 Cingolani, P., Patel, V. M., Coon, M., Nguyen, T., Land, S. J., Ruden, D. M., & Lu, X. (2012b). Using *Drosophila melanogaster* as a model for genotoxic chemical mutational studies with a new program, SnpSift. *Frontiers in Genetics*, 3, 35. doi:10.3389/fgene.2012.00035.
+
+Edupalli, M., et al. (2026). BioVault: A privacy-first data visitation platform for equitable global collaboration in biomedicine. *bioRxiv* [preprint]. doi:10.64898/2026.02.12.705603.
 
 Folkersen, L., Pain, O., Ingason, A., Werge, T., Lewis, C. M., & Austin, J. (2020). Impute.me: an open-source, non-profit tool for using data from direct-to-consumer genetic testing to calculate and interpret polygenic risk scores. *Frontiers in Genetics*, 11, 578. doi:10.3389/fgene.2020.00578.
 
