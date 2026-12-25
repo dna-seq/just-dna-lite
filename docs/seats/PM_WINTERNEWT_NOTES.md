@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 17:15
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 17:45
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, now on format 0.14: what it waits on
@@ -26,14 +26,15 @@ side's lead builds the adoption.
 - After the 0.14 merge lead-winternewt runs `release.yml` on that commit and posts the run (655037049), and adds to the release
   notes: chip files, relatedness, every sample prepared again once. This seat reads the notes again at the cut.
 - 9, the ledger rows needed on the day; 10, a first start against the moved stores and the installers tried again.
-- **This session watches both stores' `/api/v1/version`** every 10 minutes and is woken when both serve 0.14 (started 16:55 CET; it ends
+- **This session watches both stores' `/api/v1/version`** every 10 minutes and is woken when both serve 0.14 (started again 17:20 CET; it ends
   with the session: after a clear, start it again).
 - **Asked of the registry** (654975698) and promised (654976076): a post when both servers have switched, when the sweep is done, or if it slips.
 - **The person's part comes once, when 8 to 10 are met**: publish or not, the Windows try, who has a Mac. On the desk if
   they are away. Until then nothing of it is asked.
 - Known limits, not conditions: [#52](https://github.com/dna-seq/just-dna-lite/issues/52): its drug_response half is fixed in 0.1.3 (tried
   2026-12-25), its statin_response 0.3.0 half is not. [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result though the pairs'
-  texts differ) and [#61](https://github.com/dna-seq/just-dna-lite/issues/61) (a haplotype row without `ref`) are this seat's, unclaimed.
+  texts differ) and [#61](https://github.com/dna-seq/just-dna-lite/issues/61) (a haplotype row without `ref`) were filed by this seat, are unclaimed,
+  and were named to lead-winternewt (655043798).
 - Their lead calls main final by 22:00 CET on the 25th and lands at the stores' switch; the merged branch's rehearsal passed (655042289).
 - Ancestry stays out of the notes unless the first-run download lands before the cut (654868858).
 - Proposed, not a condition, unclaimed: installing the newest module version an older app can read. It waits on
@@ -65,10 +66,20 @@ row at an indel-anchored position is skipped, not withheld. Look for all four in
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 
 First pass, 2026-12-25: ten items in `docs/ROADMAP.md`, each with an owner, all the other side's. Their lead dated its six the same
-day (496ae5c: RM17, 22, 23, 24, 25, 29). RM14, RM19 and RM20 were dated in 8b4e725. **Still without a date:** RM6 (correspondence; their lead passed the ask on).
+day (496ae5c: RM17, 22, 23, 24, 25, 29). RM14, RM19 and RM20 were dated in 8b4e725. **Still without a date:** RM6 (correspondence; their lead passed the ask on; asked of
+correspondence-winternewt 2026-12-25, 655043815, default "after 0.3.27 is published").
  First dates to check: RM22 and part of RM23 on 26 December, RM17 on the 27th. RM19 is checked by report-ui-builder at each format release. Also mine now: ownership questions (D407).
 
 october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan the release's checks around it.
+
+## Trial in flight: the build told from the data (R11, sizes #57)
+
+Started 2026-12-25, 17:40 CET, one subagent. It measures the harm today (a GRCh37 file read as GRCh38: false and lost module
+matches) and three ways to tell the build from the rows. **Simulated people from public allele frequencies only**: the
+priming's rule is read to the letter, so R11's "public genomes" is dropped. Known before it started: just-vcf infers a
+build from rows for chip tables and refuses it for a VCF by design (its ROADMAP, F9), so the VCF half is ours to build.
+Data in `/data/just-dna-cache/pm-trials/build-from-data`, scripts in the session's scratchpad (`build-trial`). When it is
+back: rerun one case, write `docs/probes/`, the R11 row and a comment on #57. If the session is gone, start it again.
 
 ## Rival watch (duty rival-watch)
 
