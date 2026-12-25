@@ -3,7 +3,8 @@
 Three models read a sample's ancestry (roadmap RM23). Each reads the sample's normalized parquet, never the raw
 VCF, and each answers either with a result or with the reason it has none. They run from the command line
 (`pipelines ancestry`), through the HTTP API (a job of kind `ancestry`) and from Python
-(`just_dna_pipelines.ancestry.run_models`). The report does not show them yet.
+(`just_dna_pipelines.ancestry.run_models`). The report shows the answers already computed for a sample in a tab of
+its own (`annotation/ancestry_report.py`), with the people side by side in a report for several; it computes none.
 
 All three are for human samples on GRCh38. A sample of another species, or on a build the app does not analyse,
 gets no result and is told why.
@@ -142,8 +143,9 @@ starting. The older copies without a facet record took 44 to 65 s (the mixture 2
 
 ## Files a run needs
 
-A model's files live under `<JUST_DNA_PIPELINES_CACHE_DIR>/ancestry/<model id>/`. **They are not published
-anywhere yet**, so nothing downloads them: a model whose file is missing is "not installed on this machine"
+A model's files live under `<JUST_DNA_PIPELINES_CACHE_DIR>/ancestry/<model id>/`. **The two files are published** as a public dataset, https://huggingface.co/datasets/just-dna-seq/ancestry-models
+(since 2026-12-24), **but the app does not download them yet**: until it does, an install adds each by hand with
+`pipelines ancestry install-artefact`, and a model whose file is missing is "not installed on this machine"
 everywhere (the CLI's `models`, the API's `installed` and `not_installed` status, a run's reason).
 
 ```bash
@@ -234,8 +236,8 @@ A mixture's `result`:
 
 ## Not done
 
-- The report has no ancestry section, and the MCP server has no ancestry tools.
-- The files are not published; an install has them only after `install-artefact`.
+- The MCP server has no ancestry tools.
+- The published files are not fetched by the app yet; an install has them only after `install-artefact`.
 - The fine model on a file made unlike the panel's (another caller, an exome, a chip) is not measured, nor is the
   mixture on real people of known ancestry.
 - The `1000g` panel, the X chromosome and GRCh37 files are not read by these models.

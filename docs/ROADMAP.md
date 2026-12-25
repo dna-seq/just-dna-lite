@@ -49,8 +49,8 @@ design is agreed.
 
 ## RM23 — Finer ancestry, as a distribution over granular populations, under 0.5 GB for the user
 
-**State:** two models are in the pipeline library and the HTTP API since 2026-12-24, on the unmerged branch
-`ancestry-models` (a subagent of the lead; not reviewed): `fine_population` (HGDP + 1000 Genomes, 30 axes, a
+**State:** two models are in the pipeline library and the HTTP API since 2026-12-24, on main since 07070a8 after an
+independent review (2026-12-24): `fine_population` (HGDP + 1000 Genomes, 30 axes, a
 distance-weighted vote, unknown sites left out of the projection, CEU and GBR and the four HGDP twins merged, and
 "not close to any population in the panel" beyond a measured distance) and `gnomad_mixture` (shares of eight gnomAD
 v4.1 groups, each "like gnomAD's group", never evidence of that ancestry), beside today's `superpopulation`. They run
