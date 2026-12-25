@@ -93,7 +93,7 @@ countries who get the same answer.
    sample's current `superpopulation` answer names EUR at 0.8 or more. All 11 classes are European, so without
    the gate a person from anywhere would be told one of them with a probability. A run computes the continental
    call first (the registry's `requires`); another group, a call under 0.8 and no call each say so. A refused
-   record's `result` is `{gate}` only.
+   record's `result` is `{gate}` only (nothing where no call is stored), as it is for the two gates below.
 2. **The file is a whole genome on GRCh38 whose absent positions can be read as reference**: restoration's own
    verdict, the one the two mixtures ask (`european.read_sample` calls `mixture.read_sample`; there is no second
    copy of the rules). A genotyping-chip file, an exome, a file lifted from GRCh37, a gVCF, a file whose build
@@ -670,8 +670,10 @@ answer it read said). It has no `coarse_shares`. Two `not_assessed` records carr
   `result`: `ranked[]` (`label`, `name`, `short_name`, `probability`), `reading` (shown beside the result whenever
   it is not empty, never folded), `note`, `sites` (`used` of `panel`, `required`) and `gate`. The model's groups
   carry `lat` and `lon` except `eastern_european`, which is to be named under a map and not drawn on it. The HTML
-  report already does this: the default model's block comes first where it has an answer ("Shown first: the
-  default reading of populations for this genome"), leads with "Closest reference group: …" and the reading.
+  report already does this: a person's default model's block comes first where it has an answer for them ("Shown
+  first: the default reading of populations for this genome"; `fine_population`'s block for a genome that is not
+  European or has no continental call stored), and the European model's leads with "Closest reference group: …"
+  and the reading. The other models follow in the registry's order.
 - Reading computes nothing. A sample of another species answers 200 with `species_refusal` set and every model
   `not_assessed`; nothing stored for it is shown.
 - A run with no `models` runs every model that is installed or downloadable. An unknown model id, a named model
