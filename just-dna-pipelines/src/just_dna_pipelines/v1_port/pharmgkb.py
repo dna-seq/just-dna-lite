@@ -38,6 +38,12 @@ from just_dna_format.layout import SOURCES_CSV, sidecar_candidates
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.v1_port.sources import GENERATION_I_PANEL_AUTHORSHIP, display_meta
+from just_dna_pipelines.runtime import load_env
+
+# The enricher's resolvers can load a .env themselves, but their search climbs past this checkout and exports every
+# variable of the first .env it meets (a worktree read its parent checkout's; a checkout without one, ~/sources'):
+# load ours, bounded at the workspace root, and call them with load_dotenv_file=False.
+load_env()
 
 MODULE_NAME = "pharmgkb"
 
@@ -199,7 +205,7 @@ def build_pharmgkb_module(
     declared_use: str = DECLARED_USE,
 ) -> PharmGkbBuild:
     """Draft, enrich and record the pharmgkb module into ``out_dir``."""
-    reference = Path(snapshot) if snapshot is not None else resolve_clinpgx_reference()
+    reference = Path(snapshot) if snapshot is not None else resolve_clinpgx_reference(load_dotenv_file=False)
     if reference is None:
         raise FileNotFoundError(
             "no ClinPGx snapshot found. Provision it with `pipelines prepare-caches "

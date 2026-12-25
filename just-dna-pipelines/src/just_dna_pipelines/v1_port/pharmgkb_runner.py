@@ -27,6 +27,12 @@ from just_dna_pipelines.v1_port.pharmgkb import (
     build_pharmgkb_module,
 )
 from just_dna_pipelines.v1_port.sources import fetch_logo
+from just_dna_pipelines.runtime import load_env
+
+# The enricher's resolvers can load a .env themselves, but their search climbs past this checkout and exports every
+# variable of the first .env it meets (a worktree read its parent checkout's; a checkout without one, ~/sources'):
+# load ours, bounded at the workspace root, and call them with load_dotenv_file=False.
+load_env()
 
 DEFAULT_OUT_ROOT = Path("data/interim/v1_port")
 
@@ -57,7 +63,7 @@ def build_and_compile_pharmgkb(
     console: Optional[Console] = None,
 ) -> PharmGkbResult:
     """Build ``out_root/pharmgkb/`` and take it through resolution and compilation."""
-    reference = Path(snapshot) if snapshot is not None else resolve_clinpgx_reference()
+    reference = Path(snapshot) if snapshot is not None else resolve_clinpgx_reference(load_dotenv_file=False)
     out_dir = out_root / MODULE_NAME
 
     if console:
@@ -106,7 +112,7 @@ def build_and_compile_pharmgkb(
         enrichment = enrich(
             out_dir,
             offline=offline,
-            ensembl_cache=resolve_ensembl_reference(),
+            ensembl_cache=resolve_ensembl_reference(load_dotenv_file=False),
             use_clinvar=True,
             use_gnomad=False,
             download=not offline,

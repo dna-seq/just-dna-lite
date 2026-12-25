@@ -38,12 +38,13 @@ BAD_SCHEMA = 'quality_filters:\n  min_depth: "not-a-number-at-all"\n'
 def _defaults_only_urls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> set[str]:
     """The source urls a healthy load produces with no working copy present.
 
-    Derived by running the real loader rather than read off modules.yaml, and derived under
-    *whatever environment the test session is in*: ``_drop_project_runtime_sources`` strips the
-    repo-local absolute sources whenever ``JUST_DNA_PIPELINES_OUTPUT_DIR`` is set, and some other
-    test module's ``load_env()`` sets it for the whole session. Reading the YAML directly compares
-    a filtered result against an unfiltered expectation and fails only when the suites run together.
+    Derived by running the real loader rather than read off modules.yaml. ``JUST_DNA_PIPELINES_OUTPUT_DIR``
+    is unset for the whole test: ``_drop_project_runtime_sources`` strips the repo-local sources whenever it
+    is set, and since the shipped defaults list only repo-local sources (RM21), a session in which any test
+    module's ``load_env()`` set it left this baseline empty and every test here failing, on main whenever its
+    ``.env`` names an output folder. That filter is not what these tests are about.
     """
+    monkeypatch.delenv("JUST_DNA_PIPELINES_OUTPUT_DIR", raising=False)
     monkeypatch.setenv("JUST_DNA_MODULES_YAML", str(tmp_path / "absent" / "modules.yaml"))
     baseline = _load_config()
     assert baseline.sources, "a defaults-only load must still yield sources, or these tests are vacuous"

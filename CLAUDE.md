@@ -144,8 +144,8 @@ Modules are always auto-discovered; unlisted ones get generated defaults.
   paths read the copy alone (unmerged) through `module_config.read_config_for_update`. Tests:
   `just-dna-pipelines/tests/test_modules_yaml_recovery.py`, which derives its baseline by running the
   loader with no working copy, never by reading `modules.yaml`: `_drop_project_runtime_sources` strips
-  the repo-local sources whenever `JUST_DNA_PIPELINES_OUTPUT_DIR` is set, and any test module's
-  `load_env()` sets it session-wide.
+  the repo-local sources whenever `JUST_DNA_PIPELINES_OUTPUT_DIR` is set, so the test unsets it (the shipped
+  defaults are all repo-local since RM21, and any test module's `load_env()` may set it session-wide).
 - Never hardcode module lists, metadata, HF repo URLs or the Ensembl repo id: use `get_module_meta()`,
   `build_module_metadata_dict()`, `MODULES_CONFIG.sources`, and for Ensembl the enricher's
   `locations.SNAPSHOT_REPO_IDS["ensembl"]` (`annotation.assets.ENSEMBL_REPO_ID`). `ensembl_source:` is gone
@@ -594,7 +594,10 @@ does not call it.
   `resolution.csv`, and compiles "successfully" with `chrom=None` everywhere. Use
   `compile_module(spec, out, resolve_with_ensembl=True, ensembl_cache=None)`.
 - **`load_env()` before the first `resolve_*_reference()` in a process**, or the first default cache dir
-  resolves from platformdirs and returns `None`.
+  resolves from platformdirs and returns `None`. **Then call the enricher's resolvers with
+  `load_dotenv_file=False`**: its own `.env` search (`find_dotenv(usecwd=True)`) climbs past the workspace root and
+  exports every key of the first `.env` it meets (a worktree read its parent checkout's whole `.env` into the test
+  session, 2026-12-25). Its own internal calls still climb; that is upstream's.
 - **Provision caches with `uv run pipelines prepare-caches`** (`caches.prepare_caches` after our bounded
   `load_env()`, plus the GIAB mask). The enricher's own commands are mounted whole as `pipelines enrich`
   (`enrich cache status`, `enrich cache pull --only ensembl`); run them through `pipelines`, not the bare

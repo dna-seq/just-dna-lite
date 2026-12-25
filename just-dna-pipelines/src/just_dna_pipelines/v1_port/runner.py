@@ -40,7 +40,7 @@ from just_dna_pipelines.v1_port.writer import write_spec_dir
 # resolve in a process reads platformdirs and returns None even when the env names a full cache.
 # Every later call in that process is fine, which is what makes it easy to miss.
 load_env()
-DEFAULT_ENSEMBL_CACHE = resolve_ensembl_reference() or default_ensembl_cache_dir()
+DEFAULT_ENSEMBL_CACHE = resolve_ensembl_reference(load_dotenv_file=False) or default_ensembl_cache_dir(load_dotenv_file=False)
 DEFAULT_OUT_ROOT = Path("data/interim/v1_port")
 DEFAULT_DOWNLOAD_CACHE = Path("data/interim/v1_port/_sources")
 

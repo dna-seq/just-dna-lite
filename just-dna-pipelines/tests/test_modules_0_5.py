@@ -52,18 +52,18 @@ PANEL_GENES = ["HBB"]
 #: Evidence levels at or above the pharmgkb floor (ClinPGx grades 1A > 1B > 2A > 2B > 3 > 4).
 KEPT_EVIDENCE_LEVELS = {"1A", "1B", "2A", "2B"}
 
-# The enricher's cache resolvers evaluate their default directory as a call argument, i.e. before
-# the `load_env()` inside them runs — so the *first* resolve in a process misses a cache the
-# environment names. Load it here, at import, before any skipif expression asks.
+# Our bounded `.env` first, at import, before any skipif expression asks; the enricher's own `.env`
+# search is kept off (`load_dotenv_file=False`): it climbs past this checkout and exported a parent
+# checkout's whole `.env` into the test session.
 load_env()
 
 
 def _clinvar_snapshot() -> Optional[Path]:
-    return resolve_clinvar_reference()
+    return resolve_clinvar_reference(load_dotenv_file=False)
 
 
 def _clinpgx_snapshot() -> Optional[Path]:
-    return resolve_clinpgx_reference()
+    return resolve_clinpgx_reference(load_dotenv_file=False)
 
 
 needs_clinvar = pytest.mark.skipif(

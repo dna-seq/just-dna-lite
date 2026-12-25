@@ -51,6 +51,12 @@ from just_dna_format.layout import DRAFT_ROWS_CSV, SOURCES_CSV, sidecar_candidat
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.v1_port.sources import GENERATION_I_PANEL_AUTHORSHIP, REGISTRY, display_meta
+from just_dna_pipelines.runtime import load_env
+
+# The enricher's resolvers can load a .env themselves, but their search climbs past this checkout and exports every
+# variable of the first .env it meets (a worktree read its parent checkout's; a checkout without one, ~/sources'):
+# load ours, bounded at the workspace root, and call them with load_dotenv_file=False.
+load_env()
 
 #: Review-status floor for every ClinVar module here. 1 = "criteria provided, single submitter" —
 #: it drops only the 0★ submissions that assert no criteria at all. The enricher's own default is 2
@@ -506,7 +512,7 @@ def build_clinvar_module(
     caller's next two steps (``just-dna-enricher enrich --offline`` then ``compile``), kept separate
     so a rebuild does not re-resolve and a re-resolve does not re-draft.
     """
-    snapshot = Path(reference) if reference is not None else resolve_clinvar_reference()
+    snapshot = Path(reference) if reference is not None else resolve_clinvar_reference(load_dotenv_file=False)
     if snapshot is None:
         raise FileNotFoundError(
             "no ClinVar snapshot found. Provision it with `pipelines prepare-caches "

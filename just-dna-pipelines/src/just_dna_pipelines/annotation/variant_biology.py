@@ -20,6 +20,12 @@ from just_dna_enricher.locations import default_ensembl_cache_dir
 from just_dna_format.vrs import normalize_chrom
 
 from just_dna_pipelines.annotation.logic import ensembl_group_dirs
+from just_dna_pipelines.runtime import load_env
+
+# The enricher's resolvers can load a .env themselves, but their search climbs past this checkout and exports every
+# variable of the first .env it meets (a worktree read its parent checkout's; a checkout without one, ~/sources'):
+# load ours, bounded at the workspace root, and call them with load_dotenv_file=False.
+load_env()
 
 # Sequence Ontology terms, most severe first (Ensembl's own order, the subset its variation data uses).
 SEVERITY: tuple[str, ...] = (
@@ -111,7 +117,7 @@ def consequences_at(
     ``start`` is the 1-based position, as the module's lead table and the snapshot's core hold it. One allele
     per key: a multi-allelic site's alleles can differ in consequence, so ``alt`` is matched exactly.
     """
-    cache = ensembl_cache or default_ensembl_cache_dir()
+    cache = ensembl_cache or default_ensembl_cache_dir(load_dotenv_file=False)
     core_dir = cache / "data"
     if not loci or not core_dir.is_dir():
         log_message(message_type="variant_biology_skipped", reason="no Ensembl snapshot", cache=str(cache))

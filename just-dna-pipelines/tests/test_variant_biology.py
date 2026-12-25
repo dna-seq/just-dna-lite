@@ -76,7 +76,7 @@ def test_a_row_shows_its_label_collapsed_and_the_prediction_in_its_details(tmp_p
     assert "SIFT: deleterious(0.01)" in text and "separate from the studies" in text
 
 
-_REAL = variant_biology.default_ensembl_cache_dir()
+_REAL = variant_biology.default_ensembl_cache_dir(load_dotenv_file=False)  # .env loaded by variant_biology
 
 
 @pytest.mark.skipif(not (_REAL / "groups" / "consequence").is_dir(), reason="no local Ensembl snapshot")

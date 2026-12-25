@@ -18,6 +18,7 @@ from just_dna_enricher.locations import resolve_clinvar_reference
 from pydantic import BaseModel, Field
 from rich.console import Console
 
+from just_dna_pipelines.runtime import load_env
 from just_dna_pipelines.v1_port.clinvar_panel import (
     MIN_REVIEW_STARS,
     PanelBuild,
@@ -26,6 +27,11 @@ from just_dna_pipelines.v1_port.clinvar_panel import (
 )
 from just_dna_pipelines.v1_port.sources import REGISTRY, fetch_data_file, fetch_logo
 from just_dna_pipelines.v1_port.symbols import load_symbol_resolver, resolve_panel_genes
+
+# The enricher's resolvers can load a .env themselves, but their search climbs past this checkout and exports every
+# variable of the first .env it meets (a worktree read its parent checkout's; a checkout without one, ~/sources'):
+# load ours, bounded at the workspace root, and call them with load_dotenv_file=False.
+load_env()
 
 DEFAULT_OUT_ROOT = Path("data/interim/v1_port")
 DEFAULT_DOWNLOAD_CACHE = Path("data/interim/v1_port/_sources")
@@ -57,7 +63,7 @@ def module_gene_list(name: str, download_cache: Path) -> tuple[list[str], dict[s
     so its list is derived from the snapshot selection itself (see :func:`panel_genes`).
     """
     if name == "pathogenic":
-        reference = resolve_clinvar_reference()
+        reference = resolve_clinvar_reference(load_dotenv_file=False)
         if reference is None:
             raise FileNotFoundError(
                 "no ClinVar snapshot found; provision it with "
@@ -85,7 +91,7 @@ def build_clinvar_modules(
 ) -> list[ClinVarModuleResult]:
     """Build each named ClinVar module into ``out_root/<name>/``."""
     stars = MIN_REVIEW_STARS if min_review_stars is None else min_review_stars
-    reference = Path(snapshot) if snapshot is not None else resolve_clinvar_reference()
+    reference = Path(snapshot) if snapshot is not None else resolve_clinvar_reference(load_dotenv_file=False)
     results: list[ClinVarModuleResult] = []
     for name in names:
         if console:
