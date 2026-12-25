@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 21:20
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 23:15
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, now on format 0.14: what it waits on
@@ -77,11 +77,20 @@ october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan th
 
 ## The build told from the data (#57, R11): measured, with the leads
 
-Trial done and run again 2026-12-25: `docs/probes/BUILD_FROM_DATA.md`. Asked of lead-winternewt (655092925): the harder known-limit
-sentence in the 0.3.27 notes, and, if small enough before the cut, a warning at the top of *At a glance*. Look for both. The
+Trial done and run again 2026-12-25: `docs/probes/BUILD_FROM_DATA.md`. lead-winternewt landed the harder
+known-limit sentence and a red warning that opens the report (dd99945, cd76456). The other side's paper cites the probe rightly (5.4). The
 real fix (a shipped table of common variants) is unclaimed. Before its limits are set it needs real public genomes, which
 this seat's rule keeps it from reading: the builder's to run. Files: `/data/just-dna-cache/pm-trials/build-from-data` (4.4 GB, this
 seat's); its scripts and results are also on the private surveys branch.
+
+## Format 0.15: the preview is out, no ledger yet
+
+just-dna-compiler's preview note (655116132, 2026-12-25): `docs/INTEGRATION_0_15.md` at 11806eca on `origin/0.15`, not cut. It cuts only
+after lite, the registry and module-creator have integrated 0.14, so tell correspondence-winternewt when 0.14 is on main. Start
+`docs/adoption/just-dna-format-0.15.md` from it. For us at first sight: `species` required on a non-human module (RM706), the
+`sv_extents` table (RM688), six new closed values an older reader refuses, and no `.env` leaking from their resolvers (RM710).
+
+just-prs's next patch withholds absolute risk everywhere (its #19), which settles most of our #56; the by-trait card here still has to drop its line.
 
 ## Rival watch (duty rival-watch)
 
