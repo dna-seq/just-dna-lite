@@ -29,14 +29,17 @@ from just_prs.enrich import enrich_prs_result
 from just_prs.models import COVERAGE_TIERS
 from just_prs.prs_catalog import PRSCatalog
 
-from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, chip_refusal
+from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
+from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, CallsetScope, chip_refusal, detect_callset_scope
 from just_dna_pipelines.prs_files import normalize_pgs_ids
 from just_dna_pipelines.sample_ancestry import ancestry_text
 
 MODULE_PRS_DIRNAME = "module_prs"
 #: 3 keeps what a distribution chart draws (score, z-score, quality, each population's percentile, the concept):
 #: Anton, 2026-12-22, "The prs must render with proper distribution charts like it did with just prs ui and vega".
-MODULE_PRS_VERSION = 3
+#: 4: an exome or a panel is scored like a chip, without reading its missing positions as the reference
+#: (`partial_file`); every older cache is scored again.
+MODULE_PRS_VERSION = 4
 #: The superpopulations just-prs gives a percentile against (`EnrichedPRSResult.pct_<code>`).
 SUPERPOPULATIONS = ("AFR", "AMR", "EAS", "EUR", "SAS")
 #: just-prs's reference distributions under its cache; a change to them (a score quarantined, a panel redone)
@@ -246,10 +249,44 @@ def _genotypes(normalized: Path) -> pl.LazyFrame:
     return lf
 
 
+def callset_scope(normalized: Path) -> tuple[CallsetScope, str]:
+    """Whether the normalized file is a whole genome, by the gate reference-genotype restoration itself uses
+    (`restoration.detect_callset_scope`), and why."""
+    sites = pl.scan_parquet(normalized).select("chrom", "start").unique().collect()
+    flank = HfModuleAnnotationConfig.model_fields["restoration_max_flank_bp"].default
+    return detect_callset_scope(sites, flank)
+
+
+#: What `partial_file` answers, and how a caveat names each kind of file (`chip_percentile`).
+PARTIAL_FILE_WORDS: dict[str, str] = {
+    "chip": "is from a genotyping chip, which tested",
+    "targeted": "is not a whole genome (an exome or a panel), and holds",
+}
+
+
+def partial_file(normalized: Path) -> str:
+    """**The one verdict on a sample for scoring**: ``""`` for a whole genome, whose missing positions just-prs
+    may read as the reference, else the kind of file that holds only part of a genome, a key of
+    `PARTIAL_FILE_WORDS`.
+
+    ``chip``: a genotyping-chip export (`restoration.chip_refusal`, from the record beside the parquet), asked
+    first, since a chip's record says what it is. ``targeted``: any other file that is not a whole genome by
+    restoration's own measurement (`callset_scope`): an exome, a panel. Nine public exomes scored with
+    restoration read 99.9 % of PGS000018 "matched" and got confident percentiles for sums that were mostly the
+    reference genome's (docs/EXOMES.md). Both kinds are scored on what they hold and judged by one rule,
+    `chip_percentile`.
+    """
+    if chip_refusal(normalized.with_name(VCF_FACET_NAME)):
+        return "chip"
+    if not normalized.exists():       # nothing to measure, and nothing to score either
+        return ""
+    return "" if callset_scope(normalized)[0] == CallsetScope.WGS else "targeted"
+
+
 def restores_reference(normalized: Path) -> bool:
-    """Whether just-prs may read a score's variant absent from this sample as the reference genotype: never
-    for a genotyping-chip export (`restoration.chip_refusal`, from the record beside the parquet)."""
-    return not chip_refusal(normalized.with_name(VCF_FACET_NAME))
+    """Whether just-prs may read a score's variant absent from this sample as the reference genotype: only for
+    a whole genome (`partial_file`), never for a genotyping-chip export, an exome or a panel."""
+    return not partial_file(normalized)
 
 
 def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list[dict]:
@@ -260,9 +297,10 @@ def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list
     chip does not list was not tested, and restored as the reference it would read as a genotype the person
     has, with a match rate near 100 % over a score the chip covers a fraction of."""
     catalog = PRSCatalog(cache_dir=resolve_cache_dir())
+    partial = partial_file(normalized)
     batch = catalog.compute_prs_batch(
         normalized, pgs_ids, genome_build="GRCh38", genotypes_lf=_genotypes(normalized),
-        reference_restoration=restores_reference(normalized), sample_build="GRCh38",
+        reference_restoration=not partial, sample_build="GRCh38",
         # Its published-result lookup hashes the parquet as read from disk, where polars-bio names the
         # position `start`, and fails ("missing columns for identity hash: ['pos']"): compute instead.
         precomputed_policy="off",
@@ -298,7 +336,7 @@ def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list
             "trait_efo": enriched.trait_efo or "",
             **{f"pct_{code}": getattr(enriched, f"pct_{code}") for code in SUPERPOPULATIONS},
         })
-    return rows if restores_reference(normalized) else [chip_percentile(row) for row in rows]
+    return [chip_percentile(row, partial) for row in rows] if partial else rows
 
 
 #: The share of a score's variants a chip must have tested for its percentile to be given: just-prs's own bound
@@ -326,13 +364,14 @@ def chip_rows(sample_dir: Path, rows: list[dict]) -> list[dict]:
     """*rows* as a report or the PRS tab may show them for this sample: each through `chip_percentile` when the
     sample's file is a genotyping chip (`restores_reference`), unchanged otherwise. Applied where rows are read,
     so rows the PRS tab saved before the rule existed are covered too."""
-    if restores_reference(sample_dir / NORMALIZED_PARQUET_NAME):
-        return rows
-    return [chip_percentile(row) for row in rows]
+    partial = partial_file(sample_dir / NORMALIZED_PARQUET_NAME)
+    return [chip_percentile(row, partial) for row in rows] if partial else rows
 
 
-def chip_percentile(row: dict) -> dict:
+def chip_percentile(row: dict, partial: str = "chip") -> dict:
     """A scored row of a genotyping-chip export, with no percentile where the chip tested too little of the score.
+    The same rule judges an exome or a panel (``partial`` is `partial_file`'s answer and words the caveat): on
+    nine public exomes every one of 33 scores held under 21 % of its variants (docs/EXOMES.md).
 
     A chip is scored on the variants it tested and nothing is assumed for the rest (`restores_reference`), so
     its sum is of part of the score, while the reference distribution a percentile is read against sums all of
@@ -350,7 +389,7 @@ def chip_percentile(row: dict) -> dict:
         if row.get("percentile") in (None, ""):
             return row
         return {**row, "percentile_reliable": False, "percentile_caveat": (
-            f"Approximate: this file is from a genotyping chip, which tested {match:.0%} of this score's variants; "
+            f"Approximate: this file {PARTIAL_FILE_WORDS[partial]} {match:.0%} of this score's variants; "
             f"the others are left out of the sum."
         )}
     withheld = {key: None for key in row if key.startswith("pct_")}
@@ -360,7 +399,7 @@ def chip_percentile(row: dict) -> dict:
         **row, **withheld, "percentile": None, "z_score": None, "score": None, PARTIAL_SCORE_KEY: row.get("score"),
         "percentile_reliable": False,
         "percentile_caveat": (
-            f"This file is from a genotyping chip, which tested {match:.0%} of this score's variants. The others are "
+            f"This file {PARTIAL_FILE_WORDS[partial]} {match:.0%} of this score's variants. The others are "
             f"left out of the sum and nothing is assumed for them, so it cannot be placed among people scored on "
             f"every variant: no percentile is given under {CHIP_PERCENTILE_MIN_MATCH:.0%}."
         ),

@@ -6,11 +6,12 @@ which ids are scored, the cache, and what the module's floor, training ancestry 
 """
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
 
-from just_dna_pipelines.annotation import module_prs
+from just_dna_pipelines.annotation import module_prs, restoration
 from just_dna_pipelines.annotation.module_prs import (
     MODULE_PRS_DIRNAME,
     REQUESTED_PRS_FILENAME,
@@ -295,3 +296,115 @@ def test_a_moderate_rating_says_which_of_its_reasons_holds(test, opens) -> None:
     """The five intelligence scores have a published test whose record gives no AUROC: "Moderate" read as fairly good
     (just-dna-curation's lead, 2026-12-25)."""
     assert module_prs.quality_text("Moderate", test).startswith(opens)
+
+
+# --- a file that is not a whole genome (docs/EXOMES.md) --------------------------------------------------------
+
+
+class _JustPrs:
+    """just-prs as it answered nine public exomes (2026-12-24): asked to read missing positions as the reference
+    it reports nearly every variant of a score matched and gives a confident percentile; asked not to, it
+    reports the share the file really holds. Records how it was asked."""
+
+    def __init__(self, held: float) -> None:
+        self.held = held
+        self.restored: list[object] = []
+
+    def __call__(self, cache_dir: object = None) -> "_JustPrs":
+        return self
+
+    def compute_prs_batch(self, path: Path, ids: list[str], **how: object) -> SimpleNamespace:
+        self.restored.append(how["reference_restoration"])
+        rate = 0.9994 if how["reference_restoration"] else self.held
+        return SimpleNamespace(outcomes=[], results=[
+            SimpleNamespace(pgs_id=i, match_rate=rate, variants_matched=round(rate * 1_000_000),
+                            variants_total=1_000_000, score=-0.38) for i in ids])
+
+    def best_performance(self) -> pl.LazyFrame:
+        return pl.LazyFrame()
+
+    def score_direction(self, pgs_id: str) -> dict:
+        return {}
+
+    def enrich(self, result: SimpleNamespace, catalog: object, best: object, **how: object) -> SimpleNamespace:
+        return SimpleNamespace(
+            percentile=98.55, percentile_reliable=True, percentile_caveat="", reference_panel_ancestry="EUR",
+            trait_reported="Trait", trait="", z_score=2.2, quality_label="High", synthetic_quality=None,
+            weight_mass_coverage=result.match_rate, concept_label="", trait_efo="",
+            **{f"pct_{code}": 90.0 for code in module_prs.SUPERPOPULATIONS})
+
+
+def _callset(folder: Path, sites: int, spacing: int) -> Path:
+    """A normalized file of `sites` calls, `spacing` bases apart, over chromosomes 1 to 4."""
+    folder.mkdir(parents=True)
+    per = sites // 4
+    pl.DataFrame({"chrom": [str(c) for c in range(1, 5) for _ in range(per)],
+                  "start": [1 + i * spacing for _ in range(4) for i in range(per)]},
+                 schema={"chrom": pl.String, "start": pl.UInt32}).write_parquet(folder / "user_vcf_normalized.parquet")
+    return folder / "user_vcf_normalized.parquet"
+
+
+@pytest.fixture
+def just_prs(monkeypatch: pytest.MonkeyPatch) -> _JustPrs:
+    fake = _JustPrs(held=0.013)
+    monkeypatch.setattr(module_prs, "PRSCatalog", fake)
+    monkeypatch.setattr(module_prs, "enrich_prs_result", fake.enrich)
+    # A whole genome at the test's scale: 8,000 calls a kilobase apart (the real floor is a million).
+    monkeypatch.setattr(restoration, "MIN_WGS_SITES", 5_000)
+    return fake
+
+
+def test_an_exome_is_scored_on_the_positions_it_has_and_gets_no_percentile(tmp_path: Path, just_prs: _JustPrs) -> None:
+    """Nine public exomes were each told where they sit among a reference group on genome-wide scores, 99.9 % of
+    a score 'matched', because every position the exome never sequenced was read as the reference genome's."""
+    exome = _callset(tmp_path / "exome", sites=800, spacing=1_000)
+    scope, why = module_prs.callset_scope(exome)
+    assert str(scope) == "targeted" and "800" in why
+    assert module_prs.partial_file(exome) == "targeted" and not module_prs.restores_reference(exome)
+    row, = module_prs.just_prs_scorer(exome, ["PGS000018"], "EUR")
+    assert just_prs.restored == [False]                     # a missing position was not read as the reference
+    assert row["match_rate"] == 0.013
+    assert (row["percentile"], row["z_score"], row["score"], row["percentile_reliable"]) == (None, None, None, False)
+    assert row[module_prs.PARTIAL_SCORE_KEY] == -0.38 and all(row[f"pct_{c}"] is None for c in module_prs.SUPERPOPULATIONS)
+    assert row["percentile_caveat"].startswith(
+        "This file is not a whole genome (an exome or a panel), and holds 1% of this score's variants.")
+    assert "no percentile is given under 90%" in row["percentile_caveat"]
+    # Every view says why instead of a number: the module's own table, and the report's score section.
+    view, = module_prs_view(declared_scores(_pgs([{**CAD, "match_rate_floor": None}])), [row], "EUR")
+    assert (view["status"], view["percentile"]) == ("not_assessed", "")
+    assert "not a whole genome" in view["reason"]
+    # Rows saved before the rule (the PRS tab's, an older cache) are judged where they are read, by the same rule.
+    saved = {"pgs_id": "PGS000018", "percentile": 98.55, "score": -0.38, "match_rate": 0.9994,
+             "variants_matched": 13_000, "variants_total": 1_000_000}
+    read, = module_prs.chip_rows(exome.parent, [saved])
+    assert read["percentile"] is None and "not a whole genome" in read["percentile_caveat"]
+
+
+def test_a_whole_genome_is_scored_as_before(tmp_path: Path, just_prs: _JustPrs) -> None:
+    genome = _callset(tmp_path / "genome", sites=8_000, spacing=1_000)
+    assert str(module_prs.callset_scope(genome)[0]) == "wgs"
+    assert module_prs.partial_file(genome) == "" and module_prs.restores_reference(genome)
+    row, = module_prs.just_prs_scorer(genome, ["PGS000018"], "EUR")
+    assert just_prs.restored == [True]
+    assert (row["percentile"], row["score"], row["z_score"]) == (98.55, -0.38, 2.2)
+    assert module_prs.PARTIAL_SCORE_KEY not in row and row["percentile_caveat"] == ""
+    assert module_prs.chip_rows(genome.parent, [row]) == [row]
+
+
+@pytest.mark.parametrize(("held", "shown"), [(0.013, False), (0.49, False), (0.89, False), (0.9, True), (0.93, True)])
+def test_an_exome_and_a_chip_are_judged_by_one_rule(tmp_path: Path, just_prs: _JustPrs, held: float,
+                                                    shown: bool) -> None:
+    """One verdict per sample and one bound for the percentile (`CHIP_PERCENTILE_MIN_MATCH`), whichever kind of
+    partial file it is: the same scored row gets the same answer as an exome and as a chip, in its own words."""
+    just_prs.held = held
+    exome = _callset(tmp_path / "exome", sites=800, spacing=1_000)
+    row, = module_prs.just_prs_scorer(exome, ["PGS000001"], "EUR")
+    assert just_prs.restored == [False]
+    assert (row["percentile"] == 98.55) is shown and (row["score"] == -0.38) is shown
+    assert row["percentile_reliable"] is False and "not a whole genome" in row["percentile_caveat"]
+    raw = {"pgs_id": "PGS000001", "percentile": 98.55, "score": -0.38, "z_score": 2.2, "percentile_reliable": True,
+           "percentile_caveat": "", "variants_matched": round(held * 1_000_000), "variants_total": 1_000_000}
+    as_chip, as_exome = module_prs.chip_percentile(raw), module_prs.chip_percentile(raw, "targeted")
+    assert (as_chip["percentile"], as_chip["score"]) == (as_exome["percentile"], as_exome["score"])
+    assert (as_chip["percentile"] == 98.55) is shown
+    assert "genotyping chip" in as_chip["percentile_caveat"] and "genotyping chip" not in as_exome["percentile_caveat"]
