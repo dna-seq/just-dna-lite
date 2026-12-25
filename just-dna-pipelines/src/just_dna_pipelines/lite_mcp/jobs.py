@@ -76,7 +76,8 @@ class SampleRun(BaseModel):
     requested: str = Field(description="The sample as the caller named it: id, alias, or VCF path")
     sample_id: Optional[str] = None
     status: SampleStatus = "queued"
-    run_id: Optional[str] = Field(None, description="Dagster run id, fixed before the run starts")
+    run_id: Optional[str] = Field(None, description="This sample's Dagster run, its id fixed before the run starts; "
+                                  "None while its work has not started, and where the job is one run for everyone")
     outcome: Optional[AnnotationOutcome] = None
     error: Optional[str] = None
     note: Optional[str] = Field(None, description="What the job did for this sample beyond what was asked, or could "
@@ -204,8 +205,8 @@ class JobRecord(BaseModel):
     error: Optional[str] = None
     log_path: str
     run_id: Optional[str] = Field(
-        None, description="The Dagster run of a job that is one run for all its samples (a comparison), set as the "
-                          "run starts; an annotation or a prediction has one per sample, on its entry")
+        None, description="The Dagster run of a job that is one run for everything it does (a comparison, kinship, a "
+                          "module build), set as the run starts; the other kinds have one per sample, on its entry")
     comparison: Optional[ComparisonRequest] = Field(None, description="Set on a comparison job")
     download: Optional[DownloadRequest] = Field(None, description="Set on a download job")
     prs: Optional[PrsRequest] = Field(None, description="Set on a PRS job")

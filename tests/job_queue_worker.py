@@ -11,6 +11,7 @@ import sys
 import time
 from pathlib import Path
 
+from just_dna_pipelines.annotation import module_prs, prs_assets
 from just_dna_pipelines.lite_mcp import prs_worker
 from just_dna_pipelines.runtime import load_env
 
@@ -33,8 +34,9 @@ def main(job_dir: Path) -> int:
         (gate / f"{job_id}.ended").write_text(str(time.time()), encoding="utf-8")
         return [{"pgs_id": i, "percentile": 50.0} for i in pgs_ids]
 
-    prs_worker.sample_ancestry = lambda folder: {"superpopulation": "EUR", "confidence": 0.95}
-    prs_worker.run_prs(job_dir, scorer=scorer)
+    prs_assets.sample_ancestry = lambda folder: {"superpopulation": "EUR", "confidence": 0.95}
+    module_prs.just_prs_scorer = scorer
+    prs_worker.run_prs(job_dir)
     return 0
 
 

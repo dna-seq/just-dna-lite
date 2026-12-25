@@ -250,7 +250,7 @@ writes a new one holding the last one's metadata with only the given fields repl
 `description`), so neither UI loses what the other wrote; the test reads it back through
 `webui.dagster_reads.file_info_from_metadata`. **A cohort's
 polygenic scores** (`just_dna_pipelines.lite_mcp.cohort_prs`): `POST .../cohorts/{cohort_id}/prs` {pgs_ids} answers 202 with a job
-of kind `prs` (`lite_mcp.prs_worker`), refusing a member with no normalized parquet (not downloaded or not annotated);
+of kind `prs` (`lite_mcp.prs_worker`, a Dagster run per member), refusing a member with no normalized parquet (not downloaded or not annotated);
 each person is scored against their own inferred superpopulation (`sample_ancestry`, EUR when inconclusive) through
 `module_prs.score_ids_cached`, one cache file per score id under `<sample>/prs_scores/` (keyed on the normalized file,
 just-prs and its reference distributions; the ancestry is stored and must match), so a scored id is not scored again
@@ -368,7 +368,7 @@ demo takes them (sort stays refused there). `POST
 (`lite_mcp.vcf_export_worker`, 202; `output_path` is the folder), never in the API: the combined export of Anton's genome
 held 48 GB and three minutes there (2026-12-22). The combined file is written one chromosome at a time
 (`_write_by_chromosome`, one header kept; `.bgz` by a zlib BGZF writer, there being no htslib here), so memory holds one
-chromosome. One export per sample (409 for a second while one is active); it records no Dagster materialization. `GET .../input` pages
+chromosome. One export per sample (409 for a second while one is active); the job is a run of `export_vcf_job`, the one the Reflex UI starts. `GET .../input` pages
 `user_vcf_normalized.parquet` with normalization's counts (`sample_qc.normalization_record`) and how many positions the
 filter dropped, `.../input/filtered-out` pages them; `GET /api/reports/{user}/{sample}/{name}/download` is a report as
 an attachment. Reads are the public user's alone in immutable mode; an export is refused there. Tests: `tests/test_api.py`.
@@ -390,7 +390,7 @@ with the slot's token, in the request's thread (minutes for a large module: a jo
 wording failures with `describe_contract_mismatch` / `report_registry_failure`; `POST .../stores/{key}/check` asks the store whether it would accept the module (its full check up to `CHECK_MAX_VARIANTS` rows, else its files only, `scope`, said so; a refusal to check is never a verdict) and `DELETE .../stores/{key}/token` signs out, emptying `token_env` only where it holds the same token. **Its screen** is the Module Catalog's *Publish a module* (`StorePublish.tsx`), for the store chosen in the left panel, asking once more before a publish. **The account made here, and what it has published** (`api/registry_account.py`, `StorePublished.tsx`, 2026-12-25): `POST .../stores/{key}/account` (the store keeps one account per installation id, so asking again returns the same account), `POST .../namespaces`, `GET .../published/{namespace}` and `.../{name}/versions`, `PATCH .../versions/{version}` (`withdrawn` or `notes`) and `PUT .../logo` (PNG or JPEG by its bytes). The store lists no module whose every version is withdrawn, so the published list also asks it about the names of this machine's modules, else such a module could never be brought back. Tests run the real registry server on 127.0.0.1 with throwaway folders. *Your own module* (`api/own_modules.py`,
 `POST /api/modules/uploads`, a zip): extracted entry by entry under size, entry and unpacked limits (absolute, `..`, link
 and device entries refused); a spec is validated now (422 with the findings, nothing kept) and compiled by
-`register_custom_module` in a `module_build` job (`lite_mcp.module_build_worker`, so the Ensembl provisioning and the
+`register_custom_module` in a `module_build` job (`lite_mcp.module_build_worker`, a run of `build_module_job`, so the Ensembl provisioning and the
 compile never run in the API; the API sees it after `GET /api/modules?refresh=true`); a compiled module is installed by
 `catalog.install_module` (201). No answer carries a secret. A spec's name already on this machine is a 409 with `replace=false`, one another source supplies always a 400, and a built module enters the MCP's install ledger (`catalog.record_own_build`), so it can be removed. **Its screen** is the Module Catalog's *Add your own module* (`OwnModule.tsx`): the check's errors listed, warnings folded, the build followed, a taken name asked about before it is replaced; *Remove* beside each module added here. Tests: `tests/test_api_settings_and_runs.py`.
 
@@ -556,9 +556,33 @@ Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it
   - A job recorded but never given a worker stops counting after `SPAWN_GRACE_SECONDS`.
 
   A new job kind is started through `_spawn_worker` and joins `HEAVY_KINDS` or says why not
-  (`test_every_kind_of_job_is_either_heavy_with_a_stated_reason_or_the_download`). PRS jobs are not Dagster runs: the
-  queue is ours, and Dagster's concurrency keys would bound only what runs under one daemon. Tests:
+  (`test_every_kind_of_job_is_either_heavy_with_a_stated_reason_or_the_download`). The queue is ours although every
+  heavy job is a Dagster run: Dagster's concurrency keys would bound only what runs under one daemon. Tests:
   `tests/test_job_queue.py` (real spawned workers whose scorer waits at a gate, `tests/job_queue_worker.py`).
+- **Every heavy job is a Dagster run a person can open** (Anton, 2026-12-25: "comparison must be a dagster asset"; the
+  other kinds the same day). One run per sample, its id on `samples[].run_id`: annotation, `prs` (asset
+  `user_prs_scores`, `score_prs_job`), `ancestry` (`user_ancestry`, `compute_ancestry_job`), `vcf_export`
+  (`user_vcf_exports`, `export_vcf_job`), prediction. One run for the whole job, on the job's own `run_id`: comparison,
+  `kinship` (`user_kinship_estimates`, `estimate_kinship_job`; partition `user/sampleA+sampleB` in
+  `user_kinship_groups`, since a run per pair would read each genome again for every other person), `module_build`
+  (`registered_custom_module`, `build_module_job`; partition the module's name in `custom_modules`). `download` is none:
+  it only waits on the network. A new kind gets an asset, a job with the hook and a worker on `lite_mcp.dagster_run`
+  (`execute_run`, `run_each_sample`, `end_job`), never work done in the worker's own code. Rules there:
+  - The run id is set as the run starts; no run made means no id (a skipped member, a job stopped while it waited), so
+    a card never links a run that does not exist.
+  - What a run could not do (an id not scored, a model without an answer) is its materialization's `not_done`
+    (`run_progress.SHORTFALL_KEY`; `pairs_not_assessed` for kinship), which the worker reads back as the sample's
+    `error` and `partial`. The run fails only when nothing came of it.
+  - Progress crosses through `run_progress.report_progress` / `listen_to_progress` (a context variable, since the job
+    executes in the worker's process); without a listener, as in a run launched from the Dagster UI, it does nothing.
+  - An asset launched from the Dagster UI checks what the route checks: `user_prs_scores` refuses a species without
+    scores from the sample's saved details.
+  - **`cancel_job` marks each live run CANCELING before it stops the worker**, then reports it canceled. The other way
+    round Dagster catches the signal inside the run and ends it as failed ("interrupted unexpectedly"): every stopped
+    annotation and comparison read as a failure in Dagster until 2026-12-25.
+
+  Tests: `tests/test_jobs_as_dagster_runs.py` (a real spawned worker per kind, run and stopped, its run read back from
+  Dagster; `tests/dagster_job_worker.py`); `scripts/ui_click` holds each run card to its runs' links.
 - **`annotation_runner.run_annotation` is the one path for a sample's run**, shared by `uv run
   annotate` and the worker. It picks `annotate_modules_and_report_job` (no normalization) when
   `normalized_parquet_is_current` says the parquet matches the quality-filter hash in force, else
@@ -1834,7 +1858,8 @@ Architecture and troubleshooting: [docs/DAGSTER_GUIDE.md](docs/DAGSTER_GUIDE.md)
 Jobs: `normalize_vcf_job` (auto on upload), `annotate_and_report_job` (default: normalize → HF modules
 → report), `annotate_all_job` (adds Ensembl DuckDB), `annotate_ensembl_only_job`,
 `predict_variant_effects_job` (prediction models, see "Predictions"), `compare_samples_job` (a report for several
-samples, see "Cohorts"). Ensembl assets
+samples, see "Cohorts"), and `score_prs_job`, `compute_ancestry_job`, `estimate_kinship_job`, `export_vcf_job`,
+`build_module_job` (see "MCP server", "Every heavy job is a Dagster run"). Ensembl assets
 (`user_annotated_vcf`, `user_annotated_vcf_duckdb`) **must** depend on `user_vcf_normalized` and take
 `normalized_parquet=`; never re-read the raw VCF.
 
@@ -2253,7 +2278,8 @@ ends added. `ModelState.stale_reason` is `file` or `model`, and the report words
 - **HTTP API** (`just_dna_lite.api.ancestry`, `lite_mcp.ancestry_ops`): `GET /api/ancestry/models`; `GET` and
   `POST /api/samples/{user}/{sample}/ancestry`; the same on `/api/users/{user}/cohorts/{cohort_id}/ancestry`
   (each member as the sample route answers, in member order). A run is a job of kind `ancestry`
-  (`jobs.create_ancestry_job`, `python -m just_dna_pipelines.lite_mcp.ancestry_worker`), one entry per sample: a
+  (`jobs.create_ancestry_job`, `python -m just_dna_pipelines.lite_mcp.ancestry_worker`), one entry and one run of
+  `compute_ancestry_job` per sample: a
   member of another species or not prepared is `skipped` with the reason, one that fails says why, a model that
   gave no answer is named in the entry, and any of these makes the job `partial`. A non-human sample's `GET` is
   200 with `species_refusal` and every model `not_assessed`, showing nothing stored. 400 for an unknown or
@@ -2328,7 +2354,8 @@ to be and an estimate of relatedness, never a paternity test, and every place th
   third degree with its father, share 0.031, against 0.073 and more for unrelated people).
 - **API** (`just_dna_lite.api.kinship`, `lite_mcp.kinship_ops`): `GET /api/kinship/vocabulary`; `GET
   /api/users/{user}/cohorts/{cohort_id}/kinship` (`CohortKinship`: the stored pairs as `LabelledPair`, computing
-  nothing); `POST` there (202, a job of kind `kinship` run by `python -m just_dna_pipelines.lite_mcp.kinship_worker`;
+  nothing); `POST` there (202, a job of kind `kinship` run by `python -m just_dna_pipelines.lite_mcp.kinship_worker` as
+  one run of `estimate_kinship_job` for the group;
   400 under two prepared members, 403 in immutable mode). A member not prepared is skipped with its reason; a job
   with a pair not assessed is `partial`.
 - **CLI**: `pipelines kinship pairs SAMPLE_DIR... [-l NAME ...] [--regions BED] [--force]` (exit 1 when a label

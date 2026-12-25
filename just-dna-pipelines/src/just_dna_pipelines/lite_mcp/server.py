@@ -24,7 +24,7 @@ from typing import Annotated, Any, Literal, Optional
 
 import polars as pl
 import typer
-from dagster import DagsterEventType, DagsterInstance, DagsterRunStatus
+from dagster import DagsterEventType, DagsterInstance, DagsterRun, DagsterRunStatus
 from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.lifespan import lifespan
@@ -226,7 +226,7 @@ def _refuse_on_demo(action: str) -> None:
 
 class JobView(BaseModel):
     job_id: str
-    kind: str = Field("annotation", description="`annotation`, `comparison` (a report for several samples, RM20), `prs` (scores for a cohort), `ancestry` (ancestry models for a sample or a cohort), `kinship` (how a cohort's people are related, by their DNA), `download` (public genomes), `prediction` (a prediction model's report for one sample) or `module_build` (an uploaded module spec, compiled and registered)")
+    kind: str = Field("annotation", description="`annotation`, `comparison` (a report for several samples, RM20), `prs` (scores for a cohort), `ancestry` (ancestry models for a sample or a cohort), `kinship` (how a cohort's people are related, by their DNA), `download` (public genomes), `prediction` (a prediction model's report for one sample), `vcf_export` (a sample's results as VCF files) or `module_build` (an uploaded module spec, compiled and registered)")
     status: str
     created_at: str
     started_at: Optional[str]
@@ -238,11 +238,13 @@ class JobView(BaseModel):
     log_tail: list[str] = Field(default_factory=list)
     dagster_ui: str
     run_id: Optional[str] = Field(
-        None, description="A comparison's Dagster run, one for all its samples: `{dagster_ui}/runs/{run_id}`, set as "
-                          "the run starts. An annotation's or a prediction's is on each sample, and so is the run "
-                          "of a sample a comparison annotated again first")
+        None, description="The Dagster run of a job that is one run for everything it does (`comparison`, `kinship`, "
+                          "`module_build`): `{dagster_ui}/runs/{run_id}`, set as the run starts. The other kinds have "
+                          "one run per sample, on each sample's `run_id`, and so has a sample a comparison annotated "
+                          "again first. A `download` is no Dagster run")
     output_path: Optional[str] = Field(
-        None, description="A comparison's or a prediction's report, or a built module's directory, once written")
+        None, description="A comparison's or a prediction's report, a built module's directory, or a VCF export's "
+                          "folder, once written")
     queue_position: Optional[int] = Field(
         None, description="Set while the job is `queued` behind other heavy jobs (at most JUST_DNA_MAX_HEAVY_JOBS, "
                           "default 1, run at once): 1 when it is the next to start. Null once it runs or ends, and "
@@ -448,16 +450,32 @@ def cancel_job(job_id: str) -> JobView:
     """Stop a queued or running job. Genomes already finished keep their results."""
     _refuse_on_demo('Canceling a job')
     before = _job(job_id)
-    running = [s.run_id for s in before.samples if s.status == "running" and s.run_id]
-    if before.status == "running" and before.run_id:
-        running.append(before.run_id)
-    record = jobs.cancel_job(job_id)
+    if before.status not in jobs.ACTIVE:
+        return _view(before)
+    jobs.cancel_marker(jobs.job_dir(job_id)).touch()   # before anything else, so the worker starts no further run
     instance = DagsterInstance.get()
-    for run_id in running:
-        run = instance.get_run_by_id(run_id)
-        if run is not None and run.status in (DagsterRunStatus.STARTED, DagsterRunStatus.STARTING):
-            instance.report_run_canceled(run, message="Canceled through the just-dna-lite MCP server")
+    message = "Stopped through just-dna-lite"
+    # A run is told first: Dagster catches the signal that stops the worker, and records a run it was not told about
+    # as failed ("interrupted unexpectedly") rather than canceled.
+    ended = set()
+    for run in _runs_of(before, instance):
+        if run.is_finished:
+            ended.add(run.run_id)
+        elif run.status != DagsterRunStatus.CANCELING:
+            instance.report_run_canceling(run, message=message)
+    record = jobs.cancel_job(job_id)
+    # A worker killed in the middle of native code never ends its run, and one that had just started another sample's
+    # run was not told of it: whatever this stop cut short is canceled here.
+    for run in _runs_of(record, instance):
+        if run.run_id not in ended and run.status not in (DagsterRunStatus.SUCCESS, DagsterRunStatus.CANCELED):
+            instance.report_run_canceled(run, message=message)
     return _view(record)
+
+
+def _runs_of(record: JobRecord, instance: DagsterInstance) -> list[DagsterRun]:
+    """The Dagster runs a job has made so far: its samples' and its own."""
+    run_ids = [record.run_id, *(s.run_id for s in record.samples)]
+    return [run for run_id in run_ids if run_id and (run := instance.get_run_by_id(run_id)) is not None]
 
 
 class PhenotypeCallSummary(BaseModel):

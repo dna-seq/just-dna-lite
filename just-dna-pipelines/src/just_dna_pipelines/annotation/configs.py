@@ -315,6 +315,39 @@ class ComparisonConfig(Config):
     user_name: str = ""
 
 
+class PrsScoresConfig(Config):
+    """What one sample is scored for (``module_prs.score_ids_cached``). The sample is the run's partition."""
+
+    pgs_ids: list[str]  # PGS Catalog ids
+    sample_dir: Optional[str] = None  # the sample's output folder (default: the partition's)
+
+
+class AncestryConfig(Config):
+    """Which ancestry models are run for one sample (``ancestry.run_models``). The sample is the run's partition."""
+
+    model_ids: list[str] = []  # none: every registered model
+    intervals: bool = False  # a mixture's bootstrap intervals, minutes a genome
+    force: bool = False  # compute again what is stored for this file
+    sample_dir: Optional[str] = None  # the sample's output folder (default: the partition's)
+    species: Optional[str] = None  # default: what the sample's saved details state
+    declared_build: Optional[str] = None  # default: what the sample's saved details state
+
+
+class KinshipConfig(Config):
+    """Whose relatedness one run estimates, every two of them (``kinship.cohort_kinship``)."""
+
+    sample_ids: list[str]  # user/sample, in order
+    sample_dirs: list[str]  # each one's output folder, in the same order
+    species: list[str] = []  # each one's species text, "" where none is stated; empty: none is
+    force: bool = False  # estimate again the pairs already stored for these files
+
+
+class ModuleBuildConfig(Config):
+    """Which module spec one run compiles and registers (``module_registry.register_custom_module``)."""
+
+    spec_dir: str  # the folder holding module_spec.yaml and its tables
+
+
 class ReportConfig(Config):
     """
     Configuration for generating HTML reports from annotated parquet files.    The report asset depends on module annotation outputs and produces
@@ -339,3 +372,4 @@ class VcfExportConfig(Config):
     sample_name: Optional[str] = None
     modules: Optional[list[str]] = None  # Specific modules to export (None = all available)
     compression: str = "gz"  # gz, bgz, or none
+    combined: bool = True  # also write all_annotations, every call of the genome with every module's columns

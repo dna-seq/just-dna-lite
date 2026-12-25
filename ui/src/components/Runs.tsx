@@ -1,5 +1,5 @@
 import { createEffect, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
-import { cancelJob, comparisonUrl, finishedJob, listJobs, onJobStarted, runJobAgain, type JobView } from "../api/client";
+import { cancelJob, comparisonUrl, dagsterRunUrl, finishedJob, listJobs, onJobStarted, runJobAgain, type JobView } from "../api/client";
 
 /** A comparison's address from its output path: the report lies in the folder of the user who ran it
  * (`.../users/<user>/comparisons/<file>`), which need not be the folder open now. */
@@ -19,8 +19,19 @@ const KIND: Record<string, { words: string; icon: string }> = {
   vcf_export: { words: "Export to VCF", icon: "file export" },
   prediction: { words: "Prediction", icon: "microchip" },
   ancestry: { words: "Ancestry", icon: "globe" },
+  kinship: { words: "Relatedness", icon: "sitemap" },
   module_build: { words: "Module build", icon: "cubes" },
 };
+
+/** A run a job makes for all its people at once, in words; the other kinds make one per sample, linked by its name. */
+const JOB_RUN: Record<string, string> = { comparison: "Comparison in Dagster", kinship: "Relatedness in Dagster" };
+
+/** What stands where a run card has no run to link. Every kind is a Dagster run except a download, which only waits
+ * on the network; a run finished before its kind became one has none either. */
+function noRun(job: JobView): string {
+  if (job.kind === "download") return "not a Dagster run: a background worker of this app";
+  return finishedJob(job) ? "no Dagster run is recorded for it" : "its run has not been created yet";
+}
 
 /** The kinds that can be run again, with what a new run does (`lite_mcp.rerun.RERUN_KINDS`). */
 const AGAIN: Record<string, string> = {
@@ -45,7 +56,7 @@ function took(job: JobView, now: number): string {
 
 /** Every analysis run that touches the given samples (Anton, 2026-12-22: "why I do not have a tab on Analysis runs
  * ... where the dagster link and status are"): its kind, status, times, samples, modules, error, the end of its log,
- * and its run in Dagster (an annotation has one per sample, a comparison one for everyone). Read from `GET /api/jobs` and read again every few seconds
+ * and its run in Dagster (one per sample, or one for everyone: a comparison, relatedness). Read from `GET /api/jobs` and read again every few seconds
  * while a run is queued or running. `onActive` tells the tab whether to show its running badge. */
 export function RunsTab(props: {
   sampleIds: string[];
@@ -134,9 +145,9 @@ export function RunsTab(props: {
                 const kind = () => KIND[job.kind] ?? { words: job.kind, icon: "cog" };
                 // A run is linked by its own page, never by Dagster's front page, which says nothing about this job.
                 const dagsterRuns = () => [
-                  ...(job.samples ?? []).filter((s) => s.run_id)
-                    .map((s) => ({ run_id: s.run_id, words: `${props.label(s.sample_id ?? s.requested)} in Dagster` })),
-                  ...(job.run_id ? [{ run_id: job.run_id, words: "Comparison in Dagster" }] : []),
+                  ...(job.samples ?? []).flatMap((s) => (s.run_id
+                    ? [{ run_id: s.run_id, words: `${props.label(s.sample_id ?? s.requested)} in Dagster` }] : [])),
+                  ...(job.run_id ? [{ run_id: job.run_id, words: JOB_RUN[job.kind] ?? "This run in Dagster" }] : []),
                 ];
                 return (
                   <li class="run-card" classList={{ "run-active": !finishedJob(job) }}>
@@ -223,13 +234,11 @@ export function RunsTab(props: {
                       <b>Dagster</b>
                       <Show when={dagsterRuns().length > 0}
                             fallback={
-                              <span class="muted">
-                                {job.kind === "annotation" || (job.kind === "comparison" && !finishedJob(job)) ? "its run has not been created yet" : "not a Dagster run: a background worker of this app"}
-                              </span>
+                              <span class="muted">{noRun(job)}</span>
                             }>
                         <For each={dagsterRuns()}>
                           {(run) => (
-                            <a class="ui small basic blue button" href={`${job.dagster_ui}/runs/${run.run_id}`} target="_blank" rel="noopener">
+                            <a class="ui small basic blue button" href={dagsterRunUrl(job, run.run_id)} target="_blank" rel="noopener">
                               <i class="external alternate icon" aria-hidden="true" />{run.words}
                             </a>
                           )}

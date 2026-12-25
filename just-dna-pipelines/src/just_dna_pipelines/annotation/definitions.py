@@ -28,6 +28,10 @@ from just_dna_pipelines.annotation.hf_assets import (
 )
 from just_dna_pipelines.annotation.report_assets import user_longevity_report
 from just_dna_pipelines.annotation.compare_assets import compare_samples_job, user_comparison_report
+from just_dna_pipelines.annotation.prs_assets import score_prs_job, user_prs_scores
+from just_dna_pipelines.annotation.ancestry_assets import compute_ancestry_job, user_ancestry
+from just_dna_pipelines.annotation.kinship_assets import estimate_kinship_job, user_kinship_estimates
+from just_dna_pipelines.annotation.module_build_assets import build_module_job, registered_custom_module
 from just_dna_pipelines.annotation.vcf_export_assets import user_vcf_exports
 from just_dna_pipelines.annotation.jobs import (
     annotate_vcf_job, 
@@ -194,12 +198,21 @@ def _build_definitions() -> Definitions:
         jobs=[predict_variant_effects_job],
     )
 
-    # 6. Discover and merge module definitions from data/modules/
+    # 6. What a sample or a group of samples is asked for beside its annotation: scores, ancestry, relatedness
+    _scores = Definitions(
+        assets=[user_prs_scores, user_ancestry, user_kinship_estimates],
+        jobs=[score_prs_job, compute_ancestry_job, estimate_kinship_job],
+    )
+
+    # 7. A person's own module, compiled and registered
+    _own_modules = Definitions(assets=[registered_custom_module], jobs=[build_module_job])
+
+    # 8. Discover and merge module definitions from data/modules/
     modules_dir = Path("data") / "modules"
     module_defs_list = load_module_definitions(modules_dir)
     
-    # 7. Merge everything
-    all_defs = [_core, _duckdb, _hf_modules, _reports, _predictions]
+    # 9. Merge everything
+    all_defs = [_core, _duckdb, _hf_modules, _reports, _predictions, _scores, _own_modules]
     if module_defs_list:
         all_defs.extend(module_defs_list)
     

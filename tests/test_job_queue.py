@@ -23,7 +23,7 @@ from fastapi.testclient import TestClient
 from fastmcp.exceptions import ToolError
 
 from just_dna_lite.api.app import create_app
-from just_dna_pipelines.annotation import module_prs
+from just_dna_pipelines.annotation import module_prs, prs_assets
 from just_dna_pipelines.lite_mcp import jobs, prs_worker, server, turn
 from just_dna_pipelines.prs_files import DEFAULT_MAX_PGS_IDS, MAX_PGS_IDS_ENV, PRS_CHUNK_SIZE_ENV, check_pgs_id_count
 
@@ -276,7 +276,7 @@ def test_the_heavy_job_limit_is_read_from_the_setting(monkeypatch: pytest.Monkey
 def test_a_prs_job_reports_how_many_ids_are_settled_after_every_chunk(
         home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(PRS_CHUNK_SIZE_ENV, "2")
-    monkeypatch.setattr(prs_worker, "sample_ancestry", lambda folder: {"superpopulation": "EUR", "confidence": 0.95})
+    monkeypatch.setattr(prs_assets, "sample_ancestry", lambda folder: {"superpopulation": "EUR", "confidence": 0.95})
     ids = [f"PGS00000{n}" for n in range(1, 6)]
     first, second = _prepared(home, "alice", "s1"), _prepared(home, "alice", "s2")
     module_prs.score_ids_cached(first, ids[:1], "EUR", lambda path, asked, ancestry: [
@@ -292,7 +292,8 @@ def test_a_prs_job_reports_how_many_ids_are_settled_after_every_chunk(
         return [{"pgs_id": i, "percentile": 50.0} if i != "PGS000004"
                 else {"pgs_id": i, module_prs.UNSCORED_KEY: "no scoring file"} for i in asked]
 
-    done = prs_worker.run_prs(jobs.job_dir(record.job_id), scorer=scorer)
+    monkeypatch.setattr(module_prs, "just_prs_scorer", scorer)
+    done = prs_worker.run_prs(jobs.job_dir(record.job_id))
 
     def at(done_ids: int) -> jobs.Progress:
         return jobs.Progress(done=done_ids, total=5)

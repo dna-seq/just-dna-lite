@@ -182,6 +182,36 @@ behind is annotated again with the installed modules, a run of its own on that s
 Dagster UI, the asset compares the annotations as they are. Either way a version that still differs is marked in the
 module's section and in the run's `versions_differ` metadata.
 
+### Scores, ancestry, relatedness, exports and module builds
+
+What a person starts beside an annotation is an asset with a job of its own. The app starts each one from a job worker
+(`lite_mcp/dagster_run.py`); all of them can also be launched from the Dagster UI.
+
+| Asset | Job | Partition | Writes |
+|-------|-----|-----------|--------|
+| `user_prs_scores` (`annotation/prs_assets.py`) | `score_prs_job` | `user/sample` | `<sample>/prs_scores/<PGS id>.json` |
+| `user_ancestry` (`annotation/ancestry_assets.py`) | `compute_ancestry_job` | `user/sample` | `<sample>/ancestry.json` |
+| `user_vcf_exports` (`annotation/vcf_export_assets.py`) | `export_vcf_job` | `user/sample` | `<sample>/vcf_exports/` |
+| `user_kinship_estimates` (`annotation/kinship_assets.py`) | `estimate_kinship_job` | `user/sampleA+sampleB` in `user_kinship_groups` | one file per pair, under `kinship/` in one of the two samples' folders |
+| `registered_custom_module` (`annotation/module_build_assets.py`) | `build_module_job` | the module's name, in `custom_modules` | the registered-modules folder |
+
+- **Why relatedness is one run for the group:** each genome is read once for all its pairs. A run per pair would read a
+  genome again for every other person. Its partition key is built like a comparison's, so the same people are one
+  partition whatever order they came in.
+- **A scoring or an ancestry run needs little config from the Dagster UI.** `user_prs_scores` takes `pgs_ids`;
+  `user_ancestry` takes nothing (every model). The sample's folder comes from the partition and its species from its
+  saved details, and a sample of a species without polygenic scores is refused in the run, as the API refuses it.
+- **Results already stored are reused**, so running a partition again is cheap: a score cached for this file and
+  ancestry, an ancestry answer of the same model version, a pair estimated for these two files.
+- **What a run could not do** is a warning in its log and the metadata `not_done` (`pairs_not_assessed` for
+  relatedness); the run succeeds. A run fails when nothing came out of it.
+- **Progress:** a long step calls `run_progress.report_progress(done, total)`. The worker that executes the run
+  listens and writes it to the job; in a run started from the Dagster UI only the log lines remain.
+- `user_vcf_exports` reads the module results and the normalized genome from the sample's folder rather than through the
+  IO manager: without the normalized genome the per-module files are still written and the combined one is left out,
+  with a warning. `combined: false` leaves it out on purpose.
+- The web UI's PRS tab keeps its own results under the runless asset key `prs_results`; the two never mix.
+
 ### 5. Genome prediction models (user_variant_effect_predictions)
 
 `predict_variant_effects_job` selects `grch38_reference_fasta` and `user_variant_effect_predictions`

@@ -192,7 +192,8 @@ export interface JobSample {
   error: string | null;
   /** What the job did for this sample beyond what was asked: a comparison that annotated it again first says so. */
   note?: string | null;
-  /** The Dagster run of an annotation's or a prediction's sample, or of one a comparison annotated again first. */
+  /** This sample's Dagster run, set as it starts: an annotation, scores, ancestry, an export or a prediction, or the
+   * annotation a comparison made again first. A sample whose work never started has none. */
   run_id?: string | null;
 }
 
@@ -212,9 +213,13 @@ export interface JobView {
   log_tail?: string[];
   /** Dagster's address on this machine; a run is `${dagster_ui}/runs/${run_id}`. */
   dagster_ui?: string;
-  /** A comparison's Dagster run, one for all its samples; set as that run starts. */
+  /** The Dagster run of a job that is one run for everything it does (a comparison, relatedness, a module build); set
+   * as that run starts. */
   run_id?: string | null;
 }
+
+/** A run's own page in Dagster, never Dagster's front page, which says nothing about this job. */
+export const dagsterRunUrl = (job: JobView, runId: string): string => `${job.dagster_ui}/runs/${runId}`;
 
 /** A trait of the PGS Catalog with the scores under it (`GET /api/prs/traits`), grouped as the old trait table is. */
 export interface PrsTrait {

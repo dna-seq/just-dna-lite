@@ -1,5 +1,5 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
-import { ApiError, followJob, ModuleRefused, uploadModule, type JobView, type SpecFindings } from "../api/client";
+import { ApiError, dagsterRunUrl, followJob, ModuleRefused, uploadModule, type JobView, type SpecFindings } from "../api/client";
 
 const size = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
@@ -30,10 +30,12 @@ export function OwnModule(props: { onAdded: () => void; onClose: () => void }) {
   const [taken, setTaken] = createSignal<string | null>(null);
   const [findings, setFindings] = createSignal<SpecFindings | null>(null);
   const [note, setNote] = createSignal<{ kind: "positive" | "negative"; text: string } | null>(null);
+  // The build's run in Dagster, linked while it goes on and after it ended: its log says what the compiler said.
+  const [runUrl, setRunUrl] = createSignal<string | null>(null);
   let stop: (() => void) | undefined;
   onCleanup(() => stop?.());
   const busy = () => sending() || job() !== null;
-  const reset = () => { setTaken(null); setFindings(null); setNote(null); };
+  const reset = () => { setTaken(null); setFindings(null); setNote(null); setRunUrl(null); };
   const send = async (replace: boolean) => {
     const chosen = file();
     if (!chosen || busy()) return;
@@ -45,7 +47,8 @@ export function OwnModule(props: { onAdded: () => void; onClose: () => void }) {
       if (answer.job) {
         const name = answer.module_name;
         setJob(answer.job);
-        stop = followJob(answer.job.job_id, setJob, (end) => {
+        const seen = (view: JobView) => { setJob(view); setRunUrl(view.run_id ? dagsterRunUrl(view, view.run_id) : null); };
+        stop = followJob(answer.job.job_id, seen, (end) => {
           setJob(null);
           if (end?.status === "succeeded") {
             setNote({ kind: "positive", text: `${name} is built and ready to use in New analysis.` });
@@ -111,6 +114,15 @@ export function OwnModule(props: { onAdded: () => void; onClose: () => void }) {
         )}
       </Show>
       <Show when={note()}>{(n) => <div class={`ui ${n().kind} message`} role="status">{n().text}</div>}</Show>
+      <Show when={runUrl()}>
+        {(url) => (
+          <p>
+            <a class="ui small basic blue button" href={url()} target="_blank" rel="noopener">
+              <i class="external alternate icon" aria-hidden="true" />Module build in Dagster
+            </a>
+          </p>
+        )}
+      </Show>
       <Show when={findings()}>{(f) => <Findings findings={f()} />}</Show>
     </section>
   );

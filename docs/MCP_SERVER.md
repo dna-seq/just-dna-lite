@@ -83,9 +83,9 @@ While that stack is running, the other two pages are the ones the launcher print
 | `install_module` | Copy a compiled module directory in (no recompile, so the digest you tested is the one that runs). Replaces an earlier install of the same name made through this server; refuses to shadow another source's module or overwrite a registry install. |
 | `uninstall_module` | Remove a module installed through `install_module`. |
 | `start_annotation` | Start a background job: these genomes, these modules, and optionally PGS Catalog score ids (`pgs_ids`) each report computes. Returns a job id at once. |
-| `get_job` / `list_jobs` | Status, per-genome progress (live Dagster steps while running), errors, worker log tail. |
+| `get_job` / `list_jobs` | Status, per-genome progress (live Dagster steps while running), the Dagster runs, errors, worker log tail. |
 | `wait_for_job` | Block until the job settles, sending progress notifications. |
-| `cancel_job` | Stop a job; genomes already finished keep their results. |
+| `cancel_job` | Stop a job and cancel the Dagster run it is in; genomes already finished keep their results. |
 | `get_results` | Per genome: report path, and per module whether it annotated, was skipped or failed, and rows matched/restored. For a phenotype module, its per-gene calls instead (`phenotype_calls`: gene, status, result, the allele pairs that fit, whether phase would decide). For a module with a prediction model, alone or beside its rows, `model_status` (models by status) and `model_predictions` (per model: status and reason, each outcome's probability, the outcome named most likely or none on a tie, an identity model's score, positions not read). |
 | `validate_module` | Coverage, score distribution and join health for one module over every genome in a job. Refuses a phenotype module with the reason: its checks are about per-variant weights, which such a module has none of. |
 | `get_variant_rows` | Per-genome rows: each sample's genotype at each module variant and the weight it got, or the coverage matrix filtered by status. |
@@ -113,6 +113,31 @@ cohort made here shows in the web UI at once, and a refusal reads the same words
 process (`python -m just_dna_pipelines.lite_mcp.worker`) that runs the genomes one after another
 through the same Dagster jobs as the web UI. The worker is its own process, so a job keeps running after
 the agent session that started it ends, and a later session can still ask about it.
+
+### Every job is a run in Dagster
+
+Whatever a job computes, it computes as a Dagster asset, so each run shows in the Dagster UI with its log, its
+resource use and what it wrote. The job names its runs: `{dagster_ui}/runs/{run_id}` is a run's own page.
+
+| Kind | Dagster job | One run per | Where the run id is |
+|------|-------------|-------------|---------------------|
+| `annotation` | `annotate_and_report_job` and its variants | sample | `samples[].run_id` |
+| `prs` | `score_prs_job` | sample | `samples[].run_id` |
+| `ancestry` | `compute_ancestry_job` | sample | `samples[].run_id` |
+| `vcf_export` | `export_vcf_job` | sample | `samples[].run_id` |
+| `prediction` | `predict_variant_effects_job` | sample | `samples[].run_id` |
+| `comparison` | `compare_samples_job` | group of samples | `run_id` |
+| `kinship` | `estimate_kinship_job` | group of samples | `run_id` |
+| `module_build` | `build_module_job` | module | `run_id` |
+| `download` | none: it only waits on the network | | |
+
+The queue below is the server's own, not Dagster's: a waiting job has no run yet, and a sample that was skipped or never
+reached has none. A run that did its work but not all of it (a score without a scoring file, a model that gave no
+answer) succeeds in Dagster, with what is missing in its `not_done` metadata; the job is then `partial` and the sample's
+`error` says the same.
+
+Stopping a job (`cancel_job`, or *Stop* in the web UI) asks Dagster to cancel the run, ends the worker, and marks the run
+canceled if the worker had to be killed.
 
 ### One heavy job at a time
 
@@ -234,6 +259,7 @@ with `coverage_status`.
 - `just_dna_pipelines/lite_mcp/server.py`: the tools and the `serve` command.
 - `just_dna_pipelines/lite_mcp/jobs.py`: the on-disk job store, spawning, reconciling a dead worker, and cancellation.
 - `just_dna_pipelines/lite_mcp/worker.py`: runs one annotation job.
+- `just_dna_pipelines/lite_mcp/prs_worker.py`, `ancestry_worker.py`, `kinship_worker.py`, `vcf_export_worker.py`, `module_build_worker.py`: one job of that kind, each executing its Dagster job through `dagster_run.py`.
 - `just_dna_pipelines/lite_mcp/compare_worker.py`: runs one comparison, after `version_settling.py` brings its genomes to the same module versions.
 - `just_dna_pipelines/lite_mcp/cohort_ops.py`: cohorts, sample details and quality, scores, charts, comparisons and
   downloads, shared with the HTTP API (`cohorts.py`, `examples.py`, `cohort_prs.py`, `prs_catalog.py`,
@@ -241,7 +267,7 @@ with `coverage_status`.
 - `just_dna_pipelines/lite_mcp/catalog.py`: samples, modules, and trial installs (the ledger is `data/interim/lite_mcp/installs.json`).
 - `just_dna_pipelines/lite_mcp/validation.py`: coverage, scores and findings.
 - `just_dna_pipelines/annotation/annotation_runner.py`: one sample's run, shared with `uv run annotate`.
-- Tests: `just-dna-pipelines/tests/test_lite_mcp.py`.
+- Tests: `just-dna-pipelines/tests/test_lite_mcp.py`; `tests/test_jobs_as_dagster_runs.py` starts a real worker for each kind and reads its run in Dagster.
 
 If HuggingFace is slow, the server can take 20 s or more to start (module discovery reads every configured source at startup); raise the client's startup timeout (`MCP_TIMEOUT` in Claude Code) if the connection is dropped. A source that could not be reached at startup is skipped until `list_modules(refresh=true)`.
 

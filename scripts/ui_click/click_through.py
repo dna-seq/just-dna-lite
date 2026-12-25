@@ -323,6 +323,11 @@ class Walk:
         # The tab reads the jobs again every 3 s while one is active.
         self.see(card.locator(".ui.label", has_text="succeeded"), f"the run card of {job_id} to read “succeeded”", 30_000)
         self.gone(card.locator(".ui.label .loading.icon"), "the run card's spinner")
+        # Every analysis is a Dagster run a person can open (Anton, 2026-12-25): each sample's, or the job's own.
+        run_ids = [r for r in [*(s["run_id"] for s in job["samples"]), job["run_id"]] if r]
+        check(bool(run_ids), f"the job {job_id} to have a Dagster run", "none on the job or its samples")
+        links = [str(a.get_attribute("href")) for a in card.get_by_role("link", name=re.compile("in Dagster$")).all()]
+        check(links == [f"{job['dagster_ui']}/runs/{r}" for r in run_ids], "the run card to link each of its Dagster runs", links)
         return dict(job)
 
 
@@ -513,6 +518,23 @@ def step_stop_and_run_again(walk: Walk) -> str:
     check(info["annotated_modules"] == [settings.module] and info["normalized"] is True,
           "the sample read and annotated after the stopped run was started again", {k: info[k] for k in ("annotated_modules", "normalized")})
     return f"run {slow['job_id']} started from the ended one, kept, then stopped (canceled); {again['job_id']} started from it and succeeded"
+
+
+def step_export_vcf(walk: Walk) -> str:
+    """Files, "Export to VCF, one per module": the files are written and the export is a run in Dagster."""
+    page = walk.page
+    sample = "antku_small"
+    walk.open_app(f"sample={quote(walk.sample_id(sample), safe='')}")
+    walk.open_tab("Files")
+    button = walk.see(page.get_by_role("button", name="Export to VCF, one per module"), "the button that exports a VCF per module")
+    job = walk.click_for_response(button, "POST", r"^/api/samples/[^/]+/[^/]+/vcf-exports$", 202, "exporting to VCF")
+    check(job["kind"] == "vcf_export", "a job of kind vcf_export", job["kind"])
+    walk.see(page.get_by_text("The VCF export is written."), "the note that the export is written", int(walk.settings.run_timeout * 1000))
+    written = sorted(p.name for p in (walk.output_dir() / sample / "vcf_exports").iterdir())
+    check(written == [f"{walk.settings.module}_annotated.vcf.gz"], "one VCF for the one module, and no combined file", written)
+    walk.open_tab("Analysis runs")
+    walk.follow_job(job["job_id"], "Export to VCF")
+    return f"{written[0]} written by job {job['job_id']}, whose run card links its run in Dagster"
 
 
 def step_cohort(walk: Walk) -> str:
@@ -946,6 +968,7 @@ STEPS: tuple[tuple[str, Callable[[Walk], str], tuple[str, ...]], ...] = (
     ("02-upload", step_upload, ()),
     ("03-annotate-sample", step_annotate_sample, ("02-upload",)),
     ("03e-stop-and-run-again", step_stop_and_run_again, ("03-annotate-sample",)),
+    ("03f-export-vcf", step_export_vcf, ("03-annotate-sample",)),
     ("04-cohort", step_cohort, ("02-upload",)),
     ("05-compare", step_compare, ("03-annotate-sample", "04-cohort")),
     ("06-remove", step_remove, ("05-compare",)),

@@ -65,7 +65,7 @@ from just_dna_pipelines.annotation import resources
 from just_dna_pipelines.annotation.resources import zenodo_record_id
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
-from just_dna_pipelines.annotation import compare_assets
+from just_dna_pipelines.annotation import compare_assets, prs_assets
 from just_dna_pipelines.annotation.annotation_runner import AnnotationOutcome, AnnotationRequest
 from just_dna_pipelines.lite_mcp.worker import SampleResolutionError
 from just_dna_pipelines.lite_mcp import catalog, compare_worker, download_worker, jobs, prs_worker, server, version_settling
@@ -1285,7 +1285,7 @@ def test_a_cohort_prs_job_scores_each_person_and_the_table_shows_where_each_cell
     monkeypatch.setattr(jobs, "create_prs_job", jobs.new_prs_job)
     scorer = _FakeScorer()
     monkeypatch.setattr(module_prs, "just_prs_scorer", scorer)
-    monkeypatch.setattr(prs_worker, "sample_ancestry", lambda folder: {"superpopulation": "EUR", "confidence": 0.95})
+    monkeypatch.setattr(prs_assets, "sample_ancestry", lambda folder: {"superpopulation": "EUR", "confidence": 0.95})
     _, s2 = _prepared(home, "alice", "s1"), _prepared(home, "alice", "s2")
     add_sample(home, "alice", "raw.vcf")                                    # listed, never annotated
     (s2 / "prs_results.json").write_text(json.dumps([{"pgs_id": "PGS000777", "percentile": 12.5,
@@ -3341,7 +3341,7 @@ def test_a_cohort_with_a_member_of_another_species_scores_and_shows_its_human_me
     and is in the job as skipped."""
     monkeypatch.setattr(jobs, "create_prs_job", jobs.new_prs_job)
     monkeypatch.setattr(cohort_prs, "distributions", lambda: _distributions(["PGS000010", "PGS000018"]))
-    monkeypatch.setattr(prs_worker, "sample_ancestry", lambda folder: {"superpopulation": "EUR", "confidence": 0.95})
+    monkeypatch.setattr(prs_assets, "sample_ancestry", lambda folder: {"superpopulation": "EUR", "confidence": 0.95})
     scored_folders: list[str] = []
 
     def scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list[dict]:

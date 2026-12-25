@@ -505,7 +505,8 @@ answer it read said). It has no `coarse_shares`. Two `not_assessed` records carr
   member of another species or one not prepared is `skipped` with the reason, a member that fails says why, and
   the others go on; the job is then `partial`. A model that gave no answer for a member is named in that member's
   entry (`not assessed: model (reason)`) and also makes the job `partial`.
-- The worker is `python -m just_dna_pipelines.lite_mcp.ancestry_worker`; nothing is computed in the API's process,
+- The worker is `python -m just_dna_pipelines.lite_mcp.ancestry_worker`, which executes the Dagster job
+  `compute_ancestry_job` once per sample (asset `user_ancestry`; the run's id is on the sample's entry); nothing is computed in the API's process,
   and nothing is downloaded there: the worker fetches a missing published file before it runs the model. A
   download that fails leaves that model unanswered for the member (`not assessed: model (reason)`, job `partial`).
 
