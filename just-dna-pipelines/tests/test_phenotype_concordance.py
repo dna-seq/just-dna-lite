@@ -307,6 +307,25 @@ def test_the_written_table_keeps_both_numbers_and_every_disagreement(cohort) -> 
     assert "- **x**: no module" in text
 
 
+def test_a_published_result_names_no_participant_unless_asked_to(cohort) -> None:
+    """Three Genome in a Bottle rows went into a committed table with their codes while the cohort's terms read
+    "not yet checked": a person's row is written only when the caller says it may be."""
+    instance, people = cohort
+    full = [v8.compare_trait(t, people, instance, ModuleFiles(instance.modules_dir)).as_dict() for t in (ONE, COUNT)]
+    bare = v8.without_people(full)
+    codes = {p.participant for p in people}
+    assert all("people" not in r for r in bare) and all("people" in r for r in full)
+    assert not any(code in json.dumps(bare) for code in codes), "no participant code anywhere in what is published"
+    assert [len(r["disagreements"]) for r in bare] == [len(r["disagreements"]) for r in full] == [2, 0]
+    assert bare[0]["disagreements"][0] == {"survey": "no", "genotype": "A/A", "evidence": "read",
+                                           "report_text": "rs1: 2 A | conclusion for rs1 A/A"}
+    for key in ("answered", "asked", "with_result", "n", "agreeing", "disagreeing", "not_assessed", "sensitivity"):
+        assert [r[key] for r in bare] == [r[key] for r in full]
+    text = v8.markdown(bare, TraitTable(traits=[ONE, COUNT]), "# V8", [])
+    assert "| one_site | not written | no | A/A | read |" in text and not any(code in text for code in codes)
+    assert "| one_site | p02 | no | A/A | read |" in v8.markdown(full, TraitTable(traits=[ONE, COUNT]), "# V8", [])
+
+
 def test_an_unknown_trait_is_refused_by_name(cohort) -> None:
     instance, people = cohort
     with pytest.raises(ValueError, match="unknown trait.*nonsense"):

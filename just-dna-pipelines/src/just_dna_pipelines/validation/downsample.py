@@ -32,6 +32,8 @@ from typing import Callable, Iterator, Optional, TextIO
 from just_dna_format.vrs import normalize_chrom
 from pyliftover import LiftOver
 
+from just_dna_pipelines.predictions.reference import ReferenceGenome
+
 NO_CALL = "--"
 COMPLEMENT = str.maketrans("ACGTacgt", "TGCAtgca")
 EXPORT_HEADER = "# rsid\tchromosome\tposition\tgenotype"
@@ -177,9 +179,6 @@ def chain_lifter(chain: Path) -> Lifter:
 
 def fasta_reference(fasta: Path) -> ReferenceBase:
     """The reference base at a position of an indexed FASTA (upper case), or None off the assembly."""
-    # Imported here: the FASTA reader loads numpy and pyfaidx, which masking an exome never needs.
-    from just_dna_pipelines.predictions.reference import ReferenceGenome
-
     genome = ReferenceGenome(fasta)
 
     def base(chrom: str, pos: int) -> Optional[str]:

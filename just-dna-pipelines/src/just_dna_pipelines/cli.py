@@ -132,9 +132,9 @@ def validate_phenotypes_command(
     prepare: bool = typer.Option(False, "--prepare", help="Install the instance's modules and stop."),
     no_run: bool = typer.Option(False, "--no-run", help="Annotate nobody; compare the people already annotated."),
     rerun: bool = typer.Option(False, "--rerun", help="Annotate again people already annotated."),
-    json_out: Optional[Path] = typer.Option(None, "--json", help="Write every result, with each person's row, here."),
+    json_out: Optional[Path] = typer.Option(None, "--json", help="Write every result here (each person's row only with --with-people)."),
     md_out: Optional[Path] = typer.Option(None, "--md", help="Write the tables as Markdown here."),
-    no_people: bool = typer.Option(False, "--no-people", help="Leave each person's row out of the JSON (counts, reasons and disagreements stay): for a copy that is published while a cohort's terms are not checked."),
+    with_people: bool = typer.Option(False, "--with-people", help="Write each person's row (participant code, survey answer, genotype at the trait's position, outcome) into the JSON and the disagreement table. Off by default: without it the JSON holds counts and reasons, and a disagreement is listed without its participant code. Only for data whose terms allow republishing it."),
 ) -> None:
     """V8 (RM17): compare what a report shows with what people say about themselves, on a cohort with a survey.
 
@@ -144,6 +144,7 @@ def validate_phenotypes_command(
     many of those matched, with a Wilson 95% interval; results the app inferred are counted apart, and a sensitivity
     analysis (absent positions read as reference) is reported in its own table. Self-report, small n, simple traits.
     """
+    from just_dna_pipelines.lite_mcp.sample_qc import sample_qc
     from just_dna_pipelines.validation import cohorts
     from just_dna_pipelines.validation import phenotype_concordance as v8
     from just_dna_pipelines.validation.instance import Instance, write_json
@@ -162,7 +163,7 @@ def validate_phenotypes_command(
     if not no_run:
         v8.run_cohort(v8.shard_of(people, shard), instance, [m for m in table.modules() if m in installed], rerun=rerun)
     results = v8.compare_cohort(table, people, instance, [t.strip() for t in traits.split(",")] if traits else None,
-                                described.survey_key)
+                                described.survey_key, sample_qc)
     unasked = v8.not_asked(table, described.survey_key)
     out = Table("trait", "answered", "got a result", "read: agree / n", "Wilson 95%", "inferred: agree / n",
                 "if absent = reference: agree / n", "not assessed")
@@ -174,9 +175,9 @@ def validate_phenotypes_command(
                     f"{s['agreeing']} / {s['n']}", str(r["unknown"]))
     console.print(out)
     files = v8.facet_summary(people, instance)
+    if not with_people:
+        results = v8.without_people(results)
     if json_out is not None:
-        if no_people:
-            results = [{k: v for k, v in r.items() if k != "people"} for r in results]
         write_json(json_out, {"check": v8.CHECK, "cohort": described.model_dump(exclude={"survey_default", "vcf_default", "samples_default"}),
                               "people": len(people), "people_with_file": sum(p.vcf is not None for p in people),
                               "files": files, "results": results, "not_asked": unasked,

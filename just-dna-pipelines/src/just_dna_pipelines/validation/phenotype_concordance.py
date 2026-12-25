@@ -30,7 +30,7 @@ import csv
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated, Literal, Optional, Union
+from typing import Annotated, Callable, Literal, Optional, Union
 
 import polars as pl
 import yaml
@@ -327,11 +327,15 @@ def _allele_count_reading(result: AlleleCountResult, sample_dir: Path, modules: 
     return reading
 
 
-def _sample_qc_reading(result: SampleQcResult, sample_dir: Path, sample_id: str) -> Reading:
-    # Imported here: the quality record loads the annotation runner and Dagster, which no other reading needs.
-    from just_dna_pipelines.lite_mcp.sample_qc import sample_qc
+#: The sample's quality record, `lite_mcp.sample_qc.sample_qc(sample_id, sample_dir)`. The caller hands it in:
+#: that module loads the annotation runner and module discovery, which reading finished runs must not start.
+QualityRecord = Callable[[str, Path], object]
 
-    qc = sample_qc(sample_id, sample_dir)
+
+def _sample_qc_reading(result: SampleQcResult, sample_dir: Path, sample_id: str, quality_record: Optional[QualityRecord]) -> Reading:
+    if quality_record is None:
+        return Reading(reason="no reader of the sample's quality record was given")
+    qc = quality_record(sample_id, sample_dir)
     value = getattr(qc, result.field, None)
     if qc.status != "ready" or value is None:
         return Reading(reason=f"the sample's quality record has no {result.field}")
@@ -346,13 +350,13 @@ def _sample_qc_reading(result: SampleQcResult, sample_dir: Path, sample_id: str)
 
 
 def read_trait(trait: Trait, sample_dir: Path, modules: ModuleFiles, record: Optional[RunRecord] = None,
-               sample_id: str = "") -> Reading:
+               sample_id: str = "", quality_record: Optional[QualityRecord] = None) -> Reading:
     """The result of one trait in one finished run."""
     if isinstance(trait.result, GenotypeResult):
         return _genotype_reading(trait.result, sample_dir, modules, record)
     if isinstance(trait.result, AlleleCountResult):
         return _allele_count_reading(trait.result, sample_dir, modules, record)
-    return _sample_qc_reading(trait.result, sample_dir, sample_id or f"{sample_dir.parent.name}/{sample_dir.name}")
+    return _sample_qc_reading(trait.result, sample_dir, sample_id or f"{sample_dir.parent.name}/{sample_dir.name}", quality_record)
 
 
 # --- the cohort -----------------------------------------------------------------------------------------------------
@@ -435,7 +439,7 @@ def assembly_unnamed(sample_dir: Path) -> bool:
 
 
 def compare_trait(trait: Trait, people: list[Person], instance: Instance, modules: ModuleFiles,
-                  survey_key: str = "pgp_hms") -> CheckResult:
+                  survey_key: str = "pgp_hms", quality_record: Optional[QualityRecord] = None) -> CheckResult:
     """One trait over the cohort.
 
     `n`, `agreeing` and `disagreeing` count results read from the file only. `extra` carries what must be read
@@ -475,7 +479,7 @@ def compare_trait(trait: Trait, people: list[Person], instance: Instance, module
             row.update(outcome="not_assessed", reason=ASSEMBLY_UNNAMED)
             result.skip(ASSEMBLY_UNNAMED)
             continue
-        reading = read_trait(trait, instance.sample_dir(USER, sample), modules, record, f"{USER}/{sample}")
+        reading = read_trait(trait, instance.sample_dir(USER, sample), modules, record, f"{USER}/{sample}", quality_record)
         row.update(genotype=reading.genotype, report_text=reading.text, result_category=reading.category)
         if reading.category is None:
             row.update(outcome="not_assessed", reason=reading.reason)
@@ -514,15 +518,24 @@ def compare_trait(trait: Trait, people: list[Person], instance: Instance, module
 
 
 def compare_cohort(table: TraitTable, people: list[Person], instance: Instance, trait_ids: Optional[list[str]] = None,
-                   survey_key: str = "pgp_hms") -> list[dict]:
+                   survey_key: str = "pgp_hms", quality_record: Optional[QualityRecord] = None) -> list[dict]:
     """Every trait this cohort's survey asked (`not_asked` names the others), each over the whole cohort."""
     known = {t.id for t in table.traits}
     unknown = sorted(set(trait_ids or []) - known)
     if unknown:
         raise ValueError(f"unknown trait(s): {', '.join(unknown)}; known: {', '.join(sorted(known))}")
     modules = ModuleFiles(instance.modules_dir)
-    return [compare_trait(t, people, instance, modules, survey_key).as_dict() for t in table.traits
+    return [compare_trait(t, people, instance, modules, survey_key, quality_record).as_dict() for t in table.traits
             if survey_key in t.survey and (not trait_ids or t.id in trait_ids)]
+
+
+def without_people(results: list[dict]) -> list[dict]:
+    """`results` as they may be published when nobody said the participants' rows may be: no `people`, and each
+    disagreement without its participant code (the answer, the genotype and the report's text stay, since a
+    disagreement nobody can read is no check). Counts and reasons are untouched."""
+    return [{**{k: v for k, v in r.items() if k != "people"},
+             "disagreements": [{k: v for k, v in d.items() if k != "participant"} for d in r["disagreements"]]}
+            for r in results]
 
 
 def not_asked(table: TraitTable, survey_key: str) -> list[str]:
@@ -587,7 +600,7 @@ def markdown(results: list[dict], table: TraitTable, header: str, files: list[di
         lines += ["| trait | participant | survey answer | genotype | read or inferred | the report's text |", "|---|---|---|---|---|---|"]
         for r in results:
             for d in r["disagreements"]:
-                lines.append(f"| {r['module']} | {d['participant']} | {_cell(d['survey'])} | {_cell(d['genotype'])} | "
+                lines.append(f"| {r['module']} | {d.get('participant', 'not written')} | {_cell(d['survey'])} | {_cell(d['genotype'])} | "
                              f"{_cell(d.get('evidence'))} | {_cell((d.get('report_text') or '')[:300])} |")
     else:
         lines.append("None.")
