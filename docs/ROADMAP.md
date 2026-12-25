@@ -76,8 +76,7 @@ worker or the command line, never in the API's process (`pipelines ancestry fetc
 `headline`, and adds an independent European gate to the ancient mixture (it answers only for a genome the gnomAD
 mixture reads as European, after a review found that its own check passes children of two populations; the gate
 still lets through grandchildren of a Middle Eastern, Caucasian or Latin American person) and a continental view
-of the gnomAD shares (`coarse_shares`: its three European groups added). Left: the new UI reading `downloadable`,
-`coarse_shares` and showing a mixture's `reading` always; publishing
+of the gnomAD shares (`coarse_shares`: its three European groups added). Left: the new UI reading `stale_reason`; publishing
 the ancient panel (1.4 MB; installed by hand until then; it needs the list of the publications behind its 366
 people, which is not compiled; the licence of the two published files as derived files is not reviewed); any accuracy on files made unlike the panel's, and any on real people for the
 gnomAD mixture; a Ukrainian or Romanian label (the one Ukrainian class tried learned its cohort's processing and is not

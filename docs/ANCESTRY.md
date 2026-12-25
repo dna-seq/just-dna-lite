@@ -517,8 +517,7 @@ answer it read said). It has no `coarse_shares`. Two `not_assessed` records carr
   and on simulated children, not real ones.
 - The new UI does not read `stale_reason` (a model-version bump still reads "computed before this file last
   changed" there).
-- The ancient panel is not published; an install has it only after `install-artefact`. The new UI does not read
-  `downloadable` yet, so it offers no run for a model whose file is still to be downloaded.
+- The ancient panel is not published; an install has it only after `install-artefact`.
 - The fine model on a file made unlike the panel's (another caller, an exome, a chip) is not measured, nor is the
   mixture on real people of known ancestry.
 - The `1000g` panel, the X chromosome and GRCh37 files are not read by these models.
