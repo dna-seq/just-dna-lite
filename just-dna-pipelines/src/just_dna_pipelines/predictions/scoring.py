@@ -36,7 +36,11 @@ from eliot import log_message, start_action
 from just_dna_pipelines.predictions.models import PredictionModel
 from just_dna_pipelines.predictions.reference import ReferenceGenome, encode_bases
 from just_dna_pipelines.predictions.runtime import NO_RUNTIME
-from just_dna_pipelines.predictions.variants import STATUS_NOT_ASSESSED, STATUS_SCORED, VARIANT_SCHEMA
+from just_dna_pipelines.predictions.variants import (
+    STATUS_NOT_ASSESSED,
+    STATUS_SCORED,
+    VARIANT_SCHEMA,
+)
 
 try:
     import onnxruntime as ort
