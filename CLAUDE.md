@@ -1112,6 +1112,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   an `<img>` data address, so the report needs no chart library and two charts' ids never meet. Only assessed rows are
   drawn; a trait with no reference curve, or a machine without just-prs's cached distributions, gets no chart and
   keeps its table. The reference percentiles' labels sit at the plot's top edge (`_percentile_labels_on_top`), each person's label in a pixel row of its own under them, over a white edge and after everyone's lines (`people_labels_in_rows`, for the app's chart too: just-prs steps the labels down in density units, which drew seven people's axis to -0.6), and a phone gets a picture of its own, 330 px wide with the legend below and smaller type (`phone_spec`, a `<picture>` source for windows up to 600 px; the wide picture shrank to a stamp), each person's name above their number. About 3 s a picture. The section of scores computed per sample has no chart yet.
+  A link in one person's block opens the row on that person with their column in view (`linkPerson`,
+  `openRowOnPerson`; `scripts/report_links_land.py` clicks a sample of them). `--pgs ID` (repeatable) scores PGS
+  Catalog ids for everyone. A paper with no PubMed id is linked and counted by its DOI.
 - **Under 600 px every variant row is a card** (a report and a comparison alike, CSS only): gene and tier, then the genotype,
   the finding, the effect and the evidence, each cell naming itself from its `data-label` since the header is hidden; in a
   comparison each person's cells follow their name, the shared Evidence last, and the opened details stack each label over

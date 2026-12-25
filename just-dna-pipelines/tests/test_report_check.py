@@ -67,6 +67,22 @@ def test_a_correct_report_passes_every_check(tmp_path: Path) -> None:
     assert exit_code(findings) == 0
 
 
+def test_one_paper_on_two_lines_and_a_preprint_by_doi_pass(tmp_path: Path) -> None:
+    """The seven-person report of 2026-12-25 failed on two right rows: a folded line's "2 analyses with the same
+    details" ran into its PubMed id and read as a second paper, and a preprint has no PubMed id at all."""
+    def row(rsid, studies):
+        return _build_variant({"rsid": rsid, "gene": "G", "genotype": ["C", "T"], "module": "m", "weight": 0.0,
+                               "state": "significant", "direction": "neutral", "phenotype": "x"}, {rsid: studies})
+    one = _study("34887591", ["EUR"], "Graham 2021")
+    preprint = {**_study("", ["EAS"], "Japanese"), "doi": "10.21203/rs.3.rs-6869504/v1"}
+    report = _render(tmp_path, [row("rs1", [one, one, {**one, "conclusion": "another"}]), row("rs2", [preprint])])
+    html = report.read_text(encoding="utf-8")
+    assert "2 analyses with the same details" in html and "pubmed.ncbi.nlm.nih.gov/NONE" not in html
+    assert 'href="https://doi.org/10.21203/rs.3.rs-6869504/v1"' in html
+    failed = [f for f in check_report(report, layout=False) if f.outcome == "failed" and f.check == "evidence"]
+    assert not failed, failed
+
+
 @pytest.mark.parametrize(("old", "new", "check", "row"), [
     ("1 paper, 2 analyses", "3 papers, 2 analyses", "evidence", "rs1"),
     ("European and Asian samples (population not coded)", "Population not specified", "evidence", "rs2"),

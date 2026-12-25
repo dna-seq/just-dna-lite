@@ -3,17 +3,17 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file.
 
-## State at the reset, ~13:00 CET, 2026-12-25
+## State, 14:30 CET, 2026-12-25
 
-**Landed and posted today:** ba065ecc (drug_response: partly assumed results marked, an unread position says why) and
-d33d92e9 (score chart labels in rows, one European share in the ancestry mixture, the lead's eight wording points of
-654987052). Nothing of mine is running, nothing is uncommitted. Desk #249 is taken.
+**Landed and posted today:** links to a row open it on the person clicked (c60e23d0), the Ancestry tab reads the server's
+European share (seen with real answers for the public pair), `compare-report --pgs`, and the new seven-person report on 21
+modules with five intelligence scores (655007195, Anton's ask 654996662; correction 655007543). It lives in
+runs/final8 (`person.sbatch`, `score.sbatch`, `compare.sbatch`, `clicks/`, `send/`).
 
 **Next, in order**
-1. **Done 2026-12-25: bones 0.1.2 (654979983).** A person's chip opens the row on them, their column in view, the row's top
-   below the sticky heads. Its other two points (strand wording, 1.025x) were already fixed. Clicked on Bones (seven people)
-   and a 25-tab pair at 1280 and 390 px: `scripts/report_links_land.py --rows-only`; kit in runs/person-links. Those
-   pages carry the new script spliced in; no page has been rendered whole from the new template yet.
+1. The ancient DNA model: Anton said yes (654995592) and has the picture (655001237). It waits for the lead's review of
+   `ancient-model`, then its reference file must be published. Module seat asked for intelligence scores in
+   cognitive_intelligence (655001378, match counts 655007745).
 2. Answers may come to 654990219 (invented factor V Leiden person, module seat) and 654990241 (pictures for Anton).
 3. When the Ukrainian class ships (the lead's): show it in the open, "Ukrainian or a neighbouring population" with its
    probability, and correct the `Scope` sentence in AncestryTab.tsx and ancestry_section.html.j2, which says Ukrainians

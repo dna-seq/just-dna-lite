@@ -2528,7 +2528,7 @@ def _short_population(text: str, limit: int = 60) -> str:
 def _evidence_summary(studies: list[dict]) -> Optional[dict]:
     """Papers, analyses and population for the collapsed row (just-dna-curation, 2026-12-14).
 
-    Papers are distinct PubMed ids, analyses the study rows (one paper often reports several). The
+    Papers are distinct PubMed ids (a DOI where a paper has none), analyses the study rows (one paper often reports several). The
     population says how it is known (Anton, coronary 1.1.3: "Population not specified" beside a studies
     table listing "European; Asian"):
 
@@ -2543,7 +2543,7 @@ def _evidence_summary(studies: list[dict]) -> Optional[dict]:
     """
     if not studies:
         return None
-    pmids = {s["pmid"] for s in studies if s.get("pmid")}
+    pmids = {s.get("pmid") or s.get("doi") for s in studies if s.get("pmid") or s.get("doi")}
     coded = [s for s in studies if any(a and a.strip() for a in (s.get("ancestry") or []))]
     codes = sorted({a.strip().upper() for s in coded for a in s["ancestry"] if a and a.strip()})
     words = sorted({ancestry_text(c) for c in codes})
@@ -2863,7 +2863,7 @@ def once_per_study(studies: list[dict]) -> list[dict]:
     a paper's one-copy and two-copy analyses stood as two identical lines (thrombophilia 3.0.6, 2026-12-25)."""
     lines: dict[tuple, dict] = {}
     for s in studies:
-        key = tuple(str(s.get(c) or "") for c in ("pmid", "population", "study_design", "statistical_test",
+        key = tuple(str(s.get(c) or "") for c in ("pmid", "doi", "population", "study_design", "statistical_test",
                                                   "confidence", "confidence_unit", "conclusion"))
         lines.setdefault(key, {**s, "analyses_alike": 0})["analyses_alike"] += 1
     return list(lines.values())
@@ -2944,7 +2944,9 @@ def load_studies_for_variants(
             result.setdefault(key, []).append({
                 # `or ""`: a column that is present but null reads back as None, which Jinja prints
                 # as the word "None" (RM12: legacy study rows showed the conclusion "None").
-                "pmid": row.get("pmid") or "",
+                # A preprint has no PubMed id: Longevity Map writes "NONE" and gives its DOI (rs75571981).
+                "pmid": "" if str(row.get("pmid") or "").strip().upper() == "NONE" else row.get("pmid") or "",
+                "doi": str(row.get("doi") or "").strip(),
                 "population": row.get("population") or "",
                 "p_value": row.get("p_value") or "",
                 "conclusion": row.get("conclusion") or "",
