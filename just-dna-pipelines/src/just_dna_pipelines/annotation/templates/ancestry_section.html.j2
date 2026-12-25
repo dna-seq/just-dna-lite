@@ -11,6 +11,11 @@
         people the genome resembles, not where anyone's ancestors lived. The rows of the other sections are matched
         against the continental group alone.
     </p>
+    {# The new UI's Ancestry tab says the same (`AncestryTab.tsx`, `Scope`). #}
+    <ul class="anc-scope">
+        <li><strong>Good enough for polygenic scores.</strong> They need only the continental group, to choose the people a score is compared with. In our test the method behind it named the right group for about 99 of 100 people.</li>
+        <li><strong>Not a match for commercial ancestry services on countries and regions.</strong> Those compare a genome with far more people. The public panel used here has about 3,300, and many peoples are missing from it, Ukrainians and Romanians among them.</li>
+    </ul>
     {% for m in ancestry_models %}
     <div class="anc-model">
         <h3>{{ m.title }}</h3>

@@ -212,6 +212,7 @@ def test_the_page_shows_each_person_s_answer_in_its_colours(two_people) -> None:
     parser.feed(html)
     text = " ".join(" ".join(parser.text).split())
     assert 'data-tab-label="Ancestry"' in html
+    assert "Good enough for polygenic scores." in text and "Not a match for commercial ancestry services" in text
     assert "Broad group: European . This model cannot say more" in text.replace("European.", "European .")
     # No population stands outside the closed Technical details, for the close genome as for the other.
     outside = re.sub(r"<summary>Technical details</summary>.*?Positions read", "", html, flags=re.S)

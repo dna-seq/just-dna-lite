@@ -782,6 +782,8 @@ body:has(.faq-page) { background: #f9fafb; }
 .ancestry-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #6435c9; border-radius: 0.35rem; }
 .ancestry-interval { position: absolute; top: 0.15rem; bottom: 0.15rem; background: rgba(251, 189, 8, 0.75); }
 .ancestry-value { text-align: right; font-variant-numeric: tabular-nums; }
+.ancestry-scope { margin: 0 0 1rem; padding-left: 1.2rem; line-height: 1.5; max-width: 60rem; }
+.ancestry-scope li + li { margin-top: 0.3rem; }
 .ancestry-lead { margin-bottom: 0.4rem; }
 .ancestry-stale { color: #b5651d; }
 .ancestry-not-close { color: #7a4a00; }

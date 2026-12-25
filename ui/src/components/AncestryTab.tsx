@@ -345,6 +345,17 @@ function AnswerCell(props: { model: AncestryModel; answer: AncestryAnswer | unde
 
 /** A model's title and its one visible sentence; the description, the other caveats and the reference fold under
  * it (the lead's 654778202: four paragraphs of text before the first result). */
+/** What this ancestry is good for and what it is not (Anton, 2026-12-25: "clearly explain to the user"); the HTML report says the same
+ *  (`ancestry_section.html.j2`). The 99 of 100 is docs/ANCESTRY.md's measured broad group on held-out panel people. */
+function Scope() {
+  return (
+    <ul class="ancestry-scope">
+      <li><strong>Good enough for polygenic scores.</strong> They need only the continental group, to choose the people a score is compared with. In our test the method behind it named the right group for about 99 of 100 people.</li>
+      <li><strong>Not a match for commercial ancestry services on countries and regions.</strong> Those compare a genome with far more people. The public panel used here has about 3,300, and many peoples are missing from it, Ukrainians and Romanians among them.</li>
+    </ul>
+  );
+}
+
 function ModelAbout(props: { model: AncestryModel }) {
   const rest = () => props.model.caveats.filter((c) => c !== headlineOf(props.model));
   return (
@@ -458,6 +469,7 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
 
   return (
     <div class="ancestry-tab">
+      <Scope />
       <Show when={models.error || answers.error}>
         <div class="ui negative message">The ancestry models could not be read: {String((models.error ?? answers.error)?.message ?? "")}</div>
       </Show>
