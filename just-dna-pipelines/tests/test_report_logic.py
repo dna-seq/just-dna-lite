@@ -2933,7 +2933,7 @@ def test_a_row_without_a_unit_takes_its_studies_unit_for_its_own_allele(studies,
 
 @pytest.mark.parametrize(("flags", "restored", "unit", "reason"), [
     (["strand_unconfirmed"], False, "per copy", "orientation as unconfirmed"),
-    (None, False, None, "structured study unit (effect_unit) is missing"),
+    (None, False, None, "structured study unit is missing"),
 ], ids=["strand", "no-model"])
 def test_a_value_shown_as_reported_says_its_own_reason(flags, restored, unit, reason) -> None:
     """The model reviewer, 2026-12-14: Skin 0.2.1 told 38 rows "the module states no per-copy model", while
@@ -2944,7 +2944,7 @@ def test_a_value_shown_as_reported_says_its_own_reason(flags, restored, unit, re
     html = _render(other_modules=[_module_data([v])])
     tip = re.search(r'data-kind="[a-z]+" title="No effect is drawn for you: ([^"]*)">', html)
     assert tip is not None and reason in tip.group(1)
-    others = {"orientation as unconfirmed", "structured study unit (effect_unit) is missing"} - {reason}
+    others = {"orientation as unconfirmed", "structured study unit is missing"} - {reason}
     assert not any(o in tip.group(1) for o in others)
 
 

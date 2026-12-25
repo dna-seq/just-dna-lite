@@ -1143,16 +1143,16 @@ def test_scores_asked_for_by_id_are_computed_for_every_person(monkeypatch, tmp_p
     assert refused.exit_code == 2 and len(asked) == 2     # a wrong id stops before any work
 
 
-def _placed(pgs_id: str, percentile: Optional[float], means: str = "A higher score means more of it", **more) -> dict:
+def _trait_score(pgs_id: str, percentile: Optional[float], means: str = "A higher score means more of it", **more) -> dict:
     return _score(pgs_id, "Thinking", f"{percentile}" if percentile is not None else "", higher_means=means,
                   scored={"percentile": percentile}, **more)
 
 
 def test_several_scores_for_one_trait_are_summed_up_per_person() -> None:
     """Anton read the first of five intelligence charts as the answer, 2026-12-25."""
-    one = [_placed("PGS000001", 90.4), _placed("PGS000002", 86.9), _placed("PGS000003", 98.0)]
-    two = [_placed("PGS000001", 38.1), _placed("PGS000002", 74.8), _placed("PGS000003", 99.2)]
-    summary, = report_logic.score_summaries([one, two, [_placed("PGS000001", None)]], ["Zoe", "Adam", "Kim"])
+    one = [_trait_score("PGS000001", 90.4), _trait_score("PGS000002", 86.9), _trait_score("PGS000003", 98.0)]
+    two = [_trait_score("PGS000001", 38.1), _trait_score("PGS000002", 74.8), _trait_score("PGS000003", 99.2)]
+    summary, = report_logic.score_summaries([one, two, [_trait_score("PGS000001", None)]], ["Zoe", "Adam", "Kim"])
     assert [(p["label"], p["low"], p["high"], p["middle"], p["count"]) for p in summary["people"]] == [
         ("Zoe", 87, 98, 90, 3), ("Adam", 38, 99, 75, 3), ("Kim", None, None, None, 0)]        # the page's order, no rank
     assert summary["count"] == 3 and summary["left_out"] == 0
@@ -1160,8 +1160,8 @@ def test_several_scores_for_one_trait_are_summed_up_per_person() -> None:
 
 
 def test_a_summary_never_mixes_directions_or_counts_an_unchecked_score() -> None:
-    rows = [_placed("PGS000001", 10.0), _placed("PGS000002", 20.0), _placed("PGS000003", 90.0, "A higher score means less of it"),
-            _placed("PGS000004", 80.0, "A higher score means lower levels of it"), _placed("PGS000005", 55.0, "Not curated", curated=False)]
+    rows = [_trait_score("PGS000001", 10.0), _trait_score("PGS000002", 20.0), _trait_score("PGS000003", 90.0, "A higher score means less of it"),
+            _trait_score("PGS000004", 80.0, "A higher score means lower levels of it"), _trait_score("PGS000005", 55.0, "Not curated", curated=False)]
     more, less = report_logic.score_summaries([rows], ["You"])
     assert (more["fewer"], more["people"][0]["low"], more["people"][0]["high"], more["left_out"]) == (False, 10, 20, 1)
     assert (less["fewer"], less["people"][0]["low"], less["people"][0]["high"]) == (True, 80, 90)
@@ -1169,7 +1169,7 @@ def test_a_summary_never_mixes_directions_or_counts_an_unchecked_score() -> None
 
 def test_the_summary_opens_the_score_block_before_the_charts() -> None:
     template = report_logic.report_environment().get_template("module_pgs_scores.html.j2")
-    each = [[_placed("PGS000001", 90.0), _placed("PGS000002", 80.0)], [_placed("PGS000001", 30.0), _placed("PGS000002", 95.0)]]
+    each = [[_trait_score("PGS000001", 90.0), _trait_score("PGS000002", 80.0)], [_trait_score("PGS000001", 30.0), _trait_score("PGS000002", 95.0)]]
     summaries = report_logic.score_summaries(each, ["Zoe", "Adam"])
     html = template.render(pgs_mod={"module_name": "m", "pgs_scores": [], "pgs_compare": compare_report.compare_scores(each),
                                     "score_summaries": summaries, "people": [{"label": "Zoe"}, {"label": "Adam"}]})
