@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 12:00
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 17:00
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, now on format 0.14: what it waits on
@@ -20,7 +20,9 @@ side's lead builds the adoption.
   `species_assemblies.analysis_build`, main's skip rule kept (row 4); a gene with an unreadable open row not assessed (row 11).
   Look for both in the landing before closing rows 4 and 11. Their corrected commits were delayed; the branch agent restarted 12:10.
 - Conditions 1 to 7 met on 0.13 (#54 and #55 run again by this seat on 2dcdb1d).
-- 8, [#58](https://github.com/dna-seq/just-dna-lite/issues/58): just-prs 0.12.6 is on PyPI, so it can land.
+- 8 is met: [#58](https://github.com/dna-seq/just-dna-lite/issues/58) landed in c81079a. **The 0.13 fallback is the last commit of
+  main with green tests before the 0.14 merge** (look it up when needed; main moves many times a day). The installers were
+  last tried at 46dc2cf, before #58, so either release needs them built and tried again.
 - 9, the ledger rows needed on the day; 10, a first start against the moved stores and the installers tried again.
 - **Asked of the registry** (654975698) and promised (654976076): a post when both servers have switched, when the sweep is done, or if it slips.
 - **The person's part comes once, when 8 to 10 are met**: publish or not, the Windows try, who has a Mac. On the desk if
@@ -50,6 +52,14 @@ third preview probe (9916efc4, a813517) is running and stands for 0.14.0 and 0.4
   1.0.1). Told the reviser's side through the desk's secretary (654907636). Their reviser refreshes the whole table once before
   submission (873a8fe). For that day: the OwnGenome row also changes name, interface and assistant cells (survey, section 5).
 - The priming still names the pypi watcher; the table has `releases` (v-tags), running.
+
+## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
+
+First pass, 2026-12-25: `docs/ROADMAP.md` has ten items, each with an owner and none with an ETA. All owners are the other
+side's (lead, report-ui-builder, correspondence). Asked once through the secretary, answers after the release; then write
+them into the items. RM19 is parked without anyone named to check its condition. Also mine now: ownership questions (D407).
+
+october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan the release's checks around it.
 
 ## Reaching people
 

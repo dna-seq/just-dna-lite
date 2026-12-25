@@ -40,4 +40,6 @@ Preview probes, all `correspondence-winternewt`'s (details in `docs/seats/CORRES
   probe passed. Pipelines suite 1460 passed, 3 failed (they pass alone, a test-order fault of ours), 61
   skipped, and 37 errors from network resets while fetching data. Those 37 were run again with the caches filled, on the
   same versions, and all pass (reported 2026-12-25), so nothing in either suite is traced to upstream.
-- Third, started 2026-12-25 on compiler 9916efc4 (named green by upstream, not cut) with registry a813517: running.
+- Third, on compiler 9916efc4 with registry a813517, and fourth, at the releases (0.14.0 of all three and registry 0.44.0 from
+  PyPI, main 7009113), both reported 2026-12-25: no upstream fault. Fourth: pipelines 1805 passed, 2 failed, both the
+  `LEAD_TABLES` line of row 11; root 1082 passed, 5 failed, all from the test environment. No version override needed.
