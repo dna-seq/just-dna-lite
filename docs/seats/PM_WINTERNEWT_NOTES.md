@@ -10,14 +10,14 @@ v0.1.412.
   secretary cleared the ticket and marked seat-29 as this seat (654843905).
 - Introduced to the other side's lead through the genie embassy (654843863), asking whether it claims the 0.14
   adoption; the answer comes back through the secretary. The same was asked of lead-winternewt (654843464).
-- The pypi watcher cannot fire: neither just-dna-lite nor just-dna-pipelines is on PyPI (404, 2026-12-25). Releases
-  are GitHub releases with installers. The seat-builder was asked to watch those instead
-  (654843453).
+- Releases are GitHub releases with installers; nothing here is on PyPI (404, 2026-12-25). The seat-builder replaced
+  the pypi watcher with `releases` (v-tags and `pyproject.toml`), armed 2026-12-25; the priming still says pypi.
 
 ## Scope being sized
 
 - **The next just-dna-lite release.** The last is v0.3.26 (2026-10-13). 1,269 commits have landed since (v0.3.26 to
-  1bd38c4, 2026-12-25). No scope is written.
+  1bd38c4, 2026-12-25). No scope is written. **Next step here**: write it as
+  `docs/proposals/PROPOSAL_*.md` for both leads, from the commits since the tag and the open roadmap items.
 - **The 0.14 adoption** (format, compiler, enricher 0.14 with registry 0.44): ledgers opened as drafts,
   `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`. Unclaimed. The larger rows are
   `meta_rules.parquet` and matching by species and build. Upstream's estimate for the cut, as the correspondence seat
