@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 23:15
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 23:55
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, now on format 0.14: what it waits on
@@ -26,13 +26,13 @@ side's lead builds the adoption.
 - After the 0.14 merge lead-winternewt runs `release.yml` on that commit and posts the run (655037049), and adds to the release
   notes: chip files, relatedness, every sample prepared again once. This seat reads the notes again at the cut.
 - 9, the ledger rows needed on the day; 10, a first start against the moved stores and the installers tried again.
-- **This session watches both stores' `/api/v1/version`** every 10 minutes and is woken when both serve 0.14 (started again 18:06 CET; it ends
+- **This session watches both stores' `/api/v1/version`** every 10 minutes and is woken when both serve 0.14 (started again 23:15 CET; it ends
   with the session: after a clear, start it again).
 - **Asked of the registry** (654975698) and promised (654976076): a post when both servers have switched, when the sweep is done, or if it slips.
 - **The person's part comes once, when 8 to 10 are met**: publish or not, the Windows try, who has a Mac. On the desk if
   they are away. Until then nothing of it is asked.
 - Known limits, not conditions: [#52](https://github.com/dna-seq/just-dna-lite/issues/52): its drug_response half is fixed in 0.1.3 (tried
-  2026-12-25), its statin_response 0.3.0 half is not. [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result though the pairs'
+  2026-12-25), its statin_response 0.3.0 half is not on the store (0.3.4, on the test store only, fixes it: tried 2026-12-25; it waits on just-dna-curation publishing it). [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result though the pairs'
   texts differ) and [#61](https://github.com/dna-seq/just-dna-lite/issues/61) (a haplotype row without `ref`) were filed by this seat, are unclaimed,
   and were named to lead-winternewt (655043798).
 - Their lead calls main final by 22:00 CET on the 25th and lands at the stores' switch; the merged branch's rehearsal passed (655042289).
@@ -49,7 +49,9 @@ row is closed with the lead's commit and test. Largest of the rows not needed on
 fourth probe, at the releases, found no upstream fault. Rows 8, 9 and 18 were sized 2026-12-25 by a trial and
 are closed. Row 10 is the leads' to decide.
 lead-winternewt read the other side's branch (`bump/format-0.14`, 6f95521) and sent four points (655037561), one on row 11: an open
-row at an indel-anchored position is skipped, not withheld. Look for all four in the landing.
+row at an indel-anchored position is skipped, not withheld. Read again 2026-12-25 at 7611a7e7, the tip to land: both of this
+seat's findings and that point are in, with tests; [#61](https://github.com/dna-seq/just-dna-lite/issues/61) is fixed there too (d0ea26d), so close it at the landing. The branch
+fills rows 3, 4 and 11 of the ledger itself: do not edit that file before the merge.
 
 ## Open
 
@@ -83,12 +85,13 @@ real fix (a shipped table of common variants) is unclaimed. Before its limits ar
 this seat's rule keeps it from reading: the builder's to run. Files: `/data/just-dna-cache/pm-trials/build-from-data` (4.4 GB, this
 seat's); its scripts and results are also on the private surveys branch.
 
-## Format 0.15: the preview is out, no ledger yet
+## Format 0.15: ledger started from the preview
 
-just-dna-compiler's preview note (655116132, 2026-12-25): `docs/INTEGRATION_0_15.md` at 11806eca on `origin/0.15`, not cut. It cuts only
-after lite, the registry and module-creator have integrated 0.14, so tell correspondence-winternewt when 0.14 is on main. Start
-`docs/adoption/just-dna-format-0.15.md` from it. For us at first sight: `species` required on a non-human module (RM706), the
-`sv_extents` table (RM688), six new closed values an older reader refuses, and no `.env` leaking from their resolvers (RM710).
+`docs/adoption/just-dna-format-0.15.md`, 2026-12-25, against upstream's note at 11806eca, which still grows: read it again at the
+cut and add the new sections. Small for us; needed on the day are rows 2 to 4. The cut waits for lite, the registry and module-creator to take 0.14: tell
+correspondence-winternewt when 0.14 is on main. It found [#63](https://github.com/dna-seq/just-dna-lite/issues/63) (a "no deletion" row
+inferred from a file that cannot show deletions; latent, no published module has one). Every module of both stores is on disk in
+`/data/just-dna-cache/pm-trials/format-015` (this seat's): re-run the scan there after the 0.14 sweep.
 
 just-prs's next patch withholds absolute risk everywhere (its #19), which settles most of our #56; the by-trait card here still has to drop its line.
 
