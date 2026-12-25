@@ -118,7 +118,13 @@ test needs a Gemini key the worktree lacks; test_api's comparison job and report
 both earlier probes (not re-run on main 1ef456d); test_dagster_off_loop stalled 0.64 s at load ~115 and passes when
 run again; the two `load_env_bounded` CLI cases pass alone (2 of 2) and fail only after other tests in a worktree
 under the main checkout, the outer `.env` being main's (as in probe 2; `just_dna_registry/client_cli.py:41` reads it,
-inside our `environ_guard`). Pipelines suite running.
+inside our `environ_guard`). **Third probe, pipelines result**: 1762 passed, 2 failed, 29 skipped, 1 xfailed (1 h 01 min). **Both failures are a
+real adoption change**: `test_format_0_6.py`'s `test_lead_tables_covers_exactly_the_compilers_lead_families` and
+`test_the_publisher_and_discovery_agree_on_what_leads_a_module` hold our `module_config.LEAD_TABLES` equal to the
+compiler's `LEAD_PARQUETS`, which in 0.14 gains `haplotype_open_positions.parquet` (every `TABLE_KINDS` entry is a lead
+member by design, `tables.py:558`; RM669 adds it last). Our fix: add `haplotype_open_positions` last in `LEAD_TABLES`
+(after `model_terms`, so no older module's lead changes). Upstream intended it: not a defect. Handed to pm and lead.
+Worktree stays locked for a run at the tags once registry 0.44.0 is on PyPI.
 S278's RM710 sized by their pm (654949001): 0.15, candidate 1, `load_dotenv_file` defaults to False, `.env` loaded
 only by command entry points. The lead took just-vcf 0.2.2 as #58 (NORMALIZATION_VERSION 7), blocked on just-prs
 0.12.6, which allows just-vcf 0.2 (654948257).
