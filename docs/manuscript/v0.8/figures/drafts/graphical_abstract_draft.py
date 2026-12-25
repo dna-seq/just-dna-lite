@@ -85,19 +85,23 @@ lines(30,196,["human · dog · cat · mouse"],12.5)
 helix(30,222,200,30,FILE)
 for i,(lab) in enumerate(["FASTQ","BAM","CRAM"]): doc(34+i*66,276,54,44,FILE,lab)
 lines(30,342,["raw reads: short reads,","nanopore or PacBio HiFi"],12.5)
-doc(60,398,70,52,FILE,"VCF"); lines(30,474,["or a file you already have:","a VCF (whole genome or exome;","GRCh37 is lifted to GRCh38), or a","23andMe or AncestryDNA download"],12.5)
+text(30,410,"or start from a VCF",15,INK,"700"); text(30,430,"you already have",15,INK,"700")
+lines(30,452,["from a sequencing provider or a","public repository: whole genome","or exome; GRCh37 is lifted."],12.5)
+lines(30,512,["A 23andMe or AncestryDNA","download is read too, as a chip."],11.5)
+arrow("M196,424 H366",FILE)
 
 # 2 pipelines
 panel(280,96,250,300,PIPE)
 text(296,122,"2  just-pipelines",15,PIPE,"700"); lines(296,141,["reads to result files, in containers"],12)
-rows=[("dna","variants, structural, mtDNA",180),("rna","counts, coverage tracks",232),("methylation","methylation per CpG",284),("chromatin","peaks, coverage tracks",336)]
+rows=[("rna","counts, coverage tracks",180),("methylation","methylation per CpG",232),("chromatin","peaks, coverage tracks",284),("dna","variants, structural, mtDNA",336)]
 for n,d,y in rows:
     a(f'<rect x="296" y="{y-22}" width="218" height="42" rx="21" fill="#fff" stroke="{PIPE}" stroke-width="1.4"/>')
     text(310,y-4,n,13,PIPE,"700"); text(310,y+12,d,11.5,MUTED)
     arrow(f"M236,298 C262,298 262,{y} 292,{y}",FILE,wd=1.8)
-doc(560,152,64,52,FILE,"VCF"); arrow("M514,178 H556",PIPE)
-for i,y in enumerate([232,284,336]): track(560,y+12,64,PIPE,i+3); arrow(f"M514,{y} H554",PIPE)
-text(592,366,"tracks",12,PIPE,"700","middle")
+doc(372,410,70,50,FILE,"VCF"); arrow("M405,358 V404",PIPE)
+lines(452,432,["one VCF,","either way"],11.5,FILE,w="700")
+for i,y in enumerate([180,232,284]): track(560,y+12,64,PIPE,i+3); arrow(f"M514,{y} H554",PIPE)
+text(592,318,"tracks",12,PIPE,"700","middle")
 
 # top: module making
 text(690,96,"A  Evidence becomes installable modules",15,MOD,"700")
@@ -116,8 +120,7 @@ cylinder(1270,106,100,66,SCORE); lines(1320,140,["PGS Catalog"],12,SCORE,"middle
 panel(690,236,470,420,FILE)
 text(706,262,"3  Just-DNA-Lite, on your own computer",15,FILE,"700")
 a(f'<rect x="706" y="284" width="150" height="60" rx="8" fill="#fff" stroke="{FILE}" stroke-width="1.6"/>'); lines(781,308,["read the file:","build, species, quality"],12,INK,"middle")
-arrow("M626,178 C660,178 660,304 702,304",FILE)
-arrow("M132,424 C400,424 600,440 640,400 C664,376 670,326 702,324",FILE)
+arrow("M536,446 C620,446 620,314 702,314",FILE)
 for cx,cy in [(900,306),(930,322),(960,306)]: hexagon(cx,cy,17,MOD,TINT[MOD])
 lines(988,306,["annotation modules","19 installed by default"],12,INK)
 arrow("M856,314 H878",FILE)
@@ -140,8 +143,8 @@ for i,l in enumerate(["RNA","ChIP","ATAC","CAGE","eCLIP","methylation","TSS","ge
     a(f'<rect x="{x}" y="{y}" width="100" height="28" rx="14" fill="#fff" stroke="{MODEL}" stroke-width="1.2" stroke-dasharray="4 3"/>'); text(x+50,y+19,l,12,MODEL,"400","middle")
 lines(706,822,["16 further outputs of the model; splice and DNase are the two in use"],11.5,MUTED)
 arrow("M884,562 V684",MODEL,dash=True)
-arrow("M592,376 C592,640 560,760 684,760",PIPE,dash=True)
-lines(300,726,["measured tracks of the kinds KronGenome","predicts: for training it, being built"],11.5,PIPE)
+arrow("M592,328 C592,640 560,772 684,772",PIPE,dash=True)
+lines(300,746,["measured tracks of the kinds KronGenome","predicts: for training it, being built"],11.5,PIPE)
 
 # outputs
 text(1230,384,"4  What you get",15,OUT,"700")
@@ -153,12 +156,12 @@ a(f'<rect x="1230" y="622" width="78" height="56" fill="#fff" stroke="{OUT}" str
 arrow("M1160,452 H1224",OUT); arrow("M1160,560 H1224",OUT); arrow("M1160,640 C1190,640 1196,650 1224,650",OUT)
 
 # ways to run
-panel(280,470,250,216,RUN)
-text(296,496,"Three ways to run it",15,RUN,"700")
-a(f'<rect x="300" y="516" width="46" height="32" rx="3" fill="#fff" stroke="{RUN}" stroke-width="1.8"/><path d="M300,524 h46" stroke="{RUN}" stroke-width="1.4"/>'); text(360,537,"web interface",13,INK)
-a(f'<rect x="300" y="570" width="46" height="32" rx="3" fill="{INK}"/><path d="M308,580 l7,6 l-7,6 M320,593 h12" stroke="#fff" stroke-width="2" fill="none"/>'); text(360,591,"command line",13,INK)
-a(f'<path d="M302,626 h42 v24 h-22 l-10,10 v-10 h-10 z" fill="#fff" stroke="{RUN}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="314" cy="638" r="2.4" fill="{RUN}"/><circle cx="323" cy="638" r="2.4" fill="{RUN}"/><circle cx="332" cy="638" r="2.4" fill="{RUN}"/>'); text(360,643,"AI assistant (MCP)",13,INK)
-arrow("M530,578 H686",RUN)
+panel(280,500,250,216,RUN)
+text(296,526,"Three ways to run it",15,RUN,"700")
+a(f'<rect x="300" y="546" width="46" height="32" rx="3" fill="#fff" stroke="{RUN}" stroke-width="1.8"/><path d="M300,554 h46" stroke="{RUN}" stroke-width="1.4"/>'); text(360,567,"web interface",13,INK)
+a(f'<rect x="300" y="600" width="46" height="32" rx="3" fill="{INK}"/><path d="M308,610 l7,6 l-7,6 M320,623 h12" stroke="#fff" stroke-width="2" fill="none"/>'); text(360,621,"command line",13,INK)
+a(f'<path d="M302,656 h42 v24 h-22 l-10,10 v-10 h-10 z" fill="#fff" stroke="{RUN}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="314" cy="668" r="2.4" fill="{RUN}"/><circle cx="323" cy="668" r="2.4" fill="{RUN}"/><circle cx="332" cy="668" r="2.4" fill="{RUN}"/>'); text(360,675,"AI assistant (MCP)",13,INK)
+arrow("M530,608 H686",RUN)
 a('</svg>')
 out=Path(sys.argv[1]); out.write_text("\n".join(P)); cairosvg.svg2png(bytestring="\n".join(P).encode(),write_to=str(out.with_suffix(".png")),scale=1.5)
 print("ok")
