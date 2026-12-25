@@ -196,3 +196,28 @@ time. That stays the better fix and is asked of just-pipelines; it no longer blo
 
 **What still holds:** how often the class names a non-Ukrainian European as Ukrainian is measured and
 said beside the result, and the label is not shown for a genome outside the panel's range.
+
+## D15 — The likelihood model over 185,000 markers becomes the default population model, labelled "Eastern European"; every ancestry model shows its details and the user may choose between them (2026-12-25)
+
+**Decided:** the population model measured today (a likelihood model over about 185,000 independent
+markers, with a class learned from the 96 public Ukrainian genomes) replaces the nearest-neighbour vote
+as the default. Its class is shown as "Eastern European (Ukrainian reference)", with its probability
+and the sentence that people with roots in neighbouring countries get the same answer. Each ancestry
+model shows what it is, what it was trained and validated on and how well it did, folded or in a place
+of its own, and a user can choose which model's result to look at.
+
+**His words** (Anton Kulaga, `#just-dna-lite > population detection`): "looks good, make it default
+then I assume. For ancestry you have to provide details for each model (maybe foldable) and allow users
+to select between models (or have separate tabs, I do not know what is best)".
+
+**Why:** the old default named the nearest of five western European populations for an eastern
+European reader. The new model passes the tests the first Ukrainian class failed: the one Ukrainian
+genome processed alone scores 0.93 where the old models gave 0.24, the known Ukrainian genomes score
+0.88 to 0.98, and none of 745 western and southern Europeans is called. It cannot tell Ukrainians from
+Belarusians, Lithuanians, Czechs, Croatians or most Russians, which is why the label is the wider one.
+
+**The alternative rejected:** waiting for more reference people or for the linkage-based method before
+shipping anything. Both stay open work; neither blocks this.
+
+**This amends D13**, which allowed a class named Ukrainian: the class is the same people, under the
+label the validation supports.
