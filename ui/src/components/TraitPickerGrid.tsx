@@ -1,0 +1,89 @@
+import { createEffect, on, onCleanup, onMount } from "solid-js";
+import { TabulatorFull as Tabulator, type ColumnDefinition, type RowComponent } from "tabulator-tables";
+import "tabulator-tables/dist/css/tabulator_simple.min.css";
+import { searchPrsTraits, type PrsTrait, type TraitGrouping } from "../api/client";
+
+const escape = (text: string): string =>
+  text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
+
+const PAGE = 50;
+
+/** A trait as a reader sees it: the catalog joins the names of a score of several traits with a bare "|". */
+export const traitName = (trait: string): string => trait.split("|").join(" + ");
+
+/** The trait picker's list in Tabulator, as the score picker's (Anton, 2026-12-24: "let's rebuild large tables to
+ * tabulator"): the API's order (largest first), 50 traits at a time loaded as the list scrolls, a click on a row ticks
+ * it, the trait frozen at the left. The search and the grouping are the picker's. */
+export function TraitPickerGrid(props: {
+  query: string;
+  groupBy: TraitGrouping;
+  chosen: ReadonlyMap<string, PrsTrait>;
+  onToggle: (trait: PrsTrait) => void;
+  onTotal: (total: number | null) => void;
+  onError: (message: string | null) => void;
+}) {
+  let holder!: HTMLDivElement;
+  let grid: Tabulator | undefined;
+  let built = false;
+
+  onMount(() => {
+    const columns: ColumnDefinition[] = [
+      {
+        title: "", field: "tick", width: 44, hozAlign: "center", headerSort: false, frozen: true, resizable: false,
+        formatter: (cell) => {
+          const trait = String(cell.getRow().getData().trait);
+          return `<input type="checkbox" aria-label="Choose ${escape(trait)}" ${props.chosen.has(trait) ? "checked" : ""} tabindex="-1">`;
+        },
+      },
+      { title: "Trait", field: "trait", frozen: true, minWidth: 240, widthGrow: 2, headerSort: false,
+        formatter: (cell) => `<b title="${escape(traitName(String(cell.getValue() ?? "")))}">${escape(traitName(String(cell.getValue() ?? "")))}</b>` },
+      { title: "Also known as", field: "also_known_as", minWidth: 220, widthGrow: 3, headerSort: false,
+        formatter: (cell) => { const v = String(cell.getValue() ?? ""); return `<small class="muted" title="${escape(v)}">${escape(v)}</small>`; } },
+      { title: "Scores", field: "n_scores", hozAlign: "right", minWidth: 80, headerSort: false },
+      { title: "With a percentile", field: "n_with_percentile", hozAlign: "right", minWidth: 130, headerSort: false,
+        headerTooltip: "Scores with a reference distribution, so a person can be placed among others" },
+    ];
+    grid = new Tabulator(holder, {
+      columns,
+      index: "trait",
+      layout: "fitColumns",
+      // As tall as its rows up to 440 px: a fixed height left one match above an empty box.
+      maxHeight: "440px",
+      placeholder: "No trait matches the search",
+      rowFormatter: (row) => { row.getElement().classList.toggle("ticked", props.chosen.has(String(row.getData().trait))); },
+      columnDefaults: { resizable: true, vertAlign: "middle" },
+      ajaxURL: "traits",
+      progressiveLoad: "scroll",
+      paginationSize: PAGE,
+      progressiveLoadScrollMargin: 300,
+      ajaxRequestFunc: async (_url: string, _config: unknown, params: { page: number; size: number }) => {
+        try {
+          const page = await searchPrsTraits(props.query, props.groupBy, params.size, (params.page - 1) * params.size);
+          props.onTotal(page.total);
+          props.onError(null);
+          return { data: page.traits, last_page: Math.max(1, Math.ceil(page.total / params.size)) };
+        } catch (e) {
+          props.onError(String((e as Error).message));
+          throw e;
+        }
+      },
+    });
+    grid.on("tableBuilt", () => { built = true; });
+    grid.on("rowClick", (_event: UIEvent, row: RowComponent) => {
+      props.onToggle(row.getData() as PrsTrait);
+      row.reformat();
+    });
+  });
+
+  // A settled search or another grouping reads the list again from its first page.
+  createEffect(on(() => [props.query, props.groupBy], () => {
+    if (grid && built) { props.onTotal(null); void grid.setData(); }
+  }, { defer: true }));
+  // A chip removed above, Select filtered or Clear: every loaded row shows its tick again.
+  createEffect(on(() => props.chosen, () => {
+    if (grid && built) for (const row of grid.getRows()) row.reformat();
+  }, { defer: true }));
+  onCleanup(() => grid?.destroy());
+
+  return <div class="data-grid"><div class="trait-picker-grid" ref={holder} /></div>;
+}
