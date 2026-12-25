@@ -4500,3 +4500,29 @@ def test_a_unit_denying_a_copy_rule_states_no_genotype_model(unit) -> None:
 def test_an_affirmative_copy_phrase_still_states_its_model(unit, model) -> None:
     got = report_logic.genotype_model_copies({"effect_unit": unit})
     assert (set(got) if got else None) == model
+
+
+@pytest.mark.parametrize(("genes", "spots", "shown", "numbers"), [
+    ("68 to 95 % (twins)", "43 %", True, {"twin": "68 to 95 %", "spots": "43 %"}),
+    ("80 %", "67 % of what is inherited", False, None),        # another scale: no second bar to differ from
+    ("80 %", "not yet found", False, None),
+    ("under 20 %", "9 %", False, None),                        # a bound is words, not a figure to compare
+    ("40 %", "45 %", True, None),                              # not lower here, so no gap is named
+    ("bad cholesterol: 66 %; good cholesterol: 27 %", "20 %", True, None),   # which trait the 20 % is about is unsaid
+])
+def test_why_twin_and_common_dna_figures_differ_is_said_only_where_both_are_drawn(genes, spots, shown, numbers) -> None:
+    """Anton, 2026-12-25: "if we have SNP heritability and twin one maybe we should also explain why they differ"."""
+    gap = report_logic.heritability_words({"found": True, "genes": genes, "spots": spots, "meaning": "High"})["gap"]
+    assert bool(gap) is shown and (gap.get("numbers") if gap else None) == numbers
+
+
+def test_the_modules_data_file_gets_the_same_explanation_and_never_a_sum() -> None:
+    def line(kind: str, low: str) -> dict:
+        return report_logic.estimate_bar({"kind": kind, "low": low, "high": low, "status": "found"})
+    words = report_logic.heritability_words({"found": True, "estimates": [line("twin_or_family", "0.8"), line("common_variants", "0.38")]})
+    assert words["gap"]["numbers"] == {"twin": "80 %", "spots": "38 %"}
+    label = report_logic.report_environment().get_template("longevity_report.html.j2").module.heritability_label(
+        {"found": True, "estimates": [line("twin_or_family", "0.8"), line("common_variants", "0.38")]})
+    assert "Why the two figures differ" in label and "Here it is 80 % from twin or family studies and 38 %" in label
+    assert "Why the two figures differ" not in report_logic.report_environment().get_template(
+        "longevity_report.html.j2").module.heritability_label({"found": True, "estimates": [line("twin_or_family", "0.8")]})

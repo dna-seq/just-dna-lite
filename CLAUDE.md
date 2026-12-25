@@ -1124,7 +1124,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   what is inherited) and `one_region` (one stretch's share) are words only, never a bar (Dupuytren's 67 % beside the
   twin 80 % read as more than the paper's 38.1 %); a README spots cell saying "of what is inherited" is read the same
   way (`_SHARE_OF_INHERITED`); `status` other than `found` keeps its row in words (`HERITABILITY_STATUS_WORDS`), never a
-  zero; `short` is printed beside the bar and `note` with its PubMed link sits in a fold. Published modules did not ship
+  zero; `short` is printed beside the bar and `note` with its PubMed link sits in a fold. Where a label draws both a twin and a common-DNA figure, a
+  fold under the bars says why they differ (`heritability_gap`; Anton, 2026-12-25), with the section's own two numbers when
+  there is one of each and the second is lower; the two are never added up. Published modules did not ship
   the file on 2026-12-24 (store 404). Checked by
   clicking in Chromium (scripts beside the seat's notes). Tests: `test_report_logic.py`, `test_compare_report.py`,
   `test_variant_biology.py`.
