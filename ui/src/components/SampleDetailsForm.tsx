@@ -65,8 +65,38 @@ export function SampleDetailsForm(props: {
   };
   const setCustom = (key: string, text: string) => {
     setState("idle");
-    const custom = { ...(stored()?.custom_fields ?? {}), ...(edits().custom_fields ?? {}), [key]: text };
-    setEdits({ ...edits(), custom_fields: custom });
+    setEdits({ ...edits(), custom_fields: { ...custom(), [key]: text } });
+  };
+  /** The person's own fields as they would be saved: the draft holds all of them once one is changed, so a field
+   * taken out of it is removed by Save. */
+  const custom = (): Record<string, string> => edits().custom_fields ?? stored()?.custom_fields ?? {};
+  const removedFields = () => Object.keys(stored()?.custom_fields ?? {}).filter((key) => !(key in custom())).sort();
+  const removeCustom = (key: string) => {
+    setState("idle");
+    setEdits({ ...edits(), custom_fields: Object.fromEntries(Object.entries(custom()).filter(([k]) => k !== key)) });
+  };
+  const [newName, setNewName] = createSignal("");
+  const [newText, setNewText] = createSignal("");
+  /** Why the field being written cannot be added, or null. */
+  const newProblem = (): string | null => {
+    const name = newName().trim().toLowerCase();
+    if (!name) return newText().trim() ? "Give the field a name." : null;
+    const taken = [...FIELDS.map((f) => f.label), "Notes", ...Object.keys(custom())].find((n) => n.toLowerCase() === name);
+    return taken ? `There is already a field named ${taken}.` : null;
+  };
+  /** Put the field being written into the form; false when it cannot be. Nothing written is nothing to add. */
+  const addCustom = (): boolean => {
+    if (newProblem()) return false;
+    const name = newName().trim();
+    if (!name) return true;
+    setCustom(name, newText().trim());
+    setNewName(""); setNewText("");
+    return true;
+  };
+  const addOnEnter = (event: KeyboardEvent) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();       // Enter here adds the field; it does not save the form.
+    addCustom();
   };
   const changed = (): Partial<SampleDetails> => {
     const now = stored();
@@ -78,6 +108,7 @@ export function SampleDetailsForm(props: {
     return out;
   };
   const save = async () => {
+    if (!addCustom()) return;     // a field written but not yet added is saved with the rest
     const change = changed();
     if (Object.keys(change).length === 0) return;
     setState("saving");
@@ -152,17 +183,47 @@ export function SampleDetailsForm(props: {
                   </div>
                 )}
               </For>
-              <For each={Object.keys(stored()?.custom_fields ?? {}).sort()}>
+              <For each={Object.keys(custom()).sort()}>
                 {(key) => (
                   <div class="field">
                     <label for={id(`custom-${key}`)}>{key}</label>
-                    <input id={id(`custom-${key}`)} type="text" readOnly={props.readOnly}
-                           value={edits().custom_fields?.[key] ?? stored()?.custom_fields[key] ?? ""}
-                           onInput={(event) => setCustom(key, event.currentTarget.value)} />
+                    <div class="custom-field">
+                      <input id={id(`custom-${key}`)} type="text" readOnly={props.readOnly} value={custom()[key] ?? ""}
+                             onInput={(event) => setCustom(key, event.currentTarget.value)} />
+                      <Show when={!props.readOnly}>
+                        <button type="button" class="ui small icon button" aria-label={`Remove the field ${key}`} title="Remove this field"
+                                onClick={() => removeCustom(key)}><i class="trash alternate outline icon" aria-hidden="true" /></button>
+                      </Show>
+                    </div>
                   </div>
                 )}
               </For>
             </div>
+            <Show when={!props.readOnly}>
+              <For each={removedFields()}>
+                {(key) => (
+                  <p class="muted">The field {key} is removed when you save.{" "}
+                    <button type="button" class="link-button" onClick={() => setCustom(key, stored()?.custom_fields[key] ?? "")}>Keep it</button></p>
+                )}
+              </For>
+              <fieldset class="family-fields">
+                <legend><i class="plus icon" aria-hidden="true" />A field of your own</legend>
+                <div class="new-field">
+                  <div class="field">
+                    <label for={id("new-name")}>Name</label>
+                    <input id={id("new-name")} type="text" maxLength={80} value={newName()} placeholder="For example: Sequenced by"
+                           onInput={(event) => setNewName(event.currentTarget.value)} onKeyDown={addOnEnter} />
+                  </div>
+                  <div class="field">
+                    <label for={id("new-text")}>Text</label>
+                    <input id={id("new-text")} type="text" value={newText()}
+                           onInput={(event) => setNewText(event.currentTarget.value)} onKeyDown={addOnEnter} />
+                  </div>
+                  <button type="button" class="ui small button" disabled={!newName().trim() || newProblem() !== null} onClick={addCustom}>Add field</button>
+                </div>
+                <Show when={newProblem()}>{(why) => <small class="muted" role="status">{why()}</small>}</Show>
+              </fieldset>
+            </Show>
             <Show when={hasFamily()}>
               <fieldset class="family-fields">
                 <legend><i class="sitemap icon" aria-hidden="true" />Family</legend>
@@ -217,7 +278,7 @@ export function SampleDetailsForm(props: {
             </div>
             <Show when={!props.readOnly}>
               <div class="details-actions">
-                <button type="submit" class="ui small primary button" disabled={Object.keys(changed()).length === 0 || state() === "saving"}>
+                <button type="submit" class="ui small primary button" disabled={(Object.keys(changed()).length === 0 && !newName().trim()) || newProblem() !== null || state() === "saving"}>
                   Save details
                 </button>
                 <SaveNote state={state()} onRetry={() => void save()} />

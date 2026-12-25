@@ -1286,6 +1286,14 @@ def test_sample_details_changed_over_http_keep_what_the_reflex_ui_wrote_and_it_r
     assert (seen["sex"], seen["tissue"], seen["notes"], seen["path"], seen["custom_fields"]) == (
         "Female", "Saliva", "Twin of s2", kept_path, {"cohort": "A"})
 
+    # The form sends its own fields whole: one added is there, one left out is gone, for the Reflex UI too.
+    own = {"Sequenced by": "Lab ü", "empty": ""}
+    assert client.patch("/api/samples/alice/s1/details", json={"custom_fields": own}).json()["custom_fields"] == own
+    with DagsterInstance.get() as instance:
+        latest = instance.fetch_materializations(AssetKey("user_vcf_source"), limit=1).records[0].asset_materialization
+    assert file_info_from_metadata(latest.metadata)["custom_fields"] == own
+    assert "custom/cohort" not in latest.metadata
+
     assert client.patch("/api/samples/alice/s1/details", json={"sex": "x" * 201}).status_code == 422
     assert client.get("/api/samples/alice/nope/details").status_code == 404
     assert client.patch("/api/samples/alice/nope/details", json={"notes": "x"}).status_code == 404
