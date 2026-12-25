@@ -24,6 +24,8 @@ sed "s/APP_VERSION/$APP_VERSION/g" "$SCRIPT_DIR/Info.plist" > "$APP_BUNDLE/Conte
 # Launcher executable
 cp "$SCRIPT_DIR/entrypoint.sh" "$APP_BUNDLE/Contents/MacOS/just-dna-lite"
 chmod +x "$APP_BUNDLE/Contents/MacOS/just-dna-lite"
+cp "$SCRIPT_DIR/keep_data.sh" "$APP_BUNDLE/Contents/MacOS/keep-data"
+chmod +x "$APP_BUNDLE/Contents/MacOS/keep-data"
 
 # uv binary
 cp "$UV_BINARY" "$APP_BUNDLE/Contents/Resources/uv"
