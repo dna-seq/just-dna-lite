@@ -122,3 +122,12 @@ touches this side's work or ledgers.
 - **Lock** (correspondence, ae3e297): just-dna-registry 0.43.7, lock only, floors unchanged.
 - **Touches this side:** release 1's notes name predictions only for the Intel Mac limit, which stays true; #58
   (just-vcf 0.2.2) untouched.
+
+## 2026-12-25, 1ef456d..ab2575b (3 Anton's)
+
+- **Decision D13** (lead, ab2575b): a Ukrainian class joins the fine-population ancestry model once it names the
+  known Ukrainians (the class dropped in 4667e41 comes back on that condition).
+- **Ancestry** (report-ui-builder, 39efb48): the tab and the report say what the models are good for and where
+  commercial services are ahead.
+- **Touches this side:** #58's ancestry check (just-vcf 0.2.2 should not move `fine_population`) runs on whatever the
+  model is when it builds; nothing claimed here overlaps.
