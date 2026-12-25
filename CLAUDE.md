@@ -1645,16 +1645,27 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   one facet at a time. Normalization requires one assembly for the file, lifts each facet and puts the rows
   together; the facet record is the largest facet's, with `caller` naming all, `absence_means` folded (`blocks`
   if any, else `unknown` where they differ) and each facet under `caller_facets`. It used to end on
-  "can only call `.item()` ... shape=(2, 1)". **A record both callers wrote is in the parquet once** (`_one_callset`):
-  where the file has a sample column per caller, each facet holds its own genotype at a shared site, and the rows
-  put together carried the record twice (a module position then matched two rows). The facet with the most calls
-  keeps a record of one position, REF and ALTs; the other's is set aside and counted in the facet record
-  (`caller_overlap`: `records_two_callers_wrote`, `of_them_with_another_genotype`, `kept_from`). A file of one facet
-  takes the path it took before: three ordinary genomes (DeepVariant, DRAGEN, and GIAB's GRCh37 file through the
-  lift) give the same normalized parquet, byte for byte, as before these changes, so `NORMALIZATION_VERSION` did
-  not move (a multi-facet file never had a parquet: it crashed). Tests:
-  `test_a_file_two_callers_wrote_is_lifted_as_the_one_callset_it_is`,
-  `test_a_record_both_callers_wrote_is_in_the_parquet_once`.
+  "can only call `.item()` ... shape=(2, 1)". **The header alone does not make two columns one person**
+  (`_callers_of_one_person`, in `_load`): the same vcf-merge header describes a father's freeBayes file merged with a
+  mother's VarScan2 file. A named `vcf_sample` is that column alone, never a merge (`_only_facets`); records with one
+  genotype column (`_genotype_columns`, read from the first record: 19 Harvard files name two samples and write one
+  column) are one person's by layout; two filled columns are one person's only when they state the same record and
+  genotype at `ONE_PERSON_MIN_CONCORDANCE` (0.85) of at least `ONE_PERSON_MIN_SHARED` (1000) shared positions, else
+  `SeveralPeopleError` with the measured share. Measured 2026-12-25: one person's two callers 0.931 to 0.932 (the five
+  Harvard files with both columns filled); a son and father 0.715, unrelated spouses 0.640 (Genome in a Bottle), two
+  unrelated Harvard participants 0.651. Three or more columns, and a pair named as tumour and normal (which would
+  pass on agreement), are refused. **A position the two callers disagree on is set aside, never decided**
+  (`_one_callset`, `_shared_positions`): another genotype (7% of shared positions in those files) or another
+  spelling. Both callers' records go to the dropped records with FILTER `CallerConflict` and the position to the
+  filtered-out sites, as a DRAGEN `TargetedConflict` does, so it is neither read nor inferred as reference; where
+  they agree the facet with the most calls keeps the record, and the rows are sorted back into position order.
+  Counted in the facet record (`caller_overlap`: `positions_two_callers_wrote`, `of_them_set_aside_as_conflicts`,
+  `kept_from`, `one_person`) and on the materialization (`caller_conflict_sites`). **A file none of whose records is
+  read raises `EmptyCallsetError`**: no empty genome is written (a two-caller file without INFO/SF gave one, and a
+  successful run). **`NORMALIZATION_VERSION` is 9** for this and for the dropped records' total order (every column
+  a sort key: on `chrom, start, ref, alt` two dropped records of one site changed places between runs). A file of
+  one facet is otherwise read as before. Tests: `just-dna-pipelines/tests/test_two_caller_files.py` (each shown
+  failing on the code before), `test_a_file_two_callers_wrote_is_lifted_as_the_one_callset_it_is`.
 - **`uv run pipelines check-report REPORT.html ...`** (`annotation/report_check.py`, RM18) checks a rendered report
   against its run manifest: Evidence paper and analysis counts against the expanded studies table, its population
   line, the shared columns, bars only on per-copy rows with both ends labelled and each sign held to its word, each
@@ -1958,7 +1969,7 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   alone cannot see a code change, so a fix to normalization otherwise never reaches parquets already on
   disk. Version 2 is the split multi-allelic genotype; 3 adds the record of filtered-out sites; 4 is
   just-vcf's reading (RM15); 5 lifts a GRCh37 file to GRCh38. 6 keeps the dropped records with the caller's numbers. 7 is just-vcf 0.2.2's lift (`just-vcf>=0.2.2`, issue 58: 0.1.0 gave an indel in a repeat of another length on the two assemblies a wrong genotype).
-  8 records a VCF whose calls just-vcf reads as an array as a chip (see "Genotyping-chip files"). Test:
+  8 records a VCF whose calls just-vcf reads as an array as a chip (see "Genotyping-chip files"). 9 sets aside the positions two callers of one file disagree on and writes the dropped records in a total order. Test:
   `test_a_parquet_from_older_normalization_code_is_normalized_again`.
 
 ## Genotyping-chip files (`input_formats`)
