@@ -171,3 +171,28 @@ the Key features list (desk 253, closed on this), and Section 3.5 is rewritten o
 **Rejected.** Naming KronGenome F in the Abstract or as a Key features entry (desk 253, options 2 and 3).
 
 Written by the writer seat, which took the paper's part; the model list and the talk with kron-fm are the lead's.
+
+## D13 — A Ukrainian class joins the ancestry model once it names the known Ukrainians; the app says where it stands against commercial services (2026-12-25)
+
+**Decided:** the fine ancestry model may carry a Ukrainian class, trained from the 97 public Ukrainian
+genomes, on one condition: it names as Ukrainian, more or less, the genomes known to be Ukrainian that
+we hold, the maintainer's own public genome among them. The Ancestry view also says in plain words that
+the panel identifies a person's population well enough for polygenic scores, and that for lack of
+reference samples it is behind commercial ancestry services.
+
+**His words** (Anton Kulaga, `#just-dna-lite > population detection`): "if [the known Ukrainians] are
+ukrainians and majority there I think it is fine, we can include it to the model"; and "we should
+clearly explain to the user that so far our panel is accurate to identify populations enough for prs
+scores but due to lack of samples we are behind commercial services like ancestry". The people he
+named are kept out of this public file.
+
+**Why:** a Ukrainian or a Romanian reader was shown the nearest of five western European populations,
+which read as nonsense. The class had been held back because one Ukrainian genome processed alone, as a
+user's file is, was called north-western European (`docs/ancestry/panel_classifier.md`): the class had
+partly learned how the cohort's one joint file was processed.
+
+**The alternative rejected:** keeping the class out until the cohort's genomes are processed one at a
+time. That stays the better fix and is asked of just-pipelines; it no longer blocks the class.
+
+**What still holds:** how often the class names a non-Ukrainian European as Ukrainian is measured and
+said beside the result, and the label is not shown for a genome outside the panel's range.
