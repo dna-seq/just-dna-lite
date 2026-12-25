@@ -92,6 +92,9 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   sweep, a fresh first start installs all 19 defaults; old reports still open), then the pm's two checks (that start,
   and installers built and tried again: `gh workflow run release.yml -r main -f version=0.3.27`). Read the twin's
   code on `review/format-0.14-code` (3c1d09c) as a second pair of eyes. 0.3.27 is the 0.14 release (pm, 587c75f).
+- **To file on the kit, unattended** (2026-12-25): the batch watcher (a51e52) told this overlay clone to run
+  `move-to-tag.py --root /sources/just-dna-lite --take v0.8.1`; the tool answers "this clone has no pin to move, and
+  its seats take what they run on as it moves". The watcher should not name a move for a clone with no pin.
 - **Retros:** 2026-12-16/17's is desk epic #880. #881 and #882 were withdrawn 2026-12-19 as not questions (agents-kit/builder's
   D327 hand run, 652936434): both are this seat's own work. (a) the page bench: **done in ae0dd00 + 430313d** (a stall past the settle, ready text a prerendered page shows, no Chromium; the real PRS run on Anton's genome passed), residuals: none
   (`scripts/ui_bench/bench.py`, `docs/UI_BENCH.md`, `tests/test_ui_bench.py`; checked on the app served from a worktree). (b) the live check: **done in 34048b2 + 588c586
