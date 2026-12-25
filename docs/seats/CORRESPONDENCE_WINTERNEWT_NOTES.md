@@ -83,7 +83,7 @@ break nothing here; the work is pm-winternewt's ledger rows.** Worktree stays lo
 **The 37 rerun** (pm-winternewt asked: unchecked until rerun with caches filled): with
 `JUST_DNA_PIPELINES_CACHE_DIR=/just-dna-cache` (the folder main's own `load_env` names), `test_module_compiler.py` and
 `test_hf_modules.py` whole gave 134 passed, 6 skipped, 0 failed: all 37 pass (log `probe2-rerun37.log`). Handed in
-reply to 654855029. The second probe is checked in full. **Next probe**: set that cache folder from the start, and cap each worker's thread pools at physical cores / workers (`POLARS_MAX_THREADS`, `RAYON_NUM_THREADS`, `TOKIO_WORKER_THREADS`, `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`; the person's correction of 2026-12-25).
+reply to 654855029. The second probe is checked in full. **Next probe**: set that cache folder from the start, and cap each worker's thread pools at physical cores / workers / 2, at least 1 (8 physical cores here; `POLARS_MAX_THREADS`, `RAYON_NUM_THREADS`, `TOKIO_WORKER_THREADS`, `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`; the person's corrections of 2026-12-25).
 What changed in the notes since 21335023 (read by hand, #1798): compiler RM683 (animal rsIDs placed through Ensembl's
 own species, `EnrichmentResult.species_link`), RM607 (`gwas_catalog` lane), RM608 (`draft-gwas`), RM609 producer,
 RM555 (`gtex_eqtl` lane); registry 0.44 adds the same as routes and a `404 lane_not_available`. All additive; none
