@@ -1607,10 +1607,17 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   environment in the running process is not enough. The child's `annotate` is `pipelines annotate` without the
   console (`run_annotation`); a record per file under `runs/` makes a second run skip it. `--prepare` once, then
   `--shard K/N` in N jobs, then `--no-run --json --md`.
-  **V8** (`validation/phenotype_concordance.py`, `pipelines validate-phenotypes --data-dir --work-dir`): a cohort with a
-  survey (the Personal Genome Project's, CC0). `validation/phenotype_traits.yaml` is the whole definition of what is
-  compared (survey column and answer categories, the module result, the rule, the limits, and `not_testable` with
-  reasons); a test holds it to the modules installed (each mapped genotype is a row the module has, set equality).
+  **V8** (`validation/phenotype_concordance.py`, `pipelines validate-phenotypes --cohort --data-dir --work-dir`): a
+  cohort with a survey. A cohort is an adapter in `validation/cohorts.py` (`COHORTS`: `pgp_hms`, the Harvard Personal
+  Genome Project, CC0; `giab`, HG002 to HG007 with their Harvard survey rows; `pgp_uk`, the UK project's listing;
+  `genom_austria`, the heading line of each person on the project's page and never the project's own reading of the
+  genome under it): survey source in, one row of answers per participant in the source's words, and each person's one
+  call set (never a g.VCF; two for one person are refused until `--samples` names one). **Cohorts are never pooled**:
+  one run, one cohort, its own tables (a lifted hg19 cohort and a GRCh38 one differ in what the app infers).
+  `validation/phenotype_traits.yaml` is the whole definition of what is compared (per cohort the survey question and
+  answer categories under the trait's `survey.<survey_key>`, words compared without case, `read: all` for an answer
+  given in two questions; the module result, the rule, the limits, and `not_testable` with reasons); a cohort a trait
+  does not name was not asked it and its table says so; a test holds it to the modules installed (each mapped genotype is a row the module has, set equality).
   Result kinds: `genotype` (one position), `allele_count` (copies over several positions; "fewer" needs every
   position read), `sample_qc` (a number of the quality record against two thresholds). Read from the run's
   `{module}_weights.parquet` (the row matched to the module under its key) and `{module}_unread_sites.parquet` (the

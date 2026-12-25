@@ -13,7 +13,7 @@ Results are committed under [`docs/validation/`](validation/), each table with a
 | V5 | Does a module's effect point the same way in an independent cohort? | `pipelines validate-module DIR --checks v5` | FinnGen R12 and Pan-UKB, read over the network |
 | V6 | Does it point the way the PGS Catalog's scores for the trait weight the variant? | `pipelines validate-module DIR --checks v6` | our mirror of the PGS Catalog |
 | V7 | Does the engine find every genotype a module authors? | `pipelines validate-module DIR --checks v7` | none |
-| V8 | Does a report's result match what a person says about themselves? | `pipelines validate-phenotypes --data-dir D --work-dir W` | a cohort with a survey (PGP) |
+| V8 | Does a report's result match what a person says about themselves? | `pipelines validate-phenotypes --cohort C --data-dir D --work-dir W` | a cohort with a survey (four are built in) |
 | V9 | Does one person get the same results from a genome, an exome and a chip? | `pipelines validate-file-types --truth-dir T ... --work-dir W` | truth sets (GIAB), a capture BED, a chip export |
 
 ## V5 to V7: a module against other studies and against itself
@@ -35,15 +35,45 @@ None of the three compares a result with a person. V8 and V9 do.
 
 ## V8: results against what people report about themselves
 
-The Harvard Personal Genome Project publishes whole genomes and a trait survey of the same participants under CC0,
-by participant code. V8 annotates each person's file through the app's own path (`annotation_runner.run_annotation`,
-in a private instance under `--work-dir`), reads from the run the result a report shows, and compares it with the
-person's survey answer.
+A few projects publish whole genomes and what the same participants say about themselves, by participant code.
+V8 annotates each person's file through the app's own path (`annotation_runner.run_annotation`, in a private
+instance under `--work-dir`), reads from the run the result a report shows, and compares it with the person's own
+answer.
+
+### The cohorts
+
+A cohort is a small adapter (`just_dna_pipelines/validation/cohorts.py`): it turns the project's survey source into
+one row of answers per participant, in the source's own questions and words, and finds each person's one file.
+`--cohort` chooses it. **One run reads one cohort, and cohorts are never pooled**: files lifted from GRCh37 and
+files called on GRCh38 answer different questions about the app (it never infers a reference genotype in a lifted
+file), so each cohort has its own tables.
+
+| `--cohort` | people and answers | survey source (`--survey`) | files (`--vcf-dir`) |
+|---|---|---|---|
+| `pgp_hms` | Harvard Personal Genome Project: 43 people who answered sex, hair colour, eye colour and the lactose question, 35 of them blood type | the project's trait table, tab-separated | the project's hg19 VCFs (freeBayes and VarScan2, merged), lifted by the app; `--samples` names each person's file |
+| `giab` | Genome in a Bottle HG002 to HG007, who are Harvard participants: blood type for six, the lactose question for four, sex at birth for one; no hair or eye colour | the same trait table (rows found by the project's codes for the six, `cohorts.GIAB_PARTICIPANTS`) | a GRCh38 call set per person, named `HG002*.vcf.gz` |
+| `pgp_uk` | Personal Genome Project UK: 107 participants in the listing, 13 with answers (sex, hair colour, both eye colours; blood type known to 7), 11 of them with a genome | the listing `/api/v1/all_participants`, saved (one JSON object per line) | the project's own b37 VCFs (GATK, PASS only; lifted by the app), or a new GRCh38 call set from its reads |
+| `genom_austria` | Genom Austria: 23 people; sex for all, hair colour for two, eye colour for one | the page `/unser-genom/` saved as text | the project's b37 calls, or a new GRCh38 call set |
+
+- **The UK answers are free text** ("Brown, a dark mid brown a little grey"). Only an answer that is exactly one of the
+  words the trait file lists is read (case ignored); a sentence is never interpreted, and counts as "outside the
+  compared categories". Both eyes are read and must name one category.
+- **The Austrian page says little about a person**: each has one heading line (`PGA 21: Männlich, etwa 25 Jahre alt,
+  braune Haare`). The rest of a person's block is the project's own reading of the genome (lines such as
+  "Laktose-Toleranz: rs4988235(C;T)"), which is a genotype reading, not an answer: comparing ours with it would check
+  one reading against another, so it is never read.
+- Without a samples table (`--samples`: `participant_id` and `file`), the three newer cohorts take the VCF named after
+  the participant; a g.VCF beside it is never chosen, and two call sets of one person are refused until the table
+  names one.
+- Terms: the Harvard data are CC0. For the UK and Austrian projects the tables say "terms not yet checked" until
+  they are.
+- A trait a cohort's survey has no question for (lactose in the UK and Austrian cohorts) is left out of that
+  cohort's tables and named there.
 
 ### What is compared
 
-`just_dna_pipelines/validation/phenotype_traits.yaml` is the whole definition: per trait the survey column and how
-an answer becomes a category, the module result and how it becomes a category, the rule in words and its limits.
+`just_dna_pipelines/validation/phenotype_traits.yaml` is the whole definition: per trait and cohort the survey
+question and how an answer becomes a category, the module result and how it becomes a category, the rule in words and its limits.
 Only traits with one clear genetic answer; no disease-risk rows. With the production modules of December 2026:
 
 | trait | survey answer | the result compared | rule |
@@ -80,12 +110,14 @@ answer is the reference genotype, with the caveat that it assumes the caller loo
 
 ```bash
 uv run pipelines prepare-liftover        # once, if the files are on GRCh37
-uv run pipelines validate-phenotypes --data-dir DATA --work-dir WORK --json out.json --md out.md
+uv run pipelines validate-phenotypes --cohort pgp_hms --data-dir DATA --work-dir WORK --json out.json --md out.md
 ```
 
-`DATA` holds `catalog/traits.tsv` (the survey, one row per participant), `cohort43.tsv` (participant and file, by a
-`file` column or the last part of `keepweb_url`) and `cohort43/` (the VCFs); `--survey`, `--samples` and `--vcf-dir`
-name them otherwise. `WORK` receives the private instance (its own input, output, Dagster and module folders; the
+For `pgp_hms`, `DATA` holds `catalog/traits.tsv` (the survey, one row per participant), `cohort43.tsv` (participant
+and file, by a `file` column or the last part of `keepweb_url`) and `cohort43/` (the VCFs). The other cohorts look
+for `catalog/traits.tsv` and `giab_grch38/` (`giab`), `all_participants.json` and `vcf/` (`pgp_uk`),
+`unser-genom.txt` and `vcf/` (`genom_austria`). `--survey`, `--samples` and `--vcf-dir` name any of them otherwise,
+and `--data-dir` may then be left out. Use one work folder per cohort. `WORK` receives the private instance (its own input, output, Dagster and module folders; the
 checkout's samples and module list are never touched), one record per annotated file and the logs. A second run
 skips everyone already annotated, so an interrupted run continues. `--traits a,b` compares some traits, `--limit N`
 the first N people, `--no-run` only compares. On a cluster: `--prepare` once (installs the default modules from the

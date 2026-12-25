@@ -205,13 +205,16 @@ COHORTS: dict[str, tuple[Cohort, Callable[[CohortSource], list[Person]]]] = {
     "pgp_uk": (Cohort(
         id="pgp_uk", title="Personal Genome Project UK", survey_key="pgp_uk",
         source="The project's listing of all participants (/api/v1/all_participants), one JSON object per line.",
-        files="Realigned to GRCh38 (Ensembl's reference) from the project's public reads and called anew; not lifted.",
+        files="Either the project's own calls (GATK HaplotypeCaller on b37, PASS records only; lifted to GRCh38 by the "
+              "app) or a new call set on GRCh38 from the project's reads (not lifted). The table of files says which "
+              "this run read; the two are never pooled.",
         survey_default="all_participants.json", vcf_default="vcf",
     ), pgp_uk_people),
     "genom_austria": (Cohort(
         id="genom_austria", title="Genom Austria", survey_key="genom_austria",
         source="The heading line of each person on the project's page (/unser-genom/), saved as text.",
-        files="The project's own calls on b37, lifted to GRCh38 by the app, or a new call set on GRCh38.",
+        files="Either the project's own calls on b37 (lifted to GRCh38 by the app) or a new call set on GRCh38 (not "
+              "lifted). The table of files says which this run read; the two are never pooled.",
         survey_default="unser-genom.txt", vcf_default="vcf",
     ), genom_austria_people),
 }
