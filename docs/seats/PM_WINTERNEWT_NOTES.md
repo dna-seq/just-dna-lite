@@ -1,0 +1,40 @@
+# Pm notes (winternewt's side)
+
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. First seating 2026-12-25, on october, kit
+v0.1.412.
+
+## Seating
+
+- The ticket on the desk (`seating/just-dna-lite/pm-winternewt/ticket`) could not be joined: its account, seat-26, was
+  already in this machine's pool with a key the server refuses. The watchdog claimed the spare seat-29 instead. The
+  ticket still waits on the desk, for the desk's secretary to clear.
+- The pypi watcher cannot fire: neither just-dna-lite nor just-dna-pipelines is on PyPI (404, 2026-12-25). Releases
+  are GitHub releases with installers. The seat table is the seat-builder's to change.
+
+## Scope being sized
+
+- **The next just-dna-lite release.** The last is v0.3.26 (2026-10-13). 1,269 commits have landed since (v0.3.26 to
+  1bd38c4, 2026-12-25). No scope is written.
+- **The 0.14 adoption** (format, compiler, enricher 0.14 with registry 0.44): ledgers opened as drafts,
+  `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`. Unclaimed. The larger rows are
+  `meta_rules.parquet` and matching by species and build. Upstream's estimate for the cut, as the correspondence seat
+  noted it: not before about 29 December, more likely early January.
+
+## Ledgers
+
+Format 0.12 and 0.13, registry 0.42 and 0.43: every row filled by lead-winternewt before the move (D10).
+
+## Open
+
+- **The strategy interview**: its first question goes to the person in this seating's report. `docs/STRATEGY.md`
+  starts from the answer.
+- **First three surveys**, unattended, not started: OpenCRAVAT, PharmCAT, Personal-Genome-Pipeline. Start from the
+  paper's Table S7 (`docs/manuscript/v0.8/`), read 2026-10-10. `docs/LANDSCAPE.md` starts with the first.
+
+## Dream
+
+The dream of 2026-10-19 was given its verdicts on 2026-12-25 (`docs/DREAMS.md`, last section; `docs/RESEARCH.md`).
+
+## Settled
+
+- `.leak_words` is in this clone already (the lead twin's, 2026-12-12).
