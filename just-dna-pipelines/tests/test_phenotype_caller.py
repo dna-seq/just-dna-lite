@@ -1673,15 +1673,6 @@ class TestOpenPositionRows:
         phenotype_caller._apply_open_positions("m", "G", [self._row(rsid="rs1")], haplotypes, site_meta)
         assert haplotypes["*3"] == {self.KEY: "[CT]"} and list(site_meta) == [self.KEY]
 
-    def test_a_position_no_haplotypes_line_names_becomes_a_site_with_the_row_s_reference(self) -> None:
-        haplotypes, site_meta = self._definition()
-        phenotype_caller._apply_open_positions("m", "G", [self._row(chrom="10", start=200, ref="A", rsid="rs2", allowed="A,G")],
-                              haplotypes, site_meta)
-        assert haplotypes["*3"] == {"10:200": "[AG]"}
-        assert site_meta["10:200"] == {"rsid": "rs2", "ref": "A", "requires_callable": None, "alleles": {"A"}}
-        gene = GeneDefinition(gene="G", haplotype_alleles=haplotypes, site_meta=site_meta, structural_alleles=set())
-        assert _allele_at(gene, "*1", "10:200") == "A"                 # every other version: the reference letter
-
     def test_the_name_is_matched_as_the_compiler_keys_it(self) -> None:
         haplotypes, site_meta = self._definition()
         haplotypes["E 3"] = haplotypes.pop("*3")
@@ -1691,8 +1682,7 @@ class TestOpenPositionRows:
     @pytest.mark.parametrize("row", [
         {"haplotype_name": "*9", "rsid": "rs1"},                              # a version nothing defines
         {"rsid": "rs404"},                                                    # no coordinates, an rsID of no site
-        {"chrom": "10", "start": 300},                                        # a new position without a reference
-        {"chrom": "10", "start": 300, "ref": "AT"},                           # a new position, not one base
+        {"chrom": "10", "start": 300, "ref": "A", "allowed": "A,G"},          # a position no haplotypes line names
         {"chrom": "10", "start": 100, "ref": "CA"},                           # another event on the site's anchor
     ])
     def test_a_row_that_cannot_be_read_leaves_the_definition_as_it_was(self, row: dict) -> None:
@@ -1712,6 +1702,36 @@ class TestOpenPositionRows:
         rows = [self._row(rsid="rs1"), self._row(chrom="10", start=100, allowed="C,G")]
         with pytest.raises(phenotype_caller.OpenPositionConflict, match="C or T in another row of haplotype_open_positions and C or G in haplotype_open_positions"):
             phenotype_caller._apply_open_positions("m", "G", rows, haplotypes, site_meta)
+
+
+class TestAnOpenPositionNoLineNames:
+    """An open position no `haplotypes` line names tells no haplotype apart, so it constrains nothing.
+
+    Made a site of the gene, every other version had to show the reference letter there, and a *1/*2 carrier
+    with another letter at it fitted no pair (the independent review, 2026-12-25).
+    """
+
+    NAME = "cyp2c19_open_position"
+
+    def test_a_carrier_with_another_letter_there_keeps_their_pair(self, tmp_path: Path) -> None:
+        spec = tmp_path / "spec"
+        shutil.copytree(FIXTURES_DIR / self.NAME, spec)
+        # *2 is open at rs12248560 (C or T), a position neither *1, *2 nor *38 has a line for.
+        (spec / "haplotype_open_positions.csv").write_text(
+            'haplotype_name,gene,rsid,chrom,start,ref,allowed\n*2,CYP2C19,rs12248560,10,94761900,C,"C,T"\n',
+            encoding="utf-8")
+        result = compile_module(spec, tmp_path / "out", resolve_with_ensembl=True, ensembl_cache=None)
+        assert result.success, result.errors
+        info = probe_local(tmp_path / "out", self.NAME)
+        assert info.haplotype_open_positions_url is not None
+        gene = load_phenotype_definition(self.NAME, info).genes["CYP2C19"]
+        assert C19_12248560 not in gene.site_meta and gene.haplotype_alleles["*2"] == {C19_4244285: "A"}
+        # One copy of *1's G at rs3758581, one of *2's A at rs4244285, and T on both copies at the open position.
+        vcf = _vcf([("10", 94842866, "A", "G", "0/1"), ("10", 94781859, "G", "A", "0/1"),
+                    ("10", 94761900, "C", "T", "1/1")])
+        path, called = call_phenotype_module(vcf, self.NAME, info, _wgs(vcf), tmp_path / "calls.parquet")
+        row = pl.read_parquet(path).row(0, named=True)
+        assert called == 1 and (row["status"], row["phenotype"]) == ("called", "*1/*2")
 
 
 class TestAnOpenRowNamingNoGene:
