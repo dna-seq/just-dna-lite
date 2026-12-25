@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 18:20
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 21:20
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, now on format 0.14: what it waits on
@@ -37,8 +37,8 @@ side's lead builds the adoption.
   and were named to lead-winternewt (655043798).
 - Their lead calls main final by 22:00 CET on the 25th and lands at the stores' switch; the merged branch's rehearsal passed (655042289).
 - Ancestry goes into the notes: its first-run download landed (edbe098), both files checked against their hashes. Wording sent to
-  lead-winternewt with two stale lines of the draft; look for all three when reading the notes. The files' licence is
-  unreviewed (`docs/ANCESTRY.md`): a point for a lawyer, with R12.
+  lead-winternewt with two stale lines of the draft; look for all three when reading the notes. The files' terms: D15
+  (the other owner, 2026-12-25) uses openly downloadable reference data as offered, cited. R12 (relabelling a licence) stays open.
 - Proposed, not a condition, unclaimed: installing the newest module version an older app can read. It waits on
   just-dna-registry serving old manifests as published (asked, 654906410).
 
@@ -75,14 +75,13 @@ correspondence-winternewt (655054929): #46 to #49 closed, seven replies wait on 
 
 october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan the release's checks around it.
 
-## Trial in flight: the build told from the data (R11, sizes #57)
+## The build told from the data (#57, R11): measured, with the leads
 
-Started 2026-12-25, 17:20 CET, one subagent; stopped by a client restart and resumed 18:10. It measures the harm today (a GRCh37 file read as GRCh38: false and lost module
-matches) and three ways to tell the build from the rows. **Simulated people from public allele frequencies only**: the
-priming's rule is read to the letter, so R11's "public genomes" is dropped. Known before it started: just-vcf infers a
-build from rows for chip tables and refuses it for a VCF by design (its ROADMAP, F9), so the VCF half is ours to build.
-Data in `/data/just-dna-cache/pm-trials/build-from-data`, scripts in the session's scratchpad (`build-trial`). When it is
-back: rerun one case, write `docs/probes/`, the R11 row and a comment on #57. If the session is gone, start it again.
+Trial done and run again 2026-12-25: `docs/probes/BUILD_FROM_DATA.md`. Asked of lead-winternewt (655092925): the harder known-limit
+sentence in the 0.3.27 notes, and, if small enough before the cut, a warning at the top of *At a glance*. Look for both. The
+real fix (a shipped table of common variants) is unclaimed. Before its limits are set it needs real public genomes, which
+this seat's rule keeps it from reading: the builder's to run. Files: `/data/just-dna-cache/pm-trials/build-from-data` (4.4 GB, this
+seat's); its scripts and results are also on the private surveys branch.
 
 ## Rival watch (duty rival-watch)
 

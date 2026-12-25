@@ -85,6 +85,10 @@ started, reinstalled over the user's data and restarted all three builds
 cases again on 2dcdb1d and both now read right. After condition 8 the installers are built and tried once more, since the
 code has moved. What no machine shows is what a person sees on first opening the app (the warnings of macOS and Windows).
 
+**Not a condition, but its known limit is worded harder** ([#57](https://github.com/dna-seq/just-dna-lite/issues/57), measured 2026-12-25, [probe](../probes/BUILD_FROM_DATA.md)): a GRCh37
+genome whose header names no build gets about 47 false rows of disease-causing variants. 0.3.26 checks no build at all, so this
+release is no worse. The notes must say it, and a warning in the report itself comes with this release or first after it.
+
 **Not a condition:** the "absolute risk" of polygenic scores ([#56](https://github.com/dna-seq/just-dna-lite/issues/56)), mostly upstream's.
 
 **Proposed, not a condition: install the newest version this app can read.** The store keeps older versions of a module.
