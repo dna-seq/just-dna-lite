@@ -94,7 +94,11 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   the fresh install (pm 655053893), and *Why update* names format 0.14 again. While testing the merge look at
   [#61](https://github.com/dna-seq/just-dna-lite/issues/61) (a haplotype row without `ref` fails the module's load,
   the loader row 11 changes) and [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result reported
-  over pairs whose texts differ); both unclaimed, neither a 0.3.27 condition.
+  over pairs whose texts differ); both unclaimed, neither a 0.3.27 condition. #61 is fixed on the twin's 0.14 branch
+  (d0ea26d, pm 655121959): check it on main after the merge, then close. Also unclaimed, not a 0.3.27 condition:
+  [#63](https://github.com/dna-seq/just-dna-lite/issues/63), a module's "no deletion here" row inferred from a file that
+  cannot show large deletions (no published module has one today); the 0.15 ledger
+  (docs/adoption/just-dna-format-0.15.md) is the pm's, three rows on the day.
 - **[#57](https://github.com/dna-seq/just-dna-lite/issues/57) a no-build GRCh37 file read as GRCh38**: the pm measured
   ~47 false disease-causing rows on simulated people (655092925). The warning landed 2026-12-25 in cd76456 (report
   opens on it, release notes' known limit in the pm's words). Open: the real fix, telling the build from the data
