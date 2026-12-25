@@ -438,6 +438,8 @@ export interface PredictionModel {
   seconds_per_variant: number;
   /** Another model has replaced this one as the default; it still runs. */
   superseded: boolean;
+  /** The HuggingFace collection the model belongs to, when it has one. */
+  collection_url: string | null;
 }
 
 export interface PredictionModels {

@@ -6,7 +6,7 @@ The run itself (job, config, scores, report) is tested in just-dna-pipelines/tes
 from __future__ import annotations
 
 import pytest
-from just_dna_pipelines.predictions.models import HEAD_NTV3, KRONGENOME_64BP, KRONGENOME_F, PREDICTION_MODELS, REGISTERED_MODELS
+from just_dna_pipelines.predictions.models import HEAD_NTV3, KRONGENOME_64BP_10X6H, KRONGENOME_F, PREDICTION_MODELS, REGISTERED_MODELS
 from just_dna_pipelines.predictions.run_config import (
     DEFAULT_MAX_VARIANTS,
     MAX_REGION_BP,
@@ -81,12 +81,12 @@ def test_a_model_that_is_not_published_has_no_card_and_cannot_be_chosen() -> Non
 
 def test_the_panel_names_only_the_signals_and_the_time_of_the_chosen_model() -> None:
     """A model without the NTv3 head is not said to estimate "other cell signals", and its time is its own."""
-    assert KRONGENOME_F.has_head(HEAD_NTV3) and not KRONGENOME_64BP.has_head(HEAD_NTV3)
+    assert KRONGENOME_F.has_head(HEAD_NTV3) and not KRONGENOME_64BP_10X6H.has_head(HEAD_NTV3)
     assert "other cell signals" in what_it_estimates(KRONGENOME_F)
-    lean = what_it_estimates(KRONGENOME_64BP)
+    lean = what_it_estimates(KRONGENOME_64BP_10X6H)
     assert "other cell signals" not in lean and "splicing and how open the DNA is" in lean
     assert "about a minute and a half" in cost_text(KRONGENOME_F)
-    assert f"about {KRONGENOME_64BP.seconds_per_variant} seconds" in cost_text(KRONGENOME_64BP)
+    assert f"about {KRONGENOME_64BP_10X6H.seconds_per_variant} seconds" in cost_text(KRONGENOME_64BP_10X6H)
     state = PredictionState(_reflex_internal_init=True)
     assert state.cost_text == cost_text(PREDICTION_MODELS[state.model_id])
     assert state.intro_text == what_it_estimates(PREDICTION_MODELS[state.model_id])

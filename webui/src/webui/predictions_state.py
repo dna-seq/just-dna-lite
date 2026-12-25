@@ -83,6 +83,7 @@ def model_option_rows() -> list[dict[str, str]]:
             "card_url": m.model_card_url,
             "author": m.author,
             "status": "Superseded" if is_superseded(m) else "",
+            "collection_url": m.collection_url or "",
         }
         for m in PREDICTION_MODELS.values()
     ]

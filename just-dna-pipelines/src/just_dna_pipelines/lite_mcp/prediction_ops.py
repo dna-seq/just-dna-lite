@@ -69,6 +69,7 @@ class ModelCard(BaseModel):
     heads: list[str] = Field(description="The model outputs a run reads; a score exists only for a head listed here")
     seconds_per_variant: int = Field(description="Measured CPU time to score one variant with this model")
     superseded: bool = Field(description="Another model has replaced this one as the default; it still runs")
+    collection_url: str | None = Field(None, description="The HuggingFace collection the model belongs to")
 
 
 class PredictionModels(BaseModel):
@@ -98,7 +99,7 @@ def model_card(model: PredictionModel) -> ModelCard:
         licence_url=model.licence_url, card_url=model.model_card_url, research_note=model.research_note,
         window=model.window, checkpoint_step=model.checkpoint_step, output_stem=model.output_stem,
         cached=model_files_present(model), heads=list(model.heads), seconds_per_variant=model.seconds_per_variant,
-        superseded=is_superseded(model),
+        superseded=is_superseded(model), collection_url=model.collection_url,
     )
 
 

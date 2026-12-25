@@ -41,6 +41,17 @@ def _model_card(model: rx.Var[dict]) -> rx.Component:
             rel="noopener noreferrer",
             style={"fontSize": "0.9rem"},
         ),
+        rx.cond(
+            model["collection_url"].to(str) != "",
+            rx.el.a(
+                "Collection",
+                href=model["collection_url"].to(str),
+                target="_blank",
+                rel="noopener noreferrer",
+                style={"fontSize": "0.9rem", "marginLeft": "12px"},
+            ),
+            rx.fragment(),
+        ),
         on_click=PredictionState.set_model_id(model["id"].to(str)),
         class_name=rx.cond(selected, "ui raised segment", "ui segment"),
         style={

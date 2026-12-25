@@ -10,8 +10,9 @@ Two lists:
 
 - ``REGISTERED_MODELS`` is every entry written here, published or not.
 - ``PREDICTION_MODELS`` is what the app offers, fetches and runs: the entries pinned to a HuggingFace
-  commit. An entry whose ``revision`` is still ``UNPUBLISHED_REVISION`` is in neither a picker nor a
-  run; asking for it by id is refused with ``unpublished_reason``.
+  commit. An entry whose ``revision`` is still ``UNPUBLISHED_REVISION`` (how a model is written here
+  before its repository exists) is in neither a picker nor a run; asking for it by id is refused with
+  ``unpublished_reason``.
 
 Which model is the default is the one assignment of ``DEFAULT_PREDICTION_MODEL`` below. A model that
 names its successor in ``superseded_by`` reads as superseded once that successor is the default; it
@@ -60,6 +61,7 @@ class PredictionModel(BaseModel):
     seconds_per_variant: int = Field(description="Measured CPU time for one variant (two windows), for the cost text.")
     first_load_minutes: int = Field(description="Measured time to build the session the first time on a machine.")
     superseded_by: str | None = Field(None, description="Id of the model that replaces this one as the default.")
+    collection_url: str | None = Field(None, description="The HuggingFace collection the model belongs to, linked from its card.")
 
     @property
     def model_card_url(self) -> str:
@@ -105,52 +107,57 @@ KRONGENOME_F = PredictionModel(
     ),
     seconds_per_variant=90,  # 68 to 96 s on the 16-core desktop at nice 19
     first_load_minutes=6,
-    superseded_by="krongenome_64bp",
+    superseded_by="krongenome_64bp_10x6h",
 )
 
-# The replacement of KronGenome F as the platform's model (docs/DECISIONS.md, D12). Exported and checked
-# by its builder, not uploaded yet: SET ITS REVISION HERE, on the `revision=` line, to the commit sha of
-# https://huggingface.co/just-dna-seq/KronGenome-64bp-10x6h once it exists. Until then it is registered
-# but not offered (see the module docstring).
-KRONGENOME_64BP = PredictionModel(
-    id="krongenome_64bp",
-    title="KronGenome 64bp",
+# The platform's model since D12 (docs/DECISIONS.md), in place of KronGenome F. Its id and file stem carry
+# "10x6h" (10 layers, 6 memory heads) because the organisation holds a second 64-base model.
+# Its graph has 18 outputs. A run asks for `heads` by name and never touches the other 16:
+# base_logits, x_dnase196b, x_rna462b, x_chip492b, x_genes, x_chiptf, x_chiphr, x_tss890, x_atac105,
+# x_dnase303r, x_rna42r, x_cage1198, x_spl216, x_eclip1026, x_bench9, x_methyl127. None has a score here;
+# one becomes a head only with a score in `scoring.HEAD_SCORE_SCHEMA` and a place in the report.
+# No benchmark figure belongs in its texts until the maintainer approves one.
+KRONGENOME_64BP_10X6H = PredictionModel(
+    id="krongenome_64bp_10x6h",
+    title="KronGenome 64bp 10x6h",
     summary=(
-        "KronGenome with 64-base bins, 10 layers and 6 memory heads: predicts splice sites and DNase "
-        "accessibility from 131,072 bases of DNA. A research model at an intermediate checkpoint "
+        "KronGenome with 64-base bins, 10 layers and 6 memory heads (59.4 M parameters): predicts splice sites "
+        "and DNase accessibility from 131,072 bases of DNA. A research model at an intermediate checkpoint "
         "(step 320,000), trained on 1 Mb of context and run here on 131,072 bases, so its scores here "
         "are somewhat lower than its benchmark figures."
     ),
     repo_id="just-dna-seq/KronGenome-64bp-10x6h",
-    revision=UNPUBLISHED_REVISION,
+    revision="67f59d4b8029c7c7e1cba5cb4bd9d73aa8acdb1c",
     files=("model.onnx", "onnx_meta.json", "channels.json", "config.json", "README.md"),
     window=131_072,
-    # Its graph has 18 outputs; a run reads these two by name. It has no NTv3 head.
+    # It has no NTv3 head.
     heads=(HEAD_SPLICE, HEAD_DNASE),
     checkpoint_step=320_000,
     author="Anton Kulaga",
     licence="CC BY-NC 4.0",
     licence_url="https://creativecommons.org/licenses/by-nc/4.0/",
-    output_stem="krongenome_64bp_variant_effects",
+    output_stem="krongenome_64bp_10x6h_variant_effects",
     research_note=(
-        "KronGenome 64bp is a research model, and this is an intermediate training checkpoint "
+        "KronGenome 64bp 10x6h is a research model, and this is an intermediate training checkpoint "
         "(step 320,000; the run was scheduled to 380,000 and stopped at 327,000). It is not a clinical tool."
     ),
     evidence_note=(
         "It was trained and benchmarked on windows of 1,000,000 bases and reads 131,072 bases here, so its "
         "scores here are somewhat lower than its benchmark figures."
     ),
-    seconds_per_variant=46,  # its builder: 23 s a window on 4 CPU threads, two windows a variant
+    # Its builder: 23 s a window on 4 CPU threads. Here, on 4 cores of a cluster node (2026-12-25): 43 s for
+    # one variant, 13 minutes to build the session the first time, 25 s to load it after, 7.3 GB at peak.
+    seconds_per_variant=46,
     first_load_minutes=18,
+    collection_url="https://huggingface.co/collections/just-dna-seq/krongenome-6b2e90306769c17fe3c3ae93",
 )
 
-REGISTERED_MODELS: tuple[PredictionModel, ...] = (KRONGENOME_F, KRONGENOME_64BP)
+REGISTERED_MODELS: tuple[PredictionModel, ...] = (KRONGENOME_F, KRONGENOME_64BP_10X6H)
 PREDICTION_MODELS: dict[str, PredictionModel] = {model.id: model for model in REGISTERED_MODELS if model.is_published}
 
-# THE DEFAULT MODEL: this one line. To switch (D12), once KRONGENOME_64BP has its revision:
-#     DEFAULT_PREDICTION_MODEL = KRONGENOME_64BP.id
-# KronGenome F then reads as superseded everywhere (`is_superseded`), with nothing else to edit.
-DEFAULT_PREDICTION_MODEL = KRONGENOME_F.id
+# THE DEFAULT MODEL: this one line (D12 moved it from KRONGENOME_F.id on 2026-12-25). A model that names
+# the default in `superseded_by` reads as superseded everywhere (`is_superseded`) and still runs.
+DEFAULT_PREDICTION_MODEL = KRONGENOME_64BP_10X6H.id
 
 
 def unpublished_reason(model: PredictionModel) -> str:

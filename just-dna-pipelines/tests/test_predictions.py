@@ -31,7 +31,7 @@ from just_dna_pipelines.predictions.models import (
     HEAD_DNASE,
     HEAD_NTV3,
     HEAD_SPLICE,
-    KRONGENOME_64BP,
+    KRONGENOME_64BP_10X6H,
     KRONGENOME_F,
     PREDICTION_MODELS,
     REGISTERED_MODELS,
@@ -70,6 +70,7 @@ from just_dna_pipelines.predictions.scoring import (
     TRACK_BIN_BP,
     ModelSession,
     TrackChannels,
+    intra_op_threads,
     prepare_window,
     rank_results,
     result_schema,
@@ -664,12 +665,13 @@ def test_the_prediction_run_config_validates_against_its_job(region: str | None)
 
 # ── a second model: heads read by name, and a model that is not published yet ──────────────────────
 
-# KronGenome 64bp's graph has 18 outputs and no ``ntv3``. Its builder has not named the other 16, so they
-# are stand-ins here; the two a run reads sit in the middle, where reading by position would miss them.
-EIGHTEEN_OUTPUTS: tuple[str, ...] = (
-    *(f"aux_{i:02d}" for i in range(7)), HEAD_DNASE, *(f"aux_{i:02d}" for i in range(7, 12)), HEAD_SPLICE,
-    *(f"aux_{i:02d}" for i in range(12, 16)),
+# KronGenome 64bp 10x6h's graph has 18 outputs and no ``ntv3``: the two a run reads and these 16, named by
+# its builder. The two sit in the middle here, where reading by position would miss them.
+OTHER_OUTPUTS: tuple[str, ...] = (
+    "base_logits", "x_dnase196b", "x_rna462b", "x_chip492b", "x_genes", "x_chiptf", "x_chiphr", "x_tss890",
+    "x_atac105", "x_dnase303r", "x_rna42r", "x_cage1198", "x_spl216", "x_eclip1026", "x_bench9", "x_methyl127",
 )
+EIGHTEEN_OUTPUTS: tuple[str, ...] = (*OTHER_OUTPUTS[:7], HEAD_DNASE, *OTHER_OUTPUTS[7:12], HEAD_SPLICE, *OTHER_OUTPUTS[12:])
 OUTPUT_CHANNELS: dict[str, int] = {HEAD_SPLICE: 4, HEAD_DNASE: 13}
 DNASE_BUMP_TRACK = 5
 
@@ -723,6 +725,16 @@ def eighteen_output_runtime(monkeypatch: pytest.MonkeyPatch) -> type[_EighteenOu
     return _EighteenOutputGraph
 
 
+@pytest.mark.parametrize(("allowed", "machine", "expected"), [(4, 40, 4), (40, 40, 0), (1, 64, 1), (8, None, 0)])
+def test_the_session_s_thread_pool_is_the_cpu_set_only_when_it_is_narrower_than_the_machine(
+    monkeypatch: pytest.MonkeyPatch, allowed: int, machine: int | None, expected: int
+) -> None:
+    """A Slurm job on 4 of 40 cores gets 4 threads; an unrestricted machine is left to ONNX Runtime (0)."""
+    monkeypatch.setattr(scoring.os, "sched_getaffinity", lambda pid: set(range(allowed)), raising=False)
+    monkeypatch.setattr(scoring.os, "cpu_count", lambda: machine)
+    assert intra_op_threads() == expected
+
+
 def _model_dir_without_ntv3(directory: Path) -> Path:
     """The model's own description of its graph, in F's layout, with no ``ntv3`` output."""
     directory.mkdir(parents=True)
@@ -751,8 +763,9 @@ def test_a_graph_of_eighteen_outputs_without_ntv3_gives_splice_and_dnase_and_no_
 ) -> None:
     path, contigs = small_fasta
     window = 2 * TRACK_BIN_BP
-    model = KRONGENOME_64BP.model_copy(update={"window": window})
-    assert HEAD_NTV3 not in model.heads and HEAD_NTV3 not in EIGHTEEN_OUTPUTS and len(EIGHTEEN_OUTPUTS) == 18
+    model = KRONGENOME_64BP_10X6H.model_copy(update={"window": window})
+    assert HEAD_NTV3 not in model.heads and HEAD_NTV3 not in EIGHTEEN_OUTPUTS and len(set(EIGHTEEN_OUTPUTS)) == 18
+    assert not set(model.heads) & set(OTHER_OUTPUTS)  # x_dnase196b and x_spl216 are other outputs, not the heads
     directory = _model_dir_without_ntv3(tmp_path / "model")
     channels = TrackChannels.from_model_dir(directory)
     assert channels.ntv3_ids == () and channels.ntv3_human == ()
@@ -778,7 +791,8 @@ def test_a_graph_of_eighteen_outputs_without_ntv3_gives_splice_and_dnase_and_no_
     html = render_prediction_report(results, run, model, tmp_path / "r.html").read_text(encoding="utf-8")
     for absent in ("Largest track changes", "NTv3", "Track changes", "other measured signals", "None", "AUROC"):
         assert absent not in html, absent
-    for said in ("Splice change", "DNase change", "donor site, + strand", f"tissue {DNASE_BUMP_TRACK}", "<code>x_splice</code>"):
+    for said in ("Splice change", "DNase change", "donor site, + strand", f"tissue {DNASE_BUMP_TRACK}", "<code>x_splice</code>",
+                 model.title, model.revision, model.collection_url, "step 320,000", "somewhat lower than its benchmark figures"):
         assert said in html, said
 
 
@@ -863,7 +877,7 @@ def test_an_unpublished_model_is_never_offered_runnable_or_the_default() -> None
 
 
 def test_the_second_model_s_entry_states_what_its_builder_gave() -> None:
-    model = KRONGENOME_64BP
+    model = KRONGENOME_64BP_10X6H
     assert model in REGISTERED_MODELS and model.repo_id == "just-dna-seq/KronGenome-64bp-10x6h"
     assert model.heads == (HEAD_SPLICE, HEAD_DNASE) and not model.has_head(HEAD_NTV3)
     assert (model.window, model.checkpoint_step) == (KRONGENOME_F.window, 320_000)
@@ -879,11 +893,23 @@ def test_the_second_model_s_entry_states_what_its_builder_gave() -> None:
         assert "155" not in text and "track" not in lowered  # nothing of a head it does not have
 
 
+def test_the_default_is_the_64_base_model_and_f_is_superseded_but_still_runs() -> None:
+    """D12 (docs/DECISIONS.md): KronGenome F is no longer the platform's model; it stays for its old reports."""
+    new = KRONGENOME_64BP_10X6H
+    assert DEFAULT_PREDICTION_MODEL == new.id == "krongenome_64bp_10x6h"
+    assert new.is_published and new.revision == "67f59d4b8029c7c7e1cba5cb4bd9d73aa8acdb1c"
+    assert new.title == "KronGenome 64bp 10x6h" and new.collection_url.startswith("https://huggingface.co/collections/just-dna-seq/")
+    assert list(PREDICTION_MODELS) == [KRONGENOME_F.id, new.id]
+    assert is_superseded(KRONGENOME_F) and not is_superseded(new)
+    assert get_prediction_model(KRONGENOME_F.id) is KRONGENOME_F and model_refusal(KRONGENOME_F.id) == ""
+    assert prediction_run_config()["ops"][PREDICTION_ASSET]["config"]["model_id"] == new.id
+
+
 def test_f_reads_as_superseded_only_once_its_successor_is_the_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert KRONGENOME_F.superseded_by == KRONGENOME_64BP.id and KRONGENOME_F.id in PREDICTION_MODELS
-    assert is_superseded(KRONGENOME_F) is (DEFAULT_PREDICTION_MODEL == KRONGENOME_64BP.id)
-    monkeypatch.setattr(models, "DEFAULT_PREDICTION_MODEL", KRONGENOME_64BP.id)
-    assert is_superseded(KRONGENOME_F) and not is_superseded(KRONGENOME_64BP)
+    assert KRONGENOME_F.superseded_by == KRONGENOME_64BP_10X6H.id and KRONGENOME_F.id in PREDICTION_MODELS
+    assert is_superseded(KRONGENOME_F) is (DEFAULT_PREDICTION_MODEL == KRONGENOME_64BP_10X6H.id)
+    monkeypatch.setattr(models, "DEFAULT_PREDICTION_MODEL", KRONGENOME_64BP_10X6H.id)
+    assert is_superseded(KRONGENOME_F) and not is_superseded(KRONGENOME_64BP_10X6H)
     monkeypatch.setattr(models, "DEFAULT_PREDICTION_MODEL", KRONGENOME_F.id)
     assert not is_superseded(KRONGENOME_F)
 
@@ -914,3 +940,34 @@ def test_krongenome_scores_one_real_snv() -> None:
     assert len(row["top_tracks"]) == TOP_TRACKS
     assert all(":" not in t["track"] for t in row["top_tracks"])
     assert session.provider in ("CPUExecutionProvider", "CUDAExecutionProvider")
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(
+    not model_files_present(KRONGENOME_64BP_10X6H) or _real_fasta() is None,
+    reason="KronGenome 64bp 10x6h not cached (uv run pipelines predict fetch-model) or no GRCh38 FASTA",
+)
+def test_the_64_base_model_s_real_files_have_the_two_heads_and_score_one_real_snv() -> None:
+    """The real graph, read by name: 18 outputs without NTv3, of which a run asks for two (minutes on a CPU)."""
+    model = KRONGENOME_64BP_10X6H
+    directory = model_dir(model)
+    meta = {o["name"]: o for o in json.loads((directory / "onnx_meta.json").read_text(encoding="utf-8"))["outputs"]}
+    assert set(meta) == {*model.heads, *OTHER_OUTPUTS} and HEAD_NTV3 not in meta
+    channels = TrackChannels.from_model_dir(directory)
+    assert channels.splice == ("donor_plus", "acceptor_plus", "donor_minus", "acceptor_minus")
+    assert len(channels.dnase_ids) == len(channels.dnase_biosamples) == 13 and channels.ntv3_ids == ()
+    if model_files_present(KRONGENOME_F):  # the same 13 DNase files in the same order as F
+        assert channels.dnase_ids == TrackChannels.from_model_dir(model_dir(KRONGENOME_F)).dnase_ids
+
+    reference = ReferenceGenome(_real_fasta())
+    pos = 117_559_600  # chr7, inside CFTR
+    ref_base = reference.bases("7", pos, pos).upper()
+    alt_base = next(b for b in "ACGT" if b != ref_base)
+    rows = classify_variants(pl.DataFrame([_row("7", pos, ref_base, alt_base, f"{ref_base}/{alt_base}")], schema=VARIANT_SCHEMA, orient="row"), 1)
+    session = ModelSession(directory / model.onnx_file, outputs=model.heads)
+    results = score_variants(rows, reference, session, model, channels)
+    assert results.schema == pl.Schema(result_schema(model.heads)) and "top_tracks" not in results.columns
+    row = results.row(0, named=True)
+    assert row["status"] == STATUS_SCORED, row["reason"]
+    assert 0.0 <= row["splice_delta"] <= 1.0 and row["splice_channel"] in channels.splice
+    assert np.isfinite(row["dnase_delta"]) and row["dnase_track"] in channels.dnase_ids

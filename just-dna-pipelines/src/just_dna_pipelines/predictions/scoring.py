@@ -147,6 +147,20 @@ def optimized_graph_path(onnx_path: Path, provider: str) -> Path:
     return onnx_path.with_name(f"{onnx_path.stem}.optimized.{tag}.onnx")
 
 
+def intra_op_threads() -> int:
+    """How many threads the session may use, or 0 to leave it to ONNX Runtime.
+
+    ONNX Runtime sizes its pool from the machine's cores. Inside a Slurm job, a container or ``taskset``
+    the process is allowed fewer: on 4 of a node's 40 cores it started 40 threads, failed to pin each
+    (``pthread_setaffinity_np failed``) and ran them all on the 4. So when the process's CPU set is
+    narrower than the machine, the pool is that size. On an unrestricted machine nothing changes.
+    """
+    if not hasattr(os, "sched_getaffinity"):  # macOS, Windows
+        return 0
+    allowed = len(os.sched_getaffinity(0))
+    return allowed if allowed < (os.cpu_count() or allowed) else 0
+
+
 class ModelSession:
     """An ONNX Runtime session on the best provider this install offers (CUDA, else CPU).
 
@@ -174,6 +188,9 @@ class ModelSession:
         providers = [p for p in (GPU_PROVIDER,) if p in available] + [CPU_PROVIDER]
         cached = optimized_graph_path(self.onnx_path, providers[0])
         options = ort.SessionOptions()
+        threads = intra_op_threads()
+        if threads:
+            options.intra_op_num_threads = threads
         started = time.perf_counter()
         if cached.is_file():
             options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL

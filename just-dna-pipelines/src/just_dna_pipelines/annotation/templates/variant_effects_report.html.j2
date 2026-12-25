@@ -177,7 +177,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 12px 24px 40px; color: var(
     <details>
         <summary>Model, run and licence</summary>
         <dl class="facts">
-            <dt>Model</dt><dd>{{ model.title }} (<code>{{ model.id }}</code>), <a href="{{ model.model_card_url }}">{{ model.repo_id }}</a></dd>
+            <dt>Model</dt><dd>{{ model.title }} (<code>{{ model.id }}</code>), <a href="{{ model.model_card_url }}">{{ model.repo_id }}</a>{% if model.collection_url %}, in the <a href="{{ model.collection_url }}">KronGenome collection</a>{% endif %}</dd>
             <dt>Revision</dt><dd><code>{{ model.revision }}</code></dd>
             <dt>Checkpoint</dt><dd>Training step {{ "{:,}".format(model.checkpoint_step) }} (intermediate)</dd>
             <dt>Runtime</dt><dd>ONNX Runtime, <code>{{ run.provider }}</code>; model load {{ "%.0f"|format(run.model_load_seconds) }} s, scoring {{ "%.0f"|format(run.scoring_seconds) }} s</dd>

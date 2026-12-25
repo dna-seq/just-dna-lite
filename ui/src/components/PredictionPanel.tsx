@@ -69,6 +69,9 @@ export function PredictionPanel(props: {
                     <small class="muted">
                       By {model.author} · licence <a href={model.licence_url} target="_blank" rel="noopener">{model.licence}</a>
                       {" · "}<a href={model.card_url} target="_blank" rel="noopener">model page</a>
+                      <Show when={model.collection_url}>
+                        {" · "}<a href={model.collection_url!} target="_blank" rel="noopener">collection</a>
+                      </Show>
                       {" · "}reads {model.window.toLocaleString("en")} bases around each variant
                     </small>
                     <small class="muted">

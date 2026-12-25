@@ -2232,24 +2232,31 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
 
 | entry | repository | step | heads | state |
 |---|---|---|---|---|
-| `KRONGENOME_F` | `just-dna-seq/KronGenome-F-1Mb` | 96,000 | `x_splice`, `x_dnase`, `ntv3` | the default, until D12's switch |
-| `KRONGENOME_64BP` | `just-dna-seq/KronGenome-64bp-10x6h` | 320,000 | `x_splice`, `x_dnase` | registered, **not published** |
+| `KRONGENOME_64BP_10X6H` | `just-dna-seq/KronGenome-64bp-10x6h` | 320,000 | `x_splice`, `x_dnase` | **the default** (D12) |
+| `KRONGENOME_F` | `just-dna-seq/KronGenome-F-1Mb` | 96,000 | `x_splice`, `x_dnase`, `ntv3` | superseded, still runs |
+
+**D12 (`docs/DECISIONS.md`, 2026-12-25): KronGenome F is no longer the platform's model.** The default is
+KronGenome 64bp 10x6h (id `krongenome_64bp_10x6h`, files `krongenome_64bp_10x6h_variant_effects*`; "10x6h"
+is in both because the organisation holds a second 64-base model), pinned at `67f59d4b`, 59.4 M parameters,
+in the [KronGenome collection](https://huggingface.co/collections/just-dna-seq/krongenome-6b2e90306769c17fe3c3ae93).
+F stays registered so its reports are still recognised and it can still be chosen. **No benchmark figure of
+the new model goes into its card, summary or report until the maintainer approves one.**
 
 - **Offered means published.** `PREDICTION_MODELS` (what pickers, the API, `is_prediction_report` and a run read)
   holds only entries whose `revision` is a full 40-character commit sha (`is_published`); `UNPUBLISHED_REVISION`,
   a branch name or a typo is not one. An unpublished id is refused with `unpublished_reason` by
   `get_prediction_model` (`ModelNotPublishedError`), `model_refusal` (the API's 400, the CLI's exit 1) and
-  `ensure_model_files` / `model_dir`, before HuggingFace is asked anything. Never invent a revision: KronGenome
-  64bp's is set on the `revision=` line of its entry once its repository exists.
-- **The default is one line**, `DEFAULT_PREDICTION_MODEL = KRONGENOME_F.id` in `models.py`; D12
-  (`docs/DECISIONS.md`) switches it to `KRONGENOME_64BP.id` after the revision is set. The module refuses to
-  load with an unpublished default (`require_runnable_default`). KronGenome F names its successor in
-  `superseded_by`, so after the switch `is_superseded` marks it (a *Superseded* label on its card, the API's
-  `superseded`, `predict models`) with no further edit; it stays in the list and still runs, so its old reports
-  are still recognised and named.
+  `ensure_model_files` / `model_dir`, before HuggingFace is asked anything. Never invent a revision: a model
+  whose repository does not exist yet is written with `UNPUBLISHED_REVISION` (how the 64-base model sat here
+  for a day).
+- **The default is one line**, `DEFAULT_PREDICTION_MODEL = KRONGENOME_64BP_10X6H.id` in `models.py`. The
+  module refuses to load with an unpublished default (`require_runnable_default`). KronGenome F names its
+  successor in `superseded_by`, so `is_superseded` marks it (a *Superseded* label on its card, the API's
+  `superseded`, `predict models`); it stays in the list and still runs.
 - **A model declares its heads, and nothing is shown for a head it lacks.** `heads` are the graph's output
   names. `ModelSession(path, outputs=model.heads)` asks the graph for those outputs by name and no others
-  (KronGenome 64bp's graph has 18), and a declared head the graph lacks stops the run naming both lists. The
+  (KronGenome 64bp 10x6h's graph has 18; the 16 it never reads are listed above its entry, and `x_dnase196b`
+  or `x_spl216` are not the heads), and a declared head the graph lacks stops the run naming both lists. The
   parquet's columns are `scoring.result_schema(model.heads)`: without `ntv3` there is no `top_tracks` column,
   never an empty or zero one. The report's track column, its legend and its technical line (`show_tracks`),
   the Reflex panel's opening sentence (`predictions_state.what_it_estimates`) and both UIs' time per variant
@@ -2288,8 +2295,15 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
   `scan_fasta` yields whole contigs, no indexed windows); contigs meet through `normalize_chrom`. The parquet's polars-bio `start` is the 1-based VCF POS (tested against GRCh38).
 - **Cost**: on the 16-core desktop at nice 19 one row took 34 s quiet and 48 s under load (a batch of two:
   63 s / 86 s, but 5.7 GB peak against 3.3 GB, hence one row per call). About 1.5 minutes per SNV keeps the
-  default cap near ten minutes (those are KronGenome F's figures; 64bp's builder gives 23 s a window on 4 CPU
-  threads and 18 minutes to build the session the first time, not measured here). Tests: `just-dna-pipelines/tests/test_predictions.py` (the real-model test is
+  default cap near ten minutes (those are KronGenome F's figures). **KronGenome 64bp 10x6h, measured on 4 cores
+  of a cluster node, 2026-12-25** (one SNV of the public genome, chr1:1363986 C>T, through `pipelines predict
+  run`): 43 s to score it, 13 minutes to build the session the first time and 25 s to load it after, 7.3 GB at
+  peak (8.8 GB during the first build); its builder gives 23 s a window. The fetched `model.onnx` is 687,578,017
+  bytes, sha256 `92ff8cc1a1cddc53…`.
+- **The session's thread pool is the process's CPU set when that is narrower than the machine**
+  (`scoring.intra_op_threads`): ONNX Runtime sizes its pool from the machine's cores, so in a Slurm job on 4 of
+  40 cores it started 40 threads on the 4, printed `pthread_setaffinity_np failed` for each, and the same SNV
+  took 207 to 230 s instead of 43. An unrestricted machine is left to ONNX Runtime. Tests: `just-dna-pipelines/tests/test_predictions.py` (the real-model test is
   `slow` and skips without the cached model).
 - **Web UI**: the **Run a prediction** panel, opened from the banner's *New analysis* menu (`state.RUN_PANELS`), never a tab (`webui/pages/predictions.py`, `webui/predictions_state.py`):
   model cards from the registry, variant set (analysis matches or a region), cap, Run. The run goes through

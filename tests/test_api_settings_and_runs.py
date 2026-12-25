@@ -31,12 +31,18 @@ from fake_openai import FakeUpstream, free_port, upstream  # noqa: F401 - fixtur
 from fastapi.testclient import TestClient
 from just_dna_compiler.compiler import compile_module
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
-from just_dna_pipelines.lite_mcp import catalog, jobs, server
+from just_dna_pipelines.lite_mcp import catalog, jobs, server, turn
 from just_dna_pipelines.lite_mcp.catalog import InstallError, InstallResult
 from just_dna_pipelines.module_config import default_registry_store, get_registry_stores
 from just_dna_pipelines.module_registry import copy_spec_files
 from just_dna_pipelines.predictions.download import model_files_present
-from just_dna_pipelines.predictions.models import PREDICTION_MODELS, REGISTERED_MODELS, UNPUBLISHED_REVISION, is_superseded
+from just_dna_pipelines.predictions.models import (
+    DEFAULT_PREDICTION_MODEL,
+    PREDICTION_MODELS,
+    REGISTERED_MODELS,
+    UNPUBLISHED_REVISION,
+    is_superseded,
+)
 from just_dna_pipelines.predictions.run_config import MAX_REGION_BP
 from just_dna_registry.client import VersionMismatchError
 from just_dna_registry.version import VersionInfo
@@ -271,6 +277,29 @@ def test_a_sample_that_cannot_be_predicted_is_refused_with_the_reason(
     assert response.status_code == 400
     assert needle in response.json()["detail"]
     assert job_dirs(home) == []
+
+
+def test_a_prediction_of_the_default_model_starts_through_the_queue_as_a_heavy_job(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The worker is `lite_mcp.turn` waiting for its turn, then the prediction worker; never the worker directly."""
+    started: list[list[str]] = []
+
+    class _Process:
+        pid = os.getpid()
+
+    def _popen(argv: list[str], **kwargs: object) -> _Process:
+        started.append(argv)
+        return _Process()
+
+    monkeypatch.setattr(jobs.subprocess, "Popen", _popen)
+    add_prepared_sample(home, "alice", "s1", build="GRCh38", annotated=True)
+    response = client.post("/api/samples/alice/s1/predictions", json={})
+    assert response.status_code == 202, response.text
+    record = jobs.read_job(response.json()["job_id"])
+    assert record.kind == "prediction" and record.kind in turn.HEAVY_KINDS
+    assert record.prediction.model_id == DEFAULT_PREDICTION_MODEL == client.get("/api/predictions/models").json()["default_model"]
+    assert started == [[sys.executable, "-m", jobs.TURN_MODULE, jobs.PREDICTION_WORKER_MODULE, str(jobs.job_dir(record.job_id))]]
 
 
 def test_a_model_card_says_its_heads_and_an_unpublished_model_is_neither_listed_nor_run(
