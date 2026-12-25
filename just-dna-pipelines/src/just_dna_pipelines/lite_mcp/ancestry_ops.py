@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from just_dna_pipelines.ancestry.artefacts import is_installed, not_installed_reason
+from just_dna_pipelines.ancestry.artefacts import can_run, is_downloadable, is_installed, not_installed_reason
 from just_dna_pipelines.ancestry.models import MODELS, AncestryModel, Artefact, Group, ModelKind, Reference
 from just_dna_pipelines.ancestry.results import NOT_PREPARED, SampleAncestry, sample_state
 from just_dna_pipelines.lite_mcp import catalog, cohort_prs, jobs, samples
@@ -28,7 +28,10 @@ class AncestryModelView(BaseModel):
     version: int
     groups: list[Group]
     caveats: list[str]
+    headline: str = Field(description="The one sentence to keep visible when the model's text folds; one of the caveats")
     installed: bool = Field(description="Every file the model needs is on this machine")
+    downloadable: bool = Field(description="Not installed, and every missing file is published: a run downloads them "
+                                           "first, so a run can be offered")
     reference: Reference
     artefacts: list[Artefact] = Field(description="The files it needs under the cache's ancestry/<id>/ folder")
 
@@ -36,7 +39,8 @@ class AncestryModelView(BaseModel):
 class AncestryStart(BaseModel):
     """The body of a run: which models, and whether a mixture gets bootstrap intervals."""
 
-    models: list[str] = Field(default_factory=list, description="Model ids; empty runs every model installed on this machine")
+    models: list[str] = Field(default_factory=list, description="Model ids; empty runs every model installed on this "
+                                                                "machine and every one whose files a run downloads")
     intervals: bool = Field(False, description="Bootstrap intervals for a mixture (8 to 17 minutes a genome)")
 
 
@@ -56,7 +60,8 @@ class CohortAncestry(BaseModel):
 def _view(model: AncestryModel) -> AncestryModelView:
     return AncestryModelView(
         id=model.id, title=model.title, description=model.description, kind=model.kind, version=model.version,
-        groups=list(model.groups), caveats=list(model.caveats), installed=is_installed(model),
+        groups=list(model.groups), caveats=list(model.caveats), headline=model.headline,
+        installed=is_installed(model), downloadable=is_downloadable(model),
         reference=model.reference, artefacts=list(model.artefacts),
     )
 
@@ -85,15 +90,15 @@ def cohort_ancestry(user: str, cohort_id: str) -> CohortAncestry:
 
 
 def _model_ids(model_ids: list[str]) -> list[str]:
-    """The ids a job runs: the named ones, each registered and installed, in the registry's order; every
-    installed model when none is named."""
+    """The ids a job runs: the named ones, each registered and either installed or downloaded by the run's
+    worker (`artefacts.can_run`), in the registry's order; every such model when none is named."""
     unknown = [m for m in model_ids if m not in MODELS]
     if unknown:
         raise Invalid(f"Unknown ancestry model: {', '.join(unknown)}. Known: {', '.join(MODELS)}")
-    missing = [m for m in model_ids if not is_installed(MODELS[m])]
+    missing = [m for m in model_ids if not can_run(MODELS[m])]
     if missing:
         raise Invalid(" ".join(not_installed_reason(MODELS[m]) for m in missing))
-    chosen = [m for m in MODELS if m in model_ids] if model_ids else [m for m in MODELS if is_installed(MODELS[m])]
+    chosen = [m for m in MODELS if m in model_ids] if model_ids else [m for m in MODELS if can_run(MODELS[m])]
     if not chosen:
         raise Invalid("No ancestry model is installed on this machine")
     return chosen

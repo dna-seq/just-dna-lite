@@ -14,7 +14,16 @@ from typing import Any, Callable, Optional, Sequence
 from eliot import start_action
 
 from just_dna_pipelines.ancestry import ancient, fine, mixture
-from just_dna_pipelines.ancestry.artefacts import ArtefactMismatch, NotInstalled, is_installed, not_installed_reason, verified_path
+from just_dna_pipelines.ancestry.artefacts import (
+    ArtefactMismatch,
+    FetchFailed,
+    NotInstalled,
+    fetch,
+    is_downloadable,
+    is_installed,
+    not_installed_reason,
+    verified_path,
+)
 from just_dna_pipelines.ancestry.models import (
     ANCIENT_EDGE_NOTE,
     ANCIENT_MIXTURE,
@@ -30,6 +39,7 @@ from just_dna_pipelines.ancestry.models import (
     AncestryModel,
     get_model,
     group_name,
+    group_short_name,
 )
 from just_dna_pipelines.ancestry.results import ModelRecord, RecordStatus, is_current, normalized_key, read_records, write_record
 from just_dna_pipelines.annotation.builds import build_refusal, read_parquet_build
@@ -74,7 +84,8 @@ def run_superpopulation(sample_dir: Path, intervals: bool) -> Outcome:
                                        "enough of the genome, or the reference panels could not be read.")
     confidence = float((record or {}).get("confidence") or 0.0)
     return Outcome("computed", result={
-        "ranked": [{"label": code, "name": group_name(SUPERPOPULATION, code), "probability": round(confidence, 4)}],
+        "ranked": [{"label": code, "name": group_name(SUPERPOPULATION, code),
+                    "short_name": group_short_name(SUPERPOPULATION, code), "probability": round(confidence, 4)}],
         "broad_group": code,
         "broad_group_name": group_name(SUPERPOPULATION, code),
         # This model measures no distance to the panel; it does not say whether the genome is close to it.
@@ -89,7 +100,8 @@ def run_superpopulation(sample_dir: Path, intervals: bool) -> Outcome:
 def fine_result(prediction: fine.FinePrediction, dosage: fine.PanelDosage, threshold: float) -> dict[str, Any]:
     """A placement as the result a reader is served."""
     ranked = [
-        {"label": label, "name": group_name(FINE_POPULATION, label), "probability": round(probability, 4)}
+        {"label": label, "name": group_name(FINE_POPULATION, label),
+         "short_name": group_short_name(FINE_POPULATION, label), "probability": round(probability, 4)}
         for label, probability in prediction.ranked[: fine.MAX_REPORTED_LABELS]
         if probability >= fine.MIN_REPORTED_PROBABILITY
     ]
@@ -136,7 +148,8 @@ def mixture_result(found: mixture.SampleEstimate) -> dict[str, Any]:
     estimate = found.estimate
     shares = sorted(
         (
-            {"group": group, "name": group_name(GNOMAD_MIXTURE, group), "share": round(share, 4),
+            {"group": group, "name": group_name(GNOMAD_MIXTURE, group),
+             "short_name": group_short_name(GNOMAD_MIXTURE, group), "share": round(share, 4),
              "low": None if low is None else round(low, 4), "high": None if high is None else round(high, 4)}
             for group, share, low, high in zip(estimate.groups, estimate.proportions, estimate.bootstrap_low,
                                                estimate.bootstrap_high, strict=True)
@@ -195,7 +208,8 @@ def ancient_result(found: ancient.SampleEstimate) -> dict[str, Any]:
     fit = found.fit
     shares = sorted(
         (
-            {"group": source, "name": group_name(ANCIENT_MIXTURE, source), "share": round(float(share), 4),
+            {"group": source, "name": group_name(ANCIENT_MIXTURE, source),
+             "short_name": group_short_name(ANCIENT_MIXTURE, source), "share": round(float(share), 4),
              "low": round(float(low), 4), "high": round(float(high), 4)}
             for source, share, low, high in zip(found.sources, fit.q, fit.low, fit.high, strict=True)
         ),
@@ -271,6 +285,7 @@ def run_models(
     intervals: bool = False,
     force: bool = False,
     runners: Optional[dict[str, Runner]] = None,
+    fetch_missing: bool = False,
 ) -> list[ModelRecord]:
     """Each named model's record for the sample in `sample_dir` (every registered model when none is named).
 
@@ -278,7 +293,10 @@ def run_models(
     `declared_build` the build its form names; a sample of a species ancestry is not offered for, or on a
     build the app does not analyse, gets every model ``not_assessed`` with the reason, and nothing is stored
     for it (both are read again on every call). A model whose files are not on this machine is
-    ``not_assessed`` with what to install, also not stored.
+    ``not_assessed`` with what to install, also not stored. With `fetch_missing` (the command line's run and
+    the worker's; never a caller inside the HTTP API's process) a missing file that is published is
+    downloaded first (`artefacts.fetch`); when that fails, offline for one, the model is ``not_assessed``
+    with the reason, not stored, and the other models go on.
 
     A computed record is reused while the normalized file and the model's version are the same, unless
     `force`; `intervals` (the mixture's bootstrap, minutes) recomputes a record that has none. A
@@ -310,8 +328,14 @@ def run_models(
             records.append(kept)
             continue
         if not is_installed(model):
-            records.append(unstored(model, not_installed_reason(model)))
-            continue
+            if not (fetch_missing and is_downloadable(model)):
+                records.append(unstored(model, not_installed_reason(model)))
+                continue
+            try:
+                fetch(model)
+            except (FetchFailed, ArtefactMismatch) as exc:  # this machine's network or the dataset, not the file
+                records.append(unstored(model, str(exc)))
+                continue
         started = time.monotonic()
         with start_action(action_type="ancestry:run_model", model=model.id, sample_dir=str(sample_dir)) as action:
             try:

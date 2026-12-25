@@ -7,18 +7,20 @@ was written by the code that writes it. What the models themselves compute is `j
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from collections.abc import Iterator
 from pathlib import Path
 
+import httpx
 import polars as pl
 import pytest
 from fastapi.testclient import TestClient
 from just_dna_pipelines import species as species_vocab
 from just_dna_pipelines.ancestry import artefacts, compute, models, results
 from just_dna_pipelines.ancestry.compute import Outcome
-from just_dna_pipelines.ancestry.models import Artefact
+from just_dna_pipelines.ancestry.models import Artefact, Published
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
 from just_dna_pipelines.lite_mcp import ancestry_worker, jobs
 from just_dna_pipelines.sample_ancestry import NORMALIZED_PARQUET_NAME
@@ -47,9 +49,38 @@ ANCIENT_RESULT = {"shares": [{"group": "farmer", "name": "Early farmers", "share
 ANCIENT_OUTSIDE = {"fit": "outside", "distance": 0.31, "distance_limit": 0.06, "markers": {"called": 10}}
 
 
+class Hub:
+    """Stands in for `HfFileSystem`: serves the files it was given, records what it was asked for, and can be
+    offline. With no files it is a dataset that holds nothing, so no test reaches the network."""
+
+    files: dict[str, bytes] = {}
+    asked: list[str] = []
+    offline = False
+
+    def __init__(self, token: object = None) -> None:
+        pass
+
+    def get(self, rpath: str, lpath: str) -> None:
+        Hub.asked.append(rpath)
+        if Hub.offline:
+            raise httpx.ConnectError("no route to huggingface.co")
+        if rpath not in Hub.files:
+            raise FileNotFoundError(rpath)
+        Path(lpath).write_bytes(Hub.files[rpath])
+
+
 @pytest.fixture
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """An empty installation (as in test_api.py) with a cache of its own, so no ancestry file is installed."""
+    """An empty installation (as in test_api.py) with a cache of its own, so no ancestry file is installed.
+    No model's file is published either, unless a test publishes one (`published_fine_model`)."""
+    for model in list(models.MODELS.values()):
+        monkeypatch.setitem(models.MODELS, model.id, model.model_copy(update={
+            "artefacts": tuple(a.model_copy(update={"published": None}) for a in model.artefacts)}))
+    monkeypatch.setattr(Hub, "files", {})
+    monkeypatch.setattr(Hub, "asked", [])
+    monkeypatch.setattr(Hub, "offline", False)
+    monkeypatch.setattr(artefacts, "HfFileSystem", Hub)
+    monkeypatch.setattr(artefacts, "get_token", lambda: None)
     for name, folder in (
         ("JUST_DNA_PIPELINES_INTERIM_DIR", "interim"),
         ("JUST_DNA_PIPELINES_OUTPUT_DIR", "output"),
@@ -161,8 +192,12 @@ def test_the_models_are_listed_with_their_groups_caveats_and_whether_they_are_in
         registered = models.MODELS[entry["id"]]
         assert {"id", "title", "description", "kind", "groups", "caveats", "installed", "reference"} <= set(entry)
         assert set(entry["reference"]) == {"name", "licence", "source"}
-        assert entry["groups"] == [{"id": g.id, "name": g.name, "region": g.region} for g in registered.groups] and entry["groups"]
+        assert entry["groups"] == [{"id": g.id, "name": g.name, "short_name": g.short_name, "region": g.region,
+                                    "lat": g.lat, "lon": g.lon} for g in registered.groups] and entry["groups"]
+        assert all(g["short_name"] and len(g["short_name"]) <= models.MAX_SHORT_NAME_CHARS for g in entry["groups"])
         assert entry["caveats"] == list(registered.caveats) and all(entry["caveats"])
+        assert entry["headline"] == registered.headline == entry["caveats"][0]
+        assert entry["downloadable"] is False  # nothing is published in this installation
         assert (entry["title"], entry["description"], entry["kind"]) == (registered.title, registered.description, registered.kind)
     by_id = {m["id"]: m for m in listed}
     assert {i: m["installed"] for i, m in by_id.items()} == {
@@ -188,7 +223,8 @@ def test_a_sample_s_state_goes_from_not_computed_to_computed_to_stale(
     assert before["species_refusal"] == ""
     assert states(before) == {"superpopulation": "not_computed", "fine_population": "not_installed",
                               "gnomad_mixture": "not_computed", "ancient_mixture": "not_installed"}
-    assert all(set(m) == {"id", "status", "reason", "computed_at", "stale", "result"} for m in before["models"])
+    assert all(set(m) == {"id", "status", "reason", "computed_at", "stale", "downloadable", "result"} for m in before["models"])
+    assert not any(m["downloadable"] for m in before["models"])
     assert all(m["result"] is None and m["computed_at"] is None and m["stale"] is False for m in before["models"])
     not_installed = {m["id"]: m["reason"] for m in before["models"]}["fine_population"]
     assert "not installed on this machine" in not_installed and "fine_population.npz" in not_installed
@@ -272,7 +308,8 @@ def test_a_sample_of_another_species_answers_200_with_the_refusal_and_runs_nothi
     shown = client.get(url)
     assert shown.status_code == 200, shown.text
     assert shown.json() == {"species_refusal": why, "models": [
-        {"id": model_id, "status": "not_assessed", "reason": why, "computed_at": None, "stale": False, "result": None}
+        {"id": model_id, "status": "not_assessed", "reason": why, "computed_at": None, "stale": False,
+         "downloadable": False, "result": None}
         for model_id in MODEL_IDS]}  # nothing of what was stored while it was taken for human
     refused = client.post(url, json={"models": ["superpopulation"]})
     assert refused.status_code == 409 and why in refused.json()["detail"]
@@ -419,6 +456,86 @@ def test_the_ancient_mixture_is_listed_and_a_sample_shows_each_of_its_states(
     assert shown["ancient_mixture"]["result"] == ANCIENT_OUTSIDE and "shares" not in shown["ancient_mixture"]["result"]
 
 
+# --- a published model that is not on this machine yet ------------------------------------------
+
+FINE_BYTES = b"stand-in for the published model file"
+FINE_REMOTE = "datasets/test-org/ancestry-test@0123abcd/fine_population/fine_population.npz"
+
+
+@pytest.fixture
+def published_fine_model(home: Path, monkeypatch: pytest.MonkeyPatch) -> models.AncestryModel:
+    """The fine model's file is published (the hub serves it) and is not on this machine."""
+    artefact = Artefact(
+        filename="fine_population.npz", size_bytes=len(FINE_BYTES), sha256=hashlib.sha256(FINE_BYTES).hexdigest(),
+        description="test",
+        published=Published(repo_id="test-org/ancestry-test", revision="0123abcd", path="fine_population/fine_population.npz"))
+    model = models.FINE_POPULATION.model_copy(update={"artefacts": (artefact,)})
+    monkeypatch.setitem(models.MODELS, model.id, model)
+    monkeypatch.setattr(Hub, "files", {FINE_REMOTE: FINE_BYTES})
+    return model
+
+
+def test_a_published_model_can_be_run_before_its_file_is_here_and_the_worker_downloads_it(
+        client: TestClient, home: Path, published_fine_model: models.AncestryModel, runners: Runners) -> None:
+    """The listing and the sample's state say the file is downloaded on the first run, so a UI can offer it;
+    the API's process downloads nothing; the worker does, checks the file and then runs the model."""
+    add_sample(home, "alice", "s1")
+    url = "/api/samples/alice/s1/ancestry"
+    listed = {m["id"]: m for m in client.get("/api/ancestry/models").json()}
+    assert {i: (m["installed"], m["downloadable"]) for i, m in listed.items()} == {
+        "superpopulation": (True, False), "fine_population": (False, True),
+        "gnomad_mixture": (False, False), "ancient_mixture": (False, False)}
+    shown = {m["id"]: m for m in client.get(url).json()["models"]}
+    assert (shown["fine_population"]["status"], shown["fine_population"]["downloadable"]) == ("not_installed", True)
+    assert "is downloaded on its first run" in shown["fine_population"]["reason"]
+    assert "pipelines ancestry fetch fine_population" in shown["fine_population"]["reason"]
+    assert (shown["ancient_mixture"]["status"], shown["ancient_mixture"]["downloadable"]) == ("not_installed", False)
+    assert "install-artefact ancient_mixture" in shown["ancient_mixture"]["reason"]
+
+    # No model named: every model that is installed or downloaded by the run; one that is neither is still refused.
+    everything = jobs.read_job(client.post(url, json={}).json()["job_id"])
+    assert everything.ancestry.model_ids == ["superpopulation", "fine_population"]
+    assert client.post(url, json={"models": ["ancient_mixture"]}).status_code == 400
+    started = client.post(url, json={"models": ["fine_population"]})
+    assert started.status_code == 202, started.text
+    target = home / "cache" / "ancestry" / "fine_population" / "fine_population.npz"
+    assert Hub.asked == [] and not target.exists()  # nothing was downloaded in the API's process
+
+    done = ancestry_worker.run_ancestry(jobs.job_dir(started.json()["job_id"]))
+    assert done.status == "succeeded", done.samples[0].error
+    assert Hub.asked == [FINE_REMOTE] and target.read_bytes() == FINE_BYTES
+    assert runners.asked == [("s1", "fine_population", False)]
+    after = {m["id"]: m for m in client.get(url).json()["models"]}["fine_population"]
+    assert (after["status"], after["downloadable"]) == ("computed", False)
+    listed = {m["id"]: m for m in client.get("/api/ancestry/models").json()}["fine_population"]
+    assert (listed["installed"], listed["downloadable"]) == (True, False)
+    ancestry_worker.run_ancestry(jobs.job_dir(everything.job_id))
+    assert Hub.asked == [FINE_REMOTE]  # the file is here: it is not asked for again
+
+
+@pytest.mark.parametrize(("offline", "served", "said"), [
+    (True, FINE_BYTES, "could not be downloaded"),
+    (False, FINE_BYTES[::-1], "is not the file fine_population was registered with"),  # same size, other bytes
+])
+def test_a_download_that_fails_leaves_the_model_unanswered_with_the_reason_and_the_others_go_on(
+        client: TestClient, home: Path, published_fine_model: models.AncestryModel, runners: Runners,
+        monkeypatch: pytest.MonkeyPatch, offline: bool, served: bytes, said: str) -> None:
+    monkeypatch.setattr(Hub, "offline", offline)
+    monkeypatch.setattr(Hub, "files", {FINE_REMOTE: served})
+    add_sample(home, "alice", "s1")
+    url = "/api/samples/alice/s1/ancestry"
+    done = ancestry_worker.run_ancestry(jobs.job_dir(client.post(url, json={}).json()["job_id"]))
+    assert done.status == "partial"
+    assert done.samples[0].error.startswith("not assessed: fine_population (") and said in done.samples[0].error
+    assert runners.asked == [("s1", "superpopulation", False)]  # the model without its file was not run
+    folder = home / "cache" / "ancestry" / "fine_population"
+    assert not folder.exists() or list(folder.iterdir()) == []  # no file, and no partial one
+    shown = {m["id"]: m for m in client.get(url).json()["models"]}
+    assert shown["superpopulation"]["status"] == "computed"
+    # Nothing is stored for it: it is still offered, and the next run tries the download again.
+    assert (shown["fine_population"]["status"], shown["fine_population"]["downloadable"]) == ("not_installed", True)
+
+
 def test_a_cohort_with_nobody_to_run_starts_no_job(client: TestClient, home: Path, mixture_installed: None, runners: Runners) -> None:
     add_sample(home, "alice", "rex")
     add_sample(home, "alice", "raw", prepared=False)
@@ -480,7 +597,8 @@ def test_the_worker_refuses_a_job_of_another_kind_and_honours_a_cancel(
 def test_the_worker_runs_as_its_own_process(client: TestClient, home: Path, mixture_installed: None,
                                              monkeypatch: pytest.MonkeyPatch) -> None:
     """The spawn path itself: a real `python -m ...ancestry_worker` for a sample whose only requested model is
-    not installed in the child's registry view, so it ends at once, having owned its job.json."""
+    not installed in the child's registry view and is published nowhere (the child reads the real registry and
+    would download a published one), so it ends at once, having owned its job.json."""
     monkeypatch.undo()  # the real create_ancestry_job; the environment is set again below
     for name, folder in (("JUST_DNA_PIPELINES_INTERIM_DIR", "interim"), ("JUST_DNA_PIPELINES_OUTPUT_DIR", "output"),
                          ("JUST_DNA_PIPELINES_INPUT_DIR", "input"), ("JUST_DNA_PIPELINES_CACHE_DIR", "cache"),
@@ -488,7 +606,7 @@ def test_the_worker_runs_as_its_own_process(client: TestClient, home: Path, mixt
         monkeypatch.setenv(name, str(home / folder))
     monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "false")
     record = jobs.create_ancestry_job(["alice/s1"], jobs.AncestryRequest(
-        user="alice", model_ids=["gnomad_mixture"], sample_dirs=[str(add_sample(home, "alice", "s1"))],
+        user="alice", model_ids=["ancient_mixture"], sample_dirs=[str(add_sample(home, "alice", "s1"))],
         species=[None], declared_builds=[None]))
     assert record.pid
     current = record
@@ -498,5 +616,6 @@ def test_the_worker_runs_as_its_own_process(client: TestClient, home: Path, mixt
             break
         time.sleep(0.2)
     assert current.status == "partial", Path(current.log_path).read_text()
-    # The child reads the real registry, whose mixture file is not the stand-in in this cache: it says so.
-    assert "not assessed: gnomad_mixture" in current.samples[0].error
+    # The child reads the real registry, whose ancient panel is not in this cache: it says so.
+    assert "not assessed: ancient_mixture" in current.samples[0].error
+    assert "install-artefact ancient_mixture" in current.samples[0].error

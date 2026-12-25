@@ -10,7 +10,16 @@ from rich.console import Console
 from rich.table import Table
 
 from just_dna_pipelines.ancestry import ancient_panel, fine, mixture
-from just_dna_pipelines.ancestry.artefacts import artefact_path, install_artefact, is_installed, sha256_of
+from just_dna_pipelines.ancestry.artefacts import (
+    ArtefactMismatch,
+    FetchFailed,
+    artefact_path,
+    fetch,
+    install_artefact,
+    is_downloadable,
+    is_installed,
+    sha256_of,
+)
 from just_dna_pipelines.ancestry.compute import run_models
 from just_dna_pipelines.ancestry.models import ANCIENT_MIXTURE, FINE_POPULATION, MODELS, get_model
 from just_dna_pipelines.ancestry.results import ModelRecord, sample_state
@@ -73,7 +82,8 @@ def list_models() -> None:
     table = Table("id", "title", "kind", "groups", "artefacts", "installed", title="Ancestry models")
     for model in MODELS.values():
         files = ", ".join(f"{a.filename} ({a.size_bytes / 1e6:.1f} MB)" for a in model.artefacts) or "none"
-        table.add_row(model.id, model.title, model.kind, str(len(model.groups)), files, "yes" if is_installed(model) else "no")
+        here = "yes" if is_installed(model) else ("no (downloaded on its first run)" if is_downloadable(model) else "no")
+        table.add_row(model.id, model.title, model.kind, str(len(model.groups)), files, here)
     console.print(table)
 
 
@@ -85,10 +95,13 @@ def run(
     force: Annotated[bool, typer.Option("--force", help="Recompute even when a current result is stored.")] = False,
     species: Annotated[Optional[str], typer.Option(help="The sample's species; default what its details say, else human.")] = None,
 ) -> None:
-    """Run ancestry models on one sample and keep the results in its ancestry.json."""
+    """Run ancestry models on one sample and keep the results in its ancestry.json.
+
+    A model whose published files are not on this machine yet has them downloaded first.
+    """
     load_env()
     records = run_models(sample_dir, model, species=species if species is not None else saved_species(sample_dir),
-                         intervals=intervals, force=force)
+                         intervals=intervals, force=force, fetch_missing=True)
     for record in records:
         _print_record(record)
 
@@ -124,6 +137,34 @@ def install(
     load_env()
     target = install_artefact(get_model(model), path)
     console.print(f"[green]Installed[/green] {target}")
+
+
+@app.command("fetch")
+def fetch_artefacts(
+    model: Annotated[Optional[list[str]], typer.Argument(help="Model ids; default every model whose files are published.")] = None,
+) -> None:
+    """Download models' published files into this machine's cache, each checked against the registry.
+
+    A file already here is left alone. A model named here whose files are published nowhere is an error; with
+    no model named, such models are passed over.
+    """
+    load_env()
+    named = [get_model(model_id) for model_id in model] if model else [
+        m for m in MODELS.values() if m.artefacts and all(a.published is not None for a in m.artefacts)]
+    failed = False
+    for entry in named:
+        try:
+            fetched = fetch(entry)
+        except (FetchFailed, ArtefactMismatch, FileNotFoundError) as exc:
+            console.print(f"[red]{entry.id}[/red]: {exc}")
+            failed = True
+            continue
+        for path in fetched:
+            console.print(f"[green]Fetched[/green] {path} ({path.stat().st_size} bytes, sha256 {sha256_of(path)})")
+        if not fetched:
+            console.print(f"{entry.id}: nothing to fetch, its files are here")
+    if failed:
+        raise typer.Exit(code=1)
 
 
 @app.command("build-fine-model")

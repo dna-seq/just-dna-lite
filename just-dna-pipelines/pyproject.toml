@@ -22,6 +22,7 @@ dependencies = [
     "eliot>=1.18.0",
     "fsspec>=2026.7.0",
     "google-genai>=1.75.0,<2.0",
+    "httpx>=0.28.0",  # the errors a download through huggingface-hub raises (`ancestry.artefacts.fetch`)
     "huggingface-hub>=1.27.0",
     # The 0.8 line (adopted 2026-11-12, cut 0.8.0 on 2026-11-05, current patch 0.8.9): all three
     # floor at 0.8.9 (RM449 corrects an rsID row's indel genotype at a mirrored insertion/deletion

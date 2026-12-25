@@ -7,21 +7,41 @@ new entry here plus its function in ``compute.RUNNERS``.
 Nothing here reads a genome.
 """
 
-from typing import Literal
+from typing import Literal, Optional, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 ModelKind = Literal["population", "mixture"]
+
+#: A headline is one sentence that stays visible while the rest of a model's text is folded.
+MAX_HEADLINE_CHARS = 160
+#: A group's short name fits a list row or a map label.
+MAX_SHORT_NAME_CHARS = 30
 
 
 class Group(BaseModel):
     """One label a model can give, with the name a reader sees, and the broad group it belongs to where the model
     knows it (a fine population's, or a broad group's own id); None for a group the model places nowhere (gnomAD's,
-    whose groups are not regions). The UI groups and colours a list by it."""
+    whose groups are not regions). The UI groups and colours a list by it.
+
+    `short_name` is the few words a list row or a map label shows (the long `name` stays for hover and detail);
+    left out, it is the name itself. `lat` and `lon` say where the group's people were sampled, in degrees, for a
+    marker on a map; None for a group that is not a place (a continental group, gnomAD's groups, the ancient
+    sources) and for a sample collected away from the country its name describes (`FINE_COORDINATES`).
+    """
 
     id: str
     name: str
+    short_name: str = ""
     region: str | None = None
+    lat: Optional[float] = Field(None, ge=-90, le=90)
+    lon: Optional[float] = Field(None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def _short_name_defaults_to_the_name(self) -> Self:
+        if not self.short_name:
+            self.short_name = self.name
+        return self
 
 
 class Reference(BaseModel):
@@ -32,13 +52,23 @@ class Reference(BaseModel):
     source: str
 
 
+class Published(BaseModel):
+    """Where an artefact can be downloaded from: a file of a HuggingFace dataset at one pinned revision."""
+
+    repo_id: str = Field(description="The dataset's id, `organisation/name`")
+    revision: str = Field(description="The commit the file is read at, so the bytes are the registered ones")
+    path: str = Field(description="The file's path in the dataset, `<model id>/<filename>`")
+
+
 class Artefact(BaseModel):
-    """A file a run needs under ``<cache>/ancestry/<model>/``, with the size and hash it must have."""
+    """A file a run needs under ``<cache>/ancestry/<model>/``, with the size and hash it must have, and where it
+    is published (None: nowhere yet, so it is installed from a local copy)."""
 
     filename: str
     size_bytes: int
     sha256: str
     description: str
+    published: Optional[Published] = None
 
 
 class AncestryModel(BaseModel):
@@ -53,6 +83,16 @@ class AncestryModel(BaseModel):
     reference: Reference
     artefacts: tuple[Artefact, ...] = ()
     caveats: tuple[str, ...] = Field(description="Plain sentences shown wherever the result is shown.")
+    headline: str = Field(description="The one sentence that stays visible when the model's text folds: one of "
+                                      "the caveats, word for word, so a page shows it once and folds the rest.")
+
+    @model_validator(mode="after")
+    def _the_headline_is_one_of_the_caveats(self) -> Self:
+        if not self.headline or len(self.headline) > MAX_HEADLINE_CHARS:
+            raise ValueError(f"{self.id}: a headline of 1 to {MAX_HEADLINE_CHARS} characters is needed")
+        if self.headline not in self.caveats:
+            raise ValueError(f"{self.id}: the headline must be one of the caveats")
+        return self
 
 
 # --- labels ------------------------------------------------------------------------------------
@@ -73,7 +113,7 @@ BROAD_GROUPS: tuple[Group, ...] = (
     Group(id="CSA", name="Central and South Asian"),
     Group(id="EAS", name="East Asian"),
     Group(id="EUR", name="European"),
-    Group(id="MID", name="Middle Eastern and North African"),
+    Group(id="MID", name="Middle Eastern and North African", short_name="Middle Eastern, North African"),
 )
 
 #: Panel populations reported under another label. HGDP and 1000 Genomes sampled four populations twice, and a
@@ -174,23 +214,92 @@ FINE_POPULATIONS: dict[str, tuple[Group, ...]] = {
     ),
 }
 
+#: What a list row or a map label calls each fine label (`Group.short_name`); the long name stays for hover.
+FINE_SHORT_NAMES: dict[str, str] = {
+    "ACB": "African Caribbean (Barbados)", "ASW": "African ancestry (SW USA)", "BantuKenya": "Bantu (Kenya)",
+    "BantuSouthAfrica": "Bantu (South Africa)", "ESN": "Esan", "GWD": "Gambian", "LWK": "Luhya", "MSL": "Mende",
+    "Mandenka": "Mandenka", "YRI": "Yoruba",
+    "CLM": "Colombian (Medellin)", "Colombian": "Indigenous Colombian", "Karitiana": "Karitiana",
+    "MXL": "Mexican (Los Angeles)", "Maya": "Maya", "PEL": "Peruvian (Lima)", "PUR": "Puerto Rican", "Pima": "Pima",
+    "Surui": "Surui",
+    "BEB": "Bengali", "Balochi": "Balochi", "Brahui": "Brahui", "Burusho": "Burusho", "GIH": "Gujarati",
+    "Hazara": "Hazara", "ITU": "Telugu", "Kalash": "Kalash", "Makrani": "Makrani", "PJL": "Punjabi",
+    "Pathan": "Pathan", "STU": "Sri Lankan Tamil", "Sindhi": "Sindhi",
+    "CDX": "Dai", "CHB": "Han Chinese (Beijing)", "CHS": "Southern Han Chinese", "Cambodian": "Cambodian",
+    "Daur": "Daur", "Han": "Han Chinese (HGDP)", "Hezhen": "Hezhen", "JPT": "Japanese", "KHV": "Kinh Vietnamese",
+    "Lahu": "Lahu", "Miao": "Miao", "Mongola": "Mongolian", "Naxi": "Naxi", "Oroqen": "Oroqen", "She": "She",
+    "Tu": "Tu", "Tujia": "Tujia", "Uygur": "Uygur", "Xibo": "Xibo", "Yakut": "Yakut", "Yi": "Yi",
+    "Adygei": "Adygei", "Basque": "Basque", "CEU_GBR": "North-western European", "FIN": "Finnish",
+    "French": "French", "IBS": "Iberian", "Italian": "Italian (Bergamo)", "Orcadian": "Orcadian",
+    "Russian": "Russian", "Sardinian": "Sardinian", "TSI": "Tuscan",
+    "Bedouin": "Bedouin", "Druze": "Druze", "Mozabite": "Mozabite", "Palestinian": "Palestinian",
+}
+
+#: Where each fine label's people were sampled, as (latitude, longitude) in degrees, or None. The numbers are
+#: the International Genome Sample Resource's population table (https://www.internationalgenome.org/data-portal/population,
+#: its `latitude` and `longitude`, read 2026-12-25), which lists the 1000 Genomes sampling places and the HGDP
+#: panel's sampling coordinates; they are copied as the table gives them, also where it is coarse (it puts CLM
+#: at Bogota). Three rules where a label is not one row of that table:
+#: - a label merging a 1000 Genomes and an HGDP sample of one people (YRI, JPT, TSI, CDX) is the mean of the two;
+#: - CEU_GBR is GBR's place: the CEU people were sampled in Utah, which is not where the label's people live;
+#: - a sample collected in another country than the one its name describes has None, not the collection place
+#:   (GIH in Houston, ITU and STU in the United Kingdom, MXL in Los Angeles): a marker there would mislead, and
+#:   the table gives no coordinate for the place the name describes. ACB and ASW keep theirs: their names
+#:   describe the people of that place.
+FINE_COORDINATES: dict[str, Optional[tuple[float, float]]] = {
+    "ACB": (13.1, -59.62), "ASW": (35.483, -97.53333), "BantuKenya": (-3.0, 37.0),
+    "BantuSouthAfrica": (-25.6, 24.25), "ESN": (9.06666, 7.483333), "GWD": (13.454876, -16.579032),
+    "LWK": (-1.27, 36.61), "MSL": (8.48, -13.23), "Mandenka": (12.0, -12.0), "YRI": (7.7, 4.46),
+    "CLM": (4.58333, -74.066666), "Colombian": (3.0, -68.0), "Karitiana": (-10.0, -63.0), "MXL": None,
+    "Maya": (19.0, -91.0), "PEL": (-12.04, -77.03), "PUR": (18.4, -66.1), "Pima": (29.0, -108.0),
+    "Surui": (-11.0, -62.0),
+    "BEB": (23.7, 90.35), "Balochi": (30.5, 66.5), "Brahui": (30.5, 66.5), "Burusho": (36.5, 74.0), "GIH": None,
+    "Hazara": (33.5, 70.0), "ITU": None, "Kalash": (36.0, 71.5), "Makrani": (26.0, 64.0),
+    "PJL": (31.554606, 74.357158), "Pathan": (33.5, 70.5), "STU": None, "Sindhi": (25.5, 69.0),
+    "CDX": (21.5, 100.39), "CHB": (39.916666, 116.383333), "CHS": (23.13333, 113.266667),
+    "Cambodian": (12.0, 105.0), "Daur": (48.5, 124.0), "Han": (32.3, 114.0), "Hezhen": (47.5, 133.5),
+    "JPT": (36.84, 138.84), "KHV": (10.78, 106.68), "Lahu": (22.0, 100.0), "Miao": (28.0, 109.0),
+    "Mongola": (48.5, 119.0), "Naxi": (26.0, 100.0), "Oroqen": (50.4, 126.5), "She": (27.0, 119.0),
+    "Tu": (36.0, 101.0), "Tujia": (29.0, 109.0), "Uygur": (44.0, 81.0), "Xibo": (43.5, 81.5),
+    "Yakut": (63.0, 129.5), "Yi": (28.0, 103.0),
+    "Adygei": (44.0, 39.0), "Basque": (43.0, 0.0), "CEU_GBR": (52.486243, -1.890401), "FIN": (60.17, 24.93),
+    "French": (46.0, 2.0), "IBS": (40.38, -3.72), "Italian": (46.0, 10.0), "Orcadian": (59.0, -3.0),
+    "Russian": (61.0, 40.0), "Sardinian": (40.0, 9.0), "TSI": (42.55, 11.5),
+    "Bedouin": (31.0, 35.0), "Druze": (32.0, 35.0), "Mozabite": (32.0, 3.0), "Palestinian": (32.0, 35.0),
+}
+
+
+def _placed(group: Group) -> Group:
+    """A fine label with its short name and sampling place."""
+    place = FINE_COORDINATES[group.id]
+    return group.model_copy(update={
+        "short_name": FINE_SHORT_NAMES[group.id],
+        "lat": None if place is None else place[0], "lon": None if place is None else place[1],
+    })
+
+
+FINE_POPULATIONS = {broad: tuple(_placed(group) for group in groups) for broad, groups in FINE_POPULATIONS.items()}
+
 #: gnomAD v4.1's genetic-ancestry groups the mixture is fitted over. A share is "like gnomAD's group", never more.
+#: None of them is a place, so none has coordinates.
 GNOMAD_GROUPS: tuple[Group, ...] = (
-    Group(id="afr", name="like gnomAD's African and African American group"),
-    Group(id="amr", name="like gnomAD's Admixed American group"),
-    Group(id="asj", name="like gnomAD's Ashkenazi Jewish group"),
-    Group(id="eas", name="like gnomAD's East Asian group"),
-    Group(id="fin", name="like gnomAD's Finnish group"),
-    Group(id="mid", name="like gnomAD's Middle Eastern group"),
-    Group(id="nfe", name="like gnomAD's non-Finnish European group"),
-    Group(id="sas", name="like gnomAD's South Asian group"),
+    Group(id="afr", name="like gnomAD's African and African American group", short_name="African / African American"),
+    Group(id="amr", name="like gnomAD's Admixed American group", short_name="Admixed American"),
+    Group(id="asj", name="like gnomAD's Ashkenazi Jewish group", short_name="Ashkenazi"),
+    Group(id="eas", name="like gnomAD's East Asian group", short_name="East Asian"),
+    Group(id="fin", name="like gnomAD's Finnish group", short_name="Finnish"),
+    Group(id="mid", name="like gnomAD's Middle Eastern group", short_name="Middle Eastern"),
+    Group(id="nfe", name="like gnomAD's non-Finnish European group", short_name="Non-Finnish European"),
+    Group(id="sas", name="like gnomAD's South Asian group", short_name="South Asian"),
 )
 
-#: The sentence every served mixture result carries (the maintainer's condition for showing it at all).
-MIXTURE_READING = (
-    "Each share says how much of this genome's allele frequencies fit gnomAD's group of that name best. It is "
-    "\"like gnomAD's group\", never evidence of that ancestry: gnomAD has eight coarse groups, and a person from "
-    "a population it lacks is fitted as a mixture of the nearest ones."
+#: The sentence every served mixture result carries (the maintainer's condition for showing it at all). It is
+#: also the model's first caveat and its headline, so it is written once.
+MIXTURE_READING = "A share is \"like gnomAD's group\" of that name, never evidence of ancestors from that group."
+#: What a share measures and why it is no more than that: the rest of what the reading used to say in one breath.
+MIXTURE_COARSE = (
+    "Each share says how much of this genome's allele frequencies fit gnomAD's group of that name best. gnomAD "
+    "has eight coarse groups, and a person from a population it lacks is fitted as a mixture of the nearest ones."
 )
 
 #: The sentence a population result carries when the sample lies far from every population centre.
@@ -202,17 +311,16 @@ NOT_CLOSE_READING = (
 )
 
 #: The three sources of the ancient mixture, as the panel's columns name them.
+#: They are peoples of the past, not places: no coordinates.
 ANCIENT_SOURCES: tuple[Group, ...] = (
-    Group(id="whg", name="Western hunter-gatherers"),
+    Group(id="whg", name="Western hunter-gatherers", short_name="Hunter-gatherers"),
     Group(id="farmer", name="Early farmers"),
     Group(id="steppe", name="Steppe herders"),
 )
 
-#: What a share of the ancient mixture means. Shown with every such result.
-ANCIENT_READING = (
-    "A share says how much of the genome resembles ancient people of that group. The shares describe "
-    "populations of 5,000 to 9,000 years ago, not recent family."
-)
+#: What the shares of the ancient mixture are about. Shown with every such result; also the model's first caveat
+#: and its headline, so it is written once.
+ANCIENT_READING = "The shares describe populations of 5,000 to 9,000 years ago, not recent family."
 
 #: Why a genome outside the model gets no shares.
 ANCIENT_OUTSIDE_REASON = (
@@ -227,7 +335,26 @@ ANCIENT_EDGE_NOTE = (
 )
 
 
+# --- where the files are published ---------------------------------------------------------------
+
+#: The public dataset holding the models' files, as ``<model id>/<filename>`` (the cache's own layout), and the
+#: commit they are read at. A file's bytes are the registry's only at a revision that holds that file: after
+#: publishing a new or changed file, move this to the new commit.
+PUBLISHED_REPO_ID = "just-dna-seq/ancestry-models"
+PUBLISHED_REVISION = "3bdd2c5ce22255bad8ef43a1f127db00a6cc1c7c"
+
+
+def published_as(model_id: str, filename: str) -> Published:
+    """Where a published artefact of `model_id` lies in the dataset."""
+    return Published(repo_id=PUBLISHED_REPO_ID, revision=PUBLISHED_REVISION, path=f"{model_id}/{filename}")
+
+
 # --- the models --------------------------------------------------------------------------------
+
+SUPERPOPULATION_HEADLINE = (
+    "It names the continental group of the nearest reference people, not where anyone's ancestors lived."
+)
+FINE_HEADLINE = "These are the nearest populations in the panel, not where anyone's ancestors lived."
 
 SUPERPOPULATION = AncestryModel(
     id="superpopulation",
@@ -246,9 +373,10 @@ SUPERPOPULATION = AncestryModel(
         source="https://huggingface.co/datasets/just-dna-seq/pgs-catalog",
     ),
     caveats=(
+        SUPERPOPULATION_HEADLINE,
         "Five continental groups only; a person of mixed or other ancestry gets the nearest one or no call.",
-        "It says which reference people the genome resembles, not where anyone's ancestors lived.",
     ),
+    headline=SUPERPOPULATION_HEADLINE,
 )
 
 FINE_POPULATION = AncestryModel(
@@ -276,12 +404,13 @@ FINE_POPULATION = AncestryModel(
             sha256="27283fab0b2c4fcbef1273f16da346c0bd87c8d470454ecefe73aa3b4bac6311",
             description="The panel people's whitened coordinates on 30 axes, their populations, the population "
                         "centres, the temperature and the distance beyond which a genome is not close to the panel.",
+            published=published_as("fine_population", "fine_population.npz"),
         ),
     ),
     caveats=(
-        "The answer is which of the panel's populations the genome is nearest to. A population that is not in "
-        "the panel (most of the world's are not) cannot be named; such a genome is spread over its nearest "
-        "panel populations and is marked as not close to any of them.",
+        FINE_HEADLINE,
+        "A population that is not in the panel (most of the world's are not) cannot be named; such a genome is "
+        "spread over its nearest panel populations and is marked as not close to any of them.",
         "Measured on 3,329 panel people held out by person: the leading population was right for 87 %, among "
         "the first three for 99 %, the broad group for 99 %. Those are people sequenced and called like the "
         "panel; a genome from another laboratory can land further away.",
@@ -290,6 +419,7 @@ FINE_POPULATION = AncestryModel(
         "It is not an estimate of mixed ancestry: the probabilities say how sure the placement is, not what "
         "share of the genome comes from where.",
     ),
+    headline=FINE_HEADLINE,
 )
 
 GNOMAD_MIXTURE = AncestryModel(
@@ -298,6 +428,7 @@ GNOMAD_MIXTURE = AncestryModel(
     description=(
         "Fits the genome as a mixture of eight of gnomAD v4.1's genetic-ancestry groups, from the allele "
         "frequencies gnomAD publishes for each group at 250,292 markers chosen to tell the groups apart. " + MIXTURE_READING
+        + " " + MIXTURE_COARSE
     ),
     kind="mixture",
     # 2: a file whose build nothing names reads its absent markers through the truncated likelihood, never as
@@ -316,10 +447,13 @@ GNOMAD_MIXTURE = AncestryModel(
             size_bytes=9_124_367,
             sha256="88fcf39eed015fe11de5de2d279af18dac353e970eaead25e77a5d169394f383",
             description="250,292 autosomal markers with gnomAD v4.1's allele frequency in each of its ten groups.",
+            # The table's bytes are the published ones: version 2 changed which markers a run reads, not the file.
+            published=published_as("gnomad_mixture", "gnomad_aims.parquet"),
         ),
     ),
     caveats=(
         MIXTURE_READING,
+        MIXTURE_COARSE,
         "gnomAD has no eastern or south-eastern European group. The one Romanian genome tried was fitted partly "
         "as its Ashkenazi Jewish and Middle Eastern groups, and the one Ukrainian genome partly as its Finnish "
         "group; such a share is not evidence of Ashkenazi, Middle Eastern or Finnish ancestry.",
@@ -328,6 +462,7 @@ GNOMAD_MIXTURE = AncestryModel(
         "mixture of the groups a share is recovered within about one percentage point; a real person is not "
         "such a mixture, and the optional intervals (about 10 points wide for a large share) show that.",
     ),
+    headline=MIXTURE_READING,
 )
 
 ANCIENT_MIXTURE = AncestryModel(
@@ -336,7 +471,8 @@ ANCIENT_MIXTURE = AncestryModel(
     description=(
         "Compares the genome with ancient people whose DNA has been read and fits it as a mixture of three "
         "groups of them: Western hunter-gatherers, early farmers and Steppe herders, from each group's allele "
-        "counts at 166,087 sites. " + ANCIENT_READING
+        "counts at 166,087 sites. A share says how much of the genome resembles ancient people of that group. "
+        + ANCIENT_READING
     ),
     kind="mixture",
     version=1,
@@ -356,6 +492,7 @@ ANCIENT_MIXTURE = AncestryModel(
             sha256="fd1c98bb4c7a09aea88b8d184e57309ebd491232aa6442e2b2d07392d3feb77f",
             description="166,087 autosomal sites (transversions, GRCh38) with each source's count of the alternate "
                         "allele and of the alleles read.",
+            # Not published yet (published=None): installed with `pipelines ancestry install-artefact`.
         ),
     ),
     caveats=(
@@ -371,6 +508,7 @@ ANCIENT_MIXTURE = AncestryModel(
         "This is a research result, not a measurement: it was compared with published values for 21 "
         "present-day populations and run on two real genomes.",
     ),
+    headline=ANCIENT_READING,
 )
 
 MODELS: dict[str, AncestryModel] = {
@@ -392,6 +530,11 @@ def get_model(model_id: str) -> AncestryModel:
 def group_name(model: AncestryModel, group_id: str) -> str:
     """The reader's name of one of the model's groups; the id itself for one the entry does not list."""
     return next((g.name for g in model.groups if g.id == group_id), group_id)
+
+
+def group_short_name(model: AncestryModel, group_id: str) -> str:
+    """The short name of one of the model's groups; the id itself for one the entry does not list."""
+    return next((g.short_name for g in model.groups if g.id == group_id), group_id)
 
 
 def broad_group_of(label: str) -> str:

@@ -14,7 +14,7 @@ from typing import Any, Literal, Optional
 from filelock import FileLock
 from pydantic import BaseModel, Field, ValidationError
 
-from just_dna_pipelines.ancestry.artefacts import is_installed, not_installed_reason
+from just_dna_pipelines.ancestry.artefacts import is_downloadable, is_installed, not_installed_reason
 from just_dna_pipelines.ancestry.models import MODELS, AncestryModel
 from just_dna_pipelines.sample_ancestry import NORMALIZED_PARQUET_NAME
 from just_dna_pipelines.species import capability_refusal
@@ -56,6 +56,8 @@ class ModelState(BaseModel):
     reason: str = ""
     computed_at: Optional[str] = None
     stale: bool = Field(False, description="The stored result is of another normalized file or model version")
+    downloadable: bool = Field(False, description="The model's files are not on this machine and a run downloads "
+                                                  "them first: with status `not_installed`, a run can be offered")
     result: Optional[dict[str, Any]] = None
 
 
@@ -124,10 +126,11 @@ def model_state(model: AncestryModel, record: Optional[ModelRecord], key: Option
     if record is not None:
         return ModelState(
             id=model.id, status=record.status, reason=record.reason, computed_at=record.computed_at,
-            stale=not is_current(record, model, key), result=record.result,
+            stale=not is_current(record, model, key), downloadable=is_downloadable(model), result=record.result,
         )
     if not is_installed(model):
-        return ModelState(id=model.id, status="not_installed", reason=not_installed_reason(model))
+        return ModelState(id=model.id, status="not_installed", reason=not_installed_reason(model),
+                          downloadable=is_downloadable(model))
     return ModelState(id=model.id, status="not_computed", reason="" if key is not None else NOT_PREPARED)
 
 

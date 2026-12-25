@@ -14,6 +14,7 @@ import numpy as np
 import polars as pl
 import pytest
 from concurrent.futures import ThreadPoolExecutor
+from pydantic import ValidationError
 from just_vcf.ancestry._projection import DEFAULT_MISSING, build_reference_pca
 from just_vcf.ancestry.pca import build_pca_panel
 
@@ -160,6 +161,44 @@ def test_each_group_names_the_region_the_ui_groups_it_under() -> None:
     assert {g.region for g in models.FINE_POPULATION.groups} == {g.id for g in models.BROAD_GROUPS}
     assert [(g.id, g.region) for g in models.SUPERPOPULATION.groups] == [(g.id, g.id) for g in models.SUPERPOPULATIONS]
     assert {g.region for g in models.GNOMAD_MIXTURE.groups} == {None}
+
+
+def test_every_group_has_a_short_name_and_a_place_or_none() -> None:
+    """What a list row and a map marker are made of: a short name of a few words, and coordinates in range or
+    none at all. Only the fine model's groups are places; of those, the samples collected in another country
+    than their name describes have no place."""
+    for model in models.MODELS.values():
+        for group in model.groups:
+            assert group.short_name.strip() == group.short_name != "", (model.id, group.id)
+            assert len(group.short_name) <= models.MAX_SHORT_NAME_CHARS, (model.id, group.id, group.short_name)
+            assert (group.lat is None) == (group.lon is None), (model.id, group.id)
+            if group.lat is not None:
+                assert -90 <= group.lat <= 90 and -180 <= group.lon <= 180, (model.id, group.id)
+        assert len({g.short_name for g in model.groups}) == len(model.groups), model.id  # no two rows read alike
+        assert models.group_short_name(model, model.groups[0].id) == model.groups[0].short_name
+        assert models.group_short_name(model, "not-a-group") == "not-a-group"
+    placed = {m.id: {g.id for g in m.groups if g.lat is not None} for m in models.MODELS.values()}
+    assert placed["superpopulation"] == placed["gnomad_mixture"] == placed["ancient_mixture"] == set()
+    fine_ids = {g.id for g in models.FINE_POPULATION.groups}
+    assert set(models.FINE_SHORT_NAMES) == set(models.FINE_COORDINATES) == fine_ids
+    assert fine_ids - placed["fine_population"] == {"GIH", "ITU", "STU", "MXL"}
+    assert models.Group(id="x", name="A name").short_name == "A name"  # left out, it is the name
+    with pytest.raises(ValidationError):
+        models.Group(id="x", name="x", lat=91.0, lon=0.0)
+
+
+def test_every_model_has_a_headline_that_is_one_of_its_caveats() -> None:
+    for model in models.MODELS.values():
+        assert 0 < len(model.headline) <= models.MAX_HEADLINE_CHARS, model.id
+        assert model.headline == model.caveats[0], model.id  # a page shows it once and folds the other caveats
+        assert model.headline.endswith(".") and ". " not in model.headline, model.id  # one sentence
+    # A mixture's headline is the sentence that travels with every one of its results.
+    assert models.GNOMAD_MIXTURE.headline == models.MIXTURE_READING
+    assert models.ANCIENT_MIXTURE.headline == models.ANCIENT_READING
+    described = models.SUPERPOPULATION.model_dump()
+    for headline in ("", "x" * (models.MAX_HEADLINE_CHARS + 1), "A sentence no caveat holds."):
+        with pytest.raises(ValidationError):
+            models.AncestryModel.model_validate({**described, "headline": headline})
 
 
 def test_a_genome_far_from_every_population_is_said_to_be_so(synthetic: Synthetic) -> None:
@@ -403,12 +442,18 @@ def test_a_sample_on_another_build_is_refused(tmp_path: Path, installed_mixture:
 def test_a_model_that_is_not_installed_says_what_to_install_and_stores_nothing(tmp_path: Path, cache: Path) -> None:
     folder = sample_folder(tmp_path)
     counting = Counting()
-    records = run_models(folder, ["fine_population", "superpopulation"], runners=counting.runners())
-    assert [(r.model, r.status) for r in records] == [("fine_population", "not_assessed"), ("superpopulation", "computed")]
-    assert "pipelines ancestry install-artefact fine_population" in records[0].reason
+    records = run_models(folder, ["ancient_mixture", "fine_population", "superpopulation"], runners=counting.runners())
+    assert [(r.model, r.status) for r in records] == [
+        ("ancient_mixture", "not_assessed"), ("fine_population", "not_assessed"), ("superpopulation", "computed")]
+    # A file published nowhere is installed from a copy; a published one is downloaded by a run that is asked
+    # to (`fetch_missing`, tests in test_ancestry_fetch.py), which this call is not.
+    assert "pipelines ancestry install-artefact ancient_mixture" in records[0].reason
+    assert "is downloaded on its first run" in records[1].reason
     assert set(results.read_records(folder)) == {"superpopulation"}
     shown = {m.id: m for m in results.sample_state(folder, None).models}
-    assert shown["fine_population"].status == "not_installed" and shown["fine_population"].reason == records[0].reason
+    for record in records[:2]:
+        assert shown[record.model].status == "not_installed" and shown[record.model].reason == record.reason
+    assert (shown["ancient_mixture"].downloadable, shown["fine_population"].downloadable) == (False, True)
     assert shown["gnomad_mixture"].status == "not_installed"
 
 
@@ -460,7 +505,7 @@ def test_the_superpopulation_model_is_the_existing_call_reshaped(tmp_path: Path,
     monkeypatch.setattr(compute, "sample_ancestry", answer({"superpopulation": "EUR", "confidence": 0.979}))
     sure = compute.run_superpopulation(tmp_path, False)
     assert sure.status == "computed" and asked == [tmp_path]
-    assert sure.result["ranked"] == [{"label": "EUR", "name": "European", "probability": 0.979}]
+    assert sure.result["ranked"] == [{"label": "EUR", "name": "European", "short_name": "European", "probability": 0.979}]
     assert (sure.result["broad_group"], sure.result["confident"], sure.result["note"]) == ("EUR", True, "")
     assert sure.result["distance"] is None and sure.result["close_to_panel"] is None
 
@@ -532,6 +577,8 @@ def test_the_fine_model_reads_a_file_end_to_end_on_a_panel_on_disk(cache: Path, 
     result = record.result
     assert result["ranked"][0]["label"] == "B2" and result["broad_group"] == "B"
     assert result["ranked"] == sorted(result["ranked"], key=lambda row: -row["probability"])
+    # The synthetic populations are not in the registry, so each is named by its id, as a list shows it.
+    assert all(row["short_name"] == row["label"] == row["name"] for row in result["ranked"])
     assert all(row["probability"] >= fine.MIN_REPORTED_PROBABILITY for row in result["ranked"])
     assert sum(row["probability"] for row in result["broad_groups"]) == pytest.approx(1.0, abs=0.01)
     # Every site is read: the ones the file lists, and the others as matching the reference.
@@ -571,7 +618,7 @@ def test_the_mixture_reads_a_file_end_to_end_and_recovers_a_two_way_mixture(cach
     pl.DataFrame({"chrom": chrom, "pos": pos.astype(np.int64), "ref": ["A"] * n, "alt": ["G"] * n,
                   **{f"AF_{g}": freqs[:, i].astype(np.float32) for i, g in enumerate(groups)}}).write_parquet(table)
     model = registered(monkeypatch, models.GNOMAD_MIXTURE, table,
-                       groups=tuple(models.Group(id=g, name=f"like the {g} group") for g in groups))
+                       groups=tuple(models.Group(id=g, name=f"like the {g} group", short_name=f"the {g}") for g in groups))
     monkeypatch.setattr(compute, "GNOMAD_MIXTURE", model)
     artefacts.install_artefact(model, table)
 
@@ -588,6 +635,7 @@ def test_the_mixture_reads_a_file_end_to_end_and_recovers_a_two_way_mixture(cach
     assert [row["share"] for row in result["shares"]] == sorted(shares.values(), reverse=True)
     assert all(row["low"] is None and row["high"] is None for row in result["shares"]) and result["intervals"] is False
     assert {row["name"] for row in result["shares"]} == {f"like the {g} group" for g in groups}
+    assert {row["group"]: row["short_name"] for row in result["shares"]} == {g: f"the {g}" for g in groups}
     carried = int((copies >= 1).sum())
     assert result["markers"] == {"in_table": n, "used": carried, "called": carried, "restored": 0,
                                  "absent": n - carried, "unreadable": 0,

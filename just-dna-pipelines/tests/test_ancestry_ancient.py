@@ -427,9 +427,10 @@ def test_a_whole_genome_file_gets_shares_with_intervals_the_fit_and_how_it_was_r
     assert record.status == "computed", record.reason
     result = record.result
     assert [row["share"] for row in result["shares"]] == sorted((row["share"] for row in result["shares"]), reverse=True)
-    names = {g.id: g.name for g in models.ANCIENT_SOURCES}
+    names = {g.id: (g.name, g.short_name) for g in models.ANCIENT_SOURCES}
+    assert names["whg"] == ("Western hunter-gatherers", "Hunter-gatherers")
     for row in result["shares"]:
-        assert row["name"] == names[row["group"]]
+        assert (row["name"], row["short_name"]) == names[row["group"]]
         assert row["share"] == pytest.approx(truth[row["group"]], abs=0.05)
         assert row["low"] <= row["share"] <= row["high"] and row["high"] - row["low"] < 0.2
     assert sum(row["share"] for row in result["shares"]) == pytest.approx(1.0, abs=0.001)

@@ -2,7 +2,8 @@
 
 An ancestry job runs the named models (`ancestry.run_models`, RM23) for one sample or for each of a cohort's
 people. A genome takes about a minute for the three models and many minutes with a mixture's bootstrap
-intervals, hence a worker. Like the other workers it owns ``job.json``; each person is an entry, so one that
+intervals, hence a worker. It is also the process that downloads a model's published files when they are not on
+this machine yet (`run_models(fetch_missing=True)`); the HTTP API's process never does. Like the other workers it owns ``job.json``; each person is an entry, so one that
 fails names its reason and the rest go on. A model that gave no answer for a person (``not_assessed``) is named
 in that person's entry with why, and makes the job ``partial``: it did not compute everything it was asked for.
 """
@@ -43,7 +44,7 @@ def run_ancestry(job_dir: Path) -> JobRecord:
             save_job(record)
             try:
                 records = run_models(Path(folder), request.model_ids, species=species, declared_build=declared,
-                                     intervals=request.intervals)
+                                     intervals=request.intervals, fetch_missing=True)
             except Exception as exc:  # one person's failure must not stop the others; each says why
                 traceback.print_exc()
                 sample.status = "failed"

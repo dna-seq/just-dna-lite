@@ -1,17 +1,23 @@
 """Where an ancestry model's files live on this machine, and how one is put there.
 
-A model's artefacts are files under ``<JUST_DNA_PIPELINES_CACHE_DIR>/ancestry/<model id>/``. Nothing here
-downloads one: until the files are published somewhere, a file is installed from a local copy
-(``pipelines ancestry install-artefact``), and it is accepted only when its SHA-256 is the registry entry's.
+A model's artefacts are files under ``<JUST_DNA_PIPELINES_CACHE_DIR>/ancestry/<model id>/``. One that is
+published (`Artefact.published`: a file of a public HuggingFace dataset at a pinned revision) is downloaded by
+`fetch`: by ``pipelines ancestry fetch``, and by a run that finds it missing (the command line's and the
+worker's; never the HTTP API's process). One that is not published is installed from a local copy
+(``pipelines ancestry install-artefact``). Either way a file is accepted only when its size and SHA-256 are the
+registry entry's.
 """
 
 import hashlib
 import os
 import shutil
+import uuid
 from pathlib import Path
 from typing import Optional
 
-from eliot import log_message
+import httpx
+from eliot import log_message, start_action
+from huggingface_hub import HfFileSystem, get_token
 
 from just_dna_pipelines.ancestry.models import AncestryModel, Artefact
 from just_dna_pipelines.annotation.resources import get_cache_dir
@@ -23,6 +29,10 @@ class ArtefactMismatch(ValueError):
 
 class NotInstalled(FileNotFoundError):
     """A model's artefact is not on this machine."""
+
+
+class FetchFailed(RuntimeError):
+    """A published artefact could not be downloaded (no network, or the dataset did not answer)."""
 
 
 def model_dir(model: AncestryModel, cache_dir: Optional[Path] = None) -> Path:
@@ -51,9 +61,32 @@ def is_installed(model: AncestryModel, cache_dir: Optional[Path] = None) -> bool
     )
 
 
-def not_installed_reason(model: AncestryModel) -> str:
-    """What a reader is told while the model's files are missing."""
+def _has_file(model: AncestryModel, artefact: Artefact, cache_dir: Optional[Path] = None) -> bool:
+    path = artefact_path(model, artefact, cache_dir)
+    return path.is_file() and path.stat().st_size == artefact.size_bytes
+
+
+def is_downloadable(model: AncestryModel, cache_dir: Optional[Path] = None) -> bool:
+    """True when the model is not installed and every file it lacks is published: a run downloads them first.
+    False for an installed model (nothing is left to download) and for one that lacks a file published nowhere."""
+    missing = [a for a in model.artefacts if not _has_file(model, a, cache_dir)]
+    return bool(missing) and all(a.published is not None for a in missing)
+
+
+def can_run(model: AncestryModel, cache_dir: Optional[Path] = None) -> bool:
+    """A run may be started for the model: its files are here, or the run's worker can download them."""
+    return is_installed(model, cache_dir) or is_downloadable(model, cache_dir)
+
+
+def not_installed_reason(model: AncestryModel, cache_dir: Optional[Path] = None) -> str:
+    """What a reader is told while the model's files are missing: that the first run downloads them, or, for
+    files published nowhere, how to install a copy."""
     names = ", ".join(f"{a.filename} ({a.size_bytes / 1e6:.1f} MB)" for a in model.artefacts)
+    if is_downloadable(model, cache_dir):
+        return (
+            f"{model.title} is not on this machine yet: {names} is downloaded on its first run, or now with "
+            f"`pipelines ancestry fetch {model.id}`."
+        )
     return (
         f"{model.title} is not installed on this machine: it needs {names}. Its files are not published yet; "
         f"with a copy, run `pipelines ancestry install-artefact {model.id} PATH`."
@@ -96,3 +129,51 @@ def install_artefact(model: AncestryModel, source: Path, cache_dir: Optional[Pat
     os.replace(partial, target)
     log_message(message_type="ancestry:artefact_installed", model=model.id, artefact=artefact.filename, sha256=found)
     return target
+
+
+def fetch(model: AncestryModel, cache_dir: Optional[Path] = None) -> list[Path]:
+    """Download the model's published files that are missing here; the paths fetched (none when all are here).
+
+    Each file is read from its dataset at the pinned revision with ``HfFileSystem.get`` (file by file, never
+    ``snapshot_download``, which copies into the HuggingFace blob store) to a temporary name, checked against
+    the registry's size and SHA-256, and only then moved to its place. A file that is not the registered one
+    is refused (`ArtefactMismatch`) and the partial file removed; a download that fails raises `FetchFailed`
+    naming why; a missing file that is published nowhere raises `NotInstalled`. A file already here whose
+    bytes are the registered ones is left alone.
+    """
+    fetched: list[Path] = []
+    filesystem: Optional[HfFileSystem] = None
+    for artefact in model.artefacts:
+        target = artefact_path(model, artefact, cache_dir)
+        if _has_file(model, artefact, cache_dir) and sha256_of(target) == artefact.sha256:
+            continue
+        place = artefact.published
+        if place is None:
+            raise NotInstalled(not_installed_reason(model, cache_dir))
+        remote = f"datasets/{place.repo_id}@{place.revision}/{place.path}"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        partial = target.with_name(f".{target.name}.{uuid.uuid4().hex}.downloading")
+        with start_action(action_type="ancestry:artefact_fetch", model=model.id, artefact=artefact.filename, remote=remote):
+            try:
+                if filesystem is None:
+                    filesystem = HfFileSystem(token=get_token())
+                filesystem.get(remote, str(partial))
+            except (OSError, httpx.HTTPError) as exc:  # no network, no such file; huggingface_hub's own errors are both
+                partial.unlink(missing_ok=True)
+                raise FetchFailed(
+                    f"{artefact.filename} of {model.title} could not be downloaded from "
+                    f"https://huggingface.co/datasets/{place.repo_id} ({type(exc).__name__}: {exc}). Try again when "
+                    f"this machine is online, or install a copy with `pipelines ancestry install-artefact {model.id} PATH`."
+                ) from exc
+            size, found = partial.stat().st_size, sha256_of(partial)
+            if (size, found) != (artefact.size_bytes, artefact.sha256):
+                partial.unlink()
+                raise ArtefactMismatch(
+                    f"{artefact.filename} as downloaded from https://huggingface.co/datasets/{place.repo_id} at "
+                    f"{place.revision[:12]} is not the file {model.id} was registered with ({size} bytes, sha256 "
+                    f"{found[:12]}…; expected {artefact.size_bytes} bytes, sha256 {artefact.sha256[:12]}…). "
+                    "Nothing was installed."
+                )
+            os.replace(partial, target)
+        fetched.append(target)
+    return fetched
