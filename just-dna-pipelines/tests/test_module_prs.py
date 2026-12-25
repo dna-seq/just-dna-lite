@@ -410,6 +410,7 @@ def test_an_exome_and_a_chip_are_judged_by_one_rule(tmp_path: Path, just_prs: _J
     assert "genotyping chip" in as_chip["percentile_caveat"] and "genotyping chip" not in as_exome["percentile_caveat"]
 
 
+
 # --- Scoring in bounded chunks (Anton, 2026-12-25: never "hundreds of PRS-es together") -----------------------
 
 
