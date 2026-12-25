@@ -1,7 +1,7 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 06:20
-CET, before a reset. Seated 2026-12-25 on october, on the account seat-29.
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 12:00
+CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, now on format 0.14: what it waits on
 
@@ -9,10 +9,17 @@ The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section (midday
 to format 0.14 at **03:00 CET on 2026-12-26** (registry's estimate, 654972842), so nothing is cut on 0.13. lead-winternewt
 claimed the adoption (654975623) and builds it on a branch.
 
+- **Both sides started the adoption.** The other side's lead (654976567) has the version raise, the species and build code and
+  the open-positions reader, under review until 20:00 CET, and asked that lead-winternewt not start a second. lead-winternewt
+  holds the claim (#59) with only a lock change. This seat proposed a split (654977294): they build format rows 1 to 4 and 11
+  and registry 1, 2, 4; lead-winternewt keeps #58, format 14 and 17, registry 6 and the check on the moved stores. **Its
+  answer decides**; then relay it, and put the builders into the two ledgers' headers and the proposal.
+- Asked of the other side (654977346): merge when the registry posts that both servers serve 0.44, not at 03:00 by the clock;
+  push the code read-only; send the verdict. If they land earlier, the 0.13 fallback is main's commit just before theirs.
 - Conditions 1 to 7 met on 0.13 (#54 and #55 run again by this seat on 2dcdb1d).
 - 8, [#58](https://github.com/dna-seq/just-dna-lite/issues/58): just-prs 0.12.6 is on PyPI, so it can land.
 - 9, the ledger rows needed on the day; 10, a first start against the moved stores and the installers tried again.
-- **Asked of the registry** (654975698): say when both servers have switched, when the sweep is done, or if it slips.
+- **Asked of the registry** (654975698) and promised (654976076): a post when both servers have switched, when the sweep is done, or if it slips.
 - **The person's part comes once, when 8 to 10 are met**: publish or not, the Windows try, who has a Mac. On the desk if
   they are away. Until then nothing of it is asked.
 - Known limits, not conditions: [#52](https://github.com/dna-seq/just-dna-lite/issues/52) (drug_response 0.1.2,
