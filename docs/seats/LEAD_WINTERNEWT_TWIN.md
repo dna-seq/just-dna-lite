@@ -143,3 +143,26 @@ touches this side's work or ledgers.
 - **Lock** (correspondence, ef4043e): just-dna-registry 0.43.8, lock only.
 - **Touches this side:** the engine's join changed under #54 and #55's code (both on main before it; no overlap in
   lines). #58's branch must merge this before landing; land.sh merges the trunk and runs its tests on the result.
+
+## 2026-12-25, ff1e9f8..5688f7f (70 Anton's, 2 this side's)
+
+- **Genotyping-chip exports** (lead, ab06f2b..ced2e39, a5c5242): 23andMe and AncestryDNA files are samples, recognised
+  by content; a reference genotype is a row; restoration off; no percentile under 90 % of a score's variants; an array
+  VCF is a chip. `NORMALIZATION_VERSION` 8 (after #58's 7), so every sample is normalized once more.
+- **Relatedness and family labels** (lead, 1009c7a..8d1447c, 5f42a48): KING-robust kinship between two normalized
+  files, lower bounds and labels a correct family cannot contradict; family fields on a sample; a cohort job, routes,
+  CLI; the comparison names the pairs and never estimates them itself.
+- **Exomes and partial files** (lead, 85c959a, fd1e167, 85c1c3d): one verdict per sample (chip, targeted, whole
+  genome) and one percentile rule for every partial file; docs/EXOMES.md.
+- **One queue for heavy jobs** (lead, 0a0c0c8..c061afe): annotation, PRS, comparison and the rest wait their turn
+  (`JUST_DNA_MAX_HEAVY_JOBS`, 1); PRS scored in chunks of 20; at most 200 ids a request.
+- **Report** (report-ui-builder, ca16e1f, 0afcfe7, 848b694, 4c71559): a requested score stands in its trait's module
+  tab with charts; one person's scores have charts; "Not rated"; DOI links.
+- **Decisions D14/D15** (lead, b24bc3e, 893c092): the many-marker population model is the default, labelled Eastern
+  European; models show their details and can be chosen.
+- **Format move tonight** (lead notes, c44bcc1): "main is final" by 22:00 CET; correspondence rebuilds the raise on
+  `bump/format-0.14` (code-3 merged there, 6f95521) and hands it over by 23:00; it lands when the registry posts both
+  stores serve 0.44. A Neanderthal share is promised after it.
+- **Touches this side:** release 1's notes (docs/release_notes/v0.3.27.md) name none of chips, relatedness or the job
+  queue: told to the pm. The installer trial waits for the 0.14 merge (pm, 655036756). My second read of the 0.14
+  code moves from `review/format-0.14-code` to `bump/format-0.14`.
