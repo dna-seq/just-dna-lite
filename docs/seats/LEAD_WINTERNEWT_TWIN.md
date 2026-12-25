@@ -98,3 +98,14 @@ touches this side's work or ledgers.
   true as dated (7b15a79, bb0c51c, 9c18af2, 926a07a, 873a8fe, 7a9db03).
 - **Touches this side:** no lock or floor moved, so no ledger row. Release 1's condition 1 (the click-through at
   03e, 04-cohort, 06c) is not touched by these commits.
+
+## 2026-12-25, 873a8fe..1e634d6 (22 commits, 6 Anton's)
+
+- **New UI** (report-ui-builder): a funnel in every column head of both score pickers, filtering the whole list on
+  the server (3cff46a); a phone's table cards filter by the same form (39f93be); no relatedness request to a server
+  without the family fields, the browser test following Run again (2f58464); the Module Catalog makes a store account
+  and a namespace and lists what this machine published, with withdraw, notes and logo (84d4f4f).
+- **Report** (report-ui-builder): a High rating on a polygenic score names that the published test also used age
+  and sex (d60e36d); the study's odds beside a person without the version say they are about its carriers (a553194).
+- **Touches this side:** no lock or floor moved, so no ledger row. Release 1's conditions 6 (#54, restoration) and
+  7 (#55, inheritance label) are not touched by these commits.
