@@ -196,7 +196,7 @@ def test_the_models_are_listed_with_their_groups_caveats_and_whether_they_are_in
                                     "lat": g.lat, "lon": g.lon} for g in registered.groups] and entry["groups"]
         assert all(g["short_name"] and len(g["short_name"]) <= models.MAX_SHORT_NAME_CHARS for g in entry["groups"])
         assert entry["caveats"] == list(registered.caveats) and all(entry["caveats"])
-        assert entry["headline"] == registered.headline == entry["caveats"][0]
+        assert entry["headline"] == registered.headline and entry["requires"] == list(registered.requires)
         assert entry["downloadable"] is False  # nothing is published in this installation
         assert (entry["title"], entry["description"], entry["kind"]) == (registered.title, registered.description, registered.kind)
     by_id = {m["id"]: m for m in listed}
@@ -223,7 +223,8 @@ def test_a_sample_s_state_goes_from_not_computed_to_computed_to_stale(
     assert before["species_refusal"] == ""
     assert states(before) == {"superpopulation": "not_computed", "fine_population": "not_installed",
                               "gnomad_mixture": "not_computed", "ancient_mixture": "not_installed"}
-    assert all(set(m) == {"id", "status", "reason", "computed_at", "stale", "downloadable", "result"} for m in before["models"])
+    assert all(set(m) == {"id", "status", "reason", "computed_at", "stale", "stale_reason", "downloadable", "result"}
+               for m in before["models"])
     assert not any(m["downloadable"] for m in before["models"])
     assert all(m["result"] is None and m["computed_at"] is None and m["stale"] is False for m in before["models"])
     not_installed = {m["id"]: m["reason"] for m in before["models"]}["fine_population"]
@@ -260,6 +261,7 @@ def test_a_sample_s_state_goes_from_not_computed_to_computed_to_stale(
         folder / NORMALIZED_PARQUET_NAME)
     stale = {m["id"]: m for m in client.get(url).json()["models"]}
     assert (stale["gnomad_mixture"]["status"], stale["gnomad_mixture"]["stale"]) == ("computed", True)
+    assert stale["gnomad_mixture"]["stale_reason"] == "file" and stale["fine_population"]["stale_reason"] == ""
     assert stale["gnomad_mixture"]["result"] == after["gnomad_mixture"]["result"]
     assert stale["fine_population"]["stale"] is False
 
@@ -309,7 +311,7 @@ def test_a_sample_of_another_species_answers_200_with_the_refusal_and_runs_nothi
     assert shown.status_code == 200, shown.text
     assert shown.json() == {"species_refusal": why, "models": [
         {"id": model_id, "status": "not_assessed", "reason": why, "computed_at": None, "stale": False,
-         "downloadable": False, "result": None}
+         "stale_reason": "", "downloadable": False, "result": None}
         for model_id in MODEL_IDS]}  # nothing of what was stored while it was taken for human
     refused = client.post(url, json={"models": ["superpopulation"]})
     assert refused.status_code == 409 and why in refused.json()["detail"]
@@ -596,15 +598,17 @@ def test_the_worker_refuses_a_job_of_another_kind_and_honours_a_cancel(
 
 def test_the_worker_runs_as_its_own_process(client: TestClient, home: Path, mixture_installed: None,
                                              monkeypatch: pytest.MonkeyPatch) -> None:
-    """The spawn path itself: a real `python -m ...ancestry_worker` for a sample whose only requested model is
-    not installed in the child's registry view and is published nowhere (the child reads the real registry and
-    would download a published one), so it ends at once, having owned its job.json."""
+    """The spawn path itself: a real `python -m ...ancestry_worker`. The child reads the real registry, in which
+    the ancient mixture's file is published nowhere and the model it requires, the gnomAD mixture, is published:
+    the child is kept off the network (`HF_HUB_OFFLINE`), so that download fails at once, both models end
+    without an answer and the child has owned its job.json."""
     monkeypatch.undo()  # the real create_ancestry_job; the environment is set again below
     for name, folder in (("JUST_DNA_PIPELINES_INTERIM_DIR", "interim"), ("JUST_DNA_PIPELINES_OUTPUT_DIR", "output"),
                          ("JUST_DNA_PIPELINES_INPUT_DIR", "input"), ("JUST_DNA_PIPELINES_CACHE_DIR", "cache"),
                          ("DAGSTER_HOME", "dagster")):
         monkeypatch.setenv(name, str(home / folder))
     monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "false")
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
     record = jobs.create_ancestry_job(["alice/s1"], jobs.AncestryRequest(
         user="alice", model_ids=["ancient_mixture"], sample_dirs=[str(add_sample(home, "alice", "s1"))],
         species=[None], declared_builds=[None]))
@@ -616,6 +620,9 @@ def test_the_worker_runs_as_its_own_process(client: TestClient, home: Path, mixt
             break
         time.sleep(0.2)
     assert current.status == "partial", Path(current.log_path).read_text()
-    # The child reads the real registry, whose ancient panel is not in this cache: it says so.
-    assert "not assessed: ancient_mixture" in current.samples[0].error
-    assert "install-artefact ancient_mixture" in current.samples[0].error
+    # The model it requires could not be downloaded, and its own panel is not in this cache: both are said.
+    error = current.samples[0].error
+    assert error.startswith("not assessed: gnomad_mixture (") and "could not be downloaded" in error
+    assert "ancient_mixture (" in error and "install-artefact ancient_mixture" in error
+    # Nothing came from the network: the stand-in this test installed is still what lies in the cache.
+    assert (home / "cache" / "ancestry" / "gnomad_mixture" / "gnomad_aims.parquet").read_bytes() == b"stand-in marker table"

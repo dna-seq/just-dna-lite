@@ -147,10 +147,32 @@ def solve_on_simplex(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 def distance_from_model(
     share: np.ndarray, heterozygous: np.ndarray, frequencies: np.ndarray, noise: np.ndarray, q: np.ndarray
 ) -> float:
-    """Squared frequency distance between a diploid person's population and the mixture ``q``, over heterozygosity."""
+    """Squared frequency distance between a diploid person's population and the mixture ``q``, over heterozygosity.
+
+    It assumes the person's two alleles at a site are drawn from one population. **It does not see a person
+    whose parents come from two populations**: for a child of parents with frequencies ``a`` and ``b`` the
+    ``- heterozygous / 4`` term takes ``(a - b)^2 / 4`` off, so a child of a European and an East Asian parent
+    scores lower than a European does (measured by the independent review, 2026-12-25). `heterozygosity_excess`
+    is the statistic that sees such a person, and the run's gate on the gnomAD mixture refuses them.
+    """
     p = frequencies @ q
     excess = (share - p) ** 2 - heterozygous / 4.0 - noise @ (q**2)
     return float(excess.sum() / (p * (1 - p)).sum())
+
+
+def heterozygosity_excess(heterozygous: np.ndarray, frequencies: np.ndarray, noise: np.ndarray, q: np.ndarray) -> float:
+    """How many more sites are heterozygous than the fitted mixture predicts, as a share of the prediction.
+
+    A person of one randomly mating population with frequency ``p`` is heterozygous at ``2p(1 - p)`` of sites.
+    A child of parents from two populations (``a`` and ``b``) is heterozygous at ``a(1 - b) + b(1 - a)``, which
+    is ``(a - b)^2 / 2`` more than at their mean frequency: positive, and larger the further apart the parents.
+    A grandchild keeps half of it. Parents who are related, and heterozygous positions a file misses, make it
+    negative. ``2 sum_k q_k^2 v_k`` is added to the prediction because ``2f(1 - f)`` of a noisy frequency
+    underestimates ``2p(1 - p)`` by twice its variance.
+    """
+    p = frequencies @ q
+    expected = 2 * p * (1 - p) + 2 * (noise @ (q**2))
+    return float((heterozygous - expected).sum() / expected.sum())
 
 
 @dataclass
@@ -162,6 +184,7 @@ class MomentFit:
     high: np.ndarray
     distance: float
     sites: int
+    het_excess: float = 0.0
 
 
 def moment_fit(
@@ -202,7 +225,8 @@ def moment_fit(
         ])
         low, high = np.quantile(draws, 0.025, axis=0), np.quantile(draws, 0.975, axis=0)
     heterozygous = (copies == 1).astype(np.float64)
-    return MomentFit(q, low, high, distance_from_model(share, heterozygous, frequencies, noise, q), len(share))
+    return MomentFit(q, low, high, distance_from_model(share, heterozygous, frequencies, noise, q), len(share),
+                     heterozygosity_excess(heterozygous, frequencies, noise, q))
 
 
 def fit_verdict(distance: float, lowest: float, limit: float = DISTANCE_LIMIT) -> Fit:

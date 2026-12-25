@@ -417,6 +417,9 @@ class Estimate:
     log_likelihood: float
     iterations: int
     converged: bool
+    #: The bootstrap's fitted shares, draws by groups (None without a bootstrap): an interval for a sum of
+    #: groups is taken from the draws summed, never from the groups' interval ends added.
+    bootstrap_draws: Optional[np.ndarray] = None
 
 
 def estimate_from_frame(
@@ -437,6 +440,7 @@ def estimate_from_frame(
     errors = fisher_standard_errors(fit.q, copies, freqs, truncated)
     low: list[Optional[float]] = [None] * len(groups)
     high: list[Optional[float]] = [None] * len(groups)
+    draws = None
     if bootstrap > 0:
         draws = block_bootstrap(fit, copies, freqs, truncated, genome_blocks(used, block_bp), bootstrap,
                                 np.random.default_rng(seed))
@@ -446,6 +450,7 @@ def estimate_from_frame(
         groups=list(groups), proportions=[float(x) for x in fit.q], bootstrap_low=low, bootstrap_high=high,
         fisher_se=[None if np.isnan(e) else float(e) for e in errors], mode=mode, markers_used=used.height,
         log_likelihood=fit.log_likelihood, iterations=fit.iterations, converged=fit.converged,
+        bootstrap_draws=draws,
     )
 
 

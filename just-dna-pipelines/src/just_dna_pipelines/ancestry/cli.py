@@ -120,7 +120,8 @@ def show(
     if state.species_refusal:
         console.print(state.species_refusal)
     for entry in state.models:
-        stale = " (stale: of another normalized file or model version)" if entry.stale else ""
+        stale = {"": "", "file": " (stale: the sample was normalized again since)",
+                 "model": " (stale: the model has changed since)"}[entry.stale_reason]
         console.print(f"[bold]{entry.id}[/bold]: {entry.status}{stale} {entry.computed_at or ''}")
         if entry.reason:
             console.print(f"  {entry.reason}")

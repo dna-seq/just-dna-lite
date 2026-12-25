@@ -56,6 +56,9 @@ class ModelState(BaseModel):
     reason: str = ""
     computed_at: Optional[str] = None
     stale: bool = Field(False, description="The stored result is of another normalized file or model version")
+    stale_reason: Literal["", "file", "model"] = Field("", description="Why it is stale: `file`, the sample was "
+                                                       "normalized again since; `model`, the model has changed "
+                                                       "since (the file is the same); empty when not stale")
     downloadable: bool = Field(False, description="The model's files are not on this machine and a run downloads "
                                                   "them first: with status `not_installed`, a run can be offered")
     result: Optional[dict[str, Any]] = None
@@ -117,6 +120,14 @@ def is_current(record: ModelRecord, model: AncestryModel, key: Optional[Normaliz
     return key is not None and record.normalized_file == key and record.model_version == model.version
 
 
+def stale_reason(record: ModelRecord, model: AncestryModel, key: Optional[NormalizedFile]) -> Literal["", "file", "model"]:
+    """Why a record no longer answers for the sample: its file changed (said first, a new file needs a new run
+    whatever the model), or only the model did."""
+    if is_current(record, model, key):
+        return ""
+    return "file" if key is None or record.normalized_file != key else "model"
+
+
 def model_state(model: AncestryModel, record: Optional[ModelRecord], key: Optional[NormalizedFile]) -> ModelState:
     """A model's state from its stored record (if any), the sample's normalized file and what is installed.
 
@@ -126,7 +137,8 @@ def model_state(model: AncestryModel, record: Optional[ModelRecord], key: Option
     if record is not None:
         return ModelState(
             id=model.id, status=record.status, reason=record.reason, computed_at=record.computed_at,
-            stale=not is_current(record, model, key), downloadable=is_downloadable(model), result=record.result,
+            stale=not is_current(record, model, key), stale_reason=stale_reason(record, model, key),
+            downloadable=is_downloadable(model), result=record.result,
         )
     if not is_installed(model):
         return ModelState(id=model.id, status="not_installed", reason=not_installed_reason(model),

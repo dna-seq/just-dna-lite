@@ -11,6 +11,7 @@ registry entry's.
 import hashlib
 import os
 import shutil
+import time
 import uuid
 from pathlib import Path
 from typing import Optional
@@ -19,7 +20,7 @@ import httpx
 from eliot import log_message, start_action
 from huggingface_hub import HfFileSystem, get_token
 
-from just_dna_pipelines.ancestry.models import AncestryModel, Artefact
+from just_dna_pipelines.ancestry.models import AncestryModel, Artefact, get_model
 from just_dna_pipelines.annotation.resources import get_cache_dir
 
 
@@ -33,6 +34,30 @@ class NotInstalled(FileNotFoundError):
 
 class FetchFailed(RuntimeError):
     """A published artefact could not be downloaded (no network, or the dataset did not answer)."""
+
+
+#: A partial download older than this belongs to a process that died; the next fetch removes it. Younger ones
+#: may be another process's download in flight (a 9 MB file takes seconds) and are left alone.
+STALE_PARTIAL_SECONDS = 3600
+PARTIAL_SUFFIX = ".downloading"
+
+
+def sweep_stale_partials(folder: Path, now: Optional[float] = None) -> list[Path]:
+    """Remove the partial downloads in `folder` that a dead process left; the paths removed."""
+    if not folder.is_dir():
+        return []
+    moment = time.time() if now is None else now
+    stale = [p for p in folder.glob(f".*{PARTIAL_SUFFIX}") if moment - p.stat().st_mtime > STALE_PARTIAL_SECONDS]
+    for path in stale:
+        path.unlink(missing_ok=True)
+    return stale
+
+
+def _is_absent_upstream(exc: BaseException) -> bool:
+    """True when the dataset answered and does not hold the file (a wrong path, revision or dataset in the
+    registry, or one this machine's token may not read): waiting for a network does not help."""
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    return isinstance(exc, FileNotFoundError) or status in (401, 403, 404)
 
 
 def model_dir(model: AncestryModel, cache_dir: Optional[Path] = None) -> Path:
@@ -76,6 +101,25 @@ def is_downloadable(model: AncestryModel, cache_dir: Optional[Path] = None) -> b
 def can_run(model: AncestryModel, cache_dir: Optional[Path] = None) -> bool:
     """A run may be started for the model: its files are here, or the run's worker can download them."""
     return is_installed(model, cache_dir) or is_downloadable(model, cache_dir)
+
+
+def with_required_models(models: list[AncestryModel], fetch_missing: bool = False) -> list[AncestryModel]:
+    """`models` with every model they read the answer of (`AncestryModel.requires`), each before the model
+    that reads it. A required model that was not asked for is added only when this machine can run it (its
+    files are here, or this run may download them); otherwise the model that needs it says so itself."""
+    ordered: list[AncestryModel] = []
+
+    def add(model: AncestryModel, asked: bool) -> None:
+        if any(model.id == other.id for other in ordered):
+            return
+        for needed in model.requires:
+            add(get_model(needed), any(needed == other.id for other in models))
+        if asked or is_installed(model) or (fetch_missing and is_downloadable(model)):
+            ordered.append(model)
+
+    for model in models:
+        add(model, True)
+    return ordered
 
 
 def not_installed_reason(model: AncestryModel, cache_dir: Optional[Path] = None) -> str:
@@ -152,7 +196,8 @@ def fetch(model: AncestryModel, cache_dir: Optional[Path] = None) -> list[Path]:
             raise NotInstalled(not_installed_reason(model, cache_dir))
         remote = f"datasets/{place.repo_id}@{place.revision}/{place.path}"
         target.parent.mkdir(parents=True, exist_ok=True)
-        partial = target.with_name(f".{target.name}.{uuid.uuid4().hex}.downloading")
+        sweep_stale_partials(target.parent)
+        partial = target.with_name(f".{target.name}.{uuid.uuid4().hex}{PARTIAL_SUFFIX}")
         with start_action(action_type="ancestry:artefact_fetch", model=model.id, artefact=artefact.filename, remote=remote):
             try:
                 if filesystem is None:
@@ -160,10 +205,19 @@ def fetch(model: AncestryModel, cache_dir: Optional[Path] = None) -> list[Path]:
                 filesystem.get(remote, str(partial))
             except (OSError, httpx.HTTPError) as exc:  # no network, no such file; huggingface_hub's own errors are both
                 partial.unlink(missing_ok=True)
+                where = f"https://huggingface.co/datasets/{place.repo_id}"
+                if _is_absent_upstream(exc):
+                    # The dataset answered: the file is not where the registry says. Being online does not help.
+                    raise FetchFailed(
+                        f"{artefact.filename} of {model.title} could not be downloaded: {where} does not serve "
+                        f"{place.path} at {place.revision[:12]} ({type(exc).__name__}: {exc}). That is a fault in "
+                        f"this app's list of files, not in your connection; with a copy of the file, install it "
+                        f"with `pipelines ancestry install-artefact {model.id} PATH`."
+                    ) from exc
                 raise FetchFailed(
-                    f"{artefact.filename} of {model.title} could not be downloaded from "
-                    f"https://huggingface.co/datasets/{place.repo_id} ({type(exc).__name__}: {exc}). Try again when "
-                    f"this machine is online, or install a copy with `pipelines ancestry install-artefact {model.id} PATH`."
+                    f"{artefact.filename} of {model.title} could not be downloaded from {where} "
+                    f"({type(exc).__name__}: {exc}). Try again when this machine is online, or install a copy with "
+                    f"`pipelines ancestry install-artefact {model.id} PATH`."
                 ) from exc
             size, found = partial.stat().st_size, sha256_of(partial)
             if (size, found) != (artefact.size_bytes, artefact.sha256):

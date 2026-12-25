@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
 
+import numpy as np
 from eliot import start_action
 
 from just_dna_pipelines.ancestry import ancient, fine, mixture
@@ -23,6 +24,7 @@ from just_dna_pipelines.ancestry.artefacts import (
     is_installed,
     not_installed_reason,
     verified_path,
+    with_required_models,
 )
 from just_dna_pipelines.ancestry.models import (
     ANCIENT_EDGE_NOTE,
@@ -30,6 +32,7 @@ from just_dna_pipelines.ancestry.models import (
     ANCIENT_OUTSIDE_REASON,
     ANCIENT_READING,
     BROAD_GROUPS,
+    GNOMAD_REGIONS,
     FINE_POPULATION,
     GNOMAD_MIXTURE,
     MIXTURE_READING,
@@ -51,6 +54,20 @@ BOOTSTRAP_REPLICATES = 100
 #: Below this many markers read, no mixture is given. Chosen, not measured: the simulations and both real
 #: genomes read 120,000 markers or more, and nothing is known of the estimate's error on a few thousand.
 MIN_MIXTURE_MARKERS = 5_000
+#: The ancient mixture's European gate (docs/ANCESTRY.md, "The European gate"; measured with
+#: `scripts/ancestry/european_gate_measure.py` on 254 present-day Europeans read from whole genomes and on
+#: simulated children, grandchildren and great-grandchildren of a European and a person of 29 other groups).
+#: gnomAD's groups that are not European or next to Europe: the sample's shares of these may sum to at most
+#: `MAX_OUTSIDE_EUROPE_SHARE`. The largest sum among the Europeans was 0.123 (a Russian; gnomAD has no eastern
+#: European group and reads Russians as 3 to 12 % East Asian-like), the smallest among children of a European
+#: and an African, East Asian, South Asian, Oceanian or Indigenous American person 0.35, among their
+#: grandchildren 0.16.
+OUTSIDE_EUROPE_GROUPS: tuple[str, ...] = ("afr", "amr", "eas", "sas")
+MAX_OUTSIDE_EUROPE_SHARE: float = 0.13
+#: gnomAD's Middle Eastern group is next to Europe: southern Europeans carry up to 0.27 of it (Sardinians,
+#: Tuscans), children of a European and a Druze or Bedouin person 0.33 or more. Above this, no answer.
+NEAR_EUROPE_GROUP: str = "mid"
+MAX_NEAR_EUROPE_SHARE: float = 0.30
 #: Below this many sites read, no ancient mixture is given. Chosen, not measured: the fewest sites the model
 #: was measured on is about 92,000 (array-genotyped people), and its distance check is not known on fewer.
 MIN_ANCIENT_SITES = 50_000
@@ -143,6 +160,35 @@ def run_fine_population(sample_dir: Path, intervals: bool) -> Outcome:
     return Outcome("computed", result=fine_result(prediction, dosage, model.distance_threshold))
 
 
+def coarse_shares(model: AncestryModel, estimate: mixture.Estimate) -> list[dict[str, Any]]:
+    """The mixture's continental view, largest first: the groups that share a `region` in the registry added
+    into one entry, every group without a region an entry of its own.
+
+    A summed entry's interval is the 2.5th and 97.5th percentile of the bootstrap draws summed per draw. Adding
+    the groups' own interval ends would be too wide: within one continent a draw that gives one group more
+    gives another less, and the sum moves far less than its parts.
+    """
+    region_of = {group.id: group.region for group in model.groups}
+    named = {group.id: group for group in (*GNOMAD_REGIONS, *model.groups)}
+    members: dict[str, list[int]] = {}
+    for index, group in enumerate(estimate.groups):
+        members.setdefault(region_of.get(group) or group, []).append(index)
+    draws = estimate.bootstrap_draws
+    entries = []
+    for key, indexes in members.items():
+        low = high = None
+        if draws is not None:
+            summed = draws[:, indexes].sum(axis=1)
+            low, high = round(float(np.quantile(summed, 0.025)), 4), round(float(np.quantile(summed, 0.975)), 4)
+        entries.append({
+            "id": key, "name": named[key].name if key in named else key,
+            "short_name": named[key].short_name if key in named else key,
+            "share": round(sum(estimate.proportions[i] for i in indexes), 4), "low": low, "high": high,
+            "members": [estimate.groups[i] for i in indexes],
+        })
+    return sorted(entries, key=lambda row: (-row["share"], row["id"]))
+
+
 def mixture_result(found: mixture.SampleEstimate) -> dict[str, Any]:
     """A mixture as the result a reader is served, largest share first."""
     estimate = found.estimate
@@ -159,6 +205,7 @@ def mixture_result(found: mixture.SampleEstimate) -> dict[str, Any]:
     status = found.marker_status
     return {
         "shares": shares,
+        "coarse_shares": coarse_shares(GNOMAD_MIXTURE, estimate),
         "markers": {
             "in_table": found.markers_in_table, "used": estimate.markers_used, "called": status.get("called", 0),
             "restored": status.get("restored", 0), "absent": status.get("absent", 0),
@@ -227,9 +274,71 @@ def ancient_result(found: ancient.SampleEstimate) -> dict[str, Any]:
         "fit": found.verdict,
         "distance": round(fit.distance, 4),
         "distance_limit": ancient.DISTANCE_LIMIT,
+        "heterozygosity_excess": round(fit.het_excess, 4),
         "note": " ".join(notes),
         "reading": ANCIENT_READING,
     }
+
+
+@dataclass(frozen=True)
+class EuropeanGate:
+    """Whether the ancient mixture may answer for a sample, by the gnomAD mixture's stored answer for it."""
+
+    passed: bool
+    reason: str = ""
+    result: Optional[dict[str, Any]] = None
+
+
+def european_gate(sample_dir: Path) -> EuropeanGate:
+    """The ancient mixture's second gate, independent of its own fit: the sample's current `gnomad_mixture`
+    answer must read it as European.
+
+    The model's own distance cannot see a person whose parents come from two populations
+    (`ancient.distance_from_model`), so a child of a European and an East Asian parent passed it and was served
+    three shares. The gnomAD mixture reads such a person as half of each, whoever their parents are. The gate
+    passes when the shares of gnomAD's groups from outside Europe and its neighbourhood (`OUTSIDE_EUROPE_GROUPS`)
+    sum to at most `MAX_OUTSIDE_EUROPE_SHARE` and its Middle Eastern share is at most `MAX_NEAR_EUROPE_SHARE`.
+    Without a current gnomAD answer read with absent positions restored, nothing is known and nothing is
+    given: the reason names the model to run first. **It is not complete**: it cannot refuse a grandchild of a
+    Middle Eastern or Caucasian person without refusing Sardinians, nor one of a Puerto Rican without refusing
+    Russians; the model's caveats say so.
+    """
+    gnomad = get_model(GNOMAD_MIXTURE.id)
+    record = read_records(sample_dir).get(gnomad.id)
+    key = normalized_key(sample_dir)
+    if record is None or not is_current(record, gnomad, key) or record.status != "computed" or not record.result:
+        why = "has no answer for this file yet" if record is None or not is_current(record, gnomad, key) else (
+            f"gave no answer for this file ({record.reason})")
+        return EuropeanGate(False, (
+            f"This model answers only for a genome that \"{gnomad.title}\" (`{gnomad.id}`) reads as European, "
+            f"and that model {why}. Run `{gnomad.id}` first."))
+    shares = {row["group"]: float(row["share"]) for row in record.result.get("shares", [])}
+    outside = {group: shares.get(group, 0.0) for group in OUTSIDE_EUROPE_GROUPS}
+    total = sum(outside.values())
+    near = shares.get(NEAR_EUROPE_GROUP, 0.0)
+    result = {"model": gnomad.id, "model_version": record.model_version, "outside_europe_share": round(total, 4),
+              "limit": MAX_OUTSIDE_EUROPE_SHARE, "groups": list(OUTSIDE_EUROPE_GROUPS),
+              "near_europe_share": round(near, 4), "near_europe_limit": MAX_NEAR_EUROPE_SHARE,
+              "near_europe_group": NEAR_EUROPE_GROUP}
+    if record.result.get("absent_read_as") != "restore":
+        return EuropeanGate(False, (
+            f"This model answers only for a genome that \"{gnomad.title}\" reads as European, and for this file "
+            "that model could read only the positions the file lists, which is not enough to say so."), result)
+    why = ("its three sources cannot describe that part, and its own check does not notice a person whose parents "
+           "have different ancestries.")
+    if total > MAX_OUTSIDE_EUROPE_SHARE:
+        named = ", ".join(f"{group_short_name(gnomad, g)} {s:.0%}" for g, s in sorted(outside.items(), key=lambda i: -i[1])
+                          if s >= 0.005)
+        return EuropeanGate(False, (
+            f"This model describes European ancestry only. \"{gnomad.title}\" reads {total:.0%} of this genome "
+            f"as like groups from outside Europe ({named}), and this model answers up to "
+            f"{MAX_OUTSIDE_EUROPE_SHARE:.0%}: {why}"), result)
+    if near > MAX_NEAR_EUROPE_SHARE:
+        return EuropeanGate(False, (
+            f"This model describes European ancestry only. \"{gnomad.title}\" reads {near:.0%} of this genome "
+            f"as like its {group_short_name(gnomad, NEAR_EUROPE_GROUP)} group, and this model answers up to "
+            f"{MAX_NEAR_EUROPE_SHARE:.0%} (southern Europeans reach 27 %): {why}"), result)
+    return EuropeanGate(True, result=result)
 
 
 def run_ancient_mixture(sample_dir: Path, intervals: bool) -> Outcome:
@@ -240,6 +349,9 @@ def run_ancient_mixture(sample_dir: Path, intervals: bool) -> Outcome:
     genome lies ``outside`` the model: the shares are then not served, only the fit and its distance.
     """
     panel = verified_path(ANCIENT_MIXTURE, ANCIENT_MIXTURE.artefacts[0])
+    gate = european_gate(sample_dir)
+    if not gate.passed:
+        return Outcome("not_assessed", gate.reason, None if gate.result is None else {"gate": gate.result})
     found = ancient.estimate_sample(panel, sample_dir / NORMALIZED_PARQUET_NAME, min_sites=MIN_ANCIENT_SITES)
     if not found.restoration_enabled:
         return Outcome("not_assessed", (
@@ -256,9 +368,10 @@ def run_ancient_mixture(sample_dir: Path, intervals: bool) -> Outcome:
             f"{ANCIENT_OUTSIDE_REASON} (Distance from the model {found.fit.distance:.3f}; shares are given up to "
             f"{ancient.DISTANCE_LIMIT}.)",
             {"fit": "outside", "distance": round(found.fit.distance, 4), "distance_limit": ancient.DISTANCE_LIMIT,
-             "markers": ancient_markers(found)},
+             "heterozygosity_excess": round(found.fit.het_excess, 4), "markers": ancient_markers(found),
+             "gate": gate.result},
         )
-    return Outcome("computed", result=ancient_result(found))
+    return Outcome("computed", result={**ancient_result(found), "gate": gate.result})
 
 
 RUNNERS: dict[str, Runner] = {
@@ -287,7 +400,9 @@ def run_models(
     runners: Optional[dict[str, Runner]] = None,
     fetch_missing: bool = False,
 ) -> list[ModelRecord]:
-    """Each named model's record for the sample in `sample_dir` (every registered model when none is named).
+    """Each named model's record for the sample in `sample_dir` (every registered model when none is named),
+    and before each the record of every model it reads the answer of (`with_required_models`): asking for the
+    ancient mixture alone also computes, or reuses, the gnomAD mixture.
 
     `species` is the sample's species as its details give it (None reads as human, as everywhere) and
     `declared_build` the build its form names; a sample of a species ancestry is not offered for, or on a
@@ -305,7 +420,7 @@ def run_models(
     Raises `UnknownModel` for an id that is not registered and `FileNotFoundError` when the sample has no
     normalized parquet.
     """
-    models = [get_model(model_id) for model_id in (model_ids or list(MODELS))]
+    models = with_required_models([get_model(model_id) for model_id in (model_ids or list(MODELS))], fetch_missing)
     key = normalized_key(sample_dir)
     if key is None:
         raise FileNotFoundError(f"No {NORMALIZED_PARQUET_NAME} in {sample_dir}: normalize the sample first")
@@ -321,9 +436,12 @@ def run_models(
 
     stored = read_records(sample_dir)
     records: list[ModelRecord] = []
+    computed_now: set[str] = set()
     for model in models:
         kept = stored.get(model.id)
+        # An answer that read another model's answer is not reused once that other answer has been made anew.
         if (not force and kept is not None and kept.status == "computed" and is_current(kept, model, key)
+                and not (set(model.requires) & computed_now)
                 and (not intervals or model.kind != "mixture" or _has_intervals(kept.result))):
             records.append(kept)
             continue
@@ -339,7 +457,19 @@ def run_models(
         started = time.monotonic()
         with start_action(action_type="ancestry:run_model", model=model.id, sample_dir=str(sample_dir)) as action:
             try:
-                outcome = runners[model.id](sample_dir, intervals)
+                try:
+                    outcome = runners[model.id](sample_dir, intervals)
+                except ArtefactMismatch:
+                    # A file of the right size and the wrong bytes passes the listing's check and fails the
+                    # run's. A run that may download replaces it once and reads again.
+                    if not (fetch_missing and model.artefacts and all(a.published is not None for a in model.artefacts)):
+                        raise
+                    fetch(model)
+                    outcome = runners[model.id](sample_dir, intervals)
+            except FetchFailed as exc:
+                action.add_success_fields(status="not_assessed", unavailable=str(exc))
+                records.append(unstored(model, str(exc)))
+                continue
             except (NotInstalled, ArtefactMismatch, fine.PanelUnavailable, fine.ModelMismatch) as exc:
                 # What this machine lacks, not what the file is: said, and not stored.
                 action.add_success_fields(status="not_assessed", unavailable=str(exc))
@@ -352,5 +482,6 @@ def run_models(
             result=outcome.result,
         )
         write_record(sample_dir, record)
+        computed_now.add(model.id)
         records.append(record)
     return records

@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Optional
 
-from just_dna_pipelines.ancestry.models import MODELS, AncestryModel
+from just_dna_pipelines.ancestry.models import GNOMAD_MIXTURE, MODELS, AncestryModel
 from just_dna_pipelines.ancestry.results import ModelState, sample_state
 
 #: The UI's colours (`AncestryTab.tsx`, `PALETTE`), in the same order, so a page and the tab colour alike.
@@ -83,17 +83,39 @@ def distance_gauge(distance: Optional[float], threshold: Optional[float]) -> Opt
 
 #: gnomAD's three European groups, shown as one share with the three folded: the fit read a Ukrainian as 17 % "Finnish"
 #: and a Romanian as 24 % "Ashkenazi Jewish" (Anton, 2026-12-25: no fine group in the open). The new UI does the same.
-EUROPEAN_GROUPS = ("nfe", "fin", "asj")
+#: Which groups those are is the registry's (`Group.region`), as it is for the backend's `coarse_shares`.
+EUROPEAN_GROUPS = tuple(g.id for g in GNOMAD_MIXTURE.groups if g.region == "EUR")
 EUROPEAN = "eur"
+EUROPEAN_NAME = "like gnomAD's European groups together"
 
 
-def merged_shares(shares: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """The shares, largest first, with the European groups summed into one row, and that row's parts. The sum carries
-    no range: the parts' ranges do not add up."""
+def merged_shares(
+    shares: list[dict[str, Any]], coarse: Optional[list[dict[str, Any]]] = None
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The shares, largest first, with the European groups as one row, and that row's parts.
+
+    **The sum has one source: the result's own `coarse_shares`** (`ancestry.compute.coarse_shares`), whose entry of
+    several members gives the row its share and its range, taken there from the bootstrap draws summed per draw.
+    Only a result stored before that field existed (`coarse` is None) is summed here, and that sum carries no
+    range: the parts' ranges do not add up.
+    """
+    by_group = {r["group"]: r for r in shares}
+    if coarse is not None:
+        merged, parts = [], []
+        for entry in coarse:
+            members = [by_group[g] for g in entry["members"] if g in by_group]
+            if len(entry["members"]) == 1:
+                merged.extend(members)
+                continue
+            parts = sorted(members, key=lambda r: -r["share"])
+            merged.append({"group": str(entry["id"]).lower(), "name": EUROPEAN_NAME,
+                           "short": entry.get("short_name") or "European", "share": entry["share"],
+                           "low": entry.get("low"), "high": entry.get("high")})
+        return sorted(merged, key=lambda r: -r["share"]), parts
     parts = sorted((r for r in shares if r["group"] in EUROPEAN_GROUPS), key=lambda r: -r["share"])
     if not parts:
         return sorted(shares, key=lambda r: -r["share"]), []
-    whole = {"group": EUROPEAN, "name": "like gnomAD's European groups together", "short": "European",
+    whole = {"group": EUROPEAN, "name": EUROPEAN_NAME, "short": "European",
              "share": sum(r["share"] for r in parts), "low": None, "high": None}
     rest = [r for r in shares if r["group"] not in EUROPEAN_GROUPS]
     return sorted([whole, *rest], key=lambda r: -r["share"]), parts
@@ -104,7 +126,7 @@ def _ranked_groups(state: ModelState) -> list[str]:
     result = state.result or {}
     if "ranked" in result:
         return [row["label"] for row in result["ranked"]]
-    shares, _ = merged_shares(result.get("shares") or [])
+    shares, _ = merged_shares(result.get("shares") or [], result.get("coarse_shares"))
     return [row["group"] for row in shares if row["share"] > 0]
 
 
@@ -170,9 +192,9 @@ def _population_answer(result: dict[str, Any], model: AncestryModel, colours: di
 
 
 def _mixture_answer(result: dict[str, Any], model: AncestryModel, colours: dict[str, str]) -> dict[str, Any]:
-    """The reading sentence (unless the caveats already say it), the stacked bar and every share, the European
-    groups as one with its parts folded (`merged_shares`)."""
-    shares, parts = merged_shares(result.get("shares") or [])
+    """The reading sentence, always (it says what a share is not, and why, and must stand beside the shares), the
+    stacked bar and every share, the European groups as one with its parts folded (`merged_shares`)."""
+    shares, parts = merged_shares(result.get("shares") or [], result.get("coarse_shares"))
 
     def view(row: dict[str, Any], colour_of: str) -> dict[str, Any]:
         return {"name": row["name"], "short": row.get("short") or short_name(model, row["group"], row["name"]),
@@ -186,7 +208,7 @@ def _mixture_answer(result: dict[str, Any], model: AncestryModel, colours: dict[
     reading = result.get("reading") or ""
     return {
         "kind": "mixture", "muted": False,
-        "reading": "" if reading == headline(model) else reading,
+        "reading": reading,
         "unsettled": result.get("converged") is False,
         "note": result.get("note") or "",
         "rows": [r for r in rows if r["share"] >= MIN_LISTED_SHARE],
@@ -202,6 +224,7 @@ def _person_answer(state: Optional[ModelState], model: AncestryModel, colours: d
     if state is None:
         return {"status": "not_computed", "reason": ""}
     entry: dict[str, Any] = {"status": state.status, "reason": state.reason, "stale": state.stale,
+                             "stale_reason": state.stale_reason,
                              "computed_at": (state.computed_at or "")[:10]}
     if state.status == "computed" and state.result:
         entry["answer"] = (_population_answer if model.kind == "population" else _mixture_answer)(
@@ -226,8 +249,11 @@ def ancestry_models_view(people: list[tuple[str, Path, Optional[str]]]) -> list[
         view.append({
             "id": model.id, "title": model.title, "description": model.description, "kind": model.kind,
             "caveats": list(model.caveats), "headline": headline(model),
-            "other_caveats": [c for c in model.caveats if c != headline(model)], "reference": model.reference.model_dump(),
+            "reference": model.reference.model_dump(),
             "people": [{"label": label, **_person_answer(state, model, colours)}
                        for (label, _, _), state in zip(people, per_person)],
         })
+        # A mixture's reading stands in sight beside each person's shares; the fold does not say it again.
+        shown = {(p.get("answer") or {}).get("reading") for p in view[-1]["people"]} | {headline(model)}
+        view[-1]["other_caveats"] = [c for c in model.caveats if c not in shown]
     return view

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import httpx
@@ -151,12 +152,87 @@ def test_a_download_that_fails_says_why_and_leaves_no_partial_file(
     with pytest.raises(artefacts.FetchFailed, match="could not be downloaded") as failure:
         artefacts.fetch(model)
     assert error in str(failure.value) and f"https://huggingface.co/datasets/{REPO}" in str(failure.value)
-    assert "install-artefact gnomad_mixture" in str(failure.value)
+    assert "install-artefact gnomad_mixture" in str(failure.value) and "when this machine is online" in str(failure.value)
     assert folder_files(cache, model) == []
     # A path the dataset does not hold at that revision is the same kind of failure.
     hub.offline, hub.breaks_after, hub.files = False, None, {}
     with pytest.raises(artefacts.FetchFailed, match="FileNotFoundError"):
         artefacts.fetch(model)
+
+
+class NotFound(httpx.HTTPStatusError):
+    """What huggingface_hub raises for a path, revision or dataset that is not there: an HTTP error with a 404."""
+
+    def __init__(self) -> None:
+        request = httpx.Request("GET", "https://huggingface.co/x")
+        super().__init__("404 Client Error", request=request, response=httpx.Response(404, request=request))
+
+
+@pytest.mark.parametrize("missing", [FileNotFoundError("no such path"), NotFound()])
+def test_a_file_the_dataset_does_not_hold_is_not_blamed_on_the_connection(
+    cache: Path, hub: Hub, monkeypatch: pytest.MonkeyPatch, missing: Exception
+) -> None:
+    """The dataset answered: waiting for a network would never help, so the reader is not told to."""
+    model = publish(monkeypatch, hub, models.GNOMAD_MIXTURE, ("markers.parquet", CONTENT, True))
+
+    def absent(rpath: str, lpath: str) -> None:
+        raise missing
+
+    monkeypatch.setattr(hub, "get", absent)
+    with pytest.raises(artefacts.FetchFailed) as failure:
+        artefacts.fetch(model)
+    said = str(failure.value)
+    assert "does not serve gnomad_mixture/markers.parquet at 0123456789ab" in said and "not in your connection" in said
+    assert "online" not in said and "install-artefact gnomad_mixture" in said
+    hub.offline = True
+    monkeypatch.undo()
+
+
+def test_a_dead_process_s_partial_download_is_swept_by_the_next_fetch_and_a_fresh_one_is_left(
+    cache: Path, hub: Hub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = publish(monkeypatch, hub, models.GNOMAD_MIXTURE, ("markers.parquet", CONTENT, True))
+    folder = cache / "ancestry" / "gnomad_mixture"
+    folder.mkdir(parents=True)
+    old, fresh = folder / ".markers.parquet.dead.downloading", folder / ".markers.parquet.live.downloading"
+    for path in (old, fresh):
+        path.write_bytes(b"half a file")
+    long_ago = old.stat().st_mtime - artefacts.STALE_PARTIAL_SECONDS - 60
+    os.utime(old, (long_ago, long_ago))
+    artefacts.fetch(model)
+    # The fresh one may be another process's download in flight.
+    assert folder_files(cache, model) == [".markers.parquet.live.downloading", "markers.parquet"]
+
+
+def test_a_run_replaces_an_installed_file_of_the_right_size_and_the_wrong_bytes_when_it_may_download(
+    cache: Path, hub: Hub, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The listing checks the size only, so such a file reads as installed and the model's own check refuses
+    it at run time. A run that may download fetches the registered file and reads again; one that may not
+    says to install it again."""
+    model = publish(monkeypatch, hub, models.GNOMAD_MIXTURE, ("markers.parquet", CONTENT, True))
+    target = cache / "ancestry" / "gnomad_mixture" / "markers.parquet"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(TAMPERED)
+    read: list[bytes] = []
+
+    def runner(sample_dir: Path, intervals: bool) -> Outcome:
+        path = artefacts.verified_path(model, model.artefacts[0])  # what every real runner does first
+        read.append(path.read_bytes())
+        return Outcome("computed", result={"shares": []})
+
+    folder = sample_folder(tmp_path)
+    quiet = run_models(folder, ["gnomad_mixture"], runners={"gnomad_mixture": runner})[0]
+    assert quiet.status == "not_assessed" and "install it again" in quiet.reason and hub.asked == [] and read == []
+    record = run_models(folder, ["gnomad_mixture"], runners={"gnomad_mixture": runner}, fetch_missing=True)[0]
+    assert record.status == "computed" and read == [CONTENT] and target.read_bytes() == CONTENT
+    assert hub.asked == [remote("gnomad_mixture", "markers.parquet")]
+
+    # Offline, the corrupt file cannot be replaced: said, with both facts' worth of reason, and nothing stored.
+    target.write_bytes(TAMPERED)
+    hub.offline = True
+    other = run_models(sample_folder(tmp_path, "other"), ["gnomad_mixture"], runners={"gnomad_mixture": runner}, fetch_missing=True)[0]
+    assert other.status == "not_assessed" and "could not be downloaded" in other.reason and len(read) == 1
 
 
 def test_a_file_published_nowhere_is_not_fetched_and_the_model_is_not_offered(
@@ -278,10 +354,31 @@ def test_a_run_whose_download_fails_says_why_stores_nothing_and_runs_the_other_m
 def test_a_run_does_not_try_to_download_a_file_published_nowhere(
     cache: Path, hub: Hub, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    publish(monkeypatch, hub, models.ANCIENT_MIXTURE, ("panel.parquet", CONTENT, False))
-    record = run_models(sample_folder(tmp_path), ["ancient_mixture"], runners=Asked(cache).runners(), fetch_missing=True)[0]
-    assert record.status == "not_assessed" and "install-artefact ancient_mixture" in record.reason
+    publish(monkeypatch, hub, models.FINE_POPULATION, ("model.npz", CONTENT, False))
+    record = run_models(sample_folder(tmp_path), ["fine_population"], runners=Asked(cache).runners(), fetch_missing=True)[0]
+    assert record.status == "not_assessed" and "install-artefact fine_population" in record.reason
     assert hub.asked == []
+
+
+def test_a_run_downloads_the_file_of_a_model_another_one_requires(
+    cache: Path, hub: Hub, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The ancient mixture reads the gnomAD mixture's answer: asked for alone on a fresh machine, a run that
+    may download fetches the gnomAD table and runs that model first; its own file, published nowhere, is then
+    what is missing."""
+    gnomad = publish(monkeypatch, hub, models.GNOMAD_MIXTURE, ("markers.parquet", CONTENT, True))
+    publish(monkeypatch, hub, models.ANCIENT_MIXTURE, ("panel.parquet", TAMPERED, False))
+    asked = Asked(cache)
+    records = run_models(sample_folder(tmp_path), ["ancient_mixture"], runners=asked.runners(), fetch_missing=True)
+    assert [(r.model, r.status) for r in records] == [("gnomad_mixture", "computed"), ("ancient_mixture", "not_assessed")]
+    assert hub.asked == [remote("gnomad_mixture", "markers.parquet")] and artefacts.is_installed(gnomad)
+    assert "install-artefact ancient_mixture" in records[1].reason and [name for name, _ in asked.ran] == ["gnomad_mixture"]
+    # A caller that may not download adds the required model only once its file is here.
+    quiet = run_models(sample_folder(tmp_path, "other"), ["ancient_mixture"], runners=asked.runners())
+    assert [r.model for r in quiet] == ["gnomad_mixture", "ancient_mixture"]
+    (cache / "ancestry" / "gnomad_mixture" / "markers.parquet").unlink()
+    without = run_models(sample_folder(tmp_path, "third"), ["ancient_mixture"], runners=asked.runners())
+    assert [r.model for r in without] == ["ancient_mixture"] and len(hub.asked) == 1
 
 
 # --- the command -------------------------------------------------------------------------------

@@ -12,7 +12,7 @@ import pytest
 from markupsafe import escape
 
 from just_dna_pipelines.annotation import ancestry_report
-from just_dna_pipelines.ancestry.models import FINE_POPULATION, GNOMAD_MIXTURE, MODELS, SUPERPOPULATION
+from just_dna_pipelines.ancestry.models import FINE_POPULATION, GNOMAD_MIXTURE, MIXTURE_READING, MODELS, SUPERPOPULATION
 from just_dna_pipelines.ancestry.results import ModelRecord, normalized_key, write_record
 from just_dna_pipelines.annotation.ancestry_report import (
     PALETTE,
@@ -138,6 +138,39 @@ def test_the_european_groups_are_one_share_with_the_three_folded_and_other_share
     assert [r["group"] for r in parts] == ["nfe", "asj", "fin"]
     ancient = [row("steppe", 0.4), row("farmer", 0.6)]                    # a model without these groups is left alone
     assert ancestry_report.merged_shares(ancient) == (ancient[::-1], [])
+    assert set(ancestry_report.EUROPEAN_GROUPS) == {g.id for g in GNOMAD_MIXTURE.groups if g.region == "EUR"} == {"nfe", "fin", "asj"}
+
+
+def test_the_european_share_and_its_range_are_the_result_s_own_coarse_shares_when_it_has_them(tmp_path: Path) -> None:
+    """One source of the sum: the backend's `coarse_shares`, whose range comes from the bootstrap draws summed per
+    draw. The numbers here are made so that the page's own summing would say otherwise (0.91 with no range), which is
+    what a result stored without the field still gets."""
+    row = lambda group, share, low, high: {"group": group, "name": f"like gnomAD's {group} group", "share": share, "low": low, "high": high}
+    shares = [row("nfe", 0.62, 0.55, 0.70), row("asj", 0.24, 0.17, 0.30), row("mid", 0.09, 0.05, 0.13), row("fin", 0.05, 0.01, 0.09)]
+    coarse = [{"id": "EUR", "name": "the backend's long name", "short_name": "European", "share": 0.9, "low": 0.88,
+               "high": 0.93, "members": ["asj", "fin", "nfe"]},
+              {"id": "mid", "name": "like gnomAD's mid group", "short_name": "Middle Eastern", "share": 0.09, "low": 0.05,
+               "high": 0.13, "members": ["mid"]}]
+    merged, parts = ancestry_report.merged_shares(shares, coarse)
+    assert [(r["group"], r["share"], r["low"], r["high"]) for r in merged] == [("eur", 0.9, 0.88, 0.93), ("mid", 0.09, 0.05, 0.13)]
+    assert merged[0]["name"] == "like gnomAD's European groups together" and merged[0]["short"] == "European"
+    assert merged[1] is shares[2] and [r["group"] for r in parts] == ["nfe", "asj", "fin"]  # the parts are the result's rows
+    alone, _ = ancestry_report.merged_shares(shares)  # stored before the field existed: summed here, no range
+    assert (alone[0]["group"], alone[0]["low"]) == ("eur", None) and alone[0]["share"] == pytest.approx(0.91)
+
+    with_field, without = _sample(tmp_path, "new"), _sample(tmp_path, "old")
+    stored = {"shares": shares, "markers": {"in_table": 100, "used": 95}, "converged": True, "reading": MIXTURE_READING}
+    _store(with_field, GNOMAD_MIXTURE.id, {**stored, "coarse_shares": coarse})
+    _store(without, GNOMAD_MIXTURE.id, stored)
+    people = {p["label"]: p["answer"] for p in next(
+        m for m in ancestry_models_view([("New", with_field, None), ("Old", without, None)]) if m["id"] == GNOMAD_MIXTURE.id)["people"]}
+    new, old = people["New"]["rows"][0], people["Old"]["rows"][0]
+    assert (new["label"], new["share"], new["interval"]) == ("eur", 0.9, "88 % to 93 %")
+    assert (old["label"], old["interval"]) == ("eur", "") and old["share"] == pytest.approx(0.91)
+    assert new["colour"] == old["colour"] == PALETTE[0]  # one row, one colour, whichever way it was summed
+    assert [r["label"] for r in people["New"]["parts"]] == [r["label"] for r in people["Old"]["parts"]] == ["nfe", "asj", "fin"]
+    html = _page(ancestry_models=ancestry_models_view([("New", with_field, None)]))
+    assert "(88 % to 93 %)" in html and "How the European share was fitted" in html
 
 
 @pytest.mark.parametrize(("name", "short"), [
@@ -170,22 +203,49 @@ def test_the_gauge_marks_the_limit_and_clamps_a_far_dot() -> None:
 def test_a_model_s_text_folds_under_one_visible_sentence(two_people) -> None:
     for m in ancestry_models_view(two_people):
         model = MODELS[m["id"]]
-        assert m["headline"] == model.caveats[0]
-        assert m["other_caveats"] == list(model.caveats[1:])
+        assert m["headline"] == model.headline
+        assert m["other_caveats"] == [c for c in model.caveats if c != model.headline]
     html = _page(ancestry_models=ancestry_models_view(two_people))
     section = html[html.index('id="ancestry"'):]
     for model in MODELS.values():
-        visible = f'<p class="anc-headline">{escape(model.caveats[0])}</p>'
+        visible = f'<p class="anc-headline">{escape(model.headline)}</p>'
         assert section.count(visible) == 1
-        # Every other caveat sits after the visible line, inside the fold.
+        # Every caveat that is not the headline sits after the visible line, inside the fold.
         start = section.index(visible)
         fold = section[start:section.index("</details>", start)]
         assert "How this model works and its limits" in fold
-        assert all(str(escape(c)) in fold for c in model.caveats[1:])
-    # Outside its fold the mixture's line is said once, above the people, never again in a person's block.
-    mixture = section[section.index(f'<p class="anc-headline">{escape(GNOMAD_MIXTURE.caveats[0])}</p>'):]
-    people = mixture[mixture.index("</details>"):]
-    assert str(escape(GNOMAD_MIXTURE.caveats[0])) not in people
+        assert all(str(escape(c)) in fold for c in model.caveats if c != model.headline)
+
+
+def test_a_mixture_s_reading_stands_beside_every_person_s_shares_and_is_not_folded(tmp_path: Path) -> None:
+    """The sentence that says what a share is not, and why, is in sight wherever shares are: once for each
+    person, outside the fold, whatever the headline says; the fold does not repeat it."""
+    anton, livia = _sample(tmp_path, "anton"), _sample(tmp_path, "livia")
+    for folder, shares in ((anton, {"nfe": 0.8, "fin": 0.2}), (livia, {"nfe": 0.6, "asj": 0.4})):
+        _store(folder, GNOMAD_MIXTURE.id, {**_mixture(shares), "reading": MIXTURE_READING})
+    assert GNOMAD_MIXTURE.headline != MIXTURE_READING and "eight coarse groups" in MIXTURE_READING
+    view = {m["id"]: m for m in ancestry_models_view([("Anton", anton, None), ("Livia", livia, None)])}[GNOMAD_MIXTURE.id]
+    assert [p["answer"]["reading"] for p in view["people"]] == [MIXTURE_READING, MIXTURE_READING]
+    assert MIXTURE_READING not in view["other_caveats"] and view["other_caveats"] == list(GNOMAD_MIXTURE.caveats[1:])
+    html = _page(ancestry_models=ancestry_models_view([("Anton", anton, None), ("Livia", livia, None)]))
+    section = html[html.index('id="ancestry"'):]
+    mixture = section[section.index(f'<p class="anc-headline">{escape(GNOMAD_MIXTURE.headline)}</p>'):]
+    fold, people = mixture[:mixture.index("</details>")], mixture[mixture.index("</details>"):]
+    assert people.count(str(escape(MIXTURE_READING))) == 2
+    assert f"<li>{escape(MIXTURE_READING)}</li>" not in fold and "<li>" in fold  # not among the folded caveats
+
+
+def test_a_stale_answer_says_whether_the_file_or_the_model_changed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = _sample(tmp_path, "anton")
+    _store(folder, GNOMAD_MIXTURE.id, _mixture({"nfe": 1.0}))
+    people = [("Anton", folder, None)]
+    assert "anc-stale" not in _page(ancestry_models=ancestry_models_view(people)).split('id="ancestry"')[1]
+    monkeypatch.setitem(MODELS, GNOMAD_MIXTURE.id, GNOMAD_MIXTURE.model_copy(update={"version": GNOMAD_MIXTURE.version + 1}))
+    newer_model = _page(ancestry_models=ancestry_models_view(people))
+    assert "The model has changed since this was computed" in newer_model and "this file last changed" not in newer_model
+    (folder / NORMALIZED_PARQUET_NAME).write_bytes(b"PAR1 normalized again PAR1")
+    newer_file = _page(ancestry_models=ancestry_models_view(people))  # a new file is said first, whatever the model
+    assert "Computed before this file last changed" in newer_file and "The model has changed" not in newer_file
 
 
 class _Text(HTMLParser):

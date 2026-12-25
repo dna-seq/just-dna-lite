@@ -25,17 +25,20 @@ class Group(BaseModel):
     whose groups are not regions). The UI groups and colours a list by it.
 
     `short_name` is the few words a list row or a map label shows (the long `name` stays for hover and detail);
-    left out, it is the name itself. `lat` and `lon` say where the group's people were sampled, in degrees, for a
-    marker on a map; None for a group that is not a place (a continental group, gnomAD's groups, the ancient
-    sources) and for a sample collected away from the country its name describes (`FINE_COORDINATES`).
+    left out, it is the name itself. `lat` and `lon` say **where the reference people of this group were
+    sampled**, in degrees, for a marker on a map: a collection place, not where a reader's ancestors lived. None
+    for a group that is not a place (a continental group, gnomAD's groups, the ancient sources) and for a sample
+    whose collection place would read as an origin it is not (`FINE_COORDINATES`).
     """
 
     id: str
     name: str
     short_name: str = ""
     region: str | None = None
-    lat: Optional[float] = Field(None, ge=-90, le=90)
-    lon: Optional[float] = Field(None, ge=-180, le=180)
+    lat: Optional[float] = Field(None, ge=-90, le=90, description="Latitude of the place where the group's reference "
+                                 "people were sampled, in degrees; null when the group is not a place or its "
+                                 "collection place would mislead on a map")
+    lon: Optional[float] = Field(None, ge=-180, le=180, description="Longitude of that sampling place; null with `lat`")
 
     @model_validator(mode="after")
     def _short_name_defaults_to_the_name(self) -> Self:
@@ -83,15 +86,16 @@ class AncestryModel(BaseModel):
     reference: Reference
     artefacts: tuple[Artefact, ...] = ()
     caveats: tuple[str, ...] = Field(description="Plain sentences shown wherever the result is shown.")
-    headline: str = Field(description="The one sentence that stays visible when the model's text folds: one of "
-                                      "the caveats, word for word, so a page shows it once and folds the rest.")
+    headline: str = Field(description="The one short sentence that stays visible when the model's text folds. A "
+                                      "field of its own: it says a caveat in fewer words and need not be one "
+                                      "word for word. A mixture's result carries a longer `reading` beside it.")
+    requires: tuple[str, ...] = Field((), description="Models whose current answer for the sample this one reads; "
+                                                      "a run computes them first.")
 
     @model_validator(mode="after")
-    def _the_headline_is_one_of_the_caveats(self) -> Self:
+    def _the_headline_is_short(self) -> Self:
         if not self.headline or len(self.headline) > MAX_HEADLINE_CHARS:
             raise ValueError(f"{self.id}: a headline of 1 to {MAX_HEADLINE_CHARS} characters is needed")
-        if self.headline not in self.caveats:
-            raise ValueError(f"{self.id}: the headline must be one of the caveats")
         return self
 
 
@@ -239,18 +243,19 @@ FINE_SHORT_NAMES: dict[str, str] = {
 #: the International Genome Sample Resource's population table (https://www.internationalgenome.org/data-portal/population,
 #: its `latitude` and `longitude`, read 2026-12-25), which lists the 1000 Genomes sampling places and the HGDP
 #: panel's sampling coordinates; they are copied as the table gives them, also where it is coarse (it puts CLM
-#: at Bogota). Three rules where a label is not one row of that table:
+#: the Esan at Abuja and the Tuscans north of Rome). Where a label is not one row of that table as it stands:
 #: - a label merging a 1000 Genomes and an HGDP sample of one people (YRI, JPT, TSI, CDX) is the mean of the two;
 #: - CEU_GBR is GBR's place: the CEU people were sampled in Utah, which is not where the label's people live;
-#: - a sample collected in another country than the one its name describes has None, not the collection place
-#:   (GIH in Houston, ITU and STU in the United Kingdom, MXL in Los Angeles): a marker there would mislead, and
-#:   the table gives no coordinate for the place the name describes. ACB and ASW keep theirs: their names
-#:   describe the people of that place.
+#: - CLM is Medellin (6.2442, -75.5812), where the people were sampled and which the label names; the table
+#:   puts them at Bogota;
+#: - a sample whose collection place would read on a map as an origin has None: one collected in another
+#:   country than its name describes (GIH in Houston, ITU and STU in the United Kingdom, MXL in Los Angeles),
+#:   and the two diaspora samples (ACB in Barbados, ASW in the south-west of the United States).
 FINE_COORDINATES: dict[str, Optional[tuple[float, float]]] = {
-    "ACB": (13.1, -59.62), "ASW": (35.483, -97.53333), "BantuKenya": (-3.0, 37.0),
+    "ACB": None, "ASW": None, "BantuKenya": (-3.0, 37.0),
     "BantuSouthAfrica": (-25.6, 24.25), "ESN": (9.06666, 7.483333), "GWD": (13.454876, -16.579032),
     "LWK": (-1.27, 36.61), "MSL": (8.48, -13.23), "Mandenka": (12.0, -12.0), "YRI": (7.7, 4.46),
-    "CLM": (4.58333, -74.066666), "Colombian": (3.0, -68.0), "Karitiana": (-10.0, -63.0), "MXL": None,
+    "CLM": (6.2442, -75.5812), "Colombian": (3.0, -68.0), "Karitiana": (-10.0, -63.0), "MXL": None,
     "Maya": (19.0, -91.0), "PEL": (-12.04, -77.03), "PUR": (18.4, -66.1), "Pima": (29.0, -108.0),
     "Surui": (-11.0, -62.0),
     "BEB": (23.7, 90.35), "Balochi": (30.5, 66.5), "Brahui": (30.5, 66.5), "Burusho": (36.5, 74.0), "GIH": None,
@@ -282,25 +287,37 @@ FINE_POPULATIONS = {broad: tuple(_placed(group) for group in groups) for broad, 
 
 #: gnomAD v4.1's genetic-ancestry groups the mixture is fitted over. A share is "like gnomAD's group", never more.
 #: None of them is a place, so none has coordinates.
+#: `region` is set only for the three that gnomAD drew from people of European ancestry (non-Finnish European,
+#: Finnish, Ashkenazi Jewish): a result adds them into one continental entry (`coarse_shares`), because a
+#: European from a population gnomAD lacks is spread over the three and the split reads as nonsense (the
+#: maintainer, 2026-12-25: 24 % Ashkenazi, 17 % Finnish). Every other group is a continental group by itself.
 GNOMAD_GROUPS: tuple[Group, ...] = (
     Group(id="afr", name="like gnomAD's African and African American group", short_name="African / African American"),
     Group(id="amr", name="like gnomAD's Admixed American group", short_name="Admixed American"),
-    Group(id="asj", name="like gnomAD's Ashkenazi Jewish group", short_name="Ashkenazi"),
+    Group(id="asj", name="like gnomAD's Ashkenazi Jewish group", short_name="Ashkenazi", region="EUR"),
     Group(id="eas", name="like gnomAD's East Asian group", short_name="East Asian"),
-    Group(id="fin", name="like gnomAD's Finnish group", short_name="Finnish"),
+    Group(id="fin", name="like gnomAD's Finnish group", short_name="Finnish", region="EUR"),
     Group(id="mid", name="like gnomAD's Middle Eastern group", short_name="Middle Eastern"),
-    Group(id="nfe", name="like gnomAD's non-Finnish European group", short_name="Non-Finnish European"),
+    Group(id="nfe", name="like gnomAD's non-Finnish European group", short_name="Non-Finnish European", region="EUR"),
     Group(id="sas", name="like gnomAD's South Asian group", short_name="South Asian"),
 )
 
-#: The sentence every served mixture result carries (the maintainer's condition for showing it at all). It is
-#: also the model's first caveat and its headline, so it is written once.
-MIXTURE_READING = "A share is \"like gnomAD's group\" of that name, never evidence of ancestors from that group."
-#: What a share measures and why it is no more than that: the rest of what the reading used to say in one breath.
-MIXTURE_COARSE = (
-    "Each share says how much of this genome's allele frequencies fit gnomAD's group of that name best. gnomAD "
-    "has eight coarse groups, and a person from a population it lacks is fitted as a mixture of the nearest ones."
+#: What a mixture's continental entry is called when it adds several groups of one `region`.
+GNOMAD_REGIONS: tuple[Group, ...] = (
+    Group(id="EUR", name="like gnomAD's three European groups together (non-Finnish European, Finnish and "
+                         "Ashkenazi Jewish)", short_name="European", region="EUR"),
 )
+
+#: The sentence every served mixture result carries, always in sight (the maintainer's condition for showing a
+#: mixture at all): what a share is, that it is no evidence of that ancestry, and why. A reader from a population
+#: gnomAD lacks needs the reason beside the share, so it is never folded and never shortened.
+MIXTURE_READING = (
+    "Each share says how much of this genome's allele frequencies fit gnomAD's group of that name best. It is "
+    "\"like gnomAD's group\", never evidence of that ancestry: gnomAD has eight coarse groups, and a person from "
+    "a population it lacks is fitted as a mixture of the nearest ones."
+)
+#: The model's headline: the reading in fewer words.
+MIXTURE_HEADLINE = "A share means \"like gnomAD's group\", never evidence of ancestors from that group."
 
 #: The sentence a population result carries when the sample lies far from every population centre.
 NOT_CLOSE_READING = (
@@ -318,14 +335,25 @@ ANCIENT_SOURCES: tuple[Group, ...] = (
     Group(id="steppe", name="Steppe herders"),
 )
 
-#: What the shares of the ancient mixture are about. Shown with every such result; also the model's first caveat
-#: and its headline, so it is written once.
-ANCIENT_READING = "The shares describe populations of 5,000 to 9,000 years ago, not recent family."
+#: What the shares of the ancient mixture are about and how far to trust them. Shown with every such result,
+#: always in sight: the interval beside a share is only this method's own error, so the larger uncertainty is
+#: said here and not in a folded caveat.
+ANCIENT_READING = (
+    "The shares describe populations of 5,000 to 9,000 years ago, not recent family. They are rough proportions: "
+    "other published methods give shares 5 to 10 points away from these. The interval beside each share is only "
+    "this method's own error, about 3 points, and does not cover that difference."
+)
+#: The model's headline: the reading in fewer words.
+ANCIENT_HEADLINE = (
+    "Rough shares of populations of 5,000 to 9,000 years ago, not recent family; other methods differ by 5 to 10 points."
+)
 
-#: Why a genome outside the model gets no shares.
+#: Why a genome outside the model gets no shares. It says what is known, the misfit, and not a cause: a
+#: European whose parents are related, or whose file misses one heterozygous position in twenty, lands outside
+#: too (measured by the independent review, 2026-12-25).
 ANCIENT_OUTSIDE_REASON = (
-    "This model describes ancestry in Europe. Your genome is too different from any mixture of its three "
-    "sources for the numbers to mean anything."
+    "This file does not fit the model, so no shares are given. That can mean ancestry from outside Europe, "
+    "parents who are related, or a file with many missed positions; the model cannot tell which."
 )
 
 #: Shown with the shares when a source is at zero.
@@ -428,7 +456,6 @@ GNOMAD_MIXTURE = AncestryModel(
     description=(
         "Fits the genome as a mixture of eight of gnomAD v4.1's genetic-ancestry groups, from the allele "
         "frequencies gnomAD publishes for each group at 250,292 markers chosen to tell the groups apart. " + MIXTURE_READING
-        + " " + MIXTURE_COARSE
     ),
     kind="mixture",
     # 2: a file whose build nothing names reads its absent markers through the truncated likelihood, never as
@@ -453,7 +480,6 @@ GNOMAD_MIXTURE = AncestryModel(
     ),
     caveats=(
         MIXTURE_READING,
-        MIXTURE_COARSE,
         "gnomAD has no eastern or south-eastern European group. The one Romanian genome tried was fitted partly "
         "as its Ashkenazi Jewish and Middle Eastern groups, and the one Ukrainian genome partly as its Finnish "
         "group; such a share is not evidence of Ashkenazi, Middle Eastern or Finnish ancestry.",
@@ -462,7 +488,7 @@ GNOMAD_MIXTURE = AncestryModel(
         "mixture of the groups a share is recovered within about one percentage point; a real person is not "
         "such a mixture, and the optional intervals (about 10 points wide for a large share) show that.",
     ),
-    headline=MIXTURE_READING,
+    headline=MIXTURE_HEADLINE,
 )
 
 ANCIENT_MIXTURE = AncestryModel(
@@ -475,7 +501,9 @@ ANCIENT_MIXTURE = AncestryModel(
         + ANCIENT_READING
     ),
     kind="mixture",
-    version=1,
+    # 2: it answers only for a genome the gnomAD mixture reads as European (`compute.european_gate`).
+    version=2,
+    requires=("gnomad_mixture",),
     groups=ANCIENT_SOURCES,
     reference=Reference(
         name="Allen Ancient DNA Resource (AADR) v62.0: Mallick et al. 2024, Scientific Data 11:182, "
@@ -503,12 +531,15 @@ ANCIENT_MIXTURE = AncestryModel(
         "do not compare two people's shares more finely than about 5 points.",
         "It is for European ancestry only. A genome too far from every mixture of the three groups gets no "
         "shares; one with a group at zero gets them with a warning.",
-        "A person of mixed ancestry can pass the model's own check and be given shares that mean nothing for "
-        "the rest of their ancestry: the check is necessary, not sufficient.",
+        "The model's own check does not notice a person whose parents have different ancestries, so it answers "
+        "only for a genome that the mixture over gnomAD's groups reads as European. That second check refused "
+        "every simulated child and grandchild of a European and an African, East Asian or South Asian person, "
+        "but it lets through most people with one Middle Eastern or Caucasian grandparent and some with one "
+        "Latin American grandparent: for them the shares mean nothing for that part of their ancestry.",
         "This is a research result, not a measurement: it was compared with published values for 21 "
         "present-day populations and run on two real genomes.",
     ),
-    headline=ANCIENT_READING,
+    headline=ANCIENT_HEADLINE,
 )
 
 MODELS: dict[str, AncestryModel] = {

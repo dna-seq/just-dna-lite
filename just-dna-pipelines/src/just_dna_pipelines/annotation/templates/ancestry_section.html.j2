@@ -30,7 +30,7 @@
             <div class="anc-person" data-person="{{ pp.label }}">
                 {% if m.people | length > 1 %}<h4>{{ pp.label }}</h4>{% endif %}
                 {% if pp.answer %}{% set a = pp.answer %}
-                    {% if pp.stale %}<p class="anc-stale">&#9888; Computed before this file last changed: run it again for an answer about the file as it is.</p>{% endif %}
+                    {% if pp.stale %}<p class="anc-stale">&#9888; {% if pp.stale_reason == "model" %}The model has changed since this was computed: run it again for the model's answer as it is now.{% else %}Computed before this file last changed: run it again for an answer about the file as it is.{% endif %}</p>{% endif %}
                     {% if a.kind == "population" %}
                     <div class="anc-answer{% if a.muted %} anc-muted{% endif %}">
                         {% if a.fine %}<p class="anc-lead">Broad group: <strong>{{ a.broad or "not known" }}</strong>.{% if a.lead == "not_close" %} This model cannot say more about this genome.{% endif %}</p>

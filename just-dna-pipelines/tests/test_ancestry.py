@@ -154,13 +154,56 @@ def test_the_registry_names_exactly_the_merged_labels() -> None:
 
 
 def test_each_group_names_the_region_the_ui_groups_it_under() -> None:
-    """A fine population's region is its own broad group, a continental group is its own region, and gnomAD's
-    groups name none (they are not regions; the UI must not invent one for them)."""
+    """A fine population's region is its own broad group and a continental group is its own region. Of gnomAD's
+    groups only the three European ones name a region, which is what a result's continental view adds up."""
     for group in models.FINE_POPULATION.groups:
         assert group.region == models.broad_group_of(group.id)
     assert {g.region for g in models.FINE_POPULATION.groups} == {g.id for g in models.BROAD_GROUPS}
     assert [(g.id, g.region) for g in models.SUPERPOPULATION.groups] == [(g.id, g.id) for g in models.SUPERPOPULATIONS]
-    assert {g.region for g in models.GNOMAD_MIXTURE.groups} == {None}
+    # gnomAD's three European groups share a region, so a result can add them; its other groups name none.
+    assert {g.id: g.region for g in models.GNOMAD_MIXTURE.groups} == {
+        "afr": None, "amr": None, "asj": "EUR", "eas": None, "fin": "EUR", "mid": None, "nfe": "EUR", "sas": None}
+
+
+def test_the_continental_view_adds_the_groups_of_one_region_and_takes_its_interval_from_the_draws_summed() -> None:
+    """gnomAD's three European groups become one entry, every other group stays its own. The draws here move a
+    share between two European groups and leave their sum where it is, as a real bootstrap largely does: the
+    sum's interval is narrow, where adding the groups' own interval ends would be 0.38 wide."""
+    groups = [g.id for g in models.GNOMAD_MIXTURE.groups]
+    rng = np.random.default_rng(3)
+    swing = rng.uniform(-0.1, 0.1, 400)
+    column = {"nfe": 0.60 + swing, "fin": 0.20 - swing, "asj": np.full(400, 0.10), "mid": 0.06 + rng.uniform(-0.01, 0.01, 400)}
+    draws = np.stack([column.get(g, np.zeros(400)) for g in groups], axis=1)
+    draws[:, groups.index("sas")] = 1.0 - draws.sum(axis=1)
+    proportions = [0.60 if g == "nfe" else 0.20 if g == "fin" else 0.10 if g == "asj" else 0.06 if g == "mid"
+                   else 0.04 if g == "sas" else 0.0 for g in groups]
+    low, high = np.quantile(draws, 0.025, axis=0), np.quantile(draws, 0.975, axis=0)
+    estimate = mixture.Estimate(
+        groups=groups, proportions=proportions, bootstrap_low=low.tolist(), bootstrap_high=high.tolist(),
+        fisher_se=[None] * len(groups), mode="restore", markers_used=1000, log_likelihood=0.0, iterations=1,
+        converged=True, bootstrap_draws=draws)
+    coarse = compute.coarse_shares(models.GNOMAD_MIXTURE, estimate)
+    by_id = {row["id"]: row for row in coarse}
+    assert set(by_id) == {"EUR", "afr", "amr", "eas", "mid", "sas"}
+    europe = by_id["EUR"]
+    assert sorted(europe["members"]) == ["asj", "fin", "nfe"] and europe["short_name"] == "European"
+    assert europe["share"] == pytest.approx(sum(proportions[groups.index(g)] for g in europe["members"])) == pytest.approx(0.90)
+    assert sum(row["share"] for row in coarse) == pytest.approx(1.0) and coarse[0]["id"] == "EUR"  # largest first
+    summed = draws[:, [groups.index(g) for g in ("nfe", "fin", "asj")]].sum(axis=1)
+    assert (europe["low"], europe["high"]) == (pytest.approx(np.quantile(summed, 0.025), abs=1e-4),
+                                               pytest.approx(np.quantile(summed, 0.975), abs=1e-4))
+    ends_added = sum(high[groups.index(g)] - low[groups.index(g)] for g in ("nfe", "fin", "asj"))
+    assert europe["high"] - europe["low"] < 0.001 and ends_added > 0.35  # the two ways differ, and which was used
+    # A group with no region is its own entry, with its own name and interval.
+    middle = by_id["mid"]
+    assert middle["members"] == ["mid"] and middle["name"] == models.group_name(models.GNOMAD_MIXTURE, "mid")
+    assert (middle["low"], middle["high"]) == (pytest.approx(low[groups.index("mid")], abs=1e-4),
+                                               pytest.approx(high[groups.index("mid")], abs=1e-4))
+    # Without a bootstrap there are no intervals, and the sums are the same.
+    plain = compute.coarse_shares(models.GNOMAD_MIXTURE, mixture.Estimate(
+        groups=groups, proportions=proportions, bootstrap_low=[None] * 8, bootstrap_high=[None] * 8,
+        fisher_se=[None] * 8, mode="restore", markers_used=1000, log_likelihood=0.0, iterations=1, converged=True))
+    assert [(r["id"], r["share"], r["low"], r["high"]) for r in plain] == [(r["id"], r["share"], None, None) for r in coarse]
 
 
 def test_every_group_has_a_short_name_and_a_place_or_none() -> None:
@@ -181,24 +224,49 @@ def test_every_group_has_a_short_name_and_a_place_or_none() -> None:
     assert placed["superpopulation"] == placed["gnomad_mixture"] == placed["ancient_mixture"] == set()
     fine_ids = {g.id for g in models.FINE_POPULATION.groups}
     assert set(models.FINE_SHORT_NAMES) == set(models.FINE_COORDINATES) == fine_ids
-    assert fine_ids - placed["fine_population"] == {"GIH", "ITU", "STU", "MXL"}
+    # No marker where a collection place would read as an origin: samples collected in another country than
+    # their name describes, and the two diaspora samples.
+    assert fine_ids - placed["fine_population"] == {"GIH", "ITU", "STU", "MXL", "ACB", "ASW"}
+    # A label that names its city is pinned in that city, within a degree (CLM once sat at Bogota, 200 km off).
+    clm = next(g for g in models.FINE_POPULATION.groups if g.id == "CLM")
+    assert "Medellin" in clm.name and "Medellin" in clm.short_name
+    assert abs(clm.lat - 6.25) < 0.5 and abs(clm.lon + 75.56) < 0.5
+    described = models.Group.model_json_schema()["properties"]
+    assert "sampled" in described["lat"]["description"] and "sampling place" in described["lon"]["description"]
     assert models.Group(id="x", name="A name").short_name == "A name"  # left out, it is the name
     with pytest.raises(ValidationError):
         models.Group(id="x", name="x", lat=91.0, lon=0.0)
 
 
-def test_every_model_has_a_headline_that_is_one_of_its_caveats() -> None:
+def test_every_model_has_a_short_headline_of_one_sentence() -> None:
     for model in models.MODELS.values():
         assert 0 < len(model.headline) <= models.MAX_HEADLINE_CHARS, model.id
-        assert model.headline == model.caveats[0], model.id  # a page shows it once and folds the other caveats
         assert model.headline.endswith(".") and ". " not in model.headline, model.id  # one sentence
-    # A mixture's headline is the sentence that travels with every one of its results.
-    assert models.GNOMAD_MIXTURE.headline == models.MIXTURE_READING
-    assert models.ANCIENT_MIXTURE.headline == models.ANCIENT_READING
     described = models.SUPERPOPULATION.model_dump()
-    for headline in ("", "x" * (models.MAX_HEADLINE_CHARS + 1), "A sentence no caveat holds."):
+    for headline in ("", "x" * (models.MAX_HEADLINE_CHARS + 1)):
         with pytest.raises(ValidationError):
             models.AncestryModel.model_validate({**described, "headline": headline})
+
+
+def test_a_mixture_s_reading_says_what_must_stay_in_sight() -> None:
+    """The gnomAD reading keeps its reason (a reader from a population gnomAD lacks sees a share of another
+    group and needs to know why); the ancient reading says how rough the shares are, since the interval beside
+    a share is only the method's own error. Both are the model's first caveat, and each headline says the same
+    in fewer words."""
+    gnomad, ancient_text = models.MIXTURE_READING, models.ANCIENT_READING
+    for needed in ("like gnomAD's group", "never evidence of that ancestry", "eight coarse groups",
+                   "a person from a population it lacks is fitted as a mixture of the nearest ones"):
+        assert needed in gnomad, needed
+    for needed in ("5,000 to 9,000 years ago", "not recent family", "5 to 10 points", "only this method's own error"):
+        assert needed in ancient_text, needed
+    assert models.GNOMAD_MIXTURE.caveats[0] == gnomad and models.ANCIENT_MIXTURE.caveats[0] == ancient_text
+    assert "never evidence" in models.GNOMAD_MIXTURE.headline and "like gnomAD's group" in models.GNOMAD_MIXTURE.headline
+    assert "5 to 10 points" in models.ANCIENT_MIXTURE.headline and "not recent family" in models.ANCIENT_MIXTURE.headline
+    # A refusal says what is known, the misfit, and names every cause that was measured to produce it.
+    refusal = models.ANCIENT_OUTSIDE_REASON
+    assert "does not fit the model" in refusal and "too different" not in refusal
+    for cause in ("outside Europe", "parents who are related", "missed positions"):
+        assert cause in refusal, cause
 
 
 def test_a_genome_far_from_every_population_is_said_to_be_so(synthetic: Synthetic) -> None:
@@ -668,3 +736,6 @@ def test_intervals_bracket_each_share(cache: Path, tmp_path: Path, monkeypatch: 
     assert result["intervals"] is True
     for row in result["shares"]:
         assert 0.0 <= row["low"] <= row["share"] <= row["high"] <= 1.0 and row["high"] - row["low"] < 0.3
+    # Groups that name no region are each their own continental entry, with the group's own numbers.
+    assert [(r["id"], r["members"], r["share"], r["low"], r["high"]) for r in result["coarse_shares"]] == [
+        (r["group"], [r["group"]], r["share"], r["low"], r["high"]) for r in result["shares"]]

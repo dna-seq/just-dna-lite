@@ -14,7 +14,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from just_dna_pipelines.ancestry import ancient, ancient_panel, artefacts, compute, mixture, models
+from just_dna_pipelines.ancestry import ancient, ancient_panel, artefacts, compute, mixture, models, results
 from just_dna_pipelines.ancestry.compute import run_models
 from just_dna_pipelines.ancestry.models import Artefact
 from just_dna_pipelines.annotation import restoration
@@ -377,6 +377,24 @@ def write_genome(
 
 
 WHOLE_GENOME = {"assembly_label": "GRCh38", "absence_means": "weak_reference"}
+
+
+def gnomad_says(folder: Path, absent_read_as: str = "restore", version: Optional[int] = None, **shares: float) -> Path:
+    """Store a gnomAD mixture answer for the sample in `folder`, as that model's own run would: the shares
+    given, the rest as its non-Finnish European group. The ancient mixture reads it as its gate."""
+    listed = {"nfe": 1.0 - sum(shares.values()), **shares}
+    key = results.normalized_key(folder)
+    assert key is not None
+    results.write_record(folder, results.ModelRecord(
+        model="gnomad_mixture", model_version=models.MODELS["gnomad_mixture"].version if version is None else version,
+        status="computed", computed_at="2026-12-25T10:00:00+00:00", normalized_file=key,
+        result={"shares": [{"group": g, "share": s} for g, s in listed.items()], "absent_read_as": absent_read_as}))
+    return folder
+
+
+def european(folder: Path) -> Path:
+    """A sample the gnomAD mixture reads as wholly European."""
+    return gnomad_says(folder)
 #: A mask over the second quarter of every chromosome of the synthetic genome.
 MASK = pl.DataFrame({
     "chrom": CHROMS,
@@ -423,7 +441,7 @@ def test_a_whole_genome_file_gets_shares_with_intervals_the_fit_and_how_it_was_r
 ) -> None:
     truth = {"whg": 0.2, "farmer": 0.45, "steppe": 0.35}
     copies = world.person(list(truth.values()))
-    record = run_models(write_genome(tmp_path / "mixed", world, copies, WHOLE_GENOME), ["ancient_mixture"])[0]
+    record = run_models(european(write_genome(tmp_path / "mixed", world, copies, WHOLE_GENOME)), ["ancient_mixture"])[0]
     assert record.status == "computed", record.reason
     result = record.result
     assert [row["share"] for row in result["shares"]] == sorted((row["share"] for row in result["shares"]), reverse=True)
@@ -456,7 +474,7 @@ def test_a_genome_outside_the_model_gets_the_refusal_and_no_shares(
     tmp_path: Path, world: World, installed: models.AncestryModel
 ) -> None:
     stranger = world.rng.binomial(2, world.distant)
-    record = run_models(write_genome(tmp_path / "far", world, stranger, WHOLE_GENOME), ["ancient_mixture"])[0]
+    record = run_models(european(write_genome(tmp_path / "far", world, stranger, WHOLE_GENOME)), ["ancient_mixture"])[0]
     assert record.status == "not_assessed"
     assert record.reason.startswith(models.ANCIENT_OUTSIDE_REASON)
     assert "shares" not in record.result and record.result["fit"] == "outside"
@@ -467,7 +485,7 @@ def test_a_genome_outside_the_model_gets_the_refusal_and_no_shares(
 def test_a_genome_with_a_source_at_zero_gets_its_shares_with_the_warning(
     tmp_path: Path, world: World, installed: models.AncestryModel
 ) -> None:
-    record = run_models(write_genome(tmp_path / "edge", world, world.person([0.0, 0.55, 0.45]), WHOLE_GENOME),
+    record = run_models(european(write_genome(tmp_path / "edge", world, world.person([0.0, 0.55, 0.45]), WHOLE_GENOME)),
                         ["ancient_mixture"])[0]
     assert record.status == "computed" and record.result["fit"] == "edge"
     assert models.ANCIENT_EDGE_NOTE in record.result["note"]
@@ -485,7 +503,7 @@ def test_a_file_whose_absent_positions_cannot_be_read_gets_no_answer(
 ) -> None:
     """The gnomAD mixture falls back to the positions the file lists; here that would be the biased estimate
     without the check that the model applies, so nothing is given."""
-    folder = write_genome(tmp_path / "unreadable", world, world.person([0.2, 0.4, 0.4]), facet)
+    folder = european(write_genome(tmp_path / "unreadable", world, world.person([0.2, 0.4, 0.4]), facet))
     if facet is None:  # the build is then read from the declared one
         record = run_models(folder, ["ancient_mixture"], declared_build="GRCh38")[0]
     else:
@@ -496,7 +514,7 @@ def test_a_file_whose_absent_positions_cannot_be_read_gets_no_answer(
 
 def test_an_exome_sized_file_gets_no_answer(tmp_path: Path, world: World, installed: models.AncestryModel) -> None:
     copies = np.where(np.arange(N_SITES) < 3000, world.person([0.2, 0.4, 0.4]), 0)  # calls in one corner only
-    record = run_models(write_genome(tmp_path / "exome", world, copies, WHOLE_GENOME), ["ancient_mixture"])[0]
+    record = run_models(european(write_genome(tmp_path / "exome", world, copies, WHOLE_GENOME)), ["ancient_mixture"])[0]
     assert record.status == "not_assessed" and record.result is None
     assert "whole-genome" in record.reason
 
@@ -505,7 +523,7 @@ def test_too_few_sites_read_gets_no_answer(
     tmp_path: Path, world: World, installed: models.AncestryModel, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(compute, "MIN_ANCIENT_SITES", N_SITES)  # more than any file of this panel can show
-    record = run_models(write_genome(tmp_path / "thin", world, world.person([0.2, 0.4, 0.4]), WHOLE_GENOME),
+    record = run_models(european(write_genome(tmp_path / "thin", world, world.person([0.2, 0.4, 0.4]), WHOLE_GENOME)),
                         ["ancient_mixture"])[0]
     assert record.status == "not_assessed" and f"under {N_SITES:,}" in record.reason
 
@@ -549,7 +567,7 @@ def test_a_computed_answer_is_reused_until_the_file_or_the_model_changes_and_a_r
         return real(panel, normalized, **more)
 
     monkeypatch.setattr(ancient, "estimate_sample", counted)
-    folder = write_genome(tmp_path / "person", world, world.person([0.2, 0.4, 0.4]), WHOLE_GENOME)
+    folder = european(write_genome(tmp_path / "person", world, world.person([0.2, 0.4, 0.4]), WHOLE_GENOME))
     first = run_models(folder, ["ancient_mixture"])[0]
     assert first.status == "computed" and len(calls) == 1
     again = run_models(folder, ["ancient_mixture"], intervals=True)[0]  # it always has its intervals
@@ -560,14 +578,169 @@ def test_a_computed_answer_is_reused_until_the_file_or_the_model_changes_and_a_r
     newer = run_models(folder, ["ancient_mixture"])[0]
     assert newer.model_version == installed.version + 1 and len(calls) == 3
 
-    write_genome(folder, world, world.person([0.5, 0.3, 0.2]), WHOLE_GENOME)  # the sample is normalized again
+    european(write_genome(folder, world, world.person([0.5, 0.3, 0.2]), WHOLE_GENOME))  # the sample is normalized again
     other = run_models(folder, ["ancient_mixture"])[0]
     assert len(calls) == 4 and other.normalized_file != newer.normalized_file
     assert other.result["shares"][0]["group"] == "whg"
 
-    far = write_genome(tmp_path / "far", world, world.rng.binomial(2, world.distant), WHOLE_GENOME)
+    far = european(write_genome(tmp_path / "far", world, world.rng.binomial(2, world.distant), WHOLE_GENOME))
     for expected in (5, 6):  # a refusal is stored for the reader and asked again on the next run
         assert run_models(far, ["ancient_mixture"])[0].status == "not_assessed" and len(calls) == expected
+
+
+# --- the European gate: a second check, independent of the model's own fit ----------------------
+
+
+def test_the_model_s_own_distance_passes_a_child_of_two_populations_and_heterozygosity_sees_them(world: World) -> None:
+    """Why the gate exists. A child with one parent from a mixture of the sources and one from the distant
+    population has two alleles of different origin at every site; the distance's heterozygosity term takes the
+    parents' difference off, so the child scores far lower than a person of the distant population and lower
+    than that population mixed evenly into one. The heterozygosity statistic is what tells them apart."""
+    panel = world.panel()
+    inside_parent = world.person([0.2, 0.4, 0.4])
+    stranger = world.rng.binomial(2, world.distant)
+
+    def gamete(copies: np.ndarray) -> np.ndarray:
+        return np.where(copies == 1, world.rng.integers(0, 2, copies.shape), copies // 2)
+
+    child = gamete(inside_parent) + gamete(stranger)
+    own, _ = ancient.fit_copies(panel, inside_parent)
+    far, far_verdict = ancient.fit_copies(panel, stranger)
+    mixed, _ = ancient.fit_copies(panel, child)
+    assert far_verdict == "outside" and far.distance > 2 * ancient.DISTANCE_LIMIT
+    assert mixed.distance < far.distance / 4  # half the foreign ancestry, a quarter or less of the distance
+    assert abs(own.het_excess) < 0.02  # a mixture of the sources: as many heterozygous sites as predicted
+    assert mixed.het_excess > own.het_excess + 0.03 and mixed.het_excess > far.het_excess + 0.03  # two origins: more
+    # Parents who are related, or heterozygous sites the file misses, pull it the other way.
+    missed = np.where((inside_parent == 1) & (world.rng.random(N_SITES) < 0.1), 0, inside_parent)
+    assert ancient.fit_copies(panel, missed)[0].het_excess < own.het_excess - 0.05
+
+
+@pytest.mark.parametrize(("shares", "passes"), [
+    ({}, True),                                    # wholly gnomAD's European groups
+    ({"fin": 0.17, "asj": 0.24, "mid": 0.09}, True),  # spread over the European groups and their neighbour
+    ({"sas": 0.02, "afr": 0.02}, True),            # under the limit together
+    ({"eas": 0.12, "mid": 0.27}, True),            # as far as the reference Europeans reach on each side
+    ({"eas": 0.5}, False),                         # a child of a European and an East Asian parent
+    ({"afr": 0.25}, False),                        # a grandchild
+    ({"sas": 0.08, "amr": 0.08}, False),           # over the limit only together
+    ({"mid": 0.45}, False),                        # a child of a European and a Middle Eastern parent
+])
+def test_the_ancient_mixture_answers_only_for_a_genome_the_gnomad_mixture_reads_as_european(
+    tmp_path: Path, world: World, installed: models.AncestryModel, shares: dict[str, float], passes: bool
+) -> None:
+    folder = gnomad_says(write_genome(tmp_path / "person", world, world.person([0.2, 0.4, 0.4]), WHOLE_GENOME), **shares)
+    record = run_models(folder, ["ancient_mixture"])[0]
+    outside = sum(v for g, v in shares.items() if g in compute.OUTSIDE_EUROPE_GROUPS)
+    near = shares.get(compute.NEAR_EUROPE_GROUP, 0.0)
+    # The case is what its comment says.
+    assert (outside <= compute.MAX_OUTSIDE_EUROPE_SHARE and near <= compute.MAX_NEAR_EUROPE_SHARE) == passes
+    gate = {"model": "gnomad_mixture", "model_version": models.MODELS["gnomad_mixture"].version,
+            "outside_europe_share": round(outside, 4), "limit": compute.MAX_OUTSIDE_EUROPE_SHARE,
+            "groups": list(compute.OUTSIDE_EUROPE_GROUPS), "near_europe_share": round(near, 4),
+            "near_europe_limit": compute.MAX_NEAR_EUROPE_SHARE, "near_europe_group": compute.NEAR_EUROPE_GROUP}
+    if passes:
+        assert record.status == "computed", record.reason
+        assert record.result["gate"] == gate and record.result["shares"]
+        return
+    assert record.status == "not_assessed" and record.result == {"gate": gate}  # no shares, no fit: nothing to show
+    assert "describes European ancestry only" in record.reason
+    largest = max(shares, key=shares.get)
+    assert models.group_short_name(models.GNOMAD_MIXTURE, largest) in record.reason
+    assert f"{outside if outside > compute.MAX_OUTSIDE_EUROPE_SHARE else near:.0%}" in record.reason
+
+
+def test_without_a_current_gnomad_answer_the_ancient_mixture_gives_none_and_names_the_model_to_run(
+    tmp_path: Path, world: World, installed: models.AncestryModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing stored, an answer of an older version of that model, an answer of another normalized file, one
+    read from listed positions only, and a refusal: each is no evidence that the genome is European."""
+    asked: list[Path] = []
+    monkeypatch.setattr(ancient, "estimate_sample", lambda *a, **k: asked.append(a[1]))
+    folder = write_genome(tmp_path / "person", world, world.person([0.2, 0.4, 0.4]), WHOLE_GENOME)
+    none_stored = run_models(folder, ["ancient_mixture"])[0]
+    assert none_stored.status == "not_assessed" and none_stored.result is None
+    assert "has no answer for this file yet" in none_stored.reason and "Run `gnomad_mixture` first" in none_stored.reason
+
+    gnomad_says(folder, version=models.MODELS["gnomad_mixture"].version - 1)
+    assert "has no answer for this file yet" in run_models(folder, ["ancient_mixture"])[0].reason
+
+    gnomad_says(folder)
+    write_genome(folder, world, world.person([0.3, 0.3, 0.4]), WHOLE_GENOME)  # normalized again since
+    assert "has no answer for this file yet" in run_models(folder, ["ancient_mixture"])[0].reason
+
+    gnomad_says(folder, absent_read_as="truncated")
+    listed_only = run_models(folder, ["ancient_mixture"])[0]
+    assert listed_only.status == "not_assessed" and "only the positions the file lists" in listed_only.reason
+
+    key = results.normalized_key(folder)
+    results.write_record(folder, results.ModelRecord(
+        model="gnomad_mixture", model_version=models.MODELS["gnomad_mixture"].version, status="not_assessed",
+        reason="too few markers", computed_at="2026-12-25T10:00:00+00:00", normalized_file=key))
+    refused = run_models(folder, ["ancient_mixture"])[0]
+    assert "gave no answer for this file (too few markers)" in refused.reason
+    assert asked == []  # the model itself never ran
+
+
+def test_a_run_of_the_ancient_mixture_computes_the_gnomad_mixture_first_and_reads_its_new_answer(
+    tmp_path: Path, world: World, installed: models.AncestryModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Asked for alone, the ancient mixture has the model it reads run before it; asked for in the other
+    order, the order is put right. When that model's answer is made anew, a stored ancient answer that read
+    the old one is not reused."""
+    table = tmp_path / "markers.parquet"
+    table.write_bytes(b"stand-in")
+    artefact = Artefact(filename=table.name, size_bytes=table.stat().st_size, sha256=artefacts.sha256_of(table), description="test")
+    gnomad = models.GNOMAD_MIXTURE.model_copy(update={"artefacts": (artefact,)})
+    monkeypatch.setitem(models.MODELS, gnomad.id, gnomad)
+    artefacts.install_artefact(gnomad, table)
+    ran: list[str] = []
+    east_asian = {"share": 0.0}
+
+    def gnomad_runner(sample_dir: Path, intervals: bool) -> compute.Outcome:
+        ran.append("gnomad_mixture")
+        return compute.Outcome("computed", result={
+            "shares": [{"group": "nfe", "share": 1.0 - east_asian["share"]}, {"group": "eas", "share": east_asian["share"]}],
+            "absent_read_as": "restore"})
+
+    def ancient_runner(sample_dir: Path, intervals: bool) -> compute.Outcome:
+        ran.append("ancient_mixture")
+        return compute.run_ancient_mixture(sample_dir, intervals)
+
+    runners = {"gnomad_mixture": gnomad_runner, "ancient_mixture": ancient_runner}
+    folder = write_genome(tmp_path / "person", world, world.person([0.2, 0.4, 0.4]), WHOLE_GENOME)
+    records = run_models(folder, ["ancient_mixture"], runners=runners)
+    assert [r.model for r in records] == ran == ["gnomad_mixture", "ancient_mixture"]
+    assert [r.status for r in records] == ["computed", "computed"]
+    assert [r.model for r in run_models(folder, ["ancient_mixture", "gnomad_mixture"], runners=runners)] == [
+        "gnomad_mixture", "ancient_mixture"]
+    assert len(ran) == 2  # both reused
+
+    east_asian["share"] = 0.5  # that model now answers otherwise (forced here; a new version does the same)
+    again = run_models(folder, ["gnomad_mixture"], runners=runners, force=True)
+    assert [r.model for r in again] == ["gnomad_mixture"]
+    both = run_models(folder, ["ancient_mixture", "gnomad_mixture"], runners=runners, force=True)
+    assert [r.status for r in both] == ["computed", "not_assessed"] and "describes European ancestry only" in both[1].reason
+    # Reuse: the gnomAD answer recomputed in this very call invalidates the ancient answer stored before it.
+    east_asian["share"] = 0.0
+    run_models(folder, ["ancient_mixture"], runners=runners, force=True)
+    east_asian["share"] = 0.5
+    ran.clear()
+    monkeypatch.setitem(models.MODELS, gnomad.id, gnomad.model_copy(update={"version": gnomad.version + 1}))
+    mixed = run_models(folder, ["ancient_mixture"], runners=runners)
+    assert ran == ["gnomad_mixture", "ancient_mixture"] and [r.status for r in mixed] == ["computed", "not_assessed"]
+
+
+def test_a_required_model_this_machine_cannot_run_is_not_added_and_the_gate_says_so(
+    tmp_path: Path, world: World, installed: models.AncestryModel, cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    unpublished = models.GNOMAD_MIXTURE.model_copy(update={"artefacts": tuple(
+        a.model_copy(update={"published": None}) for a in models.GNOMAD_MIXTURE.artefacts)})
+    monkeypatch.setitem(models.MODELS, unpublished.id, unpublished)
+    folder = write_genome(tmp_path / "person", world, world.person([0.2, 0.4, 0.4]), WHOLE_GENOME)
+    records = run_models(folder, ["ancient_mixture"], fetch_missing=True)
+    assert [r.model for r in records] == ["ancient_mixture"]
+    assert records[0].status == "not_assessed" and "Run `gnomad_mixture` first" in records[0].reason
 
 
 # --- the hard-region rule of both mixtures ------------------------------------------------------
