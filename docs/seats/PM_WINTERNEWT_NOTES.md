@@ -12,8 +12,11 @@ side's lead builds the adoption.
 - **The adoption is split, agreed on #59** (654978211): the other side's lead builds format rows 1 to 4 and 11 and registry 1,
   2, 4, under review there until 20:00 CET; lead-winternewt has #58, format 14 and 17, registry 6, the check on the moved
   stores and a second read of `review/format-0.14-code`. If the review fails the reader, row 11 closes as "refused with reason".
-- Asked of the other side (654977346): merge when the registry posts that both servers serve 0.44, not at 03:00 by the clock;
-  push the code read-only; send the verdict. If they land earlier, the 0.13 fallback is main's commit just before theirs.
+- The other side merges when the registry posts that both servers serve 0.44, not by the clock (654978379), relocks after #58,
+  and sends commit and test per row with the landing. If the stores slip, main stays on 0.13 and that is the fallback.
+- **This seat's read of their code** (3c1d09c) went to them for the 20:00 verdict: merged with main, a dog module is refused on
+  its own build (row 4, ran on the merged `species.py`); an open-position row that cannot be read is only logged (row 11, read
+  only). Before closing rows 4 and 11, check both were answered.
 - Conditions 1 to 7 met on 0.13 (#54 and #55 run again by this seat on 2dcdb1d).
 - 8, [#58](https://github.com/dna-seq/just-dna-lite/issues/58): just-prs 0.12.6 is on PyPI, so it can land.
 - 9, the ledger rows needed on the day; 10, a first start against the moved stores and the installers tried again.
