@@ -31,8 +31,10 @@ side's lead builds the adoption.
 - **Asked of the registry** (654975698) and promised (654976076): a post when both servers have switched, when the sweep is done, or if it slips.
 - **The person's part comes once, when 8 to 10 are met**: publish or not, the Windows try, who has a Mac. On the desk if
   they are away. Until then nothing of it is asked.
-- Known limits, not conditions: [#52](https://github.com/dna-seq/just-dna-lite/issues/52) (drug_response 0.1.2,
-  statin_response 0.3.0). just-dna-curation has it from both sides, asked to publish before the stores move to 0.14.
+- Known limits, not conditions: [#52](https://github.com/dna-seq/just-dna-lite/issues/52): its drug_response half is fixed in 0.1.3 (tried
+  2026-12-25), its statin_response 0.3.0 half is not. [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result though the pairs'
+  texts differ) and [#61](https://github.com/dna-seq/just-dna-lite/issues/61) (a haplotype row without `ref`) are this seat's, unclaimed.
+- Their lead calls main final by 22:00 CET on the 25th and lands at the stores' switch; the merged branch's rehearsal passed (655042289).
 - Ancestry stays out of the notes unless the first-run download lands before the cut (654868858).
 - Proposed, not a condition, unclaimed: installing the newest module version an older app can read. It waits on
   just-dna-registry serving old manifests as published (asked, 654906410).
@@ -41,8 +43,8 @@ side's lead builds the adoption.
 
 `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`, complete against the final notes (2026-12-25). Each open
 row is closed with the lead's commit and test. Largest of the rows not needed on the day: 6 (`meta_rules.parquet`). The
-fourth probe, at the releases, found no upstream fault. **In flight:** the trial that sizes format rows 8 and 18 (does our caller name a
-pair inside one of upstream's ambiguity groups?), a subagent's, scripts in this session's scratchpad `row8/`; if it is lost, start it again.
+fourth probe, at the releases, found no upstream fault. Rows 8, 9 and 18 were sized 2026-12-25 by a trial and
+are closed. Row 10 is the leads' to decide.
 lead-winternewt read the other side's branch (`bump/format-0.14`, 6f95521) and sent four points (655037561), one on row 11: an open
 row at an indel-anchored position is skipped, not withheld. Look for all four in the landing.
 
@@ -63,8 +65,8 @@ row at an indel-anchored position is skipped, not withheld. Look for all four in
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 
 First pass, 2026-12-25: ten items in `docs/ROADMAP.md`, each with an owner, all the other side's. Their lead dated its six the same
-day (496ae5c: RM17, 22, 23, 24, 25, 29). **Still without a date:** RM14, RM19 and RM20 (report-ui-builder) and RM6 (correspondence); asked once
-through the secretary, answers after the release. First dates to check: RM22 and part of RM23 on 26 December, RM17 on the 27th. RM19 is parked without anyone named to check its condition. Also mine now: ownership questions (D407).
+day (496ae5c: RM17, 22, 23, 24, 25, 29). RM14, RM19 and RM20 were dated in 8b4e725. **Still without a date:** RM6 (correspondence; their lead passed the ask on).
+ First dates to check: RM22 and part of RM23 on 26 December, RM17 on the 27th. RM19 is checked by report-ui-builder at each format release. Also mine now: ownership questions (D407).
 
 october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan the release's checks around it.
 

@@ -1,4 +1,4 @@
-**just-dna-lite: where it stands** (updated 2026-12-25, 17:15 CET)
+**just-dna-lite: where it stands** (updated 2026-12-25, 17:30 CET)
 
 just-dna-lite reads a person's genome file on their own computer and writes a report in plain words. The version people can download is 0.3.26, from October. The next one, 0.3.27, is being finished and is not published yet.
 
@@ -7,10 +7,11 @@ just-dna-lite reads a person's genome file on their own computer and writes a re
 - ✅ **23andMe and AncestryDNA files are read** (on `main`). Such a file tests about 600,000 places, so the report knows nothing about any other place, and most polygenic scores get no percentile from it.
 - ✅ **The app estimates how two people are related from their files** (on `main`, new interface only) and compares that with the family labels you gave them. It is not a paternity test.
 - ✅ **The installers for Windows and both kinds of Mac were installed, started and updated over existing data on GitHub's own machines.** `main` has changed since, so they are built and tried again before the release. No person has opened one yet.
+- ✅ **The drug response module now names the most common reduced-function CYP2C19 result** (version 0.1.3, out today). Version 0.1.2 gave most carriers of the *2 version no result. Still open: for one rare result the statin module can state a stronger effect than the file supports.
 
 **Next**
 1. ⏳ Both module stores move to format 0.14, planned for 03:00 CET on 26 December: the store's team. Checked 16:50 CET: not moved yet.
 2. ⏳ The app moves to format 0.14 once both stores have: the lead on the other side. The code is written and has been read by a second lead.
 3. ⏳ A fresh install tried against the moved stores, and the installers built and tried again: lead-winternewt, after 2.
 4. ⏳ Publish 0.3.27 or not: an owner, asked once 1 to 3 are done.
-5. ⏳ Finer ancestry, more checks of the modules against real data, and prediction models: rough dates from 26 December to 5 January, on the [roadmap](https://github.com/dna-seq/just-dna-lite/blob/main/docs/ROADMAP.md).
+5. ⏳ The other plan items: rough dates from 26 December to 8 January, or what holds each one up, on the [roadmap](https://github.com/dna-seq/just-dna-lite/blob/main/docs/ROADMAP.md).
