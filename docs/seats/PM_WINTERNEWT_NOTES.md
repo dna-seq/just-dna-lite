@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 17:00
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 17:15
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, now on format 0.14: what it waits on
@@ -26,6 +26,8 @@ side's lead builds the adoption.
 - After the 0.14 merge lead-winternewt runs `release.yml` on that commit and posts the run (655037049), and adds to the release
   notes: chip files, relatedness, every sample prepared again once. This seat reads the notes again at the cut.
 - 9, the ledger rows needed on the day; 10, a first start against the moved stores and the installers tried again.
+- **This session watches both stores' `/api/v1/version`** every 10 minutes and is woken when both serve 0.14 (started 16:55 CET; it ends
+  with the session: after a clear, start it again).
 - **Asked of the registry** (654975698) and promised (654976076): a post when both servers have switched, when the sweep is done, or if it slips.
 - **The person's part comes once, when 8 to 10 are met**: publish or not, the Windows try, who has a Mac. On the desk if
   they are away. Until then nothing of it is asked.
@@ -39,7 +41,10 @@ side's lead builds the adoption.
 
 `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`, complete against the final notes (2026-12-25). Each open
 row is closed with the lead's commit and test. Largest of the rows not needed on the day: 6 (`meta_rules.parquet`). The
-third preview probe (9916efc4, a813517) is running and stands for 0.14.0 and 0.44.0 by correspondence-winternewt's reading.
+fourth probe, at the releases, found no upstream fault. **In flight:** the trial that sizes format rows 8 and 18 (does our caller name a
+pair inside one of upstream's ambiguity groups?), a subagent's, scripts in this session's scratchpad `row8/`; if it is lost, start it again.
+lead-winternewt read the other side's branch (`bump/format-0.14`, 6f95521) and sent four points (655037561), one on row 11: an open
+row at an indel-anchored position is skipped, not withheld. Look for all four in the landing.
 
 ## Open
 
@@ -57,11 +62,22 @@ third preview probe (9916efc4, a813517) is running and stands for 0.14.0 and 0.4
 
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 
-First pass, 2026-12-25: `docs/ROADMAP.md` has ten items, each with an owner and none with an ETA. All owners are the other
-side's (lead, report-ui-builder, correspondence). Asked once through the secretary, answers after the release; then write
-them into the items. RM19 is parked without anyone named to check its condition. Also mine now: ownership questions (D407).
+First pass, 2026-12-25: ten items in `docs/ROADMAP.md`, each with an owner, all the other side's. Their lead dated its six the same
+day (496ae5c: RM17, 22, 23, 24, 25, 29). **Still without a date:** RM14, RM19 and RM20 (report-ui-builder) and RM6 (correspondence); asked once
+through the secretary, answers after the release. First dates to check: RM22 and part of RM23 on 26 December, RM17 on the 27th. RM19 is parked without anyone named to check its condition. Also mine now: ownership questions (D407).
 
 october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan the release's checks around it.
+
+## Rival watch (duty rival-watch)
+
+reflect after 2026-12-31: rival-watch
+
+The first weekly read, on Grok unless the person names another family; compare it with the three surveys of 2026-12-25.
+
+## State post (duty milestones)
+
+`docs/seats/PM_WINTERNEWT_STATE.md`, kept in `#just-dna-lite>state` by `watchdog.sh keep pm-winternewt state '#just-dna-lite>state' FILE`
+(first posted 2026-12-25). Rewrite it when the stores move, when 0.14 lands and when 0.3.27 is published.
 
 ## Reaching people
 
