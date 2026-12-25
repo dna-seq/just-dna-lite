@@ -32,7 +32,8 @@ export function placesOf(model: AncestryModel): Place[] {
   }));
 }
 
-/** Where the panel's populations were sampled, with one person's nearest ones coloured and sized by probability
+/** Only for people whose genome is close to the panel (`AncestryTab`'s `mapped`).
+ * Where the panel's populations were sampled, with one person's nearest ones coloured and sized by probability
  * (Anton, 2026-12-24: "a nice interactive map like ancestry"). Drag to move, the buttons to zoom (the wheel stays the
  * page's own), a dot to read what each person got for it. The colours are the lists' own. */
 export function AncestryMap(props: { model: AncestryModel; people: { label: string; result: PopulationResult }[]; colours: Colours }) {
@@ -84,7 +85,6 @@ export function AncestryMap(props: { model: AncestryModel; people: { label: stri
   const topId = () => person().result.ranked.find((row) => places().some((p) => p.id === row.label))?.label;
   const labelled = () => places().filter((p) => p.id === topId() || p.id === picked());
   const pickedPlace = () => places().find((p) => p.id === picked());
-  const far = () => person().result.close_to_panel === false;
   return (
     <div class="ancestry-map">
       <div class="ancestry-map-tools">
@@ -117,7 +117,7 @@ export function AncestryMap(props: { model: AncestryModel; people: { label: stri
                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPicked(picked() === p.id ? null : p.id); } }}>
                 <title>{words()}</title>
                 <circle cx={p.x} cy={p.y} r={Math.max(radius(c()), 8 * unit())} fill="transparent" />
-                <circle cx={p.x} cy={p.y} r={radius(c())} fill={c() > 0 ? props.colours(p.id) : "#8b979c"} fill-opacity={c() > 0 ? (far() ? 0.55 : 0.85) : 0.6}
+                <circle cx={p.x} cy={p.y} r={radius(c())} fill={c() > 0 ? props.colours(p.id) : "#8b979c"} fill-opacity={c() > 0 ? 0.85 : 0.6}
                         stroke={picked() === p.id ? "#1b1c1d" : "#fff"} stroke-width={(picked() === p.id ? 2.5 : 1) * unit()} />
               </g>
             );
@@ -144,7 +144,6 @@ export function AncestryMap(props: { model: AncestryModel; people: { label: stri
         </Show>
       </div>
       <p class="muted ancestry-map-note">
-        <Show when={far()}>{person().label} is not close to any population in the panel, so the coloured dots are only the nearest ones. </Show>
         A dot is where a population's people were sampled, not where this person's ancestors lived. A larger dot is a higher probability; grey dots are the panel's other populations.
         <Show when={unplaced().length}>{" "}Not on the map, because no sampling place is given: {unplaced().map((row) => `${shortName(props.model, row.label, row.name)} (${percent(row.probability)})`).join(", ")}.</Show>
       </p>

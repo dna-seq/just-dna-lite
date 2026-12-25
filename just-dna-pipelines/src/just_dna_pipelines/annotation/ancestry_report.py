@@ -42,15 +42,6 @@ def percent_words(x: float) -> str:
     return f"{round(p)} %"
 
 
-def rest_of_note(note: str, lead: str) -> str:
-    """The note without an opening that restates the bold line above it, as the tab's `restOfNote` does ("This genome
-    is not close to any population in the panel: it lies further..." reads "It lies further...")."""
-    head, sep, rest = note.partition(": ")
-    if sep and lead.lower() in head.lower():
-        return rest[:1].upper() + rest[1:]
-    return note
-
-
 def short_name(model: AncestryModel, group_id: str, name: str) -> str:
     """The name a list shows, as the tab's `shortName`: the model's `short_name` for the group where it states one,
     else the name before its first bracket; the whole name goes on hover."""
@@ -110,10 +101,20 @@ def model_colours(states: list[Optional[ModelState]]) -> dict[str, str]:
     return colours
 
 
+#: What a genome outside the panel is told in place of a population; the new UI's Ancestry tab says the same.
+NOT_CLOSE_NOTE = ("Most of the world's peoples are not in the panel. This genome lies too far from every population that "
+                  "is, so naming the nearest one would point to the wrong people.")
+
+
 def _population_answer(result: dict[str, Any], model: AncestryModel, colours: dict[str, str]) -> dict[str, Any]:
-    """The lead line, the note and the nearest populations under their region."""
-    top = result.get("ranked", [])[:TOP_POPULATIONS]
+    """The lead line, the note and the nearest populations under their region.
+
+    A genome not close to the panel gets its broad group and no population at all: the panel lacks most peoples, so a
+    Ukrainian read "North-western European 92 %" and a Romanian "Tuscan 89 %" (Anton, 2026-12-25: "going to granular
+    shows users some shit"). The stored answer keeps the ranking.
+    """
     not_close = result.get("close_to_panel") is False
+    top = [] if not_close else result.get("ranked", [])[:TOP_POPULATIONS]
     unsure = result.get("close_to_panel") is None and result.get("confident") is False
     region_of = {g.id: g.region for g in model.groups}
     stated = {g["group"]: g for g in result.get("broad_groups") or []}
@@ -139,9 +140,9 @@ def _population_answer(result: dict[str, Any], model: AncestryModel, colours: di
         "closest": short_name(model, top[0]["label"], top[0]["name"]) if top else "",
         "closest_full": top[0]["name"] if top else "",
         "gauge": distance_gauge(result.get("distance"), result.get("distance_threshold")), "closest_words": percent_words(top[0]["probability"]) if top else "",
-        "note": rest_of_note(result.get("note") or "", "not close to any population") if not_close else (result.get("note") or ""),
+        "note": NOT_CLOSE_NOTE if not_close else (result.get("note") or ""),
         "broad": result.get("broad_group_name") or result.get("broad_group") or "",
-        "show_list": len(result.get("ranked", [])) > 1 or not_close or unsure,
+        "show_list": not not_close and (len(result.get("ranked", [])) > 1 or unsure),
         "show_regions": any(g["region"] for g in grouped) and len(result.get("ranked", [])) > 1,
         "regions": grouped,
         "sites": result.get("sites"),

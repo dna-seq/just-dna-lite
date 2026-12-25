@@ -17,6 +17,7 @@ from just_dna_pipelines.annotation.ancestry_report import (
     ancestry_models_view,
     distance_gauge,
     distance_words,
+    NOT_CLOSE_NOTE,
     percent_words,
     short_name,
 )
@@ -80,6 +81,9 @@ def test_every_model_is_listed_and_one_not_computed_says_so(two_people) -> None:
 
 
 def test_a_group_has_one_colour_for_everyone_assigned_as_the_answers_rank_them(two_people) -> None:
+    # Both close to the panel here: a genome that is not names no population, so it has no row to compare.
+    eur = [g.id for g in FINE_POPULATION.groups if g.region == "EUR"]
+    _store(two_people[0][1], FINE_POPULATION.id, _fine([(eur[0], 0.92), (eur[1], 0.05)], close=True))
     view = {m["id"]: m for m in ancestry_models_view(two_people)}
     mixture = view[GNOMAD_MIXTURE.id]["people"]
     colour = [{r["label"]: r["colour"] for r in p["answer"]["rows"] + p["answer"]["small"]} for p in mixture]
@@ -97,14 +101,14 @@ def test_a_group_has_one_colour_for_everyone_assigned_as_the_answers_rank_them(t
     assert shared and all(by_label[0][x] == by_label[1][x] for x in shared)
 
 
-def test_a_population_answer_not_close_is_muted_and_listed_as_nearest_under_its_region(two_people) -> None:
+def test_a_population_answer_not_close_gives_the_broad_group_and_names_no_population(two_people) -> None:
     fine = next(m for m in ancestry_models_view(two_people) if m["id"] == FINE_POPULATION.id)["people"]
     anton, livia = fine[0]["answer"], fine[1]["answer"]
     assert (anton["lead"], anton["muted"]) == ("not_close", True)
     assert (livia["lead"], livia["muted"]) == ("closest", False)
-    assert [g["name"] for g in anton["regions"]] == ["European"] and anton["regions"][0]["words"] == "95 %"
-    # The note does not repeat the bold line it stands under.
-    assert anton["note"] == "Far." and "not close" not in anton["note"].lower()
+    assert anton["broad"] == "European" and anton["note"] == NOT_CLOSE_NOTE
+    assert (anton["regions"], anton["closest"], anton["show_list"]) == ([], "", False)
+    assert [g["name"] for g in livia["regions"]] == ["European"] and livia["regions"][0]["words"] == "95 %"
 
 
 def test_a_share_under_one_percent_is_set_apart_and_every_share_is_kept(two_people) -> None:
@@ -200,7 +204,9 @@ def test_the_page_shows_each_person_s_answer_in_its_colours(two_people) -> None:
     parser.feed(html)
     text = " ".join(" ".join(parser.text).split())
     assert 'data-tab-label="Ancestry"' in html
-    assert "Not close to any population in the panel." in text and "Nearest populations" in text
+    assert "Broad group: European . This model cannot say more" in text.replace("European.", "European .")
+    # Anton's genome is not close to the panel: his nearest population, 92 %, is named nowhere on the page.
+    assert percent_words(0.92) not in text and percent_words(0.89) in text
     assert "Closest in the panel:" in text
     assert text.count("A share is like a group, never evidence of that ancestry.") == 2
     assert percent_words(0.78) in text and percent_words(0.24) in text

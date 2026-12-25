@@ -115,21 +115,14 @@ const Swatch = (props: { colour: string }) => (
   <span class="ancestry-swatch" style={{ background: props.colour }} aria-hidden="true" />
 );
 
-/** The note without an opening that restates the bold line above it ("This genome is not close to any population in
- * the panel: it lies further..." reads "It lies further..."). */
-const restOfNote = (note: string | undefined, lead: string): string => {
-  if (!note) return "";
-  const colon = note.indexOf(": ");
-  if (colon > 0 && note.slice(0, colon).toLowerCase().includes(lead.toLowerCase())) {
-    const rest = note.slice(colon + 2);
-    return rest.charAt(0).toUpperCase() + rest.slice(1);
-  }
-  return note;
-};
+/** What a genome outside the panel is told in place of a population; the HTML report says the same (`ancestry_report.NOT_CLOSE_NOTE`). */
+const NOT_CLOSE_NOTE = "Most of the world's peoples are not in the panel. This genome lies too far from every population that is, "
+  + "so naming the nearest one would point to the wrong people.";
 
 /** A population model's answer, read three ways (the lead's 654709595, from both public genomes' real results):
- * - `close_to_panel: false`: the genome lies outside every panel population. That leads, above the list; the list is
- *   headed "Nearest populations" and its probabilities are muted, since a 92 % there is no answer.
+ * - `close_to_panel: false`: the genome lies outside every panel population. Only its broad group is said, with no
+ *   population, probability or map: the panel lacks most peoples, so a Ukrainian read "North-western European 92 %" and
+ *   a Romanian "Tuscan 89 %" (Anton, 2026-12-25: "going to granular shows users some shit").
  * - `close_to_panel: true`: the first population is the answer.
  * - `close_to_panel: null` (the superpopulation model measures no distance): `confident` decides. */
 function PopulationAnswer(props: { result: PopulationResult; model: AncestryModel; colours: Colours; regionOf: (label: string) => string | null }) {
@@ -159,11 +152,8 @@ function PopulationAnswer(props: { result: PopulationResult; model: AncestryMode
     <div class={`ancestry-population${muted() ? " ancestry-muted" : ""}`}>
       <Switch>
         <Match when={notClose()}>
-          <p class="ancestry-lead ancestry-not-close"><i class="compass outline icon" aria-hidden="true" />
-            <strong>Not close to any population in the panel.</strong></p>
-          <Show when={restOfNote(r().note, "not close to any population")}>
-            <details class="ancestry-small"><summary>What this means</summary>
-              <p class="ancestry-note">{restOfNote(r().note, "not close to any population")}</p></details></Show>
+          <p class="ancestry-lead">Broad group: <strong>{broad() || "not known"}</strong>. This model cannot say more about this genome.</p>
+          <details class="ancestry-small"><summary>What this means</summary><p class="ancestry-note">{NOT_CLOSE_NOTE}</p></details>
         </Match>
         <Match when={unsure()}>
           <p class="ancestry-lead ancestry-not-close"><i class="compass outline icon" aria-hidden="true" />
@@ -179,10 +169,10 @@ function PopulationAnswer(props: { result: PopulationResult; model: AncestryMode
       <Show when={r().distance != null && r().distance_threshold}>
         <DistanceGauge distance={r().distance!} threshold={r().distance_threshold!} />
       </Show>
-      <Show when={broad() && r().ranked.length > 1}>
+      <Show when={broad() && !notClose() && r().ranked.length > 1}>
         <p class="ancestry-broad">{muted() ? "Broad group of the nearest populations" : "Broad group"}: {broad()}</p>
       </Show>
-      <Show when={r().ranked.length > 1 || muted()}>
+      <Show when={!notClose() && (r().ranked.length > 1 || muted())}>
         <h6 class="ancestry-list-head">{muted() ? "Nearest populations" : "Populations in the panel, most likely first"}</h6>
         <For each={regions()}>
           {(group) => (
@@ -376,10 +366,12 @@ function SummaryLine(props: { model: AncestryModel; answer: AncestryAnswer | und
       <Match when={props.refusal}><p class="muted">{props.refusal}</p></Match>
       <Match when={a()?.status === "computed" && a()?.result && props.model.kind === "population"}>
         <p class="ancestry-summary">
+          <Show when={pop().close_to_panel !== false} fallback={<>Broad group: <strong>{pop().broad_group_name || pop().broad_group || "not known"}</strong></>}>
           <Show when={top()}><Swatch colour={props.colours(top().label)} /></Show>
-          {pop().close_to_panel === false ? "Not close to the panel; nearest: " : pop().close_to_panel === null && pop().confident === false ? "No confident answer; most likely: " : ""}
+          {pop().close_to_panel === null && pop().confident === false ? "No confident answer; most likely: " : ""}
           <strong title={top()?.name}>{top() ? top().short_name || shortName(props.model, top().label, top().name) : "none"}</strong>
           {top() ? ` (${percent(top().probability)})` : ""}
+          </Show>
         </p>
         <Show when={pop().distance != null && pop().distance_threshold}>
           <DistanceGauge distance={pop().distance!} threshold={pop().distance_threshold!} />
@@ -440,11 +432,11 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
     });
     return modelColours(order);
   };
-  /** The people a model's map can show: those with a computed population answer, where the panel has places. */
+  /** The people a model's map can show: those whose genome is close to the panel, where the panel has places. */
   const mapped = (model: AncestryModel): { label: string; result: PopulationResult }[] =>
     model.kind !== "population" || placesOf(model).length === 0 ? [] : props.members.flatMap((member, i) => {
       const { answer, refusal } = answerOf(i, model.id);
-      return !refusal && answer?.status === "computed" && answer.result ? [{ label: member.label, result: answer.result as PopulationResult }] : [];
+      return !refusal && answer?.status === "computed" && answer.result && (answer.result as PopulationResult).close_to_panel !== false ? [{ label: member.label, result: answer.result as PopulationResult }] : [];
     });
   const runnable = () => (models() ?? []).filter(canRun)
     .filter(({ id }) => props.members.some((_, i) => {
