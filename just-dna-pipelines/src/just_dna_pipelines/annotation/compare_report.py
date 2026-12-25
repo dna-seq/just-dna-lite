@@ -398,8 +398,13 @@ def _pair_cell(gene: Optional[dict], anchor: str) -> Optional[dict]:
     plain = str(gene.get("plain") or "") if called else ""
     # Several results fit: every one of them, never the first alone (the module seat's statin review, 2026-12-25: a
     # person whose file fits "works at the usual rate" and "cannot be classed" was shown the first only).
-    fitting = [] if called else list(dict.fromkeys(
-        str(x.get("conclusion_concise") or x.get("phenotype") or "").strip() for x in lines if not x.get("not_assessable")))
+    # A pair has a row per medicine and only its own row carries the plain line, so each pair's first plain line counts.
+    plain_of: dict[tuple, str] = {}
+    for x in [] if called else [*(gene.get("candidates") or []), *lines]:
+        if not x.get("not_assessable"):
+            pair_key = (x.get("haplotype_a"), x.get("haplotype_b"), x.get("phenotype"))
+            plain_of[pair_key] = plain_of.get(pair_key) or str(x.get("conclusion_concise") or "").strip()
+    fitting = list(dict.fromkeys(said or str(key[2] or "").strip() for key, said in plain_of.items()))
     fitting = [f for f in fitting if f]
     return {"headline": plain or headline, "term": headline if plain else "", "called": called, "pair": pair,
             "concise": "" if plain or len(fitting) > 1 else str(gene.get("concise") or ""),

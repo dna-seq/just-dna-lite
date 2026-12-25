@@ -137,9 +137,12 @@ def score_meaning(text: str) -> str:
         if what.startswith(term):
             what = plain + what.removeprefix(term)
             break
-    if re.search(r"\bscore$", what):
+    test = re.fullmatch(r"(.*\bscore)(\s*\(.*\))?", what, re.DOTALL)
+    if test:
         # The score follows a test result loosely: "means more fluid intelligence score" was no sentence, and said more.
-        return f"A higher score went with {height} {plain_trait(what)[:1].lower() + plain_trait(what)[1:]} in the people studied"
+        named = plain_trait(test.group(1))
+        named = named.split(" (")[0] if test.group(2) else named          # one bracket, the catalog's own
+        return f"A higher score went with {height} {named[:1].lower() + named[1:]}{test.group(2) or ''} in the people studied"
     if re.search(r"\blevel\b", what) or what.startswith("risk of "):
         said = f"{height} {what}"
     elif what.startswith("likelihood of "):
