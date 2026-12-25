@@ -50,6 +50,12 @@ export class GridFilters {
     };
   }
 
+  /** The same form standing in the page, for a phone's cards, which have no column heads. *close* takes it away. */
+  inline(column: string, title: string, kind: FilterKind, close: () => void): HTMLElement {
+    this.titles.set(column, title);
+    return this.form(column, kind, (focus) => queueMicrotask(focus), close);
+  }
+
   /** The filters as the API takes them. */
   query(): string[] {
     return [...this.chosen].flatMap(([column, c]) => [
@@ -97,7 +103,8 @@ export class GridFilters {
     this.changed();
   }
 
-  private form(column: string, kind: FilterKind, onRendered: (f: () => void) => void): HTMLElement {
+  private form(column: string, kind: FilterKind, onRendered: (f: () => void) => void,
+    close: () => void = () => document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))): HTMLElement {
     const now = this.chosen.get(column) ?? {};
     const draft: Chosen = { ...now };
     this.draft = { column, chosen: draft };
@@ -106,7 +113,6 @@ export class GridFilters {
     const head = document.createElement("b");
     head.textContent = this.titles.get(column) ?? column;
     form.append(head);
-    const close = () => document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
     form.addEventListener("submit", (e) => { e.preventDefault(); this.apply(); close(); });
     form.addEventListener("keydown", (e) => { if (e.key === "Escape") { this.draft = undefined; close(); } });
     const labelled = (text: string, control: HTMLElement) => {

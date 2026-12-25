@@ -1,5 +1,6 @@
 import { createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { cellText, DataGrid, useWide } from "./DataGrid";
+import { FilterBar, GridFilters, kindOf } from "./gridFilter";
 import {
   ApiError,
   exportVcf,
@@ -36,12 +37,28 @@ export function PagedTable(props: { load: (ask: TableAsk) => Promise<TablePage>;
   const [ask, setAsk] = createSignal<TableAsk>({ offset: 0, limit: PAGE, sort: null, descending: false });
   const [page] = createResource(ask, props.load);
   const shown = () => (page.error ? undefined : page.latest);
+  // A phone's cards have no column heads for a funnel: a list names the columns, and the chosen one's form opens here.
+  const filters = new GridFilters(() => setAsk({ ...ask(), offset: 0, filters: filters.query() }));
+  const [filtering, setFiltering] = createSignal<{ name: string; dtype: string } | null>(null);
   const sortBy = (column: string) => {
     const now = ask();
     setAsk({ ...now, offset: 0, sort: column, descending: now.sort === column ? !now.descending : false });
   };
   return (
     <div class="paged-table" aria-label={props.label}>
+      <Show when={shown()?.unfiltered_total !== undefined}>
+        <label class="paged-table-sort">
+          Filter by{" "}
+          <select value={filtering()?.name ?? ""} onChange={(e) => setFiltering(shown()?.columns.find((c) => c.name === e.currentTarget.value) ?? null)}>
+            <option value="">choose a column</option>
+            <For each={shown()?.columns.map((c) => c.name)}>{(name) => <option value={name} selected={filtering()?.name === name}>{name}</option>}</For>
+          </select>
+        </label>
+        <Show when={filtering()} keyed>
+          {(column) => <div class="paged-table-filter">{filters.inline(column.name, column.name, kindOf(column.dtype), () => setFiltering(null))}</div>}
+        </Show>
+      </Show>
+      <FilterBar filters={filters} total={page.loading ? null : shown()?.total ?? null} all={shown()?.unfiltered_total ?? null} />
       <Switch>
         <Match when={page.error}>
           <div class="ui negative message">The table could not be read: {String(page.error?.message)}</div>
@@ -92,6 +109,7 @@ export function PagedTable(props: { load: (ask: TableAsk) => Promise<TablePage>;
                   </tbody>
                 </table>
               </div>
+              <Show when={t().total === 0}><p class="muted">No rows.</p></Show>
               <div class="paged-table-foot">
                 <button type="button" class="ui mini basic button" disabled={t().offset === 0 || page.loading}
                         onClick={() => setAsk({ ...ask(), offset: Math.max(0, t().offset - PAGE) })}>Previous</button>

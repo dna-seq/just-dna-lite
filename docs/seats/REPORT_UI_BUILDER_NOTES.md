@@ -16,7 +16,8 @@ beside this file.
 - **Done 2026-12-25:** main's browser test (2f58464): run `scripts/ui_click/run.py` before pushing a change to a label, a route or a heading.
 - **Done 2026-12-25:** "High" on a score says the published test also used age and sex (d60e36d, 654909122). The rating rule is just-prs's; the lead was asked to pass it on.
 - **Done 2026-12-25 (654909122, 654910335):** the study's odds beside a person with no copy say the figure is about carriers; the scale no longer claims the module's highest figure; "Moderate" names every way to it; a score's curated reading is a sentence (`score_meaning`).
-- **Mine, next:** filters on phone cards; the queue and progress fields once `job-limits` is on main (654903444: `queue_position`, `queued_behind`, `progress` {done, total, unit}, per sample too).
+- **Done 2026-12-25:** filters on phone cards (runs/storeaccount/phonef.py clicks them).
+- **Mine, next:** the queue and progress fields once `job-limits` is on main (654903444: `queue_position`, `queued_behind`, `progress` {done, total, unit}, per sample too).
 - **Waits on a branch:** chip files (`chip-input`);
   relatedness (`exomes-kinship`): the Family tab opened on "Not Found" on main, now hidden until the server has the route.
 - **Asked, not built:** interactive ancestry map (654777454), Personal Genome Project cohort (654803875), queue and
