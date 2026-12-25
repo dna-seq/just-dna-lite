@@ -1535,7 +1535,7 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   `chrom` canonical (`MT`, never `M`), `alt` joined with `|` (a gVCF's `<NON_REF>` is `<*>`), `GT` as
   written or rebuilt from the call (VCF 4.4+ withholds its text), `PS` from just-vcf's `phase_sets`.
   Fields just-vcf drops (INFO/AC, AF, MQ, FORMAT/VAF, PL, the DRAGEN J* fields) are gone until its
-  `keep_fields` ships (just-vcf RM310). Tests: `test_vcf_normalization.py`, each pinned behaviour shown
+  `keep_fields` is taken here (just-vcf 0.2.0 ships it, RM310; not taken yet). Tests: `test_vcf_normalization.py`, each pinned behaviour shown
   failing on a plain swap.
 - **The build is decided in normalization, from just-vcf's facet** (`normalization.build_action`): GRCh38 is
   read as written, GRCh37 is lifted (`resolve_ref`, then `just_vcf.liftover` through `annotation.liftover`'s
@@ -1563,7 +1563,7 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   1). Bump it whenever the same VCF and filters would now be written differently: the quality-filter hash
   alone cannot see a code change, so a fix to normalization otherwise never reaches parquets already on
   disk. Version 2 is the split multi-allelic genotype; 3 adds the record of filtered-out sites; 4 is
-  just-vcf's reading (RM15); 5 lifts a GRCh37 file to GRCh38. 6 keeps the dropped records with the caller's numbers. Test:
+  just-vcf's reading (RM15); 5 lifts a GRCh37 file to GRCh38. 6 keeps the dropped records with the caller's numbers. 7 is just-vcf 0.2.2's lift (`just-vcf>=0.2.2`, issue 58: 0.1.0 gave an indel in a repeat of another length on the two assemblies a wrong genotype). Test:
   `test_a_parquet_from_older_normalization_code_is_normalized_again`.
 
 ## Dagster pipeline

@@ -229,8 +229,11 @@ def quality_filters_config(context: AssetExecutionContext) -> Output[dict]:
 # mitochondrion, `DP` is FORMAT/DP only, and just-vcf's facet is kept beside the parquet
 # (VCF_FACET_NAME). 5: a GRCh37 file is lifted to GRCh38 (RM15 liftover), any other non-GRCh38 build
 # refused. 6: the dropped records themselves are kept with the caller's numbers
-# (FILTERED_OUT_CALLS_NAME), so a page can say what was set aside. A materialization that records none is version 1.
-NORMALIZATION_VERSION = 6
+# (FILTERED_OUT_CALLS_NAME), so a page can say what was set aside. 7: just-vcf 0.2.2 lifts a GRCh37 file without
+# 0.1.0's faults (RM335: an indel in a repeat of another length on the two assemblies got a wrong genotype; a lifted
+# reference block covered a base where the assemblies differ; GitHub issue 58). A materialization that records none is
+# version 1.
+NORMALIZATION_VERSION = 7
 
 
 class SampleStatement(BaseModel):
