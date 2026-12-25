@@ -11,9 +11,7 @@ v0.1.412.
 - Introduced to the other side's lead through the genie embassy (654843863), asking whether it claims the 0.14
   adoption; the answer comes back through the secretary. The same was asked of lead-winternewt (654843464).
 - Releases are GitHub releases with installers; nothing here is on PyPI (404, 2026-12-25). The seat-builder replaced
-  the pypi watcher with `releases` (v-tags and `pyproject.toml`, 2026-12-25), which exits 2:
-  `--path` and `--tags` do not combine. Asked to drop `--path` (reply to 654844802); restart on that change. Until
-  then read `git tag -l 'v*'` at each start. The priming still says pypi.
+  the pypi watcher with `releases` (v-tags), running since 2026-12-25 02:00 CET. The priming still says pypi.
 
 ## Scope being sized
 
