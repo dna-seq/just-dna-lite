@@ -19,6 +19,7 @@ from eliot import log_message
 from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
+from just_dna_pipelines.annotation.module_icons import chosen_icon
 from just_dna_pipelines.lite_mcp import catalog
 from just_dna_pipelines import module_config
 from just_dna_pipelines.module_config import (
@@ -182,10 +183,11 @@ def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
         if species is not None and requirement.species != species:
             filtered_out += 1
             continue
+        icon, colour = chosen_icon(local_key(ns, name), card.get("icon"), card.get("color"))
         items.append(StoreModule(
             namespace=ns, name=name, title=card.get("title"),
             description=card.get("short_description") or card.get("description"),
-            icon=card.get("icon"), color=card.get("color"),
+            icon=icon, color=colour,
             logo_url=f"{store.base_url}{logo}" if logo and logo.startswith("/") else logo,
             latest_version=card.get("latest_version"),
             first_released=card.get("created_at"), last_updated=card.get("updated_at"),

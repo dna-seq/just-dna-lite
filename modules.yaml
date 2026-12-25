@@ -83,6 +83,19 @@ sources:
 - url: data/interim/registered_modules
   kind: collection
 module_metadata:
+  # Icons for store modules whose own manifest names none, under the name each is found by (its install key).
+  just_dna_seq__pathogenic:
+    icon: microscope
+    color: '#b21e1e'
+  just_dna_seq__bones_joints_pain:
+    icon: bone
+    color: '#6435c9'
+  winternewt__adhd_gwas_loci:
+    icon: bullseye
+    color: '#5468a8'
+  ksuha_dna__placebo_response_claude:
+    icon: capsules
+    color: '#6435c9'
   longevitymap:
     title: Longevity Map
     description: Longevity-associated variants, re-curated from the published evidence and graded by tier
@@ -135,7 +148,7 @@ module_metadata:
     title: Pathogenic
     description: Genome-wide ClinVar pathogenic / likely-pathogenic variant flag
     report_title: ClinVar Pathogenic Variants
-    icon: database
+    icon: microscope
     color: '#b21e1e'
   # `drugs` was the Generation-I module name; `pharmgkb` is its 0.5 rebuild on the ClinPGx
   # clinical annotations. Both are listed so a report of either spells the same title.

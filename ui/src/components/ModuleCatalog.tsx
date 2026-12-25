@@ -217,7 +217,7 @@ export default function ModuleCatalog() {
                 <For each={[...list()].sort((a: ModuleSummary, b: ModuleSummary) => (a.title ?? a.name).localeCompare(b.title ?? b.name))}>
                   {(m) => (
                     <li title={m.name}>
-                      <span class="installed-name">{m.title ?? m.name}</span>
+                      <span class="installed-name"><i class={`${m.icon ?? "dna"} icon`} style={{ color: m.color ?? undefined }} aria-hidden="true" />{m.title ?? m.name}</span>
                       <small class="muted">{m.version ?? "version not stated"} · {KIND_WORDS[m.lead_table] ?? m.lead_table}</small>
                       <Show when={m.trial_install && !readOnly()}>
                         <button type="button" class="link-button" disabled={busy() !== null} aria-label={`Remove ${m.title ?? m.name}`} onClick={() => void removeOwn(m)}>Remove</button>

@@ -448,7 +448,7 @@
 <section class="report-section" id="phenotypes" data-tab-label="{{ gene_results_title }}">
     {% if multi_section %}
     <p class="section-kicker">Module results</p>
-    <h2>{{ gene_results_title }}</h2>
+    <h2>{{ module_icon_svg(section_icons.gene_types) }}{{ gene_results_title }}</h2>
     {% endif %}
     <p class="section-intro">
         Each result here is one gene read from several of its positions together; nothing is combined across this report's other sections.
@@ -474,7 +474,7 @@
                 <td>{% if row.kind == "gene" %}<small class="muted-note">The gene's combined result</small>{% else %}{{ row.medicine }}{% if row.setting %}<br><small{% if row.code and row.code != row.setting %} title="CPIC's code for this setting: {{ row.code }}"{% endif %}>{{ row.setting }}</small>{% endif %}{% endif %}</td>
                 {% for c in row.cells %}
                 <td class="score-person">{% if c is none %}<small class="muted-note">Not run for {{ comparison_labels[loop.index0] }}</small>
-                    {%- elif row.kind == "gene" %}{% if c.called %}<strong>{{ c.headline }}</strong>{% if c.term %} <span class="pair-term">({{ c.term }})</span>{% endif %}{% if c.pair %} <span class="pair-versions" title="The two versions of the gene, one from each parent">{{ c.pair }}</span>{% endif %}{% else %}<span class="pair-undecided">Not decided</span> <small>{{ c.headline }}</small>{% endif %}{% if c.concise %}<br><small>{{ c.concise }}</small>{% endif %}{% if c.called and c.assumed %}<br>{{ assumed_badge(c.assumed, c.positions) }}{% endif %}<br><small><a href="#{{ c.anchor }}">{{ comparison_labels[loop.index0] }}'s result in full</a></small>
+                    {%- elif row.kind == "gene" %}{% if c.called %}<strong>{{ c.headline }}</strong>{% if c.term %} <span class="pair-term">({{ c.term }})</span>{% endif %}{% if c.pair %} <span class="pair-versions" title="The two versions of the gene, one from each parent">{{ c.pair }}</span>{% endif %}{% else %}<span class="pair-undecided">Not decided</span> <small>{{ c.headline }}</small>{% endif %}{% if c.fitting %}<ul class="pair-fitting">{% for f in c.fitting[:4] %}<li>{{ f }}</li>{% endfor %}{% if c.fitting | length > 4 %}<li>and {{ c.fitting | length - 4 }} more, in the result in full</li>{% endif %}</ul>{% endif %}{% if c.concise %}<br><small>{{ c.concise }}</small>{% endif %}{% if (c.called or c.fitting or c.concise) and c.assumed %}<br>{{ assumed_badge(c.assumed, c.positions) }}{% endif %}<br><small><a href="#{{ c.anchor }}">{{ comparison_labels[loop.index0] }}'s result in full</a></small>
                     {%- elif c.response %}{{ c.response }}{% if c.strength %}<br><small class="muted-note">{% if c.strength in ("none", "no recommendation") %}The guideline gives no recommendation here{% else %}The guideline's advice is rated {{ c.strength }}; what it advises is in <a href="#{{ c.anchor }}">{{ comparison_labels[loop.index0] }}'s result in full</a>{% endif %}</small>{% endif %}
                     {%- elif not c.called %}<small class="muted-note">No answer: the gene's result is not decided</small>
                     {%- else %}<small class="muted-note">The module states no response here</small>{% endif %}</td>

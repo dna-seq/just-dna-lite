@@ -2933,7 +2933,7 @@ def test_a_row_without_a_unit_takes_its_studies_unit_for_its_own_allele(studies,
 
 @pytest.mark.parametrize(("flags", "restored", "unit", "reason"), [
     (["strand_unconfirmed"], False, "per copy", "orientation as unconfirmed"),
-    (None, False, None, "structured study unit (effect_unit) is missing"),
+    (None, False, None, "structured study unit is missing"),
 ], ids=["strand", "no-model"])
 def test_a_value_shown_as_reported_says_its_own_reason(flags, restored, unit, reason) -> None:
     """The model reviewer, 2026-12-14: Skin 0.2.1 told 38 rows "the module states no per-copy model", while
@@ -2944,7 +2944,7 @@ def test_a_value_shown_as_reported_says_its_own_reason(flags, restored, unit, re
     html = _render(other_modules=[_module_data([v])])
     tip = re.search(r'data-kind="[a-z]+" title="No effect is drawn for you: ([^"]*)">', html)
     assert tip is not None and reason in tip.group(1)
-    others = {"orientation as unconfirmed", "structured study unit (effect_unit) is missing"} - {reason}
+    others = {"orientation as unconfirmed", "structured study unit is missing"} - {reason}
     assert not any(o in tip.group(1) for o in others)
 
 
@@ -3550,6 +3550,25 @@ def test_one_copy_of_each_mirror_letter_is_one_copy_whichever_strand(genotype: l
     assert "cannot be matched to yours" not in html
 
 
+def test_study_dots_are_scaled_by_their_own_table_and_hover_texts_name_no_field() -> None:
+    """Sleep 1.0.12's review, 2026-12-25: one restless legs row set the scale of the insomnia and handedness tables."""
+    legs = _build_variant({**_effect_row("rs1", ["T", "T"], 4.72, "OR", unit=None), "category": "Restless legs"}, {})
+    small = _build_variant({**_effect_row("rs2", ["T", "T"], 1.30, "OR", unit=None), "category": "Insomnia"}, {})
+    apply_effect_bars([legs, small])
+    assert legs["effect_study"]["ends"][1] == "4.72" and small["effect_study"]["ends"][1] == "1.30"
+    assert legs["effect_study"]["left"] == small["effect_study"]["left"] == 100
+    assert "(effect_unit)" in small["effect_missing"]                      # the run manifest keeps the field's name
+    assert "(effect_unit)" not in _render(other_modules=[_module_data([legs, small])])
+
+
+def test_every_reader_of_a_mirror_position_gets_the_same_explanation() -> None:
+    """Sleep 1.0.12's review, 2026-12-25: A/A read "could not confirm which strand", A/T beside it "mirror letters"."""
+    row = {**_effect_row("rs9", ["A", "A"], 1.2, "OR", allele="A", flags=["strand_unconfirmed"]), "ref": "A", "alts": ["T"]}
+    v = _build_variant(row, {})
+    apply_effect_bars([v])
+    assert "mirror letters" in v["effect_study"]["text"]
+
+
 @pytest.mark.parametrize("genotype", [["C", "G"], ["G", "C"]])
 def test_a_protective_beta_on_a_one_of_each_site_is_drawn_once_with_its_unit(genotype: list[str]) -> None:
     """Bones rs10888692 (the model reviewer, 2026-12-23): C/G read, the study's C, beta -0.0143 per copy, protective."""
@@ -4119,6 +4138,7 @@ function el(tag, attrs) {
         setAttribute(n, v) { this.attrs[n] = String(v); }, addEventListener(k, f) { this.listeners[k] = f; },
         appendChild(c) { c.parent = this; this.children.push(c); }, insertBefore(c) { c.parent = this; this.children.unshift(c); },
         contains(x) { while (x) { if (x === this) return true; x = x.parent; } return false; },
+        querySelector() { return null; },
         querySelectorAll(sel) { const out = []; const walk = n => n.children.forEach(c => { if (c.className === "report-tab") out.push(c); walk(c); }); walk(this); return out; },
         offsetTop: 0, offsetHeight: 40, style: {setProperty() {}}};
     return e;
@@ -4729,3 +4749,13 @@ def test_a_score_is_joined_to_the_one_section_about_its_trait() -> None:
     # LDL has only a mixed section, triglycerides two of its own, the last score states no trait: none is guessed.
     assert all("section_title" not in s for s in scores[1:]) and all("scores" not in g for g in groups[1:])
     report_logic.link_scores_to_sections("lipid", None, scores)
+
+
+def test_a_study_s_figure_for_two_copies_keeps_its_digits() -> None:
+    """Factor V Leiden, two copies: the cell read "11×" beside the module's "11.45×" (thrombophilia 3.0.7, 2026-12-25)."""
+    row = {"effect_measure": "OR", "effect_allele": "T", "effect_unit": ""}
+    two = report_logic._effect_bar_text(row, 2, math.log(11.45), "log-ratio", frozenset({2}))
+    assert two.startswith("11.45× the odds for carriers of two copies")
+    assert report_logic._effect_bar_text(row, 1, math.log(4.22), "log-ratio", frozenset({1})).startswith("4.22× the odds")
+    # A figure added up from a per-copy one is not the study's, and claims no such precision.
+    assert "11.45" not in report_logic._effect_bar_text(row, 2, math.log(11.45) / 2, "log-ratio")

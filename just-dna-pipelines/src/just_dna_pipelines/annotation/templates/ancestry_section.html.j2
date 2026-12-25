@@ -4,7 +4,7 @@
 {% if ancestry_models %}
 <section class="report-section" id="ancestry" data-tab-label="Ancestry">
     <p class="section-kicker">Ancestry</p>
-    <h2>Ancestry</h2>
+    <h2>{{ module_icon_svg(section_icons.ancestry) }}Ancestry</h2>
     <p class="section-intro">
         What the ancestry models said about {% if ancestry_models[0].people | length > 1 %}each file{% else %}this file{% endif %}
         when they were last run. Each model compares the genome with public reference panels, so it says which reference

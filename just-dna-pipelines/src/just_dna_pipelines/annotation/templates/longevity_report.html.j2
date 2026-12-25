@@ -364,6 +364,11 @@ main.tabs-on :is(h2, h3, h4)[id], main.tabs-on summary[id], main.tabs-on article
 }
 /* A tab never outgrows the bar: a long name ("Big Five Personality Traits — Genetic Associations" wanted 344 px of a
    360 px phone's 336, with no way to swipe to its end) wraps inside its own button. */
+.module-icon { height: 1em; width: 1.25em; margin-right: 0.4em; vertical-align: -0.12em; }
+.report-tab .module-icon { margin-right: 0.3em; }
+h2 > .module-logo { height: 1.9em; width: auto; vertical-align: middle; }
+.report-tab .module-logo { height: 1.9em; width: auto; vertical-align: middle; margin: -0.35em 0.3em -0.35em -0.2em; }
+.report-tab[aria-selected="true"] .module-icon { fill: #fff !important; }
 .report-tab { flex: 0 1 auto; max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; border: 1px solid #b8c7d6; background: #fff; color: #243b53; border-radius: 5px; padding: 0.2rem 0.55rem; cursor: pointer; font: inherit; font-size: 0.82rem; line-height: 1.35; }
 main.tabs-on > [hidden] { display: none !important; }
 /* Each tab's topics in a list on the right (Livia, 2026-12-24: "for each tab in the report do a sidebar on the right where
@@ -613,8 +618,9 @@ table.heatmap td.heat-self { background: none; color: #9aa5b1; }
 .heat-swatch { display: inline-block; width: 1.1rem; height: 0.8rem; border-radius: 3px; vertical-align: middle; margin: 0 0.2rem 0 0.5rem; border: 1px solid #d9e2ec; }
 table.gene-pairs tr.pair-gene > td { background: #f4f7fb; border-top: 2px solid #9fb3c8; }
 /* A link to a person's block lands under the sticky tab bar, not behind it. */
-article.trait-module { scroll-margin-top: calc(var(--tabbar-h, 0px) + 0.6rem); }
+#inferred, article.trait-module { scroll-margin-top: calc(var(--tabbar-h, 0px) + 0.6rem); }
 .pair-versions { font-weight: 600; color: #334e68; margin-left: 0.3rem; }
+.pair-fitting { margin: 0.2rem 0 0; padding-left: 1.1rem; font-size: 0.85rem; }
 .pair-undecided { display: inline-block; padding: 0 0.4rem; border-radius: 4px; background: #fff2cc; color: #6b4e00; font-size: 0.82rem; font-weight: 700; }
 /* One score per block, as wide as the page: its chart, then each person's numbers (Anton, 2026-12-24). */
 .score-chart { margin: 0 0 1.4rem; padding: 0.7rem 0.9rem; border: 1px solid var(--line, #d9e2ec); border-radius: 8px; background: #fff; scroll-margin-top: calc(var(--tabbar-h, 0px) + 0.6rem); }
@@ -625,6 +631,14 @@ article.trait-module { scroll-margin-top: calc(var(--tabbar-h, 0px) + 0.6rem); }
 .score-chart-view img[hidden], .score-chart-live[hidden] { display: none; }
 .score-chart-live { width: 100%; }
 .score-chart-live .vega-embed { width: 100%; }
+.score-summary { margin: 0 0 1.4rem; padding: 0.7rem 0.9rem; border: 1px solid var(--line, #d9e2ec); border-left: 4px solid #00b5ad; border-radius: 8px; background: #fff; }
+.score-summary h4 { margin: 0 0 0.3rem; font-size: 1.05rem; }
+.score-summary p { margin: 0 0 0.6rem; max-width: 80ch; }
+.score-range { display: grid; grid-template-columns: 9rem minmax(8rem, 26rem) 1fr; gap: 0.2rem 1rem; align-items: center; padding: 0.3rem 0; }
+.score-line { position: relative; height: 1.1rem; margin: 0 0.4rem; background: linear-gradient(#cbd5e1, #cbd5e1) center / 100% 2px no-repeat; }
+.score-span { position: absolute; top: calc(50% - 3px); height: 6px; border-radius: 3px; background: #7fd6d1; }
+.score-line i { position: absolute; top: calc(50% - 5px); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #00706b; border: 1px solid #fff; }
+@media (max-width: 600px) { .score-range { grid-template-columns: 1fr auto; } .score-range .score-line { grid-column: 1 / -1; grid-row: 2; } .score-words { text-align: right; } }
 .score-facts { display: flex; flex-wrap: wrap; gap: 0.3rem 2rem; margin: 0.5rem 0; }
 .score-facts dt { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; color: #627d98; }
 .score-facts dd { margin: 0; max-width: 60ch; }
@@ -890,7 +904,7 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
     border-radius: 999px;
     background: rgba(251, 189, 8, 0.14);
     color: #765200;
-    font-size: 0.7em;
+    font-size: max(0.7em, 11px);
     font-weight: 700;
     letter-spacing: 0.03em;
     vertical-align: middle;
@@ -1857,7 +1871,7 @@ function setupReportTabs() {
     bar.setAttribute("role", "tablist");
     bar.setAttribute("aria-label", "Report sections");
     [{key: "overview", label: "Overview"}].concat(modules.map(function(s) {
-        return {key: s.id, label: s.getAttribute("data-tab-label")};
+        return {key: s.id, label: s.getAttribute("data-tab-label"), section: s};
     })).forEach(function(tab) {
         const button = document.createElement("button");
         button.type = "button";
@@ -1865,6 +1879,9 @@ function setupReportTabs() {
         button.setAttribute("role", "tab");
         button.setAttribute("data-key", tab.key);
         button.textContent = tab.label;
+        const icon = tab.section ? tab.section.querySelector(":scope > h2 > .module-icon")
+            : main.querySelector(":scope > .overview-icon > .module-icon");
+        if (icon) button.insertBefore(icon.cloneNode(true), button.firstChild);
         button.addEventListener("click", function() {
             activateReportTab(tab.key);
             window.scrollTo({top: main.offsetTop, behavior: "smooth"});
@@ -2332,6 +2349,8 @@ window.addEventListener("scroll", function() {
 {% endfor %}
 {% endmacro %}
 
+{# The module's own icon (`module_icons`), decoration beside its name. Drawings: Font Awesome Free, CC BY 4.0. #}
+{% macro module_icon_svg(icon) %}{% if icon and icon.logo %}<img class="module-icon module-logo" alt="" src="{{ icon.logo }}">{% elif icon %}<svg class="module-icon" aria-hidden="true" focusable="false" data-icon="{{ icon.name }}" viewBox="0 0 {{ icon.width }} {{ icon.height }}" style="fill:{{ icon.colour }}"><path d="{{ icon.path }}"/></svg>{% endif %}{% endmacro %}
 {# One <symbol> per assistant is emitted once by `ai_assistant_icon_defs`; every row then
    costs a short <use> reference instead of a repeated path. Inlining the paths per row cost
    about 5 kB a variant - 1 MB of a 206-variant report - for four identical copies of the
@@ -2379,13 +2398,13 @@ window.addEventListener("scroll", function() {
 
 {# A size drawn without a personal bar (`report_logic._study_estimate`): the study's estimate, never the reader's.
    A dot sits on a log axis centred on no effect; the reader's allele count is a separate line, never multiplied in. #}
-{% macro study_estimate(v) %}{% set e = v.effect_study %}<div class="study-estimate study-estimate-{{ e.kind }}" data-kind="{{ e.kind }}" title="No effect is drawn for you: {{ v.effect_missing }}.">{% if e.kind == "dot" %}<small class="study-dot-head">Study: <strong>{{ e.number }}×</strong> {{ e.words }} {{ e.per }} {{ e.allele }} · {{ e.side }}</small><span class="effect-dot-scale" role="img" aria-label="{{ e.label }}" title="{{ e.label }}: the study's estimate for one copy, not multiplied by yours"><span class="effect-bar-centre"></span><span class="effect-dot" style="left:{{ e.left }}%"></span></span><span class="effect-bar-ends"><span>{{ e.ends[0] }}×</span><span>1× · no difference</span><span>{{ e.ends[1] }}×</span></span><small class="dot-axis-note">Scale: {{ e.words }} in the study, both ends as far from 1× as this table's largest study dot</small>{% endif %}{% if e.text %}<small class="muted-note">{{ e.text }}</small>{% endif %}{% if e.kind != "unresolved" and v.effect_copies is not none and v.effect_allele %}<small class="muted-note">{% if v.restored %}Inferred, not read: {% elif v.sample_label %}{{ v.sample_label }} carries {% else %}You carry {% endif %}{% if v.strand_settled %}one copy of the version studied, whichever strand was used{% else %}{{ v.effect_copies }} of 2 {{ v.effect_allele }}{% if v.effect_copies == 0 and e.kind == "dot" %}, so this figure is not about {{ v.sample_label or "you" }}{% endif %}{% endif %}</small>{% endif %}</div>{% endmacro %}
+{% macro study_estimate(v) %}{% set e = v.effect_study %}<div class="study-estimate study-estimate-{{ e.kind }}" data-kind="{{ e.kind }}" title="No effect is drawn for you: {{ v.effect_missing | without_field_names }}.">{% if e.kind == "dot" %}<small class="study-dot-head">Study: <strong>{{ e.number }}×</strong> {{ e.words }} {{ e.per }} {{ e.allele }} · {{ e.side }}</small><span class="effect-dot-scale" role="img" aria-label="{{ e.label }}" title="{{ e.label }}: the study's estimate for one copy, not multiplied by yours"><span class="effect-bar-centre"></span><span class="effect-dot" style="left:{{ e.left }}%"></span></span><span class="effect-bar-ends"><span>{{ e.ends[0] }}×</span><span>1× · no difference</span><span>{{ e.ends[1] }}×</span></span><small class="dot-axis-note">Scale: {{ e.words }} in the study, both ends as far from 1× as this table's largest study dot</small>{% endif %}{% if e.text %}<small class="muted-note">{{ e.text }}</small>{% endif %}{% if e.kind != "unresolved" and v.effect_copies is not none and v.effect_allele %}<small class="muted-note">{% if v.restored %}Inferred, not read: {% elif v.sample_label %}{{ v.sample_label }} carries {% else %}You carry {% endif %}{% if v.strand_settled %}one copy of the version studied, whichever strand was used{% else %}{{ v.effect_copies }} of 2 {{ v.effect_allele }}{% if v.effect_copies == 0 and e.kind == "dot" %}, so this figure is not about {{ v.sample_label or "you" }}{% endif %}{% endif %}</small>{% endif %}</div>{% endmacro %}
 {# A module named in a sentence: "the Lipid Metabolism module", but a title that opens with "Your" stands alone
    ("Your genes and thinking", never "The Your genes and thinking module"; the module seat's review, 2026-12-24). #}
 {% macro module_named(name, capital=false) %}{% if name.startswith("Your ") %}<strong>{{ name }}</strong>{% else %}{% if capital %}The{% else %}the{% endif %} <strong>{{ name }}</strong> module{% endif %}{% endmacro %}
 {% macro col_info(tip) %}<span class="col-info" tabindex="0" role="note" aria-label="{{ tip }}" data-tip="{{ tip }}"></span>{% endmacro %}
 {% macro measure_cell(v) %}<td class="measure-cell" data-label="How it was measured">{% set m = v.measure_note %}{% if m and m.stated %}{{ m.how }}<small class="measure-versus">{{ m.versus }}</small>{% else %}<small class="muted-note">no size given by the module</small>{% endif %}</td>{% endmacro %}
-{% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"{% if bar.inferred %} data-inferred="1"{% endif %}><span class="effect-bar{% if bar.inferred %} inferred{% endif %}" role="img" aria-label="{% if bar.inferred %}From an inferred genotype, not read from the file: {% endif %}{{ bar.text }}" title="{% if bar.inferred %}From an inferred genotype, not read from the file: {% endif %}{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small>{% if bar.inferred %}<small class="effect-bar-inferred-note">inferred genotype, so a weaker reading</small>{% endif %}</div>{% elif v.effect_study %}{{ study_estimate(v) }}{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing or 'no bar' }}.">{{ v.effect_reported }}</small>{% elif v.effect_missing and v.effect_missing.startswith("no estimate given") %}<small class="muted-note" title="The module gives no effect size for evidence it rates tier D, the weakest on its own scale.">no estimate: evidence tier D</small>{% else %}<small class="muted-note" title="The module's data gives this row no effect size, even where its finding text quotes one.">no size in the module's data</small>{% endif %}{% endmacro %}
+{% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"{% if bar.inferred %} data-inferred="1"{% endif %}><span class="effect-bar{% if bar.inferred %} inferred{% endif %}" role="img" aria-label="{% if bar.inferred %}From an inferred genotype, not read from the file: {% endif %}{{ bar.text }}" title="{% if bar.inferred %}From an inferred genotype, not read from the file: {% endif %}{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small>{% if bar.inferred %}<small class="effect-bar-inferred-note">inferred genotype, so a weaker reading</small>{% endif %}</div>{% elif v.effect_study %}{{ study_estimate(v) }}{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing | without_field_names or 'no bar' }}.">{{ v.effect_reported }}</small>{% elif v.effect_missing and v.effect_missing.startswith("no estimate given") %}<small class="muted-note" title="The module gives no effect size for evidence it rates tier D, the weakest on its own scale.">no estimate: evidence tier D</small>{% else %}<small class="muted-note" title="The module's data gives this row no effect size, even where its finding text quotes one.">no size in the module's data</small>{% endif %}{% endmacro %}
 
 {# A row's supporting studies; in a comparison once per position, under everyone's results. #}
 {% macro studies_table(v, study_tbody_id) %}
@@ -2481,7 +2500,7 @@ window.addEventListener("scroll", function() {
             {# Every symbol and id a link (Anton, 2026-12-23: "gene symbols and other info we can resolve are not clickable"). #}
             {% set gene_ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none) | ensembl_gene_url %}
             {# Only where some link exists: a report about another species builds none, and the row was an empty cell. #}{% if gene_ens or (v.gene | hgnc_url) or (v.rsid | dbsnp_url) %}<tr><th>Look it up</th><td class="lookup-links">{% if v.gene %}{% if gene_ens %}<a href="{{ gene_ens }}" target="_blank" rel="noopener">{{ v.gene }} gene at Ensembl</a>{% endif %}{% if v.gene | hgnc_url %}{% if gene_ens %} · {% endif %}<a href="{{ v.gene | hgnc_url }}" target="_blank" rel="noopener">{{ v.gene }} at HGNC</a>{% endif %}{% endif %}{% if v.rsid | dbsnp_url %}{% if v.gene and (gene_ens or v.gene | hgnc_url) %} · {% endif %}<a href="{{ v.rsid | dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }} at dbSNP</a>{% if v.rsid | ensembl_variant_url %} · <a href="{{ v.rsid | ensembl_variant_url }}" target="_blank" rel="noopener">{{ v.rsid }} at Ensembl</a>{% endif %}{% endif %}</td></tr>{% endif %}
-            {% if v.biology %}{% set b = v.biology %}{% set b_url = b.gene_id | ensembl_gene_url or (b.gene | hgnc_url if b.gene else none) %}<tr><th>What the variant is <small>(prediction, Ensembl)</small></th><td><span class="consequence-badge region-{{ b.region or 'between' }}">{{ b.label }}</span> {{ b.label | capitalize }} ({{ b.consequence | replace("_", " ") }}){% if b.gene %} in or near {% if b_url %}<a href="{{ b_url }}" target="_blank" rel="noopener">{{ b.gene }}</a>{% else %}{{ b.gene }}{% endif %}{% endif %}.{% if b.protein_changing %}{% if b.hgvsp %} Protein change {{ b.hgvsp.split(":")[-1] }}{% elif b.amino_acids %} Amino acids {{ b.amino_acids }}{% if b.protein_position %} at {{ b.protein_position }}{% endif %}{% endif %}.{% if b.sift %} SIFT: {{ b.sift | replace("_", " ") }}.{% endif %}{% if b.polyphen %} PolyPhen: {{ b.polyphen | replace("_", " ") }}.{% endif %}{% if b.alphamissense %} AlphaMissense: {{ b.alphamissense | replace("_", " ") }}{% if b.alphamissense_score is not none %} ({{ "%.2f" | format(b.alphamissense_score) }}){% endif %}.{% endif %}{% else %} It does not change the protein's sequence.{% endif %} These are computer predictions, separate from the studies below.</td></tr>{% endif %}
+            {% if v.biology %}{% set b = v.biology %}{% set b_url = b.gene_id | ensembl_gene_url or (b.gene | hgnc_url if b.gene else none) %}<tr><th>What the variant is <small>(prediction, Ensembl)</small></th><td><span class="consequence-badge region-{{ b.region or 'between' }}">{{ b.label }}</span> {{ b.label | capitalize }} ({{ b.consequence | replace("_", " ") }}){% if b.gene %} in or near {% if b_url %}<a href="{{ b_url }}" target="_blank" rel="noopener">{{ b.gene }}</a>{% else %}{{ b.gene }}{% endif %}{% endif %}.{% if b.protein_changing %}{% if b.hgvsp %} Protein change {{ b.hgvsp.split(":")[-1] }}{% elif b.amino_acids %} Amino acids {{ b.amino_acids }}{% if b.protein_position %} at {{ b.protein_position }}{% endif %}{% endif %}.{% if b.sift %} SIFT: {{ b.sift | replace("_", " ") }}.{% endif %}{% if b.polyphen %} PolyPhen: {{ b.polyphen | replace("_", " ") }}.{% endif %}{% if b.alphamissense %} AlphaMissense: {{ b.alphamissense | replace("_", " ") }}{% if b.alphamissense_score is not none %} ({{ "%.2f" | format(b.alphamissense_score) }}){% endif %}.{% endif %}{% else %} It does not change the protein's sequence.{% endif %} These are computer predictions, separate from the studies below.{% if b.protein_changing and (b.sift or b.polyphen or b.alphamissense) %} They judge whether the change is likely to damage the protein, not whether it is linked to a disease: "benign" or "tolerated" here is no all-clear.{% endif %}</td></tr>{% endif %}
             {{ variant_detail_row("Possible downsides", v.negatives) }}
             {{ variant_detail_row("Age of action", v.meta_age_of_action) }}
             {{ variant_detail_row("Age of action, confidence", v.meta_age_of_action_confidence) }}
@@ -3027,6 +3046,7 @@ window.addEventListener("scroll", function() {
         </aside>
 {% endset %}
 <main class="report-main"{% if multi_section %} data-tabbed{% endif %}>
+    {% if multi_section %}<span class="overview-icon" hidden>{{ module_icon_svg(section_icons.overview) }}</span>{% endif %}
     {% if multi_section %}
     <section class="report-section about-first" id="about" data-tab="overview">
         <details class="about-fold">
@@ -3343,7 +3363,7 @@ window.addEventListener("scroll", function() {
     {% if longevity %}
     <section class="report-section" id="variants" data-tab-label="{{ module_display_names.get("longevitymap", "Longevity Variants") }}">
         <p class="section-kicker">Module results</p>
-        <h2>{{ module_display_names.get("longevitymap", "Longevity Variants") }}</h2>
+        <h2>{{ module_icon_svg(longevity.icon) }}{{ module_display_names.get("longevitymap", "Longevity Variants") }}</h2>
         {% set files_module = "longevitymap" %}{% include "files_mismatch.html.j2" %}
         <p class="section-intro">
             Longevity is a complex phenotype influenced by genetics, environment, and lifestyle.
@@ -3404,7 +3424,7 @@ window.addEventListener("scroll", function() {
     {% for mod in other_modules %}
     <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.display_name }}">
         <p class="section-kicker">Module results</p>
-        <h2>{{ mod.display_name }}</h2>
+        <h2>{{ module_icon_svg(mod.icon) }}{{ mod.display_name }}</h2>
         {# The module's own description. A single-module report already has it in the page header; a tabbed report
            and a comparison had it nowhere (the module seat's reviewer, 2026-12-24). #}
         {% if mod.description and (multi_section or mod.people) %}<p class="section-intro module-description">{{ mod.description }}</p>{% endif %}
@@ -3557,7 +3577,7 @@ window.addEventListener("scroll", function() {
     {% for mod in pgx_compare | default([]) %}
     <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.display_name }}">
         <p class="section-kicker">Pharmacogenomics</p>
-        <h2>{{ mod.display_name }}</h2>
+        <h2>{{ module_icon_svg(mod.icon) }}{{ mod.display_name }}</h2>
         <p class="section-intro">
             How each person's DNA reads at the places ClinPGx links to a medicine: {{ mod.drugs }} medicines, one row
             for each place and kind of effect, a column for each person. Under each medicine's name stands the kind of
@@ -3572,7 +3592,7 @@ window.addEventListener("scroll", function() {
     {% for mod in pgx_modules %}
     <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.tab_label or mod.display_name }}">
         <p class="section-kicker">Pharmacogenomics</p>
-        <h2>{{ mod.display_name }}</h2>
+        <h2>{{ module_icon_svg(mod.icon) }}{{ mod.display_name }}</h2>
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
         {% if mod.drugs %}
         <p class="section-intro">

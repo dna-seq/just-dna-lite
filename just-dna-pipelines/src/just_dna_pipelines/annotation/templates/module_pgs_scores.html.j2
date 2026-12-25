@@ -4,6 +4,28 @@
     <div class="score-chart-view"><picture>{% if chart.phone_image %}<source media="(max-width: 600px)" srcset="{{ chart.phone_image }}">{% endif %}<img src="{{ chart.image }}" alt="Distribution chart for {{ s.section_title or s.trait }}, score {{ s.pgs_id }}: the reference group's curve and {{ who }}." loading="lazy"></picture><div class="score-chart-live" hidden></div></div>
     <script type="application/json" class="score-chart-spec">{{ chart.spec | safe }}</script>
 {% endmacro %}
+{# Several scores for one trait: everyone's range first, so no single chart reads as the answer
+   (`report_logic.score_summaries`; Anton, 2026-12-25). #}
+{% macro score_summary_views(summaries) %}
+{% for t in summaries or [] %}
+<div class="score-summary" data-score-summary="{{ t.title }}">
+    <h4>{{ t.title }}: {{ t.count }} scores read together</h4>
+    <p>{% if not t.strong %}<strong>These scores are weak evidence about one person.</strong> None of them is rated High for trust here, and a place on the line below does not measure {{ "anyone's" if t.people | length > 1 else "your" }} trait.{% else %}<strong>A score's place does not measure {{ "anyone's" if t.people | length > 1 else "your" }} trait.</strong> {{ t.strong }} of these {{ t.count }} scores {{ "is" if t.strong == 1 else "are" }} rated High for trust.{% endif %} A wide range means the scores disagree. A narrow one is no certainty either: scores built from the same people's data can be wrong together.{% if t.people | length > 1 %} This is no ranking of people.{% endif %} What each score can and cannot tell stands under its chart.{% if t.fewer %} In these scores a higher percentile means less of the trait.{% endif %}{% if t.left_out %} {{ t.left_out }} more {{ "score is" if t.left_out == 1 else "scores are" }} not counted here, because nobody has checked what a higher score means in {{ "it" if t.left_out == 1 else "them" }}.{% endif %}</p>
+    <div class="score-ranges" role="list">
+    {% for p in t.people %}
+        <div class="score-range" role="listitem">
+            <strong>{{ p.label }}</strong>
+            {% if p.count %}
+            <span class="score-line" aria-hidden="true"><span class="score-span" style="left: {{ p.low }}%; width: {{ p.high - p.low }}%"></span>{% for d in p.points %}<i style="left: {{ d.percentile | round(1) }}%" title="{{ d.pgs_id }}: {{ d.percentile | round | int }}"></i>{% endfor %}</span>
+            <span class="score-words">{% if p.count > 1 %}{{ p.low }} to {{ p.high }}{% else %}{{ p.low }}, one score only{% endif %}{% if p.count > 1 and p.count < t.count %} ({{ p.count }} scores){% endif %}</span>
+            {% else %}<span class="score-words muted-note">Not scored</span>{% endif %}
+        </div>
+    {% endfor %}
+    </div>
+    <p class="muted-note">Percentiles from 0 on the left to 100 on the right; each dot is one score. The charts below show each score by itself.</p>
+</div>
+{% endfor %}
+{% endmacro %}
 {% set asked = pgs_mod and (pgs_mod.pgs_scores or []) | selectattr("requested", "defined") | list | length > 0 %}
 {% if pgs_mod and pgs_mod.pgs_compare %}
 {# A comparison: a score once, a column per person (`compare_report.compare_scores`). #}
@@ -15,6 +37,7 @@
     from the variant results above. Each person is placed among the reference group named under their percentile.
 </p>
 <p class="section-intro">One score per block. In a chart the curve is the reference group and the dashed lines its percentiles; each person's line stands where their score falls. Under the chart are each person's numbers.{% if pgs_mod.pgs_compare | selectattr("chart") | list %} On a wide screen, when the page can load its chart library, a chart answers to the pointer: hover a line for its numbers, click a group in the legend to show or hide its curve. Without a connection the same chart stays as a picture.{% endif %}</p>
+{{ score_summary_views(pgs_mod.score_summaries) }}
 {% for record in pgs_mod.pgs_compare %}{% set s = record.lead %}
 <figure class="score-chart" id="module-{{ pgs_mod.module_name }}-pgs-{{ s.pgs_id }}" data-pgs-id="{{ s.pgs_id }}">
     <figcaption>{{ s.section_title or s.trait }} · <a href="https://www.pgscatalog.org/score/{{ s.pgs_id | urlencode }}/" target="_blank" rel="noopener">{{ s.pgs_id }}</a>{% if s.tier_text %} <small>{{ s.tier_text }}</small>{% endif %}</figcaption>
@@ -52,6 +75,7 @@
     score than 80 in 100 people there. A percentile is a comparison, not a diagnosis, and it is kept apart from the
     variant results above.
 </p>
+{{ score_summary_views(pgs_mod.score_summaries) }}
 {% set drawn = pgs_mod.pgs_scores | selectattr("chart", "defined") | selectattr("chart") | list %}
 {% if drawn %}
 <p class="section-intro">In a chart the curve is the reference group, the dashed lines are its percentiles, and the line marked "You" stands where your score falls. The table under the charts holds the numbers. On a wide screen, when the page can load its chart library, a chart answers to the pointer: hover a line for its numbers, click a group in the legend to show or hide its curve. Without a connection the same chart stays as a picture.</p>

@@ -100,8 +100,8 @@ _QUALITY_TEXT = {
 _MODERATE_TEXT = {
     "no figure": "Not rated: enough of the score was found in the file, but its published record lacks the measure our "
                  "rating uses, which is how well a score tells people with a trait from people without it. Scores for a "
-                 "measured value, such as cholesterol or a test result, usually lack it. Read the percentile as a rough "
-                 "guide.",
+                 "measured value, such as cholesterol or a test result, usually lack it. That is no sign that the score is "
+                 "good: how strong it is stands in the module's own words, where it gives them.",
     "weak": "Weak: in a published test the score told people apart little better than chance. Give it little weight.",
     "modest": "Moderate: enough of the score was found in the file, and in a published test it told people apart "
               "modestly well. Read the percentile as a rough guide.",
@@ -113,6 +113,16 @@ _MODERATE_TEXT = {
 _MEANS = re.compile(r"^higher score = (more|less) (.+)$", re.DOTALL)
 _PLAIN_CHOLESTEROL = (("non-HDL cholesterol", "non-HDL cholesterol (every kind but the \"good\" one)"),
                       ("LDL cholesterol", "LDL (\"bad\") cholesterol"), ("HDL cholesterol", "HDL (\"good\") cholesterol"))
+
+
+#: Trait names that say more than the test behind them. UK Biobank's "fluid intelligence score" counts right answers to 13
+#: short reasoning questions (the module seat's review of cognitive_intelligence 3.0.2, 2026-12-25).
+_PLAIN_TRAITS = {"fluid intelligence score": "Reasoning test score (\"fluid intelligence\")"}
+
+
+def plain_trait(name: str) -> str:
+    """A score's trait as a heading: what was measured, in plain words, where the catalog's name promises more."""
+    return _PLAIN_TRAITS.get(name.strip().casefold(), name)
 
 
 def score_meaning(text: str) -> str:
@@ -127,6 +137,9 @@ def score_meaning(text: str) -> str:
         if what.startswith(term):
             what = plain + what.removeprefix(term)
             break
+    if re.search(r"\bscore$", what):
+        # The score follows a test result loosely: "means more fluid intelligence score" was no sentence, and said more.
+        return f"A higher score went with {height} {plain_trait(what)[:1].lower() + plain_trait(what)[1:]} in the people studied"
     if re.search(r"\blevel\b", what) or what.startswith("risk of "):
         said = f"{height} {what}"
     elif what.startswith("likelihood of "):
@@ -514,7 +527,7 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
         means = str((r or {}).get("higher_percentile_means") or "").strip()
         rows.append({
             "pgs_id": d["pgs_id"],
-            "trait": str((r or {}).get("trait_reported") or "").strip() or ", ".join(d["trait_efo_ids"]) or "Unnamed trait",
+            "trait": plain_trait(str((r or {}).get("trait_reported") or "").strip()) or ", ".join(d["trait_efo_ids"]) or "Unnamed trait",
             "status": status,
             "reason": reason,
             "percentile": _percentile_text(r.get("percentile")) if status == "assessed" else "",

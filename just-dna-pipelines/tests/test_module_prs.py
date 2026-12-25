@@ -257,6 +257,9 @@ def test_a_score_carries_the_modules_note_and_its_rating_only_when_assessed() ->
      'A higher score means a lower HDL ("good") cholesterol level (as the deposited weights are oriented)'),
     ("higher score = more risk of type 2 diabetes", "A higher score means a higher risk of type 2 diabetes"),
     ("higher score = less likelihood of thinness", "A higher score means a lower chance of thinness"),
+    ("higher score = more fluid intelligence score",
+     'A higher score went with a higher reasoning test score ("fluid intelligence") in the people studied'),
+    ("higher score = less pain score", "A higher score went with a lower pain score in the people studied"),
     ("higher score = more standing height (adult)", "A higher score means more standing height (adult)"),
     ("happier", "happier"),
 ])

@@ -1148,6 +1148,15 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   Polygenic scores). `setupReportTabs` builds the bar and only hides sections, so every id still resolves; the bar wraps and never scrolls sideways (Anton, 2026-12-22: "the tabs must not horizonscroll, they can wrap however"), its tabs small so a 19-module report takes two rows on a wide window, and it sticks to the top only on a window at least 1000 by 700 px (wrapped and sticky it took 610 px of a phone's 844 and 180 of a 900 px window: "super narrow by height sections", the same day); the page is `min(2000px, 100% - 32px)` wide, not 1,180 px ("so much space wasted!"); a link, a
   hash or `revealRow` opens the tab holding its target. Without the script the page reads as one. A single-section
   report is never tabbed. Tests: `tests/test_report_logic.py` (the tabs run in node).
+- **Each module's icon heads its section and its tab** (Anton, 2026-12-25): `annotation/module_icons.py` turns the
+  module's Fomantic icon name into an inline SVG path from `annotation/icons/fomantic_solid.json.gz` (built by
+  `scripts/build_icon_paths.py`), so the file needs no font or network.
+  **A module's own `logo.png` comes first** (just-dna-curation draws one for each module, 2026-12-25), scaled down and
+  embedded (`module_logo`); the drawn icon stands in where there is none. The icon is the manifest's, else modules.yaml's
+  under the module's install key, else the shipped modules.yaml's (`_shipped_metadata`: installing a module writes an
+  entry of its own into the working copy, without an icon, which hides the shipped one), else a plain grey helix, never
+  the format's database cylinder. The app's module lists take the same choice (`chosen_icon`) and the manifest's title.
+  Tests: `tests/test_module_icons.py`.
 - **A report for several people** (RM20; Anton, 2026-12-20): `uv run pipelines compare-report SAMPLE_DIR... -l NAME
   ...` (`annotation/compare_report.py`). `report_logic.build_report_context` gives each sample's view model (the one its
   single report renders, so no field is dropped); `merge_module` joins a module's rows on `variant_key` (else rsID) and
@@ -1240,6 +1249,16 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   everyone in a comparison agrees), marked `requested`, with the module's distribution charts in a comparison. The
   *Polygenic scores* tab keeps what no module covers and the web UI's checkpoint. A section with scores links to them
   under its heading. `plain_module_title` keeps "Your genes and ..." out of tabs and headings.
+- **Several scores for one trait open with one line per person across them** (`report_logic.score_summaries`, the
+  `score_summary_views` macro; Anton, 2026-12-25, who read the first of five intelligence charts as the answer): lowest
+  and highest percentile and a dot per score, before the charts, in the page's order of people, never ranked, no middle
+  figure; the block says whether any score is rated High, that the rest are weak evidence about one person, and that
+  agreement is no certainty (cognitive_intelligence 3.0.2's review, 2026-12-25). A trait name that promises more than its
+  test is said plainly (`module_prs.plain_trait`: "fluid intelligence score" is a reasoning test). Only
+  scores with a curated direction are read together, "less of it" scores apart; the unchecked ones are counted and named so.
+  `compare-report` refuses a sample folder without `modules/manifest.json`. A study dot's axis is its own table's (one per
+  category), and a hover text names no data field (`without_field_names`). Tests: `tests/test_compare_report.py`,
+  `tests/test_report_logic.py`.
 - **One person's report draws the same distribution charts** (`report_logic.draw_score_charts`, the line marked "You";
   Anton, 2026-12-25: "i need proper distribution charts"), over the score table; only assessed scores are drawn. A chart
   of one score carries no score number on its line. **just-prs's "Moderate" is worded by its reason** (`_MODERATE_TEXT`):

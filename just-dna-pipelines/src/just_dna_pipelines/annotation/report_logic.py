@@ -42,6 +42,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     read_module_provenance,
     scan_module_table,
 )
+from just_dna_pipelines.annotation.module_icons import manifest_icon, module_icon, module_logo, section_icons
 from just_dna_pipelines.annotation.module_prs import (
     ancestry_people,
     chip_rows,
@@ -2006,7 +2007,11 @@ def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
     no_unit = ""
     if kind == "log-ratio":
         words = ratio_words(measure)
-        times = lambda x: f"{_ratio_number(math.exp(x))}× {words}"  # noqa: E731
+        # The study's own figure for a genotype keeps its digits from 10 up: "11×" stood beside the module's "11.45×" for
+        # two copies of factor V Leiden (the module seat's thrombophilia review, 2026-12-25). A figure added up here from
+        # a per-copy one is no study's, and stays at two.
+        ratio = lambda v: f"{v:.4g}" if model is not None and 10 <= v < 1000 else _ratio_number(v)  # noqa: E731
+        times = lambda x: f"{ratio(math.exp(x))}× {words}"  # noqa: E731
     else:
         # A bare "-0.014, 1 copy" says nothing of what was measured: where the module gives no unit, so does the line
         # (the lead, Bones, 2026-12-25).
@@ -2256,8 +2261,12 @@ _MIRROR_PAIRS = ({"A", "T"}, {"C", "G"})
 
 
 def _is_mirror_site(variant: dict) -> bool:
-    """Whether the row's two alleles are complements (A/T, C/G), which no strand flip can tell apart."""
+    """Whether the position's two alleles are complements (A/T, C/G), which no strand flip can tell apart.
+
+    Asked of the position (`ref`, `alt`), not of the reader's letters alone: a reader with two equal letters got the
+    other explanation of the same row (sleep 1.0.12's review, 2026-12-25)."""
     alleles = {a.upper() for a in _genotype_alleles(variant.get("genotype") or variant.get("genotype_str")) if a}
+    alleles |= {a.upper() for f in ("ref", "alt") for a in re.split(r"[^A-Za-z]+", str(variant.get(f) or "")) if a}
     alleles |= {str(variant.get("effect_allele") or "").upper()} - {""}
     return any(alleles == pair for pair in _MIRROR_PAIRS)
 
@@ -2286,15 +2295,30 @@ def _scale_ends(unit: str) -> Optional[tuple[str, str]]:
 
 
 def apply_study_estimates(variants: list[dict]) -> None:
-    """`_study_estimate` for each row drawn without a bar; dots share one axis per table, the largest |ln| at
-    its edge (at least ln 1.5, so a table of tiny ratios does not fill the axis)."""
+    """`_study_estimate` for each row drawn without a bar; dots share one axis per table (a module has one per
+    category, `group_by_category`), the largest |ln| at its edge (at least ln 1.25, so a table of tiny ratios does not
+    fill the axis). One axis for the whole module put every insomnia dot at the centre of a scale set by one restless
+    legs row, under a note naming "this table's largest study dot" (sleep 1.0.12's review, 2026-12-25)."""
     for v in variants:
         v["effect_study"] = _study_estimate(v) if v.get("effect_missing") else None
-    dots = [v["effect_study"] for v in variants if v.get("effect_study") and v["effect_study"]["kind"] == "dot"]
-    span = max([abs(d["log"]) for d in dots] + [math.log(1.25)])
-    for d in dots:
-        d["left"] = round(50 + 50 * max(-1.0, min(1.0, d["log"] / span)), 2)
-        d["ends"] = (f"{math.exp(-span):.2f}", f"{math.exp(span):.2f}")
+    tables: dict[str, list[dict]] = {}
+    for v in variants:
+        if v.get("effect_study") and v["effect_study"]["kind"] == "dot":
+            tables.setdefault(str(v.get("category") or ""), []).append(v["effect_study"])
+    for dots in tables.values():
+        span = max([abs(d["log"]) for d in dots] + [math.log(1.25)])
+        for d in dots:
+            d["left"] = round(50 + 50 * max(-1.0, min(1.0, d["log"] / span)), 2)
+            d["ends"] = (f"{math.exp(-span):.2f}", f"{math.exp(span):.2f}")
+
+
+_FIELD_NAME = re.compile(r" \([a-z]+(?:_[a-z]+)+\)")
+
+
+def without_field_names(text: Optional[str]) -> str:
+    """A reason without the data field it names in brackets, "(effect_unit)": the run manifest keeps it, a reader's
+    hover text does not (sleep 1.0.12's review, 2026-12-25)."""
+    return _FIELD_NAME.sub("", text or "")
 
 
 _DOSE_CLAUSE = re.compile(
@@ -3988,6 +4012,7 @@ def build_model_report_data(
             "display_name": display_name,
             "tab_label": f"{display_name} (prediction)" if with_variants else display_name,
             "description": description,
+            "icon": section_icon(output.module, info),
             "accuracy": model_accuracy_paragraphs(local_module_dir(info)),
             "calling_threshold": threshold,
             "how_it_works": readme_section(local_module_dir(info), "How this works"),
@@ -4089,6 +4114,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
         loader=jinja2.FileSystemLoader(str(Path(__file__).parent / "templates")),
         autoescape=True,
     )
+    env.globals["section_icons"] = section_icons()
     env.globals["gene_results_title"] = GENE_RESULTS_TITLE
     env.globals["weak_share"] = round(WEAK_HET_SHARE * 100)
     env.globals["weak_depth"] = WEAK_DEPTH
@@ -4104,6 +4130,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     env.filters["capitalize_first"] = lambda text: text[:1].upper() + text[1:]
     env.filters["pgx_evidence_hint"] = pgx_evidence_hint
     env.filters["genotype_str"] = _genotype_str
+    env.filters["without_field_names"] = without_field_names
     env.filters["dbsnp_url"] = dbsnp_url if human_links else _no_link
     env.filters["hgnc_url"] = hgnc_url if human_links else _no_link
     env.filters["ensembl_gene_url"] = ensembl_gene_url if human_links else _no_link
@@ -4140,6 +4167,8 @@ class OwnDisplay(BaseModel):
     title: Optional[str] = None
     report_title: Optional[str] = None
     description: Optional[str] = None
+    icon: Optional[str] = None
+    color: Optional[str] = None
 
 
 def _own_display(manifest_path: Path) -> Optional[OwnDisplay]:
@@ -4178,6 +4207,12 @@ def plain_module_title(report_title: str, title: str) -> str:
     shown = title if title and _YOUR_GENES.match(report_title) else report_title or title
     plain = _YOUR_GENES.sub("", shown)
     return plain[:1].upper() + plain[1:] if plain != shown else shown
+
+
+def section_icon(module_name: str, info: Optional[ModuleInfo]) -> dict:
+    """What stands beside a module's heading and in its tab: its own ``logo``, else its icon (`module_icons`)."""
+    module_dir = local_module_dir(info)
+    return {**module_icon(module_name, *manifest_icon(module_dir)), "logo": module_logo(module_dir)}
 
 
 def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, str]:
@@ -5634,6 +5669,8 @@ def build_report_context(
                 other_modules_data.append(mod_data)
 
         other_modules_data = medical_sections_first(other_modules_data)
+        for section in ([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data:
+            section["icon"] = section_icon(section["module_name"], module_infos.get(section["module_name"]))
         # Two one-copy findings in one recessive gene, across every section of this person (issue 55).
         apply_two_variant_genes(
             [v for c in (longevity_data or {}).get("categories", {}).values() for v in c["variants"]]
@@ -5764,6 +5801,54 @@ def build_report_context(
         }
 
 
+_FEWER_MEANING = re.compile(r"^A higher score (?:means|went with) (?:an? )?(?:less|lower|fewer|reduced|smaller)\b", re.IGNORECASE)
+
+
+def score_summaries(scores_each: list[list[dict]], labels: list[str]) -> list[dict]:
+    """For each trait with two or more scores, one line per person across them: the lowest and highest percentile,
+    and each score's place on the 0 to 100 line. No middle figure: beside weak scores it read as the answer, and the
+    block as a ranking by intelligence (the review of cognitive_intelligence 3.0.2, 2026-12-25). ``strong`` counts the
+    scores just-prs rates High in someone's file, so the block can say that the others are weak evidence.
+
+    Anton opened the first of five intelligence charts and took it for the answer ("I am confused why figures change
+    so much from previous results where Livia was the smartest", 2026-12-25). Only scores whose direction is curated
+    are read together, those where a higher score means less of the trait apart from the rest; the others are counted
+    in ``left_out``. People keep the page's order: this ranks nobody."""
+    traits: dict[tuple[str, bool], dict] = {}
+    left_out: dict[str, set[str]] = {}
+    for slot, rows in enumerate(scores_each):
+        for row in rows:
+            title = str(row.get("section_title") or row.get("trait") or "").strip()
+            if not title:
+                continue
+            if not row.get("curated"):
+                left_out.setdefault(title.casefold(), set()).add(row["pgs_id"])
+                continue
+            fewer = bool(_FEWER_MEANING.match(str(row.get("higher_means") or "")))
+            trait = traits.setdefault((title.casefold(), fewer), {"title": title, "fewer": fewer, "ids": [], "strong": set(),
+                                                                "each": [[] for _ in labels]})
+            if row["pgs_id"] not in trait["ids"]:
+                trait["ids"].append(row["pgs_id"])
+            if str((row.get("scored") or {}).get("quality_label") or "").strip().casefold() == "high":
+                trait["strong"].add(row["pgs_id"])
+            percentile = (row.get("scored") or {}).get("percentile")
+            if row.get("status") == "assessed" and percentile not in (None, ""):
+                trait["each"][slot].append({"pgs_id": row["pgs_id"], "percentile": float(percentile)})
+    summaries = []
+    for (key, _), trait in traits.items():
+        if max(len(points) for points in trait["each"]) < 2:
+            continue
+        people = []
+        for label, points in zip(labels, trait["each"]):
+            values = sorted(p["percentile"] for p in points)
+            people.append({"label": label, "points": sorted(points, key=lambda p: p["percentile"]), "count": len(values),
+                           "low": round(values[0]) if values else None, "high": round(values[-1]) if values else None})
+        summaries.append({"title": trait["title"], "fewer": trait["fewer"], "count": len(trait["ids"]), "people": people,
+                          "strong": len(trait["strong"]),
+                          "left_out": len(left_out.get(key, ()))})
+    return summaries
+
+
 def draw_score_charts(sections: list[dict]) -> bool:
     """Give each assessed score of one person's module sections its distribution chart, in place (``chart``); whether any
     was drawn. A comparison draws its own, everyone in one chart (`compare_report.merge_module`)."""
@@ -5789,6 +5874,8 @@ def generate_longevity_report(
         built = build_report_context(modules_dir, module_names, user_name, sample_name, pgs_ids)
         environment = report_environment(human_links=not built["other_species"])
         built["context"]["has_score_charts"] = draw_score_charts(built["sections"])
+        for section in built["sections"]:
+            section["score_summaries"] = score_summaries([section.get("pgs_scores") or []], ["You"])
         html = environment.get_template("longevity_report.html.j2").render(**built["context"])
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(strip_indentation(html), encoding="utf-8")

@@ -133,6 +133,9 @@ export interface Cohort {
 export interface ModuleSummary {
   name: string;
   title: string | null;
+  /** Its icon by Fomantic's name, and its colour, as the report draws them (`module_icons.chosen_icon`). */
+  icon?: string | null;
+  color?: string | null;
   /** The family that leads the module (`weights`, `pharm_variants`, ...): a comparison merges `weights` modules only. */
   lead_table: string;
   version: string | null;
