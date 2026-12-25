@@ -57,7 +57,8 @@ export function SampleDetailsForm(props: {
   const setEdits = (draft: DetailsDraft) => props.onDraft(draft);
   // A save refreshes the sample list, which builds this form again: the editor says it was just saved.
   const [state, setState] = createSignal<SaveState>(props.justSaved ? "saved" : "idle");
-  const [kinship] = createResource(getKinshipVocabulary);
+  const [kinship] = createResource(
+    () => (!stored.error && stored() && "family_role" in stored()! ? true : undefined), getKinshipVocabulary);
   const value = (key: TextField | FamilyField | "notes"): string => (edits()[key] as string | undefined) ?? stored()?.[key] ?? "";
   const set = (key: TextField | FamilyField | "notes", text: string) => {
     setState("idle");
