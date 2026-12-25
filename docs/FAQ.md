@@ -62,7 +62,7 @@ Yes. Some of our authors have voluntarily open-sourced their genomes under permi
 - **Anton Kulaga** (CC-Zero): `https://zenodo.org/records/18370498`
 - **Livia Zaharia** (CC-BY-4.0): `https://zenodo.org/records/19487816`
 
-Paste these URLs into the "Import from Zenodo" field in the app (in the Sample editor), or download the VCF and upload it manually. You can also find other public genomes on platforms like [Open Humans](https://www.openhumans.org/).
+Paste these URLs into the "Import from Zenodo" field in the app (in the Sample editor, or in a cohort under Add samples), or download the VCF and upload it manually. You can also find other public genomes on platforms like [Open Humans](https://www.openhumans.org/).
 
 ---
 

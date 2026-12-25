@@ -171,6 +171,10 @@ export function SampleQualityTable(props: { members: { id: string; label: string
         <Match when={columns.error}>
           <Notice icon="exclamation circle" kind="negative"><p>The quality could not be read: {String(columns.error?.message)}</p></Notice>
         </Match>
+        {/* No file read yet: a sentence, never a table of empty cells (a new cohort's fresh uploads, 2026-12-25). */}
+        <Match when={columns()?.every((c) => !c.error && c.qc && c.qc.status !== "ready")}>
+          <p class="muted">Not read yet. Each file is read before its first analysis, and its quality shows here after that.</p>
+        </Match>
         <Match when={columns()}>
           {(cols) => (
             <div class="table-scroll-x">

@@ -13,8 +13,6 @@ import { Notice } from "./Fomantic";
 import { SampleQualityTable } from "./SampleQuality";
 
 export const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-/** Where a run this interface cannot start yet is started; the command itself lives in the setup help. */
-export const CURRENT_APP = "the current app";
 
 /** A report's file name as a reader's title: the timestamp and extension dropped, words spaced, first capitalised
  * ("longevity_variants_20261214_160505.html" reads "Longevity variants"). The file name stays as its tooltip. */
