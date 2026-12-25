@@ -967,6 +967,9 @@ export interface PopulationResult {
  * that must be shown with it. */
 export interface MixtureResult {
   shares: { group: string; name: string; short_name?: string | null; share: number; low: number | null; high: number | null }[];
+  /** The gnomAD mixture's continental view: its European groups as one entry (the one with several `members`) whose
+   * range comes from the fit's own draws. Absent from a result stored before 2026-12-25. */
+  coarse_shares?: { id: string; name: string; short_name?: string | null; share: number; low: number | null; high: number | null; members: string[] }[];
   markers: { in_table: number; used: number; called: number; restored: number; absent: number; unreadable: number };
   absent_read_as?: string;
   intervals?: boolean;

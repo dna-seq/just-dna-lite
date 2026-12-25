@@ -223,18 +223,23 @@ function PopulationAnswer(props: { result: PopulationResult; model: AncestryMode
 
 /** gnomAD's three European groups, shown as one share with the three folded, as the HTML report does
  * (`ancestry_report.merged_shares`): the fit read a Ukrainian as 17 % "Finnish" and a Romanian as 24 % "Ashkenazi
- * Jewish" (Anton, 2026-12-25: no fine group in the open). The sum has no range: the parts' ranges do not add up. */
+ * Jewish" (Anton, 2026-12-25: no fine group in the open). The sum and its range are the server's (`coarse_shares`);
+ * an older result has none, so it is added up here, without a range: the parts' ranges do not add up. */
 const EUROPEAN_GROUPS = ["nfe", "fin", "asj"];
 const EUROPEAN = "eur";
 type Share = MixtureResult["shares"][number];
 const bySize = (rows: Share[]) => [...rows].sort((a, b) => b.share - a.share);
-const europeanParts = (rows: Share[]) => bySize(rows.filter((row) => EUROPEAN_GROUPS.includes(row.group)));
-function mergedShares(rows: Share[]): Share[] {
-  const parts = europeanParts(rows);
+const servedWhole = (result: MixtureResult) => result.coarse_shares?.find((entry) => entry.members.length > 1);
+const europeanParts = (result: MixtureResult) => {
+  const members = servedWhole(result)?.members ?? EUROPEAN_GROUPS;
+  return bySize(result.shares.filter((row) => members.includes(row.group)));
+};
+function mergedShares(result: MixtureResult): Share[] {
+  const rows = result.shares, parts = europeanParts(result), served = servedWhole(result);
   if (!parts.length) return bySize(rows);
   const whole: Share = { ...parts[0], group: EUROPEAN, name: "like gnomAD's European groups together", short_name: "European",
-                         share: parts.reduce((sum, row) => sum + row.share, 0), low: null, high: null };
-  return bySize([whole, ...rows.filter((row) => !EUROPEAN_GROUPS.includes(row.group))]);
+                         share: served?.share ?? parts.reduce((sum, row) => sum + row.share, 0), low: served?.low ?? null, high: served?.high ?? null };
+  return bySize([whole, ...rows.filter((row) => !parts.includes(row))]);
 }
 
 function ShareRow(props: { row: Share; model: AncestryModel; colour: string }) {
@@ -259,18 +264,18 @@ function ShareRow(props: { row: Share; model: AncestryModel; colour: string }) {
 }
 
 /** A mixture model's answer. Each share's name comes from the server ("like gnomAD's non-Finnish European group"),
- * and the model's `reading` sentence (a share is no evidence of that ancestry) leads unless the model's visible line,
- * above every person, already say it word for word. */
+ * and the model's `reading` sentence (a share is no evidence of that ancestry) always stands beside the
+ * shares: the model's headline above every person is shorter. */
 function MixtureAnswer(props: { result: MixtureResult; model: AncestryModel; colours: Colours }) {
   const r = () => props.result;
-  const shares = () => mergedShares(r().shares);
-  const parts = () => europeanParts(r().shares);
+  const shares = () => mergedShares(r());
+  const parts = () => europeanParts(r());
   const shown = () => shares().filter((row) => row.share >= 0.005);
   const listed = () => shares().filter((row) => row.share >= MIN_LISTED_SHARE);
   const small = () => shares().filter((row) => row.share < MIN_LISTED_SHARE);
   return (
     <div class="ancestry-mixture">
-      <Show when={r().reading && r().reading !== headlineOf(props.model)}><p class="ancestry-reading">{r().reading}</p></Show>
+      <Show when={r().reading}><p class="ancestry-reading">{r().reading}</p></Show>
       <Show when={r().converged === false}>
         <p class="ancestry-stale"><i class="exclamation triangle icon" aria-hidden="true" />The fit did not settle: read
           these shares as rough.</p>
@@ -402,7 +407,7 @@ function SummaryLine(props: { model: AncestryModel; answer: AncestryAnswer | und
   const pop = () => a()?.result as PopulationResult;
   const mix = () => a()?.result as MixtureResult;
   const top = () => pop().ranked[0];
-  const shares = () => mergedShares(mix().shares).filter((row) => row.share >= MIN_LISTED_SHARE);
+  const shares = () => mergedShares(mix()).filter((row) => row.share >= MIN_LISTED_SHARE);
   return (
     <Switch fallback={<p class="muted">{a()?.status === "not_computed" ? "Not computed yet." : a()?.reason || "No answer."}</p>}>
       <Match when={props.refusal}><p class="muted">{props.refusal}</p></Match>
@@ -467,7 +472,7 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
       const result = answerOf(i, model.id).answer?.result;
       if (!result) return;
       if ("ranked" in result) order.push(...result.ranked.map((row) => row.label));
-      else order.push(...mergedShares(result.shares).filter((row) => row.share > 0).map((row) => row.group));
+      else order.push(...mergedShares(result).filter((row) => row.share > 0).map((row) => row.group));
     });
     return modelColours(order);
   };
