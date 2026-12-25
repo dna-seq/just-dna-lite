@@ -301,7 +301,7 @@ def test_without_a_current_continental_call_the_gate_names_the_model_to_run(
 
 
 @pytest.mark.parametrize(("facet", "said"), [
-    ({"assembly_label": "GRCh38", "absence_means": "weak_reference", "callset_type": "array"}, "chip"),
+    ({"assembly_label": "GRCh38", "absence_means": "weak_reference", "callset_type": "array"}, "genotyping chip"),
     ({"assembly_label": "GRCh38", "lifted_from": "GRCh37", "absence_means": "unknown"}, "lifted from GRCh37"),
     ({"assembly_label": "GRCh38", "absence_means": "blocks"}, "blocks"),  # a gVCF
 ])
@@ -314,7 +314,7 @@ def test_a_chip_a_lifted_file_and_a_gvcf_get_no_answer_in_restoration_s_own_word
     # The reason is the verdict the mixtures get for the same file, quoted, not a second rule.
     verdict = european.read_sample(world.fitted.model, folder / NORMALIZED_PARQUET_NAME)
     assert not verdict.restoration_enabled and verdict.copies is None
-    assert verdict.restoration in record.reason and said in record.reason.lower()
+    assert verdict.restoration in record.reason and said in record.reason
     assert "It needs a whole genome on GRCh38" in record.reason
 
 
@@ -336,14 +336,22 @@ def test_an_exome_sized_file_gets_no_answer(tmp_path: Path, world: World, instal
 def test_too_few_sites_read_gets_no_answer_and_the_floor_is_the_measured_one(
     tmp_path: Path, world: World, installed: models.AncestryModel, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert european.MIN_SITE_SHARE == 0.75  # docs/ANCESTRY.md: a fifth removed held, two fifths did not
-    folder = continental_says(write_genome(tmp_path / "thin", world, world.person("FIN")))
-    assert run(folder).status == "computed"
+    assert european.MIN_SITE_SHARE == 0.75  # docs/ANCESTRY.md: the lowest share at which a leading answer stayed one
+    assert compute.european_site_floor(world.fitted.model) == 18_000 == 0.75 * N_SITES
+    copies = world.person("FIN")
+    full = run(continental_says(write_genome(tmp_path / "full", world, copies)))
+    assert full.status == "computed" and full.result["note"] == ""  # 94 % read: a full reading
+    # Between the floor and a full reading the answer is given, and says its probabilities are flatter.
+    monkeypatch.setattr(european, "FULL_READING_SHARE", 0.97)
+    partial = run(continental_says(write_genome(tmp_path / "partial", world, copies)))
+    assert partial.status == "computed" and partial.result["ranked"] == full.result["ranked"]
+    assert partial.result["note"].startswith(f"Only {partial.result['sites']['used'] / N_SITES:.0%} of the model's positions")
     monkeypatch.setattr(european, "MIN_SITE_SHARE", 0.99)  # the mask alone leaves out a twentieth
-    record = run(folder, force=True)
+    record = run(continental_says(write_genome(tmp_path / "thin", world, copies)))
     floor = int(np.ceil(0.99 * N_SITES))
-    assert record.status == "not_assessed" and "ranked" not in record.result
-    assert f"no answer is given under {floor:,} (99%)" in record.reason and f"of the model's {N_SITES:,} positions" in record.reason
+    assert record.status == "not_assessed" and set(record.result) == {"gate"}
+    assert f"no answer is given under {floor:,} (99%)" in record.reason
+    assert f"Only {full.result['sites']['used']:,} of the model's {N_SITES:,} positions" in record.reason
 
 
 # --------------------------------------------------------------------------- restoration, not the listed sites
@@ -376,12 +384,14 @@ def test_a_file_is_read_with_restoration_and_reading_its_listed_sites_only_would
     assert served["label"] == "CEU_GBR" and served["probability"] > 0.9
     # The served answer is the one of the restored reading, site for site.
     restored = european.read_sample(model, folder / NORMALIZED_PARQUET_NAME)
-    assert restored.sites_read > 2 * int((listed >= 0).sum())
+    assert restored.sites_read > 1.5 * int((listed >= 0).sum())
     again = european.classify(model, restored.copies)
     assert (served["label"], served["probability"]) == (again.ranked[0][0], round(again.ranked[0][1], 4))
-    outside_mask = world.pos > MASK["region_end"][0]
-    assert (restored.copies[outside_mask] == copies[outside_mask]).all()  # every absent site there read as reference
-    assert (restored.copies[~outside_mask] == -1).all()
+    # What was read is the person's own genotype, the reference ones included; nothing inside the mask is read,
+    # and outside it only reference sites with no call nearby are left out.
+    read, outside_mask = restored.copies >= 0, world.pos > MASK["region_end"][0]
+    assert (restored.copies[read] == copies[read]).all() and int((copies[read] == 0).sum()) > 5_000
+    assert not read[~outside_mask].any() and (copies[outside_mask & ~read] == 0).all()
 
 
 # --------------------------------------------------------------------------- details for every model

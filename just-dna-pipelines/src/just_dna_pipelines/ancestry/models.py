@@ -609,7 +609,8 @@ EUROPEAN_POPULATION = AncestryModel(
         "file with reference blocks get no answer, because the positions such a file does not list cannot be "
         "read as matching the reference.",
         "A probability says how sure the model is among its 11 groups, not what share of the genome comes from "
-        "where. It moved by about 0.05 when a fifth of the positions were taken away.",
+        "where. Fewer positions read flatten it: with a fifth of the positions taken away, a leading 0.98 read "
+        "0.94 to 0.95 and a leading 0.69 read 0.53 to 0.60.",
     ),
     headline=EUROPEAN_HEADLINE,
     show_populations=True,
@@ -643,8 +644,8 @@ EUROPEAN_POPULATION = AncestryModel(
             "It cannot tell Ukrainians from their neighbours: all 10 Belarusians, 10 Lithuanians, 10 Czechs and "
             "10 Croatians, 49 of 51 Russians, 11 of 20 Hungarians and 3 of 10 Romanians tested were placed in "
             "the Eastern European group. None of 27 French and 4 of 15 Orcadians were named correctly (most were "
-            "called north-western European), and with two fifths of the positions missing a probability fell by "
-            "up to 0.2; people of mixed parentage were not measured."
+            "called north-western European), and with two fifths of the positions missing a leading probability "
+            "of 0.69 fell to between 0.37 and 0.49; people of mixed parentage were not measured."
         ),
     ),
 )

@@ -33,13 +33,16 @@ import polars as pl
 
 from just_dna_pipelines.ancestry import mixture
 
-#: Below this share of the model's markers read, no answer is given. Measured, not chosen freely: with a fifth
-#: of the markers taken from real whole genomes (75 to 78 % of the model's markers still read) the leading
-#: probability moved by 0.05 to 0.07 and every label held; with two fifths taken (56 to 58 % read) it fell by
-#: up to 0.2, and with three fifths taken it collapsed to 0.44 to 0.64 where the full reading gave 0.88 to 0.98.
-#: The one temperature was fitted on full readings and does not scale with the markers read, so the floor sits
-#: at the lowest share where the number was seen to hold. Nothing was measured between 58 and 75 %.
+#: Below this share of the model's markers read, no answer is given. Measured on the two public genomes by
+#: taking markers away at random, ten draws each (docs/ANCESTRY.md). The leading label held in every draw down
+#: to 38 % read, but the one temperature was fitted on full readings and does not scale with the markers read,
+#: so the probabilities flatten as markers go: with 76 % read a leading 0.98 read 0.94 to 0.95 and a leading
+#: 0.69 read 0.53 to 0.60; with 57 % read, 0.83 to 0.88 and 0.37 to 0.49; with 38 %, 0.60 to 0.67 and 0.26 to
+#: 0.37. The floor is the lowest share tried at which a leading probability over one half stayed over one half.
 MIN_SITE_SHARE: float = 0.75
+#: A whole genome reads 95 to 96 % of the markers. Under this share the result says that its probabilities are
+#: flatter than a full reading gives (with 86 % read, the same two read 0.96 to 0.97 and 0.59 to 0.66).
+FULL_READING_SHARE: float = 0.9
 #: A group under this probability is left out of a served list, as the fine model leaves it out.
 MIN_REPORTED_PROBABILITY: float = 0.005
 

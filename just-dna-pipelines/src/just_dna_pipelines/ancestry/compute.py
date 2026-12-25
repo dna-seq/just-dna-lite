@@ -429,6 +429,18 @@ def european_result(model: european.EuropeanModel, sample: european.SampleCopies
         for label, probability in labelled if probability >= european.MIN_REPORTED_PROBABILITY
     ]
     status = sample.marker_status
+    notes = []
+    if not sample.hard_region_mask:
+        notes.append(
+            f"The map of regions that are hard to read could not be loaded ({sample.hard_regions_reason}), so a "
+            "position this file does not list inside such a region was read as matching the reference, and "
+            "positions there were not left out. How far that moves the probabilities was not measured.")
+    share = prediction.sites_read / model.n_sites
+    if share < european.FULL_READING_SHARE:
+        notes.append(
+            f"Only {share:.0%} of the model's positions could be read from this file; a whole genome reads about "
+            "95 %. The probabilities are then flatter than a full reading gives: in our test a leading 0.69 read "
+            "0.59 to 0.66 with 86 % read and 0.53 to 0.60 with 76 %.")
     return {
         "ranked": ranked,
         "broad_group": "EUR",
@@ -437,10 +449,7 @@ def european_result(model: european.EuropeanModel, sample: european.SampleCopies
         "distance": None,
         "close_to_panel": None,
         "reading": EASTERN_EUROPEAN_READING if labelled[0][0] == EASTERN_EUROPEAN else "",
-        "note": "" if sample.hard_region_mask else (
-            f"The map of regions that are hard to read could not be loaded ({sample.hard_regions_reason}), so a "
-            "position this file does not list inside such a region was read as matching the reference, and "
-            "positions there were not left out. How far that moves the probabilities was not measured."),
+        "note": " ".join(notes),
         "sites": {
             "panel": model.n_sites, "used": prediction.sites_read, "observed": status.get("called", 0),
             "absent_read_as_reference": status.get("restored", 0),
@@ -482,7 +491,8 @@ def run_european_population(sample_dir: Path, intervals: bool) -> Outcome:
         return Outcome("not_assessed", (
             f"Only {sample.sites_read:,} of the model's {model.n_sites:,} positions ({sample.sites_read / model.n_sites:.0%}) "
             f"could be read from this file, and no answer is given under {floor:,} ({european.MIN_SITE_SHARE:.0%}): "
-            "the probabilities were measured to hold down to that share and to fall apart below it."),
+            "with fewer positions the probabilities flatten, and in our test a leading probability over one "
+            "half stayed over one half down to that share and not below it."),
             {"gate": gate.result})
     return Outcome("computed", result=european_result(model, sample, european.classify(model, sample.copies), gate))
 
