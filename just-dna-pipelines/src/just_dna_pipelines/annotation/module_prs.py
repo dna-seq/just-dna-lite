@@ -17,6 +17,7 @@ Scoring takes seconds to minutes per score, so the scored rows are cached beside
 import importlib.metadata
 import json
 import os
+import re
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -39,6 +40,8 @@ SUPERPOPULATIONS = ("AFR", "AMR", "EAS", "EUR", "SAS")
 #: just-prs's reference distributions under its cache; a change to them (a score quarantined, a panel redone)
 #: changes every percentile without a just-prs release, so the cache key reads the file too.
 REFERENCE_DISTRIBUTIONS = Path("percentiles") / "1000g_distributions.parquet"
+#: just-prs's one best published test per score, with what else that test used (`covariates`).
+BEST_PERFORMANCE = Path("metadata") / "best_performance.parquet"
 NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
 #: Scores a run asked for by id (`annotate --pgs`, the MCP's `start_annotation`), cached beside the sample.
 REQUESTED_PRS_FILENAME = "requested_prs.json"
@@ -74,17 +77,74 @@ _SEP = ("|", ";", ",")
 #: covers, and how well a published test shows it separates people) in words a reader can weigh.
 _QUALITY_TEXT = {
     "high": "High: enough of the score was found in the file, and a published test shows it separates people well.",
-    "moderate": "Moderate: a middle rating. The score lacks either a published test showing it separates people well "
-                "or enough of its positions in the file, so read the percentile as a rough guide.",
+    # Three ways to a Moderate, and just-prs does not say which: PGS000115 (LDL), fully read and tested, was told it
+    # lacked one of the two (the module seat, 2026-12-25).
+    "moderate": "Moderate: a middle rating. Either our records hold no published test of how well the score tells "
+                "people with the trait from people without it (a measured value such as cholesterol usually has none), "
+                "or that test gave a modest result, or part of the score was not found in the file. Read the "
+                "percentile as a rough guide.",
     "low": "Low: carried over from an older version of the genome, without a strong published test. Give it little weight.",
     "very low": "Very low: too little of the score was found in the file to rely on the percentile.",
 }
 
 
-def quality_text(label: object) -> str:
-    """A just-prs quality label as a sentence; an unknown label as written, "" for none."""
+_MEANS = re.compile(r"^higher score = (more|less) (.+)$", re.DOTALL)
+_PLAIN_CHOLESTEROL = (("non-HDL cholesterol", "non-HDL cholesterol (every kind but the \"good\" one)"),
+                      ("LDL cholesterol", "LDL (\"bad\") cholesterol"), ("HDL cholesterol", "HDL (\"good\") cholesterol"))
+
+
+def score_meaning(text: str) -> str:
+    """just-prs's curated reading as a sentence: "higher score = more LDL cholesterol level" is "A higher score means a
+    higher LDL (\"bad\") cholesterol level". Only the words change, never the direction; another shape stays as written."""
+    found = _MEANS.match(text.strip())
+    if not found:
+        return text
+    amount, what = found.group(1), found.group(2)
+    height = "a higher" if amount == "more" else "a lower"
+    for term, plain in _PLAIN_CHOLESTEROL:
+        if what.startswith(term):
+            what = plain + what.removeprefix(term)
+            break
+    if re.search(r"\blevel\b", what) or what.startswith("risk of "):
+        said = f"{height} {what}"
+    elif what.startswith("likelihood of "):
+        said = f"{height} chance of {what.removeprefix('likelihood of ')}"
+    else:
+        said = f"{amount} {what}"
+    return f"A higher score means {said}"
+
+
+_AGE = re.compile(r"\bage|birth", re.IGNORECASE)
+_SEX = re.compile(r"\bsex|gender", re.IGNORECASE)
+
+
+def quality_text(label: object, covariates: object = None) -> str:
+    """A just-prs quality label as a sentence; an unknown label as written, "" for none.
+
+    "High" rests on a published test that most often also used each person's age and sex (*covariates*, the PGS
+    Catalog's text), so it says nothing certain of the score alone: glaucoma's 0.70 is 0.60 without them (the module
+    seat's review of eyes_ears 0.3.3, 2026-12-25). just-prs keeps no figure without them, so the sentence says that."""
     text = str(label or "").strip()
-    return _QUALITY_TEXT.get(text.lower(), text)
+    if text.lower() != "high":
+        return _QUALITY_TEXT.get(text.lower(), text)
+    used = str(covariates or "").strip()
+    if not any(c.isalpha() for c in used):
+        return (f"{_QUALITY_TEXT['high']} The test's record does not say whether it also used facts such as age and sex, "
+                "which can account for part of that.")
+    facts = " and ".join(word for word, found in (("age", _AGE.search(used)), ("sex", _SEX.search(used))) if found)
+    return ("Not known for the score alone: enough of the score was found in the file, and a published test separated "
+            f"people well, but that test also used {"each person's " + facts if facts else "other facts about each person"}. "
+            "The score by itself may do less well.")
+
+
+def published_test_covariates() -> dict[str, str]:
+    """What else the published test behind each score's rating used, by score id, from just-prs's table on this
+    machine; empty where it is not there. Read when a report is written, so no cached score is computed again."""
+    path = Path(resolve_cache_dir()) / BEST_PERFORMANCE
+    if not path.exists():
+        return {}
+    table = pl.scan_parquet(path).select("pgs_id", "covariates").drop_nulls().collect()
+    return dict(table.iter_rows())
 
 
 def ancestry_people(codes: object) -> str:
@@ -245,13 +305,14 @@ def _percentile_text(value: object) -> str:
 
 
 def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
-                    superpopulation: Optional[str], failure: str = "") -> list[dict]:
+                    superpopulation: Optional[str], failure: str = "",
+                    covariates: Optional[dict[str, str]] = None) -> list[dict]:
     """One table row per declared score: the percentile, or why it is not assessed, with the module's caveats.
 
     `superpopulation` is the reader's inferred superpopulation when confident (`usable_superpopulation`), else
     None. A score scored but under the module's `match_rate_floor` is not assessed; an id the scorer returned
     nothing for is "not scored"; no normalized file at all is "not scored" too. ``failure`` is the reason the
-    scoring itself failed, said on every row in place of "not scored".
+    scoring itself failed, said on every row in place of "not scored". ``covariates`` is `published_test_covariates`.
     """
     by_id = {r["pgs_id"]: r for r in (scored or [])}
     rows = []
@@ -290,7 +351,7 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
             "matched": (f"{r['variants_matched']:,} of {r['variants_total']:,}"
                         if r and isinstance(r.get("variants_matched"), int) and isinstance(r.get("variants_total"), int)
                         else ""),
-            "higher_means": means if curation == "resolved" and means else _CURATION_TEXT.get(
+            "higher_means": score_meaning(means) if curation == "resolved" and means else _CURATION_TEXT.get(
                 curation if curation in _CURATION_TEXT else "", _CURATION_TEXT[""]),
             "curated": curation == "resolved" and bool(means),
             "training_ancestry": training,
@@ -300,7 +361,7 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
             "trait_efo_ids": list(d.get("trait_efo_ids") or []),
             # Who the score was tested in and how large it is, in the module's own words (`PgsRow.note`).
             "note": d.get("note") or "",
-            "quality_text": quality_text((r or {}).get("quality_label")) if status == "assessed" else "",
+            "quality_text": quality_text((r or {}).get("quality_label"), (covariates or {}).get(d["pgs_id"])) if status == "assessed" else "",
             "tier_text": _RESEARCH_TIER_TEXT.get(d.get("research_tier") or "", ""),
             # Raw values for the run manifest; the template shows the worded ones above.
             "match_rate": match if isinstance(match, (int, float)) else None,
@@ -326,7 +387,7 @@ def module_prs_for_report(sample_dir: Path, module: str, pgs: Optional[pl.DataFr
     ancestry = superpopulation or "EUR"
     scored, failure = _score_or_failure(
         lambda: scored_rows(sample_dir, module, declared, ancestry, scorer), module)
-    return module_prs_view(declared, scored, superpopulation, failure)
+    return module_prs_view(declared, scored, superpopulation, failure, published_test_covariates())
 
 
 def _score_or_failure(score: Callable[[], Optional[list[dict]]], label: str) -> tuple[Optional[list[dict]], str]:

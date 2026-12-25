@@ -635,11 +635,15 @@ body:has(.faq-page) { background: #f9fafb; }
 .grid-filter-form { display: grid; gap: 8px; width: 210px; padding: 6px; }
 .grid-filter-form label { display: grid; gap: 3px; font-size: 0.85rem; color: #52606d; }
 .grid-filter-form input, .grid-filter-form select { width: 100%; padding: 6px 8px; border: 1px solid #bcccdc; border-radius: 4px; font: inherit; color: #102a43; background: #fff; }
+.paged-table-sort select { max-width: 100%; padding: 6px 8px; border: 1px solid #bcccdc; border-radius: 4px; font: inherit; font-weight: 400; background: #fff; }
+.paged-table-filter { display: none; }
+@media (max-width: 600px) { .paged-table-filter { display: block; margin: 0 0 8px; border: 1px solid #bcccdc; border-radius: 6px; background: #f8fafc; } .paged-table-filter .grid-filter-form { width: auto; } }
 .grid-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
 .data-grid .grid-columns.button { margin: 0 0 8px; }
 .annotated-tables > .annotated-people { flex-wrap: wrap; margin-bottom: 10px; }
 .annotated-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.annotated-head select { max-width: 100%; padding: 6px 8px; border: 1px solid #bcccdc; border-radius: 4px; font: inherit; }
+.annotated-head label { min-width: 0; max-width: 100%; }
+.annotated-head select { max-width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #bcccdc; border-radius: 4px; font: inherit; }
 .data-grid .tabulator .tabulator-row { border-bottom: 1px solid #e3e9ef; }
 .data-grid .tabulator .tabulator-row.tabulator-row-even { background: #f8fafc; }
 .data-grid .tabulator .tabulator-row.tabulator-selectable:hover, .data-grid .tabulator .tabulator-row.tabulator-selectable:hover .tabulator-frozen { background: #e6f4f3; }

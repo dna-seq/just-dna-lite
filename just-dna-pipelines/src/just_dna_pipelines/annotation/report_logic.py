@@ -42,7 +42,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     read_module_provenance,
     scan_module_table,
 )
-from just_dna_pipelines.annotation.module_prs import ancestry_people, module_prs_for_report, requested_prs_rows
+from just_dna_pipelines.annotation.module_prs import ancestry_people, module_prs_for_report, requested_prs_rows, score_meaning
 from just_dna_pipelines.annotation.phenotype_caller import either_letters, load_phenotype_definition
 from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_CALLED,
@@ -2165,6 +2165,10 @@ def _study_estimate(variant: dict) -> Optional[dict]:
         # "Study OR 7.15 per A" beside "The study did not specify how the effect changes with each copy").
         per = "per" if _states_per_copy(variant) else "for allele"
         words = ratio_words(measure)
+        if variant.get("effect_copies") == 0:
+            # "1.7× the odds, Higher odds" stood unqualified beside people without the version (LPA, MYOC, Fuchs
+            # spots; the module seat, 2026-12-25): the figure is about its carriers, and the reader is not one.
+            side = "about people who carry it"
         return {"kind": "dot", "raw": raw, "log": value, "allele": allele, "measure": measure, "number": number,
                 "words": words, "side": side, "per": per, "label": f"Study: {number}× {words} {per} {allele}",
                 "text": note}
@@ -5193,7 +5197,7 @@ def build_prs_section(rows: list[dict]) -> list[dict]:
             "reliable": row.get("percentile_reliable"),
             "caveat": str(row.get("percentile_caveat") or "").strip(),
             "matched": _count_text(row.get("variants_matched"), row.get("variants_total")),
-            "higher_means": means if status == "resolved" and means else _PRS_CURATION_TEXT.get(
+            "higher_means": score_meaning(means) if status == "resolved" and means else _PRS_CURATION_TEXT.get(
                 status, "Not curated: read the percentile at face value"
             ),
             "curated": status == "resolved" and bool(means),
