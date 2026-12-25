@@ -20,7 +20,7 @@ RERUN_KINDS: tuple[str, ...] = ("annotation", "comparison", "prs", "ancestry", "
 def run_again(job_id: str, read_file_again: bool = False) -> JobRecord:
     """A new job asking what *job_id* asked. *read_file_again* (an annotation's alone) normalizes each file anew.
     `Busy` while the job is still going, `Invalid` for a kind that is not started again here."""
-    old = jobs.reconcile(jobs.read_job(job_id))     # a worker that died is not still going
+    old = server.read_job(job_id)     # a worker that died is not still going
     if old.kind not in RERUN_KINDS:
         raise Invalid(f"A {old.kind.replace('_', ' ')} job is not run again from here: start it where its file is")
     if read_file_again and old.kind != "annotation":

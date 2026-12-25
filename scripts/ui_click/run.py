@@ -31,6 +31,7 @@ import yaml
 from just_dna_compiler.compiler import compile_module
 
 from just_dna_lite.ui_build import UiBuildError, ensure_ui_build
+from just_dna_pipelines.lite_mcp import turn
 from just_dna_pipelines.runtime import load_env
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -139,15 +140,14 @@ def stop_group(server: subprocess.Popen[bytes]) -> None:
 
 
 def stop_workers(root: Path) -> list[int]:
-    """Job workers run in sessions of their own. End any this installation started that still runs (its pid is in
-    the job's `worker.pid`, and the process's own command line must name a worker module), and say which."""
+    """Job workers run in sessions of their own. End any this installation started that still runs, shown to be the
+    job's own worker (`turn.may_signal`: its pid, when it started and its command line), and say which."""
     stopped: list[int] = []
-    for pid_file in sorted((root / "interim" / "lite_mcp" / "jobs").glob("*/worker.pid")):
-        text = pid_file.read_text(encoding="utf-8").strip()
-        cmdline = Path("/proc") / text / "cmdline"
-        if text.isdigit() and cmdline.is_file() and b"just_dna_pipelines.lite_mcp" in cmdline.read_bytes():
-            os.kill(int(text), signal.SIGTERM)
-            stopped.append(int(text))
+    for job_file in sorted((root / "interim" / "lite_mcp" / "jobs").glob("*/job.json")):
+        worker = turn.may_signal(job_file.parent, turn.read_record(job_file.parent))
+        if worker is not None:
+            worker.terminate()
+            stopped.append(worker.pid)
     return stopped
 
 

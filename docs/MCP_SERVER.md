@@ -139,6 +139,12 @@ answer) succeeds in Dagster, with what is missing in its `not_done` metadata; th
 Stopping a job (`cancel_job`, or *Stop* in the web UI) asks Dagster to cancel the run, ends the worker, and marks the run
 canceled if the worker had to be killed.
 
+A worker can also die by itself: the system kills it when memory runs out, or it crashes in native code. It then has no
+chance to tell Dagster. The job and its unfinished genomes are marked failed the next time anything looks at the job, and
+the run is ended as failed by the next server call that reads jobs (`get_job`, `list_jobs`, `wait_for_job`, `status`, or
+the web UI's list of runs), or when the MCP server or the API starts. The run's failure message in Dagster names the
+worker's process id, the job and the job's log. Genomes whose runs had already finished keep their results.
+
 ### One heavy job at a time
 
 Annotations, polygenic scores, comparisons, predictions, ancestry runs, kinship runs, VCF exports and module builds are heavy
@@ -257,6 +263,8 @@ with `coverage_status`.
 ## Code
 
 - `just_dna_pipelines/lite_mcp/server.py`: the tools and the `serve` command.
+- `just_dna_pipelines/lite_mcp/turn.py`: the small process every worker starts as: the queue, the check of whose process a
+  pid is, and the list of dead jobs whose runs a server must end (`data/interim/lite_mcp/runs_to_close/`).
 - `just_dna_pipelines/lite_mcp/jobs.py`: the on-disk job store, spawning, reconciling a dead worker, and cancellation.
 - `just_dna_pipelines/lite_mcp/worker.py`: runs one annotation job.
 - `just_dna_pipelines/lite_mcp/prs_worker.py`, `ancestry_worker.py`, `kinship_worker.py`, `vcf_export_worker.py`, `module_build_worker.py`: one job of that kind, each executing its Dagster job through `dagster_run.py`.
@@ -267,7 +275,7 @@ with `coverage_status`.
 - `just_dna_pipelines/lite_mcp/catalog.py`: samples, modules, and trial installs (the ledger is `data/interim/lite_mcp/installs.json`).
 - `just_dna_pipelines/lite_mcp/validation.py`: coverage, scores and findings.
 - `just_dna_pipelines/annotation/annotation_runner.py`: one sample's run, shared with `uv run annotate`.
-- Tests: `just-dna-pipelines/tests/test_lite_mcp.py`; `tests/test_jobs_as_dagster_runs.py` starts a real worker for each kind and reads its run in Dagster.
+- Tests: `just-dna-pipelines/tests/test_lite_mcp.py`; `tests/test_jobs_as_dagster_runs.py` starts a real worker for each kind, runs it, stops it or kills it, and reads its run in Dagster.
 
 If HuggingFace is slow, the server can take 20 s or more to start (module discovery reads every configured source at startup); raise the client's startup timeout (`MCP_TIMEOUT` in Claude Code) if the connection is dropped. A source that could not be reached at startup is skipped until `list_modules(refresh=true)`.
 
