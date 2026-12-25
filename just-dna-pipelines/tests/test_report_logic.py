@@ -1472,6 +1472,17 @@ def test_a_null_study_field_renders_empty_not_none(tmp_path: Path) -> None:
     assert all(study[k] == "" for k in ("population", "p_value", "conclusion", "study_design"))
 
 
+def test_a_paper_with_no_pubmed_id_keeps_its_doi_and_counts_as_a_paper(tmp_path: Path) -> None:
+    """Longevity Map writes the id "NONE" for a preprint: its link led to pubmed.ncbi.nlm.nih.gov/NONE (2026-12-25)."""
+    pl.DataFrame({"rsid": ["rs1", "rs1"], "pmid": ["NONE", "123"], "doi": ["10.21203/rs.3.rs-1/v1", None]}).write_parquet(
+        tmp_path / "studies.parquet")
+    info = ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(tmp_path / "w.parquet"),
+                      studies_url=str(tmp_path / "studies.parquet"))
+    studies = report_logic.load_studies_for_variants(["rs1"], "m", info)["rs1"]
+    assert [(s["pmid"], s["doi"]) for s in studies] == [("", "10.21203/rs.3.rs-1/v1"), ("123", "")]
+    assert report_logic._evidence_summary(studies)["papers"] == 2
+
+
 @pytest.mark.parametrize(("weighting", "shown"), [(None, False), ("log odds per allele", True)], ids=["unstated", "stated"])
 @pytest.mark.parametrize("builder", ["build_longevity_report_data", "build_module_report_data"])
 def test_net_weight_shows_only_when_the_module_states_its_scale(

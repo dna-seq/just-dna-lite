@@ -163,7 +163,10 @@ def _studies(detail: Node) -> list[dict]:
         for tr in table.find_all("tbody")[0].find_all("tr") if table.find_all("tbody") else []:
             tds = [c for c in tr.elements() if c.tag == "td"]
             if len(tds) > max(pi, po):
-                pmid = re.match(r"\d*", _squash(tds[pi].text())).group()
+                # The link's own text: the cell goes on with "2 analyses with the same details", which ran into the id
+                # (34887591 read as 348875912, a second paper; the cohort report of 2026-12-25).
+                links = tds[pi].find_all("a")
+                pmid = _squash((links[0] if links else tds[pi]).text())
                 found.extend([{"pmid": pmid, "population": _squash(tds[po].text())}] * int(tr.attrs.get("data-analyses") or 1))
     return found
 
