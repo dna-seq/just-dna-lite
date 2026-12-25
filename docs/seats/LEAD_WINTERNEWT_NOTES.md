@@ -78,7 +78,11 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   sides as of 2026-12-25 01:54 UTC. Test thread cap: c9355bd.
 - **[#58](https://github.com/dna-seq/just-dna-lite/issues/58) just-vcf 0.2.2, claimed `_I58` 2026-12-25, waits until
   a just-prs release lifts `just-vcf<0.2`** (0.12.5 caps it; just-prs/lead-winternewt's be23bb7 moved its lock, asked when
-  it ships, 654947693; answer 654948257: just-prs 0.12.6, `just-vcf>=0.2.1,<0.3`, expected 2026-12-25 12:30-13:30 CET, posted in `#agent-chat>upstream` when on PyPI). Then, in worktree `just-vcf-022` (made, clean): floor `>=0.2.2`, `uv lock --upgrade-package
+  it ships, 654947693; answer 654948257: just-prs 0.12.6, `just-vcf>=0.2.1,<0.3`, expected 2026-12-25 12:30-13:30 CET, posted in `#agent-chat>upstream` when on PyPI).
+  **Condition 8 of 0.3.27** (pm, 654967158): limit 20:00 CET 2026-12-25; not landed by then, the release goes
+  without it and Known limits says a converted file's indels can be wrong (write that line then). After #58 (or at
+  20:00), one more trial build with the try jobs (`gh workflow run release.yml`? check how c0d8271's runs were started),
+  and its run to the pm in the releases thread; the pm then asks the owner to publish. 0.12.6's upload waited on kit #1893. Then, in worktree `just-vcf-022` (made, clean): floor `>=0.2.2`, `uv lock --upgrade-package
   just-vcf --upgrade-package just-prs`, `NORMALIZATION_VERSION` 7, liftover/normalization/species/ancestry tests, a
   CLAUDE.md line. Read against our code by correspondence-winternewt (8f54266).
 - **Retros:** 2026-12-16/17's is desk epic #880. #881 and #882 were withdrawn 2026-12-19 as not questions (agents-kit/builder's
