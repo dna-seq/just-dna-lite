@@ -4,11 +4,12 @@ report html?").
 Read from each sample's ``ancestry.json`` through `ancestry.results.sample_state`, the reader the HTTP API serves:
 nothing is computed here. A report shows the same as the new UI's Ancestry tab (`ui/src/components/AncestryTab.tsx`):
 per model its description, caveats and reference, then each person's answer, a population model's nearest
-populations under their region and a mixture's shares as one stacked bar, each group in one colour for every person
-of the model, assigned in the order the answers rank them. A model not computed for someone says so.
+populations under their region and a mixture's shares as a ring with its list, each group in one colour and one place
+for every person of the model. A model not computed for someone says so.
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any, Optional
 
@@ -21,8 +22,8 @@ PALETTE: tuple[str, ...] = ("#2e9e44", "#e8572a", "#3a78c9", "#d0598f", "#c9a227
 NO_SHARE_COLOUR = "#d4d8dd"
 #: A population model lists at most this many, as the tab does.
 TOP_POPULATIONS = 5
-#: A mixture's share under this is left out of its stacked bar (it would be a hairline).
-MIN_STACK_SHARE = 0.005
+#: A mixture's share under this is left out of its ring (it would be a hairline).
+MIN_RING_SHARE = 0.005
 #: A mixture's share under this sits behind "and N groups under 1 %", as in the tab (the lead's 654778202).
 MIN_LISTED_SHARE = 0.01
 
@@ -122,22 +123,29 @@ def merged_shares(
 
 
 def _ranked_groups(state: ModelState) -> list[str]:
-    """The groups of one answer, most likely first."""
-    result = state.result or {}
-    if "ranked" in result:
-        return [row["label"] for row in result["ranked"]]
-    shares, _ = merged_shares(result.get("shares") or [], result.get("coarse_shares"))
-    return [row["group"] for row in shares if row["share"] > 0]
+    """The groups of a population model's answer, most likely first."""
+    return [row["label"] for row in (state.result or {}).get("ranked") or []]
 
 
 def model_colours(states: list[Optional[ModelState]]) -> dict[str, str]:
-    """A colour per group of one model, over every person's answer in order, the first person's first."""
+    """A colour per group of one model, in the one order every person's answer is drawn in: a population model's groups
+    as the answers rank them, the first person's first; a mixture's by what they add up to over everyone (Anton,
+    2026-12-25: "why red is first in livia and second in anton")."""
     colours: dict[str, str] = {}
+    sums: dict[str, float] = {}
     for state in states:
         if state is None or state.status != "computed":
             continue
+        if "ranked" not in (state.result or {}):
+            result = state.result or {}
+            for row in merged_shares(result.get("shares") or [], result.get("coarse_shares"))[0]:
+                if row["share"] > 0:
+                    sums[row["group"]] = sums.get(row["group"], 0.0) + row["share"]
+            continue
         for group in _ranked_groups(state):
             colours.setdefault(group, PALETTE[len(colours) % len(PALETTE)])
+    for group in sorted(sums, key=lambda g: (-sums[g], g)):
+        colours.setdefault(group, PALETTE[len(colours) % len(PALETTE)])
     return colours
 
 
@@ -191,9 +199,27 @@ def _population_answer(result: dict[str, Any], model: AncestryModel, colours: di
     }
 
 
+#: The ring's radius in its 100 by 100 box (`ancestry_section.html.j2`), and so its length around.
+RING_RADIUS = 40
+RING_AROUND = 2 * math.pi * RING_RADIUS
+
+
+def ring_arcs(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each share's arc of the ring, clockwise from the top: ``start`` and ``length`` along it, a hairline left free
+    between two shares. The shown shares fill the ring, so a hairline left out leaves no gap."""
+    total = sum(r["share"] for r in rows) or 1.0
+    arcs, at = [], 0.0
+    for row in rows:
+        part = row["share"] / total
+        arcs.append({**row, "start": at * RING_AROUND, "length": max(0.4, part * RING_AROUND - (1 if part < 1 else 0))})
+        at += part
+    return arcs
+
+
 def _mixture_answer(result: dict[str, Any], model: AncestryModel, colours: dict[str, str]) -> dict[str, Any]:
     """The reading sentence, always (it says what a share is not, and why, and must stand beside the shares), the
-    stacked bar and every share, the European groups as one with its parts folded (`merged_shares`)."""
+    ring and every share in the model's one order (`model_colours`), the European groups as one with its parts folded
+    (`merged_shares`)."""
     shares, parts = merged_shares(result.get("shares") or [], result.get("coarse_shares"))
 
     def view(row: dict[str, Any], colour_of: str) -> dict[str, Any]:
@@ -204,7 +230,9 @@ def _mixture_answer(result: dict[str, Any], model: AncestryModel, colours: dict[
                 "interval": (f"{percent_words(row['low'])} to {percent_words(row['high'])}"
                              if row.get("low") is not None and row.get("high") is not None else "")}
 
-    rows = [view(row, row["group"]) for row in shares]
+    order = list(colours)
+    rows = [view(row, row["group"]) for row in
+            sorted(shares, key=lambda r: order.index(r["group"]) if r["group"] in colours else len(order))]
     reading = result.get("reading") or ""
     return {
         "kind": "mixture", "muted": False,
@@ -213,7 +241,7 @@ def _mixture_answer(result: dict[str, Any], model: AncestryModel, colours: dict[
         "note": result.get("note") or "",
         "rows": [r for r in rows if r["share"] >= MIN_LISTED_SHARE],
         "small": [r for r in rows if r["share"] < MIN_LISTED_SHARE],
-        "stack": [r for r in rows if r["share"] >= MIN_STACK_SHARE],
+        "ring": ring_arcs([r for r in rows if r["share"] >= MIN_RING_SHARE]),
         "parts": [view(row, EUROPEAN) for row in parts],
         "markers": result.get("markers"),
     }

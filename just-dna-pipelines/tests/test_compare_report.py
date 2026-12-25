@@ -1131,6 +1131,9 @@ def test_scores_asked_for_by_id_are_computed_for_every_person(monkeypatch, tmp_p
              "higher_means": "", "curated": False} for i in pgs_ids or []]}]
         return b
     monkeypatch.setattr(report_logic, "build_report_context", built)
+    for name in ("a", "b"):
+        (tmp_path / name / "modules").mkdir(parents=True)
+        (tmp_path / name / "modules" / "manifest.json").write_text("{}", encoding="utf-8")
     result = CliRunner().invoke(cli_app, ["compare-report", str(tmp_path / "a"), str(tmp_path / "b"), "-l", "Anton", "-l",
                                       "Livia", "--out-dir", str(tmp_path / "out"), "--pgs", "PGS001232", "--pgs", "PGS002135"])
     assert result.exit_code == 0, result.output
@@ -1139,6 +1142,15 @@ def test_scores_asked_for_by_id_are_computed_for_every_person(monkeypatch, tmp_p
     assert section.count("PGS001232</a>") == section.count("PGS002135</a>") == 1
     refused = CliRunner().invoke(cli_app, ["compare-report", str(tmp_path / "a"), str(tmp_path / "b"), "--pgs", "height"])
     assert refused.exit_code == 2 and len(asked) == 2     # a wrong id stops before any work
+
+
+def test_a_sample_without_results_is_refused_and_no_page_is_written(tmp_path) -> None:
+    """Two of seven annotations crashed, and `compare-report` still wrote a page with nothing compared (2026-12-25)."""
+    (tmp_path / "a" / "modules").mkdir(parents=True)
+    (tmp_path / "a" / "modules" / "manifest.json").write_text("{}", encoding="utf-8")
+    result = CliRunner().invoke(cli_app, ["compare-report", str(tmp_path / "a"), str(tmp_path / "b")])
+    assert result.exit_code == 1 and "No annotation results in" in result.output
+    assert not (tmp_path / "comparisons").exists()
 
 
 # --- the distribution chart per trait (Anton, 2026-12-23: "proper prs charts like in old ui") -------------------

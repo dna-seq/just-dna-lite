@@ -95,7 +95,8 @@ function useNarrow(query = "(max-width: 700px)"): () => boolean {
 const PALETTE = ["#2e9e44", "#e8572a", "#3a78c9", "#d0598f", "#c9a227", "#7b4fc4", "#1aa3a3", "#b8473e", "#5b6abf",
                  "#8c5a3c", "#4f9a7f", "#e08a1e"];
 
-export type Colours = (group: string) => string;
+/** A group's colour, and its place in the one order every person's ring and list follow. */
+export type Colours = ((group: string) => string) & { rank: (group: string) => number };
 
 /** Regions, by the panels' broad-group codes, worded where the result gives no name of its own. */
 const REGION_WORDS: Record<string, string> = {
@@ -107,7 +108,9 @@ const REGION_WORDS: Record<string, string> = {
 function modelColours(groupsInOrder: string[]): Colours {
   const assigned = new Map<string, string>();
   for (const g of groupsInOrder) if (!assigned.has(g)) assigned.set(g, PALETTE[assigned.size % PALETTE.length]);
-  return (g) => assigned.get(g) ?? "#9aa3ad";
+  const order = [...assigned.keys()];
+  return Object.assign((g: string) => assigned.get(g) ?? "#9aa3ad",
+                       { rank: (g: string) => (assigned.has(g) ? order.indexOf(g) : order.length) });
 }
 
 /** A coloured square naming a group's colour, as a key beside its name. */
@@ -242,18 +245,38 @@ function mergedShares(result: MixtureResult): Share[] {
   return bySize([whole, ...rows.filter((row) => !parts.includes(row))]);
 }
 
+/** The shares in the model's one order (`Colours.rank`), so a colour stands in the same place for every person (Anton,
+ * 2026-12-25: "why red is first in livia and second in anton"). */
+const inOneOrder = (rows: Share[], colours: Colours) => [...rows].sort((a, b) => colours.rank(a.group) - colours.rank(b.group));
+
+/** One person's shares as a ring (Anton, 2026-12-25: "do you think it can be diagram instead of bars?"), clockwise from
+ * the top in the model's one order; the list beside it names the colours and holds the numbers. */
+function ShareRing(props: { rows: Share[]; colours: Colours; small?: boolean }) {
+  const R = 40, around = 2 * Math.PI * R;
+  const arcs = () => {
+    const total = props.rows.reduce((sum, row) => sum + row.share, 0) || 1;
+    let at = 0;
+    return props.rows.map((row) => { const from = at; at += row.share / total; return { row, from, part: row.share / total }; });
+  };
+  return (
+    <svg class={`ancestry-ring${props.small ? " ancestry-ring-small" : ""}`} viewBox="0 0 100 100" role="img"
+         aria-label={props.rows.map((row) => `${row.name} ${percent(row.share)}`).join(", ")}>
+      <For each={arcs()}>
+        {({ row, from, part }) => (
+          <circle cx="50" cy="50" r={R} fill="none" stroke={props.colours(row.group)} stroke-width="19"
+                  stroke-dasharray={`${Math.max(0.4, part * around - (part < 1 ? 1 : 0))} ${around}`} stroke-dashoffset={-from * around}
+                  transform="rotate(-90 50 50)"><title>{`${row.name}: ${percent(row.share)}`}</title></circle>
+        )}
+      </For>
+    </svg>
+  );
+}
+
 function ShareRow(props: { row: Share; model: AncestryModel; colour: string }) {
   const row = props.row;
   return (
             <li>
               <span class="ancestry-name" title={row.name}><Swatch colour={row.share > 0 ? props.colour : "#d4d8dd"} />{row.short_name || shortName(props.model, row.group, row.name)}</span>
-              <span class="ancestry-bar" role="img" aria-label={percent(row.share)}>
-                <span class="ancestry-fill" style={{ width: `${row.share * 100}%`, background: props.colour }} />
-                <Show when={row.low !== null && row.high !== null}>
-                  <span class="ancestry-interval" title={`From ${percent(row.low ?? 0)} to ${percent(row.high ?? 0)}`}
-                        style={{ left: `${(row.low ?? 0) * 100}%`, width: `${((row.high ?? 0) - (row.low ?? 0)) * 100}%` }} />
-                </Show>
-              </span>
               <span class="ancestry-value">{percent(row.share)}
                 <Show when={row.low !== null && row.high !== null}>
                   <small> ({percent(row.low ?? 0)} to {percent(row.high ?? 0)})</small>
@@ -268,7 +291,7 @@ function ShareRow(props: { row: Share; model: AncestryModel; colour: string }) {
  * shares: the model's headline above every person is shorter. */
 function MixtureAnswer(props: { result: MixtureResult; model: AncestryModel; colours: Colours }) {
   const r = () => props.result;
-  const shares = () => mergedShares(r());
+  const shares = () => inOneOrder(mergedShares(r()), props.colours);
   const parts = () => europeanParts(r());
   const shown = () => shares().filter((row) => row.share >= 0.005);
   const listed = () => shares().filter((row) => row.share >= MIN_LISTED_SHARE);
@@ -281,21 +304,19 @@ function MixtureAnswer(props: { result: MixtureResult; model: AncestryModel; col
           these shares as rough.</p>
       </Show>
       <Show when={r().note}><p class="ancestry-note">{r().note}</p></Show>
-      <div class="ancestry-stack" role="img" aria-label={shown().map((row) => `${row.name} ${percent(row.share)}`).join(", ")}>
-        <For each={shown()}>
-          {(row) => <span style={{ width: `${row.share * 100}%`, background: props.colours(row.group) }} title={`${row.name}: ${percent(row.share)}`} />}
-        </For>
+      <div class="ancestry-shares">
+        <ShareRing rows={shown()} colours={props.colours} />
+        <ul class="ancestry-ranked ancestry-key">
+          <For each={listed()}>
+            {(row) => <ShareRow row={row} model={props.model} colour={props.colours(row.group)} />}
+          </For>
+        </ul>
       </div>
-      <ul class="ancestry-ranked">
-        <For each={listed()}>
-          {(row) => <ShareRow row={row} model={props.model} colour={props.colours(row.group)} />}
-        </For>
-      </ul>
       <Show when={parts().length}>
         <details class="ancestry-small">
           <summary>How the European share was fitted</summary>
           <p class="ancestry-note">gnomAD's reference has three European groups and none from eastern or south-eastern Europe. People from there are fitted partly as Finnish or Ashkenazi Jewish without being either, so only the sum is shown first.</p>
-          <ul class="ancestry-ranked">
+          <ul class="ancestry-ranked ancestry-key">
             <For each={parts()}>
               {(row) => <ShareRow row={row} model={props.model} colour={props.colours(EUROPEAN)} />}
             </For>
@@ -305,7 +326,7 @@ function MixtureAnswer(props: { result: MixtureResult; model: AncestryModel; col
       <Show when={small().length}>
         <details class="ancestry-small">
           <summary>and {small().length} {small().length === 1 ? "group" : "groups"} under 1 %</summary>
-          <ul class="ancestry-ranked">
+          <ul class="ancestry-ranked ancestry-key">
             <For each={small()}>
           {(row) => <ShareRow row={row} model={props.model} colour={props.colours(row.group)} />}
             </For>
@@ -349,8 +370,11 @@ function AnswerCell(props: { model: AncestryModel; answer: AncestryAnswer | unde
         </Match>
         <Match when={a()?.status === "computed" && a()?.result}>
           <Show when={a()?.stale}>
-            <p class="ancestry-stale"><i class="exclamation triangle icon" aria-hidden="true" />Computed before this file
-              or the model last changed: run it again for a current answer.</p>
+            <p class="ancestry-stale"><i class="exclamation triangle icon" aria-hidden="true" />{a()?.stale_reason === "model"
+              ? "The model has changed since this was computed: run it again for the model's answer as it is now."
+              : a()?.stale_reason === "file"
+                ? "Computed before this file last changed: run it again for an answer about the file as it is."
+                : "Computed before this file or the model last changed: run it again for a current answer."}</p>
           </Show>
           <Show when={props.model.kind === "population"}
                 fallback={<MixtureAnswer result={a()!.result as MixtureResult} model={props.model} colours={props.colours} />}>
@@ -401,7 +425,7 @@ function ModelAbout(props: { model: AncestryModel }) {
 }
 
 /** One model's answer for one person in a line, for the phone's card: the leading population with the distance
- * gauge, or the mixture's bar and its two largest shares; else why there is none. */
+ * gauge, or the mixture's ring and its two largest shares; else why there is none. */
 function SummaryLine(props: { model: AncestryModel; answer: AncestryAnswer | undefined; refusal: string | null; colours: Colours }) {
   const a = () => props.answer;
   const pop = () => a()?.result as PopulationResult;
@@ -422,14 +446,14 @@ function SummaryLine(props: { model: AncestryModel; answer: AncestryAnswer | und
         </p>
       </Match>
       <Match when={a()?.status === "computed" && a()?.result}>
-        <div class="ancestry-stack ancestry-stack-small" role="img" aria-label={shares().map((row) => `${row.name} ${percent(row.share)}`).join(", ")}>
-          <For each={shares()}>{(row) => <span style={{ width: `${row.share * 100}%`, background: props.colours(row.group) }} />}</For>
+        <div class="ancestry-summary-ring">
+          <ShareRing rows={inOneOrder(shares(), props.colours)} colours={props.colours} small />
+          <p class="ancestry-summary">
+            <For each={inOneOrder(shares().slice(0, 2), props.colours)}>
+              {(row, i) => <>{i() ? ", " : ""}<span title={row.name}><Swatch colour={props.colours(row.group)} />{row.short_name || shortName(props.model, row.group, row.name)}</span> {percent(row.share)}</>}
+            </For>
+          </p>
         </div>
-        <p class="ancestry-summary">
-          <For each={shares().slice(0, 2)}>
-            {(row, i) => <>{i() ? ", " : ""}<span title={row.name}>{row.short_name || shortName(props.model, row.group, row.name)}</span> {percent(row.share)}</>}
-          </For>
-        </p>
       </Match>
     </Switch>
   );
@@ -465,15 +489,18 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
       setError(String((e as Error).message));
     }
   };
-  /** One model's colours: its groups as every person's answer ranks them, the first person's first. */
+  /** One model's colours and order: a population model's groups as every person's answer ranks them, the first person's
+   * first; a mixture's by what they add up to over everyone. */
   const coloursOf = (model: AncestryModel): Colours => {
     const order: string[] = [];
+    const sums = new Map<string, number>();
     props.members.forEach((_, i) => {
       const result = answerOf(i, model.id).answer?.result;
       if (!result) return;
       if ("ranked" in result) order.push(...result.ranked.map((row) => row.label));
-      else order.push(...mergedShares(result).filter((row) => row.share > 0).map((row) => row.group));
+      else for (const row of mergedShares(result)) if (row.share > 0) sums.set(row.group, (sums.get(row.group) ?? 0) + row.share);
     });
+    order.push(...[...sums].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([group]) => group));
     return modelColours(order);
   };
   /** The people a model's map can show: those whose genome is close to the panel, where the panel has places. */

@@ -16,6 +16,7 @@ from just_dna_pipelines.ancestry.models import FINE_POPULATION, GNOMAD_MIXTURE, 
 from just_dna_pipelines.ancestry.results import ModelRecord, normalized_key, write_record
 from just_dna_pipelines.annotation.ancestry_report import (
     PALETTE,
+    RING_AROUND,
     ancestry_models_view,
     distance_gauge,
     distance_words,
@@ -92,13 +93,27 @@ def test_a_group_has_one_colour_for_everyone_assigned_as_the_answers_rank_them(t
     # The three European groups are one row, first in the ranking; a share of nothing is grey.
     assert colour[0]["eur"] == colour[1]["eur"] == PALETTE[0]
     assert colour[0]["eas"] == colour[1]["eas"] != PALETTE[1]
-    # The stacked bar holds the shares there are, largest first, in the rows' colours.
-    stack = mixture[1]["answer"]["stack"]
-    assert [r["label"] for r in stack] == ["eur"]
+    # The ring holds the shares there are, in the rows' colours.
+    ring = mixture[1]["answer"]["ring"]
+    assert [r["label"] for r in ring] == ["eur"] and ring[0]["length"] == pytest.approx(RING_AROUND)
     fine = view[FINE_POPULATION.id]["people"]
     by_label = [{r["label"]: r["colour"] for g in p["answer"]["regions"] for r in g["rows"]} for p in fine]
     shared = set(by_label[0]) & set(by_label[1])
     assert shared and all(by_label[0][x] == by_label[1][x] for x in shared)
+
+
+def test_a_mixtures_groups_stand_in_one_order_for_everyone(two_people) -> None:
+    """Anton, 2026-12-25, of the ancient mixture: "why red is first in livia and second in anton"."""
+    _store(two_people[0][1], GNOMAD_MIXTURE.id, _mixture({"nfe": 0.40, "eas": 0.44, "afr": 0.16}))
+    _store(two_people[1][1], GNOMAD_MIXTURE.id, _mixture({"nfe": 0.50, "eas": 0.42, "afr": 0.08}))
+    people = next(m for m in ancestry_models_view(two_people) if m["id"] == GNOMAD_MIXTURE.id)["people"]
+    for person in people:
+        a = person["answer"]
+        assert [r["label"] for r in a["ring"]] == [r["label"] for r in a["rows"]] == ["eur", "eas", "afr"]
+        assert [r["colour"] for r in a["ring"]] == list(PALETTE[:3])
+        ends = [r["start"] + r["length"] for r in a["ring"]]
+        assert a["ring"][0]["start"] == 0 and ends[-1] == pytest.approx(RING_AROUND, abs=1.01)
+        assert all(end < after["start"] for end, after in zip(ends, a["ring"][1:]))        # no share runs into the next
 
 
 def test_a_fine_answer_leads_with_the_broad_group_and_says_when_a_genome_is_not_close(two_people) -> None:
@@ -293,7 +308,7 @@ def test_the_page_shows_each_person_s_answer_in_its_colours(two_people) -> None:
     assert "Closest in the panel:" not in text and f"Nearest of the panel's {len(FINE_POPULATION.groups)} populations" in text.replace("&#39;", "'")
     assert text.count("A share is like a group, never evidence of that ancestry.") == 2
     assert percent_words(0.78) in text and percent_words(0.24) in text
-    assert f"background: {PALETTE[0]}" in html and 'class="anc-stack"' in html
+    assert f"background: {PALETTE[0]}" in html and 'class="anc-ring"' in html and "anc-stack" not in html
     assert "Not computed for this file yet" in text
     for name in ("Anton", "Livia"):
         assert f'data-person="{name}"' in html

@@ -139,6 +139,11 @@ def compare_report_command(
     """
     labels = list(label) if label else [s.name.split(".")[0] for s in samples]
     target = out_dir or samples[0].parent / "comparisons"
+    # A person whose run failed left no results: the page used to come out nearly empty, with exit 0 (2026-12-25).
+    without = [str(s) for s in samples if not (s / "modules" / "manifest.json").is_file()]
+    if without:
+        console.print(f"[red]No annotation results in:[/red] {', '.join(without)}. Annotate these samples first.")
+        raise typer.Exit(1)
     try:
         pgs_ids = normalize_pgs_ids(pgs or [])
     except ValueError as exc:

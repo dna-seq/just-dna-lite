@@ -986,6 +986,8 @@ export interface AncestryAnswer {
   reason: string;
   computed_at: string | null;
   stale: boolean;
+  /** Why it is stale: the sample's file changed, or the model did. */
+  stale_reason?: "" | "file" | "model";
   result: PopulationResult | MixtureResult | null;
 }
 

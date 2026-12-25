@@ -1101,9 +1101,11 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
 .anc-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0.35rem; }
 .anc-value { text-align: right; font-variant-numeric: tabular-nums; }
 .anc-muted .anc-fill, .anc-muted .anc-swatch { opacity: 0.5; }
-.anc-stack { display: flex; height: 1.1rem; border-radius: 0.55rem; overflow: hidden; background: #e5e7eb; margin: 0.5rem 0 0.6rem; }
-.anc-stack > span { height: 100%; }
-.anc-stack > span + span { border-left: 2px solid #fff; }
+.anc-shares { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; margin: 0.6rem 0; }
+.anc-ring { width: 9rem; height: 9rem; flex: none; }
+.anc-shares > .anc-key { flex: 1 1 13rem; margin: 0; }
+.anc-rows.anc-key li { display: flex; justify-content: space-between; gap: 0.8rem; }
+.anc-key .anc-value { white-space: nowrap; }
 .anc-headline { color: #7a5a00; font-size: 0.92rem; margin: 0.2rem 0 0.3rem; }
 .anc-fold { margin: 0.3rem 0; font-size: 0.92rem; }
 .anc-fold > summary { cursor: pointer; color: #1a7f8e; }

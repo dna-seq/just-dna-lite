@@ -1323,7 +1323,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `ancestry_section.html.j2`; Anton, 2026-12-24: "Do you also add ancestry to the report html?"): read from each sample's
   `ancestry.json` through `ancestry.results.sample_state` (computes nothing), shown as the new UI's Ancestry tab shows
   them: each model's description, caveats and reference, each person's answer (a fine population answer its broad group, the nearest folded,
-  nearest populations under their region, a mixture as a stacked bar), one colour per group for every person, from the
+  nearest populations under their region, a mixture as a ring with its list, `ring_arcs`, groups in one order for every person, by what they add up to: Anton, 2026-12-25), one colour per group for every person, from the
   UI's palette. A model not computed, not installed or not assessed says so; no section when nothing is computed. A
   comparison shows the people side by side. Tests: `just-dna-pipelines/tests/test_ancestry_report.py`.
 - **The section of gene pairs is *Gene types: positions read together*** (`report_logic.GENE_RESULTS_TITLE`: the
