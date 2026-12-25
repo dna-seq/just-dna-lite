@@ -151,6 +151,11 @@
         </table>
         </div>
         {% if gene.rules.pairs %}
+        {# statin's list held 75 pairs with *48 or *49 and a result, without a word that no file can show them (its review,
+           2026-12-25). #}
+        {% set defined = gene.rules.alleles | map(attribute="name") | list %}{% set undefined_versions = [] %}
+        {% for pr in gene.rules.pairs %}{% for n in pr.pair.split("/") %}{% if n not in defined and n not in undefined_versions %}{% set _ = undefined_versions.append(n) %}{% endif %}{% endfor %}{% endfor %}
+        {% if undefined_versions %}<p>The module gives no position for {{ undefined_versions | sort | join(", ") }}, so no file can show {{ "it" if undefined_versions | length == 1 else "them" }}, and a pair below that names {{ "it" if undefined_versions | length == 1 else "one of them" }} is never reported.</p>{% endif %}
         <div class="table-scroll">
         <table class="trait-table">
             <thead><tr><th>Pair</th><th>Result</th></tr></thead>

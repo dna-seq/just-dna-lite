@@ -2284,10 +2284,28 @@ def _strand_settled(variant: dict) -> bool:
     copy of each of two mirror letters (A/T or C/G) and the study's allele is one of them. Read on the other strand
     the study's A is T, and the reader has exactly one of either, so one copy is certain; which letter it is stays
     unknown (the model reviewer's case on Bones, joints and pain, 2026-12-23: 10 such rows on Anton's report and
-    11 on Livia's said "cannot be matched to yours")."""
+    11 on Livia's said "cannot be matched to yours").
+
+    A row without a size names no allele itself; its studies do (Brain ageing 0.1.0, rs11688767 A/T: the headline gave
+    a direction and the details said it could not be matched)."""
     alleles = [a.upper() for a in _genotype_alleles(variant.get("genotype") or variant.get("genotype_str")) if a]
-    effect = str(variant.get("effect_allele") or "").strip().upper()
-    return len(alleles) == 2 and set(alleles) in _MIRROR_PAIRS and effect in alleles
+    if len(alleles) != 2 or set(alleles) not in _MIRROR_PAIRS:
+        return False
+    own = str(variant.get("effect_allele") or "").strip().upper()
+    named = {own} if own else {str(s.get("effect_allele") or "").strip().upper() for s in variant.get("studies") or []} - {""}
+    return bool(named) and named <= set(alleles)
+
+
+def _length_word(variant: dict) -> str:
+    """"shorter" or "longer" for the studied version of an insertion or deletion, "" for a change of one letter: "per
+    copy of T" beside the module's "1 shortened" named a letter both versions begin with (rs5827412, 2026-12-25)."""
+    effect, ref = (str(variant.get(k) or "").strip().upper() for k in ("effect_allele", "ref"))
+    others = [ref] if effect != ref else [a.upper() for a in re.split(r"[^A-Za-z]+", str(variant.get("alt") or "")) if a]
+    if not effect or not ref or not others:
+        return ""
+    if all(len(effect) < len(o) for o in others):
+        return "shorter"
+    return "longer" if all(len(effect) > len(o) for o in others) else ""
 
 
 def _scale_ends(unit: str) -> Optional[tuple[str, str]]:
@@ -2367,7 +2385,9 @@ def measure_note(variant: dict) -> dict:
         unit = measured_unit(str(variant.get("effect_unit") or ""))
         what = "A shift in a measured value" + (f" ({unit})" if unit else "")
     model = None if _states_per_copy(variant) else genotype_model_copies(variant)
-    version = f"the {allele} version" if allele else "the version studied"
+    length = _length_word(variant)
+    version = f"the {length} version" if length else f"the {allele} version" if allele else "the version studied"
+    allele = f"the {length} version" if length else allele
     if _states_per_copy(variant):
         dose = f"per copy of {allele}" if allele else "per copy of the version studied"
         versus = f"each copy compared with one copy fewer of {version}"
