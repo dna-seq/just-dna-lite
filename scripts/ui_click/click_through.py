@@ -386,8 +386,8 @@ def upload(walk: Walk, name: str) -> None:
     settings = walk.settings
     sample = name.removesuffix(".gz").removesuffix(".vcf")
     content = settings.vcf.read_bytes()
-    chooser = page.get_by_label(f"Upload a VCF to {settings.user}")
-    check(chooser.count() == 1, f"one file input labelled “Upload a VCF to {settings.user}”", f"{chooser.count()} found")
+    chooser = page.get_by_label("Upload files")
+    check(chooser.count() == 1, "one file input labelled “Upload files”", f"{chooser.count()} found")
     try:
         with page.expect_response(
             lambda r: r.request.method == "POST" and urlparse(r.url).path == f"/api/users/{quote(settings.user)}/samples", timeout=60_000
@@ -555,8 +555,17 @@ def step_cohort(walk: Walk) -> str:
     walk.see(page.locator(".field-with-note", has=page.get_by_label("Cohort name")).locator(".save-note.saved"), "“Saved” beside the name")
     walk.see(page.locator("button.cohort-card", has_text=name), "the sidebar card to take the new name")
 
-    walk.see(page.get_by_role("button", name="Add samples"), "the Add samples button").click()
-    adder = walk.see(page.locator(".add-samples"), "the list of samples to add")
+    adder = walk.see(page.locator(".add-samples"), "an empty cohort to open on the ways to add samples")
+    twin = "antku_from_cohort"
+    page.get_by_label("Upload files").set_input_files(
+        {"name": f"{twin}.vcf", "mimeType": "text/vcf", "buffer": settings.vcf.read_bytes()})
+    walk.see(page.locator("table.members-table tr", has_text=twin), "a file uploaded in the cohort's window among its members")
+    walk.see(page.locator(".add-samples .ui.positive.message", has_text=f"Added {twin} to {name}"), "the note that it joined the cohort")
+    held = walk.get(f"/api/users/{quote(settings.user)}/cohorts")["cohorts"]
+    members = next(c["members"] for c in held if c["cohort_id"] == cohort_id)
+    check(members == [walk.sample_id(twin)], "the cohort to hold the uploaded sample", members)
+    walk.see(page.locator("table.members-table tr", has_text=twin).get_by_role("button", name=re.compile("Remove")), "its Remove button").click()
+    walk.gone(page.locator("table.members-table tr", has_text=twin), "the uploaded sample in the members table after Remove")
     for sample in ("antku_small", "antku_twin"):
         # A cohort may take samples of any folder, so the row is the one of this name in the run's own folder.
         row = adder.locator("li", has_text=sample).filter(has=page.locator(".ui.label", has_text=re.compile(rf"^\s*{re.escape(settings.user)}\s*$")))

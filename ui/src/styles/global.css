@@ -392,11 +392,18 @@ body { background: var(--tint); }
 .report-item.item { display: flex !important; align-items: center; gap: 4px; }
 .report-item.item > .content { flex: 1; }
 .report-item .report-open.ui.button { margin: 0; pointer-events: none; }
-.upload-button.ui.button { margin: 0; background: #fff; color: #333; }
-/* Import from Zenodo, under the Sample editor's banner: label, the record field with its button, a line of help. */
-.zenodo-import { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin: 0 0 12px; }
-.zenodo-import > label { font-weight: 600; white-space: nowrap; }
-.zenodo-import .ui.action.input { flex: 1; min-width: min(28rem, 100%); }
+/* Upload files, or import from Zenodo, with the species they are of: the Sample editor and a cohort's Add samples. */
+.sample-sources { margin: 0 0 14px; }
+.sample-sources-row { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+.upload-button.ui.button { margin: 0; position: relative; overflow: hidden; }
+/* The file input covers its button unseen, so the keyboard reaches it and the ring shows on the button. */
+.upload-button input[type="file"] { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.upload-button:focus-within { outline: 2px solid #0a6e69; outline-offset: 2px; }
+.zenodo-import { flex: 1 1 22rem; min-width: 0; margin: 0; }
+.zenodo-import .ui.action.input { width: 100%; }
+.sample-species { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.sample-sources-help { margin: 8px 0 0; }
+.add-samples-part { flex: 1; margin: 4px 0 8px; font-size: 1rem; }
 .editor-delete.ui.button { margin: 0; flex-shrink: 0; }
 
 /* The cohort's Polygenic scores tab: add by id, filter, tick to rerun, one column per sample with a percentile bar. */

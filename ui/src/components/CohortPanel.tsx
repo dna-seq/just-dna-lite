@@ -1,4 +1,5 @@
 import { createMemo, createResource, createSignal, For, Match, onCleanup, Show, Switch, type Resource, type Signal } from "solid-js";
+import { SampleSources } from "./SampleSources";
 import { SpeciesIcon } from "./SpeciesIcon";
 import LocalModelSettings from "./LocalModelSettings";
 import {
@@ -33,7 +34,7 @@ import { AncestryTab } from "./AncestryTab";
 import { FamilyLabel, KinshipTab } from "./KinshipTab";
 import { RunsTab } from "./Runs";
 import { AnnotatedTables } from "./AnnotatedTables";
-import { CURRENT_APP, dateFormat, NewAnalysisMenu, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
+import { dateFormat, NewAnalysisMenu, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
 
 /** How many comparisons the Reports tab lists before *Show older*. */
 const SHOWN_COMPARISONS = 3;
@@ -103,6 +104,8 @@ interface ViewProps {
   moduleMerged: (name: string) => boolean;
   onChange: (change: CohortChange) => Promise<boolean>;
   onDelete: () => void;
+  /** Samples uploaded from this cohort's page join it; false when that failed. */
+  onJoin?: (cohortId: string, ids: string[]) => Promise<boolean>;
   onOpenSample: (id: string) => void;
   onCompared: () => void;
   onAdopt: () => void;
@@ -154,7 +157,8 @@ export function CohortView(props: ViewProps) {
   // The latest comparisons only, the rest one click away: with 24 of them the people's own reports sat a long scroll
   // below, and Anton could not see that the tab has a section for each (2026-12-24).
   const [allComparisons, setAllComparisons] = createSignal(false);
-  const [adding, setAdding] = createSignal(false);
+  // A new cohort opens on the ways to fill it (Anton, 2026-12-25, looked for Upload in an empty one).
+  const [adding, setAdding] = createSignal(props.cohort !== null && props.cohort.members.length === 0);
   const [prsRunning, setPrsRunning] = createSignal(false);
   // About's drafts and save states live here, not in About, so a failed save and its Retry outlive a tab switch
   // (astra's round 2, item 5).
@@ -624,6 +628,11 @@ function AboutCohort(props: ViewProps & {
   const [nameState, setNameState] = props.draft.nameState;
   const [aboutState, setAboutState] = props.draft.aboutState;
   const [undo, setUndo] = createSignal<{ label: string; members: string[] } | null>(null);
+  /** The one species every member is of, so a file added to a cohort of dogs starts as a dog's; null otherwise. */
+  const membersSpecies = (): string | null => {
+    const all = new Set(props.members.map((id) => sampleOf(id)?.species_id ?? null));
+    return all.size === 1 ? ([...all][0] ?? null) : null;
+  };
   let picker: HTMLDivElement | undefined;
   let search: HTMLInputElement | undefined;
   const sampleOf = (id: string) => props.samples.find((s) => s.sample_id === id);
@@ -754,8 +763,8 @@ function AboutCohort(props: ViewProps & {
                       <span class="muted">
                         {props.members.length < 2
                           ? "Add at least two samples to compare them."
-                          : "None yet: a comparison needs a module every sample was annotated with. Run one in " +
-                            `${CURRENT_APP} on the samples that lack it.`}
+                          : "None yet: a comparison needs a module every sample was annotated with. " +
+                            "Run one on everyone with New analysis, Choose annotation modules."}
                       </span>
                     }>
                 <details class="shared-modules">
@@ -788,7 +797,7 @@ function AboutCohort(props: ViewProps & {
           </div>
         )}
       </Show>
-      <Show when={props.allIds.length > 0} fallback={<p class="muted">No sample yet. Add samples to compare them.</p>}>
+      <Show when={props.allIds.length > 0} fallback={<p class="muted">No sample yet. Upload files below, or add samples already on this machine.</p>}>
         <div class="table-scroll-x">
         <table class="ui very basic table members-table phone-labelled">
           <thead>
@@ -905,12 +914,23 @@ function AboutCohort(props: ViewProps & {
         <div class="ui segment add-samples" ref={picker}>
           <div class="add-samples-head">
             <b>Add samples to the cohort</b>
+            <button type="button" class="ui small basic button" onClick={() => props.onAdding(false)}>Done</button>
+          </div>
+          <h4 class="add-samples-part">From a file</h4>
+          <SampleSources folder={props.user} species={membersSpecies()}
+                         onPlaced={async (placed) => {
+                           const cohort = props.cohort;
+                           const joined = cohort !== null && props.onJoin !== undefined
+                             && await props.onJoin(cohort.cohort_id, placed.map((s) => s.sample_id));
+                           return joined ? ` to ${cohort?.name || "this cohort"}` : null;
+                         }} />
+          <div class="add-samples-head">
+            <h4 class="add-samples-part">Already on this machine</h4>
             <div class="ui small icon input">
               <input ref={search} type="search" placeholder="Search a name or folder" aria-label="Search the samples to add"
                      value={query()} onInput={(event) => setQuery(event.currentTarget.value)} />
               <i class="search icon" aria-hidden="true" />
             </div>
-            <button type="button" class="ui small basic button" onClick={() => props.onAdding(false)}>Done</button>
           </div>
           <Show when={candidates().length > 0 || toFetch().length > 0} fallback={<p class="muted">No other sample{query() ? ` matches “${query()}”` : " on this machine or to download"}.</p>}>
             <ul class="add-list">

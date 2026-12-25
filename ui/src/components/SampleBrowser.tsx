@@ -6,11 +6,7 @@ import {
   createCohort,
   deleteCohort,
   deleteSample,
-  followJob,
-  importFromZenodo,
   listModules,
-  uploadSample,
-  ApiError,
   getStatus,
   listCohorts,
   listExampleCohorts,
@@ -26,6 +22,7 @@ import { CohortCard, cohortTitle, CohortView, samplesWord } from "./CohortPanel"
 import { Notice } from "./Fomantic";
 import { SampleDetailsForm, type DetailsDraft } from "./SampleDetailsForm";
 import { FamilyLabel } from "./KinshipTab";
+import { SampleSources } from "./SampleSources";
 import { SampleView } from "./SampleView";
 import { StartView } from "./StartView";
 
@@ -112,56 +109,6 @@ function SampleEditor(props: {
   };
   // An upload goes to the folder chosen in the sidebar (`local` on a fresh installation).
   const folder = () => props.firstUser ?? "local";
-  const upload = async (file: File) => {
-    setNote(null);
-    setBusy(file.name);
-    try {
-      let placed: SampleInfo;
-      try {
-        placed = await uploadSample(folder(), file, false);
-      } catch (error) {
-        if (!(error instanceof ApiError && error.status === 409)) throw error;
-        if (!window.confirm(`${folder()} already has a sample named ${file.name}. Replace it?`)) return;
-        placed = await uploadSample(folder(), file, true);
-      }
-      setNote({ kind: "positive", text: `Added ${placed.sample} to ${placed.user} (${placed.vcf_size_mb ?? "?"} MB). It is read before its first analysis.` });
-      props.onChanged();
-    } catch (error) {
-      setNote({ kind: "negative", text: `${file.name} was not added: ${String((error as Error).message)}` });
-    } finally {
-      setBusy(null);
-    }
-  };
-  // Import from Zenodo (the old app's form): a record's address, DOI or number; the job's one entry names the
-  // sample it placed, or why not (closed record, licence, no VCF, a file of that name already here).
-  const [record, setRecord] = createSignal("");
-  const [importing, setImporting] = createSignal<string | null>(null);
-  let stopImport: (() => void) | undefined;
-  onCleanup(() => stopImport?.());
-  const importRecord = async () => {
-    const text = record().trim();
-    if (!text || importing()) return;
-    setNote(null);
-    setImporting("starting");
-    try {
-      const started = await importFromZenodo(folder(), text);
-      setImporting(started.status);
-      stopImport = followJob(started.job_id, (job) => setImporting(job.status), (last) => {
-        setImporting(null);
-        const entry = last?.samples?.[0];
-        if (last?.status === "succeeded" && entry?.sample_id) {
-          setNote({ kind: "positive", text: `Added ${entry.sample_id} from Zenodo. It is read before its first analysis.` });
-          setRecord("");
-          props.onChanged();
-        } else {
-          setNote({ kind: "negative", text: `Nothing was imported from ${text}: ${entry?.error ?? last?.error ?? "the import stopped without saying why"}` });
-        }
-      });
-    } catch (error) {
-      setImporting(null);
-      setNote({ kind: "negative", text: `Nothing was imported from ${text}: ${String((error as Error).message)}` });
-    }
-  };
   const remove = async (sample: SampleInfo) => {
     if (!window.confirm(`Remove ${sample.label ?? sample.sample} (${sample.user}) from this machine? Its reports and results stay; a cohort that names it shows it as not here any more.`)) return;
     setNote(null);
@@ -192,33 +139,9 @@ function SampleEditor(props: {
       <div class="banner">
         <i class="database icon" aria-hidden="true" />
         <span>Samples on this machine <strong>{props.samples.length}</strong></span>
-        <span class="spacer" />
-        <Show when={!props.readOnly}>
-          <label class="ui white button upload-button" classList={{ loading: busy() !== null && !busy()?.includes("/") }}>
-            <i class="upload icon" aria-hidden="true" />Upload a VCF to {folder()}
-            <input type="file" accept=".vcf,.vcf.gz,.gz" hidden
-                   onChange={(event) => {
-                     const file = event.currentTarget.files?.[0];
-                     event.currentTarget.value = "";
-                     if (file) void upload(file);
-                   }} />
-          </label>
-        </Show>
       </div>
       <Show when={!props.readOnly}>
-        <form class="zenodo-import" onSubmit={(event) => { event.preventDefault(); void importRecord(); }}>
-          <label for="zenodo-record"><i class="cloud download icon" aria-hidden="true" />Import from Zenodo to {folder()}</label>
-          <div class="ui action input">
-            <input id="zenodo-record" type="text" placeholder="https://zenodo.org/records/18370498, a DOI or the number"
-                   value={record()} disabled={importing() !== null}
-                   onInput={(event) => setRecord(event.currentTarget.value)} />
-            <button type="submit" class="ui teal button" classList={{ loading: importing() !== null }}
-                    disabled={importing() !== null || record().trim() === ""}>Import</button>
-          </div>
-          <Show when={importing()} fallback={<span class="muted">An open record with a permissive licence and a VCF file; the file keeps its name.</span>}>
-            <span class="muted">Fetching the record ({importing()})… a whole genome takes a few minutes.</span>
-          </Show>
-        </form>
+        <SampleSources folder={folder()} onPlaced={async () => { props.onChanged(); return ` to ${folder()}. It is read before its first analysis`; }} />
       </Show>
       <Show when={note()}>
         {(n) => <div class={`ui ${n().kind} message`}>{n().text}</div>}
@@ -247,7 +170,7 @@ function SampleEditor(props: {
                         <span class="sample-name">
                           <span class="sample-title">{sample.label ?? sample.sample}</span>
                           <span class="sample-sub">
-                            {sample.sample} · {sample.species ? `${sample.species} · ` : ""}{buildText(sample)} · {sample.reports} {sample.reports === 1 ? "report" : "reports"}
+                            {[sample.sample, sample.species, buildText(sample), `${sample.reports} ${sample.reports === 1 ? "report" : "reports"}`].filter(Boolean).join(" · ")}
                           </span>
                         </span>
                         <FamilyLabel sample={sample} />
@@ -432,6 +355,18 @@ export default function SampleBrowser() {
     void next.then(() => { if (queued.get(id) === next) queued.delete(id); });
     return next;
   };
+  /** New samples join the cohort they were uploaded into, by its id: another one may be open by the time they arrive. */
+  const join = async (cohortId: string, ids: string[]): Promise<boolean> => {
+    await refetchListing();
+    await queued.get(cohortId);
+    const cohort = myCohorts().find((c) => c.cohort_id === cohortId);
+    if (cohort === undefined) return false;
+    const members = [...cohort.members, ...ids.filter((id) => !cohort.members.includes(id))];
+    const joined = members.length === cohort.members.length || await change(cohort, { members });
+    void refetchCohorts();
+    void refetchExamples();
+    return joined;
+  };
   const remove = async (cohort: Cohort) => {
     const user = cohortUser();
     if (user === null) return;
@@ -569,6 +504,7 @@ export default function SampleBrowser() {
                 comparisons={comparisons}
                 onChange={(c) => { const cohort = openCohort(); return cohort ? change(cohort, c) : Promise.resolve(false); }}
                 onDelete={() => { const cohort = openCohort(); if (cohort) void remove(cohort); }}
+                onJoin={join}
                 onOpenSample={(id) => show({ kind: "sample", id })}
                 onCompared={() => void refetchComparisons()}
                 onAdopt={() => undefined}
