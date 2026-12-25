@@ -1767,11 +1767,36 @@ class TestOpenPositionRows:
         assert len(unread) == 1 and unread[0].startswith("*3 may carry any of C,T") and said in unread[0]
         assert haplotypes == before
 
-    def test_a_row_on_the_anchor_of_another_event_is_left_out(self) -> None:
+    @pytest.mark.parametrize("row", [{"rsid": "rs1"}, {"chrom": "10", "start": 100, "ref": "C"}],
+                             ids=["by-rsid", "by-coordinate"])
+    def test_a_row_at_a_position_the_gene_reads_as_another_event_withholds_the_gene(self, row: dict) -> None:
+        """The gene's line at the position is a deletion (`CA>C`), so *3's open letters cannot be written into that
+        site. Skipped with a log line, *3 read as "no deletion, reference" there: the missed carrier (the second
+        reader, 2026-12-25)."""
         haplotypes, site_meta = self._definition()
-        site_meta[self.KEY]["ref"] = "CA"                                   # the gene's line there is a deletion
-        assert phenotype_caller._apply_open_positions("m", "G", [self._row(rsid="rs1")], haplotypes, site_meta) == []
+        site_meta[self.KEY]["ref"] = "CA"
+        haplotypes["*2"][self.KEY] = "C"
+        unread = phenotype_caller._apply_open_positions("m", "G", [self._row(**row)], haplotypes, site_meta)
+        assert len(unread) == 1 and "*3 may carry any of C,T at rs1" in unread[0] and "another change" in unread[0]
         assert haplotypes["*3"] == {}
+        gene = GeneDefinition(gene="G", haplotype_alleles=haplotypes, site_meta=site_meta, structural_alleles=set(),
+                              diplotypes=[{"haplotype_a": "*1", "haplotype_b": "*3", "phenotype": "x"}],
+                              open_positions_unread=unread)
+        call = call_gene("m", gene, _evidence(gene, {self.KEY: "restored"}))
+        assert (call.status, call.candidates, call.definition_unread) == ("not_assessable", [], unread)
+
+    def test_an_rsid_two_positions_of_the_gene_carry_is_not_placed_on_the_last_of_them(self) -> None:
+        """One key per rsID, the last winning, lost a site: a one-letter position and an indel under one rsID."""
+        haplotypes, site_meta = self._definition()
+        site_meta["10:99"] = {"rsid": "rs1", "ref": "GC", "requires_callable": None, "alleles": {"GC", "G"}}
+        for order in (site_meta, dict(reversed(list(site_meta.items())))):
+            unread = phenotype_caller._apply_open_positions("m", "G", [self._row(rsid="rs1")], haplotypes, order)
+            assert len(unread) == 1 and "2 positions G is read at carry that name (10:100, 10:99)" in unread[0]
+            assert haplotypes["*3"] == {}
+        # With its coordinate the same row is placed, whatever else carries the rsID.
+        placed = self._row(rsid="rs1", chrom="10", start=100, ref="C")
+        assert phenotype_caller._apply_open_positions("m", "G", [placed], haplotypes, site_meta) == []
+        assert haplotypes["*3"] == {self.KEY: "[CT]"}
 
     def test_a_structural_allele_on_the_anchor_is_kept(self) -> None:
         haplotypes, site_meta = self._definition()

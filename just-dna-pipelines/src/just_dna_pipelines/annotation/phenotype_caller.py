@@ -143,21 +143,29 @@ def _apply_open_positions(module: str, gene: str, open_rows: Iterable[dict],
     `OpenPositionConflict` when they differ: one required letter beside a choice, or two different choices,
     give no order to follow (the compiler refuses the first as ``haplotype_position_defining_and_open``).
     A row that cannot be read is logged and leaves the definition as it was: a haplotype `haplotypes` does
-    not define, or a position whose line is another event (an indel or a symbolic allele on the same anchor),
-    which the letter at that anchor does not contradict.
+    not define, or a haplotype that itself states another event at the position (an indel or a symbolic allele
+    on the same anchor), which is its own statement there and not the reference letter.
 
     **Returned: the rows that may be about a position the gene reads and could not be applied**, one sentence
     each. Left as a log line alone, the haplotype read as the reference letter there, which is the missed
-    carrier this table exists to prevent; `call_gene` withholds the gene over them instead. Two cases: a row
+    carrier this table exists to prevent; `call_gene` withholds the gene over them instead. The cases: a row
     with no coordinates whose rsID no position of the gene carries (the 0.14 compiler writes such a row when
     `resolution.csv` does not place the rsID, under `positional_rows_unjoinable`; the place cannot be told
-    from one the gene reads under another rsID), and a row at one of the gene's one-letter positions whose
-    reference letter differs from the gene's.
+    from one the gene reads under another rsID), or whose rsID several of the gene's positions carry (nothing
+    says which); a row at one of the gene's one-letter positions whose reference letter differs from the
+    gene's; and a row at a position the gene reads as another event (the `haplotypes` lines there are an indel,
+    so the site's reference is longer than one letter): the open letters cannot be written into that site,
+    and left out, the haplotype read as "no indel, reference" there (the second reader, 2026-12-25).
     """
     unread: list[str] = []
     names = {_folded(name): name for name in haplotype_alleles}
     opened: set[tuple[str, str]] = set()
-    by_rsid = {meta["rsid"]: key for key, meta in site_meta.items() if meta.get("rsid")}
+    # Every position of the gene an rsID names: one key per rsID, the last winning, lost a site when an rsID
+    # has two (a one-letter position and an indel on its anchor).
+    by_rsid: dict[str, list[str]] = {}
+    for site_key, site in site_meta.items():
+        if site.get("rsid"):
+            by_rsid.setdefault(site["rsid"], []).append(site_key)
 
     def skip(row: dict, reason: str) -> None:
         log_message(message_type="phenotype_caller", step="open_position_not_read", module=module, gene=gene,
@@ -170,13 +178,20 @@ def _apply_open_positions(module: str, gene: str, open_rows: Iterable[dict],
             skip(row, "the haplotypes table does not define this haplotype")
             continue
         placed = row.get("chrom") is not None and row.get("start") is not None
-        key = _site_key(row["chrom"], row["start"]) if placed else by_rsid.get(row.get("rsid"))
-        if key is None:
+        keys = [_site_key(row["chrom"], row["start"])] if placed else by_rsid.get(row.get("rsid"), [])
+        if not keys:
             skip(row, "no coordinates, and no position of this gene carries its rsID")
             unread.append(
                 f"{name} may carry any of {row['allowed']} at {row.get('rsid') or 'a position'}, which the module "
                 f"gives no place for, so it cannot be told from the positions {gene} is read at")
             continue
+        if len(keys) > 1:
+            skip(row, f"no coordinates, and {len(keys)} positions of this gene carry its rsID")
+            unread.append(
+                f"{name} may carry any of {row['allowed']} at {row['rsid']}, which the module gives no place for "
+                f"while {len(keys)} positions {gene} is read at carry that name ({', '.join(sorted(keys))})")
+            continue
+        key = keys[0]
         letters = frozenset(base.strip().upper() for base in row["allowed"].split(ALLOWED_SEP) if base.strip())
         meta = site_meta.get(key)
         if meta is None:
@@ -184,6 +199,9 @@ def _apply_open_positions(module: str, gene: str, open_rows: Iterable[dict],
             continue
         if len(meta["ref"]) != 1:
             skip(row, f"the haplotypes lines at this position describe another event (ref {meta['ref']})")
+            unread.append(
+                f"{name} may carry any of {row['allowed']} at {meta.get('rsid') or key}, a position the module "
+                f"reads as another change (reference {meta['ref']}), so the letters cannot be read there")
             continue
         if row.get("ref") not in (None, meta["ref"]):
             skip(row, f"its reference letter {row['ref']} is not the position's ({meta['ref']})")
